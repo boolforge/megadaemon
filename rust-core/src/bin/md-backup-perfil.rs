@@ -22,8 +22,8 @@
 //! ```
 //!
 //! Reglas:
-//! * Nada se **borra** ni se **formatea**: el raw es sólo lectura.
-//! * El raw **avisa del tamaño** antes de empezar (225 GB no caben en 10 GB).
+//! * Nothing is **deleted** or **formatted**: the raw is read-only.
+//! * The raw **notices the size** before starting (225 GB does not fit in 10 GB).
 //! * `--simulate` no toca la red: escribe los tramos en local.
 
 use megadaemon_core::backup_profile as bp;
@@ -181,7 +181,7 @@ fn cmd_plan() -> ExitCode {
     if json_out() {
         let mut j = plan.to_json();
         if flag("--hash") {
-            // Los SHA-256 reales de cada fichero (para la prueba en el móvil).
+            // The real SHA-256 of each file (for the mobile test).
             if let Ok(files) = bp::hash_files(&plan) {
                 j["files"] = serde_json::to_value(&files).unwrap_or(json!([]));
             }
@@ -274,7 +274,7 @@ fn cmd_upload() -> ExitCode {
     let plan = bp::plan(&root_dir(), &policy);
     let simulate = flag("--simulate") || flag("--dry-run");
 
-    // 1) Tamaño exacto del TAR (Drive necesita el total ANTES de subir).
+    // 1) Exact TAR size (Drive needs the total BEFORE uploading).
     let files = match bp::hash_files(&plan) {
         Ok(f) => f,
         Err(e) => {
@@ -317,7 +317,7 @@ fn cmd_upload() -> ExitCode {
         ))
     };
 
-    // 3) Reanudación: los trozos ya subidos se saltan.
+    // 3) Resume: chunks already uploaded are skipped.
     let done = state_path
         .as_ref()
         .and_then(|p| bs::UploadState::load(p))
@@ -333,7 +333,7 @@ fn cmd_upload() -> ExitCode {
             }
         };
 
-    // 4) Progreso (el usuario quiere VER que avanza).
+    // 4) Progress (the user wants to SEE that they are progressing).
     let reporter = bs::ProgressReporter::start(pipeline.progress(), Duration::from_secs(2));
 
     // 5) Stream: se sube mientras se genera.
@@ -366,7 +366,7 @@ fn cmd_upload() -> ExitCode {
         })
         .collect();
 
-    // 6) El manifiesto final (el que ata todo).
+    // 6) The final manifesto (the one that ties everything together).
     let manifest_path = PathBuf::from(format!("{name}.manifest.json"));
     if let Err(e) = bp::write_manifest(&manifest_path, &manifest) {
         eprintln!("aviso: no se pudo escribir el manifiesto local: {e}");
@@ -433,7 +433,7 @@ fn cmd_parts() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Espacio libre del sitio donde viven los datos del usuario.
+/// Free space on the site where the user's data lives.
 ///
 /// En el móvil, `/` es la partición de sistema (sólo lectura): los datos
 /// del usuario están en `/data`, así que se pregunta ahí primero.

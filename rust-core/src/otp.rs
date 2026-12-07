@@ -1,8 +1,8 @@
-//! MegaDaemon v13.4 — Extracción de códigos de un solo uso (OTP) del buzón propio.
+//! MegaDaemon v13.4 — Extracting one-time codes (OTP) from your own mailbox.
 //!
 //! Lee el **buzón del propio usuario** (vía `telecom::ContentTelecom`) y saca
-//! los códigos de un solo uso de sus propias cuentas (2FA, verificación por
-//! SMS, códigos de pedido). Nada de esto toca cuentas ajenas: es lectura del
+//! single-use codes for your own accounts (2FA, verification by
+//! SMS, order codes). None of this touches other people's accounts: it is a reading of the
 //! buzón propio.
 //!
 //! ## Lo que se busca
@@ -14,38 +14,38 @@
 //!
 //! ## Lo que NO se extrae (falsos positivos)
 //!
-//! * Un **teléfono** que aparece en el texto (9-15 dígitos, o precedido de
+//! * A **phone number** that appears in the text (9-15 digits, or preceded by
 //!   `+`, o con "llama/tel" delante).
-//! * Un **número de pedido** largo (12+ dígitos, o con "pedido/factura" delante).
-//! * Un número suelto **sin palabra clave**: no se descarta (a veces el
-//!   mensaje es sólo el código), pero su **confianza se queda baja** y se
+//! * A long **order number** (12+ digits, or with "order/invoice" in front).
+//! * A single number **without a keyword**: it is not discarded (sometimes the
+//! message is just the code), but your **confidence stays low** and you
 //!   marca como `dubious`.
 //!
 //! ## Confianza explicable
 //!
 //! Cada candidato lleva **por qué** se ha extraído (`reason`): qué palabra
-//! clave se ha encontrado, a cuántos caracteres y de qué lado. La confianza es
+//! key has been found, how many characters and on which side. Trust is
 //! un número en `0..=1`, pero **el motivo es la parte importante**: no es una
 //! caja negra.
 //!
 //! ## Normalización sin dependencias
 //!
 //! `unicode-normalization` **no está** en `Cargo.toml` (verificado) y no se
-//! añade: la normalización es manual y sólo a ASCII (dígitos de ancho
+//! adds: normalization is manual and only to ASCII (digits wide
 //! completo, dígitos de otros alfabetos, espacios raros, acentos, ancho
-//! cero). Cada carácter se mapea a **un** carácter, así que las posiciones del
+//! zero). Each character maps to **one** character, so the positions of the
 //! texto original se conservan y las distancias siguen siendo exactas.
 
 use serde::{Deserialize, Serialize};
 
-/// Longitud mínima (dígitos) de un código aceptado.
+/// Minimum length (digits) of an accepted code.
 pub const MIN_OTP_DIGITS: usize = 4;
-/// Longitud máxima (dígitos) de un código aceptado.
+/// Maximum length (digits) of an accepted code.
 pub const MAX_OTP_DIGITS: usize = 8;
 
-/// Palabras clave que respaldan un código.
+/// Keywords that support a code.
 ///
-/// En minúsculas y **sin acentos** (el texto se normaliza antes de buscar).
+/// In lower case and **without accents** (the text is normalized before searching).
 pub const KEYWORDS: &[&str] = &[
     "codigo",
     "codigo de verificacion",
@@ -69,13 +69,13 @@ pub const KEYWORDS: &[&str] = &[
     "password",
 ];
 
-/// Palabras que delatan un **teléfono** delante del número.
+/// Words that reveal a **telephone** in front of the number.
 pub const PHONE_CONTEXT: &[&str] = &[
     "tel", "telefono", "llama", "llamar", "llamalo", "llamala", "movil", "celular", "whatsapp",
     "fono",
 ];
 
-/// Palabras que delatan un **número de pedido/factura** delante del número.
+/// Words that give away an **order/invoice number** in front of the number.
 pub const ORDER_CONTEXT: &[&str] = &[
     "pedido",
     "orden",
@@ -87,11 +87,11 @@ pub const ORDER_CONTEXT: &[&str] = &[
     "order",
 ];
 
-/// Distancia máxima (caracteres) para que una palabra clave se considere
+/// Maximum distance (characters) for a keyword to be considered
 /// "cercana" al número.
 pub const KEYWORD_MAX_DISTANCE: usize = 80;
 
-/// Un mensaje del buzón (mínimo para poder extraer un OTP).
+/// A message from the mailbox (minimum to be able to extract an OTP).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OtpMessage {
     /// Identificador del mensaje (`_id` del proveedor de contenido).
@@ -105,7 +105,7 @@ pub struct OtpMessage {
 }
 
 impl OtpMessage {
-    /// Constructor con los campos esenciales.
+    /// Constructor with essential fields.
     pub fn new(id: &str, sender: &str, body: &str, timestamp: i64) -> Self {
         OtpMessage {
             id: id.to_string(),
@@ -116,22 +116,22 @@ impl OtpMessage {
     }
 }
 
-/// Un código candidato, con su confianza y **su motivo**.
+/// A candidate code, with your confidence and **your reason**.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OtpCandidate {
-    /// El código, sólo dígitos (normalizado).
+    /// The code, digits only (normalized).
     pub value: String,
     /// Confianza en `0..=1`.
     pub confidence: f32,
-    /// Mensaje del que salió.
+    /// Message from which it came.
     pub message_id: String,
     /// Remitente del mensaje.
     pub sender: String,
     /// Marca de tiempo del mensaje (ms epoch).
     pub timestamp: i64,
-    /// **Por qué** se ha extraído (palabra clave, distancia, nº de dígitos).
+    /// **Why** it was extracted (keyword, distance, number of digits).
     pub reason: String,
-    /// Sin palabra clave: puede ser un número suelto que no sea un código.
+    /// No keyword: can be a single number that is not a code.
     pub dubious: bool,
 }
 
@@ -148,23 +148,23 @@ impl OtpCandidate {
     }
 }
 
-/// Un número que **no** se ha extraído, con el motivo del descarte.
+/// A number that **has not** been drawn, with the reason for the discard.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RejectedToken {
-    /// Texto tal cual se vio (con separadores).
+    /// Text as seen (with separators).
     pub text: String,
     /// Cuántos dígitos tenía.
     pub digits: usize,
-    /// Por qué se descartó.
+    /// Why was it discarded?
     pub reason: String,
 }
 
-/// Resultado completo de una extracción: lo que sale y lo que se descarta.
+/// Complete result of an extraction: what comes out and what is discarded.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OtpExtraction {
     /// Candidatos, ordenados por confianza (de mayor a menor).
     pub candidates: Vec<OtpCandidate>,
-    /// Números descartados, con su motivo.
+    /// Discarded numbers, with their reason.
     pub rejected: Vec<RejectedToken>,
 }
 
@@ -172,7 +172,7 @@ pub struct OtpExtraction {
 // Normalización (manual, sin dependencias)
 // ---------------------------------------------------------------------------
 
-/// Normaliza un texto a ASCII "plano" para poder buscar dígitos y palabras.
+/// Normalizes text to "plain" ASCII so you can search for digits and words.
 ///
 /// * dígitos de ancho completo (`１２３`) y de otros alfabetos → ASCII;
 /// * espacios raros (NBSP, espacio fino) → espacio normal;
@@ -180,8 +180,8 @@ pub struct OtpExtraction {
 /// * caracteres de ancho cero → eliminados;
 /// * mayúsculas ASCII → minúsculas.
 ///
-/// Cada carácter se mapea a **exactamente un** carácter (o se elimina), de
-/// modo que las posiciones del texto original se conservan.
+/// Each character is mapped to **exactly one** character (or removed), so
+/// so that the positions of the original text are preserved.
 pub fn normalize_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -226,7 +226,7 @@ pub fn normalize_text(text: &str) -> String {
 // Búsqueda de palabras clave
 // ---------------------------------------------------------------------------
 
-/// Una palabra clave encontrada en el texto normalizado.
+/// A keyword found in the normalized text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeywordHit {
     /// Posición inicial (en caracteres del texto normalizado).
@@ -237,13 +237,13 @@ pub struct KeywordHit {
     pub keyword: String,
 }
 
-/// Busca las palabras clave en un texto **ya normalizado**.
+/// Search for keywords in an **already normalized** text.
 ///
-/// Reglas de frontera (para no engancharse dentro de otra palabra):
-/// * el carácter anterior no puede ser alfanumérico;
-/// * el carácter posterior no puede ser un dígito;
+/// Boundary rules (so as not to get caught inside another word):
+/// * the previous character cannot be alphanumeric;
+/// * the following character cannot be a digit;
 /// * en palabras cortas (`otp`, `2fa`, `pin`, `code`) el carácter posterior
-///   tampoco puede ser una letra (así "barcode" no cuenta como "code").
+/// It also cannot be a letter (so "barcode" does not count as "code").
 pub fn find_keywords(text: &str) -> Vec<KeywordHit> {
     let chars: Vec<char> = text.chars().collect();
     let mut hits = Vec::new();
@@ -284,7 +284,7 @@ pub fn find_keywords(text: &str) -> Vec<KeywordHit> {
     hits
 }
 
-/// ¿Es un carácter de "palabra" (letra o dígito)?
+/// Is it a "word" character (letter or digit)?
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric()
 }
@@ -293,7 +293,7 @@ fn is_word_char(c: char) -> bool {
 // Tokenización de números
 // ---------------------------------------------------------------------------
 
-/// Un número encontrado en el texto (con sus separadores).
+/// A number found in the text (with its separators).
 #[derive(Debug, Clone, PartialEq)]
 struct Token {
     /// Posición inicial.
@@ -304,7 +304,7 @@ struct Token {
     digits: String,
 }
 
-/// ¿Es un separador válido dentro de un número?
+/// Is it a valid separator within a number?
 fn is_separator(c: char) -> bool {
     matches!(
         c,
@@ -312,7 +312,7 @@ fn is_separator(c: char) -> bool {
     )
 }
 
-/// Trocea el texto normalizado en números (dígitos con separadores).
+/// Breaks normalized text into numbers (digits with separators).
 fn scan_tokens(text: &str) -> Vec<Token> {
     let chars: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
@@ -333,7 +333,7 @@ fn scan_tokens(text: &str) -> Vec<Token> {
                 j += 1;
                 last_digit_end = j;
             } else if is_separator(c) {
-                // Un separador sólo cuenta si le sigue un dígito.
+                // A separator only counts if it is followed by a digit.
                 if chars
                     .get(j + 1)
                     .map(|n| n.is_ascii_digit())
@@ -363,26 +363,26 @@ fn scan_tokens(text: &str) -> Vec<Token> {
 // Extracción
 // ---------------------------------------------------------------------------
 
-/// Extrae los códigos de un mensaje, con motivo y confianza.
+/// Extract the codes from a message, with reason and confidence.
 pub fn extract_otp(message: &OtpMessage) -> Vec<OtpCandidate> {
     extract_otp_detailed(message).candidates
 }
 
-/// Extrae los códigos de un texto suelto (sin metadatos del mensaje).
+/// Extracts codes from loose text (without message metadata).
 pub fn extract_otp_text(body: &str) -> Vec<OtpCandidate> {
     extract_otp(&OtpMessage::new("", "", body, 0))
 }
 
-/// Extrae los códigos de **todos** los mensajes del buzón.
+/// Extracts the codes from **all** messages in the mailbox.
 ///
-/// Devuelve la lista aplanada y ordenada por confianza (después por fecha,
-/// del más reciente al más antiguo).
+/// Returns the list flattened and sorted by confidence (then by date,
+/// from most recent to oldest).
 pub fn extract_otp_in_inbox(messages: &[OtpMessage]) -> Vec<OtpCandidate> {
     let mut out: Vec<OtpCandidate> = Vec::new();
     for m in messages {
         for c in extract_otp(m) {
-            // Un mismo valor puede aparecer en varios mensajes: se queda el
-            // de mayor confianza (y, a igualdad, el más reciente).
+            // The same value can appear in several messages: the
+            // most trusted (and, equal, the most recent).
             match out.iter_mut().find(|x| x.value == c.value) {
                 Some(existente) => {
                     if c.confidence > existente.confidence {
@@ -402,7 +402,7 @@ pub fn extract_otp_in_inbox(messages: &[OtpMessage]) -> Vec<OtpCandidate> {
     out
 }
 
-/// Extracción completa: candidatos **y** descartes con su motivo.
+/// Complete extraction: candidates **and** discards with their reason.
 pub fn extract_otp_detailed(message: &OtpMessage) -> OtpExtraction {
     let norm = normalize_text(&message.body);
     let keywords = find_keywords(&norm);
@@ -458,7 +458,7 @@ pub fn extract_otp_detailed(message: &OtpMessage) -> OtpExtraction {
             continue;
         }
 
-        // Confianza según la palabra clave más cercana.
+        // Trust based on nearest keyword.
         let (confidence, reason, dubious) = score(&keywords, token);
         candidates.push(OtpCandidate {
             value: token.digits.clone(),
@@ -471,7 +471,7 @@ pub fn extract_otp_detailed(message: &OtpMessage) -> OtpExtraction {
         });
     }
 
-    // Un mismo valor repetido: se queda el de mayor confianza.
+    // The same value repeated: the one with the most confidence remains.
     candidates.sort_by(|a, b| {
         b.confidence
             .partial_cmp(&a.confidence)
@@ -500,7 +500,7 @@ fn phone_reason(norm: &str, token: &Token) -> Option<String> {
     let context = antes.to_lowercase();
     for w in PHONE_CONTEXT {
         if let Some(pos) = context.rfind(w) {
-            // La palabra tiene que estar pegada (o casi) al número.
+            // The word has to be close (or almost) to the number.
             let gap = context.len() - (pos + w.len());
             if gap <= 2 {
                 return Some(format!("precedido de '{w}': parece un teléfono"));
@@ -534,10 +534,10 @@ fn context_before(norm: &str, token: &Token, n: usize) -> String {
     chars[start..end].iter().collect()
 }
 
-/// Calcula la confianza y el motivo de un token aceptado.
+/// Calculates the trust and motive of an accepted token.
 fn score(keywords: &[KeywordHit], token: &Token) -> (f32, String, bool) {
     let n = token.digits.len();
-    // Palabra clave más cercana (por distancia en caracteres).
+    // Nearest keyword (by distance in characters).
     let mut best: Option<(usize, &KeywordHit, bool)> = None; // (distancia, hit, está antes)
     for hit in keywords {
         let (dist, before) = if hit.end <= token.start {
@@ -573,7 +573,7 @@ fn score(keywords: &[KeywordHit], token: &Token) -> (f32, String, bool) {
     let mut confidence = base;
     let mut extra = String::new();
     if n == 4 {
-        // Un código de 4 dígitos es más ambiguo (puede ser una extensión).
+        // A 4-digit code is more ambiguous (may be an extension).
         confidence -= 0.05;
         extra = "; 4 dígitos: más ambiguo".to_string();
     }
@@ -730,7 +730,7 @@ mod tests {
 
     #[test]
     fn la_normalizacion_conserva_la_longitud_de_los_caracteres() {
-        // Cada carácter se mapea a uno (o se elimina): las posiciones siguen
+        // Each character is mapped to one (or removed): positions follow
         // valiendo para medir distancias.
         assert_eq!(normalize_text("código").chars().count(), 6);
         assert_eq!(normalize_text("CÓDIGO").chars().count(), 6);
@@ -764,7 +764,7 @@ mod tests {
         assert_eq!(cands.len(), 3);
         assert!(cands[0].confidence >= cands[1].confidence);
         assert!(cands[1].confidence >= cands[2].confidence);
-        // El más reciente va después en igualdad de confianza.
+        // The most recent one comes next in equal trust.
         assert_eq!(cands[2].message_id, "1");
     }
 }

@@ -80,7 +80,7 @@ instalar/desinstalar paquetes**.
 * 1.170 blobs base64 ≥40 chars (certs X.509 DER, p. ej. `MIIEvgIBADANBgkqhkiG9w0…`).
 * **Sin `lib/*.so`**: un solo DEX, todo el SDK de firma en Java.
 
-## 6. Cómo se comprueba (sin móvil)
+## 6. How to check (without mobile)
 
 ```bash
 sha256sum classes.dex AndroidManifest.xml
@@ -91,7 +91,7 @@ ls -la assets/ keys/
 python3 tools/re/axml.py AndroidManifest.xml     # manifiesto AXML sin aapt
 ```
 
-## 7. Recomendación para el usuario
+## 7. Recommendation for the user
 
 Marina Patcher en el móvil = Lucky Patcher ofuscado, con **claves de firma de AOSP dentro**,
 **módulo Xposed**, permisos de **root** y de **instalar/desinstalar paquetes**, y **envío del APK

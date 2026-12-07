@@ -1,4 +1,4 @@
-//! MegaDaemon v15 — **Conector de GitHub**: los repos del usuario como
+//! MegaDaemon v15 — **GitHub Connector**: User repos as
 //! fuente de trabajo del enjambre.
 //!
 //! # Qué hace
@@ -6,21 +6,21 @@
 //! * **lista** los repos del usuario (`GET /user/repos`),
 //! * **descarga** un repo (tarball por la API, sin `git clone`),
 //! * **lee** issues y PRs (`GET /repos/{repo}/issues`, `/pulls`),
-//! * **publica el estado del enjambre** como issue o como PR.
+//! * **publish the swarm status** as an issue or as a PR.
 //!
 //! # Reglas duras
 //!
-//! * **Ningún secreto en el request que se registra ni en el catálogo.** El
+//! * **No secret in the request that is registered or in the catalog.** The
 //!   token **nunca** está en la struct [`HttpRequest`]: se lee del fichero
-//!   justo antes de enviar y se inyecta en la cabecera.  Si alguien imprime
-//!   el request, no ve la credencial.
+//! just before sending and injected into the header.  If someone prints
+//! the request, does not see the credential.
 //! * **Nada se publica sin `confirm = true`**: abrir una issue o un PR en el
-//!   repo del usuario es visible para el mundo.
-//! * **El cuerpo publicado va saneado**: si el estado del enjambre contuviera
+//! user's repo is visible to the world.
+//! * **The published body is sanitized**: if the swarm state contained
 //!   algo con forma de token, [`scrub_secrets`] lo enmascara antes de
 //!   subirlo.
-//! * **HTTP inyectable**: las funciones puras (construir request, parsear
-//!   respuesta, formatear el informe) se testean sin red; el I/O real pasa
+//! * **HTTP injectable**: the pure functions (build request, parse
+//! response, format the report) are tested without a network; actual I/O passes
 //!   por un [`HttpClient`].
 
 pub use crate::util_text::now_iso;
@@ -28,29 +28,29 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-/// Base por defecto de la API de GitHub.
+/// GitHub API default base.
 pub const GITHUB_API: &str = "https://api.github.com";
 
-/// User-Agent que identifica al daemon ante GitHub (obligatorio en la API).
+/// User-Agent that identifies the daemon to GitHub (mandatory in the API).
 pub const USER_AGENT: &str = "MegaDaemon/15 (+https://github.com/boolforge/megadaemon)";
 
-/// Ruta por defecto del fichero con el token de GitHub en el móvil.
+/// Default path of the file with the GitHub token on the mobile.
 ///
-/// Es una **ruta**, no el token: el fichero se lee (0600) justo antes de
-/// enviar y nunca se copia al catálogo, al tablón ni a las peticiones.
+/// It is a **path**, not the token: the file is read (0600) just before
+/// send and is never copied to the catalog, the board or the requests.
 pub const DEFAULT_TOKEN_PATH: &str = "/data/user/0/com.agy/files/megadaemon/state/github.token";
 
-/// Ruta del token en el state dir **canónico** (persistente en el móvil).
+/// Token path in the **canonical** state dir (persistent on mobile).
 ///
-/// MEASURED (2026-11-23): el token vivía en el directorio de la app; el
+/// MEASURED (2026-11-23): The token lived in the app directory; he
 /// state dir canónico (en el móvil `/data/adb/megadaemon/state`) es la ruta
-/// persistente que usa el resto del daemon.  La ruta antigua se conserva
+/// persistent that the rest of the daemon uses.  The old route is preserved
 /// como alternativa de lectura.
 pub fn token_path_por_defecto() -> PathBuf {
     PathBuf::from(crate::state_dir::state_dir()).join("github.token")
 }
 
-/// Candidatas para LEER el token: la indicada, la canónica y la heredada.
+/// Candidates to READ the token: the indicated one, the canonical one and the inherited one.
 pub fn token_candidates(explicit: &str) -> Vec<String> {
     let mut v = vec![explicit.to_string()];
     let canon = token_path_por_defecto().to_string_lossy().to_string();
@@ -64,7 +64,7 @@ pub fn token_candidates(explicit: &str) -> Vec<String> {
     v
 }
 
-/// Configuración del conector.
+/// Connector configuration.
 ///
 /// `token_ref` es la **ruta** del fichero con el token (0600).  Nunca el
 /// token: si en algún momento se cuela uno en la config, `scrub_secrets` lo
@@ -73,7 +73,7 @@ pub fn token_candidates(explicit: &str) -> Vec<String> {
 pub struct GitHubConfig {
     /// Base de la API (`https://api.github.com`).
     pub api_base: String,
-    /// Ruta del fichero con el token.
+    /// Path of the file with the token.
     pub token_ref: String,
     /// User-Agent.
     pub user_agent: String,
@@ -93,7 +93,7 @@ impl Default for GitHubConfig {
 }
 
 impl GitHubConfig {
-    /// Config con la ruta real del secreto en el móvil.
+    /// Config with the actual route of the secret on the mobile.
     pub fn with_token_ref(token_ref: &str) -> GitHubConfig {
         GitHubConfig {
             token_ref: token_ref.to_string(),
@@ -102,7 +102,7 @@ impl GitHubConfig {
     }
 }
 
-/// Un repo del usuario.
+/// A user repo.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Repo {
     pub full_name: String,
@@ -121,7 +121,7 @@ pub struct Repo {
     pub archived: bool,
 }
 
-/// Una issue o un PR (misma forma en la API de GitHub: los PRs también
+/// An issue or a PR (same way in the GitHub API: PRs too
 /// aparecen en `/issues`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Issue {
@@ -142,7 +142,7 @@ pub struct Issue {
 /// Petición HTTP **sin credenciales**.
 ///
 /// La cabecera `Authorization` la añade el cliente al enviar: la struct no
-/// la guarda, así que imprimarla no filtra nada.
+/// It saves it, so priming it doesn't leak anything.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HttpRequest {
     pub method: String,
@@ -153,7 +153,7 @@ pub struct HttpRequest {
 }
 
 impl HttpRequest {
-    /// Representación imprimible (sin secretos por construcción).
+    /// Printable representation (no secrets by construction).
     pub fn to_json(&self) -> Value {
         json!({
             "method": self.method,
@@ -184,20 +184,20 @@ impl HttpResponse {
         }
     }
 
-    /// ¿Fue un 2xx?
+    /// Was it a 2xx?
     pub fn ok(&self) -> bool {
         (200..300).contains(&self.status)
     }
 }
 
-/// Cliente HTTP inyectable (para que los tests no toquen la red).
+/// Injectable HTTP client (so that the tests do not touch the network).
 pub trait HttpClient {
     fn send(&self, req: &HttpRequest) -> Result<HttpResponse, String>;
 }
 
 /// Cliente real: `ureq` + token leído del fichero en el momento del envío.
 pub struct UreqClient {
-    /// Ruta del fichero con el token.
+    /// Path of the file with the token.
     pub token_path: String,
     /// Timeout en ms.
     pub timeout_ms: u64,
@@ -211,10 +211,10 @@ impl UreqClient {
         }
     }
 
-    /// Lee el token del fichero (trim).  Si no hay fichero, se sigue **sin
-    /// credencial** (las rutas públicas de la API no la necesitan).
+    /// Reads the token from the file (trim).  If there is no file, it continues **without
+    /// credential** (public API routes do not require this).
     fn token(&self) -> Option<String> {
-        // MEASURED (2026-11-23): el token vivía en el directorio de la app
+        // MEASURED (2026-11-23): the token lived in the app directory
         // (volátil en cuanto el daemon se muda al prefijo persistente).  Se
         // prueban la ruta indicada, la canónica y la heredada.
         for p in token_candidates(&self.token_path) {
@@ -236,7 +236,7 @@ impl HttpClient for UreqClient {
             .timeout_connect(Some(std::time::Duration::from_millis(
                 self.timeout_ms.min(10_000),
             )))
-            // Los 4xx/5xx llegan como respuesta (con su cuerpo), no como
+            // The 4xx/5xx come as a response (with their body), not as
             // error de transporte: queremos el mensaje de GitHub.
             .http_status_as_error(false)
             .build();
@@ -586,22 +586,22 @@ fn excerpt(s: &str, n: usize) -> String {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum PublishKind {
-    /// Abrir una issue.
+    /// Open an issue.
     Issue,
     /// Abrir un pull request (el commit lo pone `git_ops`).
     PullRequest {
-        /// Rama con el commit (en el fork o en el repo).
+        /// Branch with the commit (in the fork or in the repo).
         head: String,
         /// Rama destino.
         base: String,
     },
 }
 
-/// Construye el informe Markdown del estado del enjambre.
+/// Builds the swarm status Markdown report.
 ///
 /// `state` es el snapshot del tablón (`mesh::Mesh::snapshot()` o
 /// `coordination::TaskBoard::snapshot()`): tareas, agentes, peers.  La
-/// función es **pura**: no toca disco ni red, y el texto sale saneado.
+/// function is **pure**: it does not touch disk or network, and the text comes out sanitized.
 pub fn swarm_state_markdown(state: &Value, title: &str) -> String {
     let mut out = String::new();
     out.push_str(&format!("# {}\n\n", title.trim()));
@@ -738,7 +738,7 @@ pub fn swarm_state_markdown(state: &Value, title: &str) -> String {
     scrub_secrets(&out)
 }
 
-/// Publica el estado del enjambre.
+/// Publish the status of the swarm.
 ///
 /// **Exige `confirm = true`**: publicar en el repo del usuario es visible.
 /// Con `confirm = false` devuelve el `dry_run` (lo que se publicaría) sin
@@ -800,7 +800,7 @@ pub fn publish_swarm_state(
     }))
 }
 
-/// Lista los repos del usuario.
+/// Lists the user's repos.
 pub fn list_repos(
     cfg: &GitHubConfig,
     page: u32,
@@ -846,7 +846,7 @@ pub fn list_issues(
 /// Descarga el tarball de un repo a `dest_dir`.
 ///
 /// Devuelve la ruta del fichero escrito y su tamaño.  No usa `git clone`:
-/// la API basta y en un móvil con poco disco es mucho más ligero.
+/// The API is enough and on a mobile phone with little disk it is much lighter.
 pub fn download_repo(
     cfg: &GitHubConfig,
     repo: &str,
@@ -881,7 +881,7 @@ pub fn download_repo(
 // Saneado de secretos
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Patrones que delatan una credencial.
+/// Patterns that give away a credential.
 const SECRET_PATTERNS: &[&str] = &[
     "ghp_",
     "gho_",
@@ -895,9 +895,9 @@ const SECRET_PATTERNS: &[&str] = &[
     "AKIA",
 ];
 
-/// Enmascara cualquier cosa con **forma** de credencial.
+/// Masks anything **shaped** like a badge.
 ///
-/// Se aplica a todo lo que se publica (títulos, cuerpos, informes): mejor
+/// Applies to everything that is published (titles, bodies, reports): better
 /// un `***` que un token filtrado en un repo público.
 pub fn scrub_secrets(text: &str) -> String {
     let mut out = text.to_string();
@@ -926,7 +926,7 @@ fn replace_token_like(text: &str, prefix: &str) -> String {
     while let Some(idx) = rest.find(prefix) {
         let (head, tail) = rest.split_at(idx);
         out.push_str(head);
-        // Longitud mínima razonable de un token (los prefijos cortos como
+        // Reasonable minimum length of a token (short prefixes like
         // "sk-" se exigen largos para no enmascarar palabras).
         let min_len = if prefix.len() <= 3 { 16 } else { 8 };
         let token: String = tail
@@ -946,7 +946,7 @@ fn replace_token_like(text: &str, prefix: &str) -> String {
     out
 }
 
-/// Segundos desde epoch (para nombres de fichero únicos).
+/// Seconds since epoch (for unique file names).
 pub fn now_epoch() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

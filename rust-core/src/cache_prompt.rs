@@ -2,22 +2,22 @@
 //!
 //! ORIGEN (puerto directo): BarryAllen53/barry-harness,
 //! crates/bh-anthropic/src/cache_plan.rs, funcion plan_cache.
-//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Upstream license: MIT (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/compaction_epoch.rs.
 //!
-//! La idea que se porta: el cache de prompt exige que el prefijo sea
-//! byte-identico, asi que no basta con cachearlo "todo". Se recalcula cuanto
-//! lleva cada bloque (herramientas, prompt de sistema), se localiza el ultimo
+//! The idea behind this: the prompt cache requires that the prefix be
+//! byte-identical, so it is not enough to cache "everything". It is recalculated how much
+//! contains each block (tools, system prompt), the last one is located
 //! segmento estable y se ahi coloca el punto de cache, degradando el TTL a
-//! cinco minutos cuando el proveedor no ofrece el de una hora.
+//! five minutes when the provider does not offer one hour.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
-/// Estabilidad de un segmento del prompt: define hasta cuando aguanta el cache.
+/// Stability of a prompt segment: defines how long the cache can last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Estabilidad {
-    /// Cambia en cada peticion (contenido del turno).
+    /// It changes with each request (content of the shift).
     Turno,
     /// Cambia por sesion.
     Sesion,
@@ -25,7 +25,7 @@ pub enum Estabilidad {
     Proyecto,
 }
 
-/// Segmento del prompt de sistema con su estabilidad.
+/// System prompt segment with its stability.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SegmentoSistema {
     /// Texto del segmento.
@@ -50,23 +50,23 @@ pub struct Mensaje {
     pub bloques: Vec<BloqueMensaje>,
 }
 
-/// Lo que el proveedor de modelos soporta de cache.
+/// What the model provider supports for caching.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CapacidadesCache {
-    /// Minimo de tokens de prefijo que el proveedor exige.
+    /// Minimum number of prefix tokens that the provider requires.
     pub min_tokens_prefijo: u64,
     /// Maximo de puntos de cache admitidos.
     pub max_breakpoints: usize,
-    /// Si el proveedor ofrece TTL de una hora.
+    /// If the provider offers one-hour TTL.
     pub ttl_una_hora: bool,
 }
 
-/// Posicion en el prompt donde se puede cortar el prefijo cacheado.
+/// Position in the prompt where the cached prefix can be cut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PosicionCache {
-    /// Despues de las herramientas (la parte mas estable del prompt).
+    /// After the tools (the most stable part of the prompt).
     UltimaHerramienta,
-    /// En un segmento concreto del prompt de sistema.
+    /// In a specific segment of the system prompt.
     SegmentoSistema(usize),
     /// En un bloque concreto de un mensaje.
     BloqueMensaje {
@@ -80,27 +80,27 @@ pub enum PosicionCache {
 /// Punto de cache planeado.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PuntoCache {
-    /// Donde se corta el prefijo.
+    /// Where the prefix is ​​cut.
     pub posicion: PosicionCache,
     /// TTL del punto de cache en segundos.
     pub ttl_segundos: u64,
 }
 
-/// Caracteres aproximados por token (mismo criterio que el upstream).
+/// Approximate characters per token (same criteria as upstream).
 const CARACTERES_POR_TOKEN: u64 = 4;
 /// TTL corto: cinco minutos.
 const TTL_CORTO_SEGUNDOS: u64 = 300;
 /// TTL largo: una hora.
 const TTL_LARGO_SEGUNDOS: u64 = 3600;
 
-/// Estima los tokens a partir de los caracteres del prefijo.
+/// Estimate tokens from the prefix characters.
 fn tokens(caracteres: u64) -> u64 {
     caracteres / CARACTERES_POR_TOKEN
 }
 
-/// Calcula los puntos de cache del prompt.
+/// Calculates the cache points of the prompt.
 ///
-/// Devuelve como mucho caps.max_breakpoints puntos, ordenados del prefijo mas
+/// Returns at most caps.max_breakpoints points, sorted by prefix plus
 /// estable al menos estable.
 pub fn plan_cache(
     herramientas: &[String],

@@ -3,15 +3,15 @@
 //! `&str[..n]` corta por BYTES: si el corte cae dentro de un carácter
 //! multibyte (p. ej. 'é' = 2 bytes) Rust entra en panic
 //! ("byte index is not a char boundary"). Con `panic = "abort"` en release
-//! eso tumba el proceso entero: un texto UTF-8 truncado a 65536 bytes
-//! provoca un DoS local trivial (y remoto si el texto viene de una
-//! respuesta de LLM o de un fichero subido).
+//! that brings down the entire process: a UTF-8 text truncated to 65536 bytes
+//! causes a trivial local DoS (and remote if the text comes from a
+//! response from LLM or an uploaded file).
 //!
 //! `truncate_chars` corta por PUNTOS DE CARACTER y nunca entra en panic.
 
 /// Trunca `s` a un máximo de `max_chars` CARACTERES (no bytes).
 /// Devuelve un `String` (copia). Si el corte cae dentro de un carácter
-/// multibyte, retrocede al límite de carácter anterior.
+/// multibyte, rolls back to the previous character boundary.
 pub fn truncate_chars(s: &str, max_chars: usize) -> String {
     match s.char_indices().nth(max_chars) {
         Some((idx, _)) => s[..idx].to_string(),
@@ -20,7 +20,7 @@ pub fn truncate_chars(s: &str, max_chars: usize) -> String {
 }
 
 /// Trunca `s` a un máximo de `max_bytes` BYTES sin partir caracteres
-/// (deja el último carácter multibyte entero fuera si no cabe).
+/// (leave the last integer multibyte character out if it doesn't fit).
 pub fn truncate_bytes(s: &str, max_bytes: usize) -> String {
     if s.len() <= max_bytes {
         return s.to_string();
@@ -38,7 +38,7 @@ mod tests {
 
     #[test]
     fn no_panic_con_corte_dentro_de_multibyte() {
-        // Patrón exacto que entraba en panic antes: 65535 'A' + 'é' (2 bytes).
+        // Exact pattern that panicked before: 65535 'A' + 'é' (2 bytes).
         let mut s = String::with_capacity(70000);
         for _ in 0..65535 {
             s.push('A');
@@ -64,7 +64,7 @@ pub fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// Días desde el epoch (1970-01-01) → (año, mes, día) en UTC.
+/// Days since epoch (1970-01-01) → (year, month, day) in UTC.
 /// Algoritmo de Hinnant: aritmética entera pura, sin dependencias ni `chrono`.
 pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;

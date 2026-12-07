@@ -2,11 +2,11 @@
 # Compila el binario `md-backup` para ARM64 (Android) con el NDK r26c.
 #
 # USA EL CRATE DELGADO (`rust-core/md-backup-crate`), que compila **los mismos
-# ficheros fuente** del motor de backup pero sin los 200+ módulos del daemon.
+# source files** from the backup engine but without the 200+ daemon modules.
 #
-# POR QUÉ (medido el 2026-11-22 en este sandbox de 3 GB): compilar el crate
-# entero para ARM64 pedía ~2,2 GB al rustc ⇒ el OOM killer lo mataba (6
-# SIGKILL). Con el crate delgado el pico es ~400 MB.
+# WHY (measured 2026-11-22 on this 3 GB sandbox): Build the crate
+# integer for ARM64 asked for ~2.2 GB from rustc ⇒ the OOM killer killed it (6
+# SIGKILL). With the slim crate the peak is ~400 MB.
 #
 # Los knobs del perfil son los del CI (`.github/workflows/build.yml`).
 set -eu

@@ -1,21 +1,21 @@
 #!/usr/bin/env sh
 # =============================================================================
-# estado.sh — EL TABLÓN DEL ENJAMBRE EN UN COMANDO
+# state.sh — THE SWARM BOARD IN A COMMAND
 # =============================================================================
 #
 #   POR QUÉ EXISTE
 #   -------------
-#   Cada sesión nueva releía el repo entero para saber dónde estaba el
-#   trabajo: eso cuesta tokens y se equivoca. Este script devuelve el estado
+# Each new session I reread the entire repo to know where the
+# work: that costs tokens and you are wrong. This script returns the status
 #   completo en **menos de 30 líneas** y en **menos de 15 segundos**.
 #
 #   Imperativo de eficiencia de tokens (docs/ORDEN_IMPERATIVA_GLOBAL.md §2):
-#   un script, salida compacta, y el detalle en ficheros para consultarlo
+# a script, compact output, and the details in files to consult
 #   bajo demanda.
 #
 #   USO
 #     tools/estado.sh              # tablón compacto
-#     tools/estado.sh --json       # lo mismo, en JSON (para otro script)
+# tools/estado.sh --json # the same, in JSON (for another script)
 # =============================================================================
 
 set -u
@@ -51,10 +51,10 @@ for r in d.get('workflow_runs',[])[:4]:
 print(' '.join(out))
 " 2>/dev/null)
   [ -n "$runs" ] && k "CI (run:resultado)" "$runs"
-  # Cuota REAL del proyecto: los runner-minutos que gasta el CI.  Es la
-  # unica cuota que se puede MEDIR desde aqui (la de LLM la lleva el
+  # REAL project quota: the runner-minutes spent by the CI.  It is the
+  # only fee that can be MEASURED from here (the LLM fee is taken by the
   # runtime y no la expone a los agentes: `mcode-tools auth status` solo
-  # dice "managed_by_sandbox_egress", sin numeros).
+  # it says "managed_by_sandbox_egress", without numbers).
   if [ -n "${GITHUB_TOKEN:-}" ]; then
     min=$(python3 - "$API" <<'PY' 2>/dev/null
 import json,os,sys,urllib.request,datetime
@@ -108,7 +108,7 @@ if [ -f "$REPO/tools/check-sintaxis.sh" ]; then
 fi
 
 # --- movil ------------------------------------------------------------------
-# 3 comprobaciones cortas: el movil es inalcanzable y eso hay que verlo rapido.
+# 3 short checks: the cell phone is unreachable and you have to see that quickly.
 puerta=$(python3 -c "
 import socket
 s=socket.socket(); s.settimeout(2)

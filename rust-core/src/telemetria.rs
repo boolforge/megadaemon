@@ -1,36 +1,36 @@
-//! Telemetría del móvil: **recolección → disco → Drive**, sin depender de que
+//! Mobile telemetry: **collection → disk → Drive**, regardless of what
 //! nadie esté conectado.
 //!
-//! POR QUÉ ESTE MÓDULO
+//! WHY THIS MODULE
 //! --------------------
-//! MEASURED (2026-11-26): el problema de fondo del enjambre NO es el protocolo
-//! sino el **canal**.  El túnel del móvil es un *quick tunnel* de Cloudflare:
-//! su hostname cambia en cada reconexión y el relé canónico
+//! MEASURED (2026-11-26): the underlying problem of the swarm is NOT the protocol
+//! but the **channel**.  The mobile tunnel is a Cloudflare *quick tunnel*:
+//! its hostname changes on each reconnection and the canonical relay
 //! (`mdtmfnc.duckdns.org`) puede estar caído.  Cuando eso pasa, el sandbox se
-//! queda CIEGO y la única forma de recuperar el control es que **alguien** se
+//! is BLIND and the only way to regain control is for **someone** to
 //! conecte a mano.
 //!
-//! La telemetría a Drive rompe ese círculo: el móvil **empuja** su estado a
-//! un sitio estable (la API de Drive no cambia de hostname, la credencial se
-//! refresca sola) y el root **tira** de él desde donde esté.  Es el mismo
+//! Telemetry to Drive breaks that circle: the mobile **pushes** its status to
+//! a stable site (the Drive API does not change hostname, the credential is
+//! refreshes itself) and root **pulls** it from wherever it is.  It's the same
 //! patrón que usa `diagnostics::publicar_periodico`, pero aquí además:
 //!
 //!   * se **auto-detecta cuándo el nodo está listo** (`estado_listo()`),
-//!     de modo que nadie tiene que adivinar si ya arrancó;
+//! so no one has to guess if it has already started;
 //!   * se publican los **datos de conexión** (URL viva, puertos, build,
-//!     fingerprint de las claves) para que el root sepa a dónde conectarse
-//!     sin tener que descubrir el túnel;
-//!   * se sube el **inventario de instrumentación** (NDJSON de los hooks,
-//!     plan de sondas) para poder analizarlo sin el móvil delante.
+//! fingerprint of the keys) so that the root knows where to connect
+//! without having to discover the tunnel;
+//! * the **instrumentation inventory** (NDJSON of the hooks,
+//! probe plan) to be able to analyze it without the mobile phone in front.
 //!
 //! REGLAS
 //! ------
 //! * **Nada de secretos**: aquí sólo viajan hashes (`sha256`/`sha16`), nunca
 //!   claves ni tokens.  El token de Drive se pide a `google_auth` y no sale
 //!   de este proceso.
-//! * **La subida es best-effort pero observable**: si Drive falla, el
+//! * **The rise is best-effort but observable**: if Drive fails, the
 //!   diagnóstico queda en disco (`telemetria/`) y la siguiente iteración
-//!   reintenta; el estado local es la fuente de verdad.
+//! retry; the local state is the source of truth.
 //! * **Batería**: el periodo se duplica en modo ahorro (reutiliza
 //!   `battery_advanced::modo_ahorro_activo`, la misma política que ya usa
 //!   el diagnóstico).
@@ -38,16 +38,16 @@
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Carpeta (VFS) donde se publican las telemetrías en Drive.
+/// Folder (VFS) where telemetries are published to Drive.
 pub const CARPETA_VFS: &str = "MegaDaemon/telemetria";
 
-/// Subcarpeta de los datos de conexión (para encontrarlos de un vistazo).
+/// Connection data subfolder (to find them at a glance).
 pub const CARPETA_CONEXION: &str = "MegaDaemon/conexion";
 
-/// Nombre del fichero local con el último estado (JSON).
+/// Name of the local file with the latest status (JSON).
 const ULTIMO_JSON: &str = "ultimo.json";
 
-/// Nombre del fichero local con el último informe (Markdown).
+/// Name of the local file with the last report (Markdown).
 const ULTIMO_MD: &str = "ultimo.md";
 
 // ---------------------------------------------------------------------------
@@ -102,19 +102,19 @@ fn ahora() -> u64 {
         .unwrap_or(0)
 }
 
-/// Nombre del nodo (móvil, PC, agente…).
+/// Name of the node (mobile, PC, agent...).
 fn nodo() -> String {
     crate::diagnostics::nodo()
 }
 
-/// SHA-256 de un fichero (streaming; no lo carga entero en memoria).
+/// SHA-256 of a file (streaming; it does not load the entire file into memory).
 fn sha256_fichero(path: &Path) -> Option<String> {
     // MEASURED (2026-12-05): the «ready» state hashed the 43 MB binary on
     // every publication: ~9 s of CPU with the phone busy.
     crate::self_update::sha256_de_fichero_cacheado(path)
 }
 
-/// SHA-16 (hex) de un texto: permite comparar credenciales **sin filtrarlas**.
+/// SHA-16 (hex) of a text: allows you to compare credentials **without filtering them**.
 fn sha16_real(texto: &str) -> String {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -126,11 +126,11 @@ fn sha16_real(texto: &str) -> String {
         .collect::<String>()
 }
 
-/// Ruta del **índice local** de telemetrías (cuándo se publicó la última
+/// Telemetry **local index** path (when was the last published
 /// vez).
 ///
-/// La usa el motor de autorreparación para saber si "la telemetría se
-/// publica" **sin** tener que publicar nada (un diagnóstico no debe
+/// It is used by the self-healing engine to know if "the telemetry is
+/// publishes" **without** having to publish anything (a diagnosis should not
 /// subir a Drive).
 pub fn ruta_indice(state_dir: Option<&str>) -> PathBuf {
     dir_local(state_dir).join("indice.json")
@@ -148,7 +148,7 @@ fn dir_local(state_dir: Option<&str>) -> PathBuf {
 // RECOLECCIÓN
 // ========================================================================= //
 
-/// Lee un fichero del sistema y lo recorta.
+/// Reads a file from the system and trims it.
 fn leer(estado_dir: Option<&str>, ruta: &str) -> Option<String> {
     let p = if let Some(s) = estado_dir {
         Path::new(s).join(ruta)
@@ -197,8 +197,8 @@ fn parsear_net_dev(texto: &str) -> Value {
 /// MEASURED (2026-11-26, Samsung S22): la interfaz de **datos móviles** en
 /// Android se llama `rmnet_data0` (o `rmnet_data1`, `ccmni0`… según el
 /// módem) y la de **WiFi** es `wlan0`.  Distinguirlas es lo que permite
-/// separar "gasto por WiFi" de "gasto por red móvil" (el Jazztel factura
-/// el móvil, no el WiFi).
+/// separate "WiFi expense" from "mobile network expense" (Jazztel bills
+/// the cell phone, not the WiFi).
 fn clasificar_interfaz(iface: &str) -> &'static str {
     let i = iface.to_ascii_lowercase();
     if i.starts_with("wlan") || i.starts_with("wifi") {
@@ -217,7 +217,7 @@ fn clasificar_interfaz(iface: &str) -> &'static str {
     }
 }
 
-/// Reparte los bytes por tipo de transporte.
+/// Distributes the bytes by transport type.
 fn desglose_por_transporte(net: &Value) -> Value {
     let mut wifi = 0u64;
     let mut movil = 0u64;
@@ -244,14 +244,14 @@ fn desglose_por_transporte(net: &Value) -> Value {
     })
 }
 
-/// El estado del **auto-actualizador**.
+/// The state of the **auto-updater**.
 ///
 /// MEASURED (2026-12-03, móvil): el móvil se quedó en `77303fc` con releases
-/// nuevas publicadas y no había NINGUNA forma de saber por qué: su log
+/// new ones posted and there was NO way to know why: their log
 /// (`state/auto_update.log`) vive en el móvil, no hay ADB y la API pide el
-/// token de sesión.  Con esto, la telemetría de Drive lo enseña.
+/// session token.  With this, Drive telemetry teaches it.
 ///
-/// Sin secretos: son medidas, hashes y líneas de log propias.
+/// No secrets: they are measurements, hashes and log lines of their own.
 fn estado_actualizacion(state_dir: Option<&str>) -> Value {
     let base = state_dir
         .map(|s| s.to_string())
@@ -281,9 +281,9 @@ fn estado_actualizacion(state_dir: Option<&str>) -> Value {
     })
 }
 
-/// Recolecta el estado completo del nodo.
+/// Collects the full state of the node.
 ///
-/// Devuelve un JSON **sin secretos**: sólo medidas, nombres y hashes.
+/// Returns a JSON **without secrets**: just measurements, names and hashes.
 pub fn recoger(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
     let mut v = json!({
@@ -292,8 +292,8 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
         "build": crate::self_update::build_commit(),
         "version": env!("CARGO_PKG_VERSION"),
     });
-    // El auto-actualizador: sin esto no hay forma de saber (desde fuera del
-    // móvil) por qué un nodo no se actualiza.
+    // The self-actualizer: without this there is no way to know (from outside the
+    // mobile) why a node is not updating.
     v["actualizacion"] = estado_actualizacion(state_dir);
 
     // --- energía ------------------------------------------------------------
@@ -361,7 +361,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
     let mut v_red = json!({"interfaces": net.clone()});
     if let (Some(o), Some(d)) = (v_red.as_object_mut(), net.as_object()) {
         o.insert("por_transporte".to_string(), desglose_por_transporte(&net));
-        // Top 5 interfaces por tráfico total (para ver cuál está activa).
+        // Top 5 interfaces by total traffic (to see which one is active).
         let mut filas: Vec<(String, u64)> = d
             .iter()
             .map(|(k, x)| {
@@ -392,19 +392,19 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
     v["canal"] = crate::channel::read_channel_json(sd.as_deref()).unwrap_or(Value::Null);
     v["conexion"] = datos_conexion(sd.as_deref());
 
-    // --- diagnóstico (reutiliza el módulo existente) ------------------------
+    // ---diagnosis (reuses existing module) ------------------------
     v["diagnostico"] = crate::diagnostics::recoger();
 
     v
 }
 
-/// Resumen compacto del NDJSON de los hooks (sin los cuerpos enormes).
+/// Compact NDJSON summary of hooks (without the huge bodies).
 fn resumen_instrumentacion(state_dir: Option<&str>) -> Value {
     let dir = state_dir
         .map(|s| s.to_string())
         .unwrap_or_else(crate::state_dir::state_dir);
-    // El NDJSON de los hooks vive en la caché de la app instrumentada; se
-    // buscan las candidatas conocidas (el UID va en el nombre).
+    // The NDJSON of the hooks lives in the cache of the instrumented app; HE
+    // They look for known candidates (the UID is in the name).
     let mut candidatas: Vec<PathBuf> = Vec::new();
     for base in ["/data/user/0/com.agy/cache", "/data/data/com.agy/cache"] {
         if let Ok(rd) = std::fs::read_dir(base) {
@@ -436,14 +436,14 @@ fn resumen_instrumentacion(state_dir: Option<&str>) -> Value {
         out.insert("malformadas".to_string(), json!(malformadas));
         out.insert("eventos_con_retorno".to_string(), json!(con_ret));
     }
-    // El state dir puede estar en otro sitio: se anota para el diagnóstico.
+    // The state dir may be somewhere else: it is noted for diagnostic purposes.
     out.insert("state_dir".to_string(), json!(dir));
     Value::Object(out)
 }
 
-/// Datos de **conexión**: por dónde se puede alcanzar a este nodo.
+/// **connection** data: where this node can be reached.
 ///
-/// Sólo URLs, puertos y hashes: **nunca** claves ni tokens.
+/// Only URLs, ports and hashes: **never** keys or tokens.
 pub fn datos_conexion(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
     let base = sd.clone().unwrap_or_else(crate::state_dir::state_dir);
@@ -460,7 +460,7 @@ pub fn datos_conexion(state_dir: Option<&str>) -> Value {
         .unwrap_or("")
         .to_string();
 
-    // Fingerprints de las claves (NUNCA su valor).
+    // Fingerprints of the keys (NEVER their value).
     let mut claves = serde_json::Map::new();
     for cand in [
         format!("{base}/megadaemon_api.key"),
@@ -493,14 +493,14 @@ pub fn datos_conexion(state_dir: Option<&str>) -> Value {
     })
 }
 
-/// ¿Está el nodo **listo** para recibir trabajo?
+/// Is the node **ready** to receive work?
 ///
-/// Se considera listo cuando se cumple TODO:
-/// 1. el binario del daemon existe y es ejecutable;
-/// 2. hay una URL de túnel publicada;
-/// 3. el canal se puede leer (el estado local existe).
+/// It is considered ready when EVERYTHING is fulfilled:
+/// 1. the daemon binary exists and is executable;
+/// 2. there is a published tunnel URL;
+/// 3. the channel can be read (local state exists).
 ///
-/// La comprobación de que el túnel **responde** se hace aparte
+/// Checking that the tunnel is **responsive** is done separately
 /// (`sonda_tunel`), porque requiere red y no debe fallar el diagnóstico local.
 pub fn estado_listo(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
@@ -539,7 +539,7 @@ pub fn estado_listo(state_dir: Option<&str>) -> Value {
     })
 }
 
-/// Sonda el túnel publicado y devuelve el código HTTP + si es el daemon.
+/// Probes the published tunnel and returns the HTTP+ code if it is the daemon.
 pub fn sonda_tunel(url: &str) -> Value {
     if url.trim().is_empty() {
         return json!({"ok": false, "codigo": 0, "detalle": "sin URL"});
@@ -558,7 +558,7 @@ pub fn sonda_tunel(url: &str) -> Value {
 // PERSISTENCIA Y PUBLICACIÓN
 // ========================================================================= //
 
-/// Escribe el estado en disco (JSON + Markdown) y devuelve las rutas.
+/// Writes the state to disk (JSON + Markdown) and returns the paths.
 pub fn escribir_local(v: &Value, state_dir: Option<&str>) -> Result<(PathBuf, PathBuf), String> {
     let dir = dir_local(state_dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("crear {}: {e}", dir.display()))?;
@@ -580,7 +580,7 @@ pub fn a_markdown(v: &Value) -> String {
         "- build: `{}`\n",
         v["build"].as_str().unwrap_or("?")
     ));
-    // El auto-actualizador (lo que explica que un nodo no se actualice).
+    // The self-updater (which explains why a node does not update).
     let act = &v["actualizacion"];
     let activo = act["activo"].as_bool().unwrap_or(false);
     let intervalo = act["intervalo_min"].as_u64().unwrap_or(0);
@@ -636,8 +636,8 @@ pub fn a_markdown(v: &Value) -> String {
 
 /// Publica la telemetría en Drive (subida **nativa**, sin `curl`).
 ///
-/// Si la subida falla, el estado **queda en disco** y la función devuelve el
-/// error: el siguiente ciclo reintenta.  Nunca se pierde el dato.
+/// If the upload fails, the state **remains on disk** and the function returns the
+/// error: next cycle retries.  Data is never lost.
 pub fn publicar(state_dir: Option<&str>) -> Result<Value, String> {
     let sd = state_dir.map(|s| s.to_string());
     let v = recoger(sd.as_deref());
@@ -658,7 +658,7 @@ pub fn publicar(state_dir: Option<&str>) -> Result<Value, String> {
         crate::drive_vfs::write_local_file(&md_p, &vfs, &format!("t-{stamp}.md"), sd.as_deref())
             .map_err(|e| format!("subir md a Drive: {e}"))?;
 
-    // Índice local: el último estado, sin listar la carpeta.
+    // Local index: The latest state, without listing the folder.
     let dir = dir_local(sd.as_deref());
     let indice = dir.join("indice.json");
     let _ = std::fs::write(
@@ -683,10 +683,10 @@ pub fn publicar(state_dir: Option<&str>) -> Result<Value, String> {
     }))
 }
 
-/// Publica los **datos de conexión** (dónde está este nodo).
+/// Publish the **connection data** (where this node is).
 ///
-/// Es lo que permite al root conectarse **sin descubrir el túnel**: lee este
-/// fichero de Drive y ya sabe la URL, el puerto y el build.
+/// This is what allows root to connect **without discovering the tunnel**: read this
+/// Drive file and you already know the URL, port and build.
 pub fn publicar_conexion(state_dir: Option<&str>) -> Result<Value, String> {
     let sd = state_dir.map(|s| s.to_string());
     let conexion = datos_conexion(sd.as_deref());
@@ -720,8 +720,8 @@ pub fn publicar_conexion(state_dir: Option<&str>) -> Result<Value, String> {
 
 /// Sube un artefacto (binario, NDJSON, informe…) a Drive.
 ///
-/// Es la vía para **subir instrumentación sin pasar por GitHub**: el repo es
-/// público, así que un NDJSON con datos del dispositivo no debe acabar ahí.
+/// It is the way to **upload instrumentation without going through GitHub**: the repo is
+/// public, so an NDJSON with device data shouldn't end there.
 pub fn subir_artefacto(
     ruta: &str,
     nombre: Option<&str>,
@@ -755,7 +755,7 @@ pub fn subir_artefacto(
 /// Hilo de publicación periódica (telemetría + conexión).
 ///
 /// El periodo se **duplica** en modo ahorro: con la batería al 14 % y sin
-/// cargador, el gasto de red es lo que más duele.
+/// charger, the network cost is what hurts the most.
 pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
     std::thread::Builder::new()
         .name("telemetria-drive".to_string())
@@ -815,10 +815,10 @@ pub fn dispatch(args: &Value) -> Value {
             .trim()
             .to_string()
     };
-    // La tool MCP declara la clave "accion" (como las demas tools en
-    // espanol) pero el dispatch leia "action": una llamada con
+    // The MCP tool declares the key "action" (like the other tools in
+    // Spanish) but the dispatch read "action": a call with
     // accion="publicar" caia en el brazo "" y devolvia el estado en vez de
-    // publicar.  Se aceptan las dos claves, con "accion" mandando.
+    // post.  Both keys are accepted, with "action" commanding.
     let accion = {
         let a = s("accion");
         if a.is_empty() {
@@ -928,8 +928,8 @@ mod tests {
         let md = a_markdown(&v);
         assert!(md.contains("android"));
         assert!(md.contains("batería"));
-        // El Markdown usa "móvil" con tilde (el test miraba "movil" sin
-        // ella y fallaba en el CI del 2026-11-26).
+        // Markdown uses "mobile" with an accent (the test looked at "mobile" without
+        // her and failed in the IQ of 2026-11-26).
         assert!(md.contains("móvil"), "{}", md);
         assert!(md.contains("https://x.trycloudflare.com"));
     }
@@ -949,10 +949,10 @@ mod tests {
     fn los_datos_de_conexion_no_llevan_claves_en_claro() {
         let c = datos_conexion(None);
         let txt = serde_json::to_string(&c).unwrap_or_default();
-        // Ni la API key ni el token de sesión pueden aparecer.
+        // Neither the API key nor the session token can appear.
         assert!(!txt.contains("X-Seere-Auth-Token"));
         assert!(!txt.contains("X-API-Key"));
-        // Los hashes sí, con su nombre.
+        // The hashes do, with their name.
         assert!(c.get("claves_sha16").is_some());
         assert!(c.get("canonical").is_some());
     }

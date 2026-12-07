@@ -1,4 +1,4 @@
-# RE simbolado de Codex 0.172.0 — del binario stripped a 356.133 funciones con nombre
+# Codex Symbolized RE 0.172.0 — stripped binary to 356,133 named functions
 
 > Documento del trabajo de ingeniería inversa **medido** (2026-11-27). Todo lo que
 > aquí aparece como cifra o nombre ha sido medido sobre los ficheros reales; lo
@@ -6,7 +6,7 @@
 > headless** (`rust-core/src/ghidra.rs` / `tools/ghidra-scripts/`). `r2ghidra`
 > sólo como segundo motor de verificación.
 
-## 1. El encargo y por qué el binario solo no bastaba
+## 1. The assignment and why the binary alone was not enough
 
 El binario de Codex que se subió a Drive (`codex-app-server-x86_64-unknown-linux-musl`,
 249.083.328 B) va **stripped**: cero nombres de función. Con el RE de strings
@@ -67,7 +67,7 @@ MATCH
 Además el `.debug` es un ELF64 `DYN` x86-64 con **entry point `0x235ad40`**, el
 mismo tipo de máquina y el mismo `e_machine` que el binario, y 37 secciones.
 
-## 4. La symtab: 616.013 símbolos, 356.133 funciones
+## 4. The symtab: 616,013 symbols, 356,133 functions
 
 Con `nm --defined-only -S --numeric-sort` sobre `codex-app-server.debug`:
 
@@ -83,7 +83,7 @@ Con `nm --defined-only -S --numeric-sort` sobre `codex-app-server.debug`:
 **Funciones: 356.133** (`T`+`t`). Es el número que el binario stripped no
 tenía: **0**.
 
-### 4.1 El demangler canónico (y por qué es propio)
+### 4.1 The canonical demangler (and why it is its own)
 
 Los nombres son Rust **v0 moderno** (`_RNvNCNKNvNtCscKrEppzIDTR_12codex_config...`).
 En el sandbox **no** hay `rustfilt` ni `rustc-demangle` instalados, y PyPI está
@@ -115,7 +115,7 @@ líneas** (3.067.564.511 B) con (fichero, línea, dirección). Cruzado con la
 symtab da **de qué fichero `.rs` sale cada función**: la pieza que en el
 binario stripped no existía.
 
-## 6. Ghidra: los dos OOM y cómo se entraba en el presupuesto de RAM
+## 6. Ghidra: the two OOMs and how they entered the RAM budget
 
 El límite real **no** es el del host, es el del cgroup:
 
@@ -148,7 +148,7 @@ Estrategia que funcionó (ordenada):
 3. Aplicar los símbolos con un **script propio** (`tools/ghidra-scripts/CodexSimbolos.java`),
    que crea la función en la dirección correcta y la decompila.
 
-### 6.1 El desplazamiento de direcciones (medido)
+### 6.1 Displacement addresses (measured)
 
 Ghidra carga este ELF en `imageBase = 0x100000` (medido en el log del script).
 Por tanto:
@@ -160,7 +160,7 @@ direccion_ghidra = vaddr_del_binario + 0x100000
 (igual que en el módulo Go de Antigravity, pero aquí verificado en el propio
 log del script).
 
-## 7. Lo que produce el motor sancionado (Ghidra)
+## 7. What the sanctioned engine produces (Ghidra)
 
 Tanda ejecutada: **220 funciones de contrato** (sandbox, permisos, hooks, tools,
 MCP/ACP, sesión, config) seleccionadas por nombre real y acotadas a 4.096 B de
@@ -186,7 +186,7 @@ Ejemplo real de salida (el nombre viene del `.debug`, no de una heurística):
 //    as clap_builder[eed9c0d03a7c4445]::derive::Args>::augment_args
 ```
 
-### 7.1 El mapa de ficheros fuente (el resultado más útil)
+### 7.1 The source file map (the most useful result)
 
 `readelf --debug-dump=decodedline` da **45.744.177** líneas (fichero, línea,
 dirección). Cruzado con la symtab:
@@ -199,7 +199,7 @@ dirección). Cruzado con la symtab:
 
 Ejemplo: `codex_config::path_context::PATH_CONTEXT` → `account.rs:197`.
 
-### 7.2 Los artefactos del RE en Drive
+### 7.2 RE artifacts in Drive
 
 | fichero | bytes | sha256 | file_id |
 |---|---:|---|---|
@@ -215,7 +215,7 @@ sólo queda el resumen por crate y el índice de las funciones de contrato.
 > seguía escribiendo** ⇒ un fichero quedó con padding. Renombrado a
 > `codex-decomp-2026-11-27.tar.gz.INCOMPLETO-con-padding` (no se borra nada).
 
-## 7.3 La arquitectura interna, medida (lo que las strings noaban)
+## 7.3 The internal architecture, measured (what the strings did not do)
 
 Con el mapa de ficheros fuente por crate se ve la **estructura real** del
 producto, que antes sólo se conocía por strings:
@@ -245,7 +245,7 @@ Lo que esto añade a lo ya medido (`docs/RE_CODEX_CONTRATOS.md`):
 
 Ficheros `.rs` distintos referenciados por el binario: **1.326**.
 
-## 8. Lo que NO se ha medido
+## 8. What has NOT been measured
 
 - **NOT MEASURED**: pseudocódigo de las ~356 k funciones; sólo de un subconjunto.
 - **SUBIDO, NO PROCESADO** (decisión del root, 2026-11-27): el fichero de
@@ -259,7 +259,7 @@ Ficheros `.rs` distintos referenciados por el binario: **1.326**.
 - **NOT MEASURED**: el contenido del crate de Rust (`codex-core`) no está disponible
   como fuente; el RE es sobre binario.
 
-## 8.1 Estado final del barrido r2dec (paralizado por el root)
+## 8.1 Final state of r2dec sweep (paralyzed by root)
 
 El barrido del 5.º motor (`r2dec`, worker `MegaDaemon-RE`) quedó **paralizado**
 en la parada ordenada: **9.565 pseudocódigos** parciales en

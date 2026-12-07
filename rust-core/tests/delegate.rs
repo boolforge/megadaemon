@@ -6,8 +6,8 @@
 //! a `src/lib.rs`, este arnés puede borrarse sin tocar los tests.
 //!
 //! Al incluirse el módulo, sus propios `#[cfg(test)] mod tests` se compilan
-//! y se ejecutan: aquí sólo se añaden las pruebas de integración que
-//! necesitan el módulo como externos (coste real, cuota agotada y
+//! and they are executed: here only the integration tests that
+//! need the module as external (real cost, quota exhausted and
 //! procedencia de precios).
 
 use megadaemon_core::delegate;
@@ -35,9 +35,9 @@ fn cuenta(
         priority: 0,
         enabled: true,
         notes: String::new(),
-        // Campos que anadio el bloque de delegacion (MEASURED el 2026-11-21:
-        // sin ellos el arnes no compila, E0063 "missing auth_kind and
-        // auth_ref", y el job de calidad caia por esto).
+        // Fields added by the delegation block (MEASURED on 2026-11-21:
+        // without them the harness does not compile, E0063 "missing auth_kind and
+        // auth_ref", and the quality job fell because of this).
         auth_kind: String::new(),
         auth_ref: String::new(),
         // MEASURED (2026-12-04): without this field the crate does not
@@ -61,8 +61,8 @@ fn tarea(kind: &str, caps: &[&str]) -> delegate::DelegationTask {
     }
 }
 
-/// Requisito P1.3 nº1: enrutar SIEMPRE a la cuenta gratuita adecuada y
-/// reservar las de pago como último recurso.
+/// Requirement P1.3 #1: ALWAYS route to the appropriate free account and
+/// Reserve paid ones as a last resort.
 #[test]
 fn el_enrutado_reserva_las_cuentas_de_pago() {
     let e = DelegateEngine::new(vec![
@@ -81,7 +81,7 @@ fn el_enrutado_reserva_las_cuentas_de_pago() {
         "la cuenta gratuita debe ganar siempre"
     );
 
-    // Cuando la gratuita no tiene la capacidad, entra la de pago.
+    // When the free one does not have the capacity, the paid one comes in.
     let e2 = DelegateEngine::new(vec![
         cuenta("paga-openai", "paid", "gpt-5.6-sol", &["code"], Some(999)),
         cuenta("gratis-kimi", "free", "kimi-k3", &["research"], Some(5)),
@@ -106,7 +106,7 @@ fn una_cuenta_quemada_no_recibe_tareas() {
     let elegida = e.pick_account(&tarea("research", &["research"])).unwrap();
     assert_eq!(elegida, "gratis-minimax");
 
-    // Si todas están quemadas, el error lo dice explícitamente.
+    // If all of them are burned, the error says so explicitly.
     let e2 = DelegateEngine::new(vec![cuenta(
         "gratis-kimi",
         "free",
@@ -120,7 +120,7 @@ fn una_cuenta_quemada_no_recibe_tareas() {
     assert!(err.contains("cuota"), "error: {}", err);
 }
 
-/// Requisito P1.3 nº2: precios reales por modelo, con fecha y fuente.
+/// Requirement P1.3 nº2: actual prices by model, with date and source.
 #[test]
 fn cada_precio_documenta_su_fuente_y_su_fecha() {
     for row in price_table::FLEET_PRICES {
@@ -137,9 +137,9 @@ fn cada_precio_documenta_su_fuente_y_su_fecha() {
         assert_eq!(p.input_usd_per_mtok, row.usd_per_1m_input);
         assert_eq!(p.output_usd_per_mtok, row.usd_per_1m_output);
     }
-    // El libro tiene una entrada por modelo.
+    // The book has one entry per model.
     assert_eq!(pricing_ledger().len(), price_table::FLEET_PRICES.len());
-    // El informe JSON lleva la fuente, la fecha y los rancios.
+    // The JSON report carries the source, date and rances.
     let r = pricing_report(30);
     assert!(r["ledger"].as_array().unwrap().len() == price_table::FLEET_PRICES.len());
     assert!(r["ledger"][0]["source"]
@@ -149,7 +149,7 @@ fn cada_precio_documenta_su_fuente_y_su_fecha() {
     assert!(r["stale_models"].as_u64().is_some());
 }
 
-/// El ahorro del enjambre es la diferencia entre el coste real y el que
+/// The swarm savings is the difference between the actual cost and the one
 /// habría costado con cuentas de pago (shadow cost).
 #[test]
 fn el_coste_real_es_cero_en_cuentas_gratuitas_y_el_sombra_no() {
@@ -185,7 +185,7 @@ fn el_coste_real_es_cero_en_cuentas_gratuitas_y_el_sombra_no() {
     let stats = e.stats();
     assert_eq!(stats["accounts"]["free"].as_u64(), Some(1));
     assert_eq!(stats["accounts"]["paid"].as_u64(), Some(0));
-    // El presupuesto se mide: lo que cuesta de verdad frente a lo que
+    // The budget is measured: what it really costs versus what
     // habría costado con cuentas de pago.
     assert_eq!(stats["cost_usd"]["estimated"].as_f64(), Some(0.0));
     let sombra = stats["cost_usd"]["shadow_if_paid"].as_f64().unwrap();
@@ -197,11 +197,11 @@ fn el_coste_real_es_cero_en_cuentas_gratuitas_y_el_sombra_no() {
     assert_eq!(stats["cost_usd"]["savings"].as_f64(), Some(sombra));
 }
 
-/// La detección de precios rancios tiene que ser utilizable por el cockpit.
+/// The detection of stale prices must be usable by the cockpit.
 #[test]
 fn los_precios_rancios_son_detectables() {
     let ledger = pricing_ledger();
-    // "Hoy" = 2026-11-20 (día epoch 20_777): lo verificado hoy no está rancio.
+    // "Today" = 2026-11-20 (epoch day 20_777): What was checked today is not stale.
     let hoy = 20_777u64;
     let hoy_rancios = pricing_stale(0, hoy);
     assert!(
@@ -211,7 +211,7 @@ fn los_precios_rancios_son_detectables() {
         "lo verificado hoy no puede estar rancio: {:?}",
         hoy_rancios
     );
-    // En el futuro todo caduca: el motor no puede fiarse eternamente de un
+    // In the future everything expires: the engine cannot rely forever on a
     // precio sin re-verificar.
     let futuros = pricing_stale(0, 40_000);
     assert_eq!(futuros.len(), ledger.len());

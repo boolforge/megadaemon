@@ -1,4 +1,4 @@
-# RE de Lucky Patcher (y de los frameworks de parcheo) — con evidencia
+# RE of Lucky Patcher (and patching frameworks) — with evidence
 
 > Documento de **análisis**, no de reimplementación.  Todo lo que hay aquí
 > salió de desensamblar y de cruzar llamadas reales; **no** se ha
@@ -10,7 +10,7 @@
 
 ---
 
-## 0. Qué se analysó (y su procedencia)
+## 0. What was analyzed (and its origin)
 
 | Artefacto | sha256 | Bytes | Nota |
 |---|---|---|---|
@@ -83,7 +83,7 @@ reimplementa aquí** (ver §6): se **documenta**, no se copia.
 | `ru.drjmwdme.cgwbfzijr.PatchService` | `startMyOwnForeground()` | `NotificationChannel` + `Service.startForeground` ⇒ servicio en primer plano |
 | `ru.drjmwdme.cgwbfzijr.PatchService$1` | `run()` | `AppWidgetManager.getAppWidgetIds` ⇒ actualiza su widget |
 
-### 1.4 La aplicación y sus receptores
+### 1.4 The application and its receivers
 
 | Clase | Método | Efecto |
 |---|---|---|
@@ -94,7 +94,7 @@ reimplementa aquí** (ver §6): se **documenta**, no se copia.
 | `ru.drjmwdme.cgwbfzijr.BinderActivity$2$2$4` | `onItemClick(...)` | `File.canRead` ⇒ navegación del sistema de ficheros |
 | `ru.drjmwdme.cgwbfzijr.MainActivity` … `MainActivity10` | — | 10 activities para enrutar las distintas acciones de la UI |
 
-### 1.5 El módulo Xposed
+### 1.5 The Xposed module
 
 | Ancla | Contenido |
 |---|---|
@@ -194,7 +194,7 @@ APKs de terceros (que es justamente lo que necesita para parchear).
 
 ---
 
-## 5. Los frameworks de parcheo open source (mismo pipeline, otra familia)
+## 5. Open source patching frameworks (same pipeline, different family)
 
 Analizados con **el mismo motor** (`apk_deobfuscator::scan`).  Los datos son
 medidos sobre los APK oficiales descargados de GitHub.
@@ -214,7 +214,7 @@ medidos sobre los APK oficiales descargados de GitHub.
 ⇒ **Todos se anclan en `assets/xposed_init`** (o en `assets/<framework>/`):
 esa es **la** firma de un módulo Xposed y la que usa el escáner.
 
-### Qué hace cada uno (resumen con evidencia)
+### What each one does (summary with evidence)
 
 * **LSPatch** — reempaqueta el APK original **metiendo dentro el DEX
   parcheado**; el APK resultante sigue instalándose como una app normal
@@ -234,7 +234,7 @@ esa es **la** firma de un módulo Xposed y la que usa el escáner.
 
 ---
 
-## 6. ⛔ La frontera legal (imposicion del principal, asumida)
+## 6. ⛔ The legal border (imposition of the principal, assumed)
 
 Esto **no** entra en el repo y **no** se reimplementa:
 
@@ -263,7 +263,7 @@ una app instalada es maliciosa.
 
 ---
 
-## 7. Cómo reproducirlo (todo local, sin móvil)
+## 7. How to play it (all local, no mobile)
 
 ```bash
 # 1) el escáner (motor de la flota)
@@ -285,7 +285,7 @@ python3 tools/re/axml.py AndroidManifest.xml
 
 ---
 
-## 8. Hallazgos de seguridad que sí importan (para el usuario final)
+## 8. Security findings that matter (for the end user)
 
 | Severidad | Hallazgo | Evidencia |
 |---|---|---|

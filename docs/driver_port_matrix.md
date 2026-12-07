@@ -3,7 +3,7 @@
 Generado con `tools/driver_port_matrix.py` sobre el C decompilado de `/workspace/output/mass_decomp`
 (el C decompilado NO se versiona).
 
-## Por que no vale con solo recompilar
+## Why is it not enough to just recompile?
 
 | API | Cambio relevante |
 |---|---|
@@ -23,7 +23,7 @@ Generado con `tools/driver_port_matrix.py` sobre el C decompilado de `/workspace
 | `container_of` | container_of: sin cambios |
 | `kABI` | struct layout de kernel structs: el kABI de GKI cambia entre 5.10/5.15/6.1/6.6: un modulo .ko de 5.4 NO carga en 5.15 |
 
-## Clasificacion de los drivers por superficie de API
+## Classification of drivers by API surface
 
 | driver | bytes | ioctls | APIs de kernel usadas | riesgo |
 |---|---|---|---|---|

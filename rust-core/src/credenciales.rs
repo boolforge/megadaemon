@@ -2,7 +2,7 @@
 //!
 //! WHY THIS EXISTS (the boss asked for it, 2026-12-01)
 //! -------------------------------------------------
-//! *"Que todo esto se pueda hacer por web ui… poder configurar por web el
+//! *"That all this can be done through the web ui... to be able to configure the
 //! Google Drive, el GitHub, etc."*
 //!
 //! MEASURED: the phone's control panel (`/api/mantenimiento`) had existed
@@ -1400,13 +1400,13 @@ mod tests {
     }
 
     /// MEASURED (2026-12-07): hay SOLO una `redirect_uri` (la registrada): las
-    /// cinco candidatas eran las «29 URLs» de la queja del jefe.
+    /// five candidates were the “29 URLs” of the boss's complaint.
     #[test]
     fn el_redirect_uri_es_el_registrado_y_solo_uno() {
         assert_eq!(elegir_redirect_uri(""), REDIRECT_URL);
         assert_eq!(elegir_redirect_uri("http://localhost:8080"), REDIRECT_URL);
         assert_eq!(elegir_redirect_uri("http://127.0.0.1"), REDIRECT_URL);
-        // Y el canje se hace con esa (nunca con el origen deducido de la url
+        // And the exchange is made with that (never with the origin deduced from the url
         // pegada: Google quiere la EXACTA de la peticion de autorizacion).
         assert_eq!(
             candidatas_redirect_uri("http://localhost:8080", REDIRECT_URL),
@@ -1423,16 +1423,16 @@ mod tests {
         assert_eq!(codigo, "4/0Abc");
         assert_eq!(base, "http://localhost");
         assert_eq!(state, "st123");
-        // Un codigo suelto: no hay state que comprobar.
+        // A loose code: there is no state to check.
         let (codigo, base, state) = extraer_codigo("4/0Abc");
         assert_eq!(codigo, "4/0Abc");
         assert_eq!(base, "");
         assert_eq!(state, "");
     }
 
-    /// La credencial se escribe con 0600 DESDE EL PRIMER BYTE: antes el
-    /// temporal se creaba con 0644 y se chmodaba despues (habia una ventana
-    /// con el secreto legible).
+    /// The credential is written with 0600 FROM THE FIRST BYTE: before the
+    /// temporary was created with 0644 and changed later (there was a window
+    /// with the readable secret).
     #[test]
     fn la_credencial_se_escribe_con_0600() {
         use std::os::unix::fs::PermissionsExt;

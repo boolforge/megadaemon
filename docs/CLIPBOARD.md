@@ -5,7 +5,7 @@ Tool MCP: `clipboard` · Endpoint: `GET|POST /api/clipboard`
 
 ---
 
-## 1. El problema: por qué los gestores de portapapeles de Android están rotos
+## 1. The problem: why Android clipboard managers are broken
 
 No es culpa de las apps: es el diseño del sistema.
 
@@ -46,7 +46,7 @@ Lo que hace (según su `README.md` y `FEATURES.md`):
 * análisis de números y conversiones de base;
 * plantillas de texto.
 
-### La lección que sí nos sirve
+### The lesson that does serve us
 
 TextTools funciona **sin tocar el portapapeles**, porque usa
 **`ACTION_PROCESS_TEXT`**: cuando el usuario selecciona texto, el sistema **se lo entrega
@@ -69,7 +69,7 @@ y añade el resto.**
 
 ---
 
-## 3. Las cuatro rutas de captura, y cuál usa MegaDaemon
+## 3. The four capture routes, and which one MegaDaemon uses
 
 | # | Ruta | ¿Funciona en segundo plano? | Root | Notas |
 |---|---|---|---|---|
@@ -106,9 +106,9 @@ en el Samsung**. El protocolo de medición está en §7. Hasta que se midan:
 
 ---
 
-## 4. El modelo: lo que lo hace superior a los demás
+## 4. The model: what makes it superior to the others
 
-### 4.1 Distingido: no guarda lo que no debe
+### 4.1 Distinguished: does not save what it should not
 
 `es_sensible()` marca como sensible lo que parece un secreto:
 
@@ -149,7 +149,7 @@ sin eso, un teléfono acabaría clasificado como JSON (bug corregido y con test)
 * 200 entradas (`MAX_ENTRADAS`);
 * 2 MiB de historial (`MAX_HISTORIAL_BYTES`).
 
-### 4.6 Cifrado en reposo, con los módulos canónicos
+### 4.6 Encryption at rest, with canonical modules
 
 `guardar()` con passphrase ⇒ **AEGIS-256** (clave de 32 B, tag de 16 B) con clave
 derivada por **Argon2id** (`crate::argon2::derive_key`, 3 iteraciones, 64 MiB, p=2).
@@ -236,7 +236,7 @@ Si el proveedor root no está disponible, `proveedor` pasa a `push` y
 
 ---
 
-## 7. Medición pendiente en el móvil (protocolo exacto)
+## 7. Pending measurement on mobile (exact protocol)
 
 Esto es lo que hay que ejecutar en el S21 Ultra (root) para cerrar el `NO VERIFICADO`:
 
@@ -287,7 +287,7 @@ Nada de esto está simulado en el código: lo que no está medido, está marcado
 
 ---
 
-## 9. Comparativa con lo que hay
+## 9. Comparison with what exists
 
 | Capacidad | Clipper/Clip Stack (store) | TextTools | **MegaDaemon `md-clipboard`** |
 |---|---|---|---|

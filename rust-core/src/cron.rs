@@ -3,23 +3,23 @@
 //! El móvil no tiene `crond`, ni `at`, ni `busybox` (medido en el S21 Ultra:
 //! `crond=NO`, `at=NO`, `crontab=NO`, `busybox=NO`). Todo lo que se programaba
 //! antes se hacía con scripts en `service.d`, que sólo se ejecutan al arrancar
-//! y que no sobreviven a un reinicio del proceso.
+//! and that do not survive a restart of the process.
 //!
-//! Este módulo es un **planificador cron en Rust puro** con estado persistente:
+//! This module is a **pure Rust cron scheduler** with persistent state:
 //!
-//! * expresiones cron de 5 campos (minuto hora día-del-mes mes día-de-semana),
+//! * 5-field cron expressions (minute hour day-of-month month weekday),
 //!   con `*`, `*/n`, `a-b`, `a-b/n`, listas y `?`;
-//! * **persistencia**: las tareas sobreviven al reinicio del daemon (fichero
+//! * **persistence**: tasks survive daemon restart (file
 //!   JSON con `last_run`, `next_run`, `running_since`…);
-//! * **re-ejecución y reanudación**: si el daemon muere con una tarea en
-//!   curso, al volver la detecta como *interrumpida* y la relanza; los intentos
+//! * **re-execution and resumption**: if the daemon dies with a task in
+//! course, upon returning it detects it as *interrupted* and relaunches it; the attempts
 //!   fallidos se reintentan con espera creciente;
-//! * **catch-up**: si el móvil estuvo dormido o apagado, decide qué hacer con
+//! * **catch-up**: if the mobile was asleep or turned off, decide what to do with
 //!   las ejecuciones perdidas (`skip`, `run_once`, `run_all`);
 //! * **límites de recursos**: tope de tareas simultáneas, tiempo máximo de
-//!   ejecución, veto de tareas pesadas con batería baja.
+//! execution, veto heavy tasks with low battery.
 //!
-//! Como el resto de la capa de automatización, es **puro**: la ejecución real
+//! Like the rest of the automation layer, it is **pure**: the actual execution
 //! la hace `crate::automation_runtime`.
 
 use serde_json::{json, Value};
@@ -41,7 +41,7 @@ pub struct CronExpr {
 // Calendario (sin dependencias: aritmética civil <-> epoch)
 // ========================================================================= //
 
-/// Días desde 1970-01-01 → (año, mes, día). Algoritmo de Hinnant.
+/// Days since 1970-01-01 → (year, month, day). Hinnant algorithm.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -55,7 +55,7 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// (año, mes, día) → días desde 1970-01-01.
+/// (year, month, day) → days since 1970-01-01.
 fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -66,7 +66,7 @@ fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Epoch → (año, mes, día, hora, minuto) en hora local con el offset dado.
+/// Epoch → (year, month, day, hour, minute) in local time with the given offset.
 pub fn civil_from_epoch(epoch: i64, tz_offset_min: i64) -> (i64, u32, u32, u32, u32) {
     let local = epoch + tz_offset_min * 60;
     let days = local.div_euclid(86_400);
@@ -187,7 +187,7 @@ fn parse_value(s: &str, min: u32, max: u32, names: Option<&[(&str, u32)]>) -> Re
     let v: u32 = s
         .parse()
         .map_err(|_| format!("valor inválido en cron: '{}'", s))?;
-    // El domingo puede escribirse 7.
+    // On Sunday you can write 7.
     let v = if max == 6 && v == 7 { 0 } else { v };
     if v < min || v > max {
         return Err(format!(
@@ -290,7 +290,7 @@ impl CronExpr {
 
     /// Próxima ejecución **estrictamente posterior** a `from`.
     pub fn next_after(&self, from: i64, tz: i64) -> Option<i64> {
-        // Empezamos en el siguiente minuto exacto.
+        // We start in the exact next minute.
         let t0 = from - from.rem_euclid(60) + 60;
         let (y0, m0, d0, hh0, mm0) = civil_from_epoch(t0, tz);
         let day0 = days_from_civil(y0, m0, d0);
@@ -328,14 +328,14 @@ impl CronExpr {
 // Tareas
 // ========================================================================= //
 
-/// Qué hacer con las ejecuciones perdidas mientras el móvil estaba dormido.
+/// What to do with missed executions while the mobile was asleep.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CatchUp {
     /// No ejecutar lo perdido.
     Skip,
-    /// Ejecutar una vez (la última perdida).
+    /// Run once (last missed).
     RunOnce,
-    /// Ejecutar todas (con tope).
+    /// Execute all (with cap).
     RunAll,
 }
 
@@ -364,21 +364,21 @@ pub struct Job {
     pub name: String,
     /// Expresión cron de 5 campos.
     pub cron: String,
-    /// Qué hacer cuando salta (lo ejecuta la capa de runtime).
+    /// What to do when it jumps (executed by the runtime layer).
     pub action: Value,
     pub enabled: bool,
     pub catch_up: CatchUp,
-    /// Reintentos tras un fallo.
+    /// Retries after failure.
     pub max_attempts: u32,
-    /// Espera entre reintentos (se duplica en cada intento).
+    /// Wait between retries (doubles each time).
     pub retry_backoff_secs: u64,
     /// Tiempo máximo de ejecución.
     pub timeout_ms: u64,
-    /// Tarea pesada: no se lanza con batería baja (política de energía).
+    /// Heavy duty: Does not launch on low battery (power policy).
     pub heavy: bool,
     pub last_run: Option<i64>,
     pub next_run: Option<i64>,
-    /// Epoch en el que se marcó "en curso" (para detectar interrupciones).
+    /// Epoch in which it was marked "in progress" (to detect interruptions).
     pub running_since: Option<i64>,
     pub failures: u32,
 }
@@ -404,11 +404,11 @@ impl Default for Job {
     }
 }
 
-/// Estado completo del planificador (lo que se persiste).
+/// Complete state of the scheduler (what is persisted).
 #[derive(Clone, Debug)]
 pub struct SchedulerState {
     pub jobs: Vec<Job>,
-    /// Tareas simultáneas como máximo.
+    /// Maximum simultaneous tasks.
     pub max_concurrent: usize,
     /// Offset de zona horaria en minutos.
     pub tz_offset_min: i64,
@@ -433,11 +433,11 @@ impl Default for SchedulerState {
     }
 }
 
-/// Límites de recursos para decidir si una tarea puede lanzarse.
+/// Resource limits to decide if a task can be launched.
 #[derive(Clone, Copy, Debug)]
 pub struct ResourceLimits {
     pub max_concurrent: usize,
-    /// Tiempo máximo de ejecución tolerated (para detectar zombis).
+    /// Maximum execution time tolerated (to detect zombies).
     pub max_runtime_secs: u64,
     /// Permite tareas pesadas.
     pub allow_heavy: bool,
@@ -464,9 +464,9 @@ impl Default for ResourceLimits {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunPlan {
     pub job_id: String,
-    /// Epoch en el que la tarea *debía* ejecutarse.
+    /// Epoch in which the task *should* be executed.
     pub scheduled_at: i64,
-    /// true si se está recuperando una ejecución perdida.
+    /// true if a missed run is being recovered.
     pub catch_up: bool,
     /// Intento (1 = primero).
     pub attempt: u32,
@@ -476,7 +476,7 @@ pub struct RunPlan {
 // Motor
 // ========================================================================= //
 
-/// Calcula las ejecuciones pendientes de un estado, sin mutarlo.
+/// Calculates the pending executions of a state, without mutating it.
 pub fn plan(state: &SchedulerState, now: i64) -> Vec<RunPlan> {
     let mut out: Vec<RunPlan> = Vec::new();
     for job in &state.jobs {
@@ -525,7 +525,7 @@ pub fn plan(state: &SchedulerState, now: i64) -> Vec<RunPlan> {
     out
 }
 
-/// Marca una tarea como "en curso".
+/// Mark a task as "in progress."
 pub fn mark_running(state: &mut SchedulerState, job_id: &str, now: i64) -> Result<(), String> {
     let j = state
         .jobs
@@ -536,7 +536,7 @@ pub fn mark_running(state: &mut SchedulerState, job_id: &str, now: i64) -> Resul
     Ok(())
 }
 
-/// Registra el resultado de una ejecución y calcula el siguiente disparo.
+/// Records the result of a run and calculates the next shot.
 pub fn mark_result(
     state: &mut SchedulerState,
     job_id: &str,
@@ -567,7 +567,7 @@ pub fn mark_result(
     Ok(())
 }
 
-/// Tareas que quedaron "en curso" más tiempo del permitido (el daemon murió).
+/// Tasks that were left "in progress" longer than allowed (the daemon died).
 pub fn interrupted(state: &SchedulerState, now: i64, limits: &ResourceLimits) -> Vec<String> {
     let mut out = Vec::new();
     for j in &state.jobs {
@@ -580,7 +580,7 @@ pub fn interrupted(state: &SchedulerState, now: i64, limits: &ResourceLimits) ->
     out
 }
 
-/// Relanza una tarea interrumpida (la marca como pendiente otra vez).
+/// Relaunch an interrupted task (mark it as pending again).
 pub fn resume(state: &mut SchedulerState, job_id: &str, now: i64) -> Result<(), String> {
     let j = state
         .jobs
@@ -592,7 +592,7 @@ pub fn resume(state: &mut SchedulerState, job_id: &str, now: i64) -> Result<(), 
     Ok(())
 }
 
-/// ¿Se puede lanzar ya esta tarea?
+/// Can this task be launched now?
 pub fn eligible(
     state: &SchedulerState,
     job_id: &str,
@@ -754,7 +754,7 @@ pub fn load(path: &str) -> SchedulerState {
     state_from_json(&v)
 }
 
-/// Guarda el estado.
+/// Save the state.
 pub fn save(path: &str, s: &SchedulerState) -> Result<(), String> {
     if let Some(dir) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -780,7 +780,7 @@ mod tests {
         assert_eq!(civil_from_epoch(0, 0), (1970, 1, 1, 0, 0));
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(days_from_civil(1970, 1, 1), 0);
-        // 2026-11-22 00:00:00 UTC = 20779 días desde el epoch.
+        // 2026-11-22 00:00:00 UTC = 20779 days from epoch.
         assert_eq!(days_from_civil(2026, 11, 22), 20_779);
         assert_eq!(civil_from_days(20_779), (2026, 11, 22));
     }
@@ -821,8 +821,8 @@ mod tests {
 
     #[test]
     fn el_futuro_se_calcula_con_zona_horaria() {
-        // Mismo instante, misma expresión, hora local +2: la ejecución local es
-        // una hora antes en UTC (10:00 UTC = 12:00 local, aún no son las 13:00
+        // Same instant, same expression, local time +2: local execution is
+        // one hour earlier in UTC (10:00 UTC = 12:00 local, it is not yet 1:00 p.m.
         // locales de ese día).
         let base = 20_779 * 86_400 + 10 * 3600;
         let e = CronExpr::parse("0 13 * * *").unwrap();
@@ -833,7 +833,7 @@ mod tests {
 
     #[test]
     fn matches_usa_el_dia_de_la_semana() {
-        // 2026-11-22 es domingo (verificado con el calendario civil).
+        // 2026-11-22 is Sunday (verified with the civil calendar).
         let e = CronExpr::parse("0 0 * * 0").unwrap();
         let d = 20_779 * 86_400;
         assert!(e.matches(d, 0));
@@ -867,8 +867,8 @@ mod tests {
         let p = plan(&st, now);
         assert_eq!(p.len(), 1);
         assert_eq!(p[0].job_id, "cada_hora");
-        // La ejecución recuperada es la de las 02:00 (la última perdida): va
-        // 10 s tarde, así que NO cuenta como "catch-up" (eso es para huecos
+        // The recovered execution is the one from 02:00 (the last one lost): va
+        // 10s late, so it does NOT count as "catch-up" (that's for gaps
         // de horas, no para retraso de segundos).
         assert_eq!(p[0].scheduled_at, 20_779 * 86_400 + 3600 * 2);
         assert!(!p[0].catch_up);
@@ -907,7 +907,7 @@ mod tests {
         let now = 20_779 * 86_400 + 3600 * 5;
         let p = plan(&st, now);
         assert_eq!(p.len(), 1, "run_once recupera una sola ejecucion perdida");
-        // La recuperada es la ULTIMA perdida (la de las 05:00, que coincide con
+        // The recovered one is the LAST loss (the one at 05:00, which coincides with
         // "now"), no la primera.
         assert_eq!(p[0].scheduled_at, 20_779 * 86_400 + 3600 * 5);
     }
@@ -948,7 +948,7 @@ mod tests {
         assert_eq!(st.jobs[0].next_run, Some(1060));
         mark_result(&mut st, "j", false, 2000).unwrap();
         assert_eq!(st.jobs[0].next_run, Some(2120));
-        // Al tercer fallo se agotan los intentos: se reprograma por cron.
+        // On the third failure the attempts are exhausted: it is rescheduled by cron.
         mark_result(&mut st, "j", false, 3000).unwrap();
         assert!(st.jobs[0].next_run.unwrap() > 3000);
     }

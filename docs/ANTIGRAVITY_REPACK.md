@@ -1,4 +1,4 @@
-# Antigravity: reempaquetar la app para que el motor sea el nuestro
+# Antigravity: repackage the app so that the engine is our own
 
 Fecha: 2026-11-24 · Rama: `agent/antigravity-instrumentado` · Nada de esto toca `main`.
 
@@ -18,7 +18,7 @@ proyecto abierto [`werdio325-png/antigravity-android`](https://github.com/werdio
   su sha256 fijada en `config/paths.env`.
 * ⇒ Podemos publicar **nuestro** APK, con nuestro daemon dentro, firmado por nosotros.
 
-## 2. Lo que hay en el clon (medido)
+## 2. What's in the clone (measured)
 
 | Ruta | Tamaño | Qué es |
 |---|---|---|
@@ -49,7 +49,7 @@ un firmador equivalente (`uber-apk-signer`).
 El manifest (`env/scripts/make_manifest.py` + `pack_bootstrap.py`) se **regenera solo** cuando
 cambia el overlay ⇒ our overlay entra sin tocar el manifiesto a mano.
 
-## 4. Los tres puntos de inyección de nuestro código
+## 4. The three injection points of our code
 
 ### 4.1 `env/overlay/bin/agy-daemon` — el daemon in-app pasa a ser el nuestro
 
@@ -81,7 +81,7 @@ longitud del original) y el del shim.
 
 Sólo si hay que tocar la UI de la app (hoy no: la UI de MegaDaemon es la web del cockpit).
 
-## 5. La firma y lo que cuesta
+## 5. The signature and what it costs
 
 `08_sign.sh` firma con `apksigner` + `debug.keystore`. **Nuestra firma ≠ firma instalada**
 ⇒ hay que **desinstalar la app** ⇒ se borra `/data/user/0/com.agy` ⇒ **se pierde la sesión de
@@ -116,7 +116,7 @@ Si se hace al revés, cada reinstalación devuelve al bucle de login y no se pue
 * El build del upstream parchea el engine; nuestros parches deben ser **idempotentes** (la
   política del spec ya lo exige).
 
-## 8. Lo que ya está medido de este camino
+## 8. What is already measured from this path
 
 * Autenticación real de la API local: **CSRF del SPA** (`x-codeium-csrf-token`), no OAuth.
 * Catálogo real: **36 modelos**, `defaultAgentModelId=gemini-4-neon-high`,

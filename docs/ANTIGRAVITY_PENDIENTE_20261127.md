@@ -1,4 +1,4 @@
-# Antigravity: lo que QUEDA por hacer (2026-11-27, cierre del agente RE)
+# Antigravity: what's left to do (2026-11-27, RE agent closing)
 
 Todo lo de aquí está **medido**.  Lo que ya está resuelto está en
 `docs/ANTIGRAVITY_ERRORES_20261127.md`; este fichero es **lo pendiente** y
@@ -19,7 +19,7 @@ que falta es **cerrarlos en el móvil**, que desde el sandbox no se puede.
 | `HTTP 413 ... 16,000 characters max` | el recorte que había era de **120.000** (`llm_gateway::MAX_PROMPT_CHARS`) y el límite de `pollinations-free` es **16.000** ⇒ el 413 estaba garantizado | `providers::PROMPT_MAX_CHARS = 12.000` aplicado al **conjunto** de mensajes (`recortar_mensajes`) | **código listo · NO MEDIDO en el móvil** |
 | `The model cut off early in its thinking` | el dialecto Gemini fijaba `finishReason: "STOP"` a pelo (una respuesta cortada se anunciaba como normal) y el `max_tokens` por defecto de esa ruta eran 2.048 | `gemini_finish_reason` (`length`→`MAX_TOKENS`, `content_filter`→`SAFETY`) y defecto a 4.096 | **código listo · NO MEDIDO en el móvil** |
 
-### 1.1 Lo que sigue SIN resolver (con honestidad)
+### 1.1 What's next UNresolved (honestly)
 
 1. **El 400 de google-ai-studio** (`"function call turn comes immediately
    after a user turn"`): **NO RESUELTO / NO MEDIDO**.  Nuestro código sale
@@ -49,7 +49,7 @@ que falta es **cerrarlos en el móvil**, que desde el sandbox no se puede.
 
 ---
 
-## 2. Comandos para cerrar en el MÓVIL (root, shell de root)
+## 2. Commands to close on MOBILE (root, root shell)
 
 ```bash
 # (1) ¿Está vivo el LLM local?  (antes: connection refused en 8080)
@@ -97,7 +97,7 @@ ss -ltn | grep -E ':(8080|8081|9090|8765)'
 
 ---
 
-## 3. Pseudocodigo de las ~356 k funciones de Codex (PENDIENTE, NO se arranca)
+## 3. Pseudocode of the ~356k Codex functions (PENDING, NOT starting)
 
 **NO se ha hecho y NO se arranca aqui**: es trabajo de Ghidra (JVM) sobre
 un binario de 395 MB y el sandbox tiene 3 GB de RAM con 2 CPU.  Un Ghidra
@@ -114,7 +114,7 @@ Estado real (medido en `docs/RE_CODEX_SIMBOLADO.md` y
   `/workspace/agy-re/tools-out/todo/rzD` (10.090 ficheros, 24,6 MB medido
   con `os.walk`; **no se borra nada del NFS**).
 
-### El comando para continuar (5.º motor, 1 worker, sin Ghidra)
+### The command to continue (5th engine, 1 worker, no Ghidra)
 
 ```bash
 export SLEIGHHOME=/workspace/.home/.local/share/radare2/plugins/r2ghidra_sleigh
@@ -138,7 +138,7 @@ limite; dos JVM **no**.
 
 ---
 
-## 4. Lo que esta FUERA de este encargo (para que nadie lo busque aqui)
+## 4. What is OUTSIDE this assignment (so that no one looks for it here)
 
 * El escenario **B31** del banco del instalador (el `sleep` del runner) lo
   esta arreglando el root con un `/proc` sintetico: **no tocar**.

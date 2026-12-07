@@ -85,7 +85,7 @@ Los codigos sin nombre son los que el binario invoca en bloques donde hay mas de
 - **sha256**: `b1f111905a6857c5bd79c45ef38ddc18d9ba3c67f8b1462e32fe073e9ae40c92` | **bytes**: 317
 - **hallazgo**: El .rc del runtime EDEN hace 'chmod 0644 /dev/vertex10' en post-fs: el nodo del NPU queda legible por CUALQUIER aplicacion del dispositivo (grupo 'other' con permiso de lectura). Impacto: superficie de fuga de informacion y de denegacion de servicio hacia el acelerador; no es una vuln de ejecucion remota, pero permite a apps no privilegiados abrir el driver.
 
-### 3. NNAPI HAL del fabricante: eden-drv sobre NNAPI 1.3
+### 3. NNAPI HAL from manufacturer: eden-drv on NNAPI 1.3
 - **tipo**: `npu` | **confianza**: `high`
 - **artefacto**: `vendor_root/bin/hw/android.hardware.neuralnetworks@1.3-service.eden-drv`
 - **sha256**: `c4c6b1909b48dc6e9ee6b20b7ce2a61873834bf4687f3ab7610c6b831c8ea739` | **bytes**: 1702352
@@ -103,7 +103,7 @@ Los codigos sin nombre son los que el binario invoca en bloques donde hay mas de
 - **sha256**: `0d296a751a6b788816cc004fddbcdda52beb708467d29576ad10ad70b0b0ccb8` | **bytes**: 436920
 - **hallazgo**: El driver no usa el ioctl clasico de Samsung si no una interfaz VS4L. Codigos extraidos del binario (mov+movk sobre w1 en cada llamada a ioctl): 0x4008560a=_IOW('V', 10, 8); 0x40105601=_IOW('V', 1, 16) [VS4L_VERTEXIOC_STREAM_ON]; 0x40105602=_IOW('V', 2, 16) [VS4L_VERTEXIOC_S_PARAM]; 0x40205600=_IOW('V', 0, 32); 0x40805606=_IOW('V', 6, 128) [VS4L_VERTEXIOC_QBUF]; 0x40805607=_IOW('V', 7, 128); 0x40805608=_IOW('V', 8, 128). Los nombres salen del propio log del binario.
 
-### 6. El compilador EDEN/NPU esta presente en el dispositivo
+### 6. The EDEN/NPU compiler is present on the device
 - **tipo**: `npu` | **confianza**: `high`
 - **artefacto**: `vendor_root/lib64/libnpuc_common.so`
 - **sha256**: `d50035e3b8d8237bc32bbafb6fd097d9c0b0f30bc5753e0ea5018e619b6b9674` | **bytes**: 952608
@@ -121,7 +121,7 @@ Los codigos sin nombre son los que el binario invoca en bloques donde hay mas de
 - **sha256**: `0d296a751a6b788816cc004fddbcdda52beb708467d29576ad10ad70b0b0ccb8` | **bytes**: 436920
 - **hallazgo**: Metodos exportados: Init, Shutdown, OpenModel (2 overloads), CloseModel, ExecuteReq, PrepareReq, ExecuteTask, GetDrvInfo, ParseDrvInfo, GetState, DeleteReq, RemoveReqInfo, setBoostMode, resetBoostMode, ApplyDynamicBoostON, ApplyDynamicBoostOFF, GetDeviceHealthState. Estructuras internas visibles: _drv_info, _npu_req_info, _npu_model_info, __EdenRequest, __EdenState, EdenDeviceHealthState.
 
-### 9. Control de boost del NPU exponible por el driver
+### 9. NPU boost control exposed by the driver
 - **tipo**: `npu` | **confianza**: `medium`
 - **artefacto**: `vendor_root/lib64/libeden_ud_npu.so`
 - **sha256**: `0d296a751a6b788816cc004fddbcdda52beb708467d29576ad10ad70b0b0ccb8` | **bytes**: 436920
@@ -139,14 +139,14 @@ Los codigos sin nombre son los que el binario invoca en bloques donde hay mas de
 - **sha256**: `9f0f276c4017d90b0b4a5acee78c0bc1b86e4126a3aab8fbd9058f4eb03a08d4` | **bytes**: 5110203
 - **hallazgo**: eden_kernel_64.bin: el runtime EDEN tiene su propio kernel de GPU (5110203 bytes) en /etc/eden/gpu, con su propio directorio de datos /data/vendor/eden/gpu (0771 system system).
 
-## 5. Lo que queda para el maestro
+## 5. What remains for the teacher
 
 - Confirmar en el movil los nombres de los ioctls sin nombre (traza de `ioctl` sobre `/dev/vertex10`).
 - Volcar tensores (nombres + shapes) de entrada/salida del NNAPI en ejecucion.
 - Confirmar si `/dev/vertex10` sigue en 0644 en el movil actual y que permisos tiene.
 - Version del runtime EDEN **en el movil** (el binario dice v1.6.20; los .nnc del producto son de eden167/eden162c).
 
-## 6. Reparto por los canales de malla
+## 6. Distribution through mesh channels
 
 - `state/sync/re_cloud-sandbox.ndjson`: una linea JSON por hallazgo (11) + una linea de lote.
 - `state/mesh_journal.ndjson`: un evento `finding` por hallazgo.

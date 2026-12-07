@@ -1,4 +1,4 @@
-# Licencias y atribucion de los puertos de la tanda 6
+# Licenses and attribution of batch 6 ports
 
 Los ficheros de codigo trasplantados a MegaDaemon proceden de repos de
 terceros. Este documento es el aviso de atribucion del daemon para esos
@@ -502,7 +502,7 @@ SOFTWARE.
 | fichero upstream | `src/adapter/adapter_kind.rs` (`AdapterKind` / `adapter_kind_str_maps` / `from_model` / `from_model_namespace`) |
 | sha256 del fichero upstream | `4dc7237346b0d57edf457c7c71d2114e49d66645bd270e822929af1449e89a0d` |
 
-### Aviso de atribucion (MIT, la de entre las dos que ofrece el upstream)
+### Attribution notice (MIT, the one between the two offered by the upstream)
 
 ```
 MIT License

@@ -1,24 +1,24 @@
 //! MegaDaemon v16 — AUTOMATIZACIÓN DE COMUNICACIONES.
 //!
-//! Auto-respuestas, reenvíos, registro de llamadas y bitácora de todo lo que
-//! pasa. Este módulo es la parte "de rottenura" de la automatización: el
-//! usuario decide qué se hace y este código lo hace **de verdad**, sin
-//! dry-run, sin bloqueos implícitos y con los permisos ya concedidos para
+//! Auto-answers, forwarding, call log and log of everything
+//! happens. This module is the "breakdown" part of the automation: the
+//! user decides what is done and this code does it **really**, without
+//! dry-run, without implicit locks and with permissions already granted to
 //! escribir mensajes.
 //!
 //! ## Autorización
 //!
-//! La autorización vive en un fichero de consentimiento
+//! The authorization lives in a consent file
 //! (`comms_consent.json`) que el usuario edita. Por defecto **todo está
 //! concedido**: `auto_reply`, `forwarding`, `outgoing_allowed` y
 //! `allow_record_calls` a `true`, y `dry_run` a `false` (o sea: se ejecuta).
-//! Es el usuario quien lo escribe, no el programa.
+//! It is the user who writes it, not the program.
 //!
 //! ## Registro (lo que sí es innegociable)
 //!
 //! Cada decisión produce una entrada en el journal (`comms_journal.ndjson`)
-//! con: quién, qué, cuándo y con qué texto. Sin journal no hay auditoría, y
-//! una automatización que manda mensajes en nombre de alguien sin rastro es
+//! with: who, what, when and with what text. Without journal there is no audit, and
+//! an automation that sends messages on behalf of someone without a trace is
 //! indistinguible de una application's de spam.
 
 use serde_json::{json, Value};
@@ -53,7 +53,7 @@ impl CommsEventKind {
             _ => return None,
         })
     }
-    /// ¿Es un evento de llamada (y por tanto grabable)?
+    /// Is it a call event (and therefore recordable)?
     pub fn is_call(&self) -> bool {
         matches!(
             self,
@@ -97,36 +97,36 @@ impl CommsEvent {
     }
 }
 
-/// Consentimiento del usuario: lo que está autorizado a hacer el sistema.
+/// User Consent: What the system is authorized to do.
 ///
-/// Por defecto **todo concedido** (el usuario es quien edita este fichero).
+/// By default **all granted** (the user is the one who edits this file).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Consent {
     /// Motor de automatizaciones de comunicación activo.
     pub enabled: bool,
-    /// Responder automáticamente a los SMS que llegan.
+    /// Automatically respond to incoming SMS.
     pub auto_reply: bool,
-    /// Reenviar lo que llega a otro destino.
+    /// Forward what arrives to another destination.
     pub forwarding: bool,
-    /// Permitir mensajes salientes en nombre del usuario.
+    /// Allow outgoing messages on behalf of the user.
     pub outgoing_allowed: bool,
     /// Permitir la grabación de llamadas.
     pub allow_record_calls: bool,
     /// Modo simulación: si es `true` no se envía nada (sólo se registra).
     pub dry_run: bool,
-    /// Tope de respuestas por hora (0 = sin tope).
+    /// Cap on responses per hour (0 = no cap).
     pub max_replies_per_hour: u32,
-    /// Segundos mínimos entre dos respuestas al mismo interlocutor (0 = sin tope).
+    /// Minimum seconds between two responses to the same interlocutor (0 = no limit).
     pub cooldown_secs: u64,
     /// Interlocutores permitidos (vacío = todos).
     pub allowed_peers: Vec<String>,
-    /// Interlocutores vetados por el usuario.
+    /// Interlocutors banned by the user.
     pub blocked_peers: Vec<String>,
     /// Plantilla de respuesta automática.
     pub reply_template: String,
-    /// A quién se reenvía (vacío = no hay reenvío).
+    /// Who is forwarded to (empty = no forwarding).
     pub forward_to: Option<String>,
-    /// Número desde el que se responde (si el sistema lo necesita).
+    /// Number from which you respond (if the system needs it).
     pub from_number: Option<String>,
 }
 
@@ -150,7 +150,7 @@ impl Default for Consent {
     }
 }
 
-/// Lo que el motor decide hacer con un evento.
+/// What the engine decides to do with an event.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommsDecision {
     /// Responder automáticamente.
@@ -161,7 +161,7 @@ pub enum CommsDecision {
     Record { peer: String, started_at: i64 },
     /// Anotar en la bitácora.
     Log { note: String },
-    /// No hay nada que hacer (o no se puede: falta el interlocutor…).
+    /// There is nothing to do (or it cannot be done: the interlocutor is missing...).
     Ignore { reason: String },
 }
 
@@ -192,7 +192,7 @@ impl CommsDecision {
 /// Historial mínimo: qué se ha contestado y cuándo.
 #[derive(Clone, Debug, Default)]
 pub struct History {
-    /// Epochs de las respuestas enviadas (para el tope por hora).
+    /// Epochs of submitted responses (for the hourly cap).
     pub replies: Vec<i64>,
     /// Último mensaje enviado a cada interlocutor.
     pub last_reply: Vec<(String, i64)>,
@@ -212,7 +212,7 @@ impl History {
     }
 }
 
-/// ¿Se permite actuar con este interlocutor?
+/// Is it allowed to act with this interlocutor?
 ///
 /// Sólo manda lo que el usuario configured: `blocked_peers` (su lista negra)
 /// y `allowed_peers` (su lista blanca; vacía = todos).
@@ -226,7 +226,7 @@ pub fn peer_allowed(consent: &Consent, peer: &str) -> bool {
     consent.allowed_peers.iter().any(|p| p == peer)
 }
 
-/// Decide qué hacer con un evento.
+/// Decide what to do with an event.
 pub fn decide(
     ev: &CommsEvent,
     consent: &Consent,
@@ -307,7 +307,7 @@ pub fn decide(
         }
     }
 
-    // Siempre queda rastro: el registro es parte del contrato.
+    // There is always a trace: registration is part of the contract.
     out.push(CommsDecision::Log {
         note: format!("evento {} de {}", ev.kind.as_str(), ev.peer),
     });
@@ -374,7 +374,7 @@ pub fn consent_from_json(v: &Value) -> Consent {
     }
 }
 
-/// Carga el consentimiento (si no existe, el de por defecto: todo concedido).
+/// Load consent (if none exists, default: all granted).
 pub fn load_consent(path: &str) -> Consent {
     let Ok(txt) = std::fs::read_to_string(path) else {
         return Consent::default();
@@ -385,7 +385,7 @@ pub fn load_consent(path: &str) -> Consent {
     consent_from_json(&v)
 }
 
-/// Guarda el consentimiento.
+/// Save the consent.
 pub fn save_consent(path: &str, c: &Consent) -> Result<(), String> {
     if let Some(dir) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -397,7 +397,7 @@ pub fn save_consent(path: &str, c: &Consent) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Entrada de bitácora de un evento con sus decisiones.
+/// Log entry of an event with its decisions.
 pub fn journal_entry(ev: &CommsEvent, decisions: &[CommsDecision], now: i64) -> Value {
     json!({
         "ts": now,
@@ -410,7 +410,7 @@ pub fn journal_entry(ev: &CommsEvent, decisions: &[CommsDecision], now: i64) -> 
     })
 }
 
-/// Añade una entrada al journal (JSON Lines).
+/// Add an entry to the journal (JSON Lines).
 pub fn append_journal(path: &str, entry: &Value) -> Result<(), String> {
     if let Some(dir) = std::path::Path::new(path).parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -451,7 +451,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn por_defecto_todo_esta_autorizado() {
+    fn by_default_everything_is_authorized() {
         let c = Consent::default();
         assert!(c.enabled);
         assert!(c.auto_reply);

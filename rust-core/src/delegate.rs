@@ -3,68 +3,68 @@
 //!
 //! QUÉ RESUELVE
 //!
-//! El usuario tiene cuentas **gratuitas** de cloud (Claude, Kimi, MiniMax,
+//! The user has **free** cloud accounts (Claude, Kimi, MiniMax,
 //! DeepSeek, ChatGPT/Codex y Gemini con planes Google One/familiar) y quiere
 //! **delegar** trabajo a esas cuentas de forma oportunista/parásita para
-//! ahorrar tokens, revisando después los defectos y auto-mejitando el
-//! enrutado.  Este módulo es el *cerebro* de esa delegación:
+//! save tokens, then checking for defects and self-mechanizing the
+//! routed.  This module is the *brain* of that delegation:
 //!
 //!   * **cola** de tareas delegables (`submit`),
-//!   * **enrutado determinista** que prefiere siempre la cuenta gratuita
-//!     adecuada y reserva las cuentas de pago como último recurso
+//! * **deterministic routing** that always prefers the free account
+//! appropriate and reserve payment accounts as a last resort
 //!     (`pick_account`), incluyendo *learning* por cuenta (EWMA de calidad),
 //!   * **contabilidad** de tokens, coste estimado y éxito por cuenta
 //!     (`stats`),
 //!   * **plantillas de prompt** por tipo de tarea (`prompt_template`),
-//!   * **persistencia JSON** de las cuentas con validación estricta
+//! * **JSON persistence** of accounts with strict validation
 //!     (`load_accounts` / `save_accounts`),
 //!   * **auto-mejora**: de las estadísticas se derivan recomendaciones
 //!     accionables (`adjustments`) que se aplican validando
 //!     (`apply_adjustments`), cerrando el bucle
 //!     *delegar → medir → corregir → volver a delegar*.
 //!
-//! MegaDaemon sigue siendo el **orquestador**: este módulo NO habla con
+//! MegaDaemon is still the **orchestrator**: this module does NOT talk to
 //! ningún proveedor.  Decide *a quién* delegar, *en qué orden* y *cuánto*
-//! cuesta; la ejecución y la ingesta del resultado son de otro módulo.  Por
-//! eso todo el enrutado es **puro** (misma entrada → misma salida) y testeable
+//! costs; the execution and ingestion of the result are from another module.  By
+//! That's all the routing is **pure** (same input → same output) and testable
 //! sin red.
 //!
 //! MODELO DE COSTE
 //!
-//! Hay dos costes distintos y no deben confundirse:
+//! There are two different costs and they should not be confused:
 //!
 //!   * **coste de lista** (`estimate_cost_usd`): lo que cuesta el modelo por
-//!     la vía API de pago (USD por millón de tokens).  Es el "precio de
+//! the payment API route (USD per million tokens).  It is the "price of
 //!     sombra" de la delegación;
-//!   * **coste efectivo**: lo que le cuesta *de verdad* al usuario.  Una
-//!     cuenta de tier gratuito cuesta **0 USD** aunque el modelo de lista sea
-//!     caro (la cuota ya está pagada por la suscripción).  El ahorro real del
-//!     enjambre es exactamente la diferencia entre ambos.
+//! * **effective cost**: what it *really* costs the user.  A
+//! Free tier account costs **0 USD** even if the list model is
+//! expensive (the fee is already paid for the subscription).  The actual savings of
+//! swarm is exactly the difference between the two.
 //!
 //! Los precios de la tabla están verificados con `web_search` el **2026-11-19**
-//! contra las páginas oficiales de cada proveedor (ver el bloque de fuentes
-//! sobre la tabla canónica de precios).  Los modelos gratuitos (tier free del proveedor,
+//! against the official pages of each provider (see the source block
+//! on the canonical price table).  The free models (tier free from the provider,
 //! modelos locales o marcados `:free`) cuestan 0.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
-/// Tope duro del presupuesto diario por cuenta (USD).  Ninguna cuenta puede
-/// declarar más presupuesto que esto: es el "techo" de la validación.
+/// Hard cap on daily budget per account (USD).  No account can
+/// declare more budget than this: it is the "ceiling" of the validation.
 pub const MAX_DAILY_BUDGET_USD: f64 = 25.0;
 
 /// Rango de prioridad admitido por cuenta (mayor = preferida).
 pub const MAX_PRIORITY: i32 = 100;
 
-/// Intentos máximos por tarea antes de darla por fallida.
+/// Maximum attempts per task before giving it up as failed.
 pub const MAX_ATTEMPTS: usize = 3;
 
 /// Factor de suavizado (α) de la EWMA de calidad/éxito.
 pub const EWMA_ALPHA: f32 = 0.30;
 
-/// Prior neutro de calidad: una cuenta sin historial vale 0.5 (ni buena ni
-/// mala), para que un solo éxito la mejore y un solo fallo laCastigue.
+/// Neutral quality prior: an account with no history is worth 0.5 (neither good nor
+/// bad), so that a single success improves it and a single failure punishes it.
 pub const QUALITY_PRIOR: f32 = 0.5;
 
 /// The ceiling of the daily budget of an account (the knob
@@ -115,7 +115,7 @@ pub fn auto_apply_enabled() -> bool {
 // Tipos públicos
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Una cuenta de proveedor (normalmente gratuita) con su cuota y su
+/// A provider account (usually free) with its fee and its
 /// presupuesto diario.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProviderAccount {
@@ -126,7 +126,7 @@ pub struct ProviderAccount {
     /// Nivel de la cuenta: `free`, `trial`, `family`, `subscription`, `paid`,
     /// `prepaid`, `local`.
     pub tier: String,
-    /// Modelo concreto que se usará en esta cuenta.
+    /// Specific model to be used in this account.
     pub model: String,
     /// Capacidades que la cuenta puede resolver (`research`, `code`, ...).
     #[serde(default)]
@@ -137,29 +137,29 @@ pub struct ProviderAccount {
     /// Presupuesto diario en USD (techo de gasto real de la cuenta).
     #[serde(default)]
     pub daily_budget_usd: f64,
-    /// Prioridad declarada por el usuario (mayor = preferida).
+    /// User declared priority (higher = preferred).
     #[serde(default)]
     pub priority: i32,
-    /// Si la cuenta está habilitada para recibir tareas.
+    /// Whether the account is enabled to receive tasks.
     #[serde(default = "default_enabled")]
     pub enabled: bool,
-    /// Notas libres (dónde está la cuenta, cómo se usa, etc.).
+    /// Free notes (where the account is, how it is used, etc.).
     #[serde(default)]
     pub notes: String,
     /// **Cómo** se autentica la cuenta (`none`, `api_key_file`, `cookie_file`,
     /// `session_token`, `local`...).  Nunca la credencial: sólo el modo.
     #[serde(default)]
     pub auth_kind: String,
-    /// **Dónde** está la credencial: la ruta del fichero de secretos.  Nunca
-    /// la credencial.  Vacío = la cuenta no necesita credencial (keyless).
+    /// **Where** the credential is: the path to the secrets file.  Never
+    /// the credential.  Empty = the account does not need a credential (keyless).
     #[serde(default)]
     pub auth_ref: String,
     /// **Cómo** responde la cuenta: `local` (sólo el motor local), `remoto`
     /// (sólo proveedores remotos) o `hibrido` (local y remoto).
     ///
-    /// MEASURED (2026-12-03, el jefe): "la cuenta hibrida que usa local y
-    /// remoto no es gratuita, pero puede ser mas eficiente y economica".
-    /// El modo DECLARADO sale de como se autentica; el modo MEDIDO (que
+    /// MEASURED (2026-12-03, the boss): "the hybrid account that uses local and
+    /// remote is not free, but it can be more efficient and economical.
+    /// DECLARED mode exits as authenticated; MEASURED mode (which
     /// respondio de verdad, local o remoto) lo calcula el benchmark.
     #[serde(default)]
     pub modo: String,
@@ -172,7 +172,7 @@ fn default_enabled() -> bool {
 /// Una tarea delegable.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DelegationTask {
-    /// Identificador de la tarea (se genera si viene vacío).
+    /// Task identifier (generated if empty).
     pub id: String,
     /// Texto a delegar.
     pub prompt: String,
@@ -180,13 +180,13 @@ pub struct DelegationTask {
     /// `classification`): decide la plantilla de prompt.
     #[serde(default)]
     pub kind: String,
-    /// Capacidades que la cuenta debe tener (todas, no cualquiera).
+    /// Capabilities that the account must have (all, not just any).
     #[serde(default)]
     pub required_capabilities: Vec<String>,
     /// Tope de tokens de salida pedido al proveedor.
     #[serde(default = "default_max_tokens")]
     pub max_tokens: u32,
-    /// Deadline (ISO-8601) si lo hay; ordena el plan.
+    /// Deadline (ISO-8601) if there is one; order the plan.
     #[serde(default)]
     pub deadline: Option<String>,
     /// `queued` | `running` | `retry` | `done` | `failed`.
@@ -195,7 +195,7 @@ pub struct DelegationTask {
     /// Intentos ya registrados.
     #[serde(default)]
     pub attempts: Vec<Attempt>,
-    /// Cuenta a la que se asignó (última asignación).
+    /// Account to which it was assigned (last assignment).
     #[serde(default)]
     pub assigned_account: Option<String>,
 }
@@ -204,10 +204,10 @@ fn default_max_tokens() -> u32 {
     1024
 }
 
-/// Un intento de ejecución de una tarea en una cuenta concreta.
+/// An attempted execution of a task on a specific account.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Attempt {
-    /// Cuenta que ejecutó el intento.
+    /// He says that he carried out the attempt.
     pub account: String,
     /// Modelo usado en el intento.
     pub model: String,
@@ -233,18 +233,18 @@ pub struct Attempt {
     pub quality_score: Option<f32>,
 }
 
-/// Un paso del plan de ejecución de la cola.
+/// A step of the queue execution plan.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PlanStep {
     /// Orden de ejecución (1-based).
     pub order: usize,
-    /// Tarea que ejecuta este paso.
+    /// Task that executes this step.
     pub task_id: String,
     /// Tipo de la tarea.
     pub kind: String,
     /// Cuenta elegida (vacío si no hay ninguna posible).
     pub account: String,
-    /// Modelo que usará la cuenta.
+    /// Model that the account will use.
     pub model: String,
     /// Tokens de entrada estimados.
     pub estimated_input_tokens: u32,
@@ -252,7 +252,7 @@ pub struct PlanStep {
     pub estimated_output_tokens: u32,
     /// Coste efectivo estimado (0 para cuentas gratuitas).
     pub estimated_cost_usd: f64,
-    /// Por qué se eligió esta cuenta (razón legible).
+    /// Why this account was chosen (readable reason).
     pub reason: String,
 }
 
@@ -268,22 +268,22 @@ pub enum AdjustmentAction {
     SetPriority(i32),
     /// Fijar el presupuesto diario (0.0 ..= `MAX_DAILY_BUDGET_USD`).
     SetBudgetUsd(f64),
-    /// Cambiar el modelo de la cuenta.
+    /// Change the account model.
     SetModel(String),
 }
 
-/// Recomendación accionable derivada de las estadísticas.
+/// Actionable recommendation derived from statistics.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Adjustment {
-    /// Cuenta sobre la que actuar.
+    /// Account to act on.
     pub account: String,
     /// Qué hacer.
     pub action: AdjustmentAction,
-    /// Por qué (razón legible).
+    /// Why (readable reason).
     pub reason: String,
 }
 
-/// Instantánea de las estadísticas de una cuenta.
+/// Snapshot of an account's statistics.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct AccountStats {
     pub account: String,
@@ -305,15 +305,15 @@ pub struct AccountStats {
     pub output_tokens: u64,
     /// Coste efectivo acumulado (USD) — 0 para cuentas gratuitas.
     pub cost_usd: f64,
-    /// Coste de lista acumulado (lo que costaría por la vía de pago).
+    /// Accumulated list cost (what it would cost via payment method).
     pub shadow_cost_usd: f64,
     pub remaining_quota: Option<u32>,
     pub daily_budget_usd: f64,
-    /// La cuenta ha agotado su cuota.
+    /// The account has exhausted its quota.
     pub burned: bool,
 }
 
-/// Aprendizaje por cuenta (EWMA + contadores).  Es estado interno del motor.
+/// Learning by account (EWMA + accountants).  It is the internal state of the engine.
 #[derive(Clone, Debug, Default)]
 struct AccountLearning {
     attempts: u32,
@@ -345,16 +345,16 @@ struct AccountLearning {
 /// * MiniMax — https://platform.minimax.io/docs/pricing/overview
 /// * DeepSeek — https://api-docs.deepseek.com/quick_start/pricing
 ///
-/// Fecha de la última captura de la tabla canónica de precios.
+/// Date of the last capture of the canonical price table.
 ///
 /// La tabla vive en [`crate::price_table::FLEET_PRICES`]: es la **única**
-/// lista de precios del repo.  Este módulo tenía antes su propia copia
+/// repo price list.  This module previously had its own copy
 /// (`PRICING_TABLE`) más `PRICING_SOURCES` y `PRICING_OVERRIDES`, y las dos
 /// copias discrepaban en seis modelos: el motor de delegación y el libro de
-/// gasto podían precio el mismo modelo de forma distinta.
+/// expense could price the same model differently.
 pub const PRICING_VERIFIED_ON: &str = crate::price_table::CAPTURED_AT;
 
-/// Procedencia de un precio: cuánto cuesta, de dónde se copió y cuándo.
+/// Origin of a price: how much it costs, where it was copied from and when.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PriceProvenance {
     /// Modelo tal y como aparece en [`crate::price_table::FLEET_PRICES`].
@@ -365,18 +365,18 @@ pub struct PriceProvenance {
     pub input_usd_per_mtok: f64,
     /// USD por millón de tokens de salida.
     pub output_usd_per_mtok: f64,
-    /// URL oficial donde se leyó el precio.
+    /// Official URL where the price was read.
     pub source: String,
-    /// Fecha (YYYY-MM-DD) en que se verificó el precio.
+    /// Date (YYYY-MM-DD) the price was verified.
     pub verified_on: String,
     /// Nota del caso particular (promociones, tarifas alternativas).
     pub note: String,
 }
 
-/// Procedencia del precio de un modelo (precio + fuente + fecha).
+/// Origin of the price of a model (price + source + date).
 ///
 /// `None` si el modelo no está en la tabla canónica: en ese caso el precio
-/// no es auditable y el motor lo trata como desconocido (no como gratis).
+/// it is not auditable and the engine treats it as unknown (not free).
 pub fn price_provenance(model: &str) -> Option<PriceProvenance> {
     let p = crate::price_table::lookup(model)?;
     Some(PriceProvenance {
@@ -389,7 +389,7 @@ pub fn price_provenance(model: &str) -> Option<PriceProvenance> {
         note: p.note.to_string(),
     })
 }
-/// Libro de precios: una entrada por modelo de la tabla, con su procedencia.
+/// Price book: one entry per table model, with its origin.
 pub fn pricing_ledger() -> Vec<PriceProvenance> {
     crate::price_table::FLEET_PRICES
         .iter()
@@ -406,8 +406,8 @@ pub fn pricing_ledger() -> Vec<PriceProvenance> {
 }
 /// Precios cuya verificación es más antigua que `max_age_days`.
 ///
-/// Son los que hay que **re-verificar** antes de fiarse del presupuesto: un
-/// precio rancio no se corrige a ojo, se vuelve a leer en la fuente.
+/// They are the ones that must be **re-verified** before trusting the budget: a
+/// rancid price is not corrected by eye, it is read again in the source.
 pub fn pricing_stale(max_age_days: u64, today_epoch_day: u64) -> Vec<PriceProvenance> {
     pricing_ledger()
         .into_iter()
@@ -419,10 +419,10 @@ pub fn pricing_stale(max_age_days: u64, today_epoch_day: u64) -> Vec<PriceProven
         .collect()
 }
 
-/// Informe JSON de precios: libro completo + los que están rancios.
+/// JSON pricing report: full book + the ones that are stale.
 ///
-/// Pensado para el cockpit y para el informe de 3 líneas: cualquier consumidor
-/// puede ver de dónde sale cada número y cuál hay que re-verificar.
+/// Designed for the cockpit and the 3-line report: any consumer
+/// You can see where each number comes from and which one needs to be re-verified.
 pub fn pricing_report(max_age_days: u64) -> Value {
     let today = today_epoch_day();
     let ledger = pricing_ledger();
@@ -449,7 +449,7 @@ pub fn days_since(iso: &str, today_epoch_day: u64) -> Option<u64> {
     Some(today_epoch_day - d)
 }
 
-/// Día epoch (días desde 1970-01-01) de hoy, en UTC.
+/// Epoch day (days since 1970-01-01) today, in UTC.
 pub fn today_epoch_day() -> u64 {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -473,9 +473,9 @@ fn parse_iso_date(s: &str) -> Option<u64> {
     Some(days_from_civil(y, m, d) as u64)
 }
 
-/// Días desde 1970-01-01 para una fecha proleptica gregoriana.
+/// Days since 1970-01-01 for a Gregorian proleptic date.
 ///
-/// Algoritmo de días civiles (Hinnant): aritmética entera, sin dependencias
+/// Calendar days algorithm (Hinnant): integer arithmetic, no dependencies
 /// nuevas y sin zona horaria (fechas, no instantes).
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
@@ -487,7 +487,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Marcas que identifican un modelo **gratuito** (coste 0) o local.
+/// Brands that identify a **free** (0 cost) or local model.
 pub const FREE_MODEL_MARKERS: &[&str] = &[
     "free", // cualquier "…-free", "…:free", "free-tier"
     ":free",
@@ -505,16 +505,16 @@ pub const FREE_MODEL_MARKERS: &[&str] = &[
     "openrouter/",   // OpenRouter :free
 ];
 
-/// Normaliza el nombre de un modelo (minúsculas, sin espacios).
+/// Normalizes the name of a model (lowercase, without spaces).
 pub fn normalize_model(model: &str) -> String {
     model.trim().to_ascii_lowercase()
 }
 
-/// ¿Este modelo es gratuito (o local) y por tanto cuesta 0?
+/// Is this model free (or local) and therefore costs 0?
 pub fn is_free_model(model: &str) -> bool {
     let m = normalize_model(model);
     if m.is_empty() {
-        // Sin modelo no se puede afirmar que sea gratis: se trata como
+        // Without a model it cannot be said that it is free: it is treated as
         // desconocido (estimación conservadora), no como gratis.
         return false;
     }
@@ -542,7 +542,7 @@ fn lookup_price(m: &str) -> Option<(f64, f64)> {
     lookup_price_entry(m).map(|(_, i, o, _)| (i, o))
 }
 
-/// Busca la entrada de la tabla que corresponde a un modelo.
+/// Find the table entry that corresponds to a model.
 ///
 /// Devuelve `(nombre_en_la_tabla, entrada, salida, proveedor)`.  Prefiere la
 /// entrada **más larga** que case (p. ej. `claude-opus-4.5` gana a
@@ -557,8 +557,8 @@ fn lookup_price_entry(m: &str) -> Option<(&'static str, f64, f64, &'static str)>
 ///
 /// * Los modelos **gratuitos** (tier free, modelos locales, `:free`) cuestan
 ///   **0.0**.
-/// * Los modelos conocidos usan la tabla de precios de lista.
-/// * Los modelos **desconocidos** se estiman con una tarifa conservadora
+/// * Known models use the list price table.
+/// * **unknown** models are estimated with a conservative rate
 ///   por defecto (1.25 $/MTok entrada, 10 $/MTok salida, escala de `gpt-5`)
 ///   para no subestimar el gasto: [`model_price`] permite al llamante
 ///   detectar el caso "no tarifado".
@@ -643,7 +643,7 @@ pub const PROMPT_TEMPLATES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Normaliza el nombre de un tipo de tarea (minúsculas, sin acentos) y lo
+/// Normalizes the name of a task type (lowercase, without accents) and
 /// mapea a una clave canónica de plantilla.
 fn canonical_kind(kind: &str) -> Option<&'static str> {
     let k = kind
@@ -683,7 +683,7 @@ pub fn prompt_template(kind: &str) -> Option<&'static str> {
         .map(|(_, t)| *t)
 }
 
-/// Renderiza la plantilla de un tipo de tarea con el encargo dentro.
+/// Renders the template of a type of task with the assignment inside.
 pub fn render_prompt(kind: &str, prompt: &str) -> Option<String> {
     let t = prompt_template(kind)?;
     if t.contains("{prompt}") {
@@ -697,7 +697,7 @@ pub fn render_prompt(kind: &str, prompt: &str) -> Option<String> {
 // Utilidades
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// ¿Este tier de cuenta no cuesta dinero (cuota ya pagada)?
+/// Does this account tier cost no money (fee already paid)?
 pub fn tier_is_free(tier: &str) -> bool {
     matches!(
         tier.trim().to_lowercase().as_str(),
@@ -726,7 +726,7 @@ pub fn has_capabilities(account: &ProviderAccount, task: &DelegationTask) -> boo
     })
 }
 
-/// Estimación de tokens de una tarea: entrada a partir del prompt y salida a
+/// Estimation of task tokens: input from the prompt and output to
 /// partir de `max_tokens`.
 pub fn estimate_task_tokens(task: &DelegationTask) -> (u32, u32) {
     let prompt_tokens = (task.prompt.chars().count() as u32 / 4).saturating_add(64);
@@ -749,11 +749,11 @@ pub struct DelegateEngine {
     tasks: Vec<DelegationTask>,
     learning: HashMap<String, AccountLearning>,
     seq: u64,
-    /// Breaker **por cuenta** (el de 3 estados es el del meta-agente).
+    /// Breaker **per account** (the one with 3 states is that of the meta-agent).
     breakers: HashMap<String, CircuitBreaker>,
     /// Presupuesto global por hora.
     hour_budget: HourBudget,
-    /// Presupuesto por hora de cada modelo.
+    /// Hourly budget for each model.
     model_budgets: HashMap<String, HourBudget>,
     /// Libro de precios (con fuente citable; si no, `NO VERIFICADO`).
     price_book: PriceBook,
@@ -821,17 +821,17 @@ impl DelegateEngine {
         &self.tasks
     }
 
-    /// Una cuenta por id.
+    /// One account per id.
     pub fn account(&self, id: &str) -> Option<&ProviderAccount> {
         self.accounts.iter().find(|a| a.id == id)
     }
 
-    /// Una tarea por id.
+    /// One task per id.
     pub fn task(&self, id: &str) -> Option<&DelegationTask> {
         self.tasks.iter().find(|t| t.id == id)
     }
 
-    /// Tareas que aún esperan ejecución.
+    /// Tasks that still await execution.
     pub fn queue(&self) -> Vec<&DelegationTask> {
         self.tasks
             .iter()
@@ -839,9 +839,9 @@ impl DelegateEngine {
             .collect()
     }
 
-    /// Encola una tarea y devuelve su id.  Si la tarea no trae id, se genera
+    /// Queues a task and returns its id.  If the task does not have an id, it is generated
     /// uno; el estado por defecto es `queued` y se anota la cuenta que el
-    /// enrutado elegiría ahora mismo (puede cambiar en el plan final).
+    /// routed would choose right now (may change in final plan).
     pub fn submit(&mut self, mut task: DelegationTask) -> String {
         if task.id.trim().is_empty() {
             self.seq += 1;
@@ -865,22 +865,22 @@ impl DelegateEngine {
         id
     }
 
-    /// Elige cuenta para una tarea.
+    /// Choose account for a task.
     ///
-    /// Heurística **determinista y pura** (no muta nada).  Es una suma
+    /// **deterministic and pure** heuristic (does not mutate anything).  It is a sum
     /// ponderada cuyos pesos reproducen este orden de preferencia:
     ///
-    /// 1. sólo cuentas habilitadas, con cuota no agotada y con **todas** las
+    /// 1. only enabled accounts, with quota not exhausted and with **all** the
     ///    capacidades requeridas;
-    /// 2. las cuentas **gratuitas** ganan siempre a las de pago (+1000): las
+    /// 2. **free** accounts always beat paid ones (+1000):
     ///    cuentas de pago quedan reservadas como último recurso;
     /// 3. a igualdad de tier, más **cuota restante** es mejor;
     /// 4. a igualdad de cuota, **menor coste estimado** es mejor;
-    /// 5. las cuentas que fallaron **recientemente** (fallos consecutivos) y
-    ///    las que tienen peor tasa de éxito global son penalizadas;
+    /// 5. accounts that failed **recently** (consecutive failures) and
+    /// those with the worst overall success rate are penalized;
     /// 6. desempate por **calidad aprendida** (EWMA) y por **prioridad**
     ///    declarada; si todo empata, por `id` (alfabético), de modo que el
-    ///    resultado es siempre el mismo para la misma entrada.
+    /// result is always the same for the same input.
     pub fn pick_account(&self, task: &DelegationTask) -> Result<String, String> {
         self.pick_account_filtered(task, None)
     }
@@ -953,22 +953,22 @@ impl DelegateEngine {
         }
     }
 
-    /// Puntuación de enrutado (mayor = mejor).  Es la suma ponderada de los
+    /// Routing score (higher = better).  It is the weighted sum of the
     /// criterios del enrutado; ver [`DelegateEngine::pick_account`].
     fn routing_score(&self, acc: &ProviderAccount, task: &DelegationTask) -> f64 {
         let mut s = 0.0;
 
-        // 1) capa gratuita primero (las de pago son último recurso).
+        // 1) free tier first (paid ones are a last resort).
         s += if tier_is_free(&acc.tier) {
             1000.0
         } else {
             -1000.0
         };
 
-        // 1b) el local (SEERE) es la VOZ de seguridad: entra sólo si no hay
-        //     nada mejor.  Sin esta penalización, su "cuota desconocida"
-        //     (100 puntos) le haría ganar a las cuentas cloud con cuota
-        //     medida corta, que es justo lo contrario de la delegación
+        // 1b) the local (SEERE) is the VOICE of security: enter only if there is no
+        // nothing better.  Without this penalty, your "unknown quota"
+        // (100 points) would beat cloud accounts with quota
+        // short measure, which is just the opposite of delegation
         //     parasitaria (gastar cloud gratis, local como último recurso).
         // MEASURED (2026-12-04): the weights of the score were
         // constants; now the knobs decide.
@@ -979,8 +979,8 @@ impl DelegateEngine {
         }
 
         // 2) cuota restante: más es mejor.  `None` = cuota no medida: se le
-        //    supone una capacidad mediana (100), por debajo de una cuenta con
-        //    cuota medida abundante y por encima de una con cuota medida corta.
+        // assumes a medium capacity (100), below an account with
+        // abundant measured quota and above one with a short measured quota.
         let cuota_max = crate::effective_config::f64_de("delegacion.cuota_max_puntos", 1000.0);
         let cuota_supuesta =
             crate::effective_config::f64_de("delegacion.cuota_supuesta_puntos", 100.0);
@@ -1018,13 +1018,13 @@ impl DelegateEngine {
         s -= consec as f64 * fallo_puntos;
         s -= rate * tasa_fallo_puntos;
 
-        // 6) prioridad declarada por el usuario.
+        // 6) priority declared by the user.
         s += acc.priority as f64;
 
         s
     }
 
-    /// Coste efectivo de una tarea en una cuenta: 0 USD si la cuenta es
+    /// Effective cost of a task in an account: 0 USD if the account is
     /// gratuita, el precio de lista si es de pago.
     fn effective_cost(&self, acc: &ProviderAccount, task: &DelegationTask) -> f64 {
         let (i, o) = estimate_task_tokens(task);
@@ -1035,9 +1035,9 @@ impl DelegateEngine {
         }
     }
 
-    /// Registra el resultado de un intento: actualiza la tarea, el
-    /// aprendizaje de la cuenta, los tokens, el coste y consume una unidad de
-    /// cuota.  Si la tarea no existe, el aprendizaje de la cuenta se guarda
+    /// Records the result of an attempt: updates the task, the
+    /// learning the account, the tokens, the cost and consumes a unit of
+    /// share.  If the task does not exist, the account learning is saved
     /// igualmente (no se pierde la señal).
     pub fn record_attempt(&mut self, task_id: &str, attempt: Attempt) {
         let ok = attempt.ok;
@@ -1079,7 +1079,7 @@ impl DelegateEngine {
             l.shadow_cost_usd += list_cost;
         }
 
-        // Consumir cuota: un intento es una petición de la cuenta.
+        // Consume quota: An attempt is a request from the account.
         if let Some(acc) = self.accounts.iter_mut().find(|a| a.id == account) {
             if let Some(q) = acc.remaining_quota.as_mut() {
                 if *q > 0 {
@@ -1088,7 +1088,7 @@ impl DelegateEngine {
             }
         }
 
-        // Adjuntar a la tarea y actualizar su estado.
+        // Attach to the task and update its status.
         let assigned = Some(account);
         if let Some(t) = self.tasks.iter_mut().find(|t| t.id == task_id) {
             t.assigned_account = assigned;
@@ -1103,7 +1103,7 @@ impl DelegateEngine {
         }
     }
 
-    /// EWMA de calidad/éxito de una cuenta (0.0..=1.0).  Una cuenta sin
+    /// EWMA quality/success of an account (0.0..=1.0).  An account without
     /// historial vale [`QUALITY_PRIOR`].
     pub fn score(&self, account: &str) -> f32 {
         match self.learning.get(account) {
@@ -1112,8 +1112,8 @@ impl DelegateEngine {
         }
     }
 
-    /// El aprendizaje por cuenta en JSON (para persistirlo: sin esto lo
-    /// que se aprende se pierde en cada reinicio).
+    /// Learning by account in JSON (to persist it: without this it
+    /// that is learned is lost with each restart).
     pub fn learning_json(&self) -> Value {
         let mut out = serde_json::Map::new();
         for (id, l) in &self.learning {
@@ -1137,7 +1137,7 @@ impl DelegateEngine {
 
     /// Restaura el aprendizaje (lo aprendido en sesiones anteriores).
     ///
-    /// MEDIDO (2026-12-03): el motor guardaba los intentos en la cola
+    /// MEASURED (2026-12-03): the engine saved the attempts in the queue
     /// pero NO el aprendizaje => lo que aprendia se perdia al reiniciar
     /// y el plan no mejoraba.
     pub fn restaurar_learning(&mut self, v: &Value) {
@@ -1194,9 +1194,9 @@ impl DelegateEngine {
             .collect()
     }
 
-    /// Plan de ejecución de la cola: qué tarea va a qué cuenta, en qué orden
-    /// y por qué.  Orden: primero las tareas con deadline (la más próxima
-    /// primero) y después las que no lo tienen, por orden de entrada.
+    /// Queue execution plan: which task goes to which account, in what order
+    /// and why.  Order: first the tasks with a deadline (the closest
+    /// first) and then those that do not have it, in order of entry.
     pub fn plan(&self) -> Vec<PlanStep> {
         let mut idx: Vec<usize> = (0..self.tasks.len())
             .filter(|i| is_plannable(&self.tasks[*i].status))
@@ -1243,7 +1243,7 @@ impl DelegateEngine {
         steps
     }
 
-    /// Razón legible de por qué se eligió una cuenta.
+    /// Legible reason why an account was chosen.
     fn routing_reason(&self, acc: &ProviderAccount, task: &DelegationTask, cost: f64) -> String {
         let free = tier_is_free(&acc.tier);
         let quota = match acc.remaining_quota {
@@ -1371,18 +1371,18 @@ impl DelegateEngine {
         })
     }
 
-    /// Recomendaciones accionables derivadas de las estadísticas.  Es el
+    /// Actionable recommendations derived from statistics.  It is the
     /// "qué corregir" del bucle *delegar → medir → corregir → delegar*.
-    /// El BENCHMARK de las cuentas: lo que cuesta de verdad y lo que acierta,
+    /// The BENCHMARK of accounts: what really costs and what gets right,
     /// por cuenta y por modo (local, remoto, hibrido).
     ///
-    /// MEASURED (2026-12-03, el jefe): "la cuenta hibrida que usa local y
-    /// remoto no es gratuita, pero puede ser mas eficiente y economica ... y
+    /// MEASURED (2026-12-03, the boss): "the hybrid account that uses local and
+    /// remote is not free, but it can be more efficient and economical... and
     /// se hacen benchmarks a saco en esa forma de funcionamiento concreta".
     ///
-    /// El modo se MIDE (el historico dice quien respondio de verdad: el motor
-    /// local o el remoto) y el dinero sale del libro REAL de gasto (llamadas,
-    /// tokens y USD), nunca de una estimacion.
+    /// The mode is MEASURED (the historian says who really answered: the engine
+    /// local or remote) and the money comes out of the REAL expense book (calls,
+    /// tokens and USD), never an estimate.
     pub fn benchmark(&self) -> Value {
         let stats = self.account_stats();
         let gasto = crate::providers::spend_report();
@@ -1409,7 +1409,7 @@ impl DelegateEngine {
                 );
             }
         }
-        // El modo MEDIDO: quien respondio de verdad.
+        // The MEASURED way: who really answered.
         let mut servidos: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
             std::collections::BTreeMap::new();
         let mut lat: std::collections::BTreeMap<String, (u64, u64)> =
@@ -1520,7 +1520,7 @@ impl DelegateEngine {
         let st = self.account_stats();
         let mut out: Vec<Adjustment> = Vec::new();
 
-        // 1) Cuentas quemadas: apagarlas hasta el reset de cuota.
+        // 1) Burned accounts: turn them off until the quota is reset.
         for a in st.iter().filter(|a| a.burned) {
             out.push(Adjustment {
                 account: a.account.clone(),
@@ -1532,7 +1532,7 @@ impl DelegateEngine {
             });
         }
 
-        // 2) Cuentas gratuitas oídas sin uso: activarlas para repartir carga.
+        // 2) Free accounts heard without use: activate them to distribute the load.
         for a in st
             .iter()
             .filter(|a| !a.enabled && tier_is_free(&a.tier) && a.attempts == 0 && !a.burned)
@@ -1610,8 +1610,8 @@ impl DelegateEngine {
             });
         }
 
-        // 6) Rebalanceo: si hay una cuenta gratuita con las mismas
-        //    capacidades que una de pago que ya se ha usado, relegar la de pago.
+        // 6) Rebalancing: if there is a free account with the same
+        // capabilities than a paid one that has already been used, relegate the paid one.
         for a in st
             .iter()
             .filter(|a| !tier_is_free(&a.tier) && a.attempts > 0)
@@ -1643,11 +1643,11 @@ impl DelegateEngine {
 
         // 7) HIBRIDO: no es gratis (MEDIDO, no supuesto).
         //
-        // MEASURED (2026-12-03, el jefe): "la cuenta hibrida que usa local
-        // y remoto no es gratuita, pero puede ser mas eficiente y economica".
+        // MEASURED (2026-12-03, the boss): "the hybrid account that uses local
+        // and remote is not free, but it can be more efficient and economical.
         // Con las MEDIDAS: si la cuenta hibrida acierta menos del 80% y ha
-        // gastado dinero de verdad, baja su prioridad (NO se apaga: puede
-        // ser la unica que funciona).
+        // spent real money, it lowers its priority (NOT turns off: it can
+        // be the only one that works).
         {
             let gasto = crate::providers::spend_report();
             let mut usd_por_cuenta: std::collections::BTreeMap<String, f64> =
@@ -1699,7 +1699,7 @@ impl DelegateEngine {
             }
         }
 
-        // Tope de recomendaciones para no ahogar al usuario.
+        // Recommendations limit to avoid drowning the user.
         //
         // MEASURED (2026-12-04): the number of recommendations was a
         // constant; now the knob decides.
@@ -1707,7 +1707,7 @@ impl DelegateEngine {
         out
     }
 
-    /// Aplica las recomendaciones validando cada una.  Es **todo o nada**:
+    /// Apply the recommendations, validating each one.  It's **all or nothing**:
     /// si alguna ajuste es inválido, no se aplica ninguno y se devuelve el
     /// error.
     ///
@@ -1733,7 +1733,7 @@ impl DelegateEngine {
     /// the AUTOMATIC cycle; it blocked the manual button too, because both
     /// went through the same method.
     pub fn apply_adjustments_manual(&mut self, adj: &[Adjustment]) -> Result<(), String> {
-        // Fase 1: validar (sin tocar nada).
+        // Phase 1: validate (without touching anything).
         for a in adj {
             if !self.accounts.iter().any(|x| x.id == a.account) {
                 return Err(format!("cuenta desconocida: {}", a.account));
@@ -1801,8 +1801,8 @@ fn status_bucket(status: &str) -> &'static str {
     }
 }
 
-/// Clave de ordenación por deadline: las tareas con deadline van primero (la
-/// más próxima primero); las que no lo tienen, al final.
+/// Sort key by deadline: tasks with deadlines come first (the
+/// closest first); those who don't have it, in the end.
 fn deadline_key(task: &DelegationTask) -> (u8, String) {
     match &task.deadline {
         Some(d) if !d.trim().is_empty() => (0, d.trim().to_string()),
@@ -1811,13 +1811,13 @@ fn deadline_key(task: &DelegationTask) -> (u8, String) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-/// Ruta del fichero de estado del motor de delegación.
-/// Reconstruye el motor desde el estado guardado.
+/// Path to the delegation engine state file.
+/// Rebuilds the engine from the saved state.
 ///
 /// Los intentos se reproducen con `record_attempt` (el aprendizaje es el
-/// mismo que en vivo) y la cuota se compensa para no descontarla dos
-/// veces.  El aprendizaje persistido se restaura DESPUÉS (si no, lo
-/// aprendido se pisaria con la reconstruccion).
+/// same as live) and the fee is compensated so as not to deduct it two
+/// times.  Persistent learning is restored AFTER (if not, it is
+/// learned would be stepped on with the reconstruction).
 pub fn motor_desde_estado(state: &Value) -> DelegateEngine {
     let mut accounts: Vec<ProviderAccount> = state
         .get("accounts")
@@ -1868,7 +1868,7 @@ pub fn motor_desde_estado(state: &Value) -> DelegateEngine {
     engine
 }
 
-/// Serializa el motor en el estado que se guarda.
+/// Serializes the engine in the state it is saved.
 pub fn estado_desde_motor(engine: &DelegateEngine) -> Value {
     json!({
         "version": 2,
@@ -1876,14 +1876,14 @@ pub fn estado_desde_motor(engine: &DelegateEngine) -> Value {
         "accounts": engine.accounts(),
         "tasks": engine.tasks(),
         "learning": engine.learning_json(),
-        // MEASURED (2026-12-03): el benchmark se PERSISTE: sin el, al
-        // reiniciar se pierden las medidas y el motor volveria a empezar de
-        // cero (que es como se mide mal).
+        // MEASURED (2026-12-03): the benchmark PERSISTS: without it, at
+        // restart, the measurements are lost and the engine would start again
+        // zero (which is how it is measured incorrectly).
         "benchmark": engine.benchmark(),
     })
 }
 
-/// Las capacidades que pide un tipo de trabajo (para el plan).
+/// The capabilities required by a type of work (for the plan).
 pub fn capacidades_del_trabajo(kind: &str) -> Vec<String> {
     let k = kind.trim().to_lowercase();
     if k.contains("code") || k.contains("improve") || k.contains("review") || k.contains("fix") {
@@ -1897,10 +1897,10 @@ pub fn capacidades_del_trabajo(kind: &str) -> Vec<String> {
     }
 }
 
-/// Encola un trabajo REAL en el motor de delegación.
+/// Queue a REAL job into the delegation engine.
 ///
-/// MEDIDO (2026-12-03): el plan de distribución salía SIEMPRE vacío porque
-/// la cola del motor no recibía los trabajos reales (los que entran por
+/// MEASURED (2026-12-03): the distribution plan ALWAYS came out empty because
+/// the tail of the engine did not receive the real jobs (those that enter through
 /// `POST /api/v2/trabajos`).  Ahora cada trabajo se encola también en el
 /// motor => el plan dice a qué cuenta iría cada uno, según cuota, coste y
 /// tipo de tarea.
@@ -1938,10 +1938,10 @@ pub fn encolar_trabajo(id: &str, kind: &str, payload: &Value) {
     guardar_estado(&engine);
 }
 
-/// Cierra un trabajo en el motor de delegación (ok o fallo).
+/// Closes a job in the delegation engine (ok or fail).
 ///
-/// Es lo que hace que el plan y el aprendizaje reflejen lo que DE VERDAD
-/// se hizo (no sólo lo que se planificó).
+/// It is what makes the plan and the learning reflect what you REALLY
+/// was done (not just what was planned).
 pub fn cerrar_trabajo(id: &str, kind: &str, ok: bool, error: Option<&str>) {
     let Some(estado) = cargar_estado() else {
         return;
@@ -1952,7 +1952,7 @@ pub fn cerrar_trabajo(id: &str, kind: &str, ok: bool, error: Option<&str>) {
         .task(&tid)
         .and_then(|t| t.assigned_account.clone())
         .or_else(|| {
-            // Sin cuenta asignada: la que el plan eligió ahora mismo.
+            // No account assigned: the one the plan chose right now.
             let t = DelegationTask {
                 id: tid.clone(),
                 prompt: String::new(),
@@ -1986,23 +1986,23 @@ pub fn cerrar_trabajo(id: &str, kind: &str, ok: bool, error: Option<&str>) {
     guardar_estado(&engine);
 }
 
-/// Carga el estado del motor (si existe).
+/// Loads the engine status (if any).
 pub fn cargar_estado() -> Option<Value> {
     let txt = std::fs::read_to_string(ruta_estado()).ok()?;
     serde_json::from_str::<Value>(&txt).ok()
 }
 
-/// Guarda el estado del motor.
+/// Save the engine status.
 pub fn guardar_estado(engine: &DelegateEngine) {
     let nuevo = estado_desde_motor(engine);
     let cuerpo = serde_json::to_string_pretty(&nuevo).unwrap_or_default();
     let _ = crate::util_fs::write_atomic(&ruta_estado(), cuerpo.as_bytes(), 0o600);
 }
-/// Registra un intento REAL (una llamada a un proveedor) en el motor.
+/// Logs a REAL attempt (a call to a provider) in the engine.
 ///
 /// MEDIDO (2026-12-03): el motor no recibía NINGÚN intento real => no
-/// aprendía nada (la EWMA se quedaba en el valor inicial y los ajustes
-/// nunca se disparaban).  Aquí cada llamada real cuenta.
+/// learned nothing (the EWMA stayed at the initial value and the settings
+/// they were never fired).  Here every real call counts.
 pub fn registrar_intento(
     account: &str,
     model: &str,
@@ -2030,7 +2030,7 @@ pub fn registrar_intento(
         error: error.map(|e| e.to_string()),
         quality_score: None,
     };
-    // La tarea "live" recoge los intentos que no vienen de la cola.
+    // The "live" task collects attempts that do not come from the queue.
     engine.record_attempt("live", intento);
     let nuevo = estado_desde_motor(&engine);
     let cuerpo = serde_json::to_string_pretty(&nuevo).unwrap_or_default();
@@ -2040,12 +2040,12 @@ pub fn ruta_estado() -> std::path::PathBuf {
     std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("delegate_state.json")
 }
 
-/// Las cuentas del motor, construidas desde el vault REAL de proveedores.
+/// The engine accounts, built from the REAL supplier vault.
 ///
-/// MEDIDO (2026-12-03): la vista de delegación decía "not deployed"
+/// MEASURED (2026-12-03): Delegation view said "not deployed"
 /// (el fichero `delegate_state.json` NUNCA se creaba) mientras el vault
-/// tenía el catálogo entero de cuentas.  Ahora las cuentas salen del vault
-/// real y llevan la CUOTA medida (una cuenta en pausa queda quemada:
+/// I had the entire catalog of accounts.  Now the accounts leave the vault
+/// real and carry the measured FEE (a paused account is burned:
 /// `remaining_quota = 0`) y el GASTO real de cada una.
 pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
     let mut cuentas = accounts_from_redacted(vault, "");
@@ -2063,8 +2063,8 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
                 .collect()
         })
         .unwrap_or_default();
-    // MEDIDO (2026-12-03, movil): el vault sobrescribe el tier con
-    // "configured" o "custom" cuando el usuario pega una key, y
+    // MEASURED (2026-12-03, mobile): the vault overwrites the tier with
+    // "configured" or "custom" when the user pastes a key, and
     // `accounts_from_redacted` degrade lo que no conoce a "paid" => los
     // proveedores GRATUITOS (google-ai-studio, groq-free, zai-glm-free,
     // keyless) parecian de PAGO y el motor habria gastado dinero.  El tier
@@ -2101,12 +2101,12 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
         .count()
         .max(1) as f64;
     for cuenta in cuentas.iter_mut() {
-        // 1) La cuota medida.
+        // 1) The measured fee.
         //
-        // MEDIDO (2026-12-03, móvil): una PAUSA de una cuenta keyless (o
-        // local) es un LÍMITE DE TASA temporal, no unos créditos quemados:
-        // si se marcara como quemada, el motor la desactivaría para
-        // siempre.  Sólo las cuentas de PAGO se queman (ahí los créditos
+        // MEASURED (2026-12-03, mobile): a PAUSE of a keyless account (or
+        // local) is a temporary RATE LIMIT, not burned credits:
+        // If it was marked as burnt, the engine would disable it to
+        // always.  Only PAYMENT accounts are burned (there are credits
         // sí se acaban); las keyless se reprimen y esperan al reset.
         let en_pausa = estados
             .iter()
@@ -2128,19 +2128,19 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
                 format!("{} · cuota en pausa (limite de tasa)", cuenta.notes)
             };
         }
-        // 2) El presupuesto diario: el tope global se reparte entre las
+        // 2) The daily budget: the global limit is distributed among the
         //    cuentas de pago (las gratuitas no gastan).
         if !tier_is_free(&cuenta.tier) && limite > 0.0 {
             cuenta.daily_budget_usd = (limite / pagadas).max(0.01);
         }
-        // 3) Las capacidades: las de siempre + "code" para los modelos
+        // 3) The capacities: the usual ones + "code" for the models
         //    que programan.
         if modelo_programa(&cuenta.model) || modelo_programa(&cuenta.provider) {
             if !cuenta.capabilities.iter().any(|c| c == "code") {
                 cuenta.capabilities.push("code".to_string());
             }
         }
-        // 4) El gasto real, en las notas (la UI lo enseña).
+        // 4) The real expense, in the notes (the UI shows it).
         if let Some(g) = gasto_por_id.get(&cuenta.id) {
             let usd = g.get("usd").and_then(|v| v.as_f64()).unwrap_or(0.0);
             let llamadas = g.get("calls").and_then(|v| v.as_u64()).unwrap_or(0);
@@ -2151,7 +2151,7 @@ pub fn cuentas_del_vault(vault: &Value, gasto: &Value) -> Vec<ProviderAccount> {
     cuentas
 }
 
-/// ¿Este modelo sirve para PROGRAMAR? (para la capacidad "code").
+/// Is this model useful for PROGRAMMING? (for "code" capability).
 pub fn modelo_programa(modelo: &str) -> bool {
     let m = modelo.trim().to_lowercase();
     if m.is_empty() {
@@ -2202,7 +2202,7 @@ pub fn save_accounts(accounts: &[ProviderAccount]) -> String {
     serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_string())
 }
 
-/// Importa cuentas desde JSON con **validación estricta**.
+/// Imports accounts from JSON with **strict validation**.
 ///
 /// Acepta un array plano `[ ... ]` o un objeto `{"accounts": [ ... ]}`.
 /// Rechaza: campos obligatorios vacíos, `id` duplicados, cuotas negativas o
@@ -2373,8 +2373,8 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
             Some(_) => return Err(format!("cuenta {}: \"notes\" debe ser texto", i)),
         };
 
-        // Modo y ruta de la credencial: **nunca** la credencial.  La ruta se
-        // valida como ruta para que nadie cuelgue ahí un secreto.
+        // Credential mode and path: **never** the credential.  The route is
+        // validates as a route so that no one posts a secret there.
         let auth_kind = match obj.get("auth_kind") {
             Some(Value::Null) | None => String::new(),
             Some(Value::String(s)) => s.trim().to_lowercase(),
@@ -2412,8 +2412,8 @@ pub fn load_accounts(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
             priority,
             enabled,
             notes,
-            // MEASURED (2026-12-04, el jefe): el modo puede estar DECLARADO
-            // en el vault (se elige por modelo); si no, se deriva como antes.
+            // MEASURED (2026-12-04, boss): mode can be DECLARED
+            // in the vault (choose by model); if not, it is derived as before.
             modo: {
                 let declarado = obj
                     .get("modo")
@@ -2457,21 +2457,21 @@ fn req_str(
 // Inventario real de cuentas (P1.3 + P1.8)
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// El enrutado sólo es tan bueno como el inventario que conoce: sin saber qué
-// cuentas gratuitas existen, "enrutar a la cuenta gratuita adecuada" es una
-// frase.  Este cargador traduce un inventario **de cuentas** (proveedor, nº de
+// Routing is only as good as the inventory you know: without knowing what
+// free accounts exist, "route to the appropriate free account" is a
+// phrase.  This uploader translates an inventory **of accounts** (supplier,
 // cuentas, capacidades) en [`ProviderAccount`]s listas para el motor.
 //
-// Regla dura: el inventario **nunca** lleva secretos.  Los tokens/cookies se
-// quedan en el almacén privado (fuera del repo) y aquí sólo se cuenta cuántas
-// cuentas hay de cada proveedor.  Si el inventario trae un campo con pinta de
-// credencial, el cargador lo rechaza en vez de propagarlo.
+// Hard rule: inventory **never** carries secrets.  Tokens/cookies are
+// remain in the private warehouse (outside the repo) and here we only count how many
+// There are accounts for each supplier.  If the inventory has a field that looks like
+// credential, the loader rejects it instead of propagating it.
 
-/// Modelo por defecto **gratuito** de cada proveedor conocido.
+/// Default model **free** from every known provider.
 ///
-/// Si el modelo no está en esta tabla, el inventario tiene que traerlo
-/// explícito: enrutar a ciegas a un proveedor desconocido es exactamente el
-/// fallo que este módulo quiere evitar.
+/// If the model is not in this table, the inventory has to bring it
+/// explicit: blindly routing to an unknown provider is exactly the
+/// error that this module wants to avoid.
 pub const DEFAULT_FREE_MODEL: &[(&str, &str)] = &[
     ("kimi", "kimi-k3"),
     ("moonshot", "kimi-k3"),
@@ -2485,7 +2485,7 @@ pub const DEFAULT_FREE_MODEL: &[(&str, &str)] = &[
     ("anthropic", "claude-sonnet-5.5"),
 ];
 
-/// Campos cuyo nombre delata una credencial: el inventario no debe traerlos.
+/// Fields whose name gives away a credential: the inventory should not include them.
 pub const SECRET_FIELD_NAMES: &[&str] = &[
     "token",
     "tokens",
@@ -2507,20 +2507,20 @@ pub const SECRET_FIELD_NAMES: &[&str] = &[
     "credentials",
 ];
 
-/// Un proveedor del inventario y cuántas cuentas suyas hay.
+/// An inventory supplier and how many of their accounts there are.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AccountSeed {
     /// Proveedor (`kimi`, `deepseek`, ...).
     pub provider: String,
-    /// Cuántas cuentas hay de este proveedor.
+    /// How many accounts are there from this provider.
     pub count: u32,
     /// Nivel de las cuentas (`free` por defecto).
     #[serde(default)]
     pub tier: Option<String>,
-    /// Modelo concreto (por defecto, el gratuito del proveedor).
+    /// Specific model (by default, the supplier's free one).
     #[serde(default)]
     pub model: Option<String>,
-    /// Capacidades que pueden resolver.
+    /// Capacities that can solve.
     #[serde(default)]
     pub capabilities: Vec<String>,
     /// Prioridad declarada.
@@ -2531,7 +2531,7 @@ pub struct AccountSeed {
     pub notes: String,
 }
 
-/// Busca el campo con pinta de credencial en un JSON (recursivo).
+/// Look for the field that looks like a credential in a JSON (recursive).
 ///
 /// Devuelve la ruta del campo (``accounts.0.token``) o `None` si el JSON no
 /// lleva ninguna credencial.
@@ -2574,8 +2574,8 @@ pub fn find_secret_field(value: &Value, path: &str) -> Option<String> {
 /// - `count` cuentas por proveedor, con `id` estable `{provider}-{n}`.
 /// - El `tier` por defecto es `free` (a eso apunta el módulo: enrutar a lo
 ///   gratis y reservar lo de pago).
-/// - El modelo por defecto es el gratuito del proveedor; si no se conoce el
-///   proveedor, hay que traer el modelo explícito.
+/// - The default model is the free one from the provider; If you don't know the
+/// supplier, you must bring the explicit model.
 pub fn accounts_from_seeds(seeds: &[AccountSeed]) -> Result<Vec<ProviderAccount>, String> {
     let mut out: Vec<ProviderAccount> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
@@ -2665,8 +2665,8 @@ pub fn accounts_from_seeds(seeds: &[AccountSeed]) -> Result<Vec<ProviderAccount>
                 priority: seed.priority,
                 enabled: true,
                 notes: seed.notes.clone(),
-                // El inventario no trae credenciales: cada cuenta declara sólo
-                // el modo y la ruta del fichero donde vive su credencial.
+                // The inventory does not carry credentials: each account declares only
+                // the mode and path of the file where your credential lives.
                 auth_kind: String::new(),
                 auth_ref: String::new(),
                 modo: "remoto".to_string(),
@@ -2680,11 +2680,11 @@ pub fn accounts_from_seeds(seeds: &[AccountSeed]) -> Result<Vec<ProviderAccount>
     Ok(out)
 }
 
-/// Carga el inventario de cuentas desde JSON.
+/// Loads account inventory from JSON.
 ///
 /// Acepta un array de semillas o un objeto `{"accounts": [...]}` (alias
 /// `providers`).  **Rechaza** cualquier JSON que traiga un campo con pinta
-/// de credencial: el inventario son cuentas, no tokens.
+/// credential: inventory is accounts, not tokens.
 pub fn load_inventory(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
     let root: Value =
         serde_json::from_str(json_str).map_err(|e| format!("JSON inválido: {}", e))?;
@@ -2779,7 +2779,7 @@ pub fn load_inventory(json_str: &str) -> Result<Vec<ProviderAccount>, String> {
     accounts_from_seeds(&seeds)
 }
 
-/// Inventario de cuentas en JSON (sin secretos) para poder persistirlo.
+/// Inventory of accounts in JSON (without secrets) to be able to persist it.
 pub fn save_inventory(accounts: &[ProviderAccount]) -> String {
     let mut by_provider: Vec<(String, Vec<&ProviderAccount>)> = Vec::new();
     for a in accounts {
@@ -2812,20 +2812,20 @@ pub fn save_inventory(accounts: &[ProviderAccount]) -> String {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BLOQUE "delegación parasitaria": breaker POR CUENTA, presupuesto por hora y
-// por modelo, coste MEASURED y estado listo para el bus SIN credenciales.
+// by model, MEASURED cost and bus-ready status WITHOUT credentials.
 //
-// El breaker de 3 estados, el presupuesto por hora y el libro de precios **no
+// The 3-state breaker, the hourly budget and the price book **no
 // se reimplementan aquí**: se REUSAN los de `crate::agent_loop` (carril F3,
-// meta-agente) para que el enjambre tenga una sola verdad sobre circuitos y
+// meta-agent) so that the swarm has a single truth about circuits and
 // presupuesto.  Lo propio de la delegación es:
 //
-//   * un breaker **por cuenta**: hay varias cuentas gratuitas del mismo
-//     proveedor y una puede estar quemada mientras la otra responde;
-//   * un presupuesto **por modelo** además del global;
-//   * la llamada REAL al proveedor, con tokens y latencia MEASURED y el
+// * one breaker **per account**: there are several free accounts of the same
+// provider and one may be burned out while the other responds;
+// * a budget **per model** in addition to the global one;
+// * the REAL call to the provider, with MEASURED tokens and latency and the
 //     precio **con su fuente** (`NO VERIFICADO` cuando no hay fuente);
-//   * el estado de cada cuenta, listo para anunciarse al bus **sin
-//     credenciales** (aquí no se publica nada: sólo se describe).
+// * the status of each account, ready to be announced to the bus **without
+// credentials** (nothing is published here: it is only described).
 // ─────────────────────────────────────────────────────────────────────────────
 
 use crate::agent_loop::{BreakerState, CircuitBreaker, Cost, HourBudget, PriceBook};
@@ -2833,11 +2833,11 @@ use crate::agent_loop::{BreakerState, CircuitBreaker, Cost, HourBudget, PriceBoo
 /// Reparto declarado entre tokens de entrada y de salida.
 ///
 /// El proveedor devuelve `tokens_used` (el total) y **no** el split, así que
-/// el coste se reparte con esta proporción *declarada* y la nota del coste lo
-/// dice.  No es un número inventado en silencio.
+/// the cost is distributed with this *declared* proportion and the cost note
+/// says.  It is not a silently invented number.
 pub const TOKEN_SPLIT_INPUT_RATIO: f64 = 0.70;
 
-/// Aviso que acompaña al coste cuando el reparto entrada/salida es estimado.
+/// Notice that accompanies the cost when the input/output distribution is estimated.
 pub const TOKEN_SPLIT_NOTE: &str =
     "reparto entrada/salida estimado 70/30: el proveedor no devuelve el split";
 
@@ -2847,28 +2847,28 @@ pub const DEFAULT_HOUR_TOKEN_LIMIT: u64 = 2_000_000;
 /// Techo por defecto de llamadas por hora (presupuesto global).
 pub const DEFAULT_HOUR_CALL_LIMIT: u32 = 600;
 
-/// Lo mínimo que el motor necesita saber de una llamada real.
+/// The minimum the engine needs to know about a real call.
 ///
 /// Se define aquí (y no se usa `providers::ChatResult` directamente) para que
-/// el módulo se pueda probar sin red y sin arrastrar la vault del daemon.
+/// The module can be tested without a network and without dragging the daemon vault.
 #[derive(Clone, Debug, Default)]
 pub struct ProviderReply {
-    /// Texto devuelto (si viene vacío, la llamada no sirvió).
+    /// Returned text (if empty, the call did not work).
     pub reply: String,
     /// Modelo que realmente respondió (`local-seere` si cayó al local).
     pub model_id: String,
-    /// Tokens DEVUELTOS por el proveedor.
+    /// Tokens RETURNED by the provider.
     pub tokens_used: u64,
     /// Latencia real en ms.
     pub latency_ms: f64,
-    /// ¿El proveedor cayó al fallback local?
+    /// Did the provider fall back to local fallback?
     pub fallback_used: bool,
 }
 
-/// Una llamada REAL a un proveedor: tokens, latencia y coste con su fuente.
+/// A REAL call to a provider: tokens, latency and cost with your source.
 #[derive(Clone, Debug)]
 pub struct MeasuredCall {
-    /// Cuenta que ejecutó la llamada.
+    /// He says he executed the call.
     pub account_id: String,
     /// Familia del proveedor.
     pub provider: String,
@@ -2876,8 +2876,8 @@ pub struct MeasuredCall {
     pub model: String,
     /// Modelo que realmente respondió.
     pub served_by: String,
-    /// Tokens devueltos por el proveedor (0 si la nube no respondió: los
-    /// tokens que devuelve el fallback local no son de esta cuenta).
+    /// Tokens returned by the provider (0 if the cloud did not respond: the
+    /// tokens returned by the local fallback are not from this account).
     pub tokens_total: u64,
     /// Parte estimada de entrada.
     pub tokens_in: u64,
@@ -2887,16 +2887,16 @@ pub struct MeasuredCall {
     pub latency_ms: u64,
     /// Coste con su fuente; `NO VERIFICADO` si no hay precio citable.
     pub cost: Cost,
-    /// ¿Respondió la nube?  (si no, la voz fue del fallback local)
+    /// Did the cloud respond?  (if not, the voice was from the local fallback)
     pub ok: bool,
     /// Error de la nube si lo hubo.
     pub error: Option<String>,
-    /// Epoch del momento de la llamada.
+    /// Epoch of the time of the call.
     pub at: u64,
 }
 
-/// Estado de una cuenta para el bus.  **Sin credenciales**: sólo el modo de
-/// autenticación y la ruta del fichero donde vive la credencial.
+/// Status of an account for the bus.  **No credentials**: mode only
+/// authentication and the path of the file where the credential lives.
 #[derive(Clone, Debug, Serialize)]
 pub struct AccountStatus {
     /// Identificador de la cuenta.
@@ -2907,42 +2907,42 @@ pub struct AccountStatus {
     pub model: String,
     /// Tier (`free`, `trial`, `local`...).
     pub tier: String,
-    /// ¿La cuenta está habilitada?
+    /// Is the account enabled?
     pub enabled: bool,
-    /// Modo de autenticación (nunca la credencial).
+    /// Authentication mode (never the credential).
     pub auth_kind: String,
-    /// Ruta del fichero de credenciales (nunca la credencial).
+    /// Path to the credentials file (never the credential).
     pub auth_ref: String,
     /// ¿Está la credencial presente?  `None` = no aplica o no comprobado.
     pub auth_ready: Option<bool>,
     /// ¿Se comprobó y respondió?  `false` = sin comprobar o con fallo.
     pub available: bool,
-    /// Motivo en una línea.
+    /// Motive in one line.
     pub reason: String,
     /// Detalle.
     pub detail: String,
-    /// Epoch de la última comprobación real.
+    /// Epoch of last actual check.
     pub checked_at_epoch: Option<u64>,
     /// Latencia medida en ms.
     pub latency_ms: Option<u64>,
     /// Capacidades de la cuenta.
     pub capabilities: Vec<String>,
-    /// USD por 1k tokens de entrada (0 si la cuenta es gratuita).
+    /// USD per 1k entry tokens (0 if the account is free).
     pub usd_per_1k_input: f64,
     /// USD por 1k tokens de salida.
     pub usd_per_1k_output: f64,
     /// La cuenta no cuesta dinero.
     pub free: bool,
-    /// Nota **construida** (nunca texto libre del usuario: ahí alguien
-    /// podría haber pegado una credencial a mano).
+    /// Note **constructed** (never free text from the user: someone there
+    /// I could have pasted a credential by hand).
     pub notes: String,
 }
 
 /// Fuente citable de un proveedor (`https://...` + fecha de verificación).
 /// Fecha ISO-8601 (UTC) de un epoch en segundos.
 ///
-/// La usa el bloque de delegación para los intentos y para la salud; el bus
-/// la reutiliza en vez de tener una segunda implementación.
+/// It is used by the delegation block for attempts and for health; the bus
+/// it reuses it instead of having a second implementation.
 pub fn iso_from_epoch(secs: u64) -> String {
     let secs = secs as i64;
     let days = secs.div_euclid(86_400);
@@ -2977,7 +2977,7 @@ fn cost_text(c: &Cost) -> String {
     }
 }
 
-/// Error de la nube tal y como lo deja el daemon en la respuesta.
+/// Cloud error as left by the daemon in the response.
 fn cloud_error_from_reply(reply: &str) -> String {
     if let Some(start) = reply.find("[Fallback offline") {
         return reply[start..].trim().to_string();
@@ -2990,23 +2990,23 @@ fn cloud_error_from_reply(reply: &str) -> String {
     }
 }
 
-/// ¿Esta ruta parece una ruta de fichero?  (para no publicar basura como
+/// Does this path look like a file path?  (so as not to post garbage like
 /// `auth_ref`).
 fn looks_like_path(s: &str) -> bool {
     s.starts_with('/') && !s.chars().any(|c| c.is_whitespace())
 }
 
-/// Construye las cuentas de delegación desde el catálogo **redactado** de
-/// proveedores (el mismo JSON que consume el bus).
+/// Build the delegation accounts from the **redacted** catalog of
+/// providers (the same JSON that the bus consumes).
 ///
 /// **Nunca** trae credenciales: sólo el modo de autenticación (`auth_kind`) y
 /// la ruta del fichero donde vive la key (`auth_ref`).  Si el catálogo trae un
-/// campo con pinta de credencial, se ignora.
-/// El modo de una cuenta, segun como se autentica.
+/// field that looks like a credential, is ignored.
+/// The mode of an account, depending on how it is authenticated.
 ///
 /// MEASURED (2026-12-03): `auth_type` "local" es el motor local (gratis),
-/// "hybrid" es el que usa local y remoto (NO es gratis: lo remoto se
-/// paga), y el resto son remotos.
+/// "hybrid" is the one that uses local and remote (it is NOT free: the remote is
+/// pay), and the rest are remote.
 pub fn modo_de(auth_kind: &str) -> &'static str {
     match auth_kind.trim().to_lowercase().as_str() {
         "local" | "offline" => "local",
@@ -3015,7 +3015,7 @@ pub fn modo_de(auth_kind: &str) -> &'static str {
     }
 }
 
-/// El modo DECLARADO de una cuenta.
+/// The DECLARED mode of an account.
 pub fn modo_de_cuenta(cuenta: &ProviderAccount) -> &'static str {
     if cuenta.modo.trim().is_empty() {
         modo_de(&cuenta.auth_kind)
@@ -3114,7 +3114,7 @@ impl DelegateEngine {
             .or_insert_with(|| CircuitBreaker::new(account_id))
     }
 
-    /// Breaker de una cuenta (sólo lectura).
+    /// Breaker of an account (read only).
     pub fn breaker(&self, account_id: &str) -> Option<&CircuitBreaker> {
         self.breakers.get(account_id)
     }
@@ -3130,18 +3130,18 @@ impl DelegateEngine {
         v
     }
 
-    /// Fija el techo global por hora (tokens, USD, llamadas).
+    /// Set the global ceiling per hour (tokens, USD, calls).
     pub fn set_hour_budget(&mut self, tokens: u64, usd: Option<f64>, calls: u32) {
         self.hour_budget = HourBudget::new(tokens, usd, calls);
     }
 
-    /// Fija el techo por hora de un modelo concreto.
+    /// Set the hourly ceiling for a specific model.
     pub fn set_model_budget(&mut self, model: &str, tokens: u64, usd: Option<f64>, calls: u32) {
         self.model_budgets
             .insert(normalize_model(model), HourBudget::new(tokens, usd, calls));
     }
 
-    /// Coste medido de una llamada: el libro de precios **con su fuente**.
+    /// Measured cost of a call: the price book **with its source**.
     ///
     /// Si el modelo no está en el libro se busca por prefijo (`kimi-k3-2026` →
     /// `kimi-k3`) y se cita la fuente de su proveedor.  Si no hay ninguna,
@@ -3168,7 +3168,7 @@ impl DelegateEngine {
         c
     }
 
-    /// ¿Queda presupuesto (global y del modelo)?
+    /// Is there a budget left (global and model)?
     fn check_budgets(&mut self, model: &str, now: u64, est_tokens: u64) -> Result<(), String> {
         let est = Cost {
             usd: Some(0.0),
@@ -3186,7 +3186,7 @@ impl DelegateEngine {
         Ok(())
     }
 
-    /// Consume presupuesto con lo MEASURED (no con la estimación).
+    /// Consume budget with MEASURED (not with the estimate).
     fn spend_budgets(&mut self, model: &str, now: u64, tokens: u64, cost: &Cost) {
         self.hour_budget.spend(now, tokens, cost);
         let key = normalize_model(model);
@@ -3195,7 +3195,7 @@ impl DelegateEngine {
         }
     }
 
-    /// Estado del presupuesto (global y por modelo) en JSON.
+    /// Budget status (global and by model) in JSON.
     pub fn budget_status(&mut self, now: u64) -> Value {
         let g_tokens = self.hour_budget.tokens_used(now);
         let g_usd = self.hour_budget.usd_used(now);
@@ -3254,9 +3254,9 @@ impl DelegateEngine {
         &self.measured
     }
 
-    /// Elige cuenta **saltándose** las que tienen el circuito abierto.
+    /// Choose account **skipping** the ones that have the open circuit.
     ///
-    /// Si todas las cuentas de pago están en circuito abierto, cae a la
+    /// If all payment accounts are in open loop, it falls to
     /// cuenta **local** (`tier = local`): el enjambre nunca se queda sin voz.
     pub fn pick_account_live(&mut self, task: &DelegationTask, now: u64) -> Result<String, String> {
         let mut allowed: HashSet<String> = HashSet::new();
@@ -3270,7 +3270,7 @@ impl DelegateEngine {
             .collect();
         for id in ids {
             if locales.contains(&id) {
-                // El local es la red de seguridad: no se apaga.
+                // The premises are the safety net: it does not turn off.
                 allowed.insert(id);
                 continue;
             }
@@ -3296,7 +3296,7 @@ impl DelegateEngine {
         }
     }
 
-    /// La cuenta local de seguridad, si la hay.
+    /// The local security account, if any.
     pub fn local_account(&self) -> Option<String> {
         self.accounts
             .iter()
@@ -3304,13 +3304,13 @@ impl DelegateEngine {
             .map(|a| a.id.clone())
     }
 
-    /// Ejecuta una tarea de verdad y **mide** el coste.
+    /// Perform a real task and **measure** the cost.
     ///
     /// El `runner` es quien habla con el proveedor (así el motor se prueba sin
     /// red).  El runner real es `providers::execute_chat`.
     ///
-    /// Respeta, en este orden: cuenta habilitada y con cuota → breaker →
-    /// presupuesto (global y del modelo) → llamada → breaker y presupuesto con
+    /// Respect, in this order: account enabled and with quota → breaker →
+    /// budget (global and model) → call → breaker and budget with
     /// lo **medido**.
     pub fn execute_measured_with(
         &mut self,
@@ -3353,8 +3353,8 @@ impl DelegateEngine {
 
         let res = runner(&acc.model, prompt, max_tokens);
         let served_by = res.model_id.clone();
-        // El daemon NUNCA devuelve error: si la nube cae, contesta el SEERE
-        // local.  Eso es un fallo **de la cuenta**, no del enjambre.
+        // The daemon NEVER returns an error: if the cloud falls, the SEERE answers
+        // local.  That is a fault **of the account**, not of the swarm.
         let fell_back = res.fallback_used || served_by == "local-seere" || served_by == "local";
         let tokens_total = if fell_back { 0 } else { res.tokens_used };
         // MEASURED (2026-12-04): the share of the tokens that counts
@@ -3396,8 +3396,8 @@ impl DelegateEngine {
                 b.on_success(now);
             }
         }
-        // El presupuesto se consume con el GASTO REAL: una cuenta gratuita no
-        // gasta USD (aunque su precio de lista quede en el histórico).  Los
+        // The budget is consumed by the ACTUAL SPEND: a free account does not
+        // spend USD (even if its list price remains in the history).  The
         // tokens se cuentan siempre.
         let free_account = tier_is_free(&acc.tier) || is_free_model(&acc.model);
         let spend_cost = if free_account {
@@ -3445,7 +3445,7 @@ impl DelegateEngine {
         Ok(call)
     }
 
-    /// Estado de cada cuenta, listo para anunciarse al bus **sin
+    /// Status of each account, ready to announce to the bus **without
     /// credenciales**.
     ///
     /// La salud es **real**: si la cuenta nunca se ha llamado, `available` es
@@ -3631,10 +3631,10 @@ mod tests {
         ]);
         let t = task("research", &["research"]);
         let picked = e.pick_account(&t).expect("debe elegir cuenta");
-        // La gratuita gana siempre; entre las dos gratuitas, la de mayor cuota
+        // The free one always wins; between the two free ones, the one with the highest fee
         // y, a igualdad, el id alfabético decide (determinismo).
         assert_eq!(picked, "free-kimi");
-        // Aunque la de pago tenga prioridad 90 y la gratuita 0.
+        // Although the paid one has priority 90 and the free one has 0.
         let e2 = DelegateEngine::new(vec![
             acc(
                 "aaa-paid",
@@ -3675,7 +3675,7 @@ mod tests {
         let t = task("research", &["research"]);
         let picked = e.pick_account(&t).unwrap();
         assert_eq!(picked, "free-deepseek");
-        // Si todas están quemadas, error explícito.
+        // If all of them are burned, explicit error.
         let e2 = DelegateEngine::new(vec![acc(
             "solo",
             "free",
@@ -3713,10 +3713,10 @@ mod tests {
             before,
             after
         );
-        // Un intento con calidad revisada también sube.
+        // An attempt with quality reviewed also goes up.
         e.record_attempt(&id, attempt("free-kimi", "kimi-k3.1-pro", true, Some(0.95)));
         assert!(e.score("free-kimi") > after);
-        // Un fallo baja el score.
+        // A mistake lowers the score.
         let good = e.score("free-kimi");
         e.record_attempt(&id, attempt("free-kimi", "kimi-k3.1-pro", false, None));
         assert!(e.score("free-kimi") < good);
@@ -3775,7 +3775,7 @@ mod tests {
         assert_eq!(s["attempts"]["failed"].as_u64().unwrap(), 1);
         let rate = s["success_rate"]["overall"].as_f64().unwrap();
         assert!((rate - 0.5).abs() < 1e-9, "tasa de éxito: {}", rate);
-        // La cuenta gratuita cuesta 0; la de pago cobra el precio de lista.
+        // Free account costs 0; the payment one charges the list price.
         let total_cost = s["cost_usd"]["estimated"].as_f64().unwrap();
         let expected = estimate_cost_usd("claude-sonnet-5.5", 1000, 500);
         assert!(
@@ -3783,7 +3783,7 @@ mod tests {
             "coste: {}",
             total_cost
         );
-        // El ahorro es el precio de sombra de lo que se habría pagado.
+        // The savings are the shadow price of what would have been paid.
         let shadow = s["cost_usd"]["shadow_if_paid"].as_f64().unwrap();
         let savings = s["cost_usd"]["savings"].as_f64().unwrap();
         assert!((shadow - savings - total_cost).abs() < 1e-12);
@@ -3814,7 +3814,7 @@ mod tests {
 
         let adj = e.adjustments();
         assert!(!adj.is_empty(), "debe haber recomendaciones");
-        // La cuenta de pago usada con alternativa gratuita debe ser relegada.
+        // The paid account used with free alternative should be relegated.
         assert!(adj
             .iter()
             .any(|a| a.account == "paid-claude"
@@ -3823,7 +3823,7 @@ mod tests {
         e.apply_adjustments(&adj)
             .expect("los ajustes deben aplicarse");
         assert!(e.account("paid-claude").unwrap().priority < 0);
-        // La cuenta gratuita oída y sin uso debe quedar activada.
+        // The free account heard and unused must remain activated.
         let mut e2 =
             DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3", &[], Some(5), 0)]);
         e2.accounts[0].enabled = false;
@@ -3903,7 +3903,7 @@ mod tests {
     }
 
     #[test]
-    fn los_modelos_gratis_cuestan_cero() {
+    fn free_models_cost_zero() {
         assert_eq!(estimate_cost_usd("local-seere", 1_000_000, 1_000_000), 0.0);
         assert_eq!(
             estimate_cost_usd("openai/gpt-oss-120b", 1_000_000, 1_000_000),
@@ -3920,7 +3920,7 @@ mod tests {
 
     #[test]
     fn la_validacion_rechaza_presupuestos_y_cuotas_malas() {
-        // Presupuesto por encima del techo.
+        // Budget above the ceiling.
         let bad = r#"{"accounts":[{"id":"a","provider":"kimi","tier":"free","model":"kimi-k3",
             "capabilities":["research"],"daily_budget_usd":9999.0}]}"#;
         assert!(load_accounts(bad).unwrap_err().contains("techo"));
@@ -3932,7 +3932,7 @@ mod tests {
         let bad3 = r#"{"accounts":[{"id":"a","provider":"kimi","tier":"free","model":"kimi-k3",
             "remaining_quota":-3}]}"#;
         assert!(load_accounts(bad3).unwrap_err().contains("negativo"));
-        // Falta un campo obligatorio.
+        // A required field is missing.
         let bad4 = r#"{"accounts":[{"provider":"kimi","tier":"free","model":"kimi-k3"}]}"#;
         assert!(load_accounts(bad4).unwrap_err().contains("id"));
         // Tier inválido.
@@ -3961,10 +3961,10 @@ mod tests {
         assert_eq!(e.account("free-kimi").unwrap().remaining_quota, Some(1));
         e.record_attempt(&id, attempt("free-kimi", "kimi-k3", true, None));
         assert_eq!(e.account("free-kimi").unwrap().remaining_quota, Some(0));
-        // Quemada: el enrutado la excluye.
+        // Burned: routing excludes it.
         let e2 = DelegateEngine::new(vec![acc("free-kimi", "free", "kimi-k3", &[], Some(0), 0)]);
         assert!(e2.pick_account(&task("research", &[])).is_err());
-        // Y las estadísticas la marcan como quemada.
+        // And the statistics mark it as burned.
         let st = e.account_stats();
         assert!(st[0].burned);
     }
@@ -4012,7 +4012,7 @@ mod tests {
         assert_eq!(a, b);
         // Empate de score → desempate alfabético por id.
         assert_eq!(a, "a-free");
-        // Y la llamada no ha mutado nada.
+        // And the call has not changed anything.
         assert_eq!(e.account("a-free").unwrap().remaining_quota, Some(10));
         assert_eq!(e.tasks().len(), 0);
     }
@@ -4046,7 +4046,7 @@ mod tests {
             e.task(&id).unwrap().assigned_account.as_deref(),
             Some("free-kimi")
         );
-        // Un fallo deja la tarea en retry hasta agotar los intentos.
+        // A failure leaves the task in retry until attempts are exhausted.
         let id2 = e.submit(task("summary", &[]));
         for _ in 0..MAX_ATTEMPTS {
             e.record_attempt(&id2, attempt("free-kimi", "kimi-k3", false, None));
@@ -4054,7 +4054,7 @@ mod tests {
         assert_eq!(e.task(&id2).unwrap().status, "failed");
     }
 
-    // ── Procedencia de los precios (P1.3: "precios reales con fecha y fuente") ──
+    // ── Origin of prices (P1.3: "actual prices with date and source") ──
 
     #[test]
     fn todo_precio_de_la_tabla_tiene_fuente_y_fecha() {
@@ -4083,7 +4083,7 @@ mod tests {
     fn el_libro_de_precios_cubre_toda_la_tabla() {
         let ledger = pricing_ledger();
         assert_eq!(ledger.len(), crate::price_table::FLEET_PRICES.len());
-        // La procedencia de un modelo resuelve también con prefijo de vendedor.
+        // The origin of a model also resolves with the seller's prefix.
         let p = price_provenance("openai/gpt-5.6-sol").expect("procedencia con prefijo");
         assert_eq!(p.model, "gpt-5.6-sol");
         assert!(p.note.contains("promotional"), "nota: {}", p.note);
@@ -4097,21 +4097,21 @@ mod tests {
             .filter_map(|p| parse_iso_date(&p.verified_on))
             .max()
             .expect("fechas");
-        // Lo verificado hoy no está rancio, aunque el margen sea 0.
+        // What was verified today is not stale, even if the margin is 0.
         let hoy = pricing_stale(0, fecha_max);
         assert!(
             hoy.iter().all(|p| p.verified_on != PRICING_VERIFIED_ON),
             "lo verificado hoy no puede estar rancio: {:?}",
             hoy
         );
-        // En el límite (exactamente 30 días) todavía no está rancio...
+        // At the limit (exactly 30 days) it is still not stale...
         let limite = pricing_stale(30, fecha_max + 30);
         assert!(
             limite.iter().all(|p| p.verified_on != PRICING_VERIFIED_ON),
             "a 30 días exactos no está rancio todavía: {:?}",
             limite
         );
-        // ...y un día más sí.
+        // ...and one more day yes.
         let rancios = pricing_stale(30, fecha_max + 31);
         assert!(!rancios.is_empty(), "debería detectar precios rancios");
         assert!(
@@ -4134,7 +4134,7 @@ mod tests {
         assert_eq!(parse_iso_date("no-es-fecha"), None);
         assert_eq!(days_since("2026-11-19", 20_776), Some(0));
         assert_eq!(days_since("2026-11-19", 20_786), Some(10));
-        // Una fecha futura no da un número negativo.
+        // A future date does not give a negative number.
         assert_eq!(days_since("2026-11-19", 20_700), Some(0));
     }
 
@@ -4151,8 +4151,8 @@ mod tests {
 
     // ── Inventario real de cuentas (P1.3 + P1.8) ──
 
-    /// El inventario real medido en el móvil: 4 cuentas de Kimi, 3 de
-    /// DeepSeek y 1 de ChatGPT (sólo recuentos, ningún secreto).
+    /// Actual inventory measured on mobile: 4 Kimi accounts, 3
+    /// DeepSeek and 1 ChatGPT (counts only, no secrets).
     const INVENTARIO_REAL: &str = r#"{
       "accounts": [
         {"provider": "kimi",     "count": 4, "capabilities": ["research", "chat"]},
@@ -4167,7 +4167,7 @@ mod tests {
         assert_eq!(cuentas.len(), 8);
         assert!(cuentas.iter().all(|c| c.tier == "free"));
         assert!(cuentas.iter().all(|c| c.remaining_quota.is_none()));
-        // Modelos por defecto del proveedor.
+        // Supplier default models.
         assert_eq!(cuentas[0].model, "kimi-k3");
         assert!(cuentas.iter().any(|c| c.model == "deepseek-chat"));
         // Ids estables y sin duplicados.
@@ -4217,19 +4217,19 @@ mod tests {
     fn el_router_enruta_al_inventario_real_por_capacidad() {
         let cuentas = load_inventory(INVENTARIO_REAL).unwrap();
         let e = DelegateEngine::new(cuentas);
-        // "code" sólo lo puede hacer deepseek en este inventario.
+        // "code" can only be done by deepseek in this inventory.
         let elegido = e.pick_account(&task("code", &["code"])).unwrap();
         assert!(elegido.starts_with("deepseek"), "elegida: {}", elegido);
-        // "research" lo pueden kimi y chatgpt; gana la de más cuota
+        // "research" can be done by kimi and chatgpt; the one with the most quota wins
         // (desconocida = mediana) desempatando por calidad y prioridad:
-        // determinista, pero siempre dentro de las gratuitas capaces.
+        // deterministic, but always within the free capabilities.
         let elegido2 = e.pick_account(&task("research", &["research"])).unwrap();
         assert!(
             elegido2.starts_with("kimi") || elegido2.starts_with("chatgpt"),
             "elegida: {}",
             elegido2
         );
-        // Nada de pago: el inventario es gratuito.
+        // No payment: inventory is free.
         assert!(e.accounts().iter().all(|c| c.tier == "free"));
     }
 
@@ -4442,11 +4442,11 @@ mod tests {
         assert_eq!(st.len(), 1);
         assert_eq!(st[0].auth_kind, "api_key_file");
         assert!(st[0].auth_ref.starts_with('/'));
-        // salud honesta: sin comprobar no es "sana"
+        // honest health: without checking it is not "healthy"
         assert!(!st[0].available);
         assert_eq!(st[0].reason, "sin comprobar");
         assert!(st[0].checked_at_epoch.is_none());
-        // el JSON no lleva el texto libre del usuario (ni sus secretos)
+        // JSON does not carry the user's free text (or their secrets)
         let j = serde_json::to_string(&st).unwrap();
         assert!(!j.contains("sk-secreto-123"), "{}", j);
         assert!(!j.contains("la clave es"), "{}", j);
@@ -4506,9 +4506,9 @@ mod tests {
         assert!(c2.note.contains("NO VERIFICADO"));
     }
 
-    /// MEDIDO (2026-12-03): el motor NUNCA se desplegaba (nadie creaba el
+    /// MEASURED (2026-12-03): the engine NEVER deployed (no one created the
     /// fichero de estado) => la vista decia "not deployed" y no habia ni
-    /// plan ni ajustes.  Ahora las cuentas salen del vault real.
+    /// plan or adjustments.  Now the accounts leave the real vault.
     #[test]
     fn las_cuentas_salen_del_vault_real() {
         let vault = json!({
@@ -4556,7 +4556,7 @@ mod tests {
         assert!(tier_is_free(&gratis.tier));
         assert_eq!(gratis.daily_budget_usd, 0.0, "una cuenta gratuita no gasta");
 
-        // MEDIDO (2026-12-03, movil): el vault dice "configured" y el
+        // MEASURED (2026-12-03, mobile): the vault says "configured" and the
         // motor lo degradaba a "paid" => los providers gratuitos parecian
         // de pago (y el motor habria gastado dinero).  El catalogo sabe el
         // tier real.
@@ -4590,7 +4590,7 @@ mod tests {
         assert_eq!(minimax.tier, "paid", "minimax es de pago");
     }
 
-    /// El aprendizaje (EWMA) tiene que sobrevivir al reinicio: si no, el
+    /// The learning (EWMA) has to survive the restart: otherwise the
     /// motor no aprende de verdad.
     #[test]
     fn el_aprendizaje_sobrevive_a_la_persistencia() {
@@ -4607,7 +4607,7 @@ mod tests {
         let antes = e.score("kimi-free");
         assert!(antes > QUALITY_PRIOR, "un acierto sube la calidad: {antes}");
 
-        // Guardar y reconstruir (lo que pasa en cada arranque).
+        // Save and rebuild (what happens on every boot).
         let estado = estado_desde_motor(&e);
         let e2 = motor_desde_estado(&estado);
         let despues = e2.score("kimi-free");
@@ -4617,8 +4617,8 @@ mod tests {
         );
     }
 
-    /// El plan se adapta a la CUOTA: una cuenta quemada (quota 0) no
-    /// recibe trabajo aunque sea la mejor.
+    /// The plan adapts to the QUOTA: a burned account (quota 0) does not
+    /// she receives work even if she is the best.
     #[test]
     fn el_plan_se_aparta_de_las_cuentas_quemadas() {
         let mut e = DelegateEngine::new(vec![
@@ -4634,10 +4634,10 @@ mod tests {
         );
     }
 
-    /// El plan de distribución se crea con los trabajos REALES (los que
-    /// entran por la API de trabajos).
+    /// The distribution plan is created with the REAL jobs (those that
+    /// (they enter through the jobs API).
     ///
-    /// MEDIDO (2026-12-03): el plan salía SIEMPRE vacío porque la cola del
+    /// MEASURED (2026-12-03): the plan ALWAYS came out empty because the queue of the
     /// motor no recibía los trabajos reales.
     #[test]
     fn el_plan_incluye_los_trabajos_reales() {

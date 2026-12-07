@@ -188,7 +188,7 @@ Let me verify the deliverable files exist before listing them as media.
 
 Trabajo cerrado. Resumen:
 
-## 1. La rama sin mergear → integrada
+## 1. The unmerged branch → integrated
 `agent/automacion-software` (3 commits, 7.025 líneas: la capa de automatización nativa) estaba colgada desde el 22/11. Ya está en `main` (`78501f4`): 6 módulos Rust, 5 tests, `docs/SOFTWARE_INSTALLED.md`. Al integrarla aparecieron 3 roturas mías y **2 bugs reales del código**:
 
 - `cron.rs::next_after` saltaba el primer minuto candidato (`mi <= mm0`) → las tareas del móvil se disparaban a la hora equivocada.
@@ -202,7 +202,7 @@ Los 4 rojos inesperados que viste ya estaban arreglados (`87c66e5` verde). Los q
 ## 3. Tu backlog (lo que me pediste que apuntara)
 `docs/BACKLOG_AGENTE_EN_MEGADAEMON.md` + sección H en `IDEAS_BACKLOG.md`, con lo **medido**: la API ya existe (`/v1/chat/completions` en `cockpit_server.rs:1378`, dialecto Gemini `:1416`, `/api/chat` `:2292`); lo que falta es la **interfaz** y el **cliente de Antigravity, que es Python** (`core/*.py`) y el móvil **no tiene python3 ni node** ⇒ hay que portarlo a Rust. Explicitado que esta lista no sustituye a la tarea principal.
 
-## 4. La investigación que pediste (medida, no de memoria)
+## 4. The research you asked for (measurement, not memory)
 `docs/AGENTIC_ARCHITECTURE.md`: `openai/codex` (**132 crates** → el patrón "el núcleo no sabe nada del cliente"), `openai/plugins` (manifiesto `.codex-plugin/plugin.json` + marketplace), `openai/skills` (estándar `agentskills.io`; el repo está deprecado), y **Claude Code** desde la fuente recuperada de `claude-code@2.1.88` (44 herramientas, `skills/`, `plugins/`, `permissions.ts`, `memdir`, plan mode, worktree como herramienta, cliente MCP con auth). Salen **12 huecos** con evidencia y una hoja de ruta P0..P4; las dos referencias coinciden en 7 puntos ⇒ ese es el orden de trabajo.
 **Hallazgo de esta noche**: la versión más nueva de npm (2.1.331) son 32 KB y sólo descarga un **binario nativo** — 0 mapas de fuentes ⇒ **2.1.88 es el techo de lo recuperable**; las recuperaciones más nuevas en GitHub son esa misma, y `DZCD`/`Icarus603` son reimplementaciones, no fuentes.
 
@@ -1638,13 +1638,13 @@ Memory (topic megadaemon-fleet-collab): the rule change + the push-protection le
 
 Hecho. Estado real, sin adornos:
 
-## Lo que pediste: **todo a GitHub, de una vez**
+## What you asked for: **everything from GitHub, at once**
 
 - **93 ramas de la flota publicadas** en el remoto. Antes sólo había **2** (`main` y `agent/fix-e0382-listener`): las otras 93 vivían únicamente en el git dir del NAS, es decir, fuera de GitHub.
 - **30 ramas fusionadas en `main`** con `git merge --no-ff -X ours` — el mismo criterio que ya usó la flota antes (en los ficheros disputados **gana `main`**, para no perder los fixes medidos; todo lo demás entra íntegro). 30 de 30, **cero conflictos irresolubles**. Push: `3edb065..ada0441`.
 - **Aviso a la flota** publicado en `docs/COORDINATION.md` (lo leen todos) + `communicate` al agente de CI y al de ramas (una tercera sesión ya no estaba accesible).
 
-## ⚠️ Lo que hay que hacer tú: **rotar una clave**
+## ⚠️ What you have to do: **rotate a key**
 
 `git push --all` fue **rechazado por GitHub (GH013, push protection)**: el commit `93e0503` metió una **clave real de Highnote** (`mdaemon_sk_live_396b…`) en `docs/CONNECT_PRIMARY_SAMSUNG.md`. En `main` el fichero ya está redactado ✓, pero **la clave sigue expuesta en el histórico** ⇒ **rótala tú** (es lo único que la deja de estar expuesta). Por eso **no** fusioné `agent/merge-flota-pendiente` ni `fix/mobile-web-bridge`: llevan ese commit y GitHub bloquea el push. Ambas están ya publicadas como ramas y las he avisado para que reescriban su historia.
 
@@ -2410,7 +2410,7 @@ Given the quota, this is my last action before the report. Let me do it in one c
 
 Hecho. Todo lo que pediste, con lo que se pudo y lo que no:
 
-## 1. Claude Code 2.1.331 **decompilado** (ya no sólo desarmado)
+## 1. Claude Code 2.1.331 **decompiled** (no longer just disassembled)
 
 Descargué el binario nativo (398 MB, Bun SFX) y lo abrí con **`bun-unpacker`** — la herramienta que nació precisamente investigando cómo se empaqueta Claude Code:
 
@@ -2429,7 +2429,7 @@ El sandbox **no tiene credenciales de Drive** (`gdrive_credentials.json` no exis
 - El payload está **empaquetado y listo** (5,2 MB) + el comando exacto (`megadaemon-core drive-sync … --parent 15FRlRw…` = la carpeta `megadaemon-backup`) + el aviso en `docs/COORDINATION.md` para que lo suba el nodo con token.
 - El bundle se regenera desde el git dir compartido en un comando.
 
-## 3. 🚨 Lo que debes hacer tú: **rotar la clave**
+## 3. 🚨 What you should do: **rotate the key**
 
 Al subir el bundle descubrí que **el repo es PÚBLICO**. El bundle (que lleva dentro la clave real de Highnote, comprimida ⇒ el escáner de GitHub no la ve) llegó a `main`. **Ya lo he quitado del `main`** (`20dc7f4`), pero sigue en el histórico (commit `3a179a9`) ⇒ hace falta o purgar la historia (force-push → hay que coordinarlo con la flota que está empujando) o, mejor, **rotar la clave ya**: es lo único que la deja de estar expuesta. Los dos ficheros de Drive/secretos no se tocan.
 
@@ -2893,7 +2893,7 @@ Dentro de `megadaemon-backup`, **6 ficheros / 10,28 MB**, listados con la API de
 
 También lo he dejado registrado en el repo: `state/drive_handoff_2026-11-24.json` + la entrada en `docs/COORDINATION.md` (commit `eb823cb`), para que la flota sepa que el trabajo con el secreto ya no se pierde.
 
-## ⚠️ Sigue pendiente y sólo puedes hacerlo tú
+## ⚠️ Keep pending and only you can do it
 
 **Rota la clave de Highnote.** El repo es **público** y la clave estuvo en su histórico (la saqué del `main` en `20dc7f4`, pero sigue en el commit `3a179a9` ⇒ haga falta un force-push con la flota sincronizada, o la rotación, que es lo único que la deja de estar expuesta).
 

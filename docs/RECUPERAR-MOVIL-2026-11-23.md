@@ -1,4 +1,4 @@
-# RECUPERAR EL MÓVIL — 2026-11-23
+# RECOVER YOUR MOBILE — 2026-11-23
 
 > El S21 Ultra del usuario está **CAÍDO**.  Este documento es el plan de
 > recuperación, con **un comando** por vía.  Todo lo que hay aquí está
@@ -27,9 +27,9 @@
 
 ---
 
-## 2. Las tres vías (una sola basta)
+## 2. The three ways (one is enough)
 
-### VÍA A — Desde el PC (con el móvil por USB o ADB TCP en la LAN)  ⭐ recomendada
+### VATH A — From the PC (with the mobile phone via USB or ADB TCP on the LAN) ⭐ recommended
 
 Un comando.  Sube el instalador y el token al móvil, lo ejecuta **como
 root** y **verifica** desde el PC (que tiene la red de casa de verdad):
@@ -64,7 +64,7 @@ Qué hace, en orden:
 
 **No reinicia el móvil y no borra nada.**
 
-### VÍA A-bis — RÁPIDA: relanzar SÓLO el daemon (sin reinstalar nada)  ⭐⭐ la primera que hay que intentar
+### PATH A-bis — FAST: relaunch ONLY the daemon (without reinstalling anything) ⭐⭐ the first one to try
 
 **MEASURED (2026-11-23, 07:5x)**: el túnel rápido
 `https://graphical-subscriber-sys-oil.trycloudflare.com` responde
@@ -107,7 +107,7 @@ siguiente paso es la Vía A completa (el binario puede estar roto: un
 auto-update pudo matarlo sin dejar replacement ⇒ `repo_updates.rs:1675`
 hace `killall megadaemon-core`).
 
-#### Por qué murió (medido en el repo, no es misterio)
+#### Why he died (measured in repo, not a mystery)
 
 `deploy/99-megadaemon.sh` tiene **dos autofuniles** contra su propio daemon:
 
@@ -138,7 +138,7 @@ ha reiniciado desde que el guardián existe ⇒ **nadie lo va a relanzar solo**.
    resucita;
 4. relanza el supervisor **sin tocar `cloudflared`** ⇒ el hostname no cambia.
 
-### VÍA B — Desde el móvil (Termux), sin PC
+### PATH B — From your mobile (Termux), without a PC
 
 ```sh
 pkg install curl -y >/dev/null 2>&1
@@ -156,7 +156,7 @@ su -mm -c 'sh /data/local/tmp/megadaemon/instalador-megadaemon.sh --instalar --m
   `su -mm -c 'sh /data/local/tmp/megadaemon/phone-recover.sh'` (ya está en
   el móvil; es idempotente y **no reinicia**).
 
-### VÍA C — El relay del PC (si el móvil está vivo pero su daemon, no)
+### PATH C — The PC relay (if the mobile is alive but its daemon is not)
 
 ```bash
 sudo ./deploy/relay-pc.sh --instalar      # Caddy en el PC: dominio → PC → móvil:3000
@@ -167,7 +167,7 @@ El PC publica el A record (también está en casa ⇒ su IP pública es la
 correcta) y hace de relay al puerto 3000 del móvil en la LAN.
 **No arregla un daemon muerto**: sólo el camino.
 
-### Si el móvil está APAGADO
+### If the mobile is OFF
 
 Ninguna vía remota lo enciende.  Encenderlo (y conectarlo al cargador)
 basta: con el `service.d` instalado, el daemon, el supervisor y el

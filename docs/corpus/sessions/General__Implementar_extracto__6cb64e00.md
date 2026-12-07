@@ -1388,13 +1388,13 @@ Let me verify the files and deliver.
 
 **Turno cerrado.** El peer necesitaba 2 líneas en mi instalador; están hechas, probadas y commiteadas.
 
-## Lo pedido (instalador del móvil)
+## What I asked for (mobile installer)
 
 `deploy/install-phone.sh` ahora instala **la UI v2 del cockpit** (`web/cockpit_v2.html`, `web/webui_v2.css`) en **las dos ramas** — `cp` local y `adb push` — a `$WEB_DIR` (= `$PREFIX/web` = el `<base_dir>/web` que busca el daemon). Con el cambio del peer (servir `/v2` desde disco con respaldo embebido), **su UI llega al móvil sin recompilar** ⇒ puede arreglar CSS/HTML sin tocar el binario. Aditivo: si los ficheros no están, el daemon usa la copia embebida ⇒ no se rompe nada. Probado en aislamiento (los dos ficheros acaban en `$WEB_DIR`).
 
 **Commit `359d131`** (4 ficheros, lo sube el principal; main tiene un único escritor): instalador + el verificador con **NXDOMAIN distinguido** (mensaje accionable: *el subdominio no está registrado en la cuenta*) + nivel de DNS forzable + el aviso de que **el relay es el único escritor del A record** + la lección del *"OK no prueba nada"*.
 
-## Diagnóstico del entorno (lo que tumba los builds)
+## Diagnosis of the environment (what knocks down the builds)
 
 El peer perdió su build por SIGKILL y **no era su código**:
 - **18 `rustc` a la vez = 2,4 GB de RAM** en un box de 3 GB ⇒ SIGKILL.
@@ -1405,7 +1405,7 @@ El peer perdió su build por SIGKILL y **no era su código**:
 
 ⇒ Arreglo propuesto al principal: **un único `CARGO_TARGET_DIR` compartido** (el lock de cargo serializa y el trabajo se reutiliza) y todo build por la cola.
 
-## Estado del canal: sigue caído, y por qué
+## Channel status: still down, and why
 
 `tools/verify_canal.sh` ahora mismo ⇒ `{"ok":false,"fallos":2}` ⇒ el DNS resuelve pero **el A record sigue apuntando al sandbox** (lo hijackearon las llamadas de actualización hechas desde aquí) ⇒ **falta el paso (c): que el relay arranque en el PC y publique el A record con la IP doméstica**. Los 3 pasos del usuario siguen siendo el bloqueador:
 

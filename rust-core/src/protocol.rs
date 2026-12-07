@@ -1,20 +1,20 @@
 //! MegaDaemon v16 — PROTOCOLO del «app-server» (JSON-RPC 2.0).
 //!
-//! ## Por qué este módulo
+//! ## Why this module
 //!
 //! MegaDaemon ya expone endpoints HTTP ad-hoc (`/v1/chat/completions`,
 //! `/api/chat`, `/api/providers`, el dialecto Gemini `/v1internal:*`).  Pero
-//! un cliente (el GUI web del cockpit, el cliente de Antigravity, un IDE, un
-//! móvil) no tiene un CONTRATO estable: cada endpoint es un JSON distinto y
+//! a client (the cockpit web GUI, the Antigravity client, an IDE, a
+//! mobile) does not have a stable CONTRACT: each endpoint is a different JSON and
 //! ninguno declara su versión.  En `openai/codex` ese problema está resuelto
 //! con un `app-server` y su protocolo tipado
 //! (`app-server-protocol`, `app-server-transport`, `app-server-client`,
 //! `app-server-daemon`, `app-server-remote-client`).
 //!
-//! Este módulo es el contrato: **tipos + versión + nombres de método**, sin
-//! lógica de negocio.  El transporte (HTTP o stdio) y el despachador van en
-//! otro sitio; aquí sólo está lo que el cliente y el servidor tienen que
-//! COMPARTIR para poder evolucionar sin romperse.
+//! This module is the contract: **types + version + method names**, without
+//! business logic.  The transport (HTTP or stdio) and the dispatcher go hand in hand
+//! another site; here is only what the client and the server have to do
+//! SHARE to be able to evolve without breaking.
 //!
 //! ## Reglas del protocolo
 //!
@@ -24,12 +24,12 @@
 //! * El error va en `error` (objeto con `code`, `message` y `data`
 //!   opcional) y NUNCA junto a `result`.
 //! * `protocol_version` se fija en el handshake (`initialize`) y las dos
-//!   partes deben decir la misma; si no, el servidor responde con un error
-//!   y cierra la sesión.
+//! parties must say the same; if not, the server responds with an error
+//! and log out.
 //!
 //! ## Métodos (v1)
 //!
-//! | método | para qué |
+//! | method | for what |
 //! |---|---|
 //! | `initialize` | handshake: versión del protocolo, capacidades y lista de métodos |
 //! | `session/create` | abre una sesión de chat (modelo, system prompt) |
@@ -43,10 +43,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// Versión del protocolo.  Cambia sólo con un cambio incompatible.
+/// Protocol version.  Change only with an incompatible change.
 pub const PROTOCOL_VERSION: &str = "1.0";
 
-/// Nombre del protocolo (para el handshake).
+/// Protocol name (for the handshake).
 pub const PROTOCOL_NAME: &str = "megadaemon.app-server";
 
 /// The version of the protocol that the daemon announces.
@@ -72,15 +72,15 @@ pub fn metodos() -> Vec<String> {
     }
 }
 
-/// Códigos de error del protocolo (JSON-RPC + los propios de MegaDaemon).
+/// Protocol error codes (JSON-RPC + MegaDaemon's own).
 pub mod error_code {
     /// JSON inválido.
     pub const PARSE_ERROR: i64 = -32700;
-    /// El sobre no es un objeto JSON-RPC válido.
+    /// The envelope is not a valid JSON-RPC object.
     pub const INVALID_REQUEST: i64 = -32600;
     /// El método no existe.
     pub const METHOD_NOT_FOUND: i64 = -32601;
-    /// Los parámetros no valen.
+    /// The parameters are not valid.
     pub const INVALID_PARAMS: i64 = -32602;
     /// Error interno del daemon.
     pub const INTERNAL: i64 = -32000;
@@ -102,12 +102,12 @@ pub struct Request {
     ///
     /// OJO: si se serializa como `null` el cliente lo lee como "hay id".
     /// En las notificaciones el campo se OMITE (`skip_serializing_if`), que
-    /// es lo que distingue una notificación de una petición.
+    /// This is what distinguishes a notification from a request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<Value>,
     /// Nombre del método.
     pub method: String,
-    /// Parámetros del método.
+    /// Method parameters.
     #[serde(default)]
     pub params: Value,
 }
@@ -137,7 +137,7 @@ impl Request {
         }
     }
 
-    /// ¿Es una notificación (no espera respuesta)?
+    /// Is it a notification (no response expected)?
     pub fn is_notification(&self) -> bool {
         self.id.is_none()
     }
@@ -208,10 +208,10 @@ impl Response {
 /// Parámetros del handshake `initialize`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct InitializeParams {
-    /// Versión que el cliente habla.
+    /// Version that the client speaks.
     #[serde(default)]
     pub protocol_version: String,
-    /// Nombre del cliente (para el registro).
+    /// Customer name (for registration).
     #[serde(default)]
     pub client: String,
     /// Capacidades del cliente (libre: `Value`).
@@ -224,11 +224,11 @@ pub struct InitializeParams {
 pub struct InitializeResult {
     pub protocol_version: String,
     pub server: ServerInfo,
-    /// Métodos que este daemon implementa.
+    /// Methods that this daemon implements.
     pub methods: Vec<String>,
 }
 
-/// Identidad del servidor.
+/// Server identity.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ServerInfo {
     pub name: String,
@@ -241,12 +241,12 @@ pub struct SessionCreateParams {
     /// Modelo pedido (`None` = el que por defecto en la bóveda).
     #[serde(default)]
     pub model: Option<String>,
-    /// Prompt de sistema para la sesión.
+    /// System prompt for the session.
     #[serde(default)]
     pub system: Option<String>,
 }
 
-/// Una sesión de chat.
+/// A chat session.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Session {
     pub id: String,
@@ -256,7 +256,7 @@ pub struct Session {
     pub created_at: i64,
 }
 
-/// Un mensaje de la sesión.
+/// A message from the session.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Message {
     pub role: String,
@@ -293,7 +293,7 @@ pub struct ToolCallResult {
     pub error: Option<String>,
 }
 
-/// Los métodos del protocolo v1 (fuente única de verdad).
+/// The v1 protocol methods (single source of truth).
 pub const METHODS: &[&str] = &[
     "initialize",
     "session/create",
@@ -305,18 +305,18 @@ pub const METHODS: &[&str] = &[
     "shutdown",
 ];
 
-/// ¿El daemon implementa este método?
+/// Does the daemon implement this method?
 pub fn tiene_metodo(m: &str) -> bool {
     metodos().iter().any(|x| x.as_str() == m)
 }
 
-/// Comprobación del handshake: el cliente y el servidor deben hablar la misma
-/// versión.  Si no, devuelve el error que hay que devolverle.
+/// Handshake check: client and server must speak the same
+/// version.  If not, it returns the error that needs to be returned.
 pub fn comprobar_handshake(params: &InitializeParams) -> Result<(), Error> {
     let pedida = params.protocol_version.trim();
     if pedida.is_empty() {
-        // El cliente no dice versión: se acepta (clientes simples), pero se
-        // responde con la del daemon.
+        // The client does not say version: it is accepted (simple clients), but it is
+        // responds with that of the daemon.
         return Ok(());
     }
     if pedida == version() {
@@ -332,7 +332,7 @@ pub fn comprobar_handshake(params: &InitializeParams) -> Result<(), Error> {
     ))
 }
 
-/// Respuesta del handshake con los datos del daemon.
+/// Handshake response with daemon data.
 pub fn initialize_result(version_daemon: &str) -> InitializeResult {
     InitializeResult {
         protocol_version: version(),

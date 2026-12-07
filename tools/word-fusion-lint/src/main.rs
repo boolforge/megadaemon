@@ -1,43 +1,43 @@
 //! P2-13 · Lint de fusiones de palabras en comentarios y documentación.
 //!
-//! Un modelo que escribe prosa mixta ES/EN deja artefactos como
+//! A model that writes mixed ES/EN prose leaves artifacts such as
 //! `no es unydployer` (= "un" + "deployer").  Un comentario así se propaga a
-//! todos los agentes que leen el repo, así que se detecta en CI.
+//! all agents that read the repo, so it is detected in CI.
 //!
-//! Reglas (calibradas contra el corpus real del repo, no a ojo):
+//! Rules (calibrated against the actual repo corpus, not by eye):
 //!
-//! * **R1 · CJK pegado a ASCII**: un ideograma CJK inmediatamente al lado de una
-//!   letra o dígito ASCII (sin espacio) ⇒ siempre error.  Cero falsos positivos.
-//! * **R2 · Conector español pegado a palabra sólo-inglesa**: un token que NO
-//!   está en el léxico ES, ni en el inglés, ni en el vocabulario del proyecto, y
+//! * **R1 · CJK glued to ASCII**: a CJK ideogram immediately next to a
+//! ASCII letter or digit (without space) ⇒ always error.  Zero false positives.
+//! * **R2 · Spanish connector attached to an English-only word**: a token that does NOT
+//! is in the ES lexicon, neither in English, nor in the project vocabulary, and
 //!   que se puede partir en `conector_español` + `palabra_inglesa` (≥4 letras)
-//!   ⇒ error **sólo si aparece una única vez en todo el corpus** (hapax): un
+//! ⇒ error **only if it appears only once in the entire corpus** (hapax): a
 //!   artefacto de fusión aparece una vez; una palabra real aparece varias.
-//!   El filtro de "sólo-inglesa" es lo que evita los ~289 falsos positivos del
+//! The "English-only" filter is what prevents the ~289 false positives of the
 //!   enfoque ingenuo ("aportas" = a+portas, "determina" = de+termina, ...).
 //!
-//! Decisiones de diseño (para no romper a los demás agentes):
+//! Design decisions (so as not to break the other agents):
 //!
-//! * Los ficheros **modificados en el working tree** se saltan: si otro agente
-//!   está editando a media PULSA, este lint no puede poner en rojo el árbol
-//!   compartido.  En CI el árbol está limpio ⇒ todo se escanea.
+//! * Files **modified in the working tree** are skipped: if another agent
+//! is editing mid-PRESS, this lint cannot make the tree red
+//! shared.  In CI the tree is clean ⇒ everything is scanned.
 //! * Hay una **línea base** (`tests/data/fusion_baseline.txt`): los hallazgos
-//!   conocidos se aceptan; sólo fallan los **nuevos**.
+//! acquaintances are accepted; only the **new** ones fail.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Conectores **españoles** (y sus equivalentes) que, pegados a una palabra
-/// inglesa, producen un artefacto de fusión.  Lista corta a propósito: "sand" +
-/// "boxes" = "sandboxes" no es una fusión, por eso "sand" no está aquí.
+/// **Spanish** connectors (and their equivalents) that, attached to a word
+/// English, produce a fusion artifact.  Short list on purpose: "sand" +
+/// "boxes" = "sandboxes" is not a merge, which is why "sand" is not here.
 const CONNECTORS: &[&str] = &[
     "un", "una", "uno", "el", "la", "lo", "los", "las", "al", "del", "de", "en", "y", "o", "no", "se",
     "sin", "con", "por", "para", "que", "debe", "deben", "puede", "pueden", "hay", "esta", "está", "ser",
 ];
 
-/// Términos del dominio que no aparecen en los léxicos pero que NO son fusiones.
+/// Domain terms that do not appear in lexicons but are NOT fusions.
 const PROJECT_TERMS: &[&str] = &[
     "megadaemon", "megadaemon-core", "md-coord", "md-verify", "termux", "shizuku", "exynos", "android",
     "samsung", "bootloader", "selinux", "magisk", "keystore", "keymaster", "keymint", "vbmeta", "dtbo",
@@ -78,9 +78,9 @@ struct Lint {
     es: HashSet<String>,
     en: HashSet<String>,
     vocab: HashSet<String>,
-    /// Vecindario de borrado: cada palabra inglesa con una letra menos.
-    /// Permite detectar "unydployer" (= "un" + "dployer", a "deployer" con la
-    /// 'e' comida): sin esto, una fusión con una letra desaparecida NO la
+    /// Erasure Neighborhood: Every English word with one less letter.
+    /// Allows you to detect "unydployer" (= "un" + "dployer", to "deployer" with the
+    /// 'e' food): without this, a fusion with a missing letter will NOT
     /// detecta ni el mejor diccionario.
     del1: HashSet<String>,
 }
@@ -125,12 +125,12 @@ impl Lint {
         self.es.contains(w) || self.en.contains(w) || self.vocab.contains(w)
     }
 
-    /// R2: ¿este token es una fusión "conector español + palabra inglesa"?
+    /// A2: is this token a fusion "Spanish connector + English word"?
     /// `freq` = apariciones del token en el corpus (sólo se juzgan los hapax).
     ///
-    /// El prefijo puede ser un conector **más una letra**: el artefacto real es
+    /// The prefix can be a connector **plus a letter**: the actual artifact is
     /// `unydployer` (= "un" + "y" + "deployer"), no "undeployer".  Se exige que
-    /// el token sea minúsculas en el original: así los identificadores en
+    /// the token is lowercase in the original: thus the identifiers in
     /// mayúsculas (`NOFOLLOW`) quedan fuera.
     fn is_fusion(&self, token: &str, freq: usize) -> Option<(String, String)> {
         if token.chars().any(|c| c.is_ascii_uppercase()) {
@@ -146,8 +146,8 @@ impl Lint {
                 if !w.starts_with(c) || w.len() <= cut + 3 {
                     continue;
                 }
-                // la letra extra sólo puede ser vocal: "uny"+"deployer" sí es una
-                // fusión, pero "des"+"crib" es un prefijo español normal.
+                // the extra letter can only be a vowel: "uny"+"deployer" yes it is a
+                // fusion, but "des"+"crib" is a normal Spanish prefix.
                 if extra == 1 && !matches!(w.as_bytes()[c.len()], b'a' | b'e' | b'i' | b'o' | b'u' | b'y') {
                     continue;
                 }
@@ -156,8 +156,8 @@ impl Lint {
                 if englishish && !self.es.contains(suffix) {
                     return Some((format!("{}{}", c, &w[c.len()..cut]), suffix.to_string()));
                 }
-                // R3 · la palabra pegada le han comido una letra ("dployer" es
-                // "deployer" sin la 'e').  Sólo con conector+vocal y palabras
+                // R3 · the pasted word has had a letter removed ("dployer" is
+                // "deployer" without the 'e').  Only with connector+vowel and words
                 // largas: si no, cualquier palabra española terminada cerca de
                 // una inglesa ("dependa", "deducen") salta.
                 if extra == 1 && suffix.len() >= 6 && self.del1.contains(suffix) && !self.es.contains(suffix) {
@@ -192,7 +192,7 @@ impl Lint {
 
 /// Vocabulario del propio proyecto: identificadores del código (enteros y
 /// partes de snake_case / camelCase).  Así "megadaemon" o "ndjson" no se
-/// confunden con una fusión.
+/// confused with a merger.
 fn project_vocab(root: &Path) -> HashSet<String> {
     let mut set = HashSet::new();
     let mut stack = vec![root.join("rust-core/src")];
@@ -215,10 +215,10 @@ fn project_vocab(root: &Path) -> HashSet<String> {
                 None => continue,
             };
             for line in lines {
-                // Sólo el CÓDIGO: si se metieran los comentarios, cada palabra
-                // de un comentario entraría en el vocabulario y el detector se
-                // anularía a sí mismo (el artefacto "unydployer" se declararía
-                // "palabra conocida" por estar escrito en el comentario).
+                // Just the CODE: if the comments were included, every word
+                // of a comment would enter the vocabulary and the detector would
+                // would override itself (the "unydployer" artifact would be declared
+                // "known word" because it is written in the comment).
                 for id in code_part(&line)
                     .split(|c: char| !(c.is_alphanumeric() || c == '_'))
                 {
@@ -254,7 +254,7 @@ fn project_vocab(root: &Path) -> HashSet<String> {
     set
 }
 
-/// (fichero, línea, texto) de los comentarios del código y del markdown.
+/// (file, line, text) of the code and markdown comments.
 fn corpus(root: &Path) -> Vec<(String, usize, String)> {
     let mut out = Vec::new();
     let mut stack = vec![root.join("rust-core/src")];
@@ -349,7 +349,7 @@ fn baseline(root: &Path) -> HashSet<String> {
     set
 }
 
-/// Trocea una línea en tokens ASCII alfanuméricos con su columna.
+/// Chops a line into alphanumeric ASCII tokens with its column.
 fn tokens(line: &str) -> Vec<(usize, String)> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -370,7 +370,7 @@ fn tokens(line: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// Devuelve la parte de código de una línea: sin comentarios y sin literales
+/// Returns the code part of a line: without comments and without literals
 /// de cadena.
 fn code_part(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
@@ -399,7 +399,7 @@ fn code_part(line: &str) -> String {
     out
 }
 
-/// Fragmento estable alrededor del ideograma (para la clave de la línea base).
+/// Stable fragment around the ideogram (for the baseline key).
 fn cjk_fragment(line: &str) -> String {
     let chars: Vec<char> = line.chars().collect();
     for i in 0..chars.len() {
@@ -415,7 +415,7 @@ fn cjk_fragment(line: &str) -> String {
 
 
 
-/// Analiza el repositorio y devuelve los hallazgos (sin baseline).
+/// Analyzes the repository and returns the findings (without baseline).
 pub fn analizar(root: &Path) -> Vec<String> {
 
     let root = root.to_path_buf();
@@ -464,8 +464,8 @@ pub fn analizar(root: &Path) -> Vec<String> {
         .map(|(_, msg)| msg)
         .collect();
 
-    // En vez de panicar (el test) devolvemos los hallazgos nuevos: el binario
-    // los imprime y sale con codigo 1; el test los compara con el baseline.
+    // Instead of panicking (the test) we return the new findings: the binary
+    // prints them and comes out with code 1; The test compares them with the baseline.
     let mut salida: Vec<String> = nuevos.into_iter().cloned().collect();
     salida.sort();
     salida

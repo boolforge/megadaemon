@@ -95,7 +95,7 @@ versión 16.0.2. Derivación **AEGIS-256** (+ Zstandard), formatos `.splits`/`.d
 
 ---
 
-## F3 · LLM agéntico recursivo — **P0 (el usuario: "no sirve ni para chatbot tonto")**
+## F3 · Recursive agentic LLM — **P0 (the user: "it's not even good for a stupid chatbot")**
 
 Hoy `providers::execute_chat` es una llamada y ya. El objetivo: **MegaDaemon
 como meta-agente** que decide, llama tools, evalúa el resultado y se corrige
@@ -126,7 +126,7 @@ No sólo backup: **toda** tarea que hoy no cabe en el móvil va a Drive
 
 ---
 
-## F5 · Web UI que exponga TODO el potencial de la API
+## F5 · Web UI that exposes ALL the potential of the API
 
 El objetivo: desde el navegador del móvil, **administrador de sistema completo**.
 
@@ -148,7 +148,7 @@ socket unix 0600, o pedir la API key al usuario. **Decisión del usuario.**
 
 ---
 
-## F6 · Rediseño de la web con los más altos estándares
+## F6 · Redesign of the website with the highest standards
 
 - Un único sistema visual (tokens, tipografía, espaciado, estados).
 - Las 8 vistas de `docs/UI_V2_SPEC.md` con **datos reales** y estados de
@@ -202,7 +202,7 @@ enrute y aporte sus tools**.
 
 ---
 
-## Reglas transversales (las mismas para todos)
+## Transversal rules (the same for everyone)
 
 1. **Un fichero = un agente.** Antes de escribir en uno ajeno, avisa por el bus.
 2. `git add <ruta exacta>` · `git commit -- <rutas exactas>` · **nunca `-A`**.
@@ -219,7 +219,7 @@ enrute y aporte sus tools**.
 
 ---
 
-## Lo que depende del usuario (3 decisiones)
+## What depends on the user (3 decisions)
 
 1. **Rotar el token de GitHub** (quemado en el historial del chat) y el
    **bearer OAuth de Google** (`sha16 1f86ae82a5ccc87f`, en claro en disco).

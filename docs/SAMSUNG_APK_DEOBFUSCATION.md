@@ -7,7 +7,7 @@
 
 ---
 
-## 0. Resumen ejecutivo (qué hacer con cada hallazgo)
+## 0. Executive summary (what to do with each finding)
 
 | Hallazgo | Dónde | Acción concreta |
 |---|---|---|
@@ -25,7 +25,7 @@
 (`pm list packages`: 1.719 paquetes, 1.262 de usuario). Ninguna lleva nombre de
 paquete ofuscado: son apps de fabricante con firma y ofuscación *de clases*.
 
-### 1.1 Lote analizado (4 apps, DEX extraído en el propio móvil)
+### 1.1 Batch analyzed (4 apps, DEX extracted on the mobile itself)
 
 | Paquete | APK (B) | sha256 del APK | DEX (B) | sha16 del DEX | Strings | Identificadores 1-2 chars |
 |---|---|---|---|---|---|---|
@@ -88,7 +88,7 @@ Análisis completo (motores CorePatch/PMPatch, parche de DEX + re-firma con
 claves AOSP, emulación de Play Billing, hosts de parches, estado real en este
 móvil) en **[`MARINA_PATCHER_ANALYSIS.md`](MARINA_PATCHER_ANALYSIS.md)**.
 
-### 2.1 Lo que sí se integra en el fleet
+### 2.1 What is integrated into the fleet
 
 * **Detector de firma AOSP** (`dex_decompile::aosp_signing_key`): las 4 claves
   públicas que Marina Patcher empaqueta (`testkey`, `platform`, `media`,
@@ -120,7 +120,7 @@ la vía legítima para integrar.
 
 ---
 
-## 4. Reproducir (todo lo anterior es reproducible)
+## 4. Play (all of the above are playable)
 
 ```bash
 # inventario de paquetes y de apps del fabricante (el móvil, root)

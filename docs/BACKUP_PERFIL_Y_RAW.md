@@ -38,7 +38,7 @@ md-backup-perfil plan --root / --profile P1 --json
 md-backup-perfil plan --root / --profile P1 --hash --json   # con SHA-256 real
 ```
 
-### Qué entra en el perfil (P1), con lo **medido** en este móvil
+### What goes into the profile (P1), with what is **measured** on this mobile
 
 | Cubo | Rutas | Medido |
 |---|---|---|
@@ -68,9 +68,9 @@ Se pueden quitar con `--include-system-blobs`, y añadir patrón propio con
 
 ---
 
-## 2. La subida que **empieza antes** de que el backup esté hecho
+## 2. The upload that **starts before** the backup is done
 
-### 2.1 Lo que se midió contra la API real de Drive (2026-11-22)
+### 2.1 What was measured against the actual Drive API (2026-11-22)
 
 | Experimento | Resultado medido |
 |---|---|
@@ -110,7 +110,7 @@ Se pueden quitar con `--include-system-blobs`, y añadir patrón propio con
   productor **se bloquea** si Drive va lento: subir mientras se crea **sin**
   cargar el backup en RAM ni en disco.
 
-### 2.3 Cómo se sabe el total antes de subir
+### 2.3 How to know the total before uploading
 
 * **Perfil**: el contenido es un **TAR**, y el tamaño de un TAR se sabe
   exactamente: `512` por entrada + contenido alineado a 512 + `1024` de fin
@@ -122,7 +122,7 @@ Por eso el perfil en streaming va **sin zstd** (el tamaño comprimido no se
 puede saber de antemano). El camino "bonito" (contenedor local MDBK1, con
 zstd y cifrado) lo hace `md-backup-perfil capture`.
 
-### 2.4 Progreso (lo que el usuario quiere ver)
+### 2.4 Progress (what the user wants to see)
 
 ```
 [md-backup] 37.20 / 210.00 MiB (17.7 %) · 3.41 MB/s · ETA 00:00:31 · 4 trozos
@@ -168,7 +168,7 @@ md-backup-perfil upload --root / --profile P1 --name prueba --simulate --out-dir
 * **Verificable**: SHA-256 por bloque y SHA-256 global; `raw-verify` relee el
   origen y compara bloque a bloque.
 
-### 3.2 Lo que se lee del dispositivo
+### 3.2 What is read from the device
 
 * `/proc/partitions` ⇒ dispositivos y tamaño (bloques de 1 KiB).
 * `/sys/class/block/<dev>/size` ⇒ tamaño exacto (sectores de 512 B) y `ro`.
@@ -179,7 +179,7 @@ md-backup-perfil upload --root / --profile P1 --name prueba --simulate --out-dir
   `0xF2F52010`@1024 (f2fs), `EXFAT`@1024, `FAT`@510, `NTFS`@3, `XFSB`@0,
   `hsqs`@0, `0xE0F5E1E2`@1064 (erofs).
 
-### 3.3 Medido en este móvil (S21 Ultra)
+### 3.3 Measured on this mobile (S21 Ultra)
 
 Particiones reales (`/proc/partitions`): `sda` (249.892.864 bloques) con
 `sda1`…`sda34`, `sdb`, `sdc`, `sdd`(+`sdd1`), `sde` y los `dm-0`…`dm-31`
@@ -247,7 +247,7 @@ RUSTFLAGS="-C debuginfo=0" cargo test --offline -j1 \
 
 ---
 
-## 5. Lo que **NO** está verificado
+## 5. What is **NOT** verified
 
 * (ver el informe del agente: la subida real a Drive desde el **móvil** no se
   pudo hacer porque el móvil **no tiene** la credencial de Drive

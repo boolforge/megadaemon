@@ -398,7 +398,7 @@ Sí, está terminado y verificado.
 
 **14 tests** en el propio fichero, verdes (14/14 en el lib y en el arnés). Claves RSA-2048 y ECDSA P-256 embebidas.
 
-## Lo que hice además (encargo del coordinator del enjambre)
+## What I also did (assigned by the swarm coordinator)
 
 - **Firma real**: `/vendor/firmware/NPU.bin` del S21 Ultra (1.506.272 B), traído por MCP en 4 trozos y reensamblado con **sha256 idéntico al medido en el móvil**; firmado (CMS + CMS desprendido + PDF PAdES) y **verificado con `openssl cms -verify`: los tres en exit=0** → `docs/SIGNING_VERIFICATION.md` (commit `8870a4f`).
 - **keystore2 NO expone PKCS#11** (medido: `find / -xdev -iname "*pkcs11*"` vacío; strongbox = stub sin SE físico) → para el TEE del S21 hace falta un provider AIDL, no OpenSC.
@@ -1692,7 +1692,7 @@ Let me verify the three deliverables exist (quick) and then deliver.
 
 Ronda cerrada. Resumen de lo que he hecho con tu aviso:
 
-## Hallazgos (todo local, **sin llamar al móvil**)
+## Findings (all local, **without calling the cell phone**)
 
 **1. `origin/main` sigue roto — y el fix ya existe, sin pushear.** 3 errores de resolución, ninguno mío:
 
@@ -1713,7 +1713,7 @@ El fix es el commit **`5bd6004`** (2 líneas), que **ya está en tu `main` local
 ## Lo que he tocado
 Sólo lectura + un worktree aislado en `/workspace/md-wt-sign` (`CARGO_TARGET_DIR` propio, cherry-pick **sin push**), 3 entradas en el tablón (`t-1795163303…`, `t-1795160143…`, `t-1795160145…`) y el aviso al principal. **No** he pusheado, **no** he tocado el árbol compartido ni `cockpit_server.rs` / `shm.rs` / `99-megadaemon.sh`, y **0 llamadas al móvil**.
 
-## Lo que queda bloqueado
+## What is blocked
 ARM64 y AOSP, por dos causas a la vez: key caducada + `origin/main` sin compilar. Dime **"púlsalo"** y publico el `main` local (push normal, que si alguien subió algo en medio salta y te aviso); mientras tanto, el fix está listo y verificado en `6fa5134`.
 
 <deliver-assets>

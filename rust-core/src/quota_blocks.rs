@@ -1,28 +1,28 @@
-//! La ventana de cuota es un bloque regenerativo, no un contador por hora.
+//! The quota window is a regenerative block, not an hourly counter.
 //!
 //! ORIGEN (puerto directo): tacogips/ai-usage-gauge,
 //! crates/ai-usage-core/src/aggregation/blocks.rs, funcion replay_blocks_from_state.
-//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Upstream license: MIT (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/quota_guard.rs.
 //!
-//! La idea que se porta: la cuota no se reinicia por reloj, arranca en un
-//! instante que el cliente no conoce. Agregar por hora o por dia da numeros
-//! falsos; lo correcto es reconstruir el bloque completo por replay desde un
-//! reinicio conocido, con suficiente historico previo para fijar la fase.
+//! The idea behind it: the quota is not reset by the clock, it starts in a
+//! moment that the client does not know. Adding by hour or by day gives numbers
+//! false; the correct thing is to rebuild the complete block by replay from a
+//! known reset, with enough prior history to set the phase.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Evento de uso ya valorado (coste en micro-unidades para no usar flotantes).
+/// Use event already valued (cost in micro-units for not using floats).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EventoUso {
-    /// Identificador unico del evento: sirve para deduplicar.
+    /// Unique identifier of the event: used for deduplication.
     pub id: String,
     /// Instante del evento (segundos unix).
     pub unix: i64,
-    /// Modelo que consumio el evento.
+    /// Model that consumed the event.
     pub modelo: String,
     /// Coste del evento en micro-unidades.
     pub coste_micro: u64,
@@ -31,21 +31,21 @@ pub struct EventoUso {
 /// Bloque de cuota reconstruido.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BloqueCuota {
-    /// Instante de inicio del bloque (el reinicio conocido).
+    /// Start time of the block (the known reset).
     pub inicio_unix: i64,
     /// Coste acumulado del bloque.
     pub coste_micro: u64,
-    /// Modelos que han consumido dentro del bloque.
+    /// Models that have consumed within the block.
     pub modelos: Vec<String>,
-    /// Numero de eventos (ya deduplicados) que han caido en el bloque.
+    /// Number of events (already deduplicated) that have fallen into the block.
     pub eventos: usize,
 }
 
-/// Reconstruye el bloque de cuota que empieza en el reinicio conocido.
+/// Rebuilds the quota block starting at the known reset.
 ///
-/// Los eventos con identificador repetido se cuentan una sola vez (el primero
-/// que aparece) y los anteriores al reinicio se ignoran: no pertenecen a este
-/// bloque, sino al anterior.
+/// Events with a repeated identifier are counted only once (the first
+/// that appears) and the ones before the reboot are ignored: they do not belong to this
+/// block, but to the previous one.
 pub fn reconstruye_bloque(eventos: &[EventoUso], reinicio_unix: i64) -> BloqueCuota {
     let mut vistos: BTreeSet<&str> = BTreeSet::new();
     let mut modelos: BTreeSet<String> = BTreeSet::new();
@@ -74,8 +74,8 @@ pub fn reconstruye_bloque(eventos: &[EventoUso], reinicio_unix: i64) -> BloqueCu
 
 /// Reconstruye varios bloques a partir de los reinicios conocidos.
 ///
-/// Los reinicios se toman en orden; cada bloque abarca desde su reinicio
-/// hasta el siguiente reinicio conocido.
+/// Restarts are taken in order; each block spans from its reset
+/// until the next known reboot.
 pub fn reconstruye_bloques(eventos: &[EventoUso], reinicios: &[i64]) -> Vec<BloqueCuota> {
     let mut reinicios_ordenados: Vec<i64> = reinicios.to_vec();
     reinicios_ordenados.sort_unstable();

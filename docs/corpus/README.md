@@ -1,4 +1,4 @@
-# Corpus de conversaciones — todos los agentes
+# Conversation corpus — all agents
 
 Todo lo dicho en las sesiones de todos los agentes, volcado a notas legibles,
 decodibles e indexables. Este directorio es el entregable; se regenera con
@@ -53,7 +53,7 @@ del principio** y no hay forma de obtenerlos con la herramienta expuesta.
 `msg_id` y no por `timestamp`) que la herramienta no expone. La API pública
 `session_messages(session_id, limit, before)` no lo ofrece.
 
-## Cómo se resolvió el reparto página → sesión
+## How the distribution was resolved page → session
 
 Como `before` no pagina, **cada sesión aporta como mucho una página** ⇒ el
 reparto es una biyección. El asignador (`tools/corpus_build.py`,

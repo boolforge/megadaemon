@@ -134,7 +134,7 @@ estado: 0
 - **La Juramento sobre el dinero choca con tus peticiones.** [8] "os juro que no me importa el dinero", pero [22] "el Ingreso Mínimo Vital es lo único de lo que vivo", [33] "para poder pagarme clases particulares", [20] quieres el portátil y las televisiones, [31] quieres una cita en AMSA, [42] "no tengo nada". La familia va a leer el conjunto como una petición de dinero disfrazada de petición de compañía. **Cómo:** o quitas el juramento y pides algo pequeño y concreto, o lo dejas y no vuelves a mencionar necesidades materiales. No puedes sostener las dos cosas.
 - **A [2] nombras a José Pedro, a Ana Belén y a Paqui, y luego no vuelven a aparecer.** Cada uno recibirá la carta y室里 will find a single line about themselves. **Cómo:** una frase por persona.
 
-# 8. DEBILIDADES QUE EL LECTOR PERCIBE
+# 8. WEAKNESSES THAT THE READER PERCEIVES
 
 - **El TEA.** "Estoy segurísimo de tener TEA nivel 1" [31] no está respaldado por nada, y el único profesional que te ha evaluado te ha pedido que dejes el curso que no puedes terminar. Pides a la familia que se alinee con un diagnóstico tuyo, sin diagnóstico. **Cómo:** "de esto no tengo diagnóstico, es una sospecha mía, por eso me importa tanto".
 - **Ocho años con Marina sin una sola fecha.** Tienes un detalle físico (la taza) y uno judicial (la orden de alejamiento). Todo lo demás son adjetivos. Quien conozca a Marina va a montar su propio juicio, y sin pruebas tu relato pierde. **Cómo:** tres episodios con fecha, y al menos uno con documento.
@@ -747,7 +747,7 @@ List with fixes.
 - Asking for money: he swears money doesn't matter [8] while [22] says the IMV is all he lives on, [33] says he needs money for private classes, [20] wants the laptop and TVs back, [31] wants an appointment at AMSA. Then [42] closes with "no tengo nada". The family will spot the contradiction and read the letter as a bid. Fix: either drop the oath of indifference to money and ask for something concrete and small, or keep the oath and never mention material needs. Can't do both.
 - The mention of "a mi tía Paqui", "a mi prima Ana Belén", "a mi primo José Pedro" in the header, then never again: they get named and nothing else. They will each receive the letter and find one line about themselves.
 
-# 8. DEBILIDADES QUE EL LECTOR PERCIBE
+# 8. WEAKNESSES THAT THE READER PERCEIVES
 
 List what the reader must take on faith, and the single best fix for each.
 - The autism claim, unverified, self-diagnosed, and contradicted by the very audio he quotes. Fix: say plainly "todavía no me han evaluado, por eso lo del TEA es una sospecha mía".

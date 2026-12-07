@@ -1,4 +1,4 @@
-//! Cuando una sesion debe mudarse a otro proveedor: SOLO por cuota.
+//! When a session must move to another provider: Fee ONLY.
 //!
 //! # ORIGEN (puerto directo, MIT)
 //!
@@ -8,24 +8,24 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # QUE SE TRASPLANTA (la idea, no el fichero)
+//! # THAT IS TRANSPLANT (the idea, not the file)
 //!
-//! 1. NO todo error muda la sesion. Solo un rechazo de CUOTA (429, o el 402 de
-//!    "sin creditos"). Un 400/401/403 es cosa del usuario (una peticion mala,
-//!    una clave mala): si se mudase la sesion, el error seguiria en el siguiente
+//! 1. NOT every error changes the session. Only a FEE rejection (429, or 402 of
+//! "no credits"). A 400/401/403 is up to the user (a bad request,
+//! a bad key): if the session were moved, the error would continue in the next
 //!    proveedor o se esconderia detras de uno que funciona.
-//! 2. Una CAIDA (5xx) tampoco muda la sesion: suele ser un fallo pasajero que
-//!    el reintento del propio agente aguanta, y un proveedor caido no es un
-//!    proveedor sin cuota (mudar la sesion cobraria a otra cuenta algo que se
+//! 2. A FALL (5xx) does not change the session either: it is usually a temporary failure that
+//! the agent's own retry holds, and a downed supplier is not a
+//! provider without fee (moving the session would charge another account for something that
 //!    resuelve en un minuto).
-//! 3. La espera la dice el PROVEEDOR cuando la dice (el reset del cuerpo, el
+//! 3. The wait is said by the SUPPLIER when he says it (the reset of the body, the
 //!    `retry-after`, las cabeceras de ventana), y si no, un valor por defecto;
-//!    pero NUNCA mas alla de una hora: un plan que se reinicia en seis dias se
-//!    vuelve a preguntar cada hora, asi se ven antes los creditos que se
+//! but NEVER more than one hour: a plan that is restarted in six days will be
+//! asks again every hour, so you can see the credits that are
 //!    compran mientras tanto.
-//! 4. La sesion vuelve al primario en cuanto se acaba la espera.
+//! 4. The session returns to the primary as soon as the wait is over.
 //!
-//! # ADAPTACIONES (por que no es una copia)
+//! # ADAPTATIONS (because it is not a copy)
 //!
 //! * `http::StatusCode` -> el estado numerico (`u16`): este modulo no depende
 //!   de ninguna libreria HTTP.
@@ -37,21 +37,21 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-/// La espera mas corta cuando el proveedor no dice ninguna.
+/// The shortest wait when the supplier does not say any.
 pub const ESPERA_MINIMA: Duration = Duration::from_secs(5);
-/// La espera mas larga: un plan que se reinicia en seis dias se pregunta cada hora.
+/// The longest wait: a plan that restarts in six days is asked every hour.
 pub const ESPERA_MAXIMA: Duration = Duration::from_secs(60 * 60);
 
-/// Por que se rechazo la peticion.
+/// Why was the request rejected?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Motivo {
-    /// Se acabo la cuota (429 o el 402 de "sin creditos").
+    /// The quota is over (429 or 402 for "no credits").
     Cuota,
-    /// La peticion es incorrecta (400): es del usuario.
+    /// The request is incorrect (400): it is from the user.
     PeticionInvalida,
-    /// La clave o el permiso (401/403): es del usuario.
+    /// The password or permission (401/403): belongs to the user.
     Credencial,
-    /// El proveedor fallo (5xx): un fallo pasajero, no una cuota agotada.
+    /// The provider failed (5xx): a temporary failure, not a quota exhausted.
     Caida,
     /// Cualquier otro estado.
     Desconocido,
@@ -83,28 +83,28 @@ pub fn clasifica(estado: u16) -> Motivo {
     }
 }
 
-/// Si el estado es un rechazo de cuota.
+/// If the status is a quota rejection.
 #[must_use]
 pub fn es_rechazo_de_cuota(estado: u16) -> bool {
     clasifica(estado) == Motivo::Cuota
 }
 
-/// Si este motivo mueve la sesion a otro proveedor.
+/// If this reason moves the session to another provider.
 ///
-/// SOLO el de cuota. Cualquier otro motivo se queda donde esta: mudarla seria
-/// cobrar a otra cuenta un error que no es de cuota.
+/// ONLY the quota one. Any other reason it stays where it is: moving it would be
+/// charge another account for an error that is not a fee.
 #[must_use]
 pub fn mueve_la_sesion(motivo: Motivo) -> bool {
     motivo == Motivo::Cuota
 }
 
-/// Si este estado mueve la sesion a otro proveedor.
+/// If this status moves the session to another provider.
 #[must_use]
 pub fn este_error_mueve_la_sesion(estado: u16) -> bool {
     mueve_la_sesion(clasifica(estado))
 }
 
-/// La espera que nombra el propio proveedor, si nombra alguna.
+/// The wait that the supplier himself names, if he names one.
 ///
 /// Se lee por orden de especificidad: el reset del cuerpo (`resets_in_seconds`),
 /// el `retry-after` estandar, y las cabeceras de ventana de OpenAI
@@ -191,7 +191,7 @@ pub fn duracion_texto(texto: &str) -> Option<Duration> {
     if !unidad.is_empty() {
         total += parte(&numero, &unidad)?;
     } else if !numero.is_empty() {
-        // Un numero suelto son segundos.
+        // A loose number is seconds.
         total += Duration::from_secs(numero.parse::<f64>().ok()? as u64);
     } else {
         return None;
@@ -216,15 +216,15 @@ fn parte(numero: &str, unidad: &str) -> Option<Duration> {
     Some(d)
 }
 
-/// El enfriamiento de un proveedor: mientras esta frio, las peticiones van
-/// directas al sustituto sin llamar a la puertalimited.
+/// The cooling of a supplier: while it is cold, the requests go
+/// direct to the substitute without knocking on the doorlimited.
 #[derive(Debug, Clone, Default)]
 pub struct Enfriamiento {
     hasta: Option<std::time::Instant>,
 }
 
 impl Enfriamiento {
-    /// Un enfriamiento sin espera.
+    /// Cooling without waiting.
     #[must_use]
     pub fn nuevo() -> Self {
         Self { hasta: None }
@@ -235,12 +235,12 @@ impl Enfriamiento {
         self.hasta = Some(hasta);
     }
 
-    /// Anota el rechazo y el tiempo que hay que esperar.
+    /// Write down the rejection and the time you have to wait.
     pub fn registra_con_espera(&mut self, ahora: std::time::Instant, espera: Duration) {
         self.registra(ahora + espera);
     }
 
-    /// Si el proveedor sigue frio.
+    /// If the supplier is still cold.
     #[must_use]
     pub fn es_frio(&self, ahora: std::time::Instant) -> bool {
         match self.hasta {
@@ -249,13 +249,13 @@ impl Enfriamiento {
         }
     }
 
-    /// Cuando vuelve a estar caliente (si no hay espera, ya lo esta).
+    /// When it is hot again (if there is no wait, it already is).
     #[must_use]
     pub fn hasta(&self) -> Option<std::time::Instant> {
         self.hasta
     }
 
-    /// Si la espera se ha acabado: la sesion vuelve al primario.
+    /// If the wait is over: the session returns to the primary.
     #[must_use]
     pub fn ha_vencido(&self, ahora: std::time::Instant) -> bool {
         match self.hasta {
@@ -300,7 +300,7 @@ mod tests {
             espera_de_rechazo(429, &c, b"", 0),
             Some(Duration::from_secs(120))
         );
-        // El cuerpo manda sobre la cabecera.
+        // The body rules over the headboard.
         let cuerpo = br#"{"resets_in_seconds": 30}"#;
         assert_eq!(
             espera_de_rechazo(429, &c, cuerpo, 1_000),
@@ -311,7 +311,7 @@ mod tests {
         assert_eq!(espera_de_rechazo(429, &c, b"", 0), Some(ESPERA_MINIMA));
         let c = cabeceras(&[("retry-after", "999999")]);
         assert_eq!(espera_de_rechazo(429, &c, b"", 0), Some(ESPERA_MAXIMA));
-        // Un error que no es de cuota no tiene espera que medir.
+        // An error that is not a quota has no wait to measure.
         assert_eq!(espera_de_rechazo(500, &c, b"", 0), None);
     }
 

@@ -54,7 +54,7 @@ El transporte es una **trait** (`Transporte: Send + Sync`):
 
 El `curl` del móvil se invoca con `su` si existe y directo si no.
 
-## 3. EL ESQUEMA REAL DE FICHEROS (medido del código)
+## 3. THE REAL FILE SCHEMA (measured by the code)
 
 RAÍZ: `<state_dir>/forense/chatgpt/` (`state_dir()` de
 `rust-core/src/state_dir.rs`; en el móvil,
@@ -178,7 +178,7 @@ Además, `forense.chatgpt_max_attachment_bytes = 0` significa **sin tope**:
 4. Todo adjunto descargado lleva su `sha256` en el manifiesto.
 5. Los hilos son de `std` con `thread::scope` (tope 16); **nada** de tokio.
 
-## 8. LO QUE **NO** ESTÁ VERIFICADO
+## 8. WHAT IS **NOT** VERIFIED
 
 No lo presentes como bueno:
 
@@ -196,7 +196,7 @@ No lo presentes como bueno:
 - **Nada de esto se ha ejecutado contra una cuenta real**: el módulo se ha
   probado con el arnés determinista (falso), no con la red.
 
-## 9. LO QUE FALTA
+## 9. WHAT IS MISSING
 
 - Probar un `archive` real en el móvil (el daemon corre como root y su
   `curl` pasa Cloudflare) y anotar el resultado: 200, 403 del borde, o

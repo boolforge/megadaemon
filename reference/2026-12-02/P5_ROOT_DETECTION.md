@@ -1,4 +1,4 @@
-# P5 — Detección de root en el dispositivo: la herramienta que faltaba y lo que mide de verdad
+# P5 — Device root detection: the tool that was missing and what it really measures
 
 **Fecha**: 2026-11-20 · **Dispositivo**: SM-G998B/p3s (Exynos 2100), build `UP1A.231005.007`, Android 14, Magisk v27.2-kitsune-4, SELinux Enforcing.
 **Nodo**: cloud-sandbox (RE worker del enjambre MegaDaemon).
@@ -32,7 +32,7 @@ sin procesos. El motor de deteccion (`detect_leaks`, 1.774 lineas de logica) **n
 el movil**, de modo que la puntuacion 100 ("hidden") era un espejismo. La herramienta
 decia "todo oculto" en un dispositivo con Magisk instalado y con `su` en `/system/bin/su`.
 
-## 1. La correccion: dos herramientas nuevas que SI miden
+## 1. The correction: two new tools that DO measure
 
 Implementadas en `rust-core/src/root_intel.rs` (nuevo) y `rust-core/src/sqlite_probe.rs` (nuevo):
 
@@ -63,7 +63,7 @@ queda como P0 en la lista de tareas.
 
 ---
 
-## 2. Lo que se ha medido en el dispositivo (no inferido)
+## 2. What has been measured on the device (not inferred)
 
 El escaneo se ejecuta **en el movil** (`/data/local/tmp/rootscan.sh`), sin traerse los APK:
 `unzip -p <apk> classes*.dex | strings | grep -E <firmas>` y lo mismo para las `.so`.
@@ -149,7 +149,7 @@ Cuatro lecturas distintas:
 
 ---
 
-## 3. Lo que el dispositivo ya delata por si solo (sin ninguna app)
+## 3. What the device already reveals on its own (without any app)
 
 Del mapa de `/dev` leido en el movil (P4) y de `system_overview`:
 

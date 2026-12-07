@@ -1,4 +1,4 @@
-# RESILIENCIA P2P — diseño del subsistema de identidad, bus y reconexión
+# P2P RESILIENCE — identity, bus and reconnection subsystem design
 
 > **Estado: DISEÑO. Nada de esto está implementado.**
 > Fecha: 2026-11-26 · Rama: `integracion/todas` · Base: `b8de8e9`.
@@ -48,7 +48,7 @@ Lo que **no** se va a hacer, y por qué:
 
 ---
 
-## 1. El problema, medido
+## 1. The problem, measured
 
 | # | Síntoma | Causa | Dónde |
 |---|---|---|---|
@@ -83,7 +83,7 @@ estar apagado, y porque el `raw` de GitHub cachea y da la URL de *ayer*.
 antemano** (Nivel 1). Y, como la ruta puede estar caída en ese instante,
 **el móvil debe tirar (pull) de las órdenes** (Nivel 2).
 
-### 1.1 Lo que ya existe y hay que reutilizar
+### 1.1 What already exists and must be reused
 
 | Pieza | Fichero | Líneas | Qué aporta |
 |---|---|---|---|
@@ -204,7 +204,7 @@ Fuentes: <https://www.wireguard.com/protocol/> ·
 | Criptokey routing (`AllowedIPs` = rutas + ACL) | **No como descubrimiento** | `AllowedIPs` es ACL local; no resuelve "quién es este nodo" |
 | El data plane | **Opcional (§5)** | Requiere `wireguard-tools` en el móvil (**NO VERIFICADO**) |
 
-### 2.3 QUIC / HTTP3 y la migración de conexión — (A) por otra vía
+### 2.3 QUIC/HTTP3 and connection migration — (A) another way
 
 Fuentes: <https://www.rfc-editor.org/rfc/rfc9000.html> (§5.1, §8.2, §9, §9.1-9.3,
 §9.5) · <https://www.rfc-editor.org/rfc/rfc9001.html> (§4.5, §5.8, §9.1) ·
@@ -377,7 +377,7 @@ Fuentes: <https://en.wikibooks.org/wiki/OpenSSH/Cookbook/Multiplexing> ·
   ⇒ **Ésta es la pieza que falta**: el **túnel inverso persistente** (el móvil
   mantiene el socket abierto; el emisor entra por el lado que puede).
 
-### 2.8 Xray / V2Ray / sing-box — (A)+(C), con otro objetivo
+### 2.8 Xray / V2Ray / sing-box — (A)+(C), with another objective
 
 Fuentes: <https://github.com/TrayBer/Mochi/blob/lx/docs-lx/xray-protocols-explained.md>
 (documentación de un *fork* de sing-box que describe el comportamiento de Xray) ·

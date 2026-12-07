@@ -39,7 +39,7 @@ El contrato para escribir escenarios está en
 Los escenarios viven en `tools/test-oneliner-casos-*.sh`, uno por fichero, y
 son funciones `caso_<nombre>` que el runner descubre solo.
 
-## Los 4 bugs REALES que destapó (MEASURED 2026-11-27)
+## The 4 REAL bugs that were uncovered (MEASURED 2026-11-27)
 
 Ninguno de estos se veía leyendo el código: salen al **ejecutar** el
 instalador en el laboratorio.
@@ -62,7 +62,7 @@ instalador en el laboratorio.
    60 s ⇒ la flota se queda ciega. Ahora, igual que con `cloudflared`, si ya
    hay uno vivo **no** se relanza.
 
-## Los 4 bugs del móvil que ya estaban (MEASURED 2026-11-27, SM-G998B)
+## The 4 mobile bugs that were already there (MEASURED 2026-11-27, SM-G998B)
 
 Los del apartado anterior se sumaron a estos cuatro, que también están
 cubiertos por el banco (`caso_base_11_los_4_bugs_del_movil`):

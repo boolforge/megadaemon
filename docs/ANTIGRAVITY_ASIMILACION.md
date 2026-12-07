@@ -1,4 +1,4 @@
-# ASIMILACIÓN DE ANTIGRAVITY POR EL MEGADAEMON
+# ASSIMILATION OF ANTIGRAVITY BY THE MEGADAEMON
 
 > **Objetivo (decidido por el usuario, 2026-11-22)**: que Antigravity sea,
 > cada vez más, **sólo una GUI del MegaDaemon canónico** — sin duplicidades,
@@ -73,7 +73,7 @@ Y tras un **reinicio limpio de la GUI** (`am force-stop com.agy` +
 `am start`, verificado: el language server vuelve, `SPA → HTTP 200`), ya
 sale **62 sin refrescar a mano** ⇒ la duplicidad desaparece de raíz.
 
-### 1.3 El caso especial: por qué el modelo "no aparecía en la GUI"
+### 1.3 The special case: why the model "did not appear in the GUI"
 
 El usuario escribió `custom_models.json` con este formato:
 
@@ -112,7 +112,7 @@ custom_models_config: {
 
 ---
 
-## 2. Plan de jerarquía: qué módulo es el canónico de cada capacidad
+## 2. Hierarchy plan: which module is canonical for each capability
 
 | Capacidad | **CANÓNICO** (una sola fuente) | Qué se degrada / elimina | Por qué |
 |---|---|---|---|
@@ -159,14 +159,14 @@ Método RPC usado: `POST https://127.0.0.1:45157/exa.language_server_pb.Language
 (el mismo servicio Connect que el resto; el nombre del método está en
 `liblanguage_server.so`: `_LanguageServerService_JetboxWriteState_Handler`).
 
-### 3.2 El catálogo vivo ya es el que ve la GUI  ✅ MEASURED
+### 3.2 The live catalog is already the one that the GUI sees ✅ MEASURED
 
 ```
 (después de reiniciar la GUI)
 GetMcpServerStates → megadaemon-minimax | READY | tools= 62 | url=http://127.0.0.1:9090/mcp
 ```
 
-### 3.3 El modelo en el **selector** de la GUI  ❌ NO VERIFICADO — BLOQUEADO POR EL PRODUCTO
+### 3.3 The model in the **selector** of the GUI ❌ NOT VERIFIED — BLOCKED BY THE PRODUCT
 
 Captura de la GUI (`docs/media/` o en el informe del agente): el panel "Model"
 de Antigravity **no** muestra "megadaemon"; muestra los modelos de Google
@@ -202,7 +202,7 @@ eligues uno (`plannerConfig.planModel = GOOGLE_GEMINI_INTERNAL_BYOM` +
 ARM64 con el dialecto Gemini desplegado en el móvil (esta rama lo añade;
 el despliegue es el paso siguiente).
 
-### 3.4 Lo que el language server habla (MEASURED en el binario)
+### 3.4 What the language server speaks (MEASURED in the binary)
 
 De `liblanguage_server.so` (181.358.800 B), strings reales:
 
@@ -274,7 +274,7 @@ Rutas servidas por el cockpit (`cockpit_server.rs`):
 
 ---
 
-## 5. Lo que se elimina en el móvil (con su sustituto)
+## 5. What is deleted on the mobile (with its substitute)
 
 | Qué | Sustituto | Estado |
 |---|---|---|
@@ -311,7 +311,7 @@ Rutas servidas por el cockpit (`cockpit_server.rs`):
 
 ---
 
-## 7-bis. Continuación (2026-11-23): MITM de SQLite + proxy real + fusión con la GUI
+## 7-bis. Continued (2026-11-23): SQLite MITM + real proxy + merge with GUI
 
 Esta rama (`rama/mitm-proxy-2026-11-23`) continúa el plan en tres
 direcciones; el detalle está en **[`docs/MITM-SQLITE-Y-PROXY.md`](MITM-SQLITE-Y-PROXY.md)**.

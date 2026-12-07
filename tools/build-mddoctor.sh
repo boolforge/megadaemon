@@ -3,56 +3,56 @@
 # build-mddoctor.sh — compila el núcleo forense `mddoctor` (C)
 # =============================================================================
 #
-#   POR QUÉ UN BINARIO EN C Y NO UN MÓDULO RUST
+# WHY A BINARY IN C AND NOT A RUST MODULE
 #   -------------------------------------------
 #   1. COMPILA SIEMPRE: `gcc -O2` tarda menos de un segundo y usa ~10 MB de
-#      RAM.  En este sandbox (2 CPU, 3 GB sin swap) el enlazado del crate de
-#      Rust de 160 MB MUERE por OOM (SIGKILL medido).  Un diagnóstico tiene
-#      que poder construirse donde no hay RAM.
+# RAM.  In this sandbox (2 CPU, 3 GB without swap) the linked crate
+# 160 MB Rust DIES by OOM (SIGKILL measured).  A diagnosis has
+# that can be built where there is no RAM.
 #   2. ES DIMINUTO: ~26 KB.  Se sube al móvil con un `cat` y arranca en
-#      cualquier Android/Termux, con o sin root.
-#   3. NO DEPENDE DE MEGADAEMON: justamente tiene que funcionar cuando el
-#      daemon está roto, que es cuando hace falta.
+# any Android/Termux, with or without root.
+# 3. IT DOES NOT DEPEND ON MEGADAEMON: it just has to work when the
+# daemon is broken, which is when it's needed.
 #
 #   USO
 #     tools/build-mddoctor.sh              # binario nativo (host)
 #     tools/build-mddoctor.sh aarch64      # ARM64 (Android o Linux)
 #
-#   Para Android/ARM64 usa el clang del NDK si está; si no, el gcc cross.
+# For Android/ARM64 use the NDK clang if available; if not, the gcc cross.
 # =============================================================================
 
 set -eu
 RAIZ="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
-# FLAGS DE TAMAÑO (MEASURED 2026-11-27): el binario SIN estos flags pesa
+# SIZE FLAGS (MEASURED 2026-11-27): the binary WITHOUT these flags weighs
 # 57.536 B y CON ellos 43.384 B (-25%), con las MISMAS capacidades y SIN
 # perder rapidez ni robustez.
-#   -O2 + LTO + --gc-sections  : el codigo que no se usa no se genera
-#   -fmerge-all-constants      : una sola copia de cada cadena repetida
-#   -fno-plt                   : sin trampolines PLT (arranque mas ligero)
-#   -fno-asynchronous-unwind-tables : sin tabla de desenrollado (no hay C++
+# -O2 + LTO + --gc-sections : unused code is not generated
+# -fmerge-all-constants – a single copy of each repeated string
+# -fno-plt: no PLT springboards (lighter boot)
+# -fno-asynchronous-unwind-tables: no unwind table (no C++
 #                                    que desenrollar: es C puro)
 #   -s + objcopy               : sin tabla de simbolos ni .comment
-# El codigo tiene ademas los atributos MD_HOT (O3) y MD_COLD (Os) por
-# funcion: RAPIDEZ en el camino critico (sha256, HTTP) y TAMANO en las
-# funciones voluminosas, que se ejecutan una vez y dependen de E/S.
-# MEASURED: en el banco caliente las diferencias entre -O2/-Os/mixto caen
-# DENTRO del ruido del sandbox, asi que se elige la que mas gana en tamaño
-# sin tocar la velocidad.  Se conservan el stack protector (robustez), las
+# The code also has the attributes MD_HOT (O3) and MD_COLD (Os) for
+# function: SPEED on the critical path (sha256, HTTP) and SIZE on the
+# bulky, run-once, I/O-dependent functions.
+# MEASURED: in the hot bench the differences between -O2/-Os/mixed fall
+# WITHIN the noise of the sandbox, so you choose the one that gains the most size
+# without touching the speed.  The protective stack (robustness), the
 # comprobaciones de rango y el enlazado dinamico (el estatico pesa 762 KB:
-# 13x mas y con la MISMA RAM).
+# 13x more and with the SAME RAM).
 OPT="-O2 -s -flto -ffunction-sections -fdata-sections -Wl,--gc-sections"
 OPT="$OPT -fmerge-all-constants -fno-ident -fno-plt -Wl,--as-needed"
 OPT="$OPT -fno-unwind-tables -fno-asynchronous-unwind-tables"
 # -z noseparate-code: el enlazador pone .text y .rodata en segmentos de
-# pagina distintos y deja ~8 KB de RELLENO entre medias (MEASURED: 51.576 B
-# con, 43.384 B sin).  Se cede aqui y NO en el daemon principal, que si es
-# un daemon de red: W^X protege frente a inyeccion de codigo, y este
-# binario es una herramienta local que ya corre como root.
+# different pages and leaves ~8 KB of FILLER in between (MEASURED: 51,576 B
+# with, 43,384 B without).  It is transferred here and NOT in the main daemon, which is
+# a network daemon: W^X protects against code injection, and this
+# binary is a local tool that already runs as root.
 OPT="$OPT -Wl,-z,noseparate-code"
 
 recortar() {
-    # Quita .comment y .note.gnu.build-id: son ruido para el telefono.
+    # Remove .comment and .note.gnu.build-id: they are noise for the phone.
     command -v objcopy >/dev/null 2>&1 || return 0
     objcopy --remove-section=.comment --remove-section=.note.gnu.build-id "$1" 2>/dev/null || true
 }
@@ -73,7 +73,7 @@ compilar_host() {
 
 compilar_aarch64() {
     out="$RAIZ/tools/mddoctor-arm64"
-    # 1) clang del NDK (es el que usa el CI)
+    # 1) NDK clang (it is the one used by the CI)
     ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
     if [ -n "$ndk" ] && [ -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" ]; then
         "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" \

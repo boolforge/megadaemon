@@ -1,4 +1,4 @@
-# Genealogía de nombres de Antigravity: ¿era «Jetski»? ¿Siempre fue de Google?
+# Antigravity Name Genealogy: Was it “Jetski”? Was it always from Google?
 
 > Documento de trabajo · 2026-11-26 · workspace canónico `/workspace/antigravity/`
 > Todo lo que va marcado **[MEASURED]** está verificado contra el binario que analizamos
@@ -21,7 +21,7 @@
 
 ---
 
-## 1. Lo que el binario delata (evidencia primaria, [MEASURED])
+## 1. What the binary reveals (primary evidence, [MEASURED])
 
 Conteos de ocurrencias literales sobre `liblanguage_server.so` (ELF64 aarch64 PIE, Go):
 
@@ -58,9 +58,9 @@ bin/cloud/developer_experience/cloudcode/pkg/modelproxy/mperrors.go
 
 ---
 
-## 2. La cadena de nombres, por capas
+## 2. The name chain, layered
 
-### 2.1 Capa de código (la que pesa 77 079 ocurrencias)
+### 2.1 Code layer (the one with 77,079 occurrences)
 
 | Nombre | Origen | Estado actual |
 |---|---|---|
@@ -76,7 +76,7 @@ bin/cloud/developer_experience/cloudcode/pkg/modelproxy/mperrors.go
 | **modelproxy** | Proxy de modelos de Cloud Code | `cloud/developer_experience/cloudcode/pkg/modelproxy` |
 | **gemini_coder** | Paquete Google para el trajectory.proto | `third_party/gemini_coder/proto/trajectory.proto` |
 
-### 2.2 Capa de producto (lo que ve el usuario)
+### 2.2 Product layer (what the user sees)
 
 | Superficie | Nombre público | Binario | Contenedor / ID |
 |---|---|---|---|
@@ -105,7 +105,7 @@ y [seanthegeek.net/doubleagent](https://seanthegeek.net/doubleagent/research/ant
 La conversación oficial *«Transitioning Gemini CLI to Antigravity CLI»* está en
 [google-gemini/gemini-cli#27274](https://github.com/google-gemini/gemini-cli/discussions/27274).
 
-### 2.4 Lo que **NO** se puede afirmar
+### 2.4 What **NOT** can be stated
 
 - **[NO VERIFICADO]** Si hubo algún *build* interno o beta con el nombre visible «Jetski». No hay ninguna publicación con ese nombre en los canales que hemos barrido, pero no puedo descartar artefactos internos no públicos.
 - **[NO VERIFICADO]** La fecha exacta en que Google renombró `cascade` → `cortex` dentro del árbol: el binario contiene ambos, lo que prueba coexistencia, no la fecha.
@@ -113,7 +113,7 @@ La conversación oficial *«Transitioning Gemini CLI to Antigravity CLI»* está
 
 ---
 
-## 3. Por qué importa: el LS es el producto
+## 3. Why it matters: The LS is the product
 
 Medido y documentado en `docs/LS_AUTH_ANALYSIS.md`:
 

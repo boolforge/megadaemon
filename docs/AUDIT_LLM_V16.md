@@ -71,7 +71,7 @@
   `ProviderError::redacted()` ⇒ **sin credenciales** (test:
   `la_api_key_del_proveedor_no_llega_al_cliente`).
 
-### (b) ¿El fallback puede caer en un proveedor NO habilitado, de pago, o **retirado** sin avisar?
+### (b) Can the fallback fall on a provider NOT enabled, paying, or **retired** without warning?
 
 | caso | antes | ahora |
 |---|---|---|
@@ -146,7 +146,7 @@ el resto de la cascada gastaba en un proveedor retirado sin decir nada.
   * Ahora: el CLI necesita `--reasoning` y la tool necesita
     `include_reasoning:true` (por defecto **no**).
 
-### (f) ¿El parseo de respuestas de cada proveedor es robusto?
+### (f) Is each provider's response parsing robust?
 
 **No.** → **DEFECTO-13**, **DEFECTO-14**, **DEFECTO-15**.
 
@@ -167,7 +167,7 @@ el resto de la cascada gastaba en un proveedor retirado sin decir nada.
 
 ## 2. Los defectos, uno a uno
 
-### DEFECTO-01 — El status HTTP se perdía (y el diagnóstico era código muerto) · **P0**
+### DEFECT-01 — The HTTP status was lost (and the diagnosis was dead code) · **P0**
 
 `ureq 3.5.2` convierte los 4xx/5xx en `Err` **por defecto**
 (`ureq-3.5.2/src/config.rs:1068` → `http_status_as_error: true`;
@@ -189,7 +189,7 @@ Consecuencia: el mensaje real de un 401 era
 **Arreglado:** `UreqTransport` usa `http_status_as_error(false)` y el status
 llega al diagnóstico tipado (`parse_provider_error`).
 
-### DEFECTO-02 — La credencial del proveedor podía acabar en la respuesta del cliente · **P0**
+### DEFECT-02 — Provider credential could end up in client response **P0**
 
 `errors.push(format!("{}: {}", p.id, e))` → `errors.join(" | ")` → `reply` →
 cliente. Y `e` contenía el cuerpo de error **crudo** del proveedor (que
@@ -209,7 +209,7 @@ caminaba por el resto del vault sin mirar el catálogo.
 **Arreglado:** la cascada salta los retirados (por id **o** por modelo) y lo
 dice en la traza. Test: `un_proveedor_retirado_no_se_usa_en_silencio`.
 
-### DEFECTO-04 — Un proveedor en PAUSA por cuota se llamaba igual (y nadie se pausaba) · **P0**
+### DEFECT-04 — A supplier on PAUSE due to quota had the same name (and no one paused) · **P0**
 
 `quota_guard::en_pausa()` **no lo consultaba nadie**. Y como por DEFECTO-01
 el 429 nunca llegaba al `registrar_error_cuota`, **el estado "pausa" no se
@@ -275,7 +275,7 @@ cuál era el problema.
 
 **Arreglado:** `MAX_TOKENS_CAP = 32_768` (y `0` ⇒ `DEFAULT_MAX_TOKENS`).
 
-### DEFECTO-10 — El razonamiento interno (CoT) salía al cliente · **P1**
+### DEFECT-10 — Internal reasoning (CoT) was output to the client **P1**
 
 CLI (`reasoning` a stdout) y tool MCP `minimax_chat` (`<reasoning>…`).
 
@@ -335,7 +335,7 @@ nada. **Arreglado:** `ProviderError::Parse` con el trozo de cuerpo.
 **Arreglado:** `ChatResult.provider_trace` (`serde(default)`, no rompe la
 forma antigua) + `megadaemon.provider_trace` en el gateway.
 
-### DEFECTO-18 — El fallback podía caer en un proveedor de PAGO sin avisar · **P1**
+### DEFECT-18 — The fallback could fall on a PAYMENT provider without warning · **P1**
 
 La cascada mete **cualquier** proveedor habilitado con credencial, sin
 mirar el `tier` (el catálogo tiene `paid`/`trial`: MiniMax, DeepSeek,
@@ -466,7 +466,7 @@ language server) · el razonamiento va en su campo, no en `content`.
 
 ---
 
-## 7. Lo que **NO** queda verificado
+## 7. What is **NOT** verified
 
 1. **Nada se ha compilado ni ejecutado.** Por `docs/PROTOCOLO_FLOCKA.md`
    (el enlace del crate muere por OOM en este sandbox) **el root tiene que

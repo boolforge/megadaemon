@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Sube un binario grande al móvil SIN curl ni wget en el móvil.
+# Upload a large binary to mobile WITHOUT curl or wget on mobile.
 #
 # RESTRICCIONES REALES (medidas 2026-11-22 en el S21 Ultra):
 #  * el móvil NO tiene curl ni wget (`toybox wget` -> rc=127);
-#  * Linux/Android limita cada ARGUMENTO a 128 KB (MAX_ARG_STRLEN) y el
+# * Linux/Android limits each ARGUMENT to 128 KB (MAX_ARG_STRLEN) and the
 #    total a 2 MB (ARG_MAX) => ni el shell del sandbox ni el del móvil
 #    aceptan un argumento de 700 KB;
 #  * `printf %s a b c` concatena sus argumentos => se pueden pasar ~1,4 MB
-#    de base64 repartidos en trozos de 90 KB, que es lo que se usa aquí;
+# of base64 divided into 90 KB chunks, which is what is used here;
 #  * el cuerpo HTTP no tiene ese límite => `curl --data-binary @fichero`.
 #
 # Uso: tools/subir_binario_movil.sh <fichero_local> <ruta_destino_movil> [sha256]
@@ -32,7 +32,7 @@ TOK="$(curl -s -m 25 -X POST -H 'Content-Type: application/json' \
   | python3 -c 'import sys,json;print(json.load(sys.stdin).get("auth_token",""))')"
 [ -n "$TOK" ] || { echo "ERROR: no obtuve token de sesión" >&2; exit 3; }
 
-# Llama a root_exec con el cuerpo desde un fichero (sin límite de argv).
+# Call root_exec with the body from a file (no argv limit).
 mcp_root() {
   local jsonfile="$1"
   python3 - "$jsonfile" "$TMP" <<'PY' > "$TMP/rpc.json"
@@ -46,7 +46,7 @@ PY
     --data-binary "@$TMP/rpc.json" "$URL/mcp"
 }
 
-# Saca el stdout del resultado de root_exec (el plugin MCP lo devuelve
+# Get the stdout out of the root_exec output (the MCP plugin returns it
 # serializado dentro de result.content[0].text).
 mcp_out() {
   printf '%s' "$1" | python3 -c '

@@ -1,9 +1,9 @@
-# RE — DeepSeek-Reasonix (el "DeepSeek Code" que sí existe)
+# RE — DeepSeek-Reasonix (the "DeepSeek Code" that does exist)
 
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
 ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-## 0. PRIMERO, EL HALLAZGO MEASURED: "DEEPSEEK CODE" NO EXISTE COMO AGENTE
+## 0. FIRST, THE MEASURED FINDING: "DEEPSEEK CODE" DOES NOT EXIST AS AN AGENT
 
 DeepSeek **no ha publicado un agente de código**. Lo oficial de DeepSeek es:
 
@@ -94,7 +94,7 @@ El nuestro tiene `tool_policy.rs` (decisión) + `sandbox_linux.rs` (aislamiento)
 ahora `crates/redact` (redacción). Los que **nos faltan**: `redirectguard`,
 `egress`, `evidence` y `shellsafe` como subsistemas separados.
 
-## 5. El modelo de permisos (medido)
+## 5. The permissions model (measured)
 
  allow (72) · **ask (72)** · deny (23) · auto (31) · sandbox (1)
 

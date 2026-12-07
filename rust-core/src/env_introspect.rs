@@ -1,20 +1,20 @@
-//! MegaDaemon v14 — Introspección del entorno: **preguntar al móvil, no adivinar**.
+//! MegaDaemon v14 — Environment introspection: **ask the phone, don't guess**.
 //!
 //! ## Por qué existe
 //!
 //! En la fase RE del Exynos 2100 seLost dos artefactos "que no existen": `NPU.bin`
 //! y `hw_keymaster`. No faltaban: **las rutas del volcado de ROM no correspondían
-//! al firmware en vivo**. Un agente que hubiera *supuesto* habría seguido
-//! extrayendo de una imagen equivocada; uno que *pregunta al dispositivo* lo
+//! to live firmware**. An agent who *assumed* would have continued
+//! drawing from a wrong image; one that *asks the device*
 //! detecta en un segundo.
 //!
-//! Este módulo es la respuesta mecánica a eso: **una tool que responde preguntas
+//! This module is the mechanical answer to that: **a tool that answers questions
 //! del entorno leyéndolo del dispositivo**, en vez de deducirlo.
 //!
 //! ## Contrato de la respuesta (obligatorio)
 //!
-//! Toda respuesta lleva **la fuente y el momento**, para que nadie pueda
-//! confundir un dato viejo con uno actual:
+//! Every answer carries **the source and the moment**, so that no one can
+//! confuse an old data with a current one:
 //!
 //! ```json
 //! {
@@ -28,7 +28,7 @@
 //! ```
 //!
 //! Y cuando algo **no existe**, NO se inventa: `available:false` + `reason` con
-//! el motivo exacto (ruta no encontrada, sin permiso, binario no desplegado…).
+//! the exact reason (path not found, no permission, binary not deployed...).
 //!
 //! ## Acciones
 //!
@@ -44,11 +44,11 @@
 //! | `processes` | procesos del móvil que casen con un filtro |
 //! | `help` | lista de acciones y ejemplos |
 //!
-//! Todo es **de sólo lectura**: no escribe nada, no reinicia nada.
+//! Everything is **read-only**: it doesn't write anything, it doesn't reset anything.
 
 use serde_json::{json, Value};
 
-/// Rutas donde se buscan binarios (las de un firmware de Samsung).
+/// Paths where binaries are searched (those for Samsung firmware).
 const BIN_DIRS: &[&str] = &[
     "/vendor/bin",
     "/system/bin",
@@ -57,9 +57,9 @@ const BIN_DIRS: &[&str] = &[
     "/vendor/lib64/hw",
     "/odm/bin",
     "/product/bin",
-    // AUDIT-ENV-01: faltaban estas rutas, asi que la tool respondia
-    // "available: false" sobre ficheros que SI existen:
-    // /vendor/firmware/NPU.bin (1.506.272 B, medido en el S21 Ultra) y los
+    // AUDIT-ENV-01: these routes were missing, so the tool responded
+    // "available: false" on files that DO exist:
+    // /vendor/firmware/NPU.bin (1,506,272 B, measured on S21 Ultra) and the
     // .rc del init de EDEN en /vendor/etc/init.
     "/vendor/firmware",
     "/vendor/etc/init",
@@ -71,10 +71,10 @@ const BIN_DIRS: &[&str] = &[
 /// Rutas donde se buscan nodos de dispositivo.
 const DEV_DIR: &str = "/dev";
 
-/// Timestamp del dispositivo (UTC ISO-8601) con respaldo en el reloj del host.
+/// Device timestamp (UTC ISO-8601) backed by the host clock.
 fn device_ts() -> String {
     // `android::root_exec` devuelve `ExecResult` (no `Result`): se adapta
-    // aquí para que el crate compile (fallo de tipos que bloqueaba a todos).
+    // here so that the crate compiles (type error that blocked everyone).
     {
         let r = crate::android::root_exec("date -u +%Y-%m-%dT%H:%M:%SZ", 4_000, 128);
         let t = r.stdout.trim().to_string();
@@ -108,7 +108,7 @@ fn device_id() -> String {
     parts.join(" / ")
 }
 
-/// Envuelve una respuesta con el contrato (fuente, momento, disponible/motivo).
+/// Wraps a response with the contract (source, time, available/reason).
 fn envelope(action: &str, question: &str, source: &str, answer: Value) -> Value {
     json!({
         "ok": true,
@@ -123,7 +123,7 @@ fn envelope(action: &str, question: &str, source: &str, answer: Value) -> Value 
     })
 }
 
-/// Respuesta de "no existe": motivo explícito, sin inventar nada.
+/// Answer of "it does not exist": explicit reason, without inventing anything.
 fn unavailable(action: &str, question: &str, source: &str, reason: &str) -> Value {
     json!({
         "ok": true,
@@ -138,7 +138,7 @@ fn unavailable(action: &str, question: &str, source: &str, reason: &str) -> Valu
     })
 }
 
-/// Ejecuta un comando de sólo lectura y devuelve su stdout (trimmed).
+/// Executes a read-only command and returns its stdout (trimmed).
 fn ro(command: &str, max_chars: usize) -> String {
     let r = crate::android::root_exec(command, 25_000, max_chars.max(1_024));
     if r.timed_out {
@@ -177,7 +177,7 @@ fn stat_path(path: &str) -> Option<(String, String, u64, String)> {
     Some((mode, owner, size, target))
 }
 
-/// sha256 de un fichero (streaming, en el propio dispositivo).
+/// sha256 from a file (streaming, on the device itself).
 fn sha_of(path: &str) -> Option<String> {
     let out = ro(
         &format!(
@@ -269,7 +269,7 @@ pub fn parse_binaries(out: &str, dirs: &[&str]) -> Value {
     json!({ "count": items.len(), "matches": items })
 }
 
-/// Filtro por subcadena, sin distinguir mayúsculas.
+/// Filter by substring, not case sensitive.
 fn matches(hay: &str, needle: &str) -> bool {
     needle.is_empty() || hay.to_lowercase().contains(&needle.to_lowercase())
 }
@@ -700,7 +700,7 @@ drwxr-xr-x 2 root root 4096 2026-01-01 00:00 /vendor/lib64\n\
         let acts = v["answer"]["actions"].as_array().unwrap();
         assert!(acts.iter().any(|a| a == "binaries"));
         assert!(acts.iter().any(|a| a == "partitions"));
-        // el contrato: siempre source y ts
+        // the contract: always source and ts
         assert!(v.get("source").is_some());
         assert!(v.get("ts").is_some());
         assert_eq!(v["available"], true);

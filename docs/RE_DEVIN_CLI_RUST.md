@@ -1,4 +1,4 @@
-# RE — Arquitectura de la **CLI Devin en Rust** (262 MB dentro del paquete)
+# RE — Architecture of the **Devin CLI in Rust** (262 MB inside the package)
 
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 >
@@ -41,7 +41,7 @@ separado, una capa de inferencia, un host de plugins y una UI.
 | `fx` | 3 | contexto + driver del bucle |
 | `plugin-host` | 8 | **host de plugins**: manifest, bundle_fetcher, ingest, list, mcp, actions, cloud |
 
-### 1.1 El resto del binario
+### 1.1 The rest of the binary
 
 **315 crates externos**, pero 3 llaman la atención porque son **una GUI en Rust**:
 
@@ -90,7 +90,7 @@ affogato/src/
 └── image.rs
 ```
 
-### 2.1 Patrón: el bucle como **manejador de efectos** ⭐
+### 2.1 Pattern: the loop as **effects manager** ⭐
 
 El bucle **no** llama directamente al modelo ni a las herramientas. Define
 **efectos** y delega cada familia en un manejador:
@@ -208,9 +208,9 @@ MegaDaemon eso es `tool_policy.rs`.
 
 ---
 
-## 4. Sesiones: el almacén es un **bosque**, no una lista
+## 4. Sessions: the store is a **forest**, not a list
 
-### 4.1 El esquema SQLite (medido del binario)
+### 4.1 The SQLite schema (measured from the binary)
 
 `DEVIN_SESSIONS_DIR` + `sessions.db`. Tablas:
 
@@ -285,7 +285,7 @@ CREATE INDEX idx_sessions_activity      ON sessions(last_activity_at);
 CREATE INDEX idx_sessions_hidden        ON sessions(hidden);
 ```
 
-### 4.2 Lo que esto teachs (patrones, no código)
+### 4.2 What this teaches (patterns, not code)
 
 | Patrón | Por qué importa |
 |---|---|
@@ -296,7 +296,7 @@ CREATE INDEX idx_sessions_hidden        ON sessions(hidden);
 | **`subagent_heads`** | Un índice `(session_id, agent_id) → chain_node_id`: se sabe **en qué nodo del bosque** murió cada subagente ⇒ se puede reanudar. |
 | **`live_row_times`** | Tiempos de vida de filas "vivas" ⇒ **métricas de latencia por operación**, guardadas en la BD. |
 
-### 4.3 Dos backends de almacén, y una migración en curso
+### 4.3 Two warehouse backends, and a migration in progress
 
 `session_store` acepta `sqlite` o `files`. El binario revela la **migración en
 curso**: `"import of sessions.db into the folder store failed; the SQLite history
@@ -336,7 +336,7 @@ RPC de cola"** es lo que hay que copiar (el diseño, no el código).
 
 ---
 
-## 6. Sandbox (medido, texto literal del producto)
+## 6. Sandbox (metered, literal product text)
 
 > **"Sandbox exec-tool processes (macOS seatbelt / Linux bwrap+seccomp)"**
 > `[Research Preview]`
@@ -409,7 +409,7 @@ skills escritos como Agent Skills (`.agents/skills/<name>/SKILL.md`) funcionen.
 
 ---
 
-## 8. Lo que el backend es (por los cables)
+## 8. What the backend is (by wires)
 
 - **gRPC/protobuf**: `exa.api_server_pb.ApiServerService/GetAccountManagedPlugins`,
   `exa.seat_management_pb.SeatManagementService/GetUserStatus`,

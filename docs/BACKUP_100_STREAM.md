@@ -32,7 +32,7 @@
 rclone queda como **opción externa opcional** (si el daemon detecta `rclone` en PATH puede
 delegar), pero **no es el camino por defecto**.
 
-## 1. Estado real del almacenamiento (medido)
+## 1. Actual storage status (measured)
 
 ```
 Filesystem        Size  Used  Avail  Use%  Montado
@@ -80,7 +80,7 @@ Detalle de `/storage/emulated/0` (KB): `Download` **44.361.142**, `Android` **19
 - ⇒ Todo eso se cifra con la clave del vault (`backup_vault`) antes de subir. **Nunca en claro,
   nunca en el journal, nunca en un NDJSON de estado.**
 
-### Nivel 1 — datos del usuario
+### Level 1 — user data
 `/data/media/0` completo (DCIM, Download, Android, Pictures, Movies, Music, Documents,
 iLovePDF, Aliucord, RouterKeygen.dic, logcat.txt) + `/data/user/0` (preferencias, bases de datos
 de apps).
@@ -119,7 +119,7 @@ Stream con `dd` **sin staging**:
   los datos; el manifiesto se actualiza al final con los hashes.
 - Verificación en dos niveles: MD5 que devuelve Drive por fichero + SHA-256 calculado en origen.
 
-## 4. Antes de subir: liberar espacio **sin borrar nada importante**
+## 4. Before uploading: free up space **without deleting anything important**
 
 El usuario pide "dejar bastante espacio libre sin borrar cosas importantes". Estrategia:
 
@@ -133,7 +133,7 @@ El usuario pide "dejar bastante espacio libre sin borrar cosas importantes". Est
    (`/data/app/.cache`).
 5. **Nada de esto se borra automáticamente**: el daemon sólo **informa** de lo que recuperaría.
 
-## 5. Lo que falta para ejecutarlo
+## 5. What is missing to execute it
 
 | # | falta | cómo se resuelve |
 |---|---|---|
@@ -141,7 +141,7 @@ El usuario pide "dejar bastante espacio libre sin borrar cosas importantes". Est
 | 2 | **DNS roto en el móvil** (ver `docs/DNS_DIAG_20261120.md`) | afecta a toda descarga desde el móvil; se arregla en la app VPN o con DNS por interfaz |
 | 3 | cliente de Drive ampliable a "carpeta + 100 %" | extender `backup_vault.rs` con `folder_id`, `copy` recursivo y streaming de particiones |
 
-## 6. Requisitos de credenciales en el móvil
+## 6. Mobile credential requirements
 
 El backup de credenciales/cookies/bookmarks/tabs **no se puede hacer desde el sandbox**: el
 keyring, las cookies y las sesiones están en el sandbox de la app y en el TEE. ⇒ El agente que

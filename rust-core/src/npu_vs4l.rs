@@ -1,21 +1,21 @@
 //! Sonda del driver **VS4L/NPU** del Exynos 2100 (`/dev/vertex10`).
 //!
-//! # Por qué esta tool existe
+//! # Why this tool exists
 //!
-//! La forma correcta de preguntar *"¿existe este ioctl?"* es **emitirlo SIN
+//! The correct way to ask *"does this ioctl exist?"* is to **issue it WITHOUT
 //! argumento** (`arg = NULL`): el driver responde con **el tamaño de datos que
 //! espera** (`if (!arg) return size;` en la mayoría de drivers).
 //!
 //! Si se emite **con un buffer**, el driver contesta `EINVAL` cuando el tamaño
 //! no coincide ⇒ **`EINVAL` NO significa "no existe"**: significa "reconocido
 //! pero argumento inválido". Confundir `EINVAL` con `ENOTTY` fue exactamente lo
-//! que hizo que la malla publicara "sólo 4 de los 9 códigos existen" cuando la
+//! which caused the mesh to publish "only 4 of the 9 codes exist" when the
 //! realidad medida es **7 de 9** (los dos `_IO` de nr 4 y 5 son los únicos que
 //! no existen), y que el campo `size` de `_IOC` pareciera "advisory" cuando
-//! **coincide exacto** con lo que el driver declara.
+//! **exactly matches** what the driver declares.
 //!
 //! La tabla de códigos es `dex_decompile::VS4L_IOCTLS` (**fuente de verdad
-//! única**, medida en vivo el 2026-11-20 en el S21 Ultra).
+//! unique**, measured live on 2026-11-20 on the S21 Ultra).
 //!
 //! Uso:
 //! ```text
@@ -28,16 +28,16 @@ use std::os::unix::io::{AsRawFd, RawFd};
 use crate::dex_decompile::{VS4L_IOCTLS, VS4L_LIVE_CODES};
 
 /// Nodo de caracteres del driver NPU (char 10,119; modo 0644 ⇒ cualquier app
-/// puede abrirlo: no hace falta root).
+/// you can open it: no root required).
 pub const VERTEX10: &str = "/dev/vertex10";
 
 /// Tipo de ioctl de la familia VS4L: `'V'` = 0x56.
 pub const VS4L_TYPE: u8 = b'V';
 
-/// Resultado del sondeo de un código.
+/// Polling result of a code.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Vs4lProbe {
-    /// Nombre (de la tabla; los nombres de dump van marcados como no confirmados).
+    /// Name (of the table; dump names are marked as uncommitted).
     pub name: String,
     /// Código completo del ioctl.
     pub code: u32,
@@ -66,17 +66,17 @@ pub struct Vs4lReport {
     pub node: Option<String>,
     /// Modo del nodo en octal (p. ej. `100644`).
     pub node_mode: Option<String>,
-    /// Motivo por el que no se pudo sondear.
+    /// Reason why it could not be polled.
     pub node_error: Option<String>,
     /// Códigos sondeados.
     pub probed: usize,
-    /// Códigos que el driver vivo reconoce.
+    /// Codes that the vivo driver recognizes.
     pub live: usize,
     /// Cuántos debería reconocer (referencia: `VS4L_LIVE_CODES`).
     pub expected_live: u32,
-    /// ¿El driver vivo coincide con la tabla? (auto-comprobación)
+    /// Does the live driver match the table? (self-check)
     pub matches_expected: bool,
-    /// Método usado (para que quede escrito en el informe).
+    /// Method used (so that it is written in the report).
     pub method: String,
     /// Detalle por código.
     pub codes: Vec<Vs4lProbe>,
@@ -151,7 +151,7 @@ pub fn errno_name(e: i32) -> &'static str {
 // --------------------------------------------------------------------------
 
 /// `libc::ioctl` cambia el tipo del *request* según el **sistema operativo**,
-/// no según la arquitectura:
+/// not according to the architecture:
 ///
 /// * **Linux glibc/uclibc** (x86_64, aarch64-linux-gnu, ...): `c_ulong`.
 /// * **Android/bionic** (aarch64-android, x86-android, ...): `c_int`.
@@ -162,12 +162,12 @@ pub fn errno_name(e: i32) -> &'static str {
 /// `src/unix/linux_like/android/mod.rs:16` ⇒ `c_int`;
 /// `src/unix/linux_like/linux/musl/mod.rs:56` ⇒ `c_int`.
 ///
-/// Decidir por la arquitectura rompía el build de
+/// Deciding on the architecture broke the build of
 /// `aarch64-unknown-linux-gnu` (`E0308: expected u64, found i32`): aarch64 en
 /// Linux usa `c_ulong`, pero el mismo aarch64 en Android usa `c_int`.
 ///
 /// Decidir por SO con una lista propia (`android` vs. resto) arregla el build
-/// de CI, pero **deja la misma trampa armada en musl**: allí el request es
+/// of CI, but **leaves the same trap set in musl**: there the request is
 /// `c_int` y la lista mete `c_ulong` ⇒ `E0308: expected i32, found u64`
 /// (medido: `cargo check --target x86_64-unknown-linux-musl`).
 ///
@@ -184,7 +184,7 @@ pub fn errno_name(e: i32) -> &'static str {
 ///
 /// El `arg` viaja como variádico y **siempre es un puntero** (`*mut c_void`),
 /// que es lo que el prototipo C espera; en el sondeo real es `NULL` a
-/// propósito, para que el driver responda con el tamaño que espera.
+/// purpose, so that the driver responds with the size it expects.
 ///
 /// El `ioctl` crudo ya no vive aquí: lo envuelve la frontera común del
 /// crate ([`crate::sys::ioctl_errno`]), que es el único módulo con `unsafe`.
@@ -192,8 +192,8 @@ pub fn errno_name(e: i32) -> &'static str {
 /// Se conserva la nota del código: el `arg` viaja como variádico y **siempre
 /// es un puntero** (`*mut c_void`), que es lo que el prototipo C espera; en
 /// el sondeo real es `NULL` a propósito, para que el driver responda con el
-/// tamaño que espera.
-/// Emite **un** ioctl **sin argumento** contra un fd ya abierto.
+/// size you expect.
+/// Issues **an** ioctl **without argument** against an already opened fd.
 ///
 /// Devuelve `(live, driver_size, errno)`. Con `arg = NULL` el driver responde
 /// con el tamaño que espera; si el código no existe ⇒ `EINVAL`/`ENOTTY`.
@@ -210,11 +210,11 @@ pub fn probe_code(fd: RawFd, code: u32) -> (bool, Option<i64>, Option<i32>) {
 /// Sondeo **delegado en un proceso hijo**.
 ///
 /// MEASURED (2026-11-21, S21 Ultra real): `/dev/vertex10` existe y **abre bien**
-/// desde cualquier proceso hijo del daemon (shell y python de Termux: mismo
+/// from any child process of the daemon (Termux shell and python: same
 /// uid 0, mismo dominio SELinux `u:r:magisk:s0`, mismo namespace de montaje),
 /// pero la llamada `open()` **del propio daemon** devuelve `ENOENT` (os error 2).
-/// Como el hijo sí puede, el sondeo se delega en él: **mismo método** (ioctl
-/// sin argumento), **mismos códigos**, **mismo resultado**.
+/// Since the child can, the polling is delegated to it: **same method** (ioctl
+/// no argument), **same codes**, **same result**.
 /// Python that runs the helper (`forense.vs4l_python_bin`).
 fn vs4l_python_bin() -> String {
     crate::effective_config::string_de(
@@ -291,8 +291,8 @@ fn probe_via_helper() -> Option<Vec<Vs4lProbe>> {
 
 /// Sondea los 9 códigos contra `/dev/vertex10`.
 ///
-/// No necesita root (el nodo es 0644) y **no escribe nada** en el driver:
-/// sólo pregunta el tamaño.
+/// It does not need root (node ​​is 0644) and **does not write anything** to the driver:
+/// just ask the size.
 pub fn probe() -> Vs4lReport {
     let mut rep = Vs4lReport {
         node: Some(VERTEX10.to_string()),
@@ -330,7 +330,7 @@ pub fn probe() -> Vs4lReport {
                 .unwrap_or_else(|| e.to_string());
             // El nodo EXISTE (node_mode informado) pero el daemon no lo abre =>
             // el driver devuelve ENOENT al propio daemon => se delega en un hijo,
-            // que si abre (medido en el S21 Ultra real).
+            // that if it opens (measured on the real S21 Ultra).
             if let Some(codes) = probe_via_helper() {
                 rep.probed = codes.len();
                 rep.live = codes.iter().filter(|c| c.live).count();
@@ -383,7 +383,7 @@ mod tests {
     use super::*;
 
     /// La tabla debe ser coherente con la aritmética de `_IOC`: eso es lo que
-    /// la hace verificable sin el dispositivo.
+    /// makes it verifiable without the device.
     #[test]
     fn los_9_codigos_coinciden_con_su_macro_ioc() {
         assert_eq!(VS4L_IOCTLS.len(), 9);
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn el_tamano_esperado_coincide_con_el_de_la_tabla() {
-        // El driver vivo devuelve 32/16/16/128/128/128/8 y la tabla dice lo mismo.
+        // The live driver returns 32/16/16/128/128/128/8 and the table says the same.
         for (name, code, _nr, size, _) in VS4L_IOCTLS {
             if *name == "VSL_NO_4" || *name == "VSL_NO_5" {
                 continue;
@@ -428,13 +428,13 @@ mod tests {
 
     /// **Regresión del fallo de CI**: el tipo del *request* de `ioctl` cambia
     /// entre plataformas (`c_ulong` en glibc, `c_int` en bionic y musl) y el
-    /// request que ve el kernel debe ser **siempre los mismos 32 bits** del
+    /// request that the kernel sees must be **always the same 32 bits** of the
     /// código.
     ///
     /// Si el cast hiciera *sign-extension* (p. ej. `(code as c_int) as u64`),
     /// un `_IOWR` (`dir = 3`, bit 31 puesto) llegaría al driver como
     /// `0xffffffff_c0205600` en vez de `0x00000000_c0205600` ⇒ el ioctl no se
-    /// reconocería. Este test falla si eso vuelve a colarse.
+    /// would recognize. This test fails if that sneaks in again.
     #[test]
     fn el_request_conserva_los_32_bits_del_codigo() {
         for (_, code, _, _, _) in VS4L_IOCTLS {

@@ -1,12 +1,12 @@
 //! Arnés de pruebas del backup de certificados desde Android (`cert_android`).
 //!
-//! Determinista: el certificado está **congelado** en DER (el mismo que usa
+//! Deterministic: The certificate is **frozen** in DER (the same one used by
 //! `cert_vault_smoke.rs`) y el "dispositivo" es un árbol de ficheros sintético
-//! que se crea en un directorio temporal.
+//! which is created in a temporary directory.
 
 use base64ct::Encoding;
 
-// MEASURED (2026-11-25): este arnés copiaba SEIS modulos de la libreria con
+// MEASURED (2026-11-25): this harness copied SIX modules from the library with
 // `#[path]`.  Eso prohibe `tests/declared_modules.rs` y obliga a que cada
 // copia compile por separado (con su propio `crate::`).  Ahora todos son
 // `pub mod` de `megadaemon_core` y se usan desde la libreria.
@@ -51,7 +51,7 @@ const CERT_DER_HEX: &str = concat!(
     "8eb7caa86ac5e2dc0c71d8b896",
 );
 
-/// Clave privada **sintética** (NO es una clave real ni un secreto).
+/// **synthetic** private key (NOT a real key or secret).
 const CLAVE_SINTETICA: &[u8] = b"MDAEMON-PRUEBA-CLAVE-PRIVADA-NO-ES-UNA-CLAVE-REAL";
 
 fn hex_to_bytes(h: &str) -> Vec<u8> {
@@ -66,7 +66,7 @@ fn cert_der() -> Vec<u8> {
     hex_to_bytes(CERT_DER_HEX)
 }
 
-/// PEM del certificado de prueba.
+/// PEM of the test certificate.
 fn cert_pem() -> String {
     let b64 = base64ct::Base64::encode_string(&cert_der());
     let mut out = String::from("-----BEGIN CERTIFICATE-----\n");
@@ -81,7 +81,7 @@ fn cert_pem() -> String {
     out
 }
 
-/// PEM de "clave privada" sintética (nunca se debe leer ni copiar).
+/// Synthetic "private key" PEM (should never be read or copied).
 fn key_pem() -> String {
     let b64 = base64ct::Base64::encode_string(CLAVE_SINTETICA);
     format!(
@@ -101,7 +101,7 @@ fn tmp_dir(tag: &str) -> PathBuf {
     d
 }
 
-/// Monta un "dispositivo" sintético con las cuatro fuentes.
+/// Assemble a synthetic "device" with the four sources.
 fn fake_device(root: &Path) -> Vec<AndroidCertSource> {
     let sys = root.join("system_ca");
     let user = root.join("user_ca");
@@ -110,12 +110,12 @@ fn fake_device(root: &Path) -> Vec<AndroidCertSource> {
     for d in [&sys, &user, &kc, &ks] {
         fs::create_dir_all(d).unwrap();
     }
-    // CA del sistema: dos ficheros PEM (mismo cert ⇒ un solo inventario).
+    // System CA: two PEM files (same cert ⇒ a single inventory).
     fs::write(sys.join("system-ca-1.pem"), cert_pem()).unwrap();
     fs::write(sys.join("system-ca-2.pem"), cert_pem()).unwrap();
-    // CA del usuario: PEM.
+    // User CA: PEM.
     fs::write(user.join("user-added.pem"), cert_pem()).unwrap();
-    // Keychain: un DER público, una clave privada PEM y un .p12.
+    // Keychain: a public DER, a PEM private key and a .p12.
     fs::write(kc.join("user.der"), cert_der()).unwrap();
     fs::write(kc.join("user.key.pem"), key_pem()).unwrap();
     fs::write(kc.join("user.p12"), b"\x30\x82PKCS12-SINTETICO").unwrap();
@@ -157,7 +157,7 @@ fn el_escaneo_encuentra_los_certificados_publicos() {
     let sources = fake_device(&dir);
     let scan = scan_certificates(&sources).unwrap();
 
-    // Los tres ficheros con el mismo certificado ⇒ **una** entrada (dedup).
+    // The three files with the same certificate ⇒ **one** entry (dedup).
     assert_eq!(scan.cert_count(), 1, "certs: {:?}", scan.certs);
     let c = &scan.certs[0];
     assert_eq!(c.der, cert_der());
@@ -171,7 +171,7 @@ fn el_escaneo_encuentra_los_certificados_publicos() {
     assert_eq!(c.not_after, 2_208_988_800);
     assert!(c.id.starts_with("android-"), "{}", c.id);
 
-    // La fuente del keychain (fichero DER) también entra.
+    // The keychain source (DER file) also enters.
     assert!(scan.certs.iter().all(|c| c.der == cert_der()));
 
     let _ = fs::remove_dir_all(&dir);
@@ -197,7 +197,7 @@ fn el_material_privado_se_lista_pero_no_se_lee() {
     );
     assert!(scan.has_private_refs());
 
-    // Y **no** hay ningún certificado con material de clave.
+    // And there is **no** certificate with key material.
     assert!(scan.certs.iter().all(|c| c.der == cert_der()));
 
     let _ = fs::remove_dir_all(&dir);
@@ -219,7 +219,7 @@ fn la_importacion_deja_solo_referencias_y_sincroniza_el_parte_publico() {
         "las dos referencias de material privado"
     );
 
-    // La bóveda tiene el certificado y **ningún** fichero de clave.
+    // The vault has the certificate and **no** key files.
     let entry = vault.get(&scan.certs[0].id).unwrap();
     assert!(
         !entry.key.is_exportable(),
@@ -240,14 +240,14 @@ fn la_importacion_deja_solo_referencias_y_sincroniza_el_parte_publico() {
         n_keys
     );
 
-    // El manifiesto lo dice: la clave es **no exportable**.
+    // The manifest says it: the key is **non-exportable**.
     let m = vault.build_manifest().unwrap();
     assert!(m
         .entries
         .iter()
         .all(|e| matches!(e.key, ManifestKey::NonExportable { .. })));
 
-    // El paquete de sincronización lleva el certificado **público** y **nada**
+    // The sync package carries the **public** certificate and **nothing**
     // de material de clave.
     let mut buf: Vec<u8> = Vec::new();
     vault

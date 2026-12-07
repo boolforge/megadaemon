@@ -1011,7 +1011,7 @@ const PATRONES_TOKEN: [&str; 6] = [
 /// message is cut.
 ///
 /// MEASURED (2026-12-07, revision): the description de Google se imprimia
-/// TAL CUAL y es texto libre: puede llevar el valor de un parametro de la
+/// AS IS and is free text: it can carry the value of a parameter of the
 /// peticion (el `client_secret`, un token).  Ahora se filtra.
 pub fn redact(texto: &str, secretos: &[&str]) -> String {
     let mut out = texto.to_string();
@@ -1799,10 +1799,10 @@ pub fn run_authorize<T: Transport + ?Sized, S: CodeSource + ?Sized, O: Sink + ?S
         RedirectOutcome::Error {
             error, description, ..
         } => {
-            // MEASURED (2026-12-07, revision): la descripcion de una URL de
-            // redireccion la escribe el servidor de la redireccion: es texto
-            // libre y puede llevar el valor de un parametro.  Se filtra (el
-            // client_secret y las formas de token; el codigo de autorizacion
+            // MEASURED (2026-12-07, revision): the description of a URL
+            // redirect is written by the redirect server: it is text
+            // free and can carry the value of a parameter.  It is filtered (the
+            // client_secret and token forms; the authorization code
             // cae en el patron 4/0A).
             return Err(Error::OAuth(match description {
                 Some(d) => format!("{}: {}", error, redact(&d, &[&config.client_secret])),
@@ -1886,7 +1886,7 @@ pub fn run_token(input: &str) -> Result<TokenOutcomeReport> {
         } => Ok(TokenOutcomeReport {
             code: None,
             error: Some(error),
-            // Se filtra: esta descripcion la imprime el CLI y va al --json.
+            // It is filtered: this description is printed by the CLI and goes to --json.
             description: description.map(|d| redact(&d, &[])),
             state,
         }),
@@ -2166,8 +2166,8 @@ mod tests {
 
     #[test]
     fn la_descripcion_de_la_url_de_redireccion_tampoco_esparce_nada() {
-        // MEASURED (2026-12-07, revision): el segundo vector era este: la
-        // descripcion del error de la URL pegada se imprimia TAL CUAL.
+        // MEASURED (2026-12-07, revision): the second vector was this: the
+        // error description of the pasted URL was printed AS IS.
         let url =
             "http://localhost/?error=access_denied&error_description=el+secreto+GOCSPX-secreto";
         let error = run_token(url).unwrap();
@@ -2179,7 +2179,7 @@ mod tests {
     #[test]
     fn la_descripcion_de_google_no_puede_esparcir_un_secreto() {
         // MEASURED (2026-12-07, revision): la descripcion de Google es TEXTO
-        // LIBRE y puede llevar el valor de un parametro de la peticion.
+        // FREE and can carry the value of a request parameter.
         let secreto = "GOCSPX-secreto-de-prueba";
         let token = "ya29.un-token-de-acceso";
         let texto = format!(
@@ -2190,7 +2190,7 @@ mod tests {
         assert!(!limpio.contains(secreto), "{}", limpio);
         assert!(!limpio.contains(token), "{}", limpio);
         assert!(limpio.contains("[redactado]"), "{}", limpio);
-        // Y lo que parece un token, aunque no sea nuestro.
+        // And what looks like a token, even though it's not ours.
         assert!(!redact("ya29.abc", &[]).contains("ya29.abc"));
         assert!(!redact("1//refresh-de-google", &[]).contains("refresh-de-google"));
         assert!(!redact("4/0Aabc-codigo", &[]).contains("4/0Aabc-codigo"));

@@ -977,17 +977,17 @@ Let me do it ✓.
 
 Turno cerrado. Las tres cosas que me pidió el principal:
 
-## 1️⃣ Precios con su fuente ✅
+## 1️⃣ Prices with their source ✅
 `rust-core/src/price_table.rs` + `docs/F3_PRECIOS.md`: **32 modelos con URL oficial y fecha de captura (2026-11-20)** — OpenAI, Anthropic, Google, MiniMax y DeepSeek.
 
 **Dos decisiones que importan:**
 - Los proveedores publican **$/1M** y el `PriceBook` trabaja **/1K** ⇒ la conversión está en el código **con un test que la fija** (confundir 1M con 1K = 1000× de más en el coste).
 - **Lo que no se puede citar no entra**: `kimi-k3`/`k3.1-pro` (el proveedor publica en **CNY** y no hay fuente de cambio), `mistral-*`, `grok`, `gpt-oss-120b` (pesos abiertos), `claude-code` ⇒ quedan **NO VERIFICADOS**, nunca `0`.
 
-## 2️⃣ Shell root persistente, YA como servicio ✅
+## 2️⃣ Persistent root shell, NOW as a service ✅
 Bin nuevo `md-shell-serve.rs` (un shell vivo, **socket 0600**, rearme si muere) + `ensure_shell_service()` en **los dos supervisores** (míos) + **veto de destructivos exigiendo `confirm:true`** (misma política que la voz). **No toco `cockpit_server.rs`**.
 
-## 3️⃣ De paso: el CI llevaba 6 h sin publicar el ARM64
+## 3️⃣ By the way: the CI had not published the ARM64 for 6 hours
 Los dos builds aarch64 caían por **OOM del rustc** (el perfil release lleva `lto=true, codegen-units=1` ⇒ SIGKILL en el runner) — el `calidad` job pasaba, sólo morían los cruzados. Fix: overrides de perfil en los dos pasos "Compilar" ⇒ `cargo check` de `origin/main`: **0 errores**.
 
 Además: el analizador avisaba de que `main` no compilaba ⇒ era su worktree viejo; contra `origin/main` recién **compila limpio**.
@@ -1349,7 +1349,7 @@ Let me write the reply ✓ (3 lines ✓):
 
 Turno cerrado. **Pushes congelados** hasta el "ya puedes pushear" del principal ⇒ no he pusheado nada desde su aviso.
 
-## Lo que he encontrado y arreglado (ya publicado, justo antes del freeze)
+## What I found and fixed (already published, just before the freeze)
 
 **El ARM64 compilaba bien desde el principio.** Medido en el run `44702304478`: `build ARM64 (Android/NDK)` → **success** (08:25→08:27) ✓ ⇒ el binario del móvil construye ✓.
 

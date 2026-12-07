@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # ===========================================================================
-# test-md-rescate.sh — banco del comando de RESCATE (deploy/md-rescate.sh)
+# test-md-rescate.sh — RESCUE command bank (deploy/md-rescate.sh)
 # ===========================================================================
 # POR QUÉ existe este banco: `md-rescate.sh` es el ÚNICO camino que hay para
-# dejar vivo un móvil con el Termux averiado, SIN reiniciar.  Si se rompe, el
-# jefe se queda sin móvil y sin forma de recuperarlo desde fuera (el ADB está
+# leave a cell phone alive with a broken Termux, WITHOUT restarting.  If it breaks, the
+# boss is left without a cell phone and no way to recover it from outside (the ADB is
 # bloqueado a nivel de `adbd`).
 #
 # Lo que falsea:
@@ -13,21 +13,21 @@
 #
 # Los escenarios (12):
 #   1. el entorno local se repara: CF apunta al binario REAL, MAX_LOAD sube
-#      y el tope de RSS del daemon se levanta;
+# and the daemon's RSS cap is lifted;
 #   2. un `tunnel.url` BOGUS ("api.trycloudflare.com", la API de Cloudflare)
 #      se vacía; uno REAL se conserva;
 #   3. `--solo-auditar` NO escribe nada;
 #   4. un token de GitHub INVÁLIDO no se planta (y se avisa);
-#   5. un token de GitHub VÁLIDO se planta con 0600;
-#   6. una credencial de Drive REVOCADA se detecta (invalid_grant) y el
+# 5. a VALID GitHub token is planted with 0600;
+# 6. A REVOKED Drive credential is detected (invalid_grant) and the
 #      fichero bueno NO se destruye;
-#   7. ningún secreto sale por la salida (ni el token ni el refresh_token);
-#   8. el script es idempotente: dos veces = el mismo estado;
+# 7. no secret is output (neither the token nor the refresh_token);
+# 8. the script is idempotent: twice = same state;
 #   9. `--solo-auditar` NO planta el token de GitHub;
-#  10. la escalada a root ocurre UNA vez (y no en bucle);
-#  11. el ORDEN de las fases: recuperar (3) ANTES de instalar (4);
-#  12. la salida sale EN VIVO y el techo CORTA un paso que se cuelga (el
-#      defecto que hizo parecer colgado al jefe el 2026-12-01).
+# 10. escalation to root happens ONCE (and not in a loop);
+# 11. ORDER of the phases: recover (3) BEFORE installing (4);
+# 12. the output goes LIVE and the ceiling CUT a hanging step (the
+# defect that made the boss look like he was hanging on 2026-12-01).
 #
 # Uso: bash tools/test-md-rescate.sh
 # ===========================================================================
@@ -41,7 +41,7 @@ OK=0
 FALLO=0
 CASOS=0
 
-# Marcadores: si alguno sale por la salida, el script ha filtrado un secreto.
+# Markers: If any come out of the exit, the script has leaked a secret.
 export GH_MALO="GH_MALO_MARCADOR_1111111111"
 export GH_BUENO="GH_BUENO_MARCADOR_2222222222"
 
@@ -52,19 +52,19 @@ mal() { FALLO=$((FALLO + 1)); printf '  FALLO %s\n' "$*"; }
 res() { CASOS=$((CASOS + 1)); }
 
 # --- el curl FALSO ----------------------------------------------------------
-# MEASURED (2026-12-01): el "repo" del banco tiene que estar VACÍO al empezar.
-# El curl falso sirve de ahí, y si quedaran ficheros de una pasada anterior
-# (p.ej. el recover_channels.sh COLGADO del escenario 12), los escenarios 1-10
-# se colgaban: creían que había red y se bajaban el paso que se cuelga.
+# MEASURED (2026-12-01): the bank's "repo" must be EMPTY at the beginning.
+# The false curl works from there, and if there are files left from a previous pass
+# (e.g. recover_channels.sh HANGING from scenario 12), scenarios 1-10
+# They hung themselves: they believed there was a net and they went down the hanging path.
 rm -rf "$LAB/repo"
 mkdir -p "$LAB/bin"
 cat > "$LAB/bin/curl" <<'FAKE'
 #!/bin/sh
-# Falso de curl: imita a GitHub y a Google.  Los knobs del entorno deciden.
+# Curl fake: imitates GitHub and Google.  The environment knobs decide.
 # OJO: `raw.githubusercontent.com/.../main/<ruta>` y `.../releases/latest/
 # download/<fichero>` se sirven desde $MD_BANCO_REPO si ahí están (para poder
-# simular un instalador real o un paso que se cuelga).  Si no están, NO hay
-# red: el banco mide el caso "sin red".
+# simulate a real installer or a crashing step).  If they are not there, there is NO
+# network: the bank measures the "no network" case.
 url=""
 form=""
 code=""
@@ -88,7 +88,7 @@ case "$url" in
     [ -n "$code" ] && printf '%s' "$r"
     exit 0 ;;
 esac
-# El "repo" del banco (si existe): ficheros servidos tal cual.
+# The bank's "repo" (if it exists): files served as is.
 _src=""
 case "$url" in
   *raw.githubusercontent.com/*/main/*) _src="$MD_BANCO_REPO/${url#*main/}" ;;
@@ -98,7 +98,7 @@ if [ -n "$_src" ] && [ -f "$_src" ]; then
   if [ -n "$dest" ]; then cat "$_src" > "$dest"; else cat "$_src"; fi
   exit 0
 fi
-# Todo lo demás (raw.githubusercontent, releases) NO existe en el banco: sin red.
+# Everything else (raw.githubusercontent, releases) does NOT exist in the bank: no network.
 [ -n "$code" ] && printf '000'
 exit 1
 FAKE
@@ -108,7 +108,7 @@ export MD_BANCO_REPO="$LAB/repo"
 # El `su` FALSO: como el de Magisk, ejecuta el comando que le pasan.
 cat > "$LAB/bin/su" <<'FAKESU'
 #!/bin/sh
-# Falso de su: se queda con lo que va después de -c y lo ejecuta.
+# False su: it keeps what comes after -c and executes it.
 while [ $# -gt 0 ]; do
   if [ "$1" = "-c" ]; then shift; break; fi
   shift
@@ -119,7 +119,7 @@ MEGADAEMON_ES_ROOT=1 exec /bin/sh -c "$*"
 FAKESU
 chmod 755 "$LAB/bin/su"
 
-# --- el móvil falso ---------------------------------------------------------
+# --- the fake mobile phone -----------------------------------------------------------------------
 montar_movil() {
   rm -rf "$LAB/phone" "$LAB/service.d"
   mkdir -p "$LAB/phone/state" "$LAB/service.d"
@@ -138,13 +138,13 @@ montar_movil() {
 # sale => el `if` ve un fallo y el banco dice FALLO con el texto AHÍ.  Con un
 # here-string no hay tubería y no hay SIGPIPE.
 
-# Variables de entorno extra para la siguiente pasada (se vacían después).
+# Extra environment variables for the next pass (they are emptied later).
 ENV_EXTRA=""
 
 correr() {
   # correr [args...] -> salida en $OUT, código en $RC
-  # El TMPDIR es propio del banco: si no, se pilla el /tmp de una ejecución
-  # anterior (con sus ficheros ya bajados) y el banco mide otra cosa.
+  # The TMPDIR is the bank's own: if not, the /tmp of an execution is caught
+  # previous (with its files already downloaded) and the bank measures something else.
   mkdir -p "$LAB/tmp"
   OUT="$(env PATH="$LAB/bin:$PATH" \
     TMPDIR="$LAB/tmp" \
@@ -159,7 +159,7 @@ correr() {
     sh "$SCRIPT" "$@" 2>&1)"
   RC=$?
   ENV_EXTRA=""
-  # La salida de la última pasada, para poder depurar un fallo sin
+  # The output of the last pass, to be able to debug a bug without
   # instrumentar el banco entero.
   printf '%s' "$OUT" > "$LAB/salida.txt"
   printf '%s' "$OUT" > "$LAB/salida-$ESCENARIO.txt"
@@ -192,8 +192,8 @@ else
   mal "MEGADAEMON_STATE_DIR no se declaró"
 fi
 # MEASURED (2026-12-01): el portón se quedaba en $HOME (temporal en Android) y
-# en /data/local/tmp (que Android borra al reiniciar): la Web UI no encontraba
-# nada que lanzar.  Ahora se deja en el prefijo, que sí sobrevive.
+# in /data/local/tmp (which Android deletes on reboot): Web UI couldn't find
+# nothing to throw.  Now it is left in the prefix, which does survive.
 if [ -s "$LAB/phone/md-rescate.sh" ]; then
   ok "el portón queda instalado en el prefijo (la web UI puede lanzarlo)"
 else
@@ -267,12 +267,12 @@ else
 fi
 
 # ===========================================================================
-# MEASURED (2026-12-07): la renovacion de Drive la hace el binario NATIVO
+# MEASURED (2026-12-07): the renewal of Drive is done by the NATIVE binary
 # `md-drive-oauth` (crate crates/drive-oauth), NO el shell.  La revocada la
-# detecta el tool y su banco esta en RUST (crates/drive-oauth/tests/banco.rs:
-# "el_token_revocado_dice_revoked" y "un_canje_fallido_no_toca_la_credencial").
-# Aqui se mide lo que es del shell: que AVISA de lo que no ha comprobado y que
-# no toca el fichero bueno.
+# detects the tool and its bank is in RUST (crates/drive-oauth/tests/banco.rs:
+# "the_revoked_token_says_revoked" and "a_failed_redemption_does_not_touch_the_credential").
+# Here what is of the shell is measured: that it WARNS of what it has not verified and that
+# It doesn't touch the good file.
 say "6. sin el tool nativo el porton AVISA (y no toca la credencial)"
 montar_movil
 cat > "$LAB/phone/state/gdrive_credentials.json" <<'CRED'
@@ -370,9 +370,9 @@ fi
 
 # ===========================================================================
 say "11. el ORDEN de las fases: recuperar ANTES de instalar"
-# MEASURED (2026-12-01, móvil del jefe): con el orden viejo (instalar y luego
-# recuperar) el instalador preguntaba por /health a un daemon que todavía
-# no estaba vivo.  Por eso el rescate va en dos vueltas.
+# MEASURED (2026-12-01, boss mobile): with the old order (install then
+# recover) the installer was asking for /health from a daemon that was still
+# I wasn't alive.  That's why the rescue goes in two rounds.
 montar_movil
 rm -rf "$LAB/repo"
 mkdir -p "$LAB/repo/deploy"
@@ -403,12 +403,12 @@ fi
 
 # ===========================================================================
 say "12. la salida sale EN VIVO y el techo corta un paso que se cuelga"
-# MEASURED (2026-12-01, móvil del jefe): el jefe vio el rescate "colgado" en
-# la fase de instalación.  La causa era MÍA: la salida se BUFFERIZABA hasta
-# que el paso acababa, así que un paso de minutos dejaba el terminal mudo.
-# Este escenario es el que lo impide volver a pasar: un paso que se cuelga
-# tiene que VERSE (salida en vivo) y tiene que CORTARSE (techo), no dejar
-# el rescate colgado para siempre.
+# MEASURED (2026-12-01, boss's mobile): the boss saw the rescue "hanging" on
+# the installation phase.  The cause was MINE: the output was BUFFERED until
+# that the step ended, so a step of minutes left the terminal silent.
+# This scenario is what prevents it from passing again: a step that hangs
+# it has to BE SEE (live output) and it has to CUT (ceiling), not leave
+# the ransom hung forever.
 montar_movil
 cat > "$LAB/repo/deploy/recover_channels.sh" <<'COLGADO'
 #!/bin/sh
@@ -417,8 +417,8 @@ echo "linea dos del paso colgado"
 sleep 120
 COLGADO
 chmod 755 "$LAB/repo/deploy/recover_channels.sh"
-# El techo del paso se baja a 8 s (MD_TECHO_RECUPERAR) para que el banco no
-# tarde 4 minutos; en el móvil vale 240 s.
+# The ceiling of the passage is lowered to 8 s (MD_CEIL_RECOVER) so that the bank does not
+# late 4 minutes; on mobile it costs 240 s.
 ENV_EXTRA="MD_TECHO_RECUPERAR=8 MD_LATIDO=3"
 correr --auto --sin-drive --sin-github
 if grep -q 'linea uno del paso colgado' <<< "$OUT"; then
@@ -444,13 +444,13 @@ fi
 
 # ===========================================================================
 say "13. el shim, el estado de las credenciales y el volcado"
-# MEASURED (2026-12-01, móvil del jefe): el stack vive en /data/adb/megadaemon
-# (Magisk) y ese directorio NO está en el PATH de los entornos de las apps
+# MEASURED (2026-12-01, boss mobile): stack lives in /data/adb/megadaemon
+# (Magisk) and that directory is NOT in the PATH of the app environments
 # (Antigravity -> /data/user/0/com.agy/files/runtime/bin) ⇒ "tener
-# Antigravity" y "tener el móvil" eran cosas distintas.  El shim lo arregla.
+# Antigravity" and "having a cell phone" were different things. The shim fixes that.
 montar_movil
-# El repo se limpia: si no, hereda el recover_channels.sh COLGADO del
-# escenario 12 y esta pasada se cuelga 240 s por fase.
+# The repo is cleaned up: if not, it inherits the DANGNED recover_channels.sh from the
+# scenario 12 and this pass hangs for 240 s per phase.
 rm -rf "$LAB/repo"
 mkdir -p "$LAB/repo/deploy" "$LAB/agy/runtime/bin" "$LAB/phone/bin"
 printf '#!/bin/sh\necho "canal recuperado"\nexit 0\n' > "$LAB/repo/deploy/recover_channels.sh"

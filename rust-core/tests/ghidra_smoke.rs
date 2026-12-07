@@ -5,10 +5,10 @@
 //! * el parseo de los TSV de `unstrip` y de anclas;
 //! * la detección de `analyzeHeadless` / JDK **sin panic** cuando no existen
 //!   (el mensaje de error debe ser accionable, no un `panic!`);
-//! * la cola global: una segunda petición con presupuesto 0 debe fallar
+//! * global queue: a second request with budget 0 must fail
 //!   raudamente con `Busy`, no bloquearse;
-//! * el script Java embebido: debe ser válido y tener los tres modos;
-//! * (opcional, sólo si hay Ghidra + JDK) un ciclo real de import/decompile.
+//! * the embedded Java script: must be valid and have all three modes;
+//! * (optional, only if there is Ghidra + JDK) an actual import/decompile cycle.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -84,16 +84,16 @@ fn invalid_address_is_a_clear_error_not_a_panic() {
 
 #[test]
 fn missing_java_gives_a_clear_message() {
-    // Un JAVA_HOME imposible y un PATH vacío: la detección debe fallar con
-    // un mensaje accionable (y sin panic).
+    // An impossible JAVA_HOME and an empty PATH: detection should fail with
+    // an actionable message (and without panic).
     let cfg = GhidraConfig {
         java_home: Some(PathBuf::from("/definitivamente/no/existe/jdk")),
         ghidra_dir: Some(PathBuf::from("/definitivamente/no/existe/ghidra")),
         ..GhidraConfig::default()
     };
     let saved_path = std::env::var("PATH").ok();
-    // No tocamos el PATH global (tests paralelos): sólo comprobamos que,
-    // si la detección falla, el mensaje sea útil.
+    // We do not touch the global PATH (parallel tests): we only check that,
+    // If the detection fails, the message is useful.
     let _ = saved_path;
 
     match GhidraTool::detect(&cfg) {
@@ -104,11 +104,11 @@ fn missing_java_gives_a_clear_message() {
             assert!(!searched.is_empty(), "debe listar dónde buscó");
         }
         Err(other) => {
-            //otro error: el mensaje debe ser legible
+            // another error: message must be readable
             assert!(!other.to_string().is_empty());
         }
         Ok(tool) => {
-            // El host sí tiene Ghidra/JDK: comprobamos que la ruta es usable.
+            // The host does have Ghidra/JDK: we check that the path is usable.
             assert!(tool.analyze_headless.exists());
             assert!(tool.java_bin.is_some());
         }
@@ -140,7 +140,7 @@ fn embedded_java_script_is_complete() {
     assert!(MD_GHIDRA_SCRIPT.contains("\"symbols\""));
     assert!(MD_GHIDRA_SCRIPT.contains("\"decompile\""));
     assert!(MD_GHIDRA_SCRIPT.contains("\"info\""));
-    // debe cerrar todas las llaves (el compilador de Ghidra lo exige)
+    // you must close all braces (the Ghidra compiler requires this)
     let opens = MD_GHIDRA_SCRIPT.matches('{').count();
     let closes = MD_GHIDRA_SCRIPT.matches('}').count();
     assert_eq!(opens, closes, "llaves desbalanceadas en el script embebido");
@@ -148,7 +148,7 @@ fn embedded_java_script_is_complete() {
 
 #[test]
 fn queue_reports_busy_instead_of_hanging() {
-    // Con presupuesto 0, si la cola está libre debe entrar; si no, debe
+    // With budget 0, if the queue is free you must enter; If not, you must
     // devolver Busy rápido. En cualquier caso NO puede colgarse.
     let cfg = GhidraConfig {
         queue_wait: Duration::from_millis(0),
@@ -169,8 +169,8 @@ fn queue_reports_busy_instead_of_hanging() {
     }
 }
 
-/// Ciclo real: sólo se ejecuta si el host tiene Ghidra + JDK.
-/// Se salta (no falla) cuando no están, para no romper CI sin herramientas.
+/// Actual loop: only runs if the host has Ghidra + JDK.
+/// It skips (does not fail) when they are not there, so as not to break CI without tools.
 #[test]
 fn end_to_end_import_and_decompile_if_ghidra_available() {
     let cfg = GhidraConfig {
@@ -188,8 +188,8 @@ fn end_to_end_import_and_decompile_if_ghidra_available() {
         }
     };
 
-    // Binario de prueba mínimo: el propio binario de test no sirve, así que
-    // usamos el intérprete de shell, que es un ELF en Linux.
+    // Minimum test binary: the test binary itself is useless, so
+    // we use the shell interpreter, which is an ELF in Linux.
     let bin = PathBuf::from("/bin/sh");
     if !bin.exists() {
         eprintln!("sin /bin/sh: test end-to-end omitido");
@@ -200,8 +200,8 @@ fn end_to_end_import_and_decompile_if_ghidra_available() {
     let rep = import_binary(&tool, &cfg, &bin).expect("import debe funcionar");
     assert!(rep.ok, "import falló: {}", rep.message);
 
-    // Export de símbolos mínimo: una función real de /bin/sh no es estable,
-    // así que sólo comprobamos que el comando termina y produce informe.
+    // Minimal symbol export: a real /bin/sh function is not stable,
+    // so we just check that the command finishes and produces a report.
     let syms = out.join("symbols.tsv");
     std::fs::write(&syms, "0x1000\tmd_test_symbol\ttest\n").expect("escribir TSV");
     let rep2 = megadaemon_core::ghidra::apply_symbols(&tool, &cfg, &syms);

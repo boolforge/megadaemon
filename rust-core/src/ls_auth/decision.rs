@@ -1,4 +1,4 @@
-//! La regla de decisión: cuándo la autenticación es válida y qué se le
+//! The decision rule: when authentication is valid and what to do with it
 //! publica a la aplicación.
 //!
 //! REGLAS DE VALIDEZ (VERIFICADAS)
@@ -20,10 +20,10 @@
 //! cerrada: `Logout()` + `buildErrorResp()` ⇒ `has_valid_auth = false` y
 //! `general_error` con el motivo.
 //!
-//! Un error **transitorio** (408, 429, corte de red) **no** invalida la
-//! sesión: el LS mantiene el estado previo y reintenta. Por eso el veredicto
+//! A **transient** error (408, 429, network outage) **does not** invalidate the
+//! session: the LS maintains the previous state and retries. That's why the verdict
 //! distingue `valid=false` de `transient=true`: "no pude comprobarlo" no es
-//! lo mismo que "comprobado y falso".
+//! the same as "proven and false."
 //!
 //! MAPEO AL `AuthResult`
 //! ---------------------
@@ -38,10 +38,10 @@ use crate::ls_auth::failure::{general_error, FailureDetails};
 use crate::ls_auth::model::{AuthMode, AuthResult, Tier, UserTierResponse};
 use crate::ls_auth::terminal::{classify, BackendError, TerminalRejection};
 
-/// Veredicto de la validación de autenticación.
+/// Authentication validation verdict.
 ///
 /// Es lo que el LS acaba publicando en el `AuthResult`, más el detalle de
-/// por qué (para logs y para el prompt de la app).
+/// why (for logs and for the app prompt).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outcome {
     /// `true` si la autenticación es válida (`AuthResult.has_valid_auth`).
@@ -49,7 +49,7 @@ pub struct Outcome {
     /// Motivo del fallo (vacío si `valid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<FailureDetails>,
-    /// Texto que la app puede pintar.
+    /// Text that the app can paint.
     #[serde(default)]
     pub ui_message: String,
     /// Modo de autenticación resuelto.
@@ -60,7 +60,7 @@ pub struct Outcome {
     /// Región del proyecto.
     #[serde(default)]
     pub location: String,
-    /// El usuario aceptó los TOS.
+    /// The user accepted the TOS.
     #[serde(default)]
     pub is_gcp_tos: bool,
     /// `true` si el veredicto es "no pude comprobarlo" (error transitorio).
@@ -100,7 +100,7 @@ impl Outcome {
     /// Convierte el veredicto en el `AuthResult` que consume la app.
     ///
     /// En el camino de error el booleano queda en `false` por valor cero,
-    /// exactamente como en el binario.
+    /// exactly like in binary.
     pub fn result(&self) -> AuthResult {
         AuthResult {
             has_valid_auth: self.valid,
@@ -120,7 +120,7 @@ impl Outcome {
     }
 }
 
-/// Decide si la respuesta de tier/entitlement implica autenticación válida.
+/// Decides whether the tier/entitlement response implies valid authentication.
 ///
 /// Devuelve `Outcome` con `valid = true` y los datos de proyecto copiados, o
 /// con `valid = false` y la variante de `failure_details` que corresponde.
@@ -136,7 +136,7 @@ pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
         }
     };
 
-    // 2) ¿El tier está en la lista de no elegibles?
+    // 2) Is the tier on the ineligible list?
     if resp.ineligible_tiers.iter().any(|t| t.id == current.id) {
         let mut out = Outcome::failed(
             FailureDetails::Ineligible,
@@ -146,7 +146,7 @@ pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
         return out;
     }
 
-    // 3) ¿allowed_tiers contiene el tier del usuario?
+    // 3) does allowed_tiers contain the user's tier?
     let allowed = resp.allowed_tiers.iter().any(|t| t.id == current.id);
     if !allowed {
         let mut out = Outcome::failed(
@@ -157,7 +157,7 @@ pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
         return out;
     }
 
-    // 4) ¿El proyecto está validado?
+    // 4) Is the project validated?
     if !resp.project_validation_error.is_empty() {
         let mut out = Outcome::failed(
             general_error(resp.project_validation_error.clone()),
@@ -190,7 +190,7 @@ pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
     }
 }
 
-/// Convierte un error del backend en el veredicto que el LS publicaría.
+/// Converts a backend error into the verdict that the LS would publish.
 ///
 /// * Error **terminal** ⇒ `has_valid_auth = false`, `general_error` con el
 ///   motivo, y la sesión se cierra (`Logout()`).

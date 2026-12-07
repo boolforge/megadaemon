@@ -139,7 +139,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 
 `🔵` = la rama está **checked out en un worktree con un agente trabajando ahora** ⇒ no se toca. `A/M/D` = ficheros añadidos / modificados / borrados respecto a `main` (dos puntas).
 
-## 3.b. 🟢 B — MERGEABLE SIN CONFLICTO (7) — integrar ya
+## 3.b. 🟢 B — MERGEABLE WITHOUT CONFLICT (7) — integrate now
 
 ### `rama/ramas-auditoria-2026-11-23` — `bdcea7c` — 2026-11-23 08:34:47
 
@@ -412,7 +412,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 - 🔴 **Marcadores de conflicto dentro de la rama:** `docs/ANDROID_EXYNOS2100_FINDINGS.md`
 - **Comando:** `NO MERGEAR   (si sólo interesa un fichero: git checkout agent/energia-v15 -- <fichero>)`
 
-## 3.c. ⚪ C — OBSOLETA (49) — cerrar la rama
+## 3.c. ⚪ C — OBSOLETE (49) — close the branch
 
 ### `agent/grabaciones-merge` — `a29d6bc` — 2026-11-21 14:46:06
 
@@ -769,7 +769,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 - 🔵 **Rama ocupada**: hay un worktree con un agente vivo ⇒ coordinar antes de tocar nada.
 - **Comando:** `(nada: cerrar)   git branch -D rama/audit-calidad-2026-11-23`
 
-## 4. Puntos que siguen abiertos del histórico — estado MEASURED
+## 4. Points that are still open from the history — MEASURED status
 
 Los 5 puntos que el jefe tenía abiertos. **No se repite ninguno**: lo que ya está hecho se dice con la prueba, y lo que no, con el comando para comprobarlo.
 

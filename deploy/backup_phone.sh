@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # W3 · Backup ultra completo: subida **por streaming** a Google Drive.
 #
-# Restricción dura del móvil (S21 Ultra): 5,9 GB libres y un pack de decenas
-# de GB ⇒ **no puede existir copia local intermedia**. Este guion:
+# Hard mobile restriction (S21 Ultra): 5.9 GB free and a pack of tens
+# of GB ⇒ **there cannot be an intermediate local copy**. This script:
 #
-#   1. Calcula el SHA-256 de cada fichero (y de cada trozo) leyéndolo.
+# 1. Calculate the SHA-256 of each file (and each chunk) by reading it.
 #   2. Pipea el rango directamente a `curl` (sesión reanudable de Drive).
-#   3. Nunca escribe los datos en disco: sólo el *manifiesto* (metadatos).
+# 3. It never writes the data to disk: only the *manifest* (metadata).
 #   4. Con `--verify` relee cada trozo desde Drive y compara el SHA-256:
-#      es la comprobación de que el backup **está** en el destino.
+# is the verification that the backup **is** at the destination.
 #
-# Uso (desde Termux en el móvil, o desde un PC con adb):
+# Use (from Termux on mobile, or from a PC with adb):
 #   deploy/backup_phone.sh --src /data/local/tmp/megadaemon/state \
 #       --session 'https://www.googleapis.com/upload/drive/v3/files?...' \
 #       --out MegaDaemon/estado --manifest state-manifest.json --dry-run
@@ -66,7 +66,7 @@ done
 command -v sha256sum >/dev/null 2>&1 || die "sha256sum no está disponible"
 command -v dd >/dev/null 2>&1 || die "dd no está disponible"
 
-# --- Recorrer las fuentes (ficheros regulares, sin symlinks) ---------------
+# --- Go through the sources (regular files, without symlinks) ---------------
 FILES=()
 for s in "${SOURCES[@]}"; do
   if [[ -f "$s" ]]; then
@@ -81,7 +81,7 @@ for s in "${SOURCES[@]}"; do
 done
 [[ ${#FILES[@]} -gt 0 ]] || die "no hay ficheros que respaldar"
 
-# --- Manifiesto: inventario + SHA-256 por fichero y por trozo --------------
+# --- Manifest: inventory + SHA-256 per file and per chunk --------------
 log "generando manifiesto de ${#FILES[@]} ficheros → $MANIFEST"
 python3 - "$MANIFEST" "$CHUNK_MIB" "${FILES[@]}" <<'PY'
 import hashlib, json, os, sys
@@ -135,8 +135,8 @@ fi
 command -v curl >/dev/null 2>&1 || die "curl no está disponible"
 
 # --- Subida por trozos ------------------------------------------------------
-# Se relee cada trozo desde el origen (no hay copia local: el fichero ya
-# está en el móvil) para calcular su hash y enviarlo.
+# Each chunk is reread from the origin (there is no local copy: the file is already
+# is on mobile) to calculate its hash and send it.
 uploaded=0
 while IFS=$'\t' read -r path offset len idx sha; do
   skip_mib=$((offset / (1024 * 1024)))

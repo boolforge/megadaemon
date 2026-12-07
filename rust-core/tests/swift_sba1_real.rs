@@ -1,20 +1,20 @@
 //! Vector REAL de la cabecera `SBA1` de Swift Backup.
 //!
-//! ORIGEN (medido el 2026-11-21): cabecera de 144 B descargada de Google
-//! Drive con una petición por rango (HTTP 206), del fichero
+//! ORIGIN (measured on 2026-11-21): 144 B header downloaded from Google
+//! Drive with a request per range (HTTP 206), from the file
 //!
 //!   io.github.forkmaintainers.iceraven.dat (SM-G998B) (id-20261120-062807-RY)
 //!
-//! de la carpeta de Swift Backup del usuario.  **No** es un fichero de test
-//! inventado: son los bytes reales del primer bloque de un backup de 2,35 GB.
+//! from the user's Swift Backup folder.  **Not** it is a test file
+//! invented: these are the actual bytes of the first block of a 2.35 GB backup.
 //!
-//! Lo que este test congela:
+//! What this test freezes:
 //!   * el magic `SBA1`;
 //!   * `formato = 2` ⇒ cabecera de **144** bytes (96 en el formato corto);
-//!   * big-endian en todos los campos;
+//! * big-endian in all fields;
 //!   * `compression = 3`;
 //!   * `createdAtEpochMs` = 1795152489000 = 2026-11-20T05:28:09Z (el `id`
-//!     del nombre del fichero dice 20261120-062807: la misma fecha en hora
+//! The file name says 20261120-062807: the same date in time
 //!     de España, UTC+1);
 //!   * tres bloques de 16 B (salt, nonce2, key-check) en 36, 52 y 68;
 //!   * `chunkSize = 1048576` (1 MiB);
@@ -25,7 +25,7 @@
 
 use megadaemon_core::swift_archive::{sba1_detectar, sba1_layout};
 
-/// Los 144 bytes reales de la cabecera (hex, en líneas de 32 bytes).
+/// The actual 144 bytes of the header (hex, in 32-byte lines).
 const CABECERA_REAL_HEX: &str = concat!(
     "534241310002009000000003000001a1f76d2a28000100010004000100030010",
     "0010001070b5bde9b5b3705b3b2a1f1a0001fea1784c7cd73cd583169670f6db",
@@ -48,7 +48,7 @@ fn cabecera_real() -> Vec<u8> {
 /// Epoch (ms) -> ISO-8601 UTC, sin dependencias externas.
 ///
 /// Algoritmo de Howard Hinnant (`civil_from_days`): los dias desde la
-/// epoca se convierten a fecha civil con la regla de los años de 400 años.
+/// epoch are converted to civil date with the rule of years of 400 years.
 fn iso_utc(ms: u64) -> String {
     let secs = (ms / 1000) as i64;
     let dias = secs.div_euclid(86_400);
@@ -91,7 +91,7 @@ fn la_fecha_de_creacion_coincide_con_el_id_del_fichero() {
     let ts = u64::from_be_bytes([b[12], b[13], b[14], b[15], b[16], b[17], b[18], b[19]]);
     assert_eq!(ts, 1_795_152_489_000);
     // 2026-11-20T05:28:09Z  ==  2026-11-20 06:28:07 en España (UTC+1),
-    // que es exactamente el "id-20261120-062807" del nombre del fichero.
+    // which is exactly the "id-20261120-062807" of the file name.
     assert_eq!(iso_utc(ts), "2026-11-20T05:28:09Z");
 }
 
@@ -109,7 +109,7 @@ fn los_tres_bloques_de_16_bytes_estan_esperados() {
     assert_eq!(salt.len(), 16);
     assert_eq!(nonce2.len(), 16);
     assert_eq!(key_check.len(), 16);
-    // no son todo ceros (o no habria cifrado que verificar)
+    // They are not all zeros (or there would be no encryption to verify)
     assert!(
         salt.iter().any(|x| *x != 0),
         "el salt no puede ser todo ceros"
@@ -122,7 +122,7 @@ fn los_tres_bloques_de_16_bytes_estan_esperados() {
         key_check.iter().any(|x| *x != 0),
         "el key-check no puede ser todo ceros"
     );
-    // y los tres bloques son DISTINTOS entre si
+    // and the three blocks are DIFFERENT from each other
     assert_ne!(salt, nonce2);
     assert_ne!(salt, key_check);
     assert_ne!(nonce2, key_check);
@@ -161,7 +161,7 @@ fn el_parser_reconoce_la_cabecera_real() {
     assert!(layout.complete());
     assert_eq!(layout.header_size, Some(144));
 
-    // los nombres con significado medido
+    // names with measured meaning
     let nombres: Vec<&str> = layout.fields.iter().map(|f| f.name.as_str()).collect();
     assert!(
         nombres.contains(&"chunkSize"),
@@ -174,7 +174,7 @@ fn el_parser_reconoce_la_cabecera_real() {
     assert!(nombres.contains(&"keyLength"), "falta keyLength");
     assert!(nombres.contains(&"payloadHmac"), "falta payloadHmac");
 
-    // el layout del formato 2 es el mismo que el medido en el DEX
+    // The layout of format 2 is the same as that measured in the DEX
     let l2 = sba1_layout(2);
     assert_eq!(l2.header_size, Some(144));
     let l1 = sba1_layout(1);

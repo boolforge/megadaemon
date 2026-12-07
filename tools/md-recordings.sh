@@ -3,12 +3,12 @@
 # md-recordings.sh — índice unificado de grabaciones + backup de seguridad
 #
 # PARA QUÉ
-#   El móvil guarda las grabaciones en varios sitios (grabadora nativa de
-#   Samsung, Telegram, WhatsApp, BCR…) y cada una con su propio nombre.  Este
-#   script deja UNA lista unificada y hace una copia de seguridad incremental
-#   con MANIFEST, para que el usuario pueda hacerlo en su PC sin el enjambre.
+# The mobile saves the recordings in several places (native recorder of
+# Samsung, Telegram, WhatsApp, BCR…) and each one with its own name.  This
+# script leaves ONE unified list and does an incremental backup
+# with MANIFEST, so the user can do it on their PC without the swarm.
 #
-#   NO graba nada: sólo indexa, unifica y respalda lo que YA existe.
+# It does NOT record anything: it only indexes, unifies and backups what ALREADY exists.
 #
 #   Motor: `rust-core/src/bin/md-recordings.rs` (módulo `recordings` de la
 #   lib).  Modelo de datos y formato del MANIFEST:
@@ -22,13 +22,13 @@
 #     tools/md-recordings.sh --self-test        # prueba determinista local
 #
 # CÓDIGOS DE SALIDA
-#     0 = sin problemas (puede haber huérfanos o duplicados: son datos)
-#     1 = con ausentes / sin audio / corruptos (o falló el backup)
+# 0 = no problems (there may be orphans or duplicates: they are data)
+# 1 = missing / no audio / corrupted (or backup failed)
 #     2 = uso incorrecto
 #
 # COMPILACIÓN
-#     Si no hay binario, se compila el de la lib (cargo, Rust puro).  Se usa
-#     CARGO_TARGET_DIR local si no viene definido: compilar sobre el NAS es
+# If there is no binary, the lib (load, pure Rust) is compiled.  It is used
+# Local CARGO_TARGET_DIR if not defined: compiling on the NAS is
 #     lentísimo y falla.
 # ---------------------------------------------------------------------------
 set -uo pipefail

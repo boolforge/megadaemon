@@ -53,9 +53,9 @@
 
 ---
 
-## 3. Las cuatro trampas que costaron el despliegue
+## 3. The four traps that cost the deployment
 
-### 3.1 El banner MIENTE sobre el bind
+### 3.1 The banner LIES about the bind
 
 El banner imprime SIEMPRE el literal `http://127.0.0.1:<p>`, aunque el bind
 real sea `0.0.0.0` + `[::1]`. Además saca **una línea por listener** (IPv4 y
@@ -70,7 +70,7 @@ curl -s http://127.0.0.1:9090/health        # trae "bind" y "ports_open"
 Ya arreglado (commit `f089bd9`): el banner dice el bind real y un puerto por
 línea, deduplicado.
 
-### 3.2 El daemon y el puente se pelean por los puertos
+### 3.2 The daemon and the bridge fight over ports
 
 El daemon nuevo sirve 3000, 3030, 8090 y 9090. El puente histórico servía
 también 3000, 3030, 8090, 8080 y 80. Con ambos vivos: `EADDRINUSE`, y el
@@ -89,7 +89,7 @@ proceso y no reintenta. Reparto actual y correcto:
 Cuando el binario definitivo sirva también 80 y 8080, **el puente puede
 borrarse del todo** (y con él el keeper y el python extra). Hasta entonces, no.
 
-### 3.3 El "todo murió a la vez" NO fue OOM
+### 3.3 The "everything died at once" was NOT OOM
 
 El puente murió con **SIGTERM** ("Terminated"); el OOM es SIGKILL. Un OOM no
 dice "Terminated". Fue un **kill de grupo de procesos** (el supervisor viejo
@@ -145,7 +145,7 @@ Ojo: `ps -A` **sin** `-o ARGS` **no muestra la línea de comandos** ⇒ un
 `grep 99-megadaemon` sobre la salida por defecto no encuentra nada y parece
 que el proceso no existe (me costó dos rondas de diagnóstico).
 
-## 4. Verificación (las 9 rutas + el túnel)
+## 4. Verification (the 9 routes + the tunnel)
 
 ```sh
 # en el móvil (python3 de Termux; NO hay curl ni toybox wget)

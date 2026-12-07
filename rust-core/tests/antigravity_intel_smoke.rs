@@ -28,7 +28,7 @@ fn write(path: &PathBuf, body: &str) {
     fs::write(path, body).unwrap();
 }
 
-/// Config MCP con las dos formas que usa Antigravity: stdio (con comando que
+/// Config MCP with the two forms used by Antigravity: stdio (with command that
 /// NO existe) y Streamable HTTP (con cabeceras).
 const MCP_CONFIG: &str = r#"{
   "mcpServers": {
@@ -44,7 +44,7 @@ const MCP_CONFIG: &str = r#"{
   }
 }"#;
 
-/// Config principal con credenciales de proveedor (valores que NO deben salir).
+/// Main config with provider credentials (values ​​that should NOT be output).
 const CONFIG: &str = r#"{
   "providers": {
     "minimax": { "api_key": "mdaemon_sk_live_MINIMAX_VALOR_SECRETO", "base_url": "https://api.minimax.example" },
@@ -111,7 +111,7 @@ fn escanea_instalacion_de_antigravity() {
         .unwrap();
     assert_eq!(http.transport, "http");
     assert_eq!(http.url.as_deref(), Some("http://127.0.0.1:9090/mcp"));
-    // sólo NOMBRES de cabecera: el valor no debe existir en la estructura
+    // header NAMES only: value must not exist in the structure
     assert!(http.header_names.contains(&"X-API-Key".to_string()));
     assert!(http
         .header_names
@@ -167,7 +167,7 @@ fn el_inventario_nunca_devuelve_valores_de_credencial() {
             secret
         );
     }
-    // pero sí el sha16 y el nombre del campo
+    // but yes the sha16 and the field name
     assert!(json.contains("\"api_key\""));
     assert!(json.contains("sha16"));
     let _ = fs::remove_dir_all(&root);

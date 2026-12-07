@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Descarga el binario más nuevo de Claude Code y extrae lo legible.
+# Download the newest Claude Code binary and extract what is readable.
 #
-# MEASURED 2026-11-24: el paquete npm de la CLI ya no publica código fuente.
+# MEASURED 2026-11-24: The CLI npm package no longer releases source code.
 # Son 32 KB con un lanzador (`cli-wrapper.cjs`) que copia encima un BINARIO
 # NATIVO por plataforma (el paquete opcional `@anthropic-ai/claude-code-linux-x64`).
-# Ese binario (398 MB, Bun compilado a ELF) SÍ tiene dentro las prompts, los
-# manifiestos de plugin y las reglas: en la tabla de cadenas (UTF-16LE) y en
+# That binary (398 MB, Bun compiled to ELF) DOES include the prompts, the
+# plugin manifests and rules: in the string table (UTF-16LE) and in
 # algunos bloques JS en texto plano.
 #
-# NO se sube al repo nada de ese contenido: esto deja las MEDIDAS y permite
-# repetirlas.  Lo que se documenta está en docs/RE_CLAUDE_CODE_2_1_331.md.
+# None of that content is uploaded to the repo: this leaves the MEASURES and allows
+# repeat them.  What is documented is in docs/RE_CLAUDE_CODE_2_1_331.md.
 #
-# Uso:  tools/re-claude-code.sh [version]      (por defecto: la última de npm)
+# Usage: tools/re-claude-code.sh [version] (default: latest from npm)
 set -euo pipefail
 VER="${1:-latest}"
 TMP="${TMPDIR:-/tmp}/cc-re"

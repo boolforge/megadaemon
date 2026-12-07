@@ -1,4 +1,4 @@
-# Ingeniería inversa del binario más nuevo de Claude Code (2.1.331) — y qué se lleva MegaDaemon
+# Reverse engineering Claude Code's newest binary (2.1.331) — and what MegaDaemon takes
 
 > Fecha: 2026-11-24. Todo lo de aquí está **medido** sobre los ficheros
 > descargados en esta sesión; nada procede de memoria. Los comandos exactos
@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Resultado en una línea
+## 1. Result in one line
 
 El paquete de npm **ya no publica código fuente**: el `2.1.331` son 32 KB de
 un envoltorio que **descarga un binario nativo de 398 MB** (Bun compilado a
@@ -56,7 +56,7 @@ Truco para leer la tabla de cadenas: buscar la cadena en UTF-16LE y decodificar
 el bloque contiguo (los literales van seguidos, separados por bytes de
 longitud).
 
-## 3. Qué reconoce el producto (medido en el binario)
+## 3. What the product recognizes (measured in binary)
 
 Cadenas de nombres de fichero recuperadas del binario (offsets 168.462.344 y
 168.482.264):
@@ -81,7 +81,7 @@ Variables de entorno que el binario lee (medido): `DEVELOPER_DIR`,
 propio `LD_*` y su configuración de OpenSSL) y el binario además trae
 `monitor`/`.bashrc`/`.gitconfig` por plugin.
 
-## 4. Novedades de 2.1.331 frente a 2.1.88 (medido por presencia de cadenas)
+## 4. News of 2.1.331 vs. 2.1.88 (measured by presence of chains)
 
 | señal | 2.1.331 | para qué le sirve a MegaDaemon |
 |---|---|---|
@@ -95,7 +95,7 @@ propio `LD_*` y su configuración de OpenSSL) y el binario además trae
 | `sandbox` / `permission` | sí | política de ejecución |
 | `worktree` | sí | aislamiento del trabajo |
 
-## 5. El formato real de las skills (medido en la fuente de 2.1.88)
+## 5. The actual format of the skills (measured in the 2.1.88 source)
 
 De `src/skills/loadSkillsDir.ts` y `src/skills/bundledSkills.ts`
 (`AprilNEA/claude-code-source`):
@@ -114,7 +114,7 @@ De `src/skills/loadSkillsDir.ts` y `src/skills/bundledSkills.ts`
   `splitPathInFrontmatter`, `coerceDescriptionToString`) ⇒ admite escalares,
   booleanos, listas y valores tipo shell.
 
-## 6. Lo que se ha implementado en MegaDaemon con esto
+## 6. What has been implemented in MegaDaemon with this
 
 `rust-core/src/skills.rs` (nuevo, **sin dependencias**: sólo `std`) + los
 tests dentro del propio módulo (**9 tests, ejecutados y verdes**):
@@ -134,7 +134,7 @@ tests dentro del propio módulo (**9 tests, ejecutados y verdes**):
 Verificación: compilado y ejecutado **fuera del CI** (el módulo sólo usa
 `std`), 9/9 tests en verde, antes de subirlo.
 
-## 7. Lo que queda para completar el P1 (plugins/skills)
+## 7. What remains to complete P1 (plugins/skills)
 
 1. Exponer el catálogo de skills por MCP (`skills_list`) ⇒ para eso hay que
    tocar `mcp_ext.rs`, que es de otro dueño: tocarlo con cuidado.

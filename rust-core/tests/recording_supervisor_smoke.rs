@@ -1,11 +1,11 @@
 //! Arnés del **supervisor de grabación** (`call_recorder::RecordingSupervisor`).
 //!
-//! El supervisor gobierna el grabador **nativo** de Samsung (el único que
-//! reproduce el aviso legal) y **no** graba por su cuenta. El recorrido es
+//! The supervisor governs Samsung's **native** recorder (the only one that
+//! reproduces the legal notice) and does **not** record on its own. The route is
 //! *armar → grabar → marcar → cerrar*.
 //!
-//! Lo que se comprueba aquí, sobre todo, es la **guarda legal**: sin el valor
-//! de feature *con disclaimer* el supervisor **se niega a armar** (en España,
+//! What is verified here, above all, is **legal guardianship**: without the value
+//! of feature *with disclaimer* the supervisor **refuses to assemble** (in Spain,
 //! grabar a un tercero en silencio es delito: art. 197 CP, y además RGPD).
 
 
@@ -29,7 +29,7 @@ fn armar_exige_un_valor_que_avise() {
     assert!(e.contains("art. 197"), "el error debe citar la ley: {e}");
     assert_eq!(s.state, SupervisorState::Failed);
 
-    // Un valor que no avisa: tampoco.
+    // A value that does not warn: neither.
     assert!(s.armar("THL", "AlgoDistinto").is_err());
 
     // Con disclaimer: adelante.
@@ -140,7 +140,7 @@ fn el_valor_de_aviso_se_reconoce() {
 }
 
 #[test]
-fn los_estados_tienen_nombre_estable() {
+fn states_have_stable_name() {
     assert_eq!(SupervisorState::Idle.as_str(), "idle");
     assert_eq!(SupervisorState::Armed.as_str(), "armed");
     assert_eq!(SupervisorState::Recording.as_str(), "recording");

@@ -5,26 +5,26 @@
 //! `deploy/auto-update.sh` (169 líneas) era el actualizador de la instancia:
 //!
 //! 1. consulta el manifiesto `latest.json` del release de GitHub;
-//! 2. si hay un commit nuevo, descarga el binario de SU arquitectura;
+//! 2. if there is a new commit, download the binary of YOUR architecture;
 //! 3. verifica el SHA-256 contra el `.sha256` publicado;
-//! 4. instala en una ruta **versionada**, hace el **swap atómico** y reinicia;
-//! 5. si el binario nuevo falla al arrancar, **ROLLBACK** automático a la
-//!    versión anterior (que queda en el directorio anterior).
+//! 4. install in a **versioned** path, do the **atomic swap** and reboot;
+//! 5. if the new binary fails to boot, automatic **ROLLBACK** to the
+//! previous version (which remains in the previous directory).
 //!
-//! Garantías del shell: nunca borra la versión anterior hasta que la nueva
+//! Shell guarantees: you never delete the old version until the new one
 //! arranca bien; todo queda auditado en `$STATE/update.log`; es idempotente.
 //!
 //! QUÉ CAMBIA AL PORTARLO
 //! ----------------------
-//! * **La descarga, la verificación del hash y la instalación ya existen**:
+//! * **Download, hash verification and installation already exist**:
 //!   [`crate::self_update::aplicar`] (descarga el asset, **exige** el
 //!   `.sha256`, comprueba que el SHA coincide, **ejecuta `self-test` antes de
 //!   instalar**, deja el `.prev` para el rollback y anota
 //!   `binario_malo.sha256` para no reinstalar un asset que ya murió).
-//!   Aquí **no** se reimplementa nada de eso.
-//! * Lo que SÍ era propio del shell y se conserva: el **directorio versionado**
+//! None of that is reimplemented here.
+//! * What WAS typical of the shell and is preserved: the **versioned directory**
 //!   (`<prefijo>/versions/<sha>/`), el enlace `current`, la poda de las
-//!   versiones viejas, la retirada de las plantillas web obsoletas (para que
+//! old versions, the removal of obsolete web templates (so that
 //!   se sirva la embebida) y el `current_sha` del estado.
 //! * Todo se escribe **de forma atómica**.
 //!
@@ -36,7 +36,7 @@ use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
-/// Cuántas versiones se guardan por defecto (el shell: 3).
+/// How many versions are saved by default (the shell: 3).
 pub const VERSIONES_POR_DEFECTO: usize = 3;
 
 // ---------------------------------------------------------------------------
@@ -74,9 +74,9 @@ pub const NOMBRE_CURRENT_SHA: &str = "current_sha";
 pub struct Opciones {
     /// ¿Cuántas versiones se conservan en `versions/`?
     pub conservar_versiones: usize,
-    /// ¿Se aplica la actualización?  (false = sólo comprobar)
+    /// Is the update applied?  (false = just check)
     pub aplicar: bool,
-    /// ¿Se reinicia el daemon tras instalar?
+    /// Does the daemon restart after installing?
     pub reiniciar: bool,
 }
 
@@ -100,7 +100,7 @@ pub fn ruta_current_sha(cfg: &super::Config) -> PathBuf {
     Path::new(&cfg.state_dir).join(NOMBRE_CURRENT_SHA)
 }
 
-/// La versión activa (la que dice el estado).
+/// The active version (the one that says the status).
 pub fn current_sha(cfg: &super::Config) -> Option<String> {
     std::fs::read_to_string(ruta_current_sha(cfg))
         .ok()
@@ -138,8 +138,8 @@ pub fn estado(cfg: &super::Config) -> Veredicto {
     ));
 
     // El binario en disco frente al **en servicio**: si difieren, el proceso
-    // sigue con el código viejo (MEASURED 2026-11-25: el móvil estuvo 7 horas
-    // con el binario viejo en memoria).
+    // continue with the old code (MEASURED 2026-11-25: the mobile was 7 hours
+    // with the old binary in memory).
     let desfasado = crate::self_update::desfasado();
     eslabones.push(eslabon(
         "en_servicio",
@@ -158,7 +158,7 @@ pub fn estado(cfg: &super::Config) -> Veredicto {
     veredicto(eslabones)
 }
 
-/// **COMPROBAR**: ¿hay versión nueva?  No descarga nada.
+/// **CHECK**: is there a new version?  It doesn't download anything.
 pub fn comprobar(cfg: &super::Config) -> Veredicto {
     let bin = cfg.binario();
     match crate::self_update::comprobar(&bin) {
@@ -188,12 +188,12 @@ pub fn comprobar(cfg: &super::Config) -> Veredicto {
 
 /// **ACTUALIZAR**: comprueba, instala (verificada), versiona y poda.
 ///
-/// Es **idempotente**: si ya está al día, no descarga ni escribe nada.
+/// It is **idempotent**: if it is already up to date, it does not download or write anything.
 pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     let mut eslabones = Vec::new();
     let bin = cfg.binario();
 
-    // 1) ¿qué hay?  (sin red no se toca el móvil)
+    // 1) what's up?  (without a network you don't touch your phone)
     let estado_actual = crate::self_update::comprobar(&bin);
     let short_nueva = match &estado_actual {
         crate::self_update::Estado::Actualizable { short } => short.clone(),
@@ -274,10 +274,10 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         Err(e) => eslabones.push(eslabon("version", Estado::Aviso, &e, "nada", false)),
     }
 
-    // 4) las plantillas web obsoletas: si son MÁS ANTIGUAS que el binario
-    //    nuevo, se borran ⇒ el daemon sirve la embebida (la del binario
-    //    nuevo).  MEASURED (2026-11-23): con la plantilla vieja en disco, el
-    //    móvil seguía sirviendo la UI V1.
+    // 4) obsolete web templates: if they are OLDER than the binary
+    // new, they are deleted ⇒ the daemon serves the embedded one (that of the binary
+    // new).  MEASURED (2026-11-23): with the old template on disk, the
+    // mobile still served UI V1.
     let retiradas = retirar_plantillas_obsoletas(cfg, &bin);
     eslabones.push(eslabon(
         "plantillas_web",
@@ -291,7 +291,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         false,
     ));
 
-    // 5) la poda: se conservan las N más recientes.
+    // 5) pruning: the most recent N are preserved.
     let podadas = podar_versiones(cfg, opts.conservar_versiones);
     eslabones.push(eslabon(
         "poda",
@@ -301,7 +301,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         false,
     ));
 
-    // 6) la versión activa, en el estado.
+    // 6) the active version, in the state.
     if let Err(e) = crate::util_fs::write_atomic(
         &ruta_current_sha(cfg),
         format!("{short_nueva}\n").as_bytes(),
@@ -318,7 +318,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         ));
     }
 
-    // 7) el reinicio (el daemon sale con código 10 y el supervisor lo relanza).
+    // 7) reboot (the daemon exits with code 10 and the supervisor relaunches it).
     //
     // MEASURED (2026-12-04): the knob `auto_update.reiniciar_despues` was
     // documented and NOBODY read it: the daemon ALWAYS restarted after the
@@ -347,14 +347,14 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     veredicto(eslabones)
 }
 
-/// El **HISTORIAL** de versiones: las que hay en disco (con su fecha y su
-/// tamaño), cuál está activa, cuál está en servicio y el rastro de lo que ha
-/// pasado (el log del auto-actualizador).
+/// The **HISTORY** of versions: those on disk (with their date and
+/// size), which is active, which is in service and the trace of what has been
+/// passed (the auto-updater log).
 ///
 /// MEASURED (2026-12-04, el jefe): el panel de actualización daba TRES
-/// eslabones y nada más: ni qué versiones había, ni cuándo se instaló cada
-/// una, ni qué pasó.  Esto es lo que faltaba para poder responder "¿qué
-/// tengo instalado y por qué no se ha actualizado?" sin salir de la UI.
+/// links and nothing more: neither what versions there were, nor when each was installed.
+/// one, or what happened.  This is what was missing to be able to answer "what
+/// have it installed and why hasn't it been updated?" without leaving the UI.
 pub fn historial(cfg: &super::Config) -> serde_json::Value {
     use serde_json::json;
     let dir = directorio_de_versiones(cfg);
@@ -393,7 +393,7 @@ pub fn historial(cfg: &super::Config) -> serde_json::Value {
             "instalado": bin.is_file(),
         }));
     }
-    // El rastro: lo que el auto-actualizador ha ido dejando escrito.
+    // The trace: what the self-updater has left written.
     let sd = crate::cockpit_server::state_dir();
     let mut rastro: Vec<String> = Vec::new();
     for nombre in ["auto_update.log", "update.log"] {
@@ -416,7 +416,7 @@ pub fn historial(cfg: &super::Config) -> serde_json::Value {
     })
 }
 
-/// **Publica la versión**: copia el binario instalado al directorio versionado
+/// **Publish version**: Copy the installed binary to the versioned directory
 /// y apunta el enlace `current` a él.
 ///
 /// Es la parte del shell que NO existía en `self_update` (que sólo deja el
@@ -446,7 +446,7 @@ pub fn publicar_version(
     Ok(destino)
 }
 
-/// Las versiones que hay en disco (nombre = el short del commit).
+/// The versions that are on disk (name = the short of the commit).
 pub fn listar_versiones(cfg: &super::Config) -> Vec<String> {
     let dir = directorio_de_versiones(cfg);
     let Ok(entradas) = std::fs::read_dir(&dir) else {
@@ -483,7 +483,7 @@ pub fn podar_versiones(cfg: &super::Config, conservar: usize) -> Vec<String> {
             .unwrap_or(std::time::UNIX_EPOCH);
         items.push((p, mtime));
     }
-    // De más nueva a más vieja.
+    // From newest to oldest.
     items.sort_by(|a, b| b.1.cmp(&a.1));
     let mut borradas = Vec::new();
     for (p, _) in items.into_iter().skip(conservar) {
@@ -500,10 +500,10 @@ pub fn podar_versiones(cfg: &super::Config, conservar: usize) -> Vec<String> {
 
 /// **Retira las plantillas web obsoletas** (más antiguas que `referencia`).
 ///
-/// MEASURED (2026-11-23): una plantilla web VIEJA en disco tiene prioridad sobre
-/// la embebida ⇒ tras actualizar el binario, el móvil seguía sirviendo la UI
-/// vieja.  Regla: si la plantilla es más antigua que el binario nuevo, se
-/// borra ⇒ el daemon sirve la embebida (la del binario nuevo).
+/// MEASURED (2026-11-23): An OLD web template on disk takes precedence over
+/// the embedded ⇒ after updating the binary, the mobile continued serving the UI
+/// old.  Rule: If the template is older than the new binary, it is
+/// deletes ⇒ the daemon serves the embed (that of the new binary).
 pub fn retirar_plantillas_obsoletas(cfg: &super::Config, referencia: &Path) -> Vec<String> {
     let mut retiradas = Vec::new();
     for nombre in [
@@ -554,10 +554,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let ruta = dir.join(super::super::NOMBRE_BINARIO);
         std::fs::write(&ruta, short.as_bytes()).unwrap();
-        // MEASURED (2026-12-01): la fecha va en el DIRECTORIO de la versión
+        // MEASURED (2026-12-01): the date goes in the DIRECTORY of the version
         // (es lo que ordena la poda, igual que el `ls -1dt` del shell), NO
-        // en el binario de dentro: con la fecha del fichero las 5 versiones
-        // salían con la MISMA y la poda se llevaba una al azar.
+        // in the binary inside: with the date of the file the 5 versions
+        // They came out with the SAME one and the pruning took one at random.
         let cuando = SystemTime::now() - edad;
         let f = std::fs::File::open(&dir).unwrap();
         f.set_modified(cuando).unwrap();
@@ -567,8 +567,8 @@ mod tests {
     // LA PODA
     // ------------------------------------------------------------------
 
-    /// MEASURED (2026-11-21): el móvil se quedaba con **41 MB por versión** ⇒
-    /// sin poda, el prefijo se llenaba.  El shell conservaba las 3 últimas
+    /// MEASURED (2026-11-21): the mobile phone was left with **41 MB per version** ⇒
+    /// without pruning, the prefix was filled.  The shell kept the last 3
     /// (`ls -1dt … | tail -n +4`); aquí lo mismo, sin `ls`.
     #[test]
     fn la_poda_conserva_las_tres_mas_recientes() {
@@ -618,9 +618,9 @@ mod tests {
     // LAS PLANTILLAS OBSOLETAS
     // ------------------------------------------------------------------
 
-    /// MEASURED (2026-11-23): una plantilla web VIEJA en disco tiene prioridad
-    /// sobre la embebida ⇒ tras actualizar el binario, el móvil seguía
-    /// sirviendo la UI V1.  Regla: si la plantilla es **más antigua** que el
+    /// MEASURED (2026-11-23): an OLD web template on disk takes priority
+    /// about the embedded ⇒ after updating the binary, the mobile still
+    /// serving UI V1.  Rule: If the template is **older** than the
     /// binario nuevo, se borra.
     #[test]
     fn la_plantilla_obsoleta_se_retira_y_la_nueva_no() {
@@ -660,7 +660,7 @@ mod tests {
     // LA VERSIÓN PUBLICADA
     // ------------------------------------------------------------------
 
-    /// Publicar la versión dos veces deja el mismo estado (el enlace
+    /// Publishing the version twice leaves the same status (the link
     /// `current` se cambia con `rename` ⇒ atómico).
     #[test]
     fn publicar_version_es_idempotente() {
@@ -692,7 +692,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
-    /// El estado dice qué versión está activa.
+    /// The status tells which version is active.
     #[test]
     fn el_estado_dice_la_version_activa() {
         let (raiz, cfg) = movil_falso("au-estado");

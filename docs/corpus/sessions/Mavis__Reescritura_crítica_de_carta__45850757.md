@@ -2904,7 +2904,7 @@ Let me do the final verification of file states for delivery.
 
 Aceptado y aplicado. Aquí está la respuesta que pediste.
 
-## (a) Ficheros que toco AHORA
+## (a) Files I touch NOW
 
 Mi ámbito lo saqué de la evidencia, no de suposición: el commit `90663b3` (v13.3, harness MCP nativo) es mío, y ese commit tocó `android.rs`, `mcp_server.rs`, `sync.rs`, `sync_web.rs` y `cockpit_server.rs`. Ese es mi perímetro.
 

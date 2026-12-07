@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Entrega de un bloque de trabajo de un AGENTE al root (sin compilar).
+# Delivery of a block of work from an AGENT to root (uncompiled).
 #
-# PROTOCOLO DE LA FLOTA (2026-11-22, ver docs/PROTOCOLO_FLOCKA.md):
-#   1. El agente trabaja en SU rama (nunca main) y en SU worktree.
-#   2. Commitea en bloques PEQUENOS (cada fichero/funcion = un commit).
-#   3. NO compila, NO testea, NO hace push a main: lo hace el root
-#      (el sandbox tiene 3 GB y los builds en paralelo mueren por OOM).
-#   4. Publica el SHA y los ficheros tocados en docs/COORDINATION.md.
+# FLEET PROTOCOL (2026-11-22, see docs/PROTOCOLO_FLOCKA.md):
+# 1. The agent works on HIS branch (never main) and HIS worktree.
+# 2. Commit in SMALL blocks (each file/function = one commit).
+# 3. DOES NOT compile, DOES NOT test, DOES NOT push to main: root does it
+# (the sandbox is 3 GB and parallel builds die from OOM).
+# 4. Publish the SHA and the affected files in docs/COORDINATION.md.
 #
 # USO: tools/agente-entrega.sh "<mensaje>" [fichero...]
 set -uo pipefail

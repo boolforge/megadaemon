@@ -1,0 +1,9 @@
+/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/wt-main/crates/tunnel-watchdog/target/debug/build/find-msvc-tools/658239823b044c35/out/find_msvc_tools-658239823b044c35.d: /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/lib.rs /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/find_tools.rs /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/tool.rs
+
+/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/wt-main/crates/tunnel-watchdog/target/debug/build/find-msvc-tools/658239823b044c35/out/libfind_msvc_tools-658239823b044c35.rlib: /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/lib.rs /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/find_tools.rs /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/tool.rs
+
+/run/csi/mount-root/nas/eab0d61a99b6696edb3d2aff87b585e8/scratch/wt-main/crates/tunnel-watchdog/target/debug/build/find-msvc-tools/658239823b044c35/out/libfind_msvc_tools-658239823b044c35.rmeta: /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/lib.rs /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/find_tools.rs /workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/tool.rs
+
+/workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/lib.rs:
+/workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/find_tools.rs:
+/workspace/.home/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/find-msvc-tools-0.1.17/src/tool.rs:

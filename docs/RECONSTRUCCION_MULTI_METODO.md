@@ -1,10 +1,10 @@
-# Reconstrucción multi-método del binario de Antigravity
+# Multi-method reconstruction of the Antigravity binary
 
 > Regla: **ningún motor solo da la reconstrucción completa**. Se ejecutan varios,
 > se comparan y se fusiona lo mejor de cada uno. Todo lo de aquí está medido
 > en esta sesión; lo que no se ha ejecutado dice `PENDIENTE`.
 
-## 1. Por qué varios métodos
+## 1. Why various methods
 
 | método | dónde vive | qué aporta de verdad | límite medido |
 |---|---|---|---|
@@ -17,7 +17,7 @@
 **La fusión** (pseudocódigo de Ghidra + origen Go del pclntab + strings de
 Rizin) es lo que ningún motor da solo: es `rust-core/src/re_fusion.rs`.
 
-## 2. Lo medido en esta sesión
+## 2. What was measured in this session
 
 ### 2.1 Entorno (faltaba JDK ⇒ instalado)
 
@@ -59,7 +59,7 @@ compiler: go1.28-20260921-RC02 cl/985595000 +644cd61a4a X:fieldtrack,
 Formato, OS, mitigaciones, entropía global, secciones y firmas embebidas
 (artefactos que se pueden carvear).
 
-## 3. Lo que esto ha revelado del catálogo de modelos
+## 3. What this has revealed about the model catalog
 
 De los 81 ficheros de `jetski/gateway` decompilados y con los strings
 resueltos (`tools/resolver-strings-ghidra.py`) salen **16 cadenas reales**:
@@ -167,7 +167,7 @@ tools/reconstruir.sh /workspace/agy-re/liblanguage_server.so \
   --out /workspace/agy-re/tools-out/fusion
 ```
 
-### Lo que se puede automatizar a partir de aquí
+### What can be automated from here
 
 1. **Vigilar binarios nuevos**: cuando Antigravity se actualice, el hash del
    `liblanguage_server.so` cambia ⇒ el daemon puede re-exportar símbolos,

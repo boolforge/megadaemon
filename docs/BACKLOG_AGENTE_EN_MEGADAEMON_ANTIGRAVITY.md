@@ -1,4 +1,4 @@
-# ADENDUM al backlog del agente DENTRO de MegaDaemon — Antigravity (motor del móvil)
+# ADENDUM to the backlog of the agent INSIDE MegaDaemon — Antigravity (mobile engine)
 
 > Addendum de `docs/BACKLOG_AGENTE_EN_MEGADAEMON.md` (commit `6d81467`, que
 > **no** está en la rama de este workstream ⇒ va aparte para no chocar con
@@ -9,7 +9,7 @@
 
 ---
 
-## 0. Reglas de operación (las pidió el jefe; de aquí en adelante, obligatorias)
+## 0. Operating rules (requested by the boss; from now on, mandatory)
 
 1. **Un solo mergers**: los sub-agentes **no** hacen `push` a `main`; publican
    su SHA en `state/mesh_journal.ndjson` y avisan al jefe, que compila,
@@ -117,7 +117,7 @@ Catálogo real: **36 modelos**; `MODEL_PLACEHOLDER_M526` ⇄
 * **Puerta**: un `enqueue` real ⇒ `cascade_id` + la cascada aparece en
   `GetAllCascadeTrajectories` + nº de pasos y cuota consumida anotados.
 
-### P2-4 · Vigilancia del catálogo cuando el móvil vuelva
+### P2-4 · Catalog monitoring when the mobile returns
 
 * **Qué**: el catálogo puede cambiar (Google lo empuja desde el servidor).
   Un health-check que compare `nº de modelos` y `sha16` con lo medido

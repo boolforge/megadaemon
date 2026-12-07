@@ -1,4 +1,4 @@
-//! La ventana de cuota de un proveedor: cuanto queda, cuando reinicia y si el
+//! A supplier's quota window: how much is left, when it restarts and if the
 //! dato sigue siendo de fiar.
 //!
 //! # ORIGEN (puerto directo, MIT)
@@ -9,39 +9,39 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # QUE SE TRASPLANTA (la idea, no el fichero)
+//! # THAT IS TRANSPLANT (the idea, not the file)
 //!
-//! 1. **Nunca inventar un porcentaje sin denominador valido.** Si no se
+//! 1. **Never invent a percentage without a valid denominator.** If it is not
 //!    conoce el total, no hay porcentaje (`None`): un dato que no llega NO
 //!    es un 0 % usado ni un 100 % restante.
-//! 2. **El ritmo, no solo el nivel.** Se proyecta el consumo al reinicio con
-//!    la tasa media de la ventana y sale un semaforo. La muestra del primer
+//! 2. **The rhythm, not just the level.** Consumption is projected upon restart with
+//! the average rate of the window and a traffic light appears. The sample of the first
 //!    momento se ignora (minimo un 10 % de ventana transcurrida): sin eso,
 //!    una lectura recien empezada pareceria una alarma.
 //! 3. **Lo viejo se marca viejo; un fallo de refresco de un dato RECIENTE no
-//!    es "dato viejo"**, es un fallo de refresco. El dato retenido se
+//! It is "old data"**, it is a refresh error. The retained data is
 //!    conserva y se etiqueta.
-//! 4. **Un fallo de un proveedor no borra los datos de otro**, y un problema
+//! 4. **A failure from one provider does not erase data from another**, and a problem
 //!    de sesion o de configuracion SI invalida los datos de ESE proveedor
-//!    (son de otra cuenta).
+//! (they are from another account).
 //!
-//! # ADAPTACIONES (por que no es una copia)
+//! # ADAPTATIONS (because it is not a copy)
 //!
 //! * `chrono::DateTime<Utc>` -> epoch en segundos (`i64`): el daemon no
 //!   depende del crate `chrono`.
-//! * la app de bandeja del upstream se queda fuera: aqui no hay UI, hay el
+//! * the upstream tray app is left out: there is no UI here, there is the
 //!   dato y su regla.
-//! * los nombres van en espanol.
+//! * names are in Spanish.
 
 use std::collections::BTreeMap;
 
 /// A partir de aqui lo retenido se etiqueta como viejo.
 pub const STALE_AFTER_SECS: i64 = 30 * 60;
 
-/// Una semana: la ventana mas larga que usa el upstream.
+/// One week: the longest window used by upstream.
 pub const SEMANA_SEGS: i64 = 7 * 24 * 60 * 60;
 
-/// El semaforo del ritmo de consumo.
+/// The traffic light of the consumption rate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ritmo {
     /// Se llega al reinicio sin agotar.
@@ -59,21 +59,21 @@ pub struct VentanaCuota {
     pub id: String,
     /// Etiqueta para mostrar.
     pub etiqueta: String,
-    /// Porcentaje usado tal y como lo da el proveedor (0-100).
+    /// Percentage used as given by the supplier (0-100).
     pub usado_pct: Option<f64>,
     /// Unidades usadas (p. ej. creditos consumidos).
     pub usadas_unidades: Option<f64>,
     /// Total de la lista, si se conoce.
     pub total_unidades: Option<f64>,
-    /// El total vino de la configuracion del usuario, no del proveedor.
+    /// The total came from the user's configuration, not the provider's.
     pub total_configurado: bool,
-    /// Unidades consumidas por encima de la lista (sobreconsumo facturado).
+    /// Units consumed above the list (billed overconsumption).
     pub sobreconsumo: Option<f64>,
     /// Epoch (segundos) del reinicio, si se sabe.
     pub reinicia_en: Option<i64>,
     /// Longitud de la ventana en segundos, si se sabe.
     pub ventana_segs: Option<i64>,
-    /// Epoch del dato en el proveedor, si el proveedor lo da.
+    /// Epoch of the data at the provider, if the provider provides it.
     pub dato_en_proveedor: Option<i64>,
 }
 
@@ -117,7 +117,7 @@ impl VentanaCuota {
     /// El ritmo de consumo proyectado al reinicio.
     ///
     /// `None` si falta la base: sin porcentaje que queda, sin longitud de
-    /// ventana o sin reinicio no se puede proyectar nada (y no se inventa).
+    /// window or without restart nothing can be projected (and it is not invented).
     #[must_use]
     pub fn ritmo(&self, ahora: i64) -> Option<Ritmo> {
         let queda = self.porcentaje_restante()?;
@@ -127,7 +127,7 @@ impl VentanaCuota {
             return None;
         }
         let hasta_reinicio = (reinicio - ahora).min(ventana);
-        // No se reacciona a una muestra minuscula del principio de la ventana.
+        // It does not react to a tiny sample from the beginning of the window.
         let transcurrido = ((ventana - hasta_reinicio) as f64 / ventana as f64).max(0.10);
         let usado = 100.0 - queda;
         if queda == 0.0 || usado > 100.0 * transcurrido {
@@ -140,37 +140,37 @@ impl VentanaCuota {
     }
 }
 
-/// El estado de un proveedor tras el ultimo intento.
+/// The status of a provider after the last attempt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EstadoProveedor {
-    /// Desactivado o sin la configuracion que hace falta.
+    /// Disabled or without the necessary configuration.
     NoConfigurado(String),
     /// Todavia no hay ninguna lectura.
     Cargando,
-    /// La ultima lectura fue bien.
+    /// The last reading went well.
     Listo,
-    /// La ultima lectura fallo; lo que hay es de una lectura anterior.
+    /// The last reading failed; What is there is from a previous reading.
     Viejo(String),
-    /// Falta la sesion o el proveedor la rechazo.
+    /// The session is missing or the provider rejected it.
     FaltaSesion(String),
-    /// El proveedor pide que se baje el ritmo.
+    /// The provider asks that the pace be slowed down.
     Limitado(String),
-    /// Esa via no existe (CLI que no esta, plan sin limites).
+    /// That way does not exist (CLI that is not there, plan without limits).
     NoSoportado(String),
-    /// Otro fallo sin dato retenido.
+    /// Another failure with no data retained.
     Error(String),
 }
 
-/// La instantanea de un proveedor: su estado y las ventanas retenidas.
+/// The snapshot of a supplier: its status and retained windows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Instantanea {
     /// El estado.
     pub estado: EstadoProveedor,
     /// Las ventanas de cuota.
     pub ventanas: Vec<VentanaCuota>,
-    /// Cuando se recogieron las ventanas (epoch, segundos).
+    /// When the windows were collected (epoch, seconds).
     pub recogido_en: Option<i64>,
-    /// De que cuenta son las ventanas.
+    /// Of what importance are the windows.
     pub clave_cuenta: Option<String>,
 }
 
@@ -186,7 +186,7 @@ impl Instantanea {
         }
     }
 
-    /// Los datos retenidos son VIEJOS: la ultima lectura fallo y lo que hay
+    /// The data retained is OLD: the last read failed and what is there
     /// es de hace `STALE_AFTER_SECS` o mas.
     ///
     /// Un fallo de refresco de datos recientes NO es "viejo": es un fallo.
@@ -200,10 +200,10 @@ impl Instantanea {
     }
 }
 
-/// El resultado de una lectura buena.
+/// The result of a good reading.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Lectura {
-    /// De que cuenta es la lectura.
+    /// What does reading matter?
     pub clave_cuenta: Option<String>,
     /// Las ventanas de cuota.
     pub ventanas: Vec<VentanaCuota>,
@@ -212,13 +212,13 @@ pub struct Lectura {
 /// Un fallo de lectura, clasificado.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ErrorLectura {
-    /// El proveedor no esta configurado.
+    /// The provider is not configured.
     NoConfigurado(String),
-    /// Falta la sesion o el proveedor rechazo el token.
+    /// The session is missing or the provider rejected the token.
     FaltaSesion(String),
-    /// El proveedor pide que se baje el ritmo.
+    /// The provider asks that the pace be slowed down.
     Limitado {
-        /// Cuanto espera el proveedor, si lo dice.
+        /// How much does the supplier expect, if they say so.
         espera_s: Option<u64>,
         /// El mensaje.
         mensaje: String,
@@ -232,7 +232,7 @@ pub enum ErrorLectura {
 }
 
 impl ErrorLectura {
-    /// El mensaje, sin el detalle.
+    /// The message, without the detail.
     #[must_use]
     pub fn mensaje(&self) -> &str {
         match self {
@@ -246,26 +246,26 @@ impl ErrorLectura {
     }
 }
 
-/// El estado agregado de los proveedores.
+/// The aggregate status of the suppliers.
 #[derive(Debug, Default)]
 pub struct EstadoProveedores {
     proveedores: BTreeMap<String, Instantanea>,
 }
 
 impl EstadoProveedores {
-    /// La instantanea de un proveedor, si lo hay.
+    /// The snapshot of a supplier, if there is one.
     #[must_use]
     pub fn instantanea(&self, proveedor: &str) -> Option<&Instantanea> {
         self.proveedores.get(proveedor)
     }
 
-    /// El proveedor no esta configurado.
+    /// The provider is not configured.
     pub fn marca_no_configurado(&mut self, proveedor: &str, motivo: impl Into<String>) {
         self.proveedores
             .insert(proveedor.to_string(), Instantanea::sin_configurar(motivo));
     }
 
-    /// La primera lectura esta en curso.
+    /// The first reading is in progress.
     pub fn marca_cargando(&mut self, proveedor: &str) {
         let entrada = self
             .proveedores
@@ -282,7 +282,7 @@ impl EstadoProveedores {
     }
 
     /// Aplica una lectura buena. Devuelve `true` si la cuenta CAMBIO, para
-    /// que el llamante reinicie lo que dependa de la cuenta.
+    /// for the caller to reset whichever depends on the account.
     pub fn aplica_exito(&mut self, proveedor: &str, lectura: Lectura, ahora: i64) -> bool {
         let cambio_cuenta = self
             .proveedores
@@ -303,7 +303,7 @@ impl EstadoProveedores {
 
     /// Aplica una lectura mala.
     ///
-    /// Se conserva lo bueno de ESE proveedor (marcado viejo cuando ya es
+    /// The good thing about THAT supplier is preserved (old marking when it is already
     /// viejo) y no se toca el resto de proveedores.
     pub fn aplica_fallo(&mut self, proveedor: &str, error: &ErrorLectura) {
         let entrada = self
@@ -329,8 +329,8 @@ impl EstadoProveedores {
                 }
             }
         };
-        // Un problema de sesion o de configuracion invalida los datos de ESA
-        // cuenta: son de otra cuenta y no sirven.
+        // A session or configuration problem invalidates ESA data
+        // account: they are from another account and are of no use.
         if matches!(
             entrada.estado,
             EstadoProveedor::FaltaSesion(_) | EstadoProveedor::NoConfigurado(_)
@@ -345,7 +345,7 @@ impl EstadoProveedores {
 /// La cuenta atrasada corta: `13m`, `18h`, `7d`.
 ///
 /// Si el reinicio ya paso no se inventa: se dice `checking reset` (que el
-/// plan se reinicie no esta probado solo porque el reloj haya pasado).
+/// plan to restart is not proven just because the clock has passed).
 #[must_use]
 pub fn cuenta_atras(reinicia_en: i64, ahora: i64) -> String {
     let s = reinicia_en - ahora;
@@ -365,7 +365,7 @@ pub fn cuenta_atras(reinicia_en: i64, ahora: i64) -> String {
 
 /// El valor compacto de una ventana: `75% left` o `412 used`.
 ///
-/// Sin denominador valido no hay porcentaje: sale el texto de uso.
+/// Without a valid denominator there is no percentage: the usage text appears.
 #[must_use]
 pub fn valor_ventana(ventana: &VentanaCuota) -> Option<String> {
     if let Some(queda) = ventana.porcentaje_restante() {
@@ -449,7 +449,7 @@ mod tests {
                 "{usado}% a mitad de ventana"
             );
         }
-        // Fuera de la ventana (ya reinicio) no se proyecta nada.
+        // Outside the window (I've already restarted) nothing is projected.
         assert_eq!(v.ritmo(v.reinicia_en.unwrap()), None);
         // Sin datos de ventana tampoco.
         v.ventana_segs = None;
@@ -484,7 +484,7 @@ mod tests {
         let instantanea = estado.instantanea("copilot").unwrap();
         assert!(matches!(instantanea.estado, EstadoProveedor::Viejo(_)));
         assert_eq!(instantanea.ventanas.len(), 1);
-        // Con datos recientes el fallo es un fallo, no "dato viejo".
+        // With recent data the bug is a bug, not "old data".
         assert!(!instantanea.es_vieja(recogido + STALE_AFTER_SECS - 1));
         assert!(instantanea.es_vieja(recogido + STALE_AFTER_SECS));
         let viejo = instantanea.es_vieja(recogido + STALE_AFTER_SECS);

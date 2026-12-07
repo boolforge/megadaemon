@@ -3,7 +3,7 @@
 **Fecha**: 2026-11-20 · **Alcance**: `vendor_root/lib64` + `product_root/lib64` de la imagen reconstruida del producto (VN-ROM One UI 8)  
 **Verificado en el dispositivo**: SM-G998B/p3s (Exynos 2100), build `UP1A.231005.007`, vía MCP del maestro.
 
-## 0. Metodología y corrección de una falsa cifra
+## 0. Methodology and correction of a false figure
 
 La primera versión del extractor (`p4_ioctl_scan.py`) daba **5.955 códigos de ioctl en 235 librerías**. Era un **falso positivo**: la búsqueda del valor de `w1` se hacía 80 instrucciones hacia atrás **sin detenerse en fronteras de control de flujo**, de modo quetomaba constantes de otros basic blocks y de otras funciones. 3.373 de esos códigos tenían además una letra de tipo no imprimible (`_IO('?',93)`, `_IO('?',32)`…), lo que delata el ruido.
 
@@ -93,7 +93,7 @@ Reparto de la familia `'V'` en el vendor:
 
 `0x40086200` = `_IOW('b', 0, 8)` aparece en `libhypermotion_core.so` y `libvdis_core.so` con el log `DMA_BUF_IOCTL_SYNC failed`: es el ioctl genérico de **DMA-BUF de Android**, no un ioctl de Exynos. Se cuenta aparte para no inflar el recuento de superficie proprietary.
 
-## 3. Superficie real en el dispositivo (leída del móvil, no inferida)
+## 3. Real surface on the device (read from the mobile, not inferred)
 
 `/proc/devices` del móvil solo expone: `mem`, `tty`, `console`, `ptmx`, `misc`, `input`, `fb` (29), `video4linux` (81) y **`vision4linux` (82)**. El major 82 es exactamente el de `/dev/vertex10` (82,10) → **el driver del NPU se registra como dispositivo de la familia video4linux**, coherente con la interfaz VS4L. Con 396 nodos char y 120 de major de vendor:
 

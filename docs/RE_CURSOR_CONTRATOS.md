@@ -118,7 +118,7 @@ inter-vendor) y `.cursor/skills`. También dos raíces de plugins (`.cursor/plug
 `gitRemoteOrigin`, `parseError`, `warnings`, `environments`, `disabledEnvironments`, `plugin`,
 `marketplace`, `pluginId`, `marketplaceId`.
 
-### 2.3 Formato del fichero de regla
+### 2.3 Rule file format
 
 **Escritura** (`workbench.desktop.main.js:18387-18390`): frontmatter delimitado por `---` con las
 líneas `description: …`, `globs: …` y `alwaysApply: true|false`, seguido del cuerpo Markdown.
@@ -195,7 +195,7 @@ Detalle: `docs/medidas/cursor/02_rules_skills_modes.md`.
 
 ## 3. CONTRATO 3 — Hooks ⭐
 
-### 3.1 Dónde vive el fichero
+### 3.1 Where the file lives
 
 | Ámbito | Ruta | Evidencia |
 |---|---|---|
@@ -228,7 +228,7 @@ Detalle: `docs/medidas/cursor/02_rules_skills_modes.md`.
 timeout?, loop_limit?, failClosed?}`. `args` debe ser un array de strings; el campo `shell`
 **no está soportado** (el producto avisa con un warning y usa el shell por defecto del sistema).
 
-### 3.5 El matcher es una REGEX
+### 3.5 The matcher is a REGEX
 
 `workbench.desktop.main.js:634` (`tgu`): matcher vacío, `"*"` o ausente ⇒ fires for all;
 una regex que no compila ⇒ **fires for all** (fail-open).
@@ -236,7 +236,7 @@ El sujeto del matcher depende del evento (`egu`): `command` para shell, `tool_na
 pre/post tool, `Read`, `Write`, `TabRead`, `TabWrite`, `UserPromptSubmit`, `Stop`,
 `AgentResponse`, `AgentThought` y `subagent_type`.
 
-### 3.6 Respuestas (JSON por stdout) y política de decisión
+### 3.6 Responses (JSON per stdout) and decision policy
 
 | Evento | Campos admitidos |
 |---|---|
@@ -419,7 +419,7 @@ queda excluido para ellos).
 
 ---
 
-## 7. CONTRATO 7 — Puente con el exterior
+## 7. CONTRACT 7 — Bridge with the outside
 
 ### 7.1 Hosts
 
@@ -483,7 +483,7 @@ Detalle: `docs/medidas/cursor/06_endpoints_contexto.md`.
 
 ## 8. CONTRATO 8 — Licencia, precios, condiciones
 
-### 8.1 La EULA prohíbe explícitamente el RE
+### 8.1 The EULA explicitly prohibits RE
 
 `usr/share/cursor/resources/app/LICENSE.txt` — «Cursor End User License Agreement», última
 modificación 13 de junio de 2023, con Anysphere Inc. como parte.
@@ -666,7 +666,7 @@ Ficheros de destino ya existentes en el repo (tamaño actual medido):
 
 ---
 
-## 12. Dónde está todo
+## 12. Where is everything
 
 | Qué | Ruta |
 |---|---|

@@ -1,47 +1,47 @@
-//! Auditoria encadenada por hash: se puede PROBAR que nadie ha editado la
-//! historia, y el registro **no guarda el contenido** de lo auditado.
+//! Chained hash audit: you can PROVE that no one has edited the
+//! history, and the registry **does not save the content** of what was audited.
 //!
-//! PROBLEMA REAL: un registro de auditoria que guarda el contenido (el texto
-//! de la peticion, el cuerpo del mensaje, la consulta) es un second copy de
-//! los datos personales del usuario en un sitio que nadie audita. Y un
-//! registro que se puede editar no prueba nada: el que lo escribe puede
+//! REAL PROBLEM: an audit log that saves the content (the text
+//! of the request, the body of the message, the query) is a second copy of
+//! the user's personal data on a site that no one audits. and a
+//! record that can be edited proves nothing: the one who writes it can
 //! cambiarlo.
 //!
 //! LA IDEA QUE SE TRASPLANTA (de `dominik-lenhart/dove`, `src/audit.rs`):
 //!
-//! 1. Cada entrada guarda el **hash de la anterior**: la cadena esta encadenada.
+//! 1. Each entry saves the **hash of the previous one**: the chain is chained.
 //! 2. `verificar()` **recalcula** la cadena y dice donde se rompio, si se
 //!    rompio.
-//! 3. El registro **no guarda contenido**: solo metadatos (actor, proyecto,
+//! 3. The registry **does not save content**: only metadata (actor, project,
 //!    herramienta, codigo de resultado, duracion) y, si hubo una consulta,
-//!    su **longitud** y su **huella** (hash), nunca el texto.
-//! 4. Podar deja un **limite**: el numero de secuencia del primer registro
-//!    retenido menos uno, y el hash del registro anterior a ese. La cadena
-//!    sigue verificandose desde ahi.
+//! its **length** and its **footprint** (hash), never the text.
+//! 4. Pruning leaves a **limit**: the sequence number of the first record
+//! retained minus one, and the hash of the record before that. The chain
+//! It continues to be verified from there.
 //!
 //! QUE SE TRASPLANTA Y QUE NO
 //!
-//! - Se trasplanta el **nucleo de la cadena**: el hash canonico, el enlace
-//!   con la entrada anterior, la verificacion y el poda con su limite.
-//! - NO se trasplanta el almacenamiento en SQLite ni las consultas: eso lo
+//! - The **core of the chain** is transplanted: the canonical hash, the link
+//! with the previous entry, the verification and the pruning with its limit.
+//! - SQLite storage and queries are NOT transplanted: that's what
 //!   aporta `rust-core/src/recordings.rs`, que ya tiene su base.
-//! - La codificacion canonica es propia: se antepone la longitud de cada
-//!   campo a sus bytes, de modo que dos campos nunca se confunden entre si
-//!   (el upstream usa el JSON de una tupla).
+//! - The canonical encoding is its own: the length of each is prefixed
+//! field to its bytes, so that two fields are never confused with each other
+//! (the upstream uses the JSON of a tuple).
 //!
 //! PUERTO: dominik-lenhart/dove `src/audit.rs` (`AuditRecord`,
 //! `record_hash`, `verify`, `prune`) — Apache-2.0 — 2026-12-04.
 
 use sha2::{Digest, Sha256};
 
-/// Lo que se audita. **Solo metadatos**: no hay ningun campo de contenido.
+/// What is audited. **Metadata only**: there is no content field.
 ///
-/// Si una consulta se audita, se guarda su longitud y su huella, nunca el
-/// texto: la huella permite correlacionar dos consultas iguales sin que el
+/// If a query is audited, its length and footprint are saved, never the
+/// text: the fingerprint allows two identical queries to be correlated without the
 /// registro contenga lo que se pregunto.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HechoAuditable {
-    /// Identificador de la peticion (no su contenido).
+    /// Request identifier (not its content).
     pub peticion: String,
     /// Quien la hizo.
     pub actor: String,
@@ -51,7 +51,7 @@ pub struct HechoAuditable {
     pub herramienta_o_accion: String,
     /// Alias de la cuenta usada, si aplica.
     pub alias_cuenta: Option<String>,
-    /// Codigo de resultado (no un mensaje libre con el detalle del fallo).
+    /// Result code (not a free message with the details of the failure).
     pub codigo_resultado: String,
     /// Duracion en milisegundos.
     pub duracion_ms: i64,
@@ -61,14 +61,14 @@ pub struct HechoAuditable {
     pub huella_consulta: Option<String>,
 }
 
-/// Una entrada de la cadena.
+/// A chain entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entrada {
     /// Numero de secuencia, creciente y sin huecos.
     pub seq: i64,
     /// Momento de la entrada (segundos Unix).
     pub ts: i64,
-    /// Hash de la entrada anterior.
+    /// Hash of the previous entry.
     pub hash_anterior: [u8; 32],
     /// Hash de esta entrada.
     pub hash: [u8; 32],
@@ -76,7 +76,7 @@ pub struct Entrada {
     pub hecho: HechoAuditable,
 }
 
-/// Donde se rompio la cadena.
+/// Where the chain broke.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rotura {
     /// Secuencia de la entrada suspecta.
@@ -95,7 +95,7 @@ pub struct Informe {
 }
 
 impl Informe {
-    /// Si la cadena esta intacta.
+    /// If the chain is intact.
     pub fn verificada(&self) -> bool {
         self.rotura.is_none()
     }
@@ -110,16 +110,16 @@ pub struct CadenaAuditoria {
 }
 
 impl CadenaAuditoria {
-    /// Cadena vacia: el limite de poda esta en 0 y el hash del "anterior" es
+    /// Empty string: the pruning limit is 0 and the hash of the "previous" is
     /// todo ceros.
     pub fn nueva() -> Self {
         Self::default()
     }
 
-    /// Anade una entrada y devuelve su numero de secuencia.
+    /// Adds an entry and returns its sequence number.
     ///
-    /// El hash encadena con la entrada anterior (o con el limite de poda si la
-    /// cadena ya fue podada).
+    /// The hash chains with the previous entry (or with the pruning limit if the
+    /// chain has already been pruned).
     pub fn anadir(&mut self, ts: i64, hecho: HechoAuditable) -> i64 {
         let seq = self
             .entradas
@@ -143,7 +143,7 @@ impl CadenaAuditoria {
         seq
     }
 
-    /// Recalcula la cadena y dice si esta intacta.
+    /// Recalculates the chain and says if it is intact.
     pub fn verificar(&self) -> Informe {
         let mut anterior = self.limite_hash;
         for (indice, entrada) in self.entradas.iter().enumerate() {
@@ -184,11 +184,11 @@ impl CadenaAuditoria {
         }
     }
 
-    /// Poda la cadena dejando las entradas con secuencia **mayor o igual** a
+    /// Prune the string leaving the entries with sequence **greater than or equal** to
     /// `conservar_desde_seq`.
     ///
-    /// El limite que queda (la secuencia del primer registro retenido menos
-    /// uno, y el hash del registro anterior a ese) es lo que permite seguir
+    /// The remaining limit (the sequence of the first retained record minus
+    /// one, and the hash of the record before that) is what allows us to continue
     /// verificando la cadena retenida.
     pub fn podar(&mut self, conservar_desde_seq: i64) -> i64 {
         let quedan = self
@@ -215,7 +215,7 @@ impl CadenaAuditoria {
         &self.entradas
     }
 
-    /// El limite de poda actual (secuencia del ultimo registro eliminado).
+    /// The current pruning limit (sequence of the last deleted record).
     pub fn limite(&self) -> (i64, [u8; 32]) {
         (self.limite_seq, self.limite_hash)
     }
@@ -223,8 +223,8 @@ impl CadenaAuditoria {
 
 /// Hash canonico de una entrada.
 ///
-/// El hash encadena con el anterior: cambiar una entrada cualquiera rompe
-/// todas las que van despues.
+/// The hash chains with the previous one: changing any entry breaks
+/// all those that come after.
 pub fn hash_hecho(anterior: &[u8; 32], seq: i64, ts: i64, hecho: &HechoAuditable) -> [u8; 32] {
     let mut canonico: Vec<u8> = Vec::with_capacity(160);
     canonico.extend_from_slice(anterior);
@@ -254,13 +254,13 @@ pub fn hash_hecho(anterior: &[u8; 32], seq: i64, ts: i64, hecho: &HechoAuditable
     hash
 }
 
-/// Campo con longitud por delante, para que los campos no se confundan.
+/// Field with length in front, so that the fields are not confused.
 fn campo(canonico: &mut Vec<u8>, bytes: &[u8]) {
     canonico.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
     canonico.extend_from_slice(bytes);
 }
 
-/// Campo opcional: una marca de presencia y, si la hay, su contenido.
+/// Optional field: a presence mark and, if present, its content.
 fn campo_opcional(canonico: &mut Vec<u8>, bytes: Option<&[u8]>) {
     match bytes {
         None => canonico.push(0),
@@ -289,7 +289,7 @@ mod tests {
         }
     }
 
-    /// La cadena intacta verifica.
+    /// The intact chain checks.
     #[test]
     fn la_cadena_verifica_cuando_no_se_toca_nada() {
         let mut c = CadenaAuditoria::nueva();
@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(informe.entradas, 2);
     }
 
-    /// Si alguien edita una entrada, la cadena se rompe y se dice donde.
+    /// If someone edits an entry, the chain is broken and it is said where.
     #[test]
     fn una_entrada_editada_rompe_la_cadena() {
         let mut c = CadenaAuditoria::nueva();
@@ -319,8 +319,8 @@ mod tests {
         assert_eq!(rotura.seq, 1);
     }
 
-    /// El hash encadena: cada entrada apunta a la anterior, y anadir una
-    /// entrada nueva no altera las ya escritas.
+    /// The hash chains: each entry points to the previous one, and adding a
+    /// New entry does not alter those already written.
     #[test]
     fn el_hash_encadena_con_la_anterior() {
         let mut c = CadenaAuditoria::nueva();
@@ -338,7 +338,7 @@ mod tests {
         assert_ne!(c.entradas[2].hash, hash_segunda);
     }
 
-    /// Podar deja el limite y la cadena retenida sigue verificando.
+    /// Pruning leaves the limit and the retained chain continues checking.
     #[test]
     fn el_poda_deja_el_limite_y_la_cadena_sigue_verificando() {
         let mut c = CadenaAuditoria::nueva();
@@ -373,7 +373,7 @@ mod tests {
         assert_ne!(base, hash_hecho(&[1u8; 32], 1, 100, &hecho("ok")));
     }
 
-    /// El hecho auditado **no tiene ningun campo de contenido**: la
+    /// The audited fact **does not have any content field**: the
     /// desestructuracion sin `..` deja de compilar si alguien anade uno.
     #[test]
     fn el_hecho_auditable_no_tiene_campos_de_contenido() {

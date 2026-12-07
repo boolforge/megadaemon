@@ -1,6 +1,6 @@
-//! Construcción de las URLs del backend de Code Assist.
+//! Construction of Code Assist backend URLs.
 //!
-//! LO QUE EL LS HACE REALMENTE (VERIFICADO)
+//! WHAT THE LS REALLY DOES (VERIFIED)
 //! -----------------------------------------
 //! `constructCodeAssistEndpoint` (`http_helpers.go:153`, **0x66c6680**):
 //!
@@ -25,13 +25,13 @@
 //! Es decir: `Sprintf("%s/%s:%s", baseURL, "v1internal", método)` ⇒
 //! `https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`.
 //!
-//! EL MÉTODO ES EL **SLOT 2**, NO EL 5 (VERIFICADO POR ITAB)
+//! THE METHOD IS **SLOT 2**, NOT 5 (VERIFIED BY ITAB)
 //! -------------------------------------------------------
-//! El *itab* de Go lleva una cabecera de **24 bytes**, de modo que el índice
+//! Go's *itab* has a header of **24 bytes**, so the index
 //! de método es `(offset − 24) / 8`: el desplazamiento `0x28` corresponde al
 //! **slot 2**, no al 5.
 //!
-//! Se reconstruyeron los **siete** itabs de proveedor del binario (rachas
+//! Rebuilt all **seven** vendor itabs of the binary (streaks
 //! consecutivas de punteros a `.text` con *addends* de `R_AARCH64_RELATIVE`)
 //! y en **los siete** `itab + 24 + 8*2` apunta a la implementación de
 //! `GetEndpointURL`:
@@ -48,7 +48,7 @@
 //!
 //! ⇒ `slot 2 == GetEndpointURL`, verificado 7/7.
 //!
-//! EL PREFIJO ES UNA GLOBAL
+//! THE PREFIX IS A GLOBAL
 //! -----------------------
 //! `"v1internal"` no es un literal en `.rodata`: es un **header de cadena de
 //! Go** (dos palabras) en **0x799ff50**:
@@ -58,30 +58,30 @@
 //!   bytes son `"v1internal"` (fusionados con el literal mayor
 //!   `"v1internalos_type=%s%s/%s (%s)User-Agent"`).
 //!
-//! La referencia se hace en **4** funciones y en ninguna más:
+//! The reference is made in **4** functions and in no more:
 //! `constructCodeAssistEndpoint` (0x66c66cc), `constructResourceURL`
 //! (0x66c699c), `constructJetskiEndpoint` (0x66c6be4) y
 //! `constructJetskiResourceURL` (0x66c6cf4).
 //!
-//! EL HOST NO ESTÁ CABLEADO
+//! THE HOST IS NOT WIRED
 //! -----------------------
 //! `"cloudcode-pa.googleapis.com"` (0x440be2c, 0x442f8af) y
 //! `"cloudcode-pa.sandbox.googleapis.com"` (0x445fac6, 0x446fdfc) tienen
-//! **cero** referencias por ADRP desde el código y **cero** relocaciones que
-//! los apunten: el host entra como **parámetro** en el constructor del
+//! **zero** references by ADRP from the code and **zero** relocations that
+//! point them: the host enters as a **parameter** in the constructor of the
 //! proveedor (`NewStandaloneAuthProvider`, 0x66afcd0, lo copia al campo
 //! +0x50, que es el que devuelve `GetEndpointURL`).
 //!
-//! ⇒ El host real depende de la configuración o del Antigravity Hub, **no del
+//! ⇒ The actual host depends on the configuration or the Antigravity Hub, **not the
 //! binario**.
 //!
-//! LOS NOMBRES DE MÉTODO SON CONSTANTES GO
+//! METHOD NAMES ARE GO CONSTANTS
 //! ---------------------------------------
 //! Cada llamada pasa el nombre del método como literal `.rodata`; las
-//! cadenas de Go se fusionan en blobs, así que la VA apunta al inicio del
-//! nombre dentro de un blob mayor y la longitud es la del nombre.
+//! Go chains are merged into blobs, so the VA points to the start of the
+//! name within a larger blob and the length is that of the name.
 
-/// Segmento de ruta que el LS antepone a todos los métodos del backend.
+/// Route segment that the LS prepends to all backend methods.
 ///
 /// Global del binario: **0x799ff50** (longitud 10 en 0x799ff58, *addend*
 /// 0x42a68b1).
@@ -99,25 +99,25 @@ pub const TEMPLATE_METHOD: &str = "%s/%s:%s";
 /// Literal en **0x4279a3b**, 8 bytes: `"%s/%s/%s"`.
 pub const TEMPLATE_RESOURCE: &str = "%s/%s/%s";
 
-/// Un método del backend de Code Assist, con la procedencia de su literal.
+/// A Code Assist backend method, with the origin of its literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BackendMethod {
-    /// Nombre del método, tal y como va en la URL.
+    /// Name of the method, as it appears in the URL.
     pub name: &'static str,
     /// VA real del literal en `.rodata`.
     pub literal_va: u64,
-    /// Longitud del literal que usa el código (el inmediato que acompaña al
+    /// Length of the literal used by the code (the immediate one that accompanies the
     /// `ADRP+ADD`).
     pub literal_len: usize,
-    /// Función del LS que lo pasa.
+    /// Function of the LS that passes it.
     pub built_by: &'static str,
     /// `fichero:línea` original del Go de Google.
     pub file_line: &'static str,
 }
 
-/// Catálogo verificado de los nombres de método del backend.
+/// Verified catalog of backend method names.
 ///
-/// Cubre el camino de autenticación completo y las llamadas de generación
+/// Covers the entire authentication path and generation calls
 /// (que comparten constructor de URL).
 pub const BACKEND_METHODS: &[BackendMethod] = &[
     BackendMethod {
@@ -213,7 +213,7 @@ pub const BACKEND_METHODS: &[BackendMethod] = &[
     },
 ];
 
-/// Construye la URL de un método del backend.
+/// Constructs the URL of a backend method.
 ///
 /// Equivale exactamente a `constructCodeAssistEndpoint`:
 /// `Sprintf("%s/%s:%s", base, "v1internal", method)`.
@@ -221,14 +221,14 @@ pub fn endpoint_url(base: &str, method: &str) -> String {
     format!("{base}/{V1_INTERNAL_PREFIX}:{method}")
 }
 
-/// Construye la URL de un recurso del backend.
+/// Constructs the URL of a backend resource.
 ///
 /// Equivale a `constructResourceURL`: `Sprintf("%s/%s/%s", base, "v1internal", res)`.
 pub fn resource_url(base: &str, resource: &str) -> String {
     format!("{base}/{V1_INTERNAL_PREFIX}/{resource}")
 }
 
-/// Extrae el nombre de método de una URL del backend.
+/// Extracts the method name from a backend URL.
 ///
 /// Reconoce el patrón `<base>/v1internal:<método>`. Devuelve `None` si la
 /// URL no es de ese tipo.

@@ -1,4 +1,4 @@
-//! Arnés de pruebas de los lectores de formatos externos (tar / zip / Swift).
+//! Harness testing readers of external formats (tar/zip/Swift).
 
 
 use flate2::write::DeflateEncoder;

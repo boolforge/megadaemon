@@ -1,21 +1,21 @@
 //! Gestor de las grabaciones de llamada (estilo BCR-GUI) en Rust.
 //!
-//! **Alcance legal (importante):** este módulo **no graba**. La grabación la
-//! hace la grabadora **nativa de Samsung**, que en Europa **avisa por voz a la
+//! **Legal scope (important):** this module **does not record**. The recording
+//! makes the **native Samsung** recorder, which in Europe **notifies the
 //! otra parte** (obligatorio: art. 197 CP + GDPR en España). Grabar en
-//! silencio a un tercero sin su consentimiento es delito. Lo que sí hacemos es
+//! Silence to a third party without their consent is a crime. What we do do is
 //! **gestionar** lo ya grabado:
 //!
-//! 1. **Inventariar**: listar las grabaciones con tamaño, fecha y SHA-256.
-//! 2. **Empaquetar**: preparar el *pack* cifrado para el vault (AES-256-GCM).
-//! 3. **Transcribir**: dejar el *gancho* hacia un ASR (el audio se envía a un
-//!    servicio externo configurable; el módulo no trae motor de ASR).
+//! 1. **Inventory**: List recordings with size, date and SHA-256.
+//! 2. **Package**: Prepare the encrypted *pack* for the vault (AES-256-GCM).
+//! 3. **Transcribe**: leave the *hook* toward an ASR (the audio is sent to a
+//! configurable external service; The module does not have an ASR motor).
 //! 4. **Subir**: plan de subida a Drive por trozos (resumible, sin copias
-//!    locales) reutilizando el cliente de streaming.
+//! local) by reusing the streaming client.
 //!
 //! Nota de interoperabilidad: **no** se integra con BCR (grabador open-source)
-//! porque son sistemas separados y chocan entre sí (el propio BCR lo avisa):
-//! o la grabadora nativa de Samsung, o BCR, nunca las dos.
+//! because they are separate systems and they collide with each other (the BCR itself warns about this):
+//! or the native Samsung recorder, or BCR, never both.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -25,9 +25,9 @@ use crate::drive_client::{chunk_plan, DriveChunkRange, DriveTarget};
 /// Metadatos de una grabación.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordingMeta {
-    /// Ruta absoluta en el móvil.
+    /// Absolute route on mobile.
     pub path: String,
-    /// Nombre del fichero.
+    /// File name.
     pub name: String,
     /// Tamaño en bytes.
     pub size: u64,
@@ -45,19 +45,19 @@ pub const TRANSCRIPT_EXTENSIONS: [&str; 3] = ["txt", "srt", "vtt"];
 /// Extensiones de audio que se consideran grabaciones.
 pub const AUDIO_EXTENSIONS: [&str; 6] = ["m4a", "mp4", "aac", "amr", "3gp", "ogg"];
 
-/// ¿Es un fichero de audio de grabación?
+/// Is it a recording audio file?
 pub fn is_recording_file(name: &str) -> bool {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     AUDIO_EXTENSIONS.contains(&ext.as_str())
 }
 
-/// ¿Es un fichero de transcripción?
+/// Is it a transcription file?
 pub fn is_transcript_file(name: &str) -> bool {
     let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
     TRANSCRIPT_EXTENSIONS.contains(&ext.as_str())
 }
 
-/// SHA-256 de un fichero (en streaming, sin cargarlo en memoria).
+/// SHA-256 of a file (streaming, without loading it into memory).
 pub fn sha256_file(path: &str) -> Result<String, String> {
     use std::io::Read;
     let mut f = std::fs::File::open(path).map_err(|e| format!("no se puede abrir {path}: {e}"))?;
@@ -83,7 +83,7 @@ fn hex(bytes: &[u8]) -> String {
     s
 }
 
-/// Inventaría las grabaciones de un directorio (recursivo, sólo lectura).
+/// I would invent the recordings of a directory (recursive, read-only).
 ///
 /// Busca también transcripciones junto al audio y las associates.
 pub fn scan_recordings(dir: &str) -> Result<Vec<RecordingMeta>, String> {
@@ -127,7 +127,7 @@ fn scan_dir(
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64);
         let p = path.to_string_lossy().to_string();
-        // transcripción al lado: mismo nombre, extensión de texto
+        // transcription next: same name, text extension
         let transcript = path
             .parent()
             .map(|d| {
@@ -153,7 +153,7 @@ fn scan_dir(
     Ok(())
 }
 
-/// Una entrada del *pack* del vault.
+/// An entry from the vault *pack*.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VaultEntry {
     /// Fichero de origen.
@@ -166,10 +166,10 @@ pub struct VaultEntry {
     pub size: u64,
 }
 
-/// Prepara el *pack* del vault para las grabaciones.
+/// Prepare the vault *pack* for recordings.
 ///
 /// Estructura: `grabaciones/<AAAAMMDD>/<nombre>.m4a` + `grabaciones/<AAAAMMDD>/<nombre>.txt`
-/// (la transcripción si existe). **El pack va cifrado** con AES-256-GCM
+/// (the transcript if it exists). **The pack is encrypted** with AES-256-GCM
 /// (`backup_vault::seal_dir_streaming`), así que el contenido sale del móvil
 /// sólo cifrado.
 pub fn vault_pack(recordings: &[RecordingMeta]) -> Vec<VaultEntry> {
@@ -232,7 +232,7 @@ fn sha256_text(t: &str) -> String {
 /// Backend de transcripción.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TranscriptionBackend {
-    /// Sin transcripción (sólo se deja el audio cifrado en el vault).
+    /// No transcription (only the encrypted audio is left in the vault).
     None,
     /// Servicio compatible con la API de OpenAI (`/v1/audio/transcriptions`).
     OpenAiCompat {
@@ -245,9 +245,9 @@ pub enum TranscriptionBackend {
 
 /// Plan de transcripción: qué enviar a qué sitio.
 ///
-/// El módulo **no** trae motor de ASR: prepara la petición y devuelve lo que
-/// hay que enviar (fichero + endpoint + modelo). La llamada de red la hace el
-/// ejecutor (el daemon), con la credencial en el almacén de secretos.
+/// The module **does not** have an ASR engine: it prepares the request and returns what
+/// you have to send (file + endpoint + model). The network call is made by
+/// executor (the daemon), with the credential in the secret store.
 pub fn transcription_plan(rec: &RecordingMeta, backend: &TranscriptionBackend) -> Vec<String> {
     match backend {
         TranscriptionBackend::None => vec![format!(
@@ -264,7 +264,7 @@ pub fn transcription_plan(rec: &RecordingMeta, backend: &TranscriptionBackend) -
     }
 }
 
-/// Plan de subida de las grabaciones a Drive (por trozos, sin copias locales).
+/// Plan for uploading recordings to Drive (in pieces, without local copies).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveUploadItem {
     /// Fichero local.
@@ -277,10 +277,10 @@ pub struct DriveUploadItem {
     pub chunks: Vec<DriveChunkRange>,
 }
 
-/// Prepara la subida de las grabaciones a Drive.
+/// Prepare to upload the recordings to Drive.
 ///
-/// Reusa el plan de trozos del cliente de streaming (256 KiB múltiplos), así
-/// que la subida **resumible** y la verificación por SHA-256 son las mismas.
+/// Reuse the streaming client's chunk plan (256 KiB multiples), like this
+/// that the **resumable** upload and the SHA-256 verification are the same.
 pub fn drive_upload_plan(
     recordings: &[RecordingMeta],
     folder_id: &str,
@@ -298,7 +298,7 @@ pub fn drive_upload_plan(
         .collect()
 }
 
-/// Resumen para el informe del bloque.
+/// Summary for the block report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VaultReport {
     /// Número de grabaciones.
@@ -307,11 +307,11 @@ pub struct VaultReport {
     pub total_bytes: u64,
     /// Grabaciones con transcripción.
     pub with_transcript: usize,
-    /// SHA-256 del MANIFEST (hash de los hashes, en orden).
+    /// MANIFEST SHA-256 (hash of the hashes, in order).
     pub manifest_sha256: String,
 }
 
-/// Construye el informe del vault a partir del inventario.
+/// Build the vault report from the inventory.
 pub fn vault_report(recordings: &[RecordingMeta]) -> VaultReport {
     let mut h = Sha256::new();
     for r in recordings {

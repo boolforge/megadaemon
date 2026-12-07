@@ -1,13 +1,13 @@
 //! ===================================================================
 //! audit_scout_voice.rs — Auditoría adversarial del parche de seguridad
-//! de la VOZ (AUDIT-VOICE-01..05), sobre el árbol tal y como está.
+//! of the VOICE (AUDIT-VOICE-01..05), on the tree as it is.
 //!
 //! Reglas de la ronda:
 //!   * sólo tests: no se toca `src/`.
-//!   * cada hallazgo se reproduce con un test que FALLA (o, si es
-//!     estático, se documenta con fichero:línea y se dice por qué no se
+//! * each finding is reproduced with a test that FAILS (or, if necessary
+//! static, it is documented with file:line and it is said why it is not
 //!     puede reproducir de forma hermética).
-//!   * nada de secretos reales: los tokens de prueba son sintéticos.
+//! *no real secrets: test tokens are synthetic.
 //!
 //! Contrato auditado (rust-core/src/voice_runtime.rs):
 //!   * AUDIT-VOICE-01: allow-list `ALLOWED` (línea 370) + `is_allowed`
@@ -34,10 +34,10 @@ fn lock_env() -> MutexGuard<'static, ()> {
     ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Token sintético con la forma de un secreto real (nunca es real).
+/// Synthetic token in the form of a real secret (never real).
 const SEC: &str = "ghp_AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLL";
 
-/// Prepara un directorio de estado limpio con el tablón del bus creado.
+/// Prepare a clean state directory with the created bus board.
 fn state_dir(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("md-audit-voice-{}-{}", tag, std::process::id()));
     let _ = fs::remove_dir_all(&dir);
@@ -49,10 +49,10 @@ fn state_dir(tag: &str) -> PathBuf {
 }
 
 // ------------------------------------------------------------------------ //
-// VOICE-01 (P0) — el redactor sólo examina tokens delimitados por ESPACIOS
-// y exige que el prefijo de credencial esté al INICIO del token.
+// VOICE-01 (P0) — the writer only examines tokens delimited by SPACES
+// and requires the credential prefix to be at the START of the token.
 // Consecuencia: un secreto pegado a otra cosa (`key=`, comillas, query
-// string) NO se redacta y sale tal cual al journal, al sync y al tablón.
+// string) is NOT written and output as is to the journal, sync and board.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice01_redact_no_deja_el_secreto_cuando_va_pegado() {
@@ -82,7 +82,7 @@ fn voice01_redact_no_deja_el_secreto_cuando_va_pegado() {
 }
 
 // ------------------------------------------------------------------------ //
-// VOICE-02 (P0) — el mensaje que la voz deposita en el BUZÓN del peer
+// VOICE-02 (P0) — the message that the voice deposits in the peer's MAILBOX
 // (estado compartido => tablero => repo) NO pasa por el redactor:
 // `speak()` sólo redacta la COPIA que devuelve (voice_runtime.rs:958),
 // el mensaje que se escribe va en claro (`webui::node_message`, webui.rs:873).
@@ -119,11 +119,11 @@ fn voice02_el_mensaje_al_buzon_del_peer_no_lleva_secretos() {
 // ------------------------------------------------------------------------ //
 // VOICE-03 (control, verde) — la allow-list es la puerta real del ejecutor:
 // fuera de `ALLOWED` no se ejecuta nada.  Comprueba también la
-// normalización (mayúsculas y espacios) que preguntaba la ronda.
+// normalization (capital letters and spaces) that the round asked.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
-    // DECISION DEL JEFE (2026-12-03): la voz puede actuar sobre el
+    // DECISION OF THE CHIEF (2026-12-03): the voice can act on the
     // dispositivo y el repo; lo UNICO vetado es reiniciar.
     for tool in vr::vetoed_tools() {
         assert!(
@@ -137,8 +137,8 @@ fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
             tool
         );
     }
-    // La allow-list sigue siendo una PUERTA: lo que no está en ella está
-    // fuera (aunque no sea una tool de reinicio).
+    // The allow-list is still a DOOR: what is not in it is
+    // out (even if it is not a reset tool).
     for tool in [
         "fs_read",
         "selinux_control",
@@ -153,7 +153,7 @@ fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
             tool
         );
     }
-    // Y lo que el jefe sí autorizó tiene que estar PERMITIDO.
+    // And what the boss did authorize has to be ALLOWED.
     for tool in [
         "mesh_claim",
         "swarm_chat",
@@ -197,21 +197,21 @@ fn voice04_la_accion_do_exige_confirmacion() {
 }
 
 // ------------------------------------------------------------------------ //
-// VOICE-05 (P2) — la allow-list anuncia tools que NO existen en el registro
+// VOICE-05 (P2) — the allow-list announces tools that DO NOT exist in the registry
 // de MCP: `mesh_snapshot` no está en `mcp_ext::tool_definitions()` ni es una
 // de las ramas especiales del ejecutor => entrada muerta.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice05_la_allow_list_no_contiene_tools_inexistentes() {
-    // La lista REAL de la voz (una sola fuente de verdad): antes el test
+    // The REAL voice list (a single source of truth): before the test
     // llevaba una COPIA a mano => se quedó vieja (anunciaba 11 tools
     // inexistentes y la real no se comprobaba).
     let allowed = vr::allowed_tools();
-    // Las que ejecuta el propio ejecutor (ramas especiales).
+    // Those executed by the executor himself (special branches).
     let especiales = vr::special_tools();
     // OJO: `tool_definitions()` devuelve un ARRAY JSON de tools (no un
-    // objeto con la clave "tools"): leerlo como objeto daria un registro
-    // vacio y el test seria un falso positivo.
+    // object with the key "tools"): reading it as an object would give a record
+    // empty and the test would be a false positive.
     // El catalogo CANONICO es `mcp_server::tool_definitions()` (es lo que
     // sirve `tools/list`: 51 tools).  `mcp_ext::tool_definitions()` es solo
     // una parte => usarlo aqui daria falsos positivos.
@@ -255,9 +255,9 @@ fn voice05_la_allow_list_no_contiene_tools_inexistentes() {
 
 // ------------------------------------------------------------------------ //
 // VOICE-06 (P2) — `redact()` destruye el texto: parte por ESPACIOS y lo
-// re-une con un único espacio.  Un texto multilínea (un stack trace, un
-// JSON) sale en una sola línea, y un secreto partido por un salto de línea
-// queda sólo a medias redactado.
+// re-joins with a single space.  A multiline text (a stack trace, a
+// JSON) output on a single line, and a secret split by a line break
+// It is only half written.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice06_redact_no_debe_destruir_el_texto() {
@@ -270,7 +270,7 @@ fn voice06_redact_no_debe_destruir_el_texto() {
          Criterio de aceptación: la redacción debe conservar la estructura del texto\n\
          (y redactar por tokens, no por líneas)."
     );
-    // Y el caso de seguridad: un secreto partido por un salto de línea.
+    // And the security case: a secret split by a line break.
     let partido = format!("ghp_AAAA\n{}", &SEC[7..]);
     let out2 = vr::redact(&partido);
     println!("[VOICE-06] partido={:?} salida={:?}", partido, out2);
@@ -282,7 +282,7 @@ fn voice06_redact_no_debe_destruir_el_texto() {
 
 // ------------------------------------------------------------------------ //
 // VOICE-07 (P2) — `redact_value` redacta los VALORES pero no las CLAVES:
-// una credencial usada como nombre de campo sale tal cual.
+// a credential used as a field name comes out as is.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice07_redact_value_redacta_las_claves() {
@@ -297,9 +297,9 @@ fn voice07_redact_value_redacta_las_claves() {
 }
 
 // ------------------------------------------------------------------------ //
-// VOICE-08 (control, verde) — los hashes se preservan POR CAMPO (sha256,
-// hash, digest, checksum, md5) y el redactor es simétrico en los formatos
-// con prefijo de credencial bien conocido.
+// VOICE-08 (control, green) — hashes are preserved BY FIELD (sha256,
+// hash, digest, checksum, md5) and the editor is symmetric in the formats
+// with well-known credential prefix.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice08_los_hashes_se_preservan_por_campo_y_los_formatos_conocidos_se_redactan() {
@@ -316,7 +316,7 @@ fn voice08_los_hashes_se_preservan_por_campo_y_los_formatos_conocidos_se_redacta
         !out["detail"].as_str().unwrap().contains(SEC),
         "[VOICE-08] el campo detail debe quedar redactado"
     );
-    // Formatos con prefijo al inicio del token: sí se redactan.
+    // Formats with a prefix at the beginning of the token: they are written.
     for s in [
         format!("clave {}", SEC),
         format!("Bearer {}", SEC),

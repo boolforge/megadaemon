@@ -290,20 +290,20 @@ pub fn medir() -> Estado {
 
 /// Cuanto tiempo se mantiene el nivel `aviso` tras llegar a el (histeresis).
 ///
-/// MEASURED (2026-12-06, el movil): el motor local NACIA Y MUERA cada 30 s:
+/// MEASURED (2026-12-06, mobile): the local engine IS BORN AND DIES every 30 s:
 /// el guardian lo mataba (presion en `aviso`), la carga caia un momento, el
-/// supervisor lo relanzaba (su backoff es de 30 s) y la presion volvia a
+/// supervisor relaunched it (its backoff is 30 s) and the pressure returned to
 /// subir => 159 zombis en 15 min (medido el 2026-12-05).  Con la histeresis el
 /// nivel se mantiene `aviso` un rato: la presion baja DE VERDAD y el motor
-/// arranca una vez, no cada 30 s.
+/// It starts once, not every 30 seconds.
 ///
 /// El valor final lo decide el jefe (el `config.json` del movil); aqui solo
-/// esta el mecanismo y el valor por defecto (120 s = dos ciclos del daemon).
+/// This is the mechanism and the default value (120 s = two daemon cycles).
 fn histeresis_s() -> u64 {
     crate::effective_config::u64_de("movil.presion_histeresis_s", 120)
 }
 
-/// El nivel apuntado (con su marca de tiempo).
+/// The targeted level (with its timestamp).
 static NIVEL_LATCH: Mutex<Option<(Instant, Nivel)>> = Mutex::new(None);
 
 /// El nivel con histeresis: `aviso` (o peor) aguanta un rato.
@@ -325,7 +325,7 @@ fn nivel_con_histeresis(nivel: Nivel) -> Nivel {
     if vigente {
         return guardado.unwrap_or(nivel);
     }
-    // La histeresis ha expirado: se suelta el latch.
+    // The hysteresis has expired: the latch is released.
     *latch = None;
     nivel
 }
@@ -345,8 +345,8 @@ pub const PRESINDIBLES: &[&str] = &["llama-server", "llama-bench", "whisper-cli"
 
 /// How long the sweep of `/proc` is reused (seconds).
 ///
-/// MEASURED (2026-12-06, el movil): el ciclo del daemon es de 1 min, asi que
-/// 3 s no ocultan nada (un proceso nuevo se ve en el siguiente ciclo).
+/// MEASURED (2026-12-06, mobile): the daemon cycle is 1 min, so
+/// 3 s hide nothing (a new process is seen in the next cycle).
 const CACHE_PROC_S: u64 = 3;
 
 /// El barrido de `/proc` (con su marca de tiempo).
@@ -355,13 +355,13 @@ static CACHE_PROC: Mutex<Option<(Instant, Vec<Proceso>)>> = Mutex::new(None);
 /// Los procesos del sistema, en **UN** barrido de `/proc` (con cache).
 ///
 /// MEASURED (2026-12-06, el movil): `pids_de` leia el `cmdline` de TODAS las
-/// tareas, y se llamaba 9 veces por ciclo (4 de los INMUNES + 3 de los
+/// tasks, and was called 9 times per cycle (4 from the IMMUNE + 3 from the
 /// PRESINDIBLES + 2 del tunel) => con 8.834 tareas son ~80.000 lecturas de
-/// fichero por ciclo, y el coste CRECE con el numero de tareas
+/// file per cycle, and the cost GROWS with the number of tasks
 /// (realimentacion positiva: mas carga -> mas tareas -> mas coste).
 ///
 /// Ahora: UN barrido (el de `crate::procs::procesos()`, que lee `/proc` SIN
-/// forks) y su resultado se cachea unos segundos.
+/// forks) and its result is cached for a few seconds.
 fn procesos_cacheados() -> Vec<Proceso> {
     if let Ok(g) = CACHE_PROC.lock() {
         if let Some((momento, lista)) = g.as_ref() {
@@ -380,7 +380,7 @@ fn procesos_cacheados() -> Vec<Proceso> {
 /// The PIDs whose command line contains `patron`.
 ///
 /// MEASURED (2026-12-06): antes leia `/proc` entero POR CADA patron (9
-/// barridos por ciclo del daemon).  Ahora el barrido es UNO (con cache).
+/// swept per daemon cycle).  Now the sweep is ONE (with cache).
 pub fn pids_de(patron: &str) -> Vec<i32> {
     procesos_cacheados()
         .iter()
@@ -460,31 +460,31 @@ fn ciclos_sin_tunel(sumar: bool) -> u32 {
     *g
 }
 
-/// Los candidatos del binario del tunel, EN EL ORDEN que los tiene el movil.
+/// The tunnel binary candidates, IN THE ORDER that the mobile has them.
 ///
-/// MEASURED (2026-12-06, el movil): el binario REAL esta en el PREFIJO
+/// MEASURED (2026-12-06, mobile): the REAL binary is in the PREFIX
 /// (`/data/adb/megadaemon/cloudflared`, 29.138.256 B medidos: es el que copia
 /// el instalador), pero el valor por defecto apuntaba a la ruta de Termux =>
 /// el guardian respondia `{"ok":false,"error":"no_binario"}` y NUNCA podia
-/// arrancar el tunel: el movil se quedo CIEGO (530 medido a las 22:44Z).
+/// start the tunnel: the cell phone went BLIND (530 measured at 22:44Z).
 ///
-/// Ahora: el PREFIJO primero y, si no esta, la ruta de Termux.  El lado SHELL
-/// (que lo cambio el frente P1) ya lanza el del prefijo: los dos coinciden.
+/// Now: the PREFIX first and, if it is not there, the Termux route.  The SHELL side
+/// (which the front P1 changed) already launches the one with the prefix: the two coincide.
 pub const CANDIDATOS_TUNEL: [&str; 2] = [
     "/data/adb/megadaemon/cloudflared",
     "/data/data/com.termux/files/usr/bin/cloudflared",
 ];
 
-/// El binario del tunel: el configurado si existe, si no el primer candidato
+/// The tunnel binary: the configured one if it exists, if not the first candidate
 /// que exista (prefijo primero).
 ///
-/// Si NO hay ninguno, se devuelve el del prefijo (que es donde lo deja el
-/// instalador) y el error lo dice con claridad: nada de fallar en silencio.
+/// If there is none, the one with the prefix is ​​returned (which is where the
+/// installer) and the error says it clearly: no failing silently.
 fn binario_del_tunel() -> String {
-    // MEASURED (2026-12-07, el gate de los knobs): el default del CODIGO
-    // tiene que ser el MISMO que el de la fabrica (el del esquema): si no,
-    // el config.json que escribe la UI y lo que lee el codigo no son lo
-    // mismo.  La fabrica lo deja en el prefijo (donde lo copia el
+    // MEASURED (2026-12-07, the knob gate): the CODE default
+    // It has to be the SAME as the factory one (the one on the diagram): if not,
+    // the config.json that writes the UI and what the code reads are not what
+    // same.  The factory leaves it in the prefix (where it is copied by the
     // instalador): 29.138.256 B medidos en el movil.
     let configurado = crate::effective_config::string_de(
         "movil.tunel_binario",
@@ -544,8 +544,8 @@ fn url_del_log(texto: &str) -> Option<String> {
 fn arrancar_tunel_directo() -> Value {
     let (bin, destino, log) = datos_del_tunel();
     if !Path::new(&bin).exists() {
-        // MEASURED (2026-12-06): esto NO es un fallo silencioso: se dice que
-        // no hay binario, EN QUE RUTAS se ha mirado y por que.
+        // MEASURED (2026-12-06): This is NOT a silent bug: it is said that
+        // There is no binary, WHAT ROUTES have been looked at and why.
         return json!({
             "ok": false,
             "error": "no_binario",
@@ -791,8 +791,8 @@ pub fn tick() -> Value {
     }
     let estado = medir();
     let mut out = estado.to_json();
-    // MEASURED (2026-12-05): el daemon dejaba zombis; el guardián los recoge
-    // en cada ciclo (sólo los que llevan más de 5 min: un hijo en vuelo nunca
+    // MEASURED (2026-12-05): daemon left zombies; the guardian collects them
+    // in each cycle (only those that take more than 5 min: a child in flight never
     // se toca).
     let recogidos = crate::sys::reaper::recolectar_zombis(300);
     if recogidos > 0 {
@@ -809,12 +809,12 @@ pub fn tick() -> Value {
     // COHERENCIA (MEASURED 2026-12-06): el supervisor
     // (`mobile/supervisor.rs:1495`, `arrancar_motor_local`) NO arranca el motor
     // en `critico` ni en `aviso` con `presion_parar_motor_aviso`.  El guardian
-    // tiene que PARARLO en esos MISMOS casos: si lo para y el supervisor no lo
-    // arranca, el motor queda parado (bien); si no lo para pero el supervisor
-    // no lo arranca, el motor se queda muerto sin motivo (mal).
+    // You have to STOP IT in those SAME cases: if you stop it and the supervisor does not
+    // it starts, the engine stops (good); If not, stop it but the supervisor
+    // It doesn't start, the engine stays dead for no reason (bad).
     //
     // Con `presion_parar_motor=false` NO se mata (lo decide el jefe) y se dice
-    // en el informe: la presion se alivia por otra via (el guardian no puede
+    // in the report: the pressure is relieved in another way (the guardian cannot
     // inventar una).
     if estado.nivel == Nivel::Critico || (estado.nivel == Nivel::Aviso && parar_en_aviso) {
         if parar_motor {

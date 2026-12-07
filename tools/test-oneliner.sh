@@ -1,54 +1,54 @@
 #!/usr/bin/env bash
 # =============================================================================
-# test-oneliner.sh — BANCO DEL INSTALADOR DEL MÓVIL (el one-liner)
+# test-oneliner.sh — MOBILE INSTALLER BANK (the one-liner)
 #
-# POR QUÉ EXISTE ESTE BANCO
+# WHY THIS BANK EXISTS
 # ------------------------
 # El instalador real (`deploy/megadaemon-oneliner.sh`) NO se puede probar en
-# el móvil real: cada ejecución real tarda minutos, consume datos y, cuando
-# falla, deja el móvil a medias.  Pero el instalador es LA PUERTA DE ENTRADA
-# del usuario (una línea pegada en Termux) ⇒ un fallo suyo es un fallo
-# público.  Los 4 bugs que se vieron en el SM-G998B (MEASURED 2026-11-27) sólo
-# aparecieron en el móvil.
+# the real mobile: each real execution takes minutes, consumes data and, when
+# fails, leaves the phone halfway.  But the installer is THE GATEWAY
+# from the user (a line pasted in Termux) ⇒ your mistake is a mistake
+# public.  The 4 bugs seen in the SM-G998B (MEASURED 2026-11-27) only
+# They appeared on the mobile.
 #
 # CÓMO ESTE BANCO ES DIFERENTE (v2, 2026-11-27)
 # ---------------------------------------------
 # La v1 (10 escenarios) era un guiso: un único laboratorio, el `curl` de
 # mentira en el PATH, y `grep` sobre el fuente del instalador para "probar"
-# cosas que sólo se pueden probar ejecutándolo.  Eso deja pasar bugs reales.
+# things that can only be tested by running it.  That lets real bugs through.
 #
 # La v2:
 #   * AISLA cada escenario: laboratorio NUEVO (prefijo, estado, service.d,
-#     fakes, logs) ⇒ un escenario no puede contaminar a otro.
-#   * RESTRINGE el PATH a una "caja de herramientas" ⇒ el banco es HERMÉTICO
-#     (nunca toca la red real) y reproduce el shell de Android, que no tiene
+# fakes, logs) ⇒ one scenario cannot contaminate another.
+# * RESTRICT the PATH to a "toolbox" ⇒ the bench is AIRTIGHT
+# (never touches the real network) and plays the Android shell, which has no
 #     curl, ni wget, ni sha256sum, ni ps, ni pgrep.
 #   * SIMULA /proc: el banco controla cuántos "daemons", "supervisores",
-#     "watchdogs" y "cloudflared" hay ⇒ se puede probar el diagnóstico,
-#     el rollback y la limpieza de duplicados sin esperar a que nada arranque.
-#   * SIMULA la red: cada URL del release se puede fazer fallar por separado
+# "watchdogs" and "cloudflared" there are ⇒ you can try the diagnosis,
+# rollback and cleaning duplicates without waiting for anything to start.
+# * SIMULATE the network: each release URL can be failed separately
 #     (estable, manifiesto, API, .sha256) ⇒ se prueban las TRES capas de
-#     resolución del release y el backoff de descarga.
-#   * Aísla el fallo: un escenario que no se puede hacer en este entorno
-#     (sin root, sin compilador) se OMITE con un motivo explícito; NUNCA se
-#     marca como "OK" para que el banco siga verde.
+# resolution of release and download backoff.
+# * Isolate the failure: a scenario that cannot be done in this environment
+# (no root, no compiler) is OMITTED with an explicit reason; NEVER know
+# mark as "OK" so that the bank remains green.
 #
 # USO
 # ---
-#   bash tools/test-oneliner.sh                  # todo el banco
+# bash tools/test-oneliner.sh # entire bank
 #   bash tools/test-oneliner.sh --fichero=tools/test-oneliner-casos-b.sh
 #   bash tools/test-oneliner.sh --solo='caso_base_*'
 #   bash tools/test-oneliner.sh --listar
 #   MD_PAR=8 bash tools/test-oneliner.sh         # más paralelismo
 #
-# CÓMO SE ESCRIBE UN ESCENARIO (ver tools/test-oneliner-casos-*.sh)
+# HOW TO WRITE A SCENARIO (see tools/test-oneliner-cases-*.sh)
 # ---------------------------------------------------------------
 #   caso_mi_escenario() {
 #     NET=down          # knob: se fija ANTES de preparar_lab
-#     preparar_lab      # (re)crea el laboratorio con los knobs actuales
+# prepare_lab # (re)create the lab with the current knobs
 #     correr_instalador --instalar --sin-telemetria
 #     comprobar "aborta sin red" [ "$CODIGO" != "0" ]
-#     salida_mensaje "explica que no hay red" "no se pudo resolver el release"
+# message_output "explains no network" "release could not be resolved"
 #   }
 #
 # Los knobs disponibles están documentados en `preparar_lab`.
@@ -77,9 +77,9 @@ case "$PAR" in ''|*[!0-9]*) PAR=4 ;; esac
 [ "$PAR" -lt 1 ] && PAR=1
 [ "$PAR" -gt 16 ] && PAR=16
 
-# --- el banco necesita root para los escenarios de escalada -----------------
+# --- bank needs root for escalation scenarios -----------------
 # MEASURED (2026-11-27): sin esto el job `sintaxis` del CI salía rojo entero
-# (23 fallos) porque el instalador moría con "necesito root".
+# (23 failures) because the installer died with "I need root".
 if [ "$(id -u)" != "0" ] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
   exec sudo -n -E bash "$0" "$@"
 fi
@@ -91,7 +91,7 @@ mal()  { printf '  FALLO %s\n' "$*"; printf '%s\n' "$*" >> "$L/fallos.txt"; }
 omitir(){ printf '  OMIT  %s\n' "$*"; printf '%s\n' "$*" >> "$L/omites.txt"; }
 
 # =============================================================================
-# LOS KNOBS (lo que cada escenario puede falsear del entorno real)
+# THE KNOBS (what each scenario can falsify about the real environment)
 # =============================================================================
 # NET        ok | down | 404 | sin-manifiesto | solo-api | sin-sha
 # BUNDLE     ok | corrupto | vacio | sin-binario | sin-mddoctor | sin-stack |
@@ -99,17 +99,17 @@ omitir(){ printf '  OMIT  %s\n' "$*"; printf '%s\n' "$*" >> "$L/omites.txt"; }
 # SHA        ok | distinto | ausente | vacio | con-ruta
 # DL         curl | wget | ninguno        (qué downloader encuentra)
 # SIN_SHA256SUM 1 = la caja de herramientas NO trae sha256sum
-# PREFIX_0700    1 = el prefijo es de root con 0700 (hay que escalar)
+# PREFIX_0700 1 = the prefix is ​​root with 0700 (must be scaled)
 # TUNEL      ok | caido | sin-url
 # HEALTH     ok | ko
 # ESPACIO_MB número = MB libres que ve `df` (0 = disco lleno)
-# SIN_CURL   1 = no hay curl en la caja (ni en el PATH)
+# SIN_CURL 1 = there is no curl in the box (nor in the PATH)
 # DAEMONS    número = cuántos daemons "viven"
 # SUPERVISORS/WATCHDOGS/CLOUDFLARED/KEEPERS = cuántos viven de cada clase
-# SIN_MDOCTOR 1 = el bundle NO trae el núcleo forense
-# R_ROTO      1 = el mecanismo de ejecucion por CADENA esta ROTO (como en el
+# SIN_MDOCTOR 1 = the bundle DOES NOT include the forensic core
+# R_BROKEN 1 = the CHAIN ​​execution mechanism is BROKEN (as in
 #            movil): `r` falla siempre => el instalador tiene que instalar
-#            igual por la via DIRECTA.
+# the same by DIRECT route.
 # ROMPER_SH   1 = el `sh -c` esta ROTO (como en el movil el 2026-11-29).
 # ROMPER_SH_FORMA 1 = el `sh -c` solo soporta la forma "orden && cat" (la de
 #            la sonda VIEJA): la de una sola orden (la que usa `r`) falla.
@@ -117,7 +117,7 @@ omitir(){ printf '  OMIT  %s\n' "$*"; printf '%s\n' "$*" >> "$L/omites.txt"; }
 knobs_reset() {
   NET=ok; BUNDLE=ok; SHA=ok; DL=curl; SIN_SHA256SUM=0; PREFIX_0700=0
   TUNEL=ok; HEALTH=ok; ESPACIO_MB=999999; SIN_CURL=0; SIN_MDOCTOR=0
-  # R_ROTO / ROMPER_SH: rompen el mecanismo de ejecucion por CADENA (MEASURED
+  # R_ROTO / BREAKE_SH: break the CHAIN ​​execution mechanism (MEASURED
   # 2026-11-29/30 en el movil: ni `sh -c` ni `eval` funcionaban ahi, pero la
   # orden DIRECTA si => el instalador tiene que funcionar por la directa).
   #   R_ROTO=1     => `r` falla siempre (MD_R_ROTO=1 en el instalador)
@@ -127,17 +127,17 @@ knobs_reset() {
   TERMUX=0
   # RELOJ_VIRTUAL=1: el `sleep` es instantaneo y el `date +%s` avanza 6 s por
   # llamada => se puede MEDIR el presupuesto de espera del instalador sin
-  # esperar de verdad (y comparar --timeout=30 con el de por defecto).
+  # really wait (and compare --timeout=30 with the default).
   RELOJ_VIRTUAL=0
-  # /proc SINTETICO: el arranque del proceso (starttime) y el exe.  Sin esto
-  # la comprobacion "el binario en servicio es el nuevo" depende de un
+  # /proc SYNTHETIC: the start of the process (starttime) and the exe.  Without this
+  # The check "the binary in service is the new one" depends on a
   # proceso REAL => no es igual entre runners (MEASURED 2026-11-27: en el CI
   # el `sleep` del runner es el binario MULTICALL de coreutils y el
-  # escenario fallaba; en local pasaba).  Con esto, DETERMINISTA.
+  # scenario failed; locally it happened).  With this, DETERMINIST.
   MD_STARTTIME=100
   MD_EXE=""
-  # Por defecto el móvil está VACÍO (instalación en limpio): nada corriendo.
-  # Los escenarios que necesitan "ya hay un daemon/supervisor/watchdog vivo"
+  # By default the mobile is EMPTY (clean installation): nothing running.
+  # Scenarios that require "a daemon/supervisor/watchdog is already alive"
   # lo piden con DAEMONS=1 / SUPERVISORS=1 / WATCHDOGS=1.
   DAEMONS=0; SUPERVISORS=0; WATCHDOGS=0; CLOUDFLARED=0; KEEPERS=0
   USUARIO_DISPONIBLE=0
@@ -146,7 +146,7 @@ knobs_reset() {
 # =============================================================================
 # PREPARAR EL LABORATORIO
 # =============================================================================
-# Todo lo que hay aquí es el "mundo falso" del móvil:
+# All there is here is the "fake world" of mobile:
 #   $L   raíz del laboratorio (nueva en cada escenario)
 #   $PRE prefijo del daemon        $ST  directorio de estado
 #   $SB  fakes (curl, wget, cloudflared, el daemon)   $TBR caja de herramientas
@@ -166,10 +166,10 @@ preparar_lab() {
   # --- el daemon de mentira -------------------------------------------------
   cat > "$SB/megadaemon-core" <<EOF
 #!/bin/sh
-# Falso de megadaemon-core: implementa el CLI REAL que usa el instalador.
-# El entorno SÓLO se registra en el lanzamiento del daemon (cockpit): si se
-# registrase en toda llamada, el aserto "el daemon se lanzó con su entorno"
-# no probaría nada (el instalador exporta esas variables para todo).
+# Fake from megadaemon-core - Implements the REAL CLI used by the installer.
+# The environment is ONLY registered at daemon launch (cockpit): if
+# recorded in every call, the assertion "the daemon was launched with its environment"
+# I wouldn't test anything (the installer exports those variables for everything).
 {
   echo "--- invocacion: \$*"
   if [ "\$1" = "cockpit" ]; then
@@ -179,8 +179,8 @@ preparar_lab() {
   fi
   # MEASURED (2026-11-28, movil): el daemon vive en /data/adb (0700 de root)
   # => si el instalador lo llama SIN root sale "Permission denied" y no se
-  # publica nada.  El banco anota el uid de cada invocacion para poder
-  # comprobar que la telemetria se publica COMO ROOT.
+  # publish anything.  The bank writes down the uid of each invocation so that it can
+  # check that the telemetry is published AS ROOT.
   echo "    uid=\$(id -u 2>/dev/null || echo '?')"
 } >> "\${MD_LOG:-/dev/null}"
 case "\$1" in
@@ -205,11 +205,11 @@ case "\$1" in
   channel)    echo '{"ok":true,"quick":"https://falso.trycloudflare.com"}'; exit 0 ;;
   diagnostico)
     # MEASURED (2026-11-28): el fake devolvia solo "ok":true => las
-    # comprobaciones del instalador que leen el JSON real (supervisores,
-    # puertos, stack) salian SIEMPRE "sin datos" y el banco no las
-    # ejercitaba.  Ahora devuelve la FORMA REAL (diagnostico.rs: recoger()).
+    # installer checks that read the actual JSON (monitors,
+    # ports, stack) ALWAYS came out "without data" and the bank did not
+    # exercised  Now return the REAL FORM (diagnosis.rs: collect()).
     # ⚠️ Sin backticks y sin $( ): este heredoc NO va entre comillas => aqui
-    # un backtick seria una sustitucion de comandos y el banco lo ejecutaria.
+    # A backtick would be a command substitution and the bank would execute it.
     _nsup=0
     if [ -f "\$LAB_PROC/99-megadaemon.sh.pids" ]; then
       while read -r _line; do
@@ -218,9 +218,9 @@ case "\$1" in
     fi
     # MEASURED (2026-11-30, movil): el diagnostico real pesa ~61 KB y el ARG_MAX
     # de ese movil es ~64 KB => pasarlo por argv a `printf` daba E2BIG.
-    # Con MD_DIAG_GRANDE=1 el laboratorio devuelve uno de ~192 KB (por encima
-    # del tope de un argumento, 128 KB) para comprobar que el instalador lo
-    # maneja SIN pasarlo por argv.
+    # With MD_DIAG_LARGE=1 the laboratory returns one of ~192 KB (above
+    # of the maximum of an argument, 128 KB) to verify that the installer
+    # handles WITHOUT passing it through argv.
     if [ -n "\${MD_DIAG_GRANDE:-}" ]; then
       _relleno=""
       i=0
@@ -257,9 +257,9 @@ echo "--- mddoctor $*"
 case "$1" in
   reconectar)
     # MEASURED (2026-11-28, movil): si MD_TUNEL_LOG apunta al log del tunel,
-    # el nucleo forense "reconecta" el tunel y su log trae la URL (la de la
-    # API y la del tunel).  Asi se puede ejercitar el SEGUNDO sitio del
-    # instalador que extrae la URL del log (la autorreparacion).
+    # the forensic core "reconnects" the tunnel and its log brings the URL (that of the
+    # API and the tunnel one).  This is how you can exercise the SECOND site of the
+    # installer that extracts the URL from the log (self-repair).
     if [ -n "${MD_TUNEL_LOG:-}" ]; then
       printf '%s\n' "${MD_TUNEL_LOG_CONTENIDO:-}" >> "$MD_TUNEL_LOG"
     fi
@@ -270,26 +270,26 @@ esac
 EOF
   chmod 755 "$SB/mddoctor"
 
-  # --- el cloudflared de mentira: publica una URL en su log ------------------
+  # --- the fake cloudflared: publishes a URL in its log ------------------
   cat > "$SB/cloudflared" <<'EOF'
 #!/bin/sh
-# Falso de cloudflared: imprime la URL del quick tunnel en el log, como el real.
-# Con MD_TUNEL=sin-url no imprime nada (el túnel no arranca).
+# Fake from cloudflared: prints the quick tunnel URL in the log, like the real one.
+# With MD_TUNEL=no-url it does not print anything (the tunnel does not start).
 [ "${MD_TUNEL:-ok}" = "sin-url" ] && exit 0
 echo "2024-01-01T00:00:00Z INF |  https://falso-subdominio-abc.trycloudflare.com  |"
 exit 0
 EOF
   chmod 755 "$SB/cloudflared"
-  # El cloudflared del "Termux" (la ruta que el instalador usa en el móvil:
+  # The "Termux" cloudflared (the path that the installer uses on the mobile:
   # /data/data/com.termux/files/usr/bin/cloudflared).
   cp "$SB/cloudflared" "$L/termux/cloudflared"
   chmod 755 "$L/termux/cloudflared"
 
-  # --- curl de mentira: sirve el bundle local y sabe fallar por URL --------
+  # --- lying curl: serves the local bundle and knows how to fail by URL --------
   cat > "$SB/curl" <<EOF
 #!/bin/sh
 # Falso de curl.  Entiende: -o DEST, -w FORMATO, -I/-sI (HEAD) y las URLs
-# del release de MegaDaemon.  El knob NET decide qué URLs fallan.
+# of the MegaDaemon release.  The NET knob decides which URLs fail.
 out=""; url=""; head=0; code=""; fail=0
 while [ \$# -gt 0 ]; do
   case "\$1" in
@@ -303,8 +303,8 @@ while [ \$# -gt 0 ]; do
   esac
 done
 LAB="$L"; NET="\${MD_NET:-ok}"; BUNDLE="\${MD_BUNDLE:-ok}"; SHA="\${MD_SHA:-ok}"
-# Se registra la URL pedida: sin esto no se puede comprobar "el instalador
-# preguntó por la URL estable" (ni por el manifiesto, ni por la API).
+# The requested URL is recorded: without this you cannot check "the installer
+# "asked for the stable URL" (neither the manifest nor the API).
 [ -n "\${MD_LOG:-}" ] && echo "--- curl: \$url" >> "\$MD_LOG"
 emitir() { [ -n "\$code" ] && printf '%s' "\$1"; }
 fallar() { emitir "\${2:-000}"; exit "\${1:-7}"; }
@@ -327,14 +327,14 @@ case "\$url" in
     exit 0 ;;
   *megadaemon-movil.tar.gz*)
     if [ "\$NET" = "down" ]; then fallar 7 000; fi
-    # con solo-api, la URL ESTABLE no existe (404) pero el asset que da la
-    # API sí: por eso se distingue una de otra.
+    # with just-api, the STABLE URL does not exist (404) but the asset that gives the
+    # API yes: that is why one is distinguished from the other.
     case "\$url" in
       */releases/download/vabc1234/*) : ;;
       *) if [ "\$NET" = "404" ] || [ "\$NET" = "solo-api" ]; then fallar 22 404; fi ;;
     esac
     if [ "\$head" = "1" ]; then emitir 200; exit 0; fi
-    # falla-bundle: el release EXISTE (el HEAD va bien) pero la descarga del
+    # bundle-failure: the release EXISTS (the HEAD is fine) but the download of the
     # tarball falla => se prueban los reintentos de descarga.
     if [ "\$NET" = "falla-bundle" ]; then fallar 7 000; fi
     cp "\$LAB/bundle/mdo.tar.gz" "\$out" 2>/dev/null || fallar 7 000
@@ -362,7 +362,7 @@ exit 0
 EOF
   chmod 755 "$SB/curl"
 
-  # --- wget de mentira (para el escenario "sólo hay wget") ------------------
+  # --- fake wget (for the "only wget" scenario) ------------------
   cat > "$SB/wget" <<EOF
 #!/bin/sh
 # Falso de wget: -q, -T N, -O DEST, --spider, -S, --timeout=N.
@@ -446,13 +446,13 @@ EOF
     con-ruta) ( cd "$L/bundle" && sha256sum mdo.tar.gz | sed 's|mdo.tar.gz|dist/mdo.tar.gz|' > mdo.tar.gz.sha256 ) ;;
   esac
 
-  # --- la caja de herramientas: PATH restringido (como el shell de Android) --
+  # --- the toolbox: PATH restricted (like the Android shell) --
   mkdir -p "$TBR"
   local t
   # ⚠️ MEASURED (2026-11-27): `df` y `kill` NO se enlazan aquí a propósito: los
   # fakes de abajo se escriben en $TBR y, si ahí hubiera un symlink al
   # binario del SISTEMA, el `cat >` lo pisaría (pasó: el `df` del sandbox
-  # quedó sustituido por el falso y todo el sistema mentía).
+  # was replaced by the false one and the entire system lied).
   for t in sh dash bash uname date sed awk tr cut head tail wc mktemp mkdir rm cp mv \
            chmod ls cat sleep env touch basename dirname tar gzip find stat \
            readlink expr printf id whoami; do
@@ -464,18 +464,18 @@ EOF
   [ "$DL" = "curl" ] || ln -sf "$SB/wget" "$TBR/wget"
   [ "$SIN_CURL" = "1" ] && rm -f "$TBR/curl"
   if [ "$DL" = "ninguno" ]; then
-    # Ni en la caja NI en el directorio de fakes: el instalador busca el
+    # Neither in the box nor in the fakes directory: the installer looks for the
     # downloader con `command -v` sobre el PATH, así que tiene que faltar
-    # de verdad (si no, el aviso de "no hay curl ni wget" nunca sale).
+    # really (if not, the "no curl or wget" warning never appears).
     rm -f "$TBR/curl" "$TBR/wget" "$SB/curl" "$SB/wget"
   fi
 
-  # --- grep de mentira: las búsquedas en /proc devuelven la lista FICTICIA --
+  # --- fake grep: /proc searches return FICTITIOUS list --
   rm -f "$TBR/grep"   # NUNCA escribir por encima de un symlink al binario real
   cat > "$TBR/grep" <<EOF
 #!/bin/sh
 # grep de mentira: si busca en /proc/*/cmdline devuelve los procesos
-# FICTICIOS que fija el escenario; en cualquier otro caso, el grep de verdad.
+# FICTICITIES that set the scene; in any other case, the real grep.
 REAL_GREP="$real_grep"
 pat=""; proc=""
 for a in "\$@"; do
@@ -498,12 +498,12 @@ exec "\$REAL_GREP" "\$@"
 EOF
   chmod 755 "$TBR/grep"
 
-  # --- pgrep/pkill/ps de mentira: los procesos del escenario ----------------
+  # --- pgrep/pkill/ps fake: scenario processes ----------------
   rm -f "$TBR/pgrep"   # NUNCA escribir por encima de un symlink al binario real
   cat > "$TBR/pgrep" <<EOF
 #!/bin/sh
-# pgrep de mentira: imprime los PIDs ficticios del patrón pedido.
-# El patrón se reduce a su PRIMERA PALABRA (como el -f de verdad, que busca
+# fake pgrep: prints the dummy PIDs of the requested pattern.
+# The pattern is reduced to its FIRST WORD (like the real -f, which looks for
 # una subcadena): "megadaemon-core cockpit" -> "megadaemon-core".
 pat=""
 while [ \$# -gt 0 ]; do
@@ -519,9 +519,9 @@ EOF
   rm -f "$TBR/pkill"   # NUNCA escribir por encima de un symlink al binario real
   cat > "$TBR/pkill" <<EOF
 #!/bin/sh
-# pkill de mentira: mata los PIDs ficticios del patrón (vacía su lista).
-# Si existe el marcador pkill_falla, NO mata nada (así se simula un pkill
-# que no entiende -f, como el de toybox).
+# fake pkill: kills the pattern's dummy PIDs (empties its list).
+# If the pkill_failure marker exists, it does NOT kill anything (this is how a pkill is simulated
+# which does not understand -f, like the one in toybox).
 pat=""
 while [ \$# -gt 0 ]; do
   case "\$1" in -*) shift ;; *) pat="\$1"; break ;; esac
@@ -538,13 +538,13 @@ EOF
   rm -f "$TBR/kill"   # NUNCA escribir por encima de un symlink al binario real
   cat > "$TBR/kill" <<EOF
 #!/bin/sh
-# kill de mentira: el PID "muere" (se quita de las listas de procesos).
+# fake kill: the PID "dies" (removed from process lists).
 pids=""
 for a in "\$@"; do
   case "\$a" in -*) ;; *) pids="\$pids \$a" ;; esac
 done
 for p in \$pids; do
-  # MEASURED (2026-11-28): el ORDEN de las muertes es lo que arregla el
+  # MEASURED (2026-11-28): the ORDER of the deaths is what fixes the
   # instalador (el inverso al de arranque) => el banco lo registra.
   [ -n "\${MD_KILLS:-}" ] && echo "kill \$p" >> "\$MD_KILLS"
   for f in "\$LAB_PROC"/*.pids; do
@@ -552,10 +552,10 @@ for p in \$pids; do
     # MEASURED (2026-11-28): con "grep -v ... && mv", si el PID matado era la
     # ULTIMA linea, "grep -v" no imprime nada y sale con codigo 1 => el "&&"
     # cortocircuitaba y el fichero NO se movia => el PID "sobrevivia" y el
-    # diagnostico contaba 2 daemons con 1 vivo.  Un "kill" de verdad quita el
+    # diagnosis had 2 daemons with 1 alive.  A real kill removes the
     # proceso SIEMPRE => aqui se mueve el fichero siempre.
     # ⚠️ Sin backticks: este heredoc NO va entre comillas => un backtick
-    # seria una sustitucion de comandos (y el banco lo ejecutaria).
+    # It would be a command substitution (and the bank would execute it).
     grep -v "^\$p\$" "\$f" > "\$f.tmp" 2>/dev/null
     mv -f "\$f.tmp" "\$f" 2>/dev/null
   done
@@ -566,14 +566,14 @@ EOF
   rm -f "$TBR/ps"   # NUNCA escribir por encima de un symlink al binario real
   cat > "$TBR/ps" <<EOF
 #!/bin/sh
-# ps de mentira: sólo sabe si hay un cloudflared vivo.
+# lying ps: it only knows if there is a live cloudflared.
 if [ -f "\$LAB_PROC/cloudflared.vivo" ]; then echo "cloudflared"; fi
 exit 0
 EOF
   chmod 755 "$TBR/ps"
   # setsid/nohup de mentira: ejecutan el comando y, además, ANOTAN el
-  # proceso en el mundo falso (si no, el instalador lanzaría el daemon y su
-  # propia comprobación "pgrep" no lo encontraría nunca).
+  # process in the fake world (otherwise the installer would launch the daemon and its
+  # own "pgrep" check would never find it).
   rm -f "$TBR/setsid"   # NUNCA escribir por encima de un symlink al binario real
   cat > "$TBR/setsid" <<'EOF'
 #!/bin/sh
@@ -603,8 +603,8 @@ EOF
   local KB
   KB=$(( ${ESPACIO_MB:-999999} * 1024 ))
   # `cat` de mentira: si lee /proc/<pid>/stat devuelve una linea SINTETICA
-  # con el starttime que fija el escenario (campo 22 = la posicion 20 tras
-  # el comm).  En cualquier otro caso, el cat de verdad.
+  # with the starttime that sets the stage (field 22 = position 20 after
+  # the comm).  In any other case, the real cat.
   local real_cat; real_cat="$(command -v cat || true)"
   rm -f "$TBR/cat"
   cat > "$TBR/cat" <<EOF
@@ -617,8 +617,8 @@ for a in "\$@"; do
       printf '9999 (megadaemon-core) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n' "\${MD_STARTTIME:-100}"
       exit 0 ;;
     /proc/[0-9]*/cmdline)
-      # MEASURED (2026-11-28): el instalador lee el cmdline de cada PID para
-      # saber CUAL es el canonico.  El argv lo fija el escenario (helper
+      # MEASURED (2026-11-28): The installer reads the cmdline of each PID to
+      # know WHICH is the canonical one.  The argv is set by the scenario (helper
       # "fijar_argv"); si el PID no lo tiene, no se puede leer => vacio.
       _p=\${a#/proc/}
       _p=\${_p%/cmdline}
@@ -634,7 +634,7 @@ EOF
   chmod 755 "$TBR/cat"
 
   # `readlink` de mentira: /proc/<pid>/exe devuelve el exe que fija el
-  # escenario (por defecto, el propio daemon; se puede poner "(deleted)").
+  # scenario (by default, the daemon itself; you can put "(deleted)").
   local real_readlink; real_readlink="$(command -v readlink || true)"
   rm -f "$TBR/readlink"
   cat > "$TBR/readlink" <<EOF
@@ -649,7 +649,7 @@ EOF
   chmod 755 "$TBR/readlink"
 
   # `mv` de mentira: REGISTRA lo que renombra (para comprobar que el binario
-  # se instala con .new + mv y no sobrescribiendo el que está en ejecución).
+  # it is installed with .new + mv and not overwriting the one that is running).
   local real_mv; real_mv="$(command -v mv || true)"
   rm -f "$TBR/mv"
   cat > "$TBR/mv" <<EOF
@@ -688,18 +688,18 @@ EOF
   rm -f "$TBR/df"   # NUNCA escribir por encima de un symlink al binario real
   cat > "$TBR/df" <<EOF
 #!/bin/sh
-# df de mentira: el knob ESPACIO_MB decide los MB libres.
+# fake df: the MB_SPACE knob decides the free MB.
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
 printf '/dev/fake $KB 1024 $KB 50%% /data/adb\n'
 exit 0
 EOF
   chmod 755 "$TBR/df"
 
-  # --- el instalador con las rutas reescritas -------------------------------
-  # Las rutas de Termux que sirven para DETECTAR el móvil
-  # (/data/data/com.termux y .../files/usr) sólo se reescriben si el
-  # escenario ha pedido simular el móvil (TERMUX=1): si no, el instalador
-  # los vería en el host y TODOS los escenarios parecerían un móvil.
+  # --- the installer with the rewritten paths -------------------------------
+  # The Termux routes that serve to DETECT the mobile
+  # (/data/data/com.termux and .../files/usr) are only rewritten if the
+  # scenario has asked to simulate the mobile (TERMUX=1): if not, the installer
+  # I would see them on the host and EVERY scenario would look like a mobile.
   if [ "$TERMUX" = "1" ]; then
     mkdir -p "$L/termuxusr" "$L/termuxdir"
     sed "s#/data/adb/megadaemon#$PRE#g; s#/data/adb/service.d#$SVC#g; s#/data/data/com.termux/files/usr/bin#$L/termux#g; s#/data/data/com.termux/files/usr#$L/termuxusr#g; s#/data/data/com.termux#$L/termuxdir#g" \
@@ -710,15 +710,15 @@ EOF
   fi
   chmod 755 "$L/oneliner.sh"
   # MEASURED (2026-11-29/30, movil): ni `sh -c` ni `eval` funcionaban en el
-  # telefono (la orden DIRECTA si).  Aqui se rompen a proposito para
-  # comprobar que el instalador NO depende de ellos.
+  # telephone (DIRECT order yes).  Here they are broken on purpose to
+  # check that the installer does NOT depend on them.
   if [ "$ROMPER_SH" = "1" ] || [ "$ROMPER_SH_FORMA" = "1" ]; then
     if [ "$ROMPER_SH_FORMA" = "1" ]; then
       cat > "$SB/sh" <<EOF
 #!/bin/sh
 # sh de mentira: SOLO soporta la forma "orden && cat" (la que usaba la sonda
-# VIEJA).  La forma de UNA sola orden (la que usa r) NO: con la sonda vieja
-# este sh pasaba la prueba y r se rompia.
+# OLD).  The ONE command form (the one used by r) NOT: with the old probe
+# This sh passed the test and r broke.
 case "\$1" in
   -c) case "\$2" in
         *"&& cat"*) exec /bin/sh -c "\$2" ;;
@@ -730,7 +730,7 @@ EOF
     else
       cat > "$SB/sh" <<EOF
 #!/bin/sh
-# sh de mentira: el modo -c (orden en una cadena) esta ROTO.
+# fake sh: -c mode (order in a string) is BROKEN.
 case "\$1" in
   -c) echo "sh: -c roto (laboratorio)" >&2; exit 127 ;;
 esac
@@ -739,14 +739,14 @@ EOF
     fi
     chmod 755 "$SB/sh"
   fi
-  # TERMUX=1: el instalador debe detectar el MOVIL (para probar sus avisos:
-  # "no hay curl ni wget en Termux", "necesito root para instalar en ...").
+  # TERMUX=1: the installer must detect the MOBILE (to test its warnings:
+  # "there is no curl or wget in Termux", "I need root to install on...").
   if [ "$TERMUX" = "1" ]; then
     local real_uname; real_uname="$(command -v uname || true)"
     rm -f "$TBR/uname"
     cat > "$TBR/uname" <<EOF
 #!/bin/sh
-# uname de mentira: -o responde "Android" (detección de móvil).
+# fake uname: -o responds "Android" (mobile detection).
 case "\$1" in
   -o) echo "Android"; exit 0 ;;
 esac
@@ -755,14 +755,14 @@ EOF
     chmod 755 "$TBR/uname"
   fi
 
-  # --- los procesos ficticios del escenario ---------------------------------
+  # --- the fictitious processes of the scenario ---------------------------------
   fijar_pids megadaemon-core $(seq 424242 $((424242 + DAEMONS - 1)) 2>/dev/null)
   [ "$DAEMONS" -gt 0 ] || rm -f "$LAB_PROC/megadaemon-core.pids"
   fijar_pids 99-megadaemon.sh $(seq 424342 $((424342 + SUPERVISORS - 1)) 2>/dev/null)
   [ "$SUPERVISORS" -gt 0 ] || rm -f "$LAB_PROC/99-megadaemon.sh.pids"
   fijar_pids tunnel-watchdog.sh $(seq 424442 $((424442 + WATCHDOGS - 1)) 2>/dev/null)
   [ "$WATCHDOGS" -gt 0 ] || rm -f "$LAB_PROC/tunnel-watchdog.sh.pids"
-  # MEASURED (2026-11-28, movil): el keeper tambien multiplica (cada keeper
+  # MEASURED (2026-11-28, mobile): the keeper also multiplies (each keeper
   # relanza un supervisor => 4 keepers = 4 supervisores) => el banco lo
   # simula tambien.
   fijar_pids 97-megadaemon-keeper.sh $(seq 424642 $((424642 + KEEPERS - 1)) 2>/dev/null)
@@ -774,7 +774,7 @@ EOF
   [ "$CLOUDFLARED" -gt 0 ] || rm -f "$LAB_PROC/cloudflared.pids"
   [ "$CLOUDFLARED" -gt 0 ] && { touch "$LAB_PROC/cloudflared.vivo"; } || rm -f "$LAB_PROC/cloudflared.vivo"
 
-  # --- el túnel: el log con la URL (salvo que el escenario diga que no) -----
+  # --- the tunnel: the log with the URL (unless the scenario says no) -----
   rm -f "$ST/tunnel.url"
   if [ "$TUNEL" != "sin-url" ]; then
     mkdir -p "$ST"
@@ -785,7 +785,7 @@ EOF
     fi
   fi
 
-  # --- el prefijo de root con 0700 (el bug del móvil) ----------------------
+  # --- the root prefix with 0700 (the mobile bug) ----------------------
   if [ "$PREFIX_0700" = "1" ]; then
     chown -R root:root "$PRE" 2>/dev/null || true
     chmod 700 "$PRE" "$ST" 2>/dev/null || true
@@ -794,7 +794,7 @@ EOF
   # --- el `su` de mentira: escalada REAL (setuid) y BAJADA de privilegios ---
   # MEASURED (2026-11-27): la v1 del banco usaba un `su` que SIEMPRE hacía
   # setuid(0) => el instalador acababa corriendo como root y el escenario
-  # "usuario normal con prefijo 0700" no probaba nada.  Este hace las DOS
+  # "normal user with prefix 0700" didn't prove anything.  This one does TWO
   # cosas: `su -c CMD` sube a root (como el Magisk) y `su <user> -c CMD`
   # baja a ese usuario (como un `su` de verdad).
   USUARIO_DISPONIBLE=0
@@ -858,7 +858,7 @@ fijar_pids() {
 }
 sin_pids() { rm -f "$LAB_PROC/$1.pids"; }
 # El argv de un proceso ficticio (NUL-separado, como /proc/<pid>/cmdline).
-# El "cat" de mentira lo sirve cuando el instalador lo lee.
+# The fake "cat" is used when the installer reads it.
 fijar_argv() {
   local pid="$1"; shift
   : > "$LAB_PROC/$pid.cmdline"
@@ -869,13 +869,13 @@ fijar_argv() {
 # =============================================================================
 # EJECUTAR EL INSTALADOR
 # =============================================================================
-# Corre el instalador con el PATH restringido (caja de herramientas + fakes).
+# Run the installer with the restricted PATH (toolbox + fakes).
 # Deja la salida en $OUT y el código en $CODIGO.
 correr_instalador() {
-  # El presupuesto de espera por defecto se recorta a 30 s: el instalador
-  # espera hasta ese tiempo a que aparezca el túnel y a que responda.  Con
-  # 120 s (el valor por defecto del script) un escenario "el túnel no
-  # responde" tardaría 2 minutos y el banco entero sería inviable.
+  # The default wait budget is cut to 30 s: the installer
+  # Wait until that time for the tunnel to appear and respond.  With
+  # 120 s (the default value of the script) a "the tunnel is not
+  # respond" would take 2 minutes and the entire bank would be unfeasible.
   local extra=""
   for a in "$@"; do
     case "$a" in --timeout=*) extra="" ;; esac
@@ -889,9 +889,9 @@ correr_instalador() {
   return $CODIGO
 }
 
-# Igual, pero como un usuario NORMAL (para el prefijo 0700 de root).
+# Same, but as a NORMAL user (for the 0700 root prefix).
 # Usa el `su` de mentira con BAJADA de privilegios (setuid al uid de mdlab):
-# el instalador ve un /data/adb 0700 de root y tiene que escalar él mismo.
+# the installer sees a /data/adb 0700 from root and has to escalate itself.
 correr_instalador_como_usuario() {
   if [ "$USUARIO_DISPONIBLE" != "1" ] || [ ! -x "$TBR/su" ]; then
     CODIGO=127
@@ -911,10 +911,10 @@ correr_instalador_como_usuario() {
   return $CODIGO
 }
 
-# Ejecuta el instalador como un usuario NORMAL y SIN ninguna vía de escalada
+# Run the installer as a NORMAL user and WITHOUT any escalation paths
 # (ni `su` ni `sudo` en el PATH): es lo que ve un usuario de Termux al que
-# Magisk no le ha concedido root.  El instalador DEBE morir explicando cómo
-# conseguir root, en vez de seguir y dejar el móvil a medias.
+# Magisk has not granted you root.  The installer MUST die explaining how
+# get root, instead of continuing and leaving the phone halfway.
 correr_instalador_sin_escalada() {
   if [ "$USUARIO_DISPONIBLE" != "1" ] || [ ! -x "$TBR/su" ]; then
     CODIGO=127
@@ -955,7 +955,7 @@ salida_no_mensaje() { no_salida_mensaje "$@"; }
 existe()         { [ -e "$1" ]; }
 ejecutable()     { [ -x "$1" ]; }
 
-# Espera a que un fichero contenga un patrón (hasta N segundos).
+# Wait for a file to contain a pattern (up to N seconds).
 espera_linea() {
   local r="$1" f="$2" s="${3:-5}"
   local i=0
@@ -967,21 +967,21 @@ espera_linea() {
   return 1
 }
 
-# Guarda la salida del último instalador con un nombre (para escenarios con
-# varias fases: cada fase guarda la suya).
+# Save the output of the last installer with a name (for scenarios with
+# several phases: each phase keeps its own).
 guardar_salida() { cp "$OUT" "$L/$1.salida" 2>/dev/null; }
 
-# Comprueba que un JSON es válido (python3).
+# Checks that a JSON is valid (python3).
 json_valido() {
   local d="$1" f="$2"
   if python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$f" 2>/dev/null; then ok "$d"; else mal "$d (JSON inválido: $f)"; fi
 }
 
-# --- escribir un falso en la caja de herramientas ----------------------------
+# --- write a fake in the toolbox ----------------------------
 # MEASURED (2026-11-27): escribir con `cat > "$TBR/uname"` seguía el SYMLINK al
 # binario real del sistema y lo pisaba (el `uname` del sistema pasó a decir
-# "Android" y el instalador dejó de detectar PCs).  Este helper borra el
-# symlink ANTES de escribir: una sola forma de hacerlo, para todo el banco.
+# "Android" and the installer stopped detecting PCs).  This helper deletes the
+# symlink BEFORE writing: only one way to do it, for the entire bank.
 falso_en_caja() {
   local nombre="$1"; shift
   rm -f "$TBR/$nombre"

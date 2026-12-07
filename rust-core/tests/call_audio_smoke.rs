@@ -1,4 +1,4 @@
-//! Arnés de pruebas del camino de captura de audio y de las banderas de CSC.
+//! CSC Audio Capture Path and Flags Test Harness.
 //!
 //! `src/lib.rs` es intocable en esta tarea: el módulo se incluye con
 //! `#[path]` para poder compilar este arnés de forma aislada.
@@ -49,7 +49,7 @@ fn el_microfono_no_necesita_root_y_avisa_de_sus_limites() {
 
 #[test]
 fn la_politica_de_audio_sin_mixport_de_voz_no_necesita_parche() {
-    // Política real medida en el S21 Ultra (extracto del fichero original).
+    // Real policy measured on the S21 Ultra (excerpt from the original file).
     let xml = r#"<mixPort name="primary-out" role="source">
           <mixPort name="primary-in" role="sink">
           <devicePort tagName="Voice Call Mic" type="AUDIO_DEVICE_IN_VOICE_CALL" role="source">
@@ -67,8 +67,8 @@ fn la_politica_de_audio_sin_mixport_de_voz_no_necesita_parche() {
 
 #[test]
 fn una_politica_con_fuente_de_voz_sin_mixport_si_necesita_parche() {
-    // Fuente de voz declarada, pero SIN mixport dedicado a la llamada:
-    // habría que AÑADIR un mixport de captura (parche de política).
+    // Declared voice source, but WITHOUT mixport dedicated to the call:
+    // a capture mixport would need to be ADDED (policy patch).
     let xml = r#"<mixPort name="primary-in" role="sink">
                  <inputProfile><inputStream tagName="VOICE_CALL" source="AUDIO_SOURCE_VOICE_CALL"/>"#;
     let f = audio_policy_facts("/vendor/etc/audio_policy_configuration.xml", xml);
@@ -126,7 +126,7 @@ fn el_plan_de_preconfig_es_jerarquico_y_termina_en_la_alternativa_real() {
 
 #[test]
 fn el_envoltorio_omc_se_distingue_del_texto_y_del_gzip() {
-    // Medido: el cscfeature.xml de AMO empieza por 2f2729b7... y no es gzip
+    // Measured: AMO's cscfeature.xml starts with 2f2729b7... and is not gzip
     let bytes = [0x2fu8, 0x27, 0x29, 0xb7, 0xda, 0xc1, 0xac, 0x37, 0x01, 0x02];
     match omc_state(&bytes) {
         OmcState::Obfuscated { magic, .. } => assert!(magic.starts_with("2f2729b7")),

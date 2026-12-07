@@ -1,6 +1,6 @@
 # Continuidad: auditoría de PR y ramas (2026-12-03)
 
-## Objetivo del usuario
+## User goal
 
 Revisar todos los PR y ramas contra `main`, valorar seguridad, coherencia y calidad, reescribir los cambios que no sean seguros/coherentes y fusionar lo que supere los controles. Si la sesión se interrumpe, continuar desde este documento y actualizarlo.
 
@@ -64,7 +64,7 @@ Varios PR históricos (#1–#14) aparecen cerrados; se debe usar el estado de Gi
 6. Ejecutar/verificar controles posibles; si el entorno local no tiene Cargo, depender de CI y documentarlo.
 7. Fusionar PR solo cuando su diff y checks relevantes estén revisados; al final comprobar nuevo `main`, estado CI y actualizar este parte con SHAs/resultados.
 
-## Actualización de continuidad (2026-12-03, sesión reanudada)
+## Continuity update (2026-12-03, session resumed)
 
 - PR #15 recibió tres commits publicados tras los hallazgos de CI:
   - `650939dd`: el fake NNAPI clasifica constantes y salidas intermedias de operaciones al validar operandos.
@@ -96,7 +96,7 @@ Varios PR históricos (#1–#14) aparecen cerrados; se debe usar el estado de Gi
 - El binario ARM64 ejecutó `seere-selftest`: `SELFTEST_V11_RUST_OK (ALL 9 ASSERTION SUITES PASSED + SSOT GBNF EXPORTED)`. `--help` imprimió la tabla de uso pero devuelve “Unknown command”; no se ejecutó el servidor cockpit. El binario descargado está en `/tmp/megadaemon-core-linux-arm64`, fuera del repositorio.
 - No está disponible Cargo en este entorno Debian 13; la validación del código Rust del PR depende del CI remoto. `gh` tampoco tiene sesión autenticada. El PR #17 sí está publicado. La documentación de continuidad quedó preservada en la rama local `docs/continuidad-auditoria-20261203`, commit `1a263053`; la integración GitHub devolvió 403 al crear la rama remota, por lo que la copia local no está subida.
 
-## Trabajo que queda
+## Remaining work
 
 1. Cuando la integración tenga permiso de escritura, subir `docs/continuidad-auditoria-20261203` y abrir un PR documental separado. El commit local `1a263053` ya preserva el parte y no se debe descartar.
 2. Esperar resultado del run #47122576250 de #17 y revisar los jobs/logs concretos. Si falla el fuzz, corregir según evidencia y esperar un nuevo run verde.

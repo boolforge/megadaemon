@@ -29,29 +29,29 @@ pub struct NpuCvReport {
     pub dominant_colors_hex: Vec<String>,
     pub cv_latency_ms: f64,
     pub hardware: HardwareAccelMatrix,
-    /// Backend REAL que ejecutó el análisis de bordes:
+    /// REAL backend that ran the edge analysis:
     /// "nnapi:accelerator" | "nnapi:gpu" | "nnapi:cpu" | "cpu-reference".
     pub vision_backend: String,
     /// `true` sólo si la ejecución fue realmente sobre hardware NNAPI.
     pub vision_executed_on_hardware: bool,
     /// Motivo del fallback a CPU (vacío si no hubo fallback).
     pub vision_fallback_reason: String,
-    /// Latencia del análisis de bordes por sí solo (sin I/O de frame).
+    /// Latency of edge analysis alone (without frame I/O).
     pub vision_latency_ms: f64,
-    /// Algoritmo usado: la tubería es la misma en NPU y en CPU.
+    /// Algorithm used: The pipeline is the same on NPU and CPU.
     pub edge_energy_model: String,
     pub nnapi_device_count: u32,
     pub nnapi_devices: Vec<npu_nnapi::NnapiDevice>,
     /// `true` si el frame cambió mientras se leía (análisis potencialmente
     /// inconsistente; se declara en vez de esconderlo).
     pub frame_torn: bool,
-    /// Contador de frame del producer (para saber si la imagen es nueva).
+    /// Producer frame counter (to know if the image is new).
     pub frame_counter: u32,
     /// `true` si este es el primer análisis (no hay frame previo con el que
-    /// comparar, así que el delta es 0 por definición, no medido).
+    /// compare, so delta is 0 by definition, not measured).
     pub first_frame: bool,
-    /// Mapa de bordes reducido (máx. 64 columnas) para dibujar el mapa de
-    /// calor en la UI.  Valores 0..127 por celda (energía por canal sumada).
+    /// Reduced edge map (max. 64 columns) to draw the edge map
+    /// heat in the UI.  Values ​​0..127 per cell (summed energy per channel).
     pub edge_map: Vec<u8>,
     pub edge_map_w: u32,
     pub edge_map_h: u32,
@@ -68,11 +68,11 @@ pub struct HardwareAccelMatrix {
     pub cpu_freqs_mhz: Vec<u32>,
     pub cpu_temp_c: f32,
     pub battery_temp_c: f32,
-    /// Cargas de trabajo que el repo EJECUTA de verdad en el NPU (v13.2).
+    /// Workloads that the repo actually RUNS on the NPU (v13.2).
     pub npu_workloads_implemented: Vec<String>,
-    /// Cargas de trabajo técnicamente posibles con un modelo cuantizado.
+    /// Technically possible workloads with a quantized model.
     pub npu_workloads_possible: Vec<String>,
-    /// Cargas de trabajo IMPOSIBLES en el NPU de Exynos (con motivo).
+    /// IMPOSSIBLE workloads on Exynos NPU (for good reason).
     pub npu_workloads_impossible: Vec<String>,
 }
 
@@ -81,9 +81,9 @@ static PREV_LUMA: OnceLock<Mutex<Vec<u8>>> = OnceLock::new();
 pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
     let t0 = Instant::now();
 
-    // v13.2: una sola lectura coherente del frame (antes se leía el fichero
-    // SHM dos veces: 2 MB por análisis) y con detección de "frame a medio
-    // escribir" (el productor escribe mientras leemos).
+    // v13.2: a single coherent read of the frame (previously the file was read
+    // SHM twice: 2 MB per scan) and with "mid-frame" detection
+    // write" (the producer writes as we read).
     let snap = shm::read_frame_snapshot().ok();
     let torn = snap.as_ref().map(|s| s.torn).unwrap_or(false);
     let frame_counter = snap.as_ref().map(|s| s.header.frame_counter).unwrap_or(0);
@@ -116,7 +116,7 @@ pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
     let first_frame_seen;
     let delta_l1 = {
         let mut prev = prev_lock.lock().unwrap_or_else(|p| p.into_inner());
-        // v13.2 (HW-11): sin frame previo NO hay delta que medir.  Antes se
+        // v13.2 (HW-11): without previous frame there is NO delta to measure.  Before
         // fabricaba 12,5 y `scene_changed: true`, es decir, se inventaba
         // movimiento en el primer análisis (y se disparaba el VLM de verdad).
         let (d, first_frame) = if prev.len() == luma.len() && !luma.is_empty() {
@@ -135,11 +135,11 @@ pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
     };
 
     // ── Detección de estructura (bordes) ───────────────────────────────────
-    // v13.2: la tubería de bordes pasa por el backend NNAPI real (grafo INT8
-    // conv3x3 Sobel + relu + maxpool2x2).  Si no hay NNAPI o el driver
-    // rechaza el modelo, se usa la REFERENCIA CPU con la MISMA aritmética
-    // entera, de modo que el resultado es comparable y sólo cambia quién
-    // ejecuta.  La telemetría dice siempre qué backend corrió.
+    // v13.2: Edge pipeline goes through the actual NNAPI backend (INT8 graph
+    // conv3x3 Sobel + relu + maxpool2x2).  If there is no NNAPI or the driver
+    // rejects the model, the CPU REFERENCE is used with the SAME arithmetic
+    // whole, so the result is comparable and only who changes
+    // execute.  Telemetry always says which backend ran.
     let (edge, edge_exec) = npu_nnapi::analyze_edges(&luma, w as u32, h as u32);
     let mean_sobel = edge.mean_energy;
     let rois = vec![
@@ -238,7 +238,7 @@ pub fn analyze_vla_frame_and_accel() -> NpuCvReport {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Visión continua: el NPU trabaja en continuo, no sólo bajo demanda
+// Continuous vision: the NPU works continuously, not only on demand
 // ─────────────────────────────────────────────────────────────────────────────
 
 use crate::power_policy;
@@ -285,12 +285,12 @@ fn vision_run_flag() -> &'static AtomicBool {
     VISION_RUN.get_or_init(|| AtomicBool::new(false))
 }
 
-/// Arranca (o reanuda) el análisis continuo de visión.
+/// Starts (or resumes) continuous vision analysis.
 ///
-/// Antes el análisis de visión sólo se ejecutaba **bajo demanda** (al pulsar
+/// Previously, vision analysis was only executed **on demand** (when pressing
 /// un botón o al abrir un endpoint): el NPU estaba ocioso el 99 % del tiempo.
-/// Con el worker, el grafo NNAPI se ejecuta de forma sostenida, respetando la
-/// política de energía: 2 Hz en operación completa, 0,2 Hz en ahorro y sólo
+/// With the worker, the NNAPI graph is executed in a sustained manner, respecting the
+/// Power policy: 2 Hz in full operation, 0.2 Hz in saving and only
 /// lectura de contador en modo crítico.
 pub fn start_continuous() {
     let flag = vision_run_flag();
@@ -364,7 +364,7 @@ fn vision_loop() {
             continue;
         }
         let (_, pol) = power_policy::current_policy();
-        // Cadencia según la política de energía: el trabajo pesado se espacia.
+        // Cadence according to energy policy: heavy work is spaced out.
         let interval_ms = match pol.name {
             "performance" => cv_interval_performance_ms(),
             "saver" | "thermal" => cv_interval_saver_ms(),
@@ -374,7 +374,7 @@ fn vision_loop() {
         if !vision_run_flag().load(Ordering::SeqCst) {
             continue;
         }
-        // En modo crítico no se toca el frame: sólo se lee el contador.
+        // In critical mode the frame is not touched: only the counter is read.
         if pol.name == "critical" {
             if let Ok(hdr) = shm::read_shm_status() {
                 let mut st = vision_state().lock().unwrap_or_else(|p| p.into_inner());
@@ -411,7 +411,7 @@ fn vision_loop() {
     }
 }
 
-/// Instantánea del estado del worker de visión.
+/// Vision worker state snapshot.
 pub fn vision_status() -> VisionStatus {
     let (_, pol) = power_policy::current_policy();
     let st = vision_state().lock().unwrap_or_else(|p| p.into_inner());

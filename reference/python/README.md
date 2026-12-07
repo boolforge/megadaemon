@@ -1,4 +1,4 @@
-# Referencia Python SEERE v11 — el **oráculo** del port Rust
+# Python SEERE v11 reference — the **oracle** of the Rust port
 
 Este directorio contiene la implementación **Python** del harness SEERE v11: es el
 **oráculo** contra el que se escribió y verificó el port Rust
@@ -28,7 +28,7 @@ Variables de entorno:
 | `SEERE_LLM` | `http://127.0.0.1:8080` | Endpoint `llama-server` del LLM local. |
 | `SEERE_STATE` | `/tmp/seere_reg_state` | Estado efímero del harness. |
 
-## La regla que produjo esta estructura
+## The rule that produced this structure
 
 > **La gramática es el contrato; el prompt es la semántica.**
 
@@ -37,7 +37,7 @@ ningún desacuerdo posible entre lo que el modelo puede producir y lo que el
 parser acepta. El prompt sólo lleva la intención. Ese principio — y sólo él —
 fue lo que tumbó los 24 defectos del v10.
 
-## Por qué el Rust no es una reimplementación libre
+## Why Rust is not a free reimplementation
 
 `rust-core/src/seere_v11.rs` no es una traducción: ambos lados implementan el
 mismo contrato (`OP_SPEC` / `ARG_RULES` / presupuesto de tokens / política de

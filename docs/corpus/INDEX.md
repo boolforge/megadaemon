@@ -1,4 +1,4 @@
-# Corpus de conversaciones — todos los agentes
+# Conversation corpus — all agents
 
 - Sesiones indexadas: **91** de 97 registradas
 - Mensajes volcados: **7358**

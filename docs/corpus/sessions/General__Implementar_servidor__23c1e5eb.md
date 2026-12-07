@@ -1229,7 +1229,7 @@ El bin `md-pkg` **no necesita `[[bin]]`**: cargo lo autodescubre en `rust-core/s
 
 Verificado: con esa línea, `cargo build` compila lib + bin sin warnings de clippy en mis ficheros. Sin ella, el **único** error es `unresolved import megadaemon_core::pkgmgr` en el bin (confirmado).
 
-## (c) Qué queda sin unificar
+## (c) What remains ununified
 
 1. **`repo_updates`** (índice F-Droid/Obtainium): su formato es de F-Droid (`package`/`versionCode`), no semver ⇒ traducirlo exigiría una tabla de equivalencias que nadie mantiene. `pkgmgr` lo **consume**, no lo reescribe.
 2. **`repo_updates::download()`**: ya verifica el hash y renombra; le falta la **reanudabilidad** (`Range`). Sustituirlo por `descargar_resumible()` es una función, pero toca un módulo ajeno a este encargo.

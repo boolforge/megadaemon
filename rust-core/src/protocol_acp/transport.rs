@@ -1,22 +1,22 @@
 //! **Transporte JSON-RPC 2.0** de ACP (patrón del plan de `protocol.rs`,
 //! `docs/DECISION_ACP.md` §3, módulo `transport.rs`).
 //!
-//! ACP habla **JSON-RPC 2.0**: un mensaje por línea (framing NDJSON) sobre
+//! ACP speaks **JSON-RPC 2.0**: one message per line (NDJSON framing) about
 //! stdio, y el mismo formato sobre HTTP (el `cockpit_server.rs` ya tiene el
 //! servidor HTTP).
 //!
 //! MEASURED (registro ACP oficial, 2026-11-26): de 42 agentes probados, 41
-//! inicializan y **los 41 usan la versión 1** del protocolo ⇒ aquí se habla
+//! initialize and **all 41 use version 1** of the protocol ⇒ here it is discussed
 //! v1 canónico + extensiones `mdaemon/` (`docs/DECISION_ACP.md` §2).
 //!
-//! Por qué aquí y no en un script: la regla del proyecto es que toda
-//! capacidad nueva vive en Rust dentro del daemon y se expone por CLI y por
+//! Why here and not in a script: the rule of the project is that all
+//! new capability lives in Rust within the daemon and is exposed by CLI and by
 //! tool MCP.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// Etiqueta de versión de JSON-RPC.  ACP v1 la exige siempre.
+/// JSON-RPC version tag.  ACP v1 always requires it.
 pub const VERSION_JSONRPC: &str = "2.0";
 
 /// The label of the JSON-RPC version that this transport speaks.
@@ -27,19 +27,19 @@ pub fn version_jsonrpc() -> String {
     crate::effective_config::string_de("protocolos.jsonrpc_version", VERSION_JSONRPC)
 }
 
-/// Códigos de error JSON-RPC que ACP usa.
+/// JSON-RPC error codes that ACP uses.
 pub mod codigo {
     /// JSON inválido.
     pub const PARSE_ERROR: i64 = -32700;
-    /// El objeto enviado no es una solicitud válida.
+    /// The object sent is not a valid request.
     pub const INVALID_REQUEST: i64 = -32600;
     /// El método no existe.
     pub const METHOD_NOT_FOUND: i64 = -32601;
-    /// Los parámetros no valen.
+    /// The parameters are not valid.
     pub const INVALID_PARAMS: i64 = -32602;
     /// Error interno.
     pub const INTERNAL_ERROR: i64 = -32603;
-    /// El servidor va mal (p. ej. no se puede aplicar una política).
+    /// The server goes bad (e.g. a policy cannot be applied).
     pub const SERVER_ERROR: i64 = -32000;
 
     /// The code of the parse error (the configuration decides).
@@ -64,19 +64,19 @@ pub mod codigo {
 pub struct Mensaje {
     /// Siempre `"2.0"`.
     pub jsonrpc: String,
-    /// El id de la solicitud (ausente en las notificaciones).
+    /// The id of the request (absent in notifications).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<Value>,
-    /// El método (en las solicitudes).
+    /// The method (in requests).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
-    /// Los parámetros (en las solicitudes).
+    /// The parameters (in the requests).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<Value>,
-    /// El resultado (en las respuestas correctas).
+    /// The result (in the correct answers).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<Value>,
-    /// El error (en las respuestas con error).
+    /// The error (in answers with errors).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<ErrorRpc>,
 }
@@ -99,8 +99,8 @@ impl ErrorRpc {
         }
     }
 
-    /// Error con datos extra (siempre **sin credenciales**: el dato lo pone
-    /// el llamante y no puede llevar secretos).
+    /// Error with extra data (always **without credentials**: the data is set
+    /// the caller and cannot carry secrets).
     pub fn con_datos(code: i64, message: impl Into<String>, datos: Value) -> Self {
         ErrorRpc {
             code,
@@ -110,19 +110,19 @@ impl ErrorRpc {
     }
 }
 
-/// Un mensaje tal y como viaja por el cable.
+/// A message as it travels along the cable.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Entrada {
-    /// Una solicitud (con id): el agente debe responder.
+    /// A request (with id): the agent must respond.
     Solicitud(Mensaje),
-    /// Una notificación (sin id): el agente actúa pero no responde.
+    /// A notification (without id): the agent acts but does not respond.
     Notificacion(Mensaje),
-    /// Una respuesta a una solicitud que hicimos nosotros.
+    /// A response to a request we made.
     Respuesta(Mensaje),
 }
 
 impl Entrada {
-    /// El id de la petición a la que responde (si lo hay).
+    /// The id of the request to which it responds (if there is one).
     pub fn id(&self) -> Option<&Value> {
         match self {
             Entrada::Solicitud(m) | Entrada::Notificacion(m) | Entrada::Respuesta(m) => {
@@ -131,7 +131,7 @@ impl Entrada {
         }
     }
 
-    /// El método (sólo en solicitudes y notificaciones).
+    /// The method (only in requests and notifications).
     pub fn metodo(&self) -> Option<&str> {
         match self {
             Entrada::Solicitud(m) | Entrada::Notificacion(m) => m.method.as_deref(),
@@ -139,7 +139,7 @@ impl Entrada {
         }
     }
 
-    /// Los parámetros (sólo en solicitudes y notificaciones).
+    /// The parameters (only in requests and notifications).
     pub fn params(&self) -> Option<&Value> {
         match self {
             Entrada::Solicitud(m) | Entrada::Notificacion(m) => m.params.as_ref(),
@@ -153,12 +153,12 @@ impl Entrada {
     }
 }
 
-/// Parsea una línea del cable.
+/// Parse a cable line.
 ///
-/// MEASURED (y es lo que hacen las implementaciones de referencia): sobre
-/// stdio el framing es **una línea por mensaje** (NDJSON).  Se tolera el
+/// MEASURED (and it is what the reference implementations do): about
+/// stdio the framing is **one line per message** (NDJSON).  is tolerated
 /// `Content-Length:` (framing LSP) porque algunos clientes lo usan, pero no
-/// es lo que usa ACP.
+/// This is what ACP uses.
 pub fn parsear(linea: &str) -> Result<Entrada, ErrorRpc> {
     let t = linea.trim();
     if t.is_empty() {
@@ -231,7 +231,7 @@ pub fn solicitud(id: Value, metodo: &str, params: Option<Value>) -> Mensaje {
     }
 }
 
-/// Construye una notificación (sin id).
+/// Build a notification (without id).
 pub fn notificacion(metodo: &str, params: Option<Value>) -> Mensaje {
     Mensaje {
         jsonrpc: version_jsonrpc(),
@@ -255,7 +255,7 @@ pub fn respuesta_ok(id: Value, result: Value) -> Mensaje {
     }
 }
 
-/// Construye una respuesta con error.
+/// Construct an error response.
 pub fn respuesta_error(id: Option<Value>, e: ErrorRpc) -> Mensaje {
     Mensaje {
         jsonrpc: version_jsonrpc(),
@@ -267,7 +267,7 @@ pub fn respuesta_error(id: Option<Value>, e: ErrorRpc) -> Mensaje {
     }
 }
 
-/// Enmarca un mensaje para el cable: **una línea** (NDJSON).
+/// Frame a message for the wire: **one line** (NDJSON).
 pub fn enmarcar(m: &Mensaje) -> String {
     let mut s = serde_json::to_string(m).unwrap_or_else(|_| "{}".to_string());
     s.push('\n');
@@ -283,9 +283,9 @@ pub fn enmarcar_valor(v: &Value) -> String {
 
 /// Generador de ids de solicitud.
 ///
-/// MEASURED: JSON-RPC admite ids numéricos o strings; los numéricos son los
-/// más habituales en ACP.  El contador es **por proceso** y monotono: dos
-/// solicitudes del mismo cliente nunca comparten id.
+/// MEASURED: JSON-RPC supports numeric or string ids; the numerals are the
+/// most common in ACP.  The counter is **per process** and monotone: two
+/// Requests from the same client never share id.
 pub struct ContadorIds {
     n: std::sync::atomic::AtomicU64,
 }
@@ -299,7 +299,7 @@ impl Default for ContadorIds {
 }
 
 impl ContadorIds {
-    /// Devuelve el siguiente id.
+    /// Returns the next id.
     pub fn siguiente(&self) -> u64 {
         self.n.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
     }
@@ -435,7 +435,7 @@ mod tests {
         let s = enmarcar(&m);
         assert!(s.ends_with('\n'));
         assert_eq!(s.trim_end().lines().count(), 1);
-        // Y lo que sale se vuelve a parsear igual.
+        // And what comes out is parsed again the same way.
         let e = parsear(s.trim_end()).unwrap();
         assert_eq!(e.metodo(), Some("session/new"));
         assert_eq!(e.id(), Some(&json!(3)));

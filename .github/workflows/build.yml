@@ -207,15 +207,15 @@ jobs:
           bash tools/test-oneliner.sh
           bash tools/test-energia.sh
       # El token de Drive REVOCADO (MEASURED 2026-11-30: `invalid_grant`) se
-      # renueva EN EL MOVIL, porque ADB esta bloqueado y el jefe no puede
-      # empujar un fichero desde fuera.
+      # renew ON MOBILE, because ADB is blocked and the boss cannot
+      # push a file from outside.
       #
       # MEASURED (2026-12-07): el banco de shell (`tools/test-renovar-drive.sh`,
       # 490 lineas, con un `curl` FALSO) se BORRA con su script: el tool es
       # ahora NATIVO (`crates/drive-oauth`, binario `md-drive-oauth`) y su
       # banco esta en RUST (`crates/drive-oauth/tests/banco.rs`), contra un
       # Google FALSO en localhost.  El job `drive-oauth` lo compila y lo
-      # ejecuta: aqui ya no queda nada que correr.
+      # run: here there is nothing left to run.
       # The RESCUE command for a cell phone with a broken Termux
       # (MEASURED 2026-12-01: watchdog searched for cloudflared ONLY on route
       # of Termux, so with Termux broken it did not relaunch the tunnel; and with him
@@ -264,15 +264,15 @@ jobs:
         working-directory: crates/forense
         run: cargo test --lib
 
-  # LA RENOVACION NATIVA DE LA CREDENCIAL DE DRIVE (crates/drive-oauth).
+  # THE NATIVE RENEWAL OF THE DRIVE CREDENT (crates/drive-oauth).
   #
   # MEASURED (2026-12-07): `tools/renovar-drive.sh` (429 lineas de shell) y su
   # banco (`tools/test-renovar-drive.sh`, 490) se BORRAN.  El tool es el binario
   # `md-drive-oauth`: imprime UNA sola url de autorizacion (la que esta
-  # registrada en la consola de Cloud), espera el codigo, lo canjea, VALIDA el
-  # token nuevo contra la API de Drive y escribe la credencial 0600 con
-  # escritura atomica (si el canje falla, la buena queda INTACTA).  Es
-  # idempotente ("NO HACE FALTA"), con reintentos y timeout por operacion, y
+  # registered in the Cloud console), waits for the code, redeems it, VALIDATES the
+  # new token against the Drive API and enter the 0600 credential with
+  # atomic writing (if the exchange fails, the good one remains INTACT).  Is
+  # idempotent ("NOT NECESSARY"), with retries and timeout per operation, and
   # NO imprime ningun secreto (solo su huella sha16).
   #
   # El banco esta en Rust (`crates/drive-oauth/tests/banco.rs`) contra un
@@ -556,10 +556,10 @@ jobs:
             echo "::warning::el coronel no se pudo compilar para ARM64 (el movil se queda sin el informe)"
           fi
           # LA RENOVACION DE LA CREDENCIAL DE DRIVE (`md-drive-oauth`): el tool
-          # que se usa EN EL MOVIL cuando Google revoca el token (ADB esta
-          # bloqueado: nadie puede empujar un fichero desde fuera).  Es un crate
+          # which is used ON MOBILE when Google revokes the token (ADB is
+          # locked: no one can push a file from outside).  It's a crate
           # PROPIO (`crates/drive-oauth`) porque tiene que compilar SOLO (con su
-          # TLS) y arrancar en el movil sin el daemon.
+          # TLS) and boot on the mobile without the daemon.
           if cargo build --release --target aarch64-linux-android \
                --manifest-path "../crates/drive-oauth/Cargo.toml"; then
             _driveoauth="../crates/drive-oauth/target/aarch64-linux-android/release/md-drive-oauth"
@@ -589,22 +589,22 @@ jobs:
             { echo "| $(basename "$f") | $b | $m |"; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}" 2>/dev/null || true
           done
       - name: El vigilante nativo del tunel (binario PROPIO para el movil)
-        # MEASURED (2026-12-06): el daemon solo no compila los tests de sus
-        # dependencias por path, y el binario de este crate es suyo (no un
-        # target de rust-core): hay que construirlo aqui y publicarlo como
-        # asset, o el movil no lo tendria (el instalador lo deja en el
+        # MEASURED (2026-12-06): the daemon alone does not compile the tests of its
+        # dependencies by path, and the binary of this crate is yours (not a
+        # rust-core target): you have to build it here and publish it as
+        # asset, or the phone would not have it (the installer leaves it in the
         # prefijo PERSISTENTE /data/adb/megadaemon).
         #
         # MEASURED (2026-12-07): el build script de `ring` (el motor de TLS de
         # `ureq`) busca el compilador `aarch64-linux-android-clang` SIN el
         # nivel de API y el NDK lo llama `aarch64-linux-android26-clang`: el
-        # build del vigilante moria ahi y el ARM64 entero se caia (y sin el
-        # ARM64 no hay release).  Se hace un alias con el nombre que busca.
+        # build of the watchman died there and the entire ARM64 crashed (and without the
+        # ARM64 no release).  He makes an alias with the name he is looking for.
         #
         # El paso NO bloquea la release (`continue-on-error`): el guardian del
         # tunel que lleva el movil esta DENTRO del daemon (`mobile/keeper.rs`)
-        # y el script de shell sigue en el stack como respaldo, asi que este
-        # binario es un extra, no una pieza del release.
+        # and the shell script is still on the stack as a backup, so this
+        # binary is an extra, not a part of the release.
         continue-on-error: true
         working-directory: crates/tunnel-watchdog
         run: |
@@ -614,9 +614,9 @@ jobs:
           export PATH="$HOME/alias-ndk:$PATH"
           cargo build --release --target aarch64-linux-android
           cp target/aarch64-linux-android/release/md-watchdog-tunel "$DIST/md-watchdog-tunel-arm64"
-          # El .sha256 con el NOMBRE (no con la ruta absoluta): el job del
-          # release hace "sha256sum -c" y con la ruta absoluta no lo
-          # encontraria (fallo medido el 2026-11-26).
+          # The .sha256 with the NAME (not with the absolute path): the job of the
+          # release does "sha256sum -c" and with the absolute path it doesn't
+          # would find (failure measured on 2026-11-26).
           cd "$DIST"
           sha256sum md-watchdog-tunel-arm64 > md-watchdog-tunel-arm64.sha256
       - name: Subir artefacto
@@ -978,8 +978,8 @@ jobs:
   # glib on Android and gum on Linux).  That's why we need a SECOND
   # payload variant, linked against glibc.
   #
-  # Es un job APARTE: si gum no llegara a compilarse para glibc, el movil
-  # sigue teniendo daemon y el payload de Bionic (el release sale igual).
+  # It is a SEPARATE job: if gum were not compiled for glibc, the mobile
+  # It still has a daemon and the Bionic payload (the release comes out the same).
   build-hooks-payload-glibc:
     name: payload de hooks para GLIBC (aarch64)
     runs-on: ubuntu-latest
@@ -1008,10 +1008,10 @@ jobs:
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
           AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
           RANLIB_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ranlib
-          # El devkit de gum (17.9.5) lo baja el propio build.rs: para este
+          # The gum devkit (17.9.5) is downloaded by build.rs itself: for this
           # target pide `frida-gum-devkit-17.9.5-linux-arm64.tar.xz` (existe
-          # en el release de Frida).  El sysroot es el del cross-gcc, para
-          # que bindgen encuentre los headers de glibc.
+          # in the Frida release).  The sysroot is the one from cross-gcc, for
+          # let bindgen find the glibc headers.
           BINDGEN_EXTRA_CLANG_ARGS_aarch64_unknown_linux_gnu: >-
             --sysroot=/usr/aarch64-linux-gnu
             -I/usr/aarch64-linux-gnu/include
@@ -1021,14 +1021,14 @@ jobs:
           # MEASURED (2026-11-26): `../dist` desde `crates/hooks-payload` es
           # `crates/dist` y el `upload-artifact` subia el `dist/` del REPO
           # (que esta versionado en git) => el artefacto no llevaba el
-          # payload y el release no lo publicaba.  Ahora: ruta ABSOLUTA y
+          # payload and the release did not publish it.  Now: ABSOLUTE path and
           # directorio PROPIO.
           DIST: ${{ github.workspace }}/dist-glibc
           # `$ORIGIN`: el payload busca sus propias dependencias en el
           # directorio donde vive (el daemon copia ahi la `libgcc_s.so.1`
-          # del runtime del LS).  MEASURED (2026-11-26, movil): el proceso del
+          # of the LS runtime).  MEASURED (2026-11-26, mobile): the process of
           # LS NO tiene DT_RPATH ni DT_RUNPATH (su `--library-path` es de
-          # glibc y no se traduce a un RPATH del ELF).
+          # glibc and does not translate to an ELF RPATH).
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: >-
             -C link-arg=-Wl,-rpath,$ORIGIN
         run: |
@@ -1036,7 +1036,7 @@ jobs:
           mkdir -p "$DIST"
           cp target/aarch64-unknown-linux-gnu/release/libhooks_payload.so "$DIST/hooks-payload-linux-arm64"
           # MEASURED (2026-11-26, CI): `.sha256` con el NOMBRE (no con la ruta
-          # absoluta) ⇒ portable entre jobs.  Ver el mismo comentario en el
+          # absolute) ⇒ portable between jobs.  See the same comment in the
           # job de Android.
           ( cd "$DIST" && sha256sum hooks-payload-linux-arm64 > hooks-payload-linux-arm64.sha256 )
           file "$DIST/hooks-payload-linux-arm64" | tee /tmp/fichero-payload-glibc.txt
@@ -1045,11 +1045,11 @@ jobs:
           readelf -d "$DIST/hooks-payload-linux-arm64" | tee /tmp/necesarias-glibc.txt
           grep -q "libc.so.6" /tmp/necesarias-glibc.txt || {
             echo "::error::el payload glibc no depende de libc.so.6"; exit 1; }
-          # MEASURED (2026-11-26, movil): el runtime del LS tiene mapeadas
+          # MEASURED (2026-11-26, mobile): the LS runtime has mapped
           # libc.so.6, libm.so.6, libdl.so.2, libpthread.so.0, libresolv.so.2
-          # y librt.so.1.  El payload NO puede depender de nada mas.
+          # and librt.so.1.  The payload CANNOT depend on anything else.
           # `libgcc_s.so.1` SI puede: esta en el runtime del LS
-          # (/data/user/0/com.agy/files/runtime/lib) y el daemon la copia
+          # (/data/user/0/com.agy/files/runtime/lib) and the daemon copies it
           # junto al payload, que la busca con $ORIGIN.
           for lib in liblog.so libstdc++.so libelf.so.1; do
             if grep -q "$lib" /tmp/necesarias-glibc.txt; then
@@ -1069,18 +1069,18 @@ jobs:
   release:
     name: release (auto-actualización de las instancias)
     runs-on: ubuntu-latest
-    # (si no, el asset del payload a veces no llega a tiempo al release), pero
+    # (if not, the payload asset sometimes does not arrive on time for the release), but
     # el `if: always()` de abajo hace que su fallo NO tumbe la release: el
-    # móvil no puede quedarse sin daemon porque el payload no compile.
+    # mobile cannot be left without a daemon because the payload does not compile.
     needs: [build-android, build-linux, build-hooks-payload-glibc]
     # Publica en CUALQUIER rama (main y v14-coordination): el tag es v<sha>, así
-    # que no chocan entre ramas y el binario ARM64 sale siempre con nombre
+    # that do not collide between branches and the ARM64 binary always comes out with a name
     # versionado.
     #
     # v16 · `always()` + `needs.build-android.result == 'success'`: el móvil
-    # es la instancia MAESTRA y su binario es el que se despliega; una pata
-    # Linux rota (aarch64 en un runner x86, p.ej. por el RANLIB) NO puede
-    # tumbar la release del ARM64.  Medido: el job ARM64 compilaba bien y la
+    # is the MASTER instance and its binary is the one that is deployed; a paw
+    # Broken Linux (aarch64 on an x86 runner, e.g. by RANLIB) CANNOT
+    # knock down the ARM64 release.  Measured: the ARM64 job compiled well and the
     # release se saltaba porque `needs` exigia las dos patas.
     if: always() && github.event_name == 'push' && needs.build-android.result == 'success'
     permissions:
@@ -1092,10 +1092,10 @@ jobs:
           path: dist
           merge-multiple: true
       - name: "Verificar assets (el ARM64 es OBLIGATORIO: es la instancia maestra)"
-        # Sin esta puerta, un build de Linux roto publicaba una release SIN el
+        # Without this gate, a broken Linux build published a release WITHOUT the
         # binario de Android (medido: releases con `adbonly-arm64` y nada más)
         # y el manifiesto `latest.json` prometía assets inexistentes => la
-        # instancia se quedaba sin poder actualizar.  Aquí: si falta el ARM64
+        # instance was left unable to update.  Here: if the ARM64 is missing
         # => NO hay release y NO hay manifiesto.
         run: |
           set -u
@@ -1112,23 +1112,23 @@ jobs:
           fi
           file dist/megadaemon-core-android-arm64 | grep -q "ELF 64-bit LSB.*ARM aarch64" || {
             echo "::error::dist/megadaemon-core-android-arm64 no es un ELF aarch64"; exit 1; }
-          # El manifiesto .sha256 se genera desde la RAÍZ del repo
+          # The .sha256 manifest is generated from the ROOT of the repo
           # (`sha256sum dist/<asset> > dist/<asset>.sha256`) ⇒ la ruta que
           # contiene lleva el prefijo `dist/`.  Verificar desde dentro de
           # dist/ hacía que sha256sum buscase `dist/dist/<asset>` y el job
           # fallaba con "No such file or directory" => sin release => el móvil
-          # sin binario.  Se verifica DESDE LA RAÍZ.
+          # without binary.  It is verified FROM THE ROOT.
           sha256sum -c dist/megadaemon-core-android-arm64.sha256 || exit 1
           sha256sum -c "dist/megadaemon-core-android-arm64-${GITHUB_SHA::7}.sha256" || exit 1
           echo "assets ARM64 verificados ✓"
-          # Verificar el VALOR del sha256, NO la ruta.
+          # Check the VALUE of sha256, NOT the path.
           #
           # MEASURED (2026-11-26, CI): el `.sha256` del payload lo genera el job
-          # que lo compila, en SU directorio ⇒ la ruta que contiene no existe
+          # that compiles it, in YOUR directory ⇒ the path it contains does not exist
           # en este job (`/home/runner/work/.../rust-core/dist/…`) y
           # `sha256sum -c` fallaba con "No such file or directory" => el job
           # `release` caía => NO se publicaba NINGUNA release (el móvil se
-          # quedaba sin binario).  Aquí se compara el VALOR del hash.
+          # was left without binary).  Here the VALUE of the hash is compared.
           verificar_sha() {
             local f="$1" esperado real
             esperado=$(cut -d' ' -f1 < "$f.sha256")
@@ -1138,9 +1138,9 @@ jobs:
               exit 1
             fi
           }
-          # El PAYLOAD DE HOOKS es opcional: si su job falló, la release sale
-          # igual (el móvil no se queda sin daemon por culpa del payload) pero
-          # sin el asset del payload.  Si está, se verifica su sha256.
+          # HOOKS PAYLOAD is optional: if your job failed, the release exits
+          # the same (the mobile phone is not left without a daemon because of the payload) but
+          # without the payload asset.  If it is, its sha256 is checked.
           if [ -f dist/hooks-payload-arm64 ]; then
             if [ ! -f dist/hooks-payload-arm64.sha256 ]; then
               echo "::error::falta dist/hooks-payload-arm64.sha256"; exit 1
@@ -1150,8 +1150,8 @@ jobs:
           else
             echo "::notice::el payload de hooks NO se publica en este run (job 'build-hooks-payload' falló o no se ejecutó)"
           fi
-          # El payload de GLIBC (para el LS de Antigravity, que corre con un
-          # runtime de glibc) es opcional por el mismo motivo.
+          # The GLIBC payload (for Antigravity LS, which runs with a
+          # glibc runtime) is optional for the same reason.
           if [ -f dist/hooks-payload-linux-arm64 ]; then
             if [ ! -f dist/hooks-payload-linux-arm64.sha256 ]; then
               echo "::error::falta dist/hooks-payload-linux-arm64.sha256"; exit 1
@@ -1163,26 +1163,26 @@ jobs:
           fi
       - name: "Las herramientas NATIVAS del flujo (sin dependencias, offline)"
         # MEASURED (2026-12-04): el bundle meta y el instalador autocontenido
-        # son binarios de crates/herramientas (no shell): el CI los compila
-        # una vez y los usa.
+        # They are crate/tool ​​binaries (not shell): the CI compiles them
+        # once and use them.
         run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: "Build META: bundle con TODO dentro (binario + stack + manifiesto)"
-        # El bundle meta es la via de instalacion/actualizacion COMPLETA: un
-        # unico .tar.gz con el binario, el supervisor, el keeper, los scripts
-        # de Antigravity y la Web UI, y un manifest.json con el SHA-256 de
-        # CADA fichero.  El daemon lo descarga, lo verifica fichero a
+        # The meta bundle is the COMPLETE installation/update path: a
+        # single .tar.gz with the binary, the supervisor, the keeper, the scripts
+        # of Antigravity and the Web UI, and a manifest.json with the SHA-256 of
+        # EVERY file.  The daemon downloads it, verifies it file a
         # fichero y lo instala (`megadaemon-core bundle --instalar`).
         # La autorreparacion offline la hace el modulo `stack` (el binario
         # lleva el stack dentro).
         run: |
           set -u
-          # El 4o argumento es el mddoctor YA COMPILADO para ARM64: sin el,
-          # el bundle se llevaba el binario del host (x86-64) y el movil
-          # descargaba un ejecutable que no puede correr.
+          # The 4th argument is the ALREADY COMPILED mddoctor for ARM64: without it,
+          # The bundle took the host binary (x86-64) and the mobile
+          # It downloaded an executable that cannot run.
           crates/herramientas/target/release/md-bundle dist/megadaemon-core-android-arm64 dist/megadaemon-movil.tar.gz "" dist/mddoctor-android-arm64 dist/md-diagconn4agent-arm64 dist/md-drive-oauth-arm64
           echo "--- contenido del bundle:"
           tar -tzf dist/megadaemon-movil.tar.gz | sort
-          # El manifiesto debe estar dentro y listar los 10 ficheros.
+          # The manifest should be inside and list the 10 files.
           python3 - <<'PY2'
           import json, tarfile, sys
           with tarfile.open("dist/megadaemon-movil.tar.gz", "r:gz") as t:
@@ -1200,17 +1200,17 @@ jobs:
           sha256sum dist/megadaemon-movil.tar.gz > dist/megadaemon-movil.tar.gz.sha256
           echo "bundle verificado ✓"
       - name: El one-liner AUTOCONTENIDO (el paquete va DENTRO)
-        # MEASURED (2026-11-30, movil): la instalacion normal son TRES pasos de
-        # red (el script del raw, el bundle y su sha256).  Con cualquiera de
-        # los tres caido, el movil se queda sin daemon.  Este fichero lleva el
-        # paquete DENTRO (comprimido, como el instalador .run de los drivers
-        # de NVIDIA): UNA descarga y CERO red despues.
+        # MEASURED (2026-11-30, mobile): the normal installation is THREE steps of
+        # network (the raw script, the bundle and its sha256).  With any of
+        # All three are down, the phone is left without a daemon.  This file has the
+        # package INSIDE (compressed, like the .run installer of the drivers
+        # from NVIDIA): ONE download and ZERO network afterwards.
         run: |
           set -u
           crates/herramientas/target/release/md-movil-autocontenido \
                dist/megadaemon-movil.tar.gz dist/megadaemon-movil-autocontenido.sh
-          # El payload tiene que ir PEGADO detras (o sea: el fichero tiene que
-          # pesar mas que su cabecera) y el sha256 tiene que cuadrar.
+          # The payload has to be GLUED behind it (that is, the file has to
+          # weigh more than its header) and the sha256 has to fit.
           python3 - <<'PY2'
           import hashlib, re, sys
           ruta = "dist/megadaemon-movil-autocontenido.sh"
@@ -1236,9 +1236,9 @@ jobs:
           sha256sum dist/megadaemon-movil-autocontenido.sh > dist/megadaemon-movil-autocontenido.sh.sha256
           echo "autocontenido verificado ✓"
       - name: Publicar el estado del release (manifiesto con SÓLO los assets que existen)
-        # El manifiesto se genera DINÁMICO: si una pata de Linux falló, su
+        # The manifest is generated DYNAMIC: if a Linux leg failed, its
         # asset NO aparece en `latest.json` (antes siempre aparecía => la
-        # instancia pedía un fichero inexistente).
+        # instance requested a non-existent file).
         #
         # POR QUÉ EL PAYLOAD DE HOOKS NO ENTRA EN `latest.json`:
         # `latest.json` es el manifiesto del BINARIO del daemon.  El móvil se
@@ -1246,10 +1246,10 @@ jobs:
         # a SU plataforma (`assets`/`assets_versioned`).  El payload es otro
         # artefacto, con su propio ciclo: la tool `hooks_payload` lo baja del
         # último release (`hooks-payload-arm64`), verifica su sha256 y lo
-        # reinstala cuando hace falta.  Meterlo aquí daría la falsa impresión
-        # de que "el daemon se ha actualizado" cuando lo único que cambió fue
-        # el payload, y haría que el daemon se autoactualizara sin motivo
-        # (gaste de datos y reinicio del servicio en el móvil).
+        # reinstall when necessary.  Putting it here would give the false impression
+        # that "the daemon has been updated" when the only thing that changed was
+        # the payload, and would cause the daemon to update itself for no reason
+        # (data consumption and service restart on the mobile).
         run: |
           mkdir -p dist/state
           python3 - <<'PY'

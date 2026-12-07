@@ -1,14 +1,14 @@
 //! MegaDaemon v13.4 — Ronda de huecos del agente: parseo tolerante de propuestas.
 //!
-//! Qué trae: la capacidad de que un revisor lea lo que ya se investigó y proponga
-//! un numero ACOTADO de trabajos extra (los "huecos" que quedan sin respuesta),
-//! sin que el agente se repita.
+//! What it brings: The ability for a reviewer to read what has already been researched and propose
+//! a LIMITED number of extra jobs (the "gaps" that remain unanswered),
+//! without the agent repeating himself.
 //!
 //! De donde sale (puerto): `sbharga/rsc`, `src/research/gaps.rs`
 //! (`MAX_GAP_AGENTS`, `gap_instructions`, `parse_gaps`). El upstream es una
 //! ronda opcional: el revisor devuelve `{"notes": "...", "gaps": [{title, brief}]}`.
-//! Aqui se porta **la parte pura**: el parseo tolerante y el reparto del
-//! presupuesto de entrada entre los agentes que han terminado.
+//! Here **the pure part** is carried out: the tolerant parsing and the distribution of the
+//! input budget among agents who have finished.
 //!
 //! Donde se usa en el daemon: `crate::agent_mejora` (la nota de aprendizaje
 //! se propone en esta misma forma) y `crate::agent_digest` (el presupuesto de
@@ -19,35 +19,35 @@
 
 use serde_json::{json, Value};
 
-/// Maximo de propuestas que se aceptan de una ronda de huecos.
+/// Maximum number of proposals accepted from a round of slots.
 pub const MAX_GAPS: usize = 4;
 
-/// Una propuesta de trabajo adicional: un titulo y un encargo autocontenido.
+/// A proposal for additional work: a title and a self-contained assignment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Gap {
-    /// Titulo corto de la propuesta (obligatorio: sin titulo no hay propuesta).
+    /// Short title of the proposal (mandatory: without a title there is no proposal).
     pub title: String,
-    /// Encargo de 2-3 frases: que hay que averiguar y que hueco resuelve.
+    /// 2-3 sentence assignment: what needs to be found out and what gap it solves.
     pub brief: String,
 }
 
 /// Resultado de una ronda de huecos.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GapReview {
-    /// Notas del revisor: que queda sin responder o que se contradice.
+    /// Reviewer's notes: left unanswered or contradicted.
     pub notes: String,
     /// Propuestas aceptadas (como mucho `MAX_GAPS`).
     pub gaps: Vec<Gap>,
-    /// Propuestas validas que se quedaron fuera por el tope. Es un dato
-    /// medido, no una opinion: dice si el tope ha recortado trabajo real.
+    /// Valid proposals that were left out due to the ceiling. It is a fact
+    /// measured, not an opinion: it says whether the cap has cut real work.
     pub dropped: usize,
 }
 
-/// Parsea el texto que devuelve el revisor.
+/// Parses the text returned by the reviewer.
 ///
 /// Devuelve `None` cuando el texto no es el JSON esperado (no es JSON, o le
 /// falta el array `gaps`): el llamante decide que hacer con ese fallo en vez
-/// de recibir una lista vacia que parece "no hay huecos".
+/// of receiving an empty list that looks like "there are no gaps."
 #[must_use]
 pub fn parse_gap_review(text: &str) -> Option<GapReview> {
     let value: Value = serde_json::from_str(text).ok()?;
@@ -72,7 +72,7 @@ pub fn parse_gap_review_value(value: &Value) -> Option<GapReview> {
             .unwrap_or_default()
             .trim();
         if title.is_empty() {
-            // Sin titulo no hay propuesta que descartar: se ignora.
+            // Without a title there is no proposal to discard: it is ignored.
             continue;
         }
         let brief = item
@@ -104,7 +104,7 @@ pub fn parse_gap_review_value(value: &Value) -> Option<GapReview> {
 }
 
 /// API publica en JSON: parsea el texto y devuelve el resultado o el motivo
-/// del fallo. Nunca lanza excepcion.
+/// of the failure. It never throws an exception.
 #[must_use]
 pub fn gap_review_json(text: &str) -> Value {
     match parse_gap_review(text) {
@@ -129,12 +129,12 @@ pub fn gap_review_json(text: &str) -> Value {
     }
 }
 
-/// Reparto del presupuesto de entrada entre los agentes que han terminado.
+/// Distribution of the entry budget among the agents who have finished.
 ///
-/// Es el presupuesto en caracteres de cada informe cuando se resume: el
+/// It is the budget in characters of each report when summarized: the
 /// presupuesto total de entrada dividido entre los agentes `done`, con un
-/// margen de 4 caracteres por token. Si no hay ningun agente terminado se
-/// divide por 1 (nunca por cero) para no desbordar.
+/// 4 character margin per token. If there is no finished agent,
+/// Divide by 1 (never by zero) to avoid overflowing.
 ///
 /// `total_input_tokens` es el presupuesto de entrada de la ronda.
 #[must_use]
@@ -163,7 +163,7 @@ mod tests {
             }
         );
         assert_eq!(review.gaps[3].title, "D");
-        // La propuesta sin titulo no cuenta como recortada: no era propuesta.
+        // The proposal without a title does not count as cut: it was not a proposal.
         assert_eq!(review.dropped, 1);
     }
 

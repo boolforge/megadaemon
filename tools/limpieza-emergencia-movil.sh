@@ -1,9 +1,9 @@
 #!/bin/sh
 # Limpieza de emergencia del "pastel" del movil (MEASURED 2026-11-28).
-# Que se ejecuta COMO ROOT: su -mm -c '...'
-# Que hace: 1) mata a los keepers (que relanzan al supervisor en bucle),
-# 2) mata a los supervisores NO canonicos (se queda el de la ruta canonica).
-# NO toca: cloudflared, watchdog ni daemon (eso lo hace el one-liner).
+# Which runs AS ROOT: su -mm -c '...'
+# What it does: 1) kill the keepers (which relaunch the supervisor in a loop),
+# 2) kill the NON-canonical supervisors (the one from the canonical route stays).
+# NOT included: cloudflared, watchdog or daemon (the one-liner does that).
 set -u
 SVC=/data/adb/service.d
 CANON="$SVC/99-megadaemon.sh"
@@ -13,7 +13,7 @@ argv_de() {
   cat "/proc/$1/cmdline" 2>/dev/null | tr '\000' '\n'
 }
 
-# --- 1) los keepers fuera (son los que relanzan al supervisor) ------------
+# --- 1) the keepers out (they are the ones who relaunch the supervisor) ------------
 for p in /proc/[0-9]*; do
   pid=${p##*/}
   argv_de "$pid" | grep -qx '97-megadaemon-keeper.sh' || continue
@@ -21,8 +21,8 @@ for p in /proc/[0-9]*; do
 done
 
 # --- 2) los supervisores NO canonicos fuera -------------------------------
-# Canonico = su argv contiene EXACTAMENTE la ruta canonica (elemento a
-# elemento): la copia ".bak-50k" tiene la ruta canonica como PREFIJO y NO
+# Canonical = your argv contains EXACTLY the canonical path (element to
+# element): the copy ".bak-50k" has the canonical path as PREFIX and NOT
 # cuenta (si contara, se quedaria el malo).
 for p in /proc/[0-9]*; do
   pid=${p##*/}

@@ -1,4 +1,4 @@
-//! Smoke de la tubería de subida: reparto en N conexiones, SHA-256 por
+//! Smoke from the riser: distribution over N connections, SHA-256 per
 //! trozo, progreso, estado de reanudación y destino local.
 //!
 //! **Determinista**: sin red. El destino es un [`bs::FileSink`] (ficheros
@@ -26,7 +26,7 @@ fn el_flujo_se_reparte_en_n_conexiones_y_sale_entero() {
     let mut pipeline = bs::Pipeline::new(sink, "flujo", total, chunk, 3, BTreeMap::new()).unwrap();
     assert_eq!(pipeline.total_chunks(), 10);
 
-    // 10 trozos de 256 KiB con contenido distinto cada uno.
+    // 10 pieces of 256 KiB with different content each.
     let mut esperado: Vec<u8> = Vec::new();
     for i in 0..10u64 {
         let mut b = vec![i as u8; chunk as usize];
@@ -39,10 +39,10 @@ fn el_flujo_se_reparte_en_n_conexiones_y_sale_entero() {
     assert_eq!(summary.bytes, total);
     assert_eq!(summary.chunks, 10);
     assert_eq!(summary.streams, 3);
-    // El hash global es el del flujo entero, en orden.
+    // The global hash is that of the entire stream, in order.
     assert_eq!(summary.sha256, bs::hex(&sha2::Sha256::digest(&esperado)));
 
-    // Cada tramo está en su fichero y cada uno lleva su parte.
+    // Each section is in its file and each one carries its part.
     let mut recomponido: Vec<u8> = Vec::new();
     for s in 0..3 {
         let p = d.join(format!("flujo.part{:02}", s));
@@ -97,7 +97,7 @@ fn el_estado_de_reanudacion_se_guarda_y_se_recupera() {
     assert_eq!(leido.done().len(), 1);
     assert_eq!(leido.done().get(&0).unwrap(), "aa");
 
-    // Con el estado cargado, la tubería se salta los trozos ya subidos.
+    // With the loaded state, the pipe skips the chunks already uploaded.
     let sink = Arc::new(bs::FileSink::new(&d, "r").unwrap());
     let pipeline = bs::Pipeline::new(sink, "r", 1024, 256 * 1024, 1, leido.done()).unwrap();
     assert_eq!(pipeline.skipped(), 1);

@@ -1,12 +1,12 @@
 //! **Reserva de memoria** del daemon (`mlock`).
 //!
 //! MEASURED (2026-12-05, el móvil del jefe): con el swap al 79 % y la carga en
-//! 27-43, el daemon podía quedarse sin memoria justo para lo crítico (la API y
-//! la publicación del canal, que es lo único que devuelve el móvil).  Esta
+//! 27-43, the daemon could run out of memory just for what is critical (the API and
+//! the publication of the channel, which is the only thing that the mobile returns).  This
 //! reserva son N MB **reales** (tocados) y **no intercambiables** (`mlock`):
-//! el daemon siempre puede responder y publicar.
+//! the daemon can always reply and post.
 //!
-//! No se libera sola: el guardián ya alivia la presión parando el motor (lo
+//! It does not release on its own: the guardian already relieves the pressure by stopping the engine (which
 //! sacrificable).  La reserva se suelta a mano con la tool `memoria_reserva`.
 
 use std::ffi::c_void;
@@ -23,7 +23,7 @@ static RESERVA: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 /// Reserva `bytes` de memoria real y la fija con `mlock`.
 ///
 /// Devuelve `true` si además quedó fijada (si `mlock` falla —límite del
-/// proceso— la memoria sigue reservada y tocada, pero es intercambiable).
+/// process—the memory is still reserved and touched, but it is interchangeable).
 pub fn reservar(bytes: usize) -> bool {
     let mut g = match RESERVA.lock() {
         Ok(g) => g,
@@ -33,7 +33,7 @@ pub fn reservar(bytes: usize) -> bool {
         return true;
     }
     let mut v: Vec<u8> = vec![0u8; bytes];
-    // Tocarla: si no, el kernel no le da páginas reales hasta que se usa.
+    // Touch it: If not, the kernel doesn't give it real pages until it's used.
     for i in (0..bytes).step_by(4096) {
         v[i] = 1;
     }
@@ -44,7 +44,7 @@ pub fn reservar(bytes: usize) -> bool {
     fijada
 }
 
-/// Suelta la reserva y devuelve los bytes liberados.
+/// Release the reservation and return the released bytes.
 pub fn liberar() -> usize {
     let mut g = match RESERVA.lock() {
         Ok(g) => g,
@@ -52,7 +52,7 @@ pub fn liberar() -> usize {
     };
     match g.take() {
         Some(v) => {
-            // Safety: el mismo bloque que se fijó, y su longitud.
+            // Safety: the same block that was set, and its length.
             unsafe { munlock(v.as_ptr() as *const c_void, v.len()) };
             v.len()
         }
@@ -60,7 +60,7 @@ pub fn liberar() -> usize {
     }
 }
 
-/// El estado de la reserva: (bytes, hay reserva).
+/// The status of the reservation: (bytes, there is a reservation).
 pub fn estado() -> (usize, bool) {
     match RESERVA.lock() {
         Ok(g) => match g.as_ref() {

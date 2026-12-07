@@ -1,22 +1,22 @@
-//! Verificacion MECANICA de citas: la comprueba el codigo, no un modelo.
+//! MECHANICAL verification of appointments: it is verified by the code, not a model.
 //!
-//! ORIGEN (puerto por reimplementacion de la parte mecanica): varun29ankuS/shodhRAG,
+//! ORIGIN (port due to reimplementation of the mechanical part): varun29ankuS/shodhRAG,
 //! crates/shodh-rag/src/harness/grounding/verify.rs, trait EntailmentScorer.
-//! Licencia del upstream: Apache-2.0 (fichero LICENSE en la raiz del repo).
+//! Upstream license: Apache-2.0 (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/gates.rs.
 //!
-//! La idea que se porta: en un sistema de recuperacion el fallo grave no es una
-//! respuesta incorrecta, es una respuesta correcta con una cita falsa.
-//! Comprobar la cita de forma mecanica (el pasaje soporta la afirmacion) es
-//! barato, local y determinista; preguntarle a un modelo reintroduce el problema.
+//! The idea that is carried: in a recovery system the serious failure is not a
+//! wrong answer, is a correct answer with a fake quote.
+//! Checking the quote mechanically (the passage supports the statement) is
+//! cheap, local and deterministic; asking a model reintroduces the problem.
 //! Lo que no se sostiene se marca en linea, no se oculta.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 use std::collections::BTreeSet;
 
-/// Solape minimo de tokens para dar una afirmacion por soportada.
+/// Minimum overlap of tokens to consider an assertion supported.
 pub const SOLAPE_MINIMO: f64 = 0.6;
 
 /// Afirmacion que se quiere verificar.
@@ -24,11 +24,11 @@ pub const SOLAPE_MINIMO: f64 = 0.6;
 pub struct Afirmacion {
     /// Texto de la afirmacion.
     pub texto: String,
-    /// Numeros que la afirmacion sostiene (extraidos del texto si se omiten).
+    /// Numbers that the statement supports (extracted from the text if omitted).
     pub numeros: Vec<String>,
 }
 
-/// Pasaje de origen contra el que se comprueba la afirmacion.
+/// Passage of origin against which the statement is verified.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pasaje {
     /// Ruta o URL del pasaje.
@@ -37,16 +37,16 @@ pub struct Pasaje {
     pub texto: String,
 }
 
-/// Veredicto mecanico sobre una afirmacion.
+/// Mechanical verdict on an assertion.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Veredicto {
-    /// Si el pasaje sostiene la afirmacion.
+    /// If the passage supports the claim.
     pub soportada: bool,
-    /// Fraccion de tokens de la afirmacion presentes en el pasaje.
+    /// Fraction of statement tokens present in the passage.
     pub solape: f64,
-    /// Numeros de la afirmacion que no aparecen en el pasaje.
+    /// Numbers in the statement that do not appear in the passage.
     pub numeros_faltantes: Vec<String>,
-    /// Pasaje que mejor sostiene la afirmacion, si alguno.
+    /// Passage that best supports the statement, if any.
     pub pasaje_citado: Option<String>,
     /// Explicacion legible del veredicto.
     pub motivo: String,
@@ -62,7 +62,7 @@ pub fn tokens_significativos(texto: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// Extrae los numeros que aparecen en el texto (enteros y decimales).
+/// Extract the numbers that appear in the text (integers and decimals).
 pub fn extrae_numeros(texto: &str) -> Vec<String> {
     let mut numeros: Vec<String> = Vec::new();
     let mut actual = String::new();
@@ -93,9 +93,9 @@ pub fn extrae_numeros(texto: &str) -> Vec<String> {
     numeros
 }
 
-/// Verifica una afirmacion contra una lista de pasajes.
+/// Verify a statement against a list of passages.
 ///
-/// El veredicto es determinista: mismo texto, mismo resultado, sin gastar una
+/// The verdict is deterministic: same text, same result, without spending a
 /// llamada de modelo.
 pub fn verifica(afirmacion: &Afirmacion, pasajes: &[Pasaje]) -> Veredicto {
     let tokens = tokens_significativos(&afirmacion.texto);

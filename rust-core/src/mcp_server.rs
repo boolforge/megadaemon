@@ -16,7 +16,7 @@ fn write_jsonrpc(val: &Value) {
 
 /// Catálogo unificado de herramientas MCP (RE + control del dispositivo).
 /// Las de dispositivo viven en `crate::android`; se fusionan aquí para que
-/// stdio y HTTP expongan EXACTAMENTE el mismo catálogo.
+/// stdio and HTTP expose EXACTLY the same catalog.
 pub fn tool_definitions() -> Value {
     let mut base = tool_definitions_core();
     if let Some(arr) = base.as_array_mut() {
@@ -36,26 +36,26 @@ pub fn tool_definitions() -> Value {
         if let Some(adb_arr) = crate::adb_tool::tool_definitions().as_array().cloned() {
             arr.extend(adb_arr);
         }
-        // v14: las herramientas de los módulos nuevos (capabilities, task_queue,
+        // v14: the new module tools (capabilities, task_queue,
         // alerts, agent, apk_inventory, dex_decompile, app_intel, root_hide,
         // repo_updates, profile, battery, git, scrape, sshd, …) live en
         // `mcp_ext`.  Sin esta línea el dispatcher (`/api/tool/<nombre>`)
         // las sirve pero NO aparecen en `tools/list`, así que un agente MCP
-        // que sólo lee el catálogo no las ve.
+        // who only reads the catalog does not see them.
         if let Some(ext_arr) = crate::mcp_ext::tool_definitions().as_array().cloned() {
             arr.extend(ext_arr);
         }
-        // v16 (asimilación de Antigravity): el modelo de la IDE y el entorno
-        // que trae dentro son ya capacidades del daemon (una sola fuente).
+        // v16 (Antigravity Assimilation): The IDE Model and Environment
+        // that it contains are already capabilities of the daemon (a single source).
         if let Some(m_arr) = crate::antigravity_model::tool_definitions()
             .as_array()
             .cloned()
         {
             arr.extend(m_arr);
         }
-        // v16 (2026-11-23): el FICHERO FALSO del language server (el daemon
-        // posee el original y pone un falso con la URL del proveedor
-        // sustituida por la del gateway local).
+        // v16 (2026-11-23): the FAKE FILE of the language server (the daemon
+        // owns the original and puts a fake one with the provider's URL
+        // replaced by that of the local gateway).
         if let Some(f_arr) = crate::antigravity_fake_so::tool_definitions()
             .as_array()
             .cloned()
@@ -263,7 +263,7 @@ fn tool_definitions_core() -> Value {
     catalogo
 }
 
-/// Despacha una herramienta. Las de dispositivo se resuelven en
+/// Dispatch a tool. The device ones are resolved in
 /// `crate::android::dispatch` (capa tipada con validación y auditoría).
 pub fn dispatch_tool(name: &str, args: &Value) -> Value {
     if let Some(r) = crate::mcp_ext::dispatch(name, args) {
@@ -289,7 +289,7 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
     {
         let r = crate::android::dispatch(name, args);
         // Formato MCP: el contenido va en `content[].text`; los campos
-        // estructurados se añaden aparte para clientes que los saben usar.
+        // structured ones are added separately for clients who know how to use them.
         let text = serde_json::to_string_pretty(&r).unwrap_or_default();
         return json!({
             "content": [{ "type": "text", "text": text }],
@@ -370,10 +370,10 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
                     "protocolos.mcp_max_tokens",
                     1024,
                 )) as u32;
-            // v16 (DEFECTO-10): el razonamiento interno (CoT) ya NO se
-            // inyecta en el contexto del agente por defecto: antes
+            // v16 (DEFAULT-10): Internal Reasoning (CoT) is NO longer supported
+            // inject into default agent context: before
             // `minimax_chat` devolvía el CoT crudo en <reasoning>…</reasoning>
-            // y el agente se lo tragaba entero en cada llamada.
+            // and the agent swallowed it whole on every call.
             let want_reasoning = args["include_reasoning"].as_bool().unwrap_or(false);
             let res = providers::execute_chat(prompt, Some(model), att, sys, max_tok);
             let txt = if want_reasoning && !res.reasoning.trim().is_empty() {
@@ -389,7 +389,7 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             };
             json!({ "content": [{ "type": "text", "text": txt }] })
         }
-        // v16: gateway OpenAI-compatible por MCP (paridad con el CLI
+        // v16: OpenAI-compatible gateway by MCP (parity with CLI
         // `gateway` y con el endpoint HTTP `/v1/chat/completions`).
         "megadaemon_chat" => {
             let body = args.clone();
@@ -458,11 +458,11 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
             json!({ "content": [{ "type": "text", "text": txt }] })
         }
         _ => {
-            // v14: las tools de los módulos nuevos (apk_inventory, dex_decompile,
+            // v14: the tools of the new modules (apk_inventory, dex_decompile,
             // app_intel, root_hide) SÍ aparecen en tools/list (se merges con
             // `mcp_ext::tool_definitions()`), pero no tenían ruta de
             // invocación aquí => el MCP respondía "Unknown tool" a tools que
-            // él mismo acababa de anunciar.  Ahora se enrutan.
+            // he himself had just announced.  They are now routed.
             if let Some(r) = crate::mcp_ext::dispatch(name, args) {
                 let text = serde_json::to_string_pretty(&r).unwrap_or_default();
                 return json!({
@@ -502,7 +502,7 @@ pub fn dispatch_tool(name: &str, args: &Value) -> Value {
     }
 }
 
-/// Núcleo JSON-RPC 2.0 compartido por el transporte stdio y el HTTP.
+/// JSON-RPC 2.0 core shared by the stdio transport and the HTTP.
 /// Devuelve `None` para notificaciones (no requieren respuesta).
 pub fn handle_rpc(req: &Value) -> Option<Value> {
     let id = req.get("id").cloned();

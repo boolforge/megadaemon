@@ -1,6 +1,6 @@
-//! Instrumentación de las **sesiones de Antigravity** en el móvil.
+//! Instrumentation of **Antigravity sessions** on the mobile.
 //!
-//! MEASURED (2026-11-22, S21 Ultra): Antigravity guarda el índice de sus
+//! MEASURED (2026-11-22, S21 Ultra): Antigravity saves the index of your
 //! conversaciones en
 //! `/data/user/0/com.agy/files/.gemini/antigravity-app/conversation_summaries.db`
 //! (SQLite, tabla `conversation_summaries`), cada conversación en
@@ -9,7 +9,7 @@
 //! `daemon/tasks.json` y `daemon/daemon.log`.
 //!
 //! Todo es **solo lectura** (SQLite `SQLITE_OPEN_READ_ONLY` + `busy_timeout`):
-//! nunca bloquea ni muta el estado vivo de la app.
+//! It never blocks or mutates the live state of the app.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -19,32 +19,32 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Directorio de datos de Antigravity en el móvil.
+/// Antigravity data directory on mobile.
 pub const APP_DIR: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app";
 /// Índice de conversaciones.
 pub const DB_SUMMARIES: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity-app/conversation_summaries.db";
-/// Fichero de estado del daemon interno de Antigravity (el planificador).
+/// State file for the internal Antigravity daemon (the scheduler).
 pub const DAEMON_TASKS: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
 /// Log del daemon interno.
 pub const DAEMON_LOG: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/daemon.log";
 
-/// **Store proto** de la app: la fuente de verdad de los resúmenes.
+/// **Store proto** of the app: the source of truth for the summaries.
 ///
-/// MEASURED (2026-11-26, móvil): la app **re-sincroniza** este fichero con la
+/// MEASURED (2026-11-26, mobile): the app **re-syncs** this file with the
 /// DB al arrancar ("summary store: starting background reconciliation
 /// (trigger=startup)" ⇒ "reconciliation complete, synced 32 records"), así
-/// que **borrar filas en la DB no basta**: al reiniciar la app las
+/// that **deleting rows in the DB is not enough**: when restarting the app the
 /// huérfanas volvían (medido: las 5 con `project_id` vacío reaparecieron).
 ///
-/// Por eso la reparación tiene que tocar **las dos** cosas: el store (que
-/// manda) y la DB (que es su reflejo).
+/// That's why the repair has to touch **both** things: the store (which
+/// commands) and the DB (which is its reflection).
 pub const STORE_SUMMARIES: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity-app/agyhub_summaries_proto.pb";
 
-/// Un campo del formato de cable de protobuf (lo justo para reescribir el
-/// store sin tocar lo que no se entiende).
+/// A field from the protobuf wire format (just enough to rewrite the
+/// store without touching what is not understood).
 #[derive(Debug, Clone)]
 enum Campo {
     Varint(u64),
@@ -53,7 +53,7 @@ enum Campo {
     Bytes(Vec<u8>),
 }
 
-/// Lee un varint del formato de cable.
+/// Reads a varint of the cable format.
 fn leer_varint(d: &[u8], i: usize) -> Option<(u64, usize)> {
     let mut v: u64 = 0;
     let mut s = 0u32;
@@ -73,7 +73,7 @@ fn leer_varint(d: &[u8], i: usize) -> Option<(u64, usize)> {
     None
 }
 
-/// Trocea un blob protobuf en sus campos (nivel superior).
+/// Chops a protobuf blob into its fields (top level).
 fn campos_proto(d: &[u8]) -> Vec<(u64, Campo)> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -182,25 +182,25 @@ fn conversation_id_de_registro(reg: &[u8]) -> Option<String> {
     None
 }
 
-/// Borra del **store proto** los registros de las conversaciones huérfanas.
+/// Delete the records of orphan conversations from the **store proto**.
 ///
-/// MEASURED (2026-11-26, móvil): borrar en la DB no bastaba; la app volvía a
-/// escribir las huérfanas al arrancar porque el store es la fuente de verdad
-/// ("reconciliation complete, synced 32 records").  Aquí se quitan del store
+/// MEASURED (2026-11-26, mobile): deleting in the DB was not enough; the app came back
+/// write the orphans at startup because the store is the source of truth
+/// ("reconciliation complete, synced 32 records").  Here they are removed from the store
 /// los registros cuyo `conversation_id` está en `huerfanas`.
 ///
 /// Devuelve `(borrados, total_registros)`.  Con copia de seguridad y
 /// escritura atómica (`.new` + `rename`).
 ///
-/// ⚠️ La app debe estar **parada**: si está viva, su reconciliación puede
-/// reescribir el store mientras lo cambiamos.
+/// ⚠️ The app must be **stopped**: if it is alive, its reconciliation can be
+/// rewrite the store while we change it.
 pub fn limpiar_store_en(
     app_dir: &Path,
     huerfanas: &HashSet<String>,
 ) -> Result<(usize, usize), String> {
     let ruta = app_dir.join("agyhub_summaries_proto.pb");
-    // Si la app no tiene store (o no es de esta versión), no hay nada que
-    // limpiar en él: la reparación de la DB sigue siendo válida.
+    // If the app does not have a store (or is not of this version), there is nothing to
+    // clean on it: DB repair is still valid.
     if !ruta.exists() {
         return Ok((0, 0));
     }
@@ -235,17 +235,17 @@ pub fn limpiar_store_en(
     Ok((borrados, total))
 }
 
-/// Aparta las **DB de conversación** de las huérfanas.
+/// Set aside the **conversation DBs** of the orphans.
 ///
-/// MEASURED (2026-11-26, móvil): con el store y la DB reparados, la app volvía a
-/// crear una huérfana al arrancar.  Motivo: la app **reindexa el directorio
+/// MEASURED (2026-11-26, mobile): with the store and DB repaired, the app returned to
+/// create an orphan at boot.  Reason: the app **reindexes the directory
 /// `conversations/`** (86 ficheros `\<id\>.db`): cada DB de conversación que
-/// encuentra vuelve a aparecer en el índice de resumenes, y las 5 huérfanas
+/// found appears again in the summary index, and the 5 orphans
 /// tenían la suya (`conversations/bbb5b5a9-….db`, 393 KB).
 ///
 /// El `project_id` de verdad vive dentro del blob `trajectory_metadata_blob`
-/// de esa DB (medido: el de una sana contiene el UUID del proyecto; el de una
-/// huérfana, no).  Por eso hay que apartar el fichero, no sólo borrar filas.
+/// of that DB (measured: that of a healthy one contains the UUID of the project; that of a
+/// orphan, no).  That's why you have to set aside the file, not just delete rows.
 ///
 /// No se borra: se **renombra** con sufijo `.bak-megadaemon-<stamp>` (queda
 /// reversible) y se devuelve la lista de apartados.
@@ -313,9 +313,9 @@ pub struct ResumenSesion {
     pub agente: String,
     pub padre: Option<String>,
     pub profundidad: i64,
-    /// 1 = el sub-agente fue matado.
+    /// 1 = the sub-agent was killed.
     pub killed: i64,
-    /// 1 = sigue con trabajo pendiente.
+    /// 1 = still pending work.
     pub no_idle: i64,
     pub battle_id: Option<String>,
     pub ganadora: Option<String>,
@@ -324,10 +324,10 @@ pub struct ResumenSesion {
     /// Estado **normalizado** (EN_CURSO / IDLE / COLGADA / MUERTA).
     ///
     /// MEASURED (2026-11-23): el estado crudo (`CASCADE_RUN_STATUS_*`) obliga
-    /// a cada consumidor a reimplementar las reglas; aquí se decide una vez.
+    /// each consumer to reimplement the rules; here it is decided once.
     #[serde(default)]
     pub estado_norm: String,
-    /// Tokens de la conversación (0 si la DB no los trae o no se pudo leer).
+    /// Conversation tokens (0 if the DB does not have them or it could not be read).
     #[serde(default)]
     pub tokens: i64,
     /// Modelo en uso (cadena vacía si no se pudo determinar).
@@ -335,7 +335,7 @@ pub struct ResumenSesion {
     pub modelo: String,
 }
 
-/// Resumen agregado del estado de las sesiones.
+/// Added summary of session status.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct EstadoSesiones {
     pub total: usize,
@@ -343,11 +343,11 @@ pub struct EstadoSesiones {
     pub idle: usize,
     pub muertas: usize,
     pub con_padre: usize,
-    /// Sesiones que llevan más de 24 h sin modificarse.
+    /// Sessions that have been unchanged for more than 24 hours.
     pub inactivas_24h: usize,
     /// Sesiones colgadas (`killed == 1`, `no_idle == 1` en estado IDLE, o activas > 24 h).
     pub colgadas: usize,
-    /// La conversación más recientemente tocada.
+    /// The most recently played conversation.
     pub ultima: Option<ResumenSesion>,
     pub db_legible: bool,
     pub detalle: String,
@@ -415,7 +415,7 @@ fn es_inactiva_24h(s: &ResumenSesion, now_secs: u64) -> bool {
         .unwrap_or(false)
 }
 
-/// Estado normalizado de una sesión.
+/// Normalized state of a session.
 ///
 /// Las reglas (MEDIDAS sobre el estado crudo `CASCADE_RUN_STATUS_*`):
 /// * `killed == 1`               ⇒ **MUERTA** (el sub-agente fue matado).
@@ -536,7 +536,7 @@ pub fn sesiones_en(app_dir: &Path) -> Result<Vec<ResumenSesion>, String> {
     Ok(out)
 }
 
-/// Lee el índice de conversaciones del directorio por defecto.
+/// Reads the conversation index from the directory by default.
 pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
     sesiones_en(&default_app_dir())
 }
@@ -545,7 +545,7 @@ pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
 // PROYECTOS: la columna `project_id` (MEASURED 2026-11-26, móvil)
 // ===========================================================================
 //
-// El language server de Antigravity construye su lista de proyectos con la
+// The Antigravity language server builds its list of projects with the
 // columna `project_id` de `conversation_summaries` y **falla si alguna
 // entrada viene vacía**:
 //
@@ -554,15 +554,15 @@ pub fn sesiones() -> Result<Vec<ResumenSesion>, String> {
 //
 // y entonces el `projectID` se queda en "" ⇒ el LS consulta el estado de una
 // operación **VACÍA** (`GET /v1internal/`) ⇒ 404 ⇒ "failed to get operation
-// status" ⇒ la app vuelve a pedir el login de Google.
+// status" ⇒ the app asks for Google login again.
 //
-// MEASURED (2026-11-26, móvil): 27 de las 32 conversaciones tenían
+// MEASURED (2026-11-26, mobile): 27 of the 32 conversations had
 // `project_id` y **5 lo tenían VACÍO** (las cinco de nuestra experimentación
-// del 2026-11-22, sin workspace y sin agente).
+// from 2026-11-22, without workspace and without agent).
 //
 // La DB se lee en **solo lectura**: la app no se toca.  La reparación
 /// (borrar las huérfanas) hace copia de seguridad antes y exige `confirm`.
-/// Lectura de la lista de proyectos y de las conversaciones huérfanas.
+/// Reading the list of projects and orphan conversations.
 pub fn proyectos_en(app_dir: &Path) -> Value {
     let db_path = app_dir.join("conversation_summaries.db");
     if !db_path.exists() {
@@ -578,7 +578,7 @@ pub fn proyectos_en(app_dir: &Path) -> Value {
             return json!({ "ok": false, "error": e, "db": db_path.to_string_lossy() });
         }
     };
-    // 1) Los proyectos (distintos) y cuantas conversaciones tiene cada uno.
+    // 1) The projects (different) and how many conversations each one has.
     let mut conteo: HashMap<String, i64> = HashMap::new();
     let mut sin_project_id: i64 = 0;
     let mut total: i64 = 0;
@@ -597,7 +597,7 @@ pub fn proyectos_en(app_dir: &Path) -> Value {
             }
         }
     }
-    // 2) Las huérfanas (para poder borrarlas o diagnosarlas).
+    // 2) The orphans (to be able to delete or diagnose them).
     let mut huerfanas: Vec<Value> = Vec::new();
     if let Ok(mut st) = con.prepare(
         "SELECT conversation_id, COALESCE(title,''), COALESCE(workspace_uris,''), \
@@ -639,12 +639,12 @@ pub fn proyectos_en(app_dir: &Path) -> Value {
     })
 }
 
-/// Lectura de la lista de proyectos del directorio por defecto.
+/// Reading the list of projects from the default directory.
 pub fn proyectos() -> Value {
     proyectos_en(&default_app_dir())
 }
 
-/// **Repara** la lista de proyectos: borra las conversaciones con
+/// **Fixes** the project list: delete conversations with
 /// `project_id` VACÍO (las huérfanas), que son las que hacen que el language
 /// server falle con `read_projects_empty_id` y pida el login.
 ///
@@ -674,7 +674,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
             "borrarias": huerfanas,
         });
     }
-    // Los identificadores de las huérfanas (los necesita el store).
+    // The identifiers of the orphans (the store needs them).
     let ids_huerfanas: HashSet<String> = antes["huerfanas"]
         .as_array()
         .map(|a| {
@@ -683,10 +683,10 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    // MEASURED (2026-11-26, móvil): el STORE es la fuente de verdad.  La app
-    // re-sincroniza el store con la DB al arrancar ("reconciliation complete,
-    // synced 32 records"), así que al borrar sólo en la DB las huérfanas
-    // VOLVÍAN al reiniciar la app.  Por eso se limpia el store **primero**.
+    // MEASURED (2026-11-26, mobile): the STORE is the source of truth.  The app
+    // re-synchronizes the store with the DB at startup ("reconciliation complete,
+    // synced 32 records"), so by deleting only the orphans in the DB
+    // THEY RETURNED when I restarted the app.  That's why the store is cleaned **first**.
     let store = match limpiar_store_en(app_dir, &ids_huerfanas) {
         Ok((b, t)) => json!({ "ok": true, "borrados": b, "registros": t }),
         Err(e) => json!({ "ok": false, "error": e }),
@@ -698,15 +698,15 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
             "hint": "the DB was not touched: the store could not be repaired",
         });
     }
-    // Copia de seguridad (con la fecha) antes de escribir.
+    // Backup (with date) before writing.
     let stamp = now_unix_secs();
-    // MEASURED (2026-11-26, móvil): con el store y la DB reparados, la app
-    // volvía a crear una huérfana al arrancar.  Motivo: la app **reindexa el
+    // MEASURED (2026-11-26, mobile): with the store and DB repaired, the app
+    // it created an orphan again when booting.  Reason: the app **reindexes the
     // directorio `conversations/`** (86 ficheros `<id>.db`): cada DB de
-    // conversación que encuentra vuelve al índice de resúmenes, y las 5
+    // conversation it finds returns to the summary index, and the 5
     // huérfanas tenían la suya.  El `project_id` de verdad vive en el blob
     // `trajectory_metadata_blob` de esa DB, así que hay que **apartar** el
-    // fichero (queda reversible: se renombra con sufijo).
+    // file (it is reversible: it is renamed with a suffix).
     let apartadas = apartar_conversaciones_en(app_dir, &ids_huerfanas, stamp);
     let backup = db_path.with_extension(format!("db.bak-megadaemon-{stamp}"));
     let copia = std::fs::copy(&db_path, &backup)
@@ -743,10 +743,10 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
             });
         }
     };
-    // MEASURED (2026-11-26, móvil): sin esto el borrado **se deshacía**: las
-    // 5 huérfanas volvían al reiniciar la app.  El motivo es el WAL: las
+    // MEASURED (2026-11-26, mobile): without this the deletion **was undone**: the
+    // 5 orphans returned when the app was restarted.  The reason is the WAL: the
     // filas borradas siguen en el `-wal` y el store de la app las vuelve a
-    // aplicar.  Hay que hacer CHECKPOINT y vaciar el WAL.
+    // apply.  You have to do CHECKPOINT and empty the WAL.
     let checkpoint = con
         .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
             Ok((
@@ -757,7 +757,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
         })
         .map(|(busy, log, cp)| json!({ "busy": busy, "log": log, "checkpointed": cp }))
         .unwrap_or_else(|e| json!({ "error": e.to_string() }));
-    // El WAL y el índice se vacían del disco: si no, el proceso que los
+    // The WAL and the index are flushed from the disk: if not, the process that
     // tenga abiertos puede reescribirlos.
     drop(con);
     let mut wal_borrado = false;
@@ -785,7 +785,7 @@ pub fn reparar_proyectos_en(app_dir: &Path, confirmar: bool) -> Value {
     })
 }
 
-/// Reparación de la lista de proyectos del directorio por defecto.
+/// Fix default directory project list.
 pub fn reparar_proyectos(confirmar: bool) -> Value {
     reparar_proyectos_en(&default_app_dir(), confirmar)
 }
@@ -826,7 +826,7 @@ pub fn estado_en(app_dir: &Path) -> Result<EstadoSesiones, String> {
     Ok(e)
 }
 
-/// Estado agregado de las sesiones del directorio por defecto.
+/// Aggregated state of default directory sessions.
 pub fn estado() -> Result<EstadoSesiones, String> {
     estado_en(&default_app_dir())
 }
@@ -839,7 +839,7 @@ pub fn muertas_en(app_dir: &Path) -> Result<Vec<ResumenSesion>, String> {
         .collect())
 }
 
-/// Lista las sesiones **muertas** (sub-agentes matados) con su padre.
+/// Lists **dead** (killed sub-agents) sessions with his father.
 pub fn muertas() -> Result<Vec<ResumenSesion>, String> {
     muertas_en(&default_app_dir())
 }
@@ -853,7 +853,7 @@ pub fn colgadas_en(app_dir: &Path) -> Result<Vec<ResumenSesion>, String> {
         .collect())
 }
 
-/// Lista las sesiones **colgadas** en el directorio por defecto.
+/// Lists **hung** sessions in the default directory.
 pub fn colgadas() -> Result<Vec<ResumenSesion>, String> {
     colgadas_en(&default_app_dir())
 }
@@ -927,7 +927,7 @@ pub fn arbol_en(app_dir: &Path, root_id: Option<&str>) -> Result<Value, String> 
     Ok(json!({ "total": lista.len(), "raices": trees }))
 }
 
-/// Construye el árbol de sesiones en el directorio por defecto.
+/// Build the session tree in the default directory.
 pub fn arbol(root_id: Option<&str>) -> Result<Value, String> {
     arbol_en(&default_app_dir(), root_id)
 }
@@ -1015,36 +1015,36 @@ pub fn detalle_sesion_en(
             "total_steps": transcript_lines,
             "tail": transcript_tail,
         },
-        // v16 (2026-11-23): tokens y modelo en uso.  El esquema de la DB
+        // v16 (2026-11-23): tokens and model in use.  The DB scheme
         // de la conversacion NO esta medido (movil caido) => el lector es
         // defensivo y lo dice.
         "tokens_y_modelo": tokens_y_modelo_en(app_dir, id),
-        // La traza del shim que cae dentro de la vida de la conversion.
+        // The trace of the shim that falls within the life of conversion.
         "shim": correlacion_shim_en(app_dir, 200).unwrap_or(Value::Null),
     }))
 }
 
-/// Detalle completo de una sesión en el directorio por defecto.
+/// Complete details of a session in the default directory.
 pub fn detalle_sesion(conversation_id: &str, tail: usize) -> Result<Value, String> {
     detalle_sesion_en(&default_app_dir(), conversation_id, tail)
 }
 
 // =========================================================================
-// TOKENS, MODELO EN USO Y CORRELACIÓN CON EL NDJSON DEL SHIM
+// TOKENS, MODEL IN USE AND CORRELATION WITH THE SHIM NDJSON
 // =========================================================================
 //
-// MEASURED (2026-11-23): el detalle de sesión decía el estado, los pasos y
-// el transcript, pero NO decía **cuántos tokens** lleva la conversación ni
-// **qué modelo** está contestando, que es justo lo que hace falta para
-// "leer el estado real de Antigravity sin bloquearla".
+// MEASURED (2026-11-23): the session detail said the status, steps and
+// the transcript, but it did NOT say **how many tokens** the conversation takes nor
+// **what model** are you answering, which is just what is needed to
+// "read the real state of Antigravity without blocking it."
 //
 // El esquema de `conversations/<id>.db` **NO se ha podido medir** (el móvil
-// está caído desde el 2026-11-23) ⇒ el lector es **defensivo**: lista lo que
-// encuentra, suma lo que parece tokens y NO falla si el esquema es otro.
-// Lo que no se pudo leer se marca y se dice el comando exacto de
+// is down since 2026-11-23) ⇒ the reader is **defensive**: list what
+// finds, adds what looks like tokens and does NOT fail if the scheme is different.
+// What could not be read is marked and the exact command is said.
 // verificación en `docs/MITM-SQLITE-Y-PROXY.md`.
 
-/// Ruta del NDJSON del shim (el registro público del tráfico).
+/// NDJSON route of the shim (the public traffic registry).
 pub fn ruta_ndjson_shim() -> PathBuf {
     if let Ok(v) = std::env::var("MEGADAEMON_AGYSHIM_NDJSON") {
         let t = v.trim();
@@ -1060,9 +1060,9 @@ pub fn ruta_ndjson_shim() -> PathBuf {
 /// Lee `conversations/<id>.db` en **SOLO LECTURA** con `busy_timeout`:
 /// nunca bloquea a Antigravity.
 ///
-/// Devuelve además el **esquema** que ha encontrado (tablas y columnas):
-/// es lo que permite descubrir la forma real de la DB en el dispositivo
-/// sin tener que inventarla.
+/// It also returns the **schema** that it has found (tables and columns):
+/// It is what allows you to discover the real shape of the DB on the device
+/// without having to invent it.
 pub fn tokens_y_modelo_en(app_dir: &Path, conversation_id: &str) -> Value {
     let id = conversation_id.trim();
     if id.is_empty() {
@@ -1095,7 +1095,7 @@ pub fn tokens_y_modelo_en(app_dir: &Path, conversation_id: &str) -> Value {
         Err(e) => return json!({ "ok": false, "motivo": format!("prepare tablas: {e}") }),
     };
 
-    // 2) Columnas de cada tabla (y qué parece token / qué parece modelo)
+    // 2) Columns of each table (and what looks like token / what looks like model)
     let mut esquema = Vec::new();
     let mut tokens = 0i64;
     let mut modelo = String::new();
@@ -1125,14 +1125,14 @@ pub fn tokens_y_modelo_en(app_dir: &Path, conversation_id: &str) -> Value {
             "columnas_modelo": col_modelo,
         }));
 
-        // Tokens: suma de las columnas enteras que parecen tokens.
+        // Tokens: Sum of entire columns that look like tokens.
         for c in &col_token {
             let sql = format!("SELECT COALESCE(SUM(CAST(\"{c}\" AS INTEGER)),0) FROM \"{t}\"");
             if let Ok(v) = con.query_row(&sql, [], |r| r.get::<_, i64>(0)) {
                 tokens += v;
             }
         }
-        // Modelo: el último valor no vacío de las columnas que parecen modelo.
+        // Model: The last non-empty value of the columns that look like a model.
         for c in &col_modelo {
             let sql = format!(
                 "SELECT \"{c}\" FROM \"{t}\" WHERE \"{c}\" IS NOT NULL AND \"{c}\" <> '' LIMIT 1"
@@ -1158,24 +1158,24 @@ pub fn tokens_y_modelo_en(app_dir: &Path, conversation_id: &str) -> Value {
     })
 }
 
-/// Tokens y modelo en uso en el directorio por defecto.
+/// Tokens and model in use in the default directory.
 pub fn tokens_y_modelo(conversation_id: &str) -> Value {
     tokens_y_modelo_en(&default_app_dir(), conversation_id)
 }
 
-/// Correlación entre las sesiones de Antigravity y el NDJSON del shim.
+/// Correlation between Antigravity sessions and the NDJSON of the shim.
 ///
 /// El NDJSON del shim tiene `ts` (unix) y el modelo pedido/real; las
 /// sesiones tienen `last_user_input_time` y `last_modified_time` (RFC3339).
-/// Se cruzan por **ventana temporal**: los entries del shim que caen dentro
+/// They are crossed by **time window**: the shim entries that fall within
 /// de la vida de la conversación.
 ///
-/// No bloquea nada: los dos ficheros se leen del disco.
+/// It does not block anything: the two files are read from the disk.
 pub fn correlacion_shim_en(app_dir: &Path, tail: usize) -> Result<Value, String> {
     correlacion_shim_de(app_dir, &ruta_ndjson_shim(), tail)
 }
 
-/// Correlación con un NDJSON **concreto** (testeable sin el móvil).
+/// Correlation with a **concrete** NDJSON (testable without the mobile).
 pub fn correlacion_shim_de(app_dir: &Path, ndjson: &Path, tail: usize) -> Result<Value, String> {
     let Ok(txt) = std::fs::read_to_string(ndjson) else {
         return Ok(json!({
@@ -1250,7 +1250,7 @@ pub fn correlacion_shim_de(app_dir: &Path, ndjson: &Path, tail: usize) -> Result
     }))
 }
 
-/// Correlación con el NDJSON del shim en el directorio por defecto.
+/// Correlation with the NDJSON of the shim in the default directory.
 pub fn correlacion_shim(tail: usize) -> Result<Value, String> {
     correlacion_shim_en(&default_app_dir(), tail)
 }
@@ -1262,7 +1262,7 @@ pub fn tareas_daemon_en(app_dir: &Path) -> Result<Value, String> {
     serde_json::from_str(&texto).map_err(|e| format!("tasks.json no es JSON: {e}"))
 }
 
-/// Estado del planificador interno de Antigravity en el directorio por defecto.
+/// State of Antigravity's internal scheduler in the default directory.
 pub fn tareas_daemon() -> Result<Value, String> {
     tareas_daemon_en(&default_app_dir())
 }
@@ -1331,7 +1331,7 @@ mod tests {
         )
         .unwrap();
 
-        // Sesión raíz reciente en curso (con parent_conversation_id = '' como en la DB real).
+        // Recent root session in progress (with parent_conversation_id = '' as in the real DB).
         con.execute(
             "INSERT INTO conversation_summaries (conversation_id, title, step_count, last_modified_time, status, agent_name, parent_conversation_id, nesting_depth, not_fully_idle, killed)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, '', 0, 1, 0)",
@@ -1356,12 +1356,12 @@ mod tests {
 
     #[test]
     fn los_proyectos_huerfanos_se_ven_y_se_reparan_con_backup() {
-        // MEASURED (2026-11-26, movil): el LS falla con
-        // "read_projects_empty_id" si alguna conversacion de la DB tiene el
+        // MEASURED (2026-11-26, mobile): LS fails with
+        // "read_projects_empty_id" if any conversation in the DB has the
         // `project_id` VACIO.
         let dir = temp_app_dir("proyectos");
         seed_db(&dir);
-        // Dos conversaciones con proyecto y una huerfana (project_id vacio).
+        // Two conversations with project and one orphan (empty project_id).
         let db = dir.join("conversation_summaries.db");
         let con = rusqlite::Connection::open(&db).unwrap();
         con.execute(
@@ -1387,20 +1387,20 @@ mod tests {
         let v = proyectos_en(&dir);
         assert_eq!(v["ok"], json!(true));
         assert_eq!(v["conversaciones"], json!(6)); // 3 del seed + 3 de aqui
-                                                   // Las 3 del seed NO llevan project_id (lo meten vacio por defecto) +
+                                                   // The 3 of the seed DO NOT have project_id (they put it empty by default) +
                                                    // la huerfana de este test => 4 sin project_id.
         assert_eq!(v["sin_project_id"], json!(4));
         assert_eq!(v["huerfanas"].as_array().unwrap().len(), 4);
         assert_eq!(v["proyectos"][0]["id"], json!("proj-1"));
         assert_eq!(v["proyectos"][0]["conversaciones"], json!(2));
 
-        // Sin confirm no se toca nada.
+        // Without confirmation nothing is touched.
         let r = reparar_proyectos_en(&dir, false);
         assert_eq!(r["ok"], json!(false));
         assert_eq!(r["error"], json!("confirmation_required"));
         assert_eq!(proyectos_en(&dir)["sin_project_id"], json!(4));
 
-        // Con confirm: se borra la huerfana y hay copia de seguridad.
+        // With confirm: the orphan is deleted and there is a backup.
         let r = reparar_proyectos_en(&dir, true);
         assert_eq!(r["ok"], json!(true));
         assert_eq!(r["borradas"], json!(4));
@@ -1411,13 +1411,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEASURED (2026-11-26, móvil): borrar en la DB **no bastaba**; al
-    /// reiniciar la app las huérfanas volvían porque el STORE proto es la
-    /// fuente de verdad y la app lo re-sincroniza con la DB al arrancar.
+    /// MEASURED (2026-11-26, mobile): delete in DB **not enough**; to the
+    /// restart the app the orphans came back because the STORE proto is the
+    /// source of truth and the app re-synchronizes it with the DB upon startup.
     #[test]
     fn el_store_proto_se_limpia_de_las_huerfanas() {
         let dir = temp_app_dir("store");
-        // Un store sintético: campo 1 = registro, y en el registro el
+        // A synthetic store: field 1 = record, and in the record the
         // campo 1 = conversation_id.
         let mut store: Vec<u8> = Vec::new();
         for id in ["c1", "c2", "huerfana"] {
@@ -1449,7 +1449,7 @@ mod tests {
             campos_proto(&nuevo).iter().filter(|(n, _)| *n == 1).count(),
             2
         );
-        // Y hay copia de seguridad del original.
+        // And there is a backup copy of the original.
         let backups: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
             .filter_map(|e| e.ok())
@@ -1463,7 +1463,7 @@ mod tests {
         );
 
         // MEASURED (2026-11-26, móvil): la app reindexa `conversations/`, así
-        // que las DB de conversación huérfanas se apartan (se renombran).
+        // that orphaned conversation DBs are decommissioned (renamed).
         let cd = dir.join("conversations");
         std::fs::create_dir_all(&cd).unwrap();
         for id in ["c1", "huerfana"] {
@@ -1602,13 +1602,13 @@ mod tests {
         }
         let v = tokens_y_modelo_en(&dir, "root-1");
         assert_eq!(v["ok"], true);
-        // 1200+340+800+120 = 2460 (las dos columnas que parecen tokens).
+        // 1200+340+800+120 = 2460 (the two columns that look like tokens).
         assert_eq!(v["tokens"], 2460);
         assert_eq!(v["modelo"], "gemini-2.5-pro");
-        // Y devuelve el esquema que ha encontrado (para poder medirlo).
+        // And returns the schema it has found (so it can be measured).
         assert!(v["esquema"].as_array().unwrap().len() >= 1);
 
-        // Una conversacion sin DB: NO es un error, se dice el motivo.
+        // A conversation without DB: it is NOT an error, the reason is stated.
         let v2 = tokens_y_modelo_en(&dir, "no-existe");
         assert_eq!(v2["ok"], false);
         assert_eq!(v2["tokens"], 0);
@@ -1619,7 +1619,7 @@ mod tests {
     fn la_correlacion_con_el_ndjson_del_shim_cruza_por_ventana() {
         let dir = temp_app_dir("corr");
         seed_db(&dir);
-        // Una sesion con ventana CONOCIDA (2026-11-22 22:30:21 UTC = 1795386621).
+        // A session with a KNOWN window (2026-11-22 22:30:21 UTC = 1795386621).
         {
             let con = rusqlite::Connection::open(dir.join("conversation_summaries.db")).unwrap();
             con.execute(
@@ -1629,8 +1629,8 @@ mod tests {
             )
             .unwrap();
         }
-        // El NDJSON del shim: una entrada dentro de la vida de root-2026 y
-        // otra fuera de toda ventana.
+        // The NDJSON of the shim: an entry into the life of root-2026 and
+        // another outside every window.
         let nd = dir.join("agyshim.ndjson");
         std::fs::write(
             &nd,
@@ -1644,7 +1644,7 @@ mod tests {
         .unwrap();
         let v = correlacion_shim_de(&dir, &nd, 50).expect("correlacion");
         assert_eq!(v["entradas_totales"], 2);
-        // Las sesiones de 2020 y la de 2099 quedan FUERA de la ventana.
+        // The 2020 and 2099 sessions are OUT of the window.
         let corr = v["correlacion"].as_array().unwrap();
         assert_eq!(corr.len(), 1, "solo una sesion cae en la ventana");
         let r0 = &corr[0];

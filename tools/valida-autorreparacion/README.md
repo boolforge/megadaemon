@@ -23,7 +23,7 @@ GOCACHE=/tmp/gocache-local TMPDIR=/tmp cargo test --offline --lib
 El crate lleva `[workspace]` vacío ⇒ **no** se cuelga del workspace del repo
 (es un crate independiente, como `tools/word-fusion-lint`).
 
-## LA LECCIÓN (2026-11-28): UN STUB MENTIROSO ESCONDE EL BUG
+## THE LESSON (2026-11-28): A LYING STUB HIDES THE BUG
 
 El CI salió rojo con este fallo:
 
@@ -52,7 +52,7 @@ como en el CI:
 ⇒ **REGLA: un stub debe fallar como el código real.  Si el stub siempre
 responde "bien", el test no prueba nada.**
 
-## REGLAS PARA QUIEN TOQUE ESTE ARNÉS
+## RULES FOR WHOEVER TOUCHES THIS HARNESS
 
 1. **El stub tiene que ser fiel** al crate real: si el real lee el disco, el
    stub lee el disco (no devuelve valores inventados).

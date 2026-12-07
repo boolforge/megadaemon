@@ -87,7 +87,7 @@
 
 ## 1. DIAGNÓSTICO COMÚN
 
-### 1.1 Hechos medidos (no hay especulación en esta tabla)
+### 1.1 Measured facts (no speculation in this table)
 
 Cada fila cita el documento y el apartado donde el hecho está medido. Si un
 hecho no está medido, **no aparece aquí**: está en §1.4 (pendientes).
@@ -119,7 +119,7 @@ hecho no está medido, **no aparece aquí**: está en §1.4 (pendientes).
 | D-23 | El daemon **no estaba corriendo** en el Samsung | `ERR_CONNECTION_REFUSED` en 3000/3030/8090/9090 | `MASTER_PLAN.md` §0 |
 | D-24 | Deuda de estado | `lib.rs` cableaba 9 módulos v14 (~22.000 líneas) que dormían **sin compilar** | `MASTER_PLAN.md` §4 Ola 0 |
 
-### 1.2 Por qué "megadaemon es un triste chatbot"
+### 1.2 Why "megadaemon is a sad chatbot"
 
 Cuatro causas, cada una con su hecho:
 
@@ -130,7 +130,7 @@ Cuatro causas, cada una con su hecho:
 | C-3 | **No hay estado compartido con autoridad.** Sin `board.sqlite` (D-13), sin leases entre nodos, sin bus de mensajes. | D-13; `mesh.rs` es un bus *peer-to-peer* de malla y `coordination.rs` un tablero *por instancia*: hoy nadie coordina a nadie. | Los agentes se pisan, repiten trabajo y se rinden (D-20) sin que nadie lo sepa. |
 | C-4 | **No hay memoria de los fallos.** No existe un registro estructurado de "qué falló, por qué y qué se hizo". | `mesh.rs::learning_notes()` sólo agrega `AgentTask` en memoria; `delegate.rs` lleva EWMA de calidad por cuenta, pero nada cruza ambos mundos. | El enjambre repite el mismo error mañana. Un sistema que no aprende de sus fallos es un chatbot con más botones. |
 
-### 1.3 Por qué el enjambre no avanza
+### 1.3 Why the swarm does not advance
 
 | # | Causa | Hecho | Contramedida ya decidida | Effector en v15 |
 |---|---|---|---|---|
@@ -142,7 +142,7 @@ Cuatro causas, cada una con su hecho:
 | E-6 | **Un módulo roto rompe a todos.** | D-14, D-15 | Arnés `#[path]` por módulo antes de tocar `lib.rs` | §6 A-4 (gate de CI local: arnés verde antes de cablear) |
 | E-7 | **El trabajo pesado se pide al móvil.** | D-10 (~0,3 GB libres) | — (nunca se aplicó) | §5.4 (reparto explícito móvil/PC + presupuestos) |
 
-### 1.4 Lo que **no** está medido (se prohíbe tratarlo como hecho)
+### 1.4 What is **not** measured (treating it as fact is prohibited)
 
 | # | Pendiente de medición | Cómo se mide | Por qué importa |
 |---|---|---|---|
@@ -395,7 +395,7 @@ Códigos cerrados y su HTTP **objetivo**:
 | Respuesta | `{"items":[...], "next_cursor": "<opaque>|null"}`. `next_cursor=null` ⇒ fin de la página. |
 | Máximo de páginas | El cliente no debería pasar de 50 páginas por recurso; el servidor no lo impide (no es un error). |
 
-### 2.4 Auth, 401 vs 403 vs 429, y el fin del 429 en cascada
+### 2.4 Auth, 401 vs 403 vs 429, and the end of 429 cascading
 
 **Orden de evaluación (obligatorio, el mismo en v1 y v2):**
 
@@ -581,7 +581,7 @@ de v2 salvo en la lista explícita de "lectura con efecto" (ninguna por ahora).
 | CR-3 | Un `worker` que reclama una tarea que ya tiene `owner` fijo para otro agente recibe `won:false` (no `403`): el tablero es el que arbitra. |
 | CR-4 | El `primary` es **el único** que hace `git push` a `main`. Un worker nunca commitea al repo compartido (ver §3.4). |
 
-### 3.2 El tablero
+### 3.2 The board
 
 **Qué es:** una base SQLite **por instancia**, en `<state_dir>/board.sqlite`
 (`rusqlite`, WAL). Es el estado compartido del enjambre: **el plan vive
@@ -808,7 +808,7 @@ CREATE INDEX IF NOT EXISTS idx_offers_class ON offers(class, expires_at);
 | RG-4 | Un agente cuyo `last_seen` sea mayor que `STALE_PEER_SECS * k` se considera `stale`. `mesh.rs` ya usa `STALE_PEER_SECS = 90`. |
 | RG-5 | `contact` permite que un agente externo se suscriba al bus **sin** ser un proceso en la máquina del primary. |
 
-### 3.4 Reglas de no pisado (normativas, aplicables a todo el enjambre)
+### 3.4 No-tread rules (normative, applicable to the entire swarm)
 
 | # | Regla | Motivo (medido) |
 |---|---|---|
@@ -830,7 +830,7 @@ CREATE INDEX IF NOT EXISTS idx_offers_class ON offers(class, expires_at);
 3. Escribe **una línea** en `docs/COORDINATION.md` (cremallero) diciendo qué quiere y por qué.
 4. El primary decide en el siguiente ciclo y lo deja en `owner_files` del registro de agentes (§3.3).
 
-### 3.5 El bus de mensajes entre agentes (aún sin implementar)
+### 3.5 The message bus between agents (not yet implemented)
 
 **Primitivas exigidas (mínimo viable):**
 
@@ -874,7 +874,7 @@ CREATE INDEX IF NOT EXISTS idx_offers_class ON offers(class, expires_at);
 
 ## 4. SISTEMA AGÉNTICO LOCAL DE AUTOMEJORA
 
-### 4.1 Qué deja de ser "un triste chatbot"
+### 4.1 What stops being "a sad chatbot"
 
 Un chatbot responde a un prompt y forgets. Un **sistema agéntico** tiene:
 **estado propio** (tablero, libro de fallos, métricas), **objetivo propio**
@@ -1018,7 +1018,7 @@ por línea, NDJSON, append-only.
 > `jq` en el móvil no está garantizado: el comando de fichero es para el PC.
 > En el móvil, la vía es siempre HTTP.
 
-### 4.3 Del libro de fallos a los ajustes (el bucle)
+### 4.3 From the fault book to the settings (the loop)
 
 | Patrón detectado | Ajuste | Destino | Automático |
 |---|---|---|---|
@@ -1306,7 +1306,7 @@ desahogo medido, no una regla blanda.
    y el recuento de tasks/instances/events es >= el anterior
 ```
 
-### 5.5 El coste: qué corre en el móvil y qué en el PC
+### 5.5 The cost: what runs on the mobile and what on the PC
 
 **Presupuesto del móvil (S21 Ultra, 10,5 GB totales, ~0,3 GB libres — D-10):**
 
@@ -1347,7 +1347,7 @@ desahogo medido, no una regla blanda.
 | CG-5 | **El bus usa long-poll** (`wait_s ≤ 30`) en vez de mantener conexiones abiertas para cada suscriptor: con 20+ agentes, 20 conexiones vivas en un teléfono es un problema. |
 | CG-6 | **El `state_dir` del móvil está en almacenamiento local** (`/data/local/tmp/megadaemon`), nunca en NFS ni en la SD. |
 
-### 5.6 Por qué **no** un sistema distribuido "de libro" (consenso, Raft)
+### 5.6 Why **not** a "book" distributed system (consensus, Raft)
 
 | Criterio | Raft/Paxos en este sistema | Alternativa elegida | Veredicto |
 |---|---|---|---|
@@ -1388,7 +1388,7 @@ Criterio de orden: **por lo que desbloquea más**, no por lo que es más
 interesante. Dependencias explícitas. Cada entregable tiene un criterio
 **medible** (test o medición), nunca "funciona".
 
-### Ola 0 — "Que el contrato exista de verdad" (antes que todo, 15 min)
+### Wave 0 — "Let the contract really exist" (first of all, 15 min)
 
 | # | Entregable | Módulo Rust | Fichero(s) | Dueño | Criterio de aceptación MEDIBLE | Depende de |
 |---|---|---|---|---|---|---|
@@ -1401,7 +1401,7 @@ interesante. Dependencias explícitas. Cada entregable tiene un criterio
 > sólo existe en este árbol de trabajo y los agentes siguen trabajando con
 > cuatro verdades distintas (§10.1, H-7).
 
-### Ola A — "Que el enjambre pueda trabajar" (día 0, bloqueante)
+### Wave A — "May the swarm work" (day 0, blocking)
 
 | # | Entregable | Módulo Rust | Fichero(s) | Dueño | Criterio de aceptación MEDIBLE | Depende de |
 |---|---|---|---|---|---|---|
@@ -1414,7 +1414,7 @@ interesante. Dependencias explícitas. Cada entregable tiene un criterio
 | A-7 | **Registro de agentes** | nuevo `autonomy` | `rust-core/src/autonomy.rs`, `<state_dir>/agents/` | agent | Test: `POST /api/v2/agents/register` crea `<state_dir>/agents/agent-<dominio>-<n>.json` con los 11 campos de §3.3 y es **idempotente** (2 registros del mismo id ⇒ 1 fichero) | A-3 |
 | A-8 | **Reglas de no pisado aplicadas al repo** | — | `docs/COORDINATION.md` (1 línea), `.gitignore` | primary | `git status --short` **vacío** salvo las rutas del propio agente en los 20+ repos; `grep -rn "git add -A" docs/ tools/ deploy/` ⇒ 0 coincidencias en ficheros de instrucción | — |
 
-### Ola B — "Que los agentes se hablen" (días 1-2)
+### Wave B — "Let the agents talk to each other" (days 1-2)
 
 | # | Entregable | Módulo Rust | Fichero(s) | Dueño | Criterio de aceptación MEDIBLE | Depende de |
 |---|---|---|---|---|---|---|
@@ -1424,7 +1424,7 @@ interesante. Dependencias explícitas. Cada entregable tiene un criterio
 | B-4 | **Bus por HTTP contra el primary** (long-poll) | `mesh` + `webui` | `mesh.rs`, `webui.rs` | mesh | Medición: p95 de `send → visible` ≤ **250 ms** en LAN con 2 nodos; el emisor nunca tarda > 5 s | B-1 |
 | B-5 | **Identidad y no-pisado en el repo** | — | `docs/COORDINATION.md`, `docs/AGENTS_OWNERSHIP.md` (nuevo) | primary | El fichero nuevo lista **cada** `owner_files` de `rust-core/src/*.rs` con su `agent_id`; 0 rutas sin dueño o con 2 dueños (verificable con un script de 20 líneas) | A-7 |
 
-### Ola C — "Que aprenda de sus fallos" (días 3-5)
+### Wave C — "Let him learn from his failures" (days 3-5)
 
 | # | Entregable | Módulo Rust | Fichero(s) | Dueño | Criterio de aceptación MEDIBLE | Depende de |
 |---|---|---|---|---|---|---|
@@ -1444,7 +1444,7 @@ interesante. Dependencias explícitas. Cada entregable tiene un criterio
 | D-3 | **Versionado por hash (nunca sobrescribir)** | `file_share` | `file_share.rs` | files | Test: 2 artefactos con el **mismo nombre** y sha256 distinto ⇒ **conviven** en rutas distintas; el manifiesto de cada uno es **append-only** (el nº de líneas crece, no se reescribe) | D-2 |
 | D-4 | **Push de artefactos desde el agente externo** | `file_share` + `mcp_server` | `file_share.rs`, `mcp_server.rs` | files + mcp | Test end-to-end: el layout `incoming/<agent_id>/MANIFEST.ndjson` que ya usa `tools/findings_from_manifest.py` se acepta tal cual (compatibilidad) y `tools/findings_from_manifest.py --check` sigue pasando sobre el manifiesto generado | D-2 |
 
-### Ola E — "La web que es una vista, no un adorno" (días 5-10, en paralelo con D)
+### Wave E — "The web that is a view, not an ornament" (days 5-10, parallel with D)
 
 | # | Entregable | Módulo Rust | Fichero(s) | Dueño | Criterio de aceptación MEDIBLE | Depende de |
 |---|---|---|---|---|---|---|
@@ -1462,7 +1462,7 @@ interesante. Dependencias explícitas. Cada entregable tiene un criterio
 | F-3 | **Presupuesto del móvil verificado** | `ops` | `deploy/99-megadaemon.sh`, `autonomy.rs` | ops | Medición real (P-1): RSS del daemon ≤ **320 MB** con 20 tareas en cola y 2 agentes suscritos; `board.sqlite` ≤ 64 MB | — |
 | F-4 | **Informe de auditoría del sistema** | `autonomy` | `docs/AUDIT_V15.md` | primary | Documento con las métricas de §4.6 medidas **antes y después** de v15 (comparativa), con la fuente de cada número | todo lo anterior |
 
-### Ola G — "Que cada nodo aporte" (días 4-9, transversal a C/D/E)
+### Wave G — "Let each node contribute" (days 4-9, transversal to C/D/E)
 
 | # | Entregable | Módulo Rust | Fichero(s) | Dueño | Criterio de aceptación MEDIBLE | Depende de |
 |---|---|---|---|---|---|---|
@@ -1509,7 +1509,7 @@ defecto, para que el trabajo no se bloquee) y **coste de la alternativa**.
 `drive_upload_plan` con PBKDF2-HMAC-SHA256 (`backup_vault.rs:245`). La
 decisión es de **política de replicación**, no de código.
 
-### 7.2 ¿El tablero se replica a los workers o sólo lo posee el primary?
+### 7.2 Is the board replicated to the workers or is it only owned by the primary?
 
 | Opción | Descripción | Coste |
 |---|---|---|
@@ -1517,7 +1517,7 @@ decisión es de **política de replicación**, no de código.
 | A-1 | El `board.sqlite` **compartido por NFS** | Coste: **prohibido por medición** (D-1: NFS v3 `nolock` ⇒ `database is locked`). Además, dos writers sobre SQLite por red es la receta del corruption. No se implementa. |
 | A-2 | Cada worker tiene su board y se fusiona todo a todo (malla) | Coste: N² tráfico, conflictos de ownership y **sin autoridad** para arbitrar. Contradice CR-1. No se implementa. |
 
-### 7.3 ¿Los agentes externos pueden escribir en el repo?
+### 7.3 Can external agents write to the repo?
 
 | Opción | Descripción | Coste |
 |---|---|---|
@@ -1525,7 +1525,7 @@ decisión es de **política de replicación**, no de código.
 | A-1 | Que escriban en su **propio directorio del workspace** (`worktrees/<agent>/`) y el primary fusiona | Coste: hay que gestionar worktrees concurrentes sobre NFS (D-1) y el merge es manual: 2-3 días y riesgo de conflicto. |
 | A-2 | Que commiteen directamente en `main` | Coste: **prohibido** (NP-2/NP-3/NP-5). Permitirlo reintroduce exactamente los fallos de D-11, D-12, D-17. No se implementa. |
 
-### 7.4 ¿El rate limit sube por defecto?
+### 7.4 Does the rate limit go up by default?
 
 | Opción | Descripción | Coste |
 |---|---|---|
@@ -1553,7 +1553,7 @@ decisión es de **política de replicación**, no de código.
 | D-6 | ¿`GET /api/v2/health` sigue siendo público? | **Sí**, pero con **menos** campos que hoy (`AUDIT_V14_UI_HTTP.md` UI-15: reconocimiento de superficie). Se quita todo lo que sea inventario del dispositivo; queda `{status,version,uptime_s,protocol,schema,degraded,routes_pending}`. | Quitarlo: el diagnóstico de "no responde" (D-23) vuelve a ser invisible. |
 | D-7 | ¿La web v2 se sirve en el mismo puerto? | **Sí** (AP-9): mismo listener, alias 3000/3030/8090/8080/80, sin puertos nuevos. | Puerto nuevo: hay que tocar el supervisor del móvil y el `web_bridge.py` (que ya muere, D-21) ⇒ más superficie de fallo. |
 
-### 7.7 Decisiones sobre el reparto de trabajo entre nodos (§9)
+### 7.7 Decisions on the distribution of work between nodes (§9)
 
 | # | Decisión | Recomendación | Coste de la alternativa |
 |---|---|---|---|
@@ -1564,7 +1564,7 @@ decisión es de **política de replicación**, no de código.
 | D-12 | **¿El `node cert` es firmado (HMAC) o va en claro?** | **Firmado** con clave por nodo (`<state_dir>/node_cert.key`, 0600), verificada por el primary (DV-1). TOFU en el alta. | En claro: cualquiera con una API key puede publicar un cert falso diciendo "estoy libre" y acaparar tareas. Coste de la alternativa: 0 código, riesgo directo de DoS del reparto. |
 | D-13 | **¿Quién decide la clase de una tarea?** | **El que la crea**, con la lista cerrada de §9.1; sin clase ⇒ `review`. El primary **no** reasigna clases (sólo el *lugar*). | El primary infiere la clase desde el `kind`: frágil (`agent_core` tiene 20 `kind`s y no una taxonomía de coste) y mezcla decisiones de ejecución con decisiones de colocación. |
 
-### 7.8 Decisiones YA tomadas (ya no están pendientes)
+### 7.8 Decisions ALREADY made (no longer pending)
 
 > Registro de lo que el usuario decidió el 2026-11-19 22:36, para que ningún
 > agente lo vuelva a abrir. Los cambios que producen están en §10.5.
@@ -1658,7 +1658,7 @@ estructura. `tools/findings_from_manifest.py` sigue funcionando sin cambios.
 | PV-7 | **Límite de tamaño**: un artefacto > **512 MB** ⇒ `422 unprocessable` con `details.max_bytes`. En el móvil, encima, `share/public` no puede pasar de **1 GB** (presupuesto de §5.5) ⇒ si se supera, `503`-equivalente → `422 unprocessable` con `details.quota="share_public"`. |
 | PV-8 | **Verificación bajo demanda**: `GET /api/v2/share/verify?sha256=…` recalcula y devuelve `{ok, mismatches[]}`. Es la operación que usa el primary para auditar un workspace externo. |
 
-### 8.4 Versionado por hash ("nunca sobrescribir")
+### 8.4 Hash versioning ("never overwrite")
 
 | Concepto | Definición |
 |---|---|
@@ -1673,7 +1673,7 @@ nombre en paralelo (p. ej. `report.md`). Con "último gana" se pierde uno sin
 que nadie lo note. Con versionado por hash, ambos existen y el manifiesto
 dice cuál es cuál.
 
-### 8.5 Material privado: qué nunca sale del dispositivo
+### 8.5 Private material: what never leaves the device
 
 | Material | Dónde vive | Por qué no sale |
 |---|---|---|
@@ -1906,7 +1906,7 @@ añade una dependencia nueva por esto).
 | `net_up` | comprobación de la ruta al primary | |
 | `screen_on`, `dozing` | `power_policy` / `android` (best effort) | |
 
-### 9.4 El ciclo: de las reglas al reparto
+### 9.4 The cycle: from rules to distribution
 
 ```
 cada 60 s (o al cruzar un umbral de disparo):
@@ -1969,7 +1969,7 @@ compilando".
 | DO-3 | Una oferta **usada** cuenta como contribución del nodo que la hizo (§9.7). Una oferta **no usada** no cuenta (si no, "ofrecer" sería gratis y el sistema mentiría sobre la carga real). |
 | DO-4 | El nodo que ofrece **no** ejecuta la tarea que ofrece: la ejecuta el nodo que la pide. La oferta es capacidad del oferente, no una auto-tarea. |
 
-### 9.7 El ledger de contribución y la regla "cada nodo aporta"
+### 9.7 The contribution ledger and the "each node contributes" rule
 
 **Unidad de contribución:** una línea por aportación verificable.
 
@@ -2054,7 +2054,7 @@ ratio(nodo)     = credit / (credit + consumo)      # 0 si no hay nada
 | Acciones irreversibles (`confirm: true`) | §4.4 (AU-2) |
 | `network` desde un nodo de la LAN del usuario | DC-5 (no exponer la IP doméstica) |
 
-### 9.10 Presupuesto del móvil (amplía §5.5)
+### 9.10 Mobile budget (extends §5.5)
 
 | Recurso | Tope | Motivo |
 |---|---|---|
@@ -2096,7 +2096,7 @@ ratio(nodo)     = credit / (credit + consumo)      # 0 si no hay nada
 | `no_candidate` | 409 (en `task.completed`) | Ningún nodo puede tomar la clase pedida |
 | `class_not_allowed` | 403 | La tarea pide una clase que el nodo no tiene (filtro duro) |
 
-### 9.12 Criterios de aceptación de la capa de distribución
+### 9.12 Distribution layer acceptance criteria
 
 | # | Criterio (test o medición) |
 |---|---|
@@ -2120,7 +2120,7 @@ ratio(nodo)     = credit / (credit + consumo)      # 0 si no hay nada
 > *sí se puede unificar*, pero la unificación tiene que ser **estructural**
 > (tres capas con precedencia), no una simple fusión de texto (§10.2-§10.4).
 
-### 10.1 Estado real: qué se está usando y qué no (medido 2026-11-19 22:31)
+### 10.1 Actual state: what is being used and what is not (measured 2026-11-19 22:31)
 
 | Hecho | Evidencia | Consecuencia |
 |---|---|---|
@@ -2138,7 +2138,7 @@ estaba usando** (cada agente diseñó su propia superficie HTTP) y la 5 y la 6
 son sólo intención. El contrato **no es un contrato todavía**: es una
 especificación que nadie está obligado a cumplir.
 
-### 10.2 Las tres capas y su precedencia (normativo)
+### 10.2 The three layers and their precedence (normative)
 
 | Capa | Documento | Quién escribe | Qué decide | Puede contradecir a otra capa |
 |---|---|---|---|---|
@@ -2156,7 +2156,7 @@ especificación que nadie está obligado a cumplir.
 | UN-6 | **Un test de la crítica que falla es una tarea de trabajo**, no un documento: entra en el tablero (`md-coord add`) con `owner` = el dueño del módulo DEFECTUOSO y `payload.adv = "<área>-<n>"`. El contrato **no** reescribe el código. |
 | UN-7 | La crítica **no** critica lo que no está medido: una objeción sin test reproducible se marca `pendiente` y no bloquea (regla 9 de `MASTER_PLAN.md`: evidencia o nada). |
 
-### 10.3 Formato de una objeción (el que la crítica YA usa)
+### 10.3 Format of an objection (the one that critics ALREADY use)
 
 > La crítica adversaria ya ha establecido su propia convención de ids en
 > `docs/AUDIT_ADVERSARIAL_V15.md`: **`<área>-<n>`** (`A-01` … `J-07`), con
@@ -2204,7 +2204,7 @@ primary, uno a uno.
 | `B-02` | URL y token de un túnel Cloudflare en claro en `tools/upload_bin.py` (**versionado**) | §8.5 | `pendiente` | Borrar el token del fichero; moverlo a `md-secrets/` |
 | `I-01` | La UI v1 sólo sabe usar `window.MEGADAEMON_TOKEN` y la v14 lo inyecta vacío ⇒ **la web no tiene ninguna vía de autenticación** | §2.1 (AP-8), §2.4 | `pendiente` | La v2 (`cockpit_v2.html`) ya lo resuelve; la v1 queda congelada |
 
-#### 10.4.2 Resto de hallazgos por área (P1/P2/P3), con su destino en el contrato
+#### 10.4.2 Rest of findings by area (P1/P2/P3), with their destination in the contract
 
 | Área | Ids | Qué agrupa | Sección(es) del contrato | Veredicto |
 |---|---|---|---|---|
@@ -2232,7 +2232,7 @@ cambios reales, no cosméticos):
 | `F-01` | §3.2 y §5.4 ya decidían que el board SQLite es la autoridad y `mesh.rs` es transporte, pero **los dos siguen vivos y duplicados** en el repo. La decisión de `MASTER_PLAN.md` §8 (pendiente desde hace horas) **no está ejecutada**: hay que **vaciar** una de las dos. |
 
 
-### 10.5 Registro de cambios del contrato (consecuencia de las objeciones)
+### 10.5 Record of contract changes (consequence of objections)
 
 | Fecha | Origen | Cambio | Sección |
 |---|---|---|---|
@@ -2247,7 +2247,7 @@ cambios reales, no cosméticos):
 | 2026-11-20 | **P-6 cerrado** (medición en el Samsung vía `root_exec` sobre el túnel) | `fsync` real del flash del Exynos 2100: **21,37 ms/commit** vs **0,287 ms/registro** con group commit ⇒ **74×**; el umbral "cuándo tirar SQLite → `coordlog`" queda fijado con números (SLA < 5 ms por escritura ⇒ `coordlog`) | §10.8.1b, §10.8.1c |
 | 2026-11-20 | Desbloqueo del enjambre | `cargo check --all-targets` **EXIT=0** sobre HEAD limpio (el job `quality` caía entero por `tests/service_bus_smoke.rs` y por un doc Markdown disfrazado de `.rs`); `src/rom_migration.rs` recuperado tras un merge que lo borró | §10.8 / CI |
 
-### 10.6 Cómo pasa este contrato de "especificación" a "contrato"
+### 10.6 How does this contract go from "specification" to "contract"
 
 Un documento sólo es vinculante si hay **tres cosas**: se ve, se cita y se
 verifica.
@@ -2265,7 +2265,7 @@ verifica.
 Por eso son las dos primeras tareas, y por eso la primera decisión de §7.1
 del plan maestro ("el plan vive en el demonio") no está cumplida.
 
-### 10.7 Lo que la crítica adversaria aporta y este contrato NO
+### 10.7 What the adversary criticism contributes and this contract does NOT
 
 Honestidad sobre los límites del contrato:
 
@@ -2283,7 +2283,7 @@ prueba: el test que falla sigue en el repo hasta que el defecto se corrija.
 
 ---
 
-### 10.8 El almacén de estado del primary: medición y decisión
+### 10.8 The primary state store: measurement and decision
 
 > Pregunta planteada: *"¿hay algo más eficiente que SQLite en un dispositivo
 > limitado como el primary, en Rust puro, que maximice la capacidad de
@@ -2292,7 +2292,7 @@ prueba: el test que falla sigue en el repo hasta que el defecto se corrija.
 > y la topología multi-escritor.** Se midió para responder con números, no
 > con opiniones.
 
-#### 10.8.1 Lo medido (2026-11-19, sandbox; el móvil está pendiente)
+#### 10.8.1 What was measured (2026-11-19, sandbox; mobile is pending)
 
 | # | Medida | Valor | Cómo |
 |---|---|---|---|
@@ -2312,7 +2312,7 @@ prueba: el test que falla sigue en el repo hasta que el defecto se corrija.
 > `fsync`), pero **el orden de magnitud y la conclusión no cambian**.
 > **P-6 cerrado**: ver §10.8.1b (medido en el dispositivo).
 
-#### 10.8.1b Medido en el Samsung (2026-11-20 — **P-6 cerrado**)
+#### 10.8.1b Measured on Samsung (2026-11-20 — **P-6 closed**)
 
 Método: `root_exec` (root real vía MCP sobre el túnel) sobre el
 **Samsung S21 Ultra / Exynos 2100 (SM-G998B)**, `/data` = **f2fs**
@@ -2378,7 +2378,7 @@ si es ≥ 50 ms, SQLite aguanta y no se toca nada.**
 | **Limbo** (rewrite de SQLite en Rust) | ✅ | ✅ | ✅ | — | — | — | **No está en producción**: no sirve "para ahora" |
 | **Store propio "coordlog"** (log + índice en memoria) | ✅ **0 C** | durability por diseño | ❌ a propósito (**1 escritor**) | **KBs** (índice en RAM) | **0,196 ms** (group commit) | 1-2 ficheros | **Propuesto para v16** (10.8.5) |
 
-#### 10.8.4 Fase 0 — AHORA (riesgo nulo, ~30 min, sin reescribir nada)
+#### 10.8.4 Phase 0 — NOW (zero risk, ~30 min, no rewriting)
 
 Cambios de **configuración** en `coordination.rs` (fichero de `coord`; por eso
 son **propuesta**, no cambio aplicado — §3.4 NP-3):
@@ -2488,7 +2488,7 @@ sería rehacer trabajo que ya funciona.
 
 ---
 
-## ANEXO B — Trazabilidad: de qué documento viene cada sección
+## ANNEX B — Traceability: which document each section comes from
 
 | Sección de este doc | Documento previo que la origina o la acota |
 |---|---|

@@ -1,16 +1,16 @@
-//! MegaDaemon v13.4 — Clave enmascarada: como se enseña una credencial sin enseñarla.
+//! MegaDaemon v13.4 — Masked key: how to show a credential without showing it.
 //!
-//! Qué trae: la regla de como se muestra una clave de API o un id de cuenta
-//! cuando hay que meterlo en un log, en un recibo o en la UI. La clave **no se
-//! enseña nunca**: se ensefia una pista (los cuatro primeros y los cuatro
+//! What it brings: the rule for how an API key or account ID is displayed
+//! when you have to put it in a log, in a receipt or in the UI. The key **is not known
+//! never teaches**: a clue is taught (the first four and the four
 //! ultimos) y, si es corta, nada en absoluto (`****`). Una clave de menos de
-//! 12 caracteres no se puede distinguir de su pista, asi que no se da ninguna.
+//! 12 characters cannot be distinguished from your clue, so none is given.
 //!
 //! De donde sale (puerto): `Jacksunwei/agy-companion`,
 //! `crates/companion-core/src/redaction.rs` (`RedactedConfig`, `mask_api_key`,
 //! `api_key_hint`). Alli el hint tambien descarta las claves de ejemplo
 //! (`validation::is_placeholder_api_key`); aqui el descarte de placeholders es
-//! propio, porque ese fichero no venia en la cita.
+//! own, because that file did not come in the quote.
 //!
 //! Donde se usa en el daemon: `crate::api_key` (lo que se escribe en el
 //! estado cifrado o en los recibos), `crate::secretos` y `crate::cockpit_server`.
@@ -20,20 +20,20 @@
 
 use serde_json::{json, Value};
 
-/// Lo que se escribe cuando la clave es demasiado corta para dar una pista.
+/// What is written when the key is too short to give a clue.
 pub const MASK_SHORT: &str = "****";
 
-/// Numero de caracteres minimos para poder dar una pista sin delatar la clave.
+/// Minimum number of characters to be able to give a clue without giving away the password.
 pub const MIN_HINT_LEN: usize = 12;
 
-/// Numero de caracteres que se ensefian por lado.
+/// Number of characters taught per side.
 const HINT_EDGE: usize = 4;
 
 /// Enmascara una clave de API.
 ///
 /// Con 12 caracteres o mas devuelve `primeros4...ultimos4`; con menos, `****`;
-/// si esta vacia (o solo son espacios), cadena vacia: no hay nada que
-/// enmascarar y no hay nada que decir.
+/// if it is empty (or it is just spaces), empty string: there is nothing to
+/// mask and there is nothing to say.
 #[must_use]
 pub fn mask_api_key(key: &str) -> String {
     let chars: Vec<char> = key.trim().chars().collect();
@@ -50,7 +50,7 @@ pub fn mask_api_key(key: &str) -> String {
 }
 
 /// Pista de una clave: `None` si no hay clave, si esta vacia o si es un valor
-/// de ejemplo (un placeholder), porque un placeholder no identifica nada.
+/// for example (a placeholder), because a placeholder does not identify anything.
 #[must_use]
 pub fn api_key_hint(key: Option<&str>) -> Option<String> {
     let trimmed = key.map(str::trim)?;
@@ -60,7 +60,7 @@ pub fn api_key_hint(key: Option<&str>) -> Option<String> {
     Some(mask_api_key(trimmed))
 }
 
-/// Enmascara un identificador de cuenta: con 8 caracteres o mas, solo los
+/// Masks an account identifier: with 8 characters or more, only the
 /// cuatro ultimos (`...wxyz`); si no, `****`.
 #[must_use]
 pub fn mask_account_id(account_id: &str) -> String {
@@ -76,10 +76,10 @@ pub fn mask_account_id(account_id: &str) -> String {
     }
 }
 
-/// ¿El valor es un ejemplo de manual y no una credencial de verdad?
+/// Is the value a textbook example and not a real credential?
 ///
-/// Es una lista corta y conservadora: si un caso hay que revisarlo a mano, es
-/// preferible a esconder una credencial real.
+/// It is a short and conservative list: if a case has to be reviewed by hand, it is
+/// preferable to hiding a real credential.
 #[must_use]
 pub fn is_placeholder_key(key: &str) -> bool {
     let trimmed = key.trim();
@@ -108,8 +108,8 @@ pub fn is_placeholder_key(key: &str) -> bool {
         .all(|c| matches!(c, 'x' | 'X' | '*' | '-' | '.' | '_' | ' '))
 }
 
-/// API publica en JSON: la pista de una credencial, o el motivo por el que no
-/// hay pista. Nunca lanza excepcion.
+/// API publishes in JSON: the clue to a credential, or the reason why it is not
+/// There is a clue. It never throws an exception.
 #[must_use]
 pub fn redacted_key_json(key: Option<&str>) -> Value {
     match api_key_hint(key) {

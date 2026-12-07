@@ -9,7 +9,7 @@
 
 ---
 
-## 0. Resumen ejecutivo (lo primero que hay que leer)
+## 0. Executive summary (the first thing to read)
 
 | pregunta | respuesta |
 |---|---|
@@ -96,7 +96,7 @@ para la reversión, malo para depurar).
 > **Estado: HECHA Y VERIFICADA.** No requiere opt-in porque **no escribe en
 > ninguna partición**: sólo lee bloques y copia a fichero.
 
-### 2.1 Qué se respaldó (medido)
+### 2.1 What was supported (measured)
 
 | partición | bytes | SHA-256 (origen == fichero) | MD5 (local == Drive) | `dd` |
 |---|---|---|---|---|
@@ -109,7 +109,7 @@ para la reversión, malo para depurar).
 **Total: 201.457.664 B (192,06 MiB) en 2.438 ms de `dd`** ⇒ el punto de retorno
 es barato: no hay excusa para tocar el kernel sin él.
 
-### 2.2 Dónde está
+### 2.2 Where is
 
 * En el móvil: `/data/local/tmp/kernel-backup/{boot,vendor_boot,recovery,vbmeta,vbmeta_system}.img`
   + `manifest.json` (sha256 del manifiesto
@@ -148,7 +148,7 @@ Equivalente por MCP: tool `kernel_backup`, acciones `backup` · `verify` ·
 
 ---
 
-## 3. FASE A — Todo NetHunter que se puede tener SIN tocar el kernel
+## 3. PHASE A — All NetHunter you can have WITHOUT touching the kernel
 
 > **Esta es la fase recomendada.** No toca particiones, no toca el bootloader,
 > no reinicia el móvil (salvo el reinicio opcional de Magisk para instalar un
@@ -212,7 +212,7 @@ Dos vías, **sin kernel**:
 #   chroot /data/local/tmp/nh /bin/bash
 ```
 
-### A.3 Gadget USB (HID/CDC/NCM) con el kernel DE FÁBRICA — fase aparte
+### A.3 USB Gadget (HID/CDC/NCM) with FACTORY kernel — separate phase
 
 **Por qué es posible (medido)**: `CONFIG_USB_F_HID=y`,
 `CONFIG_USB_CONFIGFS_F_HID=y`, `CONFIG_USB_CONFIGFS_SERIAL=y`,
@@ -290,7 +290,7 @@ conectado); (3) decidir si se instala el módulo Magisk "generic" (implica
 > **Sólo si la Fase A no da el WiFi que se quiere** y el usuario acepta
 > explícitamente el riesgo. **NO se ha hecho nada de esta fase.**
 
-### B.0 Por qué NO se recomienda (medido + documentado)
+### B.0 Why it is NOT recommended (measured + documented)
 
 1. **No existe kernel de NetHunter para el 2100** ⇒ el "kernel NetHunter" es
    una-fiction en este dispositivo.
@@ -310,7 +310,7 @@ conectado); (3) decidir si se instala el módulo Magisk "generic" (implica
    (`RecordingAllowedByMenu`), backups en Drive y un daemon propio ⇒ **el
    coste de un bootloop es alto** y el beneficio, medido, es pequeño.
 
-### B.1 Si aun así se hace: las 3 fases exactas
+### B.1 If it is still done: the exact 3 phases
 
 **B.1.1 Preparación (no destructiva)**
 ```bash
@@ -395,7 +395,7 @@ Si el móvil **no arranca** (pantalla en negro / bucle de logo / bootloop):
    ⇒ imprime, por partición, el `sha256sum` previo, el `dd` exacto y el
    `sha256sum` posterior, para `boot`, `vendor_boot` y `recovery`.
 
-### B.3 Qué se pide al usuario en cada punto de B
+### B.3 What is asked of the user at each point of B
 
 | punto | qué se pide |
 |---|---|
@@ -424,7 +424,7 @@ Si el móvil **no arranca** (pantalla en negro / bucle de logo / bootloop):
 
 ---
 
-## 6. Decisión que se pide al usuario
+## 6. Decision requested from the user
 
 1. **Fase A.1** (NetHunter Rootless, sin root, sin kernel) — **recomendada**:
    ¿la instalo?

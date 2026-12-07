@@ -1,38 +1,38 @@
-//! MegaDaemon v13.4 — Extracción de strings y símbolos del motor RE unificado.
+//! MegaDaemon v13.4 — Extracting strings and symbols from the unified RE engine.
 //!
 //! ## Por qué existe
 //!
 //! El repo ya tenía piezas sueltas: `go_retool` (símbolos Go desde el `pclntab`),
 //! `apk_inventory` (inventario de APK), `ghidra` (importador y decompilador) y
 //! `re_disasm` (desensamblado).  Lo que **no** había era una capa que los unifique:
-//! el motor RE tenía que poder responder "¿qué es este fichero y qué tiene dentro?"
-//! sin que el agente tuviera que saber qué módulo usar para cada caso.
+//! the RE engine had to be able to answer "what is this file and what is in it?"
+//! without the agent having to know which module to use for each case.
 //!
-//! Este módulo es esa capa para lo más básico (strings y símbolos), y delega el
+//! This module is that layer for the most basic things (strings and symbols), and delegates the
 //! resto en los módulos que ya existen (ver `re_engine`).
 //!
 //! ## Strings
 //!
 //! * **ASCII**:.Printable (`0x20..=0x7e`) y `\\t`, de longitud mínima configurable.
-//! * **UTF-16LE**: byte par bajo printable + byte alto a cero (el caso típico de
+//! * **UTF-16LE**: printable low even byte + zero high byte (the typical case of
 //!   Windows/PE y de los `resources.arsc` de Android).
 //!
-//! Ambos devuelven el **desplazamiento** del hallazgo, que es lo que permite
-//! después cruzar un string con su código (el motor de deofuscación de strings
-//! necesita saber dónde está el blob cifrado, no sólo su texto).
+//! Both return the **offset** of the finding, which is what allows
+//! then cross-reference a string with your code (the string deobfuscation engine
+//! you need to know where the encrypted blob is, not just its text).
 
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
-/// Codificación en la que se encontró un string.
+/// Encoding in which a string was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StrEncoding {
     Ascii,
     Utf16Le,
 }
 
-/// Un string localizado dentro del fichero.
+/// A string located within the file.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StringHit {
     /// Desplazamiento (offset) del primer byte del string.
@@ -54,7 +54,7 @@ fn default_min_len() -> usize {
 /// Extrae los strings ASCII imprimibles.
 ///
 /// `limit` acota el número de resultados (0 = sin límite).  Se devuelven **todos**
-/// los hits aunque se pase el límite: el límite sólo corta la lista de salida.
+/// hits even if the limit is exceeded: the limit only cuts the output list.
 pub fn extract_ascii(data: &[u8], min_len: usize, limit: usize) -> Vec<StringHit> {
     let mut out = Vec::new();
     let mut start: Option<usize> = None;
@@ -147,7 +147,7 @@ pub fn extract_utf16le(data: &[u8], min_len: usize, limit: usize) -> Vec<StringH
     out
 }
 
-/// Extrae strings en las dos codificaciones, ordenados por desplazamiento.
+/// Extracts strings in both encodings, sorted by offset.
 pub fn extract_strings(data: &[u8], min_len: usize, limit: usize) -> Vec<StringHit> {
     let mut out = extract_ascii(data, min_len, 0);
     out.extend(extract_utf16le(data, min_len, 0));
@@ -175,7 +175,7 @@ pub enum SymKind {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SymbolHit {
     pub name: String,
-    /// Dirección (virtual) del símbolo.
+    /// (virtual) address of the symbol.
     pub address: u64,
     pub size: u64,
     pub kind: SymKind,
@@ -239,7 +239,7 @@ pub fn elf_symbols(data: &[u8]) -> Vec<SymbolHit> {
     out
 }
 
-/// Extrae los símbolos exportados de un PE.
+/// Extracts the exported symbols from a PE.
 pub fn pe_symbols(data: &[u8]) -> Vec<SymbolHit> {
     let pe = match goblin::pe::PE::parse(data) {
         Ok(p) => p,
@@ -277,7 +277,7 @@ pub fn pe_symbols(data: &[u8]) -> Vec<SymbolHit> {
     out
 }
 
-/// Extrae los símbolos que se puedan del fichero (ELF o PE).
+/// Extract the symbols that you can from the file (ELF or PE).
 pub fn collect_symbols(data: &[u8]) -> Vec<SymbolHit> {
     if data.len() >= 4 && &data[..4] == b"\x7fELF" {
         return elf_symbols(data);
@@ -290,7 +290,7 @@ pub fn collect_symbols(data: &[u8]) -> Vec<SymbolHit> {
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): este módulo tenía 284 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): this module had 284 lines and **ZERO** tests (one of
 // los 45 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Los extractores son puros (sobre un slice de bytes) => se testean OFFLINE.
 
@@ -332,7 +332,7 @@ mod tests {
 
     #[test]
     fn un_string_al_final_sin_terminador_tambien_se_encuentra() {
-        // El ultimo run no tiene byte que lo cierre: se emite igual.
+        // The last run does not have a byte to close it: it is issued the same.
         let datos = b"\x00abcdefgh";
         let hits = extract_ascii(datos, 6, 0);
         assert_eq!(hits.len(), 1);
@@ -357,7 +357,7 @@ mod tests {
 
     #[test]
     fn el_utf16_no_confunde_el_ascii() {
-        // "A" en ASCII son 2 bytes: con min_len 2 no sale.
+        // "A" in ASCII is 2 bytes: with min_len 2 it does not come out.
         let datos = [0x41u8, 0x00, 0x42, 0x00];
         assert_eq!(extract_ascii(&datos, 2, 0).len(), 0);
         assert_eq!(extract_utf16le(&datos, 2, 0).len(), 1);
@@ -404,8 +404,8 @@ mod tests {
 
     #[test]
     fn collect_symbols_elige_por_la_magic() {
-        // Con la magic ELF se pasa al parser de ELF (que fallara, pero no
-        // con panic): lo que se comprueba es que NO se entra en panic.
+        // With magic ELF you go to the ELF parser (which will fail, but not
+        // with panic): what is verified is that you do NOT panic.
         let mut elf = b"\x7fELF".to_vec();
         elf.extend_from_slice(&[0u8; 60]);
         let _ = collect_symbols(&elf);

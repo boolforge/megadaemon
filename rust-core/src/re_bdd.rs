@@ -3,8 +3,8 @@
 //! ## Por qué BDD y no polinomios
 //!
 //! La primera versión del motor MBA (`re_mba`, histórica) usaba polinomios entero
-//! sobre variables booleanas.  Funcionaba **a medias**: dos expresiones con la misma
-//! función podían dar polinomios distintos, porque la aritmética con acarreo
+//! on boolean variables.  It worked **halfway**: two expressions with the same
+//! function could give different polynomials, because carry arithmetic
 //! depende de **cómo** se descomponga la suma.  Concretamente, la identidad
 //! clásica
 //!
@@ -14,15 +14,15 @@
 //!
 //! es cierta como enteros, pero el polinomio de `x + y` (que arrastra la cadena de
 //! acarreos) **no** coincide con el de `(x^y) + 2*(x&y)` (que arrastra otra cadena
-//! de acarreos).  La comparación de polinomios daba "no equivalentes" para una
-//! identidad de manual ⇒ el motor tenía que recurrir al muestreo y la prueba ya no
+//! of hauling).  The comparison of polynomials gave "non-equivalents" for a
+//! manual identity ⇒ the engine had to resort to sampling and the test no longer
 //! era total.
 //!
-//! La forma canónica correcta aquí es el **BDD reducido y ordenado** (ROBDD) de la
-//! función de cada bit: el ROBDD de una función booleana es **único** (dada una
-//! ordenación de variables), así que dos expresiones son equivalentes como vectores
-//! de bits **si y sólo si** sus BDDs coinciden.  Eso es una decisión completa, no
-//! una heurística, y el nodo canónico sirve además de "resumen" de la expresión.
+//! The correct canonical form here is the **Reduced and Ordered BDD** (ROBDD) of the
+//! function of each bit: the ROBDD of a Boolean function is **unique** (given a
+//! ordering of variables), so two expressions are equivalent as vectors
+//! of bits **if and only if** their BDDs match.  That's a complete decision, no
+//! a heuristic, and the canonical node also serves as a "summary" of the expression.
 //!
 //! ## Ordenación de variables
 //!
@@ -35,9 +35,9 @@
 //!
 //! * `re.bdd_max_nodes` acota el tamaño del BDD: si una función patológica lo revienta,
 //!   la canonicalización devuelve `None` y el motor lo declara en el informe
-//!   (nunca "aproba" sin poder comprobar).
+//! (never "approves" without being able to verify).
 //! * `MUL` entre dos operandos **no constantes** no tiene descomposición por bits
-//!   polinómica: la canonicalización falla y se cae a la verificación semántica.
+//! polynomial: canonicalization fails and semantic verification falls.
 
 #![allow(dead_code)]
 
@@ -57,7 +57,7 @@ pub type BddId = u32;
 /// Variable = bit de un operando.  Identificador = `bit * names.len() + idx_operando`.
 pub type VarId = u32;
 
-/// Ordenación de variables compartida por las expresiones que se comparan.
+/// Sorting of variables shared by the expressions being compared.
 #[derive(Clone, Debug, Default)]
 pub struct VarOrder {
     /// Nombres de los operandos, ordenados.
@@ -67,7 +67,7 @@ pub struct VarOrder {
 }
 
 impl VarOrder {
-    /// Construye la ordenación a partir de un conjunto de nombres.
+    /// Constructs the sort from a set of names.
     pub fn new(mut names: Vec<String>, max_width: u32) -> Self {
         names.sort();
         names.dedup();
@@ -105,7 +105,7 @@ impl Default for Bdd {
 }
 
 impl Bdd {
-    /// Crea un gestor vacío (con los dos terminales).
+    /// Create an empty manager (with both terminals).
     pub fn new() -> Self {
         let mut b = Bdd {
             nodes: Vec::new(),
@@ -137,17 +137,17 @@ impl Bdd {
         self.nodes[n as usize].var
     }
 
-    /// Cofactor "0" del nodo respecto de su variable.
+    /// Cofactor "0" of the node with respect to its variable.
     pub fn low(&self, n: BddId) -> BddId {
         self.nodes[n as usize].low
     }
 
-    /// Cofactor "1" del nodo respecto de su variable.
+    /// Cofactor "1" of the node with respect to its variable.
     pub fn high(&self, n: BddId) -> BddId {
         self.nodes[n as usize].high
     }
 
-    /// Crea un nodo (o reutiliza el de la tabla única).
+    /// Create a node (or reuse the one from the single table).
     pub fn mk(&mut self, var: VarId, low: BddId, high: BddId) -> Option<BddId> {
         if low == high {
             return Some(low);
@@ -169,7 +169,7 @@ impl Bdd {
         self.mk(v, 0, 1).unwrap_or(0)
     }
 
-    /// Cofactores de un nodo respecto de una variable.
+    /// Cofactors of a node with respect to a variable.
     fn cofactors(&self, n: BddId, v: VarId) -> (BddId, BddId) {
         if self.var_of(n) == v {
             (self.low(n), self.high(n))
@@ -236,7 +236,7 @@ impl Bdd {
         self.or(t, bc)
     }
 
-    /// Hash estructural del nodo (canónico: dos BDDs iguales ⇒ mismo hash).
+    /// Structural hash of the node (canonical: two equal BDDs ⇒ same hash).
     pub fn hash(&mut self, n: BddId) -> u64 {
         if let Some(h) = self.hash_cache.get(&n) {
             return *h;
@@ -262,19 +262,19 @@ impl Bdd {
     }
 }
 
-/// Forma canónica de una expresión: un hash estructural por bit.
+/// Canonical form of an expression: one structural hash per bit.
 ///
 /// Dos expresiones con la **misma** `VarOrder` son equivalentes como vectores de
-/// bits **si y sólo si** sus hashes de bit coinciden (el ROBDD de una función
+/// bits **if and only if** their bit hashes match (the ROBDD of a function
 /// booleana es único).
 pub use self::canonical::Canonical;
 
 mod canonical {
 
-    /// Forma canónica de una expresión: un hash estructural por bit.
+    /// Canonical form of an expression: one structural hash per bit.
     ///
     /// La igualdad **ignora** `nodes` a propósito: el número de nodos del BDD
-    /// depende del gestor (y del orden en que se construyó), no de la función.
+    /// It depends on the manager (and the order in which it was built), not the function.
     /// Comparar por `nodes` daría "distintas" dos expresiones equivalentes.
     #[derive(Clone, Debug, Eq)]
     pub struct Canonical {
@@ -290,13 +290,13 @@ mod canonical {
     }
 
     impl Canonical {
-        /// ¿La expresión vale 0 para **toda** entrada?
+        /// Does the expression equal 0 for **all** input?
         pub fn is_zero(&self) -> bool {
             !self.bit_hashes.is_empty()
                 && self.bit_hashes.iter().all(|h| *h == 0x243f_6a88_85a3_08d3)
         }
 
-        /// ¿La expresión vale una constante? Devuelve el valor si lo es.
+        /// Is the expression worth a constant? Returns the value if it is.
         pub fn as_constant(&self) -> Option<u64> {
             if self.bit_hashes.is_empty() {
                 return None;
@@ -319,7 +319,7 @@ mod canonical {
     }
 }
 
-/// Calcula los BDDs de los bits de una expresión.
+/// Calculates the BDDs of the bits of an expression.
 ///
 /// `None` si la expresión no tiene descomposición por bits (multiplicación entre
 /// dos operandos no constantes) o si el BDD revienta el tope de nodos.
@@ -485,7 +485,7 @@ fn add_bits(bdd: &mut Bdd, a: &[BddId], b: &[BddId], w: u32, carry_in: BddId) ->
     out
 }
 
-/// Canonicaliza **dos** expresiones con la **misma** ordenación de variables.
+/// Canonicalizes **two** expressions with the **same** variable ordering.
 pub fn canonicalize_pair(
     a: &crate::re_mba::MbaExpr,
     b: &crate::re_mba::MbaExpr,
@@ -500,7 +500,7 @@ pub fn canonicalize_pair(
     Some((ca, cb))
 }
 
-/// Canonicaliza una expresión con una ordenación dada.
+/// Canonicalizes an expression with a given ordering.
 pub fn canonicalize_with(e: &crate::re_mba::MbaExpr, order: &VarOrder) -> Option<Canonical> {
     let mut bdd = Bdd::new();
     let bits = bits_of(&mut bdd, e, order)?;

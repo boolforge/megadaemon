@@ -13,13 +13,13 @@ sha256): aquí no se reescribe nada del RE.
 | P5_ROOT_DETECTION.md | P5 — Detección de root: la herramienta que faltaba y lo que mide de verdad | d3fa202dee26e3f9 | 8898 |
 | prompt_agente_principal.md | Prompt para el agente principal (S21 Ultra maestro) | cc7cfabeaeadfa60 | 5458 |
 
-## Nota sobre el nombre de P5
+## Note on P5 name
 
 El adjunto llegó como "P5_ROOT_DETECTION (1).md" (el sufijo lo pone la descarga
 al repetirse).  Las seis copias del adjunto tienen **el mismo sha256**
 (d3fa202dee26e3f9): aquí se guarda con el nombre limpio.
 
-## Lo que cada informe encarga al producto
+## What each report asks of the product
 
 - **P1 (NPU/EDEN)**: el ioctl del NPU y el dispatcher de EDEN (IEpicRequest).
 - **P2 (TEE)**: el secure world y lo que se puede observar desde fuera.

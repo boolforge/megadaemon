@@ -1,51 +1,51 @@
-//! Vigilancia **por eventos** del brillo del móvil (SM-G998B, One UI 6).
+//! Mobile brightness monitoring **by events** (SM-G998B, One UI 6).
 //!
-//! POR QUÉ ESTE MÓDULO
+//! WHY THIS MODULE
 //! --------------------
-//! El shim de brillo (v15) **sondeaba**: el vigilante leía el brillo cada
-//! 15 s ⇒ 5 interacciones con el móvil por ciclo (MEASURED).  Eso es un
+//! The shim of brilliance (v15) **probed**: the watchman read the brilliance every
+//! 15 s ⇒ 5 interactions with the mobile phone per cycle (MEASURED).  That's a
 //! constante coste y, además, llega tarde.
 //!
-//! La vía buena en Android es que **el propio sistema avise**. Y avisa por
-//! fichero: tanto el proveedor de ajustes como el gestor de display
+//! The good way on Android is for **the system itself to warn**. and notify by
+//! file: both the settings provider and the display manager
 //! reescriben su estado con `AtomicFile` (escriben un temporal y lo
-//! renombran), así que **cada cambio de brillo deja una huella en el disco**
-//! que se puede vigilar con **inotify** ⇒ notificación en milisegundos,
+//! rename), so **every brightness change leaves a mark on the disk**
+//! which can be monitored with **inotify** ⇒ notification in milliseconds,
 //! **cero sondeos, cero JVM, cero inyecciones**.
 //!
-//! LO QUE SE VIGILA (medido en el SM-G998B)
+//! WHAT IS WATCHED (measured on the SM-G998B)
 //! ------------------------------------------
 //! * `/data/system/users/0/settings_system.xml` — el proveedor de ajustes:
-//!   aquí caen el deslizador del sistema, la política de energía del daemon
+//! here drop the system slider, daemon power policy
 //!   (`settings put system screen_brightness`) y el modo
 //!   (`screen_brightness_mode`).
 //! * `/data/system/display-manager-state.xml` — el gestor de display: aquí
 //!   cae `cmd display set-brightness` (AOSP 14: `PersistentDataStore.java:972`).
 //!
 //! `settings list system` **no funciona** en este firmware (MEASURED:
-//! devuelve vacío) ⇒ el XML es además la vía de lectura fiable.
+//! returns empty) ⇒ XML is also the reliable reading path.
 //!
-//! EL SHIM DE VERDAD (hook) Y SU PUENTE
+//! THE REAL SHIM (hook) AND ITS BRIDGE
 //! -----------------------------------
 //! Un hook ART sobre un método Java de `system_server` **no es viable hoy**
 //! con este repo: el payload (`crates/hooks-payload`) es frida-gum puro, sin
 //! puente Java (`docs/RE_GASTO_DATOS_JAZZTEL.md` §C.2; backlog J/K) ⇒ no
 //! puede enganchar un `ArtMethod`.
 //!
-//! Por eso este módulo deja **el puente preparado**: un **FIFO** en
+//! That's why this module leaves **the bridge ready**: a **FIFO** in
 //! `/data/local/tmp/megadaemon/brillo.fifo` donde un shim (hook o binario
-//!helper) escribe una línea por evento.  El daemon lo consume **bloqueando**
-//! (0 sondeos).  El día que exista el puente Java, el shim es una línea de
-//! escritura y **no hay que tocar el daemon**.
+//! helper) writes one line per event.  The daemon consumes it **blocking**
+//! (0 polls).  The day the Java bridge exists, the shim is a line of
+//! writing and **you don't have to touch the daemon**.
 //!
-//! FORMATO DE LA LÍNEA (una por evento, NDJSON mínimo)
+//! LINE FORMAT (one per event, NDJSON minimum)
 //! --------------------------------------------------
 //! ```text
 //! {"ts":1795737000,"fuente":"fifo","clave":"screen_brightness","valor":"247"}
 //! ```
 //! Se acepta también la forma mínima `clave=valor` (una por línea).
 //!
-//! (b) EL CAMINO TÉCNICO DEL HOOK, CON SU MEDIDA
+//! (b) THE TECHNICAL PATH OF THE HOOK, WITH ITS MEASUREMENT
 //! ----------------------------------------------
 //! **Dónde enganchar** (AOSP 14, rama `android14-release`, leída):
 //!
@@ -61,35 +61,35 @@
 //!    → `Runtime::Current()->GetClassLinker()` (exportado);
 //! 2. `ClassLinker` → la `Class` de `com.android.server.display.*`;
 //! 3. `Class::GetMethod` → el puntero `ArtMethod*`;
-//! 4. **AHÍ ESTÁ LA FRAGILIDAD**: el código compilado (quick code) del método
+//! 4. **THERE IS THE FRAGILITY**: the compiled code (quick code) of the method
 //!    está en un **offset interno del `ArtMethod` que cambia entre versiones
 //!    de ART**.  `art::ArtMethod::Hook` y `GetCompiledCode()` **no están
-//!    exportados** ⇒ sin el puente Java de Frida no hay forma *robusta* de
-//!    obtener la dirección; hay que leer el offset a mano para la versión de
+//! exported** ⇒ without Frida's Java bridge there is no *robust* way to
+//! get the address; you have to read the offset by hand for the version of
 //!    ART del aparato (`getprop ro.build.version.sdk` + el fingerprint del
 //!    framework).
 //!
 //! **Coste**: además del ptrace a `system_server` (root ✓, Magisk), el hook
 //! necesita (i) resolver el offset del `ArtMethod` para **esa** versión de
-//! ART, (ii) un payload con puente Java, y (iii) un canal fiable hacia el
-//! daemon (el FIFO de aquí).  Con el payload actual **no se puede** ⇒ no es
-//! un problema de "es que cuesta": **falta el puente Java**.
+//! ART, (ii) a payload with a Java bridge, and (iii) a reliable channel to the
+//! daemon (the FIFO here).  With the current payload **it is not possible** ⇒ it is not
+//! a "it costs something" problem: **the Java bridge is missing**.
 //!
-//! (c) EL SUSTITUTO QUE **SÍ** FUNCIONA HOY, CON SU MEDIDA
+//! (c) THE SUBSTITUTE THAT **YES** WORKS TODAY, WITH ITS MEASUREMENT
 //! -------------------------------------------------------
-//! Los tres métodos de arriba **terminan escribiendo un fichero**:
+//! The three methods above **end up writing a file**:
 //!
 //! * el del valor → `PersistentDataStore#setBrightness` → `saveIfNeeded()` →
 //!   reescribe **`/data/system/display-manager-state.xml`** (`AtomicFile`:
 //!   temporal + rename) ⇒ **`PersistentDataStore.java:972`**;
-//! * el del modo → el proveedor de ajustes reescribe
+//! * mode → settings provider rewrites
 //!   **`/data/system/users/0/settings_system.xml`**;
 //!
 //! ⇒ **vigilando esos ficheros con `inotify` se observa el *efecto* del hook
 //! sin tocar `system_server`**: 0 sondeos, 0 JVM, latencia de milisegundos y
-//! **sin el puente Java**.  Es lo que hace este módulo por defecto.
+//! **without the Java bridge**.  This is what this module does by default.
 //!
-//! Y el **FIFO** queda como el sitio donde escribirá el hook el día que
+//! And the **FIFO** remains as the place where the hook will write the day it
 //! exista: [`escribir_evento`] (o `echo '{...}' > /data/local/tmp/megadaemon/
 //! brillo.fifo` desde un shell) ⇒ el daemon lo consume bloqueando.
 //! `brillo shim_probar` lo prueba end-to-end sin hook.
@@ -97,9 +97,9 @@
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-/// FIFO donde un shim escribe los eventos (si existe).
+/// FIFO where a shim writes the events (if it exists).
 pub const RUTA_FIFO: &str = "/data/local/tmp/megadaemon/brillo.fifo";
-/// Fichero con el latido del vigilante (para el arranque en frío).
+/// File with the heartbeat of the watchdog (for cold start).
 pub const RUTA_HEARTBEAT: &str = "/data/local/tmp/megadaemon/brillo.heartbeat";
 /// Ficheros cuyo cambio significa "el brillo ha cambiado".
 pub const FICHEROS_VIGILADOS: &[&str] = &[
@@ -114,7 +114,7 @@ pub struct Evento {
     pub ts: u64,
     /// De dónde sale: `inotify` (fichero del sistema) o `fifo` (shim).
     pub fuente: &'static str,
-    /// Qué cambió: el nombre del fichero o la clave del ajuste.
+    /// What changed: the file name or the setting key.
     pub clave: String,
     /// El valor nuevo (si se pudo leer).
     pub valor: Option<String>,
@@ -132,12 +132,12 @@ impl Evento {
     }
 }
 
-/// Estado del vigilante (contadores atómicos: el hilo es el que escribe).
+/// Watcher state (atomic counters: the thread is the one writing).
 #[derive(Debug, Default)]
 pub struct Contadores {
     /// Eventos recibidos por inotify.
     pub inotify: AtomicU64,
-    /// Eventos recibidos por el FIFO del shim.
+    /// Events received by the FIFO of the shim.
     pub fifo: AtomicU64,
     /// Heartbeats escritos.
     pub latidos: AtomicU64,
@@ -145,12 +145,12 @@ pub struct Contadores {
     pub errores: AtomicU64,
     /// Epoch del último evento.
     pub ultimo_ts: AtomicU64,
-    /// Epoch del arranque del vigilante.
+    /// Epoch of the start of the watchman.
     pub arranque_ts: AtomicU64,
-    /// ¿Está el hilo de eventos VIVO ahora mismo?
+    /// Is the event thread LIVE right now?
     ///
-    /// El supervisor del daemon lo mira: si el hilo se muere (el inotify se
-    /// cae), se vuelve a arrancar ⇒ el brillo no se queda sin vigilar.
+    /// The daemon supervisor looks at it: if the thread dies (inotify is
+    /// falls), it starts again ⇒ the brightness does not remain unattended.
     pub vivo: AtomicBool,
 }
 
@@ -180,7 +180,7 @@ pub static CONTADORES: Contadores = Contadores {
     vivo: AtomicBool::new(false),
 };
 
-/// Bandera para parar el vigilante.
+/// Flag to stop the watchman.
 static PARAR: AtomicBool = AtomicBool::new(false);
 
 /// Ahora (epoch en segundos).
@@ -191,7 +191,7 @@ fn ahora() -> u64 {
         .unwrap_or(0)
 }
 
-/// Parsea una línea de evento del FIFO.
+/// Parse a FIFO event line.
 ///
 /// Acepta el NDJSON mínimo (`{"clave":"x","valor":"y"}`) y la forma
 /// `clave=valor`.
@@ -246,7 +246,7 @@ pub fn asegurar_fifo() -> bool {
     crate::sys::crear_fifo(p).is_ok()
 }
 
-/// Escribe el latido (para el diagnóstico del arranque en frío).
+/// Write heartbeat (for cold start diagnosis).
 pub fn escribir_latido(estado: &str) {
     let ts = ahora();
     CONTADORES.latidos.fetch_add(1, Ordering::Relaxed);
@@ -254,16 +254,16 @@ pub fn escribir_latido(estado: &str) {
     let _ = std::fs::write(RUTA_HEARTBEAT, linea);
 }
 
-/// Escribe un evento en el FIFO del shim.
+/// Writes an event to the FIFO of the shim.
 ///
-/// **Ésta es la interfaz que usaría el hook**: un shim dentro de
+/// **This is the interface that the hook would use**: a shim inside
 /// `system_server` (o un binario helper) escribe una línea por cambio y el
 /// daemon la consume bloqueando (0 sondeos, 0 JVM).
 ///
-/// La línea es NDJSON mínimo:
+/// The line is NDJSON minimum:
 /// `{"ts":1795737000,"fuente":"fifo","clave":"screen_brightness","valor":"247"}`
 ///
-/// Se puede escribir **desde un shell** (el shim más simple posible):
+/// It can be written **from a shell** (the simplest shim possible):
 /// ```sh
 /// echo '{"clave":"screen_brightness","valor":"247"}' > /data/local/tmp/megadaemon/brillo.fifo
 /// ```
@@ -281,9 +281,9 @@ pub fn escribir_evento(clave: &str, valor: &str) -> std::io::Result<()> {
     f.flush()
 }
 
-/// Escribe un evento desde un shell (para probar el puente sin hook).
+/// Write an event from a shell (to test the hookless bridge).
 ///
-/// Devuelve la salida del comando (el shim hypothetical).
+/// Returns the output of the command (the hypothetical shim).
 pub fn escribir_evento_shell(clave: &str, valor: &str) -> String {
     let _ = asegurar_fifo();
     let linea = format!(
@@ -303,12 +303,12 @@ pub fn escribir_evento_shell(clave: &str, valor: &str) -> String {
     out
 }
 
-/// Arranca el vigilante por eventos.
+/// Starts the event watcher.
 ///
 /// * `inotify` sobre los **directorios** de los ficheros vigilados (con
 ///   filtro por nombre, porque `AtomicFile` renombra: el evento real es
 ///   `IN_MOVED_TO` en el directorio).
-/// * el **FIFO** del shim, leído en bloque (0 sondeos).
+/// * the **FIFO** of the shim, read in bulk (0 polls).
 ///
 /// Devuelve `true` si el hilo arrancó.
 pub fn arrancar<F>(on_event: F) -> Arranque
@@ -318,8 +318,8 @@ where
     PARAR.store(false, Ordering::Relaxed);
     CONTADORES.arranque_ts.store(ahora(), Ordering::Relaxed);
 
-    // El fd se abre AQUI (no en el hilo) para poder decir si inotify sirve:
-    // si no, el llamador cae al sondeo y el brillo no se queda sin vigilar.
+    // The fd is opened HERE (not in the thread) to be able to tell if inotify works:
+    // If not, the caller falls to the poll and the brightness is not left unwatched.
     // La apertura la hace la frontera común del crate (`crate::sys`): allí
     // vive el único `unsafe` del crate.
     let inotify = crate::sys::Inotify::new().ok();
@@ -365,14 +365,14 @@ where
 /// Qué partes del vigilante arrancaron.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Arranque {
-    /// El hilo de inotify (los ficheros del sistema).
+    /// The inotify thread (the system files).
     pub inotify: bool,
-    /// El hilo del FIFO (el shim).
+    /// The FIFO thread (the shim).
     pub fifo: bool,
 }
 
 impl Arranque {
-    /// ¿Hay vigilancia por eventos?
+    /// Is there event monitoring?
     pub fn eventos(&self) -> bool {
         self.inotify || self.fifo
     }
@@ -404,7 +404,7 @@ fn registrar_watches(inotify: &crate::sys::Inotify) -> bool {
     alguno
 }
 
-/// Pide al vigilante que pare.
+/// Ask the guard to stop.
 pub fn parar() {
     PARAR.store(true, Ordering::Relaxed);
     CONTADORES.vivo.store(false, Ordering::Relaxed);
@@ -416,7 +416,7 @@ fn bucle_inotify<F>(inotify: crate::sys::Inotify, on_event: F)
 where
     F: Fn(Evento) + Send + 'static,
 {
-    // Directorios a vigilar con el filtro por nombre.
+    // Directories to monitor with the filter by name.
     let mut dirs: Vec<(String, Vec<String>)> = Vec::new();
     for f in FICHEROS_VIGILADOS {
         let p = std::path::Path::new(f);
@@ -440,7 +440,7 @@ where
         if PARAR.load(Ordering::Relaxed) {
             break;
         }
-        // La espera tiene TIEMPO LÍMITE (500 ms): el hilo puede parar rápido
+        // The wait has a TIME LIMIT (500 ms): the thread can stop quickly
         // y nunca se queda bloqueado para siempre.  Antes era un `read`
         // bloqueante sin límite.
         let eventos = match inotify.read_events(500) {
@@ -474,7 +474,7 @@ where
     CONTADORES.vivo.store(false, Ordering::Relaxed);
 }
 
-/// Bucle del FIFO del shim: lee líneas en bloque.
+/// Shim FIFO loop: read lines in bulk.
 fn bucle_fifo<F>(on_event: F)
 where
     F: Fn(Evento) + Send + 'static,

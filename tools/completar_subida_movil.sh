@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Completa la subida de un binario al móvil: compara DENTRO del dispositivo
-# el tamaño de cada trozo con el esperado y reenvía sólo los que faltan.
+# Complete the upload of a binary to the mobile: compare WITHIN the device
+# the size of each chunk with the expected one and resends only the missing ones.
 #
-# POR QUÉ ESTA FORMA (medido 2026-11-22):
-#  * el móvil no tiene curl ni wget;
+# WHY THIS SHAPE (measured 2026-11-22):
+# * mobile does not have curl or wget;
 #  * el comando entero es UN argumento de `su -mm -c` y Android limita cada
 #    ARGUMENTO a 128 KB (MAX_ARG_STRLEN) => con 80 KiB de binario el
 #    comando ronda los 108 KB y cabe;
 #  * la SALIDA del root_exec viene truncada (~4 KB) => listar los 147 trozos
-#    desde fuera no cabe.  Por eso la comparación se hace en el móvil: se le
-#    pasan los tamaños esperados y devuelve sólo los que no cuadran.
+# From the outside it doesn't fit.  That is why the comparison is made on the mobile:
+# The expected sizes are passed and only those that do not fit are returned.
 #
 # Uso: tools/completar_subida_movil.sh <fichero_local> <ruta_destino_movil> [sha256]
 set -euo pipefail
@@ -82,7 +82,7 @@ nremoto=$(echo "$remote" | grep '^TOTALREMOTO ' | awk '{print $2}')
 echo "trozos en el movil: ${nremoto:-0} / $TOTAL"
 echo "trozos con tamano incorrecto: $(echo "$malos" | grep -c . || true)"
 
-# --- 2. Reenviar los malos y los que faltan -------------------------------
+# --- 2. Resend the bad ones and the missing ones -------------------------------
 python3 - "$TMP" "$TOTAL" > "$TMP/faltan.txt" <<'JSONEOF'
 import os, sys
 tmp, total = sys.argv[1], int(sys.argv[2])
@@ -90,7 +90,7 @@ locales = sorted(f for f in os.listdir(tmp) if f.startswith("parte_"))
 for f in locales:
     print(f)
 JSONEOF
-# se marcan como "a reenviar" los que el movil dijo MAL
+# Those that the cell phone said WRONG are marked as "forward"
 if [ -n "$malos" ]; then
   python3 - "$TMP/faltan.txt" "$malos" <<'JSONEOF'
 import sys
@@ -99,7 +99,7 @@ lineas = [l for l in open(fich).read().splitlines() if l and l not in malos]
 open(fich, "w").write("\n".join(lineas))
 JSONEOF
 fi
-# los que faltan por completo: se reenvian si el movil tiene menos de TOTAL
+# those that are missing completely: they are resend if the mobile has less than TOTAL
 if [ "${nremoto:-0}" -lt "$TOTAL" ]; then
   echo "  (el movil tiene menos trozos de los esperados: se reintentan los no verificados)"
   python3 - "$TMP/faltan.txt" <<'JSONEOF'
@@ -141,8 +141,8 @@ python3 - "$DEST" "$TMP" > "$TMP/args.json" <<'JSONEOF'
 import json, sys
 dest, tmp = sys.argv[1], sys.argv[2]
 locales = sorted(f for f in os.listdir(tmp) if f.startswith("parte_"))
-# Lista EXPLICITA: con un glob entran tambien ficheros de subidas
-# anteriores y el ensamblado sale mas largo que el original.
+# EXPLICIT list: with a glob upload files also enter
+# previous ones and the assembly comes out longer than the original.
 cmd = ("cd /data/local/tmp/megadaemon/.up && cat " + " ".join(locales) +
        f" > {dest}.new && chmod 755 {dest}.new && sha256sum {dest}.new && "
        f"stat -c %s {dest}.new")

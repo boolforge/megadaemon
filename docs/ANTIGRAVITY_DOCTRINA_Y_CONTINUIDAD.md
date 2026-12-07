@@ -12,7 +12,7 @@ Espacio canónico: `/workspace/antigravity/` · Mandato maestro:
 
 ---
 
-## 1. La regla que manda sobre todas las demás
+## 1. The rule that rules over all others
 
 **No se para.** Un agente que termine su turno, se quede sin recursos, o
 encuentre un bloqueo **no cierra el trabajo**: lo registra, deja el estado
@@ -26,7 +26,7 @@ lee sólo el repositorio, tiene que poder continuar sin contexto de chat.
 
 ---
 
-## 2. Las seis reglas no negociables (derivadas del mandato maestro §2)
+## 2. The six non-negotiable rules (derived from the master mandate §2)
 
 | # | Regla | Cómo se comprueba |
 |---|---|---|
@@ -130,7 +130,7 @@ falta la precondición de RAM.
 
 ---
 
-## 5. Cómo continúa cualquier agente, en cualquier sesión, sin contexto
+## 5. How any agent continues, in any session, without context
 
 **Regla de los 30 segundos**: antes de hacer nada, un agente lee, en este orden:
 
@@ -185,7 +185,7 @@ cinco pasos igual**. Un turno sin checkpoint se pierde.
 | Darling: ejecutar un Mach-O | `CLONE_NEWIPC` + `CAP_SYS_ADMIN` (el sandbox no las da) | infraestructura |
 | `rust-core` no compila | 9 errores en `src/apk_deobfuscator.rs` introducidos por otro agente | dueño de ese fichero |
 
-### Lo que NO se ha hecho (y hay que decir)
+### What has NOT been done (and needs to be said)
 
 - **No** hay deofuscación completa de ningún binario: hay catálogos de
   funciones (192 082 en el LS macOS arm64) y análisis parciales.
@@ -198,7 +198,7 @@ cinco pasos igual**. Un turno sin checkpoint se pierde.
 
 ---
 
-## 7. Registro en el bus (esto es lo que un agente publica)
+## 7. Registration on the bus (this is what an agent posts)
 
 Formato de mensaje en `state/mesh_journal.ndjson` (una línea JSON) y entrada
 en `state/mesh_board.json` → `agents`:
@@ -221,7 +221,7 @@ en `state/mesh_board.json` → `agents`:
 
 ---
 
-## 8. Lo que este agente deja escrito para el siguiente
+## 8. What this agent leaves written for the next one
 
 1. El mandato maestro completo está en el repo: `docs/MEGADAEMON_MASTER_PROMPT.txt`.
 2. El catálogo de qué es Antigravity (CLI, IDE, desktop, SDK, ACP, plugins,
@@ -238,7 +238,7 @@ en `state/mesh_board.json` → `agents`:
 
 ---
 
-## 9. Dónde está publicado todo (enlaces)
+## 9. Where everything is published (links)
 
 | qué | dónde |
 |---|---|

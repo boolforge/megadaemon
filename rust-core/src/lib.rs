@@ -1,12 +1,12 @@
 //! MegaDaemon v15 — Rust Core (biblioteca unificada).
 //!
-//! Lib unificada con todos los módulos de MegaDaemon v15.
+//! Unified Lib with all MegaDaemon v15 modules.
 //!
-//! El limite de recursion se sube a 4096 porque el catalogo MCP
+//! The recursion limit is raised to 4096 because the MCP catalog
 //! (`mcp_ext::tool_definitions`) es un unico `json!([...])` con ~100
-//! tools: su expansion supera el limite por defecto del compilador.
-//! (MEASURED: con 256 el CI falla al compilar; el atributo va a nivel de
-//! crate, que es donde rustc lo lee. OJO: sólo puede aparecer UNA vez
+//! tools: its expansion exceeds the compiler's default limit.
+//! (MEASURED: with 256 the CI fails to compile; the attribute goes to the
+//! crate, which is where rustc reads it. NOTE: it can only appear ONCE
 //! por crate — dos `#![recursion_limit]` son un error de compilacion.)
 #![recursion_limit = "4096"]
 // DIRECTIVA 2026-11-30 (frontera de `unsafe`):
@@ -16,7 +16,7 @@
 //   compila con este `deny` porque los dos únicos `unsafe fn` que quedan
 //   (`signing.rs`: `load_symbol`, de la pista "Firma Rust") lo desactivan en
 //   su propio fichero con un `#![allow(unsafe_op_in_unsafe_fn)]` ⇒ la deuda
-//   queda VISIBLE y ACOTADA, y el ratchet sólo puede bajarla.
+// It remains VISIBLE and BOUNDED, and the ratchet can only lower it.
 // * `#![warn(missing_docs)]`: todo lo público documentado.  El CI **no** rompe
 //   con los avisos (`build.yml`: `cargo clippy ... || echo "::warning::"`),
 //   así que se puede activar ya; sube a `deny` cuando el contador llegue a 0.
@@ -37,7 +37,7 @@
 // their public API is documented and has to stay that way.
 //
 // EL RATCHET: un modulo nuevo NO lleva `#[allow(missing_docs)]`.  Si lo
-// lleva, es deuda nueva y hay que quitarla (o documentar el modulo).
+// carries, it is new debt and it must be removed (or the module documented).
 
 #[allow(missing_docs)]
 pub mod accelerator_policy;
@@ -345,8 +345,8 @@ pub mod review_findings;
 pub mod route_origin;
 pub mod schema_drift;
 pub mod task_lease;
-// MEASURED (2026-12-01): el bus de eventos en vivo (el "broadcast" del daemon:
-// la UI deja de preguntar y el daemon empuja).  Sin dependencias nuevas.
+// MEASURED (2026-12-01): The live event bus (the daemon's "broadcast":
+// the UI stops asking and the daemon pushes).  No new dependencies.
 pub mod agy_instrumentation;
 pub mod artifact_evolution;
 #[allow(missing_docs)]
@@ -404,7 +404,7 @@ pub mod llm_gateway;
 pub mod logs;
 pub mod ls_auth;
 pub mod magisk_module;
-/// Plano de control de las operaciones del móvil (actualizar, verificar,
+/// Mobile operations control plane (update, verify,
 /// reparar, restaurar, recuperar) expuesto por web (cockpit) y por MCP.
 pub mod maintenance;
 #[allow(missing_docs)]

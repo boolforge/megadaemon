@@ -538,7 +538,7 @@ mod tests {
     // ---------------------------------------------------------------------
     // ¿DISPARA GUM `on_leave`?
     //
-    // MEASURED (2026-11-26, móvil, LS de Antigravity): el NDJSON de hooks
+    // MEASURED (2026-11-26, mobile, Antigravity LS): the NDJSON of hooks
     // tenía 473 líneas y **CERO** con el campo `ret` (el que escribe
     // `PlanListener::on_leave`) ⇒ sólo se registraba la ENTRADA de cada
     // call and never return.  Without the return you cannot read the
@@ -666,7 +666,7 @@ mod tests {
     /// El MISMO `PlanListener` del payload, contra un NDJSON temporal: tiene
     /// que escribir una línea de ENTRADA (`args`) y otra de SALIDA (`ret`).
     ///
-    /// MEASURED (2026-11-26, móvil, LS de Antigravity): en el LS sólo se
+    /// MEASURED (2026-11-26, mobile, Antigravity LS): in the LS only
     // / wrote the input ⇒ the return of the function (e.g. the URL of the
     // /endpoint) was never seen.
     # [test]
@@ -820,7 +820,7 @@ impl InvocationListener for PlanListener {
         let tarea = self.tarea.clone();
         let valor = self.valor.clone();
         protegido(|| {
-            // MEASURED (2026-11-26, móvil, LS de Antigravity): el NDJSON tenía
+            // MEASURED (2026-11-26, mobile, Antigravity LS): NDJSON had
             // 473 líneas y NINGUNA con `ret` ⇒ no se veía el retorno de
             // no function.  Here a minimum line is written FIRST
             // (marcador `leave`) para poder distinguir "on_leave no se

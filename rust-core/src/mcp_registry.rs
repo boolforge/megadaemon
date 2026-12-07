@@ -1,24 +1,24 @@
-//! MegaDaemon v13.4 — Registro de servidores MCP: un namespace por servidor.
+//! MegaDaemon v13.4 — MCP server registration: one namespace per server.
 //!
-//! Qué trae: el catalogo de servidores MCP del daemon, con tres reglas.
+//! What it brings: the daemon's MCP server catalog, with three rules.
 //!
-//! 1. **Cada servidor anuncia sus herramientas en su propio namespace**: una
+//! 1. **Each server advertises its tools in its own namespace**: a
 //!    herramienta se llama `namespace_herramienta` y, si el servidor no dice
-//!    nada, el namespace es el nombre del servidor. Asi dos servidores que
-//!    sirvan la misma herramienta no chocan.
+//! nothing, the namespace is the name of the server. So two servers that
+//! use the same tool they do not clash.
 //! 2. **La decision por herramienta es explicita**: `servidor__herramienta` ->
-//!    permitir / preguntar / denegar. Lo que no esta listado cae en el valor
-//!    por defecto, que es **preguntar** (fail-closed: lo que no se ha decidido,
+//! allow/ask/deny. What is not listed falls into the value
+//! by default, which is **ask** (fail-closed: what has not been decided,
 //!    se pregunta).
-//! 3. **El parser de la configuracion nombra la ruta exacta del fallo**
+//! 3. **The configuration parser names the exact path of the fault**
 //!    (`mcpServers.mio.command: cannot be empty`), para que se pueda
 //!    arreglar sin adivinar.
 //!
 //! De donde sale (puerto): `youssefvdel/bionichat`,
 //! `crates/bionichat-core/src/registry.rs` (`Registry`, `ServerSpec`,
 //! `parse_anthropic`). Ese repo es **AGPL-3.0**: no hay cesion de derechos
-//! utilizable sin que el conjunto enlazado quede copyleft, asi que esto es una
-//! **reimplementacion de la idea**, no una copia.
+//! usable without the linked set being copyleft, so this is a
+//! **reimplementation of the idea**, not a copy.
 //!
 //! Donde se usa en el daemon: `crate::mcp_ext` (las herramientas que el
 //! daemon anuncia) y `crate::tool_policy` (la decision por herramienta).
@@ -42,7 +42,7 @@ pub enum Decision {
 }
 
 impl Decision {
-    /// Etiqueta estable, para el recibo.
+    /// Stable label for receipt.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -53,7 +53,7 @@ impl Decision {
     }
 }
 
-/// Como se habla con el servidor.
+/// How to talk to the server.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Transport {
     /// Proceso local: comando, argumentos y entorno.
@@ -67,29 +67,29 @@ pub enum Transport {
     },
     /// Servidor HTTP: url y cabeceras.
     Http {
-        /// URL del servidor.
+        /// Server URL.
         url: String,
         /// Cabeceras de la peticion.
         headers: BTreeMap<String, String>,
     },
 }
 
-/// Un servidor MCP del catalogo.
+/// An MCP catalog server.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServerSpec {
-    /// Nombre del servidor.
+    /// Server name.
     pub name: String,
-    /// Namespace con el que se anuncian sus herramientas; por defecto, el
-    /// nombre del servidor.
+    /// Namespace with which your tools are advertised; by default, the
+    /// server name.
     pub namespace: Option<String>,
-    /// Servidor integrado: no se puede quitar de la configuracion.
+    /// Integrated server: cannot be removed from the configuration.
     pub builtin: bool,
-    /// Transporte con el que se habla.
+    /// Transportation you talk to.
     pub transport: Transport,
 }
 
 impl ServerSpec {
-    /// Namespace efectivo de las herramientas del servidor.
+    /// Effective namespace of the server tools.
     #[must_use]
     pub fn namespace(&self) -> &str {
         self.namespace.as_deref().unwrap_or(&self.name)
@@ -114,7 +114,7 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// Catalogo vacio, en la version 1 del formato.
+    /// Empty catalog, in version 1 of the format.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -124,12 +124,12 @@ impl Registry {
         }
     }
 
-    /// Fija la decision de una herramienta.
+    /// Set the decision of a tool.
     pub fn set_policy(&mut self, server: &str, tool: &str, decision: Decision) {
         self.policies.insert(format!("{server}__{tool}"), decision);
     }
 
-    /// Decision de una herramienta. Lo que no esta listado **se pregunta**.
+    /// Decision of a tool. What is not listed **wonders**.
     #[must_use]
     pub fn policy(&self, server: &str, tool: &str) -> Decision {
         self.policies
@@ -138,14 +138,14 @@ impl Registry {
             .unwrap_or(Decision::Ask)
     }
 
-    /// Busca un servidor por nombre.
+    /// Search for a server by name.
     #[must_use]
     pub fn server(&self, name: &str) -> Option<&ServerSpec> {
         self.servers.iter().find(|spec| spec.name == name)
     }
 
     /// Anade un servidor. Devuelve `false` si el nombre ya estaba en uso
-    /// (no se pisa un servidor que ya existe).
+    /// (you don't step on a server that already exists).
     pub fn upsert(&mut self, spec: ServerSpec) -> bool {
         if self.server(&spec.name).is_some() {
             return false;
@@ -276,7 +276,7 @@ fn string_map(value: Option<&Value>, at: &str) -> Result<BTreeMap<String, String
     }
 }
 
-/// API publica en JSON: el catalogo y sus decisiones, o el motivo del fallo.
+/// API publishes in JSON: the catalog and its decisions, or the reason for the failure.
 #[must_use]
 pub fn registry_json(registry: &Registry) -> Value {
     let servers: Vec<Value> = registry

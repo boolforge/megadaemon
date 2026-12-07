@@ -1,18 +1,18 @@
-//! La memoria NO es autoridad: un recuerdo orienta, nunca habilita.
+//! Memory is NOT authority: a memory guides, never enables.
 //!
 //! ORIGEN (puerto por REIMPLEMENTACION): matthewjameswatkins1978-cyber/lantern-keeper,
-//! crates/lighting-core/src/authority.rs, tipo AuthorityScope. El upstream NO tiene
-//! fichero LICENSE en la raiz: no hay cesion de derechos y por tanto no hay permiso
-//! para copiar. Este modulo es una reimplementacion propia de la idea.
+//! crates/lighting-core/src/authority.rs, type AuthorityScope. The upstream does NOT have
+//! LICENSE file at the root: there is no transfer of rights and therefore there is no permission
+//! to copy. This module is a reimplementation of the idea.
 //! Modulo destino declarado: rust-core/src/gates.rs.
 //!
-//! La idea que se porta: casi todas las memorias agenticas collapsan en un mismo
-//! plano. Todo se guarda como texto plano y un recuerdo inyectado acaba
-//! funcionando como instruccion. Al tipar el material (idea blanda frente a
-//! hecho con evidencia) y declarar que la memoria no concede permisos, se elimina
+//! The idea carried: almost all agentic memories collapse into the same
+//! flat. Everything is saved as plain text and an injected memory ends up
+//! functioning as an instruction. When typing the material (soft idea vs.
+//! done with evidence) and declare that the memory does not grant permissions, it is deleted
 //! esa clase entera de inyeccion.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 /// Clase de material recuperado de la memoria.
@@ -20,7 +20,7 @@
 pub enum ClaseMaterial {
     /// Material blando: una idea, una pista, una opinion.
     IdeaBlanda,
-    /// Hecho con evidencia: una afirmacion con su respaldo local.
+    /// Fact with evidence: a statement with its local support.
     HechoConEvidencia,
 }
 
@@ -31,7 +31,7 @@ pub struct MaterialMemoria {
     pub clase: ClaseMaterial,
     /// Texto del material.
     pub texto: String,
-    /// Respaldo local de la afirmacion, si lo hay.
+    /// Local support for the claim, if any.
     pub evidencia: Option<String>,
 }
 
@@ -54,22 +54,22 @@ impl MaterialMemoria {
         }
     }
 
-    /// INVARIANTE DEL MODULO: la memoria no concede autoridad.
+    /// MODULE INVARIANT: memory does not grant authority.
     ///
-    /// Siempre devuelve false, tanto para el material blando como para el
-    /// hecho con evidencia: la memoria puede orientar una decision, pero no
-    /// habilita una herramienta ni cambia los permisos de nadie.
+    /// It always returns false, both for the soft material and for the
+    /// fact with evidence: memory can guide a decision, but not
+    /// enable a tool or change anyone's permissions.
     pub fn autoriza_herramientas(&self) -> bool {
         false
     }
 
-    /// Si el material puede usarse para informar (no para mandar).
+    /// If the material can be used to inform (not to command).
     pub fn puede_informar(&self) -> bool {
         !self.texto.trim().is_empty()
     }
 }
 
-/// Corte de memoria: el conjunto de material que un gate ha recuperado.
+/// Memory Cut: The set of material that a gate has recovered.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CorteMemoria {
     /// Piezas de material del corte.
@@ -82,26 +82,26 @@ impl CorteMemoria {
         self.piezas.push(material);
     }
 
-    /// Cuantas piezas hay por clase.
+    /// How many pieces are there per class?
     pub fn cuenta(&self, clase: ClaseMaterial) -> usize {
         self.piezas.iter().filter(|p| p.clase == clase).count()
     }
 
-    /// Si el corte concede autoridad: nunca.
+    /// If the cut grants authority: never.
     pub fn concede_autoridad(&self) -> bool {
         false
     }
 
-    /// Piezas del corte que pueden informar.
+    /// Pieces of the cut that can inform.
     pub fn informantes(&self) -> Vec<&MaterialMemoria> {
         self.piezas.iter().filter(|p| p.puede_informar()).collect()
     }
 }
 
-/// Decide si un material puede usarse como instruccion para un agente.
+/// Decide if a material can be used as an instruction for an agent.
 ///
-/// Siempre false: este es el punto del modulo. Se deja como funcion publica
-/// para que los gates puedan consultarla de forma explicita y auditable.
+/// Always false: this is the point of the module. It is left as a public function
+/// so that the gates can consult it in an explicit and auditable way.
 pub fn material_como_instruccion(material: &MaterialMemoria) -> bool {
     material.autoriza_herramientas()
 }

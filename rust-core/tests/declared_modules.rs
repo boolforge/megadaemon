@@ -1,20 +1,20 @@
 //! Guarda-fuentes del repo: **cada `pub mod` declarado tiene fichero** y
-//! **cada módulo tiene su contenido completo**.
+//! **each module has its complete content**.
 //!
 //! Por qué existe: dos merges del enjambre dejaron `lib.rs` declarando un
 //! módulo cuyo fichero había desaparecido (⇒ `E0433`, la lib no compilaba) y
 //! otros dos dejaron un fichero **truncado** (⇒ el arnés `call_audio_smoke`
 //! pedía funciones inexistentes y tumbaba el job `quality` del CI). Ninguno
-//! de los dos fallos se ve en el diff del módulo: se ven en el árbol.
+//! of the two errors is seen in the diff of the module: they are seen in the tree.
 //!
-//! Este test lo detecta **en el CI, antes del despliegue**, y es la red de
-//! seguridad de los merges: si un merge borra o trunca un fichero, el job se
+//! This test is detected **in the CI, before deployment**, and is the
+//! merge security: if a merge deletes or truncates a file, the job is
 //! pone rojo en vez de publicar un binario roto.
 
 use std::path::{Path, PathBuf};
 
-/// Módulos con contenido que ya se perdió una vez en un merge.
-/// Si alguno vuelve a truncarse, este test lo dice por su nombre.
+/// Modules with content that was already lost once in a merge.
+/// If any of them are truncated again, this test says it by name.
 const GUARDADOS: &[(&str, &[&str])] = &[
     (
         "call_recorder",
@@ -169,21 +169,21 @@ fn cada_pub_mod_de_lib_rs_tiene_su_fichero() {
     );
 }
 
-/// MEASURED el 2026-11-21: los arneses ya NO copian los módulos de la libreria
+/// MEASURED on 2026-11-21: the harnesses NO longer copy the library modules
 /// con `#[path] = "../src/x.rs"`.
 ///
-/// Por qué era un bug (no sólo estilo): dentro de un **arnés**,
+/// Why it was a bug (not just style): inside a **harness**,
 /// `crate::` es la raíz del ARNÉS, no de la libreria ⇒ un módulo copiado que
 /// usa `crate::util_fs` (o `crate::cockpit_server`, …) **no resolvía** ⇒
 /// `error[E0433]` ⇒ **el target de test no compilaba** ⇒ `cargo test` moría
-/// con rc=101 **sin ejecutar ni un test** ⇒ el job "calidad" del CI quedaba
-/// en rojo sin que nadie supiera por qué (y sin binario identificable).
+/// with rc=101 **without executing a single test** ⇒ the "quality" job of the CI remained
+/// in red without anyone knowing why (and without identifiable binary).
 ///
 /// Ahora los arneses usan `use megadaemon_core::<modulo>;` ⇒ (a) compilan,
 /// (b) no hay copias que se queden viejas, (c) el `crate::` del módulo
-/// resuelve contra la libreria de verdad.
+/// resolves against the real bookstore.
 ///
-/// Este test vigila que **no vuelva** el patrón roto: si un arnés vuelve a
+/// This test monitors that the broken pattern **does not return**: if a harness returns
 /// copiar un módulo de `src/`, el fichero incluido tiene que existir Y el
 /// módulo copiado no debe usar `crate::` (si lo usa, no compila).
 #[test]
@@ -200,10 +200,10 @@ fn los_arnes_usan_la_libreria_y_no_copian_modulos() {
             let txt = leer(&p);
             for linea in txt.lines() {
                 let l = linea.trim();
-                // MEASURED el 2026-11-22: los comentarios que EXPLICAN el
+                // MEASURED on 2026-11-22: comments that EXPLAIN the
                 // patrón antiguo mencionan `#[path = "../src/x.rs"]` => el
-                // guard los contaba como includes reales y fallaba solo
-                // (falso positivo).  Sólo cuentan las líneas de CÓDIGO.
+                // guard counted them as real includes and failed on its own
+                // (false positive).  Only lines of CODE count.
                 if l.starts_with("//") {
                     continue;
                 }
@@ -213,7 +213,7 @@ fn los_arnes_usan_la_libreria_y_no_copian_modulos() {
                     if let Some(fin) = resto.find('"') {
                         let rel = &resto[..fin];
                         incluidos += 1;
-                        // MEASURED (2026-11-25): el path ya trae la
+                        // MEASURED (2026-11-25): the path already brings the
                         // extension (".rs"), y aqui se volvia a anadir
                         // => "src/x.rs.rs" => "NO EXISTE" para todos.
                         let rel = rel.strip_suffix(".rs").unwrap_or(rel);

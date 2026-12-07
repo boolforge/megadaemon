@@ -1,67 +1,67 @@
 #!/usr/bin/env bash
 # =============================================================================
-# relay-pc.sh — RELAY DEL CANAL en el PC del usuario (Linux)
+# relay-pc.sh — CHANNEL RELAY on the user's PC (Linux)
 #
 # POR QUÉ
-#   El móvil (Samsung) está detrás de NAT en la LAN (192.168.1.124) y su
-#   *quick tunnel* de Cloudflare **rota el hostname en cada reinicio** ⇒ el
-#   sandbox se queda ciego. La salida es que el **PC** haga de relay:
+# The mobile (Samsung) is behind NAT on the LAN (192.168.1.124) and its
+# Cloudflare *quick tunnel* **rotates hostname on every reboot** ⇒
+# sandbox goes blind. The way out is for the **PC** to act as a relay:
 #
-#       DuckDNS ──► router (443) ──► PC (este relay) ──► móvil (LAN:3000)
+# DuckDNS ──► router (443) ──► PC (this relay) ──► mobile (LAN:3000)
 #
 #   Así el dominio `mdtmfnc.duckdns.org` es **estable** y con TLS
-#   válido (Let's Encrypt por DNS-01, que es lo que permite DuckDNS), sin
-#   depender de que el quick tunnel esté vivo.
+# valid (Let's Encrypt by DNS-01, which is what DuckDNS allows), without
+# depend on the quick tunnel being alive.
 #
 # USO
 #   sudo ./deploy/relay-pc.sh --instalar          # instala y arranca
 #   sudo ./deploy/relay-pc.sh --diagnostico       # sólo comprueba
 #
-#   Flags exactos (lo que puede pegar el usuario):
+# Exact flags (what the user can paste):
 #     --instalar     : escribe Caddyfile (o config nginx), arranca el proxy
 #                      y VERIFICA https://<dominio>/channel.json y /health.
-#     --diagnostico  : comprueba móvil, DNS, herramientas y token. NO toca nada.
+# --diagnosis: check mobile, DNS, tools and token. DOES NOT touch anything.
 #
 #   Variables de entorno:
 #     MEGADAEMON_PHONE_IP   (por defecto 192.168.1.124)
 #     MEGADAEMON_PHONE_PORT (por defecto 3000)
 #     MEGADAEMON_DOMAIN     (por defecto mdtmfnc.duckdns.org)
 #     DUCKDNS_TOKEN         (token de DuckDNS; se lee de ~/.mavis/duckdns.token
-#                            si no está en el entorno)
+# if not in the environment)
 #
 # REQUISITOS (en el PC)
-#   * caddy  (recomendado: TLS automático con el módulo DNS de DuckDNS)  O
+# * caddy (recommended: Automatic TLS with DuckDNS DNS module) OR
 #   * nginx + socat (respaldo manual)
-#   * adb opcional: si el móvil no está en la misma LAN, se hace
+# * optional adb: if the mobile is not on the same LAN, it is done
 #     `adb reverse tcp:3000 tcp:3000` y el proxy apunta a 127.0.0.1.
 #
 # QUÉ HACE
 #   1. Comprueba que el móvil responde (http://IP:PUERTO/health).
-#   2. **Publica el A record de DuckDNS** (con el token): sin él el dominio
-#      no resuelve y el canónico no existe.  (El módulo DNS de Caddy sólo
-#      gestiona el TXT del desafío ACME, no el A record.)
-#   3. Escribe la configuración del proxy (Caddyfile o nginx), incluida la
-#      ruta /channel.json (el canónico que lee el sandbox).
+# 2. **Publish the DuckDNS A record** (with the token): without it the domain
+# does not resolve and the canonical does not exist.  (The Caddy DNS module only
+# manages the TXT of the ACME challenge, not the A record.)
+# 3. Write the proxy configuration (Caddyfile or nginx), including the
+# path /channel.json (the canonical one that the sandbox reads).
 #   4. Arranca/recarga el proxy.
-#   5. Verifica el canal a través del dominio y DICE QUÉ ABRIR.
+# 5. Check the channel through the domain and TELL WHAT TO OPEN.
 #
-# NO toca el móvil: el relay es del PC y el móvil no necesita cambiar nada.
+# It DOES NOT touch the mobile: the relay is from the PC and the mobile does not need to change anything.
 # =============================================================================
 set -uo pipefail
 
 PHONE_IP="${MEGADAEMON_PHONE_IP:-}"
 
-# ── Descubrimiento del móvil por el beacon LAN ─────────────────────────
-# El móvil emite un beacon UDP en difusión (puerto 9099) con su IP.  La IP
-# por DHCP CAMBIA, así que tenerla fija en el relay es pedir que un día
-# deje de funcionar.  Si el usuario no fija MEGADAEMON_PHONE_IP, se pregunta
-# al beacon; si no contesta, se avisa con claridad (y se prueban las IPs
-# que el beacon mencione).
+# ── Mobile discovery by LAN beacon ─────────────────────────
+# The mobile emits a broadcast UDP beacon (port 9099) with its IP.  The IP
+# by DHCP CHANGES, so having it fixed in the relay is asking that one day
+# stop working.  If the user does not set MEGADAEMON_PHONE_IP, it asks
+# to the beacon If you do not answer, you are clearly notified (and the IPs are tested
+# that the beacon mentions).
 descubrir_phone_ip() {
     [ -n "$PHONE_IP" ] && { echo "$PHONE_IP"; return 0; }
     _ip=""
     if command -v python3 >/dev/null 2>&1; then
-        # El beacon va SIEMPRE al 9099 (puerto UDP fijo del protocolo).
+        # The beacon ALWAYS goes to 9099 (fixed UDP port of the protocol).
         _ip=$(python3 <<'PYEOF' 2>/dev/null
 import socket, json
 try:
@@ -98,15 +98,15 @@ PYEOF
 }
 
 PHONE_PORT="${MEGADAEMON_PHONE_PORT:-3000}"
-# !! ESTE SCRIPT es el UNICO que actualiza el A record: lo hace desde el
+# !! THIS SCRIPT is the ONLY one that updates the A record: it does so from the
 # PC, con la IP domestica correcta. `duckdns.org/update` pone el A record a
 # la IP de QUIEN LLAMA => llamarlo desde el movil o desde el sandbox de un
-# agente deja el dominio apuntando a la IP equivocada y rompe el relay
-# (medido: apuntaba al NAT del datacenter).
+# agent leaves the domain pointing to the wrong IP and breaks the relay
+# (measured: it pointed to the datacenter's NAT).
 #
-# ⚠️ El subdominio TIENE QUE ESTAR REGISTRADO en la cuenta de DuckDNS:
-# la API responde "OK" aunque no cree nada (medido: -s21 daba NXDOMAIN
-# mientras la API decia OK). Por eso, tras publicar, se VERIFICA el DNS.
+# ⚠️ The subdomain MUST BE REGISTERED in the DuckDNS account:
+# the API responds "OK" even though it doesn't create anything (measured: -s21 gave NXDOMAIN
+# while the API said OK). Therefore, after publishing, the DNS is VERIFIED.
 DOMAIN="${MEGADAEMON_DOMAIN:-mdtmfnc.duckdns.org}"
 LISTEN_PORT="${LISTEN_PORT:-443}"
 CADDY_DIR="${CADDY_DIR:-/etc/caddy}"
@@ -118,7 +118,7 @@ say()  { echo "==> $*"; }
 warn() { echo "AVISO: $*" >&2; }
 die()  { echo "ERROR: $*" >&2; exit 1; }
 
-# El móvil se descubre por el beacon LAN (la IP por DHCP cambia).
+# The mobile is discovered through the LAN beacon (the IP changes through DHCP).
 if [ -z "$PHONE_IP" ]; then
     if _found=$(descubrir_phone_ip); then
         PHONE_IP="$_found"
@@ -131,13 +131,13 @@ if [ -z "$PHONE_IP" ]; then
     fi
 fi
 
-# ── 0. token de DuckDNS (para el TLS DNS-01) ────────────────────────────────
+# ── 0. DuckDNS token (for TLS DNS-01) ────────────────────────────────
 DUCKDNS_TOKEN="${DUCKDNS_TOKEN:-}"
 if [ -z "$DUCKDNS_TOKEN" ] && [ -r "$TOKEN_FILE" ]; then
     DUCKDNS_TOKEN="$(cat "$TOKEN_FILE" | tr -d '\r\n ')"
 fi
 
-# ── 1. ¿responde el móvil? ─────────────────────────────────────────────────
+# ── 1. Does the cell phone answer? ──────────────────────── ─────────────────────────
 health() {
     curl -s -m 5 -o /dev/null -w '%{http_code}' "http://$1:$2/health" 2>/dev/null
 }
@@ -152,10 +152,10 @@ else
 fi
 
 # ── 1b. A record de DuckDNS ────────────────────────────────────────────────
-# ⚠️ El módulo DNS de Caddy (duckdns) sólo gestiona el **TXT** del desafío
-# ACME: el **A record** lo tiene que crear alguien. Sin él, el dominio NO
-# resuelve ⇒ el "canónico" no existe ⇒ nada llega al sandbox. Por eso el
-# relay publica el A record él mismo (con el token de DuckDNS).
+# ⚠️ Caddy's DNS module (duckdns) only manages the **TXT** of the challenge
+# ACME: **A record** has to be created by someone. Without it, the domain will NOT
+# resolves ⇒ the "canonical" does not exist ⇒ nothing reaches the sandbox. That's why he
+# relay publishes the A record itself (with the DuckDNS token).
 publicar_ddns() {
     if [ -z "$DUCKDNS_TOKEN" ]; then
         warn "sin token de DuckDNS (DUCKDNS_TOKEN o $TOKEN_FILE): el dominio NO resolverá"
@@ -173,8 +173,8 @@ publicar_ddns() {
         "") warn "DuckDNS no respondió" ;;
         *) warn "DuckDNS respondió: $resp" ;;
     esac
-    # ⚠️ "OK" NO prueba que el dominio exista: DuckDNS sólo crea los
-    # subdominios registrados en la cuenta. Se verifica el DNS de verdad.
+    # ⚠️ "OK" does NOT prove that the domain exists: DuckDNS only creates the
+    # subdomains registered in the account. The DNS is actually verified.
     sleep 2
     actual=$(getent hosts "$DOMAIN" 2>/dev/null | awk '{print $1}' | head -1)
     if [ -z "$actual" ]; then
@@ -195,18 +195,18 @@ escribir_caddy() {
     [ -n "$DUCKDNS_TOKEN" ] || die "falta el token de DuckDNS (DUCKDNS_TOKEN o $TOKEN_FILE)"
     mkdir -p "$CADDY_DIR"
     cat > "$CADDYFILE" <<EOF
-# Generado por deploy/relay-pc.sh — relay del canal hacia el móvil.
-# El TLS se emite con el desafío DNS-01 de DuckDNS (sin puertos abiertos
-# para ACME y con un dominio estable).
+# Generated by deploy/relay-pc.sh — channel relay to the mobile.
+# TLS is issued with DuckDNS DNS-01 challenge (no open ports
+# for ACME and with a stable domain).
 $DOMAIN {
     tls {
         dns duckdns {
             token {$DUCKDNS_TOKEN}
         }
     }
-    # El canónico del canal: lo sirve el daemon (PÚBLICO, payload mínimo).
+    # The canonical of the channel: served by the daemon (PUBLIC, minimum payload).
     # El sandbox lee https://$DOMAIN/channel.json => URL estable, sin PAT y
-    # sin caché de CDN (por eso NO se usa el 'raw' de GitHub).
+    # without CDN cache (that's why GitHub 'raw' is NOT used).
     handle /channel.json {
         reverse_proxy $PHONE_IP:$PHONE_PORT
     }
@@ -220,13 +220,13 @@ EOF
 escribir_nginx() {
     mkdir -p /etc/nginx/conf.d
     cat > /etc/nginx/conf.d/megadaemon-relay.conf <<EOF
-# Generado por deploy/relay-pc.sh — relay del canal hacia el móvil.
+# Generated by deploy/relay-pc.sh — channel relay to the mobile.
 server {
     listen $LISTEN_PORT ssl;
     server_name $DOMAIN;
     ssl_certificate     /etc/ssl/megadaemon/$DOMAIN.pem;
     ssl_certificate_key /etc/ssl/megadaemon/$DOMAIN.key;
-    # Canónico del canal: lo sirve el daemon (público, payload mínimo).
+    # Channel Canonical: Served by the daemon (public, minimum payload).
     location = /channel.json {
         proxy_pass http://$PHONE_IP:$PHONE_PORT;
         proxy_set_header Host \$host;
@@ -260,7 +260,7 @@ arrancar() {
 # ── 3. verificación ────────────────────────────────────────────────────────
 verificar() {
     sleep 2
-    # El canónico del canal: el sandbox lo leerá aquí.
+    # The channel canonical: sandbox will read it here.
     ch=$(curl -s -m 10 "https://$DOMAIN/channel.json" 2>/dev/null | head -c 300)
     if [ -n "$ch" ]; then
         say "CANÓNICO del canal: https://$DOMAIN/channel.json -> $ch"
@@ -281,7 +281,7 @@ verificar() {
 
 case "$MODE" in
     --instalar|--install)
-        # 1) el A record primero: sin él el dominio no existe
+        # 1) the A record first: without it the domain does not exist
         publicar_ddns
         # 2) el proxy
         if command -v caddy >/dev/null 2>&1; then escribir_caddy

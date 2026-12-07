@@ -144,7 +144,7 @@
 
 ---
 
-## 2. Qué se implementa dentro de MegaDaemon (plan derivado del catálogo)
+## 2. What is implemented within MegaDaemon (plan derived from the catalog)
 
 | Prioridad | Entregable | Basado en | Licencia del resultado |
 |---|---|---|---|
@@ -156,7 +156,7 @@
 
 **Nunca**: portar código de Swift Backup, Titanium, Neo Backup (AGPL) ni O&O.
 
-### 2.1. Estado real (2026-11-21) — lo que ya está en el repo
+### 2.1. Actual status (2026-11-21) — what is already in repo
 
 | Pieza | Módulo | Estado |
 |---|---|---|

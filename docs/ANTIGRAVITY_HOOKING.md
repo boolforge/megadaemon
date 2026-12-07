@@ -1,4 +1,4 @@
-# ANTIGRAVITY: el hooking, sus puertos y sus errores (2026-11-28)
+# ANTIGRAVITY: hooking, its ports and its errors (2026-11-28)
 
 Todo lo de aquí está **medido** (telemetría del móvil y capturas del jefe) o
 **verificado en el código** con `fichero:línea`.  Lo que no está medido
@@ -20,7 +20,7 @@ lo mismo) y hay dos piezas:
 | **El parche del LS** | El LS pide al gateway en vez de a Google | `antigravity_endpoint::aplicar_endpoint` |
 | **El gate de la GUI** | La GUI habilita los modelos personalizados | `antigravity_endpoint::aplicar_gate` (`osName==="linux"&&k.isGoogleInternal`) |
 
-## 2. Los puertos (aquí estaba el fallo)
+## 2. The ports (here was the fault)
 
 | Puerto | Quién lo sirve | Nota |
 |---|---|---|
@@ -55,7 +55,7 @@ por un alias ocupado.
 
 ## 3. Cómo activarlo (y desactivarlo)
 
-### 3.1 Desde la Web UI (NUEVO, 2026-11-28)
+### 3.1 From the Web UI (NEW, 2026-11-28)
 
 El panel de Antigravity era de **sólo lectura**: no había forma de
 activar ni desactivar el hooking sin ir al MCP.
@@ -73,7 +73,7 @@ sección "Instrumentación" en `web/cockpit_antigravity.html`.  MEASURED
 2026-11-30: el panel suelto `web/panels/antigravity_panel.{html,js}` **no lo
 servía NADA** (era una copia muerta) y se borró.
 
-### 3.2 Desde el MCP
+### 3.2 From the CCM
 
 ```jsonc
 // estado (no escribe nada)
@@ -86,7 +86,7 @@ servía NADA** (era una copia muerta) y se borró.
 {"tool": "antigravity_endpoint", "action": "restaurar", "confirm": true}
 ```
 
-## 4. Catálogo de errores (con su causa MEDIDA)
+## 4. Catalog of errors (with their cause MEASUREMENT)
 
 | Error | Causa | Arreglo |
 |---|---|---|
@@ -95,7 +95,7 @@ servía NADA** (era una copia muerta) y se borró.
 | `pollinations-free: HTTP 413 "Prompt too long"` | El proveedor cuenta "mensajes **y tools**" contra 16.000 y las tools **no** se recortaban (el LS manda 18 `functionDeclarations`) | `providers::recortar_tools` (línea 2262): las tools se quedan en 2/3 del presupuesto y se sueltan de la última a la primera |
 | `minimax-m3: cuota en pausa` (sin más) | El motivo se guardaba pero no se enseñaba | `quota_guard::detalle_pausa` (línea 521) + la cascada lo dice: "motivo; vuelve en 15 min" |
 
-## 5. Por qué la ruta NATIVA de Gemini y no la OpenAI-compat
+## 5. Why the Gemini NATIVE route and not the OpenAI-compat
 
 MEASURED (2026-11-28): el LS de Antigravity manda **750 KB** de contexto; el
 daemon lo recorta por la frente ⇒ el primer turno que sobrevive es del
@@ -113,7 +113,7 @@ API nativa (`/v1beta/models/{model}:generateContent`):
 traza de lo que corrige ("gemini nativo: … respuesta(s) de herramienta sin
 llamada -> fuera").
 
-## 6. Lo que falta por medir (NOT MEASURED)
+## 6. What remains to be measured (NOT MEASURED)
 
 * Que el 8080 como alias del cockpit **arregle de verdad** el
   `ERR_LLM_UNREACHABLE` en el móvil: depende de que el jefe re-ejecute el

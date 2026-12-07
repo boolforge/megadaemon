@@ -1,16 +1,16 @@
 //! Vault de firma (`signing_vault`).
 //!
-//! QUÉ ES (especificación del usuario, "compartir los archivos de firma
-//! sincronizada a todas las instancias"):
+//! WHAT IT IS (user specification, "sharing signature files
+//! synchronized to all instances"):
 //!
 //!   * ZONA PÚBLICA: certificados, CMS/CAdES, PDFs PAdES-B-B, `afirma://`.
-//!     Es lo que se REPLICA a todas las instancias de la flota.
-//!   * ZONA PRIVADA: material que NO sale del dispositivo (claves privadas,
+//! This is what is REPLICATED to all instances of the fleet.
+//! * PRIVATE ZONE: material that DOES NOT leave the device (private keys,
 //!     tokens, material de firma personal).  Nunca se exporta, ni siquiera
-//!     por error: el export es filtrado por zona y hay un test que lo fija.
-//!   * MANIFIESTO NDJSON indexado: una línea por fichero, con el sha256
-//!     del contenido.  En destino el sha256 se VERIFICA antes de aceptar
-//!     nada (fail-closed por entrada).
+//! by mistake: the export is filtered by zone and there is a test that fixes it.
+//! * Indexed NDJSON MANIFEST: one line per file, with sha256
+//! of the content.  At destination the sha256 is VERIFIED before accepting
+//! nothing (fail-closed per input).
 //!   * Tool MCP `signing_vault` (list/put/get/verify + export/import) y
 //!     ruta `/api/signing_vault`.
 //!
@@ -20,16 +20,16 @@
 //!   <state_dir>/vault/manifest.ndjson     <- índice (una línea por fichero)
 //!
 //! POR QUÉ ES AUTOCONTENIDO:
-//!   Este módulo se compila también como arnés de pruebas con
+//! This module is also compiled as a test harness with
 //!   `#[path = "../src/signing_vault.rs"] mod signing_vault;` (el mismo
 //!   patrón que `tests/signing.rs`), así que NO puede depender de `crate::`
 //!   ni de otros módulos de la biblioteca: usa `sha2`, `base64ct` y
 //!   `serde_json`, que ya son dependencias del crate.
 //!
-//! LÍMITE HONESTO: esta bóveda NO implementa firma criptográfica (CMS/PAdES
+//! HONEST LIMIT: This vault does NOT implement cryptographic signing (CMS/PAdES
 //! las hace `signing.rs`); mueve, indexa y VERIFICA material ya firmado.
 //! Si algún día se le pide firmar, el signer va en `signing.rs` y aquí sólo
-//! se guarda el resultado.
+//! the result is saved.
 
 pub use crate::util_text::hex;
 use base64ct::Encoding;
@@ -45,20 +45,20 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub const VAULT_DIR: &str = "vault";
 /// Nombre del manifiesto NDJSON.
 pub const MANIFEST_NAME: &str = "manifest.ndjson";
-/// Longitud máxima del nombre de un fichero en la bóveda.
+/// Maximum length of a file name in the vault.
 pub const MAX_NAME_LEN: usize = 128;
 
 /// Zona de la bóveda.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Zone {
-    /// Se replica a todas las instancias.
+    /// It is replicated to all instances.
     Public,
-    /// Nunca sale del dispositivo.
+    /// It never leaves the device.
     Private,
 }
 
 impl Zone {
-    /// Nombre estable de la zona (en el manifiesto y en la API).
+    /// Stable name of the zone (in the manifest and in the API).
     pub fn as_str(&self) -> &'static str {
         match self {
             Zone::Public => "public",
@@ -84,16 +84,16 @@ impl Zone {
     }
 }
 
-/// Entrada del manifiesto: un fichero dentro de la bóveda.
+/// Manifest entry: a file inside the vault.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct VaultEntry {
-    /// Nombre del fichero (sin ruta).
+    /// File name (without path).
     pub name: String,
     /// Zona: "public" o "private".
     pub zone: String,
     /// SHA-256 del contenido, en hexadecimal.
     pub sha256: String,
-    /// Tamaño del contenido en bytes.
+    /// Content size in bytes.
     pub size_bytes: u64,
     /// Tipo MIME (informativo).
     pub mime: String,
@@ -103,21 +103,21 @@ pub struct VaultEntry {
     pub ts: u64,
 }
 
-/// Resultado de verificar una entrada contra su manifiesto.
+/// Result of checking an entry against its manifest.
 #[derive(Clone, Debug, Serialize)]
 pub struct VerifyReport {
     pub name: String,
     pub zone: String,
     pub ok: bool,
-    /// Motivo del fallo (vacío si todo va bien).
+    /// Reason for failure (empty if everything goes well).
     pub reason: String,
     /// SHA-256 declarado en el manifiesto.
     pub expected_sha256: String,
-    /// SHA-256 recalculado sobre el fichero en disco.
+    /// SHA-256 recalculated on the file on disk.
     pub actual_sha256: String,
 }
 
-/// Resultado de importar un paquete de la zona pública.
+/// Result of importing a package from the public zone.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ImportReport {
     /// Entradas aceptadas (sha-256 verificado en destino).
@@ -146,7 +146,7 @@ pub fn now() -> u64 {
 
 /// Valida el nombre de un fichero: sin rutas, sin `..`, sin separadores.
 ///
-/// Es la única barrera contra el path traversal: todo lo que entre por
+/// It is the only barrier against the traversal path: everything that enters through
 /// `put`/`get` pasa por aquí antes de tocar el disco.
 pub fn sanitize_name(name: &str) -> Result<String, String> {
     let n = name.trim();
@@ -186,7 +186,7 @@ impl SigningVault {
         Ok(SigningVault { root })
     }
 
-    /// Raíz de la bóveda.
+    /// Vault root.
     #[allow(dead_code)]
     pub fn root(&self) -> &Path {
         &self.root
@@ -197,13 +197,13 @@ impl SigningVault {
         self.root.join(MANIFEST_NAME)
     }
 
-    /// Ruta del fichero dentro de la zona.
+    /// File path within the zone.
     pub fn entry_path(&self, zone: Zone, name: &str) -> PathBuf {
         self.root.join(zone.dir()).join(name)
     }
 
-    /// Lee el manifiesto.  Las líneas rotas se ignoran (no se pierde el
-    /// resto del índice), pero se cuentan para poder avisar.
+    /// Read the manifesto.  Broken lines are ignored (no loss of
+    /// rest of the index), but they are counted to be able to warn.
     pub fn read_manifest(&self) -> Result<Vec<VaultEntry>, String> {
         let path = self.manifest_path();
         if !path.exists() {
@@ -224,7 +224,7 @@ impl SigningVault {
     }
 
     /// Escribe el manifiesto completo, ordenado de forma determinista
-    /// (zona, nombre) para que dos ejecuciones den el mismo fichero.
+    /// (zone, name) so that two executions give the same file.
     pub fn write_manifest(&self, entries: &[VaultEntry]) -> Result<(), String> {
         let mut sorted: Vec<&VaultEntry> = entries.iter().collect();
         sorted.sort_by(|a, b| {
@@ -247,10 +247,10 @@ impl SigningVault {
         Ok(())
     }
 
-    /// Guarda un fichero en la bóveda y lo indexa.
+    /// Saves a file in the vault and indexes it.
     ///
-    /// Es idempotente: guardar dos veces el mismo nombre con el mismo
-    /// contenido deja UNA entrada en el manifiesto.
+    /// It is idempotent: save the same name twice with the same
+    /// content leaves ONE entry in the manifest.
     pub fn put(
         &self,
         name: &str,
@@ -287,7 +287,7 @@ impl SigningVault {
         Ok(entry)
     }
 
-    /// Recupera un fichero.  VERIFICA el sha-256 contra el manifiesto:
+    /// Recover a file.  VERIFY the sha-256 against the manifest:
     /// si el contenido en disco ha cambiado, se devuelve error (fail-closed).
     pub fn get(&self, name: &str) -> Result<(VaultEntry, Vec<u8>), String> {
         let safe = sanitize_name(name)?;
@@ -310,7 +310,7 @@ impl SigningVault {
         Ok((entry, data))
     }
 
-    /// Lista el índice (opcionalmente, sólo una zona).
+    /// Lists the index (optionally, just one zone).
     pub fn list(&self, zone: Option<Zone>) -> Result<Vec<VaultEntry>, String> {
         let mut entries = self.read_manifest()?;
         if let Some(z) = zone {
@@ -322,8 +322,8 @@ impl SigningVault {
         Ok(entries)
     }
 
-    /// Verifica una entrada: recalcula el sha-256 del fichero y lo compara
-    /// con el del manifiesto.
+    /// Verifies an entry: recalculates the sha-256 of the file and compares it
+    /// with that of the manifesto.
     pub fn verify(&self, name: &str) -> Result<VerifyReport, String> {
         let safe = sanitize_name(name)?;
         let entries = self.read_manifest()?;
@@ -362,10 +362,10 @@ impl SigningVault {
         })
     }
 
-    /// Exporta la ZONA PÚBLICA como paquete NDJSON en base64.
+    /// Exports the PUBLIC ZONE as a base64 NDJSON package.
     ///
-    /// La zona privada queda fuera por construccion (filtro por zona) y hay
-    /// un test que lo comprueba: nada de la zona privada sale por aquí.
+    /// The private area is left out due to construction (filter by area) and there is
+    /// a test that proves it: nothing from the private area comes out here.
     pub fn export_public(&self) -> Result<String, String> {
         let entries = self.read_manifest()?;
         let mut text = String::new();
@@ -387,11 +387,11 @@ impl SigningVault {
         Ok(base64ct::Base64::encode_string(text.as_bytes()))
     }
 
-    /// Importa un paquete de la zona pública.
+    /// Import a package from the public zone.
     ///
-    /// En destino se VERIFICA el sha-256 de cada entrada ANTES de escribir
-    /// nada: la que no cuadra se rechaza (fail-closed por entrada) y no toca
-    /// el disco.  Sólo se escribe en la zona pública.
+    /// At the destination, the sha-256 of each entry is VERIFIED BEFORE writing
+    /// nothing: the one that does not fit is rejected (fail-closed by input) and does not play
+    /// the disk.  You only write in the public area.
     pub fn import_public(&self, bundle_b64: &str) -> Result<ImportReport, String> {
         let raw = base64ct::Base64::decode_vec(bundle_b64.trim())
             .map_err(|e| format!("invalid base64: {}", e))?;
@@ -482,7 +482,7 @@ impl SigningVault {
 /// Un error es un dato, no un panic.
 ///
 /// La zona es OBLIGATORIA en `put`: la zona pública es la que se replica, así
-/// que darla por buena ante la duda podría sacar material privado del
+/// that accepting it when in doubt could extract private material from the
 /// dispositivo. Si no viene, se rechaza.
 pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
     let vault = match SigningVault::new(state_dir) {
@@ -612,7 +612,7 @@ mod tests {
             .unwrap();
         let ok = vault.verify("a.bin").unwrap();
         assert!(ok.ok, "deberia estar ok: {:?}", ok);
-        // Se manipula el fichero por fuera de la boveda.
+        // The file is manipulated outside the vault.
         fs::write(vault.entry_path(Zone::Public, "a.bin"), b"manipulado").unwrap();
         let bad = vault.verify("a.bin").unwrap();
         assert!(!bad.ok);
@@ -666,8 +666,8 @@ mod tests {
         assert_eq!(data, b"contenido".to_vec());
 
         // Destino: bundle manipulado (sha-256 falso) -> se RECHAZA y no
-        // escribe nada en disco.  El paquete es base64: hay que decodificar,
-        // tocar el NDJSON de dentro y volver a codificar.
+        // writes nothing to disk.  The package is base64: it must be decoded,
+        // touch the NDJSON inside and re-encode.
         let bad_dir = temp_dir("import_bad");
         let bad = SigningVault::new(&bad_dir).unwrap();
         let decoded = base64ct::Base64::decode_vec(&bundle).unwrap();
@@ -712,12 +712,12 @@ mod tests {
         vault2.put("a.txt", Zone::Public, b"a", "", "").unwrap();
         vault2.put("b.txt", Zone::Public, b"b", "", "").unwrap();
         let second = fs::read(vault2.manifest_path()).unwrap();
-        // El manifiesto es NDJSON de las entradas ORDENADAS, y cada entrada
+        // The manifest is NDJSON of the SORTED entries, and each entry
         // lleva su `ts` (epoch SEGUNDOS): dos bovedas creadas en segundos
-        // distintos NO pueden ser byte-a-byte iguales (el test era flaky
-        // por reloj: en la suite completa las dos creaciones caian en
+        // different CANNOT be byte-for-byte equal (the test was flaky
+        // by clock: in the complete suite the two creations fell into
         // segundos distintos y el test era rojo; en solitario pasaba).
-        // Lo que se quiere comprobar es que el CONTENIDO y el ORDEN son
+        // What we want to check is that the CONTENT and ORDER are
         // deterministas => se comparan las entradas sin `ts`.
         let sin_ts = |bytes: &[u8]| -> Vec<serde_json::Value> {
             String::from_utf8_lossy(bytes)

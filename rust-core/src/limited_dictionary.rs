@@ -1,40 +1,40 @@
-//! Diccionarios del usuario con tope de bytes: la configuracion ajena no tumba el daemon.
+//! User dictionaries with byte limits: foreign configuration does not crash the daemon.
 //!
 //! ORIGEN (puerto directo): shuhei0866/koe, src/dictionary.rs, tipo Dictionary
 //! (load con max_file_bytes, apply_terms y format_for_prompt).
-//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Upstream license: MIT (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/context.rs.
 //!
-//! La idea que se porta: un fichero de configuracion del usuario es una
-//! entrada NO CONFIABLE. El upstream lo lee con un tope de bytes y por eso un
-//! fichero enorme no se lleva el proceso por delante. Aqui se portan el tope,
-//! la fusion de varios diccionarios y el formato para el prompt; el formato de
-//! cada linea es plano "mal = bien" (el upstream usa TOML y asi no hay que
+//! The idea being carried: a user configuration file is a
+//! UNRELIABLE input. The upstream reads it with a limit of bytes and therefore a
+//! huge file does not take the process ahead. Here they carry the limit,
+//! the fusion of several dictionaries and the format for the prompt; the format of
+//! each line is flat "bad = good" (the upstream uses TOML and so there is no need
 //! anadir dependencias).
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// Error al cargar un diccionario.
+/// Error loading a dictionary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorDiccionario {
-    /// El fichero no existe.
+    /// The file does not exist.
     NoEncontrado(String),
-    /// El fichero supera el tope de bytes.
+    /// The file exceeds the byte limit.
     DemasiadoGrande {
-        /// Ruta del fichero.
+        /// File path.
         ruta: String,
-        /// Tamano real del fichero.
+        /// Actual file size.
         bytes: u64,
         /// Tope que se le-imposed.
         limite: u64,
     },
-    /// El fichero no se pudo leer.
+    /// The file could not be read.
     Lectura {
-        /// Ruta del fichero.
+        /// File path.
         ruta: String,
         /// Motivo del error.
         motivo: String,
@@ -48,14 +48,14 @@ pub struct Diccionario {
     pub terminos: BTreeMap<String, String>,
     /// Dominios donde aplica.
     pub dominios: Vec<String>,
-    /// Notas libres para el prompt.
+    /// Free notes for the prompt.
     pub notas: Vec<String>,
 }
 
-/// Lee un fichero de texto con un tope de bytes.
+/// Reads a text file with a byte limit.
 ///
-/// Si el fichero supera el limite se devuelve el error SIN leer el cuerpo:
-/// esa es la garantia que evita que un fichero hostil agote la memoria.
+/// If the file exceeds the limit, the error is returned WITHOUT reading the body:
+/// That is the guarantee that prevents a hostile file from exhausting memory.
 pub fn lee_limitado(ruta: &Path, limite_bytes: u64) -> Result<String, ErrorDiccionario> {
     let meta = std::fs::metadata(ruta).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => ErrorDiccionario::NoEncontrado(ruta.display().to_string()),
@@ -77,10 +77,10 @@ pub fn lee_limitado(ruta: &Path, limite_bytes: u64) -> Result<String, ErrorDicci
     })
 }
 
-/// Interpreta el contenido plano de un diccionario.
+/// Interprets the flat content of a dictionary.
 ///
-/// Formato: una correccion por linea "mal = bien"; las lineas que empiezan por
-/// "#" son comentarios y las claves "dominio:" y "nota:" guardan pistas.
+/// Format: one correction per line "bad = good"; the lines that begin with
+/// "#" are comments and the keys "domain:" and "note:" hold hints.
 pub fn interpreta(contenido: &str) -> Diccionario {
     let mut diccionario = Diccionario::default();
     for linea in contenido.lines() {
@@ -124,7 +124,7 @@ pub fn carga(rutas: &[&Path], limite_bytes: u64) -> Result<Diccionario, ErrorDic
     Ok(fusion)
 }
 
-/// Aplica las correcciones del diccionario a un texto.
+/// Applies dictionary corrections to a text.
 pub fn aplica_terminos(diccionario: &Diccionario, texto: &str) -> String {
     let mut resultado = texto.to_string();
     for (de, a) in &diccionario.terminos {
@@ -133,7 +133,7 @@ pub fn aplica_terminos(diccionario: &Diccionario, texto: &str) -> String {
     resultado
 }
 
-/// Formatea el diccionario para meterlo en un prompt.
+/// Format the dictionary to put it in a prompt.
 pub fn para_prompt(diccionario: &Diccionario) -> String {
     let mut partes: Vec<String> = Vec::new();
     if !diccionario.dominios.is_empty() {

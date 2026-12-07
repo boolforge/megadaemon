@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# md_mcp.sh — Cliente MCP del MÓVIL para la flota (acceso root medido).
+# md_mcp.sh — MOBILE MCP client for fleet (metered root access).
 #
-# El móvil publica un túnel Cloudflare; por él el daemon responde al MCP.
+# Mobile publishes a Cloudflare tunnel; for it the daemon answers to the MCP.
 # MEASURED el 2026-11-21 23:52 (Samsung, instalador-megadaemon.sh):
 #   URL viva : https://graphical-subscriber-sys-oil.trycloudflare.com
 #   /api/status -> 200 y el canje de token con la key de la flota da ok:true
@@ -14,9 +14,9 @@
 #   tools/md_mcp.sh raw <ruta>                # GET a una ruta del daemon
 #
 # La URL se lee de md-secrets/instance.env (MEGADAEMON_URL) y la key de
-# md-secrets/master_api.key.  Si la URL caduca (los hostnames quick-tunnel
+# md-secrets/master_api.key.  If the URL expires (quick-tunnel hostnames
 # cambian en cada reinicio), se lee la nueva de <state_dir>/tunnel.url vía
-# el propio MCP o del móvil.
+# the MCP itself or the mobile.
 set -uo pipefail
 SECRETS="${MD_SECRETS_DIR:-/workspace/md-secrets}"
 URL="$(grep '^MEGADAEMON_URL=' "$SECRETS/instance.env" 2>/dev/null | cut -d= -f2- | tr -d '"'\''\r\n')"
@@ -26,10 +26,10 @@ KEY="$(head -1 "$SECRETS/master_api.key" 2>/dev/null | tr -d '\r\n')"
 [ -n "$KEY" ] || { echo "ERROR: no hay key en $SECRETS/master_api.key" >&2; exit 2; }
 
 # --- AUTO-RECUPERACION: si la URL guardada no responde, se busca la viva
-# MEASURED el 2026-11-21: el hostname del tunel rapido CAMBIA en cada
+# MEASURED on 2026-11-21: the hostname of the fast tunnel CHANGES every time
 # reinicio del movil => la URL guardada se queda vieja y la flota cree
-# que el movil esta caido.  La fuente de verdad es state/channel.json en
-# el repo (lo publica el propio movil); se prueban sus URLs en orden.
+# that the cell phone is down.  The source of truth is state/channel.json in
+# the repo (it is published by the mobile itself); Your URLs are tested in order.
 recuperar_url() {
   [ "${MD_MCP_NO_REFRESH:-0}" = "1" ] && return 1
   CH="$(curl -fsSL -m 20 "https://raw.githubusercontent.com/boolforge/megadaemon/main/state/channel.json" 2>/dev/null)" || return 1
@@ -63,9 +63,9 @@ TOK="$(curl -s -m 25 -X POST -H 'Content-Type: application/json' \
   | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("auth_token") or d.get("token") or "")' 2>/dev/null)"
 if [ -z "$TOK" ]; then
   if ! recuperar_url; then
-    # Diagnostico real (2026-11-22): el movil puede estar VIVO y responder
-    # 403 porque la key local no coincide con la vigente.  /health es publico
-    # y publica el fingerprint (fnv1a64) de la key que espera el movil.
+    # Real diagnosis (2026-11-22): the cell phone may be ALIVE and respond
+    # 403 because the local key does not match the current one.  /health is public
+    # and publishes the fingerprint (fnv1a64) of the key that the mobile expects.
     ESPERADO="$(curl -s -m 12 "$URL/health" 2>/dev/null | python3 -c 'import sys,json;print(json.load(sys.stdin).get("key_fp",""))' 2>/dev/null)"
     echo "ERROR: el movil no respondio con la credencial local." >&2
     if [ -n "$ESPERADO" ]; then

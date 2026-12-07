@@ -2329,7 +2329,7 @@ RE_TRIO = re.compile(
     r"((?:[^\s,.]+\s+){0,1}[^\s,.]+)\b")
 
 # --------------------------------------------------------- 6. ortografia
-# Palabras que en espanol nunca van sin tilde. Se pueden marcar sin contexto.
+# Words that never go without an accent in Spanish. They can be marked without context.
 ACCENT_INCOND = {}
 for _a, _b in """
 asi así | aqui aquí | ahi ahí | alli allí | alla allá | alla allá | segun según |
@@ -2382,7 +2382,7 @@ declaracion declaración | convocatoria convocatoria | prolongacion prolongació
     if _a and _b:
         ACCENT_INCOND[_a] = _b
 
-# Palabras validas con y sin tilde. Solo se marcan con contexto.
+# Valid words with and without accent. They are only marked with context.
 ACCENT_AMBIG = {
     "critico": "crítico", "critica": "crítica", "criticos": "críticos",
     "criticas": "críticas", "publico": "público", "politica": "política",
@@ -2391,7 +2391,7 @@ ACCENT_AMBIG = {
     "hacia": "hacía", "mias": "mías",
 }
 
-# Acentos espurios (la RAE no los quiere).
+# Spurious accents (the RAE does not want them).
 ACCENT_ESPURIO = {"sólo": "solo", "éste": "este", "ésta": "esta",
                    "éstos": "estos", "éstas": "estas", "dió": "dio"}
 
@@ -3378,7 +3378,7 @@ if __name__ == "__main__":
 ```python
 # en ACCENT_INCOND, sustituir:
 "psicologos knuckles"   ->   "psicologos IBS"
-# y cerrar la ultima entrada:
+# and close the last entry:
 "declaracion declaración | convocatoria convocatoria | prolongacion prolongación"
 ```
 

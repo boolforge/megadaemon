@@ -1,33 +1,33 @@
 #!/usr/bin/env bash
 # =====================================================================
-# phone-recover-from-pc.sh — RECUPERAR EL MÓVIL DESDE EL PC (un comando)
+# phone-recover-from-pc.sh — RETIRE YOUR PHONE FROM THE PC (one command)
 #
-# POR QUÉ ESTE SCRIPT
+# WHY THIS SCRIPT
 # -------------------
-# MEASURED (2026-11-23): el móvil está CAÍDO y el dominio estable está
+# MEASURED (2026-11-23): mobile is DOWN and stable domain is
 # secuestrado:
 #
 #   * `mdtmfnc.duckdns.org` resuelve (DoH) a 47.253.152.120, que es el
-#     **NAT del datacenter**, no la IP de casa ⇒ el camino
-#     dominio → router → PC → móvil está roto.
-#   * El **A record lo tiene que publicar el MÓVIL** (su IP pública SÍ es
-#     la de casa) o el PC (también está en casa).  Publicarlo desde un
-#     nodo/sandbox lo vuelve a apuntar al datacenter ⇒ **NUNCA** desde
+# **Datacenter NAT**, not the home IP ⇒ the path
+# domain → router → PC → mobile is broken.
+# * The **A record must be published by the MOBILE** (its public IP IS
+# the one at home) or the PC (it's also at home).  Post it from a
+# node/sandbox points it back to the datacenter ⇒ **NEVER** since
 #     aquí.
-#   * Desde el sandbox el móvil es inalcanzable (el proxy de salida traga
-#     las conexiones) ⇒ hace falta alguien **en casa**.
+# * From the sandbox the mobile is unreachable (the exit proxy swallows
+# the connections) ⇒ someone is needed **at home**.
 #
-# QUÉ HACE (todo por ADB, sin reiniciar el móvil y sin borrar nada)
+# WHAT IT DOES (all through ADB, without restarting the phone and without deleting anything)
 # ----------------------------------------------------------------
-#   1. Detecta el móvil (USB o ADB TCP en la LAN) y su estado real.
-#   2. Sube el instalador canónico al móvil.
-#   3. Sube el token de DuckDNS (0600) para que el móvil pueda publicar
-#      el A record **con su IP pública real**.
+# 1. Detects the mobile (USB or ADB TCP on LAN) and its real status.
+# 2. Upload the canonical installer to the mobile.
+# 3. Upload the DuckDNS token (0600) so that the mobile can publish
+# the A record **with your real public IP**.
 #   4. Ejecuta `instalador-megadaemon.sh --instalar --movil` **como root**
-#      en el móvil (baja el ARM64, unifica la key, instala el trío
+# on the mobile (download the ARM64, unify the key, install the trio
 #      `service.d`, publica el canal y actualiza DuckDNS + lo verifica
 #      por DoH).
-#   5. VERIFICA desde el PC (que tiene red de casa de verdad):
+# 5. VERIFY from the PC (which has a real home network):
 #      el A record por DoH, `/health` por el dominio y el túnel rápido.
 #
 # USO
@@ -79,7 +79,7 @@ ADB=(adb)
 [ -n "$SERIE" ] && ADB=(adb -s "$SERIE")
 
 # ---------------------------------------------------------------------------
-# 1) Detectar el móvil
+# 1) Detect the mobile
 # ---------------------------------------------------------------------------
 say "buscando el móvil por ADB..."
 SERIE_ACTUAL=""
@@ -90,7 +90,7 @@ if [ -n "$SERIE" ]; then
 else
   # 1a) USB
   SERIE_ACTUAL=$("${ADB[@]}" devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1; exit}')
-  # 1b) LAN (el móvil con ADB TCP abierto en 5555)
+  # 1b) LAN (the mobile with ADB TCP open at 5555)
   if [ -z "$SERIE_ACTUAL" ]; then
     for ip in 192.168.1.124 192.168.1.1 ; do
       say "no hay USB; probando ADB TCP en $ip:5555..."
@@ -104,7 +104,7 @@ fi
 ADB=(adb -s "$SERIE_ACTUAL")
 say "móvil: $SERIE_ACTUAL"
 
-# Estado del móvil (para el informe): root? daemon vivo? ?
+# Mobile status (for the report): root? daemon alive? ?
 SH_ROOT() { "${ADB[@]}" shell "su -mm -c '$1'" 2>/dev/null | tr -d '\r'; }
 DIAG_MOVIL="$(SH_ROOT 'id -u; pgrep -f megadaemon-core | head -1; ls -l /data/local/tmp/megadaemon/megadaemon-core 2>/dev/null | cut -c1-120; echo ---; cat /data/local/tmp/megadaemon/state/channel.json 2>/dev/null | head -c 400')"
 say "estado del móvil:"
@@ -118,17 +118,17 @@ fi
 # ---------------------------------------------------------------------------
 # MODO RÁPIDO: relanzar SOLO el daemon
 # ---------------------------------------------------------------------------
-# MEASURED (2026-11-23): el túnel rápido contesta **502 Bad Gateway** ⇒
+# MEASURED (2026-11-23): the fast tunnel answers **502 Bad Gateway** ⇒
 # `cloudflared` está vivo en el móvil y lo que está caído es el ORIGIN
 # (127.0.0.1:9090 = el daemon).  Relanzar el daemon:
 #   * NO toca `cloudflared` (es otro script de service.d) ⇒ el hostname
-#     del túnel NO cambia ⇒ la URL de la flota sigue valiendo;
-#   * NO reinicia el móvil.
+# of the tunnel does NOT change ⇒ the fleet URL is still valid;
+# * DO NOT restart the mobile.
 if [ "$MODO" = solo_daemon ]; then
   say "MODO RÁPIDO: relanzar SÓLO el daemon (el túnel NO se toca)"
   say "  (el hostname sigue siendo el mismo: nada de lo que hagamos cambia la URL de la flota)"
 
-  # --- 1) DIAGNÓSTICO: POR QUÉ murió (el log lo dice literal) -------------
+  # --- 1) DIAGNOSIS: WHY he died (the log says it literally) -------------
   say "leyendo el log del supervisor y el estado del móvil..."
   DIAG="$("${ADB[@]}" shell su -mm -c "sh -s" <<'EOS' 2>/dev/null | tr -d '\r'
 P=/data/local/tmp/megadaemon
@@ -179,13 +179,13 @@ fi
 grep MEGADAEMON_DAEMON_RSS_MAX_KB "\$F"
 EOS
 
-  # --- 2-bis) INSTALAR EL GUARDIÁN DEL SUPERVISOR --------------------------
+  # --- 2-bis) INSTALL THE SUPERVISOR'S GUARDIAN --------------------------
   # MEASURED (2026-11-23, el propio 97-megadaemon-keeper.sh): "1644 reinicios
-  # del daemon por un falso positivo del watchdog, y después el supervisor
+  # from the daemon due to a false positive from the watchdog, and then the supervisor
   # murió sin dejar NADIE que lo resucitara => móvil inalcanzable hasta un
-  # reinicio manual".  El guardián (service.d, hermano del supervisor)
-  # comprueba cada 60 s que el supervisor siga vivo y lo relanza.
-  # Sin él (el móvil no ha reiniciado desde que se creó), esto se repite.
+  # manual reset". The guardian (service.d, sibling of the supervisor)
+  # Every 60 seconds it checks that the supervisor is still alive and relaunches it.
+  # Without it (the mobile has not restarted since it was created), this repeats itself.
   KEEPER_SRC="$REPO/deploy/97-megadaemon-keeper.sh"
   if [ -f "$KEEPER_SRC" ]; then
     say "instalando el guardián del supervisor (97-megadaemon-keeper.sh)..."
@@ -196,11 +196,11 @@ EOS
     warn "no encuentro $KEEPER_SRC: el guardián no se instala"
   fi
 
-  # --- 3) RELANZAR EL SUPERVISOR (sin tocar cloudflared) -------------------
+  # --- 3) RELAUNCH SUPERVISOR (without touching cloudflared) -------------------
   say "relanzando el supervisor (99-megadaemon.sh) como root..."
   "${ADB[@]}" shell su -mm -c "sh /data/adb/service.d/99-megadaemon.sh" 2>&1 | tail -12
 
-  # --- 4) VERIFICAR por el TÚNEL (el mismo camino que usa la flota) -------
+  # --- 4) CHECK through the TUNNEL (the same path the fleet uses) -------
   TUNEL_ANTES="${MD_TUNEL_URL:-https://graphical-subscriber-sys-oil.trycloudflare.com}"
   say "esperando a que el daemon conteste por el túnel ($TUNEL_ANTES)..."
   OK=0
@@ -230,7 +230,7 @@ say "subiendo el instalador al móvil..."
   || die "no pude subir el instalador por ADB"
 "${ADB[@]}" shell "chmod 755 $MD_DIR/instalador-megadaemon.sh" >/dev/null 2>&1 || true
 
-# El token: nunca está en el repo. Se busca en el PC.
+# The token: is never in the repo. It is searched on the PC.
 if [ -z "$TOKEN_RUTA" ]; then
   for t in "$HOME/.mavis/duckdns.token" "$HOME/.duckdns.token" "$REPO/../md-secrets/duckdns.token"; do
     [ -f "$t" ] && TOKEN_RUTA="$t" && break
@@ -247,13 +247,13 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 4) Ejecutar el instalador como root en el móvil
+# 4) Run the installer as root on the mobile
 # ---------------------------------------------------------------------------
 say "ejecutando el instalador en el móvil (root)..."
 "${ADB[@]}" shell "su -mm -c 'sh $MD_DIR/instalador-megadaemon.sh --instalar --movil'" 2>&1 | tail -60
 
 # ---------------------------------------------------------------------------
-# 5) Verificar desde el PC (esto SÍ tiene red de casa)
+# 5) Verify from the PC (this DOES have a home network)
 # ---------------------------------------------------------------------------
 say "verificando..."
 IP_PUBLICA_PC="${IP_PUBLICA_PC:-$(curl -fsSL -m 15 https://api.ipify.org 2>/dev/null | tr -d '\r\n ')}"

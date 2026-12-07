@@ -1,8 +1,8 @@
 //! Pruebas del descifrado de strings (`re_strenc`).
 //!
-//! Lo que se prueba: que el motor recupera el texto plano **desde el texto
-//! cifrado**, y que la prueba de ida y vuelta **falla** cuando tiene que fallar
-//! (es decir, que no se publica como plaintext un descifrado sin probar).
+//! What is proven: that the engine recovers the plain text **from the text
+//! encryption**, and that the round trip test **fails** when it should fail
+//! (i.e. an untested decryption is not published as plaintext).
 
 use megadaemon_core::re_strenc::{
     decrypt, detect, encrypt, printable_ratio, prove, DetectOptions, Transform,
@@ -39,7 +39,7 @@ fn la_ida_y_vuelta_es_exacta() {
 fn detecta_un_string_cifrado_con_xor() {
     let texto = b"com.agy.app/MODEL_PLACEHOLDER_M319";
     let cifrado = encrypt(texto, &Transform::XorByte(0x5a));
-    // Se mezcla con ruido para que el detector tenga que encontrar la tirada.
+    // It is mixed with noise so that the detector has to find the spread.
     let mut datos = vec![0x00u8; 64];
     datos.extend_from_slice(&cifrado);
     datos.extend_from_slice(&[0x00u8; 32]);
@@ -74,10 +74,10 @@ fn detecta_un_string_cifrado_con_suma() {
 
 #[test]
 fn una_clave_equivocada_no_recupera_el_texto_original() {
-    // LIMITE HONESTO: la prueba certifica que la transformacion es involutiva y
-    // que el texto sale valido, pero NO que la clave sea la unica posible
+    // HONEST LIMIT: the test certifies that the transformation is involutive and
+    // that the text is valid, but NOT that the key is the only one possible
     // (`'a'^1 == 'b'` ⇒ una clave cercana tambien da texto imprimible).  Lo que
-    // si se puede exigir es que NO recupere el texto original.
+    // If it can be demanded, it is that it NOT recover the original text.
     let texto = b"secreto-de-prueba";
     let cifrado = encrypt(texto, &Transform::XorByte(0x5a));
     let (proof, plano) = prove(&cifrado, &Transform::XorByte(0x5b));
@@ -86,8 +86,8 @@ fn una_clave_equivocada_no_recupera_el_texto_original() {
         texto.to_vec(),
         "la clave equivocada no puede dar el original"
     );
-    // La ida y vuelta si se cumple (XOR es involutiva) ⇒ por eso la prueba
-    // declara tambien que no es la unica clave posible.
+    // The round trip is fulfilled (XOR is involutive) ⇒ that is why the test
+    // It also declares that it is not the only possible key.
     assert!(proof.round_trip);
 }
 

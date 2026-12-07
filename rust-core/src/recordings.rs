@@ -1,49 +1,49 @@
 //! MegaDaemon v13.4 — Índice unificado de grabaciones + backup de seguridad.
 //!
-//! ## Qué hace este módulo (y qué NO)
+//! ## What this module does (and what it doesn't)
 //!
-//! Este módulo **no graba nada**. La grabación la hacen las apps del móvil
-//! (la grabadora **nativa de Samsung**, Telegram, BCR, …) y sus avisos legales
+//! This module **does not record anything**. The recording is done by mobile apps
+//! (the **native Samsung** recorder, Telegram, BCR, …) and its legal notices
 //! ya están resueltos: con `RecordingAllowedByMenu,disclaimer_latin` la
-//! grabación nativa **avisa** a la otra parte. Aquí sólo se:
+//! native recording **notices** the other party. Here I only know:
 //!
-//! 1. **Indexa**: recorre la raíz de audio del móvil y lista lo que hay.
-//! 2. **Unifica**: reconcilia lo que *declara* cada grabador (su lista) con lo
-//!    que *existe* de verdad en disco, y clasifica cada grabación.
+//! 1. **Index**: scans the mobile audio root and lists what is there.
+//! 2. **Unifies**: reconciles what each recorder *declares* (their list) with what
+//! that *actually* exists on disk, and classifies each recording.
 //! 3. **Respalda**: copia de seguridad **incremental** con MANIFEST y
 //!    verificación posterior.
 //!
-//! ## Por qué el SHA-256 es la clave fiable del emparejamiento
+//! ## Why SHA-256 is the reliable pairing key
 //!
-//! Las listas de los grabadores **no usan el mismo nombre de fichero que el
+//! Recorder lists **do not use the same filename as the
 //! disco**: el grabador nativo de Samsung escribe en
 //! `SoundRecordings/<subcarpeta>/<numero>_<timestamp>.amr`, Telegram en la
-//! caché de la app con nombres propios, BCR en su propio árbol, y además cada
-//! app mete el número de teléfono y/o una marca de tiempo en el nombre. El
-//! nombre es, por tanto, **volátil**: cambia con el firmware, con la versión
-//! de la app y con la carpeta donde el sistema mueve los ficheros.
+//! app cache with its own names, BCR in its own tree, and also each
+//! app puts the phone number and/or a timestamp in the name. He
+//! name is, therefore, **volatile**: it changes with the firmware, with the version
+//! of the app and with the folder where the system moves the files.
 //!
-//! El **SHA-256 es la identidad del contenido**: no depende del nombre, ni de
-//! la carpeta, ni del grabador que lo escribió. Por eso el emparejamiento va
-//! **primero por hash**, y sólo si el grabador no publica hash se degrada a
-//! *nombre normalizado* (sin marca de tiempo, en minúsculas, sin extensión) y,
-//! en último caso, a *tamaño + primeros N bytes* (que es una identidad
-//! **débil**: dos grabaciones del mismo tamaño y del mismo prefijo se
-//! confunden; por eso es el último recurso y queda marcado en el informe).
+//! **SHA-256 is the identity of the content**: it does not depend on the name or
+//! the folder, nor the engraver who wrote it. That's why the pairing goes
+//! **hash first**, and only if the recorder does not publish hash is it demoted to
+//! *normalized name* (no timestamp, lowercase, no extension) and,
+//! ultimately to *size + first N bytes* (which is an identity
+//! **weak**: two recordings of the same size and the same prefix are
+//! they confuse; that is why it is the last resort and is marked in the report).
 //!
-//! ## De dónde sale el código
+//! ## Where does the code come from
 //!
-//! Las 4 funciones de hash/fecha de este módulo son **copia comentada** de
+//! The 4 hash/date functions in this module are **annotated copies** of
 //! `call_recorder.rs` (`sha256_hex`, `sha256_file`, `now_iso8601`,
 //! `civil_from_epoch`) y la lista de extensiones de audio es la misma que
 //! `call_recorder::RECORDING_EXTENSIONS`. Se copian y no se importan porque
 //! `call_recorder` **todavía no está registrado en `lib.rs`**: importarlo
 //! (`crate::call_recorder`) haría que este módulo no compilase hasta que
 //! alguien lo cablee. En cuanto `pub mod call_recorder;` esté en `lib.rs`,
-//! estas cuatro funciones se pueden borrar y usar las del módulo original
-//! (mismo nombre, misma firma) sin tocar nada más.
+//! These four functions can be deleted and used from the original module
+//! (same name, same signature) without touching anything else.
 //!
-//! El **MANIFEST** y el plan de subida a Drive reutilizan el estilo ya
+//! The **MANIFEST** and the Drive upload plan reuse the style already
 //! establecido en el repo: NDJSON *append-only* (`device_inventory`,
 //! `agent_loop`) y trozos de 256 KiB con `Content-Range`
 //! (`drive_client::chunk_plan`).
@@ -62,16 +62,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // Constantes
 // ---------------------------------------------------------------------------
 
-/// Extensiones de audio que se consideran una grabación.
+/// Audio extensions that are considered a recording.
 /// COPIA de `call_recorder::RECORDING_EXTENSIONS` (misma lista, mismo orden).
 pub const RECORDING_EXTENSIONS: [&str; 13] = [
     "wav", "opus", "ogg", "pcm", "raw", "m4a", "aac", "mp3", "flac", "amr", "3gp", "mkv", "webm",
 ];
 
-/// Bytes del prefijo usados para la identidad "tamaño + primeros N bytes".
+/// Prefix bytes used for identity "size + first N bytes".
 pub const PREFIX_BYTES: usize = 4096;
 
-/// Profundidad máxima al recorrer la raíz de audio (evita buclesalbien).
+/// Maximum depth when traversing the audio root (avoids loops well).
 pub const MAX_DEPTH: usize = 8;
 
 /// Nombre del MANIFEST (NDJSON append-only) dentro del destino.
@@ -91,7 +91,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex(&digest)
 }
 
-/// SHA-256 en hexadecimal de un fichero (streaming, sin cargarlo en memoria).
+/// SHA-256 in hexadecimal of a file (streaming, without loading it into memory).
 /// COPIA de `call_recorder::sha256_file`.
 pub fn sha256_file(path: &Path) -> Option<String> {
     let mut f = File::open(path).ok()?;
@@ -175,7 +175,7 @@ pub fn today_stamp() -> String {
 // Modelo de datos
 // ---------------------------------------------------------------------------
 
-/// Estado de una grabación tras reconciliar la lista del grabador con el disco.
+/// Status of a recording after reconciling the recorder list with the disk.
 ///
 /// | Token JSON   | Español    | Significado                                        |
 /// |--------------|------------|----------------------------------------------------|
@@ -190,20 +190,20 @@ pub fn today_stamp() -> String {
 pub enum RecordingState {
     /// Emparejada y verificada.
     Ok,
-    /// El fichero existe pero no tiene audio utilizable (vacío o ilegible).
+    /// The file exists but has no usable audio (empty or illegible).
     Missing,
-    /// El hash en disco no cuadra con el declarado.
+    /// The hash on disk does not match the declared one.
     Corrupt,
-    /// Fichero en disco que ninguna app declara.
+    /// File on disk that no app declares.
     Orphan,
-    /// Declarada por una app pero no hay fichero que corresponda.
+    /// Declared by an app but there is no corresponding file.
     NoAudio,
-    /// Mismo SHA-256 en dos sitios: hay una copia redundante.
+    /// Same SHA-256 in two places - there is a redundant copy.
     Duplicate,
 }
 
 impl RecordingState {
-    /// Token estable para JSON y para la API de la GUI.
+    /// Stable token for JSON and GUI API.
     pub fn as_str(&self) -> &'static str {
         match self {
             RecordingState::Ok => "ok",
@@ -228,22 +228,22 @@ impl RecordingState {
     }
 }
 
-/// Una grabación del índice unificado.
+/// A recording of the unified index.
 ///
 /// Los nombres JSON son los del contrato de la API (`GET /api/recordings`);
-/// los identificadores en Rust están en inglés.
+/// identifiers in Rust are in English.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Recording {
     /// Identificador estable: `<app>:<sha256[..16]>` (o el hash de la ruta si no hay audio).
     #[serde(rename = "id")]
     pub id: String,
-    /// Ruta del fichero en el móvil (o la ruta declarada si no existe).
+    /// Path of the file on the mobile (or the declared path if it does not exist).
     #[serde(rename = "ruta")]
     pub path: String,
     /// Tamaño en bytes.
     #[serde(rename = "bytes")]
     pub bytes: u64,
-    /// SHA-256 de referencia (el declarado por la app; si no hay, el de disco).
+    /// SHA-256 reference (the one declared by the app; if there is none, the one on disk).
     #[serde(rename = "sha256")]
     pub sha256: String,
     /// Duración en segundos (0 si no se sabe).
@@ -255,7 +255,7 @@ pub struct Recording {
     /// Origen de la llamada: `system`, `whatsapp`, `telegram`, `signal`, `discord`…
     #[serde(rename = "fuente")]
     pub source: String,
-    /// App que declara la grabación (paquete Android o nombre corto).
+    /// App that declares the recording (Android package or short name).
     #[serde(rename = "app")]
     pub app: String,
     /// Formato del fichero (`wav`, `m4a`, `amr`…).
@@ -271,7 +271,7 @@ pub struct Recording {
         skip_serializing_if = "Option::is_none"
     )]
     pub disk_sha256: Option<String>,
-    /// SHA-256 **declarado** por la app (si lo publica).
+    /// SHA-256 **declared** by the app (if published).
     #[serde(
         rename = "sha256_declarado",
         default,
@@ -290,32 +290,32 @@ pub struct Recording {
     pub class: Option<String>,
 }
 
-/// Informe de la reconciliación: los contadores que consume la GUI.
+/// Reconciliation Report: The counters consumed by the GUI.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Informe {
-    /// Número de entradas del índice unificado (declaradas + huérfanas).
+    /// Number of unified index entries (declared + orphaned).
     pub total: usize,
     /// Grabaciones verificadas y sin duplicar.
     pub ok: usize,
     /// Ficheros sin audio utilizable (vacíos o ilegibles).
     #[serde(rename = "ausentes")]
     pub missing: usize,
-    /// Grabaciones cuyo hash en disco no cuadra con el declarado.
+    /// Recordings whose hash on disk does not match the declared one.
     #[serde(rename = "corruptos")]
     pub corrupt: usize,
     /// Ficheros en disco que ninguna app declara.
     #[serde(rename = "huerfanos")]
     pub orphans: usize,
-    /// Grabaciones con el mismo SHA-256 en más de un sitio.
+    /// Recordings with the same SHA-256 in more than one place.
     #[serde(rename = "duplicados")]
     pub duplicates: usize,
-    /// Bytes ocupados por las grabaciones indexadas.
+    /// Bytes occupied by indexed recordings.
     #[serde(rename = "bytes_totales")]
     pub total_bytes: u64,
-    /// Bytes ocupados por las **copias sobrantes** (duplicados).
+    /// Bytes occupied by the **excess copies** (duplicates).
     #[serde(rename = "wasted_bytes")]
     pub wasted_bytes: u64,
-    /// Grabaciones declaradas sin fichero en disco.
+    /// Recordings declared without a file on disk.
     #[serde(rename = "sin_audio")]
     pub no_audio: usize,
 }
@@ -338,31 +338,31 @@ impl Informe {
 
     /// ¿Hay problemas de integridad o de ausencia de audio?
     ///
-    /// Es lo que decide el código de salida del CLI (1 = hay problemas).
-    /// Los huérfanos y los duplicados **no** son errores: son datos.
+    /// This is what the CLI exit code decides (1 = there are problems).
+    /// Orphans and duplicates are **not** errors: they are data.
     pub fn hay_problemas(&self) -> bool {
         self.missing > 0 || self.corrupt > 0 || self.no_audio > 0
     }
 }
 
-/// Grupo de ficheros con el **mismo SHA-256** (clave de agrupación: el hash).
+/// Group of files with the **same SHA-256** (grouping key: the hash).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GrupoDuplicado {
-    /// SHA-256 común a todo el grupo.
+    /// SHA-256 common to the entire group.
     pub sha256: String,
-    /// Rutas de los ficheros del grupo.
+    /// Group file paths.
     pub ficheros: Vec<String>,
-    /// Bytes de una copia (todas son iguales: mismo contenido).
+    /// Bytes of a copy (they are all the same: same content).
     pub bytes: u64,
-    /// Bytes que ocupan las copias **sobrantes** (se conserva una).
+    /// Bytes occupied by the **leftover** copies (one is kept).
     pub wasted_bytes: u64,
 }
 
 // ---------------------------------------------------------------------------
-// Parseo tolerante de las listas de los grabadores
+// Tolerant parsing of recorder lists
 // ---------------------------------------------------------------------------
 
-/// Entrada declarada por un grabador, ya normalizada.
+/// Input declared by a recorder, already normalized.
 #[derive(Debug, Clone, Default)]
 struct Declarada {
     app: String,
@@ -377,7 +377,7 @@ struct Declarada {
     class: Option<String>,
 }
 
-/// Lee el primer campo presente de un objeto JSON.
+/// Reads the first field present from a JSON object.
 fn first_str(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<String> {
     for k in keys {
         if let Some(v) = obj.get(*k) {
@@ -392,7 +392,7 @@ fn first_str(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<Stri
     None
 }
 
-/// Lee el primer campo numérico presente de un objeto JSON.
+/// Reads the first numeric field present from a JSON object.
 fn first_num(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<f64> {
     for k in keys {
         if let Some(v) = obj.get(*k) {
@@ -416,7 +416,7 @@ fn first_num(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<f64>
 
 /// Normaliza una lista JSON (de una app o de un grabador) a `Vec<Value>`.
 ///
-/// Acepta todas las formas que se han visto en el móvil:
+/// Accept all the forms that have been seen on mobile:
 /// * `[{ "app": "x", "recordings": [ … ] }]` (formato canónico),
 /// * `[{ "path": …, "sha256": … }]` (entradas sueltas),
 /// * `{"apps": [ … ]}`, `{"recordings": [ … ]}`, `[ … ]`.
@@ -424,7 +424,7 @@ pub fn listas_desde_json(valor: &Value) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     match valor {
         Value::Array(arr) => {
-            // Puede ser una lista de apps o una lista de entradas sueltas.
+            // This can be a list of apps or a list of individual entries.
             let es_lista_de_apps = arr.iter().all(|v| {
                 v.as_object()
                     .map(|o| {
@@ -601,7 +601,7 @@ fn parse_listas(lista_por_app: &[Value]) -> Vec<Declarada> {
     out
 }
 
-/// Nombre de fichero de una ruta (sin directorios).
+/// File name of a path (without directories).
 fn basename(p: &str) -> String {
     p.rsplit(['/', '\\']).next().unwrap_or(p).to_string()
 }
@@ -616,8 +616,8 @@ fn quitar_fechas(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
     while i < b.len() {
-        // AAAA[-_.]MM[-_.]DD — el año tiene que *parecer* un año (19xx/20xx):
-        // si no, un número de teléfono ("34600123456") se tomaría por una fecha.
+        // YYYY[-_.]MM[-_.]DD — the year must *look* like a year (19xx/20xx):
+        // otherwise, a phone number ("34600123456") would be taken for a date.
         if i + 4 <= b.len()
             && b[i..i + 4].iter().all(|c| c.is_ascii_digit())
             && ((b[i] == '1' && b[i + 1] == '9') || (b[i] == '2' && b[i + 1] == '0'))
@@ -644,8 +644,8 @@ fn quitar_fechas(s: &str) -> String {
                 }
             }
         }
-        // HH[-_.]MM[-_.]SS — sólo con separadores: sin ellos, seis dígitos
-        // seguidos son más probablemente un número de teléfono que una hora
+        // HH[-_.]MM[-_.]SS — with separators only: without them, six digits
+        // in a row are more likely a phone number than a time
         // (y de ésos se ocupa `quitar_rachas_digitos`).
         if i + 2 <= b.len() && b[i..i + 2].iter().all(|c| c.is_ascii_digit()) {
             let mut j = i + 2;
@@ -673,7 +673,7 @@ fn quitar_fechas(s: &str) -> String {
     out
 }
 
-/// Quita las rachas largas de dígitos (números de teléfono, epoch en ms).
+/// Remove long streaks of digits (phone numbers, epoch in ms).
 fn quitar_rachas_digitos(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut run = String::new();
@@ -696,10 +696,10 @@ fn quitar_rachas_digitos(s: &str) -> String {
     out
 }
 
-/// Normaliza un nombre de fichero para comparar grabaciones de apps distintas.
+/// Normalizes a file name to compare recordings from different apps.
 ///
-/// Quita la extensión, las fechas, las horas, el número de teléfono y todos los
-/// separadores; deja sólo minúsculas y letras/dígitos cortos.
+/// Remove the extension, dates, times, phone number and all
+/// separators; leaves only lowercase letters and short letters/digits.
 pub fn normalizar_nombre(nombre: &str) -> String {
     let base = basename(nombre);
     let stem = match base.rsplit_once('.') {
@@ -748,7 +748,7 @@ fn prefijo_sha(path: &Path, n: usize) -> Option<String> {
     Some(sha256_hex(&buf[..leidos]))
 }
 
-/// Recorre la raíz de audio y devuelve los ficheros de grabación.
+/// Loops through the audio root and returns the recording files.
 fn escanear_disco(raiz: &str) -> Vec<FicheroDisco> {
     let mut out: Vec<FicheroDisco> = Vec::new();
     recorrer(Path::new(raiz), &mut out, 0);
@@ -813,7 +813,7 @@ fn recorrer(dir: &Path, out: &mut Vec<FicheroDisco>, depth: usize) {
     }
 }
 
-/// Índices de búsqueda sobre los ficheros del disco.
+/// Search indexes on disk files.
 struct Indice {
     ficheros: Vec<FicheroDisco>,
     por_ruta: BTreeMap<String, usize>,
@@ -849,7 +849,7 @@ impl Indice {
     }
 }
 
-/// Resuelve una ruta declarada (absoluta o relativa a la raíz de audio).
+/// Resolves a declared path (absolute or relative to the audio root).
 fn resolver_ruta(p: &str, raiz: &str) -> String {
     if p.starts_with('/') {
         p.to_string()
@@ -862,7 +862,7 @@ fn resolver_ruta(p: &str, raiz: &str) -> String {
     }
 }
 
-/// Elige el mejor candidato de una lista (determinista).
+/// Choose the best candidate from a list (deterministic).
 fn elegir(candidatos: &[usize], d: &Declarada, idx: &Indice) -> Option<usize> {
     if candidatos.is_empty() {
         return None;
@@ -870,7 +870,7 @@ fn elegir(candidatos: &[usize], d: &Declarada, idx: &Indice) -> Option<usize> {
     if candidatos.len() == 1 {
         return Some(candidatos[0]);
     }
-    // 1) el que tiene el mismo nombre normalizado
+    // 1) the one with the same normalized name
     if let Some(n) = &d.name {
         let norm = normalizar_nombre(n);
         if !norm.is_empty() {
@@ -881,7 +881,7 @@ fn elegir(candidatos: &[usize], d: &Declarada, idx: &Indice) -> Option<usize> {
             }
         }
     }
-    // 2) el cuya fecha está más cerca de la declarada
+    // 2) the one whose date is closer to the declared one
     if let Some(mt) = d.mtime {
         let mut best: Option<(i64, usize)> = None;
         for &i in candidatos {
@@ -894,18 +894,18 @@ fn elegir(candidatos: &[usize], d: &Declarada, idx: &Indice) -> Option<usize> {
             return Some(i);
         }
     }
-    // 3) el primero (la lista viene ordenada por ruta)
+    // 3) the first (the list is ordered by route)
     Some(candidatos[0])
 }
 
-/// Empareja una entrada declarada con un fichero del disco.
+/// Matches a declared entry with a file on disk.
 ///
-/// Orden de estrategias (de la más fiable a la menos):
+/// Order of strategies (from most reliable to least):
 /// 1. **ruta** exacta,
 /// 2. **hash** (SHA-256) — la fiable,
-/// 3. **nombre normalizado** (sin fecha, minúsculas, sin extensión),
-/// 4. **tamaño + primeros N bytes** (si la app publica la cabeza del fichero),
-/// 5. **tamaño único** (heurística débil; queda marcado).
+/// 3. **normalized name** (no date, lowercase, no extension),
+/// 4. **size + first N bytes** (if the app publishes the head of the file),
+/// 5. **one size fits all** (weak heuristic; left checked).
 fn emparejar(d: &Declarada, raiz: &str, idx: &Indice) -> Option<(usize, &'static str)> {
     if let Some(p) = &d.path {
         let cand = resolver_ruta(p, raiz);
@@ -958,10 +958,10 @@ fn emparejar(d: &Declarada, raiz: &str, idx: &Indice) -> Option<(usize, &'static
 // Clasificación de la fuente (copia del mapa de `call_recorder::detect_source`)
 // ---------------------------------------------------------------------------
 
-/// Clasifica el origen de una grabación a partir de la app que la declara.
+/// Classifies the origin of a recording based on the app that declares it.
 ///
 /// Copia del mapa de paquetes de `call_recorder::detect_source`, ampliada con
-/// la grabadora **nativa de Samsung** (que graba llamadas del sistema).
+/// the **native Samsung** recorder (which records system calls).
 pub fn detectar_fuente(app: &str) -> String {
     let p = app.trim().to_ascii_lowercase();
     if p.is_empty() {
@@ -979,7 +979,7 @@ pub fn detectar_fuente(app: &str) -> String {
     if p.contains("discord") {
         return "discord".to_string();
     }
-    // La grabadora nativa de Samsung y la del sistema: llamadas del sistema.
+    // Samsung's native recorder and system recorder: system calls.
     if p.contains("samsung")
         || p.contains("voicerecorder")
         || p.contains("voice_recorder")
@@ -994,7 +994,7 @@ pub fn detectar_fuente(app: &str) -> String {
     format!("unknown:{p}")
 }
 
-/// Deduce la app a partir de la ruta (la primera carpeta bajo la raíz).
+/// Infer the app from the path (the first folder under the root).
 fn deducir_app(raiz: &str, ruta: &Path) -> String {
     let r = raiz.trim_end_matches('/');
     let s = ruta.to_string_lossy().to_string();
@@ -1005,7 +1005,7 @@ fn deducir_app(raiz: &str, ruta: &Path) -> String {
     let mut parts = rel.split('/').filter(|p| !p.is_empty());
     let first = parts.next().unwrap_or("");
     if first.is_empty() || parts.next().is_none() {
-        // el fichero está directamente en la raíz
+        // the file is directly in the root
         return "raiz".to_string();
     }
     first.to_string()
@@ -1015,16 +1015,16 @@ fn deducir_app(raiz: &str, ruta: &Path) -> String {
 // Reconciliación
 // ---------------------------------------------------------------------------
 
-/// Índice unificado: reconcilia las listas de los grabadores con el disco.
+/// Unified index: Reconciles the recorder lists with the disk.
 ///
-/// Devuelve las grabaciones clasificadas y el informe con los contadores.
+/// Returns the classified recordings and the report with the counters.
 pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>, Informe) {
     let declaradas = parse_listas(lista_por_app);
     let idx = Indice::construir(raiz_audio);
     let mut usado: Vec<bool> = vec![false; idx.ficheros.len()];
     let mut registros: Vec<Recording> = Vec::new();
 
-    // 1) Las entradas declaradas por los grabadores.
+    // 1) The entries declared by the recorders.
     for d in &declaradas {
         match emparejar(d, raiz_audio, &idx) {
             Some((i, metodo)) => {
@@ -1032,7 +1032,7 @@ pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>
                 let f = &idx.ficheros[i];
                 let declarado = d.sha256.clone();
                 let estado = if !f.legible || f.bytes == 0 {
-                    // el fichero está pero no hay audio dentro (o no se puede leer)
+                    // The file is there but there is no audio inside (or it cannot be read)
                     RecordingState::Missing
                 } else if let Some(h) = &declarado {
                     if h != &f.sha256 {
@@ -1078,7 +1078,7 @@ pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>
                 });
             }
             None => {
-                // La app declara una grabación pero no hay fichero que corresponda.
+                // The app declares a recording but there is no corresponding file.
                 let app = d.app.clone();
                 let sha = d.sha256.clone().unwrap_or_default();
                 let ruta = d
@@ -1107,7 +1107,7 @@ pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>
         }
     }
 
-    // 2) Los ficheros del disco que nadie declara (huérfanos).
+    // 2) The files on the disk that no one declares (orphans).
     for (i, f) in idx.ficheros.iter().enumerate() {
         if usado[i] {
             continue;
@@ -1139,7 +1139,7 @@ pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>
         });
     }
 
-    // 3) Duplicados: el mismo SHA-256 en dos sitios.
+    // 3) Duplicates: the same SHA-256 in two places.
     let grupos = grupos_duplicados(&registros);
     let paths_dup: Vec<String> = grupos
         .iter()
@@ -1163,9 +1163,9 @@ pub fn reconciliar(lista_por_app: &[Value], raiz_audio: &str) -> (Vec<Recording>
     (registros, informe)
 }
 
-/// Calcula el informe a partir de un índice ya construido.
+/// Calculates the report based on an already constructed index.
 ///
-/// Los duplicados se recalculan aquí (por hash efectivo), así que el informe
+/// Duplicates are recalculated here (by effective hash), so the report
 /// es coherente tanto con `reconciliar()` como con `escanear()`.
 pub fn informe_de(registros: &[Recording]) -> Informe {
     let grupos = grupos_duplicados(registros);
@@ -1201,16 +1201,16 @@ pub fn informe_de(registros: &[Recording]) -> Informe {
     }
 }
 
-/// Índice unificado (sólo las grabaciones, sin el informe).
+/// Unified index (only the recordings, without the report).
 pub fn unificar(lista_por_app: &[Value], raiz_audio: &str) -> Vec<Recording> {
     reconciliar(lista_por_app, raiz_audio).0
 }
 
-/// Hash **efectivo** de una grabación: el de disco si se pudo leer (el
+/// **effective** hash of a recording: the one on disk if it could be read (the
 /// contenido real), si no el declarado.
 ///
-/// Los duplicados se agrupan por este hash: dos ficheros con el mismo
-/// **contenido** son duplicados aunque la app declarara un hash distinto (o
+/// Duplicates are grouped by this hash: two files with the same
+/// **content** are duplicates even if the app declared a different hash (or
 /// ninguno).
 fn hash_efectivo(r: &Recording) -> &str {
     match &r.disk_sha256 {
@@ -1219,10 +1219,10 @@ fn hash_efectivo(r: &Recording) -> &str {
     }
 }
 
-/// Agrupa las grabaciones que comparten SHA-256 (clave de agrupación: el hash).
+/// Groups recordings that share SHA-256 (grouping key: the hash).
 ///
-/// Sólo cuenta como duplicado lo que está en **ficheros distintos**: si dos
-/// apps declaran el mismo fichero, no hay copia de más (es el mismo fichero),
+/// Only what is in **different files** counts as a duplicate: if two
+/// apps declare the same file, there is no extra copy (it is the same file),
 /// y no se marca como desperdicio.
 pub fn grupos_duplicados(registros: &[Recording]) -> Vec<GrupoDuplicado> {
     let mut por_hash: BTreeMap<String, Vec<&Recording>> = BTreeMap::new();
@@ -1250,7 +1250,7 @@ pub fn grupos_duplicados(registros: &[Recording]) -> Vec<GrupoDuplicado> {
             sha256: sha,
             ficheros,
             bytes,
-            // Se conserva una copia; el resto es espacio desperdiciado.
+            // A copy is preserved; the rest is wasted space.
             wasted_bytes: bytes * (n_copias - 1),
         });
     }
@@ -1264,10 +1264,10 @@ fn id_de(app: &str, semilla: &str) -> String {
     format!("{}:{}", if app.is_empty() { "raiz" } else { app }, corto)
 }
 
-/// Inventario de **todo** lo que hay en la raíz de audio (sin listas de apps).
+/// Inventory of **everything** in the audio root (no app lists).
 ///
-/// Es lo que usa el backup de seguridad: una copia de todo, da igual quién lo
-/// declare. Los duplicados se marcan igual que en la reconciliación.
+/// This is what security backup uses: a copy of everything, no matter who
+/// declare. Duplicates are marked the same as in reconciliation.
 pub fn escanear(raiz_audio: &str) -> Vec<Recording> {
     let idx = Indice::construir(raiz_audio);
     let mut registros: Vec<Recording> = Vec::new();
@@ -1331,7 +1331,7 @@ pub fn reporte_json(lista_por_app: &[Value], raiz_audio: &str) -> Value {
 // Backup de seguridad
 // ---------------------------------------------------------------------------
 
-/// Una línea del MANIFEST.
+/// A line from the MANIFEST.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EntradaManifest {
     /// Ruta **relativa** dentro del destino.
@@ -1342,14 +1342,14 @@ pub struct EntradaManifest {
     pub bytes: u64,
     /// App de origen.
     pub app: String,
-    /// Ruta original en el móvil.
+    /// Original route on mobile.
     pub source: String,
     /// Fecha de modificación del original (epoch, segundos).
     pub mtime: i64,
-    /// Hash declarado por la app, si no cuadra con el del disco.
+    /// Hash declared by the app, if it does not match the one on the disk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256_declarado: Option<String>,
-    /// Estado de la grabación en el momento del backup.
+    /// Recording status at the time of backup.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estado: Option<String>,
 }
@@ -1360,7 +1360,7 @@ pub struct OpcionesBackup {
     /// Día (`AAAA-MM-DD`) donde se coloca la carga dentro del destino.
     pub dia: String,
     /// Si es `true`, sólo se respaldan las grabaciones en estado `Ok`/`Duplicate`.
-    /// Por defecto se respaldan **todas** (incluidas huérfanas): es una copia
+    /// By default **all** are backed up (including orphans): it is a copy
     /// de seguridad, no una limpieza.
     pub solo_ok: bool,
 }
@@ -1381,40 +1381,40 @@ pub struct ResultadoBackup {
     pub destino: String,
     /// Ficheros copiados en esta ejecución.
     pub copiados: usize,
-    /// Ficheros que ya estaban respaldados (saltados).
+    /// Files that were already backed up (skipped).
     pub saltados: usize,
     /// Bytes copiados en esta ejecución.
     pub bytes_copiados: u64,
     /// Ficheros verificados tras copiar (releídos y comparados).
     pub verificados: usize,
-    /// Fallos (fichero que no se pudo copiar o que no cuadra al releerlo).
+    /// Errors (file that could not be copied or that does not fit when rereading it).
     pub fallos: Vec<String>,
-    /// SHA-256 del MANIFEST (hash de los hashes).
+    /// MANIFEST SHA-256 (hash of hashes).
     pub manifest_sha256: String,
-    /// Número de entradas del MANIFEST tras el backup.
+    /// Number of MANIFEST entries after backup.
     pub total_manifest: usize,
-    /// Bytes totales del MANIFEST tras el backup.
+    /// Total bytes of the MANIFEST after the backup.
     pub bytes_manifest: u64,
-    /// Número de copias redundantes que **no** se hicieron (mismo SHA-256).
+    /// Number of redundant copies that were **not** made (same SHA-256).
     pub duplicados_omitidos: usize,
 }
 
-/// Resultado de una verificación del destino.
+/// Result of a destination verification.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Verificacion {
     /// Entradas del MANIFEST.
     pub total: usize,
-    /// Ficheros presentes y con el hash correcto.
+    /// Files present and with the correct hash.
     pub ok: usize,
-    /// Ficheros que no están en el destino.
+    /// Files that are not in the destination.
     pub faltan: usize,
-    /// Ficheros cuyo hash no cuadra con el MANIFEST.
+    /// Files whose hash does not match the MANIFEST.
     pub corruptos: usize,
     /// Bytes comprobados.
     pub bytes: u64,
     /// SHA-256 del MANIFEST.
     pub manifest_sha256: String,
-    /// Detalle de los ficheros con problemas.
+    /// Detail of the files with problems.
     pub problemas: Vec<String>,
 }
 
@@ -1423,8 +1423,8 @@ pub fn destino_por_defecto(state_dir: &Path) -> PathBuf {
     state_dir.join("backups").join("recordings")
 }
 
-/// Localiza el MANIFEST: en el directorio dado o en su padre (el destino
-/// puede ser la raíz del backup o la carpeta de un día concreto).
+/// Locate the MANIFEST: in the given directory or in its parent (the destination
+/// It can be the root of the backup or the folder for a specific day).
 fn base_manifest(destino: &Path) -> PathBuf {
     if destino.join(MANIFEST_FILE).is_file() {
         return destino.to_path_buf();
@@ -1442,7 +1442,7 @@ fn ruta_manifest(destino: &Path) -> PathBuf {
     base_manifest(destino).join(MANIFEST_FILE)
 }
 
-/// Lee el MANIFEST (NDJSON). Si no existe, devuelve una lista vacía.
+/// Read the MANIFEST (NDJSON). If it does not exist, it returns an empty list.
 pub fn leer_manifest(destino: &Path) -> Result<Vec<EntradaManifest>, String> {
     let ruta = ruta_manifest(destino);
     let txt = match fs::read_to_string(&ruta) {
@@ -1490,7 +1490,7 @@ fn escribir_resumen(base: &Path, entradas: &[EntradaManifest]) -> Result<String,
     Ok(hash)
 }
 
-/// Ruta relativa dentro del destino para una grabación.
+/// Relative path within the destination for a recording.
 fn ruta_relativa(r: &Recording, dia: &str, ocupados: &BTreeMap<String, String>) -> String {
     let app = sanea(&r.app, "sin-app");
     let nombre = sanea(
@@ -1498,7 +1498,7 @@ fn ruta_relativa(r: &Recording, dia: &str, ocupados: &BTreeMap<String, String>) 
         &format!("{}.bin", &r.sha256[..8.min(r.sha256.len())]),
     );
     let mut rel = format!("{dia}/{app}/{nombre}");
-    // Si el sitio ya está ocupado por OTRO contenido, se desambigua con el hash.
+    // If the site is already occupied by OTHER content, it is disambiguated with the hash.
     if let Some(prev) = ocupados.get(&rel) {
         if prev != &r.sha256 {
             let (stem, ext) = match nombre.rsplit_once('.') {
@@ -1516,7 +1516,7 @@ fn ruta_relativa(r: &Recording, dia: &str, ocupados: &BTreeMap<String, String>) 
     rel
 }
 
-/// Limpia un nombre para usarlo como parte de una ruta.
+/// Clear a name to use as part of a route.
 fn sanea(s: &str, por_defecto: &str) -> String {
     let limpio: String = s
         .chars()
@@ -1538,13 +1538,13 @@ fn sanea(s: &str, por_defecto: &str) -> String {
 
 /// Copia de seguridad **incremental** de las grabaciones.
 ///
-/// * Es **incremental**: un fichero cuyo SHA-256 ya está en el MANIFEST no se
+/// * It is **incremental**: a file whose SHA-256 is already in the MANIFEST will not be
 ///   vuelve a copiar (ni siquiera si cambia de nombre o de carpeta).
-/// * Es **idempotente**: ejecutar dos veces seguidas no copia nada la segunda
-///   vez y el MANIFEST queda **byte a byte idéntico** (por eso las líneas no
-///   llevan marca de tiempo: la fecha del original sí).
-/// * **Verifica**: tras copiar, relee el fichero y compara el hash. Si no
-///   cuadra, el fichero **no** entra en el MANIFEST y se reporta como fallo.
+/// * It is **idempotent**: executing it twice in a row does not copy anything the second time
+/// once and the MANIFEST remains **byte by byte identical** (that is why the lines do not
+/// They have a time stamp: the date of the original, yes).
+/// * **Verify**: after copying, reread the file and compare the hash. But
+/// stable, the file **does not** enter the MANIFEST and is reported as a failure.
 /// * El MANIFEST es **NDJSON append-only** (`MANIFEST.ndjson`) y su resumen
 ///   (`manifest.json`) lleva el total y el hash del propio MANIFEST.
 pub fn respaldar(
@@ -1552,8 +1552,8 @@ pub fn respaldar(
     destino: &Path,
     opts: &OpcionesBackup,
 ) -> Result<ResultadoBackup, String> {
-    // La base es donde vive el MANIFEST: el destino dado o su padre (si el
-    // destino es la carpeta de un día y el MANIFEST está en la raíz del backup).
+    // The base is where the MANIFEST lives: the given destination or its parent (if the
+    // destination is the folder of a day and the MANIFEST is in the root of the backup).
     let base = base_manifest(destino);
     fs::create_dir_all(&base).map_err(|e| format!("no se puede crear {}: {e}", base.display()))?;
 
@@ -1598,7 +1598,7 @@ pub fn respaldar(
             },
         };
         if ya.contains_key(&sha) {
-            // Ya respaldado (con otro nombre o en otra carpeta): no se copia.
+            // Already backed up (with another name or in another folder): it is not copied.
             saltados += 1;
             duplicados_omitidos += 1;
             continue;
@@ -1687,7 +1687,7 @@ pub fn respaldar(
     })
 }
 
-/// Verifica el destino: cada entrada del MANIFEST debe estar y cuadrar.
+/// Check the destination: each MANIFEST entry must be there and match.
 pub fn verificar(destino: &Path) -> Result<Verificacion, String> {
     let base = base_manifest(destino);
     let entradas = leer_manifest(&base)?;
@@ -1757,7 +1757,7 @@ pub struct ItemDrive {
     pub name: String,
     /// Tamaño total.
     pub size: u64,
-    /// SHA-256 (para verificar tras subir).
+    /// SHA-256 (to verify after upload).
     pub sha256: String,
     /// Carpeta destino en Drive.
     pub folder_id: String,
@@ -1806,7 +1806,7 @@ mod tests {
     use super::*;
     use std::fs;
 
-    /// Crea un directorio temporal único para el test.
+    /// Create a unique temporary directory for the test.
     fn tmpdir(tag: &str) -> PathBuf {
         let mut p = std::env::temp_dir();
         p.push(format!(
@@ -1922,7 +1922,7 @@ mod tests {
         let _ = fs::remove_dir_all(&raiz);
     }
 
-    // (e) Backup idempotente: la segunda vez no copia nada y el MANIFEST es idéntico.
+    // (e) Idempotent backup: the second time it does not copy anything and the MANIFEST is identical.
     #[test]
     fn backup_es_idempotente() {
         let raiz = tmpdir("e");
@@ -1945,7 +1945,7 @@ mod tests {
         let ndjson = fs::read_to_string(destino.join(MANIFEST_FILE)).unwrap();
         let resumen = fs::read_to_string(destino.join(MANIFEST_SUMMARY_FILE)).unwrap();
 
-        // Segunda ejecución: no se copia nada y el MANIFEST es idéntico.
+        // Second run: nothing is copied and the MANIFEST is identical.
         let r2 = respaldar(&grabaciones, &destino, &opts).unwrap();
         assert_eq!(r2.copiados, 0, "la segunda vez no debe copiar nada");
         assert_eq!(r2.saltados, 2);
@@ -1963,7 +1963,7 @@ mod tests {
         let _ = fs::remove_dir_all(&destino);
     }
 
-    // (f) El MANIFEST cuadra con lo que hay en el destino.
+    // (f) The MANIFEST matches what is in the destination.
     #[test]
     fn backup_verificado_cuadra_con_el_destino() {
         let raiz = tmpdir("f");
@@ -1984,14 +1984,14 @@ mod tests {
         assert_eq!(v.corruptos, 0);
         assert!(v.problemas.is_empty());
 
-        // El hash del MANIFEST del resumen coincide con el del fichero.
+        // The MANIFEST hash of the summary matches that of the file.
         let resumen: Value =
             serde_json::from_str(&fs::read_to_string(destino.join(MANIFEST_SUMMARY_FILE)).unwrap())
                 .unwrap();
         assert_eq!(resumen["manifest_sha256"], v.manifest_sha256);
         assert_eq!(resumen["total_files"], 2);
 
-        // Si se estropea un fichero, la verificación lo detecta.
+        // If a file is corrupted, the verification detects it.
         let entrada = leer_manifest(&destino).unwrap();
         let destino_fichero = destino.join(&entrada[0].path);
         fs::write(&destino_fichero, b"corrupto").unwrap();
@@ -2002,7 +2002,7 @@ mod tests {
         let _ = fs::remove_dir_all(&destino);
     }
 
-    // (g) El emparejamiento por hash funciona aunque el nombre sea distinto.
+    // (g) Hash matching works even if the name is different.
     #[test]
     fn emparejamiento_por_hash_ignora_el_nombre() {
         let raiz = tmpdir("g");
@@ -2026,7 +2026,7 @@ mod tests {
         let _ = fs::remove_dir_all(&raiz);
     }
 
-    // Extra: la normalización de nombres quita fechas, horas y teléfono.
+    // Extra: name normalization removes dates, times and telephone numbers.
     #[test]
     fn normalizar_nombre_quita_fecha_hora_y_telefono() {
         assert_eq!(
@@ -2040,7 +2040,7 @@ mod tests {
         );
     }
 
-    // Extra: el hash manda sobre el nombre (mismo nombre, distinto contenido).
+    // Extra: the hash controls the name (same name, different content).
     #[test]
     fn el_hash_manda_sobre_el_nombre() {
         let raiz = tmpdir("h");

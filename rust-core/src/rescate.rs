@@ -1,19 +1,19 @@
 //! `rescate` — lanzar el comando de rescate **desde la web**.
 //!
-//! POR QUÉ (petición del jefe, 2026-12-01)
+//! WHY (boss request, 2026-12-01)
 //! ----------------------------------------
-//! *"Que todo esto se pueda hacer por web ui"*: el rescate era un comando
-//! que había que copiar al móvil a mano y pegar.  Desde aquí se lanza y se
-//! ve la salida EN VIVO (que es lo que faltaba: el script ahora vuelca la
+//! *"That all this can be done through web ui"*: the rescue was a command
+//! that had to be copied to the mobile by hand and pasted.  From here you launch and
+//! sees the LIVE output (which is what was missing: the script now dumps the
 //! salida paso a paso).
 //!
 //! CÓMO
 //! ----
 //! * El **portón** (`deploy/md-rescate.sh`) es shell por naturaleza: es lo
-//!   PRIMERO que corre en un móvil averiado, cuando todavía no hay binario
-//!   que instalar.  Aquí no se reimplementa: se invoca.
-//! * La salida va a un fichero y la UI la va leyendo: así se ve EN VIVO,
-//!   igual que en el terminal.
+//! FIRST, it runs on a broken mobile phone, when there is still no binary
+//! to install.  It is not reimplemented here: it is invoked.
+//! * The output goes to a file and the UI reads it: this is how it looks LIVE,
+//! same as in the terminal.
 //! * MEASURED (2026-12-01): el portón se deja instalado en `<prefijo>/md-rescate.sh`
 //!   (persistente), no en el temporal: `/data/local/tmp` lo borra Android
 //!   al reiniciar y `$HOME` es temporal en Android.
@@ -53,7 +53,7 @@ fn lineas_por_defecto() -> usize {
     crate::effective_config::u64_de("sistema.rescate_lineas", 200) as usize
 }
 
-/// El log de la última pasada (para leerlo mientras corre).
+/// The log of the last pass (to read while running).
 fn log_path() -> PathBuf {
     PathBuf::from(state_dir()).join(ruta_log())
 }
@@ -63,22 +63,22 @@ fn script_path() -> PathBuf {
     prefijo().join(nombre_script())
 }
 
-/// El fichero con el PID del rescate en curso (para no lanzar dos).
+/// The file with the PID of the rescue in progress (so as not to launch two).
 fn pid_path() -> PathBuf {
     PathBuf::from(state_dir()).join(ruta_pid())
 }
 
-/// El porton que el daemon lleva DENTRO (para poder instalarlo con un
-/// clic, sin copiar nada a mano al movil).
+/// The gate that the daemon has INSIDE (to be able to install it with a
+/// click, without copying anything by hand to the mobile).
 ///
-/// MEASURED (2026-12-03): el jefe: "el rescue gate no esta instalable".
+/// MEASURED (2026-12-03): the boss: "the rescue gate is not installable."
 /// MEDIDO: el porton solo vivia en el repo (`deploy/md-rescate.sh`): en el
-/// movil habia que instalarlo a mano, y la UI solo podia decir "no
+/// mobile had to be installed by hand, and the UI could only say "no
 /// instalado".  Ahora el daemon lo lleva dentro (`include_str!`) y lo
-/// instala donde toca con un clic.
+/// install where it belongs with one click.
 const SCRIPT: &str = include_str!("../../deploy/md-rescate.sh");
 
-/// Instala el porton del rescate en el prefijo (para poder lanzarlo desde
+/// Install the rescue gate in the prefix (to be able to launch it from
 /// aqui).  Es idempotente y atomico.
 pub fn instalar() -> Value {
     let destino = script_path();
@@ -121,10 +121,10 @@ pub fn instalar() -> Value {
     })
 }
 
-/// Lanza el rescate en segundo plano.  Devuelve el pid y el log.
+/// Launch rescue in the background.  Returns the pid and the log.
 pub fn lanzar() -> Value {
-    // Si ya hay uno en curso, NO se lanza otro (dos rescates se pelean por
-    // el túnel y por el binario: MEASURED en el banco, el segundo falla).
+    // If there is already one in progress, another is NOT launched (two rescues fight over
+    // the tunnel and through the binary: MEASURED in the bank, the second one fails).
     if let Some(pid) = rescate_en_curso() {
         return json!({
             "ok": false,
@@ -172,7 +172,7 @@ pub fn lanzar() -> Value {
             let pid = h.id();
             let _ = escribir_pid(pid);
             // MEASURED (2026-12-05): el `Child` se soltaba sin esperarle ⇒ un
-            // zombi por cada rescate.  Un hilo lo recoge.
+            // zombie for every rescue.  A thread picks it up.
             std::thread::spawn(move || {
                 let _ = h.wait();
             });
@@ -187,14 +187,14 @@ pub fn lanzar() -> Value {
     }
 }
 
-/// El estado de la última pasada: si corre y las últimas líneas.
+/// The status of the last pass: whether it runs and the last lines.
 pub fn estado(lineas: usize) -> Value {
     // MEASURED (2026-12-04, el jefe: "Could not launch the rescue:
-    // md-rescate.sh is not installed"): el portón se llevaba dentro del
-    // binario pero sólo se instalaba con un clic, así que la UI decía «no
-    // está instalado» y el botón no hacía nada.  Ahora el estado lo instala
-    // si falta (es idempotente y atómico): la UI nunca vuelve a quedarse sin
-    // portón por un despliegue limpio.
+    // md-rescate.sh is not installed"): the gate was carried inside the
+    // binary but it only installed with one click, so the UI said "no
+    // is installed” and the button did nothing.  Now the state installs it
+    // if it is missing (it is idempotent and atomic): the UI never runs out again
+    // gate for a clean display.
     if !script_path().exists() {
         let _ = instalar();
     }
@@ -219,14 +219,14 @@ pub fn estado(lineas: usize) -> Value {
     })
 }
 
-/// El PID del rescate en curso (si el proceso sigue vivo).
+/// The PID of the rescue in progress (if the process is still alive).
 fn rescate_en_curso() -> Option<u32> {
     let texto = std::fs::read_to_string(pid_path()).ok()?;
     let pid: u32 = texto.trim().parse().ok()?;
     if proceso_vivo(pid) {
         Some(pid)
     } else {
-        // El proceso ya no está: el fichero es basura.
+        // The process is no longer there: the file is garbage.
         let _ = std::fs::remove_file(pid_path());
         None
     }
@@ -237,7 +237,7 @@ fn proceso_vivo(pid: u32) -> bool {
     Path::new(&format!("/proc/{}", pid)).exists()
 }
 
-/// Guarda el PID del rescate en curso.
+/// Saves the PID of the rescue in progress.
 fn escribir_pid(pid: u32) -> std::io::Result<()> {
     std::fs::write(pid_path(), pid.to_string())
 }

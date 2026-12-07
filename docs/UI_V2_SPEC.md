@@ -9,7 +9,7 @@
 
 ---
 
-## 1. Qué cambia respecto a v1 y por qué
+## 1. What changes compared to v1 and why
 
 La v1 (`web/cockpit_template.html`, 1.779 líneas) es un cockpit de **una sola
 cosa**: el chat con el agente y un puñado de herramientas RE.  Todo lo demás
@@ -294,7 +294,7 @@ SHA-256 del cliente está implementado en JS puro (≈60 líneas) para que
   la **tabla completa de la API v2** (autogenerada por el daemon) y la
   **política de auth**.
 
-### 4.12 Tablero del bus, voz, RE en vivo y administración
+### 4.12 Bus Dashboard, Voice, Live RE and Administration
 
 **Tablero del bus (en `view-tablero`).**  Card "Tablero del bus (SQLite)" con
 selector de **rol** (`primary` / `worker` / `observer`, por defecto el del

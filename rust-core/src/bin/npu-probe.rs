@@ -5,22 +5,22 @@
 //! npu-probe --vs4l [--device /dev/vertex10] [--pretty]
 //! ```
 //!
-//! ⚠️ **Fuente de verdad única**: este binario **no implementa el sondeo**;
+//! ⚠️ **Single source of truth**: This binary **does not implement polling**;
 //! delega en `crate::npu_vs4l` (el mismo módulo que usa la tool MCP
 //! `npu_vs4l_probe`). Así la CLI de campo —que corre **sin daemon**— y la
-//! tool MCP devuelven **exactamente lo mismo** y no pueden divergir.
+//! tool MCP return **exactly the same** and cannot diverge.
 //!
-//! · El **método** (emitir el ioctl **sin argumento** ⇒ el driver devuelve el
-//!   tamaño que espera ⇒ ése es el test de existencia) está documentado en el
+//! · The **method** (issue the ioctl **without argument** ⇒ the driver returns the
+//! size you expect ⇒ that is the existence test) is documented in the
 //!   módulo: `EINVAL` **no** significa "no existe" (significa "reconocido pero
-//!   argumento inválido"); con buffer se_falsearía.
+//! invalid argument"); with buffer it would be_falsified.
 //! · Es **sólo lectura**: no se emiten los ioctl de tipo `SET` (alterarían el
 //!   estado del NPU), por eso **no hay modo `--deep`**.
 //! · La tabla de códigos es `crate::dex_decompile::VS4L_IOCTLS` (medida en
 //!   vivo el 2026-11-20 en el S21 Ultra).
 //!
 //! Salida: **JSON por stdout**, resumen legible por stderr. Código de salida
-//! 0 si el driver vivo coincide con la tabla, 1 si no.
+//! 0 if the live driver matches the table, 1 if not.
 
 use megadaemon_core::dex_decompile::{VS4L_IOCTLS, VS4L_LIVE_CODES};
 use megadaemon_core::npu_vs4l;
@@ -47,7 +47,7 @@ fn flag(name: &str) -> bool {
     std::env::args().any(|a| a == name)
 }
 
-/// Sondea un dispositivo alternativo usando el **módulo** (misma lógica).
+/// Poll an alternate device using the **module** (same logic).
 fn probe_device(path: &str) -> Option<Value> {
     let f = OpenOptions::new()
         .read(true)

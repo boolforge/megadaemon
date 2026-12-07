@@ -5,7 +5,7 @@
 > análisis offline del APK que pasó el usuario (`MarinaPatcher`, paquete
 > ofuscado `ru.drjmwdme.cgwbfzijr`).
 
-## Qué se midió (y por qué importa al patrón, no al nombre)
+## What was measured (and why it matters to the employer, not the name)
 
 El `classes.dex` de la app instalada en el S21 coincide **byte a byte** con el
 del APK reempaquetado:

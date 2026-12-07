@@ -6,23 +6,23 @@
 //! * `deploy/repatch_csc_disclaimer.sh` (11 líneas).
 //! * `deploy/fix-entorno.sh` (13 líneas).
 //!
-//! LO QUE YA EXISTÍA EN RUST (NO SE REIMPLEMENTA)
+//! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
-//! * El **algoritmo OMC** (rotación + XOR posicional + gzip) ya es nativo:
+//! * The **OMC algorithm** (rotation + positional XOR + gzip) is now native:
 //!   `rom_migration::omc_encode_gzip` / `omc_decode_gzip`, y el parche
 //!   completo (leer → patchear → re-codificar → **re-decodificar y
 //!   verificar** → escribir el módulo → cuadrar el `contents.db`) ya es
 //!   `csc_patch::patch_con_xml`. Aquí sólo se **expone**.
 //! * `deploy/patch_csc_recording.sh` delegaba el parche en un
 //!   `patch_csc.py` (Python) ⇒ la lógica ya era de otro motor; aquí se
-//!   sustituye por el motor Rust, que además **verifica en frío** que el
-//!   valor cambió (un módulo no-op es imposible).
+//! replaced by the Rust engine, which also **verifies when cold** that the
+//! value changed (a no-op module is impossible).
 //!
-//! LO QUE NO SE PUEDE PORTAR (y por qué)
+//! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
 //! * `deploy/fix-entorno.sh` es un **shim de compatibilidad** de 13 líneas
 //!   que `exec`a `instalador-megadaemon.sh` (802 líneas, OTRO frente) ⇒ aquí
-//!   sólo se resuelve la ruta del instalador; el instalador en sí no se
+//! only the installer path is resolved; the installer itself is not
 //!   toca.
 //! * El `contents.db` del CSC sólo se actualiza si existe en el móvil
 //!   (`rusqlite`): en el sandbox no está ⇒ la función devuelve 0.
@@ -35,16 +35,16 @@
 use crate::pc::{Canal, Salida};
 use std::path::{Path, PathBuf};
 
-/// CSC por defecto (el del Samsung del repo).
+/// CSC by default (the one from Samsung in the repo).
 pub const CSC_POR_DEFECTO: &str = "AMO";
 
 /// Feature de la grabación nativa de llamadas.
 pub const FEATURE_RECORDING: &str = "CscFeature_VoiceCall_ConfigRecording";
 
-/// Valor con el **aviso legal** (obligatorio en España para grabar llamadas).
+/// Value with **legal notice** (mandatory in Spain to record calls).
 ///
-/// MEASURED (2026-11-22): el XML de fábrica YA traía este valor ⇒ el parche
-/// sobre un XML que no contenía la feature era un NO-OP (mismo sha256).
+/// MEASURED (2026-11-22): the factory XML ALREADY had this value ⇒ the patch
+/// on an XML that did not contain the feature it was a NO-OP (same sha256).
 pub const VALOR_AVISO_LEGAL: &str = "RecordingAllowedByMenu,disclaimer_latin";
 
 /// Módulo Magisk (systemless) donde vive el `cscfeature.xml` parcheado.
@@ -55,7 +55,7 @@ pub const MODULO_CSC: &str = "/data/adb/modules/megadaemon_csc_recording";
 pub enum Modo {
     /// No se escribe nada (el `--dry-run` del script).
     Seco,
-    /// Se escribe el módulo.
+    /// The module is written.
     Aplicar,
 }
 
@@ -70,11 +70,11 @@ pub struct PlanCsc {
     pub valor: String,
     /// Modo.
     pub modo: Modo,
-    /// Dónde se escribiría el módulo.
+    /// Where the module would be written.
     pub modulo: PathBuf,
 }
 
-/// Construye el plan del parche.
+/// Build the patch plan.
 pub fn plan_parche_csc(csc: &str, feature: &str, valor: &str, aplicar: bool) -> PlanCsc {
     PlanCsc {
         csc: csc.to_string(),
@@ -85,11 +85,11 @@ pub fn plan_parche_csc(csc: &str, feature: &str, valor: &str, aplicar: bool) -> 
     }
 }
 
-/// Aplica el parche del CSC reutilizando el motor nativo.
+/// Apply the CSC patch reusing the native engine.
 ///
 /// Devuelve el informe del motor (`csc_patch::PatchReport`), que ya
-/// incluye la verificación en frío (el fichero re-decodificado tiene que
-/// contener el valor nuevo ⇒ un módulo no-op es IMPOSIBLE).
+/// includes cold verification (the re-decoded file must
+/// contain the new value ⇒ a no-op module is IMPOSSIBLE).
 pub fn aplicar_parche_csc(
     csc: &str,
     feature: &str,
@@ -99,11 +99,11 @@ pub fn aplicar_parche_csc(
     crate::csc_patch::patch(csc, feature, valor, modulo)
 }
 
-/// Re-parchea el módulo con el valor del **aviso legal**.
+/// Re-patch the module with the **legal notice** value.
 ///
 /// Réplica de `deploy/repatch_csc_disclaimer.sh`: el módulo instalado ya
-/// tiene el fichero OMC-codificado ⇒ hay que **decodificarlo**, cambiar la
-/// feature y **volver a codificarlo** (OMC + gzip). Devuelve el SHA-256 del
+/// has the OMC-encoded file ⇒ you have to **decode it**, change the
+/// feature and **re-encode it** (OMC + gzip). Returns the SHA-256 of the
 /// fichero resultante.
 pub fn repatch_disclaimer(modulo: &Path, valor: &str) -> Result<String, String> {
     let ruta = modulo.join("cscfeature.xml");
@@ -121,7 +121,7 @@ pub fn repatch_disclaimer(modulo: &Path, valor: &str) -> Result<String, String> 
     }
     let nuevos = crate::rom_migration::omc_encode_gzip(nuevo_xml.as_bytes())
         .map_err(|e| format!("codificar OMC: {e}"))?;
-    // Verificación en frío: lo escrito, re-decodificado, debe traer el valor.
+    // Cold verification: what is written, re-decoded, must bring value.
     let releido = crate::rom_migration::omc_decode_gzip(&nuevos)
         .map_err(|e| format!("re-decodificar lo escrito: {e}"))?;
     if crate::rom_migration::csc_feature_get(&releido, FEATURE_RECORDING).as_deref() != Some(valor)
@@ -144,14 +144,14 @@ pub fn ruta_instalador(dir_deploy: &Path) -> Option<PathBuf> {
     }
 }
 
-/// URL canónica del instalador (para cuando no está en local).
+/// Installer canonical URL (for when not local).
 pub const URL_INSTALADOR: &str =
     "https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/instalador-megadaemon.sh";
 
 /// Resuelve el instalador: primero local, y si no, el canónico.
 ///
 /// `descarga` es inyectable (el móvil no tiene `curl`; el sandbox sí, pero
-/// aquí no se depende de él).
+/// here we don't depend on him).
 pub fn resolver_instalador(
     dir_deploy: &Path,
     mut descarga: impl FnMut(&str, &Path) -> Result<(), String>,
@@ -160,9 +160,9 @@ pub fn resolver_instalador(
         return Ok(p);
     }
     // MEASURED (2026-12-04): el nombre era fijo ("instalador-megadaemon.sh"):
-    // dos instalaciones a la vez compartian el fichero y, con un enlace
-    // plantado, la descarga escribia encima del fichero de la victima (y
-    // luego le ponia el bit de ejecucion).  El nonce lo hace unico.
+    // two installations at the same time shared the file and, with a link
+    // planted, the download wrote over the victim's file (and
+    // then I put the execution bit).  The nonce makes it unique.
     let destino = std::env::temp_dir().join(format!(
         "instalador-megadaemon-{}.sh",
         crate::util_fs::nonce()
@@ -204,13 +204,13 @@ mod tests {
         assert_eq!(p.csc, "AMO");
         assert_eq!(p.feature, FEATURE_RECORDING);
         assert_eq!(p.valor, VALOR_AVISO_LEGAL);
-        // En seco, el módulo NO se toca.
+        // When dry, the module is NOT touched.
         assert!(!p.modulo.exists());
     }
 
     #[test]
     fn el_parche_nativo_verifica_el_valor_en_frio() {
-        // Se aplica sobre un XML (no del móvil) con el motor de CSC.
+        // It is applied on an XML (not mobile) with the CSC engine.
         let modulo = temporal("modulo");
         let fuente = temporal("fuente");
         std::fs::write(fuente.join("cscfeature.xml"), XML).unwrap();
@@ -226,7 +226,7 @@ mod tests {
         .unwrap();
         assert_eq!(r.valor_nuevo, VALOR_AVISO_LEGAL);
         assert_eq!(r.valor_anterior.as_deref(), Some("Off"));
-        // El fichero escrito trae el valor (verificado en frío por el motor).
+        // The written file brings the value (verified cold by the engine).
         let escrito = std::fs::read(modulo.join("cscfeature.xml")).unwrap();
         let xml2 = crate::rom_migration::omc_decode_gzip(&escrito).unwrap();
         assert_eq!(
@@ -277,7 +277,7 @@ mod tests {
         std::fs::write(deploy.join("instalador-megadaemon.sh"), "#!/bin/sh\n").unwrap();
         let p = resolver_instalador(&deploy, |_, _| unreachable!("no debe descargar")).unwrap();
         assert!(p.ends_with("instalador-megadaemon.sh"));
-        // 2) Sin local: se descarga del canónico.
+        // 2) Without local: it is downloaded from the canonical.
         let vacio = raiz.join("vacio");
         std::fs::create_dir_all(&vacio).unwrap();
         let mut pid = None;
@@ -302,7 +302,7 @@ mod tests {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SUBCOMANDO PARA EL ROOT
+// SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Subcomandos que el root enchufa en `main.rs`.

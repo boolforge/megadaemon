@@ -2946,7 +2946,7 @@ Trabajo terminado.
 
 También avisado por `communicate` a: bus de coordinación, agente de inventario y motor de backup nativo.
 
-## Las 10 cifras más importantes medidas
+## The 10 most important figures measured
 
 1. **1.719 paquetes**: 457 sistema / 1.262 usuario / 117 deshabilitados. 1.718 con datos en `/data/user/0`; 1 sistema sin datos (`com.google.android.sdksandbox`) y 3 directorios huérfanos.
 2. `/data/user/0` = **50.978.411 KB (48,62 GiB)**: 3,96 GiB sistema + 44,66 GiB usuario. El top-25 = 75,0 %.
@@ -2959,7 +2959,7 @@ También avisado por `communicate` a: bus de coordinación, agente de inventario
 9. Superloop en RAM/CPU: **533.664 KB (521 MiB)** en 6 PIDs; CPU acumulada `com.agy` 57:34 en 05:40:14 (16,9 % de un núcleo) y `libloader.so` 19:23 (5,7 %). En disco: `antigravity-app` 629.831 + `runtime/` 183.842 + `web/` 12.988 = **807 MiB** (los 15,75 GiB de `com.agy` son tooling de la flota, no el superloop).
 10. Drive: `gdrive:Backup_Android` ya tiene **62,863 GiB / 11.396 objetos**, cuota libre **3,751 TiB**; **subida medida 304.742 B/s** (297,6 KiB/s) contra **bajada medida 5.668.249 B/s** (5,41 MiB/s) → el cuello es la subida, no Drive.
 
-## Plan por fases (5 líneas)
+## Phased plan (5 lines)
 
 1. **F1 irremplazable** — DCIM (17,36 GiB) + WhatsApp (6,71) + Pictures/Movies/Music/Documents/Books = 25.656.310 KB → **~23,9 h**.
 2. **F2 APKs** — `.apk` (63,87 GiB) + `lib/` (12,50), excluyendo `oat/` y `*.dm` = 80.078.194 KB → **~74,8 h** (restaurar con `pm install-multiple`, son 2.776 ficheros en 1.342 carpetas).

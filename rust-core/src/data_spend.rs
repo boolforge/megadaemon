@@ -1,50 +1,50 @@
 //! Control de gasto de datos de Jazztel (MNO español, MCC/MNC 21403).
 //!
-//! POR QUÉ ESTE MÓDULO
+//! WHY THIS MODULE
 //! --------------------
-//! El encargo (2026-11-26) es que MegaDaemon integre el control de gasto de
-//! MB/GB del operador, con dos cosas que se suelen confundir:
+//! The assignment (2026-11-26) is for MegaDaemon to integrate the cost control of
+//! MB/GB of the operator, with two things that are often confused:
 //!
 //!   1. **DIFERENCIAR WiFi DE DATOS MÓVILES**.  Es medible en el propio
-//!      sistema y es lo que el usuario necesita para saber si puede gastar.
+//! system and is what the user needs to know if they can spend.
 //!      La señal es `/proc/net/dev` clasificado por interfaz: `wlan*` es WiFi,
 //!      `rmnet*`/`ccmni*`/`ppp*` son datos móviles.
 //!
-//!   2. **LA CIFRA QUE FACTURA EL OPERADOR**, que NO es la del sistema.
-//!      Android cuenta *bytes que movió el proceso*; Jazztel factura *bytes
-//!      que contabilizó la red del operador*.  Difieren en el tethering, el
-//!      roaming, el APN de respaldo, el Data Saver y el corte del ciclo de
-//!      facturación.  La verdad de facturación está en la API del operador y
-//!      en la factura; el diseño completo está en
+//! 2. **THE FIGURE INVOICED BY THE OPERATOR**, which is NOT the figure of the system.
+//! Android counts *bytes that the process moved*; Jazztel invoice *bytes
+//! that accounted for the operator's network*.  They differ in tethering,
+//! roaming, the backup APN, the Data Saver and the interruption of the cycle of
+//! billing.  The billing truth is in the operator's API and
+//! on the invoice; the complete design is in
 //!      `docs/RE_GASTO_DATOS_JAZZTEL.md` (RE real: APK descargado y
 //!      descompilado, contrato REST medido).
 //!
-//! QUÉ HACE ESTE MÓDULO HOY (y qué NO)
+//! WHAT THIS MODULE DOES TODAY (and what NOT)
 //! ------------------------------------
-//! * **SÍ**: mide el desglose WiFi/móvil/ethernet por interfaz (lo que el
-//!   sistema ve), lo compara con el estado del operador que el usuario o el
-//!   agente aportan (fichero JSON en el state dir), avisa de los umbrales y
-//!   de la fecha de renovación, y expone todo por la tool remota.
-//! * **NO** (y por qué): la sustitución del subsistema de datos de Android
+//! * **YES**: Measures WiFi/Mobile/Ethernet breakdown by interface (whatever
+//! system sees), compares it with the operator state that the user or the
+//! agent contributes (JSON file in the state dir), notifies the thresholds and
+//! of the renewal date, and displays everything through the remote tool.
+//! * **NO** (and why): Replacing the Android Data Subsystem
 //!   (`NetworkStatsManager`/`NetworkPolicyManager`) exige **hookear métodos
 //!   ART en `system_server`**, y el payload de hooks actual es frida-gum puro
-//!   sin puente Java ⇒ hace falta un crate nuevo. Está especificado, no
+//! without Java bridge ⇒ a new crate is needed. It is specified, not
 //!   implementado; se marca `NO VERIFICADO` en vez de fingirlo.
 //!
 //! REGLAS
 //! ------
-//! * **Las credenciales de Jazztel NO viven aquí**: van en un fichero 0600
-//!   (el repo es PÚBLICO) y este módulo sólo dice **dónde** está.
-//! * **Sin PII**: ni el número de línea, ni el NIF, ni el titular.  Los
+//! * **Jazztel credentials DO NOT live here**: they are in a file 0600
+//! (the repo is PUBLIC) and this module only says **where** it is.
+//! * **No PII**: neither the line number, nor the NIF, nor the owner.  The
 //!   nombres de factura se enmascaran (`<NIF>_J….pdf`).
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Nombre del fichero local con el estado del operador (el que trae la API).
+/// Name of the local file with the state of the operator (the one that brings the API).
 const ESTADO_OPERADOR: &str = "gasto_jazztel.json";
 
-/// Umbral por defecto (MB) a partir del cual se avisa.
+/// Default threshold (MB) from which it is notified.
 const UMBRAL_AVISO_MB: u64 = 500;
 
 /// The EFFECTIVE threshold of the warning of the mobile data (MiB).
@@ -70,15 +70,15 @@ pub fn diferencia_tolerancia_mib() -> u64 {
     crate::effective_config::u64_de("cuota.datos_diferencia_mib", 10)
 }
 
-/// Periodo de facturación por defecto, en días (si el operador no lo dice).
+/// Default billing period, in days (if the operator does not say so).
 const CICLO_POR_DEFECTO_DIAS: u64 = 30;
 
 /// Operador conhecido (medido: `gsm.operator.alpha=JAZZTEL`, MCC/MNC 21403).
 pub const OPERADOR: &str = "JAZZTEL";
-/// MCC/MNC medido en el móvil.
+/// MCC/MNC measured on mobile.
 pub const SIM_MCC_MNC: &str = "21403";
 
-/// Ruta del fichero de estado del operador.
+/// Path to the operator status file.
 pub fn ruta_estado(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
@@ -88,8 +88,8 @@ pub fn ruta_estado(state_dir: Option<&str>) -> PathBuf {
 
 /// Bytes por transporte, leídos de `/proc/net/dev`.
 ///
-/// Es la **medición del sistema**, no la cifra facturada: sirve para
-/// decidir "puedo gastar en WiFi o no" y para repartir el agregado del
+/// It is the **measurement of the system**, not the billed figure: it serves to
+/// decide "can I spend on WiFi or not" and to distribute the added
 /// operador entre apps.
 pub fn medir_transportes() -> Value {
     let net = match std::fs::read_to_string("/proc/net/dev") {
@@ -159,7 +159,7 @@ pub fn tipo_transporte(iface: &str) -> &'static str {
     }
 }
 
-/// Convierte bytes a MiB (÷ 1.048.576) con un decimal.
+/// Converts bytes to MiB (÷ 1,048,576) with a decimal.
 pub fn a_mib(bytes: u64) -> f64 {
     (bytes as f64) / 1_048_576.0
 }
@@ -169,10 +169,10 @@ pub fn de_mib(mib: f64) -> u64 {
     (mib * 1_048_576.0).round() as u64
 }
 
-/// Estado del operador (el que trae la API de Jazztel).
+/// Operator status (the one that brings the Jazztel API).
 ///
-/// **NO se inventa**: si no hay fichero, se dice que no hay datos.  El
-/// formato esperado (el que devuelve la API, medido en la RE) es:
+/// **NOT invented**: if there is no file, it is said that there is no data.  He
+/// Expected format (the one returned by the API, measured in the RE) is:
 ///
 /// ```json
 /// {
@@ -211,9 +211,9 @@ pub fn leer_operador(state_dir: Option<&str>) -> Value {
     }
 }
 
-/// Escribe el estado del operador (quien lo traiga lo guarda aquí).
+/// Write the operator status (whoever brings it saves it here).
 ///
-/// No se inventa nada: quien llama es responsable de los datos.
+/// Nothing is invented: the caller is responsible for the data.
 pub fn guardar_operador(v: &Value, state_dir: Option<&str>) -> Result<String, String> {
     let p = ruta_estado(state_dir);
     if let Some(dir) = p.parent() {
@@ -221,7 +221,7 @@ pub fn guardar_operador(v: &Value, state_dir: Option<&str>) -> Result<String, St
     }
     std::fs::write(&p, serde_json::to_vec_pretty(v).unwrap_or_default())
         .map_err(|e| format!("escribir {}: {e}", p.display()))?;
-    // 0600: puede contener datos de la línea (aunque enmascarados).
+    // 0600: may contain line data (although masked).
     set_modo_600(&p);
     Ok(p.display().to_string())
 }
@@ -237,11 +237,11 @@ fn set_modo_600(p: &Path) {
     let _ = p;
 }
 
-/// Los avisos: umbral alcanzado, ciclo próximo, y discrepancia con el
+/// The warnings: threshold reached, next cycle, and discrepancy with the
 /// sistema.
 ///
-/// La **discrepancia** es el dato más útil: el sistema dice X y el operador
-/// dice Y ⇒ la diferencia es la que explica "por qué no coincide con mi
+/// The **discrepancy** is the most useful piece of information: the system says X and the operator
+/// says Y ⇒ the difference is what explains "why it doesn't match my
 /// Android".
 pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
     let umbral = umbral_mb.unwrap_or(umbral_aviso_mb());
@@ -287,8 +287,8 @@ pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
             }
         }
 
-        // La fecha de renovación: la del operador si la trae; si no, la
-        // estimada por el ciclo por defecto (marcado como estimada).
+        // The renewal date: that of the operator if it has one; if not, the
+        // estimated by the default cycle (marked as estimated).
         let renovacion = op
             .get("expiration_date")
             .and_then(|v| v.as_str())
@@ -308,7 +308,7 @@ pub fn avisos(state_dir: Option<&str>, umbral_mb: Option<u64>) -> Value {
             }));
         }
 
-        // La discrepancia con la medición del sistema.
+        // The discrepancy with the system measurement.
         let movil_medido = med["por_transporte"]["movil"].as_u64().unwrap_or(0);
         if movil_medido > 0 {
             let dif = consumo as i64 - movil_medido as i64;
@@ -493,7 +493,7 @@ mod tests {
 
     #[test]
     fn la_medicion_devuelve_el_esqueleto_aunque_no_haya_proc() {
-        // En Linux hay /proc/net/dev; en cualquier caso no debe entrar en pánico.
+        // On Linux there is /proc/net/dev; In any case you should not panic.
         let v = medir_transportes();
         assert!(v.is_object());
         assert!(v.get("por_transporte").is_some());

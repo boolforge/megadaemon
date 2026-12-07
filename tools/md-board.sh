@@ -2,8 +2,8 @@
 # md-board — CLI del tablón unificado de tareas (Board v1).
 #
 # Envoltorio fino: localiza el binario `md-board` (release del repo, cargo o
-# PATH) y lo ejecuta.  Sirve para usar el tablón **sin el enjambre**: un
-# usuario puede listar, reclamar y reportar tareas desde su máquina.
+# PATH) and executes it.  It is used to use the plank **without the swarm**: a
+# User can list, claim and report tasks from their machine.
 #
 #   ./tools/md-board.sh --help
 #   ./tools/md-board.sh --state-dir /ruta/state tasks

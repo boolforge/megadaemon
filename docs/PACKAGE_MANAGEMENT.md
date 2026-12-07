@@ -1,4 +1,4 @@
-# Gestión integrada de paquetes — el estándar único
+# Integrated package management — the single standard
 
 > **Estado**: `rust-core/src/pkgmgr.rs` (nuevo) + `rust-core/src/bin/md-pkg.rs` (nuevo).
 > **Cabling pendiente**: falta `pub mod pkgmgr;` en `rust-core/src/lib.rs`
@@ -36,7 +36,7 @@ md-pkg manifest validate dist/state/pkg-manifest.json
 
 ---
 
-## 1. El problema: hoy hay cuatro formatos y tres caminos
+## 1. The problem: today there are four formats and three paths
 
 | Dónde vive | Formato | Qué es | SHA-256 | ¿Hablan entre sí? |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ en marcha de forma insegura).
 
 ---
 
-## 2. El estándar único: el manifiesto
+## 2. The single standard: the manifesto
 
 ### 2.1 El JSON, campo a campo
 
@@ -123,7 +123,7 @@ La validación es **estricta** y vive en `Manifest::validar()`
 * **`schema_version`** permite que un cliente viejo entienda (o rechace
   claramente) un manifiesto nuevo.
 
-### 2.3 Un manifiesto por tipo de artefacto
+### 2.3 One manifest per artifact type
 
 ```jsonc
 // APK (el "name" es el package id)
@@ -147,7 +147,7 @@ La validación es **estricta** y vive en `Manifest::validar()`
 
 ---
 
-## 3. Fuentes: qué proveedor usa qué
+## 3. Sources: which provider uses what
 
 El enum `Fuente` tiene **cuatro** variantes y **una sola** API
 (`listar_disponibles() -> Result<Vec<Manifest>, String>`): quien llama no
@@ -286,7 +286,7 @@ encuentra repo ⇒ la tabla sale vacía y la CLI lo dice honestamente
 
 ---
 
-## 7. Migración desde lo que hay hoy
+## 7. Migration from what exists today
 
 ### 7.1 Tabla de migración
 
@@ -302,7 +302,7 @@ encuentra repo ⇒ la tabla sale vacía y la CLI lo dice honestamente
 | `deploy/99-megadaemon.sh` (supervisor, `git pull` + `auto-update.sh`) | **Pendiente**: el supervisor puede llamar a `md-pkg update` en vez de tirar de `auto-update.sh` (que hoy **no existe en el repo** ⇒ el auto-update no ocurre). | **pendiente** (no se toca en este cambio) |
 | `drive_client.rs` (subida/descarga por rangos, SHA-256, cero copias) | **Se reutiliza** el patrón (y `drive_client::sha256_reader` para el hash de ficheros). `drive_client` **no se ha modificado**. | **reutilizado** |
 
-### 7.2 Fase 1 — el CI publica el manifiesto nuevo (15 min, sin tocar Rust)
+### 7.2 Phase 1 — IC publishes new manifest (15 min, without touching Rust)
 
 El CI **ya** calcula los `.sha256`; sólo hay que añadir el manifiesto. En el
 job `release`, después de `softprops/action-gh-release`:
@@ -353,7 +353,7 @@ md-pkg check --json          # qué hay pendiente (usa cursores + cuarentena)
 md-pkg update --kind binary --name megadaemon-core
 ```
 
-### 7.4 Fase 3 — una sola ruta de instalación
+### 7.4 Phase 3 — single installation path
 
 Que `deploy/install-phone.sh`, `repo_updates::deploy_binary()` y el supervisor
 **llamen** a `pkgmgr::instalar_con_rollback()` (o a `md-pkg update`), y que
@@ -403,7 +403,7 @@ En el sandbox (sin móvil) `index` y `check` funcionan y **dicen la verdad**
 
 ---
 
-## 10. Qué queda SIN unificar (y por qué no se toca aquí)
+## 10. What is left WITHOUT unifying (and why it is not touched on here)
 
 1. **`repo_updates` (índice F-Droid/Obtainium)**: su formato (`package`,
    `versionCode`, `apk_url`) es el de F-Droid, no el nuestro, y hay una razón
@@ -429,7 +429,7 @@ En el sandbox (sin móvil) `index` y `check` funcionan y **dicen la verdad**
 
 ---
 
-## 11. Onde está el código
+## 11. Where is the code
 
 | Qué | Dónde |
 |---|---|

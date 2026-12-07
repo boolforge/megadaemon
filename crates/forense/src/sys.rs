@@ -417,7 +417,7 @@ pub fn hostname() -> String {
     let mut buf = [0u8; 256];
     // SAFETY: `buf` tiene 256 bytes y se le pasa su tamaño real; se
     // garantiza el NUL final y `gethostname` escribe como mucho `len-1`
-    // bytes más el terminador.
+    // bytes plus the terminator.
     unsafe {
         if libc::gethostname(buf.as_mut_ptr() as *mut libc::c_char, buf.len() - 1) != 0 {
             return "?".to_string();

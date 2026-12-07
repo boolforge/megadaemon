@@ -2,17 +2,17 @@
 // AUDITORÍA v13.2.3 — "fail-closed" del cockpit (tests/audit_scout_auth.rs)
 //
 // Defecto reproducido: `requires_auth()` protegía SÓLO los POST.  Varios
-// endpoints con efectos de estado estaba served en la rama GET:
+// endpoints with state effects was served in the GET branch:
 //   * GET /api/vision_start  -> arranca el worker de visión continua (hilo
-//     permanente que quema CPU en el dispositivo) SIN token;
+// permanent that burns CPU on the device) WITHOUT token;
 //   * GET /api/memory_freeze -> congela/escribe ficheros SIN token;
 //   * GET /api/providers     -> vuelca el catálogo de proveedores SIN token.
 //
-// Con CORS restringido el vector "página web cualquiera" queda cerrado, pero
-// el cockpit también escucha en la LAN y cualquier proceso del dispositivo
-// (o una app sin permisos) puede llamar a 127.0.0.1:3000.  Fail-closed:
-// TODO /api/* exige token; sólo la página HTML es pública (lleva el token
-// embebido, y sin CORS abierto nadie externo puede leerla).
+// With restricted CORS the "any web page" vector is closed, but
+// the cockpit also listens on the LAN and any device processes
+// (or an app without permissions) can call 127.0.0.1:3000.  Fail-closed:
+// ALL /api/* requires token; only the HTML page is public (it carries the token
+// embedded, and without CORS open no one external can read it).
 // ========================================================================= //
 
 use std::io::{Read, Write};
@@ -49,12 +49,12 @@ fn http(port: u16, method: &str, path: &str, token: Option<&str>) -> (u16, Strin
     (status, text)
 }
 
-/// Un único cockpit para todo el fichero.
+/// A single cockpit for the entire file.
 ///
 /// `MEGADAEMON_STATE_DIR` es una variable de ENTORNO (global al proceso): si
-/// cada test montara el suyo en paralelo, se pisarían entre sí y el token se
-/// leería del directorio equivocado.  Por eso hay un solo servidor y un solo
-/// directorio de estado, compartido por todos los tests del fichero.
+/// each test would mount their own in parallel, they would step on each other and the token would be
+/// would read from the wrong directory.  That is why there is only one server and only one
+/// state directory, shared by all tests in the file.
 fn start_cockpit() -> (u16, String) {
     static SHARED: std::sync::OnceLock<(u16, String)> = std::sync::OnceLock::new();
     let (port, token) = SHARED.get_or_init(|| {
@@ -91,7 +91,7 @@ fn start_cockpit() -> (u16, String) {
 }
 
 // ------------------------------------------------------------------------- //
-// AUTH-01: arrancar la visión continua (hilo permanente) exigía token
+// AUTH-01: starting continuous view (permanent thread) required token
 // ------------------------------------------------------------------------- //
 #[test]
 fn auth01_arrancar_la_vision_continua_exige_token() {
@@ -129,7 +129,7 @@ fn auth02_memory_freeze_exige_token() {
 }
 
 // ------------------------------------------------------------------------- //
-// AUTH-03: el catálogo de proveedores exigía token
+// AUTH-03: supplier catalog required token
 // ------------------------------------------------------------------------- //
 #[test]
 fn auth03_el_catalogo_de_proveedores_exige_token() {
@@ -148,7 +148,7 @@ fn auth03_el_catalogo_de_proveedores_exige_token() {
 }
 
 // ------------------------------------------------------------------------- //
-// AUTH-04: control — el POST ya exigía token (no debe romperse)
+// AUTH-04: control — POST already required token (should not be broken)
 // ------------------------------------------------------------------------- //
 #[test]
 fn auth04_control_el_post_sigue_exigiendo_token() {
@@ -162,7 +162,7 @@ fn auth04_control_el_post_sigue_exigiendo_token() {
 }
 
 // ------------------------------------------------------------------------- //
-// AUTH-05: con token, todo funciona (incluido arrancar la visión)
+// AUTH-05: with token, everything works (including booting vision)
 // ------------------------------------------------------------------------- //
 #[test]
 fn auth05_con_token_los_endpoints_siguen_funcionando() {
@@ -238,8 +238,8 @@ fn auth06_ningun_endpoint_api_responde_sin_token() {
 }
 
 // ------------------------------------------------------------------------- //
-// AUTH-07: la página HTML sigue siendo pública e inyecta el token
-//            (si no, la UI no podría ni hacer fetch autenticado)
+// AUTH-07: HTML page remains public and injects the token
+// (if not, the UI couldn't even do authenticated fetch)
 // ------------------------------------------------------------------------- //
 #[test]
 fn auth07_la_pagina_publica_inyecta_el_token() {

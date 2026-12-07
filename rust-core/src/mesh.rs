@@ -564,7 +564,7 @@ pub struct MeshTask {
 }
 
 impl MeshTask {
-    /// Crea una tarea con valores por defecto sensatos.
+    /// Create a task with sensible defaults.
     pub fn new(task_id: &str, title: &str, capability: &str) -> MeshTask {
         MeshTask {
             task_id: task_id.to_string(),
@@ -863,7 +863,7 @@ impl Mesh {
             steal = true;
         }
 
-        // 3) Prioridad: si hay una instancia viva mejor parada que yo, aplazo.
+        // 3) Priority: if there is a living entity better off than me, I postpone.
         if let Some(better) = self.better_peer(&board, capability, task.as_ref()) {
             let err = format!(
                 "task '{}' deferred to higher-priority instance '{}' (master={}, priority={}, load={:.2})",

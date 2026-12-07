@@ -1,9 +1,9 @@
 //! `md-sync-chats` — CLI del motor de sincronización de CHATS.
 //!
-//! Sincroniza las conversaciones de los servicios que viven en el móvil
+//! Synchronize the conversations of the services that live on the mobile
 //! (WhatsApp, Telegram, Signal, Discord) y de los servicios SaaS agénticos
 //! (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Perplexity, Mistral, Copilot,
-//! Poe y **Grok**) con un **modelo unificado**:
+//! Poe and **Grok**) with a **unified model**:
 //!
 //! ```text
 //! conversación = { servicio, conversation_id, título, mensajes[{id,ts,autor,texto,tipo}],
@@ -26,7 +26,7 @@
 //! `<state_dir>/sync_chats/discord_token` con permisos `0600`: **nunca** en el
 //! repositorio.
 //!
-//! Sin móvil (en el sandbox) los comandos responden con el estado real
+//! Without mobile (in the sandbox) the commands respond with the real state
 //! ("sin acceso") en vez de inventar datos.
 
 use megadaemon_core::sync_chats;
@@ -92,7 +92,7 @@ fn main() -> ExitCode {
             } else {
                 print_pull(&value);
             }
-            // Un error real (no un "sin acceso") es código de salida 1.
+            // A real error (not a "no access") is exit code 1.
             if value["ok"] == json!(false) && value["status"] == json!("error") {
                 return ExitCode::from(1);
             }
@@ -133,7 +133,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "migrate" => {
-            // Trae al modelo unificado lo que ya se sincronizó con el motor
+            // Brings to the unified model what was already synchronized with the engine
             // de IA (`crate::sync`), sin volver a descargarlo del móvil.
             let value = sync_chats::migrate_legacy();
             if json_out {

@@ -15,7 +15,7 @@ comandos, correr tests, entender un proyecto multi-lenguaje y reportar.
 | `docs/` | notas que el agente debe leer antes de tocar nada |
 | `TASKS.md` | guion de tareas que el agente debe poder completar |
 
-## Características de Antigravity que este proyecto ejercita
+## Antigravity features that this project exercises
 
 1. **Lectura de ficheros** con límites de permisos por ruta.
 2. **Edición** (parche) de ficheros de más de un lenguaje.

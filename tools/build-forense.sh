@@ -8,13 +8,13 @@
 #
 #   POR QUÉ UN CRATE APARTE Y NO UN MÓDULO DE `rust-core`
 #   -----------------------------------------------------
-#   1. ESTÁ AUTÓNOMO A PROPÓSITO: diagnostica al daemon **CUANDO EL DAEMON
-#      ESTÁ ROTO**.  Si dependiera del crate de 242 módulos (160 MB) no se
-#      podría ni compilar en el móvil ni arrancar cuando el daemon no
-#      funciona: que es justo cuando hace falta.
+# 1. IT IS AUTONOMOUS ON PURPOSE: diagnoses the daemon **WHEN THE DAEMON
+# IT'S BROKEN**.  If it depended on the crate of 242 modules (160 MB) it would not be
+# could neither compile on mobile nor boot when the daemon does not
+# It works: it's just when it's needed.
 #   2. ES DIMINUTO: MEASURED (2026-11-30) el binario `no_std` pesa ~13 KB
-#      (ARM64 estático) frente a los 43.384 B del binario en C ⇒ hay
-#      HOLGURA de sobra para el gate de 100 KB.
+# (static ARM64) compared to the 43,384 B of the binary in C ⇒ there is
+# Plenty of CLEARANCE for the 100 KB gate.
 #   3. COMPILA SIN RAM: el crate tiene una única dependencia (`libc`) y
 #      `no_std`: el enlazado pide unos pocos MB, no los 2,2 GB que pedía
 #      `rust-core` (que MORÍA por OOM en este sandbox: 2 CPU, 3 GB sin
@@ -23,10 +23,10 @@
 #   USO
 #     tools/build-forense.sh                # binario nativo (host)
 #     tools/build-forense.sh aarch64        # ARM64 (Android o Linux)
-#     tools/build-forense.sh aarch64-medido # ARM64 + medición con detalle
+# tools/build-forense.sh aarch64-measured #ARM64 + measurement with detail
 #
-#   El gate de tamaño (100 KB) es un REQUISITO del usuario: si esto crece,
-#   el script lo dice y falla.
+# The gate size (100 KB) is a user REQUIREMENT: if this grows,
+# the script says so and fails.
 # =============================================================================
 
 set -eu
@@ -37,25 +37,25 @@ CRATE="$RAIZ/crates/forense"
 # LOS FLAGS
 # -----------------------------------------------------------------------------
 # El CI (`.github/workflows/build.yml`) compila el forense en C con ESTOS
-# flags (MEASURED 2026-11-27: sin ellos el binario pesaba 57.536 B y con
-# ellos 43.384 B, con las MISMAS capacidades).  Se replican UNO A UNO, cada
-# uno con su equivalente en Rust:
+# flags (MEASURED 2026-11-27: without them the binary weighed 57,536 B and with
+# them 43,384 B, with the SAME capacities).  They replicate ONE BY ONE, each
+# one with its equivalent in Rust:
 #
-#   C                          RUST (aquí)                        POR QUÉ
+# C RUST (here) WHY
 #   -------------------------  ---------------------------------  --------------------------
-#   -O2                        -C opt-level=2                     el mismo nivel
+# -O2 -C opt-level=2 the same level
 #   -s                         -C strip=symbols                   sin tabla de símbolos
-#   -ffunction-sections        (implícito)                        rustc las emite siempre
+# -ffunction-sections (implicit) rustc always emits them
 #   -fdata-sections            (implícito)                        ídem
 #   -Wl,--gc-sections          -C link-arg=-Wl,--gc-sections      se descarta lo muerto
 #   -fmerge-all-constants      (implícito)                        rustc ya funde constantes
 #   -fno-ident                 (implícito)                        rustc no emite .comment
-#   -fno-plt                   (implícito)                        el código Rust no usa PLT
+# -fno-plt (implicit) Rust code does not use PLT
 #   -Wl,--as-needed            -C link-arg=-Wl,--as-needed        no carga libs sin usar
-#   -fno-unwind-tables         -C panic=abort                     no hay C++ que desenrollar
+# -fno-unwind-tables -C panic=abort no C++ to unwind
 #   -fno-asynchronous-unwind-  -C link-arg=-fno-asynchronous-      sin tabla de desenrollado
 #     tables                     unwind-tables
-#   -Wl,-z,noseparate-code    -C link-arg=-Wl,-z,noseparate-code  sin relleno entre segmentos
+# -Wl,-z,noseparate-code -C link-arg=-Wl,-z,noseparate-code without padding between segments
 #
 # `-C link-arg=-lc` NO está en la lista del C: es NECESARIO en Rust porque
 # `no_std` + `-nodefaultlibs` deja la libc fuera (y sin ella no hay ni
@@ -71,7 +71,7 @@ RUSTFLAGS_COMUN=(
   "-C link-arg=-lc"
 )
 
-# El tope del gate (el CI lo comprueba con 102400 B).
+# The gate stop (the IC checks it with 102400 B).
 TOPE="${MDDOCTOR_TOPE:-102400}"
 
 SALIDA_DIR="$RAIZ/dist"
@@ -128,7 +128,7 @@ compilar_host() {
 
 compilar_aarch64() {
   mkdir -p "$SALIDA_DIR"
-  # 1) el clang del NDK (es el que usa el CI)
+  # 1) the NDK clang (it is the one used by the CI)
   local ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
   if [ -n "$ndk" ] && [ -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" ]; then
     local out="$SALIDA_DIR/$PREFIX-android-arm64"
@@ -142,8 +142,8 @@ compilar_aarch64() {
     echo "$out"
     return 0
   fi
-  # 2) rust-lld + la toolchain de Rust para aarch64-linux-android (sin NDK
-  #    no hay bionic: se compila, pero NO se puede publicar para Android).
+  # 2) rust-lld + the Rust toolchain for aarch64-linux-android (without NDK
+  # no bionic - it compiles, but CANNOT be published for Android).
   if rustc --print target-list 2>/dev/null | grep -qx aarch64-linux-android; then
     local out="$SALIDA_DIR/$PREFIX-aarch64-linux-android"
     echo "  compilando el forense (aarch64-linux-android, rust-lld; SIN NDK: no publicable)…"
@@ -159,8 +159,8 @@ compilar_aarch64() {
     echo "  (no se pudo enlazar sin NDK: se necesita el clang del NDK para bionic)" >&2
     sed -n '1,12p' /tmp/forense-aarch64.log >&2 || true
   fi
-  # 3) aarch64-unknown-linux-musl (estático): sirve para MEDIR el tamaño
-  #    en ARM64 sin NDK.  Es un TEORICO (incluye la libc dentro).
+  # 3) aarch64-unknown-linux-musl (static): used to MEASURE the size
+  # on ARM64 without NDK.  It is a THEORETICAL (includes the libc inside).
   if rustc --print target-list 2>/dev/null | grep -qx aarch64-unknown-linux-musl; then
     local out="$SALIDA_DIR/$PREFIX-aarch64-musl"
     echo "  compilando el forense (aarch64-unknown-linux-musl, estático: TEÓRICO)…"

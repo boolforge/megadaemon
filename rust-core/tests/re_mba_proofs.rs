@@ -1,14 +1,14 @@
 //! Pruebas del motor MBA de MegaDaemon (`re_mba`).
 //!
-//! Lo que se prueba aquí no es "que el simplificador acierte en estos casos":
-//! es que la **prueba de equivalencia** del motor es una demostración, no una
+//! What is being proven here is not "that the simplifyer is right in these cases":
+//! is that the **equivalence test** of the engine is a demonstration, not a
 //! heurística.  Concretamente:
 //!
-//! * toda identidad del catálogo se demuestra por **forma canónica polinómica**
-//!   ⇒ la equivalencia vale para las 2^64 entradas, no para las probadas;
-//! * una identidad **falsa** se detecta (no se acepta por parecido textual);
-//! * el predicado opaco se decide por polinomio, no por muestreo;
-//! * el simplificador recupera la forma simple y **adjunta su demostración**.
+//! * all catalog identity is proven by **polynomial canonical form**
+//! ⇒ the equivalence is valid for the 2^64 entries, not for the tested ones;
+//! * a **false** identity is detected (not accepted due to textual similarity);
+//! * the opaque predicate is decided by polynomial, not by sampling;
+//! * the simplifier recovers the simple form and **attaches its proof**.
 
 use megadaemon_core::re_mba::{
     analyze_opaque_predicate, eval, identidades_falsas_detectadas, identity_catalog, parse,
@@ -99,7 +99,7 @@ fn la_evaluacion_usa_la_semantica_de_32_bits() {
 #[test]
 fn la_prueba_canonica_detecta_desigualdades_reales() {
     // Mismo polinomio formal, funciones distintas: `(x & y) * 2` frente a `x + y`
-    // NO son equivalentes y el motor no debe afirmarlo.
+    // They are NOT equivalent and the engine should not claim so.
     let a = parse("(x & y) * 2").unwrap();
     let b = parse("(x + y)").unwrap();
     let p = prove_equivalent(&a, &b);
@@ -108,10 +108,10 @@ fn la_prueba_canonica_detecta_desigualdades_reales() {
 
 #[test]
 fn el_motor_encuentra_las_identidades_falsas_de_la_tabla_del_repo() {
-    // MEASURED el 2026-11-22: la tabla de reglas del simplificador antigo
+    // MEASURED on 2026-11-22: the old simplifier rules table
     // (`kaitai_imhex::simplify_mba_expression`) tenía DOS identidades falsas, y su
     // flag `equivalence_verified` no verificaba nada.  Este test fija el hallazgo:
-    // si alguien "arregla" el catálogo sin arreglar la tabla vieja, el motor lo
+    // If someone "fixes" the catalog without fixing the old board, the engine will
     // seguiría detectando.
     let falsas = identidades_falsas_detectadas();
     assert_eq!(
@@ -123,14 +123,14 @@ fn el_motor_encuentra_las_identidades_falsas_de_la_tabla_del_repo() {
     assert!(nombres.contains(&"MBA-SUB-1"), "{nombres:?}");
     assert!(nombres.contains(&"MBA-SUB-3"), "{nombres:?}");
     for f in &falsas {
-        // El contraejemplo debe seguir siendo un contraejemplo (recalculado).
+        // The counterexample must remain a (recalculated) counterexample.
         let le = parse(f.lhs).unwrap();
         let re = parse(f.rhs).unwrap();
         let mut env = HashMap::new();
         env.insert("x".to_string(), f.counterexample.0);
         env.insert("y".to_string(), f.counterexample.1);
         assert_ne!(eval(&le, &env), eval(&re, &env), "{f:?}");
-        // Y el motor debe RECHAZAR la equivalencia.
+        // And the engine must REJECT the equivalence.
         let p = prove_equivalent(&le, &re);
         assert!(!p.passed, "{} no debería probarse: {p:?}", f.name);
     }

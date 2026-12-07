@@ -1,7 +1,7 @@
-//! MegaDaemon v15 (W6) — **Conector de GitHub**: humo del parseo, de la
+//! MegaDaemon v15 (W6) — **GitHub Connector**: parsing smoke,
 //! publicación del estado del enjambre y del sellado de secretos.
 //!
-//! No toca la red: el cliente HTTP es inyectado (MockClient).
+//! Does not touch the network: the HTTP client is injected (MockClient).
 //!
 //! Ejecutar:
 //!   cd rust-core && cargo test --test github_connector_smoke

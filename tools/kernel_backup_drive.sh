@@ -1,16 +1,16 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Sube a Google Drive las imágenes de partición de arranque YA volcadas en el
-# móvil (punto de retorno antes de tocar el kernel).
+# Upload to Google Drive the boot partition images ALREADY dumped on the
+# mobile (return point before touching the kernel).
 #
 #   su -mm -c 'bash /data/local/tmp/kernel_backup_drive.sh [DIR] [FOLDER_ID] [PREFIX]'
 #
 # Datos:
 #   * el token de OAuth lo MINTA EL PROPIO MÓVIL con su `gdrive_credentials.json`
-#     (0600, en el state dir del daemon) ⇒ la credencial nunca pasa por el
-#     túnel ni por este repo (que es público);
+# (0600, in the daemon's state dir) ⇒ the credential never passes through the
+# tunnel or through this repo (which is public);
 #   * subida resumable en trozos de 8 MiB (Drive exige múltiplos de 256 KiB);
-#   * verificación: MD5 que devuelve Drive + SHA-256 local del fichero;
-#   * NO toca ninguna partición: sólo lee ficheros ya volcados.
+# * verification: MD5 returning Drive + file local SHA-256;
+# * DOES NOT touch any partition: it only reads already dumped files.
 #
 # Salida: un JSON por partición con {file, drive_id, md5_drive, sha256, bytes}.
 set -u
@@ -29,7 +29,7 @@ say() { echo "[$(date -u +%H:%M:%S)] $*"; }
 [ -f "$CRED" ] || { say "ABORT: falta $CRED"; exit 1; }
 [ -d "$SRC_DIR" ] || { say "ABORT: no existe $SRC_DIR"; exit 1; }
 
-# --- 1. token de acceso (minted en el móvil) -------------------------------
+# --- 1. access token (minted on mobile) -------------------------------
 ACCESS_TOKEN=$(python3 - "$CRED" <<'PY'
 import json, sys, urllib.parse, urllib.request
 c = json.load(open(sys.argv[1]))
@@ -58,7 +58,7 @@ for f in "$SRC_DIR"/*.img; do
     name="$NAME_PREFIX-$base"
 
     say "subiendo $base ($size B) -> Drive"
-    # 2.1 abrir la sesión resumable
+    # 2.1 open the resumable session
     session=$(curl -sS -D - -o /dev/null -X POST \
         "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true" \
         -H "Authorization: Bearer $ACCESS_TOKEN" \
@@ -76,8 +76,8 @@ for f in "$SRC_DIR"/*.img; do
         len=$chunk
         [ $((offset + len)) -gt "$size" ] && len=$((size - offset))
         end=$((offset + len - 1))
-        # el último trozo puede no ser múltiplo de 256 KiB: Drive lo exige
-        # sólo en los trozos intermedios; el final puede llevar la longitud real.
+        # the last bit may not be a multiple of 256 KiB: Drive requires it
+        # only in the intermediate pieces; the end can take the actual length.
         dd if="$f" bs=1048576 skip=$((offset / 1048576)) count=$(( (len + 1048575) / 1048576 )) 2>/dev/null \
             | head -c "$len" \
             | curl -sS -o /dev/null -w "" -X PUT \

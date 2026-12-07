@@ -1,4 +1,4 @@
-# Verificación de firma electrónica sobre artefacto REAL del Samsung S21 Ultra
+# Electronic signature verification on REAL artifact of the Samsung S21 Ultra
 
 **Fecha:** 2026-11-20 · **Autor:** agente General (nodo `cloud-sandbox`) · **Motor:** `rust-core/src/signing.rs` (Rust puro, sin JVM)
 
@@ -32,7 +32,7 @@ El trasvase se hizo en 4 trozos de 393.216 bytes (la respuesta del bridge MCP es
 ~384 KB) con `head -c`/`tail -c` en el propio móvil, y se reensambló en el sandbox; la
 **igualdad de sha256 es la prueba de integridad** del trasvase.
 
-## 2. Las tres firmas y su verificación externa
+## 2. The three signatures and their external verification
 
 El motor `src/signing.rs` firma con una clave RSA-2048 de software (la clave de prueba embebida en
 el propio módulo, `TEST_RSA_KEY_PEM`; el sandbox **no** tiene token PKCS#11/OpenSC — ver §4).
@@ -88,7 +88,7 @@ y `pypdf` lee el campo `Signature1` con `/FT /Sig`, `/SubFilter /ETSI.CAdES.deta
 `/ByteRange [0, 991, 33761, 224]` y extrae el CMS, que `openssl cms -verify` valida sobre los bytes
 del `ByteRange`.
 
-## 3. Qué queda SIN implementar (dicho sin adornos)
+## 3. What remains UNimplemented (said without embellishment)
 
 * **XAdES-T / XAdES-LT**: no implementados (exigen TSA y OCSP/CRL). Tampoco DSS/LTV.
 * **PKCS#11 real**: la capa está escrita (dlopen/dlsym, sesión, login, `C_FindObjects`, `C_Sign`
@@ -98,7 +98,7 @@ del `ByteRange`.
   certificado que se le pase; no valida la cadena ni consulta CRL/OCSP.
 * El PDF firmado **no** lleva `DocMDP` ni flujo de apariencia (SAV).
 
-## 4. keystore2 / PKCS#11 en el móvil: qué se puede y qué no (evidencia medida)
+## 4. keystore2 / PKCS#11 on mobile: what can and can't (measured evidence)
 
 Medido en el SM-G998B (Android 14, SELinux **Enforcing**, Magisk 27.2-kitsune) por el canal MCP:
 

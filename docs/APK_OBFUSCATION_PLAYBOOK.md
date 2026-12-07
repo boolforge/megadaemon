@@ -211,7 +211,7 @@ Una clase es un descifrador de strings si cumple **las tres**:
 
 ⇒ es el patrón canónico de R8/ZKM/Allatori/DexGuard.
 
-### 5.2 Cómo se detecta el **punto de carga dinámica**
+### 5.2 How the **dynamic loading point** is detected
 
 Si un método invoca `DexClassLoader`, `PathClassLoader` o
 `InMemoryDexClassLoader` **con una constante de texto** ⇒ hay un punto de
@@ -236,7 +236,7 @@ carga de código, y la constante es lo que se descifra.
 
 ---
 
-## 6. Renombrado heurístico (por patrón de uso, nunca por adivinar)
+## 6. Heuristic renaming (by usage pattern, never by guessing)
 
 El nombre ofuscado no dice nada; **lo que se llama sí**.  SeConstruction
 la tabla de roles en `ROLE_RULES` (60 reglas) y de métodos en
@@ -254,7 +254,7 @@ confianza = base_de_la_regla
           (tope 95)
 ```
 
-### 6.2 La regla de oro: **por debajo del umbral no se renombra**
+### 6.2 The golden rule: **below the threshold is not renamed**
 
 `RENAME_CONFIDENCE_THRESHOLD = 60`.  Por debajo:
 
@@ -291,7 +291,7 @@ invocación ⇒
 
 ---
 
-## 7. Huellas del propio formato (para el escáner)
+## 7. Fingerprints of the format itself (for the scanner)
 
 | Indicador | Lectura |
 |---|---|
@@ -318,7 +318,7 @@ invocación ⇒
 
 ---
 
-## 9. Límites que se documen a propósito
+## 9. Limits that are purposely documented
 
 * **No** se distingue "R8" de "ProGuard" cuando no hay `r8-map-id`: se dice
   `ProGuard/R8` con la confianza calculada.

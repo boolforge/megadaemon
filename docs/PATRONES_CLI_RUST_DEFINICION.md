@@ -1,4 +1,4 @@
-# Definición de los 10 patrones de la CLI de agente en Rust
+# Defining the 10 Agent CLI Patterns in Rust
 
 > Este documento **DEFINE** los diez patrones medidos en el CLI de Rust de
 > Devin Desktop (`docs/RE_DEVIN_CLI_RUST.md`) y dice, para cada uno: su
@@ -12,7 +12,7 @@
 
 ---
 
-## Patrón 1 — El bucle como **manejador de efectos**
+## Pattern 1 — The loop as **effects manager**
 
 **Origen (medido)**: `affogato/agent/effects/{handler,inference,tasks,tools}.rs`
 (`docs/RE_DEVIN_CLI_RUST.md` §2.1).  El bucle **no** llama al modelo ni a las
@@ -74,7 +74,7 @@ y el **cableado** en `rust-core/src/agent_loop.rs`.
 
 ---
 
-## Patrón 2 — Keepalive del **caché de prompt** del proveedor
+## Pattern 2 — Provider **prompt cache** keepalive
 
 **Origen (medido)**: `affogato/cache_keepalive*.rs` (5 ficheros), §2.3 del RE.
 Pieza clave: `cache_keepalive_inputs.rs` = **qué entradas forman el prefijo
@@ -111,7 +111,7 @@ expuesto por CLI (`cache-keepalive`) y tool MCP (`cache_keepalive`).
 
 ---
 
-## Patrón 3 — La conversación es un **BOSQUE**
+## Pattern 3 — Conversation is a **FOREST**
 
 **Origen (medido)**: `message_nodes.parent_node_id`; el revert es un **fork**
 del bosque.  Esquema SQLite medido (`docs/RE_DEVIN_CLI_RUST.md` §4.1):
@@ -178,7 +178,7 @@ las ramas.
 
 ---
 
-## Patrón 4 — La compactación **no borra**: marca una **época**
+## Pattern 4 — Compaction **does not erase**: it marks an **epoch**
 
 **Origen (medido)**: `messages.compaction_epoch` + `sessions.current_epoch`.
 
@@ -433,7 +433,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
 
 ---
 
-## Patrón 8 — Sandbox: el permiso lógico **compilado a aislamiento**
+## Pattern 8 — Sandbox: the logical permission **compiled to isolation**
 
 **Origen (medido)**: §6 del RE (texto literal del producto).  En Linux exige
 `bwrap` **y** `socat`; el permiso lógico se compila a una regla de sandbox.
@@ -472,7 +472,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
 
 ---
 
-## Patrón 10 — El esquema SQLite de sesiones (10 tablas), medido literal
+## Pattern 10 — The SQLite session schema (10 tables), measured literal
 
 **Origen (medido)**: §4.1 del RE (el DDL literal del producto).
 
@@ -499,7 +499,7 @@ cola (`list claimed sessions`, `list queued sessions`, `list outposts`).
   (SQLite: "no such column: hidden") ⇒ se declara como **extensión**
   propia, marcada como tal y con test que lo prueba.
 
-### CABLEADO (2026-11-28): el esquema medido es el esquema REAL
+### WIRING (2026-11-28): the measured scheme is the REAL scheme
 
 Antes el esquema medido era un módulo **sin usar**: `board.rs` tenía su
 propio esquema de tareas y el store de sesiones ACP (`acp_session_store.rs`)

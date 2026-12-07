@@ -81,7 +81,7 @@ Hallazgos menores incluidos en el arreglo:
 
 ---
 
-## 2. Lo que está arreglado y medido
+## 2. What is fixed and measured
 
 ### 2.1 El LLM local (SEERE v13.1 en Rust)
 
@@ -151,7 +151,7 @@ Z.ai <https://z.ai/> · Mistral <https://console.mistral.ai/> · Cohere <https:/
 NVIDIA <https://build.nvidia.com/> · SambaNova <https://cloud.sambanova.ai/>.
 Y **sin nada de eso**: `pollinations-free` y `ovhcloud-free` funcionan con la key vacía.
 
-### 2.3 El cliente HTTPS
+### 2.3 The HTTPS client
 
 `call_openai_http` ya no hace `Command::new("curl")`: usa **ureq + rustls** (nativo, con CA embebido
 → funciona en Android sin nada instalado). Cero procesos, cero ficheros con la key en disco, y errores
@@ -164,7 +164,7 @@ HTTP 404: (modelo inexistente o RETIRADO - mira el catalogo)
 HTTP 429: (rate limit o cuota diaria agotada)
 ```
 
-### 2.4 La energía: el daemon se adapta al móvil
+### 2.4 Energy: the daemon adapts to the mobile
 
 `rust-core/src/power_policy.rs` — lee `/sys/class/power_supply`, `/sys/class/thermal` y
 `/sys/devices/system/cpu/cpufreq`, y devuelve una política que el resto respeta:
@@ -190,7 +190,7 @@ y la cabecera del cockpit (`BAT 62% CHG`). **El daemon deja de quemar el móvil 
 
 ---
 
-## 3. Lo que NO he hecho (y por qué) — hoja de ruta honesta
+## 3. What I have NOT done (and why) — honest roadmap
 
 | Petición | Estado | Por qué / cómo seguir |
 |---|---|---|

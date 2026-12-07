@@ -1,4 +1,4 @@
-//! Arnés de pruebas de AEGIS-256 contra los vectores de la RFC 10032.
+//! AEGIS-256 testing harness against RFC 10032 vectors.
 
 use megadaemon_core::backup_vault;
 

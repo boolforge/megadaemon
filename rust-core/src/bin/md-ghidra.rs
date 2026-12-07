@@ -1,6 +1,6 @@
 //! `md-ghidra` — soporte de Ghidra headless de MegaDaemon.
 //!
-//!     md-ghidra doctor                        # ¿hay Ghidra y un JDK utilizable?
+//! md-ghidra doctor # is there Ghidra and a usable JDK?
 //!     md-ghidra import   <binario>            # importa el binario al proyecto
 //!     md-ghidra symbols  <symbols.tsv>        # aplica el export de unstrip
 //!     md-ghidra decompile <anchors.tsv>       # vuelca el pseudocódigo
@@ -13,15 +13,15 @@
 //!     --project-dir=DIR   directorio de proyectos
 //!     --project=NAME      nombre del proyecto
 //!     --timeout=SECS      timeout por fase (por defecto 1800)
-//!     --queue-wait=SECS   espera máxima en la cola global (por defecto 60)
+//! --queue-wait=SECS maximum wait on global queue (default 60)
 //!     --max-memory=2G     heap de la JVM
-//!     --script-dir=DIR    donde se escribe el GhidraScript embebido
+//! --script-dir=DIR where the embedded GhidraScript is written
 //!     --out=DIR           directorio de salida
-//!     --filter=NAME       subcadena del nombre de la función a decompilar
+//! --filter=NAME substring of the name of the function to decompile
 //!     --json              salida en JSON
 //!
-//! Si no hay Java el comando **falla con un mensaje claro** (código 3), nunca
-//! con un panic.
+//! If there is no Java the command **fails with a clear message** (code 3), never
+//! with a panic
 
 use std::path::PathBuf;
 use std::process::ExitCode;

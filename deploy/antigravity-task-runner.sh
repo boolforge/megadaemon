@@ -1,13 +1,13 @@
 #!/system/bin/sh
 # ---------------------------------------------------------------------------
-# RUNNER DE UN CICLO DE LA TAREA RECURRENTE DE ANTIGRAVITY  (S21 Ultra)
+# ANTIGRAVITY RECURRENT TASK ONE-CYCLE RUNNER (S21 Ultra)
 #
-# Por qué este fichero existe (medido el 2026-11-22 en el móvil, por root):
+# Why does this file exist (measured on 2026-11-22 on mobile, by root):
 #
 #   * La tarea vive DENTRO del proceso de la app Antigravity (`com.agy`).
-#     Cuando ese proceso muere, el backlog se queda colgado para siempre:
+# When that process dies, the backlog hangs forever:
 #     se comprobó que `tasks.json` seguía con las 2 tareas `enabled=true`
-#     tres días después de que el micro-daemon dejar de escribir (2026-11-19
+# three days after the micro-daemon stops writing (2026-11-19
 #     10:21:33 -> 2026-11-22 01:00), y que el PID guardado en `daemon.pid`
 #     (6905) ya era otro proceso (`io.github.mekhontsev.magicdesk`).
 #   * El comando guardado en `tasks.json` es
@@ -16,28 +16,28 @@
 #     (rc=127). Sólo existe en
 #     `/data/user/0/com.agy/files/runtime/bin/python3` (wrapper a Python
 #     3.14.10). Este runner pone ese directorio en el PATH => el comando es
-#     reproducible desde un shell root, no sólo desde dentro de la app.
+# playable from a root shell, not just from within the app.
 #   * El `interval` de la tarea (300 s) es **menor** que la duración real del
 #     ciclo (211 s el último; hasta 570 s en el historial de `megadaemon_state.json`)
 #     => dos workers pueden solaparse. Aquí hay un lock atómico (`mkdir`)
 #     que lo impide.
 #   * El daemon recorta la salida a ~1 KB (`last_output` = 1039 B) => el
-#     enjambre no puede leer el resultado del ciclo. Aquí la salida completa
-#     se queda en un log CON FECHA y el estado en un JSON legible.
-#   * Sin timeout, un ciclo colgado se queda colgado para siempre (y con el
+# swarm cannot read the result of the loop. Here the full output
+# It remains in a log WITH DATE and the status in a readable JSON.
+# * Without timeout, a hung cycle stays hanging forever (and with the
 #     daemon muerto ya no hay quien lo mate). Aquí `timeout` lo acota.
 #
-# Garantías de este runner (medibles desde fuera):
+# Guarantees of this runner (measurable from the outside):
 #   1. Nunca se solapan dos ciclos            (lock atómico con `mkdir`).
-#   2. Nunca se queda colgado                 (timeout con valor por defecto).
-#   3. Cada ciclo deja un log con fecha       (logs/cycle-AAAAMMDD-HHMMSS.log).
-#   4. Cada ciclo deja un estado legible      (last_status.json).
-#   5. Si no puede arrancar, lo dice          (rc != 0 + motivo en el estado).
+# 2. Never hangs (timeout with default value).
+# 3. Each cycle leaves a dated log (logs/cycle-YYYYMMDD-HHMMSS.log).
+# 4. Each loop leaves a readable status (last_status.json).
+# 5. If it can't boot, it says so (rc != 0 + reason in state).
 #
 # Uso:
 #   antigravity-task-runner.sh [--once] [--status] [--selftest] [--help]
 #
-# Variables de entorno (todas con valor por defecto):
+# Environment variables (all with default value):
 #   ANTIGRAVITY_STATE_DIR     raíz de estado   (default /data/local/tmp/megadaemon/antigravity)
 #   ANTIGRAVITY_TASK_CMD      comando a ejecutar (default: el de tasks.json)
 #   ANTIGRAVITY_MAX_RUNTIME   segundos máximos del ciclo (default 900)
@@ -86,7 +86,7 @@ usage() {
 }
 
 # --- estado ---------------------------------------------------------------
-# Estado legible por el enjambre. Se escribe atómicamente (tmp + mv).
+# State readable by the swarm. It is written atomically (tmp + mv).
 write_status() {
   # $1 rc, $2 duración (s), $3 log, $4 ciclo, $5 motivo
   _rc="$1"; _dur="$2"; _log="$3"; _cyc="$4"; _why="$5"
@@ -108,26 +108,26 @@ write_status() {
 }
 
 detect_cycle() {
-  # Último "STARTING RECURSIVE CYCLE #N" del log (si el ciclo lo imprime).
+  # Last "STARTING RECURSIVE CYCLE #N" of the log (if the cycle prints it).
   grep -o 'STARTING RECURSIVE CYCLE #[0-9]*' "$1" 2>/dev/null | tail -1 | tr -d '\r'
 }
 
 cmd_digest() {
-  # Identificador corto y reproducible del comando (NO el valor de secretos).
+  # Short, reproducible identifier of the command (NOT the secrets value).
   printf '%s' "$1" | cksum 2>/dev/null | awk '{print $1"-"$2}'
 }
 
 selftest() {
-  # Autocomprobación sin ejecutar el ciclo real: valida preflight, lock,
-  # log con fecha y estado JSON. Es lo que se ejecuta en el móvil para
-  # probar el arranque sin lanzar un ciclo de 200+ segundos.
+  # Self-test without running the actual loop: validate preflight, lock,
+  # log with date and status JSON. It is what runs on mobile for
+  # Test starting without launching a 200+ second cycle.
   say "selftest: state_dir=$STATE_DIR"
   command -v timeout >/dev/null 2>&1 || { say "selftest: FALTA timeout"; return "$RC_PREFLIGHT"; }
   command -v python3 >/dev/null 2>&1 || { say "selftest: FALTA python3 en el PATH"; return "$RC_PREFLIGHT"; }
   say "selftest: python3 -> $(python3 -V 2>&1)"
   [ -f "$SNATCHER" ] && say "selftest: script presente ($SNATCHER)" \
                     || say "selftest: AVISO, no existe $SNATCHER"
-  # Lock: se toma, un segundo intento se salta, y al soltar se puede repetir.
+  # Lock: is taken, a second attempt is skipped, and upon release it can be repeated.
   if acquire_lock; then
     if acquire_lock; then
       say "selftest: FALLO, el lock se puede tomar dos veces"
@@ -198,7 +198,7 @@ esac
 [ "$MODE" = status ]   && { show_status; exit $?; }
 [ "$MODE" = selftest ] && { selftest; exit $?; }
 
-# 1) Lock: dos ciclos del mismo backlog nunca a la vez.
+# 1) Lock: two cycles of the same backlog never at the same time.
 if ! acquire_lock; then
   say "hay otro ciclo en marcha (lock=$LOCK_DIR) -> me salgo sin tocar nada"
   write_status "$RC_SKIP" 0 "" "" "otro-ciclo-en-marcha"
@@ -206,7 +206,7 @@ if ! acquire_lock; then
 fi
 trap 'release_lock' EXIT INT TERM
 
-# 2) Preflight: si falta lo imprescindible, se dice y se sale (no se cuelga).
+# 2) Preflight: if what is essential is missing, say so and leave (do not hang).
 if ! command -v python3 >/dev/null 2>&1; then
   say "preflight: NO hay python3 en el PATH (lo busco en $RUNTIME_BIN)"
   write_status "$RC_PREFLIGHT" 0 "" "" "sin-python3-en-el-path"
@@ -246,7 +246,7 @@ esac
 
 write_status "$RC" "$DUR" "$LOG_FILE" "$CYCLE" "$WHY"
 
-# 4) Rotación: el móvil no tiene RAM de sobra; los logs viejos se van.
+# 4) Rotation: the mobile does not have extra RAM; the old logs are gone.
 ls -1t "$LOG_DIR"/cycle-*.log 2>/dev/null | tail -n +"$((KEEP_LOGS + 1))" | while read -r old; do
   rm -f "$old" 2>/dev/null
 done

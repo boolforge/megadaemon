@@ -9,29 +9,29 @@
 //! 1. previo: root, directorios, binario, DuckDNS, supervisor;
 //! 2. **verde**: NO instala si el CI de `main` no está en verde (`--force` lo
 //!    salta);
-//! 3. instalar: la última build de Android, con sha256 verificado e
-//!    instalación atómica;
-//! 4. URL fija: DuckDNS canónico + publicación del canal;
-//! 5. ultra robusto: supervisor siempre activo + sonda con backoff (3 fallos
-//!    SEGUIDOS, 30 s) y espera activa al reiniciar (45 s): nunca un bucle de
+//! 3. install: the latest Android build, with sha256 verified and
+//! atomic facility;
+//! 4. Sticky URL: Canonical DuckDNS + channel post;
+//! 5. ultra robust: always active supervisor + probe with backoff (3 faults
+//! CONTINUED, 30 s) and hot standby on restart (45 s): never a loop
 //!    reinicios;
-//! 6. rollback: si la build nueva no responde, se restaura la anterior.
+//! 6. rollback: if the new build does not respond, the previous one is restored.
 //!
 //! `bootstrap-movil.sh` (145 líneas) es el mismo camino pero **sin PC ni adb**:
-//! ruta persistente, sha256, supervisor + keeper, entorno con auto-update cada
-//! 30 min, arranque, y la **API key** (sin ella el daemon arranca "sano" pero
-//! todo queda en 403).
+//! persistent route, sha256, supervisor + keeper, environment with auto-update every
+//! 30 min, boot, and the **API key** (without it the daemon starts "healthy" but
+//! everything remains in 403).
 //!
 //! QUÉ CAMBIA AL PORTARLO
 //! ----------------------
-//! * La descarga y la verificación del binario se **delegan** en
+//! * Binary download and verification is **delegated** to
 //!   [`crate::self_update::aplicar`] (que ya verifica el sha256, ejecuta
 //!   `self-test` antes de instalar y deja el `.prev`).
-//! * La API key se acuña con el motor que ya existe
+//! * The API key is minted with the engine that already exists
 //!   ([`crate::api_key::ApiKeyConfig::generate_and_store`]), no con un
 //!   `head -c 32 /dev/urandom | base64` del shell.
 //! * El entorno (`.env`) se escribe **de forma idempotente y atómica**: la
-//!   clave no se duplica nunca y el fichero no se toca si ya está bien.
+//! key is never duplicated and the file is not touched if it is already good.
 //! * El supervisor y el keeper se instalan desde [`crate::stack::STACK`].
 //! * La sonda del shell (`/dev/tcp` de bash, que **no existe** en el `sh` de
 //!   Android) se hace leyendo `/proc/net/tcp` ([`super::puerto_escuchando`]).
@@ -72,7 +72,7 @@ fn auto_update_intervalo_min() -> String {
     crate::effective_config::string_de("movil.bootstrap_auto_update_intervalo_min", "30")
 }
 
-/// Opciones del bootstrap (los flags del shell).
+/// Bootstrap options (shell flags).
 #[derive(Debug, Clone)]
 pub struct Opciones {
     /// `--check`: sólo diagnostica, no toca nada.
@@ -81,14 +81,14 @@ pub struct Opciones {
     pub force: bool,
     /// `--no-restart`: no reinicia el daemon al final.
     pub no_restart: bool,
-    /// ¿Se toca el binario?  (false = diagnóstico y pruebas)
+    /// Is the binary touched?  (false = diagnosis and tests)
     pub actualizar_binario: bool,
     /// Espera entre sondas.
     pub intervalo_sonda: Duration,
     /// Nº de sondas como máximo.
     pub esperas: u32,
-    /// Fallos SEGUIDOS que hacen abortar la sonda (nunca 1: un arranque lento
-    /// se leería como "caído").
+    /// FOLLOWING failures that cause the probe to abort (never 1: a slow start
+    /// would be read as "fallen").
     pub fallos_seguidos: u32,
 }
 
@@ -100,7 +100,7 @@ impl Default for Opciones {
             no_restart: false,
             actualizar_binario: true,
             // MEASURED (2026-11-23): 3 fallos SEGUIDOS y 30 s entre sondas
-            // (nunca 5 s: un arranque lento se leería como "caído" y
+            // (never 5 s: a slow start would be read as "dropped" and
             // reiniciaría el daemon sano).
             intervalo_sonda: Duration::from_secs(intervalo_sonda_s()),
             esperas: esperas(),
@@ -121,7 +121,7 @@ pub enum EstadoCi {
 }
 
 impl EstadoCi {
-    /// Una línea para el informe.
+    /// One line for the report.
     pub fn as_str(&self) -> &'static str {
         match self {
             EstadoCi::Verde => "verde",
@@ -141,7 +141,7 @@ pub fn dominio_canonico() -> String {
         .unwrap_or_else(|| DOMINIO_POR_DEFECTO.to_string())
 }
 
-/// La **URL fija** (canónica) del móvil: no caduca con los quick tunnels.
+/// The **fixed URL** (canonical) of the mobile: does not expire with quick tunnels.
 pub fn url_canonica() -> String {
     format!("https://{}", dominio_canonico())
 }
@@ -149,7 +149,7 @@ pub fn url_canonica() -> String {
 /// Consulta el CI de `main`.
 ///
 /// Sin GitHub API (o sin red) no se puede comprobar ⇒ [`EstadoCi::Desconocido`]
-/// (el gate es una AYUDA, no una condición sin salida: el shell continuaba).
+/// (the gate is a HELP, not a dead-end condition: the shell continued).
 pub fn estado_ci(repo: &str) -> EstadoCi {
     let url = format!("https://api.github.com/repos/{repo}/actions/runs?branch=main&per_page=1");
     let Ok(texto) = crate::self_update::descargar_texto(&url) else {
@@ -170,10 +170,10 @@ pub fn estado_ci(repo: &str) -> EstadoCi {
     }
 }
 
-/// **BOOTSTRAP**: deja el móvil instalado, con URL fija y vivo.
+/// **BOOTSTRAP**: leaves the mobile installed, with a fixed and live URL.
 ///
-/// Es **idempotente**: se puede repetir tantas veces como haga falta y el
-/// estado final es EXACTAMENTE el mismo.
+/// It is **idempotent**: it can be repeated as many times as necessary and the
+/// final state is EXACTLY the same.
 pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     let mut eslabones = Vec::new();
 
@@ -181,8 +181,8 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     //
     // MEASURED: el shell creaba los directorios ANTES de mirar el `--check`
     // (`mkdir -p '$PREFIX' '$STATE'` estaba en el "previo"), así que su
-    // "diagnóstico" escribía en el móvil.  Aquí el modo check **no toca
-    // nada**: se limita a decir qué hay.
+    // "diagnosis" he wrote on his cell phone.  Here the check mode does not work
+    // nothing**: it is limited to saying what there is.
     if opts.check_only {
         eslabones.push(eslabon(
             "prefijo",
@@ -230,7 +230,7 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     // --- 1) previo ---------------------------------------------------------
     eslabones.push(paso_directorios(cfg));
 
-    // --- 2) el CI tiene que estar en verde ---------------------------------
+    // --- 2) the IC must be green ---------------------------------
     //
     // MEASURED (el shell): con `--force` el CI **no se consulta siquiera**
     // (`if [ "$FORCE" = "0" ] && [ "$CHECK_ONLY" = "0" ]`).
@@ -259,7 +259,7 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
                     "usar --force si de verdad quieres",
                     true,
                 ));
-                // El shell salía con código 3 SIN tocar nada más.
+                // The shell exited with code 3 WITHOUT touching anything else.
                 return veredicto(eslabones);
             }
             EstadoCi::Desconocido => eslabones.push(eslabon(
@@ -285,19 +285,19 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         ));
     }
 
-    // --- 3) la credencial (sin ella TODO queda en 403) ----------------------
+    // --- 3) the credential (without it EVERYTHING is 403) ----------------------
     eslabones.push(paso_credencial(cfg));
 
     // --- 4) el entorno (idempotente) ---------------------------------------
     eslabones.push(paso_entorno(cfg));
 
-    // --- 5) el supervisor y el keeper (desde STACK) ------------------------
+    // --- 5) the supervisor and the keeper (from STACK) ------------------------
     eslabones.push(paso_stack(cfg));
 
     // --- 6) URL fija + publicación del canal --------------------------------
     eslabones.push(paso_url_fija(cfg));
 
-    // --- 7) SIEMPRE VIVO: sonda con backoff + rollback ----------------------
+    // --- 7) ALWAYS ALIVE: probe with backoff + rollback ----------------------
     if opts.no_restart {
         eslabones.push(eslabon(
             "vivo",
@@ -313,7 +313,7 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     veredicto(eslabones)
 }
 
-/// El repositorio por defecto (el del release).
+/// The default repository (the one of the release).
 pub fn repo_por_defecto() -> String {
     crate::self_update::repo()
 }
@@ -351,7 +351,7 @@ fn paso_directorios(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     // MEASURED (2026-11-23): el shell delegaba en `megadaemon-core update`
-    // (que verifica el sha256 del manifiesto).  Aquí se llama al motor
+    // (which checks the sha256 of the manifest).  Here the motor is called
     // nativo directamente: `self_update::aplicar` hace exactamente eso (y
     // además ejecuta `self-test` antes de instalar).
     match crate::self_update::aplicar(&bin) {
@@ -380,7 +380,7 @@ fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     }
 }
 
-/// Paso 3: la credencial.  Sin ella el daemon arranca "sano" pero TODO queda
+/// Step 3: the credential.  Without it the daemon starts "healthy" but EVERYTHING remains
 /// en 403.
 fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let key = cfg.ruta_api_key();
@@ -419,8 +419,8 @@ fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 
 /// Paso 4: el entorno (`.env`).
 ///
-/// IDEMPOTENTE: cada clave se escribe **una** vez y el fichero no se toca si
-/// ya está bien (ni siquiera la mtime).
+/// IDEMPOTENT: each key is written **once** and the file is not touched if
+/// that's fine (not even the mtime).
 fn paso_entorno(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let ruta = cfg.ruta_env();
     let claves: Vec<(String, String)> = vec![
@@ -482,7 +482,7 @@ fn paso_entorno(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     )
 }
 
-/// Paso 5: el stack (supervisor + keeper, desde STACK).
+/// Step 5: the stack (supervisor + keeper, from STACK).
 fn paso_stack(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let inf = super::instalar::instalar_stack(cfg);
     if !inf.ok() {
@@ -516,7 +516,7 @@ fn paso_stack(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     )
 }
 
-/// Paso 6: la URL fija y la publicación del canal.
+/// Step 6: Sticky URL and channel post.
 fn paso_url_fija(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let canonica = url_canonica();
     let destino = Path::new(&cfg.state_dir).join(crate::channel::CHANNEL_URL);
@@ -532,7 +532,7 @@ fn paso_url_fija(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     eslabon("url_fija", Estado::Reparado, &canonica, "nada", false)
 }
 
-/// Paso 7: la sonda con backoff y el rollback.
+/// Step 7: the probe with backoff and the rollback.
 fn paso_sonda(cfg: &super::Config, opts: &Opciones) -> crate::repair_environment::Eslabon {
     // El reinicio: el supervisor se relanza (él relanza el daemon).
     crate::stack::reiniciar_supervisor();
@@ -607,7 +607,7 @@ mod tests {
         Opciones {
             // `--force`: el CI no se consulta (ni hay red en el test).
             force: true,
-            // No se toca el binario (hace falta red).
+            // The binary is not touched (network is required).
             actualizar_binario: false,
             // La sonda no espera.
             intervalo_sonda: Duration::from_millis(0),
@@ -621,7 +621,7 @@ mod tests {
     // IDEMPOTENCIA
     // ------------------------------------------------------------------
 
-    /// El bootstrap tiene que ser **idempotente**: dos pasadas dejan el
+    /// The bootstrap has to be **idempotent**: two passes leave the
     /// mismo estado.  Con el shell el `.env` crecía (cada clave se
     /// comprobaba con `grep -q` pero el fichero se reescribía entero) y el
     /// `state/channel.json` se duplicaba.
@@ -641,7 +641,7 @@ mod tests {
     }
 
     /// La clave del entorno **no se duplica** (el `grep -q … || echo … >>`
-    /// del shell era correcto, pero el resto del bootstrap no lo era).
+    /// of the shell was correct, but the rest of the bootstrap was not).
     #[test]
     fn el_entorno_no_duplica_las_claves() {
         let (raiz, cfg) = movil_falso("bootstrap-env");
@@ -674,7 +674,7 @@ mod tests {
     // ------------------------------------------------------------------
 
     /// El shell creaba los directorios ANTES de mirar el `--check` ⇒ su
-    /// "diagnóstico" escribía en el móvil.  El nativo **no toca nada**.
+    /// "diagnosis" he wrote on his cell phone.  The native **does not touch anything**.
     #[test]
     fn el_check_no_toca_nada() {
         let (raiz, cfg) = movil_falso("bootstrap-check");
@@ -697,7 +697,7 @@ mod tests {
     // La URL fija
     // ------------------------------------------------------------------
 
-    /// La URL canónica **no caduca** (a diferencia del quick tunnel, que
+    /// The canonical URL **does not expire** (unlike the quick tunnel, which
     /// cambia en cada reinicio).
     #[test]
     fn la_url_fija_es_la_canonica() {
@@ -731,7 +731,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
-    /// La API key se acuña con el motor que ya existe (0600) y **no** con
+    /// The API key is minted with the engine that already exists (0600) and **not** with
     /// un `head -c 32 /dev/urandom` del shell.
     #[test]
     fn la_credencial_se_acuna_con_el_motor_existente() {
@@ -751,7 +751,7 @@ mod tests {
             let modo = std::fs::metadata(&key).unwrap().permissions().mode() & 0o7777;
             assert_eq!(modo, 0o600, "la key tiene que ser 0600 (modo {modo:o})");
         }
-        // Y la key NO está duplicada en ningún otro sitio del state_dir.
+        // And the key is NOT duplicated anywhere else in the state_dir.
         let claves: Vec<String> = nombres(&Path::new(&cfg.state_dir))
             .into_iter()
             .filter(|n| n.starts_with("megadaemon_api.key"))

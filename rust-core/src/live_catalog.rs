@@ -75,10 +75,10 @@ fn normaliza(body: &Value) -> Value {
             continue;
         }
         let precio = m.get("pricing").cloned().unwrap_or(json!({}));
-        // MEASURED (2026-12-03): un modelo SIN precio publicado no es
-        // gratis: es DESCONOCIDO.  Antes se contaba como gratis (el 0 de
-        // "no hay dato" y el 0 de "es gratis" son el mismo numero) y el
-        // router podia creerse que un modelo de pago no cuesta nada.
+        // MEASURED (2026-12-03): a model WITHOUT published price is not
+        // free: it is UNKNOWN.  Before it was counted as free (0
+        // "there is no data" and the 0 of "it is free" are the same number) and the
+        // router could be believed that a payment model costs nothing.
         let prompt_txt = precio.get("prompt").and_then(|v| v.as_str());
         let completion_txt = precio.get("completion").and_then(|v| v.as_str());
         let prompt = prompt_txt.and_then(|s| s.parse::<f64>().ok());

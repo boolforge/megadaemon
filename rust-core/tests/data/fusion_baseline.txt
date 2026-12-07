@@ -1,8 +1,8 @@
-# Hallazgos conocidos aceptados por el lint de fusiones (P2-13).
-# Clave: "ruta:token" (R2) o "ruta:fragmento" (R1). Uno por línea.
-# Un hallazgo NUEVO (no listado aquí) hace fallar el test.
+# Known findings accepted by the merger lint (P2-13).
+# Key: "path:token" (R2) or "path:fragment" (R1). One per line.
+# A NEW finding (not listed here) causes the test to fail.
 #
-# --- palabras reales que el heurístico confunde con fusiones ---
+# --- real words that the heuristic confuses with fusions ---
 rust-core/src/battery_advanced.rs:conectividad
 rust-core/src/coordination.rs:quevolatile
 rust-core/src/delegate.rs:delegable
@@ -12,9 +12,9 @@ rust-core/src/messaging.rs:noredact
 rust-core/src/repo_updates.rs:configure
 rust-core/src/signing.rs:noverify
 rust-core/src/sync.rs:yacentos
-# --- palabras en espanol que el heuristico parte como si fueran inglesas ---
+# --- Spanish words that the heuristic splits as if they were English ---
 # MEASURED (2026-12-04): "datos contables" (no es "con" + "tables") y
-# "aleatorizado" (no es "ale" + "atorizado"): son palabras del idioma del
+# "randomized" (not "ale" + "atorizado"): these are words from the language of the
 # proyecto, no fusiones.
 rust-core/src/rejection_history.rs:contables
 rust-core/src/quota_policy.rs:aleatorizado
@@ -38,7 +38,7 @@ docs/EXTERNAL_AGENT_PROMPT_FINAL.md:unpackers
 docs/F3_PRECIOS.md:enumerado
 docs/QA_SECURITY_HARNESS_SPEC.md:layouts
 # Falsos positivos reales (MEASURED el 2026-11-21):
-#  - "unterminated" y "unpacks" son palabras INGLESAS, no lafusion "un"+"..."
+# - "unterminated" and "unpacks" are ENGLISH words, not the fusion "un"+"..."
 #  - "deserializa" es "de"+"serializa" (español correcto), no una fusion.
 rust-core/src/daad_ir.rs:unterminated
 rust-core/src/daad_unpack.rs:unpacks
@@ -52,12 +52,12 @@ rust-core/src/crypto_scan.rs:push('「'),
 rust-core/src/crypto_scan.rs:push('」'),
 rust-core/src/crypto_scan.rs:push('漢');
 
-# MEASURED el 2026-11-22 (falsos positivos del lint de fusiones):
+# MEASURED on 2026-11-22 (false positives from the merger lint):
 # - "decompiled" = "de" + "compiled": es una palabra inglesa, no una fusión.
-# - "seeglob"     = "see" + "glob":     es un identificador, no una fusión.
+# - "seeglob" = "see" + "glob": is an identifier, not a fusion.
 docs/ANTIGRAVITY_BACKLOG.md:decompiled
 docs/DNS_DIAG_20261120.md:seeglob
-# --- palabras reales (ingles/español) que el heuristico confunde ---
+# --- real words (English/Spanish) that the heuristic confuses ---
 rust-core/src/ghidra.rs:envenen
 rust-core/src/drive_native.rs:deleting
 rust-core/src/backup_apps.rs:decoupled
@@ -67,23 +67,23 @@ docs/BACKUP_PERFIL_Y_RAW.md:nocache
 docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md:sincfiles
 docs/COORDINATION.md:deobfuscated
 docs/FORENSE_ONLINE.md:noseparate
-# MEASURED el 2026-11-27 (informe de la RE de Jazztel):
-# - "sepolicy" = "se" + "policy": es el nombre de un archivo de Android
+# MEASURED on 2026-11-27 (Jazztel RE report):
+# - "sepolicy" = "se" + "policy": is the name of an Android file
 #   ("/system/etc/selinux/*/sepolicy"), no una fusión.
-# - "deofuscador" = "de" + "ofuscador": "deofuscador" es una palabra (la
+# - "deofuscator" = "de" + "obfuscator": "deofuscator" is a word (the
 #   herramienta que deofusca), no dos palabras pegadas.
 docs/RE_GASTO_DATOS_JAZZTEL.md:sepolicy
 docs/RE_GASTO_DATOS_JAZZTEL.md:deofuscador
 
-# MEASURED el 2026-12-02 (el corpus generado deja de ser JUZADO, pero sigue
-# contando para las frecuencias: al recalibrar el heuristico aparecieron
+# MEASURED on 2026-12-02 (the generated corpus is no longer JUDGED, but is still
+# counting for frequencies: when recalibrating the heuristic,
 # hallazgos REALES fuera del corpus y falsos positivos legitimos dentro):
 # - R2 falsos positivos de palabras inglesas/espanolas correctas:
 #   "unwinds", "deserializado", "alarse" (dentro de "senalarse": la enye
-#   parte el token) son palabras, no fusiones.
+# part the token) are words, not fusions.
 # - R1 CJK LEGITIMO: descripciones en chino de proyectos externos (el
-#   catalogo de agentes, el dossier del NPU, el informe de DeepSeek) y citas
-#   textuales de la propia auditoria: el CJK es el dato, no un fallo.
+# catalog of agents, the NPU dossier, the DeepSeek report) and citations
+# textual statements of the audit itself: the CJK is the data, not a ruling.
 rust-core/src/procs.rs:alarse
 rust-core/src/webui.rs:unwinds
 rust-core/src/protocol_acp/transport.rs:deserializado

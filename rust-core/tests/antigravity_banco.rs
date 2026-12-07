@@ -2,7 +2,7 @@
 //! mapping of providers, exercised against the shapes that are really seen
 //! in an installation.
 //!
-//! MEASURED (2026-12-04, the boss): "tests automaticos masivos hasta que
+//! MEASURED (2026-12-04, the boss): "massive automatic tests until
 //! todas las posibilidades" of intercepting and understanding Antigravity.
 //! These are the tests of the ANALYSIS (what MegaDaemon learns from the
 //! client it has in front of it): they do not call anybody's servers.

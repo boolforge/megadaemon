@@ -13,9 +13,9 @@
 
 ---
 
-# (a) El bucle como **manejador de efectos**
+# (a) The loop as **effects manager**
 
-## a.1 Lo que hay medido [M]
+## a.1 What has been measured [M]
 
 Crate `affogato` (21 ficheros). El árbol, literal del binario:
 
@@ -174,7 +174,7 @@ bucle sirva para:
 
 # (b) `cache_keepalive` — la política que es dinero
 
-## b.1 Lo que hay medido [M]
+## b.1 What has been measured [M]
 
 **Los 5 ficheros** (nombres exactos del binario):
 
@@ -230,7 +230,7 @@ un **canal efímero** para el estado de la sesión; `CompactionThresholds`
 (`spawn_tokens`, `hard_tokens`, `apply_t…`) ⇒ el umbral de compactación es **por
 modelo**.
 
-## b.2 La política, reconstruida [P sobre [M]]
+## b.2 Politics, reconstructed [P on [M]]
 
 > Tras cada generación (`PostActionGeneration`), si el agente **va a quedarse
 > quieto**, se manda una **petición mínima** que reenvía el prefijo cacheable
@@ -334,9 +334,9 @@ dinero ahorrado**. Es el patrón con mejor relación coste/beneficio de los diez
 
 ---
 
-# (c) La sesión como **bosque**, y el revert como **fork**
+# (c) The session as **forest**, and the revert as **fork**
 
-## c.1 Lo que hay medido [M]
+## c.1 What has been measured [M]
 
 ### Tablas (SQLite, texto literal del binario)
 
@@ -414,7 +414,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_activity      ON sessions(last_activity_
 CREATE INDEX IF NOT EXISTS idx_sessions_hidden        ON sessions(hidden);
 ```
 
-### Módulos del revert [M]
+### Revert modules [M]
 
 `chisel-agent/src/revert/engine.rs`, `chisel-agent/src/revert/steps.rs`,
 `chisel-agent/src/revert/target.rs`.
@@ -449,7 +449,7 @@ reanudar, se sabe exactamente desde dónde continuar.
 puede reconstruir **exactamente** lo que el usuario vio, incluso después de un
 cambio de modelo o de una compactación.
 
-## c.3 El algoritmo del revert [P sobre [M]]
+## c.3 The revert algorithm [P over [M]]
 
 Los 4 métodos ACP miden las 4 operaciones:
 
@@ -497,7 +497,7 @@ pub fn fork_from_step(&self, session: &SessionId, step: &StepId) -> NodeId {
 **La invariante**: *revertir es añadir un nodo, nunca borrar*. Por eso el
 historial es completo y por eso se puede deshacer un revert.
 
-## c.4 Los estados que acompañan al bosque
+## c.4 The states that accompany the forest
 
 | Estado | Dónde | Por qué |
 |---|---|---|

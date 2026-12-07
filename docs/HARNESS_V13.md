@@ -3,7 +3,7 @@
 > Fecha: **2026-11-19**. Todo lo que se afirma aquí está **medido en el
 > dispositivo real** (Galaxy S21 Ultra, Exynos 2100, Android 14), no estimado.
 
-## 1. Qué se ha hecho en esta iteración
+## 1. What has been done in this iteration
 
 | Antes (v13.2) | Ahora (v13.3) |
 |---|---|
@@ -12,7 +12,7 @@
 | Historial de las apps de IA: inaccesible | **152 conversaciones / 1.566 mensajes / 15,1 MB** extraídos, normalizados, indexados y **buscables** desde el MCP |
 | Demonio sin supervisor fiable | Supervisor Magisk **v2**: reinicia cockpit + túnel + MCP Python y **sincroniza cada 30 min** |
 
-## 2. El harness: megadaemon como servidor MCP
+## 2. The harness: megadaemon as MCP server
 
 ### 2.1 Transporte
 
@@ -37,7 +37,7 @@ Headers: X-API-Key: <api key>            # control de acceso remoto
 | **Dispositivo (nuevo)** | `system_overview`, `root_exec`, `fs_read`, `fs_write`, `find_duplicates`, `props_and_settings`, `selinux_control`, `magisk_module`, `kernel_and_blocks`, `app_control`, `screen_and_ui` |
 | **Sync (nuevo)** | `sync_conversations`, `search_conversations`, `conversation_stats`, `list_conversations`, `get_conversation`, `sync_web_conversations`, `harvest_sessions`, `ingest_export` |
 
-### 2.3 Por qué es mejor que el MCP en Python
+### 2.3 Why it is better than MCP in Python
 
 | Python (la chapucilla) | Rust (megadaemon v13.3) |
 |---|---|

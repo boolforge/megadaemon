@@ -1,4 +1,4 @@
-# Swift Backup: inspección profunda (medido el 2026-11-21)
+# Swift Backup: deep inspection (measured on 2026-11-21)
 
 App: **`org.swiftapps.swiftbackup`** (Swift Backup, en F-Droid y Play).
 Todo lo de este documento está **medido en el S21 Ultra** con root, salvo lo
@@ -6,7 +6,7 @@ marcado como `NO VERIFICADO` o `PENDIENTE`.
 
 ---
 
-## 1. Lo que hay en el móvil (medido)
+## 1. What's on the mobile (measured)
 
 ### 1.1 Árbol de datos
 
@@ -65,7 +65,7 @@ del sistema Android), no una copia "nativa" de Swift Backup. Swift Backup
 guarda por un lado lo que él sabe indexar y por otro copia las piezas del
 respaldo del sistema.
 
-### 1.3 Formato de los ficheros (medido por sus cabeceras)
+### 1.3 File format (measured by their headers)
 
 | Fichero | Bytes iniciales | Qué es |
 |---|---|---|
@@ -153,7 +153,7 @@ Implementado en `rust-core/src/swift_v1.rs` (10 tests), que **parsea,
 separa, mide y reporta** — **no descifra nada**, porque no se sabe todavía
 qué significa `01 02` ni qué cifrado (si lo hay) se usa.
 
-### Lo que falta para cerrarlo
+### What's missing to close it
 
 | Dato | Cómo se consigue |
 |---|---|
@@ -185,12 +185,12 @@ Documentado en `docs/SWIFT_BACKUP_FORMAT.md`,
 
 ---
 
-## 4. Plan: el motor Rust, mejor y más completo
+## 4. Plan: the Rust engine, better and more complete
 
 Objetivo: un motor en Rust puro que (a) lee y escribe **todo** lo que
 Swift Backup hace, y (b) hace más cosas.
 
-### 4.1 Lo que hay que implementar
+### 4.1 What needs to be implemented
 
 | Pieza | Qué es | Prioridad |
 |---|---|---|
@@ -202,7 +202,7 @@ Swift Backup hace, y (b) hace más cosas.
 | `swift_schedule` | copias programadas (lo que hace `schedule_data`) | P1 |
 | `swift_cloud` | Google Drive / S3 / Nextcloud | P2 |
 
-### 4.2 Lo que se hará MEJOR (más completo que Swift Backup)
+### 4.2 What will be done BETTER (more complete than Swift Backup)
 
 1. **Un solo motor, sin app**: el daemon ya está en el móvil, con root, con
    acceso a los datos de todas las apps. Swift Backup necesita que su app
@@ -220,7 +220,7 @@ Swift Backup hace, y (b) hace más cosas.
 7. **Formatos abiertos**: exportar a `.tar.zst`/`.zip`/`.7z` **y** al
    `.dat` de Swift Backup (interoperabilidad).
 
-### 4.3 Cómo se cerrará el AEAD por trozos
+### 4.3 How the AEAD will be closed in pieces
 
 1. Traer un `.dat` real (el usuario lo exporta desde la app: un toque).
 2. `swift-verify` sobre él: cabecera, key-check, HMAC del payload.
@@ -231,7 +231,7 @@ Swift Backup hace, y (b) hace más cosas.
 
 ## 5. Cómo traer los ficheros
 
-### 5.1 Desde Drive (YA FUNCIONA, sin token)
+### 5.1 From Drive (NOW WORKS, without token)
 
 La carpeta es **pública** y se puede consultar con una API key:
 
@@ -247,7 +247,7 @@ Para leer la **cabecera** de un fichero de 2 GB sin bajarlo:
 curl -sSL -H "Range: bytes=0-143" "https://drive.usercontent.google.com/download?id=<ID>&export=download&confirm=t&uuid=<UUID>"
 ```
 
-### 5.2 Desde el móvil (para el APK y el DB de la app)
+### 5.2 From the mobile (for the APK and the DB of the app)
 
 El móvil se quedó sin daemon el 2026-11-21 (ver `docs/RESILIENCE.md` y el
 commit `19b12a6`). Cuando vuelva:
@@ -267,7 +267,7 @@ túnel o por la LAN.
 
 ---
 
-## 6. LA NUBE: 64.143 ficheros, 1,04 TB (medido el 2026-11-21 a las 13:0x)
+## 6. THE CLOUD: 64,143 files, 1.04 TB (measured on 2026-11-21 at 13:0x)
 
 La carpeta de Drive es **pública** ("cualquier persona con el enlace puede
 ver", confirmado por la captura de "Acceso general").  No hace falta OAuth:
@@ -368,7 +368,7 @@ El `createdAtEpochMs` **coincide con el `id` del nombre del fichero**
 (`20261120-062807` en hora de España = `05:28:09Z`): es el mismo reloj, no
 una aproximación.
 
-### 7.4 Lo que queda: la passphrase
+### 7.4 What remains: the passphrase
 
 El key-check es `SHA-256("SBA1-<cipher>-key-check-v1" ‖ salt ‖ nonce2 ‖
 clave)[:16]`.  Con la passphrase del usuario se puede:

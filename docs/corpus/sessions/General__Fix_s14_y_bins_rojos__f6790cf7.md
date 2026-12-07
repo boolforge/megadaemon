@@ -649,7 +649,7 @@ Let me do a final status check and then write the report.
 
 Trabajo terminado. Informe final:
 
-## 1) Qué fallaba y por qué
+## 1) What was wrong and why
 
 **`audit_scout_seere::s14_la_tarea_delegada_no_se_pierde`** — panic `escribir bóveda vacía: No such file or directory`.
 

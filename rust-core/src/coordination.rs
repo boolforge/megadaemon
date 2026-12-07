@@ -1,23 +1,23 @@
 //! MegaDaemon v13.4 — Tablero de coordinación de instancias y agentes.
 //!
-//! Este módulo es la pieza que convierte el "buzz de los chats" en un
+//! This module is the piece that turns the "chat buzz" into a
 //! protocolo verificable. La idea es simple y deliberada:
 //!
-//! * **Una instancia = un agente con un rol.** El móvil Samsung es la
-//!   instancia **primary** (la maestra); el PC y cualquier otro nodo son
+//! * **An instance = an agent with a role.** The Samsung mobile is the
+//! instance **primary** (the master); the PC and any other node are
 //!   **worker**. El rol vive en `<state_dir>/instance.json` y se puede
-//!   promover sin reescribir nada.
-//! * **El tablero es la cola real**, no los mensajes de chat. Cada tarea
-//!   se reclama (lease con caducidad), se reporta con el formato de 3
+//! promote without rewriting anything.
+//! * **The board is the actual queue**, not the chat messages. Each task
+//! is claimed (read with expiration), it is reported in the 3 format
 //!   líneas y queda auditada en la tabla `events`.
 //! * **Las migraciones se coordinan**: `migration_plan()` dice quién está
-//!   desfasado y en qué orden hay que actualizar (primero los workers,
-//!   el primary al final para que nunca se quede el coordinador caído).
+//! outdated and in what order to update (workers first,
+//! the primary at the end so that the coordinator is never left down).
 //!
 //! Todo es local (SQLite en el `state_dir`), sin red y sin dependencias
 //! nuevas: `rusqlite` + `serde_json` ya están en el árbol.
 //!
-//! Uso típico desde el binario:
+//! Typical usage from the binary:
 //!
 //! ```no_run
 //! use megadaemon_core::coordination::{TaskBoard, Instance, InstanceRole};
@@ -35,32 +35,32 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Versión del protocolo de coordinación (cambia si cambia el formato de
-/// las tablas o la semántica del lease).
+/// Coordination protocol version (changes if the data format changes)
+/// the tables or the semantics of the lease).
 pub const PROTOCOL_VERSION: u32 = 1;
 
-/// Versión mínima de protocolo que un primary todavía sabe hablar.
-/// Si una instancia registra una versión menor, el tablero la marca como
+/// Minimum protocol version that a primary still knows how to speak.
+/// If an instance checks in a minor version, the dashboard marks it as
 /// incompatible en vez de ignorarla en silencio.
 pub const MIN_SUPPORTED_PROTOCOL: u32 = 1;
 
-/// Segundos por defecto del lease de una tarea reclamada.
+/// Default seconds of the lease of a claimed task.
 pub const DEFAULT_LEASE_SECS: i64 = 900;
 
 // ---------------------------------------------------------------------------
 // Instancias y roles
 // ---------------------------------------------------------------------------
 
-/// Rol de una instancia dentro del sistema distribuido.
+/// Role of an instance within the distributed system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InstanceRole {
-    /// Instancia maestra: coordina, reparte y arbitra. El móvil Samsung
-    /// (Exynos 2100) es el primary por decisión del usuario.
+    /// Master instance: coordinates, distributes and arbitrates. The Samsung mobile
+    /// (Exynos 2100) is the primary by user decision.
     Primary,
     /// Instancia de trabajo: ejecuta tareas asignadas.
     Worker,
-    /// Instancia observadora: sólo lee el tablero (métricas, auditorías).
+    /// Observer instance: only reads the dashboard (metrics, audits).
     Observer,
 }
 
@@ -86,7 +86,7 @@ impl InstanceRole {
     }
 }
 
-/// Registro de una instancia (agente) del sistema.
+/// Registration of an instance (agent) of the system.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Instance {
     /// Identificador estable (normalmente `host:pid` o el id del agente).
@@ -96,22 +96,22 @@ pub struct Instance {
     pub device: String,
     /// Platforma ("android-arm64", "linux-x86_64").
     pub platform: String,
-    /// Versión del binario desplegada en la instancia.
+    /// Version of the binary deployed to the instance.
     pub version: String,
-    /// Versión del protocolo de coordinación que habla.
+    /// Version of the coordination protocol that speaks.
     pub protocol: u32,
-    /// Capacidades declaradas (ficheros que puede tocar, dominios, etc.).
+    /// Declared capabilities (files you can touch, domains, etc.).
     #[serde(default)]
     pub capabilities: Vec<String>,
     /// Directorio de estado (`state_dir`) de la instancia.
     #[serde(default)]
     pub state_dir: String,
-    /// Epoch de la última señal de vida.
+    /// Epoch of the last sign of life.
     pub last_seen: i64,
 }
 
 impl Instance {
-    /// Ruta del fichero de identidad de la instancia.
+    /// Path to the instance identity file.
     pub fn path(state_dir: &str) -> PathBuf {
         Path::new(state_dir).join("instance.json")
     }
@@ -122,7 +122,7 @@ impl Instance {
         serde_json::from_str::<Instance>(&raw).ok()
     }
 
-    /// Guarda la identidad de la instancia (escritura atómica).
+    /// Stores the identity of the instance (atomic write).
     pub fn save(&self) -> Result<(), String> {
         let path = Instance::path(&self.state_dir);
         if let Some(parent) = path.parent() {
@@ -135,7 +135,7 @@ impl Instance {
         Ok(())
     }
 
-    /// Carga la identidad o la crea con valores por defecto (rol worker).
+    /// Load the identity or create it with default values ​​(role worker).
     pub fn load_or_register(state_dir: &str, device: &str, platform: &str) -> Instance {
         if let Some(mut i) = Instance::load(state_dir) {
             i.last_seen = now_secs();
@@ -155,29 +155,29 @@ impl Instance {
         }
     }
 
-    /// Cambia el rol de la instancia y persiste el cambio.
+    /// The role of the instance changes and the change persists.
     pub fn set_role(&mut self, role: InstanceRole) -> Result<(), String> {
         self.role = role;
         self.save()
     }
 
-    /// Marca esta instancia como maestra (primary) y persiste el rol.
+    /// Mark this instance as primary and persist the role.
     pub fn promote_primary(&mut self) -> Result<(), String> {
         self.set_role(InstanceRole::Primary)
     }
 }
 
 // ---------------------------------------------------------------------------
-// Tareas del tablero
+// Board Tasks
 // ---------------------------------------------------------------------------
 
-/// Estado de una tarea en el tablero.
+/// Status of a task on the board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskStatus {
     /// En la cola, esperando agente.
     Queued,
-    /// Reclamada por un agente (lease activo).
+    /// Claimed by an agent (read active).
     Claimed,
     /// Terminada con éxito.
     Done,
@@ -205,7 +205,7 @@ impl TaskStatus {
     }
 }
 
-/// Fila del tablero tal y como se ve desde fuera.
+/// Row of the board as seen from the outside.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoardTask {
     pub id: String,
@@ -220,9 +220,9 @@ pub struct BoardTask {
     pub lease_expires_at: i64,
 }
 
-/// Tablero de tareas compartido (SQLite). Un único fichero por instancia
-/// maestra; los workers montan el mismo fichero por red/binde o lo consultan
-/// a través de la API del primary.
+/// Shared task board (SQLite). A single file per instance
+/// teacher; workers mount the same file via network/binde or consult it
+/// through the primary API.
 pub struct TaskBoard {
     conn: Connection,
     path: Option<String>,
@@ -253,7 +253,7 @@ impl TaskBoard {
         Ok(board)
     }
 
-    /// Ruta del fichero del tablero (si es persistente).
+    /// Board file path (if persistent).
     pub fn path(&self) -> Option<&str> {
         self.path.as_deref()
     }
@@ -315,7 +315,7 @@ impl TaskBoard {
         Ok(())
     }
 
-    /// Registra o actualiza una instancia en el tablero.
+    /// Registers or updates an instance on the dashboard.
     pub fn register_instance(&self, inst: &Instance) -> Result<(), String> {
         self.conn
             .execute(
@@ -335,10 +335,10 @@ impl TaskBoard {
                     inst.protocol as i64,
                     serde_json::to_string(&inst.capabilities).unwrap_or_else(|_| "[]".into()),
                     inst.state_dir,
-                    // MEDIDO (2026-12-03): la columna last_seen se ponia
+                    // MEASURED (2026-12-03): the last_seen column was set
                     // SIEMPRE a now_secs() => la vista Instances decia
-                    // visto ahora para un peer que llevaba horas sin dar
-                    // señales.  Ahora se respeta el latido que trae la
+                    // seen now for a peer who had not given for hours
+                    // signs.  Now the heartbeat that brings the
                     // instancia (si lo tiene).
                     if inst.last_seen > 0 { inst.last_seen } else { now_secs() },
                     now_secs(),
@@ -352,8 +352,8 @@ impl TaskBoard {
         )
     }
 
-    /// Señal de vida de una instancia; renueva también el lease de las
-    /// tareas que tiene reclamadas.
+    /// Sign of life of an instance; also renews the lease of the
+    /// tasks that you have claimed.
     pub fn heartbeat(&self, instance_id: &str, lease_secs: i64) -> Result<(), String> {
         let now = now_secs();
         self.conn
@@ -371,7 +371,7 @@ impl TaskBoard {
         self.log_event("heartbeat", instance_id, &json!({"lease": lease_secs}))
     }
 
-    /// Encola una tarea. Devuelve su id.
+    /// Queue a task. Returns your id.
     pub fn add_task(
         &self,
         title: &str,
@@ -394,18 +394,18 @@ impl TaskBoard {
         Ok(id)
     }
 
-    /// Reclama una tarea de forma atómica: sólo un agente puede ganar.
+    /// Claim a task atomically: only one agent can win.
     /// Devuelve `true` si este agente se quedó con ella.
     pub fn claim_task(&self, task_id: &str, owner: &str, lease_secs: i64) -> Result<bool, String> {
         let now = now_secs();
         let changed = self
             .conn
             .execute(
-                // MEASURED (2026-11-23, auditoría de calidad): la condición
-                // sólo aceptaba 'queued' o 'claimed' con lease caducada ⇒
-                // una tarea que se quedó en 'running' cuando su agente
+                // MEASURED (2026-11-23, quality audit): the condition
+                // only accepted 'queued' or 'claimed' with expired lease ⇒
+                // a task that was left in 'running' when his agent
                 // murió NO se podía reclamar nunca (y `reclaim_expired`
-                // tampoco la liberaba) ⇒ quedaba colgada para siempre.
+                // He didn't free her either) ⇒ she was left hanging forever.
                 // `board.rs` ya lo hacía bien ('claimed','running').
                 "UPDATE tasks
                     SET owner=?1, status='claimed', lease_expires_at=?2, updated_at=?3
@@ -434,12 +434,12 @@ impl TaskBoard {
         let n = self
             .conn
             .execute(
-                // MEASURED (2026-11-23, auditoría de calidad): sólo miraba
+                // MEASURED (2026-11-23, quality audit): just looking
                 // `status='claimed'` ⇒ una tarea que se quedó en 'running'
-                // cuando su agente murió NO se liberaba nunca: el reclaim
+                // When his agent died he was never released: the reclaim
                 // no la tocaba y el `claim_task` tampoco la podía reclamar
-                // (su condición era 'queued' o 'claimed') ⇒ la tarea
-                // quedaba colgada para siempre y el trabajo se perdía.
+                // (its condition was 'queued' or 'claimed') ⇒ the task
+                // It was left hanging forever and the work was lost.
                 // `board.rs` (el tablero v1) ya lo hacía bien:
                 // `state IN ('claimed','running')`.
                 "UPDATE tasks SET owner=NULL, status='queued', lease_expires_at=0, updated_at=?1
@@ -453,7 +453,7 @@ impl TaskBoard {
         Ok(n)
     }
 
-    /// Reporta el resultado de una tarea (formato de 3 líneas del protocolo).
+    /// Reports the result of a task (3-line format of the protocol).
     pub fn report_task(
         &self,
         task_id: &str,
@@ -480,7 +480,7 @@ impl TaskBoard {
         self.log_event("task_reported", owner, &json!({"id": task_id, "ok": ok}))
     }
 
-    /// Lista las tareas del tablero (opcionalmente por estado).
+    /// List the tasks on the board (optionally by status).
     pub fn list_tasks(&self, status: Option<TaskStatus>) -> Result<Vec<BoardTask>, String> {
         let mut stmt = self
             .conn
@@ -549,13 +549,13 @@ impl TaskBoard {
         Ok(out)
     }
 
-    /// Instancias registradas (con o sin señal de vida reciente).
+    /// Recorded instances (with or without recent sign of life).
     pub fn all_instances(&self) -> Result<Vec<Instance>, String> {
         self.live_instances(i64::MAX)
     }
 
-    /// Marca el primary de este tablero (el móvil Samsung es la maestra).
-    /// Devuelve el id de la instancia promovida.
+    /// Mark the primary of this board (the Samsung mobile is the master).
+    /// Returns the id of the promoted instance.
     pub fn set_primary(&self, instance_id: &str) -> Result<String, String> {
         let n = self
             .conn
@@ -574,11 +574,11 @@ impl TaskBoard {
     /// Plan de migración a `target_version`.
     ///
     /// Reglas:
-    /// * El **primary se actualiza el último**: así el coordinador sigue
-    ///   vivo mientras los workers migran.
+    /// * The **primary is updated last**: so the coordinator continues
+    /// I live while the workers migrate.
     /// * Los observers se actualizan los primeros (noCoordinatean trabajo).
-    /// * Cada instancia con protocolo incompatible se marca: hay que
-    ///   migrar de una en una, nunca en paralelo.
+    /// * Each instance with an incompatible protocol is marked: you must
+    /// migrate one by one, never in parallel.
     pub fn migration_plan(&self, target_version: &str) -> Result<Value, String> {
         let instances = self.all_instances()?;
         let mut steps = Vec::new();
@@ -626,7 +626,7 @@ impl TaskBoard {
         }))
     }
 
-    /// Instantánea completa del tablero en JSON (lo que ve el cockpit).
+    /// Complete snapshot of the dashboard in JSON (what the cockpit sees).
     pub fn snapshot(&self) -> Result<Value, String> {
         let instances = self.all_instances()?;
         let tasks = self.list_tasks(None)?;
@@ -670,11 +670,11 @@ impl TaskBoard {
         Ok(out)
     }
 
-    /// Escribe un evento en la auditoría.
+    /// Write an event to the audit.
     /// Publica un evento en el tablón (queda en `events` y se sincroniza).
     ///
-    /// Lo usa la voz (W0) para difundir su acción por el canal del tablón.
-    /// **El payload va sin secretos**: la voz sólo publica textos, ids y
+    /// It is used by the voice (W0) to broadcast its action through the board channel.
+    /// **The payload is without secrets**: the voice only publishes texts, ids and
     /// hashes (`agent_voice::redact` limpia lo que un modelo devolvió).
     pub fn publish_event(&self, kind: &str, actor: &str, payload: &Value) -> Result<(), String> {
         self.log_event(kind, actor, payload)
@@ -797,19 +797,19 @@ fn hostname() -> String {
 // Sincronización entre instancias (protocolo de baja latencia)
 // ---------------------------------------------------------------------------
 
-/// Resultado de fusionar la instantánea de otra instancia.
+/// Result of merging the snapshot of another instance.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub struct MergeOutcome {
     /// Tareas nuevas incorporadas.
     pub tasks_new: usize,
-    /// Tareas actualizadas (la versión remota era más nueva).
+    /// Updated tasks (remote version was newer).
     pub tasks_updated: usize,
     /// Instancias nuevas o refrescadas.
     pub instances_upserted: usize,
     /// Eventos nuevos (auditoría) incorporados.
     pub events_new: usize,
-    /// Conflictos resueltos conservando el estado local (p. ej. una tarea
-    /// local ya terminada que en el peer seguía en curso).
+    /// Conflicts resolved by preserving local state (e.g. a task
+    /// local already finished that was still in progress on the peer).
     pub conflicts: usize,
 }
 
@@ -821,16 +821,16 @@ impl MergeOutcome {
 
 impl TaskBoard {
     /// Instantánea para enviar a un peer (idéntica a `snapshot`, pero
-    /// con nombre explícito para el protocolo de sync).
+    /// with explicit name for the sync protocol).
     pub fn export_for_sync(&self) -> Result<Value, String> {
         self.snapshot()
     }
 
-    /// Fusiona la instantánea de otra instancia en el tablero local.
+    /// Merges the snapshot of another instance to the local dashboard.
     ///
     /// Es **idempotente** (se puede repetir en cualquier orden) y
     /// **convergente** (dos instancias que se exchangean snapshots acaban
-    /// con el mismo estado):
+    /// with the same status):
     ///
     /// * tareas: gana la más reciente por `updated_at`, pero un estado
     ///   terminal (`done`/`failed`) nunca se degrada a `queued`/`claimed`;
@@ -864,7 +864,7 @@ impl TaskBoard {
                 let remote_seen = inst.get("last_seen").and_then(|v| v.as_i64()).unwrap_or(0);
 
                 // El `last_seen` local se conserva si es mayor (la instancia
-                // quevolatile ya contactó no puede "envejecer" a un peer).
+                // quevolatile already contacted cannot "age" a peer).
                 self.conn
                     .execute(
                         "INSERT INTO instances (id, role, device, platform, version, protocol, capabilities, state_dir, last_seen, registered_at)
@@ -1036,8 +1036,8 @@ impl TaskBoard {
         Ok(out)
     }
 
-    /// Sincroniza con otro peer en una sola ida y vuelta: se envía la
-    /// instantánea local, el peer fusiona y devuelve la suya, y se fusiona
+    /// Synchronizes with another peer in a single round trip: the
+    /// local snapshot, the peer merges and returns its own, and merges
     /// de vuelta. El resultado es convergente en ambos sentidos.
     ///
     /// `peer_base` es la base del servidor de coordenadas del peer, p. ej.
@@ -1154,7 +1154,7 @@ mod tests {
         let tasks = b.list_tasks(None).unwrap();
         assert_eq!(tasks[0].status, TaskStatus::Done);
         assert_eq!(tasks[0].report.as_deref(), Some("hecho / nada / nada"));
-        // Otro agente no puede reportar una tarea ajena.
+        // Another agent cannot report a foreign task.
         assert!(b.report_task(&id, "agente-b", true, "x").is_err());
     }
 

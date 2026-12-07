@@ -159,7 +159,7 @@ Let me do the amend + bus entry in one call, then communicate.
 
 ## [7] assistant · 1795480365033
 
-## Las dos cosas que te molestaban, con su causa exacta
+## The two things that bothered you, with their exact cause
 
 **1) El error largo (el muro de texto).** Era el **propio LS** registrando `permission_grant_store.go:431] ignoring invalid allow entry "unsandboxed(python3 -c …)"`. Las cadenas del propio binario del LS dicen los formatos válidos: **`command(%s)`** y **`n(%s)`** (`unsandboxed(*)` es sólo el comodín). Escribíamos **86 grants** con `unsandboxed(` ⇒ el parser los rechazaba uno a uno y el log se te pintaba en la UI.
 **Corregido en el móvil** (copia en `config.json.bak-megadaemon`) ⇒ medido: `invalid allow entry` = **0**.
@@ -2266,7 +2266,7 @@ Let me do both appends in 2 calls (the tool appends one entry per call). Let me 
 
 ## [66] assistant · 1795485072524
 
-## Estado: el 135 ya tiene dueño (el soumosotros), y el payload ya puede sustituir retornos
+## Status: 135 already has an owner (the soumosotros), and the payload can now replace returns
 
 **Lo que estaba roto, medido y corregido**
 - **El 135 = nuestro propio 404.** El LS pide las rutas Gemini **con barra** (`/v1internal/generateContent`) y nuestro shim sólo reconocía la forma con dos puntos ⇒ le devolvía `{"error":"el shim no sirve la ruta /v1internal/"}` ⇒ el LS se rendía ⇒ exit 135. Fix en `4dd1992` (`normalizar_ruta_gemini` + catálogo en las dos formas), **5 tests verdes**; el jefe ya lo ha integrado en `main` (`9f43409`/`8c4274a`) y está re-verificando el CI. En cuanto salga verde, el móvil se actualiza solo.

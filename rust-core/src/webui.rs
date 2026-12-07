@@ -70,8 +70,8 @@ pub const API_V2_PREFIX: &str = "/api/v2";
 /// generated from it (`routes_doc`).
 /// Is this path one of the v2 routes (so the v2 dispatcher serves it)?
 ///
-/// MEASURED (2026-12-04, el jefe): "unifica ambas apis de una vez y usa solo
-/// una".  Con esta pregunta, una ruta canonica que v2 no conoce se sirve por
+/// MEASURED (2026-12-04, the boss): "unify both apis at once and use only
+/// one". With this question, a canonical path that v2 doesn't know about is served by
 /// el manejador de la capacidad de la MISMA ruta: TODO vive bajo `/api/v2/`.
 pub fn es_ruta_v2(path: &str) -> bool {
     api_v2_routes().iter().any(|(_, p)| *p == path)
@@ -114,13 +114,13 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/alerts"),
         ("GET", "/api/v2/re"),
         ("GET", "/api/v2/agentic"),
-        // Los runs del agente con SUS SALIDAS.
+        // The agent runs with HIS EXITS.
         ("GET", "/api/v2/agent-runs"),
         ("GET", "/api/v2/agent-logs"),
-        // El mapa de TODO lo que el sistema habla (protocolos y APIs).
+        // The map of EVERYTHING the system talks about (protocols and APIs).
         ("GET", "/api/v2/protocols"),
         ("POST", "/api/v2/secretos"),
-        // La cola de trabajos del jefe (le pasa un trabajo, lee el
+        // The boss's job queue (gives him a job, reads the
         // resultado).
         ("POST", "/api/v2/trabajos"),
         ("GET", "/api/v2/trabajos"),
@@ -177,7 +177,7 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         // registry test forbids it in this list (it is served by the v1
         // dispatcher under the canonical prefix, and its `historial` action
         // returns the REAL versions on disk).
-        // MEASURED (2026-12-02): el log se podía VER pero no BAJAR.
+        // MEASURED (2026-12-02): the log could be SEE but not DOWNLOAD.
         ("GET", "/api/v2/logs/descargar"),
         ("GET", "/api/v2/config"),
         ("POST", "/api/v2/config"),
@@ -185,7 +185,7 @@ pub fn api_v2_routes() -> Vec<(&'static str, &'static str)> {
         ("GET", "/api/v2/nodes/detalle"),
         ("GET", "/api/v2/system"),
         ("GET", "/api/v2/quota"),
-        // MEASURED (2026-12-03): el catalogo de modelos en vivo (los
+        // MEASURED (2026-12-03): the catalog of live models (the
         // precios REALES y los modelos gratis) y los planes de suscripcion.
         ("GET", "/api/v2/models"),
         ("POST", "/api/v2/models"),
@@ -370,9 +370,9 @@ pub fn secretos_desde_drive() -> Value {
     }
 }
 
-/// LA COLA DE TRABAJOS DEL JEFE (MEDIDO 2026-12-03).
+/// THE BOSS'S WORK QUEUE (MEASUREMENT 2026-12-03).
 ///
-/// "El agente acepta trabajos por API": el jefe (o cualquier cliente con
+/// "Agent accepts jobs via API": the boss (or any client with
 /// la API key) le pasa un TRABAJO -un `kind` de la lista blanca y su
 /// payload- y el agente lo ejecuta y devuelve el resultado.
 ///
@@ -420,8 +420,8 @@ pub fn trabajo_nuevo(body: &Value) -> Value {
         .get("run_now")
         .and_then(|v| v.as_bool())
         .unwrap_or(true);
-    // Un trabajo de codigo es PESADO (multi-turno con tools); el resto es
-    // ligero.  La politica de energia lo respeta igual (el planificador
+    // A code job is HEAVY (multi-shift with tools); the rest is
+    // light.  The energy policy respects it the same (the planner
     // no lanza trabajos pesados sin cargador).
     let res = crate::task_scheduler::Resources {
         cpu: if kind == "code.task" { 2 } else { 1 },
@@ -464,7 +464,7 @@ pub fn trabajo_nuevo(body: &Value) -> Value {
     out
 }
 
-/// La cola de trabajos: lo pendiente, lo hecho, el journal y lo que el
+/// The work queue: what is pending, what is done, the journal and what the
 /// agente ha aprendido.
 pub fn trabajos_list() -> Value {
     json!({
@@ -748,9 +748,9 @@ pub fn inventario_api() -> Value {
         if usada {
             v1_usadas += 1;
         }
-        // MEASURED (2026-12-03): cada ruta v1 tiene una CLASE en el
-        // registro (api_registry.rs): superada (con su ruta v2 canonica),
-        // protocolo o capacidad.  Sin esto el explorador de la API era una
+        // MEASURED (2026-12-03): Each v1 route has a CLASS in the
+        // registry (api_registry.rs): passed (with its canonical v2 path),
+        // protocol or capacity.  Without this the API explorer was a
         // lista plana de 99 rutas sin direccion.
         let clase = crate::api_registry::clase_de(&path);
         v1.push(json!({
@@ -1171,13 +1171,13 @@ pub fn dashboard() -> Value {
     let queue = crate::task_scheduler::stats();
     // MEASURED (2026-12-03, CI): `verify()` lanza un `su` por dependencia
     // (MEDIDO: 13 por llamada) y `shared_files()` hashea cada blob: con 50
-    // peticiones en paralelo son 650 procesos a la vez y el OOM-killer del
-    // runner se lleva al daemon (lo encontró el test adversarial).  Las dos
-    // van con cache.
+    // parallel requests are 650 processes at a time and the OOM-killer of the
+    // runner takes the daemon (the adversarial test found it).  The two
+    // They go with cache.
     let caps = crate::capability::verify_cached();
-    // MEASURED (2026-12-03): el jefe vio "18" (los subsistemas) y dijo que
-    // las capacidades reales son mas.  El inventario REAL (subsistemas +
-    // tools + tipos de trabajo + rutas de la API) va en el dashboard.
+    // MEASURED (2026-12-03): The boss saw "18" (the subsystems) and said
+    // The real capabilities are more.  The REAL inventory (subsystems +
+    // tools + job types + API routes) goes on the dashboard.
     let cap_inventory = crate::capability::inventario();
     let prov = crate::providers::list_providers_redacted();
     let share = shared_files_cached();
@@ -1298,12 +1298,12 @@ fn human_duration(secs: Option<u64>) -> String {
 /// explains what is missing: it **never** invents nodes.
 /// Instancias ANUNCIADAS en el tablón compartido (cartas "latido").
 ///
-/// MEDIDO (2026-12-03): el board SQLite sólo tenía la instancia local
+/// MEASURED (2026-12-03): the SQLite board only had the local instance
 /// (`register_instance` sólo lo llamaba el binario `md-coord`, que el
 /// daemon no lanza) => la vista "Instances" de la UI decía "1 instance(s)"
-/// con TRES nodos vivos en el enjambre (el jefe: "no puedo ver registered
-/// peers").  Los peers se anuncian en el tablón de Drive (cartas "latido"
-/// con su URL): de ahí se saca la verdad.
+/// with THREE nodes alive in the swarm (the boss: "I can't see registered
+/// peers"). Peers are announced on the Drive board ("heartbeat" letters
+/// with its URL): that's where the truth comes from.
 fn instancias_anunciadas() -> Vec<Value> {
     let state = cockpit_state_dir();
     let Ok(mut t) = crate::resonance::Tablon::abrir(&state) else {
@@ -1311,13 +1311,13 @@ fn instancias_anunciadas() -> Vec<Value> {
     };
     let _ = t.cargar_local();
     let mut out: Vec<Value> = Vec::new();
-    // MEASURED (2026-12-03): el movil se anunciaba con DOS nombres (el
+    // MEASURED (2026-12-03): the mobile was announced with TWO names (the
     // MEGADAEMON_NODE y el host) => el tablero lo contaba dos veces, y el
     // id de instancia llevaba el boot_id (que cambia al reiniciar) => una
-    // fila mas por cada arranque.  Ahora se agrupa por el id de INSTANCIA
-    // (estable), se guardan los alias (los nombres con los que se le
-    // conoce) y se marca si el nodo esta VIVO (el resto se ve, pero como
-    // muerto: el "pc" con 5 dias no cuenta como vivo).
+    // more row for each start.  Now grouped by INSTANCE id
+    // (stable), the aliases are saved (the names with which the
+    // known) and it is marked if the node is ALIVE (the rest is seen, but as
+    // dead: the "pc" with 5 days does not count as alive).
     struct Anuncio {
         ts: u64,
         cuerpo: Value,
@@ -1389,10 +1389,10 @@ fn instancias_anunciadas() -> Vec<Value> {
     out
 }
 
-/// Registra en el board SQLite la instancia local y los peers anunciados.
+/// Register the local instance and the announced peers on the SQLite board.
 ///
-/// MEDIDO (2026-12-03): sin esto, la vista "Instances" del tablero sólo
-/// listaba la instancia local (1 instance(s)) con 3 nodos vivos en el
+/// MEASURED (2026-12-03): Without this, the "Instances" view of the dashboard will only
+/// listed the local instance (1 instance(s)) with 3 live nodes on the
 /// enjambre.  El registro es idempotente (upsert) y barato.
 fn registrar_instancias(me: Option<&Value>) -> usize {
     let sqlite = Path::new(&coord_board_dir()).join("board.sqlite");
@@ -1454,7 +1454,7 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
         }
     }
 
-    // 2) Los peers anunciados (el tablón compartido es la verdad).
+    // 2) The advertised peers (the shared board is the truth).
     for a in instancias_anunciadas() {
         let id = a
             .get("id")
@@ -1483,9 +1483,9 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
                 .unwrap_or("")
                 .to_string(),
             protocol: crate::coordination::PROTOCOL_VERSION,
-            // MEASURED (2026-12-03): los peers se registraban SIN
+            // MEASURED (2026-12-03): peers were registered WITHOUT
             // capacidades => la UI decia "not declared" de cada uno.  Ahora
-            // el latido lleva las suyas y se guardan en el tablero.
+            // the beat takes its own and they are saved on the board.
             capabilities: a
                 .get("capabilities")
                 .and_then(|v| v.as_array())
@@ -1508,14 +1508,14 @@ fn registrar_instancias(me: Option<&Value>) -> usize {
     n
 }
 
-/// Publica una TAREA en el tablón COMPARTIDO (Drive) para que otro nodo la
+/// Post a TASK to the SHARED (Drive) board for another node to complete it.
 /// ejecute.
 ///
-/// MEDIDO (2026-12-03): la UI publicaba las tareas en el tablón LOCAL de la
+/// MEASURED (2026-12-03): the UI published the tasks on the LOCAL board of the
 /// malla (un fichero por máquina) => el peer no las veía NUNCA ("estas
 /// cosas se ignoran").  El tablón de Drive (`resonance`) es el único canal
-/// compartido de verdad: ahí se publica la tarea y de ahí la saca el worker
-/// del otro nodo.
+/// truly shared: the task is published there and the worker takes it from there
+/// from the other node.
 fn publicar_tarea_compartida(
     destino: &str,
     kind: &str,
@@ -1539,7 +1539,7 @@ fn publicar_tarea_compartida(
         }
         Err(e) => json!({"ok": false, "error": e.to_string()}),
     };
-    // Y subirlo a Drive AHORA (si no, el peer no lo ve hasta el próximo
+    // And upload it to Drive NOW (if not, the peer doesn't see it until the next
     // ciclo del bus).
     let subida = match crate::resonance::sincronizar() {
         Ok(v) => json!({"ok": v.get("ok").cloned().unwrap_or(Value::Bool(false))}),
@@ -1548,15 +1548,15 @@ fn publicar_tarea_compartida(
     json!({"carta": carta, "subida": subida})
 }
 
-/// Tareas del tablón COMPARTIDO con su estado real (published / done /
-/// failed): la respuesta ("respuesta") de cada nodo cierra su tarea.
+/// Tasks on the SHARED board with their actual status (published / done /
+/// failed): The response ("response") from each node closes its task.
 fn tareas_del_tablon() -> Vec<Value> {
     let state = cockpit_state_dir();
     let Ok(mut t) = crate::resonance::Tablon::abrir(&state) else {
         return Vec::new();
     };
     let _ = t.cargar_local();
-    // (ok, resumen, nodo que RESPONDE = el que ejecutó la tarea)
+    // (ok, summary, RESPONSING node = the one that executed the task)
     let mut estados: std::collections::HashMap<String, (bool, String, String)> = Default::default();
     for c in &t.cartas {
         if c.tipo != crate::bus_ejecutor::TIPO_RESPUESTA {
@@ -1576,7 +1576,7 @@ fn tareas_del_tablon() -> Vec<Value> {
             .unwrap_or("")
             .to_string();
         // Quien RESPONDE es quien ejecuto: su id de INSTANCIA (estable), no
-        // su nombre de nodo (que cambia: el movil es "samsung" y
+        // your node name (which changes: the mobile is "samsung" and
         // "ecd2927..." segun donde se mire).
         let quien = c.cuerpo["inst"]
             .as_str()
@@ -1625,9 +1625,9 @@ fn tareas_del_tablon() -> Vec<Value> {
 pub fn nodes() -> Value {
     let bus = bus_status();
     let board = mesh_snapshot();
-    // Registrar la instancia local y los peers ANUNCIADOS antes de leer
-    // el board: sin esto la vista Instances sale con 1 (o 0) mientras
-    // el enjambre tiene mas nodos vivos.
+    // Register local instance and ADVERTISED peers before reading
+    // the board: without this the Instances view exits with 1 (or 0) while
+    // the swarm has more live nodes.
     registrar_instancias(board.as_ref().and_then(|b| b.get("me")));
     let coord = coordination_snapshot();
 
@@ -1668,9 +1668,9 @@ pub fn nodes() -> Value {
         }
         if let Some(t) = b.get("tasks").and_then(|v| v.as_array()) {
             tasks = t.clone();
-            // MEDIDO (2026-12-03): estas tareas viven en el tablon LOCAL
+            // MEASURED (2026-12-03): These tasks live on the LOCAL board
             // (un fichero por maquina) => nadie mas las ve.  Se marcan
-            // para que no se confundan con las del tablon COMPARTIDO.
+            // so that they are not confused with those on the SHARED board.
             for t in tasks.iter_mut() {
                 if let Some(o) = t.as_object_mut() {
                     o.insert("source".to_string(), json!("local board (not shared)"));
@@ -1716,7 +1716,7 @@ pub fn nodes() -> Value {
         }
     }
 
-    // Las tareas del tablon COMPARTIDO (las que publica la UI de verdad):
+    // The tasks of the SHARED board (the ones published by the real UI):
     // con su estado real (published -> done/failed segun la respuesta).
     for t in tareas_del_tablon() {
         tasks.push(t);
@@ -1871,8 +1871,8 @@ pub fn node_assign(node_id: &str, kind: &str, payload: &Value, capability: &str)
         }
     }
 
-    // Y al tablon COMPARTIDO (Drive): sin esto el peer no la ve NUNCA
-    // (MEDIDO 2026-12-03: se publicaba en el tablon local de la malla,
+    // And to the SHARED board (Drive): without this the peer will NEVER see it
+    // (MEASURED 2026-12-03: it was published on the local mesh board,
     // que es un fichero por maquina => las tareas se ignoraban).
     let compartida = publicar_tarea_compartida(node_id, &kind, capability, &task_id, payload);
 
@@ -1946,8 +1946,8 @@ pub fn node_message(node_id: &str, message: &str, data_b64: &str) -> Value {
         return json!({ "ok": false, "error": "publish_failed", "detail": e });
     }
 
-    // Al tablon COMPARTIDO: el mensaje tiene que LLEGAR al peer (antes
-    // se quedaba en el buzon local de esta maquina).
+    // To the SHARED board: the message has to REACH the peer (before
+    // it stayed in the local mailbox of this machine).
     let compartida = publicar_tarea_compartida(node_id, "message", "message", &task_id, &record);
 
     json!({
@@ -2279,7 +2279,7 @@ fn save_delegate_state(state: &Value) -> Result<(), String> {
 /// (EWMA of quality, tokens, cost, quota) is the same as live.  The quota is
 /// compensated so it is not discounted twice.
 fn build_delegate_engine(state: &Value) -> crate::delegate::DelegateEngine {
-    // UNA sola fuente de verdad: la misma routine que usa el registrador
+    // ONE single source of truth: the same routine used by the logger
     // de intentos en vivo (delegate::motor_desde_estado).
     crate::delegate::motor_desde_estado(state)
 }
@@ -2333,8 +2333,8 @@ pub fn delegation() -> Value {
                         "model": p.get("model").cloned().unwrap_or(Value::Null),
                         "tier": p.get("tier").cloned().unwrap_or(Value::Null),
                         "auth_type": p.get("auth_type").cloned().unwrap_or(Value::Null),
-                        // MEASURED (2026-12-03): el modo de la cuenta
-                        // (local, remoto o hibrido) DECLARADO: el hibrido usa
+                        // MEASURED (2026-12-03): account mode
+                        // (local, remote or hybrid) DECLARED: the hybrid uses
                         // local y remoto, y NO es gratis.
                         "modo": crate::delegate::modo_de(
                             p.get("auth_type").and_then(|v| v.as_str()).unwrap_or(""),
@@ -2354,10 +2354,10 @@ pub fn delegation() -> Value {
         })
         .unwrap_or_default();
 
-    // MEDIDO (2026-12-03): el motor NUNCA se desplegaba (nadie creaba el
+    // MEASURED (2026-12-03): the engine NEVER deployed (no one created the
     // fichero de estado) => la vista decia not deployed y el plan, los
-    // ajustes y el aprendizaje no existian.  Ahora se despliega aqui
-    // mismo desde el vault real (con la cuota y el gasto de cada cuenta).
+    // adjustments and learning did not exist.  Now it is displayed here
+    // same from the real vault (with the fee and expense of each account).
     let estado = match load_delegate_state() {
         Some(s) => s,
         None => {
@@ -2634,12 +2634,12 @@ pub fn config_delegacion(cuerpo: &Value) -> Value {
     })
 }
 
-/// Despliega el motor de delegación desde el vault REAL de proveedores.
+/// Deploy the delegation engine from the REAL supplier vault.
 ///
-/// MEDIDO (2026-12-03): el motor NUNCA se desplegaba (el fichero de estado
+/// MEASURED (2026-12-03): the engine was NEVER deployed (the status file
 /// no lo creaba nadie) => la vista decía "not deployed" y el plan, los
-/// ajustes y el aprendizaje no existían.  Ahora las cuentas salen del vault
-/// real, con su cuota medida (una cuenta en pausa queda quemada) y su
+/// adjustments and learning did not exist.  Now the accounts leave the vault
+/// real, with its measured quota (a paused account is burned) and its
 /// gasto real.
 pub fn deploy_delegate_state() -> Result<Value, String> {
     let vault = crate::providers::list_providers_redacted();
@@ -2663,15 +2663,15 @@ pub fn deploy_delegate_state() -> Result<Value, String> {
     }))
 }
 
-/// Ciclo de auto-mejora del motor: calcula los ajustes, los APLICA y los
+/// Engine self-improvement cycle: calculates adjustments, APPLYS them and
 /// persiste.
 ///
-/// MEDIDO (2026-12-03): los ajustes sólo se aplicaban a mano (un POST desde
+/// MEASURED (2026-12-03): Settings were only applied by hand (a POST from
 /// la UI) => el motor no mejoraba solo.  Ahora el ciclo automático los
-/// aplica uno a uno (un ajuste inválido no bloquea a los demás).
+/// applies one by one (an invalid setting does not block the others).
 pub fn ciclo_automejora() -> Value {
-    // Si el motor no esta desplegado, se despliega (del vault real): el
-    // ciclo de automejora tambien es el que lo pone en marcha.
+    // If the engine is not deployed, it is deployed (from the actual vault): the
+    // self-improvement cycle is also what sets it in motion.
     if load_delegate_state().is_none() {
         let _ = deploy_delegate_state();
     }
@@ -2778,9 +2778,9 @@ pub fn delegation_apply(adjustments: &Value) -> Value {
 pub fn alerts_view() -> Value {
     let list = crate::alerts::list(None, false, 100);
     let status = crate::alerts::status();
-    // MEASURED (2026-12-03): el canal se leia de una env que solo puede
+    // MEASURED (2026-12-03): the channel was read from an env that can only
     // poner el servicio => "Channel none / Configured no" para siempre.
-    // Ahora hay una configuracion PERSISTIDA que se pone desde la UI.
+    // Now there is a PERSISTED configuration that is set from the UI.
     let channel = crate::alerts::channel_config();
     json!({
         "ok": true,
@@ -3045,7 +3045,7 @@ fn write_manifest(root: &Path, entries: &[Value]) -> Result<(), String> {
         body.push('\n');
     }
     write_atomic(&manifest_path(root), body.as_bytes())?;
-    // La vista cacheada tiene que reflejar el cambio ya.
+    // The cached view has to reflect the change now.
     invalidar_cache_share();
     Ok(())
 }
@@ -3058,17 +3058,17 @@ pub fn shared_files() -> Value {
     shared_files_in(&share_root())
 }
 
-/// TTL del inventario cacheado de la bóveda (segundos).
+/// TTL of cached vault inventory (seconds).
 const SHARE_TTL_SECS: u64 = 5;
 
 static SHARE_CACHE: OnceLock<Mutex<(std::time::Instant, Value)>> = OnceLock::new();
 
-/// Inventario de la bóveda **con cache**.
+/// Vault inventory **with cache**.
 ///
 /// MEASURED (2026-12-03, CI): `shared_files()` lee y hashea CADA blob en
-/// cada petición; con 50 peticiones en paralelo el dashboard hasheaba la
+/// every request; with 50 requests in parallel the dashboard hashed the
 /// bóveda 50 veces a la vez.  Con 5 s de cache (y `write_manifest`
-/// invalidándola al escribir) la vista es la misma y el coste es 1/50.
+/// overriding it when writing) the view is the same and the cost is 1/50.
 pub fn shared_files_cached() -> Value {
     let cache = SHARE_CACHE.get_or_init(|| {
         Mutex::new((
@@ -3085,7 +3085,7 @@ pub fn shared_files_cached() -> Value {
     fresh
 }
 
-/// Invalida el inventario cacheado (al escribir o borrar en la bóveda).
+/// Invalidates cached inventory (by writing or deleting to the vault).
 fn invalidar_cache_share() {
     if let Some(cache) = SHARE_CACHE.get() {
         let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
@@ -4851,8 +4851,8 @@ fn mesh_findings_in(roots: &[PathBuf], limit: usize, offset: usize) -> Value {
         "node_identities": identities,
         "tasks": board_tasks,
         "peers": board_peers,
-        // MEASURED (2026-12-03): la vista del Swarm solo teacha los
-        // hallazgos de RE: el enjambre (quien esta vivo y que esta
+        // MEASURED (2026-12-03): the view of the Swarm only teaches the
+        // RE findings: the swarm (who is alive and what is
         // haciendo) no aparecia.  El tablon COMPARTIDO entra aqui.
         "shared_tasks": tareas_del_tablon(),
         "journal": journal_lines,
@@ -6893,18 +6893,18 @@ pub fn dispatch(method: &str, path: &str, body: &Value) -> Option<Value> {
             ("GET", "/api/v2/alerts") => alerts_view(),
             ("GET", "/api/v2/re") => re_apps(),
             ("GET", "/api/v2/agentic") => agentic_loop_status(),
-            // Los runs del agente con SUS SALIDAS (el jefe las quiere ver
+            // The agent's runs with HIS OUTPUTS (the boss wants to see them
             // despues de recargar la pagina).
             ("GET", "/api/v2/agent-runs") => crate::agent_core::runs_recientes(50),
             // The LOGS of those runs, as text (the boss wants to see it all).
             ("GET", "/api/v2/agent-logs") => crate::agent_core::logs_recientes(20),
-            // El mapa de los protocolos: que habla el sistema, como se
-            // habla y que se puede hacer con cada uno.
+            // The map of protocols: what the system speaks, how it is
+            // speaks and what can be done with each one.
             ("GET", "/api/v2/protocols") => crate::api_registry::catalogo(),
-        // Los secretos del agente (providers) viven en Google Drive y el
-        // daemon los instala en su vault 0600.
+        // The agent's secrets (providers) live on Google Drive and the
+        // daemon installs them on its vault 0600.
         ("POST", "/api/v2/secretos") => secretos_desde_drive(),
-        // La cola de trabajos del jefe: le pasa un trabajo y lee como ha
+        // The boss's job queue: you give him a job and read how it was done
         // ido.
         ("POST", "/api/v2/trabajos") => trabajo_nuevo(&b),
         ("GET", "/api/v2/trabajos") => trabajos_list(),

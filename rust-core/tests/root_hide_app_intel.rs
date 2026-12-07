@@ -1,6 +1,6 @@
 //! Comprobación de humo de los módulos `root_hide` y `app_intel`.
 //!
-//! MEASURED (2026-11-27, CI): este fichero inclusionaba los módulos con
+//! MEASURED (2026-11-27, CI): this file included the modules with
 //! `#[path = "../src/root_hide.rs"]`, pero `src/lib.rs` **ya los declara**
 //! (`pub mod app_intel;` y `pub mod root_hide;`).  Al re-incluirlos aquí, el
 //! módulo se compilaba **dentro del binario de test**, donde `crate::` es el
@@ -12,12 +12,12 @@
 //! ```
 //!
 //! y el target de test `root_hide_app_intel` no compilaba (el job de calidad
-//! caia).  Ahora se usan los módulos **de la biblioteca**, que es lo que
-//! recomienda el propio comentario original de este fichero.
+//! fell).  Now the **library** modules are used, which is what
+//! recommends the original comment of this file.
 
 use megadaemon_core::{app_intel, root_hide};
 
-/// Comprobación de humo: los dos módulos deben exponer su API principal.
+/// Smoke Check: The two modules must expose their main API.
 #[test]
 fn los_dos_modulos_nuevos_estan_cableados() {
     assert!(root_hide::default_profile().denylist_apps.len() >= 10);

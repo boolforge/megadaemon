@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! md-inventory matrix                       # la matriz P0..P5
-//! md-inventory scan [--perfil=P0] [--json]  # qué existe, cuántos ficheros, tamaño, sha16
+//! md-inventory scan [--profile=P0] [--json] # what exists, how many files, size, sha16
 //! md-inventory export <perfil> [opciones]   # contenedor cifrado + manifiesto + subida a Drive
 //! md-inventory verify <manifiesto> [--key=F]# re-verifica (local o descargado)
 //! md-inventory restore <perfil> --app=...   # restaura con --confirm obligatorio
@@ -12,7 +12,7 @@
 //! ## Regla de oro
 //!
 //! **De los secretos sólo sale su `sha16` y su tamaño.** Ni al repo, ni al
-//! chat, ni al tablón. El valor viaja dentro del contenedor cifrado; la clave
+//! chat, nor to the board. The value travels within the encrypted container; the key
 //! se entrega por un canal `0600` (`--key-out`).
 
 use megadaemon_core::backup_inventory::{
@@ -177,7 +177,7 @@ fn cmd_scan(args: &[String]) -> Result<(), String> {
         print!("{}", report.to_text());
     }
     if let Some(out) = opt(args, "out") {
-        // El JSON del informe **no lleva valores**: sólo sha16 y tamaños.
+        // The JSON of the report **does not carry values**: only sha16 and sizes.
         std::fs::write(
             &out,
             serde_json::to_vec_pretty(&json!({
@@ -210,7 +210,7 @@ fn cmd_export(args: &[String]) -> Result<(), String> {
     let upload = flag(args, "upload") || !folder_id.is_empty();
     let state_dir = opt(args, "state").or_else(|| opt(args, "state-dir"));
 
-    // 1) Escaneo (enumeración + hashes) para saber qué entra.
+    // 1) Scan (enumeration + hashes) to know what comes in.
     let mut sopts = ScanOptions {
         levels: vec![level],
         ..ScanOptions::default()
@@ -276,7 +276,7 @@ fn cmd_verify(args: &[String]) -> Result<(), String> {
     let keys = KeyMaterial::read_secure(&PathBuf::from(&key_path))?;
 
     let p = PathBuf::from(&target);
-    // Si es un manifiesto suelto, se busca el contenedor al lado.
+    // If it is a loose manifest, look for the container next to it.
     let container = if p.exists() && p.is_file() && target.ends_with(".json") {
         let stem = target
             .trim_end_matches(".manifest.json")
@@ -452,7 +452,7 @@ fn cmd_consolidate(args: &[String]) -> Result<(), String> {
 }
 
 // Silencia el aviso de "campo nunca leído" en `InventoryReport` cuando el
-// binario sólo usa el JSON.
+// binary only uses the JSON.
 #[allow(dead_code)]
 fn _unused(r: &InventoryReport) -> usize {
     r.entries.len()

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Commit con reintentos por index.lock (otros workers commitean en el mismo worktree).
+# Commit with retries by index.lock (other workers commit to the same worktree).
 # Uso: git-commit-retry.sh "<mensaje>" <ruta> [ruta...]
 set -uo pipefail
 MSG="$1"; shift

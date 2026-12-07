@@ -17,7 +17,7 @@ que la capacidad va **en Rust**, no en scripts.
 declara sólo **3** notificaciones; el agente real emite **4** (añade
 `mcode/session/goal_update`). El contrato del agente es el que manda.
 
-### 0.1 Los 17 métodos con su firma exacta
+### 0.1 The 17 methods with their exact signature
 
 | # | método ACP | params | result |
 |---|---|---|---|
@@ -294,7 +294,7 @@ mdaemon/goal  { "accion": "get|create|patch|clear", "session_id": "...",
 
 ---
 
-## 4. Cómo encaja esto con nuestro ACP
+## 4. How this fits with our ACP
 
 Nuestro `rust-core/src/protocol_acp.rs` ya define nuestro espacio de
 extensiones (`mdaemon/…`). Los 17 métodos de MiniMax se mapean **1:1** a
@@ -314,7 +314,7 @@ el de Devin usa `cognition.ai/<verbo>`; el nuestro ya usa `mdaemon/<recurso>/<ve
 ⇒ **el nuestro es el que mejor casa** con el de MiniMax. Es un argumento medido
 a favor de mantener `mdaemon/<recurso>/<verbo>` y **no** copiar `cognition.ai/*`.
 
-## 5. Lo que NO está medido
+## 5. What is NOT measured
 
 * La **implementación** de `delegation/message` y `delegation/transcript` (no
   están en `extensions.ts`; están en el runtime).

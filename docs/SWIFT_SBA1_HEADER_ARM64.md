@@ -6,7 +6,7 @@ El agente DEX midió el escritor **x86_64**; aquí se repite la medición **sobr
 que es la arquitectura del dispositivo ⇒ sirve para responder si el formato cambia
 entre arquitecturas.
 
-## Cómo se localizó (sin símbolos: el .so va stripped)
+## How it was located (no symbols: the .so is stripped)
 
 1. `magic "SBA1"` en `.rodata`, offset/vaddr **0x11b35** (en este .so vaddr == offset).
 2. Xref en `.text` (AArch64, `adrp` + `add`): **`0x6562c: adrp x2, 0x11000`** /
@@ -53,7 +53,7 @@ entre arquitecturas.
   sino un valor calculado (`x25 = x22 - x23`, `0x656cc`) ⇒ ⇒ **de aquí no sale
   el ancho exacto de cada campo**.
 
-### Offsets del struct nativo leídos por el escritor
+### Native struct offsets read by the writer
 
 `x20` es el struct que Kotlin rellena y pasa a la nativa. El escritor lee:
 
@@ -73,7 +73,7 @@ compressionMethodId, compressionLevel, encryption, encryptionMethodId,
 kdfMethodId, kdfIterations, payloadChunkSize, kdf` — modelo medido por el agente
 DEX en `docs/SWIFT_BACKUP_FORMAT.md`).
 
-### Qué NO replicamos: la derivación de nonce/AAD
+### What we DON'T replicate: nonce/AAD derivation
 
 La derivación del **nonce** y del **AAD** por trozo es **NATIVA**
 (`SbaLibaegisCryptoNative_decryptAegis256ChunkedEntryFdRaw` y compañía): las
@@ -91,7 +91,7 @@ de las entradas ⇒ ⇒ ⇒ ⇒ por eso el lector debe responder
 `status:"aead_no_replicado"` cuando llega a esa parte, en vez de devolver
 basura.
 
-### Por qué el ancho exacto sigue ABIERTO (y no lo voy a inventar)
+### Why the exact width is still OPEN (and I'm not going to make this up)
 
 El escritor **calcula** el ancho en runtime ⇒ ⇒ el mapeo definitivo campo↔nombre
 y ancho↔bytes **no se puede extraer sólo del `.so`**. Sale de una de estas dos
@@ -129,7 +129,7 @@ El escritor de la cabecera se Analizó **instrucción a instrucción**
 (`0x6aa00`, `0x6ab6c`, `0x6b140`, `0x6b524`, `0x6ae10`) se identificaron por
 su código. ⇒ ⇒ **Ya no hay "NO DETERMINADO" en los offsets ni en los anchos.**
 
-## Los helpers (la clave de todo)
+## The helpers (the key to everything)
 
 | Helper | Qué hace | Evidencia |
 |---|---|---|
@@ -205,7 +205,7 @@ pero el struct no dice cuál es cuál). ⇒ ⇒ el lector **prueba las 6
 permutaciones** y se queda con la que cuadra ⇒ **el orden se descubre solo**
 cuando llegue un `.dat` real (y así queda documentado).
 
-## Lo que sí queda nativo (no replicado)
+## What remains native (not replicated)
 
 La derivación del **nonce/AAD por trozo** del AEAD es **nativa**
 (`SbaLibaegisCryptoNative_decryptAegis*ChunkedEntryFdRaw`): las etiquetas
@@ -242,7 +242,7 @@ afirma:
 ⇒ **Eso es incorrecto**, y su `Perfil { campo4, campo22, campo23 }` (anchos
 1/2/3) hace que su lector **desalinee la cabecera real**.
 
-## La prueba
+## The test
 
 `0x6ab6c` escribe **4 bytes fijos**, big-endian, sin ninguna rama de ancho:
 

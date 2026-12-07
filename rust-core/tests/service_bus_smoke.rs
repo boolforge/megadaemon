@@ -1,8 +1,8 @@
 //! MegaDaemon v15 (W6) — **Bus de servicios**: humo del catálogo unificado,
-//! de la selección con fallback y del presupuesto.
+//! of selection with fallback and budget.
 //!
-//! Estos tests NO tocan la red ni el disco de estado: trabajan sobre catálogos
-//! construidos a mano y sobre los adaptadores puros.
+//! These tests DO NOT touch the network or the state disk: they work on catalogs
+//! built by hand and on pure adapters.
 //!
 //! Ejecutar:
 //!   cd rust-core && cargo test --test service_bus_smoke
@@ -53,13 +53,13 @@ fn el_catalogo_tiene_los_campos_del_plan_maestro() {
 
 #[test]
 fn la_salud_nunca_se_inventa() {
-    // Una entrada recién hecha no está "disponible": está "sin comprobar".
+    // A newly made entry is not "available": it is "unchecked".
     let bus = ServiceBus::new(vec![model("a", &["inference"], true)]);
     let j = bus.catalog_json();
     assert_eq!(j["entries"][0]["health"]["available"], json!(false));
     assert_eq!(j["entries"][0]["health"]["reason"], json!("sin comprobar"));
     assert!(j["entries"][0]["health"]["checked_at"].is_null());
-    // Y la sonda "desconocida" tampoco afirma nada.
+    // And the "unknown" probe doesn't claim anything either.
     let h = UnknownProber.probe(&ServiceEntry::new("x", ServiceKind::Model));
     assert!(!h.available);
     assert!(h.checked_at.is_none());
@@ -76,15 +76,15 @@ fn la_seleccion_es_parasita_y_tiene_fallback() {
     assert_eq!(sel.chosen.as_deref(), Some("gratis"));
     assert_eq!(sel.chain.len(), 2);
 
-    // Con el gratis caído (comprobado), entra el de pago como último recurso.
+    // With the free one dropped (verified), the paid one comes in as a last resort.
     let mut bus2 = ServiceBus::new(vec![caro.clone(), gratis.clone()]);
     bus2.set_health("gratis", Health::down("caído", "500"))
         .unwrap();
     let sel2 = bus2.select(TaskType::Inference);
     assert_eq!(sel2.chosen.as_deref(), Some("caro"));
 
-    // Fallback real: el más barato falla → responde el siguiente.
-    // (La cadena va de MENOR a MAYOR coste: el "barato" va primero.)
+    // Real fallback: the cheapest one fails → answer the next one.
+    // (The chain goes from LOWEST to HIGHEST cost: the "cheapest" goes first.)
     let mut barato = model("barato", &["inference"], false);
     barato.cost_estimate = CostEstimate::per_token(0.001, 0.002);
     let mut medio = model("medio", &["inference"], false);
@@ -108,7 +108,7 @@ fn la_seleccion_es_parasita_y_tiene_fallback() {
     );
     assert_eq!(out.attempts.len(), 1);
     assert_eq!(out.attempts[0].0, "barato");
-    // El que falló queda marcado como caído (evidencia real).
+    // The one who failed is marked as fallen (real evidence).
     assert!(!bus3.entry("barato").unwrap().health.available);
 }
 
@@ -139,7 +139,7 @@ fn el_catalogo_no_lleva_secretos() {
     for bad in ["ghp_", "gho_", "Bearer ", "mdaemon_sk_", "api_key\":"] {
         assert!(!j.contains(bad), "el catálogo filtró {:?}", bad);
     }
-    // Pero sí dice cómo y dónde.
+    // But it does say how and where.
     assert!(j.contains("\"auth_kind\":\"bearer\""));
     assert!(j.contains("/state/providers.json"));
 }
@@ -170,7 +170,7 @@ fn el_catalogo_real_se_construye_de_providers_y_mesh() {
     let j = bus.catalog_json();
     assert_eq!(j["counts"]["models"], json!(2));
     assert_eq!(j["counts"]["agents"], json!(2));
-    // El peer muerto NO está disponible (y se dice por qué).
+    // The dead peer is NOT available (and it says why).
     let ids: Vec<&str> = j["entries"]
         .as_array()
         .unwrap()
@@ -189,7 +189,7 @@ fn el_catalogo_real_se_construye_de_providers_y_mesh() {
         .as_str()
         .unwrap()
         .contains("contacto"));
-    // El cliente MCP de Antigravity está catalogado.
+    // Antigravity's MCP client is catalogued.
     assert!(ids.contains(&"antigravity"));
 }
 
@@ -203,12 +203,12 @@ fn la_voz_elige_el_cloud_y_cae_al_local() {
     local.health = Health::ok(5);
     let bus = ServiceBus::new(vec![local.clone(), cloud.clone()]);
     assert_eq!(bus.voice_model().as_deref(), Some("minimax"));
-    // Sin red (cloud caído): el SEERE local.
+    // Without network (cloud down): the local SEERE.
     let mut bus2 = ServiceBus::new(vec![local, cloud]);
     bus2.set_health("minimax", Health::down("caído", "sin red"))
         .unwrap();
     assert_eq!(bus2.voice_model().as_deref(), Some("local-seere"));
-    // Y la política "capaz" pone el local el último.
+    // And the "capable" policy puts the local last.
     let sel = bus2.select_with(SelectionPolicy::Best, TaskType::Inference);
     assert_eq!(sel.chain.last().map(|s| s.as_str()), Some("local-seere"));
 }
@@ -225,7 +225,7 @@ fn el_puente_de_antigravity_no_lleva_la_clave() {
     assert!(j.contains("X-Seere-Auth-Token"));
     assert!(j.contains("minimax_chat"));
     assert!(!j.contains("mdaemon_sk_"));
-    // El nombre del servidor es el que espera Antigravity.
+    // The server name is what Antigravity expects.
     assert!(j.contains("megadaemon-minimax"));
     let con = bridge_with_key(cfg, "mdaemon_sk_REAL");
     assert!(con.to_string().contains("mdaemon_sk_REAL"));

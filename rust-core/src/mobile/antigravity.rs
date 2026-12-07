@@ -3,12 +3,12 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEASURED (2026-11-22, móvil, por root):
+//! MEASURED (2026-11-22, mobile, by root):
 //!
 //! * La tarea vive DENTRO del proceso de la app Antigravity (`com.agy`).
-//!   Cuando ese proceso muere, el backlog se queda colgado para siempre:
+//! When that process dies, the backlog hangs forever:
 //!   se comprobó que `tasks.json` seguía con las 2 tareas `enabled=true`
-//!   tres días después de que el micro-daemon dejar de escribir, y que el
+//! three days after the micro-daemon stopped writing, and the
 //!   PID guardado en `daemon.pid` ya era otro proceso.
 //! * El comando guardado en `tasks.json` es
 //!   `python3 …/snatcher_megadaemon.py --once`, pero **`python3` NO está
@@ -16,17 +16,17 @@
 //!   rc=127).  Sólo existe en
 //!   `/data/user/0/com.agy/files/runtime/bin/python3`.
 //! * El `interval` de la tarea (300 s) es **menor** que la duración real
-//!   del ciclo (211 s el último; hasta 570 s en el historial) ⇒ dos workers
+//! of the cycle (211 s last; up to 570 s in history) ⇒ two workers
 //!   pueden solaparse.
-//! * Sin timeout, un ciclo colgado se queda colgado para siempre.
+//! * Without timeout, a hung cycle stays hanging forever.
 //!
-//! LAS GARANTÍAS (medibles desde fuera)
+//! THE GUARANTEES (measurable from outside)
 //! -----------------------------------
 //! 1. Nunca se solapan dos ciclos (lock atómico con `mkdir`).
-//! 2. Nunca se queda colgado (timeout con valor por defecto).
-//! 3. Cada ciclo deja un log con fecha.
+//! 2. Never hangs (timeout with default value).
+//! 3. Each cycle leaves a dated log.
 //! 4. Cada ciclo deja un estado legible (`last_status.json`).
-//! 5. Si no puede arrancar, lo dice (rc != 0 + motivo en el estado).
+//! 5. If it can't boot, it says so (rc != 0 + reason in state).
 //!
 //! LO QUE CAMBIA RESPECTO AL SHELL
 //! --------------------------------
@@ -40,7 +40,7 @@
 //! * El **timeout** es nativo (hilo vigilante + `kill` al grupo de
 //!   procesos), no el `timeout` de toybox.
 //!
-//! CONTRATO DE SALIDA (lo que el root enchufa en el CLI)
+//! OUTPUT CONTRACT (what root plugs into the CLI)
 //! -----------------------------------------------------
 //! * [`correr_supervisor`] — el bucle del supervisor de tareas
 //!   (`megadaemon-movil antigravity`).  **No returns**.
@@ -52,7 +52,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// El directorio de ficheros de la app Antigravity.
+/// The file directory of the Antigravity app.
 pub const AGY_ROOT: &str = "/data/user/0/com.agy/files";
 
 // ---------------------------------------------------------------------------
@@ -104,21 +104,21 @@ fn poll_ms() -> u64 {
     crate::effective_config::u64_de("movil.agy_poll_ms", 200)
 }
 
-/// Configuración de las tareas de Antigravity.
+/// Configuring Antigravity tasks.
 #[derive(Debug, Clone)]
 pub struct Config {
     /// La raíz de ficheros de la app.
     pub agy_root: PathBuf,
-    /// El directorio de estado del runner.
+    /// The runner's state directory.
     pub state_dir: PathBuf,
-    /// El comando del ciclo (vacío = el de por defecto).
+    /// The loop command (empty = the default).
     pub task_cmd: String,
     /// Segundos máximos del ciclo.
     pub max_runtime: u64,
     /// Cuántos logs se conservan.
     pub keep_logs: usize,
-    /// El log del daemon de la app (si se ha tocado hace poco, el daemon
-    /// vivo es el dueño del ciclo).
+    /// The log of the app daemon (if it has been touched recently, the daemon
+    /// alive is the owner of the cycle).
     pub daemon_log: PathBuf,
     /// El `tasks.json` de la app.
     pub tasks_json: PathBuf,
@@ -126,7 +126,7 @@ pub struct Config {
     pub intervalo: u64,
     /// Segundos máximos del catch-up.
     pub catchup_max_runtime: u64,
-    /// Ventana (s) en la que el log del daemon tocado = daemon vivo.
+    /// Window(s) in which the log of the daemon touched = daemon alive.
     pub daemon_alive_window: u64,
 }
 
@@ -137,7 +137,7 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Configuración con el directorio de estado que se le pase.
+    /// Configuration with the state directory that is passed to it.
     pub fn en_state_dir(state_dir: &Path) -> Config {
         let agy_root = PathBuf::from(agy_root());
         Config {
@@ -154,7 +154,7 @@ impl Config {
         }
     }
 
-    /// La configuración leída del entorno (los mismos nombres que el shell).
+    /// The configuration read from the environment (same names as the shell).
     pub fn desde_entorno() -> Config {
         let mut cfg = Config::default();
         if let Ok(v) = std::env::var("AGY_ROOT") {
@@ -201,7 +201,7 @@ impl Config {
         self.state_dir.join("logs")
     }
 
-    /// El fichero de estado del último ciclo.
+    /// The status file of the last cycle.
     pub fn status_file(&self) -> PathBuf {
         self.state_dir.join("last_status.json")
     }
@@ -211,11 +211,11 @@ impl Config {
         self.state_dir.join("runner.lock.d")
     }
 
-    /// El comando del ciclo (el de por defecto si no hay ninguno).
+    /// The cycle command (the default if there is none).
     ///
-    /// MEASURED (2026-11-22): el comando por defecto es
+    /// MEASURED (2026-11-22): the default command is
     /// `python3 <snatcher> --once` y **`python3` NO está en el PATH del
-    /// sistema** ⇒ aquí se pone el **PATH del runtime de la app** delante
+    /// system** ⇒ here the **PATH of the app runtime** is put in front
     /// (igual que hacía el shell con `PATH="$RUNTIME_BIN:$PATH"`).
     pub fn comando(&self) -> String {
         if !self.task_cmd.trim().is_empty() {
@@ -237,7 +237,7 @@ impl Config {
         )
     }
 
-    /// Una línea en el log del supervisor de tareas.
+    /// A line in the task supervisor log.
     pub fn log_linea(&self, mensaje: &str) {
         let log = self.log_dir().join("supervisor.log");
         let _ = std::fs::create_dir_all(self.log_dir());
@@ -260,7 +260,7 @@ impl Config {
 /// Un lock tomado (se suelta al soltarlo).
 #[derive(Debug)]
 pub struct Lock {
-    /// El directorio del lock.
+    /// The lock directory.
     pub dir: PathBuf,
     /// ¿Lo tenemos nosotros?
     pub tomado: bool,
@@ -272,9 +272,9 @@ pub struct Lock {
 /// `flock -n 9` (descriptor) ni `flock -n fichero -c cmd` ⇒ el shell usaba
 /// `mkdir`, que es atómico en cualquier POSIX.
 ///
-/// Si el lock está **huérfano** (el proceso murió sin soltarlo) y es viejo
+/// If the lock is **orphaned** (the process died without releasing it) and is old
 /// (más de `2 × max_runtime + 60` s), se rompe: si no, el backlog se
-/// queda parado para siempre.
+/// remains stopped forever.
 pub fn tomar_lock(cfg: &Config) -> Lock {
     let dir = cfg.lock_dir();
     if let Some(p) = dir.parent() {
@@ -303,7 +303,7 @@ pub fn tomar_lock(cfg: &Config) -> Lock {
 }
 
 impl Lock {
-    /// Suelta el lock (sólo si es nuestro).
+    /// Release the lock (only if it is ours).
     pub fn soltar(&self) {
         if self.tomado {
             let _ = std::fs::remove_dir_all(&self.dir);
@@ -315,7 +315,7 @@ impl Lock {
 // EL CICLO
 // ---------------------------------------------------------------------------
 
-/// El informe de un ciclo.
+/// The report of a cycle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Informe {
     /// ¿Terminó bien?
@@ -324,11 +324,11 @@ pub struct Informe {
     pub rc: i32,
     /// Cuánto duró (s).
     pub duracion_s: u64,
-    /// El número de ciclo (si el log lo dice).
+    /// The cycle number (if the log says so).
     pub ciclo: String,
     /// El motivo ( legible).
     pub motivo: String,
-    /// El fichero de log del ciclo.
+    /// The cycle log file.
     pub log: PathBuf,
 }
 
@@ -350,7 +350,7 @@ impl Informe {
     }
 }
 
-/// Corre **un** ciclo del backlog (con lock, timeout, log y estado).
+/// Run **one** cycle of the backlog (with lock, timeout, log and status).
 ///
 /// Devuelve el [`Informe`].  Si otro ciclo está en marcha, devuelve el
 /// informe con `rc = 75` (`RC_SKIP`) y **no toca nada**.
@@ -375,7 +375,7 @@ pub fn correr_ciclo(cfg: &Config) -> Informe {
     resultado
 }
 
-/// El ciclo propriamente dicho (con el lock ya tomado).
+/// The cycle itself (with the lock already taken).
 fn ciclo_con_bloqueo(cfg: &Config) -> Informe {
     // --- preflight -------------------------------------------------------
     let comando = cfg.comando();
@@ -418,7 +418,7 @@ fn ciclo_con_bloqueo(cfg: &Config) -> Informe {
     }
 }
 
-/// Escribe el estado del último ciclo (atómicamente).
+/// Writes the state of the last cycle (atomically).
 pub fn escribir_estado(cfg: &Config, informe: &Informe) {
     let _ = std::fs::create_dir_all(&cfg.state_dir);
     let json = informe.a_json(cfg);
@@ -426,7 +426,7 @@ pub fn escribir_estado(cfg: &Config, informe: &Informe) {
     let _ = crate::util_fs::write_atomic(&cfg.status_file(), texto.as_bytes(), 0o644);
 }
 
-/// El estado legible del último ciclo (JSON).
+/// The readable state of the last cycle (JSON).
 pub fn estado(cfg: &Config) -> Value {
     let ultimo = std::fs::read_to_string(cfg.status_file())
         .ok()
@@ -441,11 +441,11 @@ pub fn estado(cfg: &Config) -> Value {
     })
 }
 
-/// ¿Está vivo el daemon de la app?  (si su log se ha tocado hace poco).
+/// Is the app daemon alive?  (if your log has been touched recently).
 ///
-/// MEASURED (2026-11-22): el micro-daemon de Antigravity vive DENTRO del
+/// MEASURED (2026-11-22): Antigravity micro-daemon lives INSIDE the
 /// proceso `com.agy`; si el log se ha tocado hace poco, el daemon vivo es
-/// el dueño del ciclo y el supervisor se aparta (no se duplica el trabajo).
+/// the cycle owner and the supervisor step aside (work is not duplicated).
 pub fn daemon_alive(cfg: &Config) -> bool {
     let Ok(meta) = std::fs::metadata(&cfg.daemon_log) else {
         return false;
@@ -466,7 +466,7 @@ pub fn daemon_alive(cfg: &Config) -> bool {
 /// Una tarea pendiente de catch-up.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pendiente {
-    /// El identificador de la tarea.
+    /// The task identifier.
     pub id: String,
     /// El comando a ejecutar.
     pub comando: String,
@@ -482,9 +482,9 @@ pub struct Pendiente {
 /// (`agy_standalone/bootstrap.log`) no existe.
 ///
 /// BUG REAL (medido 2026-11-22): el TSV de `antigravity-tasks.py` tiene 11
-/// columnas y el COMANDO es la columna 11, no la 2 ⇒ el catch-up lanzaba el
-/// **NOMBRE** de la tarea ("sh: 1: minimax_bootstrap: not found").  Aquí se
-/// lee el JSON directamente ⇒ no hay ambigüedad posible.
+/// columns and the COMMAND is column 11, not 2 ⇒ the catch-up threw the
+/// **NAME** of the task ("sh: 1: minimax_bootstrap: not found").  Here it is
+/// reads the JSON directly ⇒ no ambiguity possible.
 pub fn catchup(cfg: &Config) -> Vec<Pendiente> {
     let Ok(texto) = std::fs::read_to_string(&cfg.tasks_json) else {
         return Vec::new();
@@ -556,13 +556,13 @@ pub fn ejecutar_catchup(cfg: &Config) -> Vec<String> {
 // EL SUPERVISOR DE TAREAS
 // ---------------------------------------------------------------------------
 
-/// El bucle del supervisor de tareas.
+/// The task supervisor loop.
 ///
 /// **No returns**: termina el proceso.
 ///
-/// MEASURED (2026-11-22): arranca con un **catch-up** (las tareas con
+/// MEASURED (2026-11-22): starts with a **catch-up** (tasks with
 /// `run_at` ya pasado que nunca corrieron) y luego, cada `intervalo`,
-/// lanza un ciclo **sólo si el daemon de la app no está vivo** (si lo está,
+/// launches a loop **only if the app daemon is not alive** (if it is,
 /// el daemon es el dueño y el supervisor se aparta).
 pub fn correr_supervisor(cfg: &Config) -> ! {
     let cfg = cfg.clone();
@@ -572,7 +572,7 @@ pub fn correr_supervisor(cfg: &Config) -> ! {
     }
     loop {
         if daemon_alive(&cfg) {
-            // El daemon de la app está vivo: no se duplica el ciclo.
+            // The app daemon is alive: the cycle is not duplicated.
             cfg.log_linea("el daemon de la app esta vivo -> no duplico el ciclo");
         } else {
             let informe = correr_ciclo(&cfg);
@@ -589,14 +589,14 @@ pub fn correr_supervisor(cfg: &Config) -> ! {
 // UTILIDADES
 // ---------------------------------------------------------------------------
 
-/// Ejecuta un comando de shell con **timeout duro** (nativo).
+/// Run a shell command with **hard timeout** (native).
 ///
 /// Devuelve el código de salida (`124` si se agotó el tiempo, como el
 /// `timeout` de GNU/coreutils).
 ///
 /// El hijo va en su **propio grupo de procesos** (`setsid`) ⇒ al expirar
 /// se mata el grupo entero (el `timeout -k 10` de toybox mata al proceso;
-/// el shell de la tarea puede tener nietos que se quedan vivos).
+/// the task shell may have grandchildren that stay alive).
 pub fn ejecutar_con_timeout(comando: &str, segundos: u64, log: &Path, path: &str) -> i32 {
     if let Some(p) = log.parent() {
         let _ = std::fs::create_dir_all(p);
@@ -709,12 +709,12 @@ pub fn cksum(datos: &[u8]) -> (u32, usize) {
             }
         }
     }
-    // El complemento final Y la longitud (POSIX/BSD).
+    // The final complement AND the length (POSIX/BSD).
     let suma = (!crc).wrapping_add(datos.len() as u32);
     (suma, datos.len())
 }
 
-/// Rota los logs de ciclo (el móvil no tiene RAM de sobra).
+/// Rotate the cycle logs (the mobile phone does not have spare RAM).
 fn rotar_logs(cfg: &Config) {
     let dir = cfg.log_dir();
     let Ok(entradas) = std::fs::read_dir(&dir) else {
@@ -831,7 +831,7 @@ mod tests {
     fn el_timeout_mata_el_grupo_de_procesos() {
         let dir = temporal("timeout");
         let log = dir.join("salida.log");
-        // Un comando que no termina nunca: el timeout debe cortarlo.
+        // A command that never ends: the timeout must cut it.
         let rc = ejecutar_con_timeout("sleep 300", 1, &log, "/bin:/usr/bin");
         assert_eq!(rc, 124, "el `timeout` de GNU devuelve 124");
         let _ = std::fs::remove_dir_all(&dir);
@@ -839,17 +839,17 @@ mod tests {
 
     #[test]
     fn el_digest_es_el_del_cksum() {
-        // MEASURED (2026-12-01): el valor de antes (2077061630) no era el de
+        // MEASURED (2026-12-01): the value before (2077061630) was not the one
         // NINGÚN cksum (ni POSIX, ni BSD, ni GNU): el defecto estaba en el
-        // cálculo (faltaba la longitud).  El valor correcto es el de
+        // calculation (length was missing).  The correct value is
         // POSIX/BSD = 2971392367 4 (definición de BSD: tabla 0xEDB88320,
         // inicio 0, complemento final y longitud sumada).
         //
         // OJO: el `cksum` de GNU (coreutils) da OTRO número (2169159843)
-        // porque usa otro algoritmo por defecto; el móvil (toybox) es de la
+        // because it uses another algorithm by default; the mobile (toybox) is from the
         // familia BSD  =>  PENDIENTE de medir en el móvil.
         assert_eq!(digest("hola"), "2971392367-4");
-        // El fichero vacío: 4294967295 0 (aquí GNU y BSD coinciden).
+        // The empty file: 4294967295 0 (here GNU and BSD coincide).
         assert_eq!(digest(""), "4294967295-0");
     }
 

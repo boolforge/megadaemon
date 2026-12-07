@@ -2,11 +2,11 @@
 //!
 //! VERIFICACIÓN POR ITAB
 //! ---------------------
-//! Cada variante es una implementación concreta de la interfaz
+//! Each variant is a concrete implementation of the interface
 //! `failure_details`, y cada una tiene su **itab** (tabla de métodos) en una
 //! VA distinta del binario:
 //!
-//! | Variante                | Itab        | ¿La construye el LS? |
+//! | Variant | Itab | Does the LS build it? |
 //! |-------------------------|-------------|-----------------------|
 //! | `ineligible`            | `0x8f12448` | sí — `ValidateAndOnboardAccount` (0x70e63bc) |
 //! | `verification_required` | `0x8f12468` | sí — `buildErrorResp` (0x70e5874) |
@@ -47,7 +47,7 @@ pub enum FailureKind {
 }
 
 impl FailureKind {
-    /// Nombre de la variante tal como lo nombra el proto.
+    /// Name of the variant as named by the proto.
     pub fn as_str(self) -> &'static str {
         match self {
             FailureKind::Ineligible => "ineligible",
@@ -61,14 +61,14 @@ impl FailureKind {
     }
 }
 
-/// Catálogo de una variante: discriminante + itab + dónde se construye.
+/// Catalog of a variant: discriminant + itab + where it is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FailureVariant {
     /// Discriminante lógico.
     pub kind: FailureKind,
-    /// VA real del itab de la implementación concreta.
+    /// Actual VA of the itab of the concrete implementation.
     pub itab: u64,
-    /// Nombre del tipo concreto en el Go de Google.
+    /// Name of the concrete type in Google Go.
     pub concrete_type: &'static str,
     /// `true` si el LS **nunca** construye esta variante.
     pub never_built: bool,
@@ -124,11 +124,11 @@ pub const FAILURE_VARIANTS: [FailureVariant; 7] = [
 ///
 /// Modelado como enum plano (en vez de un `dyn Trait`) para que sea
 /// `Serialize`, comparable y fácil de mapear a otros lenguajes: el destino
-/// final es que MegaDaemon hable de esto por JSON.
+/// The end is for MegaDaemon to talk about this via JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FailureDetails {
-    /// El tier del usuario no da derecho al servicio.
+    /// The user's tier does not give the right to the service.
     Ineligible,
     /// Falta verificación de identidad.
     VerificationRequired,
@@ -146,7 +146,7 @@ pub enum FailureDetails {
     ProjectRequired,
     /// Hace falta autenticación en navegador; `auth_url` es la URL.
     HeadlessAuthRequired {
-        /// URL a la que debe ir el usuario.
+        /// URL to which the user should go.
         auth_url: String,
     },
     /// Falta licencia.
@@ -169,7 +169,7 @@ impl FailureDetails {
         }
     }
 
-    /// Motivo legible de la variante, o cadena vacía si no lo tiene.
+    /// Readable reason for the variant, or empty string if it does not have one.
     ///
     /// Es el equivalente de los getters generados (`GetReason`, `GetAuthURL`).
     pub fn reason(&self) -> &str {
@@ -180,7 +180,7 @@ impl FailureDetails {
         }
     }
 
-    /// Devuelve el catálogo (itab incluido) de esta variante.
+    /// Returns the catalog (itab included) of this variant.
     pub fn variant(&self) -> Option<&'static FailureVariant> {
         FAILURE_VARIANTS.iter().find(|v| v.kind == self.kind())
     }
@@ -210,7 +210,7 @@ mod tests {
             assert!(seen.insert(v.itab), "itab duplicado: 0x{:x}", v.itab);
             assert_ne!(v.itab, 0);
         }
-        // Los itabs son contiguos: 0x8f12448 .. 0x8f12508, paso 0x20.
+        // The itabs are contiguous: 0x8f12448 .. 0x8f12508, step 0x20.
         let mut sorted: Vec<u64> = FAILURE_VARIANTS.iter().map(|v| v.itab).collect();
         sorted.sort_unstable();
         assert_eq!(sorted[0], 0x8f12448);

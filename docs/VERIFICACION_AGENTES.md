@@ -9,7 +9,7 @@
 > MEASURED: los números salen de contar líneas y `#[test]` en `rust-core/src/`
 > en el commit `04e977f`.
 
-## 1. El roster y su módulo
+## 1. The roster and its module
 
 El roster tiene **22 agentes** (`General`, `Coder`, `Verifier` y 19
 `MegaDaemon-*`).  Todos los que declaran un módulo propio lo tienen en `main`:
@@ -64,7 +64,7 @@ El roster tiene **22 agentes** (`General`, `Coder`, `Verifier` y 19
 **Resultado: 0 módulos ausentes.**  Todo agente con módulo asignado entregó
 fichero real, en `main`, con contenido sustantivo.
 
-## 2. El hallazgo: la mitad de la superficie NO está testeada
+## 2. The finding: half of the surface is NOT tested
 
 | medida | valor |
 |---|---|
@@ -90,7 +90,7 @@ Los 36 módulos sin test y con más de 150 líneas (MEASURED, ordenados por tama
 > líneas).  Los cinco son casi `SOLO_STD`: sus tests se validan **offline**,
 > sin red y sin el crate entero.
 
-### Por qué la familia RE y NPU sale con 0
+### Why the RE and NPU family comes out with 0
 
 Los 9 módulos de RE (`binwalk_die`, `bindiff`, `deobfuscate`, `disasm`,
 `tile_vram`, `crypto_scan`, `entropy`, `cfg_lifter`) y dos de
@@ -114,7 +114,7 @@ esos cinco, y los demás quedan en la cola.
 * **NO se ha medido**: el comportamiento en runtime de esos 43 módulos en el
   móvil.  Eso exige el dispositivo.
 
-## 4. Orden de trabajo que sale de esta verificación
+## 4. Work order that comes out of this verification
 
 1. Que el CI **compile** (en curso): sin compilar, los tests no existen.
 2. `backup_apps.rs` (3.321) y `seere_v11.rs` (2.430): son los que más

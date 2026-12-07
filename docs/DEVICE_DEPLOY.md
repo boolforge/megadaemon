@@ -42,7 +42,7 @@ No había supervisor de arranque, ni health-check, ni exposure remota.
 | API key | `src/api_key.rs`: `X-API-Key` o `Authorization: Bearer`; **comparación en tiempo constante**; rate limit 60 req/min por IP; auditoría con IP, timestamp, user-agent y path |
 | Exposición | Túnel Cloudflare (`cloudflared`, ejecutado **como root** porque sólo root resuelve DNS en el dispositivo) |
 
-### 2.2 Verificación desde Internet (no desde el móvil)
+### 2.2 Verification from the Internet (not from the mobile)
 
 ```
 GET https://TUNEL.trycloudflare.com/health
@@ -89,7 +89,7 @@ su -c 'kill $(pgrep -f "megadaemon-core cockpit")'   # el supervisor lo relanza
 
 ## 3. Deduplicación y espacio
 
-### 3.1 Los tres entornos y su solape
+### 3.1 The three environments and their overlap
 
 | Entorno | Ruta | Tamaño |
 |---|---|---|

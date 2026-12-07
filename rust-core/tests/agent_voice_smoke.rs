@@ -11,7 +11,7 @@ use megadaemon_core::agent_voice::*;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 
-/// Tablero de pruebas: 3 tareas (una tomada, dos libres) y 2 peers.
+/// Testing board: 3 tasks (one taken, two free) and 2 peers.
 fn ctx() -> VoiceContext {
     let mut ctx = VoiceContext::default();
     ctx.profile = VoiceProfile::new(
@@ -113,7 +113,7 @@ fn la_voz_difunde_por_el_journal_sin_secretos() {
 #[test]
 fn la_voz_no_usa_llm_si_no_hay_tarea_para_mi() {
     let mut ctx = ctx();
-    // Tarea libre de una capacidad que no tengo (solo tengo device/reverse).
+    // Free task for a capability I don't have (I only have device/reverse).
     ctx.tasks = vec![TaskView {
         task_id: "gpu-only".into(),
         title: "solo GPU".into(),
@@ -126,8 +126,8 @@ fn la_voz_no_usa_llm_si_no_hay_tarea_para_mi() {
         calls: RefCell::new(Vec::new()),
     };
     let out = tick(&ctx, &RuleBrain, &exec);
-    // No puede reclamarla: pregunta a un peer que sí tiene una capacidad que yo NO tengo
-    // ("ui" la tiene ui-v2; "npu" ya la tengo yo, así que no le pregunto por eso).
+    // You can't claim it: ask a peer who does have a capability that I DO NOT have
+    // ("ui" has it ui-v2; "npu" I already have it, so I'm not asking you about that).
     match &out.action {
         Action::Ask { peer, .. } => assert_eq!(peer, "ui-v2"),
         other => panic!("esperaba ask, {:?}", other),
@@ -145,7 +145,7 @@ fn el_llm_manda_y_si_responde_basura_se_cae_al_criterio_fijo() {
     let brain = LlmBrain::new("local-seere");
     let mut llm = brain;
     llm.extra_instructions = "habla".into();
-    // Brain determinista que "es" el LLM: simulamos su salida parseándola.
+    // Deterministic brain that "is" the LLM: we simulate its output by parsing it.
     struct FakeLlm {
         inner: LlmBrain,
         reply: String,

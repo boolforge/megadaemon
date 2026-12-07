@@ -1,4 +1,4 @@
-# TAREAS (guion de pruebas del agente)
+# TASKS (agent test script)
 
 Cada tarea es un caso de uso real de Antigravity. La suite comprueba que el
 agente las puede completar contra este proyecto.

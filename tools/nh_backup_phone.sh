@@ -4,9 +4,9 @@
 #   su u0_a622 -c 'bash /data/local/tmp/nh_backup.sh <fase>'
 #
 # Fases: media | estado | userdata | apps | parts | manifest
-#  - nunca escribe una copia local: rclone sube cada fichero a medida que lo lee
+# - never writes a local copy: rclone uploads each file as it reads it
 #  - el token de Drive vive en $HOME/.config/rclone/rclone.conf (0600)
-#  - las particiones se streamean con dd | rclone rcat (cero staging)
+# - partitions are streamed with dd | rclone rcat (zero staging)
 set -u
 PREFIX=/data/data/com.termux/files/usr
 export PATH=$PREFIX/bin:$HOME/bin:$PATH

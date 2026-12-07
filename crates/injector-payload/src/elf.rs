@@ -32,7 +32,7 @@ pub struct Relocacion {
     pub nombre: String,
 }
 
-/// Librería ELF64 dinámica ya parseada.
+/// Dynamic ELF64 library already parsed.
 pub struct Elf {
     datos: Vec<u8>,
     symtab: usize,

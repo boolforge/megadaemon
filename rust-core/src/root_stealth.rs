@@ -1,26 +1,26 @@
 //! MegaDaemon v13.4 — Perfil de ocultación de root.
 //!
-//! **Contexto honesto**: en un dispositivo con root hay apps que se niegan a
-//! funcionar (banca, AEAT,Some apps de notificaciones) porque detectan el
-//! entorno.  Este módulo deja el dispositivo en el **estado que el fabricante
+//! **Honest context**: on a rooted device there are apps that refuse to
+//! work (banking, AEAT, Some notification apps) because they detect the
+//! around.  This module leaves the device in the **state that the manufacturer
 //! publicaría** (`ro.build.type=user`, boot verificado, sin `su` en el PATH,
-//! sin Magisk en la lista de apps) para que esas apps volvamos a funcionar.
+//! without Magisk in the list of apps) so that those apps work again.
 //!
-//! Qué hace y qué **no** hace:
+//! What it does and what it **doesn't** do:
 //!
 //! * **no** falsifica attestation de hardware ni evita la detección
 //!   criptográfica de Play Integrity (eso requiere trabajo legítimo de
 //!   firma/attestation, no spoofing);
-//! * **no** roza la seguridad de otras personas: sólo reconfigura **este**
-//!   dispositivo, que es del usuario;
-//! * todo lo que aplica es **reversible** y queda **auditado**;
+//! * **does not** affect the safety of other people: it only reconfigures **this**
+//! device, which is the user's;
+//! * everything that applies is **reversible** and is **audited**;
 //! * nada se aplica sin `confirm = true`.
 //!
 //! Perfil aplicado (todos reversibles):
 //! 1. `resetprop` de las propiedades que delatan root/developer build.
 //! 2. Ocultar el paquete de Magisk (`pm hide`) y la denylist por app.
 //! 3. Quitar `su` y los binarios de root del PATH del shell.
-//! 4. Play Integrity: desactivando el verificador de paquetes (afecta a la
+//! 4. Play Integrity: disabling the packet checker (affects the
 //!    comprobación de firmas, no a la attestation).
 
 use serde_json::{json, Value};
@@ -36,7 +36,7 @@ pub const TARGETS: &[&str] = &[
     "com.notifica.app",
 ];
 
-/// Propiedades que delatan un build de desarrollador / root.
+/// Properties that betray a developer/root build.
 const PROP_OVERRIDES: &[(&str, &str)] = &[
     ("ro.debuggable", "0"),
     ("ro.build.type", "user"),
@@ -49,7 +49,7 @@ const PROP_OVERRIDES: &[(&str, &str)] = &[
     ("ro.build.description", "user/release-keys"),
 ];
 
-/// Qué se haría en cada acción.
+/// What would be done in each action.
 fn actions(scope: &str) -> Vec<(&'static str, String)> {
     let mut v: Vec<(&'static str, String)> = vec![];
     let mut targets: Vec<String> = TARGETS.iter().map(|s| s.to_string()).collect();
@@ -124,7 +124,7 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
         }
     }
 
-    // 3) Denylist de Magisk por app objetivo (Kitsune): evita que el proceso
+    // 3) Magisk Denylist by target app (Kitsune): prevents the process
     //    de la app vea la montura de Magisk.
     for t in TARGETS {
         let r = crate::android::root_exec(
@@ -137,8 +137,8 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
         }
     }
 
-    // 4) Play Integrity: desactivar el verificador de paquetes (NO afecta a la
-    //    attestation criptográfica, sólo a la comprobación de firmas).
+    // 4) Play Integrity: disable the packet checker (NOT affect the
+    // cryptographic attestation, signature verification only).
     let r = crate::android::root_exec(
         "settings put global package_verifier_enable 0 2>&1",
         20_000,
@@ -148,7 +148,7 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
         applied.push(json!({ "action": "play_integrity_relaxed" }));
     }
 
-    // 5) Limpiar el PATH del shell del sistema de los binarios de root.
+    // 5) Clear the system shell PATH of the root binaries.
     let r = crate::android::root_exec(
         "for d in /sbin/.magisk /debug_ramdisk; do [ -d \"$d\" ] && chmod 700 \"$d\" 2>/dev/null; done; echo cleaned",
         20_000,
@@ -172,7 +172,7 @@ pub fn apply(scope: &str, confirm: bool) -> Value {
     })
 }
 
-/// Estado actual del perfil: qué está aplicado y qué no.
+/// Current profile status: what is applied and what is not.
 pub fn status() -> Value {
     let mut props = vec![];
     for (k, _) in PROP_OVERRIDES {
@@ -208,7 +208,7 @@ pub fn status() -> Value {
     })
 }
 
-/// Lista de acciones del perfil sin aplicarlas (vista previa).
+/// List of profile actions without applying them (preview).
 pub fn preview(scope: &str) -> Value {
     json!({
         "ok": true,

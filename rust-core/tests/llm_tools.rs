@@ -1,6 +1,6 @@
 //! MegaDaemon — AUDITORÍA DEL **BUCLE DE HERRAMIENTAS** (2026-11-26).
 //!
-//! MEASURED (2026-11-26, móvil): el language server de Antigravity manda sus
+//! MEASURED (2026-11-26, mobile): the Antigravity language server sends its
 //! `functionDeclarations` y espera una `functionCall` de vuelta.  Antes de
 //! este cambio:
 //!
@@ -8,11 +8,11 @@
 //!   TEXTO (`<invoke name="…">…</invoke>`) y el agente la pintaba en vez
 //!   de ejecutarla;
 //! * `ChatResult` sólo conservaba el NOMBRE de la tool call (`tools_used`)
-//!   ⇒ la llamada se perdía por el camino;
+//! ⇒ the call was lost along the way;
 //! * la trama SSE se quedaba sólo con el texto ⇒ la `functionCall` se
 //!   perdía otra vez al serializar.
 //!
-//! Suite determinista y **sin red** (el transporte HTTP se inyecta).
+//! Deterministic and **networkless** suite (HTTP transport is injected).
 //!
 //! Ejecutar:
 //!   cd rust-core && cargo test --test llm_tools -- --nocapture
@@ -137,7 +137,7 @@ fn la_conversacion_lista_se_manda_como_mensajes() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Texto REAL capturado en el móvil (2026-11-26): MiniMax, sin `tools`,
-/// deja la llamada en el texto con su envoltorio de tokens.
+/// leaves the call in the text with its token wrapper.
 fn texto_de_minimax() -> String {
     let mut s = String::new();
     s.push_str("Voy a leer el fichero.<]\u{200b}minimax[>[<\u{200b}tool_call>\n");
@@ -148,7 +148,7 @@ fn texto_de_minimax() -> String {
     s
 }
 
-/// La **segunda** forma, medida en el móvil el 2026-11-26 07:06 (otro
+/// The **second** way, measured on mobile on 2026-11-26 07:06 (another
 /// mensaje, otro modelo de tool call): `=functions.<nombre>  code` + JSON.
 fn texto_de_minimax_forma_b() -> String {
     let mut s = String::new();
@@ -167,7 +167,7 @@ fn la_tool_call_en_texto_se_recupera() {
     assert_eq!(calls[0].name, "view_file");
     assert_eq!(calls[0].arguments["AbsolutePath"], "/tmp/x");
     assert_eq!(calls[0].arguments["StartLine"], 1);
-    // El texto útil se conserva; los marcadores desaparecen.
+    // Useful text is preserved; the markers disappear.
     assert!(limpio.contains("Voy a leer el fichero."));
     assert!(!limpio.contains("invoke name="));
     assert!(!limpio.contains("\u{200b}"));

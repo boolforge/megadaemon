@@ -1,21 +1,21 @@
 //! MegaDaemon v13.4 — Planificador multitarea.
 //!
-//! Un monolito puede hacer muchas cosas a la vez **si** las cosas que hace
-//! son tareas con estado, prioridad, dependencias y presupuesto de recursos.
-//! Este módulo es esa cola:
+//! A monolith can do many things at once **if** the things it does
+//! They are tasks with status, priority, dependencies and resource budget.
+//! This module is that queue:
 //!
 //! * `Task` describe una unidad de trabajo (qué, con qué datos, con qué
 //!   dependencias, qué recursos consume).
-//! * El planificador decide **qué se ejecuta ahora** teniendo en cuenta:
+//! * The scheduler decides **what is executed now** taking into account:
 //!   prioridad, dependencias satisfechas, presupuesto de CPU/red y la
 //!   **política de energía** del dispositivo (`crate::power_policy`): sin
 //!   cargador y con batería baja no se lanzan tareas pesadas.
-//! * El estado se **persiste** en disco, de modo que un reinicio no pierde el
+//! * The state is **persisted** to disk, so a reboot does not lose the
 //!   trabajo en curso.
 //! * `export_tasks` / `import_tasks` permiten repartir el trabajo entre varios
-//!   nodos: es la base del futuro sistema distribuido (móvil + PC Linux).
-//! * Todo lo que se ejecuta queda en un **journal** en disco: se puede
-//!   auditar qué se hizo y por qué.
+//! nodes: is the basis of the future distributed system (mobile + Linux PC).
+//! * Everything that is executed remains in a **journal** on disk: it can be
+//! audit what was done and why.
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -56,14 +56,14 @@ impl State {
     }
 }
 
-/// Recursos consumidos por una tarea.
+/// Resources consumed by a task.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Resources {
     /// Coste de CPU relativo (0 = trivial, 3 = pesado).
     pub cpu: u8,
     /// Necesita red.
     pub net: bool,
-    /// No debe lanzarse con batería baja (o sin cargador).
+    /// It should not be launched with a low battery (or without a charger).
     pub heavy: bool,
 }
 
@@ -84,14 +84,14 @@ pub struct Task {
     pub finished_at: Option<u64>,
     pub error: Option<String>,
     pub result: Option<Value>,
-    /// Nodo al que se asignó (para el reparto distribuido).
+    /// Node to which it was assigned (for distributed distribution).
     pub node: String,
     /// Epoch hasta el que la tarea está en pausa (cuota, red...).  `None`
-    /// = se puede ejecutar ya.
+    /// = can be executed now.
     pub resume_after: Option<u64>,
-    /// Epoch en que caduca el lease del nodo que la tiene.
+    /// Epoch in which the lease of the node that has it expires.
     pub lease_expira: Option<u64>,
-    /// Motivo de la última pausa (para que el agente lo sepa).
+    /// Reason for the last pause (so the agent knows).
     pub motivo_pausa: Option<String>,
     /// How many times this task was taken back from a peer and reassigned.
     ///
@@ -117,9 +117,9 @@ fn now() -> u64 {
 /// La cola GLOBAL, aislada por `state_dir`.
 ///
 /// MEASURED 2026-11-25 (CI rojo, run 0d74b89): la cola era un `static` único
-/// del proceso ⇒ TODOS los tests la compartían y, como corren en PARALELO,
+/// of the process ⇒ ALL the tests shared it and, since they run in PARALLEL,
 /// se pisaban: `un_lease_caducado_devuelve_la_tarea_a_la_cola` fallaba con
-/// "assertion failed: t.node.is_empty()" (otro test le había reclamado la
+/// "assertion failed: t.node.is_empty()" (another test had claimed the
 /// tarea) y `migrar_tareas_mueve_el_trabajo_a_otro_nodo` con `n == 1`.
 ///
 /// Ahora hay una cola por `state_dir` (en producción hay UNO solo ⇒ el
@@ -166,7 +166,7 @@ fn new_id(kind: &str) -> String {
     format!("{}-{}-{:04}", kind, now(), *n)
 }
 
-/// Encola una tarea y devuelve su id.
+/// Queues a task and returns its id.
 /// The cap of attempts of a queued task from the value of the knob: never
 /// below ONE (a task has to run at least once) and never above `u32::MAX`.
 ///
@@ -214,13 +214,13 @@ pub fn submit(
     let id = t.id.clone();
     queue().lock().unwrap_or_else(|p| p.into_inner()).push(t);
     persist();
-    // El plan de distribución del motor de delegación tiene que ver los
-    // trabajos REALES: sin esto el plan sale siempre vacío.
+    // The delegation engine distribution plan has to do with the
+    // REAL jobs: without this the plan always comes out empty.
     crate::delegate::encolar_trabajo(&id, kind, &payload);
     id
 }
 
-/// Encola y ejecuta en el acto (atajo del agente).
+/// Enqueue and execute on the spot (agent shortcut).
 pub fn submit_now(kind: &str, payload: Value, priority: u8) -> Value {
     let id = submit(kind, payload, priority, vec![], Resources::default());
     run_due(1)
@@ -229,12 +229,12 @@ pub fn submit_now(kind: &str, payload: Value, priority: u8) -> Value {
         .unwrap_or(json!({ "ok": false, "error": "no_task_ran", "id": id }))
 }
 
-/// Todas las tareas.
+/// All tasks.
 pub fn list() -> Vec<Task> {
     queue().lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
-/// Una tarea por id.
+/// One task per id.
 pub fn get(id: &str) -> Option<Task> {
     queue()
         .lock()
@@ -276,7 +276,7 @@ pub fn retry(id: &str) -> bool {
     false
 }
 
-/// ¿Están satisfechas las dependencias de la tarea?
+/// Are the task dependencies satisfied?
 fn deps_ok(t: &Task, q: &[Task]) -> bool {
     t.deps.iter().all(|d| {
         q.iter()
@@ -286,7 +286,7 @@ fn deps_ok(t: &Task, q: &[Task]) -> bool {
     })
 }
 
-/// Selección de la siguiente tarea a ejecutar, según energía y recursos.
+/// Selection of the next task to execute, according to energy and resources.
 fn pick(q: &[Task], allow_heavy: bool, max_cpu: u8) -> Option<String> {
     let t0 = now();
     let mut best: Option<&Task> = None;
@@ -335,12 +335,12 @@ pub fn run_due(max: usize) -> Vec<Value> {
     redistribute_ignored_now();
     let mut out = vec![];
     for _ in 0..max {
-        // Política de energía real del dispositivo.
+        // Actual device power policy.
         let (pstate, pol) = crate::power_policy::current_policy();
         let allow_heavy = pol.allow_heavy || pstate.charging;
         let max_cpu: u8 = if allow_heavy { 3 } else { 1 };
 
-        // Despausar lo que ya puede volver (cuota recuperada, reset pasado).
+        // Unpause what can already return (share recovered, reset passed).
         {
             let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
             let t0 = now();
@@ -367,12 +367,12 @@ pub fn run_due(max: usize) -> Vec<Value> {
     out
 }
 
-/// Ejecuta UNA tarea concreta y guarda su resultado.
+/// Executes ONE specific task and saves its result.
 ///
-/// MEDIDO (2026-12-03): el jefe quiere PODER PASARLE TRABAJOS al agente y
+/// MEASURED (2026-12-03): the boss wants to BE ABLE TO PASS JOBS TO THE AGENT AND
 /// leer el resultado.  `run_due` elige la de mayor prioridad de la cola,
-/// asi que no sirve para "ejecuta ESTA".  Este es el mismo camino que usa
-/// la cola (misma ejecucion, mismo journal, misma persistencia): no hay dos
+/// so it doesn't work for "execute THIS".  This is the same path you use
+/// the queue (same execution, same journal, same persistence): there are not two
 /// formas de ejecutar una tarea.
 fn ejecutar_tarea(id: &str) -> Value {
     // Marks the task in progress (and remembers why it was reassigned, so
@@ -445,12 +445,12 @@ fn ejecutar_tarea(id: &str) -> Value {
     }
     record(&kind, &outcome);
     persist();
-    // El motor de delegación cierra el trabajo (y con él aprende).
+    // The delegation engine closes the work (and learns with it).
     crate::delegate::cerrar_trabajo(id, &kind, ok, err.as_deref());
     outcome
 }
 
-/// Ejecuta YA la tarea que se le pide y devuelve su resultado.
+/// NOW executes the task requested and returns its result.
 ///
 /// `None` si no existe (o si ya la tiene otro nodo).
 pub fn run_task(id: &str) -> Option<Value> {
@@ -461,7 +461,7 @@ pub fn run_task(id: &str) -> Option<Value> {
     Some(ejecutar_tarea(id))
 }
 
-/// Escribe una entrada en el journal.
+/// Write a journal entry.
 fn record(kind: &str, outcome: &Value) {
     let entry = json!({
         "ts": now(),
@@ -495,7 +495,7 @@ fn record(kind: &str, outcome: &Value) {
     }
 }
 
-/// Guarda la cola en disco.
+/// Save the queue to disk.
 pub fn persist() {
     let q = queue().lock().unwrap_or_else(|p| p.into_inner());
     let items: Vec<Value> = q
@@ -519,12 +519,12 @@ pub fn persist() {
     drop(q);
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
     let ruta = queue_path();
-    // MEASURED (2026-11-23, auditoría de calidad): la cola se guardaba con
+    // MEASURED (2026-11-23, quality audit): queue was saved with
     // `fs::write`, que **trunca** el destino.  Si el proceso moría a mitad de
     // la escritura, `task_queue.json` quedaba corrupto y `restore()` devolvía
     // 0 tareas sin explicar por qué => el trabajo en curso se perdía en
-    // silencio.  Ahora se escribe de forma ATÓMICA (tmp + rename): el
-    // fichero que hay en disco es siempre el de la última cola COMPLETA.
+    // silence.  Now it is written ATOMICLY (tmp + rename): the
+    // The file on disk is always the one with the last COMPLETE queue.
     let datos = serde_json::to_string_pretty(&json!({ "tasks": items })).unwrap_or_default();
     if let Err(e) =
         crate::util_fs::write_atomic(std::path::Path::new(&ruta), datos.as_bytes(), 0o600)
@@ -533,18 +533,18 @@ pub fn persist() {
     }
 }
 
-/// Restaura la cola desde disco.
+/// Restore the queue from disk.
 ///
 /// MEASURED (2026-11-23, auditoría de calidad): antes `restore()` devolvía 0
-/// tanto si no había cola como si la cola estaba CORRUPTA (JSON inválido) ⇒
-/// el llamante no podía distinguir "no hay nada que restaurar" de "el
-/// trabajo se perdió" (la clase de bug nº4 de los 4 bugs reales del motor
-/// de backup: el llamante necesita el MOTIVO, no un error genérico).
+/// whether there was no queue or the queue was CORRUPT (invalid JSON) ⇒
+/// the caller could not distinguish "there is nothing to restore" from "the
+/// work was lost" (bug class #4 of the 4 real engine bugs
+/// backup: the caller needs the REASON, not a generic error).
 ///
 /// Ahora:
-/// * si el fichero no existe ⇒ 0 (y no es un error);
-/// * si el fichero existe pero no se puede leer ⇒ se avisa por stderr;
-/// * si el fichero está corrupto ⇒ se avisa por stderr y se **conserva**
+/// * if the file does not exist ⇒ 0 (and it is not an error);
+/// * if the file exists but cannot be read ⇒ it is notified by stderr;
+/// * if the file is corrupt ⇒ it is notified by stderr and **preserved**
 ///   como `<cola>.corrupto` (el trabajo no se borra: queda para inspección
 ///   o rescate manual) y se devuelve 0.
 pub fn restore() -> usize {
@@ -577,7 +577,7 @@ pub fn restore() -> usize {
     let mut n = 0;
     for it in items {
         let state = State::from_str(it["state"].as_str().unwrap_or("pending"));
-        // Una tarea que quedó "running" al morir el proceso vuelve a pendiente.
+        // A task that was left "running" when the process died returns to pending.
         let state = if state == State::Running {
             State::Pending
         } else {
@@ -637,7 +637,7 @@ pub fn drive_sync_enabled() -> bool {
     crate::effective_config::bool_de("cola.sincronizar_drive", true)
 }
 
-/// Exporta las tareas pendientes (reparto entre nodos).
+/// Export pending tasks (distribution between nodes).
 pub fn export_tasks(node: &str) -> Value {
     let q = queue().lock().unwrap_or_else(|p| p.into_inner());
     let tasks: Vec<Value> = q
@@ -657,7 +657,7 @@ pub fn export_tasks(node: &str) -> Value {
     json!({ "ok": true, "node": node, "count": tasks.len(), "tasks": tasks })
 }
 
-/// Exporta **todas** las tareas con su estado (para sincronizar nodos).
+/// Exports **all** tasks with their state (to synchronize nodes).
 ///
 /// `export_tasks` sólo saca las `pending`: para sincronizar hace falta el
 /// estado completo (running, paused, done...).
@@ -684,7 +684,7 @@ pub fn export_all_tasks(node: &str) -> Value {
     json!({ "ok": true, "node": node, "count": tasks.len(), "tasks": tasks })
 }
 
-/// Cuanto "avanzado" está un estado (para la fusión).
+/// How "advanced" a state is (for fusion).
 fn rango_estado(s: State) -> u8 {
     match s {
         State::Done => 5,
@@ -696,11 +696,11 @@ fn rango_estado(s: State) -> u8 {
     }
 }
 
-/// Fusiona las tareas de otro nodo con las locales **por id**.
+/// Merge tasks from another node with local ones **by id**.
 ///
 /// Regla: gana el estado más avanzado (done > running > paused > pending).
-/// Así, un nodo que acaba de terminar una tarea no la re-ejecuta otro, y
-/// una tarea que el otro nodo tiene en curso no se duplica aquí.
+/// Thus, a node that has just finished a task is not re-executed by another, and
+/// a task that the other node has in progress is not duplicated here.
 /// Devuelve (insertadas, actualizadas).
 pub fn merge_tasks(v: &Value) -> (usize, usize) {
     let Some(items) = v["tasks"].as_array() else {
@@ -793,7 +793,7 @@ pub fn merge_tasks(v: &Value) -> (usize, usize) {
     (ins, upd)
 }
 
-/// Importa tareas desde otro nodo (fusión por id).
+/// Import tasks from another node (merge by id).
 pub fn import_tasks(v: &Value) -> usize {
     let Some(items) = v["tasks"].as_array() else {
         return 0;
@@ -886,11 +886,11 @@ pub fn list_json() -> Value {
     })
 }
 
-/// UNA tarea con su resultado.
+/// ONE task with its result.
 ///
-/// MEDIDO (2026-12-03, el jefe): el jefe pasa TRABAJOS al agente y quiere
+/// MEASURED (2026-12-03, the boss): the boss passes JOBS to the agent and wants
 /// leer COMO HAN IDO.  `list_json()` no lleva el resultado (para no
-/// arrastrarlo en cada listado), asi que esta es la vista de UNA tarea.
+/// drag it on each list), so this is the view of ONE task.
 pub fn task_json(id: &str) -> Option<Value> {
     let t = get(id)?;
     Some(json!({
@@ -951,11 +951,11 @@ mod tests {
             vec![a.clone()],
             Resources::default(),
         );
-        // "b" depende de "a": no es elegible hasta que "a" esté hecha.
+        // "b" depends on "a": it is not eligible until "a" is done.
         let q = list();
         let tb = q.iter().find(|t| t.id == b).unwrap();
         assert!(!deps_ok(tb, &q));
-        // Se marca "a" como hecha y entonces "b" sí queda satisfecha.
+        // "A" is marked as done and then "b" is satisfied.
         {
             let mut q2 = queue().lock().unwrap_or_else(|p| p.into_inner());
             if let Some(t) = q2.iter_mut().find(|t| t.id == a) {
@@ -1011,7 +1011,7 @@ mod tests {
             .unwrap()
             .iter()
             .any(|t| t["id"] == json!(id)));
-        // El nodo receptor no duplica ids ya conocidos.
+        // The receiving node does not duplicate already known ids.
         let n = import_tasks(&exp);
         assert_eq!(n, 0, "no debe reimportar tareas ya presentes");
         cancel(&id);
@@ -1027,19 +1027,19 @@ mod tests {
 // ---------------------------------------------------------------------------
 // MIGRACIÓN Y PAUSA (2026-11-22)
 //
-// MEASURED: los agentes de la flota se quedaron SIN CUOTA a mitad de un
-// bloque y perdieron el trabajo que no estaba commiteado.  Con estas tres
-// funciones, la cola no se pierde y el trabajo se REPARTE:
+// MEASURED: Fleet agents were left FREE midway through a
+// block and lost work that was not committed.  With these three
+// functions, the queue is not lost and the work is DISTRIBUTED:
 //
 // * `pausar_por_cuota`: el nodo agota la cuota -> sus tareas quedan en
 //   `paused` con `resume_after = reset_at` (no se cortan a mitad).
 // * `migrar_tareas`: el nodo died/se quedo sin cuota -> sus tareas pasan a
-//   otro nodo, que las retoma desde el checkpoint.
+// another node, which takes them back from the checkpoint.
 // * `expirar_leases`: el nodo murio sin devolver la tarea -> el lease
-//   caduca y la tarea vuelve a la cola para que otro la coja.
+// expires and the task returns to the queue for someone else to pick up.
 // ---------------------------------------------------------------------------
 
-/// Pausa las tareas de un nodo porque se agotó la cuota.
+/// Pauses a node's tasks because the quota has been exhausted.
 ///
 /// Devuelve cuántas quedaron en pausa.  `reset_at` es el epoch del reset;
 /// si es `None`, la pausa es de 15 minutos por defecto.
@@ -1060,10 +1060,10 @@ pub fn pausar_por_cuota(node: &str, reset_at: Option<u64>, motivo: &str) -> usiz
     n
 }
 
-/// Reasigna las tareas de un nodo a otro (handoff).
+/// Reassigns tasks from one node to another (handoff).
 ///
-/// Útil cuando un agente falla, se queda sin cuota o se apaga: el trabajo
-/// pasa a otro nodo SIN perderse.
+/// Useful when an agent crashes, runs out of quota, or shuts down - the job
+/// moves to another node WITHOUT getting lost.
 pub fn migrar_tareas(desde: &str, hacia: &str) -> usize {
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
     let mut n = 0;
@@ -1082,10 +1082,10 @@ pub fn migrar_tareas(desde: &str, hacia: &str) -> usize {
     n
 }
 
-/// Devuelve a la cola las tareas cuyo lease ha caducado.
+/// Returns tasks whose lease has expired to the queue.
 ///
-/// Un nodo que muere con una tarea en curso NO la pierde: el lease caduca
-/// y otro nodo puede cogerla.
+/// A node that dies with a task in progress DOES NOT lose it: the lease expires
+/// and another node can take it.
 pub fn expirar_leases() -> usize {
     let t0 = now();
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
@@ -1095,12 +1095,12 @@ pub fn expirar_leases() -> usize {
         // miraba las tareas EN CURSO (`Running`).  Una tarea REPARTIDA
         // (`repartir_por_nodo` la deja en `Pending` con `node` y
         // `lease_expira` puestos) cuyo nodo moría ANTES de empezarla se
-        // quedaba apuntando a ese nodo para siempre:
+        // it remained pointing to that node forever:
         //   * `expirar_leases` no la tocaba (no estaba `Running`);
         //   * `repartir_por_nodo` sólo coge tareas con `node` VACÍO;
         //   => el trabajo NUNCA volvía a repartirse: la tarea se quedaba
-        //      colgada para siempre (trabajo perdido en silencio).
-        // Ahora una lease caducada libera el nodo SIEMPRE, esté la tarea en
+        // hanging forever (work lost in silence).
+        // Now an expired lease releases the node ALWAYS, whether the task is in
         // curso o pendiente.
         if !t.lease_expira.map(|e| e <= t0).unwrap_or(false) {
             continue;
@@ -1128,7 +1128,7 @@ pub fn expirar_leases() -> usize {
     n
 }
 
-/// Asigna un lease a las tareas que este nodo está ejecutando.
+/// Assigns a lease to the tasks that this node is executing.
 ///
 /// `segundos` = duración del lease; el nodo lo refresca mientras trabaja.
 pub fn renovar_lease(nodo: &str, segundos: u64) -> usize {
@@ -1145,7 +1145,7 @@ pub fn renovar_lease(nodo: &str, segundos: u64) -> usize {
 }
 
 /// Reparte el trabajo entre nodos: cada nodo coge hasta `max` tareas
-/// pendientes.  Devuelve los ids que se ha asignado.
+/// earrings.  Returns the ids that have been assigned.
 pub fn repartir_por_nodo(nodo: &str, max: usize, lease_segundos: u64) -> Vec<String> {
     let mut q = queue().lock().unwrap_or_else(|p| p.into_inner());
     let mut out = Vec::new();
@@ -1774,8 +1774,8 @@ mod tests_redistribution {
 mod tests_migracion {
     use super::*;
 
-    /// El objetivo: si un nodo se queda sin cuota o muere, la tarea NO se
-    /// pierde y otro nodo puede cogerla.
+    /// The goal: if a node runs out of quota or dies, the task will NOT be
+    /// loses and another node can take it.
     #[test]
     fn pausar_por_cuota_deja_las_tareas_para_el_reset() {
         let id = submit(

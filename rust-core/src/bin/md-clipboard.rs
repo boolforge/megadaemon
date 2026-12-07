@@ -6,7 +6,7 @@
 //!     md-clipboard history [--limit N]    # lista el historial
 //!     md-clipboard search "query"         # busca en el historial
 //!     md-clipboard clear                  # borra el historial
-//!     md-clipboard watch --interval 5     # vigila el portapapeles del sistema
+//! md-clipboard watch --interval 5 # watches the system clipboard
 //!     md-clipboard export [--out f]       # exporta (cifrado si hay passphrase)
 //!     md-clipboard import --in f          # importa
 //!
@@ -14,10 +14,10 @@
 //!     --state-dir <dir>   donde vive el historial (por defecto, el state_dir
 //!                         del daemon)
 //!     --json              salida JSON
-//!     --mock              usa un portapapeles en memoria (sin dispositivo)
+//! --mock uses an in-memory clipboard (no device)
 //!
 //! La passphrase de cifrado se lee de `MEGADAEMON_CLIP_PASSPHRASE` (nunca de
-//! la línea de órdenes: quedaría en el historial del shell).
+//! the command line: it would remain in the shell history).
 
 use megadaemon_core::clipboard::{self, ClipboardProvider, Historial, Item, MockClipboard};
 use std::process::ExitCode;
@@ -37,7 +37,7 @@ fn flag(name: &str) -> bool {
     std::env::args().any(|a| a == name)
 }
 
-/// Opciones que llevan valor detrás (para no confundirlas con posicionales).
+/// Options that carry value behind them (so as not to confuse them with positional ones).
 const OPCIONES_CON_VALOR: &[&str] = &[
     "--state-dir",
     "--text",
@@ -51,7 +51,7 @@ const OPCIONES_CON_VALOR: &[&str] = &[
 
 /// Primer argumento posicional (el subcomando o el texto).
 ///
-/// Los flags con valor se saltan junto con su valor; los booleanos no.
+/// Flags with a value are skipped along with their value; Booleans do not.
 fn posicional(indice: usize) -> Option<String> {
     let args: Vec<String> = std::env::args().collect();
     let mut i = 1usize;
@@ -90,14 +90,14 @@ fn ruta_historial(state_dir: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(state_dir).join("clipboard.ndjson")
 }
 
-/// Passphrase de cifrado (sólo del entorno).
+/// Encryption passphrase (environment only).
 fn passphrase() -> Option<String> {
     std::env::var("MEGADAEMON_CLIP_PASSPHRASE")
         .ok()
         .filter(|s| !s.is_empty())
 }
 
-/// Carga el historial del disco.
+/// Load disk history.
 fn cargar(state_dir: &str) -> Historial {
     let mut h = Historial::nuevo();
     let ruta = ruta_historial(state_dir);
@@ -109,7 +109,7 @@ fn cargar(state_dir: &str) -> Historial {
     h
 }
 
-/// Guarda el historial.
+/// Save history.
 fn guardar(state_dir: &str, h: &Historial) -> Result<(), String> {
     let items = h.items();
     clipboard::guardar(&ruta_historial(state_dir), &items, passphrase().as_deref())
@@ -135,7 +135,7 @@ fn main() -> ExitCode {
 
     match sub.as_deref() {
         Some("put") => {
-            // El texto puede venir como argumento o por stdin.
+            // The text can come as an argument or by stdin.
             let texto = match arg("--text") {
                 Some(t) => t,
                 None => match posicional(1) {

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# megadaemon_local_doctor.sh — POR QUÉ NO ME LLEGA EL MEGADAEMON DEL PC
+# megadaemon_local_doctor.sh — WHY I DON'T GET MEGADAEMON FROM MY PC
 #
 # PARA QUÉ
-#   Cuando el usuario dice "no me funciona", el enjambreResponsable hace
-#   remontar el móvil, pero el problema suele estar en el PC: el RELAY está
-#   caído, el dominio no resuelve, el móvil no está en la LAN o el móvil no
-#   encuentra su propia key (un 403 NO es "key caducada").
+# When the user says "it doesn't work for me", the ResponsibleSwarm does
+# reset the mobile, but the problem is usually in the PC: the RELAY is
+# down, the domain does not resolve, the mobile is not on the LAN or the mobile does not
+# finds its own key (a 403 is NOT "expired key").
 #
-#   Este script dice, en una pasada, QUÉ está roto y QUÉ comando exacto
-#   arreglarlo.  Es de SÓLO LECTURA: no escribe nada, no reinicia nada y no
-#   imprime secretos (de la key, sólo su sha16).
+# This script says, in one pass, WHAT is broken and WHAT exact command
+# fix it.  It is READ ONLY: it does not write anything, it does not restart anything and it does not
+# prints secrets (of the key, only its sha16).
 #
 # USO
 #     tools/megadaemon_local_doctor.sh                 # diagnóstico
@@ -19,7 +19,7 @@
 #     tools/megadaemon_local_doctor.sh --telefono 192.168.1.124
 #
 # CÓDIGOS DE SALIDA
-#     0 = todo OK · 1 = hay algo roto (mira el REMEDIO) · 2 = uso incorrecto
+# 0 = everything OK · 1 = something is broken (see REMEDY) · 2 = incorrect use
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
@@ -37,7 +37,7 @@ ko()   { [ "$SOLO_JSON" -eq 1 ] || echo "    FAIL  $*"; JSON="$JSON\"$1\":\"ko\"
 info() { [ "$SOLO_JSON" -eq 1 ] || echo "    ..    $*"; }
 rem()  { [ "$SOLO_JSON" -eq 1 ] || echo "    REMEDIO: $*"; JSON="$JSON\"remedio_$1\":\"$2\","; }
 
-# sha16 de un valor: nunca se imprime el secreto.
+# sha16 of a value: the secret is never printed.
 sha16() { printf '%s' "$1" | sha256sum | cut -c1-16; }
 
 http_code() {  # 000 si no hay respuesta (curl imprime 000 Y sale con error)
@@ -48,12 +48,12 @@ http_code() {  # 000 si no hay respuesta (curl imprime 000 Y sale con error)
 }
 
 
-# Cuerpo + código de una URL (para leer el JSON del 403 del daemon).
+# Body + code of a URL (to read the JSON of the 403 of the daemon).
 http_cuerpo() {
     curl -s -m "$TIMEOUT" -w '\n%{http_code}' "$1" 2>/dev/null
 }
 
-# Extrae un campo del JSON del daemon (sin depender de jq).
+# Extracts a field from the daemon's JSON (without depending on jq).
 json_campo() {  # $1 = json, $2 = campo
     printf '%s' "$1" | python3 -c "
 import json,sys
@@ -97,8 +97,8 @@ else
     ok "relay"; info "http=$CODE80  https=$CODE443"
 fi
 
-# 3) El daemon: aquí se decide 000 vs 530 vs 403-JSON vs 403-sin-JSON ------
-# Criterio el MISMO que docs/RUNBOOK_PRODUCCION.md §2.2 y §5.
+# 3) The daemon: here it is decided 000 vs 530 vs 403-JSON vs 403-without-JSON ------
+# Criterion the SAME as docs/RUNBOOK_PRODUCCION.md §2.2 and §5.
 SALIDA="$(http_cuerpo "https://$DOMAIN/api/status")"
 CODE_DAEMON="$(printf '%s' "$SALIDA" | tail -1)"
 CUERPO="$(printf '%s' "$SALIDA" | sed '$d')"
@@ -145,7 +145,7 @@ case "$CODE_DAEMON" in
         ;;
 esac
 
-# 4) El canónico (lo que lee el enjambre) ------------------------------------
+# 4) The canonical (what the swarm reads) ------------------------------------
 CODE_CANAL="$(http_code "https://$DOMAIN/channel.json")"
 if [ "$CODE_CANAL" = "200" ]; then
     ok "canal"
@@ -154,7 +154,7 @@ else
     rem "canal" "El canonico /channel.json no responde 200 (code=$CODE_CANAL): el proxy no tiene el upstream (el movil) o la ruta esta mal. Revisa: sudo ./deploy/relay-pc.sh --diagnostico"
 fi
 
-# 5) El móvil en la LAN (el upstream del relay) -----------------------------
+# 5) The mobile on the LAN (the upstream of the relay) -----------------------------
 CODE_MOVIL="$(http_code "http://$PHONE_IP:$PHONE_PORT/health")"
 if [ "$CODE_MOVIL" = "200" ]; then
     ok "movil_lan"; info "$PHONE_IP:$PHONE_PORT/health -> 200"
@@ -163,9 +163,9 @@ else
     rem "movil_lan" "El móvil no responde en $PHONE_IP:$PHONE_PORT/health (code=$CODE_MOVIL): está en otra red o cambió de IP por DHCP. El beacon LAN lo publica: tools/phone_url.py; o fija MEGADAEMON_PHONE_IP"
 fi
 
-# 6) El movil tiene SU key (el 403 NO es key caducada) -----------------------
-# El daemon lee la key de SU state_dir; si el fichero no está ahí, TODA key
-# da 403 y parece que "la clave caducó".
+# 6) The mobile has YOUR key (403 is NOT an expired key) -----------------------
+# The daemon reads the key from SU state_dir; if the file is not there, TODA key
+# it gives 403 and it looks like "key expired".
 KEY_PATH_LISTA=0
 if command -v adb >/dev/null 2>&1; then
     DEV="$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {print $1; exit}')"
@@ -191,7 +191,7 @@ else
     info "adb no está instalado: no se puede comprobar la key del móvil"
 fi
 
-# 7) El relay en ESTA maquina (si estamos en el PC del usuario) --------------
+# 7) The relay on THIS machine (if we are on the user's PC) --------------
 if command -v systemctl >/dev/null 2>&1; then
     for svc in caddy nginx megadaemon-relay; do
         if systemctl list-unit-files 2>/dev/null | grep -q "^${svc}"; then

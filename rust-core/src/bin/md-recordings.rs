@@ -1,8 +1,8 @@
 //! `md-recordings` — índice unificado de grabaciones + backup de seguridad.
 //!
-//! Herramienta de línea de comandos para **no depender del móvil**: todo lo
-//! que hace es leer el disco y escribir en el disco, así que se puede probar
-//! en el sandbox con un árbol de ficheros cualquiera.
+//! Command line tool to **not depend on mobile**: everything
+//! What it does is read the disk and write to the disk, so you can try it
+//! in the sandbox with any tree of files.
 //!
 //! ```text
 //! md-recordings scan   --root <dir> [--app <json|dir>]... [--json]
@@ -13,7 +13,7 @@
 //! * `--root`  : la raíz de audio donde vive todo (en el móvil, algo como
 //!   `/sdcard/MegaDaemon/recordings` o `/sdcard`).
 //! * `--app`   : la lista de un grabador. Puede ser un **fichero JSON** (la
-//!   lista que publica la app) o un **directorio** (se inventaría con el
+//! list that the app publishes) or a **directory** (it would be invented with the
 //!   mismo criterio que `call_recorder::list_recordings`). Se puede repetir.
 //! * `--dest`  : la raíz del área de backup (dentro va `MANIFEST.ndjson`,
 //!   `manifest.json` y la carga en `<dest>/<AAAA-MM-DD>/<app>/<fichero>`).
@@ -23,8 +23,8 @@
 //! * `1` — hay ausentes, sin audio o corruptos (o falló el backup/verificación).
 //! * `2` — uso incorrecto.
 //!
-//! Este binario **no graba nada**: sólo indexa, unifica y respalda lo que ya
-//! existe. El aviso legal de la grabación nativa de Samsung es cosa de
+//! This binary **does not record anything**: it only indexes, unifies and backups what is already
+//! exists. The legal notice of Samsung's native recording is a matter of
 //! `call_recorder`/CSC, no de aquí.
 //!
 //! Nota de módulos: `call_recorder` y `recordings` todavía no están
@@ -41,7 +41,7 @@
 // de un binario, `crate::` es la raíz del BINARIO (que no tiene `util_fs`)
 // => `error[E0432]: unresolved import crate::util_fs` y el binario
 // `md-recordings` no compilaba (build Linux x86_64 y ARM64 en rojo).
-// La copia además se quedaba VIEJA respecto a la librería.
+// The copy also became OLD compared to the bookstore.
 use megadaemon_core::{call_recorder, recordings};
 
 use recordings::{Informe, Recording, RecordingState};
@@ -80,7 +80,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
     None
 }
 
-/// Todos los valores de una opción repetible.
+/// All values ​​of a repeatable option.
 fn args_multi(args: &[String], name: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -98,7 +98,7 @@ fn args_multi(args: &[String], name: &str) -> Vec<String> {
     out
 }
 
-/// ¿Está la opción presente?
+/// Is the option present?
 fn flag(args: &[String], name: &str) -> bool {
     args.iter().any(|a| a == name)
 }
@@ -121,7 +121,7 @@ fn uso() -> &'static str {
 /// Construye las listas de los grabadores a partir de los `--app`.
 ///
 /// Un `--app` puede ser:
-/// * un **directorio** → se inventaría con el mismo criterio que
+/// * a **directory** → would be invented with the same criteria as
 ///   `call_recorder::list_recordings` (sólo audio, con SHA-256),
 /// * un **fichero JSON** → se acepta cualquier forma (`{"app":…,"recordings":[…]}`,
 ///   `{"apps":[…]}`, `[…]`).
@@ -169,7 +169,7 @@ fn imprime_informe(informe: &Informe) {
     );
 }
 
-/// Imprime las grabaciones con problema.
+/// Print the recordings with the problem.
 fn imprime_problemas(registros: &[Recording]) {
     let problemas: Vec<&Recording> = registros
         .iter()
@@ -195,7 +195,7 @@ fn imprime_problemas(registros: &[Recording]) {
     }
 }
 
-/// Cuenta de estados (para el resumen por app).
+/// State account (for the summary per app).
 fn cuenta_por_app(registros: &[Recording]) -> Vec<(String, usize)> {
     let mut m: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     for r in registros {
@@ -292,8 +292,8 @@ fn cmd_backup(args: &[String]) -> ExitCode {
         }
     };
 
-    // Con listas de apps se reconcilia (para saber qué hash declara cada una);
-    // sin ellas se respalda todo lo que hay en la raíz (copia de seguridad).
+    // It is reconciled with lists of apps (to know what hash each one declares);
+    // Without them everything in the root is backed up (backup).
     let (registros, informe) = if listas.is_empty() {
         let regs = recordings::escanear(&root);
         let inf = recordings::informe_de(&regs);

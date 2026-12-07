@@ -21,23 +21,23 @@ pub struct MemoryLock {
     pub last_write: f64,
 }
 
-/// Raíces permitidas para escribir.  El daemon corre como root en el móvil:
+/// Roots allowed to write.  The daemon runs as root on the mobile:
 /// sin esta restricción, `/api/memory_freeze` (que NO tiene autenticación)
 /// permitía escribir en CUALQUIER ruta del sistema.
-/// Ficheros concretos permitidos (la SHM de la VLA vive fuera de las raíces).
+/// Specific files allowed (the VLA SHM lives outside the roots).
 pub const SANDBOX_FILES: &[&str] = &["/data/user/0/com.agy/files/snatcher_vla_shm.bin"];
 
 pub const SANDBOX_ROOTS: &[&str] = &[
     "/data/user/0/com.agy/files/megadaemon",
     // MEASURED (2026-11-23): el daemon ahora vive en `/data/adb/megadaemon`
-    // (estado persistente).  Sin esta raíz, el congelador de memoria
-    // bloqueaba las escrituras del propio daemon en su state dir.
+    // (persistent state).  Without this root, the memory freezer
+    // It blocked the daemon's own writes to its state dir.
     "/data/adb/megadaemon",
     "/data/user/0/com.agy/files/snatcher",
     "/data/user/0/com.agy/files/usr",
 ];
 
-/// Valida que el objetivo de un "memory freeze" esté dentro del sandbox.
+/// Validates that the target of a "memory freeze" is within the sandbox.
 ///
 /// Reglas: ruta absoluta, sin `..`, dentro de una raíz permitida, fichero
 /// regular existente y tamaño razonable.
@@ -133,8 +133,8 @@ pub fn add_lock(
     value_hex: &str,
     description: &str,
 ) -> Result<MemoryLock, String> {
-    // v13.2 (HW-02): el target viene del cliente HTTP por un endpoint SIN
-    // autenticación.  Sin esta validación, el daemon (que corre como root)
+    // v13.2 (HW-02): the target comes from the HTTP client through a SIN endpoint
+    // authentication.  Without this validation, the daemon (running as root)
     // escribía en cualquier ruta del sistema.
     validate_target(target)?;
     let value_bytes = decode_hex_bytes(value_hex)?;

@@ -3,29 +3,29 @@
 //! POR QUÉ EXISTE
 //! -------------
 //! `dex_decompile` + `apk_deobfuscator` + `apk_inventory` ya cubren el
-//! desensamblado, el manifiesto, la firma y el fingerprint de ofuscación.
-//! Lo que **no** cubren (y este módulo añade) son las cinco cosas que
-//! hicieron falta para reconstruir el subsistema de gasto de datos de un
+//! disassembly, the manifest, the signature and the obfuscation fingerprint.
+//! What they **do not** cover (and this module adds) are the five things that
+//! were needed to rebuild the data spending subsystem of a
 //! operador real:
 //!
-//! 1. **Xrefs**: qué clase y qué método usan cada string. Sin esto, un string
+//! 1. **Xrefs**: what class and what method each string uses. Without this, a string
 //!    como `"consumption-api/subscriptions/{id}/summary"` no se puede ligar a
-//!    la interfaz que lo sirve.
+//! the interface that serves it.
 //! 2. **Rutas REST**: `extract_endpoints` devuelve URLs *absolutas*; el
-//!    inventario de endpoints de un backend real son rutas *relativas*
+//! endpoint inventory of a real backend are *relative* routes
 //!    (`consumption-api/subscriptions/{subscriptionId}/summary`) clasificadas
 //!    por familia de API.
 //! 3. **Entropía de assets**: un APK con un payload cifrado en `assets/` es
-//!    una señal de empaquetado/modulo protegido que el inventario actual no ve.
-//! 4. **Pin de certificado**: los APK de operador guardan el SHA-256 del
+//! a protected packaging/module signal that the current inventory does not see.
+//! 4. **Certificate Pin**: Carrier APKs store the SHA-256 of the
 //!    certificado del *servidor* en un asset (p. ej. `stamp-cert-sha256`).
-//!    Compararlo con los certificados de firma del APK dice si un proxy con CA
-//!    de usuario va a ser aceptado o rechazado.
-//! 5. **Ejecución simbólica**: ejecutar un método del DEX **en tiempo de
-//!    análisis** para recuperar en claro los strings que la app descifra en
-//!    runtime (los "decryptors" de string que el detector marca).
+//! Comparing it with the APK signing certificates tells if a proxy with CA
+//! username will be accepted or rejected.
+//! 5. **Symbolic execution**: execute a DEX method **at runtime
+//! analysis** to recover clearly the strings that the app decrypts in
+//! runtime (the string decryptors that the detector marks).
 //!
-//! Además, el detector de descifrado se **discrimina**: un candidato con material
+//! Additionally, the decryption detector **discriminates**: a candidate with material
 //! criptográfico (`javax/crypto/*`) no es un ofuscador de strings sino un SDK
 //! de pago 3DS2 ⇒ clasificarlo como `crypto_material` evita 200 falsos
 //! positivos.
@@ -37,10 +37,10 @@
 //! ESTADO: registrado en `lib.rs` y usable desde la CLI
 //! (`megadaemon-core redeep <apk>`) y desde la tool MCP `re_profunda`.
 //! Ver `docs/RE_GASTO_DATOS_JAZZTEL.md` §C.13 para el mapa de qué parte ya
-//! existía y qué parte aporta este módulo.
+//! existed and what part this module contributes.
 //!
-//! ARTEFACTOS: los APK y sus volcados **no** van al repo (es público): se
-//! quedan fuera, en el directorio de trabajo del agente que hace la RE.
+//! ARTIFACTS: APKs and their dumps **do not** go to the repo (it is public): they are
+//! They are left out, in the working directory of the agent doing the RE.
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -52,26 +52,26 @@ use crate::dex_decompile::{DexFile, DexType};
 // 1) XREFS: string -> (clase, método)
 // ========================================================================= //
 
-/// Una referencia a un string desde el código.
+/// A reference to a string from the code.
 #[derive(Debug, Clone, Serialize)]
 pub struct StringXref {
     /// El string referenciado.
     pub string: String,
     /// Clase que lo usa (descriptor `Lcom/foo/Bar;`).
     pub class: String,
-    /// Método que lo usa.
+    /// Method that uses it.
     pub method: String,
-    /// DEX donde vive el método.
+    /// DEX where the method lives.
     pub dex: String,
 }
 
-/// Construye el índice de xrefs de un DEX.
+/// Builds the xrefs index of a DEX.
 ///
 /// Escanea el `code_item` de cada método buscando `const-string` (0x1A) y
 /// `const-string/jumbo` (0x1B), que son las únicas instrucciones que
-/// materializan una constante del pool de strings.
+/// They materialize a constant from the pool of strings.
 ///
-/// El recorrido respeta los anchos de instrucción (no se lee "en crudo"): si
+/// The traversal respects the instruction widths (it is not read "raw"): yes
 /// no, un `const-string` que caiga dentro de los operandos de otra
 /// instrucción daría falsos positivos.
 pub fn string_xrefs(dex: &DexFile, dex_name: &str) -> Vec<StringXref> {
@@ -129,22 +129,22 @@ pub fn const_string_indexes(insns: &[u16]) -> Vec<u32> {
 /// Ancho en unidades de 16 bits de una instrucción Dalvik.
 ///
 /// Delega en [`dalvik_width`], que es la tabla **medida** de este módulo
-/// (ver el bloque de convenciones medidas más abajo).
+/// (see the block of measured conventions below).
 ///
 /// Por qué NO se usa directamente `dex_decompile::instruction_width`: la tabla
 /// del repo pone el `goto` (0x28, formato `10t`) en **dos** unidades, y con
-/// esa medida el desensamblado de esta app se desalinea tras cada salto.
-/// MEASURED sobre el APK real (5 DEX, 36.248 clases, 323.861 métodos):
+/// To this extent, the disassembly of this app is misaligned after each jump.
+/// MEASURED on the actual APK (5 DEX, 36,248 classes, 323,861 methods):
 ///
 /// | ancho del `goto` | opcodes reservados (nunca los emite un compilador) | métodos que terminan en `return`/`throw` |
 /// |---|---|---|
 /// | 2 (como la tabla del repo) | 5.549 / 4.009.270 | 93,60 % |
 /// | 1 (el medido aquí) | **0 / 4.147.865** | **96,35 %** |
 ///
-/// El hallmarks de la tabla equivocada son los opcodes *reservados*
-/// (0x3e-0x43, 0x73, 0x79-0x7a, 0xf3-0xf9): un compilador **jamás** los
-/// emite, así que cada uno que aparece es un byte de código leído como
-/// instrucción ⇒ el barrido está desalineado.
+/// The hallmarks of the wrong table are *reserved* opcodes
+/// (0x3e-0x43, 0x73, 0x79-0x7a, 0xf3-0xf9): a compiler will **never**
+/// emits, so each one that appears is a byte of code read as
+/// instruction ⇒ the sweep is misaligned.
 pub fn insn_width(op: u8) -> usize {
     dalvik_width(op)
 }
@@ -152,14 +152,14 @@ pub fn insn_width(op: u8) -> usize {
 /// Índice de la siguiente instrucción a partir de `i`.
 ///
 /// Respeta los *payloads* de Dalvik (packed-switch, sparse-switch y
-/// fill-array-data), que **no** son instrucciones: sus datos tienen que
+/// fill-array-data), which are **not** instructions: their data has to
 /// saltarse enteros.
 ///
-/// El identificador del payload viaja en el byte alto **en su sitio**
+/// The payload identifier travels in the high byte **in its place**
 /// (0x0100, 0x0200, 0x0300). Leerlo como `unidad >> 8` da 0x01/0x02/0x03 y la
-/// comparación nunca casa: ese fue un bug real de este módulo (el barrido
-/// continuaba dentro de los datos). Los cuatro barreidores del módulo usan
-/// **este** helper, para que no vuelvan a divergir entre sí.
+/// comparison never matches: that was a real bug of this module (the sweep
+/// remained within the data). The four sweepers in the module use
+/// **this** helper, so that they do not diverge from each other again.
 fn siguiente_insn(insns: &[u16], i: usize) -> usize {
     let u = insns[i];
     let op = (u & 0xFF) as u8;
@@ -189,12 +189,12 @@ fn siguiente_insn(insns: &[u16], i: usize) -> usize {
     i + insn_width(op)
 }
 
-/// ¿El bloque de código usa alguna operación **XOR**?
+/// Does the code block use any **XOR** operations?
 ///
-/// El XOR es la marca del ofuscador de strings: la tabla estática se
-/// descifra a mano, carácter a carácter, con XOR.
+/// XOR is the mark of the string obfuscator: the static table is
+/// decrypt by hand, character by character, with XOR.
 ///
-/// Se busca por **nombre** de opcode (el repo ya tiene la tabla canónica en
+/// Search by opcode **name** (the repo already has the canonical table in
 /// `dex_decompile::opcode_info`), no con una lista de números escrita a mano.
 /// La lista de antes tenía `0x98` (= `shl-int`) y `0xE0` (= `shl-int/lit8`)
 /// como si fueran XOR, y se le pasaban `xor-long` (0xa2), `xor-long/2addr`
@@ -215,7 +215,7 @@ pub fn tiene_xor(insns: &[u16]) -> bool {
 // 2) RUTAS REST: inventario y familia de API
 // ========================================================================= //
 
-/// Una ruta REST relativa con su familia de API.
+/// A REST path relative to your API family.
 #[derive(Debug, Clone, Serialize)]
 pub struct RestPath {
     /// La ruta (`consumption-api/subscriptions/{subscriptionId}/summary`).
@@ -224,11 +224,11 @@ pub struct RestPath {
     pub family: String,
     /// Parámetros de ruta (`{subscriptionId}`).
     pub params: Vec<String>,
-    /// Nº de clases del DEX que la referencian.
+    /// Number of DEX classes that reference it.
     pub refs: usize,
 }
 
-/// Extrae las rutas REST relativas del pool de strings y las clasifica.
+/// Extracts the relative REST paths from the string pool and sorts them.
 ///
 /// Un camino es una ruta si cumple `segmento(/segmento)+` donde cada segmento
 /// son `[a-z0-9_-]` o `{param}`. Se descartan los falsos positivos típicos
@@ -259,15 +259,15 @@ pub fn rest_paths(dex: &DexFile) -> Vec<RestPath> {
         .collect()
 }
 
-/// Devuelve la ruta si el string **es** una ruta REST relativa.
+/// Returns the path if the string **is** a relative REST path.
 ///
 /// Regla por segmento:
 ///
 /// * Un **parámetro** (`{subscriptionId}`) se acepta con camelCase: es el
-///   nombre de una variable Java, no un segmento estático. MEASURED en la app
-///   del operador: **todas** sus rutas llevan parámetros en camelCase
+/// name of a Java variable, not a static segment. MEASURED in the app
+/// from operator: **all** your routes carry parameters in camelCase
 ///   (`{subscriptionId}`, `{accountId}`, `{productId}`), así que rechazar las
-///   mayúsculas aquí dejaba el inventario de rutas **vacío**.
+/// Caps here left the route inventory **empty**.
 /// * Un **segmento estático** va en minúsculas, con dígitos, `_` o `-`.
 ///
 /// La familia (el primer segmento) tiene que ser de API: `<algo>-api`, o un
@@ -287,7 +287,7 @@ pub fn classify_rest_path(s: &str) -> Option<String> {
         let tiene_llave = seg.contains('{') || seg.contains('}');
         let es_parametro = seg.starts_with('{') && seg.ends_with('}') && seg.len() > 2;
         if tiene_llave && !es_parametro {
-            // Llave suelta: no es ni un parámetro ni un segmento estático.
+            // Loose key: It is neither a parameter nor a static segment.
             return None;
         }
         let core = seg.trim_matches(|c| c == '{' || c == '}');
@@ -317,7 +317,7 @@ pub fn classify_rest_path(s: &str) -> Option<String> {
 // 3) ENTROPÍA DE ASSETS (payload cifrados)
 // ========================================================================= //
 
-/// Informe de un asset del APK.
+/// APK asset report.
 #[derive(Debug, Clone, Serialize)]
 pub struct AssetReport {
     /// Ruta dentro del ZIP.
@@ -332,7 +332,7 @@ pub struct AssetReport {
     pub magic: Option<String>,
 }
 
-/// Calcula la entropía de Shannon de un buffer (bits por byte).
+/// Calculates the Shannon entropy of a buffer (bits per byte).
 pub fn entropy(data: &[u8]) -> f64 {
     if data.is_empty() {
         return 0.0;
@@ -376,11 +376,11 @@ pub fn detect_magic(data: &[u8]) -> Option<&'static str> {
     None
 }
 
-/// Informe de entropía de todos los assets.
+/// Entropy report for all assets.
 ///
 /// Un asset con entropía > 7,9 bits/byte y sin magic reconocible es, con
-/// mucha probabilidad, un **payload cifrado** (módulo de código protegido,
-/// configuración cifrada o un perfil de antifraude).
+/// very likely, an **encrypted payload** (protected code module,
+/// encrypted settings or an anti-fraud profile).
 pub fn asset_reports(assets: &[(String, Vec<u8>)]) -> Vec<AssetReport> {
     assets
         .iter()
@@ -404,7 +404,7 @@ pub fn asset_reports(assets: &[(String, Vec<u8>)]) -> Vec<AssetReport> {
 // 4) PIN DE CERTIFICADO vs CERTIFICADOS DE FIRMA DEL APK
 // ========================================================================= //
 
-/// Un certificado del APK Signing Block.
+/// A certificate from the APK Signing Block.
 #[derive(Debug, Clone, Serialize)]
 pub struct SigningCert {
     /// SHA-256 del certificado (hex).
@@ -413,11 +413,11 @@ pub struct SigningCert {
     pub scheme: String,
 }
 
-/// Extrae los certificados del **APK Signing Block** (v2 y v3).
+/// Extract the certificates from the **APK Signing Block** (v2 and v3).
 ///
-/// El bloque de firma vive entre el final del contenido y el Central
+/// The signature block lives between the end of the content and the Center
 /// Directory del ZIP, y se localiza por el magic `APK Sig Block 42` (inverso).
-/// Cada entrada es un par (id u32, tamaño u32); los ids que interesan son
+/// Each entry is a pair (id u32, size u32); the ids that interest are
 /// `0x7109871a` (v2) y `0xf05368c0` (v3).
 pub fn signing_certs(apk: &[u8]) -> Vec<SigningCert> {
     const MAGIC: &[u8] = b"APK Sig Block 42";
@@ -471,10 +471,10 @@ pub fn signing_certs(apk: &[u8]) -> Vec<SigningCert> {
     out
 }
 
-/// SHA-256 de los certificados de un bloque de firma (v2 o v3).
+/// SHA-256 certificates in a signature block (v2 or v3).
 ///
-/// El bloque es una secuencia de piezas con prefijo de longitud: la primera
-/// pieza son los *signed data*, y dentro, la tercera, la lista de certificados.
+/// The block is a sequence of pieces with a length prefix: the first
+/// piece is the *signed data*, and inside, the third, the list of certificates.
 fn cert_digests(block: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -524,18 +524,18 @@ fn cert_digests(block: &[u8]) -> Vec<String> {
     out
 }
 
-/// Informe de pinning: qué pins declara el APK y si son del servidor.
+/// Pinning report: what pins the APK declares and if they are from the server.
 #[derive(Debug, Clone, Serialize)]
 pub struct PinReport {
-    /// Pins encontrados (SHA-256 hex) con el asset que los declara.
+    /// Pins found (SHA-256 hex) with the asset that declares them.
     pub pins: Vec<Pin>,
     /// Certificados de firma del propio APK.
     pub signing_certs: Vec<SigningCert>,
-    /// Pins que **no** son ningún certificado de firma ⇒ son del servidor.
+    /// Pins that are **not** any signing certificate ⇒ are from the server.
     pub server_pins: Vec<String>,
 }
 
-/// Un pin de certificado declarado por la app.
+/// A certificate pin declared by the app.
 #[derive(Debug, Clone, Serialize)]
 pub struct Pin {
     /// Asset que lo declara.
@@ -546,8 +546,8 @@ pub struct Pin {
 
 /// Compara los pins declarados en `assets/` con los certificados de firma.
 ///
-/// Si un pin **no** está en la lista de certificados de firma, el pin es del
-/// **servidor**: una CA de usuario no basta y hay que hookear la
+/// If a pin is **not** in the signing certificate list, the pin is from
+/// **server**: a user CA is not enough and you have to hook the
 /// verificación.
 pub fn pin_report(assets: &[(String, Vec<u8>)], apk: &[u8]) -> PinReport {
     let mut pins = Vec::new();
@@ -584,8 +584,8 @@ pub fn pin_report(assets: &[(String, Vec<u8>)], apk: &[u8]) -> PinReport {
 /// SHA-256 en hex minúsculas.
 ///
 /// Delega en el helper compartido (`self_update::sha256_hex`): el repo ya
-/// tenía tres copias locales de este cálculo y la regla de la orden
-/// imperativa pide **unificar lo equivalente** en vez de propagar la cuarta.
+/// had three local copies of this calculation and the order rule
+/// imperative asks to **unify the equivalent** instead of propagating the fourth.
 pub fn sha256_hex(data: &[u8]) -> String {
     crate::self_update::sha256_hex(data)
 }
@@ -634,7 +634,7 @@ fn find_bytes(hay: &[u8], needle: &[u8], limit: usize) -> Option<usize> {
 // 5) DESCIFRADOR DE STRINGS: discriminar cripto de ofuscación
 // ========================================================================= //
 
-/// Un candidato a descifrador, ya clasificado.
+/// A candidate for decipherer, already classified.
 #[derive(Debug, Clone, Serialize)]
 pub struct DecryptorCandidate {
     /// Clase.
@@ -647,7 +647,7 @@ pub struct DecryptorCandidate {
     pub string_methods: Vec<String>,
     /// **Clasificación**: `string_decryptor` u `crypto_material`.
     pub kind: String,
-    /// Evidencia de por qué se clasifica así.
+    /// Evidence of why it is classified as such.
     pub reason: String,
     /// Confianza 0..100.
     pub confidence: u32,
@@ -656,8 +656,8 @@ pub struct DecryptorCandidate {
 /// Detecta candidatos a descifrador y **discrimina** los falsos positivos.
 ///
 /// Un candidato que además usa `javax/crypto/*` o `java/security/*` (y una
-/// tabla que se usa como *material* y no como *índice*) es un SDK de pago
-/// 3DS2, no un ofuscador de strings. Sin esta discriminator, una app con
+/// table that is used as *material* and not as *index*) is a paid SDK
+/// 3DS2, not a string obfuscator. Without this discriminator, an app with
 /// criptografía legítima genera cientos de falsos positivos.
 pub fn decryptor_candidates(dex: &DexFile) -> Vec<DecryptorCandidate> {
     let crypto_classes = BTreeSet::from([
@@ -699,8 +699,8 @@ pub fn decryptor_candidates(dex: &DexFile) -> Vec<DecryptorCandidate> {
             };
             let calls = method_calls(dex, &code.insns);
             // El XOR no es una invocación: `method_calls` no lo ve.  Antes se
-            // buscaba en la lista de invocaciones (imposible que casara, ⇒ el
-            // detector NUNCA encontraba un descifrador) y con una lista de
+            // searched in the list of invocations (impossible to match, ⇒ the
+            // detector NEVER found a decryptor) and with a list of
             // opcodes escrita a mano que además tenía `shl-int` por `xor`.
             let has_xor = tiene_xor(&code.insns);
             let creates = calls
@@ -752,10 +752,10 @@ pub fn decryptor_candidates(dex: &DexFile) -> Vec<DecryptorCandidate> {
     out
 }
 
-/// Devuelve las invocaciones de método de un bloque de código.
+/// Returns the method invocations of a block of code.
 ///
 /// Cada elemento es `(opcode, clase, nombre)`.  Ojo: aquí sólo se registran
-/// las **invocaciones**; para saber si hay un XOR hay que usar
+/// the **invocations**; to know if there is an XOR you have to use
 /// [`tiene_xor`] (un XOR no invoca a nadie).
 pub fn method_calls(dex: &DexFile, insns: &[u16]) -> Vec<(u8, String, String)> {
     let mut out = Vec::new();
@@ -781,7 +781,7 @@ pub fn method_calls(dex: &DexFile, insns: &[u16]) -> Vec<(u8, String, String)> {
 // 6) EJECUCIÓN SIMBÓLICA: intérprete Dalvik acotado
 // ========================================================================= //
 
-/// Valor manipulado por el intérprete.
+/// Value manipulated by the interpreter.
 #[derive(Debug, Clone)]
 pub enum Val {
     /// Entero de 32 bits.
@@ -794,7 +794,7 @@ pub enum Val {
     Ref(Obj),
 }
 
-/// Un objeto del modelo virtual.
+/// A virtual model object.
 #[derive(Debug, Clone)]
 pub struct Obj {
     /// Tipo del objeto (`java.lang.String`, `int[]`, `char[]`…).
@@ -810,7 +810,7 @@ pub struct Obj {
     pub fields: Box<BTreeMap<String, Val>>,
 }
 
-/// Motivo por el que el intérprete se detiene.
+/// Reason why the interpreter stops.
 #[derive(Debug, Clone, Serialize)]
 pub struct ExecError {
     /// Motivo legible.
@@ -867,15 +867,15 @@ fn audit_min_ratio() -> f64 {
     crate::effective_config::f64_de("re.deep_audit_min_ratio", 0.99)
 }
 
-/// Ejecuta un método del DEX en un intérprete acotado y devuelve su valor.
+/// Executes a DEX method in a bounded interpreter and returns its value.
 ///
-/// Esto es **ejecución simbólica** de verdad: el método se interpreta
-/// instrucción a instrucción y las llamadas a otros métodos del **mismo DEX**
-/// se interpretan recursivamente. Sirve para recuperar en claro los strings
+/// This is true **symbolic execution**: the method is interpreted
+/// instruction by instruction and calls to other methods of the **same DEX**
+/// are interpreted recursively. It is used to recover the strings clearly
 /// que la app descifra en runtime (el caso típico: un `decrypt(String)` cuyo
-/// resultado no aparece nunca en el pool de strings).
+/// result never appears in the string pool).
 ///
-/// No es un intérprete completo: si toca una API de la plataforma que no se
+/// It is not a complete interpreter: if you touch a platform API that is not
 /// sabe emular, **se detiene y lo dice** (`ExecError`), nunca inventa.
 pub fn interpret_method(dex: &DexFile, class: &str, method: &str) -> Result<Value, ExecError> {
     let mut state = ExecState { steps: 0, depth: 0 };
@@ -894,7 +894,7 @@ struct ExecState {
     depth: usize,
 }
 
-/// Ejecuta un método con los argumentos dados.
+/// Executes a method with the given arguments.
 fn exec_method(
     dex: &DexFile,
     class: &str,
@@ -938,7 +938,7 @@ fn exec_method(
     };
     let insns = &code.insns;
     let mut regs: Vec<Val> = vec![Val::Int(0); code.registers_size as usize];
-    // Los parámetros se copian a los últimos registros (convención Dalvik).
+    // The parameters are copied to the last registers (Dalvik convention).
     let n = args.len();
     for (k, a) in args.iter().enumerate() {
         let idx = regs.len().saturating_sub(n - k);
@@ -976,7 +976,7 @@ fn exec_method(
         match op {
             0x00 => {
                 // `nop` o payload de Dalvik: el helper compartido decide
-                // cuántos datos hay que saltarse.
+                // How much data do you have to skip?
                 pc = siguiente_insn(insns, pc);
             }
             0x0A | 0x0B | 0x0C => {
@@ -1350,7 +1350,7 @@ fn exec_method(
                 pc += 2;
             }
             _ => {
-                // Instrucción no emulada: se detiene con el motivo exacto.
+                // Instruction not emulated: stops with the exact reason.
                 return Err(ExecError {
                     reason: format!("opcode 0x{:02X} no emulado", op),
                     where_: format!("{}->{} @{}", class, method, pc),
@@ -1381,7 +1381,7 @@ fn as_long(v: &Val) -> i64 {
     }
 }
 
-/// Ejecuta una llamada: primero las APIs emulables, luego el propio DEX.
+/// Execute a call: first the emulable APIs, then the DEX itself.
 fn call(
     dex: &DexFile,
     class: &str,
@@ -1389,7 +1389,7 @@ fn call(
     args: &[Val],
     st: &mut ExecState,
 ) -> Result<Val, ExecError> {
-    // --- APIs de la plataforma que se saben emular -------------------------
+    // --- Platform APIs that can be emulated -------------------------
     match (class, method) {
         ("java/lang/String", "length") => {
             return Ok(Val::Int(text(args, 0).chars().count() as i32));
@@ -1413,7 +1413,7 @@ fn call(
             // `s.get(rango)` devuelve `Option<&[char]>`: el corte se hace sobre
             // el vector de `char`, no sobre la cadena original (los indices de
             // `substring` son indices de `char`, no de bytes: con emojis o
-            // acentos, cortar por bytes parte el character al medio).
+            // accents, cut by bytes, part the character in the middle).
             let sub: String = s
                 .get(start.min(s.len())..end.min(s.len()))
                 .map(|trozo| trozo.iter().collect::<String>())
@@ -1570,7 +1570,7 @@ fn call(
         }
         _ => {}
     }
-    // --- Si el método está en el DEX, se interpreta -----------------------
+    // --- If the method is in the DEX, it is interpreted -----------------------
     if dex.classes.iter().any(|c| c.class_name == class) {
         st.depth += 1;
         let r = exec_method(dex, class, method, args, st);
@@ -1594,7 +1594,7 @@ fn text(args: &[Val], i: usize) -> String {
 }
 
 // ========================================================================= //
-// 7) INFORME JSON de todo lo anterior
+// 7) JSON REPORT of all of the above
 // ========================================================================= //
 
 /// Informe completo de RE profunda de un APK.
@@ -1617,7 +1617,7 @@ pub fn deep_report(
         }
         decryptors.extend(decryptor_candidates(dex));
     }
-    // Paths: se reconstructen desde el recuento agregado
+    // Paths: reconstructed from aggregate count
     let mut path_rows: Vec<RestPath> = Vec::new();
     for (path, refs) in paths {
         let segs: Vec<&str> = path.split('/').collect();
@@ -1651,7 +1651,7 @@ pub fn deep_report(
     })
 }
 
-/// Índice de strings por clase (para búsquedas rápidas en la UI).
+/// Index of strings by class (for quick searches in the UI).
 pub fn string_index(dex: &DexFile) -> HashMap<String, Vec<String>> {
     let mut out: HashMap<String, Vec<String>> = HashMap::new();
     for class in &dex.classes {
@@ -1681,10 +1681,10 @@ pub fn string_index(dex: &DexFile) -> HashMap<String, Vec<String>> {
 // DESPACHO: CLI + tool MCP
 // ========================================================================= //
 
-/// Carga un APK del disco.
+/// Load an APK from disk.
 ///
-/// Devuelve los bytes crudos (para leer el bloque de firma), los assets, los
-/// DEX ya parseados y la lista de DEX que **no** se pudieron parsear (para no
+/// Returns the raw bytes (to read the signature block), the assets, the
+/// DEXs already parsed and the list of DEXs that **could not** be parsed (so as not to
 /// callar un fallo: un DEX roto es un dato, no un detalle).
 pub fn cargar_apk(
     ruta: &str,
@@ -1726,11 +1726,11 @@ pub fn analizar_apk(ruta: &str) -> Result<Value, String> {
     Ok(informe)
 }
 
-/// Despacha la herramienta MCP y el subcomando de la CLI.
+/// Dispatches the MCP tool and CLI subcommand.
 ///
 /// Acciones:
 /// * `analizar` — informe completo (xrefs, rutas REST, entropía de los assets,
-///   pins y descifadores). Es la de por defecto.
+/// pins and decoders). It is the default one.
 /// * `rutas` — sólo el inventario de rutas REST.
 /// * `pins` — sólo los pins declarados y cuáles son del servidor.
 /// * `descifradores` — sólo los candidatos a descifrador de strings.
@@ -1808,11 +1808,11 @@ pub fn dispatch(args: &Value) -> Value {
 // 12) DECODIFICADOR DALVIK VALIDADO Y AUTOCALIBRACIÓN
 // ========================================================================= //
 //
-// POR QUÉ OTRO DECODIFICADOR
+// WHY ANOTHER DECODER
 // -------------------------
 // `dex_decompile::instruction_width` y `apk_deobfuscator::instruction_width`
 // ponen **`"10t" => 2`** (dos code units) para el `goto`.  El `goto` de Dalvik
-// ocupa **UNA** unidad (byte 1 = offset con signo).  Medido sobre un APK real
+// occupies **ONE** unit (byte 1 = signed offset).  Measured on a real APK
 // (36.248 clases, 323.861 métodos):
 //
 //   | ancho de `goto` | destinos de salto que caen en una frontera de instrucción |
@@ -1821,7 +1821,7 @@ pub fn dispatch(args: &Value) -> Value {
 //   | 1 (correcto)   | 183.049 / 183.049  = 100,0 %                         |
 //
 // Con el ancho equivocado, todo lo que va detrás de un `goto` se atribuye a la
-// instrucción equivocada: las cadenas, los xrefs y las llamadas salen movidos.
+// wrong instruction: strings, xrefs and calls come out messy.
 //
 // Otros dos fallos medidos en `apk_deobfuscator::decode_insn`:
 //   - `new-array`/`instance-of` (formato 22c) leen el índice de tipo de
@@ -1839,17 +1839,17 @@ pub fn dispatch(args: &Value) -> Value {
 // ----------------------------------------------------------------
 //   12x, 11n, 22t, 22s, 22c : A = bits 8-11, B = bits 12-15
 //   23x                     : A = 8 bits (byte1), B = byte2, C = byte3
-//   22b                     : literal en el byte ALTO de unit1, registro B en el BAJO
+// 22b: literal in the HIGH byte of unit1, register B in the LOW
 //   22c                     : índice (tipo/campo/método) en unit1
 //   35c                     : índice de método en unit1, word de registros en unit2,
 //                             nº de argumentos en bits 12-15 de unit0
-//   10t                     : UNA unidad, offset con signo en el byte 1 de unit0
+// 10t : ONE unit, signed offset in byte 1 of unit0
 //
 // ESTADO: este bloque es **verificable por sí mismo** (`audit_decode`) y no
-// depende de que las tablas del repo sean correctas: si alguien las cambia,
-// la auditoría lo dice en vez de producir basura silenciosa.
+// depends on the repo tables being correct: if someone changes them,
+// the audit says it instead of producing silent garbage.
 
-/// Ancho **medido** de una instrucción Dalvik, en unidades de 16 bits.
+/// **Measured** width of a Dalvik instruction, in 16-bit units.
 ///
 /// Única diferencia con `dex_decompile::instruction_width` (que además es
 /// `pub`): aquí `goto` (0x28, formato 10t) ocupa **1** unidad, no 2.
@@ -1867,12 +1867,12 @@ pub fn dalvik_width(op: u8) -> usize {
     }
 }
 
-/// Una instrucción Dalvik decodificada con las convenciones medidas.
+/// A Dalvik instruction decoded with the measured conventions.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DecodedInsn {
     /// Offset en unidades de 16 bits dentro del `code_item`.
     pub offset: u32,
-    /// Opcode (byte bajo del primer code unit).
+    /// Opcode (low byte of the first code unit).
     pub opcode: u8,
     /// Mnemónico (`invoke-static`, `aget-char`…).
     pub mnemonic: String,
@@ -1890,7 +1890,7 @@ pub struct DecodedInsn {
     pub literal: i64,
     /// Índice referenciado (string, type, field, method).
     pub ref_index: u32,
-    /// Destino del salto (offset absoluto en code units), si lo hay.
+    /// Jump destination (absolute offset in code units), if any.
     pub branch_target: Option<i64>,
     /// Registros de argumento de un `invoke` (35c/3rc).
     pub regs: Vec<u8>,
@@ -1900,8 +1900,8 @@ pub struct DecodedInsn {
 
 /// Decodifica un `code_item` completo, incluidos los payloads.
 ///
-/// A diferencia de los desensambladores del repo, aquí las anchuras y las
-/// convenciones de operandos son las **medidas**, no las supuestas.
+/// Unlike the repo disassemblers, here the widths and
+/// Operand conventions are the **measurements**, not the assumed ones.
 pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
     let mut out: Vec<DecodedInsn> = Vec::new();
     let mut i = 0usize;
@@ -1948,7 +1948,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
         };
         match fmt {
             "10t" => {
-                // El offset con signo va en el byte 1 del PRIMER code unit.
+                // The signed offset goes in byte 1 of the FIRST code unit.
                 let delta = (((u0 >> 8) & 0xff) as u8 as i8) as i64;
                 ins.branch_target = Some(i as i64 + delta);
             }
@@ -1988,7 +1988,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
                 ins.ref_index = u1 as u32;
             }
             "22c" => {
-                // MEASURED: el índice está en unit1 (no en unit2).
+                // MEASURED: index is on unit1 (not unit2).
                 ins.a = ((u0 >> 8) & 0x0f) as i64;
                 ins.b = ((u0 >> 12) & 0x0f) as i64;
                 ins.ref_index = u1 as u32;
@@ -1999,7 +1999,7 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
                 ins.c = (u1 & 0xff) as i64;
             }
             "22b" => {
-                // MEASURED: literal en el byte ALTO, registro B en el BAJO.
+                // MEASURED: literal in the HIGH byte, register B in the LOW.
                 ins.a = ((u0 >> 8) & 0xff) as i64;
                 ins.b = (u1 & 0xff) as i64;
                 ins.literal = (((u1 >> 8) & 0xff) as u8 as i8) as i64;
@@ -2056,15 +2056,15 @@ pub fn decode_code(insns: &[u16]) -> Vec<DecodedInsn> {
     out
 }
 
-/// Resultado de la auditoría de decodificación de un conjunto de DEX.
+/// Decryption audit result of a DEX pool.
 ///
-/// Los tres invariantes son **independientes** entre sí y cada uno detecta una
+/// The three invariants are **independent** of each other and each one detects a
 /// clase distinta de error en las tablas de opcodes:
 ///
 /// 1. `encaje_bloques`: las anchuras suman exactamente `insns_size`.
 /// 2. `alineacion_saltos`: todo destino de salto es el inicio de una instrucción.
 /// 3. `encaje_firmas`: el nº de argumentos de un `invoke` coincide con la firma
-///    del método invocado (contando el receptor y los parámetros anchos).
+/// of the invoked method (counting the receiver and wide parameters).
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DecodeAudit {
     /// `code_item` analizados.
@@ -2073,11 +2073,11 @@ pub struct DecodeAudit {
     pub blocks_exactos: u64,
     /// Saltos condicionales e incondicionales encontrados.
     pub branches_total: u64,
-    /// Saltos cuyo destino es el inicio de una instrucción.
+    /// Jumps whose destination is the beginning of an instruction.
     pub branches_on_boundary: u64,
     /// Invocaciones con nº de argumentos conocido.
     pub invokes: u64,
-    /// Invocaciones cuyo nº de argumentos coincide con la firma del callee.
+    /// Invocations whose number of arguments coincides with the callee's signature.
     pub invokes_firma_ok: u64,
     /// `branches_on_boundary / branches_total` (0,0 si no hay saltos).
     pub alineacion_saltos: f64,
@@ -2091,8 +2091,8 @@ pub struct DecodeAudit {
 
 /// Audita la decodificación de uno o varios DEX.
 ///
-/// Es el **autotest** del motor: si alguien toca las tablas de opcodes (o si
-/// el DEX usa una variante exótica), la auditoría lo dice en lugar de que el
+/// It is the **self-test** of the engine: if someone touches the opcode tables (or if
+/// the DEX uses an exotic variant), the audit says so instead of the
 /// análisis produzca basura silenciosamente.
 pub fn audit_decode(dexes: &[&DexFile]) -> DecodeAudit {
     let mut a = DecodeAudit::default();
@@ -2133,7 +2133,7 @@ pub fn audit_decode(dexes: &[&DexFile]) -> DecodeAudit {
                     ) {
                         continue;
                     }
-                    // El nº de argumentos sólo está definido en 35c/3rc.
+                    // The number of arguments is only defined in 35c/3rc.
                     if ins.format != "35c" && ins.format != "3rc" {
                         continue;
                     }
@@ -2200,7 +2200,7 @@ fn ratio(num: u64, den: u64) -> f64 {
     num as f64 / den as f64
 }
 
-/// Un bloque básico del grafo de control.
+/// A basic block of the control graph.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct BasicBlock {
     /// Offset del primer code unit del bloque.
@@ -2215,9 +2215,9 @@ pub struct BasicBlock {
 
 /// Construye el grafo de control (CFG) de un `code_item`.
 ///
-/// Es la base para detectar **aplanamiento de flujo**: un método aplanado es
+/// It is the basis for detecting **flow flattening**: a flattened method is
 /// un único bucle con un `switch` enorme, es decir muchos bloques que sólo
-/// connectan con el bloque del dispatcher.
+/// They connect with the dispatcher block.
 pub fn build_cfg(insns: &[u16]) -> Vec<BasicBlock> {
     let decoded = decode_code(insns);
     if decoded.is_empty() {
@@ -2263,7 +2263,7 @@ pub fn build_cfg(insns: &[u16]) -> Vec<BasicBlock> {
     if let Some(b) = actual.take() {
         bloques.push(b);
     }
-    // Sucesores: los del último instruction de cada bloque.
+    // Successors: those of the last instruction of each block.
     let por_offset: std::collections::HashMap<u32, usize> = bloques
         .iter()
         .enumerate()
@@ -2295,29 +2295,29 @@ pub fn build_cfg(insns: &[u16]) -> Vec<BasicBlock> {
     bloques
 }
 
-/// Una rama condicional cuya condición se puede resolver en tiempo de análisis.
+/// A conditional branch whose condition can be resolved at parse time.
 ///
-/// Es la huella de un **predicado opaco**: una condición que el ofuscador
-/// garantiza que es siempre cierta o siempre falsa, y cuyo único papel es
-/// esconder el flujo real detrás de código muerto.
+/// It is the trace of an **opaque predicate**: a condition that the obfuscator
+/// guarantees that it is always true or always false, and whose only role is
+/// hide the real flow behind dead code.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct OpaqueBranch {
     /// Offset de la rama.
     pub offset: u32,
     /// Mnemónico de la rama (`if-eq`, `if-lt`…).
     pub kind: String,
-    /// Valor constante al que se reduce la condición (1 = se toma, 0 = no).
+    /// Constant value to which the condition is reduced (1 = taken, 0 = not).
     pub valor: i64,
     /// `true` si la rama se toma siempre.
     pub taken: bool,
-    /// Los dos lados de la comparación, ya evaluados.
+    /// The two sides of the comparison, already evaluated.
     pub texto: String,
 }
 
-/// Detecta predicados opacos por **propagación de constantes** dentro de cada
+/// Detects opaque predicates by **propagation of constants** within each
 /// bloque básico.
 ///
-/// Cubre las operaciones aritméticas enteras más comunes (las que usan los
+/// Covers the most common integer arithmetic operations (those used by
 /// ofuscadores para ocultar constantes: MBA, `xor` con máscara, shifts…).
 pub fn opaque_branches(insns: &[u16]) -> Vec<OpaqueBranch> {
     let decoded = decode_code(insns);
@@ -2463,7 +2463,7 @@ pub fn opaque_branches(insns: &[u16]) -> Vec<OpaqueBranch> {
     out
 }
 
-/// Evalúa una operación entera de 2 operandos con la tabla de opcodes Dalvik.
+/// Evaluates a 2-operand integer operation with the Dalvik opcode table.
 ///
 /// `kind` sigue la numeración de `add-int` (0), `sub-int` (1), `mul-int` (2),
 /// `div-int` (3), `rem-int` (4), `and-int` (5), `or-int` (6), `xor-int` (7),
@@ -2507,7 +2507,7 @@ mod tests {
         DexClassDef, DexCode, DexEncodedField, DexEncodedMethod, DexField, DexMethod,
     };
 
-    /// DEX sintético: sin bytes, sólo las tablas que usa el módulo.
+    /// Synthetic DEX: no bytes, just the tables used by the module.
     fn dex_minimo() -> DexFile {
         DexFile {
             bytes: Vec::new(),
@@ -2556,8 +2556,8 @@ mod tests {
         assert_eq!(insn_width(0xB7), 1, "xor-int/2addr");
         // MEASURED sobre el APK real: el `goto` (0x28, formato 10t) ocupa UNA
         // unidad.  La tabla del repo (`dex_decompile::instruction_width`) pone
-        // 2, y con 2 el desensamblado se desalinea tras cada salto: aparecen
-        // 5.549 opcodes reservados (que ningún compilador emite) y sólo el
+        // 2, and with 2 the disassembly is misaligned after each jump:
+        // 5,549 reserved opcodes (which no compiler emits) and only the
         // 93,60 % de los métodos termina en `return` (con 1: **0** reservados
         // y 96,35 %).
         assert_eq!(
@@ -2575,20 +2575,20 @@ mod tests {
         for op in [0x97u16, 0xA2, 0xB7, 0xC2, 0xD7, 0xDF] {
             assert!(tiene_xor(&[op, 0x0000]), "0x{op:02x} es un XOR");
         }
-        // Y estos NO son XOR, aunque la lista de opcodes de antes los tenía:
+        // And these are NOT XOR, although the list of opcodes before had them:
         assert!(!tiene_xor(&[0x98, 0x0000]), "0x98 es shl-int");
         assert!(!tiene_xor(&[0xE0, 0x0000]), "0xe0 es shl-int/lit8");
         assert!(!tiene_xor(&[]), "código vacío");
     }
 
     // ---------------------------------------------------------------- //
-    // 2) Payloads de Dalvik (regresión: el identificador mal leído)
+    // 2) Dalvik payloads (regression: misread identifier)
     // ---------------------------------------------------------------- //
 
     #[test]
     fn los_payloads_de_dalvik_se_saltan_enteros() {
         // packed-switch-payload: ident 0x0100, size 1 => 4 + 2*size unidades.
-        // El string va DESPUES del payload: si el payload no se salta, el
+        // The string goes AFTER the payload: if the payload is not skipped, the
         // barrido se come los datos y devuelve indices inventados.
         let insns = [
             0x0100, 0x0001, 0x0000, 0x0000, 0x0000, 0x0000, // payload (6 unidades)
@@ -2611,7 +2611,7 @@ mod tests {
         ];
         assert_eq!(const_string_indexes(&insns), vec![11]);
 
-        // El mismo criterio para las llamadas a metodo: el payload no debe
+        // The same criteria for method calls: the payload must not
         // producir invocaciones fantasma.
         let mut dex = dex_minimo();
         dex.methods.push(DexMethod {
@@ -2658,13 +2658,13 @@ mod tests {
             classify_rest_path("balances-api/balance"),
             Some("balances-api/balance".to_string())
         );
-        // Sin barra: no es una ruta.
+        // Without bar: it is not a route.
         assert_eq!(classify_rest_path("classes.dex"), None);
         // URL absoluta: no es una ruta *relativa*.
         assert_eq!(classify_rest_path("https://api.jazztel.es/v1/x"), None);
-        // Ruta con barras pero sin familia de API.
+        // Route with bars but without API family.
         assert_eq!(classify_rest_path("assets/dexopt/baseline.prof"), None);
-        // Mayúsculas en un segmento estático: no es una ruta de API.
+        // Shift in a static segment: Not an API route.
         assert_eq!(classify_rest_path("Api/Path"), None);
         // Llave suelta: ni parámetro ni segmento.
         assert_eq!(classify_rest_path("api/{sin-cerrar/x"), None);
@@ -2676,9 +2676,9 @@ mod tests {
 
     #[test]
     fn los_parametros_en_camel_case_no_descartan_la_ruta() {
-        // MEASURED en la app del operador (docs/RE_GASTO_DATOS_JAZZTEL.md §B.4):
-        // **todas** sus rutas llevan parámetros en camelCase.  Con el filtro
-        // anterior (mayúsculas prohibidas en cualquier segmento) el
+        // MEASURED in the operator app (docs/RE_GASTO_DATOS_JAZZTEL.md §B.4):
+        // **all** your routes take parameters in camelCase.  with the filter
+        // previous (capital letters prohibited in any segment) the
         // inventario de rutas salía VACÍO en la app real.
         for ruta in [
             "consumption-api/subscriptions/{subscriptionId}/summary",
@@ -2780,7 +2780,7 @@ mod tests {
         let bruto = vec![9u8; 32];
         let esperado = sha256_hex(&bruto);
         let assets = vec![("assets/stamp-cert-sha256".to_string(), bruto)];
-        // APK vacío: no hay certificados de firma, luego el pin es del servidor.
+        // Empty APK: no signing certificates, then the pin is from the server.
         let informe = pin_report(&assets, &[]);
         assert_eq!(informe.pins.len(), 1);
         assert_eq!(informe.pins[0].sha256, esperado);
@@ -2809,7 +2809,7 @@ mod tests {
     }
 
     // ---------------------------------------------------------------- //
-    // 8) Inventario de rutas REST sobre un DEX sintético
+    // 8) Inventory of REST routes on a synthetic DEX
     // ---------------------------------------------------------------- //
 
     #[test]
@@ -3052,11 +3052,11 @@ mod tests {
 
     /// El `goto` lleva su offset con signo en el byte 1 del primer code unit.
     ///
-    /// BUG REAL que este test cazaba: el código unit es **little-endian** y el
+    /// REAL BUG that this test caught: the unit code is **little-endian** and the
     /// opcode va en el **byte BAJO**.  El test usaba `0x28ff` (que es opcode
     /// `0xff` = reservado) en vez de `0xff28`, así que el mnemonic salía otra
-    /// cosa y el test llevaba desde su creación sin poder pasar.  Se ejecuta
-    /// en el CI desde el commit que integró el módulo.
+    /// thing and the test had been unable to pass since its creation.  It runs
+    /// in the CI from the commit that integrated the module.
     #[test]
     fn decodifica_un_goto_con_su_destino() {
         // `0x1028` = opcode 0x28 (`goto`) + AA=0x10 => offset con signo +16.

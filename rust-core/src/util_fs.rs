@@ -6,24 +6,24 @@
 //! `write_atomic` es la **unica** forma canonica de escribir un fichero de
 //! estado: varios modulos lo tenian reimplementado (y `cert_vault` lo tenia
 //! bien, pero privado).  Escribir con `fs::write` **trunca** el destino: si
-//! el proceso muere a mitad, el fichero queda corrupto y el estado anterior
+//! the process dies halfway, the file is corrupted and the previous state
 //! se pierde sin dejar rastro.
 
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// El sufijo unico de un temporal: el proceso y el reloj de nanosegundos.
+/// The unique suffix of a temporal: the process and the nanosecond clock.
 ///
 /// MEASURED (2026-12-04, la flota de la campana de RE): 65 ficheros de
 /// `rust-core/src` construian temporales con `temp_dir()` SIN nada que los
-/// hiciese unicos.  Con solo el PID, dos tareas del MISMO proceso (dos
-/// sincronizaciones, dos subidas) se pisan el fichero; con solo los segundos,
-/// dos tareas del mismo segundo tambien.
+/// make them unique.  With only the PID, two tasks of the SAME process (two
+/// synchronizations, two uploads) the file is stepped on; with only the seconds,
+/// two tasks of the same second too.
 ///
-/// El patron que se aplica en todo el crate: PID + nanosegundos.  El
-/// reloj monotono del sistema no se puede repetir dentro del mismo
-/// proceso, asi que dos llamadas seguidas nunca comparten nombre.
+/// The pattern that is applied throughout the crate: PID + nanoseconds.  He
+/// Monotone system clock cannot be repeated within it
+/// process, so two calls in a row never share a name.
 pub fn nonce() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     /// The counter of the process: with the clock alone, two calls in the
@@ -41,12 +41,12 @@ pub fn nonce() -> String {
 /// Escribe `data` en `path` de forma **atomica**.
 ///
 /// * se escribe en `<path>.tmp-<pid>` (nunca en el destino final).  El
-///   sufijo con el PID evita que dos procesos (el daemon y la CLI) se pisen
-///   el mismo temporal;
+/// suffix with the PID prevents two processes (the daemon and the CLI) from stepping on each other
+/// the same storm;
 /// * el temporal se crea **con el modo pedido** (`0600` para secretos): no
-///   existe ni un instante con el modo por defecto del umask;
+/// it exists not even for a moment with the default umask mode;
 /// * `fsync` antes de renombrar (el contenido está en disco antes de ser
-///   visible bajo su nombre final);
+/// visible under your final name);
 /// * `rename` ⇒ el destino final aparece **completo o no aparece nunca**.
 ///
 /// `mode` se ignora en plataformas que no son Unix.
@@ -85,7 +85,7 @@ pub fn write_atomic(path: &Path, data: &[u8], mode: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// Crea (o trunca) un fichero con el modo pedido **en el momento de crearlo**.
+/// Creates (or truncates) a file with the requested mode **at the time of creation**.
 #[cfg(unix)]
 fn crear_con_modo(path: &Path, mode: u32) -> std::io::Result<fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
@@ -102,7 +102,7 @@ fn crear_con_modo(path: &Path, _mode: u32) -> std::io::Result<fs::File> {
     fs::File::create(path)
 }
 
-/// Fija el modo de un fichero (Unix).  En otras plataformas no hace nada.
+/// Sets the mode of a file (Unix).  On other platforms it doesn't do anything.
 #[cfg(unix)]
 pub fn set_mode(path: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
@@ -117,7 +117,7 @@ pub fn set_mode(path: &Path, mode: u32) {
 pub fn set_mode(_path: &Path, _mode: u32) {}
 
 /// Recorre `root` en profundidad y apila en `out` los ficheros regulares.
-/// No sigue enlaces simbolicos (evita ciclos) y ordena por nombre para que el
+/// It does not follow symbolic links (avoids cycles) and orders by name so that the
 /// resultado sea reproducible.
 pub fn walk_files(root: &Path, out: &mut Vec<PathBuf>) {
     let rd = match fs::read_dir(root) {

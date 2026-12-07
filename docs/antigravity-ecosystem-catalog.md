@@ -1,4 +1,4 @@
-# Catálogo técnico del ecosistema Antigravity
+# Antigravity ecosystem technical catalog
 
 > **Regla de este documento**: ninguna URL ni dato inventado. Cada repo se ha
 > verificado contra la API de GitHub (existencia, lenguaje, licencia, stars y
@@ -227,7 +227,7 @@ https://github.com/topics/antigravity-tools
 
 ---
 
-## Bloque 7 — Complementarios (fuera del ecosistema Antigravity, pero en el plan)
+## Block 7 — Complementary (outside the Antigravity ecosystem, but in the plan)
 
 | Proyecto | URL | Para qué | Licencia |
 |---|---|---|---|

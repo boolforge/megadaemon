@@ -2,35 +2,35 @@
 //!
 //! Sustituye al string de la v13.0 ("Prefill Batch (N>=32): Exynos NPU
 //! (EDEN/NNAPI) + Mali-G78 Vulkan | Decode (N=1): KleidiAI SDOT..."), que
-//! describía una política que NINGÚN módulo ejecutaba.
+//! described a policy that NO module executed.
 //!
-//! # Qué se aceleró de verdad, y con qué evidencia
+//! # What really accelerated, and with what evidence
 //!
 //! | Carga | Dispositivo | Evidencia |
 //! |---|---|---|
-//! | LLM decode (Qwen2.5-0.5B Q4_K_M) | **CPU** (Cortex-X1 + A78, dotprod) | Galaxy S21 (Exynos 2100 / Mali-G78 MP14): CPU 46-47 tok/s vs GPU Vulkan 22,8-23,1 tok/s → la GPU es **2x más lenta** (ameva-runtime, medición física 2026-10-04) |
-//! | LLM prefill | **CPU** (mismos 4 núcleos grandes) | mismo estudio: CPU 115-119 tok/s vs GPU 227 tok/s (GPU gana prefill, pero.decode pierde el doble) |
+//! | LLM decode (Qwen2.5-0.5B Q4_K_M) | **CPU** (Cortex-X1 + A78, dotprod) | Galaxy S21 (Exynos 2100 / Mali-G78 MP14): CPU 46-47 tok/s vs GPU Vulkan 22.8-23.1 tok/s → GPU is **2x slower** (ameva-runtime, physical measurement 2026-10-04) |
+//! | LLM prefill | **CPU** (same 4 big cores) | same study: CPU 115-119 tok/s vs GPU 227 tok/s (GPU wins prefill, but.decode loses twice as much) |
 //! | Visión (bordes/estructura UI) | **NPU** (NNAPI INT8) | implementado en `npu_nnapi`; el NPU del Exynos 2100 es INT8-only (ETH Zürich AIM'21) |
-//! | Visión pesada (YOLO/OCR/CLIP) | NPU posible, **NO implementado** | falta el modelo cuantizado y el NMS |
+//! | Heavy Vision (YOLO/OCR/CLIP) | NPU possible, **NOT implemented** | the quantized model and the NMS are missing |
 //!
 //! # Reglas duras
 //!
-//! * El **NPU no ejecuta el LLM**: NNAPI no tiene operaciones de atención ni
-//!   admite formas dinámicas; llama.cpp no tiene backend Exynos.  El
+//! * The **NPU does not execute the LLM**: NNAPI does not have service operations or
+//! supports dynamic shapes; llama.cpp has no Exynos backend.  He
 //!   precedente más cercano (RK3588, NPU con `MUL_MAT` nativo) midió decode
-//!   **más lento** en NPU que en CPU por el ping-pong de tensores.
-//! * **Vulkan/Mali NO para el LLM**: medido 2x más lento en decode en el
+//! **slower** on NPU than on CPU due to tensor ping-pong.
+//! * **Vulkan/Mali NOT for LLM**: measured 2x slower in decode on the
 //!   propio Galaxy S21, y 8-22x más lento en otros Mali (llama.cpp#22682,
 //!   rk-llama.cpp benchmarks).
 //! * El LLM va a la CPU con **dotprod + i8mm** (`armv8.2-a+dotprod+i8mm`) y
 //!   **KleidiAI** (`GGML_CPU_KLEIDIAI=ON`, kernels ARM para SDOT/INT8), y
 //!   fijo a los núcleos grandes (4-7 = 1x X1 + 3x A78).
-//! * La visión se queda en el NPU (INT8) para no competir con el LLM por los
+//! * The vision remains in the NPU (INT8) so as not to compete with the LLM for the
 //!   núcleos grandes.
 
 use serde::{Deserialize, Serialize};
 
-/// Una regla de aceleración con su veredicto y su motivo.
+/// An acceleration rule with its verdict and its reason.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AccelRule {
     /// "llm-decode", "llm-prefill", "vision", ...
@@ -39,9 +39,9 @@ pub struct AccelRule {
     pub device: String,
     /// `true` si el repo implementa realmente este camino.
     pub implemented: bool,
-    /// Motivo (con la medición o la razón técnica).
+    /// Reason (with measurement or technical reason).
     pub reason: String,
-    /// Cifra medida que sustenta la decisión (si existe).
+    /// Measured figure that supports the decision (if it exists).
     pub measured: String,
 }
 
@@ -54,16 +54,16 @@ pub struct AcceleratorPolicy {
     pub llama_build_flags: Vec<String>,
     /// Flags de ejecución de llama-server.
     pub llama_server_flags: Vec<String>,
-    /// Núcleos donde vive el LLM (big cluster).
+    /// Nuclei where the LLM lives (big cluster).
     pub llm_cores: Vec<u32>,
     pub llm_threads: u32,
-    /// Núcleos donde vive la visión (little cluster: no compite con el LLM).
+    /// Nuclei where the vision lives (little cluster: does not compete with the LLM).
     pub vision_cores: Vec<u32>,
     /// Versión del documento de evidencia.
     pub evidence_version: String,
 }
 
-/// Devuelve la política de aceleradores con los veredictos justificados.
+/// Returns the accelerator policy with justified verdicts.
 pub fn policy() -> AcceleratorPolicy {
     AcceleratorPolicy {
         soc: "Samsung Exynos 2100 (S5E9840) — 1x Cortex-X1 + 3x Cortex-A78 + 4x Cortex-A55 + NPU INT8 (26 TOPS)".into(),
@@ -131,10 +131,10 @@ pub fn policy() -> AcceleratorPolicy {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Decisión de ruta CPU/GPU para el LLM, basada en MEDICIONES del Galaxy S21
+// CPU/GPU routing decision for LLM, based on Galaxy S21 MEASUREMENTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Rendimientos medidos en el Galaxy S21 (Exynos 2100 / Mali-G78 MP14) con
+/// Performances measured on the Galaxy S21 (Exynos 2100 / Mali-G78 MP14) with
 /// Qwen2.5-0.5B-Instruct Q4_K_M, 4 hilos (ameva-runtime, 2026-10-04).
 /// Tokens por segundo.
 pub const S21_CPU_PREFILL_TPS: f64 = 117.0;
@@ -142,7 +142,7 @@ pub const S21_CPU_DECODE_TPS: f64 = 46.5;
 pub const S21_GPU_PREFILL_TPS: f64 = 227.0;
 pub const S21_GPU_DECODE_TPS: f64 = 23.1;
 
-/// Veredicto de ruta para el LLM local.
+/// Path verdict for local LLM.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RouteDecision {
     /// "cpu" | "gpu"
@@ -153,33 +153,33 @@ pub struct RouteDecision {
     pub est_gpu_ms: f64,
     /// `true` si conviene GPU (y se puede: `--n-gpu-layers`).
     pub gpu_preferred: bool,
-    /// Prompt mínimo (para la salida dada) a partir del cual la GPU gana.
+    /// Minimum prompt (for the given output) from which the GPU wins.
     pub gpu_threshold_prompt_tokens: u32,
-    /// Umbral como ratio prompt/salida (5,26x con las cifras del S21).
+    /// Threshold as prompt/exit ratio (5.26x with S21 figures).
     pub gpu_threshold_ratio: f64,
     pub reason: String,
 }
 
-/// Decide CPU vs GPU para el LLM local con las cifras medidas.
+/// Decide CPU vs GPU for local LLM with the measured figures.
 ///
 /// El modelo de coste es `t = prompt/prefill_tps + output/decode_tps`.
-/// Con las cifras del S21, la GPU gana cuando el prompt es más de
+/// With the S21 figures, the GPU wins when the prompt is more than
 /// `5.26x` la salida (prefill 2x más rápido, decode 2x más lento).
-/// En los episodios del SEERE (prompt ~200 tok, salida ~40 tok) **gana la
-/// CPU**, que es por lo que la ruta por defecto es CPU.
+/// In the SEERE episodes (prompt ~200 tok, exit ~40 tok) **wins the
+/// CPU**, which is why the default path is CPU.
 pub fn llm_route_decision(prompt_tokens: u32, output_tokens: u32) -> RouteDecision {
     let p = prompt_tokens as f64;
     let o = output_tokens as f64;
     let est_cpu = (p / S21_CPU_PREFILL_TPS + o / S21_CPU_DECODE_TPS) * 1000.0;
     let est_gpu = (p / S21_GPU_PREFILL_TPS + o / S21_GPU_DECODE_TPS) * 1000.0;
 
-    // Umbral analítico: la GPU gana cuando
+    // Analytical threshold: GPU wins when
     //   p*(1/pp_gpu - 1/pp_cpu) > o*(1/dec_cpu - 1/dec_gpu)
     // es decir, cuando el prompt es más de `ratio` veces la salida.
     let a = (1.0 / S21_GPU_PREFILL_TPS - 1.0 / S21_CPU_PREFILL_TPS).abs();
     let b = (1.0 / S21_CPU_DECODE_TPS - 1.0 / S21_GPU_DECODE_TPS).abs();
     let ratio = if a > 0.0 { b / a } else { f64::MAX };
-    // Prompt mínimo para la salida dada (redondeado al alza).
+    // Minimum prompt for the given output (rounded up).
     let threshold = (ratio * output_tokens as f64).ceil().max(1.0) as u32;
 
     let gpu_preferred = (prompt_tokens as f64) > ratio * output_tokens as f64;
@@ -223,8 +223,8 @@ mod unit {
     #[test]
     fn la_ruta_por_defecto_es_cpu_para_episodios_cortos() {
         // Episodio SEERE típico (207 tok de prompt, 40 de salida): gana la CPU,
-        // pero por POCO (≈2,63 s vs ≈2,64 s: empate técnico).  El defecto
-        // siempre es la CPU porque el decode en Mali es el doble de lento.
+        // but by LITTLE (≈2.63 s vs ≈2.64 s: technical tie).  The defect
+        // It's always the CPU because the decoding in Mali is twice as slow.
         let d = llm_route_decision(207, 40);
         assert_eq!(d.device, "cpu");
         assert!(!d.gpu_preferred);
@@ -249,14 +249,14 @@ mod unit {
         // prompt == salida -> claramente CPU (el decode es 2x mas lento en GPU).
         let d = llm_route_decision(100, 100);
         assert!(!d.gpu_preferred);
-        // El umbral es un RATIO prompt/salida (5,26x), no un número absoluto.
+        // The threshold is a prompt/output RATIO (5.26x), not an absolute number.
         assert!(
             (d.gpu_threshold_ratio - 5.26).abs() < 0.2,
             "ratio={}",
             d.gpu_threshold_ratio
         );
         assert_eq!(d.gpu_threshold_prompt_tokens, 526);
-        // Con la salida larga, la GPU sí gana.
+        // With the long output, the GPU does win.
         let g = llm_route_decision(2000, 100);
         assert!(g.gpu_preferred);
     }

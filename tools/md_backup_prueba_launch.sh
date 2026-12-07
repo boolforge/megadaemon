@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lanza la prueba real del backup en segundo plano (para que sobreviva al
+# Launch the actual backup test in the background (so it survives the
 # `root_exec`, que tiene tope de 300 s y la prueba tarda media hora).
 #
 # Uso: sh md_backup_prueba_launch.sh [binario] [carpeta_drive] [subcarpeta]

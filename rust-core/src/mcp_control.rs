@@ -2,9 +2,9 @@
 //!
 //! ## Qué capacidad se implementa
 //!
-//! Encender y apagar los servidores MCP que conoce el daemon y, dentro de
-//! cada servidor, encender y apagar **tools** concretas.  Tres operaciones:
-//! listar servidores, encender/apagar un servidor y encender/apagar una tool.
+//! Turn on and off the MCP servers known to the daemon and, within
+//! each server, turn on and off specific **tools**.  Three operations:
+//! list servers, turn on/off a server and turn on/off a tool.
 //!
 //! ## Fuente MEDIDA (se documenta, no se transcribe)
 //!
@@ -13,39 +13,39 @@
 //!   **opt-in mutuo**.
 //! * `docs/RE_ACP.md:319-321` — §6: las capacidades `cognition.ai/*` van en
 //!   `initialize.params._meta` y son **opt-in**: "el agente sólo anuncia la
-//!   capacidad correspondiente si el cliente la pide" (y el cliente, por su
-//!   parte, sólo pide lo que sabe hacer ⇒ de ahí el "mutuo").
+//! corresponding capacity if the customer requests it" (and the customer, for
+//! part, only asks for what he knows how to do ⇒ hence the "mutual").
 //! * `docs/RE_ACP_COMPARADO.md:305` — §5: Devin y los demás productos tienen
 //!   extensiones propias (`cognition.ai/*`); `docs/RE_ACP_COMPARADO.md:358-362`
 //!   — §6.5: las extensiones van en `_meta` con prefijo de producto ⇒ las
 //!   **nuestras** van en el namespace `mdaemon`
 //!   (`rust-core/src/protocol_acp.rs:73`).
 //!
-//! ## La implementación es NUESTRA
+//! ## The implementation is OURS
 //!
 //! Procedimiento **AST → Rust** del repo (`docs/EXTENSIONES_PROPIETARIAS.md`
 //! §4, líneas 51-78): OUR Rust, OUR nombres, OUR estructura.  La equivalencia
 //! que se busca es de **comportamiento observable** (mismas entradas
-//! aceptadas/rechazadas, misma salida, mismos efectos secundarios), NO el
-//! mismo texto ni los mismos nombres.
+//! accepted/rejected, same output, same side effects), NOT the
+//! same text nor the same names.
 //!
 //! ## Dónde cuelga (el registro REAL)
 //!
-//! El catálogo y el dispatch reales de las tools MCP están en
+//! The actual catalog and dispatch of the MCP tools are in
 //! `rust-core/src/mcp_ext.rs` (definiciones en la línea 15, dispatch en la
-//! línea 1180).  Este módulo **no inventa otro registry**: el acceso al
+//! line 1180).  This module **does not invent another registry**: access to the
 //! registro real va detrás del rasgo [`McpRegistry`], que el root implementa
 //! sobre el `mcp_config.json` de verdad.
 //!
-//! Lo que ya está medido en el repo sobre ese fichero:
+//! What is already measured in the repo on that file:
 //!
 //! * `rust-core/src/service_bus.rs:1568` — los servidores MCP que el daemon
 //!   configura viven en la clave `mcpServers` del `mcp_config.json`.
 //! * `rust-core/src/service_bus.rs:1564-1566` — la whitelist de tools por
 //!   servidor (`enabled_tools`) **ya se escribe** en la entrada del servidor
-//!   ⇒ el "toggle de tool" tiene dónde persistirse de verdad.
+//! ⇒ the "tool toggle" has a place to really persist.
 //!
-//! ## Integración posterior (la hace el root, NO este fichero)
+//! ## Later integration (done by root, NOT this file)
 //!
 //! 1. `mcp_ext::tool_definitions()` ⇒ concatenar `mcp_control::tool_definitions()`.
 //! 2. `mcp_ext::dispatch()` ⇒ `if let Some(r) = crate::mcp_control::dispatch_mcp(name, args, &mut registro, &declaracion) { return Some(r); }`.
@@ -61,9 +61,9 @@
 // (no toca el sistema: ni ficheros, ni sockets, ni `libc`; el acceso al
 // registro real va por el rasgo `McpRegistry`, que es seguro).  Es `forbid`
 // y no `deny` a propósito: así ni una línea de `unsafe` puede entrar aquí
-// sin romper la compilación.
+// without breaking the build.
 // `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
-// algo sin documentar, el compilador avisa.
+// something undocumented, the compiler warns.
 // `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
 // `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
 // ni un `panic!` — los errores son TIPADOS (`McpControlError`).  Los tests sí
@@ -81,16 +81,16 @@ use std::fmt;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-/// Cómo se alcanza un servidor MCP.
+/// How to reach an MCP server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ServerTarget {
-    /// Servidor remoto (HTTP/SSE): se guarda su URL.
+    /// Remote server (HTTP/SSE): its URL is saved.
     Url {
-        /// La URL del servidor.
+        /// The server URL.
         url: String,
     },
-    /// Servidor local: se guarda el comando y sus argumentos.
+    /// Local server: the command and its arguments are saved.
     Command {
         /// El programa a ejecutar.
         program: String,
@@ -101,7 +101,7 @@ pub enum ServerTarget {
 }
 
 impl ServerTarget {
-    /// Descripción corta (para el listado y los logs).
+    /// Short description (for the list and logs).
     pub fn describe(&self) -> String {
         match self {
             ServerTarget::Url { url } => url.clone(),
@@ -116,42 +116,42 @@ impl ServerTarget {
     }
 }
 
-/// Una tool dentro de un servidor MCP.
+/// A tool within an MCP server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McpTool {
-    /// El nombre con el que el cliente la invoca.
+    /// The name with which the client invokes it.
     pub name: String,
-    /// ¿Está habilitada?
+    /// Is it enabled?
     pub enabled: bool,
 }
 
-/// Un servidor MCP que conoce el daemon.
+/// An MCP server that knows the daemon.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McpServer {
-    /// Nombre único del servidor.
+    /// Unique name of the server.
     pub name: String,
     /// Cómo se alcanza.
     pub target: ServerTarget,
-    /// ¿El servidor está encendido?
+    /// Is the server on?
     pub enabled: bool,
-    /// Sus tools, con su estado individual.
+    /// Your tools, with their individual status.
     pub tools: Vec<McpTool>,
 }
 
 impl McpServer {
-    /// Busca una de sus tools por nombre.
+    /// Search for one of your tools by name.
     pub fn tool(&self, name: &str) -> Option<&McpTool> {
         self.tools.iter().find(|t| t.name == name)
     }
 }
 
-/// El estado completo del registro MCP.
+/// The complete status of the MCP record.
 ///
 /// Un `BTreeMap` por nombre ⇒ el listado sale siempre en el mismo orden
-/// (salida comparable entre llamadas, que es lo que se testea).
+/// (comparable output between calls, which is what is tested).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McpState {
-    /// Los servidores, por nombre.
+    /// The servers, by name.
     #[serde(default)]
     pub servers: BTreeMap<String, McpServer>,
 }
@@ -164,12 +164,12 @@ impl McpState {
         }
     }
 
-    /// Inserta (o sustituye) un servidor.
+    /// Inserts (or replaces) a server.
     pub fn insert(&mut self, server: McpServer) {
         self.servers.insert(server.name.clone(), server);
     }
 
-    /// Busca un servidor por nombre.
+    /// Search for a server by name.
     pub fn server(&self, name: &str) -> Option<&McpServer> {
         self.servers.get(name)
     }
@@ -178,19 +178,19 @@ impl McpState {
 /// Las capacidades MCP: las tres operaciones medidas.
 ///
 /// Los identificadores son **nuestros** (el namespace `mdaemon` es nuestro);
-/// el del cliente va en su propia declaración.
+/// that of the client goes in his own statement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum McpCapability {
-    /// Listar los servidores y el estado de sus tools.
+    /// List the servers and the status of their tools.
     ListServers,
-    /// Encender o apagar un servidor.
+    /// Turn a server on or off.
     ToggleServer,
-    /// Encender o apagar una tool de un servidor.
+    /// Turn on or off a tool on a server.
     ToggleTool,
 }
 
 impl McpCapability {
-    /// Identificador estable (el que viaja en la declaración del cliente).
+    /// Stable identifier (the one that travels in the client declaration).
     pub fn id(&self) -> &'static str {
         match self {
             McpCapability::ListServers => "list-servers",
@@ -199,7 +199,7 @@ impl McpCapability {
         }
     }
 
-    /// Todas las capacidades, en orden estable.
+    /// All capacities, in stable order.
     pub fn all() -> [McpCapability; 3] {
         [
             McpCapability::ListServers,
@@ -214,26 +214,26 @@ impl McpCapability {
     }
 }
 
-/// Lo que el cliente ha declarado que quiere (el **opt-in mutuo**).
+/// What the client has declared they want (the **mutual opt-in**).
 ///
-/// Sin declaración no hay nada que anunciar ni nada que aceptar: el daemon
-/// no inventa capacidades que el cliente no pidió.
+/// Without declaration there is nothing to announce and nothing to accept: the daemon
+/// It does not invent capabilities that the client did not ask for.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Declaration {
-    /// Las capacidades declaradas (sin repetir, ordenadas).
+    /// The declared capabilities (without repeating, ordered).
     #[serde(default)]
     pub declared: Vec<McpCapability>,
 }
 
 impl Declaration {
-    /// Declaración vacía (el cliente no pidió nada).
+    /// Empty statement (the customer did not ask for anything).
     pub fn none() -> Self {
         Self {
             declared: Vec::new(),
         }
     }
 
-    /// Declaración con un conjunto de capacidades.
+    /// Statement with a set of capabilities.
     pub fn of(caps: &[McpCapability]) -> Self {
         let mut declared: Vec<McpCapability> = Vec::new();
         for c in caps {
@@ -245,22 +245,22 @@ impl Declaration {
         Self { declared }
     }
 
-    /// ¿El cliente ha declarado esta capacidad?
+    /// Has the customer declared this capability?
     pub fn contains(&self, cap: McpCapability) -> bool {
         self.declared.contains(&cap)
     }
 
-    /// Lo que se anuncia: exactamente lo declarado, ni una capacidad más.
+    /// What is advertised: exactly what was declared, not one more capacity.
     pub fn announced(&self) -> &[McpCapability] {
         &self.declared
     }
 
-    /// Parsea la declaración que llega del cliente.
+    /// Parse the statement that comes from the client.
     ///
     /// Acepta una lista (`["list-servers", …]`) o un objeto con la clave
     /// `capabilities`.  Un identificador que no es nuestro es un **error
-    /// tipado**: se dice, no se ignora en silencio (un cliente que declara
-    /// cosas que no existen está roto y hay que decírselo).
+    /// typed**: is said, not silently ignored (a client stating
+    /// things that don't exist is broken and needs to be told).
     pub fn from_json(value: &Value) -> Result<Self, McpControlError> {
         let items: Vec<&Value> = match value {
             Value::Array(a) => a.iter().collect(),
@@ -301,32 +301,32 @@ impl Declaration {
     }
 }
 
-/// Los errores TIPADOS del control MCP.
+/// The TYPED errors of the MCP control.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum McpControlError {
-    /// Ese servidor no existe en el registro.
+    /// That server does not exist in the registry.
     UnknownServer {
         /// El nombre pedido.
         name: String,
     },
     /// Esa tool no existe en ese servidor.
     UnknownTool {
-        /// El servidor pedido.
+        /// The requested server.
         server: String,
         /// La tool pedida.
         tool: String,
     },
-    /// El servidor está apagado: no se puede cambiar el estado de sus tools.
+    /// The server is off: the state of its tools cannot be changed.
     ServerDisabled {
-        /// El servidor apagado.
+        /// The server turned off.
         server: String,
     },
-    /// El cliente no declaró esa capacidad (opt-in mutuo).
+    /// The client did not declare that ability (mutual opt-in).
     CapabilityNotDeclared {
-        /// El identificador de la capacidad que faltaba.
+        /// The identifier of the missing capability.
         capability: &'static str,
     },
-    /// La declaración del cliente está mal formada.
+    /// The client's statement is poorly formed.
     MalformedDeclaration {
         /// Por qué.
         reason: String,
@@ -338,7 +338,7 @@ pub enum McpControlError {
     },
     /// La ruta es un **enlace simbólico** y no se sigue (`O_NOFOLLOW`).
     ///
-    /// MEASURED (directiva del jefe, 2026-11-30): el mismo criterio que
+    /// MEASURED (chief directive, 2026-11-30): the same criteria as
     /// `message_queue::ErrorEcs::Simbolo` y `acp_session_store::ErrorStore::RutaNoSegura`.
     RutaNoSegura {
         /// La ruta peligrosa.
@@ -387,26 +387,26 @@ impl fmt::Display for McpControlError {
 
 impl std::error::Error for McpControlError {}
 
-/// La **decisión**: qué se devuelve o qué hay que cambiar.
+/// The **decision**: what to return or what to change.
 ///
-/// Es una función pura del estado: dice QUÉ cambiar, no lo cambia.  Aplicarla
+/// It's a pure function of the state: it says WHAT to change, it doesn't change it.  Apply it
 /// es otra etapa ([`apply`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
-    /// El listado de servidores (no muta nada).
+    /// The list of servers (does not change anything).
     Listing(Vec<McpServer>),
-    /// Encender o apagar un servidor.
+    /// Turn a server on or off.
     Server {
-        /// El servidor afectado.
+        /// The affected server.
         name: String,
         /// El estado pedido.
         enabled: bool,
-        /// ¿De verdad cambia algo? (si ya estaba así, no: es idempotencia).
+        /// Does it really change anything? (if it was already like this, no: it is idempotence).
         changed: bool,
     },
-    /// Encender o apagar una tool de un servidor.
+    /// Turn on or off a tool on a server.
     Tool {
-        /// El servidor afectado.
+        /// The affected server.
         server: String,
         /// La tool afectada.
         tool: String,
@@ -418,7 +418,7 @@ pub enum Decision {
 }
 
 impl Decision {
-    /// ¿Esta decisión muta el estado?
+    /// Does this decision mutate the state?
     pub fn changed(&self) -> bool {
         match self {
             Decision::Listing(_) => false,
@@ -427,7 +427,7 @@ impl Decision {
         }
     }
 
-    /// La decisión en JSON (la forma que ve el cliente).
+    /// The decision in JSON (the way the client sees).
     pub fn to_json(&self) -> Value {
         match self {
             Decision::Listing(servers) => json!({
@@ -458,7 +458,7 @@ impl Decision {
     }
 }
 
-/// Un servidor en JSON (la forma que ve el cliente).
+/// A server in JSON (the way the client sees).
 pub fn server_to_json(server: &McpServer) -> Value {
     let mut out = serde_json::Map::new();
     out.insert("name".to_string(), json!(server.name));
@@ -487,21 +487,21 @@ pub fn server_to_json(server: &McpServer) -> Value {
     Value::Object(out)
 }
 
-/// Una petición del cliente (con su capability asociada).
+/// A request from the client (with its associated capability).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     /// Listar los servidores.
     ListServers,
-    /// Encender o apagar un servidor.
+    /// Turn a server on or off.
     ToggleServer {
-        /// El servidor.
+        /// The server.
         name: String,
         /// El estado pedido.
         enabled: bool,
     },
-    /// Encender o apagar una tool de un servidor.
+    /// Turn on or off a tool on a server.
     ToggleTool {
-        /// El servidor.
+        /// The server.
         server: String,
         /// La tool.
         tool: String,
@@ -511,7 +511,7 @@ pub enum Request {
 }
 
 impl Request {
-    /// La capacidad que esta petición necesita (el opt-in se comprueba con
+    /// The capacity this request needs (the opt-in is checked against
     /// ella).
     pub fn capability(&self) -> McpCapability {
         match self {
@@ -525,7 +525,7 @@ impl Request {
 /// El registro REAL de MCP (lo implementa el root).
 ///
 /// El módulo sólo decide; el acceso (leer el `mcp_config.json`, escribirlo)
-/// es del root.  Así los tests no dependen del runtime ni del disco.
+/// It is from root.  This way the tests do not depend on the runtime or the disk.
 pub trait McpRegistry {
     /// Lee el estado actual.
     fn read(&self) -> Result<McpState, McpControlError>;
@@ -537,13 +537,13 @@ pub trait McpRegistry {
 #[derive(Debug, Clone, Default)]
 pub struct InMemoryRegistry {
     state: McpState,
-    /// Cuántas veces se ha escrito (para comprobar que una operación
+    /// How many times has it been written (to verify that an operation
     /// idempotente NO toca el registro real).
     pub writes: usize,
 }
 
 impl InMemoryRegistry {
-    /// Registro con un estado dado.
+    /// Registration with a given status.
     pub fn new(state: McpState) -> Self {
         Self { state, writes: 0 }
     }
@@ -566,7 +566,7 @@ impl McpRegistry for InMemoryRegistry {
     }
 }
 
-/// El listado (copia pura del estado, en orden estable por nombre).
+/// The listing (pure copy of the state, in stable order by name).
 pub fn list_servers(state: &McpState) -> Vec<McpServer> {
     state.servers.values().cloned().collect()
 }
@@ -577,10 +577,10 @@ pub fn list_servers(state: &McpState) -> Vec<McpServer> {
 
 /// La ruta del `mcp_config.json` donde se declaran los servidores MCP.
 ///
-/// MEASURED (2026-11-28): es la misma ruta que usa
+/// MEASURED (2026-11-28): it is the same route used
 /// `antigravity_clone::AGY_MCP_CONFIG`; se repite aquí para que este módulo
-/// no dependa del runtime de Antigravity (y para que el **root** sea el que
-/// implementa el registro real, como dice el trait).
+/// does not depend on the Antigravity runtime (and for **root** to be the one
+/// implements actual logging, as the trait says).
 pub const AGY_MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
 
 /// The path of the `mcp_config.json` where the MCP servers are declared.
@@ -593,14 +593,14 @@ pub fn ruta_mcp_config() -> String {
 
 /// El estado REAL a partir del `mcp_config.json` (**puro**: sólo lee texto).
 ///
-/// MEASURED (2026-11-28): el formato es el de Gemini/Antigravity: un mapa
+/// MEASURED (2026-11-28): the format is that of Gemini/Antigravity: a map
 /// `mcpServers` donde cada servidor declara `url` (remoto) **o** `command` +
 /// `args` (local).  El fichero **no** declara las tools (se descubren en
 /// runtime, con `tools/list`) ⇒ la lista de tools de cada servidor sale
-/// vacía y el consumidor lo dice (no se inventa).
+/// empty and the consumer says so (it is not invented).
 ///
 /// El estado de cada servidor sale de `enabled` (nuestro) o de `disabled` (el
-/// que usa Gemini): un servidor está apagado si alguno de los dos lo dice.
+/// that Gemini uses): a server is down if either says so.
 pub fn estado_desde_mcp_config(texto: &str) -> Result<McpState, McpControlError> {
     let v: Value = serde_json::from_str(texto).map_err(|e| McpControlError::MalformedState {
         reason: format!("el mcp_config no es JSON: {}", e),
@@ -638,7 +638,7 @@ pub fn estado_desde_mcp_config(texto: &str) -> Result<McpState, McpControlError>
             }
         } else {
             // Una entrada que no declara ni `url` ni `command` no es un
-            // servidor: se salta (no se inventa un destino).
+            // server: it is skipped (a destination is not invented).
             continue;
         };
         let enabled = obj.get("enabled").and_then(|e| e.as_bool()).unwrap_or(true)
@@ -702,19 +702,19 @@ pub fn aplicar_estado_a_mcp_config(
 /// pendiente («lo implementa el root»).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileRegistry {
-    /// La ruta del fichero.
+    /// The path of the file.
     pub ruta: PathBuf,
 }
 
 impl FileRegistry {
-    /// El registro real por defecto (la config de Antigravity del móvil).
+    /// The actual registration by default (the mobile's Antigravity config).
     pub fn real() -> Self {
         FileRegistry {
             ruta: PathBuf::from(ruta_mcp_config()),
         }
     }
 
-    /// El registro real de otra ruta (tests).
+    /// The actual registration of another route (tests).
     pub fn en(ruta: impl Into<PathBuf>) -> Self {
         FileRegistry { ruta: ruta.into() }
     }
@@ -729,9 +729,9 @@ impl McpRegistry for FileRegistry {
     fn write(&mut self, state: &McpState) -> Result<(), McpControlError> {
         let texto = self.leer_texto()?;
         let salida = aplicar_estado_a_mcp_config(&texto, state)?;
-        // MEASURED (2026-11-28): se escribe **en el sitio** (truncar) y no con
+        // MEASURED (2026-11-28): it is written **on the site** (truncate) and not with
         // rename: el fichero pertenece a la app (`u0_a1573`) y con `rename`
-        // cambiaría el propietario (los permisos del móvil importan).  Es lo
+        // the owner would change (mobile permissions matter).  It is what
         // mismo que hace `antigravity_clone::sincronizar_mcp_config`.
         escribir_en_sitio(&self.ruta, salida.as_bytes())
             .map_err(|e| self.error_de_io("escribir", e))
@@ -739,7 +739,7 @@ impl McpRegistry for FileRegistry {
 }
 
 impl FileRegistry {
-    /// Lee el fichero de la config (texto).
+    /// Read the config file (text).
     fn leer_texto(&self) -> Result<String, McpControlError> {
         let mut texto = String::new();
         let mut fichero =
@@ -750,7 +750,7 @@ impl FileRegistry {
         Ok(texto)
     }
 
-    /// El error TIPADO de una operación de disco sobre la config.
+    /// The TYPE error of a disk operation on the config.
     ///
     /// Un enlace simbólico da [`McpControlError::RutaNoSegura`] (no se
     /// sigue); cualquier otro fallo da [`McpControlError::Registry`] con el
@@ -780,12 +780,12 @@ fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
     false
 }
 
-/// Abre la config para **leerla** sin seguir enlaces simbólicos.
+/// Open the config to **read it** without following symbolic links.
 ///
 /// MEASURED (directiva del jefe, 2026-11-30): al tocar disco, `O_NOFOLLOW` +
 /// `O_CLOEXEC` (std ya pone `O_CLOEXEC` en todo lo que abre).  Es el mismo
 /// patrón que `message_queue::carga` y `acp_sesion_store`: un enlace
-/// simbólico da un error TIPADO, no se sigue en silencio.
+/// symbolic gives a TYPE error, it is not followed silently.
 fn abrir_config_para_leer(ruta: &Path) -> std::io::Result<std::fs::File> {
     let mut opciones = std::fs::OpenOptions::new();
     opciones.read(true);
@@ -797,12 +797,12 @@ fn abrir_config_para_leer(ruta: &Path) -> std::io::Result<std::fs::File> {
     opciones.open(ruta)
 }
 
-/// Escribe el fichero **en el sitio** (truncando), sin seguir enlaces y con
+/// Write the file **on the site** (truncating), without following links and with
 /// `fsync` (que la escritura quede en disco antes de dar el visto bueno).
 ///
 /// MEASURED (directiva del jefe, 2026-11-30): `O_NOFOLLOW` + `O_CLOEXEC` (std
 /// ya pone `O_CLOEXEC`), y `sync_all()` ⇒ si se corta la luz a mitad, el
-/// fichero no queda truncado a medias sin avisar.
+/// file is not truncated halfway without warning.
 fn escribir_en_sitio(ruta: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut opciones = std::fs::OpenOptions::new();
     opciones.write(true).truncate(true).create(true);
@@ -817,7 +817,7 @@ fn escribir_en_sitio(ruta: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Decide si hay que encender o apagar un servidor (puro: no muta nada).
+/// Decides whether to turn a server on or off (pure: nothing mutates).
 ///
 /// * servidor desconocido ⇒ [`McpControlError::UnknownServer`];
 /// * el servidor **ya está** en ese estado ⇒ decisión con `changed: false`
@@ -840,16 +840,16 @@ pub fn plan_server_toggle(
     })
 }
 
-/// Decide si hay que encender o apagar una tool de un servidor (puro).
+/// Decides whether to turn on or turn off a tool on a (pure) server.
 ///
-/// El orden de las comprobaciones es deliberado:
+/// The order of the checks is deliberate:
 ///
 /// 1. servidor desconocido ⇒ [`McpControlError::UnknownServer`];
 /// 2. tool desconocida ⇒ [`McpControlError::UnknownTool`] (la petición del
-///    cliente es incorrecta ⇒ se dice eso, no otra cosa);
+/// client is incorrect ⇒ that is said, not something else);
 /// 3. servidor apagado ⇒ [`McpControlError::ServerDisabled`] (cambiar una tool
-///    de un servidor apagado **no** es un cambio efectivo: la whitelist se
-///    escribiría sin que el servidor la use);
+/// of a server being turned off is **not** an effective change: the whitelist is
+/// would write without the server using it);
 /// 4. la tool ya está en ese estado ⇒ `changed: false` (idempotencia).
 pub fn plan_tool_toggle(
     state: &McpState,
@@ -880,9 +880,9 @@ pub fn plan_tool_toggle(
     })
 }
 
-/// Aplica la decisión al estado (muta el estado in-place).
+/// Applies the decision to the state (mutates the state in-place).
 ///
-/// Si la decisión no cambia nada, no se toca nada.
+/// If the decision changes nothing, nothing is touched.
 pub fn apply(state: &mut McpState, decision: &Decision) -> Result<(), McpControlError> {
     match decision {
         Decision::Listing(_) => Ok(()),
@@ -931,12 +931,12 @@ pub fn apply(state: &mut McpState, decision: &Decision) -> Result<(), McpControl
     }
 }
 
-/// Ejecuta una petición contra el registro real, respetando el opt-in mutuo.
+/// Run a request against the actual record, respecting the mutual opt-in.
 ///
-/// 1. Si el cliente **no declaró** la capacidad de la petición ⇒ error
+/// 1. If the client **did not declare** the capacity of the request ⇒ error
 ///    [`McpControlError::CapabilityNotDeclared`] y el registro no se toca.
-/// 2. Se lee el estado, se **decide** (puro) y, si la decisión muta, se
-///    escribe el estado nuevo (efecto secundario: una escritura al registro
+/// 2. The state is read, **decided** (pure) and, if the decision mutates, it is
+/// writes the new state (side effect: a write to the registry
 ///    real).  Una operación idempotente **no** escribe.
 pub fn execute(
     registry: &mut dyn McpRegistry,
@@ -1005,7 +1005,7 @@ pub fn state_to_json(state: &McpState) -> Value {
 ///
 /// * `enabled_tools`: la whitelist (sólo dice cuáles están **habilitadas**;
 ///   el resto de tools del servidor las aporta el `tools/list` real, que es
-///   lo que implementa el registro del root);
+/// which implements root logging);
 /// * `tools`: la lista completa con su estado (forma completa, la que usa
 ///   [`state_to_json`] al perder la whitelist).
 pub fn state_from_json(value: &Value) -> Result<McpState, McpControlError> {
@@ -1208,7 +1208,7 @@ fn error_envelope(msg: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
-    // En los tests sí se puede afirmar (unwrap/expect/panic): lo que se
+    // In the tests you can affirm (unwrap/expect/panic): what is
     // prohíbe es el `unwrap()` en PRODUCCIÓN (ver los lints del módulo).
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -1370,7 +1370,7 @@ mod tests {
             }
             otro => panic!("se esperaba UnknownTool, llegó {otro:?}"),
         }
-        // Una tool de un servidor que no existe es un servidor desconocido.
+        // A tool from a server that does not exist is an unknown server.
         match plan_tool_toggle(&st, "no-existe", "buscar", true) {
             Err(McpControlError::UnknownServer { .. }) => {}
             otro => panic!("se esperaba UnknownServer, llegó {otro:?}"),
@@ -1384,7 +1384,7 @@ mod tests {
             Err(McpControlError::ServerDisabled { server }) => assert_eq!(server, "gamma"),
             otro => panic!("se esperaba ServerDisabled, llegó {otro:?}"),
         }
-        // Ni aunque la tool ya esté apagada: el servidor apagado manda.
+        // Not even if the tool is already turned off: the turned off server rules.
         match plan_tool_toggle(&st, "gamma", "vieja", true) {
             Err(McpControlError::ServerDisabled { .. }) => {}
             otro => panic!("se esperaba ServerDisabled, llegó {otro:?}"),
@@ -1416,7 +1416,7 @@ mod tests {
             Decision::Listing(servers) => assert_eq!(servers.len(), 3),
             otro => panic!("se esperaba un listado, llegó {otro:?}"),
         }
-        // Lo NO declarado se rechaza con su identificador.
+        // What is NOT declared is rejected with its identifier.
         match execute(
             &mut reg,
             &decl,
@@ -1601,7 +1601,7 @@ mod tests {
         // `disabled` (el de Gemini) significa apagado.
         let apagado = estado.server("apagado").expect("el apagado");
         assert!(!apagado.enabled);
-        // Las tools NO se declaran en el config (se descubren en runtime):
+        // The tools are NOT declared in the config (they are discovered in runtime):
         // la lista sale vacía y no se inventa ninguna.
         assert!(remoto.tools.is_empty());
     }
@@ -1621,7 +1621,7 @@ mod tests {
     #[test]
     fn escribir_el_estado_no_pierde_lo_que_no_se_toca() {
         // MEASURED (2026-11-28): el config tiene cabeceras, `env` y compañía:
-        // al escribir sólo se cambia el estado del servidor, NADA más.
+        // Writing only changes the state of the server, NOTHING else.
         let mut estado = estado_desde_mcp_config(CONFIG_EJEMPLO).expect("lee");
         let apagado = estado.server("apagado").expect("el apagado").clone();
         let mut apagado2 = apagado.clone();
@@ -1636,15 +1636,15 @@ mod tests {
         );
         // El `env` del local sigue ahí.
         assert_eq!(v["mcpServers"]["otro"]["env"]["CLAVE"], json!("secreto"));
-        // Y el servidor que se ha encendido ya no está apagado.
+        // And the server that has been turned on is no longer turned off.
         assert_eq!(v["mcpServers"]["apagado"]["enabled"], json!(true));
         assert!(v["mcpServers"]["apagado"].get("disabled").is_none());
     }
 
     #[test]
     fn el_registro_real_lee_y_escribe_el_fichero() {
-        // El registro REAL (el que implementa el trait) sobre un fichero
-        // de verdad: lee, apaga un servidor y lo comprueba.
+        // The REAL record (the one that implements the trait) on a file
+        // really: it reads, shuts down a server and checks it.
         let ruta = std::env::temp_dir().join(format!(
             "mcp-control-{}-{:?}.json",
             std::process::id(),
@@ -1662,7 +1662,7 @@ mod tests {
         let v: Value = serde_json::from_str(&texto).expect("json");
         assert_eq!(v["mcpServers"]["otro"]["enabled"], json!(false));
         assert_eq!(v["mcpServers"]["otro"]["disabled"], json!(true));
-        // Y el resto sigue intacto.
+        // And the rest remains intact.
         assert_eq!(
             v["mcpServers"]["otro"]["command"],
             json!("/data/adb/megadaemon/servidor.sh")
@@ -1699,7 +1699,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn un_enlace_simbolico_da_error_tipado_y_no_se_sigue() {
-        // Endurecimiento (directiva del jefe, 2026-11-30): la config se abre
+        // Hardening (chief directive, 2026-11-30): config opens
         // con `O_NOFOLLOW` ⇒ un enlace simbólico NO se sigue; sale un error
         // TIPADO (`RutaNoSegura`), el mismo criterio que
         // `cola_mensajes` y `acp_sesion_store`.

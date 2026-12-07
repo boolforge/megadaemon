@@ -2,12 +2,12 @@
 //!
 //! Implementa el trait [`crate::self_repair::Sistema`] **completo**:
 //! sin disco, sin `/proc`, sin red y sin reloj real.  Todo lo que el
-//! código nativo del móvil consulta pasa por aquí, así que los tests
-//! miden la **lógica** y no el entorno.
+//! native mobile query code goes through here, so the tests
+//! They measure **logic** and not the environment.
 //!
 //! Es la misma idea que el `Fake` de `autorreparacion.rs` (que es privado
-//! a su módulo de tests), pero con las operaciones de fichero que el
-//! tooling del móvil necesita de verdad: directorios con contenido,
+//! to its test module), but with the file operations that the
+//! mobile tooling really needs: directories with content,
 //! ficheros con modo, rutas **no escribibles** y señales recibidas.
 
 use crate::self_repair::{Proceso, Sistema};
@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Un fichero del sistema de mentira.
+/// A lying system file.
 #[derive(Debug, Clone)]
 pub struct Fichero {
     /// Contenido.
@@ -64,7 +64,7 @@ pub struct MockSistema {
 }
 
 impl MockSistema {
-    /// Un sistema vacío, con el reloj en un instante fijo.
+    /// An empty system, with the clock at a fixed instant.
     pub fn nuevo() -> MockSistema {
         MockSistema {
             ahora: RefCell::new(1_700_000_000),
@@ -76,14 +76,14 @@ impl MockSistema {
         }
     }
 
-    /// Añade un proceso vivo.
+    /// Add a live process.
     pub fn con_proceso(&mut self, pid: i32, argv: &[&str]) -> &mut MockSistema {
         self.vivos.borrow_mut().insert(pid);
         self.procesos.borrow_mut().push(Proceso::nuevo(pid, argv));
         self
     }
 
-    /// Añade un fichero con contenido.
+    /// Add a file with content.
     pub fn con_fichero(&mut self, ruta: &str, contenido: &str) -> &mut MockSistema {
         self.ficheros.borrow_mut().insert(
             ruta.to_string(),
@@ -96,7 +96,7 @@ impl MockSistema {
         self
     }
 
-    /// Añade un fichero con contenido, modo y fecha.
+    /// Add a file with content, mode and date.
     pub fn con_fichero_completo(
         &mut self,
         ruta: &str,
@@ -115,7 +115,7 @@ impl MockSistema {
         self
     }
 
-    /// Añade un directorio con sus entradas.
+    /// Add a directory with its entries.
     pub fn con_dir(&mut self, ruta: &str, entradas: &[&str]) -> &mut MockSistema {
         self.dirs.borrow_mut().insert(
             ruta.to_string(),
@@ -124,25 +124,25 @@ impl MockSistema {
         self
     }
 
-    /// Marca una ruta como **no escribible**.
+    /// Marks a path as **unwritable**.
     pub fn no_escribible(&mut self, ruta: &str) -> &mut MockSistema {
         self.no_escribibles.borrow_mut().insert(ruta.to_string());
         self
     }
 
-    /// Añade una respuesta de sonda.
+    /// Add a probe response.
     pub fn con_sonda(&mut self, url: &str, code: u16) -> &mut MockSistema {
         self.sondas.borrow_mut().insert(url.to_string(), code);
         self
     }
 
-    /// Añade un puerto con listener.
+    /// Add a port with listener.
     pub fn con_puerto(&mut self, puerto: u16) -> &mut MockSistema {
         self.puertos.borrow_mut().push(puerto);
         self
     }
 
-    /// Fija el instante del reloj.
+    /// Sets the instant of the clock.
     pub fn con_ahora(&mut self, t: i64) -> &mut MockSistema {
         *self.ahora.borrow_mut() = t;
         self

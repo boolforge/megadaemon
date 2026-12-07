@@ -12,9 +12,9 @@
 # dependencias con `rustc` y se enlaza un binario de 4,5 MB. Medido: 33 s y
 # ~400 MB de RAM.
 #
-# NOTA: el demangler debe ser STREAMING (linea a linea, con flush). Con un
-# binario que lee todo el stdin antes de procesar, escribir linea a linea desde
-# Python se queda en deadlock (medido).
+# NOTE: the demangler must be STREAMING (line by line, with flush). With a
+# binary that reads the entire stdin before processing, writing line by line from
+# Python stays in deadlock (measured).
 set -euo pipefail
 
 CARGO_HOME="${CARGO_HOME:-/workspace/.home/.cargo}"

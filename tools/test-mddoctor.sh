@@ -1,21 +1,21 @@
 #!/usr/bin/env sh
 # =============================================================================
-# test-mddoctor.sh — banco de pruebas del núcleo forense en C (mddoctor)
+# test-mddoctor.sh — forensic core testbench in C (mddoctor)
 # =============================================================================
 #
-#   POR QUÉ ESTE SCRIPT EXISTE
+# WHY THIS SCRIPT EXISTS
 #   --------------------------
 #   `mddoctor` se publica en el móvil y se usa CUANDO el daemon está roto.
-#   Si su SHA-256 o su cliente HTTP estuvieran mal, el verificador de "la
-#   build en servicio es la nueva" daría una falsa confianza: PEOR que no
+# If your SHA-256 or HTTP client were wrong, the
+# build in service is the new" would give false confidence: WORSE than not
 #   verificar.  Por eso el banco contrasta el hash contra `sha256sum`, el
-#   cliente HTTP contra un servidor real y el parser del túnel contra un log
-#   con trampas (api.trycloudflare.com NO es un túnel).
+# HTTP client against a real server and the tunnel parser against a log
+# with traps (api.trycloudflare.com is NOT a tunnel).
 #
-#   No necesita red: el servidor es un python local.
+# No network needed: the server is a local python.
 #
 #   USO:  tools/test-mddoctor.sh
-#   SALIDA: 0 si todo verde; 1 si hay algun fallo.
+# OUTPUT: 0 if all green; 1 if there is any error.
 # =============================================================================
 
 set -eu
@@ -35,7 +35,7 @@ i=1
 : > "$TMP/lineas"
 while [ "$i" -le 20 ]; do echo "linea$i" >> "$TMP/lineas"; i=$((i + 1)); done
 
-# Un tunnel.log con trampas: la API de Cloudflare NO es un túnel y hay dos
+# A trapped tunnel.log - Cloudflare API is NOT a tunnel and there are two
 # candidatos buenos (el que vale es el ÚLTIMO, como el `tail -1` del script).
 mkdir -p "$TMP/prefix/state" "$TMP/service"
 cat > "$TMP/prefix/tunnel.log" <<'EOF'
@@ -47,7 +47,7 @@ printf 'https://abc-def.trycloudflare.com\n' > "$TMP/prefix/tunnel.url"
 printf '#!/system/bin/sh\n' > "$TMP/service/99-megadaemon.sh"
 printf '#!/system/bin/sh\n' > "$TMP/service/97-megadaemon-keeper.sh"
 
-# --- Servidor HTTP de prueba ----------------------------------------------
+# --- Test HTTP Server ----------------------------------------------
 cat > "$TMP/srv.py" <<EOF
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -65,8 +65,8 @@ HTTPServer(("127.0.0.1", $PUERTO), H).serve_forever()
 EOF
 python3 "$TMP/srv.py" &
 SRV_PID=$!
-# Espera activa: si el servidor no levanta, el test diria que el HTTP falla
-# y no que el banco esta mal preparado.
+# Active wait: if the server does not wake up, the test would say that the HTTP fails
+# and not that the bank is poorly prepared.
 i=0
 while [ "$i" -lt 40 ]; do
     if python3 -c "import socket,sys; s=socket.socket(); s.settimeout(0.3); sys.exit(0 if s.connect_ex(('127.0.0.1',$PUERTO))==0 else 1)"; then
@@ -78,16 +78,16 @@ done
 
 # --- Compilar y ejecutar ---------------------------------------------------
 "$CC" -O2 -Wall -o "$TMP/test" "$RAIZ/tools/test-mddoctor.c"
-# Un ELF de verdad para probar la cabecera (el propio binario sirve).
+# A real ELF to test the header (the binary itself works).
 cp "$TMP/test" "$TMP/elf_real"
 MDDOCTOR_TEST_FIX="$TMP" MDDOCTOR_TEST_PORT="$PUERTO" "$TMP/test"
 
 # --- GATE DE TAMAÑO -------------------------------------------------------
-# El usuario fijó un tope ESTRICTO de 100 KB para el binario forense (va al
+# The user set a STRICT limit of 100 KB for the forensic binary (goes to
 # movil con un `cat`, y el movil es el que tiene la RAM justa).
-# MEASURED 2026-11-27: 43.576 B con los flags optimizados.
-# Los MISMOS flags que tools/build-mddoctor.sh: si el gate midiera con otros,
-# mediria un binario que no existe.
+# MEASURED 2026-11-27: 43,576 B with optimized flags.
+# The SAME flags as tools/build-mddoctor.sh: if the gate measured with others,
+# It would measure a binary that does not exist.
 "$CC" -O2 -s -flto -ffunction-sections -fdata-sections -Wl,--gc-sections \
     -fmerge-all-constants -fno-ident -fno-plt -Wl,--as-needed \
     -fno-unwind-tables -fno-asynchronous-unwind-tables -Wl,-z,noseparate-code \
@@ -102,10 +102,10 @@ fi
 # --- `todo --apply`: REPARA, RECUPERA y RE-AUDITA --------------------------
 # MEASURED (2026-12-01): la rama `todo` del CLI leia `--apply` pero NO lo
 # usaba => `mddoctor todo --apply` (el comando del rescate del movil
-# averiado) no reparaba NADA: solo volvia a auditar.  Este test lo fija.
+# broken) did not repair ANYTHING: it only audited again.  This test fixes it.
 #
 # Es HERMETICO: `MDDOCTOR_PREFIX` y `MDDOCTOR_SERVICE_D` apuntan al
-# laboratorio, y el directorio de servicio está VACIO (con un supervisor
+# laboratory, and the service directory is EMPTY (with a supervisor
 # presente, `--apply` lo relanzaria de verdad).
 mkdir -p "$TMP/servicio_vacio" "$TMP/state_apply"
 printf '#!/bin/sh\nexit 0\n' > "$TMP/prefix/megadaemon-core"
@@ -123,7 +123,7 @@ case "$SIN_APPLY" in
 esac
 
 # `todo --apply` repara, recupera y vuelve a auditar.
-# (Si hay un megadaemon-core vivo en esta maquina, el plan lo mataria:
+# (If there is a live megaemon-core on this machine, the plan would kill it:
 #  no se prueba en ese caso.)
 if ps -A -o ARGS 2>/dev/null | grep -q '[m]egadaemon-core'; then
   echo "ok: hay un megadaemon-core vivo: se omite 'todo --apply' (el plan lo mataria)"
@@ -139,13 +139,13 @@ else
   esac
 fi
 
-# --- la resolución de las rutas (MEASURED 2026-12-01, móvil del jefe) ---------
-# FALLA CON EL CÓDIGO VIEJO: el estado por defecto era
+# --- the resolution of the routes (MEASURED 2026-12-01, mobile boss) ---------
+# FAILURE WITH OLD CODE: the default state was
 # `/data/user/0/com.agy/files/state` (le faltaba el componente `megadaemon/`)
 # y el prefijo por defecto era `/data/local/tmp/megadaemon` (que Android
-# borra al reiniciar).  En el móvil real eso daba "sin canal", "sin
-# tunnel.url" y "no hay binario" con el móvil SANO: falsos negativos que
-# mandaban al rescate a "reparar" lo que no estaba roto.
+# erased on reboot).  On the real mobile that said "no channel", "no
+# tunnel.url" and "there is no binary" with the SANO mobile: false negatives that
+# They sent the rescue to "repair" what was not broken.
 #
 # Aquí: con `MDDOCTOR_PREFIX` puesto y SIN `MEGADAEMON_STATE_DIR`, el estado
 # que se mira tiene que ser `<prefijo>/state`.
@@ -182,14 +182,14 @@ case "$BINARIO" in
     exit 1 ;;
 esac
 
-# --- el AUTOTEST: un DIRECTORIO no es una sonda rota (MEASURED 2026-12-01) ---
+# --- the SELF-TEST: a DIRECTORY is not a broken probe (MEASURED 2026-12-01) ---
 # FALLA CON EL CÓDIGO VIEJO: el autotest leía sus rutas con `open`+`read`; en
 # un DIRECTORIO (`/sys/class/thermal`, ...) `read` falla con EISDIR => las
-# tres sondas de /sys salían "rotas" SIEMPRE.  En el móvil del jefe eso fue
-# "autotest: 6/9 sondas responden" y el código de salida 1 (fallo) aunque el
-# forense funcionara (el doctor sí leía la térmica y la batería: leía los
-# FICHEROS de dentro).  Un directorio EXISTE: lo que tiene que poder leerse
-# es un FICHERO.
+# three /sys probes ALWAYS came out "broken".  On the boss's cell phone that was
+# "autotest: 6/9 probes respond" and the exit code 1 (failure) although the
+# forensic work (the doctor did read the thermal and the battery: he read the
+# FILES inside).  A directory EXISTS: what must be readable
+# It is a FILE.
 AUTOTEST="$("$TMP/md" selftest 2>&1 || true)"
 case "$AUTOTEST" in
   *"[FALLO] power_supply"*)
@@ -207,10 +207,10 @@ case "$AUTOTEST" in
     exit 1 ;;
 esac
 
-# --- la URL BOGUS del túnel no se da por buena (MEASURED 2026-12-01) --------
+# --- the BOGUS URL of the tunnel is not accepted (MEASURED 2026-12-01) --------
 # `state/tunnel.url` llegó a valer "https://api.trycloudflare.com" (la URL
-# de la API de Cloudflare, NO un túnel) y el doctor lo daba por BUENO
-# ("OK · URL del tunel publicada").  Ahora tiene que salir como CRÍTICO.
+# of the Cloudflare API, NOT a tunnel) and the doctor thought it was GOOD
+# ("OK · Tunnel URL published").  Now you have to come out as CRITICAL.
 mkdir -p "$TMP/state_bogus"
 printf 'https://api.trycloudflare.com\n' > "$TMP/state_bogus/tunnel.url"
 BOGUS="$(

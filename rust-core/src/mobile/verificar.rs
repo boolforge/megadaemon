@@ -2,10 +2,10 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEASURED (2026-11-30, móvil SM-G998B): el daemon subía ficheros al móvil y
-//! luego los **verificaba por separado**, sin saber si lo que había en disco
-//! era lo que se subió.  Un fichero a medio escribir o de una subida
-//! interrumpida se quedaba ahí, **sin que nadie se enterase**.
+//! MEASURED (2026-11-30, mobile SM-G998B): the daemon uploaded files to the mobile and
+//! then **verified them separately**, without knowing if what was on disk
+//! was what was uploaded.  A file that is half written or uploaded
+//! interrupted, it stayed there, **without anyone finding out**.
 //!
 //! EL MODELO
 //! ---------
@@ -15,7 +15,7 @@
 //! La comparación da tres tipos de diferencia: [`Divergencia::Falta`],
 //! [`Divergencia::Sobra`] y [`Divergencia::Cambiado`].
 //!
-//! POR QUÉ EL MANIFIESTO ES TEXTO
+//! WHY THE MANIFESTO IS TEXT
 //! ------------------------------
 //! Es un fichero de texto (`<sha256>  <ruta>`, como el de `sha256sum`) ⇒ se
 //! puede **mirar con `cat`**, diffear, versionar y copiar por `adb` sin
@@ -23,14 +23,14 @@
 
 use std::collections::BTreeMap;
 
-/// Una diferencia entre lo esperado y lo real.
+/// A difference between what is expected and what is real.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Divergencia {
-    /// Falta un fichero que debería estar.
+    /// A file is missing that should be there.
     Falta(String),
-    /// Sobra un fichero que no debería estar.
+    /// There is a file left over that should not be there.
     Sobra(String),
-    /// El fichero está, pero con OTRO contenido (sha distinto).
+    /// The file is there, but with OTHER content (different sha).
     Cambiado {
         /// La ruta relativa.
         ruta: String,
@@ -44,14 +44,14 @@ pub enum Divergencia {
 /// El resultado de verificar.
 #[derive(Debug, Clone, Default)]
 pub struct Verificacion {
-    /// Cuántos ficheros están exactamente como se esperaba.
+    /// How many files are exactly as expected.
     pub correctos: usize,
     /// Las diferencias.
     pub divergencias: Vec<Divergencia>,
 }
 
 impl Verificacion {
-    /// ¿Está todo como se esperaba?
+    /// Is everything as expected?
     pub fn es_buena(&self) -> bool {
         self.divergencias.is_empty()
     }
@@ -61,7 +61,7 @@ impl Verificacion {
         self.divergencias.len()
     }
 
-    /// El informe: una línea por diferencia (y una de resumen si está bien).
+    /// The report: one line per difference (and one summary if that's okay).
     pub fn informe(&self) -> Vec<String> {
         let mut out = Vec::new();
         for d in &self.divergencias {
@@ -86,8 +86,8 @@ impl Verificacion {
 
 /// Compara lo esperado con lo real.
 ///
-/// Los dos mapas son ruta relativa → SHA-256.  El resultado viene **ordenado**
-/// por ruta para que el informe sea estable entre ejecuciones.
+/// The two maps are relative path → SHA-256.  The result comes **sorted**
+/// per path so that the report is stable between runs.
 pub fn verificar(
     esperado: &BTreeMap<String, String>,
     real: &BTreeMap<String, String>,
@@ -118,7 +118,7 @@ pub fn verificar(
     v
 }
 
-/// La ruta de una divergencia (sólo para ordenar).
+/// The path of a divergence (for sorting only).
 fn ruta_de(d: &Divergencia) -> &str {
     match d {
         Divergencia::Falta(r) | Divergencia::Sobra(r) => r,
@@ -129,7 +129,7 @@ fn ruta_de(d: &Divergencia) -> &str {
 /// El manifiesto en **TEXTO**: una línea por fichero, `<sha256>  <ruta>`.
 ///
 /// El separador son **dos espacios** (como `sha256sum`) ⇒ el formato se lee
-/// con las herramientas de siempre.
+/// with the usual tools.
 pub fn manifiesto(esperado: &BTreeMap<String, String>) -> String {
     let mut s = String::new();
     for (ruta, sha) in esperado {
@@ -144,8 +144,8 @@ pub fn manifiesto(esperado: &BTreeMap<String, String>) -> String {
 /// Lee un manifiesto en texto.
 ///
 /// Las líneas vacías y las que empiezan por `#` se saltan; una línea que no
-/// tenga separación sha/ruta se salta **también** (un manifiesto roto no
-/// puede tumbar la verificación entera: se pierde una línea, no el todo).
+/// have sha/path separation is skipped **too** (a broken manifest does not
+/// can knock down the entire verification: one line is lost, not the whole).
 pub fn leer_manifiesto(texto: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for linea in texto.lines() {

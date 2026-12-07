@@ -18,7 +18,7 @@
 //!                     [--workers N] [--chunk-bytes N] [--state-dir S] [--name N]
 //!                     [--delete-after-upload] [--dry-run] [--json]
 //! md-backup fetch     --folder ID --name N --dest DIR [--state-dir S]
-//!                     (baja el contenedor de Drive y verifica cada trozo)
+//! (lower the Drive container and check each chunk)
 //! md-backup bench-upload --file F --folder ID [--workers N] [--chunk-bytes N]
 //! ```
 //!
@@ -28,8 +28,8 @@
 //! * `upload` **sube mientras recoge**: el productor entrega cada segmento
 //!   cerrado y el consumidor lo sube en paralelo; se miden MiB/s y ETA.
 //! * Todo el proceso va con `nice`/`ionice` de la clase más baja, duerme
-//!   entre lotes y **descansa si la carga del sistema se dispara**.
-//! * Ningún secreto va al repo: la credencial de Drive se lee del
+//! between batches and **rests if system load spikes**.
+//! * No secret goes to repo: Drive credential is read from
 //!   `state_dir` y la clave del contenedor, de un fichero `0600`.
 
 use megadaemon_core::backup_apps::{
@@ -43,17 +43,17 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-/// El argumento **posicional** n (0 = nombre del binario, 1 = subcomando).
+/// The **positional** argument n (0 = binary name, 1 = subcommand).
 ///
-/// BUG REAL (medido el 2026-11-22 en el móvil): el uso documentado decía
+/// REAL BUG (measured 2026-11-22 on mobile): documented usage said
 /// `md-backup verify <dir>` pero el CLI sólo leía `--container`/`--dir` ⇒ el
-/// comando fallaba con "necesita la ruta del contenedor" justo cuando se
-/// usaba como dice la ayuda.
+/// command failed with "need container path" just when
+/// I used as the help says.
 fn positional(n: usize) -> Option<String> {
     std::env::args().nth(n).filter(|s| !s.trim().is_empty())
 }
 
-/// Estado por defecto del daemon en el móvil (fuera del repo).
+/// Default state of the daemon on the mobile (outside the repo).
 const DEFAULT_STATE_DIR: &str = "/data/local/tmp/megadaemon/state";
 
 fn arg(name: &str) -> Option<String> {
@@ -104,7 +104,7 @@ fn arg_csv(name: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// El gobierno anti-congelación desde la línea de órdenes.
+/// The anti-freeze government from the order line.
 fn governor_from_args() -> Governor {
     let mut gov = Governor::default();
     if let Some(v) = arg("--nice") {
@@ -261,11 +261,11 @@ fn human_bytes(n: u64) -> String {
 // --------------------------------------------------------------------------
 
 /// `md-backup plan`: pide al gateway `megadaemon` una propuesta de plan
-/// (qué respaldar / qué excluir) a partir del **inventario real** del móvil
+/// (what to back up / what to exclude) from the **actual inventory** of the mobile
 /// y la **valida en código**.
 ///
 /// Lo que se guarda (`plan.json`) es la **decisión validada** con la
-/// propuesta cruda dentro: la IA no decide nunca.
+/// crude proposal inside: AI never decides.
 fn cmd_plan() -> Result<ExitCode, String> {
     let out = PathBuf::from(arg("--out").ok_or("plan necesita --out <dir>")?);
     let root = PathBuf::from(arg("--root").unwrap_or_else(|| "/".to_string()));
@@ -273,8 +273,8 @@ fn cmd_plan() -> Result<ExitCode, String> {
     let max_apps = arg_usize("--max-apps", 200);
     let human_gate = flag("--allow-live-framework");
 
-    // 1. Inventario REAL (medido): el modelo no puede inventar lo que no
-    //    está en el móvil.
+    // 1. REAL (measured) inventory: the model cannot invent what it does not
+    // It's on the mobile.
     let opts = InventoryOptions {
         root: root.clone(),
         packages: arg_csv("--packages"),
@@ -285,7 +285,7 @@ fn cmd_plan() -> Result<ExitCode, String> {
     let apps = backup_apps::inventory(&opts)?;
     let real_packages: Vec<String> = apps.iter().map(|a| a.package.clone()).collect();
 
-    // 2. La propuesta del LLM (puede fallar: sin red o sin proveedor).
+    // 2. The LLM proposal (can fail: without network or without provider).
     let (proposal, llm_error) = match backup_plan::propose_with_llm(&apps, &model, max_apps) {
         Ok(p) => (p, None),
         Err(e) => (
@@ -301,7 +301,7 @@ fn cmd_plan() -> Result<ExitCode, String> {
     // 3. Validación EN CÓDIGO (la IA no manda).
     let decision = backup_plan::validate(&proposal, &real_packages, human_gate);
 
-    // 4. Se guarda el plan (decisión + propuesta cruda).
+    // 4. The plan is saved (decision + raw proposal).
     std::fs::create_dir_all(&out)
         .map_err(|e| format!("no se puede crear {}: {e}", out.display()))?;
     let plan_path = backup_plan::plan_path(&out);
@@ -569,7 +569,7 @@ fn cmd_upload() -> Result<ExitCode, String> {
     let folder = arg("--folder").ok_or("upload necesita --folder <ID_DE_DRIVE>")?;
     let state_dir = arg("--state-dir").unwrap_or_else(|| DEFAULT_STATE_DIR.to_string());
     // Subcarpeta dentro de la carpeta de Drive (p.ej. `P0-apps`): se
-    // **busca o se crea** con el VFS nativo (nada de rclone).
+    // **find or create** with the native VFS (no rclone).
     let folder = match arg("--subfolder") {
         Some(sub) if !sub.trim().is_empty() => {
             megadaemon_core::drive_native::ensure_folder(&sub, &folder, Some(&state_dir))?
@@ -577,8 +577,8 @@ fn cmd_upload() -> Result<ExitCode, String> {
         _ => folder,
     };
     let workers = arg_usize("--workers", 3);
-    // 1 MiB por defecto (MEASURED: la subida va a ~297,6 KiB/s ⇒ el trozo no
-    // es el cuello; 1 MiB son 16 peticiones por segmento de 16 MiB).
+    // 1 MiB by default (MEASURED: the upload goes to ~297.6 KiB/s ⇒ the chunk does not
+    // It is the neck; 1 MiB is 16 requests per 16 MiB segment).
     let chunk_bytes = arg_u64("--chunk-bytes", backup_apps::UPLOAD_CHUNK_BYTES);
     let name = arg("--name").unwrap_or_else(|| {
         out.file_name()
@@ -620,7 +620,7 @@ fn cmd_upload() -> Result<ExitCode, String> {
         let rep = backup_apps::create(&opts, &mut uploader)?;
         create_report = Some(rep);
     } else {
-        // Subir un contenedor ya existente (reanudable): cada segmento por
+        // Upload an existing container (resumable): each segment per
         // separado, en paralelo.
         let header = backup_apps::read_header(&out)?;
         for s in &header.segments {
@@ -643,8 +643,8 @@ fn cmd_upload() -> Result<ExitCode, String> {
     let stats = uploader.stats();
     let errors = uploader.errors();
 
-    // Verificación **en el otro extremo**: se descarga un segmento de Drive y
-    // se compara su SHA-256 con el del segmento local.
+    // Verification **on the other end**: a Drive segment is downloaded and
+    // Its SHA-256 is compared with that of the local segment.
     let mut remote_check: Vec<Value> = Vec::new();
     if flag("--verify-download") {
         let header = backup_apps::read_header(&out)?;
@@ -740,7 +740,7 @@ fn cmd_upload() -> Result<ExitCode, String> {
 }
 
 // --------------------------------------------------------------------------
-// fetch: baja el contenedor de Drive y lo verifica por SHA-256
+// fetch: pull down the Drive container and check it for SHA-256
 // --------------------------------------------------------------------------
 
 fn cmd_fetch() -> Result<ExitCode, String> {
@@ -791,7 +791,7 @@ fn cmd_fetch() -> Result<ExitCode, String> {
 }
 
 // --------------------------------------------------------------------------
-// bench-upload: mide la subida nativa con parámetros concretos
+// bench-upload: measures native upload with specific parameters
 // --------------------------------------------------------------------------
 
 fn cmd_bench_upload() -> Result<ExitCode, String> {

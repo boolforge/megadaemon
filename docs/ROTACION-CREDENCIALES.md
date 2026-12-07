@@ -7,7 +7,7 @@
 
 ---
 
-## 0. Resumen ejecutivo (lo primero que hay que leer)
+## 0. Executive summary (the first thing to read)
 
 | # | Hecho medido | Prueba | Impacto |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 
 ## 1. Credenciales EXPUESTAS (rotar)
 
-### 1.0 — P0 · la clave que BLOQUEA dos ramas (GitHub push protection GH013)
+### 1.0 — P0 · the key that LOCKS two branches (GitHub push protection GH013)
 
 | Campo | Valor |
 |---|---|
@@ -137,7 +137,7 @@ Estas **no** están en el repo (barrido de 81 refs: 0 coincidencias con valor co
 
 ---
 
-## 2. Falsos positivos (NO hay que rotar nada)
+## 2. False positives (nothing needs to be rotated)
 
 Medido con `git grep` sobre las 81 puntas (rama + main) y luego **verificando el valor completo** contra las credenciales vivas (sha256). Resultado: **0 coincidencias** entre `main` y las credenciales vivas.
 
@@ -158,7 +158,7 @@ Medido con `git grep` sobre las 81 puntas (rama + main) y luego **verificando el
 
 ---
 
-## 3. Lo que YA está rotado (no repetir)
+## 3. What is ALREADY rotated (do not repeat)
 
 Evidencia: los ficheros de reserva que dejó cada rotación anterior y los `.pre-*`.
 
@@ -174,7 +174,7 @@ Evidencia: los ficheros de reserva que dejó cada rotación anterior y los `.pre
 
 ---
 
-## 4. Acciones EXACTAS para el root (lista para ejecutar, en orden)
+## 4. EXACT actions for root (ready to execute, in order)
 
 > Yo **no roto nada** (el root tiene `/workspace/md-secrets` y es el único que puede).
 

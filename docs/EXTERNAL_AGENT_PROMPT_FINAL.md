@@ -306,7 +306,7 @@ Lo que NO se te da, y por qué:
 | Túnel (público) | `/` → 200 con la UI **sin credenciales**; `/health` → 200; `/api/status` → **401** sin API key (fail-closed) |
 | RAM del móvil | 2,9 GB disponibles (era 0,4 GB al empezar) → el móvil NO es una máquina de análisis |
 
-## 3. Por qué este prompt y no otro
+## 3. Why this prompt and not another
 
 - **El esquema de `findings.ndjson` es el del conversor** (`tools/findings_from_manifest.py`),
   no el de otra versión del prompt: `severity` ∈ {info, low, medium, high} (sin

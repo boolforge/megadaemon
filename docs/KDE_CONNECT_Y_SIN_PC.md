@@ -1,4 +1,4 @@
-# KDE Connect y el problema de "no hay PC"
+# KDE Connect and the "no PC" issue
 
 > Estado: **diseño + implementación parcial** en este commit.
 > Lo que va marcado como **MEASURED** está comprobado en este repo o en el
@@ -8,7 +8,7 @@
 
 ---
 
-## 0. El problema, en una frase
+## 0. The problem, in a sentence
 
 Hoy el **canónico** (`https://mdtmfnc.duckdns.org`) lo publica el **PC de
 casa** (`deploy/relay-pc.sh`), así que **si el PC está apagado o dormido,
@@ -98,7 +98,7 @@ llama a `http://<IP>:9090`. Sin secretos en el beacon (test
 puede suplantar la IP), cifrado (HTTP en claro) y control de quién puede
 hablar (la API key protege las rutas, pero el beacon es abierto).
 
-### 1.3 Canal 3 — Relay en un nodo siempre activo (lo que quita la dependencia del PC)
+### 1.3 Channel 3 — Relay on an always active node (which eliminates dependence on the PC)
 
 **Este es el canal que resuelve el problema de verdad.** El resto de la
 escalera degrada *el acceso*; este elimina *la dependencia*.
@@ -195,7 +195,7 @@ hash) en un paste o lo sube al repo y el lector oficial lo toma. Requiere
 intervención humana ⇒ es el final de la escalera, no una degradación
 automática.
 
-### 1.6 La escalera en 5 líneas
+### 1.6 The staircase in 5 lines
 
 1. **KDE Connect emparejado en LAN** (0 latencia extra, TLS, identidad, PIN) — si el par no está en la misma subred o no está emparejado, se cae al 2.
 2. **Beacon LAN + HTTP directo** (ya implementado) — si no hay subred común, se cae al 3.
@@ -205,7 +205,7 @@ automática.
 
 ---
 
-## 2. Cómo encaja KDE Connect **sin duplicar la API**
+## 2. How KDE Connect fits in **without duplicating the API**
 
 ### 2.1 El reparto de papeles
 
@@ -257,7 +257,7 @@ Nodo A ──(KDE Connect, TLS)──► Nodo B
   `<state_dir>/megadaemon_api.key` y se usa sólo para llamar al daemon
   propio (además, el daemon exime al loopback).
 
-### 2.3 El otro modo posible (NO implementado): túnel de bytes
+### 2.3 The other possible mode (NOT implemented): byte tunnel
 
 La alternativa natural es que el canal KDE Connect transporte **bytes en
 crudo** hacia el daemon local del par (como hace el relay del VPS). Entonces
@@ -272,7 +272,7 @@ Se deja **fuera** a propósito:
   (SSRF, túneles hacia puertos locales arbitrarios) sin ganar nada, porque
   el daemon ya tiene su propio control de acceso.
 
-### 2.4 Por qué el MCP no se duplica
+### 2.4 Why the MCP is not duplicated
 
 El MCP se expone en `POST /mcp` del daemon. Con el canal 1, un agente que
 no esté en la LAN puede pedirle al par que llame a **su** `/mcp` y le
@@ -284,7 +284,7 @@ segundo camino de transporte hacia el mismo servidor.
 
 ## 3. Latencia esperada y riesgo por canal
 
-### 3.1 Latencia (ida y vuelta del KC de la API, no del RTT puro)
+### 3.1 Latency (API KC round trip, not pure RTT)
 
 | # | Canal | Latencia esperada | Tipo | Nota |
 |---|---|---|---|---|
@@ -316,7 +316,7 @@ segundo camino de transporte hacia el mismo servidor.
 
 ---
 
-## 4. Extensiones: qué merece la pena y qué no
+## 4. Extensions: what is worth it and what is not
 
 **Criterio (se aplica a las tres preguntas):** una capacidad entra sólo si
 (1) **no amplía la superficie de ataque** más allá de lo que ya implica el
@@ -355,7 +355,7 @@ ya existe (root) y por otra vía.
 
 ## 5. Seguridad
 
-### 5.1 Qué puede hacer un nodo **no emparejado**
+### 5.1 What an **unpaired** node can do
 
 **Nada.** Y esto está implementado, no prometido:
 
@@ -367,7 +367,7 @@ ya existe (root) y por otra vía.
 | Certificado distinto | El TLS falla: "el certificado del peer no es el que se emparejó" | `PinnedVerifier` |
 | Peer revocado | Se borra del almacén ⇒ el siguiente handshake falla el pin ⇒ el par queda fuera | `PeerStore::revoke()` |
 
-### 5.2 El emparejado: PIN de 8 dígitos + confirmación humana
+### 5.2 Pairing: 8-digit PIN + human confirmation
 
 `decide_pairing()` aplica, **en este orden**:
 
@@ -382,7 +382,7 @@ ya existe (root) y por otra vía.
 Y el PIN **no se guarda en claro**: se guarda su digest con sal
 (`pin_digest()`), y sólo mientras la petición está pendiente.
 
-### 5.3 Por qué el PIN se verifica en el móvil y no en el PC
+### 5.3 Why the PIN is verified on the mobile phone and not on the PC
 
 1. **El móvil es el ancla de confianza**: es el dispositivo que el usuario
    tiene **en la mano**. El PC puede estar apagado, dormido o
@@ -467,7 +467,7 @@ usuario compara. Está en la lista de §7.1 (`pairing verification key`); hoy
 
 ---
 
-## 6. Interoperar con la app oficial de KDE Connect
+## 6. Interoperate with the official KDE Connect app
 
 **Lo que este módulo NO hace y por qué.** El protocolo oficial (v8) tiene
 un handshake más picky que el que aquí se implementa, y esta implementación
@@ -517,9 +517,9 @@ verificación, y porque sus plugins no están implementados.
 
 ---
 
-## 7. Estado, qué falta y qué se ha tocado
+## 7. Condition, what is missing and what has been touched
 
-### 7.1 Lo que hay en este commit
+### 7.1 What's in this commit
 
 * `rust-core/src/kdeconnect.rs` — protocolo completo (paquete, framing con
   autodetección y negociación, identidad persistente, emparejado con PIN,
@@ -549,7 +549,7 @@ verificación, y porque sus plugins no están implementados.
   pasa a dependencia directa. **No se añade ningún crate nuevo** al
   `Cargo.lock` (sólo dos aristas más en el paquete del crate).
 
-### 7.3 Lo que falta para el canal 3 (relay en nodo siempre activo)
+### 7.3 What is missing for channel 3 (relay in always active node)
 
 Dos piezas pequeñas y **separadas** de este commit:
 
@@ -589,7 +589,7 @@ Para que el paso 3 funcione, los dos nodos tienen que estar emparejados
 en `peers.json`) **todavía no tiene interfaz de usuario**: falta el
 "emparejar" en la UI del cockpit (TODO, §7.5).
 
-### 7.5 TODO (ordenado por valor)
+### 7.5 ALL (sorted by value)
 
 1. **Emparejar desde la UI/CLI**: generar PIN, mostrarlo, confirmar,
    escribir el pin del par. Es lo que bloquea el uso real del canal 1.

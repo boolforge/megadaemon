@@ -75,11 +75,11 @@ fn real_main() -> i32 {
     // one-liner does NOT grow a single line (the nativization ratchet has
     // ZERO slack: MEASURED 2026-12-06).
     let coronel = args.get(4).cloned().unwrap_or_default();
-    // El renovador NATIVO de la credencial de Drive (MEASURED 2026-12-07):
+    // The NATIVE Drive Credential Renewer (MEASURED 2026-12-07):
     // `md-drive-oauth` (crate `crates/drive-oauth`) sustituye al script
     // `tools/renovar-drive.sh`, que ya no existe.  Viaja en el bundle para
-    // que el movil lo tenga SIN que ningun script de shell crezca una linea
-    // (el ratchet de la nativizacion tiene CERO holgura).
+    // that the mobile has it WITHOUT any shell script growing a line
+    // (the nativization ratchet has ZERO slack).
     let drive_oauth = args.get(5).cloned().unwrap_or_default();
 
     let Some(raiz) = raiz_repo() else {
@@ -146,7 +146,7 @@ fn real_main() -> i32 {
         }
         chmod(&destino_coronel, 0o755);
     }
-    // El renovador de Drive (si el CI lo compilo para ARM64).
+    // The Drive renewer (if the IC compiled it for ARM64).
     let destino_drive = stage.join("bin").join("md-drive-oauth");
     if !drive_oauth.is_empty() && Path::new(&drive_oauth).is_file() {
         if let Err(e) = copiar(Path::new(&drive_oauth), &destino_drive) {
@@ -202,8 +202,8 @@ fn real_main() -> i32 {
         // report for the other agent.  If it is not there, the bundle does
         // don't carry it (the loop warns) and the phone keeps working.
         ("bin/md-diagconn4agent", "prefijo/md-diagconn4agent", 0o755),
-        // El renovador NATIVO de la credencial de Drive (2026-12-07):
-        // sustituye a tools/renovar-drive.sh (que ya no existe).
+        // The NATIVE renewer of the Drive credential (2026-12-07):
+        // replaces tools/renovar-drive.sh (which no longer exists).
         ("bin/md-drive-oauth", "prefijo/md-drive-oauth", 0o755),
         (
             "deploy/99-megadaemon.sh",

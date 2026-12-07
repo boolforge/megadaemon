@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# launch_ls_online.sh — arranca el Language Server REAL contra el endpoint REAL
-# de Google, con un forwarder local que impone cadencia, tope y parada.
+# launch_ls_online.sh — starts the REAL Language Server against the REAL endpoint
+# from Google, with a local forwarder that imposes cadence, stop and stop.
 #
 # DIFERENCIA CON launch_ls.sh (que es 100% local y no toca la red):
 #   - el servidor local es `online_forwarder.mjs`, que reenvía a
-#     cloudcode-pa.googleapis.com con ritmo humano y sólo para rutas
+# cloudcode-pa.googleapis.com with human rhythm and only for routes
 #     /v1internal:* ;
-#   - el resto de destinos del LS se apuntan a puertos CERRADOS de loopback
-#     (analytics, inference) o a loopback con el prefijo blade:
+# - the rest of the LS destinations are pointed to CLOSED loopback ports
+# (analytics, inference) or to loopback with the prefix blade:
 #     => **la única vía de salida del proceso es el forwarder**.
-#   - el token OAuth real se instala en un HOME aislado.
+# - the actual OAuth token is installed on an isolated HOME.
 #
 # USO
 #   bash launch_ls_online.sh --port 8090 --timeout 180 \
@@ -82,7 +82,7 @@ done
 echo "== forwarder listo en 127.0.0.1:$PORT -> $UP_BASE (intervalo ${MIN_INTERVAL}s, tope $MAX_REQUESTS)"
 echo "== registro de tráfico real: $FWD"
 
-# --- HOME aislado con el token real ---------------------------------------
+# --- HOME isolated with the actual token ---------------------------------------
 export HOME="${HOME_OVERRIDE:-$LOCAL/home-online}"
 rm -rf "$HOME/.gemini"
 mkdir -p "$HOME/.gemini"

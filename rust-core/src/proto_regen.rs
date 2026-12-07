@@ -1,12 +1,12 @@
 //! MegaDaemon v15 — Extracción de los descriptores protobuf embebidos.
 //!
-//! # Por qué este módulo
+//! # Why this module
 //!
 //! El binario `liblanguage_server.so` (ELF ARM64, Go 1.28, sin DWARF) trae
 //! **65.230 de sus 161.682 funciones** generadas por `protoc-gen-go` a
 //! partir de ficheros `.proto` que viven en el sistema de build interno de
 //! Google (Blaze). Descompilar ese Go es tirar tiempo: lo correcto es
-//! **regenerarlo** desde los descriptores que el binario lleva embebidos.
+//! **regenerate it** from the descriptors that the binary has embedded.
 //!
 //! `protoc-gen-go` (protobuf-go v2) guarda el `FileDescriptorProto` crudo
 //! como una constante de cadena en `.rodata`:
@@ -15,9 +15,9 @@
 //! const file_foo_proto_rawDesc = "" + "\n\x0efoo.proto" + ...
 //! ```
 //!
-//! O sea: los bytes serializados del descriptor están tal cual en el
+//! That is to say: the serialized bytes of the descriptor are as they are in the
 //! binario, sin comprimir (la función `file_foo_proto_rawDescGZIP` que
-//! aparece en la tabla de símbolos sólo los comprime *en memoria* al
+//! appears in the symbol table, it only compresses them *in memory* when
 //! registrarlos en el `protoregistry` global).
 //!
 //! # Algoritmo (medido, no supuesto)
@@ -26,14 +26,14 @@
 //! 2. Se buscan **candidatos**: un byte `0x0A` (el tag del campo 1,
 //!    `name`) seguido de un varint de longitud y de esa cantidad de bytes
 //!    ASCII que terminen en `.proto`.
-//! 3. Cada candidato se recorre con un parser **estricto** de
+//! 3. Each candidate is traversed with a **strict** parser of
 //!    `FileDescriptorProto` ([`parse_file_descriptor_proto`]): el fin
-//!    exacto del descriptor se averigua porque
-//!    - los números de campo tienen que estar entre 1 y 15 y llevar el
+//! exact descriptor is found out because
+//! - the field numbers must be between 1 and 15 and have the
 //!      *wire-type* que les corresponde,
 //!    - el campo 1 (`name`) es singular: si aparece dos veces, el
 //!      descriptor anterior ha terminado,
-//!    - los números de campo van en **orden ascendente** (así serializa
+//! - the field numbers are in **ascending order** (this is how it serializes
 //!      `protoc`), así que uno menor que el anterior marca el final.
 //!
 //! Medido sobre `liblanguage_server.so`: 704 candidatos → 585
@@ -41,17 +41,17 @@
 //! descriptor crudo, 5.353 mensajes, 531 enums, 36 servicios y 272
 //! extensiones.
 //!
-//! Este módulo es la parte de *extracción*. La reconstrucción del texto
+//! This module is the *extraction* part. The reconstruction of the text
 //! `.proto` y la del Go se hacen en `tools/proto-regen/` (Python), porque
 //! necesitan la librería `protobuf`; aquí no se añade ninguna dependencia
 //! nueva al crate.
 //!
 //! # Notas de protocolo
 //!
-//! Este módulo **no se ha compilado** en el sandbox donde se escribió: el
+//! This module **has not been compiled** in the sandbox where it was written: the
 //! crate `megadaemon-core` pesa +200 módulos y enlazarlo en una máquina
 //! de 3 GB es un OOM garantizado (ver `docs/PROTOCOLO_FLOCKA.md`). El root
-//! lo compila y testea. Por eso los tests de este módulo son unitarios y
+//! compile and test it. That is why the tests in this module are unitary and
 //! no dependen de ficheros externos.
 
 use std::collections::BTreeMap;
@@ -81,21 +81,21 @@ const ESPECIFICACION: [(u32, u8, bool); 14] = [
     (15, 2, true),  // option_dependency
 ];
 
-/// Un descriptor protobuf localizado dentro del binario.
+/// A protobuf descriptor located within the binary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Descriptor {
     /// Nombre del fichero `.proto` (campo 1 del descriptor).
     pub nombre: String,
-    /// Offset del primer byte del descriptor dentro del fichero.
+    /// Offset of the first byte of the descriptor within the file.
     pub offset: usize,
-    /// Offset del primer byte *después* del descriptor.
+    /// Offset of the first byte *after* the descriptor.
     pub fin: usize,
     /// Longitud del descriptor en bytes.
     pub bytes: usize,
 }
 
 impl Descriptor {
-    /// Los bytes crudos del descriptor.
+    /// The raw bytes of the descriptor.
     pub fn bytes_crudos<'a>(&self, buf: &'a [u8]) -> &'a [u8] {
         &buf[self.offset..self.fin]
     }
@@ -227,8 +227,8 @@ pub fn leer_varint(buf: &[u8], mut i: usize) -> Option<(u64, usize)> {
 /// Recorre un `FileDescriptorProto` de forma estricta.
 ///
 /// Devuelve el offset inmediatamente posterior al descriptor. Si el
-/// recorrido se rompe, devuelve el offset donde se rompió (que es el
-/// principio del siguiente mensaje).
+/// path is broken, returns the offset where it was broken (which is the
+/// beginning of the next message).
 pub fn parse_file_descriptor_proto(buf: &[u8], inicio: usize) -> usize {
     let mut i = inicio;
     let mut vistos: Vec<u32> = Vec::new();
@@ -284,7 +284,7 @@ pub fn parse_file_descriptor_proto(buf: &[u8], inicio: usize) -> usize {
 ///
 /// Filtra los falsos positivos: los payloads de opciones personalizadas
 /// (p.ej. la extensión `proto_file` de `google/api/service.proto`) tienen
-/// la misma forma que un descriptor (tag 0x0A + longitud + texto) pero su
+/// the same form as a descriptor (tag 0x0A + length + text) but its
 /// nombre lleva dos puntos o mayúsculas.
 pub fn nombre_proto_valido(nombre: &str) -> bool {
     if !nombre.ends_with(".proto") || nombre.len() < 5 {
@@ -303,10 +303,10 @@ pub fn nombre_proto_valido(nombre: &str) -> bool {
         .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '/' || c == '-')
 }
 
-/// Extrae todos los descriptores protobuf embebidos en el binario.
+/// Extracts all protobuf descriptors embedded in the binary.
 ///
 /// Devuelve un mapa `nombre → descriptor`. Si un mismo `.proto` aparece
-/// varias veces (versiones distintas), se queda con el más grande: es el
+/// several times (different versions), he stays with the largest: it is the
 /// más completo.
 pub fn extraer_descriptores(buf: &[u8]) -> Result<BTreeMap<String, Descriptor>, Error> {
     let mut candidatos: Vec<(usize, String)> = Vec::new();
@@ -384,9 +384,9 @@ pub fn extraer_descriptores(buf: &[u8]) -> Result<BTreeMap<String, Descriptor>, 
     Ok(out)
 }
 
-/// Extrae los descriptores de un fichero y escribe un manifiesto TSV.
+/// Extracts the descriptors from a file and writes a TSV manifest.
 ///
-/// El TSV lleva: nombre, offset, bytes y sha-256 de los bytes crudos.
+/// The TSV carries: name, offset, bytes and sha-256 of the raw bytes.
 pub fn escribir_manifiesto(ruta_binario: &Path, ruta_salida: &Path) -> Result<usize, Error> {
     let buf = fs::read(ruta_binario)?;
     let descriptores = extraer_descriptores(&buf)?;
@@ -408,7 +408,7 @@ pub fn escribir_manifiesto(ruta_binario: &Path, ruta_salida: &Path) -> Result<us
     Ok(descriptores.len())
 }
 
-/// SHA-256 en hexadecimal (implementación propia para no añadir dependencias
+/// SHA-256 in hexadecimal (own implementation to avoid adding dependencies
 /// más allá de las que ya tiene el crate: aquí se usa `sha2`).
 fn hex_sha256(datos: &[u8]) -> String {
     use sha2::{Digest, Sha256};
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn un_segundo_name_marca_el_fin_del_descriptor_anterior() {
-        // Dos descriptores concatenated: el parser debe parar en el segundo.
+        // Two descriptors concatenated: the parser must stop at the second one.
         let mut d = descriptor_minimo("a.proto", "p", "proto3");
         let fin1 = parse_file_descriptor_proto(&d, 0);
         assert_eq!(fin1, d.len());
@@ -477,7 +477,7 @@ mod tests {
 
     #[test]
     fn campos_desconocidos_cortan_el_descriptor() {
-        // Campo 40 (no existe en FileDescriptorProto): el parser para ahí.
+        // Field 40 (does not exist in FileDescriptorProto): the parser stops there.
         let mut d = descriptor_minimo("a.proto", "p", "proto3");
         d.push(0xC0);
         d.push(0x03);
@@ -489,13 +489,13 @@ mod tests {
 
     #[test]
     fn el_escanner_halla_el_descriptor_embebido() {
-        // Se simula un binario: no es un ELF, asi que se comprueba el
-        // camino de error y el parser sobre un buffer plano.
+        // A binary is simulated: it is not an ELF, so the
+        // error path and the parser over a flat buffer.
         let d = descriptor_minimo("x/y.proto", "x.y", "proto3");
         // MEASURED (2026-11-23): el buffer minimo mide 24 B; el test cortaba
         // `d[..64]` => "range end index 64 out of range" (panic por el
-        // propio test, no por el escaner).  Se pasa el buffer entero: no es
-        // un ELF, asi que el escaner debe rechazarlo.
+        // own test, not by the scanner).  The entire buffer is passed: it is not
+        // an ELF, so the scanner should reject it.
         assert!(segmentos_elf64(&d).is_err());
         let fin = parse_file_descriptor_proto(&d, 0);
         assert_eq!(fin, d.len());

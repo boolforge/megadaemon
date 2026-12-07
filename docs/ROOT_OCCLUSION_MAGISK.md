@@ -1,4 +1,4 @@
-# Ocultación de root + módulos Magisk (Shamiko) + banco de pruebas
+# Root hiding + Magisk modules (Shamiko) + testbench
 
 > **Todo lo de este documento está MEASURED en el móvil** (Galaxy S21 Ultra
 > SM-G998B, Exynos 2100, Android 14, **Kitsune Mask 27.2**, Zygisk activo).
@@ -12,9 +12,9 @@
 
 ---
 
-## 1. Estado real de la ocultación HOY (medido)
+## 1. Actual occultation status TODAY (measured)
 
-### 1.1 Lo que sí está oculto
+### 1.1 What is hidden
 
 | Señal | Valor medido | Veredicto |
 |---|---|---|
@@ -30,7 +30,7 @@ getprop ro.debuggable; getprop ro.build.tags; getprop ro.build.type; getprop ro.
 → 0 / release-keys / user / 1
 ```
 
-### 1.2 Lo que NO está oculto (esto es lo que detectan las apps)
+### 1.2 What is NOT hidden (this is what the apps detect)
 
 Medido **desde dentro del proceso de la app** (`/proc/<pid>/mounts` y
 `/proc/<pid>/root/...` del propio proceso, con su UID y su contexto SELinux
@@ -106,9 +106,9 @@ Cada fila se compone de tres mediciones independientes:
 
 ---
 
-## 3. El banco de pruebas (repetible)
+## 3. The test bench (repeatable)
 
-### 3.1 Qué hay y cómo se llama
+### 3.1 What is there and what is it called
 
 | Vía | Comando | Qué hace |
 |---|---|---|
@@ -141,7 +141,7 @@ Catálogo de señales vigiladas (`SIGNALS` en `root_occlusion.rs`):
 `build_props`, `proc_mounts`, `getprop`, `root_library`, `attestation`,
 `hook_framework`, `busybox`, `root_api`.
 
-### 3.3 (b) Prueba de runtime (la que de verdad importa)
+### 3.3 (b) Runtime testing (the one that really matters)
 
 Un `su` ejecutado desde root **no** prueba nada: se ejecuta en el namespace de
 init y con contexto `u:r:magisk:s0`. La prueba real:
@@ -167,7 +167,7 @@ palabras clave (`root`, `magisk`, `supersu`, `busybox`, `xposed`, `frida`,
 
 ---
 
-## 4. Gestión real de módulos Magisk
+## 4. Actual Magisk module management
 
 La gestión vive en `rust-core/src/magisk_module.rs` (instalar/validar) y en
 `android.rs` (tool MCP). Reglas implementadas:
@@ -193,7 +193,7 @@ megadaemon-core magisk install /data/local/tmp/megadaemon/modules/shamiko.zip --
 megadaemon-core magisk install /data/local/tmp/megadaemon/modules/shamiko.zip --real --enable
 ```
 
-### 4.1 Shamiko: descarga, verificación e instalación (medido)
+### 4.1 Shamiko: download, verification and installation (metered)
 
 **Descarga** (el PC es quien tiene red; el móvil no tiene `wget`/`curl` ni
 salida a Internet):
@@ -259,7 +259,7 @@ En este móvil `denylist=0` ⇒ ese requisito **ya se cumple**.
 **Estado real de Shamiko en el móvil**: `installed = false`, `zygisk = 1`,
 `denylist = 0`, `magiskhide = 1`.
 
-### 4.2 Qué queda pendiente del reinicio (y qué NO se ha tocado)
+### 4.2 What remains pending the reboot (and what has NOT been touched)
 
 | # | Paso | Estado |
 |---|---|---|
@@ -330,7 +330,7 @@ python3 tools/omc_codec.py feature <fichero.omc> CscFeature_VoiceCall_ConfigReco
 > es decir, grabación **desde el menú con el aviso al usuario**. Lo que el
 > módulo **no** hace es activar la grabación sin aviso.
 
-### 5.2 Cómo aplicar un valor nuevo (y comprobar que ha cambiado)
+### 5.2 How to apply a new value (and check that it has changed)
 
 El comando aplica, **verifica** y **no cambia nada por defecto**:
 
@@ -386,7 +386,7 @@ no cuadra.
 
 ---
 
-## 6. Qué se ha tocado en el móvil (y qué no)
+## 6. What has been touched on the mobile (and what has not)
 
 **Tocado (reversible):**
 

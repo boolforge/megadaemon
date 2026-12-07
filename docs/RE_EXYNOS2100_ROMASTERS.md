@@ -5,7 +5,7 @@
 > Nodo externo: `cloud-sandbox` (RE Exynos 2100). Todo lo de §2 está medido en el
 > S21 Ultra (`SM-G998B`, ROM Dr.Ketan U08, kernel `5.4.242-28575149-abG998BXXSBGXED`).
 
-## 1. El shm: qué es y por qué puede entrar en panic
+## 1. The shm: what it is and why it can panic
 
 `rust-core/src/shm.rs` es el **bus de frames zero-copy** entre el daemon y los *runners*
 (objetivos `segacd` y compañía). El layout de la cabecera (32 B) que deserializa es:
@@ -26,7 +26,7 @@ El modo de fallo es trivial y **no está controlado**: todos esos campos se leen
 compartido llega **más corto de lo esperado** —segmento recién creado,_frame truncado, o
 `mmap` de un fichero que ha cambiado de tamaño— el `unwrap()`/el indexado **hace panic**.
 
-## 2. El mecanismo del 502 (cadena completa)
+## 2. The 502 mechanism (full chain)
 
 ```
 ensure_live_shm()          -> panic (shm.rs: try_into().unwrap())
@@ -107,7 +107,7 @@ Rama: `fix/robustness-20261120` (`rust-core/src/cockpit_server.rs`, `rust-core/s
 Watchdog de **responsividad** (`deploy/99-megadaemon.sh`): pregunta a `/health` con el
 `python3` de Termux; **3 fallos ⇒ reinicia el daemon**, en vez de confiar sólo en `pgrep`.
 
-## 5. El test que demuestra el fix
+## 5. The test that demonstrates the fix
 
 `rust-core/tests/cockpit_panic_resilience.rs` (nuevo, en la misma rama):
 
@@ -124,7 +124,7 @@ Cifras del parche (`tools/bench_daemon.py`): `/health` con 200 peticiones y 32 c
 p50 100,2 ms · p95 211,6 ms · **0 errores** · 48,5 rps (binario anterior: p50 105,4 · p95 189,1 ·
 48,9 rps ⇒ sin regresión). `/peers` (nuevo): 192/192 sin errores, p95 165,1 ms, 65,4 rps.
 
-## 6. RE del Exynos 2100 — resumen de lo medido en el dispositivo
+## 6. Exynos 2100 RE — summary of what was measured on the device
 
 Todo verificado contra el móvil, no contra el ROM:
 

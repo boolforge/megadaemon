@@ -3,12 +3,12 @@
 //! Los módulos ya están cableados en `src/lib.rs`, así que este arnés usa la
 //! biblioteca (`use megadaemon_core::…;`) en vez de copiar el módulo con
 //! `#[path]`: al copiarlo, `crate::` pasaría a ser la raíz de este crate y
-//! romperían las referencias internas (el mismo error que suffers
+//! would break internal references (the same bug that suffers
 //! `tests/root_hide_app_intel.rs` antes de arreglarlo).
 //!
 //! Los tests unitarios del módulo viven dentro de él (`#[cfg(test)] mod tests`
 //! en `src/automation.rs`) y se ejecutan con `cargo test --lib`. Aquí se
-//! añaden los de integración: persistencia real en disco, ciclo completo
+//! integration ones are added: real persistence on disk, full cycle
 //! regla → evento → acción → journal.
 
 use megadaemon_core::automation::{
@@ -17,7 +17,7 @@ use megadaemon_core::automation::{
 };
 use serde_json::json;
 
-/// Efector que anota lo ejecutado y puede fallar a propósito.
+/// Effector that records what was executed and can fail on purpose.
 struct Grabador {
     log: Vec<String>,
     fallar_en: Option<usize>,
@@ -84,7 +84,7 @@ fn el_ciclo_completo_regla_evento_accion_y_journal() {
     assert_eq!(cargadas.len(), 1);
     assert_eq!(cargadas[0].id, "sms-casa");
 
-    // El evento casa; la regla dispara.
+    // The house event; the ruler shoots.
     let ev = Event::new(EventKind::SmsReceived, 1000)
         .with_key("+34600111222")
         .with_text("¿estás en casa?")
@@ -97,7 +97,7 @@ fn el_ciclo_completo_regla_evento_accion_y_journal() {
     assert!(out.iter().all(|o| o.ok));
     assert_eq!(eff.log.len(), 2);
 
-    // El journal deja rastro de las dos acciones.
+    // The journal leaves traces of the two actions.
     megadaemon_core::automation::append_journal(rutas(&journal), &out).unwrap();
     let tail = megadaemon_core::automation::journal_tail(rutas(&journal), 10);
     assert_eq!(tail.len(), 2);

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Extrae de Swift Backup, en el móvil, todo lo necesario para el RE:
-#   1. el APK (para descompilar);
-#   2. las piezas de la copia de seguridad;
+# Extract from Swift Backup, on your mobile, everything necessary for the RE:
+# 1. the APK (to decompile);
+# 2. backup parts;
 #   3. la base de datos de la app (índices y preferencias);
-#   4. el token OAuth de Google Drive (si está en el almacenamiento).
+# 4. Google Drive OAuth token (if in storage).
 #
 # Uso:
 #   tools/swift_extract.sh apk        # solo el APK
-#   tools/swift_extract.sh backups    # solo las piezas de la copia
+# tools/swift_extract.sh backups # only the copy pieces
 #   tools/swift_extract.sh db         # solo la base de datos
 #   tools/swift_extract.sh drive      # solo el token de Drive
 #   tools/swift_extract.sh all
 #
 # El destino es ./swift-dump/ (en el directorio de trabajo).
-# Las credenciales se guardan en ficheros 0600 y NUNCA se suben al repo.
+# The credentials are saved in 0600 files and are NEVER uploaded to the repo.
 
 set -uo pipefail
 
@@ -25,13 +25,13 @@ MODE="${1:-all}"
 mkdir -p "$DEST"
 chmod 700 "$DEST"
 
-# ── cliente MCP del móvil ──────────────────────────────────────────────────
+# ── MCP mobile client ───────────────────────── ─────────────────────────
 KEY_FILE="${MD_KEY_FILE:-/workspace/md-secrets/master_api.key}"
 [ -r "$KEY_FILE" ] || { echo "no hay clave API en $KEY_FILE"; exit 2; }
 KEY=$(cat "$KEY_FILE")
 
 if [ -z "$T" ]; then
-    # Se descubre por el beacon LAN.
+    # It is discovered through the LAN beacon.
     T=$(python3 "$(dirname "$0")/lan_discover.py" --json 2>/dev/null \
         | python3 -c "import sys,json;print(json.load(sys.stdin).get('url',''))" 2>/dev/null)
 fi
@@ -94,7 +94,7 @@ apk|all)
     echo "  ruta: $APK_PATH"
     if [ -n "$APK_PATH" ]; then
         pull "$APK_PATH" "$DEST/swiftbackup.apk"
-        # El DEX principal, por si se quiere sin el APK entero.
+        # The main DEX, in case you want without the entire APK.
         root_out "unzip -l '$APK_PATH' 2>/dev/null | head -5" >/dev/null
     fi
     ;;
@@ -107,7 +107,7 @@ backups|all)
             > "$DEST/backup-files.txt"
         cat "$DEST/backup-files.txt"
         # Los ficheros de texto (v1::: y .wfi) caben enteros; los 7z y los
-        # PNG se dejan listados para decidir (son grandes).
+        # PNGs are left listed to decide (they are big).
         root_out "find '$BASE' -type f \( -name '*.xml' -o -name '*.extra' -o -name '*.wfi' \) -printf '%p\n' 2>/dev/null" \
             | tr -d '\r' | head -40 | while read -r f; do
                 [ -z "$f" ] && continue
@@ -124,7 +124,7 @@ db|all)
     ;;
 drive|all)
     echo "── token de Google Drive ──"
-    # Se busca el patron de token OAuth en el almacenamiento de la app.
+    # The OAuth token pattern is searched in the app storage.
     TOKFILE="$DEST/drive_token.txt"
     root_out "grep -rhaoE 'ya29\.[A-Za-z0-9_.-]{40,}' /data/data/$PKG 2>/dev/null | head -1" \
         | tr -d '\r' | head -1 > "$TOKFILE"

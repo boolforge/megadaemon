@@ -856,7 +856,7 @@ Cerrado el bloque. Resumen del turno:
 
 **Tests:** argon2 11/11 · swift+zstd 14/14 · guard-fuentes 3/3 · supervisor 19/19 (11 del módulo + 8 nuevos). Docs actualizadas: `SWIFT_BACKUP_FORMAT.md`, `BACKUP_FORMATS_CATALOG.md`, `MASTER_PLAN_V16.md`. **8 commits pusheados a GitHub `main`** (`0b3b4e0` → `3138566`).
 
-## Lo que sigue bloqueado (no depende de mí)
+## What's still blocked (it's not up to me)
 - **La llamada de prueba**: falta **el número** que tiene que marcar el usuario, y el canal está **000** (muerto todo el turno ⇒ 0 llamadas al móvil, cero mediciones nuevas).
 - **F1 (Drive)**: sin token OAuth en `/workspace/md-secrets/` ⇒ sigue como **PENDIENTE DE CREDENCIAL**, sin cifras inventadas.
 - **CSC**: queda sólo el renombrado físico de `csc_patch/cscfeature.xml` (1126 B, sin disclaimer) → `.NO-APLICAR.sin-disclaimer` + `LEEME.txt`; **no se borra** y el módulo en uso (1143 B, `d009908f…`) no se toca. Necesita canal.

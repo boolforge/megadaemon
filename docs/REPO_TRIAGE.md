@@ -92,7 +92,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 > arquitectura de puente. Eso cambia el alcance: es una corrección de una línea en el módulo de
 > mensajería, no un módulo nuevo.
 
-### 1.4 Proxy de IA (no relacionado con el manual)
+### 1.4 AI proxy (not related to manual)
 
 | Repo | URL | Qué es | Licencia | Lenguaje | Relevancia | Acción concreta | Dónde aterriza | Prioridad |
 |---|---|---|---|---|---|---|---|---|
@@ -152,7 +152,7 @@ Los recursos web (no repos) se tratan como recurso web: `portswigger.net/burp`,
 
 ---
 
-## 2. Top 10 por valor para MegaDaemon
+## 2. Top 10 by value for MegaDaemon
 
 Ordenado por (valor para el harness) ÷ (coste de adopción).
 
@@ -319,7 +319,7 @@ en HTTP, mismos errores estructurados.
 
 ---
 
-## 5. Dónde aterriza cada decisión (mapa del proyecto)
+## 5. Where each decision lands (project map)
 
 | Decisión del Top 10 | Fichero Rust | Estado |
 |---|---|---|

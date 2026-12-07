@@ -1,6 +1,6 @@
-//! Esquema **ACP v1 vendorizado** (núcleo estable) — sin dependencias externas.
+//! **Vendorized ACP v1** scheme (stable core) — no external dependencies.
 //!
-//! # Por qué vendorizado y no como dependencia
+//! # Why vendorized and not as a dependency
 //!
 //! El esquema canónico de ACP vive en el crate `agent-client-protocol-schema`
 //! (Apache-2.0) del repo `agentclientprotocol/agent-client-protocol`. Medido el
@@ -14,9 +14,9 @@
 //! | edition / rust-version | 2024 / 1.88.0 |
 //! | dependencias | 8 (`anyhow`, `derive_more`, `indexmap`, `serde_with`, `strum`, `uuid`, `schemars`, `serde`/`serde_json`) |
 //!
-//! Traerlo como dependencia rompería los jobs de build si el registro no lo
-//! sirve, y obligaría a adoptar **edition 2024**. Por eso aquí se **vendoriza**
-//! el subconjunto del esquema que MegaDaemon necesita, reimplementado sobre
+//! Bringing it in as a dependency would break build jobs if the registry didn't do it.
+//! serves, and would force the adoption of **edition 2024**. That's why it is sold here
+//! the subset of the schema that MegaDaemon needs, reimplemented on
 //! `serde` (que el crate ya tenía) y **sin ninguna dependencia nueva**.
 //!
 //! # Fidelidad al upstream
@@ -27,18 +27,18 @@
 //! que no necesitamos) y los ayudantes de `serde_with` se han sustituido por
 //! equivalentes con `serde` a secas.
 //!
-//! # Qué NO se vendoriza (y por qué)
+//! # What is NOT marketed (and why)
 //!
 //! * Las variantes `unstable_*` (`PromptSuggestionsUpdate`, `CursorUpdate`, …)
 //!   y las capacidades nuevas (`session.notices`, `session.compaction`,
 //!   `subagents`): el crate las marca como no estables y el registro oficial
-//!   **no las prueba**.
+//! **does not test them**.
 //! * `elicitation`, `plan`, `proxy`, `mcp` completos: 3.000-7.000 líneas que
-//!   MegaDaemon todavía no habla; se añaden cuando el transporte las use.
+//! MegaDaemon still doesn't speak; They are added when the transport uses them.
 //!
 //! # Licencia
 //!
-//! El código de este módulo es una adaptación de
+//! The code for this module is an adaptation of
 //! `agent-client-protocol-schema` 1.22.0, **Apache-2.0**; la atribución
 //! completa está en `docs/ACP_VENDOR_LICENSE.md` y `docs/ACP_VENDOR.md`.
 //! Los avisos de licencia originales van en `docs/ACP_VENDOR_LICENSE.md`.
@@ -47,13 +47,13 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// Versión del protocolo que este módulo implementa.
+/// Version of the protocol that this module implements.
 ///
 /// MEASURED (registro ACP oficial, 2026-11-26): de los 42 agentes probados,
-/// 41 inicializan y **los 41 usan la versión 1**.
+/// 41 initialize and **all 41 use version 1**.
 pub const VERSION_PROTOCOLO: u16 = 1;
 
-/// Versión del crate upstream del que se derivó este módulo.
+/// Version of the upstream crate from which this module was derived.
 pub const ESQUEMA_CANONICO: &str = "1.22.0";
 
 /// sha256 del `.crate` upstream (medido el 2026-11-27).
@@ -63,14 +63,14 @@ pub const ESQUEMA_CANONICO_SHA256: &str =
 /// Metadatos libres (`_meta`), que ACP reserva para extensiones.
 ///
 /// Se usa `BTreeMap` y no `HashMap` para que la serialización sea
-/// **determinista**: el mismo estado produce siempre el mismo JSON.
+/// **deterministic**: the same state always produces the same JSON.
 pub type Meta = BTreeMap<String, Value>;
 
 // ---------------------------------------------------------------------------
 // Utilidades de deserialización (sustituyen a `serde_with`)
 // ---------------------------------------------------------------------------
 
-/// Deserializa con valor por defecto si el campo viene mal formado.
+/// Deserializes with default value if the field is poorly formed.
 ///
 /// Equivalente a `serde_with::DefaultOnError` combinado con `#[serde(default)]`.
 fn default_on_error<'de, D, T>(d: D) -> Result<T, D::Error>
@@ -78,7 +78,7 @@ where
     D: Deserializer<'de>,
     T: Deserialize<'de> + Default,
 {
-    // MEASURED (2026-11-27): la funcion se llama "default_on_error" pero NO
+    // MEASURED (2026-11-27): the function is called "default_on_error" but NOT
     // se tragaba el error (`?` lo propagaba): un campo ROTO del cliente
     // (`"annotations": 42`) tumbaba la sesion entera en vez de caer al
     // valor por defecto.
@@ -130,12 +130,12 @@ impl std::fmt::Display for RequestId {
 pub struct SessionId(pub String);
 
 impl SessionId {
-    /// Construye el identificador a partir de un texto.
+    /// Constructs the identifier from a text.
     pub fn new(s: impl Into<String>) -> Self {
         SessionId(s.into())
     }
 
-    /// El identificador como texto.
+    /// The identifier as text.
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -147,7 +147,7 @@ impl std::fmt::Display for SessionId {
     }
 }
 
-/// Modo de sesión (p.ej. el modo de permisos o el "modo agente").
+/// Session mode (e.g. permissions mode or "agent mode").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionMode {
@@ -171,7 +171,7 @@ pub enum SessionMode {
 
 /// Bloque de contenido: texto, imagen, audio o recurso.
 ///
-/// Compatible con MCP, de modo que la salida de una herramienta se puede
+/// MCP compatible, so the output of a tool can be
 /// reenviar sin transformar.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -182,7 +182,7 @@ pub enum ContentBlock {
     Image(ImageContent),
     /// Audio.
     Audio(AudioContent),
-    /// Enlace a un recurso accesible por el agente.
+    /// Link to a resource accessible by the agent.
     ResourceLink(ResourceLink),
     /// Recurso embebido en el mensaje.
     Resource(EmbeddedResource),
@@ -200,7 +200,7 @@ impl From<&str> for ContentBlock {
     }
 }
 
-/// Texto del modelo o del usuario.
+/// Model or user text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TextContent {
@@ -246,7 +246,7 @@ pub struct ImageContent {
     pub meta: Option<Meta>,
 }
 
-/// Audio para transcripción o análisis.
+/// Audio for transcription or analysis.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioContent {
@@ -276,7 +276,7 @@ pub struct ResourceLink {
     pub meta: Option<Meta>,
 }
 
-/// Recurso con el contenido embebido.
+/// Resource with embedded content.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EmbeddedResource {
@@ -337,7 +337,7 @@ pub struct ToolCall {
     /// Estado de ejecución.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<ToolCallStatus>,
-    /// Ubicación en el código, si la herramienta la aporta.
+    /// Location in the code, if the tool provides it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locations: Option<Vec<ToolCallLocation>>,
     /// Entrada cruda de la herramienta.
@@ -408,7 +408,7 @@ pub enum ToolCallContent {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiffContent {
-    /// Ruta del fichero.
+    /// File path.
     pub path: String,
     /// Texto antes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -418,11 +418,11 @@ pub struct DiffContent {
     pub new_text: Option<String>,
 }
 
-/// Posición en el código.
+/// Position in the code.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolCallLocation {
-    /// Ruta del fichero.
+    /// File path.
     pub path: String,
     /// Línea (1-based).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -462,21 +462,21 @@ pub struct ToolCallUpdate {
 // Actualizaciones de sesión
 // ---------------------------------------------------------------------------
 
-/// Actualización que el agente envía al cliente durante una sesión.
+/// Update that the agent sends to the client during a session.
 ///
 /// Se vendorizan las variantes **estables** del upstream; las `unstable_*` y las
 /// de capacidades nuevas no se incluyen a propósito.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-// MEASURED (2026-11-27): las VARIANTES van en snake_case
+// MEASURED (2026-11-27): VARIANTS go in snake_case
 // ("agent_message_chunk") y los CAMPOS en camelCase.  El `rename_all` del
-// enum afecta a las VARIANTES, asi que aqui va "snake_case"; el camelCase
-// de los campos lo pone cada struct.  Ver docs/ACP_VENDOR.md:100 y
+// enum affects VARIANTS, so here goes "snake_case"; the camelCase
+// of the fields is set by each struct.  See docs/ACP_VENDOR.md:100 and
 // docs/RE_ACP.md:252.
 #[serde(tag = "sessionUpdate", rename_all = "snake_case")]
 pub enum SessionUpdate {
-    /// Fragmento del mensaje del usuario.
+    /// Fragment of the user's message.
     UserMessageChunk(ContentChunk),
-    /// Fragmento de la respuesta del agente.
+    /// Fragment of the agent's response.
     AgentMessageChunk(ContentChunk),
     /// Fragmento del razonamiento interno del agente.
     AgentThoughtChunk(ContentChunk),
@@ -486,7 +486,7 @@ pub enum SessionUpdate {
     ToolCallUpdate(ToolCallUpdate),
     /// Comandos disponibles.
     AvailableCommandsUpdate(AvailableCommandsUpdate),
-    /// El modo de la sesión ha cambiado.
+    /// The session mode has changed.
     CurrentModeUpdate(CurrentModeUpdate),
 }
 
@@ -501,7 +501,7 @@ pub struct ContentChunk {
     pub meta: Option<Meta>,
 }
 
-/// Comandos que el agente pone a disposición.
+/// Commands that the agent makes available.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AvailableCommandsUpdate {
@@ -534,7 +534,7 @@ pub struct AvailableCommandInput {
     pub hint: Option<String>,
 }
 
-/// El modo actual de la sesión ha cambiado.
+/// The current mode of the session has changed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurrentModeUpdate {
@@ -545,7 +545,7 @@ pub struct CurrentModeUpdate {
     pub meta: Option<Meta>,
 }
 
-/// Motivo por el que termina un turno.
+/// Reason for ending a shift.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StopReason {
@@ -555,9 +555,9 @@ pub enum StopReason {
     MaxTokens,
     /// Tope de turnos alcanzado.
     MaxTurnRequests,
-    /// Cancelado por el cliente.
+    /// Canceled by customer.
     Canceled,
-    /// El cliente pidió el refinamiento.
+    /// The client requested refinement.
     Refusal,
 }
 
@@ -565,7 +565,7 @@ pub enum StopReason {
 // Capacidades e inicialización
 // ---------------------------------------------------------------------------
 
-/// Lo que el cliente puede hacer.
+/// What the client can do.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientCapabilities {
@@ -580,14 +580,14 @@ pub struct ClientCapabilities {
     pub list_sessions: Option<bool>,
 }
 
-/// Capacidades de prompt del cliente.
+/// Client prompt capabilities.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptCapabilities {
-    /// Si el cliente acepta contenido de imagen.
+    /// Whether the client accepts image content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<bool>,
-    /// Si el cliente acepta contenido de audio.
+    /// Whether the client accepts audio content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio: Option<bool>,
     /// Contexto embebido.
@@ -595,7 +595,7 @@ pub struct PromptCapabilities {
     pub embedded_context: Option<bool>,
 }
 
-/// Lo que el agente sabe hacer.
+/// What the agent knows how to do.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentCapabilities {
@@ -611,9 +611,9 @@ pub struct AgentCapabilities {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InitializeRequest {
-    /// Versión del protocolo que pide el cliente.
+    /// Version of the protocol requested by the client.
     pub protocol_version: u16,
-    /// Capacidades del cliente.
+    /// Client capabilities.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_capabilities: Option<ClientCapabilities>,
     /// Metadatos libres.
@@ -625,7 +625,7 @@ pub struct InitializeRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InitializeResponse {
-    /// Versión del protocolo que responde el agente.
+    /// Version of the protocol that the agent responds to.
     pub protocol_version: u16,
     /// Capacidades del agente.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -683,7 +683,7 @@ pub struct NewSessionRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewSessionResponse {
-    /// Identificador de la sesión creada.
+    /// Identifier of the created session.
     pub session_id: SessionId,
     /// Modos disponibles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -693,7 +693,7 @@ pub struct NewSessionResponse {
     pub meta: Option<Meta>,
 }
 
-/// Estado de modos de una sesión.
+/// Mode status of a session.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionModeState {
@@ -708,7 +708,7 @@ pub struct SessionModeState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PromptRequest {
-    /// Identificador de la sesión.
+    /// Session identifier.
     pub session_id: SessionId,
     /// Bloques del mensaje.
     pub prompt: Vec<ContentBlock>,
@@ -728,11 +728,11 @@ pub struct PromptResponse {
     pub meta: Option<Meta>,
 }
 
-/// Servidor MCP disponible para la sesión.
+/// MCP server available for the session.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum McpServer {
-    /// Servidor local por línea de comandos.
+    /// Local server via command line.
     Stdio {
         /// Nombre.
         name: String,
@@ -757,7 +757,7 @@ pub enum McpServer {
     },
 }
 
-/// Variable de entorno para un servidor MCP por proceso.
+/// Environment variable for one MCP server per process.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnvVar {
@@ -767,7 +767,7 @@ pub struct EnvVar {
     pub value: String,
 }
 
-/// Cabecera HTTP para un servidor MCP.
+/// HTTP header for an MCP server.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpHeader {
@@ -796,7 +796,7 @@ pub struct Error {
 
 /// Códigos de error de ACP.
 ///
-/// Se replican los del JSON-RPC más los específicos del protocolo.
+/// Those of JSON-RPC plus those specific to the protocol are replicated.
 // MEASURED (2026-11-27): el derive de `Serialize`/`Deserialize` emitia el
 // NOMBRE del variant (`"methodNotFound"`); pero el JSON-RPC lleva el
 // **NUMERO** del codigo (`-32601`).  Se implementan a mano.
@@ -808,7 +808,7 @@ pub enum ErrorCode {
     InvalidRequest,
     /// Método inexistente.
     MethodNotFound,
-    /// Parámetros inválidos.
+    /// Invalid parameters.
     InvalidParams,
     /// Error interno.
     InternalError,
@@ -821,7 +821,7 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    /// El número del código, tal y como va en el JSON-RPC.
+    /// The code number, as it appears in the JSON-RPC.
     pub fn as_i64(self) -> i64 {
         match self {
             ErrorCode::ParseError => -32700,
@@ -835,7 +835,7 @@ impl ErrorCode {
         }
     }
 
-    /// Construye el código a partir de su número.
+    /// Build the code from its number.
     pub fn from_i64(n: i64) -> Option<ErrorCode> {
         Some(match n {
             -32700 => ErrorCode::ParseError,

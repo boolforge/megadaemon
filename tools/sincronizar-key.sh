@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Sincroniza la API key del movil con la del PC (flota).
+# Synchronize the API key of the mobile with that of the PC (fleet).
 #
-# MEASURED 2026-11-22: la key del PC y la del movil se desincronizaron
-# (el supervisor reinicio el daemon con una key antigua) y la flota se
-# quedo horas sin poder hablar con el movil: /health seguia respondiendo
+# MEASURED 2026-11-22: the PC key and the mobile key were desynchronized
+# (the supervisor restarted the daemon with an old key) and the fleet was
+# I spent hours without being able to talk to my cell phone: /health was still responding
 # 200 pero /mcp daba 403 "API key invalida".
 #
-# ESTE SCRIPT SE EJECUTA EN EL MOVIL (Termux o adb shell), NO en el PC:
+# THIS SCRIPT IS RUN ON THE MOBILE (Termux or adb shell), NOT on the PC:
 #   bash sincronizar-key.sh
 #
-# Que hace:
-#   1. busca la key vigente en los state_dir conocidos del movil;
-#   2. la deja en /data/local/tmp/megadaemon/state/megadaemon_api.key y en
+# What are you doing:
+# 1. search for the current key in the known state_dir of the mobile;
+# 2. leaves it in /data/local/tmp/megadaemon/state/megadaemon_api.key and in
 #      <state_dir de la app>/megadaemon_api.key (0600);
-#   3. imprime el fingerprint fnv1a64 (NO la key) para que el PC lo
-#      compare con el suyo.
+# 3. print the fingerprint fnv1a64 (NOT the key) so that the PC can
+# Compare with yours.
 set -uo pipefail
 
 CANDIDATOS=(

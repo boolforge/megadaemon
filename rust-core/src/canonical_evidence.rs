@@ -1,27 +1,27 @@
-//! JSON canonico y huella SHA-256 para la evidencia del daemon.
+//! Canonical JSON and SHA-256 fingerprint for daemon evidence.
 //!
 //! ORIGEN (puerto directo): goldrusher9009-sketch/PickAxe,
 //! crates/evidence/src/canonical.rs, funciones canonical_json y sha256_hex.
-//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Upstream license: MIT (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/board.rs.
 //!
-//! La idea que se porta: la evidencia que entra en el board tiene que ser
-//! COMPARABLE byte a byte. Si dos agentes firmaran el mismo hecho con las
-//! claves en distinto orden, la deduplicacion no los veria iguales. El JSON
-//! canonico (claves ordenadas por unidades UTF-16, sin espacios) mas la
-//! huella SHA-256 dan una identidad estable de la evidencia.
+//! The idea being carried: the evidence that enters the board has to be
+//! COMPARABLE byte by byte. If two agents signed the same fact with the
+//! keys in different order, deduplication would not see them as equal. The JSON
+//! canonical (keys ordered by UTF-16 units, without spaces) plus the
+//! SHA-256 fingerprint give a stable identity of the evidence.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 use ring::digest;
 use serde_json::Value;
 
-/// Profundidad maxima: por debajo se escribe null para que un documento
+/// Maximum depth: below, null is written so that a document
 /// hostil no agote la pila.
 const PROFUNDIDAD_MAXIMA: usize = 64;
 
-/// JSON canonico del valor: claves ordenadas por unidades UTF-16 y sin
+/// Canonical JSON of the value: keys ordered by UTF-16 units and without
 /// espacios insignificantes.
 pub fn json_canonico(valor: &Value) -> String {
     let mut salida = String::new();
@@ -39,7 +39,7 @@ pub fn huella_sha256(bytes: &[u8]) -> String {
     hex
 }
 
-/// Huella SHA-256 del JSON canonico de un valor: la identidad de la evidencia.
+/// SHA-256 fingerprint of the canonical JSON of a value: the identity of the evidence.
 pub fn huella_de_evidencia(valor: &Value) -> String {
     huella_sha256(json_canonico(valor).as_bytes())
 }

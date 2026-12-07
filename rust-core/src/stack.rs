@@ -84,7 +84,7 @@ impl Entrada {
 /// **The mobile stack, embedded.**
 ///
 /// MEASURED (2026-11-25): the supervisor is the CRITICAL file (it is the one that
-/// relanza el daemon, el túnel y la política de energía).  El keeper es su
+/// relaunch the daemon, tunnel and power policy).  The keeper is your
 /// guardian.  Antigravity scripts are what launch the tasks.  AND
 /// the Web UI on disk is the one served by the daemon if it exists (if not, the
 /// embedded) ⇒ keeping it up to date avoids returning to V1.
@@ -173,7 +173,7 @@ pub const STACK: &[Entrada] = &[
 /// Minimum reconciler configuration.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// Prefijo de la instalación.
+    /// Installation prefix.
     pub prefijo: String,
     /// ¿Estamos en Android?  (en un PC no se toca `/data/adb`).
     pub android: bool,
@@ -1037,11 +1037,11 @@ mod tests {
     /// of the daemon never refreshed him.
     #[test]
     fn el_watchdog_del_tunel_ya_NO_es_shell() {
-        // MEASURED (2026-12-07): el vigilante del tunel es NATIVO (crate
-        // megadaemon-tunnel-watchdog, dentro del daemon: lo lleva el
-        // guardian con VIVO/MUERTO/INCONCLUSO, los fallos consecutivos y la
-        // parada del cloudflared POR PID).  El shell se borro del repo: el
-        // include_str! era lo que lo mantenia vivo, y el binario nativo lo
+        // MEASURED (2026-12-07): the tunnel guard is NATIVE (crate
+        // megadaemon-tunnel-watchdog, inside the daemon: carried by the
+        // guardian with LIVE/DEAD/UNFINISHED, consecutive failures and
+        // cloudflared stop BY PID).  The shell was deleted from the repo:
+        // include_str! was what kept it alive, and the native binary
         // publica el CI (dist/md-watchdog-tunel-arm64) y lo instala el
         // instalador en el prefijo PERSISTENTE.
         assert!(

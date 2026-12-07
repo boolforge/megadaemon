@@ -1,8 +1,8 @@
 //! SHA-256 (FIPS 180-4) sin dependencias externas.
 //!
-//! Motivo: el crate no quiere dependencias de red para poder compilarse en
-//! un entorno aislado; el hash se usa para publicar la integridad del
-//! export grande (161.682 filas) sin meter ese fichero en el repo.
+//! Reason: the crate does not want network dependencies in order to compile on
+//! an isolated environment; the hash is used to publish the integrity of the
+//! export large (161,682 rows) without putting that file in the repo.
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

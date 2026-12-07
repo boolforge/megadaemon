@@ -1,11 +1,11 @@
-# Lista blanca de shell + medidor de nativización (la usa tools/check-nativo.sh).
+# Shell whitelist + nativization meter (used by tools/check-nativo.sh).
 #
 # Formato:  ruta|max_lineas|estado|motivo
 #   estado = queda     -> irreducible (portón, módulo Magisk, banco o infra del CI)
 #   estado = pendiente -> PRODUCTO: tiene que pasar a nativo. El gate NO le
-#                          deja CRECER (ratchet): cada fase baja su techo.
+# let GROW (ratchet): each phase lowers its ceiling.
 #
-# Cuando un fichero "pendiente" se nativiza: se borra del repo y se quita de
+# When a "pending" file is nativized: it is deleted from the repo and removed from
 # aquí (el gate avisa de los que sobran). El medidor imprime el %.
 # MEASURED (2026-12-05, the nativization lane): every ceiling was set to the
 # REAL measured value, so the shell has ZERO slack: not one line can be added
@@ -121,10 +121,10 @@ deploy/md-rescate.sh|1580|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un
 tools/test-md-rescate.sh|502|queda|banco/arnes: falsifica el movil y el curl (tiene que seguir en shell).  MEASURED 2026-12-01: +13 lineas = comprueba que el porton queda instalado en el prefijo (persistente) y que es identico al del repo.
 
 # MEASURED (2026-12-06): el gate ve el 100 % del repositorio, no solo
-# deploy/ y tools/.  Estos son los ficheros de shell que vivian fuera de esas
+# deploy/ and tools/.  These are the shell files that lived outside of those
 # dos carpetas: 31 del corpus de RE (daad/), 2 utillaje del analista
 # (go-retool/, lto-decomp/) y 1 asset del crate (rust-core/assets/).  Techo
-# CERO holgura: el numero de lineas es el medido.
+# ZERO clearance: the number of lines is the measured one.
 daad/reverse_engineering/public_implementations/adp/source/daad-ready/pack.sh|2|queda|IRREDUCIBLE: el corpus de RE (harvester + tests + scripts).  Es la fuente del indice de funciones; nativizarlo es otro proyecto y no aporta al producto.
 daad/reverse_engineering/public_implementations/adp/source/scripts/amiga-debug.sh|154|queda|IRREDUCIBLE: el corpus de RE (harvester + tests + scripts).  Es la fuente del indice de funciones; nativizarlo es otro proyecto y no aporta al producto.
 daad/reverse_engineering/public_implementations/adp/source/scripts/build-indexed-pngs.sh|108|queda|IRREDUCIBLE: el corpus de RE (harvester + tests + scripts).  Es la fuente del indice de funciones; nativizarlo es otro proyecto y no aporta al producto.

@@ -15,12 +15,12 @@
 //!   (`backup_formats`, `backup_inventory`, `backup_engine`, `backup_crypto`,
 //!   `hooks_payload`, …).
 //!
-//! ⇒ El FFI a la biblioteca del sistema era **redundante**: se **elimina**
+//! ⇒ The FFI to the system library was **redundant**: it is **removed**
 //! (no se mueve a `src/sys.rs`) y este módulo queda con **0 `unsafe`**.
 //!
 //! # Contrato (NO cambia)
 //!
-//! Mismos nombres, mismas firmas y mismos mensajes de error que la versión con
+//! Same names, same signatures and same error messages as the version with
 //! FFI. Los tres call-sites (`swift_sba1.rs:274`, `swift_sba1_header.rs:502`
 //! y `:530`) siguen funcionando exactamente igual:
 //!
@@ -31,23 +31,23 @@
 //! * `disponible() -> bool`
 //! * `extraer_fichero(&Path, &Path, usize) -> Result<u64, String>`
 //!
-//! # Dos bugs reales que este cambio arregla (medidos en el mismo fichero)
+//! # Two real bugs that this change fixes (measured in the same file)
 //!
 //! 1. `extraer_fichero` **cargaba el fichero entero en RAM** con
 //!    `std::fs::read`, aunque su propio doc dice "sin cargarlo entero en
-//!    memoria". Ahora descomprime **en streaming** al fichero de salida.
+//! memory". Now decompress **in streaming** to the output file.
 //! 2. `descomprimir` acota la RAM con `max_salida` (el backup completo del
-//!    usuario vive aquí), pero el **fallback CLI se saltaba ese tope**
-//!    (leía la salida entera y la comprobaba después). Ahora el camino
-//!    principal (el crate) **respeta el tope durante** la descompresión.
+//! user lives here), but the **fallback CLI skipped that limit**
+//! (I read the entire output and checked it later). Now the way
+//! main (the crate) **respects the stop during** decompression.
 //!
-//! # Deuda que queda (medida, no inventada)
+//! # Remaining debt (measured, not invented)
 //!
 //! * El **fallback CLI** (`zstd -d -c`) sigue leyendo la salida completa en
-//!   memoria antes de comprobar el tope: es el camino de emergencia cuando el
+//! memory before checking the stop: it is the emergency path when the
 //!   zstd embebido falla, y `wait_with_output()` es la forma idiomática de
-//!   leer stdout y stderr sin deadlock. Se deja tal cual para no alterar el
-//!   comportamiento; con el C embebido **no debería ocurrir nunca**.
+//! read stdout and stderr without deadlock. It is left as is so as not to alter the
+//! behavior; with embedded C **should never happen**.
 //! * `disponible()` antes significaba "¿hay `libzstd.so.1` en el sistema?";
 //!   ahora significa "¿hay soporte ZSTD?" ⇒ **siempre `true`**, porque el C
 //!   va embebido en el binario.
@@ -58,21 +58,21 @@ use std::process::{Command, Stdio};
 
 /// Tope interno del fallback CLI: 512 MiB.
 ///
-/// Antes no había ninguno (el fallback leía la salida entera del proceso
-/// hijo). Es un tope defensivo para que un frame malicioso no tumbe el
+/// Before there was none (the fallback read the entire output of the process
+/// son). It is a defensive stop so that a malicious frame does not knock down the
 /// proceso; el tope "de verdad" es el `max_salida` que aplica el llamador.
 const TOPE_FALLBACK_CLI: usize = 512 * 1024 * 1024;
 
 /// ¿Hay soporte ZSTD disponible?
 ///
-/// MEASURED: desde 2026-11-30 el C de zstd va **embebido** en el binario
+/// MEASURED: since 2026-11-30 the C of zstd is **embedded** in the binary
 /// (`zstd-sys`), así que siempre hay zstd. Antes devolvía si el sistema
 /// tenía `libzstd.so.1` (el FFI por `dlopen`).
 pub fn disponible() -> bool {
     true
 }
 
-/// Tamaño (en bytes) del contenido descomprimido de un frame, si zstd lo
+/// Size (in bytes) of the decompressed content of a frame, if zstd allows it
 /// conoce (los frames con tamaño desconocido devuelven `None`).
 ///
 /// `zstd::zstd_safe::get_frame_content_size` distingue los tres casos:
@@ -95,8 +95,8 @@ pub fn tamano_contenido(datos: &[u8]) -> Option<usize> {
 /// Descomprime un frame ZSTD con el crate `zstd` (C embebido).
 ///
 /// `max_salida` acota la memoria **durante** la descompresión: se decodifica
-/// en streaming con un tope duro y se para en cuanto se pasa del máximo, sin
-/// reservar de golpe un buffer del tamaño del frame (que es lo que hacía la
+/// in streaming with a hard limit and stops as soon as the maximum is exceeded, without
+/// suddenly reserve a buffer the size of the frame (which is what the
 /// versión con FFI, que reservaba `cap` bytes up-front).
 fn descomprimir_crate(datos: &[u8], max_salida: usize) -> Result<Vec<u8>, String> {
     let mut dec = zstd::stream::read::Decoder::new(std::io::Cursor::new(datos))
@@ -118,8 +118,8 @@ fn descomprimir_crate(datos: &[u8], max_salida: usize) -> Result<Vec<u8>, String
 
 /// Descomprime con el binario `zstd -d -c` (leer de stdin, escribir a stdout).
 ///
-/// Es el **fallback** cuando el zstd embebido falla. Se mantiene igual que
-/// antes (mismo comando, mismos mensajes) para no alterar el comportamiento.
+/// It is the **fallback** when the embedded zstd fails. It remains the same as
+/// before (same command, same messages) so as not to alter the behavior.
 pub fn descomprimir_por_cli(datos: &[u8]) -> Result<Vec<u8>, String> {
     let mut hijo = Command::new("zstd")
         .args(["-d", "-c", "-q"])
@@ -157,7 +157,7 @@ pub fn descomprimir_por_cli(datos: &[u8]) -> Result<Vec<u8>, String> {
 /// Descomprime un frame ZSTD: intenta el crate `zstd` y, si no, el binario.
 ///
 /// `max_salida` acota la memoria: un frame malicioso no puede hacer que el
-/// proceso se coma la RAM (Swift guarda aquí el backup completo del usuario).
+/// process eats up the RAM (Swift saves the user's complete backup here).
 pub fn descomprimir(datos: &[u8], max_salida: usize) -> Result<Vec<u8>, String> {
     if datos.is_empty() {
         return Err("no hay datos que descomprimir".to_string());
@@ -179,14 +179,14 @@ pub fn descomprimir(datos: &[u8], max_salida: usize) -> Result<Vec<u8>, String> 
     }
 }
 
-/// Comprime con zstd (nivel 3 por defecto). Sólo para pruebas y para generar
-/// fixtures; el contenedor de Swift lo produce la app.
+/// Compress with zstd (level 3 by default). For testing and generating purposes only.
+/// fixtures; The Swift container is produced by the app.
 pub fn comprimir(datos: &[u8], nivel: i32) -> Result<Vec<u8>, String> {
     zstd::bulk::compress(datos, nivel).map_err(|e| format!("zstd: {e}"))
 }
 
 /// Descomprime un fichero `.zst` a disco **sin cargarlo entero en memoria**:
-/// se decodifica en streaming y se escribe por trozos, respetando el tope
+/// It is decoded in streaming and written in pieces, respecting the limit
 /// `max_salida`.
 pub fn extraer_fichero(entrada: &Path, salida: &Path, max_salida: usize) -> Result<u64, String> {
     let f = std::fs::File::open(entrada).map_err(|e| format!("no se lee {entrada:?}: {e}"))?;

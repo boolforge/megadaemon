@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Qué se ha hecho y por qué
+## 1. What has been done and why
 
 El binario analizado (`liblanguage_server.so`, **181.358.800 B**, ELF ARM64,
 Go 1.28, **sin DWARF**) trae **65.230 de sus 161.682 funciones** generadas
@@ -202,7 +202,7 @@ binario está en el repo `protobuf-go`.)
 
 ---
 
-## 4. Cómo funciona (y por qué estos detalles)
+## 4. How it works (and why these details)
 
 ### 4.1 Encontrar el descriptor
 
@@ -247,7 +247,7 @@ El último punto (ambigüedad de nombres) salió de un fichero real:
 `deepmind.evergreen.v2.Array` (el ámbito `deepmind.evergreen` contiene un
 paquete llamado `evergreen`).
 
-### 4.3 Regenerar el Go: los dos desvíos que hubo que hacer
+### 4.3 Regenerate Go: the two detours that had to be made
 
 `protoc-gen-go` (el público) es **más estricto** que `protoc`:
 
@@ -277,7 +277,7 @@ se derivan del nombre del fichero.
 
 ---
 
-## 5. Lo que queda **NO VERIFICADO**
+## 5. What remains **NOT VERIFIED**
 
 * **El Go no se ha compilado.** El sandbox no tiene `go` ni `gofmt`
   (medido: `which go gofmt` no devuelve nada). La validación es **a nivel de

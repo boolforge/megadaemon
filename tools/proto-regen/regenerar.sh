@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Regenera los .proto y el .go del binario de Antigravity (MegaDaemon).
+# Regenerate the .proto and .go of the Antigravity (MegaDaemon) binary.
 #
-# PROTOCOLO: esto NO compila el crate de Rust (el sandbox tiene 3 GB y
-# enlazar el crate es un OOM garantizado).  Solo Python + protoc.
+# PROTOCOL: this does NOT compile the Rust crate (the sandbox is 3 GB and
+# linking the crate is a guaranteed OOM).  Only Python + protoc.
 #
 # ENTRADA:
 #   $1  ruta del binario ELF a analizar (liblanguage_server.so)
@@ -28,7 +28,7 @@ OUT="${2:-/tmp/proto-regen}"
 
 # --- interprete Python ----------------------------------------------------
 # El venv del sandbox trae `protobuf` y `grpcio-tools` (con `protoc`).
-# El Python del sistema es PEP 668: no se instala nada ahi.
+# The system's Python is PEP 668: nothing is installed there.
 PY="${PY:-}"
 if [ -z "$PY" ]; then
   if [ -x /workspace/venv-frida/bin/python ]; then
@@ -42,7 +42,7 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 
-# --- tabla de funciones Go (para saber el paquete Go de cada .proto) -----
+# --- Go function table (to know the Go package of each .proto) -----
 GO_FUNCS="${GO_FUNCS:-/workspace/agy-re/tools-out/go.funcs.tsv}"
 
 # --- plugin protoc-gen-go -------------------------------------------------

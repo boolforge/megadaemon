@@ -190,7 +190,7 @@ pub struct Estado {
 /// Alias: the state **is** the forest.
 pub type Bosque = Estado;
 
-/// Un punto de retorno posible de un revert por pasos.
+/// A possible return point from a step revert.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PasoRevert {
     /// Position in the list of steps (0 = the closest to the head).

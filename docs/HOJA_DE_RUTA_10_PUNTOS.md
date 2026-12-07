@@ -1,4 +1,4 @@
-# Hoja de ruta: los 10 puntos de mejora pedidos por el usuario
+# Roadmap: the 10 points of improvement requested by the user
 
 **Fecha:** 2026-11-25 · **Regla:** cada fila dice lo que **existe y está medido**
 (módulo y líneas) y lo que **falta**. Nada de "fantasmadas": si no está
@@ -19,7 +19,7 @@ Por eso la hoja está ordenada por **desbloqueo**, no por tamaño.
 
 ---
 
-## Fase 0 — Desbloqueo (sin esto, nada más se puede medir)
+## Phase 0 — Unlocking (without this, nothing else can be measured)
 
 | # | Punto | Estado medido | Qué falta |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Por eso la hoja está ordenada por **desbloqueo**, no por tamaño.
 | Instrumentación automática y total | `antigravity_fake_so.rs`, `antigravity_intercept.rs` (plan de hooks con pclntab real), `hooks_payload.rs` (payload embebido) |
 | **Falta** | Verificar en el móvil **con el build nuevo** (el de ahora no se ha podido medir desde fuera) |
 
-## Fase 2 — Ingeniería inversa de los agentes que nombraste
+## Phase 2 — Reverse engineer the agents you named
 
 Estado real: `rust-core/src/agent_coding.rs` (2.763 líneas: sesiones, formato
 OpenAI, tools, compactación), `rust-core/src/agent_adapters.rs` (162),
@@ -99,7 +99,7 @@ líneas, con el mismo patrón que `config_efectiva` + endpoint `/api/v2/*`.
 
 ---
 
-## Reglas que esta hoja hereda del proyecto
+## Rules that this sheet inherits from the project
 
 1. **Nada de fantasmadas**: cada afirmación con fichero:línea, test o medición.
 2. Un solo actor compila: `tools/build.sh` + `tools/guardia-compilacion.sh`.

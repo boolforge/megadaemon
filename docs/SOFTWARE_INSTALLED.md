@@ -1,4 +1,4 @@
-# Software instalado en el móvil — auditoría y plan de absorción en Rust
+# Software installed on the mobile — audit and absorption plan in Rust
 
 > **Dispositivo**: Samsung Galaxy S21 Ultra (SM-G998B), Exynos 2100, Android 14,
 > Magisk **v27.02 (27002)**, root real (`su -mm -c` ⇒ `uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0`).
@@ -86,7 +86,7 @@ Salida completa de las mediciones: `state/` del repo + copia local en
 
 ---
 
-## 2. Automatizadores: lo que hay y lo que se hace con ello
+## 2. Automators: what there is and what is done with it
 
 Veredicto: **KEEP** = se deja como está · **REIMPLEMENTAR EN RUST** = su
 función pasa a MegaDaemon (nativo) · **DESINSTALAR** = muerto, duplicado o
@@ -112,7 +112,7 @@ sin sentido (recomendación, no ejecutado).
 
 ---
 
-## 3. Módulos Magisk (25 activos) — veredicto por módulo
+## 3. Magisk modules (25 active) — verdict by module
 
 Medido con `cat /data/adb/modules/<m>/module.prop`, `find … -type f | wc -l`
 y `du -sk`.
@@ -158,7 +158,7 @@ y `du -sk`.
 
 ---
 
-## 4. Herramientas de shell: qué hay y qué falta
+## 4. Shell tools: what's there and what's missing
 
 Medido con `command -v <tool>` en el PATH real del móvil.
 
@@ -235,7 +235,7 @@ Versiones medidas (muestra de las 339 con `dumpsys` resuelto):
 | `app.universal.revanced.manager` | 1.10.0-dev.2 | me.timschneeberger.shizustore |
 | `app.renovateai` | 5.7.0 | com.android.vending |
 
-### 6.2 Apps que **detectan root** (medido con cadenas reales del APK)
+### 6.2 Apps that **detect root** (measured with real APK strings)
 
 Comando: `pm path <pkg>` → `grep -a -o -E "test-keys|ro\.debuggable|ro\.build\.tags|com\.topjohnwu\.magisk|com\.noshufou\.android\.su|eu\.chainfire\.supersu|/system/xbin/su|/system/bin/su|busybox|frida-server|xposed|libsuperuser|which su"` sobre el APK.
 
@@ -251,7 +251,7 @@ Comando: `pm path <pkg>` → `grep -a -o -E "test-keys|ro\.debuggable|ro\.build\
 > Para el detalle por app, `megadaemon-core root_detectors` da la tabla
 > (extracción de cadenas del DEX de cada APK, no heurísticas).
 
-### 6.3 Qué hacer con las apps
+### 6.3 What to do with apps
 
 | Grupo | Veredicto | Motivo |
 |---|---|---|
@@ -264,7 +264,7 @@ Comando: `pm path <pkg>` → `grep -a -o -E "test-keys|ro\.debuggable|ro\.build\
 
 ---
 
-## 7. Energía y térmica: el estado real que hay que automatizar
+## 7. Energy and thermal: the real state that must be automated
 
 Medido (`dumpsys battery`, `/sys/class/thermal/*`, `/sys/class/power_supply/*`):
 
@@ -382,7 +382,7 @@ superficie de agente + tests**.
 
 ---
 
-## 9. Cómo reproducir la auditoría
+## 9. How to reproduce the audit
 
 ```bash
 # Desde el sandbox, contra el móvil (root real por MCP)

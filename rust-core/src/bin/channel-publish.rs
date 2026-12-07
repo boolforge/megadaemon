@@ -3,7 +3,7 @@
 //! El móvil **no tiene `curl` ni `wget`**: por eso la publicación la hace
 //! este binario (que usa el cliente HTTP del propio crate, `ureq`) y no un
 //! script de shell. Es la misma lógica que la tool MCP `channel_publish`, así
-//! que el watchdog puede llamarla **sin el daemon** (ni que esté vivo el
+//! that the watchdog can call it **without the daemon** (not even if the daemon is alive).
 //! túnel).
 //!
 //! ```text
@@ -15,13 +15,13 @@
 //!   1. escribe `tunnel.url` (quick) y `channel.url` (DuckDNS) si se pasan;
 //!   2. fusiona el estado en `channel.json`
 //!      (`duckdns`, `quick`, `ip_publica`, `cloudflared_pids`, `ts`);
-//!   3. **publica ese JSON en un paste público** ⇒ el sandbox lo lee aunque
-//!      el túnel esté caído; el paste incluye la URL del paste anterior ⇒
+//! 3. **publish that JSON in a public paste** ⇒ the sandbox reads it even if
+//! the tunnel is down; the paste includes the URL of the previous paste ⇒
 //!      la cadena se renueva sola;
 //!   4. escribe la URL del paste dentro de `channel.json` y la imprime.
 //!
-//! **Publica una URL del dispositivo en un sitio público**: por eso el
-//! watchdog sólo lo llama cuando la URL ha cambiado de verdad.
+//! **Post a device URL on a public site**: that's why the
+//! watchdog only calls it when the URL has actually changed.
 
 use megadaemon_core::channel;
 use serde_json::{json, Value};
@@ -46,27 +46,27 @@ fn flag(name: &str) -> bool {
     std::env::args().any(|a| a == name)
 }
 
-/// El token de GitHub del entorno.
+/// The GitHub token for the environment.
 ///
 /// MEASURED (2026-11-26): el instalador (`deploy/instalador-megadaemon.sh`)
 /// publica el canal con `GITHUB_TOKEN="$TOKGH"` pero el binario sólo leía
 /// `MEGADAEMON_GITHUB_TOKEN` ⇒ la publicación al repo **fallaba siempre**
 /// ("no_github_token") y el `raw` del repo se quedaba con la URL vieja ⇒ el
-/// sandbox no podía redescubrir el móvil tras un cambio de túnel.
+/// sandbox could not rediscover the mobile after a tunnel change.
 ///
 /// Se aceptan los DOS nombres (el estándar `GITHUB_TOKEN` y el propio).
 fn token_github(state_dir: Option<&str>) -> Option<String> {
     token_entre(&[
         std::env::var("MEGADAEMON_GITHUB_TOKEN").ok(),
         std::env::var("GITHUB_TOKEN").ok(),
-        // MEASURED (2026-12-05, el móvil): el token vive en
+        // MEASURED (2026-12-05, mobile): the token lives in
         // `<state_dir>/.gh_token` (0600); sin esto la publicación al repo
         // fallaba siempre con `no_github_token` y el canal se quedaba viejo.
         channel::token_github(state_dir),
     ])
 }
 
-/// El primer token no vacío de la lista (orden de preferencia).
+/// The first non-empty token in the list (order of preference).
 fn token_entre(vals: &[Option<String>]) -> Option<String> {
     vals.iter().flatten().find_map(|v| {
         let v = v.trim();
@@ -87,10 +87,10 @@ fn main() -> ExitCode {
 
     // ── Campos extra del canal: `--campo clave=<json>`.
     //
-    // MEASURED (2026-12-01, móvil del jefe): el canal es lo que leen los
-    // nodos, y no decía NADA de las credenciales del nodo: la flota no
-    // podía saber que un móvil tenía Drive REVOCADO (o al revés, que lo
-    // tenía).  Con esto se publica el ESTADO (nunca el secreto).
+    // MEASURED (2026-12-01, boss's mobile): the channel is what the users read
+    // nodes, and it said NOTHING about the node credentials: the fleet does not
+    // could know that a cell phone had Drive REVOKED (or vice versa, that it
+    // had).  With this the STATE is published (never the secret).
     if let Some(campo) = arg("--campo") {
         if let Some((k, v)) = campo.split_once('=') {
             let k = k.trim();
@@ -102,12 +102,12 @@ fn main() -> ExitCode {
         }
     }
 
-    // ── Modo sondeo: stdout = el código HTTP (para el watchdog), stderr = detalle.
-    //    El móvil no tiene curl: el sondeo lo hace este binario.
+    // ── Poll mode: stdout = the HTTP code (for the watchdog), stderr = detail.
+    // The mobile does not have curl: the polling is done by this binary.
     if let Some(url) = arg("--probe").filter(|s| !s.trim().is_empty()) {
         let (code, es_daemon, detalle) = channel::probe_url_detalle(&url);
         // `forbidden_body` del daemon: `reason` + `sent_key_fp` + `key_path`.
-        // Con eso el watchdog sabe si es credencial sin abrir el móvil.
+        // With this, the watchdog knows if it is a credential without opening the phone.
         let reason = detalle
             .get("reason")
             .and_then(|v| v.as_str())
@@ -131,7 +131,7 @@ fn main() -> ExitCode {
         return ExitCode::from(0);
     }
 
-    // Si no nos pasan nada, se usa lo que ya haya en el estado.
+    // If nothing happens to us, whatever is already in the state is used.
     let actual = channel::read_channel_json(state_dir.as_deref());
     let quick = quick.or_else(|| {
         actual
@@ -157,10 +157,10 @@ fn main() -> ExitCode {
         return ExitCode::from(0);
     }
 
-    // ── Publicación en el REPO (URL canónica y estable) ──────────────────────
-    // El paste rota en cada publicación ⇒ el sandbox no puede descubrir el
+    // ── Publication in the REPO (canonical and stable URL) ──────────────────────
+    // The paste rotates on each post ⇒ the sandbox cannot discover the
     // siguiente. El `raw` del repo **siempre** sirve la última versión ⇒ es el
-    // punto canónico de descubrimiento. El token va de un fichero 0600 o del
+    // canonical point of discovery. The token is from a file 0600 or from
     // entorno: nunca se imprime.
     if flag("--repo-publish") {
         let repo = arg("--repo").unwrap_or_else(|| "boolforge/megadaemon".to_string());
@@ -183,7 +183,7 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         };
         let estado = channel::read_channel_json(state_dir.as_deref()).unwrap_or_else(|| json!({}));
-        // Al repo va el payload PUBLICO (sólo URLs): el repo es público.
+        // The PUBLIC payload goes to the repo (only URLs): the repo is public.
         let publico = channel::public_payload(&estado);
         let texto = serde_json::to_string_pretty(&publico).unwrap_or_default();
         // El `match` produce el código de salida (no puede ser una sentencia

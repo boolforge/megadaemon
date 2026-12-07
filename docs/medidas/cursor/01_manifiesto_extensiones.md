@@ -3,7 +3,7 @@
 Fuente: `usr/share/cursor/resources/app/extensions/*/package.json`.
 Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 
-## 1.0 Nota previa sobre el formato del paquete
+## 1.0 Preliminary note on package format
 
 **No hay `app.asar`.** En Cursor 3.32.4 el renderer **no** está empaquetado en un asar:
 `usr/share/cursor/resources/app/` es un **directorio** con `out/`, `extensions/`, `node_modules/`,
@@ -38,7 +38,7 @@ Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 | 21 | `cursor-worktree-textmate` | everysphere | 0.0.1 | `—` | `—` | ['ui'] | languages, grammars, configurationDefaults | 0 | 0.0 MB |
 | 22 | `protobuf` | anysphere | 0.0.1 | `—` | `—` | ['ui'] | languages, grammars | 0 | 0.0 MB |
 
-## 1.2 Descripción literal de cada una
+## 1.2 Literal description of each one
 
 ### `cursor-agent-exec`
 
@@ -217,7 +217,7 @@ Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 - peso en disco: 0.0 MB
 
 
-## 1.3 Punto de entrada del producto (lo que NO es una extensión)
+## 1.3 Product entry point (what is NOT an extension)
 
 | Fichero | Ruta | Tamaño | Qué es |
 |---|---|---|---|

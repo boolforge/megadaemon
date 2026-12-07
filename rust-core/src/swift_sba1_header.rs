@@ -8,8 +8,8 @@
 //! * **ARM64** (el del móvil): el literal `"SBA1"` está en `.rodata` en
 //!   `0x11b35`; el xref es `adrp x2,0x11000` + `add x2,x2,#0xb35` en
 //!   `0x6562c`; a partir de ahí la secuencia de llamadas a los helpers de
-//!   *append* da el orden exacto de los campos.
-//! * **x86_64**: la misma secuencia ⇒ ⇒ **el layout NO cambia entre
+//! *append* gives the exact order of the fields.
+//! * **x86_64**: the same sequence ⇒ ⇒ **the layout does NOT change between
 //!   arquitecturas**.
 //!
 //! ## Hechos verificados en el desensamblado
@@ -23,11 +23,11 @@
 //! | `headerSize` = 0x60 (96) o 0x90 (144) | `mov w8,#0x60` + `csel w23,w9,w8,eq` |
 //! | Hay **tres bloques** de bytes de 16 B fijos | longitudes en 3 `u16` + 3 bloques de 16 B |
 //!
-//! ⚠️ **Corrección importante** (gracias al principal, que la detectó):
+//! ⚠️ **Important correction** (thanks to the main, who detected it):
 //! los `csel` del escritor **eligen el VALOR** de un campo, **no su
-//! ancho**.  Los campos 4, 22 y 23 son **u32 fijos**, no de ancho variable
+//! broad**.  Fields 4, 22 and 23 are **u32 fixed**, not variable width
 //! ⇒ ⇒ **no hace falta un `Perfil`**: el layout es una **tabla versionada**
-//! (ver más abajo) y el lector y el escritor se derivan de ella.
+//! (see below) and the reader and writer are derived from it.
 //!
 //! ## Tabla canónica
 //!
@@ -35,24 +35,24 @@
 //! (fuente de verdad de la flota) y en
 //! `docs/SWIFT_SBA1_HEADER_ARM64.md`.  Este módulo **no la duplica**: la
 //! pide a `swift_archive` ⇒ ⇒ el escritor y el lector **no pueden
-//! divergir** de la tabla, y el round-trip se prueba contra ella.
+//! diverge** from the table, and the round-trip is tested against it.
 //!
 //! ## Postura
 //!
-//! Esto es **interoperabilidad** (leer el backup del propio usuario), no
-//! reimplementación de un motor propietario: no se ha copiado ni una línea
-//! del código de Swift Apps, sólo se han medido bytes y desensamblado.
+//! This is **interoperability** (reading the user's own backup), not
+//! reimplementation of a proprietary engine: not a single line has been copied
+//! of the Swift Apps code, only bytes have been measured and disassembled.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 
 use crate::swift_archive::{bloque_named, parse_header, sba1_detectar, sba1_layout, HeaderReport};
 
-/// Magic del contenedor de archivo.
+/// File Container Magic.
 pub const MAGIC: &[u8; 4] = b"SBA1";
 /// Magic del tar interior.
 pub const MAGIC_TAR: &[u8; 12] = b"SBA_SWIFTTAR";
-/// Tamaños de cabecera que escribe el nativo.
+/// Header sizes that the native writes.
 pub const TAMANOS_CABECERA: &[usize] = &[96, 144];
 
 /// Error de lectura de la cabecera.
@@ -60,9 +60,9 @@ pub const TAMANOS_CABECERA: &[usize] = &[96, 144];
 pub enum ErrorCabecera {
     /// El buffer no empieza por `SBA1`.
     MagicInvalido,
-    /// El buffer se ha terminado antes de tiempo.
+    /// The buffer has run out prematurely.
     Truncado,
-    /// El tamaño de cabecera no es 96 ni 144.
+    /// The header size is not 96 or 144.
     TamanoDesconocido(u16),
 }
 
@@ -119,24 +119,24 @@ pub struct Cabecera {
     pub campo10: u16,
     /// `campo11` (offset 86, u16 BE).
     pub campo11: u16,
-    /// Tamaño del TROZO del AEAD (offset 88, u32 BE).
+    /// AEAD PIECE size (offset 88, u32 BE).
     ///
-    /// MEASURED el 2026-11-21 en cabeceras reales de Drive: siempre
+    /// MEASURED on 2026-11-21 in real Drive headers: always
     /// **1048576** (1 MiB).
     pub chunk_size: u32,
-    /// Memoria (KiB) de Argon2id del KDF (offset 92, u32 BE) — sólo en la
+    /// KDF Argon2id memory (KiB) (offset 92, u32 BE) — only in
     /// variante extendida.  MEASURED: **16384**.
     pub argon2_memory_kib: u32,
     /// `campo14` (offset 96, u16 BE) — sólo extendida.
     pub campo14: u16,
     /// `campo15` (offset 98, u16 BE) — sólo extendida.
     pub campo15: u16,
-    /// Longitud de la clave derivada en bytes (offset 100, u16 BE) — sólo
+    /// Derived key length in bytes (offset 100, u16 BE) — only
     /// extendida.  MEASURED: **32**.
     pub key_length: u16,
     /// `campo17` (offset 102, u16 BE) — sólo extendida.
     pub campo17: u16,
-    /// HMAC del payload (offset 104, 32 B) — sólo extendida.
+    /// Payload HMAC (offset 104, 32 B) — extended only.
     ///
     /// MEASURED: 32 bytes NO nulos ⇒ es
     /// `SHA-256("SBA1-payload-hmac-key-v1" || salt || nonce2 || clave)`.
@@ -149,8 +149,8 @@ pub struct Cabecera {
 
 /// Escribe un entero **big-endian** de `ancho` bytes.
 ///
-/// El formato medido es **big-endian sin excepción** (invariante), así que
-/// no hay variante little-endian que mantener.
+/// The measured format is **big-endian without exception** (invariant), so
+/// there is no little-endian variant to maintain.
 fn escribir_campo(out: &mut [u8], offset: usize, ancho: usize, valor: u64) {
     for i in 0..ancho {
         let byte = ((valor >> (8 * (ancho - 1 - i))) & 0xff) as u8;
@@ -179,17 +179,17 @@ impl Cabecera {
         }
     }
 
-    /// Escribe la cabecera **exactamente** como la tabla medida.
+    /// Write the header **exactly** like the measured table.
     ///
     /// El buffer se dimensiona con `headerSize` y se rellena de ceros; cada
-    /// campo se escribe en su offset con su ancho.  Los tres bloques se
+    /// field is written at its offset with its width.  The three blocks are
     /// escriben en su `data_offset` con 16 B fijos (rellenados por la
-    /// derecha con ceros), que es lo que hace el nativo.
+    /// right with zeros), which is what native does.
     pub fn escribir(&self) -> Vec<u8> {
         let layout = sba1_layout(self.formato);
         let size = self.header_size.max(96) as usize;
         let mut out = vec![0u8; size];
-        // El magic va en el offset 0 (la tabla lo declara aparte de los campos).
+        // The magic goes at offset 0 (the table declares it separately from the fields).
         out[0..4].copy_from_slice(MAGIC);
         let scalares: Vec<(&str, u64)> = vec![
             ("formato", self.formato as u64),
@@ -245,7 +245,7 @@ impl Cabecera {
         out
     }
 
-    /// Lee la cabecera desde el principio del buffer.
+    /// Reads the header from the beginning of the buffer.
     ///
     /// Devuelve la cabecera y el número de bytes consumidos (= `headerSize`).
     pub fn leer(bytes: &[u8]) -> Result<(Cabecera, usize), ErrorCabecera> {
@@ -262,7 +262,7 @@ impl Cabecera {
         Ok((cab, n))
     }
 
-    /// Construye la cabecera desde el informe de la tabla medida.
+    /// Build the header from the measurement table report.
     fn desde_report(report: &HeaderReport) -> Cabecera {
         let mut cab = Cabecera {
             header_size: report.header_size as u16,
@@ -306,7 +306,7 @@ impl Cabecera {
     }
 }
 
-/// Longitud del payload (lo que va **después** de la cabecera).
+/// Payload length (what comes **after** the header).
 pub fn localizar_payload(bytes: &[u8], header_size: usize) -> Option<&[u8]> {
     if bytes.len() <= header_size {
         return None;
@@ -318,20 +318,20 @@ pub fn localizar_payload(bytes: &[u8], header_size: usize) -> Option<&[u8]> {
 // Extracción del contenedor
 // ========================================================================= //
 
-/// Una entrada del TAR interior.
+/// An interior TAR entrance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entrada {
     /// Ruta dentro del backup.
     pub nombre: String,
-    /// Tamaño del fichero.
+    /// File size.
     pub tamano: u64,
     /// Offset del contenido dentro del TAR.
     pub offset: usize,
 }
 
-/// Lee un TAR (POSIX/GNU) y devuelve sus entradas.
+/// Reads a TAR (POSIX/GNU) and returns its entries.
 ///
-/// No extrae nada a disco: sólo el índice.  Soporta nombres largos GNU
+/// It does not extract anything to disk: only the index.  Supports GNU long names
 /// (`L`) y las cabeceras extendidas pax (`x`/`g`).
 pub fn leer_tar(bytes: &[u8]) -> Vec<Entrada> {
     let mut out = Vec::new();
@@ -393,7 +393,7 @@ fn cstr(bytes: &[u8]) -> String {
 
 /// Sanea una ruta de entrada: fuera rutas absolutas, `..` y `:`.
 ///
-/// Es la misma regla que usa el lector de la flota
+/// It is the same rule that the fleet reader uses
 /// (`swift_sba1::sanear_ruta`): un backup **no** puede escribir fuera del
 /// destino.
 pub fn sanear_ruta(nombre: &str) -> Result<PathBuf, String> {
@@ -423,14 +423,14 @@ pub fn sanear_ruta(nombre: &str) -> Result<PathBuf, String> {
     Ok(limpio)
 }
 
-/// Qué se ha extraído de un contenedor.
+/// What has been removed from a container.
 #[derive(Debug, Clone, Default)]
 pub struct InformeExtraccion {
     /// La cabecera leída.
     pub cabecera: Cabecera,
-    /// Bytes consumidos por la cabecera.
+    /// Bytes consumed by the header.
     pub cabecera_bytes: usize,
-    /// Bytes del payload (tras la cabecera).
+    /// Payload bytes (after the header).
     pub payload_bytes: usize,
     /// `true` si el payload venía comprimido con zstd.
     pub comprimido: bool,
@@ -471,10 +471,10 @@ fn es_zstd(bytes: &[u8]) -> bool {
 /// **Sin cifrar**: si `compression`/`encryptionMethodId` es 0, el payload va
 /// directo a zstd/TAR y se puede leer entero.
 ///
-/// **Cifrado**: la derivación del nonce y del AAD por trozo es **nativa**
+/// **Encryption**: Per-chunk nonce and AAD derivation is **native**
 /// (`SbaLibaegisCryptoNative_decryptAegis256ChunkedEntryFdRaw`), así que
-/// aquí **no** se descifra: se dice exactamente por qué, en vez de
-/// inventarse una derivación que produciría basura.
+/// here it is **not** deciphered: it is said exactly why, instead of
+/// invent a derivation that would produce garbage.
 pub fn informar_contenedor(bytes: &[u8]) -> Result<InformeExtraccion, String> {
     let (cabecera, n) = Cabecera::leer(bytes).map_err(|e| e.to_string())?;
     let payload = &bytes[n.min(bytes.len())..];
@@ -512,7 +512,7 @@ pub fn informar_contenedor(bytes: &[u8]) -> Result<InformeExtraccion, String> {
 
 /// Extrae el contenido de un contenedor `SBA1` a `dest`.
 ///
-/// Devuelve el informe con la lista de ficheros escritos.  Las rutas se
+/// Returns the report with the list of written files.  The routes are
 /// sanean: **nada** se escribe fuera de `dest`.
 pub fn extraer_contenedor(
     bytes: &[u8],
@@ -669,7 +669,7 @@ mod tests {
     // Extracción
     // ------------------------------------------------------------------ //
 
-    /// Construye un TAR con los ficheros indicados (cabeceras POSIX de 512 B).
+    /// Build a TAR with the indicated files (512 B POSIX headers).
     fn build_tar(ficheros: &[(&str, &[u8])]) -> Vec<u8> {
         let mut out = Vec::new();
         for (nombre, datos) in ficheros {

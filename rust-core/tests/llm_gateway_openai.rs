@@ -1,18 +1,18 @@
-//! MegaDaemon v16 — EL GATEWAY OPENAI-COMPATIBLE (forma exacta, sin red).
+//! MegaDaemon v16 — THE OPENAI-COMPATIBLE GATEWAY (exact form, no network).
 //!
-//! El gateway es la puerta que usan los clientes externos (Antigravity,
-//! cualquier SDK OpenAI…).  Aquí se fija **exactamente** la forma de la
-//! respuesta y el comportamiento del enrutado:
+//! The gateway is the door used by external clients (Antigravity,
+//! any OpenAI SDK…).  Here the shape of the
+//! response and routing behavior:
 //!
-//! * la respuesta tiene la forma OpenAI (id/object/created/model/choices[]
+//! * the response has the form OpenAI (id/object/created/model/choices[]
 //!   /usage) y NADIE más;
 //! * `messages` con system/user/assistant se entiende bien;
 //! * el contenido en array (multimodal) se entiende;
-//! * los mensajes vacíos se RECHAZAN (con un error utilizable);
+//! * empty messages are REJECTED (with a usable error);
 //! * `model:"megadaemon"` NO ata la petición a un proveedor concreto: es
 //!   el router el que elige (y lo dice en `megadaemon.provider_id`);
-//! * la traza de la cascada y el estado de cuota viajan en la respuesta;
-//! * ninguna credencial sale por la respuesta.
+//! * the waterfall trace and quota status travel in the response;
+//! * no credential comes out for the answer.
 //!
 //! Ejecutar (lo compila y testea el root):
 //!   cd rust-core && cargo test --test llm_gateway_openai -- --nocapture
@@ -26,7 +26,7 @@ use megadaemon_core::llm_gateway::{
 };
 use serde_json::json;
 
-/// Vault con dos proveedores y un default.
+/// Vault with two providers and one default.
 fn vault_2() -> (megadaemon_core::providers::ProviderVault, MockTransport) {
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, OK);
@@ -66,7 +66,7 @@ fn la_respuesta_tiene_exactamente_la_forma_openai() {
     assert_eq!(r["object"], "chat.completion");
     assert!(r["created"].is_u64(), "created: {:?}", r["created"]);
     // HONESTIDAD (2026-11-23): `model` dice el modelo que REALMENTE contestó
-    // (el del proveedor que atendió la peticion), no el que pidió el
+    // (that of the supplier that responded to the request), not the one that requested the
     // cliente.  Lo pedido viaja en `megadaemon.requested_model`.
     assert_eq!(r["model"], "Proveedor p1");
     assert_eq!(r["megadaemon"]["requested_model"], "megadaemon");
@@ -87,7 +87,7 @@ fn la_respuesta_tiene_exactamente_la_forma_openai() {
     assert!(r["usage"]["completion_tokens"].is_u64());
     assert!(r["usage"]["total_tokens"].is_u64());
 
-    // La traza propia va en "megadaemon" (no rompe el formato OpenAI).
+    // The trace itself is in "megadaemon" (it does not break the OpenAI format).
     assert!(r["megadaemon"].is_object());
     assert_eq!(r["megadaemon"]["provider_id"], "p1");
     assert!(r["megadaemon"]["provider_trace"].is_array());
@@ -96,7 +96,7 @@ fn la_respuesta_tiene_exactamente_la_forma_openai() {
 
 #[test]
 fn la_forma_openai_se_conserva_aunque_el_proveedor_falle() {
-    // El proveedor falla y el cascado cae al local: la respuesta DEBE
+    // The provider fails and the cascade falls to the premises: the response MUST
     // seguir siendo OpenAI-compatible (no un 500 opaco).
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 500, r#"{"error":{"message":"boom"}}"#);
@@ -135,18 +135,18 @@ fn acepta_system_user_assistant() {
     let r = chat_completions_with(&body, &d).expect("no debe fallar");
     assert_eq!(r["choices"][0]["message"]["role"], "assistant");
 
-    // Lo que salió de verdad hacia el proveedor:
+    // What actually came out to the supplier:
     let enviado = t
         .cuerpo_enviado("https://p1.test/v1")
         .expect("no se envió la petición");
     let mensajes = enviado["messages"].as_array().unwrap();
     // MEASURED 2026-11-28 (CI run 46106444833): este test llevaba **meses** sin
-    // ejecutarse (la suite no compilaba) y afirmaba un comportamiento que v16
-    // cambió a propósito: el assistant se pegaba al prompt del usuario ("el
-    // modelo recibía su propia respuesta anterior como si la hubiera dicho el
-    // usuario").  El defecto real era otro: el historial del assistant se
+    // run (the suite did not compile) and claimed behavior that v16
+    // changed on purpose: the assistant was stuck to the user's prompt ("the
+    // model received his own previous response as if it had been said by the
+    // user"). The real defect was something else: the assistant's history was
     // **perdía** (el proveedor recibía sólo `[system, user_text]`).
-    // Ahora la conversación va entera y con su rol (como en la ruta Gemini).
+    // Now the conversation is complete and with its role (as in the Gemini route).
     assert_eq!(mensajes.len(), 4, "los cuatro turnos van al proveedor");
     assert_eq!(mensajes[0]["role"], "system");
     assert_eq!(mensajes[0]["content"], "eres un agente");
@@ -237,7 +237,7 @@ fn rechaza_mensajes_vacios() {
         );
         assert!(!e.message.trim().is_empty(), "el error debe tener mensaje");
     }
-    // Y no se llamó a NADIE (no se gasta una llamada para rechazar).
+    // And NO ONE was called (you don't waste a call to reject).
     assert!(t.endpoints().is_empty(), "se llamó: {:?}", t.endpoints());
 }
 
@@ -256,7 +256,7 @@ fn parse_messages_separa_el_sistema_y_el_usuario() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3. El enrutado: "megadaemon" NO es un proveedor concreto
+// 3. Routing: "megadaemon" is NOT a specific provider
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -270,17 +270,17 @@ fn model_megadaemon_no_ata_la_peticion_a_un_proveedor() {
         "messages": [{"role": "user", "content": "ping"}]
         });
         let r = chat_completions_with(&body, &d).expect("no debe fallar");
-        // La respuesta dice el modelo REAL que contestó (el del router), y
-        // lo pedido por el cliente viaja aparte (honestidad del gateway).
+        // The answer says the REAL model that answered (the one of the router), and
+        // What is ordered by the client travels separately (honesty of the gateway).
         assert_eq!(r["model"], "Proveedor p1");
         assert_eq!(r["megadaemon"]["requested_model"], *alias);
-        // ...pero el que atiende lo decide el ROUTER (el default del
+        // ...but whoever attends is decided by the ROUTER (the default of the
         // vault), no el alias.
         assert_eq!(
             r["megadaemon"]["provider_id"], "p1",
             "el alias debe delegar en el router"
         );
-        // Y no se pidió "megadaemon" como si fuera un proveedor.
+        // And "megadaemon" was not ordered as if it were a supplier.
         assert_eq!(t.veces("https://p1.test/v1"), 1);
     }
 }
@@ -295,7 +295,7 @@ fn un_modelo_concreto_si_se_pide_ese_proveedor() {
         "messages": [{"role": "user", "content": "ping"}]
     });
     let r = chat_completions_with(&body, &d).expect("no debe fallar");
-    // El modelo REAL que contestó (honestidad) y el pedido, aparte.
+    // The REAL model who answered (honesty) and the request, aside.
     assert_eq!(r["model"], "Proveedor p2");
     assert_eq!(r["megadaemon"]["requested_model"], "p2");
     assert_eq!(r["megadaemon"]["provider_id"], "p2");
@@ -321,7 +321,7 @@ fn el_max_tokens_del_cliente_se_acota() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. Ninguna credencial sale por la respuesta
+// 4. No credential comes out for the answer
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -348,7 +348,7 @@ fn ninguna_credencial_sale_por_la_respuesta() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. El dialecto Gemini (paridad con Antigravity)
+// 5. The Gemini dialect (parity with Antigravity)
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -422,8 +422,8 @@ fn el_gateway_no_devuelve_el_razonamiento_si_no_hay_que_ello() {
         "pensamiento interno"
     );
 
-    // Y si el cliente NO lo pide, el razonamiento no sale (MEASURED
-    // 2026-11-28: antes se filtraba el CoT del proveedor al cliente).
+    // And if the client does NOT ask for it, the reasoning does not work (MEASURED
+    // 2026-11-28: before the CoT was leaked from the supplier to the client).
     let body_sin = json!({
         "model": "megadaemon",
         "messages": [{"role": "user", "content": "ping"}]

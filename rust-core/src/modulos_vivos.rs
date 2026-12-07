@@ -190,12 +190,12 @@ pub fn permitido_escribir() -> bool {
     crate::effective_config::modulos_vivos::permitir_escrituras()
 }
 
-/// El timeout declarado de una operación (knob).
+/// The declared timeout of an operation (knob).
 pub fn timeout_ms() -> u64 {
     crate::effective_config::modulos_vivos::timeout_ms()
 }
 
-/// Si una OPERACION escribe (en disco, en la red o en una base de datos).
+/// If an OPERATION writes (to disk, to the network or to a database).
 ///
 /// MEASURED (2026-12-06): the guard is per OPERATION and not per module: a
 /// module that has a writing operation (data_db) also has read-only
@@ -212,7 +212,7 @@ pub fn modulo(id: &str) -> Option<&'static Modulo> {
     CATALOGO.iter().find(|m| m.id == id)
 }
 
-/// El catálogo completo, en JSON (lo que ve el agente).
+/// The complete catalog, in JSON (what the agent sees).
 pub fn catalogo() -> Value {
     json!({
         "ok": true,
@@ -234,7 +234,7 @@ pub fn catalogo() -> Value {
     })
 }
 
-/// La definición de la tool MCP: UNA tool, un catálogo de operaciones.
+/// The definition of the MCP tool: ONE tool, a catalog of operations.
 pub fn tool_definitions_mcp() -> Value {
     json!([{
         "name": "modulos_vivos",
@@ -304,28 +304,28 @@ fn objeto(args: &Value, k: &str) -> Value {
     args.get(k).cloned().unwrap_or(Value::Null)
 }
 
-/// Recorta una lista al tope de elementos del knob.
+/// Clip a list to the top of the knob's items.
 fn recorta<T>(mut v: Vec<T>) -> Vec<T> {
     let tope = max_elementos();
     v.truncate(tope);
     v
 }
 
-/// El error de un módulo que no se puede usar como se pidió.
+/// The error of a module that cannot be used as requested.
 fn error(msg: impl Into<String>) -> Value {
     json!({ "ok": false, "error": msg.into() })
 }
 
-/// Despacha una operación de un módulo resucitado.
+/// Dispatches an operation of a resurrected module.
 ///
 /// Devuelve `None` si el módulo no existe (eso lo distingue de un módulo
 /// que existe pero falla: ese devuelve `Some({"ok": false, ...})`).
-/// Los modulos que el Lote 1 NO conecta.
+/// The modules that Lot 1 DOES NOT connect.
 ///
-/// MEDIDO (2026-12-07): estos 19 dependen de modulos de la libreria (o de la
+/// MEASURED (2026-12-07): these 19 depend on modules of the library (or the
 /// semantica de la autenticacion, que el PR de OAuth va a cambiar) => son el
-/// Lote 3, y el Lote 3 va ENCIMA del PR de OAuth (orden acordado). Se listan
-/// para que el agente sepa la verdad: todavia no estan conectados.
+/// Batch 3, and Batch 3 goes ABOVE the OAuth PR (agreed order). They are listed
+/// so the agent knows the truth: they are not connected yet.
 pub const LOTES_POSTERIORES: &[&str] = &[
     "agent_adapters",
     "agent_debate",
@@ -348,7 +348,7 @@ pub const LOTES_POSTERIORES: &[&str] = &[
     "task_lease",
 ];
 
-/// Si este modulo entra en un lote posterior.
+/// If this module enters a later batch.
 pub fn en_lote_posterior(modulo: &str) -> bool {
     LOTES_POSTERIORES.contains(&modulo)
 }
@@ -1520,7 +1520,7 @@ fn ejecuta(modulo: &str, operacion: &str, args: &Value) -> Value {
             })
         }
 
-        // ---- el catálogo es una operación de cualquier módulo ----
+        // ---- catalog is an operation of any module ----
         (_, "catalogo") => catalogo(),
         _ => error(format!(
             "the module '{}' has no operation '{}'",

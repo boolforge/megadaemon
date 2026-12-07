@@ -1,6 +1,6 @@
 //! `pc` — el tooling **nativo** del PC (FRENTE 5 + FRENTE 6).
 //!
-//! QUÉ HAY AQUÍ
+//! WHAT'S HERE
 //! -----------
 //! * [`base`] — las fronteras y los dobles de prueba (traits `Canal`/`Movil`,
 //!   `sha256_hex`) que comparten los dos frentes.
@@ -13,7 +13,7 @@
 //! * El cliente ADB es el de `crate::adb_client` (ya existía y es correcto:
 //!   magic = `comando ^ 0xFFFFFFFF`, CRC JAMCRC con init 0 y SIN xor final).
 //!   **No** se reimplementa el protocolo.
-//! * Todo lo que habla con el móvil o con la web va por un **trait**
+//! * Everything you talk about on your mobile phone or on the web goes for a **trait**
 //!   (`Movil`, `Web`, `Canal`, `Descubridor`) ⇒ se prueba en un PC, sin
 //!   hardware.
 

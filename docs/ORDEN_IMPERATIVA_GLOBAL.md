@@ -13,7 +13,7 @@
 
 ---
 
-## 0. La regla que manda sobre las demás
+## 0. The rule that rules over the others
 
 **No perder el hilo ni el foco.**
 
@@ -54,7 +54,7 @@ mucho más que uno completo y falso: el segundo cuesta días.
 
 ---
 
-## 2. Eficiencia de tokens: automatizar y reducir el consumo, sin perder eficacia
+## 2. Token efficiency: automate and reduce consumption, without losing efficiency
 
 > Imperativo del usuario (2026-11-26): *«hacer análisis y todo tipo de
 > procesos ultra automatizados pero ultra eficientes con técnicas de reducción
@@ -92,7 +92,7 @@ siguiente.
    trabajo largo y devuelve 3 líneas. El contexto del root no se llena con los
    detalles de un barrido de 300.000 líneas.
 
-### 2.2 Lo que ya está medido en este repo (y hay que reusar)
+### 2.2 What is already measured in this repo (and must be reused)
 
 | Técnica | Dónde | Qué ahorra |
 |---|---|---|
@@ -140,7 +140,7 @@ por un OOM es el peor resultado posible.
 
 ---
 
-## 4. Coordinación: no pisar el trabajo de otro
+## 4. Coordination: do not step on someone else's work
 
 Las reglas de `docs/COORDINATION.md` siguen vigentes. En resumen:
 
@@ -180,7 +180,7 @@ Las reglas de `docs/COORDINATION.md` siguen vigentes. En resumen:
 
 ---
 
-## 6. Unificar lo que es lo mismo
+## 6. Unify what is the same
 
 Antes de crear algo nuevo, **buscar si ya existe**:
 
@@ -197,7 +197,7 @@ con su entrada en `docs/IDEAS_BACKLOG.md`.
 
 ---
 
-## 7. El canal manda: nada de conexiones dependientes de un humano
+## 7. The channel rules: no connections dependent on a human
 
 MEASURED (2026-11-26): el *quick tunnel* de Cloudflare **cambia de hostname en
 cada relanzamiento** y el relé canónico se cae ⇒ el sandbox se queda ciego y
@@ -218,7 +218,7 @@ terminado**: le falta el push o el pull.
 
 ---
 
-## 8. Batería: el móvil es un recurso compartido y limitado
+## 8. Battery: the mobile phone is a shared and limited resource
 
 MEASURED: el móvil estaba al 14 % de batería con la carga al 98 % de RAM.
 
@@ -241,7 +241,7 @@ MEASURED: el móvil estaba al 14 % de batería con la carga al 98 % de RAM.
 
 ---
 
-## 10. La frase que resume todo
+## 10. The phrase that sums up everything
 
 > **Apunta todo en documentos, no pierdas el hilo ni el foco, automatiza y no
 > repitas trabajo (que es lo que cuesta tokens), no satures la máquina,

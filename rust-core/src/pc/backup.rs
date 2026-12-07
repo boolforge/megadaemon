@@ -1,29 +1,29 @@
 //! `pc/backup` — PORT NATIVO de `deploy/backup_phone.sh` (192 líneas).
 //!
-//! Qué hacía el guion
+//! What did the script do?
 //! ------------------
-//! Restricción dura del móvil (S21 Ultra): 5,9 GB libres y un pack de decenas
-//! de GB ⇒ **no puede existir copia local intermedia**.  El guion:
+//! Hard mobile restriction (S21 Ultra): 5.9 GB free and a pack of tens
+//! of GB ⇒ **there cannot be an intermediate local copy**.  The script:
 //!
-//! 1. Calculaba el SHA-256 de cada fichero (y de cada trozo) leyéndolo.
+//! 1. It calculated the SHA-256 of each file (and each chunk) by reading it.
 //! 2. Pipeaba el rango directamente a `curl` (sesión reanudable de Drive).
-//! 3. Nunca escribía los datos en disco: sólo el *manifiesto*.
+//! 3. It never wrote the data to disk: only the *manifest*.
 //! 4. Con `--verify` releía cada trozo desde Drive y comparaba el SHA-256.
 //!
 //! Aquí
 //! ----
-//! * El manifiesto se genera **nativo** (streaming: nunca se carga el fichero
-//!   entero en memoria) y con el **mismo tipo de trozo** que el motor de
+//! * The manifest is generated **native** (streaming: the file is never loaded
+//! integer in memory) and with the **same chunk type** as the
 //!   backup del crate ([`crate::backup_apps::ChunkHash`]).
-//! * La subida reutiliza el motor **nativo** de Drive del crate
+//! * The upload reuses the crate's **native** Drive engine
 //!   ([`crate::backup_apps::upload_file_chunked_hashed`]), que calcula el
-//!   SHA-256 **sobre los mismos bytes que envía** (el guion los hasheaba en
-//!   una pasada y los enviaba en otra ⇒ dos viajes por el móvil).
-//! * La verificación relee cada trozo **desde Drive** y compara el hash
-//!   (igual que el guion), y además puede re-verificar el origen con
+//! SHA-256 **over the same bytes it sends** (the script hashed them in
+//! one pass and sent them on another ⇒ two trips by mobile).
+//! * Verification rereads each chunk **from Drive** and compares the hash
+//! (same as the script), and you can also re-verify the origin with
 //!   [`crate::backup_apps::verify_chunks`].
 //!
-//! Los dos flujos que el guion tenía:
+//! The two flows that the script had:
 //!
 //! | flujo | cómo |
 //! |-------|------|
@@ -42,26 +42,26 @@ use super::web::Web;
 use super::{ErrorPc, Informe, Linea, Resultado};
 use crate::backup_apps::ChunkHash;
 
-/// Tamaño de trozo por defecto (8 MiB, como el guion).
+/// Default chunk size (8 MiB, like the script).
 pub const CHUNK_BYTES_POR_DEFECTO: u64 = 8 * 1024 * 1024;
 
 /// Prefijo remoto por defecto.
 pub const PREFIJO_POR_DEFECTO: &str = "MegaDaemon/backup";
 
-/// Entrada del manifiesto: un fichero con sus trozos.
+/// Manifest entry: a file with its chunks.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EntradaManifiesto {
-    /// Ruta del fichero.
+    /// File path.
     pub path: String,
     /// Tamaño en bytes.
     pub size: u64,
-    /// SHA-256 del fichero completo.
+    /// SHA-256 of the entire file.
     pub sha256: String,
-    /// Trozos (con su SHA-256).
+    /// Chunks (with their SHA-256).
     pub chunks: Vec<ChunkHash>,
 }
 
-/// El manifiesto completo (metadatos, **nunca** los datos).
+/// The full manifest (metadata, **never** the data).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifiesto {
     /// Tamaño de trozo en bytes.
@@ -77,9 +77,9 @@ pub struct Manifiesto {
 pub struct Opciones {
     /// Ficheros o directorios a respaldar.
     pub fuentes: Vec<PathBuf>,
-    /// URI de la sesión reanudable de Drive (flujo del guion).
+    /// Drive resumable session URI (script flow).
     pub session: Option<String>,
-    /// Id del fichero en Drive (para verificar).
+    /// File ID in Drive (to verify).
     pub file_id: Option<String>,
     /// Carpeta de Drive (flujo nativo de `backup_apps`).
     pub folder_id: Option<String>,
@@ -91,11 +91,11 @@ pub struct Opciones {
     pub manifest: PathBuf,
     /// Verificar el destino.
     pub verify: bool,
-    /// Sólo generar el manifiesto (no subir nada).
+    /// Only generate the manifest (do not upload anything).
     pub solo_manifiesto: bool,
     /// Plan solamente (no subir nada).
     pub dry_run: bool,
-    /// Estado de la instancia (para la autenticación de Drive).
+    /// Instance status (for Drive authentication).
     pub state_dir: Option<String>,
     /// Reintentos por trozo.
     pub max_retries: usize,
@@ -120,7 +120,7 @@ impl Default for Opciones {
     }
 }
 
-/// Recoge los ficheros regulares de las fuentes (sin symlinks, ordenados).
+/// Collect regular files from sources (without symlinks, ordered).
 ///
 /// Equivalente al `find "$s" -type f | sort` del guion.
 pub fn recoger_ficheros(fuentes: &[PathBuf]) -> Vec<PathBuf> {
@@ -135,12 +135,12 @@ pub fn recoger_ficheros(fuentes: &[PathBuf]) -> Vec<PathBuf> {
     salida
 }
 
-/// Genera el manifiesto: SHA-256 del fichero y de cada trozo.
+/// Generate the manifest: SHA-256 of the file and each chunk.
 ///
-/// **Streaming**: el fichero se lee trozo a trozo, nunca entero en memoria
-/// (el guion hacía lo mismo con su python, pero calculaba el hash del fichero
-/// **y** el de cada trozo en la misma pasada: aquí también, y el resultado es
-/// el mismo).
+/// **Streaming**: the file is read piece by piece, never the entire file in memory
+/// (the script did the same with its python, but calculated the hash of the file
+/// **and** that of each piece in the same pass: here too, and the result is
+/// himself).
 pub fn generar_manifiesto(ficheros: &[PathBuf], chunk_bytes: u64) -> Resultado<Manifiesto> {
     let chunk_bytes = chunk_bytes.max(1);
     let mut files = Vec::new();
@@ -361,16 +361,16 @@ pub fn respaldar(web: &mut dyn Web, opts: &Opciones) -> Informe {
     inf
 }
 
-/// El nombre del fichero en el destino.
+/// The name of the file in the destination.
 pub fn nombre_fichero(ruta: &Path) -> String {
     ruta.file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_else(|| "sin-nombre".to_string())
 }
 
-/// Sube un fichero por trozos.
+/// Upload a file in pieces.
 ///
-/// Si hay **carpeta** de Drive, se usa el motor nativo del crate
+/// If there is a Drive **folder**, the crate's native engine is used
 /// ([`crate::backup_apps::upload_file_chunked_hashed`]), que hashea **los
 /// mismos bytes que envía**.  Si hay **sesión reanudable**, se hace el `PUT`
 /// por trozo con `Content-Range`, como el guion.
@@ -431,7 +431,7 @@ pub fn subir_fichero(
     Ok(subidos)
 }
 
-/// Verifica el destino: relee cada trozo y compara su SHA-256.
+/// Verify the destination: reread each chunk and compare its SHA-256.
 ///
 /// Es lo que hacía el guion con `curl -H "Range: ..." | sha256sum`.
 pub fn verificar_destino(
@@ -466,19 +466,19 @@ pub fn verificar_destino(
     Ok((verificados, malos))
 }
 
-/// Re-verifica el **origen** con el motor de backup del crate.
+/// Re-verify the **origin** with the crate backup engine.
 ///
-/// Devuelve los trozos que NO cuadran (vacío = todo bien).
+/// Returns the pieces that DO NOT fit (empty = all good).
 pub fn verificar_origen(ruta: &Path, chunks: &[ChunkHash]) -> Vec<String> {
     crate::backup_apps::verify_chunks(ruta, chunks).unwrap_or_default()
 }
 
-/// El manifiesto, como JSON (para el CLI).
+/// The manifest, as JSON (for the CLI).
 pub fn manifiesto_json(m: &Manifiesto) -> Resultado<String> {
     serde_json::to_string_pretty(m).map_err(|e| ErrorPc::Io(format!("json: {e}")))
 }
 
-/// Un resumen del manifiesto (ficheros, bytes, trozos).
+/// A summary of the manifest (files, bytes, chunks).
 pub fn resumen(m: &Manifiesto) -> BTreeMap<String, Value> {
     let mut v = BTreeMap::new();
     v.insert("ficheros".to_string(), json!(m.files.len()));
@@ -497,11 +497,11 @@ mod tests {
     use super::*;
 
     fn arena() -> PathBuf {
-        // MEASURED (2026-12-01): seis tests usaban el MISMO temporal (el pid
-        // NO basta: los tests corren EN PARALELO dentro del mismo proceso) ⇒
-        // uno borraba el directorio del otro (o se colaba un
+        // MEASURED (2026-12-01): six tests used the SAME temporal (the pid
+        // NOT enough: the tests run IN PARALLEL within the same process) ⇒
+        // one deleted the other's directory (or sneaked in a
         // `manifiesto.json` en la lista de ficheros) y el CI salía rojo de
-        // forma intermitente.  Cada llamada usa su propio directorio.
+        // intermittently.  Each call uses its own directory.
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let dir = std::env::temp_dir().join(format!("md-f5-backup-{}-{n}", std::process::id()));
@@ -538,9 +538,9 @@ mod tests {
         assert_eq!(f.chunks[0].offset, 0);
         assert_eq!(f.chunks[1].offset, 4);
         assert_eq!(f.chunks[2].offset, 8);
-        // El hash del fichero completo.
+        // The hash of the entire file.
         assert_eq!(f.sha256, crate::backup_apps::sha256_bytes(b"0123456789"));
-        // Y el del primer trozo.
+        // And the one with the first piece.
         assert_eq!(
             f.chunks[0].sha256,
             crate::backup_apps::sha256_bytes(b"0123")
@@ -568,7 +568,7 @@ mod tests {
         let texto = std::fs::read_to_string(&manifiesto).expect("leer");
         let m: Manifiesto = serde_json::from_str(&texto).expect("json");
         assert_eq!(m.files.len(), 2);
-        // Con --list no se sube NADA.
+        // With --list NOTHING is uploaded.
         assert!(w.llamadas().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }

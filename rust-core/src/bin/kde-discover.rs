@@ -1,7 +1,7 @@
 //! `kde-discover` — CLI del canal KDE Connect.
 //!
-//! Escucha el descubrimiento UDP (puertos 1716 oficial y 1776 del enjambre),
-//! lista los nodos vecinos con sus capacidades y, opcionalmente, hace un
+//! Listen for UDP discovery (official and swarm ports 1716 and 1776),
+//! lists the neighboring nodes with their capabilities and optionally makes a
 //! `ping` por el canal cifrado (TCP + TLS) contra uno de ellos.
 //!
 //! Uso:
@@ -191,22 +191,22 @@ fn main() {
                 }
             }
             if broadcast {
-                // Se renueva el anuncio cada 15 s (como el beacon LAN).
+                // The announcement is renewed every 15 s (like the LAN beacon).
                 let _ =
                     kdeconnect::broadcast_discovery(&sock, &identity, identity.tcp_port, &ports);
             }
         }
     }
 
-    // 2) Ping opcional por el canal cifrado.
+    // 2) Optional ping over the encrypted channel.
     let mut ping_json = serde_json::Value::Null;
     if let Some(target) = ping_target {
         let (host, puerto) = match target.rsplit_once(':') {
             Some((h, p)) => (h.to_string(), p.parse::<u16>().unwrap_or(0)),
             None => (target.clone(), 0),
         };
-        // El id del peer: del descubrimiento, si lo vimos; si no, vacío (el
-        // peer puede aceptarlo vacío en el primer paquete).
+        // The peer id: of the discovery, if we saw it; if not, empty (the
+        // peer can accept it empty in the first packet).
         let device_id = vistos
             .iter()
             .find(|v| v.addr.ip().to_string() == host)

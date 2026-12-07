@@ -166,7 +166,7 @@ pub struct TextoPlan {
 /// Primero se mira el campo `plan`; si no hay, se busca un campo cuyo
 /// nombre parezca una ruta (`*path*` o `*file*`) que apunte a un
 /// fichero `.md` legible: las versiones nuevas del cliente mandan el plan
-/// en un fichero, no en el JSON.
+/// in a file, not in the JSON.
 ///
 /// `campos` son los pares (clave, valor) del objeto de entrada, en el orden
 // / that the caller has them.

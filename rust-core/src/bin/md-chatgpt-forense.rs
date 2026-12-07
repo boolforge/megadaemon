@@ -12,11 +12,11 @@
 //!     md-chatgpt-forense report  DIR [--format md|html|json] [--json]
 //!     md-chatgpt-forense status  [DIR] [--json]
 //!
-//! El archivo vive en el estado de la instancia (forense/chatgpt).  El
-//! binario NUNCA escribe en el almacen del sync: el archivo forense es
+//! The file lives in the instance state (forensic/chatgpt).  He
+//! binary NEVER writes to the sync store: the forensic file is
 //! aditivo.
 //!
-//! Sin movil (en el sandbox) los comandos responden con el estado real
+//! Without mobile (in the sandbox) the commands respond with the real state
 //! ("sin acceso") en vez de inventar datos.
 
 use megadaemon_core::chatgpt_forense as forense;

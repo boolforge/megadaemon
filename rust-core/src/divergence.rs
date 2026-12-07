@@ -1,21 +1,21 @@
-//! Divergencia determinista entre los resultados de varios objetivos, calculada SIN LLM.
+//! Deterministic divergence between the results of several objectives, calculated WITHOUT LLM.
 //!
 //! ORIGEN (puerto directo): kennykankush/constant, fichero src/ask.rs, tipo DivergenceReport.
-//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Upstream license: MIT (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/delegate.rs (motor de delegacion).
 //!
-//! La idea que se porta: la divergencia entre dos "mentes" que atacan el mismo
+//! The idea carried: the divergence between two "minds" that attack the same
 //! objetivo se mide comparando ARTEFACTOS (respuestas, referencias, ficheros
-//! tocados, parches y el resultado de la verificacion objetiva) y no
-//! preguntando a un modelo. Si el calculo lo hace un modelo es una opinion;
-//! si lo hacen la ejecucion y la comparacion de artefactos es una medicion.
+//! headdresses, patches and the result of the objective verification) and not
+//! asking a model. If the calculation is done by a model it is an opinion;
+//! If they do, the execution and comparison of artifacts is a measurement.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y el tipo publico va acompanado de test unitario.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Verificacion objetiva ejecutada sobre el trabajo de un objetivo.
+/// Objective verification executed on the work of an objective.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VerificacionObjetivo {
     /// Si la verificacion paso.
@@ -24,60 +24,60 @@ pub struct VerificacionObjetivo {
     pub comando: Option<String>,
 }
 
-/// Resultado de un objetivo (un subagente) dentro de una fan-out.
+/// Result of a target (a subagent) within a fan-out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ResultadoObjetivo {
     /// Nombre del objetivo.
     pub objetivo: String,
-    /// Si el objetivo termino sin error.
+    /// If the objective finished without error.
     pub ok: bool,
     /// Respuesta final del objetivo.
     pub respuesta: Option<String>,
-    /// Referencias (ficheros o URLs) que el objetivo cita.
+    /// References (files or URLs) that the target cites.
     pub referencias: Vec<String>,
-    /// Ficheros que el objetivo toco.
+    /// Files that the target touched.
     pub ficheros_tocados: Vec<String>,
-    /// Parche producido por el objetivo, si lo hubo.
+    /// Patch produced by the target, if any.
     pub parche: Option<String>,
     /// Verificacion objetiva del trabajo.
     pub verificacion: Option<VerificacionObjetivo>,
 }
 
-/// Resumen determinista de la divergencia entre los objetivos de una fan-out.
+/// Deterministic summary of the divergence between the objectives of a fan-out.
 ///
-/// Es la pieza que se cablea en el motor de delegacion: el gate de consenso
-/// necesita un numero, no una discusion entre modelos.
+/// It is the piece that is wired into the delegation engine: the consensus gate
+/// It needs a number, not a discussion between models.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InformeDivergencia {
     /// Objetivos que terminaron bien.
     pub objetivos_ok: usize,
     /// Objetivos que fallaron.
     pub objetivos_fallidos: usize,
-    /// Si todos los objetivos que respondieron dieron la misma respuesta.
+    /// If all responding targets gave the same answer.
     pub respuestas_identicas: bool,
-    /// Referencias citadas por todos los objetivos.
+    /// References cited by all objectives.
     pub referencias_compartidas: Vec<String>,
     /// Referencias quesolo cita un objetivo.
     pub referencias_unicas_por_objetivo: BTreeMap<String, Vec<String>>,
-    /// Ficheros tocados por cada objetivo.
+    /// Files touched by each target.
     pub ficheros_tocados_por_objetivo: BTreeMap<String, Vec<String>>,
     /// Objetivos que produjeron parche.
     pub parches_por_objetivo: Vec<String>,
-    /// Si los parches producidos son distintos entre si.
+    /// If the patches produced are different from each other.
     pub parches_difieren: bool,
     /// Objetivos cuya verificacion paso.
     pub verificacion_pasa_por: Vec<String>,
     /// Objetivos cuya verificacion fallo.
     pub verificacion_falla_por: Vec<String>,
-    /// Si la verificacion discrepa entre objetivos.
+    /// If the verification differs between objectives.
     pub verificacion_difiere: bool,
     /// Resumen legible y determinista (sin modelo).
     pub resumen: String,
 }
 
 impl InformeDivergencia {
-    /// Calcula el informe comparando los resultados. No usa ningun modelo:
-    /// solo compara los artefactos que dejo cada objetivo.
+    /// Calculate the report by comparing the results. Does not use any model:
+    /// It only compares the artifacts left by each objective.
     pub fn calcula(resultados: &[ResultadoObjetivo]) -> Self {
         let objetivos_ok = resultados.iter().filter(|r| r.ok).count();
         let objetivos_fallidos = resultados.len() - objetivos_ok;
@@ -184,7 +184,7 @@ impl InformeDivergencia {
         }
     }
 
-    /// Si los objetivos se pueden considerar de acuerdo: mismo resultado,
+    /// If the objectives can be considered in agreement: same result,
     /// mismos parches y verificacion sin discrepancias.
     pub fn hay_consenso(&self) -> bool {
         self.respuestas_identicas
@@ -241,7 +241,7 @@ mod tests {
         let mut tercero = objetivo("tres");
         tercero.referencias = vec!["docs/otro.md".to_string()];
         let informe = InformeDivergencia::calcula(&[objetivo("uno"), segundo, tercero]);
-        // Ninguna referencia la citan los TRES: la compartida es la interseccion.
+        // No reference is cited by the THREE: the shared one is the intersection.
         assert!(informe.referencias_compartidas.is_empty());
         assert_eq!(
             informe.referencias_unicas_por_objetivo.get("uno"),

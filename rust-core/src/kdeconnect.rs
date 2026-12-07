@@ -1,12 +1,12 @@
-//! Núcleo del protocolo **KDE Connect** en Rust puro.
+//! **KDE Connect** protocol core in pure Rust.
 //!
 //! # Qué resuelve
 //!
-//! Hoy el canal estable del enjambre depende de que el **PC de casa** esté
-//! encendido: si no lo está, el móvil queda ciego (el canónico
+//! Today the swarm's stable channel depends on the **home PC** being
+//! on: if it is not, the mobile is blind (the canonical
 //! `mdtmfnc.duckdns.org` lo publica ese PC).  Este módulo da la pieza que
-//! falta: un **protocolo de descubrimiento + identidad + emparejado** que
-//! funciona en LAN, sin internet y sin terceros, con cifrado y con una
+//! missing: a **discovery + identity + matching protocol** that
+//! works on LAN, without internet and without third parties, with encryption and with a
 //! frontera de seguridad explícita (el PIN).
 //!
 //! # Formato de paquete (compatible con KDE Connect)
@@ -23,61 +23,61 @@
 //!
 //! # Descubrimiento
 //!
-//! * **UDP en difusión** al puerto **1716** (el oficial de KDE Connect) con
+//! * **UDP broadcast** to port **1716** (the official one for KDE Connect) with
 //!   un paquete `kdeconnect.identity`, y al puerto **1776** (el del enjambre
 //!   MegaDaemon) con un paquete `kdeconnect.discovery` de cuerpo idéntico.
 //!   Los dos cuerpos llevan `deviceId`, `deviceName`, `deviceType`,
 //!   `protocolVersion`, `incomingCapabilities`, `outgoingCapabilities`,
 //!   `tcpPort` y `appName`.
-//! * El datagram es **JSON plano**, sin framing (como en el oficial).
+//! * The datagram is **flat JSON**, without framing (as in the official one).
 //!
 //! # Transporte TCP
 //!
 //! * Framing **oficial**: JSON compacto + `\n` (verificado contra
 //!   `kdeconnect-kde/core/networkpacket.cpp:59` y
 //!   `kdeconnect-android/.../BoundedLineReader.kt`).
-//! * Framing **alternativo** (el pedido del enjambre): **2 bytes
+//! * Framing **alternative** (the swarm request): **2 bytes
 //!   big-endian de longitud + payload**.
-//! * Los dos conviven: el *framing* se negocia en el paquete de conexión en
+//! * The two coexist: the *framing* is negotiated in the connection packet in
 //!   claro (campo extra `framing`) y, si no viene, se autodetecta por los
 //!   primeros bytes (`{` ⇒ newline, otra cosa ⇒ longitud).  Con esto un
-//!   nodo MegaDaemon habla con la app oficial y con otro nodo MegaDaemon.
+//! MegaDaemon node talks to the official app and to another MegaDaemon node.
 //!
 //! # Cifrado
 //!
 //! El canal TCP va **cifrado con TLS** (`rustls`, con el proveedor `ring`
-//! que ya está en el árbol).  Arranca en claro como en el oficial (el
-//! paquete de identidad va en claro, es lo que dice el protocolo), y a
+//! which is already on the tree).  It starts clear as in the official one (the
+//! identity packet is clear, that's what the protocol says), and
 //! continuación **ambos extremos suben a TLS**:
 //!
-//! * el que **inició** la conexión TCP actúa como **servidor** TLS,
-//! * el que la **aceptó** actúa como **cliente** TLS,
+//! * the one that **initiated** the TCP connection acts as a **TLS server**,
+//! * the one who **accepted** it acts as a TLS **client**,
 //!
 //! igual que en KDE Connect (`protocol.md`, sección "Device Connection").
 //!
-//! Cada nodo presenta un **certificado autofirmado propio** (CN =
+//! Each node presents its own **self-signed certificate** (CN =
 //! `deviceId`, clave Ed25519) y la confianza se hace por **pinning**: al
-//! emparejarse, cada lado guarda la huella SHA-256 del certificado del
-//! otro y a partir de ahí exige que sea **exactamente** la misma.  Es el
+//! pair, each side stores the SHA-256 fingerprint of the certificate of the
+//! another and from there it demands that it be **exactly** the same.  It is the
 //! modelo de SSH (`known_hosts`), no el de una CA.
 //!
 //! # Frontera de seguridad (lo importante)
 //!
-//! * Un nodo **no emparejado no puede hacer nada**: el único paquete que se
+//! * An **unpaired node cannot do anything**: the only packet that is
 //!   acepta de un par desconocido es `kdeconnect.pair`; el resto se tira.
-//! * El empareado **exige PIN de 8 dígitos y confirmación explícita del
-//!   usuario**.  Un PIN correcto sin confirmación humana es
+//! * Pairing **requires 8-digit PIN and explicit confirmation of the
+//! user**.  A correct PIN without human confirmation is
 //!   `NeedsUserConfirmation`, no `Accept`.
-//! * La comparación del PIN es de **tiempo constante**.
-//! * El PIN **nunca** se guarda en claro: se guarda su digest con sal, y
-//!   sólo mientras la petición de empareado está pendiente.
+//! * The PIN comparison is **constant time**.
+//! * The PIN is **never** saved clear: your digest is saved with salt, and
+//! only while the pairing request is pending.
 //!
-//! # Lo que NO hace este módulo
+//! # What this module does NOT do
 //!
-//! * No habla con la app oficial de KDE Connect (eso exige el handshake
+//! * Does not talk to the official KDE Connect app (that requires the handshake
 //!   completo de KDE Connect: ver `docs/KDE_CONNECT_Y_SIN_PC.md`).
-//! * No implementa los plugins de la app oficial (notificaciones, SMS,
-//!   portapapeles...).  Aquí sólo hay un canal de control mínimo y el
+//! * Does not implement the official app plugins (notifications, SMS,
+//! clipboard...).  There is only one minimal control channel here and the
 //!   `md.request` que delega en el daemon local.
 
 use serde_json::{json, Map, Value};
@@ -92,39 +92,39 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 // Constantes del protocolo
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Versión del protocolo KDE Connect que implementamos (la actual).
+/// Version of the KDE Connect protocol that we implement (the current one).
 pub const PROTOCOL_VERSION: u16 = 8;
 
 /// Puerto UDP **oficial** de descubrimiento de KDE Connect.
 pub const UDP_PORT_OFFICIAL: u16 = 1716;
 
-/// Puerto UDP **del enjambre** (el que pidió el usuario).
+/// UDP port **of the swarm** (the one requested by the user).
 pub const UDP_PORT_MESH: u16 = 1776;
 
-/// Los dos puertos en los que se escucha y se anuncia.
+/// The two ports on which it is listened to and announced.
 pub const UDP_PORTS: [u16; 2] = [UDP_PORT_OFFICIAL, UDP_PORT_MESH];
 
-/// Rango de puertos TCP que KDE Connect usa (el oficial 1716..=1764).
+/// Range of TCP ports that KDE Connect uses (the official 1716..=1764).
 pub const TCP_PORT_MIN: u16 = 1716;
 /// Final del rango de puertos TCP de KDE Connect.
 pub const TCP_PORT_MAX: u16 = 1764;
 
-/// Puerto TCP por defecto de este módulo.
+/// Default TCP port of this module.
 pub const TCP_PORT_DEFAULT: u16 = 1716;
 
-/// Tamaño máximo de un paquete (el oficial usa 10 MiB).
+/// Maximum size of a packet (the official one uses 10 MiB).
 pub const MAX_PACKET_SIZE: usize = 10 * 1024 * 1024;
 
-/// Tamaño máximo del paquete de identidad en claro (el oficial, 64 KiB).
+/// Maximum size of the clear identity packet (the official one, 64 KiB).
 pub const MAX_IDENTITY_PACKET_SIZE: usize = 64 * 1024;
 
 /// Longitud del PIN de empareado.
 pub const PIN_DIGITS: usize = 8;
 
-/// Ventana de validez de una petición de empareado (30 min, como el oficial).
+/// Validity window for a pairing request (30 min, like the official one).
 pub const PAIR_REQUEST_TTL_S: u64 = 1_800;
 
-/// Vida de una petición de empareado **pendiente** en el almacén.
+/// Life of a **pending** sandwich request in the warehouse.
 pub const PENDING_PAIR_TTL_S: u64 = 300;
 
 /// Tamaño máximo del cuerpo de un `md.request`.
@@ -133,10 +133,10 @@ pub const MD_REQUEST_MAX_BODY: usize = 1024 * 1024;
 /// Tamaño máximo de la respuesta de un `md.request` que vuelve por el cable.
 pub const MD_RESPONSE_MAX_BODY: usize = 256 * 1024;
 
-/// Nombre de la aplicación que se anuncia en el descubrimiento.
+/// Name of the application that is advertised in discovery.
 pub const APP_NAME: &str = "MegaDaemon KDE Connect";
 
-/// Tipos de paquete usados por este módulo.
+/// Package types used by this module.
 pub mod ptype {
     /// Identidad (oficial).  En UDP = descubrimiento; en TCP = conexión.
     pub const IDENTITY: &str = "kdeconnect.identity";
@@ -150,7 +150,7 @@ pub mod ptype {
     pub const PONG: &str = "kdeconnect.pong";
     /// Eco (el plugin `mock.echo` del oficial).
     pub const ECHO: &str = "kdeconnect.mock.echo";
-    /// Petición propia: "reenvía esto a tu daemon local".
+    /// Own request: "forward this to your local daemon."
     pub const MD_REQUEST: &str = "md.request";
     /// Respuesta propia a [`MD_REQUEST`].
     pub const MD_RESPONSE: &str = "md.response";
@@ -197,13 +197,13 @@ pub fn new_device_id() -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// PIN de 8 dígitos generado sin sesgo (rechazo, no módulo).
+/// 8-digit PIN generated without bias (reject, not module).
 pub fn generate_pin() -> String {
     let mut out = String::with_capacity(PIN_DIGITS);
     while out.len() < PIN_DIGITS {
         for b in random_bytes(16) {
             if b < 250 {
-                // 250 = 10 * 25: rechaza 6 de cada 256 para no sesgar.
+                // 250 = 10 * 25: reject 6 out of 256 to avoid bias.
                 out.push(char::from(b'0' + (b % 10)));
                 if out.len() == PIN_DIGITS {
                     break;
@@ -233,7 +233,7 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 /// Paquete del protocolo: `{"id": ..., "type": ..., "body": {...}}`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Packet {
-    /// Identificador del paquete (UUID v4).  Se usa para correlacionar.
+    /// Package identifier (UUID v4).  It is used to correlate.
     pub id: String,
     /// Tipo del paquete (`kdeconnect.pair`, `md.request`, ...).
     pub ptype: String,
@@ -275,7 +275,7 @@ impl Packet {
         serde_json::to_vec(&self.to_json()).unwrap_or_default()
     }
 
-    /// Parsea un paquete desde JSON.
+    /// Parse a package from JSON.
     ///
     /// El `id` puede ser string (el nuestro) o número (el oficial lo manda
     /// como timestamp en ms): se normaliza a string.
@@ -301,7 +301,7 @@ impl Packet {
         Some(Packet { id, ptype, body })
     }
 
-    /// Parsea un paquete desde bytes JSON.
+    /// Parses a packet from JSON bytes.
     pub fn from_slice(b: &[u8]) -> Option<Packet> {
         let v: Value = serde_json::from_slice(b).ok()?;
         Packet::from_json(&v)
@@ -337,7 +337,7 @@ pub enum Framing {
 }
 
 impl Framing {
-    /// Nombre corto (para negociar en el paquete de conexión).
+    /// Short name (to be negotiated in the connection packet).
     pub fn name(&self) -> &'static str {
         match self {
             Framing::Newline => "newline",
@@ -354,7 +354,7 @@ impl Framing {
         }
     }
 
-    /// Empaqueta un payload con este framing.
+    /// Package a payload with this framing.
     pub fn encode(&self, payload: &[u8]) -> Vec<u8> {
         match self {
             Framing::Newline => {
@@ -373,10 +373,10 @@ impl Framing {
         }
     }
 
-    /// Autodetecta el framing por los primeros bytes.
+    /// Autodetects framing by the first bytes.
     ///
     /// Un paquete JSON empieza por `{`; un prefijo de longitud de 2 bytes
-    /// empieza por un byte alto (0x00 para los payloads cortos).
+    /// starts with a high byte (0x00 for short payloads).
     pub fn detect(bytes: &[u8]) -> Option<Framing> {
         match bytes.first() {
             Some(b'{') => Some(Framing::Newline),
@@ -406,7 +406,7 @@ impl std::fmt::Display for FrameError {
 
 /// Troceador de frames: acumula bytes sueltos y devuelve payloads completos.
 ///
-/// Tolera que los bytes lleguen troceados como quiera (requisito del
+/// It tolerates bytes arriving in pieces as desired (requirement of the
 /// protocolo real: un `read()` puede devolver medio paquete).
 #[derive(Debug, Clone)]
 pub struct FrameDecoder {
@@ -431,7 +431,7 @@ impl FrameDecoder {
         }
     }
 
-    /// Troceador con un tope de tamaño propio (para tests y para tuneles).
+    /// Chopper with a stop of its own size (for tests and for tunnels).
     pub fn with_max_packet(max_packet: usize) -> FrameDecoder {
         FrameDecoder {
             framing: None,
@@ -440,7 +440,7 @@ impl FrameDecoder {
         }
     }
 
-    /// Troceador que autodetecta el framing en el primer frame.
+    /// Slicer that autodetects the framing in the first frame.
     pub fn new() -> FrameDecoder {
         FrameDecoder {
             framing: None,
@@ -449,7 +449,7 @@ impl FrameDecoder {
         }
     }
 
-    /// Fija el framing (desactiva la autodetección).
+    /// Set the framing (disable auto-detection).
     pub fn set_framing(&mut self, framing: Framing) {
         self.framing = Some(framing);
     }
@@ -464,7 +464,7 @@ impl FrameDecoder {
         self.buf.len()
     }
 
-    /// Añade bytes y devuelve los payloads completos que se puedan leer ya.
+    /// Add bytes and return complete payloads that can now be read.
     pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Vec<u8>>, FrameError> {
         self.buf.extend_from_slice(bytes);
         let mut out = Vec::new();
@@ -518,10 +518,10 @@ impl FrameDecoder {
 // Identidad del nodo
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Identidad de un nodo (la que viaja en el descubrimiento y en el handshake).
+/// Identity of a node (the one that travels in the discovery and in the handshake).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Identity {
-    /// Id único del nodo (32 hex, patrón del oficial).
+    /// Unique id of the node (32 hex, officer pattern).
     pub device_id: String,
     /// Nombre legible (1..=32 caracteres saneados).
     pub device_name: String,
@@ -529,11 +529,11 @@ pub struct Identity {
     pub device_type: String,
     /// Versión del protocolo.
     pub protocol_version: u16,
-    /// Puerto TCP donde escucha este nodo.
+    /// TCP port where this node listens.
     pub tcp_port: u16,
-    /// Tipos de paquete que este nodo **recibe**.
+    /// Types of packet this node **receives**.
     pub incoming_capabilities: Vec<String>,
-    /// Tipos de paquete que este nodo **envía**.
+    /// Types of packet this node **sends**.
     pub outgoing_capabilities: Vec<String>,
     /// Nombre de la aplicación.
     pub app_name: String,
@@ -554,7 +554,7 @@ impl Default for Identity {
     }
 }
 
-/// Capacidades que este módulo implementa (las dos mitades).
+/// Capabilities that this module implements (both halves).
 pub fn default_capabilities() -> Vec<String> {
     vec![
         ptype::PING.to_string(),
@@ -575,7 +575,7 @@ impl Identity {
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     }
 
-    /// Sanea el nombre del dispositivo como hace el oficial
+    /// Sanitize the device name like the official one does
     /// (`DeviceInfo::filterName`): quita `"',;:.!?()[]<>` y corta a 32.
     pub fn sanitize_device_name(name: &str) -> String {
         let filtered: String = name
@@ -621,7 +621,7 @@ impl Identity {
         self.to_discovery_packet(ptype::IDENTITY)
     }
 
-    /// Paquete de conexión en claro (el primero del canal TCP).
+    /// Clear connection packet (the first on the TCP channel).
     ///
     /// Incluye `targetDeviceId`/`targetProtocolVersion` (obligatorios en el
     /// oficial) y un campo extra `framing` para negociar el troceado.
@@ -648,7 +648,7 @@ impl Identity {
         }
     }
 
-    /// Extrae la identidad de un paquete de descubrimiento o identidad.
+    /// Extracts the identity from a discovery or identity packet.
     pub fn from_packet(p: &Packet) -> Option<Identity> {
         if p.ptype != ptype::IDENTITY && p.ptype != ptype::DISCOVERY {
             return None;
@@ -688,14 +688,14 @@ impl Identity {
 /// Identidad **persistente** de este nodo (vive en el `state_dir`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceIdentity {
-    /// Id del nodo (no cambia nunca).
+    /// Node ID (never changes).
     pub device_id: String,
-    /// Nombre del nodo (el usuario lo puede cambiar).
+    /// Node name (user can change it).
     pub device_name: String,
 }
 
 impl DeviceIdentity {
-    /// Ruta del fichero de identidad.
+    /// Identity file path.
     pub fn path(state_dir: &str) -> PathBuf {
         Path::new(state_dir).join("kde").join("device.json")
     }
@@ -731,7 +731,7 @@ impl DeviceIdentity {
         Ok(id)
     }
 
-    /// Guarda la identidad en disco (0600).
+    /// Save the identity to disk (0600).
     pub fn save(&self, state_dir: &str) -> std::io::Result<()> {
         let path = DeviceIdentity::path(state_dir);
         if let Some(parent) = path.parent() {
@@ -761,27 +761,27 @@ impl DeviceIdentity {
     }
 }
 
-/// Permisos 0600 para un fichero (o 0600 en Unix).
+/// Permissions 0600 for a file (or 0600 in Unix).
 #[cfg(unix)]
 fn set_file_private(path: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
 }
 
-/// Permisos 0600 para un fichero (en Windows no hay modo POSIX).
+/// Permissions 0600 for a file (in Windows there is no POSIX mode).
 #[cfg(not(unix))]
 fn set_file_private(_path: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Permisos 0700 para un directorio.
+/// 0700 permissions for a directory.
 #[cfg(unix)]
 fn set_dir_private(path: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
 }
 
-/// Permisos 0700 para un directorio (en Windows no hay modo POSIX).
+/// Permissions 0700 for a directory (there is no POSIX mode on Windows).
 #[cfg(not(unix))]
 fn set_dir_private(_path: &Path) -> std::io::Result<()> {
     Ok(())
@@ -796,19 +796,19 @@ fn set_dir_private(_path: &Path) -> std::io::Result<()> {
 pub struct PairRequest {
     /// `true` = petición/aceptación, `false` = rechazo o "desemparear".
     pub pair: bool,
-    /// PIN de 8 dígitos (extensión propia: el oficial no lo lleva).
+    /// 8-digit PIN (own extension: the officer does not carry it).
     pub pin: Option<String>,
-    /// Segundos desde el epoch (el oficial lo usa para el código de
+    /// Seconds from epoch (the officer uses this for the code
     /// verificación y para descartar peticiones viejas).
     pub timestamp: u64,
-    /// Nombre del nodo que pide (para mostrarlo en la UI).
+    /// Name of the requested node (to display in the UI).
     pub device_name: Option<String>,
-    /// Id del nodo que pide.
+    /// Id of the requesting node.
     pub device_id: Option<String>,
 }
 
 impl PairRequest {
-    /// Lee una petición de empareado de un paquete.
+    /// Read a sandwich request from a packet.
     pub fn from_packet(p: &Packet) -> Option<PairRequest> {
         if p.ptype != ptype::PAIR {
             return None;
@@ -827,7 +827,7 @@ impl PairRequest {
         })
     }
 
-    /// Escribe la petición (o la respuesta) como paquete.
+    /// Write the request (or response) as a packet.
     pub fn to_packet(&self) -> Packet {
         let mut body = Map::new();
         body.insert("pair".to_string(), Value::Bool(self.pair));
@@ -849,26 +849,26 @@ impl PairRequest {
     }
 }
 
-/// Decisión sobre una petición de empareado.
+/// Decision on a petition for pairing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairDecision {
-    /// Aceptada (y ya confirmada por el usuario).
+    /// Accepted (and already confirmed by the user).
     Accept,
-    /// Rechazada explícitamente por el usuario.
+    /// Explicitly rejected by the user.
     Deny,
-    /// El PIN (si lo había) es correcto, pero **falta la confirmación
-    /// humana**: todavía no se puede emparejar.
+    /// The PIN (if any) is correct, but **confirmation is missing
+    /// human**: cannot be paired yet.
     NeedsUserConfirmation,
     /// El PIN no coincide.
     WrongPin,
-    /// La petición no trae PIN y se exigía.
+    /// The request does not include a PIN and it was required.
     MissingPin,
-    /// La petición es demasiado vieja (más de 30 minutos).
+    /// The request is too old (more than 30 minutes).
     Expired,
 }
 
 impl PairDecision {
-    /// ¿Se puede emparejar con esta decisión?
+    /// Can you match this decision?
     pub fn is_accept(&self) -> bool {
         matches!(self, PairDecision::Accept)
     }
@@ -880,7 +880,7 @@ pub struct PairPolicy {
     /// ¿Se exige PIN?
     pub require_pin: bool,
     /// PIN esperado (si se conoce; si es `None` y `require_pin`, el PIN
-    /// tiene que venir en la petición y basta con que el usuario confirme).
+    /// It has to come in the request and it is enough for the user to confirm).
     pub expected_pin: Option<String>,
     /// ¿Se exige confirmación explícita del usuario?  **Siempre `true`**.
     pub require_user_confirmation: bool,
@@ -901,7 +901,7 @@ pub fn verify_pin(expected: &str, received: &str) -> bool {
     constant_time_eq(expected.as_bytes(), received.as_bytes())
 }
 
-/// Decide qué hacer con una petición de empareado.
+/// Decide what to do with a sandwich request.
 ///
 /// Reglas (en este orden):
 ///
@@ -941,7 +941,7 @@ pub fn decide_pairing(
     PairDecision::Accept
 }
 
-/// Digest del PIN con sal (para **no** guardarlo en claro).
+/// Digest the PIN with salt (to **not** keep it clear).
 pub fn pin_digest(pin: &str, salt: &[u8]) -> [u8; 32] {
     use sha2::{Digest, Sha256};
     let mut h = Sha256::new();
@@ -965,11 +965,11 @@ pub struct PeerRecord {
     pub device_id: String,
     /// Nombre del peer.
     pub device_name: String,
-    /// Huella SHA-256 (hex) de su certificado TLS (el "pin").
+    /// SHA-256 fingerprint (hex) of your TLS certificate (the "pin").
     pub cert_fingerprint: String,
     /// Epoch del empareado.
     pub paired_at: u64,
-    /// Epoch de la última vez que se vio.
+    /// Epoch of last time seen.
     pub last_seen: u64,
     /// ¿Sigue siendo de fiar?
     pub trusted: bool,
@@ -988,7 +988,7 @@ impl PeerStore {
         Path::new(state_dir).join("kde").join("peers.json")
     }
 
-    /// Abre (sin leer) el almacén.
+    /// Open (without reading) the warehouse.
     pub fn open(state_dir: &str) -> PeerStore {
         PeerStore {
             path: PeerStore::path(state_dir),
@@ -996,7 +996,7 @@ impl PeerStore {
         }
     }
 
-    /// Carga el almacén del disco (si no existe, queda vacío).
+    /// Loads the disk store (if it does not exist, it is empty).
     pub fn load(&mut self) -> std::io::Result<()> {
         let text = match std::fs::read_to_string(&self.path) {
             Ok(t) => t,
@@ -1014,7 +1014,7 @@ impl PeerStore {
         Ok(())
     }
 
-    /// Guarda el almacén (0600).
+    /// Save the warehouse (0600).
     pub fn save(&self) -> std::io::Result<()> {
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -1035,7 +1035,7 @@ impl PeerStore {
         self.peers.get(device_id)
     }
 
-    /// ¿Está el peer emparejado y de fiar?
+    /// Is the peer matched and trustworthy?
     pub fn is_trusted(&self, device_id: &str) -> bool {
         self.peers
             .get(device_id)
@@ -1043,7 +1043,7 @@ impl PeerStore {
             .unwrap_or(false)
     }
 
-    /// Huella (pin) del certificado del peer, si está emparejado.
+    /// Fingerprint (pin) of the peer certificate, if paired.
     pub fn fingerprint(&self, device_id: &str) -> Option<String> {
         self.peers
             .get(device_id)
@@ -1057,7 +1057,7 @@ impl PeerStore {
         self.save()
     }
 
-    /// Revoca el empareado de un peer (inmediato, no hay que reiniciar).
+    /// Revoke pairing of a peer (immediate, no reboot required).
     pub fn revoke(&mut self, device_id: &str) -> std::io::Result<bool> {
         let existed = self.peers.remove(device_id).is_some();
         if existed {
@@ -1066,14 +1066,14 @@ impl PeerStore {
         Ok(existed)
     }
 
-    /// Marca que se ha visto a un peer (sin tocar la confianza).
+    /// Marks that a peer has been seen (without touching the trust).
     pub fn touch(&mut self, device_id: &str, now: u64) {
         if let Some(p) = self.peers.get_mut(device_id) {
             p.last_seen = now;
         }
     }
 
-    /// Todos los peers (para listar).
+    /// All peers (to list).
     pub fn all(&self) -> Vec<&PeerRecord> {
         self.peers.values().collect()
     }
@@ -1108,7 +1108,7 @@ impl LocalDaemon {
     /// Construye el descriptor leyendo la API key del `state_dir`.
     pub fn from_state_dir(state_dir: &str) -> LocalDaemon {
         let mut d = LocalDaemon::default();
-        // La API key se queda en el nodo: sólo se usa para llamar al
+        // The API key stays on the node: it is only used to call the
         // daemon local (que además exime al loopback).
         if let Ok(text) = std::fs::read_to_string(Path::new(state_dir).join("megadaemon_api.key")) {
             let k = text.trim().to_string();
@@ -1119,10 +1119,10 @@ impl LocalDaemon {
         d
     }
 
-    /// Reenvía una petición HTTP al daemon local y devuelve la respuesta.
+    /// Forwards an HTTP request to the local daemon and returns the response.
     ///
     /// `path` debe ser una ruta **relativa** (empieza por `/`): el host es
-    /// siempre el del daemon local, así que un peer no puede hacer SSRF.
+    /// always that of the local daemon, so a peer cannot do SSRF.
     pub fn forward(
         &self,
         method: &str,
@@ -1148,15 +1148,15 @@ impl LocalDaemon {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(self.timeout))
             .timeout_connect(Some(Duration::from_secs(3)))
-            // Un 404 del daemon local también es información útil para el
+            // A 404 from the local daemon is also useful information for the
             // peer: con `http_status_as_error` (por defecto) ureq tiraría
-            // el cuerpo y sólo dejaría el código.
+            // the body and would only leave the code.
             .http_status_as_error(false)
             .build();
         let agent = ureq::Agent::new_with_config(config);
 
         // `ureq` usa dos tipos de builder (con cuerpo / sin cuerpo), así que
-        // cada rama construye el suyo y llama a su propio envío.
+        // each branch builds its own and calls its own dispatch.
         let result = match method.as_str() {
             "GET" => with_headers(agent.get(&url), self.api_key.as_deref()).call(),
             "DELETE" => with_headers(agent.delete(&url), self.api_key.as_deref()).call(),
@@ -1192,7 +1192,7 @@ impl LocalDaemon {
     }
 }
 
-/// Añade las cabeceras de autenticación y de canal a una petición.
+/// Adds authentication and channel headers to a request.
 ///
 /// Genérico a propósito: `ureq` tiene dos tipos de `RequestBuilder`
 /// (con cuerpo y sin cuerpo) y los dos implementan `header`.
@@ -1206,7 +1206,7 @@ fn with_headers<B>(
     req.header("X-MegaDaemon-Channel", "kdeconnect")
 }
 
-/// Lee el cuerpo de una respuesta HTTP local con tope de tamaño.
+/// Reads the body of a local HTTP response with a size cap.
 fn read_capped(mut body: ureq::Body) -> (String, bool) {
     let mut text = match body.read_to_string() {
         Ok(t) => t,
@@ -1214,7 +1214,7 @@ fn read_capped(mut body: ureq::Body) -> (String, bool) {
     };
     let mut truncated = false;
     if text.len() > MD_RESPONSE_MAX_BODY {
-        // Corte por carácter (no por byte) para no partir un UTF-8.
+        // Cut by character (not by byte) to avoid splitting a UTF-8.
         let cut = text
             .char_indices()
             .nth(MD_RESPONSE_MAX_BODY)
@@ -1235,7 +1235,7 @@ pub struct HttpReply {
     pub body: String,
     /// `Content-Type` (si lo hubo).
     pub content_type: Option<String>,
-    /// ¿Se recortó el cuerpo?
+    /// Did he trim his body?
     pub truncated: bool,
 }
 
@@ -1243,31 +1243,31 @@ pub struct HttpReply {
 // Canal de control
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Contexto en el que se resuelve un paquete recibido.
+/// Context in which a received packet is resolved.
 pub struct ControlContext<'a> {
     /// Identidad del nodo local.
     pub identity: &'a Identity,
-    /// Almacén de peers (para decidir si el peer está emparejado).
+    /// Peer store (to decide if the peer is peered).
     pub peers: &'a PeerStore,
-    /// Daemon local al que se pueden reenviar peticiones.
+    /// Local daemon to which requests can be forwarded.
     pub local_daemon: Option<&'a LocalDaemon>,
-    /// Id del peer que manda el paquete.
+    /// Id of the peer that sent the packet.
     pub peer_id: String,
-    /// ¿El peer está emparejado?
+    /// Is the peer paired?
     pub peer_trusted: bool,
 }
 
-/// Resuelve un paquete de control y devuelve la respuesta (si la hay).
+/// Resolves a control packet and returns the response (if any).
 ///
 /// * `kdeconnect.ping` → `kdeconnect.pong`
 /// * `kdeconnect.mock.echo` → `kdeconnect.mock.echo`
 /// * `md.request` → `md.response`
 ///
-/// **Sólo si el peer está emparejado**: cualquier paquete de un peer sin
+/// **Only if peer is paired**: any packet from a peer without
 /// emparejar (y cualquier tipo desconocido) se **descarta**: `None`.
 pub fn handle_control(packet: &Packet, ctx: &ControlContext<'_>) -> Option<Packet> {
-    // FRONTERA DE SEGURIDAD: sin emparejar, el peer no obtiene NADA.
-    // En KDE Connect oficial los paquetes de un dispositivo no emparejado
+    // SECURITY BORDER: without pairing, the peer gets NOTHING.
+    // In official KDE Connect packages an unpaired device
     // se descartan todos salvo los de pareado (`protocol.md`).
     if !ctx.peer_trusted {
         return None;
@@ -1289,8 +1289,8 @@ pub fn handle_control(packet: &Packet, ctx: &ControlContext<'_>) -> Option<Packe
             let method = packet.str_field("method").unwrap_or("GET").to_string();
             let path = packet.str_field("path").unwrap_or("/").to_string();
             let body = packet.str_field("body").map(|s| s.to_string());
-            // La respuesta **conserva el id de la petición**: así el que
-            // preguntó sabe que la respuesta es la suya y no la de otro.
+            // The response **keeps the request id**: thus the one
+            // asked, he knows that the answer is his and not someone else's.
             match daemon.forward(&method, &path, body.as_deref()) {
                 Ok(reply) => Some(Packet::with_id(
                     &packet.id,
@@ -1324,7 +1324,7 @@ pub struct TlsMaterial {
     pub cert_der: Vec<u8>,
     /// Clave privada en PKCS#8.
     pub key_pkcs8: Vec<u8>,
-    /// Huella SHA-256 del certificado (el "pin").
+    /// SHA-256 fingerprint of the certificate (the "pin").
     pub fingerprint: String,
 }
 
@@ -1387,11 +1387,11 @@ impl TlsMaterial {
         })
     }
 
-    /// Configuración de servidor TLS (presentamos nuestro certificado).
+    /// TLS server configuration (we present our certificate).
     ///
-    /// Se **pide** certificado al cliente (TLS mutuo, como en KDE Connect) y
-    /// se acepta cualquiera (TOFU): la comprobación real del *pin* la hace
-    /// la capa de sesión, que es donde se sabe qué par está emparejado.
+    /// The client is **asked** for a certificate (mutual TLS, as in KDE Connect) and
+    /// any is accepted (TOFU): the actual *pin* check is done by
+    /// the session layer, which is where you know which peer is paired.
     pub fn server_config(&self) -> Result<Arc<rustls::ServerConfig>, String> {
         use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
         let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -1406,11 +1406,11 @@ impl TlsMaterial {
         Ok(Arc::new(cfg))
     }
 
-    /// Configuración de cliente TLS con **pinning** del certificado del peer.
+    /// TLS client configuration with peer certificate **pinning**.
     ///
-    /// * si hay pin guardado ⇒ sólo se acepta ese certificado exacto;
-    /// * si no hay pin (peer sin emparejar) ⇒ se acepta cualquiera, pero el
-    ///   peer **no puede hacer nada** hasta emparejarse (ver
+    /// * if there is a saved pin ⇒ only that exact certificate is accepted;
+    /// * if there is no pin (unpaired peer) ⇒ any is accepted, but the
+    /// peer **cannot do anything** until paired (see
     ///   [`handle_control`]): sólo se le acepta `kdeconnect.pair`.
     pub fn client_config(&self, pinned: Option<&str>) -> Result<Arc<rustls::ClientConfig>, String> {
         use rustls::client::danger::ServerCertVerifier;
@@ -1442,8 +1442,8 @@ impl TlsMaterial {
                             ))
                         }
                     }
-                    // Sin pin: sólo se permite el handshake para poder
-                    // emparejarse.  Ningún otro paquete se acepta sin
+                    // No pin: only handshake is allowed to be able to
+                    // pair.  No other packages are accepted without
                     // emparejar (eso lo decide `handle_control`).
                     None => Ok(rustls::client::danger::ServerCertVerified::assertion()),
                 }
@@ -1488,8 +1488,8 @@ impl TlsMaterial {
         let verifier = Arc::new(PinnedVerifier {
             expected: pinned.map(|p| p.as_bytes().to_vec()),
         });
-        // TLS mutuo: también mandamos nuestro certificado, para que el par
-        // (que en este rol es el servidor TLS) pueda pinnearlo.
+        // Mutual TLS: we also send our certificate, so that the peer
+        // (which in this role is the TLS server) can pin it.
         let certs = vec![rustls::pki_types::CertificateDer::from(
             self.cert_der.clone(),
         )];
@@ -1507,12 +1507,12 @@ impl TlsMaterial {
     }
 }
 
-/// Verificador de certificado de cliente que acepta cualquiera (TOFU).
+/// Client certificate verifier that accepts anyone (TOFU).
 ///
-/// El TLS no puede decidir si el par es de fiar (no hay CA): eso lo decide
-/// la **capa de sesión**, comparando la huella del certificado con el *pin*
-/// guardado al emparejar.  Aquí sólo se comprueba que el certificado es
-/// utilizable y que firma bien el handshake.
+/// The TLS cannot decide if the peer is trustworthy (there is no CA): that decides it
+/// the **session layer**, comparing the certificate fingerprint with the *pin*
+/// saved when pairing.  Here we only check that the certificate is
+/// usable and signs the handshake well.
 #[derive(Debug)]
 struct AcceptAnyClientCert;
 
@@ -1526,9 +1526,9 @@ impl rustls::server::danger::ClientCertVerifier for AcceptAnyClientCert {
     }
 
     fn client_auth_mandatory(&self) -> bool {
-        // No se obliga: un par sin certificado (p. ej. una implementación
-        // que no lo mande) puede conectarse, pero entonces no se puede
-        // emparejar (no hay huella que pinnear).
+        // Not required: a peer without a certificate (e.g. a deployment
+        // that does not send it) can connect, but then it cannot be
+        // match (there is no fingerprint to pin).
         false
     }
 
@@ -1578,16 +1578,16 @@ impl rustls::server::danger::ClientCertVerifier for AcceptAnyClientCert {
 
 /// Flujo TLS (cliente o servidor) sobre un `TcpStream`.
 enum Secure {
-    /// Somos el cliente TLS (aceptamos la conexión TCP).
+    /// We are the TLS client (we accept TCP connection).
     Client(rustls::StreamOwned<rustls::ClientConnection, TcpStream>),
-    /// Somos el servidor TLS (iniciamos la conexión TCP).
+    /// We are the TLS server (we initiate the TCP connection).
     Server(rustls::StreamOwned<rustls::ServerConnection, TcpStream>),
 }
 
 /// Termina el handshake TLS sobre el `TcpStream` (que todavía está fuera del
 /// `StreamOwned`).
 ///
-/// El socket tiene timeout de lectura: si el peer no contesta, el error es
+/// The socket has a read timeout: if the peer does not respond, the error is
 /// de tiempo, no un cuelgue.
 fn complete_tls_io(
     conn: &mut rustls::ClientConnection,
@@ -1596,7 +1596,7 @@ fn complete_tls_io(
     tls_io_result(conn.complete_io(stream))
 }
 
-/// Igual, pero en el rol de servidor TLS.
+/// Same, but in the TLS server role.
 fn complete_tls_io_server(
     conn: &mut rustls::ServerConnection,
     stream: &mut TcpStream,
@@ -1604,7 +1604,7 @@ fn complete_tls_io_server(
     tls_io_result(conn.complete_io(stream))
 }
 
-/// Traduce el resultado del handshake a un mensaje utilizable.
+/// Translates the result of the handshake into a usable message.
 fn tls_io_result(r: std::io::Result<(usize, usize)>) -> Result<(), String> {
     match r {
         Ok(_) => Ok(()),
@@ -1618,7 +1618,7 @@ fn tls_io_result(r: std::io::Result<(usize, usize)>) -> Result<(), String> {
     }
 }
 
-/// Lectura y escritura sobre el flujo TLS.
+/// Reading and writing over the TLS flow.
 impl Secure {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         match self {
@@ -1639,7 +1639,7 @@ impl Secure {
 // Sesión
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Configuración de una sesión.
+/// Setting up a session.
 #[derive(Debug, Clone)]
 pub struct SessionConfig {
     /// Framing preferido (si es `None`, se usa el que indique el peer).
@@ -1657,24 +1657,24 @@ impl Default for SessionConfig {
     }
 }
 
-/// Sesión con un peer: identidad, confianza y canal de control.
+/// Session with a peer: identity, trust and control channel.
 pub struct Session {
     /// Identidad del peer.
     pub peer: Identity,
-    /// ¿El peer está emparejado?
+    /// Is the peer paired?
     pub trusted: bool,
     /// Framing en uso.
     pub framing: Framing,
     /// Identidad local.
     pub local: Identity,
-    /// Huella SHA-256 del certificado que presentó el peer (si lo presentó).
+    /// SHA-256 fingerprint of the certificate presented by the peer (if presented).
     pub peer_cert_fingerprint: Option<String>,
     secure: Secure,
     decoder: FrameDecoder,
 }
 
 impl Session {
-    /// Conecta con un peer (somos el **servidor** TLS, como en el oficial).
+    /// Connect to a peer (we are the TLS server, as in the official one).
     pub fn connect(
         addr: SocketAddr,
         target_device_id: &str,
@@ -1699,7 +1699,7 @@ impl Session {
             .map_err(|e| format!("no se pudo enviar la identidad: {e}"))?;
         stream.flush().ok();
 
-        // La identidad del peer llega en claro (como en el oficial).
+        // The identity of the peer is made clear (as in the official one).
         let raw = read_line_bounded(&mut stream, MAX_IDENTITY_PACKET_SIZE)
             .map_err(|e| format!("no se pudo leer la identidad del peer: {e}"))?;
         let peer_conn = Packet::from_slice(&raw).ok_or("la identidad del peer no es un paquete")?;
@@ -1712,17 +1712,17 @@ impl Session {
                 "el peer se conectó pensando que era otro nodo (target {target})"
             ));
         }
-        // Framing negociado: el que dice el peer (si no dice, el oficial).
+        // Negotiated framing: what the peer says (if not, the official).
         let framing = peer_conn
             .str_field("framing")
             .and_then(Framing::from_name)
             .unwrap_or(framing);
 
-        // TLS: como iniciadores del TCP, somos el SERVIDOR TLS.
+        // TLS: As the initiators of TCP, we are the TLS SERVER.
         let server_cfg = material.server_config()?;
         let mut conn = rustls::ServerConnection::new(server_cfg).map_err(|e| e.to_string())?;
         complete_tls_io_server(&mut conn, &mut stream)?;
-        // El certificado del peer (nos lo manda como cliente TLS).
+        // The peer certificate (send it to us as a TLS client).
         let peer_cert_fingerprint = conn
             .peer_certificates()
             .and_then(|c| c.first())
@@ -1753,7 +1753,7 @@ impl Session {
         })
     }
 
-    /// Acepta una conexión entrante (somos el **cliente** TLS).
+    /// Accepts an incoming connection (we are the **TLS client**).
     pub fn accept(
         mut stream: TcpStream,
         local: &Identity,
@@ -1791,7 +1791,7 @@ impl Session {
             .map_err(|e| format!("no se pudo enviar la identidad: {e}"))?;
         stream.flush().ok();
 
-        // TLS: como aceptadores del TCP, somos el CLIENTE TLS.
+        // TLS: As TCP acceptors, we are the TLS CLIENT.
         let pinned = peer_conn
             .str_field("deviceId")
             .and_then(|id| peers.fingerprint(id));
@@ -1807,7 +1807,7 @@ impl Session {
         let mut conn = rustls::ClientConnection::new(client_cfg, server_name)
             .map_err(|e| format!("TLS: no se pudo crear la conexión: {e}"))?;
         complete_tls_io(&mut conn, &mut stream)?;
-        // El certificado del peer (el del servidor TLS).
+        // The peer certificate (that of the TLS server).
         let peer_cert_fingerprint = conn
             .peer_certificates()
             .and_then(|c| c.first())
@@ -1864,10 +1864,10 @@ impl Session {
 
     // ── Empareado ─────────────────────────────────────────────────────────
 
-    /// Envía al par una **petición de empareado** con PIN.
+    /// Send the peer a **pairing request** with PIN.
     ///
     /// El par la responde con `kdeconnect.pair` (accepted / denied).  El
-    /// PIN es el que el usuario tiene que verificar en la otra pantalla.
+    /// PIN is the one that the user has to verify on the other screen.
     pub fn request_pairing(&mut self, pin: &str) -> Result<(), String> {
         let req = PairRequest {
             pair: true,
@@ -1884,10 +1884,10 @@ impl Session {
     /// * `Accept` ⇒ se empareja al par (se guarda su huella de certificado
     ///   como *pin*) y se le responde `pair: true` con el PIN devuelto;
     /// * `NeedsUserConfirmation` ⇒ **no** se responde todavía: falta el
-    ///   "sí" del usuario (que es la frontera de seguridad);
+    /// "yes" from the user (which is the security boundary);
     /// * cualquier otra ⇒ se responde `pair: false`.
     ///
-    /// Devuelve la decisión que se tomó.
+    /// Returns the decision that was made.
     pub fn handle_pair_request(
         &mut self,
         packet: &Packet,
@@ -1914,8 +1914,8 @@ impl Session {
                     })
                     .map_err(|e| format!("no se pudo guardar el empareado: {e}"))?;
                 self.trusted = true;
-                // La respuesta **devuelve el PIN**: el que pidió el
-                // emparejado ve que el otro lo leyó (y lo comprobó).
+                // The response **returns the PIN**: the one who requested the
+                // paired sees that the other read it (and checked it).
                 let reply = PairRequest {
                     pair: true,
                     pin: req.pin.clone(),
@@ -1926,7 +1926,7 @@ impl Session {
                 self.send(&reply.to_packet())?;
             }
             PairDecision::NeedsUserConfirmation => {
-                // Sin confirmación humana no se responde: el par espera.
+                // Without human confirmation there is no response: the pair waits.
             }
             _ => {
                 let reply = PairRequest {
@@ -1972,11 +1972,11 @@ impl Session {
     }
 }
 
-/// Comprueba el *pin* del peer si ya está emparejado.
+/// Check the *pin* of the peer if it is already paired.
 ///
-/// Es la comprobación **simétrica** del emparejado: en el rol de cliente
-/// TLS el verificador de rustls ya la hizo, pero en el rol de servidor TLS
-/// (el que inició la conexión) no había verificación: aquí se cierra.
+/// It is the **symmetric** verification of the match: in the client role
+/// TLS the rustls verifier already did it, but in the TLS server role
+/// (the one who initiated the connection) there was no verification: here it is closed.
 fn check_pin(peers: &PeerStore, peer_id: &str, presented: Option<&str>) -> Result<(), String> {
     let Some(expected) = peers.fingerprint(peer_id) else {
         return Ok(());
@@ -1988,7 +1988,7 @@ fn check_pin(peers: &PeerStore, peer_id: &str, presented: Option<&str>) -> Resul
     }
 }
 
-/// Lee un paquete (con framing) del flujo TLS.
+/// Reads a packet (with framing) from the TLS flow.
 fn read_packet(secure: &mut Secure, decoder: &mut FrameDecoder) -> Result<Vec<u8>, String> {
     let mut buf = [0u8; 16 * 1024];
     let limite = std::time::Instant::now() + Duration::from_secs(15);
@@ -1998,11 +1998,11 @@ fn read_packet(secure: &mut Secure, decoder: &mut FrameDecoder) -> Result<Vec<u8
             // MEASURED el 2026-11-21 (test `dos_nodos_hacen_ping_por_el_canal_
             // cifrado`): con un timeout de lectura configurado, Rust devuelve
             // `WouldBlock` (os error 11) cuando todavia no han llegado bytes.
-            // Antes eso se traducía a un error y el test fallaba segun el
+            // Before that translated into an error and the test failed according to the
             // ritmo (mas rapido en release que en debug).
             //
-            // Ahora se ESPERA: un timeout a mitad de trama no mata la
-            // sesion, se reintenta hasta el plazo.
+            // Now it is WAITED: a timeout in the middle of the plot does not kill the
+            // session, it is retried until the deadline.
             Err(e)
                 if matches!(
                     e.kind(),
@@ -2031,8 +2031,8 @@ fn read_packet(secure: &mut Secure, decoder: &mut FrameDecoder) -> Result<Vec<u8
 
 /// Lee una línea terminada en `\n` (byte a byte, como hace el oficial).
 ///
-/// Byte a byte a propósito: es el único modo de no dejar bytes en un búfer
-/// intermedio, porque justo después el mismo socket pasa a TLS.
+/// Byte by byte on purpose: it is the only way to not leave bytes in a buffer
+/// intermediate, because right after the same socket goes to TLS.
 fn read_line_bounded(stream: &mut TcpStream, max: usize) -> std::io::Result<Vec<u8>> {
     let mut out = Vec::new();
     let mut byte = [0u8; 1];
@@ -2061,20 +2061,20 @@ fn read_line_bounded(stream: &mut TcpStream, max: usize) -> std::io::Result<Vec<
 // Descubrimiento (UDP en difusión)
 // ═══════════════════════════════════════════════════════════════════════════
 
-/// Peer visto por el descubrimiento.
+/// Peer seen by the discovery.
 #[derive(Debug, Clone)]
 pub struct DiscoveredPeer {
     /// Identidad del peer.
     pub identity: Identity,
-    /// Dirección desde la que llegó el datagram.
+    /// Address from which the datagram arrived.
     pub addr: SocketAddr,
-    /// Puerto UDP por el que se oyó (1716 oficial / 1776 enjambre).
+    /// UDP port over which it was heard (1716 official / 1776 swarm).
     pub udp_port: u16,
     /// Epoch de la recepción.
     pub seen_at: u64,
 }
 
-/// Tipo de paquete que se manda en cada puerto de descubrimiento.
+/// Type of packet sent on each discovery port.
 ///
 /// En 1716 (oficial) va `kdeconnect.identity`; en 1776 (enjambre) va
 /// `kdeconnect.discovery`.  El cuerpo es idéntico en los dos casos.
@@ -2086,7 +2086,7 @@ pub fn discovery_type_for_port(port: u16) -> &'static str {
     }
 }
 
-/// Anuncia la identidad de este nodo en difusión (UDP).
+/// Announces the identity of this node on broadcast (UDP).
 ///
 /// Devuelve cuántos datagrams se han enviado.
 pub fn broadcast_discovery(
@@ -2105,8 +2105,8 @@ pub fn broadcast_discovery(
         let targets = [
             // Difusión global.
             SocketAddr::from((Ipv4Addr::BROADCAST, *port)),
-            // Loopback: sirve para que dos procesos del **mismo** host se
-            // vean (y para probar sin segunda máquina).  Es inocuo: un nodo
+            // Loopback: allows two processes on the **same** host to connect.
+            // See (and to try without a second machine).  It is harmless: a node
             // se filtra a sí mismo por `deviceId`.
             SocketAddr::from((Ipv4Addr::LOCALHOST, *port)),
         ];
@@ -2121,7 +2121,7 @@ pub fn broadcast_discovery(
 
 /// Escucha paquetes de descubrimiento durante `timeout`.
 ///
-/// Escucha en los puertos indicados (1716 y 1776 por defecto) y devuelve
+/// Listens on the indicated ports (1716 and 1776 by default) and returns
 /// los peers vistos (sin repetir el mismo `deviceId`).
 pub fn listen_discovery(timeout: Duration, ports: &[u16]) -> Vec<DiscoveredPeer> {
     let mut out: Vec<DiscoveredPeer> = Vec::new();
@@ -2303,7 +2303,7 @@ mod tests {
         let bytes = vec![0x00, 0x40];
         assert!(matches!(dec.push(&bytes), Err(FrameError::TooLarge(_))));
 
-        // Con el framing oficial, lo que pasa es que el búfer crece sin
+        // With official framing, what happens is that the buffer grows without
         // encontrar el '\n'.
         let mut dec2 = FrameDecoder::with_max_packet(32);
         assert!(matches!(
@@ -2341,7 +2341,7 @@ mod tests {
         assert_eq!(b["tcpPort"], json!(TCP_PORT_DEFAULT));
         assert!(b["incomingCapabilities"].as_array().unwrap().len() >= 3);
         assert!(b["outgoingCapabilities"].as_array().unwrap().len() >= 3);
-        // Y el tipo del enjambre es el otro.
+        // And the swarm guy is the other one.
         let mesh = id.to_discovery_packet(discovery_type_for_port(UDP_PORT_MESH));
         assert_eq!(mesh.ptype, ptype::DISCOVERY);
         assert_eq!(mesh.body["deviceId"], b["deviceId"]);
@@ -2366,7 +2366,7 @@ mod tests {
         assert_eq!(id.len(), 32);
         assert!(Identity::is_valid_device_id(&id));
         assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
-        // Dos ids nunca son iguales.
+        // Two ids are never the same.
         assert_ne!(id, new_device_id());
     }
 
@@ -2480,7 +2480,7 @@ mod tests {
         assert!(!verify_pin("48219037", "48219038"));
         assert!(!verify_pin("48219037", "4821903"));
         assert!(!verify_pin("48219037", ""));
-        // El digest con sal no es el PIN en claro.
+        // Digest with salt is not the clear PIN.
         let d = pin_digest("48219037", b"sal");
         assert_ne!(d[..], b"48219037"[..]);
         assert_eq!(d, pin_digest("48219037", b"sal"));
@@ -2540,8 +2540,8 @@ mod tests {
 
     #[test]
     fn un_md_request_de_un_peer_no_emparejado_se_descarta() {
-        // FRONTERA DE SEGURIDAD: sin emparejar, el peer no puede pedir nada
-        // (aunque el daemon local esté disponible).
+        // SECURITY BORDER: without pairing, the peer cannot request anything
+        // (even if the local daemon is available).
         let id = identidad_de_prueba();
         let peers = PeerStore::open("/tmp/kde-test-inexistente");
         let daemon = LocalDaemon::default();
@@ -2609,7 +2609,7 @@ mod tests {
         assert!(store.is_trusted(&id));
         assert_eq!(store.fingerprint(&id).as_deref(), Some("aa:bb"));
 
-        // Recargar desde disco conserva la confianza.
+        // Reloading from disk preserves confidence.
         let mut store2 = PeerStore::open(&state);
         store2.load().expect("carga");
         assert!(store2.is_trusted(&id));
@@ -2624,18 +2624,18 @@ mod tests {
 
     #[test]
     fn dos_nodos_hacen_ping_por_el_canal_cifrado() {
-        // Prueba de extremo a extremo en loopback: descubrimiento no hace
-        // falta, pero sí el handshake completo (identidad en claro → TLS →
+        // End-to-end testing in loopback: discovery doesn't do
+        // missing, but the complete handshake is (clear identity → TLS →
         // identidad cifrada → pin/pong) y el `md.request`.
         use std::net::TcpListener;
 
         // MEASURED (2026-11-26, CI): este test era **flaky** (fallaba a
         // veces en el CI y pasaba en local).  Dos causas:
-        //   a) el directorio temporal dépendía SÓLO del PID ⇒ dos ejecuciones
-        //      (o dos binarios de test a la vez) se pisaban el estado;
-        //   b) el timeout de la sesión eran 5 s,too justos con la CI cargada
+        // a) the temporary directory depended ONLY on the PID ⇒ two executions
+        // (or two test binaries at the same time) stepped on the state;
+        // b) the session timeout was 5 s, too fair with the CI loaded
         //      (handshake TLS + ping) ⇒ `expect("ping")` reventaba.
-        // Ahora el directorio es único por ejecución y el timeout es amplio
+        // Now the directory is unique per execution and the timeout is long
         // (el RTT medido sigue teniendo que ser < 5 s).
         let unico = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -2653,7 +2653,7 @@ mod tests {
         let mat_a = TlsMaterial::load_or_create(&state_a, &id_a.device_id).expect("cert A");
         let mat_b = TlsMaterial::load_or_create(&state_b, &id_b.device_id).expect("cert B");
 
-        // Cada lado confía en el otro (con su pin real).
+        // Each side trusts the other (with their actual pin).
         let mut store_a = PeerStore::open(&state_a);
         store_a
             .trust(PeerRecord {
@@ -2681,8 +2681,8 @@ mod tests {
         let identity_b = id_b.to_identity("desktop", 0);
         let cfg = SessionConfig {
             framing: Some(Framing::LengthPrefixed),
-            // MEASURED (2026-11-26, CI): 5 s era demasiado justo con la CI
-            // cargada (el test fallaba a veces).  El RTT medido sigue
+            // MEASURED (2026-11-26, CI): 5s was too fair with the CI
+            // charged (the test sometimes failed).  The measured RTT follows
             // teniendo que ser < 5 s (eso lo comprueba el assert de abajo).
             timeout: Duration::from_secs(20),
         };
@@ -2690,8 +2690,8 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         let addr = listener.local_addr().expect("addr");
 
-        // El que acepta la conexión es el cliente TLS; el que inicia es el
-        // servidor TLS (roles del protocolo KDE Connect).
+        // The one that accepts the connection is the TLS client; the one who starts is the
+        // TLS server (KDE Connect protocol roles).
         let cfg_hilo = cfg.clone();
         let handle = std::thread::spawn(move || {
             let (stream, _) = listener.accept().expect("accept");
@@ -2747,14 +2747,14 @@ mod tests {
         let rtt = sess.ping().expect("ping");
         assert!(rtt.as_secs_f64() < 5.0, "RTT razonable: {rtt:?}");
 
-        // El md.request llega al otro nodo y vuelve la respuesta (el daemon
-        // local no está en el test, así que el estado es 0 con el error).
+        // The md.request reaches the other node and returns the response (the daemon
+        // local is not in the test, so the status is 0 with the error).
         let resp = sess
             .request("GET", "/api/status", None)
             .expect("md.response");
         assert_eq!(resp["status"], json!(0));
 
-        // Cerrar la sesión para que el hilo A no se quede esperando.
+        // Close the session so that thread A is not left waiting.
         drop(sess);
         handle.join().expect("hilo A");
         let _ = std::fs::remove_dir_all(&dir_a);
@@ -2775,7 +2775,7 @@ mod tests {
         };
         let cfg = material.server_config().expect("rustls acepta el cert");
         assert!(cfg.alpn_protocols.is_empty());
-        // El cliente también se puede construir (con y sin pin).
+        // The client can also be built (with and without pin).
         assert!(material.client_config(None).is_ok());
         assert!(material.client_config(Some("00")).is_ok());
     }

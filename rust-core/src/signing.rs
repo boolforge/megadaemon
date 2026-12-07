@@ -1,7 +1,7 @@
 #![allow(unsafe_op_in_unsafe_fn)]
-//! Motor de firma electrónica en Rust puro para MegaDaemon (sin JVM).
+//! Electronic signature engine in pure Rust for MegaDaemon (without JVM).
 //!
-//! MEASURED (2026-11-30, pista "Firma Rust" CERRADA): este módulo ya NO tiene
+//! MEASURED (2026-11-30, "Rust Signature" track CLOSED): This module NO longer has
 //! ni un bloque `{ }` ni un `transmute`.  La FFI de PKCS#11 se carga
 //! con `crate::sys::DynLib` (`libloading`), que encapsula el
 //! `dlopen`/`dlsym`/`dlclose` y COMPRUEBA el tamaño del tipo de cada
@@ -10,8 +10,8 @@
 //! línea se puede quitar ya (queda por si alguien reintroduce un `unsafe
 //! fn`; el ratchet sólo puede bajarlo).
 //!
-//! Este módulo implementa, sin Java y sin binarios externos en tiempo de
-//! ejecución, las tres piezas que hacen falta para firmar electrónicamente
+//! This module implements, without Java and without external binaries at run time
+//! execution, the three pieces that are needed to sign electronically
 //! desde MegaDaemon:
 //!
 //! 1. **PKCS#11 (OpenSC)** — carga dinámica de `libpcsclite.so` /
@@ -20,8 +20,8 @@
 //!    `C_Initialize`, `C_OpenSession`, `C_Login`, `C_FindObjects`,
 //!    `C_Sign` (CKM_RSA_PKCS y CKM_ECDSA) y `C_CloseSession`.  La capa de
 //!    hardware se abstrae tras el trait [`Pkcs11Token`]; para tests (y para
-//!   (keystores software descubiertos) existe una implementación software que usa las
-//!    primitivas nativas de este mismo fichero.
+//! (discovered software keystores) there is a software implementation that uses the
+//! native primitives of this same file.
 //!
 //! 2. **CMS / CAdES** — construcción y verificación de `SignedData`
 //!    (PKCS#7) en DER, con RSA-PKCS1 y ECDSA, SHA-256, atributos firmados
@@ -32,7 +32,7 @@
 //! 3. **PAdES-B-B sobre PDF** — reserva de `/Contents`, escritura de
 //!    `/ByteRange` y del diccionario de firma (`/SubFilter
 //!    /ETSI.CAdES.detached`).  Si el PDF no trae campo de firma se genera uno
-//!    (SAV: widget de apariencia de firma) con un escritor PDF propio.
+//! (SAV: signature appearance widget) with its own PDF writer.
 //!
 //! 4. **Protocolo `afirma://`** — servidor local que habla el esquema de
 //!    rFirma / AutoFirme (`assertion`, `signature`, `cert`, `parameters`,
@@ -41,13 +41,13 @@
 //!
 //! Limitaciones deliberadas (documentadas en el informe de entrega):
 //! * No se implementa XAdES-T ni XAdES-LT: requieren TSA y OCSP/CRL.
-//! * No se implementa el renderizado de la apariencia de firma (SAV visual):
-//!   se genera el campo y el widget, sin flujo de apariencia.
+//! * Signature appearance rendering (visual SAV) is not implemented:
+//! The field and widget are generated, without appearance flow.
 //! * La capa TLS del servidor `afirma://` se inyecta; sin ella el socket es
 //!   HTTP en claro sobre 127.0.0.1 (ver [`AfirmaServerConfig::tls`]).
 //!
-//! Nota de dependencias: este fichero **no** añade crates nuevos.  Las
-//! primitivas criptográficas (DER, RSA, ECDSA, X.509) están implementadas
+//! Dependency note: this file **does not** add new crates.  The
+//! cryptographic primitives (DER, RSA, ECDSA, X.509) are implemented
 //! aquí porque `Cargo.toml` es intocable en esta tarea y ni `cms`, ni `der`,
 //! ni `x509-cert`, ni `rsa`/`ecdsa` son dependencias directas del crate.
 //! El hash usa `sha2`, que ya era dependencia del crate.
@@ -81,7 +81,7 @@ pub struct TokenObject {
     pub cert_der: Option<Vec<u8>>,
 }
 
-/// Petición de firma recibida desde una sede electrónica (o desde el
+/// Signature request received from an electronic office (or from the
 /// protocolo `afirma://`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SignatureRequest {
@@ -95,14 +95,14 @@ pub struct SignatureRequest {
     pub signature_algorithm: String,
     /// Operación: `"sign"`, `"cosign"`, `"countersign"`, `"selectcert"`, ...
     pub operation: String,
-    /// Parámetros libres del protocolo (formato, fichero, descripción...).
+    /// Free protocol parameters (format, file, description...).
     pub properties: Value,
 }
 
-/// Respuesta serializada que consumen las sedes electrónicas.
+/// Serialized response consumed by electronic offices.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SignedAssertion {
-    /// Cuerpo de la aserción (metadatos del firmante y de la sesión).
+    /// Assertion body (signer and session metadata).
     pub assertion: Value,
     /// Firma CMS/CAdES en Base64.
     pub signature: String,
@@ -117,7 +117,7 @@ pub struct SignedAssertion {
     pub signature_value: String,
 }
 
-/// Datos de identidad del firmante que viajan dentro de la aserción.
+/// Signatory identity data that travels within the assertion.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SignerIdentity {
     pub name: String,
@@ -128,7 +128,7 @@ pub struct SignerIdentity {
     pub serial_number: String,
 }
 
-/// Algoritmo de clave soportado por el motor.
+/// Key algorithm supported by the engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KeyAlgorithm {
     /// RSA con relleno PKCS#1 v1.5 (`CKM_RSA_PKCS`).
@@ -138,7 +138,7 @@ pub enum KeyAlgorithm {
 }
 
 impl KeyAlgorithm {
-    /// Nombre canónico usado en el JSON del protocolo.
+    /// Canonical name used in the JSON of the protocol.
     pub fn as_str(&self) -> &'static str {
         match self {
             KeyAlgorithm::RsaPkcs1 => "RSA-PKCS1",
@@ -147,7 +147,7 @@ impl KeyAlgorithm {
     }
 
     /// Interpreta el nombre del algoritmo; `"RSA"` y `"SHA256withRSA"` también
-    /// se aceptan por compatibilidad con Cliente @firma.
+    /// They are accepted for compatibility with Client @firma.
     pub fn parse(name: &str) -> Option<KeyAlgorithm> {
         let n = name.trim().to_ascii_uppercase();
         if n.contains("ECDSA") {
@@ -163,7 +163,7 @@ impl KeyAlgorithm {
 /// Opciones de construcción del `SignedData` CMS/CAdES.
 #[derive(Debug, Clone)]
 pub struct CmsOptions {
-    /// Firma desprendida: el contenido no viaja dentro del CMS (PAdES).
+    /// Detached signature: the content does not travel within the CMS (PAdES).
     pub detached: bool,
     /// Incluir el atributo ESS `signingCertificateV2`.
     pub include_signing_certificate_v2: bool,
@@ -185,10 +185,10 @@ impl Default for CmsOptions {
     }
 }
 
-/// Proveedor de firma: abstrae "quién tiene la clave privada".
+/// Signature Provider: Abstracts "who has the private key."
 ///
 /// `sign_digest` recibe el digest SHA-256 y devuelve la firma cruda:
-/// * RSA: firma PKCS#1 v1.5 tal cual (256 bytes para RSA-2048).
+/// * RSA: PKCS#1 v1.5 signing as is (256 bytes for RSA-2048).
 /// * ECDSA: `r || s` concatenados (64 bytes para P-256), tal y como los
 ///   devuelve `C_Sign` con `CKM_ECDSA`.
 pub trait SignatureProvider: Send {
@@ -196,7 +196,7 @@ pub trait SignatureProvider: Send {
     fn certificate_der(&self) -> Result<Vec<u8>, String>;
     /// Algoritmo de la clave.
     fn signature_algorithm(&self) -> KeyAlgorithm;
-    /// Firma el digest (SHA-256) con la clave privada.
+    /// Sign the digest (SHA-256) with the private key.
     fn sign_digest(&self, digest: &[u8]) -> Result<Vec<u8>, String>;
 }
 
@@ -230,7 +230,7 @@ pub fn base64_encode(data: &[u8]) -> String {
     out
 }
 
-/// Decodifica Base64 estándar o URL-safe, tolerando espacios y saltos de línea.
+/// Decodes standard Base64 or URL-safe, tolerating spaces and line breaks.
 pub fn base64_decode(text: &str) -> Result<Vec<u8>, String> {
     let mut acc: u32 = 0;
     let mut bits: u32 = 0;
@@ -256,8 +256,8 @@ pub fn base64_decode(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Decodifica Base64 que puede venir con prefijo PEM; devuelve los bytes del
-/// cuerpo DER si el texto es un PEM, o el Base64 plano tal cual.
+/// Decodes Base64 which may come with PEM prefix; returns the bytes of
+/// DER body if the text is a PEM, or the plain Base64 as is.
 pub fn base64_decode_pem_or_raw(text: &str) -> Result<Vec<u8>, String> {
     let trimmed = text.trim();
     if trimmed.starts_with("-----BEGIN") {
@@ -313,7 +313,7 @@ pub fn hex_decode(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Segundos transcurridos desde la época Unix.
+/// Seconds elapsed since the Unix epoch.
 pub fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -547,7 +547,7 @@ pub struct DerTlv<'a> {
 }
 
 impl<'a> DerTlv<'a> {
-    /// ¿Es una etiqueta de contexto con el número dado?
+    /// Is it a context tag with the given number?
     pub fn is_context(&self, n: u8) -> bool {
         self.tag & 0xe0 == 0xa0 && (self.tag & 0x1f) == (n & 0x1f)
     }
@@ -584,7 +584,7 @@ impl<'a> DerTlv<'a> {
         Ok(arcs)
     }
 
-    /// Bytes del entero (sin cabecera), sin el byte de signo.
+    /// Integer bytes (without header), without the sign byte.
     pub fn int_bytes(&self) -> Result<Vec<u8>, String> {
         if self.tag != 0x02 {
             return Err(format!(
@@ -607,17 +607,17 @@ pub struct DerReader<'a> {
 }
 
 impl<'a> DerReader<'a> {
-    /// Crea un lector sobre el buffer.
+    /// Create a reader over the buffer.
     pub fn new(buf: &'a [u8]) -> Self {
         DerReader { buf, pos: 0 }
     }
 
-    /// ¿Se ha consumido todo el buffer?
+    /// Has all the buffer been consumed?
     pub fn is_empty(&self) -> bool {
         self.pos >= self.buf.len()
     }
 
-    /// Lee el siguiente TLV.
+    /// Read the following TLV.
     pub fn read(&mut self) -> Result<DerTlv<'a>, String> {
         let start = self.pos;
         let tag = *self
@@ -667,7 +667,7 @@ impl<'a> DerReader<'a> {
         })
     }
 
-    /// Lee el siguiente TLV si su etiqueta coincide.
+    /// Read the following TLV if its label matches.
     pub fn read_if(&mut self, tag: u8) -> Result<Option<DerTlv<'a>>, String> {
         if self.buf.get(self.pos).copied() == Some(tag) {
             Ok(Some(self.read()?))
@@ -676,7 +676,7 @@ impl<'a> DerReader<'a> {
         }
     }
 
-    /// Lee todos los TLV hijos de una etiqueta construida.
+    /// Reads all child TLVs of a constructed tag.
     pub fn read_children(&mut self, parent: &DerTlv<'a>) -> Result<Vec<DerTlv<'a>>, String> {
         let mut r = DerReader::new(parent.content);
         let mut out = Vec::new();
@@ -695,7 +695,7 @@ use std::cmp::Ordering;
 
 /// Entero grande sin signo, limbs `u64` en orden little-endian.
 ///
-/// Tipo opaco: sólo se exponen los tipos públicos que lo contienen
+/// Opaque type: only the public types that contain it are exposed
 /// (`PublicKey`, `EcdsaSignature`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BigUint {
@@ -734,7 +734,7 @@ impl BigUint {
         n
     }
 
-    /// Bytes big-endian sin ceros a la izquierda (vacío si es cero).
+    /// Big-endian bytes with no leading zeros (empty if zero).
     pub fn to_bytes_be(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.limbs.len() * 8);
         for limb in self.limbs.iter().rev() {
@@ -964,7 +964,7 @@ impl BigUint {
         }
     }
 
-    /// Desplazamiento a la derecha de un bit (entero, trunca).
+    /// Right shift of one bit (integer, truncate).
     pub fn shr1_assign(&mut self) {
         let mut carry = 0u64;
         for i in (0..self.limbs.len()).rev() {
@@ -1010,14 +1010,14 @@ const SHA256_DIGEST_INFO: &[u8] = &[
     0x00, 0x04, 0x20,
 ];
 
-/// Clave privada RSA con parámetros CRT.
+/// RSA private key with CRT parameters.
 #[derive(Clone, Debug)]
 pub struct RsaPrivateKey {
     n: BigUint,
     /// Exponente público (informativo).
     #[allow(dead_code)]
     e: BigUint,
-    /// Exponente privado (informativo; la firma usa CRT).
+    /// Private exponent (informative; signature uses CRT).
     #[allow(dead_code)]
     d: BigUint,
     p: BigUint,
@@ -1029,7 +1029,7 @@ pub struct RsaPrivateKey {
 }
 
 impl RsaPrivateKey {
-    /// Construye la clave desde sus parámetros PKCS#1.
+    /// Constructs the key from its PKCS#1 parameters.
     pub fn from_pkcs1_der(der: &[u8]) -> Result<RsaPrivateKey, String> {
         let mut outer = DerReader::new(der);
         let seq = outer.read().map_err(|e| format!("RSAPrivateKey: {}", e))?;
@@ -1069,17 +1069,17 @@ impl RsaPrivateKey {
         })
     }
 
-    /// Tamaño del módulo en bytes.
+    /// Module size in bytes.
     pub fn size(&self) -> usize {
         self.size
     }
 
-    /// Módulo público.
+    /// Public module.
     pub fn modulus(&self) -> Vec<u8> {
         self.n.to_bytes_be_padded(self.size)
     }
 
-    /// Firma PKCS#1 v1.5 sobre un digest SHA-256.
+    /// PKCS#1 v1.5 signature over a SHA-256 digest.
     pub fn sign_digest(&self, digest: &[u8]) -> Result<Vec<u8>, String> {
         let em = pkcs1_v15_encode(digest, self.size)?;
         let m = BigUint::from_bytes_be(&em);
@@ -1149,7 +1149,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 
 use std::sync::OnceLock;
 
-/// Parámetros de la curva P-256.
+/// Parameters of the P-256 curve.
 struct P256Params {
     p: BigUint,
     b: BigUint,
@@ -1158,7 +1158,7 @@ struct P256Params {
     n: BigUint,
 }
 
-/// Parámetros P-256 (calculados una sola vez).
+/// Parameters P-256 (calculated only once).
 fn p256() -> &'static P256Params {
     static PARAMS: OnceLock<P256Params> = OnceLock::new();
     PARAMS.get_or_init(|| {
@@ -1384,7 +1384,7 @@ pub struct EcdsaPrivateKey {
 }
 
 impl EcdsaPrivateKey {
-    /// Crea la clave a partir del escalar privado (32 bytes).
+    /// Create the key from the private scalar (32 bytes).
     pub fn from_scalar(bytes: &[u8]) -> Result<EcdsaPrivateKey, String> {
         if bytes.len() > 32 {
             return Err("escalar ECDSA demasiado largo".to_string());
@@ -1405,7 +1405,7 @@ impl EcdsaPrivateKey {
             .unwrap_or_else(|| vec![0x04; 65])
     }
 
-    /// Genera el par (r, s) de una firma sobre un digest SHA-256.
+    /// Generates the pair (r, s) of a signature on a SHA-256 digest.
     pub fn sign_pair(&self, digest: &[u8]) -> Result<EcdsaSignature, String> {
         let params = p256();
         let z = BigUint::from_bytes_be(digest);
@@ -1416,7 +1416,7 @@ impl EcdsaPrivateKey {
                 return Err("no se pudo generar un nonce ECDSA válido".to_string());
             }
             let mut kbytes = random_bytes(32)?;
-            // Recorta por encima de n paraSesgar la distribución.
+            // Crop above n to skew the distribution.
             if BigUint::from_bytes_be(&kbytes).cmp_big(&params.n) != Ordering::Less {
                 kbytes[0] &= 0x7f;
             }
@@ -1470,7 +1470,7 @@ impl EcdsaPrivateKey {
     }
 }
 
-/// Verifica una firma ECDSA DER con un punto público no comprimido.
+/// Verifies an ECDSA DER signature with a public uncompressed point.
 fn ecdsa_verify_digest(
     public_point: &[u8],
     digest: &[u8],
@@ -1490,7 +1490,7 @@ fn ecdsa_verify_digest(
     }
     let qx = BigUint::from_bytes_be(&public_point[1..33]);
     let qy = BigUint::from_bytes_be(&public_point[33..65]);
-    // Comprueba que el punto está en la curva.
+    // Check that the point is on the curve.
     let lhs = mul_mod(&qy, &qy, &params.p);
     let x3 = mul_mod(&mul_mod(&qx, &qx, &params.p), &qx, &params.p);
     let rhs = add_mod(
@@ -1540,7 +1540,7 @@ fn ecdsa_verify_digest(
 // 7. PEM y claves privadas software
 // ===========================================================================
 
-/// Envuelve un DER en PEM con la etiqueta indicada.
+/// Wrap a DER in PEM with the indicated label.
 pub fn pem_encode(label: &str, der: &[u8]) -> String {
     let b64 = base64_encode(der);
     let mut out = format!("-----BEGIN {label}-----\n");
@@ -1577,7 +1577,7 @@ pub fn pem_decode(text: &str) -> Result<(String, Vec<u8>), String> {
     Ok((label, base64_decode(&body)?))
 }
 
-/// Clave privada software (RSA o ECDSA) con su certificado.
+/// Software private key (RSA or ECDSA) with your certificate.
 #[derive(Clone, Debug)]
 pub enum PrivateKey {
     Rsa(RsaPrivateKey),
@@ -1599,10 +1599,10 @@ impl PrivateKey {
             .map_err(|e| format!("clave privada (campos): {}", e))?;
         if items.len() >= 3 && items[0].tag == 0x02 && items[1].tag == 0x30 && items[2].tag == 0x04
         {
-            // PKCS#8 PrivateKeyInfo: el OID está dentro del
+            // PKCS#8 PrivateKeyInfo: The OID is within the
             // AlgorithmIdentifier.
             // `items[1]` es el AlgorithmIdentifier: sus hijos son el OID y
-            // los parámetros (la curva en el caso EC).
+            // the parameters (the curve in the EC case).
             let alg_items = outer
                 .read_children(&items[1])
                 .map_err(|e| format!("clave privada (OID del algoritmo): {}", e))?;
@@ -1667,7 +1667,7 @@ impl PrivateKey {
         }
     }
 
-    /// Firma el digest en formato DER canónico (el que espera el CMS).
+    /// Sign the digest in canonical DER format (the one expected by the CMS).
     pub fn sign_digest(&self, digest: &[u8]) -> Result<Vec<u8>, String> {
         match self {
             PrivateKey::Rsa(k) => k.sign_digest(digest),
@@ -1696,10 +1696,10 @@ const OID_EC_PUBLIC_KEY: &[u64] = &[1, 2, 840, 10045, 2, 1];
 /// OID de la curva `prime256v1` (P-256).
 const OID_PRIME256V1: &[u64] = &[1, 2, 840, 10045, 3, 1, 7];
 
-/// Clave pública extraída de un certificado.
+/// Public key extracted from a certificate.
 #[derive(Clone, Debug)]
 pub enum PublicKey {
-    /// RSA con módulo y exponente.
+    /// RSA with module and exponent.
     Rsa { n: BigUint, e: BigUint },
     /// ECDSA con el punto en formato no comprimido (`0x04 || X || Y`).
     Ec { point: Vec<u8> },
@@ -1855,7 +1855,7 @@ fn cms_signing_certificate_v2(cert: &X509Certificate) -> Vec<u8> {
 /// Construye el `SignedData` a partir del digest del contenido.
 ///
 /// `econtent` es `Some` para firmas adjuntas y `None` para firmas
-/// desprendidas (PAdES), donde el digest se calcula fuera sobre el
+/// released (PAdES), where the digest is calculated out of the
 /// `ByteRange`.
 fn build_signed_data(
     provider: &dyn SignatureProvider,
@@ -1890,15 +1890,15 @@ fn build_signed_data(
         let indication = der_seq(&[der_oid(OID_CTI_PROOF_OF_APPROVAL)]);
         attributes.push(cms_attribute(OID_ETS_COMMITMENT_TYPE, &[indication]));
     }
-    // DER exige que los elementos de un SET ordenen por su codificación.
+    // DER requires that the elements of a SET be ordered by their encoding.
     attributes.sort();
 
     let mut attrs_content: Vec<u8> = Vec::new();
     for a in &attributes {
         attrs_content.extend_from_slice(a);
     }
-    // La firma se calcula sobre los atributos con etiqueta SET (0x31),
-    // aunque en el SignerInfo van con etiqueta [0] IMPLICIT (0xA0).
+    // The signature is calculated on the attributes with SET tag (0x31),
+    // although in the SignerInfo they are labeled [0] IMPLICIT (0xA0).
     let signed_attrs_for_signing = der_tlv(0x31, &attrs_content);
     let digest = sha256(&signed_attrs_for_signing);
     let signature = provider.sign_digest(&digest)?;
@@ -1939,7 +1939,7 @@ fn build_signed_data(
 
 /// Genera un `SignedData` CMS/CAdES con el contenido adjunto.
 ///
-/// El resultado es verificable con:
+/// The result is verifiable with:
 /// `openssl cms -verify -inform DER -in sig.der -content fichero -binary -noverify`.
 pub fn build_cms_signed_data(
     provider: &dyn SignatureProvider,
@@ -1973,13 +1973,13 @@ pub fn build_cms_detached_signed_data(
 pub struct CmsSignatureInfo {
     /// Digest del contenido declarado en `messageDigest`.
     pub content_digest: Vec<u8>,
-    /// Bytes de los atributos firmados tal y como se firman (etiqueta SET).
+    /// Bytes of signed attributes as signed (SET tag).
     pub signed_attrs: Vec<u8>,
     /// Algoritmo de firma declarado.
     pub signature_algorithm: KeyAlgorithm,
     /// Firma cruda (DER para ECDSA).
     pub signature: Vec<u8>,
-    /// Certificado del firmante embebido en el CMS (si lo hay).
+    /// Certificate of the signer embedded in the CMS (if there is one).
     pub certificate: Option<Vec<u8>>,
 }
 
@@ -2122,13 +2122,13 @@ pub fn verify_cms(der: &[u8], data: &[u8], cert_der: &[u8]) -> Result<bool, Stri
     let info = parse_cms_signed_data(der)?;
     let cert = parse_x509_certificate(cert_der)?;
 
-    // 1) El digest declarado debe coincidir con el del contenido.
+    // 1) The declared digest must match that of the content.
     let expected = sha256(data);
     if !constant_time_eq(&info.content_digest, &expected) {
         return Ok(false);
     }
 
-    // 2) La firma se calcula sobre los atributos firmados reetiquetados como SET.
+    // 2) The signature is calculated on the signed attributes relabeled as SET.
     let mut signed_content = info.signed_attrs.clone();
     if signed_content.is_empty() {
         return Ok(false);
@@ -2136,7 +2136,7 @@ pub fn verify_cms(der: &[u8], data: &[u8], cert_der: &[u8]) -> Result<bool, Stri
     signed_content[0] = 0x31; // [0] IMPLICIT -> SET
     let digest = sha256(&signed_content);
 
-    // 3) Verifica la firma con la clave pública del certificado.
+    // 3) Verify the signature with the public key of the certificate.
     match (&cert.public_key, info.signature_algorithm) {
         (PublicKey::Rsa { n, e }, KeyAlgorithm::RsaPkcs1) => {
             Ok(rsa_pkcs1_v15_verify(n, e, &digest, &info.signature))
@@ -2170,7 +2170,7 @@ pub enum PdfObject {
         dict: HashMap<Vec<u8>, PdfObject>,
         /// Offset del primer byte de datos.
         data_offset: usize,
-        /// Longitud de los datos sin descomprimir.
+        /// Undecompressed data length.
         data_len: usize,
     },
     /// Referencia indirecta `(n, g)`.
@@ -2203,7 +2203,7 @@ impl PdfObject {
         }
     }
 
-    /// Número de objeto, tanto si es un número como una referencia indirecta.
+    /// Object number, whether it is a number or an indirect reference.
     pub fn object_number(&self) -> Option<u32> {
         match self {
             PdfObject::Number(n) => Some(*n as u32),
@@ -2216,7 +2216,7 @@ impl PdfObject {
 /// Entrada de la tabla de referencias cruzadas.
 #[derive(Clone, Copy, Debug)]
 enum XrefEntry {
-    /// Objeto directo en el fichero, en el offset dado.
+    /// Direct object in the file, at the given offset.
     Offset(usize, u16),
     /// Objeto dentro de un object stream.
     InStream(u32, u32),
@@ -2476,17 +2476,17 @@ impl<'a> PdfParser<'a> {
     }
 }
 
-/// ¿Es un carácter de espacio en PDF?
+/// Is it a space character in PDF?
 fn is_pdf_space(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\r' | b'\n' | 0x0c)
 }
 
-/// ¿Es un carácter que puede seguir a un objeto PDF?
+/// Is it a character that can follow a PDF object?
 fn is_pdf_delimiter(c: u8) -> bool {
     is_pdf_space(c) || matches!(c, b'/' | b'[' | b']' | b'<' | b'>' | b')' | b'{' | b'}')
 }
 
-/// Lee un entero del analizador.
+/// Reads an integer from the parser.
 fn pdf_read_int(p: &mut PdfParser) -> Result<i64, String> {
     p.skip_ws();
     let start = p.pos;
@@ -2514,7 +2514,7 @@ fn pdf_read_word(p: &mut PdfParser) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&p.buf[start..p.pos]).to_string())
 }
 
-/// Busca la última aparición de un marcador en el buffer.
+/// Finds the last occurrence of a marker in the buffer.
 fn pdf_find_last(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
@@ -2532,7 +2532,7 @@ fn pdf_find_last(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     found
 }
 
-/// Documento PDF con su tabla de referencias cruzadas resuelta.
+/// PDF document with your resolved cross-reference table.
 pub struct PdfDocument<'a> {
     bytes: &'a [u8],
     xref: HashMap<u32, XrefEntry>,
@@ -2577,7 +2577,7 @@ impl<'a> PdfDocument<'a> {
                 Err(_) => break,
             }
         }
-        // Respaldo: si la xref no ofrece la raíz, se busca por el patrón "N G obj".
+        // Fallback: If the xref does not provide the root, the pattern "N G obj" is searched.
         let root = match trailer
             .get(b"Root".as_slice())
             .and_then(|o| o.object_number())
@@ -2601,12 +2601,12 @@ impl<'a> PdfDocument<'a> {
         })
     }
 
-    /// Número de objeto del catálogo.
+    /// Catalog object number.
     pub fn root_object(&self) -> u32 {
         self.root
     }
 
-    /// Tamaño declarado del fichero (número de objetos).
+    /// Declared file size (number of objects).
     pub fn size(&self) -> u32 {
         self.size
     }
@@ -2616,12 +2616,12 @@ impl<'a> PdfDocument<'a> {
         self.startxref
     }
 
-    /// ¿La xref original es una tabla clásica?
+    /// Is the original xref a classic board?
     pub fn has_classic_xref(&self) -> bool {
         self.classic
     }
 
-    /// Generación declarada en la xref para un objeto.
+    /// Generation declared in the xref for an object.
     pub fn xref_entry_gen(&self, num: u32) -> Option<u16> {
         match self.xref.get(&num) {
             Some(XrefEntry::Offset(_, gen)) => Some(*gen),
@@ -2630,7 +2630,7 @@ impl<'a> PdfDocument<'a> {
         }
     }
 
-    /// Offset declarado en la xref para un objeto.
+    /// Offset declared in the xref for an object.
     pub fn xref_entry_offset(&self, num: u32) -> Option<usize> {
         match self.xref.get(&num) {
             Some(XrefEntry::Offset(off, _)) => Some(*off),
@@ -2646,7 +2646,7 @@ impl<'a> PdfDocument<'a> {
             .and_then(|o| o.object_number())
     }
 
-    /// Número de objeto más alto conocido (para asignar objetos nuevos).
+    /// Highest known object number (to assign new objects).
     pub fn max_object_number(&self) -> u32 {
         let scanned = scan_object_numbers(self.bytes);
         let mut max = self.xref.keys().copied().max().unwrap_or(0);
@@ -2663,12 +2663,12 @@ impl<'a> PdfDocument<'a> {
         self.load_object(self.root)
     }
 
-    /// Carga un objeto por número, resolviendo referencias indirectas.
+    /// Loads an object by number, resolving indirect references.
     pub fn load_object(&self, num: u32) -> Result<PdfObject, String> {
         let entry = match self.xref.get(&num) {
             Some(e) => *e,
             None => {
-                // Respaldo: búsqueda por patrón "N G obj".
+                // Backup: search by pattern "N G obj".
                 match scan_object_offset(self.bytes, num) {
                     Some(off) => return self.parse_indirect_at(off),
                     None => return Err(format!("PDF: objeto {} no encontrado", num)),
@@ -2801,7 +2801,7 @@ fn decode_stream(dict: &HashMap<Vec<u8>, PdfObject>, raw: &[u8]) -> Result<Vec<u
     Ok(out)
 }
 
-/// Analiza una sección xref (tabla clásica o stream).
+/// Analyzes an xref section (classic table or stream).
 fn parse_xref_at(
     bytes: &[u8],
     offset: usize,
@@ -2945,7 +2945,7 @@ fn parse_xref_at(
     Ok((entries, dict, false))
 }
 
-/// Escanea el fichero buscando "N G obj" (respaldo si la xref está rota).
+/// Scan the file looking for "N G obj" (backup if xref is broken).
 fn scan_object_offsets(bytes: &[u8]) -> Vec<(u32, usize)> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -2974,7 +2974,7 @@ fn scan_object_offsets(bytes: &[u8]) -> Vec<(u32, usize)> {
     out
 }
 
-/// Números de objeto presentes en el fichero.
+/// Object numbers present in the file.
 fn scan_object_numbers(bytes: &[u8]) -> Vec<(u32, ())> {
     scan_object_offsets(bytes)
         .into_iter()
@@ -2982,7 +2982,7 @@ fn scan_object_numbers(bytes: &[u8]) -> Vec<(u32, ())> {
         .collect()
 }
 
-/// Busca el offset de un objeto concreto.
+/// Find the offset of a specific object.
 fn scan_object_offset(bytes: &[u8], num: u32) -> Option<usize> {
     scan_object_offsets(bytes)
         .into_iter()
@@ -3154,9 +3154,9 @@ fn pdf_write_object(obj: &PdfObject) -> Vec<u8> {
     }
 }
 
-/// Cuerpo del diccionario de firma con los offsets de sus campos clave.
+/// Body of the signature dictionary with the offsets of its key fields.
 ///
-/// Devuelve (cuerpo, offset de los 4 números del ByteRange, offset de los
+/// Returns (body, offset of the 4 numbers of the ByteRange, offset of the
 /// dígitos hexadecimales de `/Contents`).
 fn signature_dict_body(options: &PdfSignOptions, date: &str) -> (Vec<u8>, [usize; 4], usize) {
     let mut body = String::new();
@@ -3185,7 +3185,7 @@ fn signature_dict_body(options: &PdfSignOptions, date: &str) -> (Vec<u8>, [usize
     (body.into_bytes(), br_offsets, contents_offset)
 }
 
-/// Escapa una cadena para un literal PDF.
+/// Escapes a string for a PDF literal.
 fn pdf_escape(text: &str) -> String {
     let mut out = String::new();
     for ch in text.chars() {
@@ -3202,7 +3202,7 @@ fn pdf_escape(text: &str) -> String {
     out
 }
 
-/// Escribe una tabla xref clásica al final del buffer.
+/// Writes a classic xref table to the end of the buffer.
 fn write_classic_xref(
     out: &mut Vec<u8>,
     entries: &[(u32, u16, usize)],
@@ -3237,7 +3237,7 @@ fn write_classic_xref(
     out.extend_from_slice(format!("/Prev {} >>\n", prev).as_bytes());
 }
 
-/// Construye un PDF mínimo con un campo de firma (SAV) vacío.
+/// Builds a minimal PDF with an empty signature field (SAV).
 pub fn build_pdf_with_signature_field(title: &str) -> Result<Vec<u8>, String> {
     let options = PdfSignOptions::default();
     let date = pdf_date(unix_now());
@@ -3289,7 +3289,7 @@ pub fn build_pdf_with_signature_field(title: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Información sobre el campo de firma encontrado en un PDF.
+/// Information about the signature field found in a PDF.
 #[derive(Debug, Clone)]
 pub struct PdfSignatureField {
     /// Número de objeto del campo (widget).
@@ -3300,7 +3300,7 @@ pub struct PdfSignatureField {
     pub name: String,
 }
 
-/// Localiza el primer campo de firma de un documento.
+/// Locates the first signature field of a document.
 pub fn find_signature_field(doc: &PdfDocument) -> Result<Option<PdfSignatureField>, String> {
     let catalog = doc.catalog()?;
     let cat = catalog.dict().ok_or("PDF: catálogo inválido")?;
@@ -3369,7 +3369,7 @@ fn inspect_field(
     Ok(None)
 }
 
-/// Número de objeto de la primera página del documento.
+/// Object number of the first page of the document.
 fn find_first_page(doc: &PdfDocument) -> Result<Option<u32>, String> {
     let catalog = doc.catalog()?;
     let cat = catalog.dict().ok_or("PDF: catálogo inválido")?;
@@ -3405,7 +3405,7 @@ fn find_first_page(doc: &PdfDocument) -> Result<Option<u32>, String> {
     Ok(None)
 }
 
-/// Busca un byte patrono a partir de una posición.
+/// Searches for a pattern byte from a position.
 fn pdf_find_from(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
@@ -3419,9 +3419,9 @@ fn pdf_find_from(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
 
 /// Localiza las regiones (inicio, fin) de los 4 números del `/ByteRange`.
 ///
-/// La región de cada número incluye el espacio que lo precede, de forma que
-/// se puede sustituir por un valor más largo alineado a la derecha sin
-/// cambiar la longitud del fichero.
+/// The region of each number includes the space that precedes it, so that
+/// can be replaced by a longer right-aligned value without
+/// change the length of the file.
 fn find_byte_range_regions(pdf: &[u8], from: usize) -> Result<[(usize, usize); 4], String> {
     let key_pos = pdf_find_from(pdf, b"/ByteRange", from)
         .ok_or_else(|| "PDF: no se encontró la clave /ByteRange".to_string())?;
@@ -3493,7 +3493,7 @@ fn patch_contents(
     }
     let hex = hex_encode(cms);
     let zeros = reserved * 2 - hex.len();
-    // La firma ocupa el principio del valor y el resto se rellena con ceros.
+    // The signature occupies the beginning of the value and the rest is filled with zeros.
     let mut padded = String::with_capacity(reserved * 2);
     padded.push_str(&hex);
     padded.push_str(&"0".repeat(zeros));
@@ -3521,7 +3521,7 @@ fn pdf_field_body(
     .into_bytes()
 }
 
-/// Genera el texto de un PDF con los mismos objetos que el original pero
+/// Generates the text of a PDF with the same objects as the original but
 /// con el `ByteRange` y la firma ya incrustados.
 pub fn sign_pdf(
     pdf: &[u8],
@@ -3532,7 +3532,7 @@ pub fn sign_pdf(
     let field = find_signature_field(&doc)?;
     let date = pdf_date(unix_now());
 
-    // --- Camino 1: el documento ya tiene un campo con /Contents ---
+    // --- Path 1: the document already has a field with /Contents ---
     if let Some(f) = &field {
         if let Some(sig_num) = f.signature_number {
             let gen = match doc.xref_entry_gen(sig_num) {
@@ -3652,7 +3652,7 @@ fn sign_incremental(
     let sig_gen = doc.xref_entry_gen(sig_number).unwrap_or(0);
     objects.push((sig_number, sig_gen, sig_body));
 
-    // Si hay que crear o reutilizar el campo, actualizamos catálogo y página.
+    // If the field has to be created or reused, we update the catalog and page.
     let mut extra: Vec<(u32, u16, Vec<u8>)> = Vec::new();
     if let Some((field_num, field_body)) = field_override {
         extra.push((
@@ -3660,7 +3660,7 @@ fn sign_incremental(
             doc.xref_entry_gen(field_num).unwrap_or(0),
             field_body,
         ));
-        // Catálogo: se añade /AcroForm con el campo nuevo.
+        // Catalog: /AcroForm is added with the new field.
         if let Ok(catalog) = doc.catalog() {
             if let Some(cat) = catalog.dict() {
                 let mut new_cat = cat.clone();
@@ -3693,7 +3693,7 @@ fn sign_incremental(
                     doc.xref_entry_gen(doc.root_object()).unwrap_or(0),
                     pdf_write_object(&PdfObject::Dict(new_cat)),
                 ));
-                // Página: se añade el widget a /Annots.
+                // Page: The widget is added to /Annots.
                 if let Some(page_num) = find_first_page(doc)? {
                     if let Ok(page) = doc.load_object(page_num) {
                         if let Some(pd) = page.dict() {
@@ -3716,14 +3716,14 @@ fn sign_incremental(
         }
     }
 
-    // --- Ensamblado del fichero ---
+    // --- File assembly ---
     let mut out = pdf.to_vec();
     let mut written: Vec<(u32, u16, usize)> = Vec::new();
     let mut sig_base = 0usize;
     for (num, gen, body) in objects.iter().chain(extra.iter()) {
         let offset = out.len();
         out.extend_from_slice(format!("{} {} obj\n", num, gen).as_bytes());
-        // El cuerpo (y no la cabecera) es lo que contiene los offsets.
+        // The body (and not the header) is what contains the offsets.
         if *num == sig_number {
             sig_base = out.len();
         }
@@ -3732,7 +3732,7 @@ fn sign_incremental(
         written.push((*num, *gen, offset));
     }
 
-    // La xref debe incluir la nueva entrada del propio objeto xref si es stream.
+    // The xref must include the new entry of the xref object itself if it is a stream.
     let xref_offset = out.len();
     let max_written = written.iter().map(|w| w.0).max().unwrap_or(0);
     let size = doc.size().max(max_written + 1);
@@ -3802,8 +3802,8 @@ fn sign_incremental(
     })
 }
 
-/// Serializa las entradas de un xref stream (1 byte de tipo, 4 de offset,
-/// 2 de generación) y devuelve también los rangos del índice.
+/// Serializes the entries of an xref stream (1 byte of type, 4 of offset,
+/// 2 generation) and also returns the index ranges.
 fn build_xref_stream_data(
     sorted: &[(u32, u16, usize)],
     offsets: &HashMap<u32, usize>,
@@ -3844,9 +3844,9 @@ fn write_xref_stream(
     sorted.push((xref_number, 0, 0));
     sorted.sort_by_key(|e| e.0);
 
-    // Los datos se construyen primero con offsets provisionales: la longitud
-    // del stream no depende del valor del offset, así que el tamaño final es
-    // estable y se puede calcular la posición real del objeto xref.
+    // The data is first constructed with provisional offsets: the length
+    // of the stream does not depend on the offset value, so the final size is
+    // stable and the actual position of the xref object can be calculated.
     let (index, provisional) = build_xref_stream_data(&sorted, &HashMap::new());
     let mut dict = format!(
         "<< /Type /XRef /Size {} /W [1 4 2] /Root {} 0 R /Prev {} ",
@@ -4040,7 +4040,7 @@ pub fn pkcs11_error_text(rv: CkRv) -> String {
 
 /// Token PKCS#11: lista de objetos y firma.
 pub trait Pkcs11Token: Send + Sync {
-    /// Lista los certificados del token.
+    /// Lists the certificates for the token.
     fn list_objects(&self) -> Result<Vec<TokenObject>, String>;
     /// Firma `data` (un digest) con la clave privada del objeto indicado.
     ///
@@ -4049,16 +4049,16 @@ pub trait Pkcs11Token: Send + Sync {
     fn sign(&self, object: &TokenObject, data: &[u8]) -> Result<Vec<u8>, String>;
 }
 
-/// Handle de la librería PKCS#11 cargada dinámicamente.
+/// Handle of the dynamically loaded PKCS#11 library.
 pub struct Pkcs11Library {
     /// La librería PKCS#11 cargada.
     ///
-    /// MEASURED (2026-11-30, pista "Firma Rust"): antes era un
+    /// MEASURED (2026-11-30, track "Rust Signature"): Was previously a
     /// `*mut c_void` con `dlopen`/`dlsym`/`dlclose` a mano y un
     /// `transmute_copy` para convertir cada símbolo (el `unsafe` que el
-    /// gate bloqueaba a propósito).  Ahora es la
+    /// gate blocked on purpose).  Now it is the
     /// [`crate::sys::DynLib`] de la frontera (`libloading`): el `unsafe` de
-    /// la resolución queda encapsulado, el TAMAÑO del tipo de cada símbolo
+    /// the resolution is encapsulated, the SIZE of the type of each symbol
     /// se comprueba en runtime (`ensure_compatible_types` de `libloading`)
     /// y el `dlclose` lo hace su `Drop`.
     lib: crate::sys::DynLib,
@@ -4088,15 +4088,15 @@ impl Pkcs11Library {
     ///
     /// MEASURED (2026-11-30): la carga pasa por `crate::sys::DynLib`
     /// (`libloading`), que encapsula el `dlopen` y su `unsafe`.  El
-    /// mensaje de error sigue siendo el de la biblioteca (el de
+    /// error message is still the one from the library (the one from
     /// `libloading` incluye el `dlerror`).
     pub fn open(path: &str) -> Result<Pkcs11Library, String> {
         let lib = crate::sys::DynLib::open(path)
             .map_err(|e| format!("no se puede cargar {path}: {e}"))?;
-        // MEASURED (2026-11-30): los simbolos se resuelven ANTES de mover
+        // MEASURED (2026-11-30): symbols are resolved BEFORE moving
         // `lib` al struct: en el literal del struct los campos se
         // inicializan en orden, asi que `lib` se moveria antes de que se
-        // leyera para el resto de campos (E0382).
+        // read for the rest of the fields (E0382).
         let c_initialize = lib.get("C_Initialize");
         let c_finalize = lib.get("C_Finalize");
         let c_get_slot_list = lib.get("C_GetSlotList");
@@ -4128,7 +4128,7 @@ impl Pkcs11Library {
 
     /// Ruta de una librería PKCS#11 conocida.
     ///
-    /// MEASURED (2026-11-30): antes devolvía la DIRECCIÓN del handle
+    /// MEASURED (2026-11-30): before it returned the ADDRESS of the handle
     /// (`{:p}`), que no dice nada útil; ahora devuelve la ruta con la que se
     /// cargó (la que sabe `DynLib`).
     pub fn path(&self) -> String {
@@ -4141,16 +4141,16 @@ impl Drop for Pkcs11Library {
         if let Some(f) = self.c_finalize {
             // MEASURED (2026-11-30): con los alias SEGUROS (`extern "C" fn`)
             // la llamada al símbolo del driver no necesita bloque `unsafe`:
-            // la responsabilidad está en el punto donde se RESUELVE el
+            // The responsibility is at the point where the problem is RESOLVED.
             // símbolo (aquí, con `DynLib`, que comprueba el tamaño).
             f(std::ptr::null_mut());
         }
         // El `dlclose` lo hace el `Drop` de `DynLib` (el de `libloading`),
-        // en el mismo momento y con las mismas invariantes.
+        // at the same moment and with the same invariants.
     }
 }
 
-/// Rutas habituales de los módulos PKCS#11 de OpenSC.
+/// Common paths for OpenSC PKCS#11 modules.
 pub const PKCS11_CANDIDATE_PATHS: &[&str] = &[
     "/usr/lib/x86_64-linux-gnu/opensc-pkcs11.so",
     "/usr/lib/aarch64-linux-gnu/opensc-pkcs11.so",
@@ -4163,7 +4163,7 @@ pub const PKCS11_CANDIDATE_PATHS: &[&str] = &[
     "libpcsclite.so",
 ];
 
-/// Busca un módulo PKCS#11 instalado en el sistema.
+/// Look for a PKCS#11 module installed on the system.
 pub fn find_pkcs11_library() -> Option<String> {
     for candidate in PKCS11_CANDIDATE_PATHS {
         if candidate.contains('/') {
@@ -4171,14 +4171,14 @@ pub fn find_pkcs11_library() -> Option<String> {
                 return Some(candidate.to_string());
             }
         } else {
-            // Nombre sin ruta: dlopen lo buscará en el camino del sistema.
+            // Name without path: dlopen will look for it in the system path.
             return Some(candidate.to_string());
         }
     }
     None
 }
 
-/// Estado de la sesión PKCS#11.
+/// PKCS#11 session status.
 struct Pkcs11Session {
     session: CkSessionHandle,
     logged_in: bool,
@@ -4191,11 +4191,11 @@ pub struct Pkcs11HardwareToken {
 }
 
 impl Pkcs11HardwareToken {
-    /// Abre el token del primer slot (o del slot indicado).
+    /// Open the token of the first slot (or the indicated slot).
     ///
     /// `pin` es el PIN del usuario; si es `None` se intenta firmar con
-    /// claves que no lo requieran (por ejemplo, con un token ya iniciado
-    /// de sesión por otro proceso).
+    /// keys that do not require it (for example, with a token already initiated
+    /// session by another process).
     pub fn open(
         library_path: &str,
         pin: Option<&str>,
@@ -4221,7 +4221,7 @@ impl Pkcs11HardwareToken {
         Ok(token)
     }
 
-    /// Hace login en la sesión (idempotente).
+    /// Logs in to the session (idempotent).
     pub fn login(&self, pin: &str) -> Result<(), String> {
         let mut state = self
             .state
@@ -4308,7 +4308,7 @@ impl Pkcs11Token for Pkcs11HardwareToken {
                 ul_parameter_len: 0,
             },
             KeyAlgorithm::Ecdsa => {
-                // Parámetro: OID DER de la curva prime256v1 (P-256).
+                // Parameter: DER OID of the prime256v1 curve (P-256).
                 let oid: [u8; 10] = [0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
                 CkMechanism {
                     mechanism: CKM_ECDSA,
@@ -4326,7 +4326,7 @@ impl Pkcs11Token for Pkcs11HardwareToken {
 }
 
 impl Pkcs11HardwareToken {
-    /// Lee los atributos de un objeto del token.
+    /// Reads the attributes of a token object.
     fn object_info(&self, session: CkSessionHandle, handle: CkObjectHandle) -> Option<TokenObject> {
         let label = self
             .attribute_bytes(session, handle, CKA_LABEL)
@@ -4355,7 +4355,7 @@ impl Pkcs11HardwareToken {
         })
     }
 
-    /// Lee un atributo que puede ser de longitud variable.
+    /// Reads an attribute that can be of variable length.
     fn attribute_bytes(
         &self,
         session: CkSessionHandle,
@@ -4520,8 +4520,8 @@ impl Pkcs11Library {
             )
         };
         if rv != 0 {
-            // Algunos módulos devuelven CKR_BUFFER_TOO_SMALL indicando el
-            // tamaño necesario; se reintenta con ese tamaño.
+            // Some modules return CKR_BUFFER_TOO_SMALL indicating the
+            // necessary size; it is retried with that size.
             if rv == 0x0000_0100 {
                 buffer = vec![0u8; len as usize];
                 let mut len2: CkUlong = buffer.len() as CkUlong;
@@ -4547,7 +4547,7 @@ impl Pkcs11Library {
     }
 }
 
-/// Token software: usa las primitivas nativas de este módulo.
+/// Software Token: Use the native primitives of this module.
 #[derive(Clone, Debug)]
 pub struct SoftwareToken {
     key: PrivateKey,
@@ -4557,7 +4557,7 @@ pub struct SoftwareToken {
 }
 
 impl SoftwareToken {
-    /// Construye el token a partir de una clave PEM y un certificado PEM.
+    /// Constructs the token from a PEM key and a PEM certificate.
     pub fn from_pem(private_pem: &str, cert_pem: &str) -> Result<SoftwareToken, String> {
         let key = PrivateKey::from_pem(private_pem)?;
         let (_label, der) = pem_decode(cert_pem)?;
@@ -4569,7 +4569,7 @@ impl SoftwareToken {
         })
     }
 
-    /// Construye el token a partir de la clave y el certificado en DER.
+    /// Build the token from the key and certificate in DER.
     pub fn from_parts(key: PrivateKey, cert_der: Vec<u8>) -> SoftwareToken {
         SoftwareToken {
             key,
@@ -4590,7 +4590,7 @@ impl SoftwareToken {
         self.key.sign_digest_raw(digest)
     }
 
-    /// Firma el digest en DER canónico (el que espera el CMS/CAdES).
+    /// Sign the digest in canonical DER (the one expected by the CMS/CAdES).
     pub fn sign_digest(&self, digest: &[u8]) -> Result<Vec<u8>, String> {
         self.key.sign_digest(digest)
     }
@@ -4624,7 +4624,7 @@ pub struct TokenSigner<'a> {
 }
 
 impl<'a> TokenSigner<'a> {
-    /// Prepara un firmante con el primer objeto del token que encaje.
+    /// Prepare a signer with the first token object that fits.
     pub fn select_first(token: &'a dyn Pkcs11Token) -> Result<TokenSigner<'a>, String> {
         let objects = token.list_objects()?;
         let object = objects
@@ -4634,7 +4634,7 @@ impl<'a> TokenSigner<'a> {
         TokenSigner::new(token, object)
     }
 
-    /// Prepara un firmante con un objeto concreto.
+    /// Prepare a signer with a specific object.
     pub fn new(token: &'a dyn Pkcs11Token, object: TokenObject) -> Result<TokenSigner<'a>, String> {
         let cert_der = object
             .cert_der
@@ -4730,12 +4730,12 @@ pub fn url_decode(text: &str) -> String {
 pub struct AfirmaParams {
     /// Operación (`sign`, `selectcert`, `service`, ...).
     pub operation: String,
-    /// Parámetros de la query, ya decodificados.
+    /// Query parameters, already decoded.
     pub params: HashMap<String, String>,
 }
 
 impl AfirmaParams {
-    /// Valor de un parámetro.
+    /// Value of a parameter.
     pub fn get(&self, key: &str) -> Option<&str> {
         self.params.get(key).map(|s| s.as_str())
     }
@@ -4766,7 +4766,7 @@ pub fn parse_afirma_url(url: &str) -> Result<AfirmaParams, String> {
     Ok(AfirmaParams { operation, params })
 }
 
-/// Extrae el primer valor textual de una lista de alias.
+/// Extracts the first textual value from a list of aliases.
 fn pick_str(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<String> {
     for key in keys {
         if let Some(v) = obj.get(*key) {
@@ -4813,7 +4813,7 @@ fn pick_bytes(obj: &serde_json::Map<String, Value>, keys: &[&str]) -> Option<Vec
     None
 }
 
-/// Analiza la petición de firma que envía la sede electrónica.
+/// Analyze the signature request sent by the electronic office.
 pub fn parse_signature_request(json: &str) -> Result<SignatureRequest, String> {
     let value: Value = serde_json::from_str(json).map_err(|e| format!("JSON inválido: {}", e))?;
     let obj = value
@@ -4884,9 +4884,9 @@ pub fn parse_signature_request(json: &str) -> Result<SignatureRequest, String> {
     })
 }
 
-/// Construye el JSON de aserción que consumen las sedes electrónicas.
+/// Builds the assertion JSON that the electronic offices consume.
 ///
-/// El resultado cumple el esquema usado por rFirma/AutoFirme: claves
+/// The result complies with the scheme used by rFirma/AutoFirme: keys
 /// `assertion`, `signature`, `cert`, `parameters` y `signatureValue`.
 pub fn build_assertion_json(
     session_id: &str,
@@ -4952,16 +4952,16 @@ pub fn build_assertion_json(
     }
 }
 
-/// Resultado de ejecutar una operación del protocolo.
+/// Result of executing a protocol operation.
 #[derive(Debug, Clone)]
 pub struct AfirmaOperationResult {
-    /// Aserción firmada (el JSON que espera la sede).
+    /// Signed assertion (the JSON that the venue expects).
     pub assertion: SignedAssertion,
-    /// Documento firmado (Base64) cuando la operación produce un fichero.
+    /// Document signed (Base64) when the operation produces a file.
     pub result: Option<Vec<u8>>,
 }
 
-/// Extrae los datos a firmar de los parámetros de la petición.
+/// Extracts the data to be signed from the request parameters.
 fn extract_data(properties: &Value) -> Result<Vec<u8>, String> {
     for key in ["dat", "data", "content", "document", "file"] {
         if let Some(v) = properties.get(key) {
@@ -4990,7 +4990,7 @@ fn extract_data(properties: &Value) -> Result<Vec<u8>, String> {
     Err("la petición no contiene los datos a firmar ('dat')".to_string())
 }
 
-/// Ejecuta una petición de firma y produce la aserción.
+/// Executes a signature request and produces the assertion.
 pub fn process_signature_request(
     request: &SignatureRequest,
     provider: &dyn SignatureProvider,
@@ -5083,7 +5083,7 @@ impl SignatureRequest {
     }
 }
 
-/// Extrae el valor de la firma (último OCTET STRING del SignerInfo).
+/// Extracts the signature value (last OCTET STRING of the SignerInfo).
 fn extract_signature_value(cms: &[u8]) -> Vec<u8> {
     match parse_cms_signed_data(cms) {
         Ok(info) => info.signature,
@@ -5095,13 +5095,13 @@ fn extract_signature_value(cms: &[u8]) -> Vec<u8> {
 pub trait AfirmaStream: Read + Write + Send {}
 impl<T: Read + Write + Send> AfirmaStream for T {}
 
-/// Proveedor de TLS para el servidor local.
+/// TLS provider for the local server.
 pub trait TlsProvider: Send + Sync {
     /// Envuelve el socket en TLS.
     fn accept(&self, stream: TcpStream) -> Result<Box<dyn AfirmaStream>, String>;
 }
 
-/// Implementación sin TLS (sólo para pruebas y para el modo loopback).
+/// Implementation without TLS (only for testing and for loopback mode).
 pub struct PlaintextTls;
 
 impl TlsProvider for PlaintextTls {
@@ -5113,15 +5113,15 @@ impl TlsProvider for PlaintextTls {
 /// Configuración del servidor local `afirma://`.
 #[derive(Clone)]
 pub struct AfirmaServerConfig {
-    /// Versión del protocolo: 3 (puerto fijo 63117) o 4 (puerto dinámico).
+    /// Protocol version: 3 (fixed port 63117) or 4 (dynamic port).
     pub protocol_version: u8,
-    /// Dirección de escucha (siempre 127.0.0.1 en producción).
+    /// Listening address (always 127.0.0.1 in production).
     pub bind_address: String,
     /// Puerto de escucha; 0 elige uno libre (protocolo 4).
     pub port: u16,
     /// Identificador de sesión.
     pub session_id: String,
-    /// Nombre de la aplicación que aparece en la aserción.
+    /// Name of the application that appears in the assertion.
     pub app_name: String,
     /// Identidad del firmante.
     pub signer: SignerIdentity,
@@ -5146,7 +5146,7 @@ impl Default for AfirmaServerConfig {
     }
 }
 
-/// Estado compartido del servidor.
+/// Server shared state.
 struct AfirmaServerState {
     config: AfirmaServerConfig,
     port: u16,
@@ -5160,7 +5160,7 @@ pub struct AfirmaServer {
 }
 
 impl AfirmaServer {
-    /// Arranca el servidor en segundo plano.
+    /// Start the server in the background.
     pub fn start(config: AfirmaServerConfig) -> Result<AfirmaServer, String> {
         let address = format!("{}:{}", config.bind_address, config.port);
         let listener = TcpListener::bind(&address)
@@ -5203,12 +5203,12 @@ impl AfirmaServer {
         })
     }
 
-    /// Puerto efectivo del servidor.
+    /// Effective port of the server.
     pub fn port(&self) -> u16 {
         self.state.port
     }
 
-    /// URL base del servidor.
+    /// Server base URL.
     pub fn url(&self) -> String {
         format!(
             "http://{}:{}",
@@ -5221,7 +5221,7 @@ impl AfirmaServer {
         self.state.config.protocol_version
     }
 
-    /// Detiene el servidor.
+    /// Stops the server.
     pub fn stop(&mut self) {
         self.state.stop.store(true, AtomicOrdering::Relaxed);
         if let Some(worker) = self.worker.take() {
@@ -5306,7 +5306,7 @@ impl Read for ReadAdapter<'_> {
     }
 }
 
-/// Frase HTTP según el código.
+/// HTTP phrase according to the code.
 fn reason_phrase(status: u16) -> &'static str {
     match status {
         200 => "OK",
@@ -5455,7 +5455,7 @@ fn handle_sign_request(
     }
     Ok(value)
 }
-/// Clave RSA de prueba (PKCS#8 PEM, 2048 bits). Generada para los tests.
+/// Test RSA key (PKCS#8 PEM, 2048 bits). Generated for tests.
 pub const TEST_RSA_KEY_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
 MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC5y963EZ9v9HWO
 VDbTC5GrZN1mml5Umx9vk1IhBSVMoPL1Nivl0Fa6h2g78zh0CBrEE+4h4Dyw+dIu
@@ -5556,19 +5556,19 @@ mod tests {
         }
     }
 
-    /// Devuelve el certificado DER del token RSA de prueba.
+    /// Returns the DER certificate of the test RSA token.
     fn rsa_cert_der() -> Vec<u8> {
         let (_label, der) = pem_decode(TEST_RSA_CERT_PEM).expect("certificado de prueba");
         der
     }
 
-    /// Devuelve el certificado DER del token EC de prueba.
+    /// Returns the DER certificate of the test EC token.
     fn ec_cert_der() -> Vec<u8> {
         let (_label, der) = pem_decode(TEST_EC_CERT_PEM).expect("certificado de prueba");
         der
     }
 
-    /// PDF mínimo sin campo de firma (para la actualización incremental).
+    /// Minimal PDF without signature field (for incremental update).
     fn build_pdf_without_signature_field() -> Vec<u8> {
         let mut out: Vec<u8> = Vec::new();
         let mut offsets: Vec<usize> = Vec::new();
@@ -5593,7 +5593,7 @@ mod tests {
         out
     }
 
-    /// POST HTTP mínimo contra el servidor local.
+    /// Minimal HTTP POST against local server.
     fn http_post(port: u16, path: &str, body: &str) -> String {
         let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("no se puede conectar");
         let request = format!(
@@ -5638,7 +5638,7 @@ mod tests {
         assert_eq!(der_int(&[0xff]), vec![0x02, 0x02, 0x00, 0xff]);
         // Longitud larga
         assert_eq!(der_len(300), vec![0x82, 0x01, 0x2c]);
-        // El lector devuelve los mismos datos
+        // The reader returns the same data
         let mut reader = DerReader::new(&oid);
         let tlv = reader.read().unwrap();
         assert_eq!(tlv.oid().unwrap(), OID_SHA256.to_vec());
@@ -5679,7 +5679,7 @@ mod tests {
             !verify_cms(&cms, data, &ec_cert_der()).unwrap(),
             "con otro certificado no debe verificar"
         );
-        // La firma DESPRENDIDA sobre el mismo contenido también verifica.
+        // The DETACHED signature on the same content also verifies.
         let detached =
             build_cms_detached_signed_data(&signer, &sha256(data), &CmsOptions::default()).unwrap();
         assert!(verify_cms(&detached, data, &cert).unwrap());
@@ -5700,7 +5700,7 @@ mod tests {
         assert_eq!(raw.len(), 64);
         let info = parse_cms_signed_data(&cms).unwrap();
         assert_eq!(info.signature_algorithm, KeyAlgorithm::Ecdsa);
-        // El CMS lleva la firma ECDSA en DER, con (r, s) dentro de rango.
+        // The CMS carries the ECDSA signature in DER, with (r, s) in range.
         let signature = EcdsaSignature::from_der(&info.signature).unwrap();
         let params = p256();
         assert!(!signature.r.is_zero() && signature.r.cmp_big(&params.n) == Ordering::Less);
@@ -5727,7 +5727,7 @@ mod tests {
         while !reader.is_empty() {
             let attr = reader.read().unwrap();
             // Cada atributo es SEQUENCE { OID, SET OF valor }: sus hijos
-            // están directamente en el contenido de la SEQUENCE.
+            // They are directly in the content of the SEQUENCE.
             let mut fields = DerReader::new(attr.content);
             oids.push(fields.read().unwrap().oid().unwrap());
         }
@@ -5830,7 +5830,7 @@ mod tests {
             dict.get(&b"Filter".to_vec()).unwrap().name().unwrap(),
             b"Adobe.PPKLite"
         );
-        // Placeholder de /Contents: todo ceros y con el tamaño reservado.
+        // /Contents placeholder: all zeros and with the reserved size.
         match dict.get(&b"Contents".to_vec()).unwrap() {
             PdfObject::Hex(bytes, offset, len) => {
                 assert_eq!(bytes.len(), 16384);
@@ -5840,7 +5840,7 @@ mod tests {
             }
             other => panic!("/Contents no es hexadecimal: {:?}", other),
         }
-        // El /ByteRange se localiza y tiene 4 huecos.
+        // The /ByteRange is localized and has 4 slots.
         let regions = find_byte_range_regions(&pdf, 0).unwrap();
         assert_eq!(regions.len(), 4);
         assert!(regions[0].0 < regions[0].1);
@@ -5853,15 +5853,15 @@ mod tests {
         let object = token.list_objects().unwrap().remove(0);
         let signer = TokenSigner::new(&token, object).unwrap();
         let result = sign_pdf(&pdf, &signer, &PdfSignOptions::default()).unwrap();
-        // El PDF ya traía el hueco reservado: se rellena sin cambiar el tamaño.
+        // The PDF already included the reserved space: it is filled without changing the size.
         assert!(result.bytes.len() >= pdf.len());
         assert_eq!(result.byte_range[0], 0);
-        // El CMS verifica sobre los bytes firmados.
+        // The CMS verifies the signed bytes.
         let cert = rsa_cert_der();
         assert!(verify_cms(&result.cms_der, &result.signed_content, &cert).unwrap());
-        // El PDF firmado se puede volver a leer y verificar.
+        // The signed PDF can be read again and verified.
         assert!(verify_pdf_signature(&result.bytes, &cert).unwrap());
-        // Los bytes firmados se reconstruyen a partir del ByteRange.
+        // The signed bytes are reconstructed from the ByteRange.
         let extracted = extract_signed_content(&result.bytes, result.byte_range).unwrap();
         assert_eq!(extracted, result.signed_content);
         assert_eq!(result.digest, sha256(&result.signed_content));
@@ -5876,7 +5876,7 @@ mod tests {
         let result = sign_pdf(&pdf, &signer, &PdfSignOptions::default()).unwrap();
         let cert = rsa_cert_der();
         assert!(verify_pdf_signature(&result.bytes, &cert).unwrap());
-        // El PDF resultante ya tiene campo de firma.
+        // The resulting PDF already has a signature field.
         let doc = PdfDocument::parse(&result.bytes).unwrap();
         assert!(find_signature_field(&doc).unwrap().is_some());
     }
@@ -5919,7 +5919,7 @@ mod tests {
         ] {
             assert!(json.get(key).is_some(), "falta {}", key);
         }
-        // La firma devuelta verifica sobre los datos originales.
+        // The returned signature verifies the original data.
         let cms = base64_decode(json["signature"].as_str().unwrap()).unwrap();
         let cert = base64_decode(json["cert"].as_str().unwrap()).unwrap();
         assert!(verify_cms(&cms, data, &cert).unwrap());
@@ -5938,11 +5938,11 @@ mod tests {
 
     #[test]
     fn test_pkcs11_sondeo_opcional() {
-        // Sólo se puede probar si hay un módulo PKCS#11 instalado (OpenSC).
+        // It can only be tested if a PKCS#11 module is installed (OpenSC).
         if let Some(path) = find_pkcs11_library() {
             match Pkcs11HardwareToken::open(&path, None, 0) {
                 Ok(token) => {
-                    // Sin tarjeta puede no haber objetos: no debe entrar en pánico.
+                    // Without a card there can be no objects: you should not panic.
                     let objects = token.list_objects().unwrap_or_default();
                     for object in objects {
                         assert!(!object.key_kind.is_empty());

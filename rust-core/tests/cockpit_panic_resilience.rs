@@ -4,12 +4,12 @@
 //!
 //! Reproduce el patrón real de `cockpit_server.rs`:
 //!   - un `Mutex` global compartido por todas las peticiones,
-//!   - un handler por conexión en su propio hilo,
+//! - one handler per connection in its own thread,
 //!   - `ensure_live_shm()` como única operación capaz de hacer panic
 //!     (`shm.rs` deserializa la cabecera con `try_into().unwrap()`).
 //!
-//! Contrato que fija este test:
-//!   1. la petición que provoca el panic responde **500**, no "conexión cortada"
+//! Contract that establishes this test:
+//! 1. the request causing the panic responds **500**, not "connection cut off"
 //!      (Cloudflare traducía el corte en 502),
 //!   2. las peticiones **siguientes** siguen respondiendo 200,
 //!   3. `lock_ok()` tolera un mutex envenenado y devuelve el guard.
@@ -25,7 +25,7 @@ fn state() -> &'static Mutex<Vec<String>> {
 }
 
 /// Igual que `megadaemon_core::lock_ok`, pero replicado aquí para que el test
-/// sea autónomo y no dependa de la visibilidad del crate.
+/// be autonomous and do not depend on the visibility of the crate.
 fn lock_ok<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     match m.lock() {
         Ok(g) => g,
@@ -35,9 +35,9 @@ fn lock_ok<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// Réplica de `ensure_live_shm()`: deserializa la cabecera del frame
 /// compartido igual que `shm.rs` (magic, version, frame_counter,
-/// timestamp_us, width, height, bpp, format). Si el segmento es más corto de
+/// timestamp_us, width, height, bpp, format). If the segment is shorter than
 /// lo esperado, el `try_into().unwrap()` / el indexado hace panic. Ese es
-/// exactamente el modo de fallo que envenena el mutex global.
+/// exactly the failure mode that poisons the global mutex.
 fn ensure_live_shm(buf: &[u8]) -> u32 {
     let magic = u32::from_le_bytes(buf[0..4].try_into().unwrap());
     let _version = u32::from_le_bytes(buf[4..8].try_into().unwrap());
@@ -51,7 +51,7 @@ fn ensure_live_shm(buf: &[u8]) -> u32 {
     magic
 }
 
-/// Servidor mínimo con el patrón del cockpit parcheado.
+/// Minimal server with patched cockpit pattern.
 fn serve_patched(listener: TcpListener) {
     for stream in listener.incoming() {
         let Ok(stream) = stream else { continue };
@@ -59,16 +59,16 @@ fn serve_patched(listener: TcpListener) {
             let mut stream = stream;
             let mut req = [0u8; 512];
             let _ = stream.read(&mut req);
-            // OJO: la ventana debe medir EXACTAMENTE lo que se busca.
-            // Con windows(7) contra b"/panic" (5 bytes) la comparación nunca
+            // NOTE: the window must measure EXACTLY what you are looking for.
+            // With windows(7) against b"/panic" (5 bytes) the comparison never
             // era cierta, el panic no se disparaba y el test pasaba/fallaba
             // por motivos equivocados.
             let is_panic = req.windows(6).any(|w| w == b"/panic");
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                // 1) el estado global se toma con lock_ok (a prueba de veneno)
+                // 1) global state is taken with lock_ok (poison proof)
                 let mut st = lock_ok(state());
                 st.push("x".to_string());
-                // 2) la operación que puede hacer panic, FUERA de cualquier
+                // 2) the operation that can panic, OUT of any
                 //    lock global (en el código real es ensure_live_shm)
                 if is_panic {
                     // buffer de 12 bytes: `buf[12..20]` revienta, igual que
@@ -77,7 +77,7 @@ fn serve_patched(listener: TcpListener) {
                 }
             }));
             if outcome.is_err() {
-                // 500 en la petición que falló: la conexión no se corta.
+                // 500 on the failed request: The connection is not dropped.
                 let _ = stream
                     .write_all(b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n");
             } else {
@@ -107,7 +107,7 @@ fn lock_ok_tolera_un_mutex_envenenado() {
     })
     .join();
     assert!(m.lock().is_err(), "el mutex deberia estar envenenado");
-    // lock_ok debe devolver el guard y permitir seguir operando.
+    // lock_ok should return the guard and allow further operation.
     let mut g = lock_ok(&*m);
     *g += 1;
     assert_eq!(*g, 1);
@@ -119,7 +119,7 @@ fn un_panic_no_tumba_el_servidor() {
     let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || serve_patched(listener));
 
-    // 1) la petición que provoca el panic responde 500 (no conexión cortada)
+    // 1) the request that causes the panic responds 500 (not connection cut off)
     let (code, body) = request(port, "/panic").expect("sin respuesta del servidor");
     assert_eq!(code, 500, "la peticion que hace panic debe responder 500");
     assert!(

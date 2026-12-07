@@ -1,30 +1,30 @@
 #!/usr/bin/env sh
 # =============================================================================
-# mdo.sh — EL ONE-LINER DE VERDAD: una línea y ya está.
+# mdo.sh — THE REAL ONE-LINER: one line and that's it.
 #
 #   sh -c 'curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/mdo.sh | sh'
 #
-# Qué hace, en este orden, SIN preguntar nada:
+# What does he do, in this order, WITHOUT asking anything:
 #   1. Se descarga a sí mismo (por si el `|` se parte) y busca el instalador
 #      completo en el repo (3 URLs de fallback).
 #   2. Delega en `deploy/megadaemon-oneliner.sh`, que es el instalador real:
-#      autodetecta el entorno, resuelve el release, verifica el bundle POR
-#      VALOR, instala de forma atómica con rollback, arranca el stack,
-#      ESPERA A QUE ESTÉ LISTO (health-check real), publica el canal y sube
+# autodetects the environment, resolves the release, verifies the POR bundle
+# VALOR, install atomically with rollback, start the stack,
+# WAIT FOR IT TO BE READY (real health-check), publish the channel and upload
 #      la telemetría a Google Drive.
-#   3. Si todo va bien, deja el móvil AUTO-CURADO: el watchdog relanza el
+# 3. If everything goes well, leave the mobile SELF-HEALING: the watchdog relaunches the
 #      túnel si muere, el keeper revive el daemon y el propio daemon publica
-#      telemetría cada 15 min (el doble en modo ahorro de batería).
+# telemetry every 15 min (double in battery saving mode).
 #
-# Por qué este fichero existe (y no basta con el instalador):
+# Why does this file exist (and the installer is not enough):
 #   * El `raw.githubusercontent.com` **cachea en CDN**: una versión vieja del
-#     instalador puede servirse durante minutos.  Este script comprueba la
-#     versión (con la API de Contents, que NO cachea) y avisa si lo que ha
+# installer can be served for minutes.  This script checks the
+# version (with the Contents API, which does NOT cache) and warns if what has
 #     ejecutado no es lo último.
 #   * El instalador necesita un shell con `curl`/`wget`; si el móvil no los
-#     tiene, este script lo dice con claridad en vez de fallar en silencio.
+# has, this script says it clearly instead of failing silently.
 #
-# IDEMPOTENTE: se puede ejecutar 20 veces seguidas sin romper nada.
+# IDEMPOTENT: can be run 20 times in a row without breaking anything.
 # =============================================================================
 set -u
 
@@ -94,9 +94,9 @@ descargar_a() {
   fi
 }
 
-# --- 1) guardar el script (por si viene por tubería) -----------------------
+# --- 1) save the script (in case it comes via pipe) -----------------------
 # Si el script llegó por `curl | sh`, stdin es el propio script: no se puede
-# leer.  Por eso se descarga de nuevo a un fichero temporal.
+# read.  That is why it is downloaded again to a temporary file.
 if [ ! -f "/proc/self/fd/0" ] || [ -t 0 ]; then
   : # ejecución normal desde un fichero
 fi
@@ -116,11 +116,11 @@ do
 done
 
 if [ -z "$INSTALADOR" ]; then
-  # Último recurso: el propio daemon ya instalado sabe actualizarse.
+  # Last resort: the already installed daemon itself knows how to update itself.
   if [ -x "/data/adb/megadaemon/megadaemon-core" ]; then
     say "sin red para el instalador: delego en el daemon instalado (auto-actualizador)"
     # ⚠️ `update` actualiza $MEGADAEMON_BIN (main.rs), no el binario que hay
-    # al lado: sin esto escribía en la ruta legacy /data/local/tmp.
+    # to the side: without this it wrote in the legacy path /data/local/tmp.
     MEGADAEMON_BIN=/data/adb/megadaemon/megadaemon-core \
       exec /data/adb/megadaemon/megadaemon-core update
   fi
@@ -131,10 +131,10 @@ fi
 
 chmod 755 "$INSTALADOR" 2>/dev/null
 
-# --- 3) aviso de versión (la API no cachea; el raw sí) --------------------
-# ⚠️ python3 NO existe en Android/Termux por defecto ⇒ el aviso nunca se
-# ejecutaba.  Se compara el "size" que devuelve la API de Contents (que NO
-# cachea) con el tamaño local: shell puro.
+# --- 3) version notice (the API does not cache; the raw does) --------------------
+# ⚠️ python3 does NOT exist in Android/Termux by default ⇒ the warning never appears
+# executed.  The "size" returned by the Contents API (which is NOT
+# cache) with the local size: pure shell.
 VER_LOCAL=$(wc -c < "$INSTALADOR" 2>/dev/null | tr -d ' ')
 if [ -n "$VER_LOCAL" ]; then
   SZ_API=$(
@@ -153,7 +153,7 @@ if [ -n "$VER_LOCAL" ]; then
 fi
 
 # --- 4) delegar ------------------------------------------------------------
-# El modo lo decide el usuario: el lanzador no impone "instalar".
+# The mode is decided by the user: the launcher does not impose "install".
 MODO_INV="instalar"
 for a in "$@"; do
   case "$a" in

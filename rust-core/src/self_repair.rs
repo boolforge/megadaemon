@@ -43,7 +43,7 @@
 //! * A failure **does not** retry **historical** actions: each attempt
 //! recalculates the plan from the current state.
 //!
-//! Autoría: sesión root de MegaDaemon (2026-11-28).
+//! Author: MegaDaemon root session (2026-11-28).
 
 use serde_json::{json, Value};
 use std::path::Path;
@@ -737,7 +737,7 @@ pub struct Estado {
 pub struct Restauracion {
     /// Cuándo.
     pub ts: i64,
-    /// Qué síntomas la Propagation.
+    /// What are the symptoms of Propagation?
     pub sintomas: Vec<String>,
     /// What was done.
     pub acciones: Vec<String>,
@@ -1164,7 +1164,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
         },
     ));
 
-    // --- 8b) EL STACK ESTÁ DESFASADO -------------------------------------
+    // --- 8b) THE STACK IS OUTDATED -------------------------------------
     let desfasados = sis.desfasados_stack();
     v.push(Diagnostico::nuevo(
         Sintoma::StackDesfasado,
@@ -1251,7 +1251,7 @@ pub struct Informe {
     pub sintomas: Vec<String>,
     /// What was done.
     pub acciones: Vec<String>,
-    /// Qué quedó (la verificación).
+    /// What was left (the verification).
     pub verificacion: Vec<String>,
     /// Why it was not done (if applicable).
     pub motivo: Option<String>,
@@ -1346,7 +1346,7 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
     }
 
     // --- 2) CLEAN: .bak* copies and tunnel URLs ----------------------
-    // La URL se resetea si es invalida (la de la API) o si el túnel está
+    // The URL is reset if it is invalid (the one from the API) or if the tunnel is
     // down (the old URL would point to a dead tunnel).
     if sintomas.contains(&Sintoma::UrlTunelInvalida) || sintomas.contains(&Sintoma::TunelCaido) {
         acciones.extend(limpiar_urls(sis, cfg));
@@ -2331,7 +2331,7 @@ mod tests {
                 .insert(r.to_string(), c.to_string());
             self
         }
-        fn con_modo(&mut self, r: &str, m: u32) -> &mut Fake {
+        fn with_mode(&mut self, r: &str, m: u32) -> &mut Fake {
             self.modos.borrow_mut().insert(r.to_string(), m);
             self
         }
@@ -2539,7 +2539,7 @@ mod tests {
     #[test]
     fn la_url_de_la_api_no_es_un_tunel() {
         // MEASURED (2026-11-23): el grep cogia https://api.trycloudflare.com
-        // (la URL de la API, NO un tunel).
+        // (the API URL, NOT a tunnel).
         assert!(!url_tunel_valida("https://api.trycloudflare.com"));
         assert!(!url_tunel_valida("https://developers.trycloudflare.com"));
         assert!(!url_tunel_valida(""));

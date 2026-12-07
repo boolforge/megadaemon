@@ -1,4 +1,4 @@
-# F3 — Tabla de precios de la flota (la ÚNICA, con fuente y fecha)
+# F3 — Fleet price table (the ONLY one, with source and date)
 
 > Referencia: [`MASTER_PLAN_V16.md`](MASTER_PLAN_V16.md) (fase **F3**).
 > No es un plan: es el **enumerado de modelos con su `source`** que el

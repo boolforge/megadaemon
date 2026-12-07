@@ -2,16 +2,16 @@
 //! `deploy/migrate_to_un1ca.sh` (190 líneas).
 //!
 //! `rom_migrate.sh` es el guion **supervisado y anti-brick** de la migración
-//! de ROM.  Sus reglas (no negociables) son:
+//! of ROM.  Its rules (non-negotiable) are:
 //!
-//! 1. Por defecto es un **DRY-RUN**: no escribe nada en el móvil.
+//! 1. By default it is **DRY-RUN**: it does not write anything on the mobile.
 //! 2. Para escribir hace falta `--confirm` **y** un terminal humano.
 //! 3. "Erase Download" (borrado de datos) exige **además** `--wipe-confirm`
-//!    y una copia del mundo seguro **verificada por SHA-256**.
-//! 4. **Nunca** escribe directamente sobre un bloque de particiones: el flash
+//! and a secure world copy **verified by SHA-256**.
+//! 4. **Never** writes directly to a block of partitions: flash
 //!    lo hace `heimdall` (Linux) u Odin (Windows, manual y supervisado).
-//! 5. Antes de tocar nada se copia el "mundo seguro" (7 particiones) con su
-//!    SHA-256 y se comprueba contra el hash calculado en el propio móvil.
+//! 5. Before touching anything, the "safe world" (7 partitions) is copied with its
+//! SHA-256 and is checked against the hash calculated on the mobile itself.
 //!
 //! `migrate_to_un1ca.sh` es la migración **automatizada y reversible** a
 //! UN1CA: inventario → backup → verificación → (flash manual) → post-flash →
@@ -20,15 +20,15 @@
 //! Fidelidad
 //! ---------
 //! * El guion generaba el plan con `cargo run --example rom_plan` ⇒ en el PC
-//!   del jefe eso **compilaba el crate entero en cada ejecución** (minutos y
+//! from the boss that **compiled the entire crate in each run** (minutes and
 //!   RAM).  Aquí el plan sale de [`crate::rom_migration::plan_json`], que es
-//!   **la misma lógica** pero en proceso.
+//! **the same logic** but in process.
 //! * El guion medía los hechos con `getprop | tr -d '\r\n'` encadenando
 //!   `awk`; aquí se mide con el **código de salida real** de cada comando.
 //! * El guion copiaba las particiones con `adb exec-out su -c "dd ..."`
-//!   (binario por el shell de ADB).  Aquí el shell **no** se usa para binario:
+//! (binary by ADB shell).  Here the shell is **not** used for binary:
 //!   se lee por bloques con `dd | base64` (texto ⇒ seguro) y se decodifica
-//!   aquí, y se **verifica** contra el hash que calcula el propio móvil.
+//! here, and it is **verified** against the hash calculated by the mobile itself.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -38,10 +38,10 @@ use serde_json::{json, Value};
 use super::adbio::Movil;
 use super::{ErrorPc, Informe, Linea, Resultado};
 
-/// Las 7 particiones reales del "mundo seguro" en este firmware.
+/// The 7 real "safe world" partitions in this firmware.
 ///
 /// (Las del volcado — `init_boot`, `vbmeta_vendor`, `sec` — **no existen** en
-/// este dispositivo: lo dice la constante del módulo de ROM.)
+/// this device: the ROM module constant says so.)
 pub use crate::rom_migration::EFS_SAFE_WORLD;
 
 /// Etapa del flash.
@@ -68,7 +68,7 @@ impl Etapa {
         }
     }
 
-    /// Parsea el nombre de la etapa.
+    /// Parse the name of the stage.
     pub fn parsea(s: &str) -> Option<Etapa> {
         match s {
             "wipe" => Some(Etapa::Wipe),
@@ -90,7 +90,7 @@ pub enum Backend {
 }
 
 impl Backend {
-    /// El nombre que usaba el guion.
+    /// The name the script used.
     pub fn nombre(self) -> &'static str {
         match self {
             Backend::Heimdall => "heimdall",
@@ -102,17 +102,17 @@ impl Backend {
 /// Opciones de la migración de ROM.
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// Directorio con los artefactos de la ROM.
+    /// Directory with ROM artifacts.
     pub rom_dir: PathBuf,
     /// Manifiesto JSON de la ROM (mismo formato que `RomPackage`).
     pub rom_manifest: PathBuf,
-    /// Dónde se deja el JSON de los hechos medidos.
+    /// Where the JSON of the measured facts is left.
     pub facts_out: PathBuf,
-    /// Dónde se deja el JSON de los hashes calculados.
+    /// Where the JSON of the calculated hashes is left.
     pub hashes_out: PathBuf,
-    /// Dónde se deja el plan.
+    /// Where is the plan left?
     pub plan_out: PathBuf,
-    /// Dónde se guarda la copia del mundo seguro.
+    /// Where the copy of the safe world is kept.
     pub efs_dir: Option<PathBuf>,
     /// Etapa a ejecutar (vacío = dry-run).
     pub etapa: Option<Etapa>,
@@ -122,15 +122,15 @@ pub struct Opciones {
     pub confirm: bool,
     /// Autorizar "Erase Download".
     pub wipe_confirm: bool,
-    /// El operador declara que la FRP está quitada.
+    /// The operator declares that the FRP is removed.
     pub frp_unlocked: bool,
-    /// El operador declara que el OMI está quitado.
+    /// The operator declares that the OMI is removed.
     pub omi_unlocked: bool,
-    /// El operador declara que el bootloader está abierto (vía de servicio).
+    /// The operator declares that the bootloader is open (service path).
     pub unlock_service: bool,
     /// Espacio libre exigido (MiB).
     pub required_space_mb: u64,
-    /// Región del módem.
+    /// Modem region.
     pub modem_region: String,
 }
 
@@ -164,11 +164,11 @@ pub fn getprop(movil: &mut dyn Movil, prop: &str) -> String {
     }
 }
 
-/// Recoge los **hechos medidos** del móvil.
+/// Collect the **measured facts** of the mobile.
 ///
-/// Es el equivalente exacto del bloque "2) Hechos medidos" del guion, pero
+/// It is the exact equivalent of the "2) Measured Facts" block of the script, but
 /// con el código de salida real (el guion encadenaba `awk` y un fallo se
-/// confundía con un valor vacío).
+/// confused with an empty value).
 pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migration::DeviceFacts {
     use crate::rom_migration::{AvbState, DeviceFacts};
 
@@ -209,10 +209,10 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
     // Batería: `dumpsys battery` (nivel y temperatura).
     //
     // MEASURED (2026-11-30): el `dumpsys battery` REAL indenta sus líneas
-    // ("  level: 62", "  temperature: 340") y el código hacía
+    // ("level: 62", "temperature: 340") and the code did
     // `strip_prefix("level:")` SIN quitar la sangría => **el porcentaje de
-    // batería era SIEMPRE 0** y la temperatura caía al valor de defecto
-    // (99.0).  Ahora se recorta la línea antes de buscar el prefijo.
+    // battery was ALWAYS 0** and the temperature dropped to the default value
+    // (99.0).  The line is now trimmed before searching for the prefix.
     let (battery_pct, battery_temp_c) = match movil.shell("dumpsys battery") {
         Ok(s) => {
             let pct = s
@@ -243,10 +243,10 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
         Ok(s) => {
             // `df -k` => Filesystem 1K-blocks Used Available Capacity Mounted
             //
-            // MEASURED (2026-12-01): la columna se busca por NOMBRE en la
+            // MEASURED (2026-12-01): The column is searched by NAME in the
             // cabecera.  En Android la "Capacity" es un porcentaje ("20%"),
-            // no un número: contar números dejaba el espacio libre SIEMPRE
-            // en 0 (y el móvil "lleno" con 4 GB libres).
+            // not a number: counting numbers ALWAYS left the space free
+            // at 0 (and the mobile "full" with 4 GB free).
             let lineas = s.lineas();
             let cabecera = lineas.first().cloned().unwrap_or_default();
             let datos = lineas.get(1).cloned().unwrap_or_default();
@@ -258,7 +258,7 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
             let campos: Vec<&str> = datos.split_whitespace().collect();
             match campos.get(disponible).and_then(|c| c.parse::<u64>().ok()) {
                 Some(kb) => kb / 1024,
-                // Sin cabecera reconocible: el 4º número (como antes).
+                // No recognizable header: the 4th number (as before).
                 None => datos
                     .split_whitespace()
                     .filter_map(|c| c.parse::<u64>().ok())
@@ -270,7 +270,7 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
         Err(_) => 0,
     };
 
-    // Particiones del mundo seguro presentes en el móvil.
+    // Secure world partitions present on the mobile.
     let mut efs_partitions = Vec::new();
     for p in EFS_SAFE_WORLD.iter() {
         if movil.existe(&format!("/dev/block/by-name/{p}")) {
@@ -278,7 +278,7 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
         }
     }
 
-    // Lo que el guion NO puede medir: se pone conservador y se avisa.
+    // What the script CANNOT measure: it gets conservative and warns itself.
     let fmm_lock = flash_locked && vboot.is_intact();
     let (flash_locked, fmm_lock) = if opts.unlock_service {
         (false, false)
@@ -311,9 +311,9 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
     }
 }
 
-/// Calcula el SHA-256 de los artefactos de la ROM.
+/// Calculates the SHA-256 of the ROM artifacts.
 ///
-/// Equivalente al bloque "3) Hashes de los artefactos" del guion (el python
+/// Equivalent to the block "3) Hashes of the artifacts" of the script (the python
 /// embebido), pero con [`crate::rom_migration::sha256_file`].
 pub fn hashes_artefactos(rom_dir: &Path, manifiesto: &Path) -> Resultado<BTreeMap<String, String>> {
     let texto = std::fs::read_to_string(manifiesto)
@@ -426,7 +426,7 @@ pub fn leer_binario(
     Ok(salida)
 }
 
-/// El SHA-256 de una partición **calculado en el móvil**.
+/// The SHA-256 of a partition **calculated on the mobile**.
 pub fn sha256_en_movil(movil: &mut dyn Movil, fuente: &str) -> String {
     let cmd = format!("dd if={fuente} bs=1M 2>/dev/null | sha256sum");
     match movil.shell_root(&cmd) {
@@ -435,10 +435,10 @@ pub fn sha256_en_movil(movil: &mut dyn Movil, fuente: &str) -> String {
     }
 }
 
-/// Copia el "mundo seguro" y lo **verifica** contra el hash del móvil.
+/// It copies the "safe world" and **verifies** it against the mobile hash.
 ///
-/// El guion abortaba si la copia local NO coincidía con el móvil ("la
-/// partición cambió durante la copia").  Aquí igual: si no cuadra, se borra
+/// The script aborted if the local copy did NOT match the mobile ("the
+/// partition changed during the copy"). Same here: if it doesn't fit, it is deleted
 /// la copia y se devuelve un error (la etapa `wipe` queda bloqueada).
 pub fn copiar_mundo_seguro(
     movil: &mut dyn Movil,
@@ -578,7 +578,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
         inf.push(Linea::ok("plan.json", opts.plan_out.display().to_string()));
     }
     // `blockers` son los checks que **fallan** (no todos los de severidad
-    // blocker): un blocker que pasa no bloquea.
+    // blocker): A passing blocker does not block.
     let bloqueos: Vec<String> = preflight.blockers.clone();
     if !bloqueos.is_empty() {
         inf.push(Linea::error(
@@ -629,7 +629,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
         )),
     }
 
-    // --- 5) Ejecutar (sólo con --confirm) ------------------------------------
+    // --- 5) Run (only with --confirm) ------------------------------------
     let Some(etapa) = opts.etapa else {
         inf.push(Linea::ok(
             "dry-run",
@@ -725,7 +725,7 @@ pub fn leer_rom_package(manifiesto: &Path) -> Resultado<crate::rom_migration::Ro
         .map_err(|e| ErrorPc::Io(format!("no se pudo leer {}: {e}", manifiesto.display())))?;
     let datos: Value = serde_json::from_str(&texto)
         .map_err(|e| ErrorPc::Io(format!("manifiesto inválido: {e}")))?;
-    // El manifiesto puede ser una lista de ROM o una sola.
+    // The manifest can be a list of ROMs or a single one.
     let primero = match datos {
         Value::Array(a) => a.into_iter().next(),
         other => Some(other),
@@ -736,7 +736,7 @@ pub fn leer_rom_package(manifiesto: &Path) -> Resultado<crate::rom_migration::Ro
 }
 
 // ========================================================================= //
-// migrate_to_un1ca.sh: inventario, backup, restauración y verificación
+// migrate_to_un1ca.sh: inventory, backup, restore and verification
 // ========================================================================= //
 
 /// El inventario del móvil (lo que guardaba `migrate_to_un1ca.sh`).
@@ -779,7 +779,7 @@ pub fn inventario(movil: &mut dyn Movil) -> Value {
     })
 }
 
-/// Verificación post-flash (la parte de sólo lectura del guion).
+/// Post-flash verification (the read-only part of the script).
 pub fn verificar(movil: &mut dyn Movil) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · verificación del móvil");
     if let Ok(s) = movil.shell("getenforce") {
@@ -815,11 +815,11 @@ pub fn verificar(movil: &mut dyn Movil) -> Informe {
 /// Las particiones que `migrate_to_un1ca.sh` respaldaba por defecto.
 pub const PARTICIONES_UN1CA: &[&str] = &["boot", "init_boot", "vendor_boot", "dtbo"];
 
-/// Respalda las particiones críticas con su SHA-256 (anti-brick).
+/// Back up critical partitions with its SHA-256 (anti-brick).
 ///
 /// El guion lo hacía **en el móvil** (`dd ... of=$BK/partitions/x.img`) y luego
 /// subía el directorio a Drive con `rclone`.  Aquí la copia se hace desde el
-/// PC (el móvil no tiene espacio: 5,9 GB libres) y se verifica por hash.
+/// PC (the mobile phone has no space: 5.9 GB free) and is verified by hash.
 pub fn respaldar_particiones(
     movil: &mut dyn Movil,
     destino: &Path,
@@ -855,7 +855,7 @@ pub fn respaldar_particiones(
     Ok(salida)
 }
 
-/// Restaura los módulos Magisk desde una copia (post-flash).
+/// Restore Magisk modules from a copy (post-flash).
 pub fn restaurar_modulos(movil: &mut dyn Movil, backup: &Path) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · restaurar módulos Magisk");
     let dir = backup.join("modules/modules");
@@ -963,9 +963,9 @@ mod tests {
 
     #[test]
     fn el_mundo_se_copia_y_se_verifica() {
-        // Base64 de "datos-particion" (con que el móvil devuelva algo).
+        // Base64 of "data-partition" (with the mobile phone returning something).
         let b64 = "ZGF0b3MtcGFydGljaW9u";
-        // MEASURED (2026-12-01): el móvil falso casa por PREFIJO y gana la
+        // MEASURED (2026-12-01): the fake mobile wins by PREFIX and wins the
         // PRIMERA regla: la del `dd` se comía también el comando del
         // `sha256sum` ⇒ la copia se bloqueaba ("la partición cambió") sin
         // motivo.  Ahora la regla del hash va ANTES que la del `dd`.
@@ -988,7 +988,7 @@ mod tests {
 
     #[test]
     fn una_copia_que_no_cuadra_bloquea() {
-        // El móvil devuelve un hash que NO es el de la copia local.
+        // The mobile returns a hash that is NOT that of the local copy.
         //
         // MEASURED (2026-12-01): la regla del `sha256sum` tiene que ir ANTES
         // que la del `dd` (el móvil falso casa por prefijo y gana la
@@ -1023,7 +1023,7 @@ mod tests {
             rom_manifest: PathBuf::from("/rom/rom.json"),
             ..Default::default()
         };
-        // Sin manifiesto, el flujo para antes: se comprueba el texto igual.
+        // Without manifest, the flow stops before: the text is checked the same.
         let inf = migrar_rom(&mut m, &opts);
         assert!(!inf.ok);
         assert!(!m.llamadas().iter().any(|c| c.contains("heimdall")));

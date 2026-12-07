@@ -78,7 +78,7 @@ el parsing puro (no necesitan dispositivo): unión de nombre/real/tamaño de par
 parseo de binarios preservando el directorio, contrato `source`+`ts` en `help`, y los dos
 casos de "no existe" ⇒ **motivo explícito y `answer:null`**.
 
-## Por qué importa en la fase RE
+## Why it matters in the RE phase
 
 Cada vez que un agente **supuso** una ruta, la fase RE produjo un hallazgo falsado. Con
 esta tool, "no existe" es una **respuesta de primera clase**, con su motivo y su fuente.

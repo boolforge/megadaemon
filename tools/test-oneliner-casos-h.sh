@@ -1,35 +1,35 @@
 #!/usr/bin/env bash
 # ===========================================================================
-# BANCO DEL INSTALADOR — SERIE H: el mecanismo de ejecución y el autocontenido
+# INSTALLER BENCH — H SERIES: the execution mechanism and self-containment
 # ===========================================================================
-# Qué prueba esta serie: que el instalador NO depende de que el shell pueda
+# What this series proves: that the installer does NOT depend on the shell being able to
 # ejecutar una ORDEN EN UNA CADENA (`eval` / `sh -c`), y que el paquete
-# autocontenido (el que lleva todo dentro) instala SIN RED.
+# self-contained (the one that has everything inside) installs WITHOUT NETWORK.
 #
-# Por qué importa: MEASURED (2026-11-29 y 2026-11-30, móvil) que en el
-# teléfono NINGUNO de los dos mecanismos respondía:
+# Why it matters: MEASURED (2026-11-29 and 2026-11-30, mobile) than in the
+# phone NEITHER of the two mechanisms responded:
 #   * 2026-11-29: las órdenes que pasaban por `sh -c` fallaban (`df` vacío,
 #     `cp` que no copiaba, `tar` que no extraía);
 #   * 2026-11-30: las que pasaban por `eval` fallaban igual (la búsqueda del
 #     binario en el bundle devolvía vacío => "el bundle no trae el binario",
-#     con el bundle CORRECTO delante: 13.643.622 B y sha256 OK);
+# with the CORRECT bundle in front: 13,643,622 B and sha256 OK);
 #   * pero la orden DIRECTA sí funcionaba (escribir, `tar -xzf`, `cp`).
 # => El instalador tiene que poder instalar por la vía DIRECTA y MEDIR qué
 #    mecanismo funciona, en vez de suponerlo.
 #
-# FIDELIDAD: cada caso de esta serie falla con el código de antes del arreglo
+# FIDELITY: every case in this series fails with the code from before the fix
 # (el que iba todo por `r`).  Eso es lo que los hace útiles.
 #
-# MEASURED/NOT MEASURED: MEASURED en el laboratorio falso del banco (2026-11-30).
+# MEASURED/NOT MEASURED: MEASURED in the fake bank laboratory (2026-11-30).
 # ===========================================================================
 
 # --- H01 ---------------------------------------------------------------------
-# Qué prueba: con el mecanismo por CADENA roto (como en el móvil, donde ni
+# What proof: with the CHAIN ​​mechanism broken (like in the mobile, where not even
 #            `eval` ni `sh -c` respondían), el instalador INSTALA igual
-#            (porque la búsqueda del binario y la copia van DIRECTAS).
-# Por qué importa: es EXACTAMENTE el fallo de la 6ª vuelta del jefe
-#            ("el bundle no trae el binario" con el bundle delante).
-# Con el código viejo este caso falla: el binario NO se instala.
+# (because the binary search and the copy go DIRECT).
+# Why it matters: It's EXACTLY the boss's 6th turn glitch.
+# ("the bundle does not include the binary" with the bundle in front).
+# With the old code this case fails: the binary is NOT installed.
 caso_h_01_eval_roto_el_binario_se_instala_igual() {
   R_ROTO=1
   preparar_lab
@@ -43,8 +43,8 @@ caso_h_01_eval_roto_el_binario_se_instala_igual() {
 # --- H02 ---------------------------------------------------------------------
 # Qué prueba: con los DOS mecanismos rotos (el por cadena y el `sh -c`),
 #            el instalador INSTALA igual.
-# Por qué importa: los dos mecanismos caidos a la vez NO pueden dejar el
-#            móvil sin daemon: la vía directa es la que decide.
+# Why it matters: the two mechanisms down at the same time CANNOT leave the
+# mobile without daemon: the direct route is the one that decides.
 caso_h_02_los_dos_mecanismos_roto_aun_instala() {
   R_ROTO=1
   ROMPER_SH=1
@@ -58,10 +58,10 @@ caso_h_02_los_dos_mecanismos_roto_aun_instala() {
 }
 
 # --- H03 ---------------------------------------------------------------------
-# Qué prueba: el instalador MIDE que mecanismo de ejecucion usa y lo DICE
-#            (no se traga el error): el log tiene que decirlo.
-# Por qué importa: el jefe pide dejar de adivinar: el log tiene que decir
-#            el error literal de cada intento y que mecanismo acaba usando.
+# What a test: the installer MEASURES what execution mechanism it uses and TELLS it
+# (does not swallow the error): the log has to say so.
+# Why it matters: the boss asks to stop guessing: the log has to say
+# the literal error of each attempt and what mechanism they end up using.
 caso_h_03_el_instalador_dice_que_mecanismo_usa() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -71,10 +71,10 @@ caso_h_03_el_instalador_dice_que_mecanismo_usa() {
 
 # --- H04 ---------------------------------------------------------------------
 # Qué prueba: con el `eval` roto, el instalador NO se ARRASTRA: instala el
-#            binario nuevo y no lo deshace (antes, la comprobacion
+# new binary and does not undo it (before, the check
 #            "test -x" via `r` daba FALSO => ROLLBACK => el móvil se
-#            quedaba con el binario VIEJO).
-# Por qué importa: el rollback era el motivo por el que, aun instalando, el
+# was left with the OLD binary).
+# Why it matters: rollback was the reason why, even when installing, the
 #            móvil no cambiaba de version.
 caso_h_04_no_hay_rollback_del_binario_nuevo() {
   R_ROTO=1
@@ -88,19 +88,19 @@ caso_h_04_no_hay_rollback_del_binario_nuevo() {
 }
 
 # --- H05 ---------------------------------------------------------------------
-# Qué prueba: si la versión instalada NO es la del release, el instalador
-#            ACTUALIZA aunque el túnel responda (y sin tocar el túnel).
-# Por qué importa: MEASURED (2026-11-30, móvil) el atajo de idempotencia viejo
-#            (binario + túnel vivo) IMPEDÍA la actualización: el móvil se
-#            quedaba en la versión anterior para siempre.  Es justo lo que
-#            le pasó al jefe en la 6ª vuelta (binario viejo, túnel vivo).
-# Con el código viejo este caso falla: el instalador dice "no toco nada".
+# What test: if the installed version is NOT the version of the release, the installer
+# UPDATE even if the tunnel responds (and without touching the tunnel).
+# Why it matters: MEASURED (2026-11-30, mobile) the old idempotence shortcut
+# (binary + live tunnel) PREVENTED the update: the mobile was
+# It stayed in the previous version forever.  It's just what
+# It happened to the boss on the 6th lap (old binary, living tunnel).
+# With the old code this case fails: the installer says "I don't touch anything".
 caso_h_05_version_antigua_se_actualiza_aunque_el_tunel_responda() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
   URL1=$(cat "$ST/tunnel.url" 2>/dev/null)
-  # El móvil del jefe: el binario instalado es de una release VIEJA (la
-  # instalación anterior no dejó el registro de versión).
+  # The boss's mobile: the installed binary is from an OLD release (the
+  # previous installation did not leave the version record).
   printf 'vrelease-vieja\n' > "$PRE/.release"
   correr_instalador --instalar --sin-telemetria
   no_salida_mensaje "el instalador NO se saltó la actualización" 'no toco nada'
@@ -113,11 +113,11 @@ caso_h_05_version_antigua_se_actualiza_aunque_el_tunel_responda() {
 }
 
 # --- H06 ---------------------------------------------------------------------
-# Qué prueba: el one-liner AUTOCONTENIDO (el paquete va DENTRO, como el
-#            instalador .run de los drivers de NVIDIA) instala SIN RED.
-# Por qué importa: la instalación normal son TRES pasos de red (el script,
-#            el bundle y su sha256).  Con cualquiera de los tres caído, el
-#            móvil se queda sin daemon.  Con el autocontenido: UNA descarga
+# What proof: the SELF-CONTAINED one-liner (the package goes INSIDE, like the
+# NVIDIA drivers .run installer) installs WITHOUT NETWORK.
+# Why it matters: Normal installation is THREE network steps (the script,
+# the bundle and its sha256).  With any of the three down, the
+# mobile runs out of daemon.  With self-contained: ONE download
 #            y CERO red después.
 # MEASURED/NOT MEASURED: MEASURED 2026-11-30 (laboratorio falso del banco).
 caso_h_06_el_autocontenido_instala_sin_red() {
@@ -125,7 +125,7 @@ caso_h_06_el_autocontenido_instala_sin_red() {
   rm -rf "$D"; mkdir -p "$D"
   preparar_lab
   # Las rutas del móvil -> las del laboratorio (el payload lleva dentro los
-  # scripts, y en el laboratorio los paths son otros).
+  # scripts, and in the laboratory the paths are different).
   printf 's#/data/adb/megadaemon#%s#g\ns#/data/adb/service.d#%s#g\ns#/data/data/com.termux/files/usr/bin#%s#g\n' \
     "$PRE" "$SVC" "$L/termux" > "$D/sed.txt"
   if ! "$RAIZ/crates/herramientas/target/release/md-movil-autocontenido" \
@@ -135,7 +135,7 @@ caso_h_06_el_autocontenido_instala_sin_red() {
     return 0
   fi
   ok "el autocontenido se construyo"
-  # El paquete va DENTRO: el fichero pesa mas que la cabecera (o sea: hay
+  # The package goes INSIDE: the file is heavier than the header (that is: there is
   # payload pegado detras).
   _cab=$(wc -c < "$D/auto.sh" | tr -d ' ')
   _pb=$(grep -a '^#PAYLOAD_BYTES=' "$D/auto.sh" | cut -d= -f2 | tr -d ' \r')
@@ -145,15 +145,15 @@ caso_h_06_el_autocontenido_instala_sin_red() {
   else
     mal "el paquete NO va dentro (cabecera=$_cab payload=$_pb)"
   fi
-  # Y AHORA lo importante: se ejecuta SIN RED (MD_NET=down) y tiene que
-  # instalar el binario desde el paquete local.
+  # AND NOW the important thing: it runs WITHOUT NETWORK (MD_NET=down) and has to
+  # install the binary from the local package.
   rm -f "$PRE/megadaemon-core"
   MD_NET=down MD_PROC="$L/proc-falso" MD_TMP="$D/tmp" \
     PATH="$SB:$TBR" HOME="$HOME" TMPDIR="$TMPDIR" MD_LOG="$LOG" \
     sh "$D/auto.sh" > "$D/salida.log" 2>&1
   _rc=$?
-  # El veredicto final del laboratorio NO es el de un movil de verdad (aqui no
-  # hay daemon escuchando ni tunel real): lo que se comprueba es que la
+  # The final verdict of the laboratory is NOT that of a real cell phone (not here
+  # there is no daemon listening or real tunnel): what is verified is that the
   # INSTALACION (la fase 1/5) salio bien.
   if grep -q "binario instalado" "$D/salida.log"; then
     ok "la fase 1/5 instalo el binario"
@@ -184,14 +184,14 @@ caso_h_06_el_autocontenido_instala_sin_red() {
 
 # --- H07 ---------------------------------------------------------------------
 # Qué prueba: la sonda del mecanismo mide la FORMA EXACTA que usa `r` (una
-#            orden con su redireccion, dentro de una funcion con la salida
-#            redirigida).  Si midiera otra forma, elegiria un mecanismo que
-#            luego no sirve y el movil se quedaria sin datos (tunel, informe).
-# Por qué importa: MEASURED (2026-11-30, movil) la sonda de antes decia
+# order with its redirection, inside a function with the output
+# redirected).  If I measured another way, I would choose a mechanism that
+# then it doesn't work and the cell phone would be left without data (tunnel, report).
+# Why it matters: MEASURED (2026-11-30, mobile) the previous probe said
 #            "eval funciona" (por la forma con `&& cat`) mientras que `r`
-#            (forma de una sola orden) NO funcionaba: el mecanismo elegido era el
+# (single order form) did NOT work: the chosen mechanism was the
 #            equivocado.  Aqui se simula justo ese `sh`.
-# Con el codigo viejo este caso falla: el instalador se queda sin instalar.
+# With the old code this case fails: the installer remains uninstalled.
 caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
   PREFIX_0700=1
   ROMPER_SU_FORMA=1
@@ -203,7 +203,7 @@ caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
   correr_instalador_como_usuario --instalar --sin-telemetria
   # La escalada (`su`) de mentira solo admite la forma "orden && cat" (la de
   # la sonda VIEJA).  La sonda nueva, que mide la forma EXACTA de `r`, tiene
-  # que decir que NO sirve (con el error literal) en vez de darlo por bueno.
+  # than saying that it does NOT work (with the literal error) instead of accepting it as good.
   salida_mensaje "la sonda dice que la escalada NO sirve (la sonda mide la forma exacta)" \
     'no soporta la forma de una sola orden'
   no_salida_mensaje "la sonda NO dice que la escalada funciona" \
@@ -213,7 +213,7 @@ caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
 # --- H08 ---------------------------------------------------------------------
 # Qué prueba: el instalador MATA los `tr` COLGADOS que dejaron las versiones
 #            viejas del stack.
-# Por qué importa: MEASURED (2026-11-30, movil): esas versiones leian el
+# Why it matters: MEASURED (2026-11-30, mobile): those versions read the
 # cmdline de LOS 849 procesos con un `tr` POR CADA UNO, y lo hacian 4 scripts
 # cada 60 s => la cola de `tr` se acumulo (2 procesos con 3 h de CPU cada
 # uno) => load1=26 y el daemon NO arrancaba (el verificador daba 5 FALLA).
@@ -234,8 +234,8 @@ caso_h_08_mata_los_tr_colgados() {
     return 0
   fi
   # El `grep` del laboratorio es de mentira: intercepta cualquier busqueda en
-  # /proc/*/cmdline y devuelve la lista FICTA que fija el escenario (la clave
-  # es el patron con los caracteres no alfanumericos cambiados por "_": el
+  # /proc/*/cmdline and returns the FICTA list that sets the scenario (the key
+  # is the pattern with the non-alphanumeric characters changed to "_": the
   # patron "\0" => "_0").  Se apunta el PID REAL del `tr`.
   mkdir -p "$LAB_PROC"
   printf '%s\n' "$_real" > "$LAB_PROC/_0.pids"
@@ -255,19 +255,19 @@ caso_h_08_mata_los_tr_colgados() {
 }
 
 # --- H09 ---------------------------------------------------------------------
-# Qué prueba: el diagnóstico del daemon NUNCA se pasa por argv a una orden
-#            externa: va SIEMPRE por un fichero.
+# What a test: the daemon diagnostic is NEVER passed by argv to a command
+# external: ALWAYS goes through a file.
 # Por qué importa: MEASURED (2026-11-30, móvil) que el `printf '%s' "$_djson"`
-#            devolvía "Argument list too long" (E2BIG: el ARG_MAX de ese móvil
+# returned "Argument list too long" (E2BIG: the ARG_MAX of that mobile
 #            es ~64 KB y el diagnóstico pesa ~61 KB) => las TRES comprobaciones
-#            del diagnóstico salían "sin datos" y el veredicto mentía.
+# The diagnosis came out "without data" and the verdict lied.
 #            ⚠️ En el laboratorio el `printf` es el BUILTIN de bash (los
 #            builtins no hacen execve => no hay E2BIG aquí), así que el fallo
-#            dinámico no se puede reproducir en el banco: por eso el caso
-#            comprueba la ESTRUCTURA (el blob va por fichero) y, además, que
-#            el instalador siga extrayendo bien los datos con un diagnóstico
+# dynamic cannot be reproduced on the bench: that is why the case
+# checks the STRUCTURE (the blob is per file) and, furthermore, that
+# the installer continues to extract the data well with a diagnostic
 #            gigante (de ~192 KB).
-# Con el código viejo este caso falla: el blob pasaba por argv.
+# With the old code this case fails: the blob went through argv.
 caso_h_09_el_diagnostico_no_pasa_por_argv() {
   preparar_lab
   if grep -qF "printf '%s' \"\$_djson\"" "$RAIZ/deploy/megadaemon-oneliner.sh"; then
@@ -280,7 +280,7 @@ caso_h_09_el_diagnostico_no_pasa_por_argv() {
   else
     mal "el diagnostico NO se lee de un fichero"
   fi
-  # Y con un diagnostico gigante (~192 KB) los datos se siguen extrayendo.
+  # And with a giant diagnostic (~192 KB) the data continues to be extracted.
   MD_DIAG_GRANDE=1
   export MD_DIAG_GRANDE
   correr_instalador --instalar --sin-telemetria

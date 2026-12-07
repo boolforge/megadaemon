@@ -217,7 +217,7 @@ mod tests {
     use super::*;
 
     # [test]
-    fn escribe_una_linea_por_evento() {
+    fn write_one_line_per_event() {
         let dir = format!("/tmp/megadaemon_sink_{}", std::process::id());
         let ruta = format!("{dir}/eventos.ndjson");
         let _ = std::fs::remove_file(&ruta);

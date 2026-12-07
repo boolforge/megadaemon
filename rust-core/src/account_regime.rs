@@ -1,57 +1,57 @@
-//! Regimen de cuota de una cuenta: antes de delegar hay que saber COMO
-//! cuenta esa cuenta, porque un regimen y otro se miden distinto.
+//! Account quota regime: before delegating you must know HOW
+//! That account counts, because one regime and another are measured differently.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `roviix/nexus`,
 //! `crates/nexus-accounts/src/usage.rs` — `AccountUsage`, `UsageWindow`,
 //! `PlanRegime`, `plan_regime`, `includes_third_party_models`.
 //! DESTINO: `rust-core/src/quota_guard.rs`.
 //!
-//! LA IDEA (lo que se trasplanta): una cuenta puede estar en un regimen
+//! THE IDEA (what is transplanted): an account can be in a regime
 //! "legacy" (cuota mensual con cubos separados de uso automatico y de API) o
-//! en un regimen de suscripcion unificada (un solo cubo, con ciclo corto).
+//! in a unified subscription regime (single bucket, with short cycle).
 //! Medir el % gastado de una cuenta sin saber su regimen da numeros que no
 //! significan nada: el 90 % de un ciclo semanal no es el 90 % de uno mensual.
 //!
 //! El regimen se deduce de:
 //!
-//! * si la cuenta entro por clave de API: regimen DESCONOCIDO (no hay ciclo);
+//! * if the account entered by API key: UNKNOWN regime (no cycle);
 //! * si tiene cubos automatico/API separados: LEGACY;
 //! * si el nombre del plan es de los antiguos (`pro`, `hobby`, `start`...):
 //!   LEGACY;
 //! * si el nombre del plan es de los nuevos (`plus`, `premium`, `super`) o
 //!   empieza por `x_`/`grok_`: suscripcion unificada;
 //! * si el nombre es compartido (`ultra`, `enterprise`, `team`): se decide por
-//!   la DURACION del ciclo (10 dias o menos = unificada, 20 o mas = legacy).
+//! the DURATION of the cycle (10 days or less = unified, 20 or more = legacy).
 //!
 //! ESTE MODULO NO EDITA `quota_guard.rs`: es pieza propia; el modulo
 //! compartido la llama.
 
-/// Como se mide la cuota de una cuenta.
+/// How to measure the quota of an account.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Regimen {
     /// Ciclo mensual con cubos separados (uso automatico y API).
     Legacy,
-    /// Suscripcion unificada: un solo cubo con ciclo corto.
+    /// Unified subscription: a single bucket with short cycle.
     SuscripcionUnificada,
-    /// No se puede saber (no hay ciclo o no hay datos).
+    /// It cannot be known (there is no cycle or there is no data).
     Desconocido,
 }
 
 /// Milisegundos de un dia.
 pub const DIA_MS: i64 = 86_400_000;
 
-/// Los datos de cuota de una cuenta, tal y como los devuelve el proveedor.
+/// The quota data for an account, as returned by the provider.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Cuenta {
-    /// Nombre del plan, tal cual lo da el proveedor.
+    /// Name of the plan, as given by the provider.
     pub plan: Option<String>,
     /// Via de entrada (`apiKey` si entro con clave de API).
     pub via: Option<String>,
-    /// Porcentaje gastado del cubo de uso automatico, si lo hay.
+    /// Spent percentage of the automatic use cube, if any.
     pub porcentaje_automatico: Option<f64>,
-    /// Porcentaje gastado del cubo de API, si lo hay.
+    /// Spent percentage of API bucket, if any.
     pub porcentaje_api: Option<f64>,
-    /// Porcentaje gastado del total, si lo hay.
+    /// Percentage spent of the total, if any.
     pub porcentaje_total: Option<f64>,
     /// Inicio del ciclo (epoch en milisegundos).
     pub inicio_ciclo: Option<i64>,
@@ -60,7 +60,7 @@ pub struct Cuenta {
 }
 
 impl Cuenta {
-    /// El regimen de cuota de esta cuenta.
+    /// The quota regime for this account.
     pub fn regimen(&self) -> Regimen {
         if self.via.as_deref() == Some("apiKey") {
             return Regimen::Desconocido;
@@ -107,7 +107,7 @@ impl Cuenta {
         Regimen::Desconocido
     }
 
-    /// Si el pool de la cuenta incluye cuota de modelos de terceros.
+    /// If the account pool includes quota for third-party models.
     ///
     /// `linea_api` es el umbral de agotamiento del cubo de API (por ejemplo
     /// `99.5`). `None` significa que todavia no se ha consultado el uso.

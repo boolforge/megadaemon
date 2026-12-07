@@ -1,4 +1,4 @@
-# ADB sobre TCP contra el Samsung: diagnóstico exacto y parche propuesto
+# ADB over TCP against Samsung: exact diagnosis and proposed patch
 
 > Encargo E2 del tablero (`ext-adb-handshake`). Todo lo de aquí está **medido en el
 > dispositivo** (S21 Ultra, `SM-G998B`, ROM Dr.Ketan U08, kernel 5.4.242, Magisk v27.2-kitsune-4).
@@ -59,7 +59,7 @@ aosp  host::\0               arg1=4096    TIMEOUT
 `logcat -c` + intento + volcado: **cero líneas** de `adbd` (ni `CNXN`, ni `AUTH`, ni
 `connection terminated`). El descarte es mudo.
 
-## 3. Defecto real en el cliente Rust (independiente del silencio)
+## 3. Actual defect in Rust client (independent of silence)
 
 `rust-core/src/adb_client.rs` implementa el CRC-32 del protocolo ADB así:
 

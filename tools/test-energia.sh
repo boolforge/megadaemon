@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # =============================================================================
-# test-energia.sh — la política de energía NO puede parpadear.
+# test-energia.sh — power policy CANNOT flash.
 #
-# Por qué: MEASURED (2026-11-27, SM-G998B, Android 14) el brillo del móvil iba
+# Why: MEASURED (2026-11-27, SM-G998B, Android 14) the brightness of the mobile was going
 # 247 -> 60 -> 247 cada ~75 s.  No era el sensor de luz ambiente: era la clase
-# de energía de deploy/99-megadaemon.sh, que entraba y salía de "thermal"/
-# "conserve" según el valor rozase el umbral.  El daemon se ponía el tope de
-# 60, guardaba 247 y un minuto después lo restauraba.
+# power from deploy/99-megadaemon.sh, which went in and out of "thermal"/
+# "keep" depending on the value that touches the threshold.  The daemon put the cap on
+# 60, saved 247 and a minute later restored it.
 #
 # Aquí se extrae `energy_classify` del script real y se comprueba que:
 #   * ESCALAR es inmediato (batería crítica, temperatura crítica);
 #   * RELAJAR exige un margen (histéresis): el caso medido 45 °C -> 44 °C
-#     NO puede devolver "normal" (eso era el parpadeo);
-#   * con margen, la classe vuelve a "normal" cuando el valor está claro.
+# It CANNOT return "normal" (that was the flicker);
+# * with margin, the class returns to "normal" when the value is clear.
 #
 # Uso: bash tools/test-energia.sh
 # =============================================================================
@@ -24,14 +24,14 @@ FALLOS=0
 ok()  { printf '  OK    %s\n' "$*"; }
 mal() { printf '  FALLO %s\n' "$*"; FALLOS=$((FALLOS + 1)); }
 
-# --- la función REAL del script de servicio (no una copia) ------------------
+# --- the REAL function of the service script (not a copy) ------------------
 eval "$(sed -n '/^energy_classify() {/,/^}/p' "$RAIZ/deploy/99-megadaemon.sh")"
 if ! command -v energy_classify >/dev/null 2>&1; then
   printf '  FALLO no se pudo extraer energy_classify de deploy/99-megadaemon.sh\n'
   exit 1
 fi
 
-# --- los mismos umbrales que el script (deploy/99-megadaemon.sh:1060-1090) --
+# --- the same thresholds as the script (deploy/99-megadaemon.sh:1060-1090) --
 ENERGY_SEAL_BELOW=20
 ENERGY_THERMAL_WARN=45
 ENERGY_THERMAL_CRIT=55
@@ -54,7 +54,7 @@ printf '\n== 1) escalar es INMEDIATO (sin margen) ==\n'
   && ok "15 % de batería => seal" || mal "15 % debería ser seal"
 
 printf '\n== 2) el caso MEASURED: 45 °C -> 44 °C NO puede parpadear ==\n'
-# Así se midió el parpadeo: la temperatura rozaba los 45 °C y la clase
+# This is how blinking was measured: the temperature was close to 45 °C and the class
 # entraba y salía de "thermal", y el brillo iba 247 -> 60 -> 247.
 c1=$(cls 90 45 1000000 Discharging normal)
 c2=$(cls 90 44 1000000 Discharging "$c1")

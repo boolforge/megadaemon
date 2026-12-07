@@ -14,7 +14,7 @@
 
 ---
 
-## 0. El problema que resuelve esto
+## 0. The problem this solves
 
 `rust-core/src/frida_hooks.rs` genera los scripts de gancho (SQLite, red y
 ficheros) y `rust-core/src/frida_dbi.rs` genera cargadores e inspecciona
@@ -63,7 +63,7 @@ app de terceros **sin `frida-server`**. Eso es lo que hace este trabajo.
 
 ---
 
-## 2. El mecanismo de la inyección (paso a paso)
+## 2. The injection mechanism (step by step)
 
 `md-inject inject <pid> <ruta.so>`:
 
@@ -113,7 +113,7 @@ app de terceros **sin `frida-server`**. Eso es lo que hace este trabajo.
 
 ---
 
-## 3. Por qué el payload parchea el GOT
+## 3. Why the payload patches the GOT
 
 Exportar `sqlite3_prepare_v2` **no basta**: en Android el enlazador resuelve
 los símbolos **al cargar** la librería (enlace inmediato), así que cuando el
@@ -201,9 +201,9 @@ cd crates/injector-payload && cargo test --release
 
 ---
 
-## 5. Instalar en el móvil
+## 5. Install on mobile
 
-### Con la tool MCP (recomendado)
+### With the MCP tool (recommended)
 
 ```jsonc
 // tool: inject_hooks
@@ -221,7 +221,7 @@ cd crates/injector-payload && cargo test --release
 3. `chmod 755` + `restorecon` + `chown` al uid de la app;
 4. devuelve la verificación (`ls -lZ`).
 
-### A mano (si el MCP no está disponible)
+### By hand (if MCP is not available)
 
 ```bash
 su -mm -c '
@@ -303,7 +303,7 @@ su -mm -c 'tail -n 100 /data/local/tmp/megadaemon/state/hooks.ndjson'   # ruta d
 | La tool `inject_hooks` responde con un error claro (nunca un panic) cuando falta el payload | arnés `rust-core/tests/inject_hooks.rs` |
 | El workflow del CI sigue siendo YAML válido | `tools/yaml_lint.py` |
 
-### NO VERIFICADO (falta ejecutarlo en el móvil)
+### NOT VERIFIED (needs to be run on mobile)
 
 > Cada punto dice **el comando exacto** que lo verifica.  Hasta que se
 > ejecuten, no se afirma nada de ellos.

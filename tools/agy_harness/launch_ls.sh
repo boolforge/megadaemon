@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# launch_ls.sh — arranca el Language Server REAL de Antigravity contra un
-# servidor local y captura todo lo que envía y recibe.
+# launch_ls.sh — starts the Antigravity REAL Language Server against a
+# local server and captures everything it sends and receives.
 #
-# TRES REQUISITOS MEASURED (sin ellos el LS sale con rc=1 y SIN mensaje):
+# THREE MEASURED REQUIREMENTS (without them the LS exits with rc=1 and NO message):
 #   1. **PTY**: el LS hace `ioctl(1, TCGETS)` y aborta con EACCES si stdout
 #      no es una terminal. Se resuelve con `script -qec ... /dev/null`.
-#   2. **bit +x**: el binario extraído del APK viene con 0644; qemu-user
+# 2. **bit +x**: The binary extracted from the APK comes with 0644; qemu-user
 #      responde "Error while loading <prog>: Permission denied".
-#   3. **copia local**: el NFS del workspace no es suitable para el mapeo
+# 3. **local copy**: workspace NFS is not suitable for mapping
 #      ejecutable del loader invitado; se copia a disco local (overlay).
 #
-# AISLAMIENTO DE RED (requisito: "tests no detectables por servidores, sin
-# carga sobre Google, sin abuso de credenciales"):
-#   - Todos los endpoints del LS apuntan a 127.0.0.1.
+# NETWORK ISOLATION (requirement: "tests not detectable by servers, without
+# load on Google, without credential abuse"):
+# - All LS endpoints point to 127.0.0.1.
 #   - `HTTP_PROXY`/`HTTPS_PROXY` -> 127.0.0.1:1 (puerto cerrado). El cliente
-#     HTTP de Go respeta esas variables y EXCLUYE loopback del proxy, así que:
+# Go's HTTP respects those variables and EXCLUDES loopback from the proxy, so:
 #     local -> directo; cualquier host externo -> connection refused
 #     inmediato. Cero paquetes salen a Internet.
-#   - No se usa ninguna credencial de Google.
+# - No Google credentials are used.
 #
 # USO
 #   launch_ls.sh [--ls RUTA] [--port 8085] [--extra "flags"] [--timeout 90]
@@ -49,8 +49,8 @@ done
 
 mkdir -p "$OUTDIR" "$LOCAL"
 
-# Rutas de salida: se calculan DESPUES de parsear los argumentos para que
-# --out / --log manden sobre el valor por defecto.
+# Output routes: are calculated AFTER parsing the arguments so that
+# --out / --log command over the default value.
 CAP="${CAP_OVERRIDE:-$OUTDIR/capture_$STAMP.jsonl}"
 LOG="${LOG_OVERRIDE:-$OUTDIR/ls_$STAMP.log}"
 mkdir -p "$(dirname "$CAP")" "$(dirname "$LOG")"
@@ -98,18 +98,18 @@ rm -rf "$HOME/.gemini"
 mkdir -p "$HOME/.gemini"
 
 # Token OAuth.
-#   MEASURED con strace: el LS abre exactamente
+# MEASURED with strace: LS opens exactly
 #       $HOME/.gemini/jetski-standalone-oauth-token
-#   y lo deserializa como JSON. Con un token FALSO responde
+# and deserializes it as JSON. With a FALSE token respond
 #   "error getting token source: You are not logged into Antigravity" y
-#   NO emite ninguna peticion: el token tiene que ser real (firmado por
+# DOES NOT issue any request: the token has to be real (signed by
 #   Google).
 #
 #   --token-file RUTA (o TOKEN_FILE=...) -> token real JSON, instalado en el
-#       HOME aislado. Tiene PRIORIDAD sobre el token de mentira.
+# HOME isolated. It has PRIORITY over the lie token.
 #   FAKE_TOKEN=0 -> no sembrar nada.
 #
-# El token se instala DESPUES de preparar el HOME: si se sembrase antes, el
+# The token is installed AFTER preparing the HOME: if it were planted before, the
 # `rm -rf` del aislamiento lo borraria.
 if [ -n "${TOKEN_FILE:-}" ]; then
   mkdir -p "$HOME/.gemini"

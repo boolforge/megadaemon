@@ -3,15 +3,15 @@
 //! Qué fija:
 //! * la tool MCP `inject_hooks` está **declarada** con sus cuatro acciones;
 //! * su `dispatch` responde con un **error claro** (nunca un panic) cuando
-//!   falta el payload o el inyector;
+//! payload or injector missing;
 //! * el inyector resuelve PID y nombres de proceso leyendo `/proc`;
 //! * la **llamada remota** (`dlopen` en el proceso objetivo) se construye con
 //!   los registros correctos.
 //!
-//! MEASURED vs NO VERIFICADO: aquí no se puede **inyectar** de verdad (haría
+//! MEASURED vs UNVERIFIED: you can't really **inject** here (it would
 //! falta un proceso ajeno y `ptrace` con permisos); lo que se comprueba aquí
-//! es la **construcción** de la llamada y el **comportamiento del dispatch**.
-//! La inyección real se verifica en el móvil (ver
+//! It is the **construction** of the call and the **behavior of the dispatch**.
+//! The actual injection is verified on the mobile (see
 //! `docs/INYECCION-HOOKS.md`).
 
 use megadaemon_core::android;
@@ -55,8 +55,8 @@ fn el_dispatch_sin_accion_no_panea() {
 
 #[test]
 fn el_dispatch_de_inyectar_sin_payload_da_un_error_claro() {
-    // En esta máquina no hay móvil: el inyector no está instalado ⇒ la tool
-    // tiene que decirlo con claridad (y NO petar).
+    // On this machine there is no mobile: the injector is not installed ⇒ the tool
+    // You have to say it clearly (and NOT snap).
     let r = android::dispatch(
         "inject_hooks",
         &json!({"action": "inyectar", "package": "com.agy.inexistente", "pid": 999999}),
@@ -99,8 +99,8 @@ fn el_inyector_resuelve_pids_y_nombres_desde_proc() {
         4242,
         "un PID numérico se resuelve tal cual"
     );
-    // Con dos candidatos por nombre hay que decir cuáles son (o fallar con
-    // el error que los lista), pero nunca devolver un PID inventado.
+    // With two candidates by name you have to say what they are (or fail with
+    // the error that lists them), but never return a made-up PID.
     match inject::resolver_pid_en(&dir, "antigravity") {
         Ok(p) => assert!(p == 4242 || p == 4243),
         Err(e) => assert!(e.contains("case con"), "error poco claro: {e}"),
@@ -134,13 +134,13 @@ fn la_llamada_remota_se_construye_con_los_registros_correctos() {
         "la dirección de retorno es la mágica (0)"
     );
 
-    // La ruta se escribe POR DEBAJO del SP original (memoria libre).
+    // The path is written BELOW the original SP (free memory).
     #[cfg(target_arch = "aarch64")]
     assert!(llamada.arg0 < regs.sp);
     #[cfg(target_arch = "x86_64")]
     assert!(llamada.arg0 < regs.rsp);
 
-    // Al aplicarla, el PC pasa a dlopen y el SP se mueve a la ranura.
+    // When applied, the PC becomes dlopen and the SP moves to the slot.
     let mut r = regs;
     llamada.aplicar(&mut r);
     assert_eq!(inject::pc_actual(&r), 0x7fff_1234_5678);

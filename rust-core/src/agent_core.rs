@@ -1,21 +1,21 @@
-//! MegaDaemon v13.4 — Núcleo agéntico.
+//! MegaDaemon v13.4 — Agentic Core.
 //!
-//! Convierte un **objetivo en lenguaje natural** en una lista de tareas
+//! Convert a **natural language goal** into a task list
 //! ejecutables, las encola en el planificador (`crate::task_scheduler`) y
-//! hace el seguimiento.  Además es el punto donde se decide **qué LLM usar**:
+//! does the follow-up.  It is also the point where it is decided **which LLM to use**:
 //!
-//! * **oportunista**: primero el LLM local (SEERE) —0 tokens, sin red—;
+//! * **opportunistic**: first the local LLM (SEERE) —0 tokens, no network—;
 //! * si el local no está o no puede, se cae al enjambre remoto (`swarm`);
-//! * si no hay ningún LLM disponible, se usa un **planificador heurístico**
-//!   determinista que funciona sin modelo.
+//! * if no LLM is available, a **heuristic scheduler** is used
+//! deterministic that works without a model.
 //!
-//! El planificador heurístico no es un adorno: garantiza que el agente
-//! **siempre** puede actuar, incluso en un móvil sin red y sin modelo local.
+//! The heuristic scheduler is not an ornament: it guarantees that the agent
+//! It can **always** act, even on a mobile without a network and without a local model.
 //!
 //! El ejecutor de tareas (`execute`) es el punto de extensión donde se
 //! conectan las capacidades: cada `kind` de tarea se resuelve con los módulos
 //! reales (sync, apk, updates, alerts, messaging...).  Un `kind` desconocido
-//! se rechaza con error explícito: nunca se ejecuta shell libre.
+//! is rejected with explicit error: free shell is never executed.
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -65,11 +65,11 @@ pub fn heuristic_plan(goal: &str) -> Plan {
 
     let has = |k: &[&str]| k.iter().any(|w| g.contains(w));
 
-    // MEDIDO (2026-12-03, el jefe): "el agente lee y conserva las
-    // conversaciones y los envios de mensajes, los procesa ya".  Un
-    // "resumen" NO es una sincronizacion: la sincronizacion TRAE los
-    // mensajes, el digest los PROCESA y los CONSERVA.  Si el objetivo pide
-    // un resumen, el digest manda (y no se sincroniza dos veces).
+    // MEASURED (2026-12-03, the boss): "the agent reads and keeps the
+    // conversations and sending messages, processes them now." A
+    // "summary" is NOT a sync: the sync BRINGS the
+    // messages, the digest PROCESSES them and PRESERVES them.  If the objective asks
+    // a summary, the digest is in charge (and it is not synchronized twice).
     let pide_digest = has(&[
         "digest",
         "resumen",
@@ -477,7 +477,7 @@ fn salida_texto(v: Option<&Value>) -> String {
     }
 }
 
-/// Extrae la primera URL de un texto.
+/// Extracts the first URL from a text.
 fn extract_url(text: &str) -> Option<String> {
     let idx = text.find("http")?;
     let rest = &text[idx..];
@@ -562,12 +562,12 @@ pub fn modelo_por_defecto() -> String {
     }
 }
 
-/// El modelo pedido por el usuario; si no pide ninguno, el configurado.
+/// The model requested by the user; If none is requested, the configured one.
 ///
-/// MEASURED (2026-12-03, queja del jefe: "no se puede seleccionar modelo
-/// cuando se escribe con el agente"): el planificador usaba SIEMPRE el
-/// motor local y el modelo elegido se ignoraba.  Ahora el modelo viaja
-/// desde la UI hasta aquí.
+/// MEASURED (2026-12-03, boss complaint: "cannot select model
+/// when writing with the agent"): the scheduler ALWAYS used the
+/// local engine and the chosen model was unknown.  Now the model travels
+/// from the UI to here.
 pub fn modelo_elegido(model: Option<&str>) -> String {
     match model.map(|m| m.trim()).filter(|m| !m.is_empty()) {
         Some(m) => m.to_string(),
@@ -575,10 +575,10 @@ pub fn modelo_elegido(model: Option<&str>) -> String {
     }
 }
 
-/// ¿Se puede atender con este modelo?  Si no, el motivo (que viaja al plan).
+/// Can it be served with this model?  If not, the reason (traveling to the plan).
 ///
-/// El motivo es lo que hace que el agente sea HONESTO: no dice "planificado
-/// por el modelo" cuando en realidad.planifico la heuristica.
+/// The reason is what makes the agent HONEST: he doesn't say "planned
+/// by the model" when in reality I plan the heuristic.
 pub fn modelo_disponible(model: &str) -> Result<(), String> {
     if model == "local-seere" || model == "local" {
         return if crate::agent_motor::vivo() {
@@ -916,7 +916,7 @@ pub const KINDS: &[&str] = &[
     "magisk.modules",
     "tasks.list",
     // v16 — capa de automatización (motor de reglas, cron, energía,
-    // comunicaciones y puente con los automatizadores instalados).
+    // communications and bridge with the installed automators).
     "automation.list",
     "automation.poll",
     "automation.fire",
@@ -948,11 +948,11 @@ pub fn plan(goal: &str, prefer_llm: bool) -> Plan {
     plan_with_model(goal, prefer_llm, None)
 }
 
-/// Planifica un objetivo CON el modelo que elige el usuario.
+/// Plan a goal WITH the model the user chooses.
 ///
-/// MEASURED (2026-12-03): si el modelo pedido no se puede usar, el plan
-/// devuelto es la heurística y el motivo viaja en las notas: el agente
-/// NUNCA dice "planificado por el modelo" cuando no fue así.
+/// MEASURED (2026-12-03): If the ordered model cannot be used, the plan
+/// returned is the heuristic and the reason travels in the notes: the agent
+/// It NEVER says "planned by the model" when it was not.
 pub fn plan_with_model(goal: &str, prefer_llm: bool, model: Option<&str>) -> Plan {
     if prefer_llm {
         match llm_plan(goal, model) {
@@ -972,7 +972,7 @@ pub fn run(goal: &str, prefer_llm: bool, max_tasks: usize) -> Value {
     run_with_model(goal, prefer_llm, max_tasks, None)
 }
 
-/// Ejecuta un objetivo completo con el modelo que elige el usuario.
+/// Runs a complete objective with the model the user chooses.
 pub fn run_with_model(
     goal: &str,
     prefer_llm: bool,
@@ -1009,7 +1009,7 @@ pub fn run_with_model(
         .iter()
         .filter(|r| r["ok"].as_bool().unwrap_or(false))
         .count();
-    // MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda".
+    // MEASURED (2026-12-04, the boss): "neither shows outputs nor saves them."
     // The run is saved as a FILE: the objective, the plan and the OUTPUT of
     // every task, so the boss can read them again after a reload or a
     // restart.
@@ -1120,10 +1120,10 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             json!({ "ok": true, "summary": "Messaging ingested", "detail": r })
         }
         "conversations.digest" => {
-            // MEDIDO (2026-12-03, el jefe): "el agente lee y conserva las
-            // conversaciones y los envios de mensajes, los procesa ya".
-            // El digest se CALCULA y se GUARDA (markdown + indice + ultimo),
-            // con el texto redactado: un digest acaba en Drive.
+            // MEASURED (2026-12-03, the boss): "the agent reads and keeps the
+            // conversations and message sending, it processes them now.
+            // The digest is CALCULATED and SAVED (markdown + index + last),
+            // with the redacted text: a digest ends in Drive.
             let modelo = payload
                 .get("model")
                 .and_then(|v| v.as_str())
@@ -1150,9 +1150,9 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             })
         }
         "messaging.digest" => {
-            // La mensajeria ingestada vive en el MISMO almacen que las
-            // conversaciones, asi que el digest de mensajeria es el mismo
-            // motor con el foco en los mensajes que esperan respuesta.
+            // The ingested messages live in the SAME store as the
+            // conversations, so the messaging digest is the same
+            // engine with the focus on messages awaiting a response.
             let modelo = payload
                 .get("model")
                 .and_then(|v| v.as_str())
@@ -1179,7 +1179,7 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             })
         }
         "code.task" => {
-            // MEDIDO (2026-12-03, el jefe): "hace tareas agenticas de
+            // MEASURED (2026-12-03, the boss): "does agentic tasks of
             // codigo".  El motor de codigo es el de verdad
             // (`agent_coding`): multi-turno, con tools de verdad
             // (view_file, replace_file_content, write_to_file, ...) y su
@@ -1296,9 +1296,9 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             })
         }
         "self.improve" => {
-            // MEDIDO (2026-12-03, el jefe): "auto-mejora".  El agente lee
-            // su propio rastro (journal + cola), aprende que falla y
-            // CONSERVA la nota con una propuesta por problema.
+            // MEASURED (2026-12-03, the boss): "self-improvement."  The agent reads
+            // its own trace (journal + queue), it learns that it fails and
+            // KEEP the note with one proposal per problem.
             let r = crate::agent_mejora::aprender();
             // MEASURED (2026-12-04): the knob `auto_mejora.activo` decides:
             // with it off nothing was read and no note was written, and the
@@ -1367,9 +1367,9 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             json!({ "ok": r["ok"].clone(), "summary": format!("Scrape {} → {} bytes", url, r["bytes"].clone()), "detail": r })
         }
         "models.update" => {
-            // MEASURED (2026-12-03): el jefe pidio que la lista de modelos
-            // se actualizara sola y que se buscaran los modelos GRATIS.
-            // La fuente real es la API del catalogo (468 modelos, 15 gratis,
+            // MEASURED (2026-12-03): the boss asked that the list of models
+            // It will update itself and the FREE models will be searched.
+            // The real source is the catalog API (468 models, 15 free,
             // medidos el 2026-12-03).
             match crate::live_catalog::refrescar() {
                 Ok(v) => {
@@ -1406,8 +1406,8 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             }
         }
         "capabilities.verify" => {
-            // MEASURED (2026-12-03): esto decia "18" (los subsistemas) y
-            // el jefe: "las mostradas son menos de las reales".  Ahora sale
+            // MEASURED (2026-12-03): this said "18" (the subsystems) and
+            // the boss: "the ones shown are less than the real ones."  Now it comes out
             // el inventario REAL (subsistemas + tools + tipos de trabajo +
             // rutas de la API) y en ingles.
             let inv = crate::capability::inventario();
@@ -1443,7 +1443,7 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             json!({ "ok": r["ok"].clone(), "summary": "Hiding profile applied", "detail": r })
         }
         "root.occlusion.audit" => {
-            // Banco de pruebas de ocultación de root, ejecutable desde el
+            // Root hiding testbench, executable from
             // agente: `{"kind":"root.occlusion.audit","payload":{"packages":[...],
             // "mode":"audit|state|exec|static|csc"}}`.
             let packages = payload
@@ -1508,7 +1508,7 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
             let r = crate::task_scheduler::list_json();
             json!({ "ok": true, "summary": format!("{} tareas", r["tasks"].as_array().map(|a| a.len()).unwrap_or(0)), "detail": r })
         }
-        // v16 — automatización: el agente puede pilotar los módulos nuevos.
+        // v16 — automation: the agent can pilot the new modules.
         "automation.list" => {
             let r = crate::automation_runtime::automation_list();
             json!({ "ok": true, "summary": format!("{} automation rules", r["count"].clone()), "detail": r })
@@ -1709,10 +1709,10 @@ fn execute_inner(kind: &str, payload: &Value) -> Value {
     }
 }
 
-/// Estado del agente y de sus decisiones de enrutamiento.
+/// State of the agent and its routing decisions.
 pub fn status() -> Value {
     // Con cache: `verify()` lanza un `su` por dependencia (MEDIDO: 13 por
-    // llamada) y el estado del agente se pide en cada tick.
+    // call) and the agent's status is requested on each tick.
     let caps = crate::capability::verify_cached();
     let queue = crate::task_scheduler::stats();
     let mut kinds: HashMap<String, usize> = HashMap::new();
@@ -1750,7 +1750,7 @@ fn runs_dir() -> std::path::PathBuf {
 
 /// The directory where the LOGS of the runs are saved (one text file per run).
 ///
-/// MEASURED (2026-12-04, the boss): "que guarde logs y se vea todo en la Web
+/// MEASURED (2026-12-04, the boss): "save logs and see everything on the Web
 /// UI".  A run is a JSON (for the machine) and a LOG (for the human).
 fn logs_dir() -> std::path::PathBuf {
     std::path::Path::new(&crate::cockpit_server::state_dir()).join("agent_logs")
@@ -1784,7 +1784,7 @@ fn secuencia_run() -> u64 {
 
 /// Saves a run: the OBJECTIVE, the plan and the OUTPUTS of every task.
 ///
-/// MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda".  The
+/// MEASURED (2026-12-04, the boss): "neither shows outputs nor saves them."  The
 /// outputs were in the answer of the API (and in the queue of the tasks),
 /// but the boss saw nothing and, after a reload, nothing at all.  Now the
 /// run is a FILE: it survives a restart and can be read again.
@@ -1908,7 +1908,7 @@ pub fn runs_recientes(limite: usize) -> Value {
 
 /// The LOGS of the runs, the most recent first, with their text.
 ///
-/// MEASURED (2026-12-04, the boss): "que guarde logs y se vea todo en la Web
+/// MEASURED (2026-12-04, the boss): "save logs and see everything on the Web
 /// UI".  Every run writes a text log next to its JSON; this is what the Web UI
 /// paints (and what `GET /api/v2/agent-logs` serves).
 pub fn logs_recientes(limite: usize) -> Value {
@@ -1990,7 +1990,7 @@ mod tests {
 
     use super::*;
 
-    /// MEASURED (2026-12-04, el jefe): "ni muestra salidas ni las guarda ni
+    /// MEASURED (2026-12-04, the boss): "neither shows outputs nor saves them nor
     /// nada de nada".  The run is a FILE: it survives a reload.
     #[test]
     fn un_run_se_guarda_con_sus_salidas_y_se_vuelve_a_leer() {
@@ -2060,8 +2060,8 @@ mod tests {
 
     #[test]
     fn el_modelo_elegido_llega_al_planificador() {
-        // MEASURED (2026-12-03): el modelo elegido se perdia entre la UI y
-        // el planificador (que usaba siempre el motor local).
+        // MEASURED (2026-12-03): the chosen model was lost between the UI and
+        // the planner (which always used the local engine).
         assert_eq!(modelo_elegido(None), "local-seere");
         assert_eq!(modelo_elegido(Some("   ")), "local-seere");
         assert_eq!(modelo_elegido(Some("openrouter")), "openrouter");
@@ -2079,8 +2079,8 @@ mod tests {
 
     #[test]
     fn el_plan_dice_por_que_no_uso_el_modelo_elegido() {
-        // El agente NUNCA dice "planificado por el modelo" cuando en realidad
-        // planifico la heuristica: el motivo va en las notas.
+        // The agent NEVER says "planned by the model" when in fact
+        // I plan the heuristic: the reason is in the notes.
         let p = plan_with_model("sync my conversations", true, Some("no-existe-este-modelo"));
         assert_eq!(p.source, "heuristic");
         assert!(

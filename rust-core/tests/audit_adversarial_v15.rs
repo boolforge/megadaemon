@@ -1,17 +1,17 @@
-//! MegaDaemon v15 — arnés de la auditoría adversarial.
+//! MegaDaemon v15 — adversarial audit harness.
 //!
-//! Cada test de este fichero reproduce UN defecto descrito en
+//! Each test in this file reproduces ONE defect described in
 //! `docs/AUDIT_ADVERSARIAL_V15.md`.  El fichero NO se cablea en `lib.rs`
-//! (es una suite de auditoría, no parte del producto).
+//! (it is an audit suite, not part of the product).
 //!
 //! Reglas:
-//!   * un test que FALLA con el código actual demuestra el defecto;
+//! * a test that FAILS with the current code demonstrates the defect;
 //!   * si el entorno no permite la reproducción (p.ej. no hay `su`), el test
 //!     se marca como "skip" explícito en vez de pasar en falso;
 //!   * nada de esto modifica ficheros que no sean de `/tmp`.
 //!
 //! NOTA 2026-11-20: los tests de **ADV-A-01** y **ADV-A-02** estaban
-//! INVERTIDOS (afirmaban que el RCE se reproducía).  Al arreglar el defecto
+//! INVERTED (they claimed that the RCE was reproduced).  By fixing the defect
 //! en `android.rs` se han invertido: ahora PASSAN con el código correcto y
 //! FALLARÍAN si volviese el RCE.
 
@@ -24,20 +24,20 @@ use std::time::Duration;
 
 static ENV_ONCE: Once = Once::new();
 
-/// Estado y entorno de la prueba (nunca toca rutas reales del móvil).
+/// Test status and environment (never touches real mobile routes).
 fn ensure_env() {
     ENV_ONCE.call_once(|| {
         let dir = std::env::temp_dir().join("md_v15_state");
         let _ = std::fs::create_dir_all(&dir);
         std::env::set_var("MEGADAEMON_STATE_DIR", dir.to_string_lossy().to_string());
-        // Sin API key configurada a propósito: así se aísla el gate de la
-        // API key del gate del token de sesión.
+        // Without API key configured on purpose: this is how the gate is isolated from the
+        // Session token gate API key.
         std::env::remove_var("MEGADAEMON_API_KEY");
         std::env::remove_var("SEERE_AUTH_TOKEN");
     });
 }
 
-/// Cliente HTTP mínimo (el cockpit habla HTTP/1.1 y cierra la conexión).
+/// Minimal HTTP client (cockpit speaks HTTP/1.1 and closes connection).
 fn http(port: u16, raw: &str) -> (u16, String) {
     let mut s = TcpStream::connect(("127.0.0.1", port)).expect("conectar al cockpit");
     let _ = s.set_read_timeout(Some(Duration::from_secs(20)));
@@ -108,7 +108,7 @@ fn free_port() -> u16 {
 /// `__MD_EOF__`, el heredoc termina antes de tiempo y **el resto del
 /// contenido se ejecuta como comandos de shell como ROOT**.
 ///
-/// Reproducción real (no teórica): el fichero marca "secuestrado" aparece.
+/// Real playback (not theoretical): the file marked "kidnapped" appears.
 #[test]
 fn adv_a01_fs_write_inyecta_comandos_por_el_heredoc() {
     ensure_env();
@@ -126,15 +126,15 @@ fn adv_a01_fs_write_inyecta_comandos_por_el_heredoc() {
     );
     let res =
         megadaemon_core::android::fs_write(&target.to_string_lossy(), &payload, false, "", false);
-    // ¡OJO! el marcador se comprueba ANTES de borrarlo.
+    // EYE! the marker is checked BEFORE deleting it.
     let pwned = marker.exists();
     let written = std::fs::read_to_string(&target).unwrap_or_default();
     let _ = std::fs::remove_file(&target);
     let _ = std::fs::remove_file(&marker);
 
     // INVERTIDO (fix de ADV-A-01 en `android.rs`): este test ya no demuestra
-    // el defecto, lo GARANTIZA: el contenido NO puede ejecutarse como shell
-    // root y debe llegar intacto al fichero.
+    // the default, GUARANTEES it: the content CANNOT be executed as a shell
+    // root and must reach the file intact.
     assert!(
         !pwned,
         "el contenido de fs_write se ejecutó como comando root (heredoc): RCE.  resp={:?}",
@@ -148,7 +148,7 @@ fn adv_a01_fs_write_inyecta_comandos_por_el_heredoc() {
 }
 
 /// **ADV-A-02 (P1)** — `android::find_duplicates` mete el path de cada fichero
-/// dentro de un comando de shell generado desde AWK:
+/// inside a shell command generated from AWK:
 /// `cmd="stat -c %s \"" p "\" 2>/dev/null"`.  Un nombre de fichero con `"` o
 /// `;` ejecuta comandos como ROOT.
 #[test]
@@ -163,7 +163,7 @@ fn adv_a02_find_duplicates_inyecta_comandos_por_el_nombre_de_fichero() {
     let marker = std::env::temp_dir().join("md_v15_a02_PWNED");
     let _ = std::fs::remove_file(&marker);
 
-    // Nombre con comillas y punto y coma (sin espacios: sha256sum lo emite tal cual).
+    // Name with quotes and semicolons (without spaces: sha256sum outputs it as is).
     let nasty = dir.join("x\";touch md_v15_a02_PWNED;echo \"");
     std::fs::write(&nasty, vec![7u8; 8192]).unwrap();
 
@@ -174,7 +174,7 @@ fn adv_a02_find_duplicates_inyecta_comandos_por_el_nombre_de_fichero() {
     let _ = std::fs::remove_dir_all(&dir);
 
     // INVERTIDO (fix de ADV-A-02 en `android.rs`): el nombre del fichero NO
-    // puede ejecutarse como shell root (escapado POSIX con comillas simples).
+    // can be run as root shell (POSIX escaped with single quotes).
     assert!(
         !pwned,
         "el nombre del fichero se ejecutó como comando: find_duplicates es RCE root.  resp={}",
@@ -183,8 +183,8 @@ fn adv_a02_find_duplicates_inyecta_comandos_por_el_nombre_de_fichero() {
 }
 
 /// **ADV-A-03 (P1)** — La política destructiva (`is_destructive`) es una lista
-/// de subcadenas: se esquiva con un espacio de más, con una opción larga o
-/// con una forma distinta de borrar.
+/// of substrings: it is avoided with an extra space, with a long option or
+/// with a different way of erasing.
 #[test]
 fn adv_a03_la_politica_destructiva_se_esquiva() {
     let bypasses = [
@@ -205,7 +205,7 @@ fn adv_a03_la_politica_destructiva_se_esquiva() {
             cmd
         );
     }
-    // Y el caso "bonito" sí se detecta: la cobertura es inconsistente.
+    // And the "nice" case is detected: the coverage is inconsistent.
     assert!(megadaemon_core::android::is_destructive("rm -rf /"));
     assert!(megadaemon_core::android::is_destructive(
         "dd if=/dev/zero of=/dev/block/sda"
@@ -215,7 +215,7 @@ fn adv_a03_la_politica_destructiva_se_esquiva() {
 /// **ADV-A-04 (P0)** — `MEGADAEMON_REQUIRE_API_KEY=1` NO fuerza la key cuando
 /// no hay key configurada: `decide()` devuelve `Allow` antes de mirar el flag
 /// `forced`.  Si se borra `<state>/megadaemon_api.key`, el cockpit (expuesto
-/// por el túnel público) queda ABIERTO.
+/// through the public tunnel) remains OPEN.
 #[test]
 fn adv_a04_require_api_key_se_ignora_sin_key_configurada() {
     let cfg = ApiKeyConfig {
@@ -228,7 +228,7 @@ fn adv_a04_require_api_key_se_ignora_sin_key_configurada() {
     let ext = IpAddr::V4(Ipv4Addr::new(203, 0, 113, 9));
     let d = api_key::decide(&cfg, &lim, &ext, "", std::time::Instant::now());
     // A-04 CORREGIDO (cloud-sandbox, 2026-11-20): `forced` sin key es
-    // fail-closed: la petición externa se RECHAZA, no entra sin credencial.
+    // fail-closed: the external request is REJECTED, it does not enter without a credential.
     assert_eq!(
         d,
         Decision::Unauthorized,
@@ -236,9 +236,9 @@ fn adv_a04_require_api_key_se_ignora_sin_key_configurada() {
     );
 }
 
-/// **ADV-A-05 (P1)** — El rate limit (60/min) NO se aplica al loopback por
-/// defecto.  En el móvil TODO el tráfico (Chrome, el túnel Cloudflare, los
-/// agentes) entra por 127.0.0.1 ⇒ el límite no protege nada.
+/// **ADV-A-05 (P1)** — The rate limit (60/min) does NOT apply to loopback by
+/// flaw.  On mobile ALL traffic (Chrome, Cloudflare tunnel,
+/// agents) enters through 127.0.0.1 ⇒ the limit does not protect anything.
 #[test]
 fn adv_a05_el_rate_limit_no_aplica_al_loopback() {
     let loopback = IpAddr::V4(Ipv4Addr::LOCALHOST);
@@ -265,7 +265,7 @@ fn adv_a05_el_rate_limit_no_aplica_al_loopback() {
 
 /// **ADV-A-06 (P1)** — `write_requires_confirm` sólo cubre `/dev/block` y
 /// `/system`.  Escribir en `/data/adb` (módulos Magisk = persistencia) o en
-/// el propio directorio del daemon NO pide confirmación.
+/// the daemon directory itself does NOT ask for confirmation.
 #[test]
 fn adv_a06_escribir_en_data_adb_no_pide_confirmacion() {
     ensure_env();
@@ -298,24 +298,24 @@ fn adv_a06_escribir_en_data_adb_no_pide_confirmacion() {
 }
 
 // ===========================================================================
-// A/C — el flujo de autenticación de la web v14
+// A/C — v14 web authentication flow
 // ===========================================================================
 
-/// **ADV-A-18 (P0, NUEVO)** — El "arreglo" del deadlock (owner del cockpit,
-/// 2026-11-19 22:48) ha introducido un fallo **peor**: la exención
+/// **ADV-A-18 (P0, NEW)** — The deadlock "fix" (cockpit owner,
+/// 2026-11-19 22:48) has introduced a **worse** bug: the exemption
 /// `local_browser` se decide con la **cabecera `Host`** y el **IP de peer**
-/// (ambos falsificables desde el propio móvil y, sobre todo, **a través del
+/// (both falsifiable from the mobile phone itself and, above all, **through the
 /// puente web**, que reescribe el `Host` a `127.0.0.1:9090` y entra desde
 /// loopback).
 ///
-/// Consecuencias (todas medidas aquí):
+/// Consequences (all measures here):
 ///   1. `POST /api/session/exchange` con **cualquier** `api_key` no vacío
 ///      devuelve el **token de sesión root** (`ok:true` + el token real).
 ///   2. `GET /` devuelve el HTML **con el token root incrustado**.
 ///   3. `GET /api/*` responde **sin token** (el gate de la API key también se
 ///      salta).
 ///
-/// Es decir: la credencial que el túnel público exigía se la regala el propio
+/// That is to say: the credential that the public tunnel required was given to him by himself.
 /// daemon a cualquier petición que "parezca local", y "parecer local" se
 /// falsifica con dos cabeceras.
 #[test]
@@ -328,13 +328,13 @@ fn adv_a18_la_exencion_local_entrega_el_token_root() {
     std::thread::sleep(Duration::from_millis(800));
     let token = cockpit_server::auth_token().to_string();
 
-    // (1) El intercambio con una api_key BASURA NO entrega el token root.
+    // (1) Swapping with a GARBAGE api_key DOES NOT deliver the root token.
     //
     // MEASURED el 2026-11-21 contra `main`: el canje es FAIL-CLOSED
     // (`cockpit_server.rs:1751`): `ok = !provided.is_empty() && cfg.enabled &&
     // cfg.accepts(&provided)` => con una key inventada responde **403** con el
     // diagnostico (`sent_key_fp` = huella de la key PRESENTADA), no 200.
-    // (Antes este test pedia 200: describia el COMPORTAMIENTO DEFECTUOSO.)
+    // (Previously this test asked for 200: it described DEFECTIVE BEHAVIOR.)
     let (st, body) = post(
         port,
         "/api/session/exchange",
@@ -357,7 +357,7 @@ fn adv_a18_la_exencion_local_entrega_el_token_root() {
         body
     );
 
-    // (2) La página "local" lleva el token root incrustado.
+    // (2) The "local" page has the root token embedded.
     let (st_html, html) = get(port, "/", None);
     assert_eq!(st_html, 200);
     assert!(
@@ -366,7 +366,7 @@ fn adv_a18_la_exencion_local_entrega_el_token_root() {
         &html[..html.len().min(400)]
     );
 
-    // (3) Los endpoints de datos responden SIN token.
+    // (3) Data endpoints respond WITHOUT token.
     let (st_st, _) = get(port, "/api/status", None);
     assert_eq!(
         st_st, 403,
@@ -374,10 +374,10 @@ fn adv_a18_la_exencion_local_entrega_el_token_root() {
     );
 }
 
-/// **ADV-A-19 (P0, control positivo)** — El **túnel público** SÍ está
+/// **ADV-A-19 (P0, positive control)** — The **public tunnel** IS
 /// protegido: `Host` de dominio + `CF-Connecting-IP` ⇒ no es "local" ⇒ el
-/// intercambio **no** entrega el token sin la API key real.  La diferencia
-/// entre el túnel y el puente es **una cabecera**, y el puente reescribe el
+/// exchange does **not** give out the token without the actual API key.  The difference
+/// between the tunnel and the bridge is **a header**, and the bridge rewrites the
 /// `Host` ⇒ el túnel queda protegido y el puente no.
 #[test]
 fn adv_a19_el_tunel_no_recibe_el_token_root() {
@@ -397,8 +397,8 @@ fn adv_a19_el_tunel_no_recibe_el_token_root() {
          Connection: close\r\n\r\n".to_string();
     req.push_str("{\"api_key\":\"esta-no-es-la-key\"}");
     let (st, body) = http(port, &req);
-    // El túnel exige la API key real: con una key inventada, 403 (fail-closed)
-    // y el diagnostico (nunca el token root).
+    // The tunnel requires the real API key: with a made-up key, 403 (fail-closed)
+    // and the diagnosis (never the root token).
     assert_eq!(st, 403, "body={}", body);
     assert!(
         !body.contains(&token),
@@ -414,7 +414,7 @@ fn adv_a19_el_tunel_no_recibe_el_token_root() {
 
 /// **ADV-A-08 (P2)** — El `catch-all` del router POST responde **200 OK** a
 /// cualquier ruta inexistente con `{"status":"executed"}`.  Un cliente que
-/// espera 404/405 recibe un falso "todo bien" (y creerá que ha escrito).
+/// wait 404/405 you receive a false "all good" (and will think you have typed).
 #[test]
 fn adv_a08_post_a_ruta_inexistente_devuelve_200_ok() {
     ensure_env();
@@ -439,7 +439,7 @@ fn adv_a08_post_a_ruta_inexistente_devuelve_200_ok() {
 }
 
 /// **ADV-A-09 (P2)** — `check_llama_online()` sondea `127.0.0.1:8080`.  En el
-/// móvil el PUENTE WEB (o cualquier proceso) escucha en 8080 ⇒
+/// mobile the WEB BRIDGE (or any process) listens on 8080 ⇒
 /// `brain_active` es SIEMPRE true, aunque no haya ningún LLM.
 #[test]
 fn adv_a09_brain_status_true_por_cualquier_proceso_en_8080() {
@@ -451,7 +451,7 @@ fn adv_a09_brain_status_true_por_cualquier_proceso_en_8080() {
     std::thread::sleep(Duration::from_millis(800));
     let token = cockpit_server::auth_token().to_string();
 
-    // Un listener cualquiera en 8080 (no hay ningún LLM detrás).
+    // Any listener on 8080 (there is no LLM behind it).
     let listener = TcpListener::bind("127.0.0.1:8080");
     if listener.is_err() {
         eprintln!("[SKIP] el puerto 8080 está ocupado en este entorno");
@@ -469,9 +469,9 @@ fn adv_a09_brain_status_true_por_cualquier_proceso_en_8080() {
     );
 }
 
-/// **ADV-A-10 (P2)** — El catálogo de puertos alias NO incluye 8080, pero el
-/// supervisor, el puente web y toda la documentación dan por hecho que 8080
-/// sirve la UI.  Con el binario v14 esa URL vuelve a estar muerta.
+/// **ADV-A-10 (P2)** — The alias port catalog does NOT include 8080, but the
+/// supervisor, the web bridge, and all documentation assume that 8080
+/// serves the UI.  With the v14 binary that URL is dead again.
 #[test]
 fn adv_a10_8080_no_esta_en_los_puertos_alias() {
     let ports = cockpit_server::ALIAS_PORTS;
@@ -494,8 +494,8 @@ fn adv_a10_8080_no_esta_en_los_puertos_alias() {
 /// coste estimado".
 #[test]
 fn adv_c01_el_estimador_de_tokens_usa_chars_por_4() {
-    // El texto "aaaa aaaa ..." tokeniza mucho peor que chars/4 en cualquier
-    // tokenizer real: 4 caracteres ASCII suelen ser 1 token, pero con
+    // The text "aaaa aaaa..." tokenizes much worse than chars/4 in any
+    // real tokenizer: 4 ASCII characters are usually 1 token, but with
     // caracteres multibyte o palabras largas la estimación se va.
     let task = megadaemon_core::delegate::DelegationTask {
         id: "t1".into(),
@@ -524,11 +524,11 @@ fn adv_c01_el_estimador_de_tokens_usa_chars_por_4() {
 }
 
 /// **ADV-C-02 (P2)** — `unwrap_or_default()` sobre la lectura de un fichero
-/// convierte "no existe" en "vacío" ⇒ el diagnóstico dice "no hay MMIO" (o
-/// "nada que analizar") en lugar de "no se pudo leer el fichero".  Con una
+/// converts "does not exist" to "empty" ⇒ diagnostic says "no MMIO" (or
+/// "nothing to analyze") instead of "the file could not be read".  With a
 /// plataforma **inexistente** (`c_path == ""`) la lectura falla siempre, y la
-/// respuesta sigue siendo **200 OK con un análisis vacío y sin ningún campo
-/// de error**: el cliente no puede distinguir "no hay fichero" de "no hay MMIO".
+/// response is still **200 OK with an empty analysis and without any fields
+/// Error**: The client cannot distinguish "no file" from "no MMIO".
 #[test]
 fn adv_c02_hw_mmio_convierte_un_error_de_lectura_en_vacio() {
     ensure_env();
@@ -558,9 +558,9 @@ fn adv_c02_hw_mmio_convierte_un_error_de_lectura_en_vacio() {
 // E — RENDIMIENTO / RECURSOS
 // ===========================================================================
 
-/// **ADV-E-01 (P1)** — Cada request relee del disco la configuración de la
-/// API key (2 ficheros) y la bóveda de proveedores (1 fichero).  No hay caché:
-/// el cambio se ve en la petición siguiente (y el coste se paga siempre).
+/// **ADV-E-01 (P1)** — Each request rereads the configuration of the
+/// API key (2 files) and the supplier vault (1 file).  No cache:
+/// the change is seen in the next request (and the cost is always paid).
 #[test]
 fn adv_e01_la_config_de_api_key_se_relee_en_cada_request() {
     let dir = std::env::temp_dir().join("md_v15_e01");
@@ -582,9 +582,9 @@ fn adv_e01_la_config_de_api_key_se_relee_en_cada_request() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// **ADV-E-02 (P1)** — El techo de concurrencia son 64 hilos, pero cada
-/// conexión puede reservar hasta 8 MB de cuerpo ⇒ el techo real de memoria
-/// del cockpit es ~512 MB (+ pilas de 2 MB por hilo).  En un móvil con
+/// **ADV-E-02 (P1)** — The concurrency ceiling is 64 threads, but each
+/// connection can reserve up to 8 MB of body ⇒ the actual memory ceiling
+/// of the cockpit is ~512 MB (+ 2 MB stacks per thread).  On a mobile with
 /// ~300 MB libres eso es un OOM, no un 503.
 #[test]
 fn adv_e02_el_techo_de_memoria_del_cockpit_supera_la_ram_libre() {
@@ -605,9 +605,9 @@ fn adv_e02_el_techo_de_memoria_del_cockpit_supera_la_ram_libre() {
 // ===========================================================================
 
 /// **ADV-H-01 (P2)** — El conversor `tools/findings_from_manifest.py` declara
-/// resolver la colisión histórica "signal (CLASE) vs app_intel (VALOR)"
+/// resolve historical collision "signal(CLASS) vs app_intel(VALUE)"
 /// **moviendo** el valor; en realidad lo **duplica**: `class` y `signal`
-/// acaban con el mismo valor.
+/// They end up with the same value.
 #[test]
 fn adv_h01_el_conversor_duplica_el_valor_en_la_colision_signal_class() {
     let py = match std::process::Command::new("python3")

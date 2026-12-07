@@ -20,7 +20,7 @@
 
 La rama está basada en "main" CON el encargo mergeado: no hay que rebasar.
 
-## 2. QUÉ HAY HECHO (léelo antes de tocar nada)
+## 2. WHAT HAS BEEN DONE (read it before touching anything)
 
 | Fichero | Qué es |
 |---|---|
@@ -48,7 +48,7 @@ Lo que hace el módulo, resumido:
   cuerpo viaja a un fichero, nunca por un "String" de Rust, que perdería los
   bytes) y un falso en las pruebas.
 
-## 3. ESTADO DE VERIFICACIÓN (léelo con atención: hay una trampa)
+## 3. VERIFICATION STATUS (read it carefully: there is a catch)
 
 1. **"main" NO COMPILA.** Al compilar la rama con rustc 1.100.1 salen 8
    errores, y **7 de ellos son preexistentes**: no están en el código de este
@@ -72,7 +72,7 @@ correr los gates.  Si "main" sigue roto, **no lo arregles dentro de esta
 rama**: documéntalo como bloqueo, abre una rama aparte para "main" y dilo en
 el informe.
 
-## 4. LOS 6 KNOBS (declarados en la sección "forense")
+## 4. THE 6 KNOBS (stated in the "forensic" section)
 
     forense.chatgpt_max_paginas          u64  = 500   (páginas del listado)
     forense.chatgpt_page_limit           u64  = 25    (conversaciones por página)
@@ -84,7 +84,7 @@ el informe.
 Los SEIS se leen en el código (gate "knobs": TECHO_HUERFANOS = 0), con el
 getter del tipo correcto y el default de la fábrica.
 
-## 5. DECISIONES YA TOMADAS (no las re-litigues)
+## 5. DECISIONS ALREADY MADE (do not re-litigate them)
 
 - El archivo forense es ADITIVO: nunca escribe en el almacén del sync.
 - El crudo es la verdad; el árbol y los formatos derivados son un índice.
@@ -99,7 +99,7 @@ getter del tipo correcto y el default de la fábrica.
 - Sin dependencias nuevas: "sha2", "rusqlite" no hacen falta, "zip" no hace
   falta todavía.
 
-## 6. LO QUE TIENES QUE TERMINAR (en este orden)
+## 6. WHAT YOU HAVE TO FINISH (in this order)
 
 1. **Compilar y arreglar**: "cargo build --lib", "cargo build --bins",
    "cargo test --test chatgpt_forense_smoke", "cargo clippy --release
@@ -124,7 +124,7 @@ getter del tipo correcto y el default de la fábrica.
    (el daemon corre como root y su "curl" pasa Cloudflare).  Anota el
    resultado: 200, 403 del borde, o sin sesión.
 
-## 7. LO QUE SIGUE SIN VERIFICAR (NO lo presentes como bueno)
+## 7. WHAT IS STILL UNVERIFIED (DO NOT present it as good)
 
 - **La URL de los adjuntos.**  "urls_de_adjunto" prueba dos candidatos
   ("/backend-api/files/{id}/download" y "files.oaiusercontent.com/{id}"): NO
@@ -138,7 +138,7 @@ getter del tipo correcto y el default de la fábrica.
 - **Los endpoints** "/backend-api/*" son internos de la web de ChatGPT, sin
   contrato público.
 
-## 8. LAS REGLAS DEL REPO (recordatorio corto, el detalle está en el §2 del encargo)
+## 8. THE REPO RULES (short reminder, the detail is in §2 of the order)
 
 - Código y comentarios en INGLÉS; la documentación puede ir en español.
 - Los textos que la UI renderiza, en inglés (gate "ui-textos").
@@ -150,7 +150,7 @@ getter del tipo correcto y el default de la fábrica.
   "main".
 - Los secretos no se imprimen ni se versionan.
 
-## 9. EL INFORME QUE ESPERA EL JEFE
+## 9. THE REPORT THAT THE BOSS WAITS FOR
 
 - Qué has arreglado y con qué fichero y línea.
 - Los gates que has pasado (con su salida) y los que no (con el motivo).

@@ -361,7 +361,7 @@ Let me check the final state of the file and then write the answer.
 
 Listo. Resumen de lo hecho:
 
-## 1. La web del Samsung — ARREGLADA y verificada
+## 1. The Samsung website — FIXED and verified
 
 **Causa raíz** (diagnosticada desde el propio móvil vía el canal MCP con root):
 - El daemon desplegado (v13.3) escuchaba **sólo en `127.0.0.1:9090`** → en 8080/8090/3000/80 no había ningún listener = ERR_CONNECTION_REFUSED.
@@ -1638,13 +1638,13 @@ Then final answer.
 
 Todo verificado y subido. Resumen final:
 
-## La web del Samsung: ARREGLADA (y sigue viva)
+## The Samsung website: FIXED (and still alive)
 
 Diagnóstico real desde el móvil (root vía MCP): el daemon desplegado escuchaba **sólo en `127.0.0.1:9090`** → en 8080/8090/3000/80 no había listener (`ERR_CONNECTION_REFUSED`), y el gate de API key devolvía **401 JSON al navegador** en `/` (la UI nunca cargaba). Además la plantilla web no estaba donde el binario la busca.
 
 Arreglado sin tocar ficheros de nadie: desplegué el supervisor parcheado (copia la plantilla + marca la instancia `primary`), la plantilla en los 3 paths, relancé el supervisor (que levanta el puente 3000/3030/8090/8080→9090 inyectando la key), encolé la tarea `device.cockpit_health` en el móvil y dejé las URLs en `/sdcard/megadaemon.url`. **Verificado: 80/3000/3030/8090/9090 → 200 con 108 KB de UI, `/health` → 200, y el público sin key.**
 
-## Sobre la key "caducada": mi dato es el contrario
+## About the "expired" key: my information is the opposite
 
 Desde este sandbox **no hay ruta real al Samsung**: los 3 túneles dan **000 (ni TCP)** —no 401/403, es red: `api.github.com` da 200 desde el mismo sandbox— y la LAN es un **falso positivo del proxy**: `192.168.1.124:5555`, `:8765` y **`:9999` (puerto que seguro está cerrado)** dan los tres "connect OK" con 0 bytes. Además la key de `instance.env` es **idéntica** (sha16 `027256c00736d68e`) a la que leí del propio móvil ayer ⇒ **si el móvil no la rotó, el problema es el túnel y rotar la key no arregla nada**. El refresco lo tiene que hacer quien tenga LAN/root de verdad; lo he dejado escrito en el tablón (3 líneas) sin claves.
 

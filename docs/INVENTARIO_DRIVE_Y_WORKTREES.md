@@ -39,7 +39,7 @@ Ficheros sueltos en la raíz (los que **no** son de RE):
 | `RE_DEVIN_DESKTOP_CONTRATOS_2026-11-27.md` | 39.186 |
 | `kernel-backup-20261122-*.img` | 65.536 … 67.108.864 |
 
-### 0.1 Lo que ya está subido y **no** estaba en el repo
+### 0.1 What is already uploaded and **wasn't** in the repo
 
 * Los contratos de **Cursor 3.32.4** (10 documentos + verbatim) y de
   **Devin Desktop 3.15.14** (zip + informe): los produjeron los workers de
@@ -116,7 +116,7 @@ en 83 sesiones** (medido en `FACTS.md`).
 | `go.funcs.tsv` (161.682), `go.funcs.real.tsv` (61.896) | el `pclntab` completo y su parte "real" |
 | `anchors*.tsv`, `anchors_gateway.tsv` | las anclas que alimentan al decompilador |
 
-## 6. Lo que **no** he revisado todavía (NO REVISADO)
+## 6. What I **haven't** reviewed yet (NOT REVIEWED)
 
 * `tablon-resiliencia`: 133 cartas de coordinación (no están indexadas en el `FACTS.md`).
 * `ANTIGRAVITY_CONSOLIDATED_2026-11-26`: los 340 `.so` del móvil y

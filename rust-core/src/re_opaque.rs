@@ -2,44 +2,44 @@
 //!
 //! ## QUÉ ES UN PREDICADO OPACO
 //!
-//! Una condición que **siempre** se cumple o **nunca** se cumple, pero que el
+//! A condition that **always** is met or **never** is met, but that the
 //! ofuscador presenta como si dependiera de datos.  Casos típicos:
 //!
 //! * `(x ^ x) == 0` → siempre cierto;
 //! * `(x & ~x) == 0` → siempre cierto;
 //! * `x * 0 == 0` → siempre cierto;
-//! * una comparación con un valor que el propio bloque deja constante:
+//! * a comparison with a value that the block itself leaves constant:
 //!   `xor eax, eax` seguido de `cmp eax, 0`.
 //!
-//! ## LOS DOS NIVELES DEL MOTOR
+//! ## THE TWO LEVELS OF THE ENGINE
 //!
 //! * **Expresión** ([`crate::re_mba`]): se decide con la forma canónica BDD de
-//!   la expresión ⇒ la equivalencia vale para **todas** las entradas, no para
+//! the expression ⇒ the equivalence is valid for **all** inputs, not for
 //!   las probadas.  Se expone aquí como [`analizar_opaco_expresion`].
-//! * **Bloque de código** (este módulo): se sigue el valor de los registros
-//!   dentro del bloque; si el registro comparado tiene un valor **constante
-//!   conocido**, la rama es opaca y se puede plegar.
+//! * **Code block** (this module): the value of the registers is followed
+//! inside the block; if the compared record has a **constant value
+//! known**, the branch is opaque and can be folded.
 //!
-//! ## LA PRUEBA
+//! ## THE TEST
 //!
-//! En el nivel de bloque la decisión **no es una heurística**: el motor sabe
-//! el valor exacto del registro en el punto de la comparación, así que la
-//! conclusión es una consecuencia lógica, no un muestreo.  El informe lleva el
-//! valor, la comparación y la frase que lo demuestra.
+//! At the block level the decision is **not a heuristic**: the engine knows
+//! the exact value of the register at the point of comparison, so the
+//! conclusion is a logical consequence, not a sampling.  The report carries the
+//! value, the comparison and the phrase that demonstrates it.
 
 #![allow(dead_code)]
 
 use crate::re_ir::{Block, Cfg, Flow, Ins};
 use std::collections::BTreeMap;
 
-/// Veredicto sobre una condición.
+/// Verdict on a condition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Veredicto {
-    /// La condición se cumple siempre.
+    /// The condition is always met.
     SiempreCierto,
-    /// La condición nunca se cumple.
+    /// The condition is never met.
     SiempreFalso,
-    /// No se puede decidir con la información del bloque.
+    /// It cannot be decided with the information in the block.
     Desconocido,
 }
 
@@ -57,11 +57,11 @@ impl Veredicto {
 /// Un predicado opaco detectado.
 #[derive(Clone, Debug)]
 pub struct Opaco {
-    /// Dirección de la instrucción de salto.
+    /// Address of the jump instruction.
     pub addr: u64,
     /// Mnemónico de la condición (`je`, `jne`…).
     pub cc: String,
-    /// Dirección del destino de la rama.
+    /// Branch destination address.
     pub destino: u64,
     /// Valor constante del registro comparado (si se conoce).
     pub valor: Option<u64>,
@@ -71,7 +71,7 @@ pub struct Opaco {
     pub veredicto: Veredicto,
     /// Texto del bloque (evidencia).
     pub bloque: String,
-    /// Por qué es opaco (la demostración).
+    /// Why it is opaque (the demonstration).
     pub prueba: String,
 }
 
@@ -79,7 +79,7 @@ pub struct Opaco {
 ///
 /// Sólo se modelan las operaciones que *dejan un valor conocido*: `mov reg,
 /// inm`, `xor reg, reg`, `sub reg, reg`, `and reg, 0` y `mov reg, reg`.  Si el
-/// bloque hace cualquier otra cosa con el registro, se pierde la constante
+/// block does anything else with the record, the constant is lost
 /// (no se inventa).
 pub fn constantes_del_bloque(b: &Block) -> BTreeMap<String, u64> {
     let mut vals: BTreeMap<String, u64> = BTreeMap::new();
@@ -125,7 +125,7 @@ pub fn constantes_del_bloque(b: &Block) -> BTreeMap<String, u64> {
             "cmp" | "test" | "jmp" | "je" | "jne" | "jz" | "jnz" | "jg" | "jge" | "jl" | "jle"
             | "ja" | "jae" | "jb" | "jbe" => {}
             _ => {
-                // Cualquier otra escritura invalida el valor conocido.
+                // Any other write invalidates the known value.
                 vals.remove(ins.op0());
             }
         }
@@ -133,7 +133,7 @@ pub fn constantes_del_bloque(b: &Block) -> BTreeMap<String, u64> {
     vals
 }
 
-/// Decide una comparación con valores conocidos.
+/// Decide on a comparison with known values.
 ///
 /// `cmp reg, inm` con `reg = c`:
 /// * `je` → cierto sii `c == inm`;
@@ -216,7 +216,7 @@ pub fn decide_comparacion(cc: &str, c: u64, inm: i64) -> Veredicto {
     }
 }
 
-/// Detecta los predicados opacos de un bloque.
+/// Detects opaque predicates of a block.
 pub fn detectar_opacos_del_bloque(b: &Block) -> Vec<Opaco> {
     let mut out = Vec::new();
     let vals = constantes_del_bloque(b);
@@ -226,7 +226,7 @@ pub fn detectar_opacos_del_bloque(b: &Block) -> Vec<Opaco> {
     let Flow::Cond { target, cc } = &b.flow else {
         return out;
     };
-    // La comparación es la instrucción anterior al salto (o dos antes).
+    // The comparison is the instruction before the jump (or two before).
     let mut cmp_ins: Option<&Ins> = None;
     let n = b.ins.len();
     for d in 1..=2usize {
@@ -276,7 +276,7 @@ pub fn detectar_opacos_del_bloque(b: &Block) -> Vec<Opaco> {
     out
 }
 
-/// Detecta los predicados opacos de todo un CFG.
+/// Detects opaque predicates of an entire CFG.
 pub fn detectar_opacos(cfg: &Cfg) -> Vec<Opaco> {
     let mut out = Vec::new();
     for b in &cfg.blocks {
@@ -285,11 +285,11 @@ pub fn detectar_opacos(cfg: &Cfg) -> Vec<Opaco> {
     out
 }
 
-/// Plega un bloque con un predicado opaco: la rama muerta desaparece.
+/// Fold a block with an opaque predicate: the dead branch disappears.
 ///
-/// * Condición **siempre cierta** → el bloque termina en salto incondicional
+/// * Condition **always true** → block ends in unconditional jump
 ///   al destino.
-/// * Condición **siempre falsa** → el bloque termina en caída (el destino es
+/// * Condition **always false** → the block ends in a crash (the destination is
 ///   código muerto).
 pub fn plegar_bloque(b: &Block, op: &Opaco) -> Block {
     let mut nb = b.clone();
@@ -301,7 +301,7 @@ pub fn plegar_bloque(b: &Block, op: &Opaco) -> Block {
     nb
 }
 
-/// Plega todos los predicados opacos de un CFG y devuelve el CFG plegado.
+/// Folds all opaque predicates of a CFG and returns the folded CFG.
 pub fn plegar(cfg: &Cfg) -> (Cfg, Vec<Opaco>) {
     let ops = detectar_opacos(cfg);
     let mut bloques = Vec::with_capacity(cfg.blocks.len());
@@ -317,9 +317,9 @@ pub fn plegar(cfg: &Cfg) -> (Cfg, Vec<Opaco>) {
     (Cfg { blocks: bloques }, ops)
 }
 
-/// Analiza un predicado **expresivo** (MBA) con la forma canónica BDD.
+/// Parse an **expressive** predicate (MBA) with the canonical form BDD.
 ///
-/// Es el nivel de expresión: la decisión es completa (vale para las 2^w
+/// It is the level of expression: the decision is complete (valid for 2^w
 /// entradas), no un muestreo.
 pub fn analizar_opaco_expresion(
     expr: &crate::re_mba::MbaExpr,
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn una_comparacion_no_constante_no_se_declara_opaca() {
-        // El registro NO tiene valor conocido: la condición puede ser cierta o
+        // The record has NO known value: the condition can be true or
         // falsa segun los datos ⇒ no es opaca.
         let b = bloque(
             vec![

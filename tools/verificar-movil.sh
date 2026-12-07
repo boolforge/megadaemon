@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Verifica que el MegaDaemon del móvil ha vuelto (y con qué build).
+# Verify that the mobile MegaDaemon has returned (and with what build).
 #
-# POR QUÉ EXISTE: el móvil es el único "hombre en el bucle" del sistema.  Su
-# daemon se cayó y el ADB es inalcanzable desde el sandbox (un proxy atrapa
-# el puerto 44444), así que el reinicio hay que hacerlo a mano.  Este script
-# es la comprobación de que el reinicio funcionó y de que el auto-actualizador
+# WHY IT EXISTS: Mobile is the only "man in the loop" of the system.  His
+# daemon is down and the ADB is unreachable from the sandbox (a proxy catches
+# port 44444), so the reboot must be done manually.  This script
+# is checking that the reboot worked and that the auto-updater
 # trajo la build nueva SOLO.
 #
 # USO:  tools/verificar-movil.sh [URL_TUNEL] [SEGUNDOS_ESPERA]
-# SALIDA: 0 si el móvil responde y está sano; 1 si no.
+# OUTPUT: 0 if the mobile responds and is healthy; 1 if not.
 set -uo pipefail
 
 URL="${1:-https://graphical-subscriber-sys-oil.trycloudflare.com}"
@@ -17,7 +17,7 @@ F="${BASH_SOURCE[0]}"
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
 
-# 1) ¿Responde el túnel?  (502 = el túnel vive pero el ORIGEN está caído)
+# 1) Is the tunnel responding?  (502 = tunnel is alive but SOURCE is down)
 log "esperando al origen del móvil en $URL (hasta ${ESPERA}s)"
 deadline=$(( $(date +%s) + ESPERA ))
 code=000
@@ -50,13 +50,13 @@ print('  key_fp       :', d.get('key_fp'))
 print('  cuota        :', d.get('cuota'))
 PY
 
-# 2) ¿Vive la Web UI?  (los puertos alias 3000/3030/8090)
+# 2) Live Web UI?  (alias ports 3000/3030/8090)
 for p in / /ui /api/live; do
     c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 "$URL$p" 2>/dev/null || echo 000)
     log "  $p => $c"
 done
 
-# 3) ¿Sigue vivo?  (el probe público que NO exige credencial; 401/403 = vivo)
+# 3) Is he still alive?  (the public probe that does NOT require a credential; 401/403 = alive)
 c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 "$URL/api/live" 2>/dev/null || echo 000)
 if [ "$c" = "200" ] || [ "$c" = "401" ] || [ "$c" = "403" ]; then
     log "Sonda de vida: $c ⇒ el daemon está en pie ✓"

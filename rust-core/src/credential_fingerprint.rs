@@ -1,18 +1,18 @@
-//! Huella de credencial con sal: identificar una cuenta sin guardar la clave.
+//! Credential fingerprint with salt: identify an account without saving the password.
 //!
 //! ORIGEN (puerto directo): BarryAllen53/barry-harness,
 //! crates/bh-auth/src/fingerprint.rs, simbolos FingerprintSalt, load_or_create,
 //! account_fingerprint y compatible_fingerprint.
-//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Upstream license: MIT (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/api_key.rs (destino que aun no
 //! tenia dueño en la campana).
 //!
-//! La idea que se porta: una credencial se identifica por una huella con sal
-//! (SHA-256 truncado), nunca por la clave en claro. Ademas la sal se carga o
-//! se crea: si el fichero esta danado o ilegible se genera otra y el daemon
-//! sigue funcionando (fallo recuperable, no fallo de arranque).
+//! The idea behind it: a credential is identified by a salty fingerprint
+//! (SHA-256 truncated), never by the clear key. Furthermore, the salt is loaded or
+//! is created: if the file is damaged or unreadable, another one is generated and the daemon
+//! still works (recoverable failure, not boot failure).
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 use ring::digest;
@@ -29,20 +29,20 @@ pub const BYTES_HUELLA: usize = 12;
 pub struct SalHuella([u8; LONGITUD_SAL]);
 
 impl SalHuella {
-    /// Crea una sal nueva con entropia del sistema.
+    /// Create a new salt with entropy of the system.
     pub fn nueva() -> SalHuella {
         let mut bytes = [0_u8; LONGITUD_SAL];
         let rng = SystemRandom::new();
-        // Si el sistema no da entropia se queda con la sal de ceros: el
-        // daemon sigue arrancando y el aviso lo dice el que llama.
+        // If the system does not give entropy, it is left with the salt of zeros: the
+        // daemon keeps starting and the warning is given by the caller.
         let _ = rng.fill(&mut bytes);
         SalHuella(bytes)
     }
 
-    /// Carga la sal del disco y, si no hay o esta danada, genera otra.
+    /// Load the salt from the disk and, if there is no salt or it is damaged, generate another one.
     ///
-    /// Devuelve la sal y si ha tenido que regenerarla: un fichero danado no
-    /// es un fallo duro, solo cambia la huella de las cuentas.
+    /// Returns the salt and if it had to be regenerated: a damaged file will not
+    /// It is a hard failure, it only changes the footprint of the accounts.
     pub fn carga_o_crea(ruta: &std::path::Path) -> (SalHuella, bool) {
         match std::fs::read(ruta) {
             Ok(bytes) => match <[u8; LONGITUD_SAL]>::try_from(bytes.as_slice()) {
@@ -70,21 +70,21 @@ fn escribe_sal(ruta: &std::path::Path, sal: &SalHuella) -> std::io::Result<()> {
     std::fs::write(ruta, sal.0)
 }
 
-/// Que clase de credencial se esta identificando.
+/// What type of credential is being identified.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClaseCredencial {
-    /// Credencial con token de cuenta (OAuth).
+    /// Credential with account token (OAuth).
     Cuenta,
     /// Credencial de clave de API.
     ClaveApi,
-    /// Servicio sin credencial (solo URL).
+    /// Credential-less service (URL only).
     SinClave,
 }
 
-/// Huella de una credencial de cuenta.
+/// Fingerprint of an account credential.
 ///
-/// Devuelve None cuando no hay dato con el que identificar la cuenta (por
-/// ejemplo un token sin identificador de cuenta).
+/// Returns None when there is no data to identify the account (for example
+/// example a token without an account identifier).
 pub fn huella_cuenta(
     sal: &SalHuella,
     proveedor: &str,

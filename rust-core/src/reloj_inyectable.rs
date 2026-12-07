@@ -1,37 +1,37 @@
-//! MegaDaemon v13.4 — Reloj inyectable: el muro y el monotonico no son lo mismo.
+//! MegaDaemon v13.4 — Injectable Clock: Wall and Monotonic are not the same.
 //!
-//! Qué trae: la distincion entre **reloj de muro** (la hora que dice el sistema)
-//! y **reloj monotonico** (el tiempo que realmente ha pasado). En un movil, un
-//! reloj de muro puede avanzar horas mientras el proceso esta dormido
+//! What it brings: the distinction between **wall clock** (the time the system tells)
+//! and **monotonic clock** (the time that has actually passed). On a mobile, a
+//! wall clock can advance hours while the process is asleep
 //! (hibernacion), puede saltar atras (NTP/RTC) y puede avanzar mas de lo
-//! justo. Sin esa distincion, un plazo persistido se queda esperando
+//! fair. Without that distinction, a persistent deadline is left waiting.
 //! indefinidamente o se cumple antes de tiempo.
 //!
 //! De donde sale (puerto): `Jacksunwei/agy-companion`,
 //! `crates/companion-core/src/update_policy.rs` (`Clock`, `SystemClock`,
 //! `FakeClock`, `UpdateScheduler`, `ClockObservation`). Alli el reloj es
 //! **inyectable** (`FakeClock` con `advance_awake` y `sleep_unix`) para que
-//! la politica de actualizaciones se pruebe sin esperar y se pueda simular una
+//! the update policy is tested without waiting and a test can be simulated
 //! hibernacion.
 //!
 //! Donde se usa en el daemon: `crate::self_update` (el planificador de
 //! actualizaciones) y `crate::task_scheduler` (los plazos del journal).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; los
-//! identificadores van en ingles y los doc comments en espanol.
+//! Identifiers are in English and the doc comments are in Spanish.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// Tolerancia al comparar el reloj de muro con el monotonico (1 ms).
+/// Tolerance when comparing the wall clock with the monotonic clock (1 ms).
 pub const CLOCK_TOLERANCE_MS: u64 = 1;
 
-/// Fuente de tiempo. Todo lo que dependa del tiempo la toma de aqui, para que
+/// Time source. Everything that depends on time is taken from here, so that
 /// se pueda probar sin esperar.
 pub trait Clock {
-    /// Milisegundos del reloj de muro (puede saltar).
+    /// Wall clock milliseconds (can jump).
     fn wall_now_ms(&self) -> u64;
-    /// Tiempo monotono transcurrido desde un origen fijo (no salta).
+    /// Monotone elapsed time from a fixed origin (does not jump).
     fn mono_now(&self) -> Duration;
 }
 
@@ -42,7 +42,7 @@ pub struct SystemClock {
 }
 
 impl SystemClock {
-    /// Crea el reloj con el instante actual como origen monotono.
+    /// Creates the clock with the current instant as the monotone origin.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -91,7 +91,7 @@ impl FakeClock {
         Self::with_mono(initial_wall_ms, Duration::ZERO)
     }
 
-    /// Reloj de mentira con los dos relojes donde se quiere.
+    /// Fake clock with the two clocks where you want.
     #[must_use]
     pub fn with_mono(initial_wall_ms: u64, initial_mono: Duration) -> Self {
         Self {
@@ -102,7 +102,7 @@ impl FakeClock {
         }
     }
 
-    /// El proceso ha estado despierto: avanzan los dos relojes.
+    /// The process has been awake: both clocks advance.
     pub fn advance_awake(&self, delta: Duration) {
         if let Ok(mut state) = self.state.lock() {
             state.wall_ms = state.wall_ms.saturating_add(duration_to_ms(delta));
@@ -149,18 +149,18 @@ fn duration_to_ms(delta: Duration) -> u64 {
     u64::try_from(delta.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Lo que ha pasado entre dos lecturas del reloj.
+/// What has happened between two clock readings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClockObservation {
-    /// El tiempo ha pasado como de costumbre.
+    /// Time has passed as usual.
     Normal,
-    /// El reloj de muro ha avanzado mas que el tiempo real: el proceso estaba
-    /// dormido (hibernacion) o el reloj ha dado un salto.
+    /// The wall clock has advanced more than real time: the process was
+    /// asleep (hibernation) or the clock has jumped.
     Slept {
         /// Cuanto ha avanzado el reloj de muro de mas.
         wall_delta_ms: u64,
     },
-    /// El reloj de muro ha ido hacia atras: lo que se guardo en el futuro
+    /// The wall clock has gone backwards: what was saved in the future
     /// puede quedarse esperando horas.
     JumpedBackwards {
         /// Cuanto ha retrocedido el reloj de muro.
@@ -168,12 +168,12 @@ pub enum ClockObservation {
     },
 }
 
-/// Compara dos lecturas del reloj y dice que ha pasado.
+/// It compares two clock readings and says what has happened.
 ///
-/// - Si el reloj de muro ha avanzado **mas** que el monotonic, el proceso ha
-///   estado dormido o el reloj ha saltado hacia delante.
-/// - Si el reloj de muro ha ido **atras**, hay un salto hacia atras.
-/// - En cualquier otro caso, el tiempo ha pasado normal.
+/// - If the wall clock has advanced **more** than the monotonic, the process has
+/// been asleep or the clock has jumped forward.
+/// - If the wall clock has gone **back**, there is a jump back.
+/// - In any other case, time has passed normally.
 #[must_use]
 pub fn observe(
     prev_wall_ms: u64,
@@ -197,13 +197,13 @@ pub fn observe(
     }
 }
 
-/// Reancla un plazo persistido que ha quedado en el futuro por un salto de
+/// It re-anchors a persistent period that has been left in the future by a jump of
 /// reloj.
 ///
 /// Devuelve el plazo corregido **en el reloj monotonico**, o `None` si el
-/// plazo no estaba en el futuro y no hay nada que corregir. Sin esto, un
-/// salto hacia atras del reloj deja al daemon esperando hasta que el reloj
-/// recupere, que puede tardar horas.
+/// deadline was not in the future and there is nothing to correct. Without this, a
+/// jumping back from the clock leaves the daemon waiting until the clock
+/// recover, which can take hours.
 #[must_use]
 pub fn clamp_future_deadline(
     deadline_wall_ms: u64,

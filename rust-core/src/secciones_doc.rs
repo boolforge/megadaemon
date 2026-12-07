@@ -1,4 +1,4 @@
-//! Un documento de skills, troceado en secciones: lo que un lector (o un
+//! A skills document, broken into sections: what a reader (or a
 //! recuperador) necesita para citar y leer.
 //!
 //! # ORIGEN (puerto directo, Apache-2.0)
@@ -9,7 +9,7 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # QUE SE TRASPLANTA (la idea, no el fichero)
+//! # THAT IS TRANSPLANT (the idea, not the file)
 //!
 //! 1. Un documento se trocea en sus `##` y `###`, y cada trozo lleva su
 //!    ENCABEZADO ("Add a custom domain > Use Cloudflare") y su ANCLA de GitHub
@@ -18,42 +18,42 @@
 //!    tercero `faq-2`.
 //! 3. Un bloque de codigo NO se trocea: un `##` dentro de una valla es texto,
 //!    no un encabezado.
-//! 4. La fila de separacion de una tabla no se copia al texto plano.
-//! 5. El texto plano es el que VE un lector: el enlace se queda con su texto
-//!    (no con su destino), las imagenes se van, los asteriscos de enfasis se
-//!    van, y lo que va entre acentos graves se queda entero.
-//! 6. Los enlaces relativos se reescriben desde la raiz de la documentacion,
-//!    para que quien lea una pagina pueda pedir la pagina que nombra un
+//! 4. The separator row of a table is not copied to plain text.
+//! 5. Plain text is what a reader SEES: the link stays with its text
+//! (not with its destination), the images are gone, the asterisks of emphasis are
+//! they go, and what goes between serious accents remains whole.
+//! 6. Relative links are rewritten from the documentation root,
+//! so that whoever reads a page can request the page that names a
 //!    enlace.
 //!
-//! # ADAPTACIONES (por que no es una copia)
+//! # ADAPTATIONS (because it is not a copy)
 //!
 //! * Sin `regex`: el troceado y la reescritura de enlaces son scanners
-//!   explicitos (este modulo no puede depender de nada).
+//! explicit (this module cannot depend on anything).
 //! * Los `&'static str` del upstream son `String` aqui.
-//! * Los nombres van en español, como el resto del daemon.
+//! * The names are in Spanish, like the rest of the daemon.
 
-/// El acento grave, sin escribirlo a mano en el codigo.
+/// The serious accent, without writing it by hand in the code.
 const TIC: char = '\u{60}';
-/// La valla de tres acentos graves que abre y cierra un bloque de codigo.
+/// The fence of three grave accents that opens and closes a block of code.
 const VALLA: &str = "\u{60}\u{60}\u{60}";
 
-/// Una seccion de un documento.
+/// A section of a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seccion {
-    /// El titulo del documento (el del front matter).
+    /// The title of the document (that of the front matter).
     pub titulo: String,
     /// El encabezado de la seccion ("H2" o "H2 > H3").
     pub encabezado: String,
-    /// El ancla de la seccion (la de GitHub).
+    /// The anchor of the section (the GitHub one).
     pub ancla: String,
-    /// El texto de la seccion, en texto plano.
+    /// The text of the section, in plain text.
     pub texto: String,
 }
 
-/// El titulo del front matter y el cuerpo del documento.
+/// The title of the front matter and the body of the document.
 ///
-/// Si no hay front matter, el titulo vacio y el documento entero.
+/// If there is no front matter, the title is empty and the entire document.
 #[must_use]
 pub fn front_matter(fuente: &str) -> (String, String) {
     let Some(resto) = fuente.strip_prefix("---\n") else {
@@ -141,7 +141,7 @@ pub fn es_fila_de_tabla(linea: &str) -> bool {
     linea.starts_with('|') && linea.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
 }
 
-/// El ancla de GitHub de un encabezado.
+/// The GitHub anchor of a header.
 ///
 /// Minusculas, digitos, `-` y `_`; los espacios son guiones. Un encabezado
 /// repetido en la misma pagina anade `-1`, `-2`, ...
@@ -159,7 +159,7 @@ pub fn ancla(encabezado: &str) -> String {
         .collect()
 }
 
-/// Las anclas de una pagina: un encabezado repetido no pisa al anterior.
+/// The anchors of a page: a repeated header does not step on the previous one.
 #[derive(Debug, Default)]
 struct Anclas(std::collections::HashMap<String, usize>);
 
@@ -176,10 +176,10 @@ impl Anclas {
     }
 }
 
-/// Una linea de Markdown como las palabras que ve un lector.
+/// A line of Markdown like the words a reader sees.
 ///
-/// El enlace se queda con su texto (no con su destino), las imagenes se van,
-/// los asteriscos de enfasis se van, y lo que va entre acentos graves se
+/// The link stays with its text (not its destination), the images go away,
+/// the emphasis asterisks disappear, and what goes between grave accents is
 /// conserva entero.
 #[must_use]
 pub fn texto_plano(linea: &str) -> String {
@@ -255,7 +255,7 @@ pub fn resuelve_enlace(pagina: &str, destino: &str) -> String {
     }
 }
 
-/// Reescribe los enlaces relativos de un cuerpo, desde la raiz de la
+/// Rewrites the relative links of a body, from the root of the
 /// documentacion.
 #[must_use]
 pub fn resuelve_enlaces(pagina: &str, cuerpo: &str) -> String {

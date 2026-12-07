@@ -1,4 +1,4 @@
-# CONTRATO 7 — PUENTE CON EL EXTERIOR: ENDPOINTS, AUTH, TELEMETRÍA, MODELOS, RED
+# CONTRACT 7 — BRIDGE WITH THE EXTERIOR: ENDPOINTS, AUTH, TELEMETRY, MODELS, NETWORK
 
 Todos los hosts y rutas de este documento están **medidos** en el paquete (ruta:línea exactas).
 Lo que **no** está en el paquete se marca explícitamente como NOT MEASURED.
@@ -56,7 +56,7 @@ en la respuesta, y el refresh de tokens.
 
 ---
 
-## 7.3 Telemetría: convenciones OTel GenAI (COPIABLE TAL CUAL)
+## 7.3 Telemetry: OTel GenAI conventions (COPIABLE AS IS)
 
 `out/vs/workbench/workbench.desktop.main.js:23` — nombres de span/atributos literales:
 
@@ -115,7 +115,7 @@ Evidencia:
 
 ---
 
-## 7.5 Política de red para MCP (COPIABLE TAL CUAL) ⭐
+## 7.5 Network Policy for MCP (COPIABLE AS IS) ⭐
 
 Fuente: `out/vs/workbench/workbench.desktop.main.js:792`, módulo `mcp-url-utils.ts`.
 

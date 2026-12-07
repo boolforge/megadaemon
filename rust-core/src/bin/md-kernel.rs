@@ -1,11 +1,11 @@
 //! `md-kernel` — CLI del estado del kernel y del **punto de retorno**.
 //!
-//! Se usa desde el propio móvil (con root) para:
+//! It is used from the mobile itself (with root) to:
 //!
-//! * medir el kernel real (versión, config, módulos, particiones);
-//! * **volcar** las particiones de arranque a fichero y verificar su SHA-256;
-//! * **subir** el respaldo a Google Drive (carpeta privada del proyecto);
-//! * **verificar** que el punto de retorno sigue siendo válido;
+//! * measure the actual kernel (version, config, modules, partitions);
+//! * **dump** the boot partitions to file and verify their SHA-256;
+//! * **upload** the backup to Google Drive (private project folder);
+//! * **verify** that the return point is still valid;
 //! * generar el **plan de rollback** (texto; nunca se ejecuta solo).
 //!
 //! ```text
@@ -17,7 +17,7 @@
 //! ```
 //!
 //! **Nunca** escribe en `/dev/block/*`: el volcado va a un fichero y la
-//! restauración se genera como texto para que la ejecute el usuario a mano.
+//! restore is generated as text for the user to execute by hand.
 
 use megadaemon_core::kernel_and_blocks as kb;
 use serde_json::Value;

@@ -3,19 +3,19 @@
 //!
 //! FORMATOS
 //! * JSON (`symbols.schema.json`): documento autocontenido con la cabecera
-//!   (fichero de origen, offset de la pclntab, base de texto) y una fila por
-//!   funcion con la direccion REAL, el nombre REAL de Go, el fichero y la
+//! (source file, pclntab offset, text base) and one row per
+//! function with the REAL address, the REAL name of Go, the file and the
 //!   linea.
-//! * TSV: una linea por funcion con campos separados por tabulador:
+//! * TSV: one line per function with tab separated fields:
 //!   `0x<va>\t<nombre>\t<fichero>:<linea>\t0x<va_fin>\t<paquete>`.
-//!   Es lo que consumen los scripts de Ghidra/Rizin (se lee linea a linea
-//!   sin cargar 30 MB de JSON en memoria).
+//! This is what the Ghidra/Rizin scripts consume (it is read line by line
+//! without loading 30 MB of JSON into memory).
 //! * Rizin: script de comandos `f` (flags) para `rizin -i`.
 //!
 //! ROUND-TRIP
 //! `parse_tsv` y `parse_json` releen lo que escribe este modulo y detectan
 //! la corrupcion (lineas truncadas, direcciones no hexadecimales, JSON
-//! invalido, numero de filas que no cuadra con el checksum de filas).
+//! invalid, number of rows that does not match the row checksum).
 
 use crate::model::Analysis;
 use crate::{Error, Result};
@@ -31,10 +31,10 @@ pub struct SymbolExport {
     pub generator: Generator,
     pub source: Source,
     pub count: u64,
-    /// Checksum FNV-1a 64 de la concatenacion de las filas (orden de salida).
+    /// Checksum FNV-1a 64 of the concatenation of the rows (output order).
     pub rows_fnv1a64: String,
     pub functions: Vec<Symbol>,
-    /// Anclajes (funciones hito para decompilar a mano).  Vacio si no se
+    /// Anchors (milestone functions to decompile by hand).  Empty if not
     /// pasaron con `--anchors`.
     #[serde(default)]
     pub anchors: Vec<crate::anchors::Anchor>,
@@ -50,19 +50,19 @@ pub struct Generator {
 pub struct Source {
     /// Ruta del binario analizado.
     pub file: String,
-    /// Offset de fichero del pcHeader.
+    /// pcHeader file offset.
     pub pclntab_file_offset: String,
     /// Base de texto usada para convertir `entryoff` en VA.
     pub text_base_va: Option<String>,
-    /// Como se obtuvo la base de texto.
+    /// How the text base was obtained.
     pub text_base_status: String,
-    /// Numero de funciones declaradas por el pcHeader.
+    /// Number of functions declared by the pcHeader.
     pub nfunc: u64,
-    /// Numero de ficheros declarados por el pcHeader.
+    /// Number of files declared by the pcHeader.
     pub nfiles: Option<u64>,
 }
 
-/// Una funcion Go con su direccion real.
+/// A Go function with its real address.
 #[derive(Debug,Clone,Serialize,Deserialize,PartialEq,Eq)]
 pub struct Symbol {
     /// Direccion virtual real (base de texto + entryoff), en hex.
@@ -71,7 +71,7 @@ pub struct Symbol {
     pub end_va: String,
     /// Nombre REAL de Go (p.ej. `internal/abi.(*RegArgs).Dump`).
     pub name: String,
-    /// Paquete Go (todo lo anterior al ultimo '/').
+    /// Go package (everything before the last '/').
     pub package: Option<String>,
     /// Fichero fuente.
     pub file: Option<String>,
@@ -81,11 +81,11 @@ pub struct Symbol {
     pub size: Option<u64>,
     /// `entryoff` de la functab (offset relativo a la base de texto).
     pub entryoff: u64,
-    /// Estado de la resolucion del nombre.
+    /// Name resolution status.
     pub name_status: String,
 }
 
-/// FNV-1a de 64 bits (checksum barato para el round-trip).
+/// FNV-1a 64-bit (cheap checksum for the round-trip).
 pub fn fnv1a64(data:&[u8])->u64{
  let mut h:u64=0xcbf2_9ce4_8422_2325;
  for b in data{ h^=*b as u64; h=h.wrapping_mul(0x100_0000_01b3); }
@@ -135,7 +135,7 @@ pub fn build_export(analysis:&Analysis, origin:&str)->SymbolExport{
  }
 }
 
-/// Fila TSV de un simbolo (sin salto de linea).
+/// TSV row of a symbol (without line break).
 ///
 /// Columnas: `va`, `nombre`, `fichero:linea`, `va_fin`, `paquete`, `tamano`,
 /// `entryoff`.  Las dos ultimas se anadieron en la version 1.1 del formato;
@@ -215,7 +215,7 @@ pub fn parse_tsv(text:&str)->Result<SymbolExport>{
  })
 }
 
-/// Relee el JSON exportado y verifica su checksum de filas.
+/// Reread the exported JSON and verify its checksum of rows.
 pub fn parse_json(text:&str)->Result<SymbolExport>{
  let exp:SymbolExport=serde_json::from_str(text).map_err(|e|Error::InvalidMsg(format!("JSON invalido: {e}")))?;
  if exp.schema_version!=SYMBOLS_SCHEMA_VERSION{

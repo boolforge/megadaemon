@@ -1,5 +1,5 @@
 //! MegaDaemon v15 — **Bus de servicios**: catálogo unificado de MODELOS y
-//! AGENTES/SERVICIOS, con selección automática por tipo de tarea, *fallback*
+//! AGENTS/SERVICES, with automatic selection by task type, *fallback*
 //! real y presupuesto por tick/día.
 //!
 //! # Por qué existe
@@ -8,37 +8,37 @@
 //! LLM, `mesh.rs` con el tablón del enjambre, `agent_voice.rs` con la voz del
 //! daemon, `repo_updates.rs`/`git_ops.rs` para GitHub.  Pero **nadie las
 //! unía**: la voz elegía modelo a mano (`LlmBrain::provider_id`), no había
-//! forma de saber si un servicio estaba vivo sin inventarse la respuesta, y no
-//! había presupuesto (el enjambre podía gastarse la cuota de un día entero
-//! por una decisión tonta).
+//! way to know if a service was alive without making up the answer, and not
+//! there was a budget (the swarm could spend an entire day's quota
+//! for a stupid decision).
 //!
-//! Este módulo es el **catálogo + política de selección**:
+//! This module is the **catalog + selection policy**:
 //!
 //! * **MODELOS**: lo que hay en `providers.rs` (MiniMax, Gemini, Groq,
 //!   OpenRouter, GLM, Pollinations, SEERE local…).
-//! * **AGENTES/SERVICIOS**: los otros nodos MegaDaemon (peers del mesh),
-//!   Antigravity como cliente, servidores MCP de terceros y herramientas
+//! * **AGENTS/SERVICES**: the other MegaDaemon nodes (mesh peers),
+//! Antigravity as a client, third-party MCP servers and tools
 //!   locales.
 //!
-//! Cada entrada tiene exactamente los campos que pide el plan maestro:
+//! Each entry has exactly the fields that the master plan asks for:
 //! `id, kind, endpoint, auth_kind, health, latency, cost_estimate,
 //! capabilities, enabled`.
 //!
 //! # Reglas duras
 //!
-//! * **La salud nunca se inventa.** Una entrada recién construida tiene
+//! * **Health is never invented.** A newly built entrance has
 //!   `health.available = false` y `reason = "sin comprobar"`.  Sólo una
 //!   comprobación real (un `connect()` TCP, un `last_seen` del mesh) puede
 //!   poner `available = true`, y el motivo del fallo se guarda siempre.
-//! * **Ningún secreto viaja en el catálogo.** De una credencial sólo se
+//! * **No secret travels in the catalog.** Only one credential is
 //!   publica el *cómo* (`auth_kind`) y *dónde* (`auth_ref` = ruta del fichero
-//!   de secretos).  Ni la key, ni su prefijo, ni su hash.
-//! * **El presupuesto manda.** Si la llamada costaría más que lo que queda
-//!   del tick o del día, el servicio no se elige (ni aunque sea el único).
-//! * **El fallback es real**: si el proveedor elegido falla, se prueba el
-//!   siguiente de la cadena y se anota el intento.
+//! of secrets).  Neither the key, nor its prefix, nor its hash.
+//! * **Budget rules.** If the call would cost more than what is left
+//! of the tick or of the day, the service is not chosen (not even if it is the only one).
+//! * **The fallback is real**: if the chosen provider fails, the
+//! next in the chain and the attempt is noted.
 //!
-//! Este módulo **no habla con nadie**: decide.  Quien ejecuta es el
+//! This module **does not talk to anyone**: it decides.  The one who executes is the
 //! llamante (la voz, la tool MCP, la UI).
 
 use serde::{Deserialize, Serialize};
@@ -46,7 +46,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-/// Versión del esquema del catálogo (la UI la usa para detectar deriva).
+/// Catalog schema version (used by the UI to detect drift).
 pub const SERVICE_BUS_SCHEMA: &str = "service-bus/v1";
 
 /// The schema of the catalog of the bus.
@@ -70,11 +70,11 @@ pub fn nombre_servidor() -> String {
     crate::effective_config::string_de("red.service_bus_server_name", ANTIGRAVITY_SERVER_NAME)
 }
 
-/// Tipos de tarea que el bus sabe enrutar.
+/// Types of tasks that the bus knows how to route.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskType {
-    /// Decidir / preguntar / responder (el prompt de la voz).
+    /// Decide/ask/answer (voice prompt).
     Inference,
     /// Escribir o corregir código.
     Build,
@@ -114,7 +114,7 @@ impl TaskType {
         })
     }
 
-    /// Capacidades que un servicio debe tener para este tipo de tarea.
+    /// Capacities that a service must have for this type of task.
     pub fn required_capabilities(&self) -> &'static [&'static str] {
         match self {
             TaskType::Inference => &["inference"],
@@ -124,7 +124,7 @@ impl TaskType {
         }
     }
 
-    /// Todos los tipos de tarea (para la UI).
+    /// All task types (for the UI).
     pub fn all() -> &'static [TaskType] {
         &[
             TaskType::Inference,
@@ -141,15 +141,15 @@ impl TaskType {
 pub enum ServiceKind {
     /// Un modelo de lenguaje (los de `providers.rs`).
     Model,
-    /// Otro nodo del enjambre (otro MegaDaemon).
+    /// Another swarm node (another MegaDaemon).
     Agent,
     /// Un **cliente** MCP de otro IDE/agente (Antigravity `com.agy`): no
-    /// recibe trabajo, pero consume nuestras tools y habla con nuestros
+    /// receives work, but consumes our tools and talks to our
     /// proveedores.
     AgentClient,
-    /// Un servidor MCP de terceros.
+    /// A third-party MCP server.
     McpServer,
-    /// Una herramienta local del propio daemon.
+    /// A local tool of the daemon itself.
     LocalTool,
 }
 
@@ -187,9 +187,9 @@ pub struct Health {
     pub available: bool,
     /// Cuándo se comprobó (ISO-8601); `None` = nunca comprobado.
     pub checked_at: Option<String>,
-    /// Motivo por el que no está disponible (o por el que sí, en una línea).
+    /// Reason why it is not available (or why it is, on one line).
     pub reason: String,
-    /// Detalle de la comprobación (error, código HTTP, latencia...).
+    /// Check details (error, HTTP code, latency...).
     pub detail: String,
 }
 
@@ -200,7 +200,7 @@ impl Default for Health {
 }
 
 impl Health {
-    /// Salud **desconocida** (nunca comprobada): no disponible, con motivo.
+    /// Health **unknown** (never checked): Not available, with reason.
     pub fn unknown() -> Health {
         Health {
             available: false,
@@ -220,7 +220,7 @@ impl Health {
         }
     }
 
-    /// Comprobación fallida (con el motivo real).
+    /// Check failed (with real reason).
     pub fn down(reason: &str, detail: &str) -> Health {
         Health {
             available: false,
@@ -231,18 +231,18 @@ impl Health {
     }
 }
 
-/// Estimación de coste de un servicio (USD).  Los servicios gratuitos
+/// Estimated cost of a service (USD).  The free services
 /// (cuentas ya pagadas, modelos locales, keyless) tienen `free = true` y
-/// coste 0: ese es el ahorro del enjambre.
+/// cost 0: that is the savings of the swarm.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CostEstimate {
     /// USD por 1k tokens de entrada.
     pub usd_per_1k_input: f64,
     /// USD por 1k tokens de salida.
     pub usd_per_1k_output: f64,
-    /// USD fijos por llamada (si los hay).
+    /// Fixed USD per call (if any).
     pub usd_per_call: f64,
-    /// El servicio no cuesta dinero (cuota ya pagada / local).
+    /// The service does not cost money (fee already paid / local).
     pub free: bool,
 }
 
@@ -263,7 +263,7 @@ impl CostEstimate {
         }
     }
 
-    /// Servicio de pago con tarifa por token.
+    /// Payment service with fee per token.
     pub fn per_token(usd_per_1k_input: f64, usd_per_1k_output: f64) -> CostEstimate {
         CostEstimate {
             usd_per_1k_input,
@@ -289,7 +289,7 @@ impl CostEstimate {
     }
 }
 
-/// Una entrada del catálogo.
+/// A catalog entry.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ServiceEntry {
     /// Identificador estable (`minimax-m3.1-flash`, `peer-cloud-sandbox`).
@@ -303,14 +303,14 @@ pub struct ServiceEntry {
     /// *Cómo* se autentica: `none`, `bearer`, `anthropic`, `gh_cli`,
     /// `local`, `session_token`, `api_key_file`.
     pub auth_kind: String,
-    /// *Dónde* está la credencial: ruta del fichero de secretos.  **Nunca la
+    /// *Where* the credential is: path to the secrets file.  **Never the
     /// credencial.**
     pub auth_ref: String,
     /// ¿Está la credencial presente en ese fichero?  `None` = no aplica
     /// (servicio local o keyless) o no se ha comprobado.
     ///
-    /// Ojo: esto **no** es la salud.  Un proveedor free sin key puede estar
-    /// perfectamente disponible (keyless); lo que dice la salud es si el
+    /// Be careful: this is **not** health.  A free provider without a key can be
+    /// perfectly available (keyless); what health says is if the
     /// servicio responde.
     pub auth_ready: Option<bool>,
     /// Salud real.
@@ -321,19 +321,19 @@ pub struct ServiceEntry {
     pub cost_estimate: CostEstimate,
     /// Capacidades que ofrece.
     pub capabilities: Vec<String>,
-    /// Subconjunto de tools que se expone a este servicio (vacío = todas).
+    /// Subset of tools that are exposed to this service (empty = all).
     ///
     /// Antigravity (y cualquier cliente MCP) admite `enabled_tools` /
     /// `disabled_tools` por servidor: publicar menos tools = menos tokens
-    /// para el cliente y menos superficie.
+    /// for the client and less surface area.
     pub tool_allowlist: Vec<String>,
-    /// Si el servicio está habilitado.
+    /// If the service is enabled.
     pub enabled: bool,
     /// Modelo concreto (para los `kind = model`).
     pub model: String,
     /// Tier del proveedor (`free`, `paid`, `local`...).
     pub tier: String,
-    /// Notas libres (dónde está, cómo se usa...).
+    /// Free notes (where it is, how to use it...).
     pub notes: String,
 }
 
@@ -360,8 +360,8 @@ impl ServiceEntry {
         }
     }
 
-    /// ¿Tiene la capacidad pedida?  Una entrada **sin** capacidades se
-    /// considera genérica y sirve para todo.
+    /// Do you have the requested capacity?  An input **without** capabilities is
+    /// It is considered generic and can be used for everything.
     pub fn supports(&self, capability: &str) -> bool {
         if self.capabilities.is_empty() {
             return true;
@@ -372,7 +372,7 @@ impl ServiceEntry {
             .any(|c| c.trim().to_lowercase() == cap)
     }
 
-    /// ¿Está en la red (o sea: depende de que haya internet)?
+    /// Is it on the network (that is, it depends on whether there is internet)?
     pub fn is_remote(&self) -> bool {
         let e = self.endpoint.trim().to_lowercase();
         e.starts_with("http://") || e.starts_with("https://") || e.starts_with("ws://")
@@ -381,8 +381,8 @@ impl ServiceEntry {
     /// ¿Es local (offline, loopback, ruta local)?
     ///
     /// Un servicio en `127.0.0.1` **es** local aunque use `http://`: el
-    /// SEERE del propio móvil no depende de internet y, por eso, es el
-    /// último recurso (no el primero) cuando hay red.
+    /// SEERE of the mobile itself does not depend on the internet and, therefore, it is the
+    /// last resort (not the first) when there is a network.
     pub fn is_local(&self) -> bool {
         let e = self.endpoint.trim().to_lowercase();
         if e.starts_with("http://") || e.starts_with("https://") || e.starts_with("ws://") {
@@ -399,7 +399,7 @@ impl ServiceEntry {
 // Presupuesto
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Presupuesto de gasto del bus (USD) por tick y por día.
+/// Bus spending budget (USD) per tick and per day.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Budget {
     /// Tope por tick.
@@ -410,7 +410,7 @@ pub struct Budget {
     pub spent_tick_usd: f64,
     /// Gastado en el día en curso.
     pub spent_day_usd: f64,
-    /// Día (epoch / 86400) en el que se acumula el gasto.
+    /// Day (epoch / 86400) on which the expense is accumulated.
     pub day_epoch: u64,
 }
 
@@ -439,19 +439,19 @@ impl Budget {
         }
     }
 
-    /// Lo que queda del tick.
+    /// What's left of the tick.
     pub fn remaining_tick(&self) -> f64 {
         (self.per_tick_usd - self.spent_tick_usd).max(0.0)
     }
 
-    /// Lo que queda del día.
+    /// What remains of the day.
     ///
-    /// v16 (AUDIT-LLM-16-D): el giro de día sólo ocurría dentro de
+    /// v16 (AUDIT-LLM-16-D): Day turn only occurred within
     /// [`Budget::spend`].  Si el proceso gastaba el presupuesto del día y
     /// pasaba la medianoche **sin gastar nada**, `spent_day_usd` se quedaba
     /// en el valor del día anterior ⇒ `remaining_day()` = 0 ⇒ **todos los
-    /// proveedores de pago quedaban bloqueados hasta la siguiente llamada
-    /// que gastara algo**.  Ahora el giro se hace al LEER también.
+    /// payment providers were blocked until the next call
+    /// to spend something**.  Now the turn is done when READING as well.
     pub fn remaining_day(&self) -> f64 {
         let today = today_epoch();
         if today != self.day_epoch {
@@ -465,7 +465,7 @@ impl Budget {
         cost_usd <= self.remaining_tick() + 1e-12 && cost_usd <= self.remaining_day() + 1e-12
     }
 
-    /// Anota un gasto (rota el día si ha cambiado).
+    /// Write down an expense (rotate the day if it has changed).
     pub fn spend(&mut self, cost_usd: f64) {
         let today = today_epoch();
         if today != self.day_epoch {
@@ -476,16 +476,16 @@ impl Budget {
         self.spent_day_usd += cost_usd;
     }
 
-    /// Reinicia el gasto del tick (el día sigue).
+    /// Restart the tick spending (the day continues).
     pub fn reset_tick(&mut self) {
         self.spent_tick_usd = 0.0;
     }
 
-    /// **Reserva** un gasto: comprueba Y aparta el dinero de una vez.
+    /// **Reserve** an expense: check AND set aside the money at once.
     ///
     /// v16 (AUDIT-LLM-16-D): `allows()` + `spend()` es un *check-then-act*:
-    /// dos hilos que miran el presupuesto a la vez ven el mismo "queda" y
-    /// los dos gastan.  Con la reserva, el que llega segundo ve el dinero ya
+    /// two threads that look at the budget at the same time see the same "remains" and
+    /// They both spend.  With the reservation, whoever arrives second sees the money now
     /// apartado y se le rechaza la llamada.
     ///
     /// Devuelve `None` si el presupuesto no permite el gasto.
@@ -505,7 +505,7 @@ impl Budget {
 }
 
 /// Reserva de presupuesto: se **confirma** si la llamada tuvo éxito y se
-/// **libera** si falló (una llamada que no llegó al proveedor no se cobra).
+/// **releases** if failed (a call that did not reach the provider is not charged).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BudgetReservation {
     cost_usd: f64,
@@ -517,22 +517,22 @@ impl BudgetReservation {
         self.cost_usd
     }
 
-    /// Devuelve el dinero al presupuesto (la llamada falló).
+    /// Return the money to the budget (the call failed).
     pub fn release(self, budget: &mut Budget) {
         budget.spent_tick_usd = (budget.spent_tick_usd - self.cost_usd).max(0.0);
         budget.spent_day_usd = (budget.spent_day_usd - self.cost_usd).max(0.0);
     }
 }
 
-/// Presupuesto **compartido por todo el proceso**.
+/// Budget **shared throughout the entire process**.
 ///
-/// v16 (AUDIT-LLM-16-D): el presupuesto vivía **dentro** de cada
+/// v16 (AUDIT-LLM-16-D): The budget lived **within** each
 /// `ServiceBus`, y `mcp_ext.rs` construye un bus NUEVO en cada invocación
-/// de la tool ⇒ cada llamada veía el presupuesto entero ⇒ N llamadas
-/// concurrentes gastaban N× el tope.  Además el estado no se persistía, así
-/// que reiniciar el daemon reseteaba el gasto del día.
+/// of the tool ⇒ each call saw the entire budget ⇒ N calls
+/// Concurrent participants spent N× the limit.  Furthermore, the state did not persist, thus
+/// that restarting the daemon reset the day's spending.
 ///
-/// Ahora hay un presupuesto global (mutex) que todas las instancias
+/// There is now a global budget (mutex) that all instances
 /// comparten, con reserva atómica.
 pub fn global_budget() -> &'static Mutex<Budget> {
     static GLOBAL: OnceLock<Mutex<Budget>> = OnceLock::new();
@@ -557,14 +557,14 @@ pub fn with_global_budget<R>(f: impl FnOnce(&mut Budget) -> R) -> R {
 #[serde(rename_all = "snake_case")]
 pub enum SelectionPolicy {
     /// **Parásita**: primero lo gratis (cuota ya pagada, local, keyless),
-    /// luego lo más barato.  Es la política por defecto del enjambre.
+    /// then the cheapest.  It is the default policy of the swarm.
     Cheapest,
-    /// **Capaz**: primero el servicio con más capacidades y mejor latencia;
+    /// **Capable**: first the service with the most capabilities and best latency;
     /// el local al final (es el último recurso, no el primero).
     Best,
 }
 
-/// Resultado de seleccionar un servicio para un tipo de tarea.
+/// Result of selecting a service for a task type.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Selection {
     /// Tipo de tarea pedido.
@@ -575,7 +575,7 @@ pub struct Selection {
     pub chain: Vec<String>,
     /// Servicios descartados y por qué (`id`, motivo).
     pub rejected: Vec<(String, String)>,
-    /// Explicación en una línea.
+    /// Explanation in one line.
     pub reason: String,
     /// Coste estimado de la llamada elegida.
     pub estimated_cost_usd: f64,
@@ -588,9 +588,9 @@ pub struct Selection {
 pub struct RouteOutcome {
     /// ¿Hubo respuesta?
     pub ok: bool,
-    /// La respuesta del servicio que respondió.
+    /// The response of the service that responded.
     pub reply: String,
-    /// Id del servicio que respondió.
+    /// Id of the service that responded.
     pub used: Option<String>,
     /// Intentos: `(id, error)` de cada fallo.
     pub attempts: Vec<(String, String)>,
@@ -604,16 +604,16 @@ pub struct RouteOutcome {
 // Sondas de salud (comprobaciones REALES)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Una sonda comprueba si un servicio está vivo.  **Nunca inventa**: si no
+/// A probe checks if a service is alive.  **Never invents**: yes no
 /// puede comprobar, devuelve `Health::unknown()`.
 pub trait Prober {
     fn probe(&self, entry: &ServiceEntry) -> Health;
 }
 
-/// Sonda TCP: abre una conexión real al host:puerto del endpoint y mide la
-/// latencia.  Si el host no resuelve o no acepta, el servicio está caído.
+/// TCP probe: Opens a real connection to the endpoint's host:port and measures the
+/// latency.  If the host does not resolve or accept, the service is down.
 pub struct TcpProber {
-    /// Tiempo máximo de espera de la conexión.
+    /// Maximum connection waiting time.
     pub timeout_ms: u64,
 }
 
@@ -693,9 +693,9 @@ impl Prober for TcpProber {
     }
 }
 
-/// Sonda que nunca afirma nada: devuelve siempre "sin comprobar".
+/// Probe that never asserts anything: always returns "unchecked".
 ///
-/// Sirve para el caso "no sé, y no voy a inventarlo" y para los tests.
+/// It is used for the "I don't know, and I'm not going to make it up" case and for tests.
 pub struct UnknownProber;
 
 impl Prober for UnknownProber {
@@ -704,7 +704,7 @@ impl Prober for UnknownProber {
     }
 }
 
-/// Sonda de servicios locales: comprueba que la ruta exista en disco.
+/// Local Services Probe: Verifies that the path exists on disk.
 pub struct PathProber;
 
 impl Prober for PathProber {
@@ -730,15 +730,15 @@ impl Prober for PathProber {
 pub struct ServiceBus {
     entries: Vec<ServiceEntry>,
     budget: Budget,
-    /// v16: usar el presupuesto **global** del proceso en vez del local.
+    /// v16: use the **global** budget of the process instead of the local one.
     shared_budget: bool,
 }
 
 impl ServiceBus {
-    /// Crea el bus con un catálogo (los ids duplicados se colapsan: gana el
+    /// Create the bus with a catalog (duplicate ids collapse: win
     /// primero).
     ///
-    /// El presupuesto es **local** a esta instancia (determinista y
+    /// The budget is **local** to this instance (deterministic and
     /// aislado: lo usan los tests).
     pub fn new(entries: Vec<ServiceEntry>) -> ServiceBus {
         let mut out: Vec<ServiceEntry> = Vec::new();
@@ -758,12 +758,12 @@ impl ServiceBus {
         }
     }
 
-    /// Crea el bus con el presupuesto **global** del proceso.
+    /// Create the bus with the **global** budget of the process.
     ///
     /// v16 (AUDIT-LLM-16-D): el llamante real (`mcp_ext.rs`) construye un
-    /// bus nuevo en cada invocación ⇒ con el presupuesto local cada llamada
+    /// new bus in each invocation ⇒ with the local budget each call
     /// veía el tope COMPLETO ⇒ N llamadas concurrentes gastaban N× el
-    /// presupuesto.  Con el global, el tope se respeta entre llamadas y
+    /// budget.  With the global, the limit is respected between calls and
     /// entre hilos.
     pub fn with_global_budget(entries: Vec<ServiceEntry>) -> ServiceBus {
         let mut b = ServiceBus::new(entries);
@@ -771,12 +771,12 @@ impl ServiceBus {
         b
     }
 
-    /// Todas las entradas.
+    /// All entries.
     pub fn entries(&self) -> &[ServiceEntry] {
         &self.entries
     }
 
-    /// Una entrada por id.
+    /// One entry per id.
     pub fn entry(&self, id: &str) -> Option<&ServiceEntry> {
         self.entries.iter().find(|e| e.id == id)
     }
@@ -791,7 +791,7 @@ impl ServiceBus {
         self.budget = b;
     }
 
-    /// Añade o sustituye una entrada.
+    /// Add or replace an entry.
     pub fn upsert(&mut self, e: ServiceEntry) {
         match self.entries.iter_mut().find(|x| x.id == e.id) {
             Some(slot) => *slot = e,
@@ -799,12 +799,12 @@ impl ServiceBus {
         }
     }
 
-    /// Anuncia las cuentas de delegación al bus **sin credenciales**.
+    /// Advertise delegation accounts to the bus **without credentials**.
     ///
     /// Cada cuenta se publica como un servicio de tipo `model`.  La salud es
-    /// la **real** (la última llamada medida): si la cuenta nunca se llamó,
+    /// the **actual** (the last measured call): if the account was never called,
     /// `available=false` con motivo "sin comprobar" (no se inventa que esté
-    /// sana).  De la credencial sólo sale el modo y la ruta del fichero.
+    /// fury).  Only the mode and file path come out of the credential.
     pub fn announce_delegate(&mut self, engine: &crate::delegate::DelegateEngine) -> usize {
         let mut n = 0usize;
         for st in engine.account_statuses() {
@@ -855,8 +855,8 @@ impl ServiceBus {
         }
     }
 
-    /// Fija la salud de una entrada (para cuando otro módulo ya la comprobó
-    /// de verdad: el mesh, por ejemplo).
+    /// Sets the health of an entry (for when another module has already checked it
+    /// really: the mesh, for example).
     pub fn set_health(&mut self, id: &str, health: Health) -> Result<(), String> {
         match self.entries.iter_mut().find(|e| e.id == id) {
             Some(e) => {
@@ -872,7 +872,7 @@ impl ServiceBus {
         }
     }
 
-    /// Comprueba la salud de todas las entradas con la sonda dada (y guarda
+    /// Checks the health of all inputs with the given probe (and saves
     /// el resultado real).
     pub fn probe_all(&mut self, prober: &dyn Prober) -> Vec<(String, Health)> {
         let mut out = Vec::new();
@@ -889,7 +889,7 @@ impl ServiceBus {
         out
     }
 
-    /// Comprueba la salud de una entrada.
+    /// Checks the health of an entry.
     pub fn probe_one(&mut self, id: &str, prober: &dyn Prober) -> Result<Health, String> {
         let e = self
             .entries
@@ -906,7 +906,7 @@ impl ServiceBus {
         Ok(h)
     }
 
-    /// ¿Permite el presupuesto activo este gasto?
+    /// Does the active budget allow for this expense?
     fn budget_allows(&self, cost_usd: f64) -> bool {
         if self.shared_budget {
             with_global_budget(|b| b.allows(cost_usd))
@@ -915,7 +915,7 @@ impl ServiceBus {
         }
     }
 
-    /// Lo que queda del tick en el presupuesto activo.
+    /// What remains of the tick in the active budget.
     fn budget_remaining_tick(&self) -> f64 {
         if self.shared_budget {
             with_global_budget(|b| b.remaining_tick())
@@ -924,9 +924,9 @@ impl ServiceBus {
         }
     }
 
-    /// Candidatos válidos para un tipo de tarea, **en orden de preferencia**.
-    /// Quedan fuera (y se anota por qué): los deshabilitados, los que no
-    /// tienen la capacidad, los que se sabe caídos (comprobados y con
+    /// Valid candidates for a task type, **in order of preference**.
+    /// They are left out (and it is noted why): the disabled, those who do not
+    /// have the capacity, those who are known to have fallen (proven and with
     /// `available = false`) y los que no caben en el presupuesto.
     pub fn candidates(&self, task: TaskType) -> (Vec<&ServiceEntry>, Vec<(String, String)>) {
         let mut ok: Vec<&ServiceEntry> = Vec::new();
@@ -950,7 +950,7 @@ impl ServiceBus {
                 continue;
             }
             // Caído *de verdad* (comprobado) → fuera.  Lo no comprobado se
-            // intenta: el intento es la comprobación.
+            // try: the attempt is the verification.
             if e.health.checked_at.is_some() && !e.health.available {
                 rejected.push((e.id.clone(), format!("caído: {}", e.health.reason)));
                 continue;
@@ -972,12 +972,12 @@ impl ServiceBus {
         (ok, rejected)
     }
 
-    /// Selecciona un servicio para un tipo de tarea (sin ejecutar nada).
+    /// Select a service for a task type (without running anything).
     pub fn select(&self, task: TaskType) -> Selection {
         self.select_with(SelectionPolicy::Cheapest, task)
     }
 
-    /// Selecciona con política explícita.
+    /// Select with explicit policy.
     pub fn select_with(&self, policy: SelectionPolicy, task: TaskType) -> Selection {
         let (mut cands, rejected) = self.candidates(task);
         match policy {
@@ -1042,9 +1042,9 @@ impl ServiceBus {
         }
     }
 
-    /// Ejecuta una llamada con **fallback real**: prueba la cadena en orden y
-    /// se queda con la primera que responda.  El gasto se anota en el
-    /// presupuesto, y los servicios que fallan quedan marcados como caídos
+    /// Execute a call with **real fallback**: test the chain in order and
+    /// He stays with the first one to respond.  The expense is recorded in the
+    /// budget, and services that fail are marked as down
     /// (evidencia real, no suposición).
     pub fn route(
         &mut self,
@@ -1056,12 +1056,12 @@ impl ServiceBus {
 
     /// Igual que [`ServiceBus::route`] pero con política explícita.
     ///
-    /// v16 (AUDIT-LLM-16-D): la comprobación del presupuesto era un
+    /// v16 (AUDIT-LLM-16-D): Budget check was a
     /// *check-then-act* (`allows()` y luego, tras la llamada, `spend()`).
-    /// Con dos llamadas concurrentes, las dos veían el mismo "queda" y las
-    /// dos gastaban ⇒ se pasaba el tope.  Ahora se **reserva** el coste
-    /// antes de llamar (atómico) y, si la llamada falla, la reserva se
-    /// **libera** (una llamada que no llegó al proveedor no se cobra).
+    /// With two concurrent calls, they both saw the same "stay" and the
+    /// two spent ⇒ the limit was exceeded.  The cost is now **reserved**
+    /// before calling (atomic), and if the call fails, the reservation is
+    /// **releases** (a call that did not reach the provider is not charged).
     pub fn route_with(
         &mut self,
         policy: SelectionPolicy,
@@ -1109,14 +1109,14 @@ impl ServiceBus {
                     };
                 }
                 Err(err) => {
-                    // La llamada falló: el dinero vuelve al presupuesto.
+                    // The call failed: the money goes back to the budget.
                     if self.shared_budget {
                         with_global_budget(|b| reservation.release(b));
                     } else {
                         reservation.release(&mut self.budget);
                     }
                     attempts.push((id.clone(), err.clone()));
-                    // Evidencia real: este servicio falló ahora mismo.
+                    // Real evidence: this service failed right now.
                     if let Some(e) = self.entries.iter_mut().find(|x| x.id == *id) {
                         e.health = Health::down("fallo en la llamada", &err);
                     }
@@ -1139,9 +1139,9 @@ impl ServiceBus {
         }
     }
 
-    /// El modelo que debe usar **la voz** para su prompt de decisión:
-    /// MiniMax (o el mejor cloud disponible) si está vivo; el SEERE local si
-    /// no hay red.  Devuelve también la cadena de fallback.
+    /// The model you should use **the voice** for your decision prompt:
+    /// MiniMax (or best cloud available) if live; the local SEERE if
+    /// there is no network.  Also returns the fallback string.
     pub fn voice_plan(&self) -> Selection {
         self.select_with(SelectionPolicy::Best, TaskType::Inference)
     }
@@ -1151,10 +1151,10 @@ impl ServiceBus {
         self.voice_plan().chosen
     }
 
-    /// Catálogo completo en JSON (para la UI y para los agentes).
+    /// Complete catalog in JSON (for the UI and for the agents).
     ///
     /// **No incluye secretos**: sólo `auth_kind` y `auth_ref` (la ruta del
-    /// fichero).  Las claves nunca se copian aquí.
+    /// file).  Keys are never copied here.
     pub fn catalog_json(&self) -> Value {
         let entries: Vec<Value> = self
             .entries
@@ -1247,8 +1247,8 @@ impl ServiceBus {
     }
 }
 
-/// Tokens de salida que se asumen al estimar el coste de una llamada de
-/// decisión (los prompts de la voz son cortos).
+/// Output tokens that are assumed when estimating the cost of a call
+/// decision (voice prompts are short).
 pub const DEFAULT_OUTPUT_TOKENS: u32 = 256;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1258,7 +1258,7 @@ pub const DEFAULT_OUTPUT_TOKENS: u32 = 256;
 /// Convierte el listado **redactado** de `providers::list_providers_redacted()`
 /// en entradas del catálogo.
 ///
-/// Se reutiliza el listado que ya existe (así no se duplica el catálogo de
+/// The list that already exists is reused (this way the catalog of items is not duplicated).
 /// proveedores ni se tocan las keys): de cada proveedor sale un `kind =
 /// model` con su endpoint, su `auth_kind` y la **referencia** al fichero de
 /// secretos (`secrets_ref`), nunca la credencial.
@@ -1320,7 +1320,7 @@ pub fn auth_kind_for(auth_type: &str) -> &'static str {
     }
 }
 
-/// ¿Este tier no cuesta dinero (cuota ya pagada, keyless, local)?
+/// Doesn't this tier cost money (fee already paid, keyless, local)?
 pub fn tier_is_free(tier: &str) -> bool {
     matches!(
         tier.trim().to_lowercase().as_str(),
@@ -1328,7 +1328,7 @@ pub fn tier_is_free(tier: &str) -> bool {
     )
 }
 
-/// Capacidades que se deducen del proveedor (heurística estable).
+/// Capabilities that are deduced from the supplier (stable heuristic).
 pub fn model_capabilities(id: &str, tier: &str, model: &str) -> Vec<String> {
     let hay = format!("{} {} {}", id, tier, model).to_lowercase();
     let mut caps: Vec<String> = vec!["inference".into()];
@@ -1361,7 +1361,7 @@ pub fn model_capabilities(id: &str, tier: &str, model: &str) -> Vec<String> {
     caps
 }
 
-/// Coste estimado de un modelo a partir de la tabla de precios del daemon
+/// Estimated cost of a model from the daemon's pricing table
 /// (`crate::delegate`): los modelos gratuitos cuestan 0.
 pub fn cost_for_model(model: &str, tier: &str) -> CostEstimate {
     if crate::delegate::is_free_model(model) {
@@ -1371,7 +1371,7 @@ pub fn cost_for_model(model: &str, tier: &str) -> CostEstimate {
         Some((inp, out)) => CostEstimate::per_token(inp / 1000.0, out / 1000.0),
         None => {
             // Modelo sin tarifa publicada: se asume **de pago** y se marca
-            // como estimación (la UI lo muestra como "estimado").
+            // as an estimate (the UI shows it as "estimate").
             if tier_is_free(tier) {
                 CostEstimate::free()
             } else {
@@ -1387,7 +1387,7 @@ pub fn cost_for_model(model: &str, tier: &str) -> CostEstimate {
 /// Convierte una fecha ISO-8601 UTC (`2026-11-19T12:00:00Z`) a epoch.
 ///
 /// El tablón del mesh guarda `last_seen` como **ISO-8601** (no epoch), así
-/// que sin esto la salud de los peers sería "sin contacto" siempre.
+/// that without this the health of the peers would always be "contactless".
 pub fn parse_iso_epoch(s: &str) -> Option<i64> {
     let s = s.trim();
     if s.len() < 19 {
@@ -1422,7 +1422,7 @@ fn last_seen_epoch(p: &Value) -> Option<i64> {
 /// Convierte el *snapshot* del mesh (tablón) en entradas `kind = agent`.
 ///
 /// La salud de un peer sale de su `last_seen` real: si está más viejo que el
-/// TTL, el servicio está **caído** (con el motivo), no "disponible".
+/// TTL, service is **down** (with reason), not "available".
 pub fn catalog_from_mesh_snapshot(snapshot: &Value, stale_secs: i64) -> Vec<ServiceEntry> {
     let mut out = Vec::new();
     let now = now_epoch() as i64;
@@ -1477,7 +1477,7 @@ pub fn catalog_from_mesh_snapshot(snapshot: &Value, stale_secs: i64) -> Vec<Serv
     out
 }
 
-/// Entrada para un servidor MCP de terceros.
+/// Entry for a third-party MCP server.
 pub fn seed_mcp_server(
     id: &str,
     endpoint: &str,
@@ -1496,7 +1496,7 @@ pub fn seed_mcp_server(
     e
 }
 
-/// Entrada para una herramienta local del daemon.
+/// Entry for a local daemon tool.
 pub fn seed_local_tool(id: &str, path: &str, capabilities: &[&str]) -> ServiceEntry {
     let mut e = ServiceEntry::new(id, ServiceKind::LocalTool);
     e.label = id.to_string();
@@ -1508,12 +1508,12 @@ pub fn seed_local_tool(id: &str, path: &str, capabilities: &[&str]) -> ServiceEn
     e
 }
 
-/// Entrada de las **capacidades propias** del daemon (la fachada de
+/// Input of the **own capabilities** of the daemon (the façade of
 /// `capacidades.rs`).
 ///
-/// MEASURED (2026-11-28): las capacidades propias (la cola de mensajes, los
-/// subagentes, las opciones de modelo, la construcción del contexto y el
-/// revert por pasos) son una **herramienta local** del daemon, con su tool
+/// MEASURED (2026-11-28): own capabilities (message queue,
+/// subagents, model options, context construction, and
+/// revert by steps) are a **local tool** of the daemon, with its tool
 /// MCP `capacidades`.  Antes no aparecían en el bus ⇒ el bus no sabía que
 /// el daemon tenía esas capacidades.
 pub fn seed_capacidades_propias() -> ServiceEntry {
@@ -1544,8 +1544,8 @@ pub fn seed_capacidades_propias() -> ServiceEntry {
 /// Entradas para los servidores MCP **REALES** (los del `mcp_config.json`).
 ///
 /// MEASURED (2026-11-28): el registro real de MCP es el `mcp_config.json` del
-/// móvil (el que usa Antigravity).  El bus los cataloga como servidores MCP
-/// de terceros, con su endpoint real (URL o comando).
+/// mobile (the one used by Antigravity).  The bus classifies them as MCP servers
+/// from third parties, with their real endpoint (URL or command).
 pub fn seed_servidores_mcp(estado: &crate::mcp_control::McpState) -> Vec<ServiceEntry> {
     crate::mcp_control::list_servers(estado)
         .into_iter()
@@ -1566,14 +1566,14 @@ pub fn seed_servidores_mcp(estado: &crate::mcp_control::McpState) -> Vec<Service
         .collect()
 }
 
-/// Construye el bus con el catálogo **real** del daemon:
+/// Build the bus with the daemon's **real** catalog:
 ///
 /// * **modelos**: del listado redactado de `providers.rs` (13 proveedores);
 /// * **agentes**: de los peers del tablón (con su `last_seen` real);
 /// * **cliente MCP**: Antigravity (`com.agy`), si se conoce su endpoint.
 ///
 /// `providers_secrets_ref` es la ruta del fichero de secretos: al catálogo
-/// sólo llega esa ruta, nunca la credencial.
+/// Only that route arrives, never the credential.
 pub fn bus_from_runtime(
     providers_redacted: &Value,
     providers_secrets_ref: &str,
@@ -1583,7 +1583,7 @@ pub fn bus_from_runtime(
 ) -> ServiceBus {
     let mut entries = catalog_from_providers_json(providers_redacted, providers_secrets_ref);
     entries.extend(catalog_from_mesh_snapshot(mesh_snapshot, stale_secs));
-    // Las capacidades propias del daemon (MEASURED 2026-11-28: antes no
+    // The daemon's own capabilities (MEASURED 2026-11-28: not previously
     // estaban en el bus).
     entries.push(seed_capacidades_propias());
     if !mcp_endpoint.trim().is_empty() {
@@ -1592,16 +1592,16 @@ pub fn bus_from_runtime(
     ServiceBus::new(entries)
 }
 
-/// Entrada de Antigravity como **cliente** del MCP del móvil.
+/// Antigravity entry as mobile MCP **client**.
 ///
-/// No es un servidor: es un cliente que habla con nosotros.  Se cataloga
-/// para que la UI vea el otro lado de la conexión, pero su "endpoint" es el
-/// MCP del propio daemon y su salud se comprueba contra el propio daemon.
+/// It is not a server: it is a client that talks to us.  It is cataloged
+/// so the UI sees the other side of the connection, but your "endpoint" is the
+/// MCP of the daemon itself and its health is checked against the daemon itself.
 ///
 /// Datos del nodo W5 (`docs/ANTIGRAVITY_INTEL.md`): paquete `com.agy`
 /// ("AGY v2" para Android), runtime interno "Jetski", plugin oficial
 /// `google-antigravity-sdk`, skill `minimax-megadaemon` y puertos reservados
-/// 45157 (release) / 45158 (dev) — que **no** se usan para servidores.
+/// 45157 (release) / 45158 (dev) — which are **not** used for servers.
 pub fn seed_antigravity_client(mcp_endpoint: &str) -> ServiceEntry {
     let mut e = ServiceEntry::new("antigravity", ServiceKind::AgentClient);
     e.label = "Antigravity (cliente MCP, com.agy)".to_string();
@@ -1625,11 +1625,11 @@ pub fn seed_antigravity_client(mcp_endpoint: &str) -> ServiceEntry {
     e
 }
 
-/// Nombre del servidor MCP en la config de Antigravity.
+/// MCP server name in Antigravity config.
 ///
 /// **No se cambia**: la skill `minimax-megadaemon` y el `config.json` de
 /// Antigravity lo referencian por nombre (`mcp(megadaemon-minimax/minimax_chat)`).
-/// Cambiarlo dejaría las allow-lists apuntando a un servidor inexistente.
+/// Changing it would leave the allow-lists pointing to a non-existent server.
 pub const ANTIGRAVITY_SERVER_NAME: &str = "megadaemon-minimax";
 
 /// Puente MCP que se le configura a Antigravity (`mcp_config.json`).
@@ -1641,7 +1641,7 @@ pub const ANTIGRAVITY_SERVER_NAME: &str = "megadaemon-minimax";
 /// El `/mcp` del daemon exige **dos** cabeceras (medido en el móvil):
 /// `X-API-Key` **y** `X-Seere-Auth-Token` (el token de sesión se obtiene en
 /// el propio dispositivo con `POST /api/session/exchange`, API key en el
-/// cuerpo ⇒ el secreto nunca sale del móvil).
+/// body ⇒ the secret never leaves the mobile).
 pub fn antigravity_bridge_config(
     mcp_url: &str,
     api_key_ref: &str,
@@ -1664,8 +1664,8 @@ pub fn antigravity_bridge_config(
     })
 }
 
-/// Inyecta la API key real en el puente (en el momento de escribir la
-/// config, nunca antes: el valor no pasa por el catálogo ni por el tablón).
+/// Inject the actual API key into the bridge (at the time of writing the
+/// config, never before: the value does not go through the catalog or the board).
 pub fn bridge_with_key(mut cfg: Value, api_key: &str) -> Value {
     if let Some(server) = cfg
         .get_mut("mcpServers")
@@ -1691,11 +1691,11 @@ pub fn bridge_with_token(mut cfg: Value, token: &str) -> Value {
     cfg
 }
 
-/// **Fusiona** el puente en la config existente **sin perder nada**.
+/// **Merges** the bridge into the existing config **without losing anything**.
 ///
 /// `mcp_config.json` de Antigravity tiene dos claves raíz: `mcpServers` **y**
 /// `providers` (el BYOK `providers.minimax`).  Sobrescribir el fichero
-/// entero dejaría a Antigravity sin modelo ⇒ aquí sólo se sustituye
+/// entire would leave Antigravity without a model ⇒ here it is only replaced
 /// `mcpServers["megadaemon-minimax"]` y el resto se conserva byte a byte
 /// (semánticamente: se conserva cada clave y cada valor).
 pub fn merge_bridge_config(existing_raw: &str, bridge: &Value) -> Result<String, String> {
@@ -1727,9 +1727,9 @@ pub fn merge_bridge_config(existing_raw: &str, bridge: &Value) -> Result<String,
     serde_json::to_string_pretty(&root).map_err(|e| e.to_string())
 }
 
-/// Fusiona una entrada de servidor con la que ya había.
+/// Merges a server entry with the existing one.
 ///
-/// Regla: **las cabeceras reales que ya están se conservan** (no se pisan con
+/// Rule: **real headers that are already there are preserved** (they are not stepped on with
 /// placeholders); el resto lo manda el puente (url, allowlist).
 fn merge_server(prev: Value, incoming: Value) -> Value {
     let mut out = incoming.clone();
@@ -1755,26 +1755,26 @@ fn merge_server(prev: Value, incoming: Value) -> Value {
     out
 }
 
-/// Escribe el puente en la config real de Antigravity: **merge + backup +
-/// rename atómico**, e idempotente (se puede reejecutar sin miedo).
+/// Write the bridge in the actual Antigravity config: **merge + backup +
+/// atomic rename**, and idempotent (can be re-executed without fear).
 ///
-/// Devuelve el resumen (rutas y tamaños), **jamás** el contenido de las
+/// Returns the summary (paths and sizes), **never** the content of the
 /// cabeceras.
 pub fn apply_bridge_file(path: &str, bridge: &Value) -> Result<Value, String> {
     let p = std::path::Path::new(path);
     let existing = std::fs::read_to_string(p).unwrap_or_default();
     let merged = merge_bridge_config(&existing, bridge)?;
-    // Backup antes de tocar nada.
+    // Backup before touching anything.
     let mut backup = String::new();
     if p.exists() {
         backup = format!("{}.bak-{}", path, now_epoch());
         std::fs::copy(p, &backup).map_err(|e| format!("no se pudo hacer backup: {}", e))?;
     }
-    // Escritura atómica: fichero temporal + rename (nunca a medias).
+    // Atomic writing: temporary file + rename (never halfway).
     let tmp = format!("{}.tmp-{}", path, now_epoch());
     std::fs::write(&tmp, merged.as_bytes()).map_err(|e| format!("no se pudo escribir: {}", e))?;
     std::fs::rename(&tmp, path).map_err(|e| format!("no se pudo renombrar: {}", e))?;
-    // Permisos restrictivos: el fichero lleva credenciales.
+    // Restrictive permissions: the file carries credentials.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -1793,11 +1793,11 @@ pub fn apply_bridge_file(path: &str, bridge: &Value) -> Result<Value, String> {
     }))
 }
 
-/// Adaptador genérico: convierte una entrada JSON hecha por otro módulo
+/// Generic Adapter: Convert a JSON input made by another module
 /// (p.ej. `antigravity_intel::service_bus_entry`) en una [`ServiceEntry`].
 ///
 /// **No inventa salud**: si el JSON no trae `healthy`, la entrada nace
-/// "sin comprobar"; si lo trae, se respeta tal cual (con su motivo).
+/// "unverified"; If you bring it, it is respected as is (with its reason).
 pub fn entry_from_json(v: &Value) -> Option<ServiceEntry> {
     let id = v.get("id").and_then(|x| x.as_str())?.trim();
     if id.is_empty() {
@@ -1878,7 +1878,7 @@ pub fn entry_from_json(v: &Value) -> Option<ServiceEntry> {
         }
         _ => CostEstimate::free(),
     };
-    // Salud: sólo si el JSON la trae medida.
+    // Health: only if the JSON has it measured.
     match v.get("healthy").and_then(|x| x.as_bool()) {
         Some(true) => {
             e.health = Health::ok(v.get("latency_ms").and_then(|x| x.as_u64()).unwrap_or(0));
@@ -1907,7 +1907,7 @@ pub fn entry_from_json(v: &Value) -> Option<ServiceEntry> {
 // Utilidades
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Epoch de hoy (día UTC) para el presupuesto.
+/// Today's epoch (UTC day) for the budget.
 pub fn today_epoch() -> u64 {
     now_epoch() / 86_400
 }
@@ -1923,7 +1923,7 @@ pub fn now_epoch() -> u64 {
 /// Fecha ISO-8601 (UTC) de un epoch en segundos (algoritmo de Hinnant).
 ///
 /// La conversión vive en `crate::delegate` (que la necesita para los intentos
-/// y la salud) y aquí sólo se delega: una sola implementación.
+/// and health) and here it is only delegated: a single implementation.
 pub fn iso_from_epoch(secs: u64) -> String {
     crate::delegate::iso_from_epoch(secs)
 }
@@ -1984,8 +1984,8 @@ mod tests {
 
     #[test]
     fn el_snapshot_del_mesh_trae_el_last_seen_en_iso() {
-        // El tablón guarda ISO-8601: si no se parsea, todos los peers salen
-        // "sin contacto" aunque estén vivos.
+        // Board saves ISO-8601: if not parsed, all peers exit
+        // "no contact" even if they are alive.
         let ahora = now_iso();
         let snap = json!({
             "peers": [
@@ -2021,7 +2021,7 @@ mod tests {
         assert!(!e.health.available);
         assert_eq!(e.health.reason, "sin comprobar");
         assert!(e.health.checked_at.is_none());
-        // Un peer sin heartbeat tampoco es "disponible".
+        // A peer without a heartbeat is also not "available".
         let snap = json!({"peers":[{"id":"p1","last_seen":0,"capabilities":["reverse"]}]});
         let cat = catalog_from_mesh_snapshot(&snap, 300);
         assert_eq!(cat.len(), 1);
@@ -2041,7 +2041,7 @@ mod tests {
         let sel = bus.select(TaskType::Inference);
         assert_eq!(sel.chosen.as_deref(), Some("gratis"));
         assert_eq!(sel.chain.len(), 3);
-        // Con el gratis caído (comprobado) entra el barato.
+        // With the free one gone (proven), the cheap one comes in.
         let mut bus2 = ServiceBus::new(vec![dear, cheap, free]);
         bus2.set_health("gratis", Health::down("caído", "prueba"))
             .unwrap();
@@ -2070,7 +2070,7 @@ mod tests {
         assert_eq!(calls, vec!["a", "b"]);
         assert_eq!(out.attempts.len(), 1);
         assert_eq!(out.attempts[0].0, "a");
-        // El que falló queda marcado como caído (evidencia real).
+        // The one who failed is marked as fallen (real evidence).
         assert!(!bus.entry("a").unwrap().health.available);
     }
 
@@ -2111,7 +2111,7 @@ mod tests {
         let bus = ServiceBus::new(vec![local.clone(), cloud.clone()]);
         let plan = bus.voice_plan();
         assert_eq!(plan.chosen.as_deref(), Some("minimax"));
-        // Sin cloud vivo: el local.
+        // Without live cloud: the local one.
         let mut bus2 = ServiceBus::new(vec![local, cloud]);
         bus2.set_health("minimax", Health::down("caído", "prueba"))
             .unwrap();
@@ -2129,7 +2129,7 @@ mod tests {
         for bad in ["sk-", "ghp_", "Bearer ", "api_key\":", "mdaemon_sk_"] {
             assert!(!j.contains(bad), "el catálogo no debe contener {:?}", bad);
         }
-        // Pero sí dice cómo y dónde.
+        // But it does say how and where.
         assert!(j.contains("\"auth_kind\":\"bearer\""));
         assert!(j.contains("/state/providers.json"));
     }
@@ -2193,12 +2193,12 @@ mod tests {
         assert_eq!(cat[0].auth_kind, "bearer");
         assert_eq!(cat[0].auth_ref, "/state/providers.json");
         assert_eq!(cat[1].auth_kind, "local");
-        // El local es gratis; el cloud con tarifa, de pago.
+        // The premises are free; the cloud with fee, payment.
         assert!(cat[1].cost_estimate.free);
         assert!(!cat[0].cost_estimate.free);
-        // La salud nace sin comprobar (la credencial no es salud).
+        // Health is born without verification (the credential is not health).
         assert!(!cat[0].health.available);
-        // Pero sí sabemos si la credencial está puesta.
+        // But we do know if the credential is on.
         assert_eq!(cat[0].auth_ready, Some(true));
         assert_eq!(cat[1].auth_ready, Some(true));
     }
@@ -2263,12 +2263,12 @@ mod tests {
 
     #[test]
     fn el_adaptador_no_inventa_salud() {
-        // Sin "healthy": nace sin comprobar.
+        // Without "healthy": born without checking.
         let e = entry_from_json(&json!({"id":"x","kind":"agent"})).unwrap();
         assert!(!e.health.available);
         assert_eq!(e.health.reason, "sin comprobar");
         assert!(e.health.checked_at.is_none());
-        // Con healthy=false: caído, con su motivo.
+        // With healthy=false: fallen, with its reason.
         let e2 = entry_from_json(
             &json!({"id":"x","kind":"agent","healthy":false,"health":"sin contacto"}),
         )
@@ -2286,16 +2286,16 @@ mod tests {
         );
         let j = cfg.to_string();
         assert!(j.contains("127.0.0.1:9090/mcp"));
-        // El nombre del servidor NO se cambia: las allow-lists de Antigravity
+        // Server name is NOT changed: Antigravity allow-lists
         // lo referencian (`mcp(megadaemon-minimax/minimax_chat)`).
         assert!(j.contains(ANTIGRAVITY_SERVER_NAME));
-        // El /mcp exige LAS DOS cabeceras.
+        // /mcp requires BOTH headers.
         assert!(j.contains("X-API-Key"));
         assert!(j.contains("X-Seere-Auth-Token"));
         assert!(j.contains("minimax_chat"));
-        // La clave NO está: sólo la referencia.
+        // The key is NOT there: only the reference.
         assert!(!j.contains("mdaemon_sk_"));
-        // Y al inyectarla, se pone (en el momento de escribir la config).
+        // And when you inject it, it is set (at the time of writing the config).
         let con = bridge_with_key(cfg.clone(), "mdaemon_sk_REAL");
         assert!(con.to_string().contains("mdaemon_sk_REAL"));
         assert!(!j.contains("mdaemon_sk_REAL"));
@@ -2306,8 +2306,8 @@ mod tests {
     #[test]
     fn el_merge_conserva_las_claves_raiz_del_fichero() {
         // La config real de Antigravity trae `mcpServers` Y `providers`
-        // (el BYOK minimax).  Si se sobrescribe el fichero, se pierde el
-        // modelo: el merge sólo toca nuestro servidor.
+        // (the minimax BYOK).  If the file is overwritten, the
+        // model: the merge only touches our server.
         let existing = r#"{
             "mcpServers": {
                 "otro": {"url": "http://x/mcp"}
@@ -2320,9 +2320,9 @@ mod tests {
         let v: Value = serde_json::from_str(&merged).unwrap();
         // `providers` intacto.
         assert_eq!(v["providers"]["minimax"]["api_key"], json!("sk-cp-secreto"));
-        // Nuestro servidor presente.
+        // Our server present.
         assert!(v["mcpServers"][ANTIGRAVITY_SERVER_NAME].is_object());
-        // Y el otro servidor sigue ahí.
+        // And the other server is still there.
         assert_eq!(v["mcpServers"]["otro"]["url"], json!("http://x/mcp"));
     }
 
@@ -2339,8 +2339,8 @@ mod tests {
 
     #[test]
     fn el_merge_no_pisa_las_cabeceras_reales() {
-        // Caso real: el móvil ya tiene el puente aplicado con las cabeceras
-        // buenas.  Re-aplicarlo NO debe sustituirlas por placeholders.
+        // Real case: the mobile already has the bridge applied with the headers
+        // hello good.  Re-applying it should NOT replace them with placeholders.
         let existing = r#"{
             "mcpServers": {
                 "megadaemon-minimax": {

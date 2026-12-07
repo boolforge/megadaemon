@@ -1,39 +1,39 @@
-//! MegaDaemon v13.4 — Origen de la ruta: por que este turno va aqui.
+//! MegaDaemon v13.4 — Origin of the route: why this turn goes here.
 //!
-//! Qué trae: cuando el daemon decide con que proveedor y con que modelo habla,
-//! **anota de donde salio esa decision**. No se deduce despues mirando el
-//! par proveedor/modelo (eso no dice si fue una ruta fija, el clasificador
-//! automatico o el valor por defecto declarado).
+//! What it brings: when the daemon decides which provider and which model it talks to,
+//! **note where that decision came from**. It is not deduced after looking at the
+//! supplier/model pair (that doesn't say if it was a fixed route, the classifier
+//! automatic or the declared default value).
 //!
 //! De donde sale (puerto): `codewhale-hq/Codewhale`,
 //! `crates/engine/src/turn_route_plan.rs` (`plan_turn_route`,
 //! `PlannedTurnRoute`, `TurnRoutingSource`). Alli el planificador es **una
-//! sola implementacion**: la vista previa llama al mismo planificador que el
-//! despacho, asi que la vista previa no puede prometer un proveedor distinto
-//! del que se usara. Y el clasificador automatico **nunca inspecciona el texto
-//! de la peticion**: si no hay senal del clasificador, se usa el valor por
+//! single implementation**: the preview calls the same scheduler as the
+//! dispatch, so the preview cannot promise a different supplier
+//! of the one that was used. And the automatic classifier **never inspects the text
+//! of the request**: if there is no signal from the classifier, the value by
 //! defecto declarado.
 //!
 //! Donde se usa en el daemon: `crate::agent_core` (el plan de un turno) y
 //! `crate::delegate` (el recibo de la delegacion).
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; los
-//! identificadores van en ingles y los doc comments en espanol.
+//! Identifiers are in English and the doc comments are in Spanish.
 
-/// De donde salio la ruta elegida para un turno.
+/// Where did the chosen route for a shift come from?
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoutingSource {
-    /// La ruta fija activa se uso tal cual. No se adivina por que se instalo.
+    /// The active fixed route was used as is. It is not clear why it was installed.
     ActiveFixedRoute,
-    /// El enrutado automatico uso la senal del clasificador del proveedor.
+    /// Automatic routing used the provider's classifier signal.
     AutoProviderClassifier,
-    /// El enrutado automatico cayo en el valor por defecto declarado: no
-    /// hubo senal del clasificador y **el texto de la peticion no se inspiro**.
+    /// Automatic routing fell to the declared default value: no
+    /// There was a signal from the classifier and **the text of the request was not inspired**.
     AutoLocalFallback,
 }
 
 impl RoutingSource {
-    /// Etiqueta estable de procedencia, para el recibo.
+    /// Stable label of origin, for receipt.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -44,21 +44,21 @@ impl RoutingSource {
     }
 }
 
-/// La ruta de un turno, con su procedencia.
+/// The route of a shift, with its origin.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RouteDecision {
     /// Proveedor efectivo.
     pub provider: String,
     /// Modelo efectivo.
     pub model: String,
-    /// De donde salio la eleccion.
+    /// Where did the choice come from?
     pub source: RoutingSource,
 }
 
-/// De donde salio la ruta, segun el modo y la senal del clasificador.
+/// Where did the route come from, according to the mode and the classifier signal.
 ///
-/// El enrutado automatico, si no tiene senal, cae en el valor por defecto
-/// declarado. El texto de la peticion no se mira jamas: por eso esta funcion
+/// Automatic routing, if there is no signal, falls to the default value
+/// declared. The text of the request is never seen: that's why this function
 /// no lo recibe.
 #[must_use]
 pub const fn resolve_route_source(auto_model: bool, classifier_signal: bool) -> RoutingSource {
@@ -72,12 +72,12 @@ pub const fn resolve_route_source(auto_model: bool, classifier_signal: bool) -> 
     }
 }
 
-/// Calcula la ruta de un turno.
+/// Calculate the route of a turn.
 ///
 /// - Con la ruta fija activa: se usa tal cual (`ActiveFixedRoute`).
-/// - Con enrutado automatico y senal del clasificador: se usa el proveedor y
+/// - With automatic routing and classifier signal: the provider is used and
 ///   el modelo que propone el clasificador (`AutoProviderClassifier`).
-/// - Con enrutado automatico y sin senal: se usa el **valor por defecto
+/// - With automatic routing and no signal: **default value is used
 ///   declarado** (`AutoLocalFallback`), nunca algo deducido del texto.
 #[must_use]
 pub fn plan_route(
@@ -142,8 +142,8 @@ mod tests {
 
     #[test]
     fn the_fallback_never_reads_the_request() {
-        // La funcion no recibe el texto de la peticion: eso es la garantia de
-        // que el enrutado automatico no la inspecciona.
+        // The function does not receive the text of the request: that is the guarantee of
+        // that automatic routing does not inspect it.
         let decision = plan_route("openai", "gpt-5", "local", "default", true, None);
         assert_ne!(decision.model, "gpt-5");
         assert_eq!(decision.model, "default");

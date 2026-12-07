@@ -29,7 +29,7 @@ funcionando que ninguna pantalla llama, 62 tools que nadie puede explorar y
 
 ---
 
-## 2. Diagnóstico: por qué la UI "es lo peor del proyecto"
+## 2. Diagnosis: why the UI "is the worst thing about the project"
 
 Tres causas medidas, no opiniones:
 
@@ -54,7 +54,7 @@ voz, VLA, visión, firma, sincronización…). **Ninguno** está en la UI.
 La causa es estructural: la API se dividió en dos generaciones (v1 = todo lo
 viejo; v2 = lo nuevo) y **sólo se cableó la segunda con la UI**.
 
-### 2.3 No hay ni configuración ni logs observables
+### 2.3 There is no configuration or observable logs
 - **Configuración:** 91 variables de entorno leídas desde 40 módulos
   distintos. Ninguna es editable, ninguna se muestra, y algunas se leen en
   el arranque ⇒ cambiarlas exige reiniciar.
@@ -133,7 +133,7 @@ que las fija el supervisor.
 
 ---
 
-## 5. La superficie observable: qué debe verse y dónde
+## 5. The observable surface: what should be seen and where
 
 El principio: **todo lo que el daemon sabe de sí mismo debe ser visible desde
 la UI**. Se agrupa en 14 familias:
@@ -157,7 +157,7 @@ la UI**. Se agrupa en 14 familias:
 
 ---
 
-## 6. Los 85 endpoints huérfanos: cómo se exponen
+## 6. The 85 orphaned endpoints: how they are exposed
 
 No se duplica lógica: la API v2 **delega** en los mismos módulos que la v1.
 Se agrupan por familia y se exponen bajo `/api/v2/<familia>/…`, de modo que la
@@ -189,7 +189,7 @@ cual.
 
 ---
 
-## 7. Lo que se implementa (y en este orden)
+## 7. What is implemented (and in this order)
 
 | # | Pieza | Estado | Commit |
 |---|---|---|---|
@@ -213,7 +213,7 @@ código tras los cambios:
 rutas v2: 52 | sin llamada: 0
 ```
 
-## 9. Bugs reales encontrados al conectar la UI con el daemon (2026-11-23)
+## 9. Real bugs found when connecting the UI with the daemon (2026-11-23)
 
 Todos estos se **midieron en el móvil** (no son hipótesis):
 
@@ -241,7 +241,7 @@ original + falso     → en el state dir del daemon (181.358.800 B cada uno)
 ciclo automático     → 315 B de log en 90 s (NO hay bucle)
 ```
 
-### Lo que queda (aún NO hecho, con honestidad)
+### What remains (NOT done yet, honestly)
 
 | Hueco | Por qué sigue abierto |
 |---|---|
@@ -254,7 +254,7 @@ ciclo automático     → 315 B de log en 90 s (NO hay bucle)
 
 ---
 
-## 8. Lo que NO se hace (y por qué)
+## 8. What is NOT done (and why)
 
 | Descartado | Motivo |
 |---|---|

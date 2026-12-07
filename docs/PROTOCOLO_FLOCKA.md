@@ -29,7 +29,7 @@ que fallaron, con lo medido:
 Motivo: compilar cuesta 10–15 min y mata el proceso. El tiempo de un agente
 vale más **escribiendo código** que compilando.
 
-### 1. Una rama, un agente, un fichero
+### 1. A branch, an agent, a file
 
 * Rama propia: `agent/<tema>`. **Nunca** `main`.
 * **Antes** de tocar un fichero que otro agente está tocando: lo dices por el
@@ -53,7 +53,7 @@ tools/agente-entrega.sh "qué hice / qué toqué / qué bloquea" ruta/fichero.rs
 Eso escribe en `docs/COORDINATION.md` tu rama, tu SHA y los ficheros. El root
 lo ve y lo integra.
 
-### 4. Nada de «lo compila otro»
+### 4. No “someone else compiles it”
 
 Si necesitas comprobar que tu código **compila**, **pídeselo al root** por el
 bus con el fichero exacto. No lo compiles tú: enlazar el crate en este
@@ -76,7 +76,7 @@ AGENTE:  escribe código -> commit pequeño -> tools/agente-entrega.sh -> sigue
 ROOT:    lee el bus -> merge --no-ff -> tools/build.sh -> push a main
 ```
 
-## Lo que gana el agente
+## What the agent earns
 
 El root compila **una vez** para todos y el resultado está en `main` el mismo
 día. Antes: tres builds en paralelo, tres OOM y ningún push.

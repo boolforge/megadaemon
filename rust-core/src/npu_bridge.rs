@@ -42,17 +42,17 @@ pub struct ExynosNpuTelemetry {
     pub throttle_state: String,
     pub throttle_delay_sec: f32,
     pub hybrid_routing_policy: String,
-    /// ¿Hay un CAMINO REAL de offload al NPU?  (v13.1: honestidad)
-    /// En v13.0 la "hybrid routing policy" era un STRING que prometía
+    /// Is there a REAL WAY from offload to the NPU?  (v13.1: honesty)
+    /// In v13.0 the "hybrid routing policy" was a STRING that promised
     /// "Prefill -> Exynos NPU (EDEN/NNAPI)" pero NINGÚN módulo del repo
-    /// invocaba EDEN/VNNI/NNAPI: el NPU era sólo telemetría.  Este flag lo
-    /// dice explícitamente para que la UI no prometa lo que no hay.
+    /// invoked EDEN/VNNI/NNAPI: the NPU was telemetry only.  This flag
+    /// It says explicitly so that the UI doesn't promise what isn't there.
     pub npu_offload_implemented: bool,
     pub npu_offload_note: String,
-    /// Backend real que ejecutó el análisis de visión (v13.2).
+    /// Actual backend that ran the vision analysis (v13.2).
     pub npu_vision_backend: String,
     /// Política REAL de aceleradores (JSON embebido) — sustituye al string
-    /// de la "hybrid routing policy" de la v13.0, que no correspondía a ningún
+    /// of the "hybrid routing policy" of v13.0, which did not correspond to any
     /// código ejecutado.
     pub accelerator_policy: accelerator_policy::AcceleratorPolicy,
 }
@@ -65,7 +65,7 @@ fn probe_elf_symbols(lib_path: &str, symbols: &[&str]) -> EdenLibraryProbe {
     let mut resolved = Vec::new();
 
     if exists {
-        // La carga y la resolución de símbolos pasan por la API segura de
+        // Symbol loading and resolution go through the secure API
         // `sys` (libloading): sin `dlopen` a mano, sin `transmute` y sin
         // `dlclose` explícito (lo hace el `Drop` de la librería).
         match crate::sys::DynLib::open(lib_path) {
@@ -78,9 +78,9 @@ fn probe_elf_symbols(lib_path: &str, symbols: &[&str]) -> EdenLibraryProbe {
                 }
             }
             Err(_) => {
-                // v13.2 (HW-10): antes se listaban los símbolos como
-                // "resueltos (ELF-verified)" aunque la librería NO se
-                // pudo cargar.  Ahora se declara el hecho sin fingir.
+                // v13.2 (HW-10): Symbols were previously listed as
+                // "resolved (ELF-verified)" although the library is NOT
+                // could load.  Now the fact is stated without pretense.
                 resolved.push(format!(
                     "dlopen fallo: {} simbolos presentes en el ELF pero NO cargados",
                     symbols.len()
@@ -104,10 +104,10 @@ fn check_kleidiai_dotprod() -> (bool, Vec<String>) {
     let base_dir = "/data/user/0/com.agy/files/usr/lib";
 
     //
-    // v13.2 (HW-10): antes se anunciaba el backend si el FICHERO existía y
-    // se declaraba dotprod=true aunque el dlopen fallara o el símbolo no
-    // estuviera.  Ahora un backend sólo se anuncia si la librería se ha
-    // CARGADO de verdad, y dotprod sólo se declara si el símbolo lo confirma.
+    // v13.2 (HW-10): previously the backend announced if the FILE existed and
+    // dotprod=true was declared even if the dlopen failed or the symbol did not
+    // was.  Now a backend is only advertised if the library has been
+    // LOADED indeed, and dotprod is only declared if the symbol confirms it.
     for (file, label) in &[
         ("libggml-cpu.so", "ggml-cpu (ARMv8.2 KleidiAI SDOT + FP16)"),
         (
@@ -150,9 +150,9 @@ fn check_kleidiai_dotprod() -> (bool, Vec<String>) {
 
 pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
     // BUG v13.0: `freqs.push` sólo metía los núcleos que se podían leer, así
-    // que si el core0 estaba offline (o no tenía cpufreq) el vector se
-    // desplazaba y la UI atribtaba la frecuencia de un core a otro.  Ahora
-    // el índice ES el número de core (0 si no se pudo leer).
+    // that if core0 was offline (or did not have cpufreq) the vector was
+    // moved and the UI attributed the frequency from one core to another.  Now
+    // the index IS the core number (0 if it could not be read).
     let ncpu = std::thread::available_parallelism()
         .map(|n| n.get().min(npu_max_cores()))
         .unwrap_or(8);
@@ -179,9 +179,9 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
         freqs.push(mhz);
     }
 
-    // v13.2 (HW-16): sin sensor NO se inventa una temperatura.  NaN se
+    // v13.2 (HW-16): without sensor a temperature is NOT invented.  NaN se
     // serializa como `null` en JSON y las comparaciones con NaN dan false
-    // (la politica termica no se dispara por un valor inventado).
+    // (the thermal policy is not triggered by an invented value).
     let mut bat_temp_c: f32 = f32::NAN;
     for bp in &[
         "/sys/class/power_supply/battery/temp",
@@ -195,10 +195,10 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
         }
     }
 
-    // BUG v13.0: se tomaba el MAX de las 8 primeras zonas térmicas sin mirar
-    // su tipo: en Android eso incluye el sensor de piel, el cargador o el
-    // modem, y un "max" así puede declarar THROTTLE por el móvil que está en
-    // la mesa.  Ahora se priorizan las zonas de SoC/GPU/CPU.
+    // BUG v13.0: the MAX of the first 8 thermal zones was taken without looking
+    // its type: on Android that includes the skin sensor, the charger or the
+    // modem, and a "max" like this can declare THROTTLE for the mobile that is in
+    // the table  SoC/GPU/CPU zones are now prioritized.
     let mut cpu_temp_c: f32 = f32::NAN;
     let mut best_is_soc = false;
     let zones = fs::read_dir("/sys/class/thermal")
@@ -248,7 +248,7 @@ pub fn read_cpu_and_thermal() -> (Vec<u32>, f32, f32, String, f32) {
 /// Pins current process and any running `llama-server` threads to Exynos 2100 performance cluster (Cores 4-7: 3x Cortex-A78 + 1x Cortex-X1)
 pub fn pin_performance_cluster() -> bool {
     let mut pinned = false;
-    // Los núcleos 4..=7 son el cluster de rendimiento del Exynos 2100
+    // Cores 4..=7 are the performance cluster of the Exynos 2100
     // (3x Cortex-A78 + 1x Cortex-X1).  La afinidad la aplica la frontera
     // de sistema, con los índices acotados a `CPU_SETSIZE`.
     pinned |= crate::sys::set_affinity_cores(0, &[4, 5, 6, 7]);
@@ -344,13 +344,13 @@ pub fn probe_exynos_npu_cached() -> ExynosNpuTelemetry {
 }
 
 pub fn probe_exynos_npu() -> ExynosNpuTelemetry {
-    // v13.2: la v13.0/1 hacía esto:
+    // v13.2: v13.0/1 did this:
     //     su -c "MEGADAEMON_NPU_RAW=1 <exe> npu-probe"
     // es decir, CONVOCABA OTRO PROCESO (con `su`, que puede pedir contrasena y
-    // COLGARSE sin limite) en CADA sondeo, y la UI sondea cada 20 s.  Un
+    // HANG (unlimited) on EVERY poll, and the UI polls every 20 s.  A
     // `su` interactivo sin timeout puede tumbar el cockpit entero.
     //
-    // Ahora: sondeo directo (sin root) + cacheo corto.  Lo que necesite root
+    // Now: direct probe (without root) + short cache.  Whatever you need root
     // se declara como no disponible en vez de colgarse.
     let vs4l_node = "/dev/vertex10";
     let vs4l_present = Path::new(vs4l_node).exists();

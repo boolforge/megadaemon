@@ -43,7 +43,7 @@ La comunidad ha reimplementado el ecosistema Antigravity en tres capas, y las tr
 
 ---
 
-## 2. Validación cruzada de nuestro parche (lo más relevante)
+## 2. Cross validation of our patch (the most relevant)
 
 **Ellos** (`antigravity-cleaner`, `docs/ARCHITECTURE.md`):
 
@@ -59,7 +59,7 @@ La comunidad ha reimplementado el ecosistema Antigravity en tres capas, y las tr
 
 ---
 
-## 3. Los protos: lo que cambia el juego
+## 3. The protos: what changes the game
 
 Ficheros reales en `ecosystem/antigravity-grpc-schemas/` y `ecosystem/jkfujinami_antigravity-client/src/proto_generated/`:
 
@@ -103,7 +103,7 @@ exa/jetski_cortex_pb/jetski_cortex.proto
 
 ---
 
-## 4. Args de arranque del LS (fuente: tazztone/scripts → FINDINGS.md, contrastado con nuestras flags)
+## 4. LS boot args (source: tazztone/scripts → FINDINGS.md, checked against our flags)
 
 ```
 language_server \
@@ -127,7 +127,7 @@ Rutas de estado que reporta la comunidad (contrastables en runtime):
 
 ---
 
-## 5. MITM: la receta que ya es estándar en la comunidad
+## 5. MITM: the recipe that is already standard in the community
 
 Del gist `TECHNOFAB11` (*Reverse Engineering Google Antigravity*):
 
@@ -147,7 +147,7 @@ Endpoints `v1internal` observados por la comunidad (y presentes en nuestro binar
 
 ---
 
-## 6. Lo que la comunidad **no** tiene (y por tanto sigue siendo nuestro valor)
+## 6. What the community **doesn't** have (and therefore remains our value)
 
 | Área | Estado en la comunidad | Estado nuestro |
 |---|---|---|
@@ -220,7 +220,7 @@ Resultado medido del barrido: **4 297 artefactos catalogados en 8 repositorios**
 musl, 2 macOS, 2 Windows, 1 Android) y **9 manifiestos con sha512**. Eso
 permite verificar la integridad de cada descarga sin depender de GitHub.
 
-### 10.2 Repositorios nuevos del barrido (no estaban en el catálogo anterior)
+### 10.2 New sweep repositories (they were not in the previous catalog)
 
 | repo | releases | interés para nosotros |
 |---|---|---|
@@ -238,7 +238,7 @@ candidatos a clonar con `git clone --depth 1`, que no consume cuota de API.
 Artefactos del barrido: `versions/ecosystem_assets.tsv` (4 297 filas),
 `versions/ecosystem_channels.tsv` (20 canales).
 
-### 10.3 Clonados tras el barrido (referencia técnica)
+### 10.3 Cloned after scanning (technical reference)
 
 | repo | ficheros | licencia | qué aporta |
 |---|---|---|---|

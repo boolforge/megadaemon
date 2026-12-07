@@ -1,35 +1,35 @@
 //! MegaDaemon v13.1 — Catálogo de proveedores (verificado 2026-11-19)
 //!
-//! POR QUÉ ESTE ARCHIVO CAMBIA ENTERO:
+//! WHY THIS FILE CHANGES ENTIRE:
 //!
-//! El catálogo de v13.0 listaba proveedores que **ya no existen**:
+//! The v13.0 catalog listed vendors that **no longer exist**:
 //!
 //!   * `minimax-m2.7` / `minimax-m2.5` → RETIRADOS el 18-nov-2026.  El
-//!     modelo por defecto de MegaDaemon estaba muerto desde ayer: todas las
+//! MegaDaemon's default model was dead as of yesterday: all
 //!     peticiones devolvían error.  Los sustitutos son `MiniMax-M3.1-Flash`
 //!     (1M de contexto, multimodal, `reasoning_effort` ajustable) y
 //!     `MiniMax-M3`.
 //!   * `gh_cli` / GitHub Models → servicio RETIRADO el 30-jul-2026.  El
 //!     `gh auth token` sigue funcionando, pero ya no hay modelo detrás.
 //!   * Pollinations, Groq, Cerebras, Google AI Studio, Mistral, OpenRouter:
-//!     existían, pero el catálogo por defecto del daemon sólo contenía DOS
-//!     entradas (local-seere + pollinations), así que la UI mostraba una
-//!     lista vacía y el "minimax-m2.7" hardcodeado del HTML.
+//! existed, but the daemon's default catalog only contained TWO
+//! inputs (local-seere + pollinations), so the UI showed a
+//! empty list and the hardcoded "minimax-m2.7" from the HTML.
 //!
-//! VERIFICADO contra la documentación oficial (nov-2026):
+//! VERIFIED against official documentation (Nov-2026):
 //!   * GitHub Models: RETIRADO (30-jul-2026).
 //!   * MiniMax M2.5/M2.7: RETIRADOS (18-nov-2026).
 //!   * Cerebras: ya no hay plan gratuito permanente ($5 de crédito, con
 //!     tarjeta).  Se marca `free_signup_url` pero NO se ofrece como "free".
 //!   * Hugging Face Inference:Credits gratuitOS eliminados (15-oct-2026).
-//!   * Groq: el plan gratuito ya NO incluye Llama; quedan gpt-oss y Qwen.
+//! * Groq: the free plan NO longer includes Llama; gpt-oss and Qwen remain.
 //!   * VIVOS con plan gratuito: Google AI Studio, Groq, OpenRouter `:free`,
 //!     Cloudflare Workers AI, Z.ai (GLM Flash), Cohere trial, Mistral free
 //!     mode, NVIDIA NIM, SambaNova, Pollinations (zero-key) y OVHcloud
 //!     (anónimo, sin key).
 //!
-//! El daemon arranca con TODOS estos proveedores ya poblados: el usuario ve
-//! la lista real en la UI y sólo tiene que pegar las keys.
+//! The daemon starts with ALL of these providers already populated: the user sees
+//! the actual list in the UI and just paste the keys.
 
 use crate::providers::ProviderEntry;
 /// The endpoint of the local engine (ONE source of truth).
@@ -78,8 +78,8 @@ macro_rules! prov {
 /// Catálogo por defecto de MegaDaemon v13.1.
 ///
 /// El orden importa: `execute_chat` construye la cascada de candidatos en el
-/// orden del vault (el primero es el que se pide).  Por eso el proveedor por
-/// defecto es el LOCAL (offline, gratis, sin latencia de red) y la nube
+/// order of the vault (the first is the one requested).  That is why the supplier
+/// default is LOCAL (offline, free, no network latency) and cloud
 /// entra como failover.
 pub fn catalog_v13_1() -> Vec<ProviderEntry> {
     vec![
@@ -153,7 +153,7 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
             true
         ),
 
-        // ---------------- FREE CON KEY (sin tarjeta) ---------------- //
+        // ---------------- FREE WITH KEY (without card) ---------------- //
         prov!(
             "google-ai-studio",
             "Google AI Studio (Gemini 3.8 Flash, gratis sin tarjeta)",
@@ -313,7 +313,7 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
     ]
 }
 
-/// Nombres de los proveedores RETIRADOS, para avisar al usuario en vez de
+/// Names of WITHDRAWN suppliers, to notify the user instead of
 /// fallar en silencio.  M2.5/M2.7 (18-nov-2026) y GitHub Models (30-jul-2026).
 pub fn retired_models() -> &'static [(&'static str, &'static str, &'static str)] {
     &[
@@ -360,7 +360,7 @@ pub fn retired_models() -> &'static [(&'static str, &'static str, &'static str)]
     ]
 }
 
-/// ¿Este id/modelo corresponde a algo ya retirado?
+/// Does this id/model correspond to something already retired?
 pub fn is_retired(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
     retired_models()
         .iter()

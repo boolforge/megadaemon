@@ -1,6 +1,6 @@
 name: canal
 
-# ¿DÓNDE ESTÁ EL MÓVIL?
+# WHERE IS THE MOBILE?
 #
 # MEASURED (2026-11-26): the mobile's "quick tunnel" regenerates the hostname every
 # time cloudflared relaunches and the sandbox goes BLIND: the hostname

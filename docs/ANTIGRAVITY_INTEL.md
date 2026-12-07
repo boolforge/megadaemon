@@ -10,7 +10,7 @@
 
 ---
 
-## 0. Resumen ejecutivo (lo que hay que saber de un vistazo)
+## 0. Executive summary (what you need to know at a glance)
 
 1. **Antigravity está instalado en el Samsung** como paquete `com.agy` ("AGY v2"), APK de
    **103.469.317 B**, `sha256 = c43b4adbc20050619dc441522385cd78500d3b8fd00a525b3d15f0ee258411b8`.
@@ -30,9 +30,9 @@
 
 ---
 
-## 1. Inventario del cliente (DoD W5.1)
+## 1. Customer Inventory (DoD W5.1)
 
-### 1.1 Binarios y artefactos (en el APK, sha256 del APK arriba)
+### 1.1 Binaries and artifacts (in the APK, sha256 from the APK above)
 
 | Artefacto | Tamaño | Qué es |
 |---|---:|---|
@@ -145,7 +145,7 @@ types.McpStreamableHttpServer(name="my_http_server", url="https://example.com/mc
 
 ---
 
-## 3. Estructura de credenciales (DoD W5.3) — **nunca los valores**
+## 3. Credential structure (DoD W5.3) — **never values**
 
 | Dónde | Qué guarda | Cómo lo tratamos |
 |---|---|---|
@@ -161,7 +161,7 @@ Lo que se entrega: `sha16 = 213c056052c2383d` (125 chars) para `providers.minima
 
 ## 4. El puente documentado (DoD W5.4)
 
-### 4.1 La receta (Streamable HTTP contra el daemon **vivo**)
+### 4.1 The recipe (Streamable HTTP against the **live** daemon)
 
 ```json
 {
@@ -264,7 +264,7 @@ documento y el módulo Rust, que **no sabe devolver valores de credenciales** (t
 
 ---
 
-## 8. Apéndice — barrido de cadenas del binario nativo (medido en el móvil)
+## 8. Appendix — native binary string sweep (measured on mobile)
 
 `assets/runtime/bin/liblanguage_server.so` (181.358.800 B; 52.898.787 B comprimido en el APK) es un
 binario **Go de Google** (símbolos `google3/base/go`, `protobuf/v2`, `cockroachdb/errors`).
@@ -327,7 +327,7 @@ dispositivo ⇒ el servidor no arrancaba y sólo quedaban cacheados los schemas 
                                      "X-Seere-Auth-Token": "<token de sesión>" } }
 ```
 
-### Tres reglas que NO son opcionales (medidas, no supuestas)
+### Three rules that are NOT optional (measurements, not assumptions)
 
 1. **El nombre del servidor se conserva: `megadaemon-minimax`.** La skill `minimax-megadaemon` y
    el `config.json` de Antigravity referencian el servidor **por nombre**
@@ -339,13 +339,13 @@ dispositivo ⇒ el servidor no arrancaba y sólo quedaban cacheados los schemas 
 3. **El escritor debe FUSIONAR**, no sobrescribir: el fichero tiene `providers` al mismo nivel ⇒
    sobrescribirlo deja a Antigravity sin modelo BYOK.
 
-### El token no sale del dispositivo
+### The token does not leave the device
 
 Se obtiene **en el móvil** con `POST http://127.0.0.1:9090/api/session/exchange` y la API key **en
 el cuerpo** → `{"token": <64 chars>, "ok": true}`. Así el secreto no viaja por chat, Drive ni
 catálogo (sólo su `sha16`).
 
-### Aplicación: idempotente, con backup y escritura atómica
+### Application: idempotent, with backup and atomic writing
 
 `/data/local/tmp/megadaemon/apply_bridge.py` (3 KB): exchange → merge del JSON → verificación
 funcional con las cabeceras exactas del config → backup `mcp_config.json.bak-<ts>` → escritura a
@@ -367,7 +367,7 @@ tocar la app en uso ⇒ no se hace de forma automática).
 > Complemento medido **en el móvil del usuario** (no del paquete de distribución).
 > Todo lo que sigue es reproducible con `root_exec` + `curl` contra `127.0.0.1:9090`.
 
-### 7.1 La pregunta clave: ¿Antigravity habla MCP? — **SÍ, y por qué lo sabemos**
+### 7.1 The key question: Does Antigravity speak MCP? — **YES, and why we know it**
 
 | Evidencia | Dónde | Qué demuestra |
 |---|---|---|
@@ -385,7 +385,7 @@ Servidores MCP que el cliente tiene hoy:
 | `gemini-api_gemini-api-docs` | plugin del propio Antigravity | 2 (+ `instructions.md`) |
 | `data-agent-kit-plugin_dak-viz` | plugin del propio Antigravity | — |
 
-### 7.2 El puente, con la **corrección** de la receta
+### 7.2 The bridge, with the **correction** of the recipe
 
 Medido contra el daemon vivo:
 
@@ -414,7 +414,7 @@ La entrada correcta en `~/.gemini/config/mcp_config.json` (ya aplicada en el mó
 - El `providers.minimax.api_key` (BYOK del cliente) **se conserva**: el modelo del IDE y el MCP
   son cosas distintas.
 
-### 7.3 El token rota ⇒ el puente se rompía solo (y su arreglo)
+### 7.3 The token rotates ⇒ the bridge broke by itself (and its fix)
 
 El token de sesión se materializa **al arrancar el daemon** ⇒ en cada reinicio el valor escrito en
 la config de Antigravity quedaba caduco y el MCP moría **en silencio** (el cliente reintenta y no
@@ -424,7 +424,7 @@ cabecera del servidor HTTP local del `mcp_config.json` (merge idempotente, conse
 el resto), y el fichero queda `0600` del usuario de la app. **El secreto nunca sale del móvil**:
 ni al repo, ni al chat, ni al tablón.
 
-### 7.4 Inventario del cliente vivo (medido)
+### 7.4 Live Customer Inventory (Measured)
 
 - **Paquete**: `com.agy` ("AGY v2"); APK en `/data/app/~~j0Ed8z8Ure_gK6t8fDORYg==/com.agy-*/base.apk`.
 - **Sandbox POSIX**: `/data/user/0/com.agy/files/` (37 entradas: `usr/bin` con toolchain completa —
@@ -465,7 +465,7 @@ ni al repo, ni al chat, ni al tablón.
 El cliente declara hoy un único modelo BYOK (`minimax` / `MiniMax-M3.1-Flash`) ⇒ **coincide 1:1**
 con `minimax-m3.1-flash`. La tabla completa vive en `antigravity_intel::provider_map_table()`.
 
-### 7.6 Del cliente al tablón y al bus de servicios
+### 7.6 From the client to the board and to the service bus
 
 - `antigravity_intel::tasks_to_board_tasks(&hooks)` proyecta las tareas propias de Antigravity al
   formato de `state/mesh_board.json` (`task_id: "antigravity-<id>"`, `owner: "antigravity"`,

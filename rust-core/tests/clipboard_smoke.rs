@@ -2,7 +2,7 @@
 //!
 //! Comprueban tres cosas que importan de verdad:
 //!   1. la tool `clipboard` aparece en el catálogo MCP (si no, un agente MCP
-//!      que sólo lee el catálogo no la ve);
+//! who only reads the catalog does not see it);
 //!   2. el contenido **no** se filtra ni al log ni al NDJSON en claro;
 //!   3. el formato de malla ida y vuelta no pierde el TTL.
 
@@ -21,7 +21,7 @@ fn la_tool_clipboard_esta_en_el_catalogo_mcp() {
         nombres.contains(&"clipboard"),
         "la tool clipboard no esta en el catalogo MCP"
     );
-    // y su esquema declara las acciones
+    // and your schema declares the actions
     let t = tools
         .iter()
         .find(|t| t.get("name").and_then(|n| n.as_str()) == Some("clipboard"))
@@ -46,7 +46,7 @@ fn el_contenido_sensible_no_se_persiste_en_claro() {
     assert_eq!(r["sensible"], json!(true));
     assert_eq!(r["guardado"], json!(false));
 
-    // el fichero existe pero NO contiene el secreto
+    // the file exists but does NOT contain the secret
     let ruta = clipboard::ruta_historial(&sd);
     if let Ok(crudo) = std::fs::read(&ruta) {
         let s = String::from_utf8_lossy(&crudo);
@@ -56,7 +56,7 @@ fn el_contenido_sensible_no_se_persiste_en_claro() {
         );
     }
 
-    // un texto normal si se guarda
+    // a normal text if saved
     let r = clipboard::handle_action("put", &json!({ "text": "nota normal" }), &sd);
     assert_eq!(r["guardado"], json!(true));
     let l = clipboard::handle_action("list", &json!({}), &sd);

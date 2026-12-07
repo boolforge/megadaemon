@@ -1,29 +1,29 @@
-//! TABLÓN: el bus p2p del enjambre, respaldado por Drive.
+//! PLANK – The swarm p2p bus, powered by Drive.
 //!
 //! POR QUÉ (2026-11-23)
 //! ---------------------
-//! El enjambre (PC, móvil, agentes) no tiene una red propia fiable: el móvil
-//! se cae, el túnel cae, ADB es inalcanzable desde el sandbox y cada agente
-//! trabaja en su worktree.  Lo que **SÍ** está siempre disponible es la
-//! carpeta **privada** de Google Drive (el mismo almacén que ya usa
+//! The swarm (PC, mobile, agents) does not have a reliable network of its own: the mobile
+//! goes down, the tunnel goes down, ADB is unreachable from the sandbox and each agent
+//! works on your worktree.  What **IS** is always available is the
+//! **private** Google Drive folder (the same store you already use
 //! `task_sync` para la cola de tareas).
 //!
-//! ⇒ Drive se usa como **tablón de anuncios** (bulletin board): cada nodo
-//! deja cartas y lee las de los demás.  De ahí sale un bus p2p "ultra
+//! ⇒ Drive is used as **bulletin board**: each node
+//! leaves letters and reads those of others.  From there comes an "ultra" p2p bus
 //! resiliente" sin infraestructura:
 //!
 //! * **Convergente**: la fusión es por `id` ⇒ importar dos veces lo mismo
-//!   no duplica nada y todos los nodos acaban con el mismo estado.
-//! * **A prueba de partición**: un nodo caído no bloquea a nadie (sus cartas
+//! It does not duplicate anything and all nodes end up with the same state.
+//! * **Partition-proof**: a downed node does not block anyone (its cards
 //!   siguen ahí, con su `epoch`; el siguiente nodo con más época manda).
-//! * **Con historia**: el tablón es un *journal* (append-only) ⇒ la
-//!   "historia" compartida sobrevive a la muerte de un nodo.  Cuando crece,
+//! * **With history**: the board is a *journal* (append-only) ⇒ the
+//! Shared "history" survives the death of a node.  When it grows,
 //!   `plegar()` lo convierte en una **instantánea** (el "archivo común") y
-//!   deja el journal limpio.
-//! * **Sin suplantar**: cada carta va **firmada** con la clave Ed25519 del
-//!   nodo ⇒ otro nodo no puede escribir en nombre de este.
-//! * **Eficiente**: sólo viajan los deltas (una carta por evento), nunca el
-//!   estado entero; la instantánea es un fichero por nodo.
+//! Leave the journal clean.
+//! * **Without impersonation**: each letter is **signed** with the code Ed25519 of the
+//! node ⇒ another node cannot write on behalf of it.
+//! * **Efficient**: only the deltas travel (one card per event), never the
+//! entire state; the snapshot is one file per node.
 //!
 //! MODELO DE CONSISTENCIA
 //! ----------------------
@@ -38,19 +38,19 @@
 //! * `cartas-<nodo>.jsonl`   — el journal local (una carta por línea).
 //! * `foto.json`             — la instantánea (el "archivo común").
 //!
-//! NOTA DE SEGURIDAD: las cartas NUNCA llevan secretos (el redactor del
-//! shim se aplica al cuerpo) ⇒ el tablón no es un sitio donde acabe una
+//! SECURITY NOTE: letters NEVER carry secrets (the editor of the
+//! shim is applied to the body) ⇒ the plank is not a place where a
 //! credencial.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Carpeta privada de Drive donde vive el tablón.
+/// Private Drive folder where the board lives.
 const CARPETA_BACKUP: &str = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0";
-/// Subcarpeta del tablón dentro de la carpeta privada.
+/// Subfolder of the board within the private folder.
 const SUBCARPETA: &str = "tablon-resiliencia";
 
-/// Tipos de carta que el tablón entiende.
+/// Types of letter that the board understands.
 pub const TIPOS: &[&str] = &[
     "latido",   // el nodo está vivo (con su build y su carga)
     "peticion", // quiero que otro nodo haga algo
@@ -59,14 +59,14 @@ pub const TIPOS: &[&str] = &[
     "cierre",   // el nodo se retira
 ];
 
-/// Una carta del tablón.
+/// A letter from the board.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Carta {
-    /// Identificador único (hash del contenido) ⇒ la fusión es idempotente.
+    /// Unique identifier (hash of the content) ⇒ the merge is idempotent.
     pub id: String,
-    /// Época global: la más alta gana (LWW).
+    /// Global epoch: highest wins (LWW).
     pub epoca: u64,
-    /// Secuencia del nodo (desempate dentro de la misma época).
+    /// Node sequence (tiebreak within the same epoch).
     pub seq: u64,
     /// Marca de tiempo (segundos Unix).
     pub ts: u64,
@@ -76,12 +76,12 @@ pub struct Carta {
     pub tipo: String,
     /// Contenido (ya redactado).
     pub cuerpo: Value,
-    /// Firma Ed25519 del cuerpo canónico (hex).  Vacía si no se pudo firmar.
+    /// Signature Ed25519 of the canonical body (hex).  Empty if it could not be signed.
     pub firma: String,
 }
 
 impl Carta {
-    /// Cuerpo canónico que se firma: todo menos la propia firma.
+    /// Canonical body that is signed: everything except the signature itself.
     pub fn canonico(&self) -> Vec<u8> {
         json!({
             "id": self.id,
@@ -101,7 +101,7 @@ impl Carta {
         sha256_hex(&self.canonico())
     }
 
-    /// Verifica la firma con la clave pública del emisor.
+    /// Verify the signature with the issuer's public key.
     pub fn verificar(&self, pub_hex: &str) -> bool {
         if self.firma.is_empty() {
             return false;
@@ -117,7 +117,7 @@ impl Carta {
             .is_ok()
     }
 
-    /// A JSON (para el journal en NDJSON y para Drive).
+    /// To JSON (for the journal in NDJSON and for Drive).
     pub fn a_json(&self) -> Value {
         json!({
             "id": self.id,
@@ -131,7 +131,7 @@ impl Carta {
         })
     }
 
-    /// Desde JSON (tolerante: un campo que falte se rellena).
+    /// From JSON (tolerant: a missing field is filled in).
     pub fn de_json(v: &Value) -> Option<Carta> {
         let id = v["id"].as_str()?.to_string();
         let nodo = v["nodo"].as_str()?.to_string();
@@ -148,15 +148,15 @@ impl Carta {
     }
 }
 
-/// El tablón de un nodo.
+/// The plank of a node.
 pub struct Tablon {
     /// Nombre del nodo.
     pub nodo: String,
     /// Carpeta de estado (`<state_dir>/tablón`).
     pub dir: PathBuf,
-    /// Todas las cartas conocidas (journal + instantáneas de otros).
+    /// All known letters (journal + snapshots from others).
     pub cartas: Vec<Carta>,
-    /// Época actual (la máxima vista + 1 al publicar).
+    /// Current era (maximum view + 1 when publishing).
     pub epoca: u64,
     /// Secuencia del propio nodo.
     pub seq: u64,
@@ -183,9 +183,9 @@ impl Tablon {
         Ok(t)
     }
 
-    /// Carga el journal local y la instantánea.
+    /// Load the local journal and snapshot.
     pub fn cargar_local(&mut self) -> std::io::Result<()> {
-        // La instantánea: el "archivo común".
+        // The snapshot: the "common file."
         let foto = self.dir.join("foto.json");
         if let Ok(txt) = std::fs::read_to_string(&foto) {
             if let Ok(v) = serde_json::from_str::<Value>(&txt) {
@@ -199,7 +199,7 @@ impl Tablon {
                 self.epoca = self.epoca.max(v["epoca"].as_u64().unwrap_or(0));
             }
         }
-        // El journal local (una carta por línea).
+        // The local newspaper (one letter per line).
         let j = self.dir.join(format!("cartas-{}.jsonl", self.nodo));
         if let Ok(txt) = std::fs::read_to_string(&j) {
             for linea in txt.lines() {
@@ -225,15 +225,15 @@ impl Tablon {
         self.cartas.retain(|c| vistas.insert(c.id.clone()));
     }
 
-    /// Colapsa los "latido": de cada nodo sólo se queda el MÁS NUEVO.
+    /// Collapses the "beats": from each node only the NEWEST one remains.
     ///
-    /// MEDIDO (2026-12-03): el tablón de Drive tenía **543 ficheros** y
-    /// 1067 cartas, de las que **1066 eran latidos** (uno por ciclo de
+    /// MEASURED (2026-12-03): Drive board had **543 files** and
+    /// 1067 cards, of which **1066 were beats** (one per cycle of
     /// 10 min) => el 99,9 % del bus era ruido y cada nodo se descargaba
     /// cientos de ficheros en cada sincronización.
     ///
-    /// Un latido es el estado VIVO de un nodo (url, build, carga): el
-    /// anterior no vale nada en cuanto hay uno nuevo.
+    /// A heartbeat is the LIVE state of a node (url, build, load): the
+    /// old one is worthless as soon as there is a new one.
     pub fn colapsar_latidos(&mut self) -> usize {
         let mut mejor: std::collections::HashMap<String, (u64, u64)> = Default::default();
         for c in &self.cartas {
@@ -256,10 +256,10 @@ impl Tablon {
         antes - self.cartas.len()
     }
 
-    /// La foto del estado (lo que se sube a Drive): un fichero por nodo.
+    /// The state photo (what is uploaded to Drive): one file per node.
     ///
-    /// SÓLO lleva las cartas PROPIAS: si subiera todas, cada nodo
-    /// re-subiria las de los demás y Drive creceria sin limite
+    /// ONLY carry OWN cards: if all were raised, each node
+    /// I would re-upload those of the others and Drive would grow without limit
     /// (MEDIDO 2026-12-01).
     pub fn foto(&self) -> Value {
         json!({
@@ -276,7 +276,7 @@ impl Tablon {
         })
     }
 
-    /// Publica una carta (la firma con la clave del nodo).
+    /// Publish a letter (sign it with the node key).
     pub fn publicar(&mut self, tipo: &str, cuerpo: Value) -> Carta {
         self.seq += 1;
         self.epoca += 1;
@@ -301,7 +301,7 @@ impl Tablon {
         carta
     }
 
-    /// Añade la carta al journal local (append-only).
+    /// Add the letter to the local journal (append-only).
     fn anadir_journal(&self, carta: &Carta) -> std::io::Result<()> {
         use std::io::Write;
         let j = self.dir.join(format!("cartas-{}.jsonl", self.nodo));
@@ -314,7 +314,7 @@ impl Tablon {
         Ok(())
     }
 
-    /// Fusiona las cartas de otro nodo (idempotente).
+    /// Merge cards from another node (idempotent).
     ///
     /// Devuelve cuántas cartas NUEVAS entraron.
     pub fn fusionar(&mut self, otras: &[Carta]) -> usize {
@@ -332,7 +332,7 @@ impl Tablon {
         self.cartas.len() - antes
     }
 
-    /// Pliega el journal en la instantánea (el "archivo común").
+    /// Folds the journal into the snapshot (the "common file").
     ///
     /// Devuelve `(cartas, bytes_de_la_instantánea)`.
     pub fn plegar(&mut self) -> std::io::Result<(usize, usize)> {
@@ -347,19 +347,19 @@ impl Tablon {
         let txt = serde_json::to_string_pretty(&v).unwrap_or_default();
         let foto = self.dir.join("foto.json");
         // Escritura ATÓMICA: primero a `.tmp`, luego rename ⇒ un corte de
-        // luz no deja una instantánea corrupta (que rompería el tablón).
+        // light does not leave a corrupted snapshot (which would break the plank).
         // `util_fs::write_atomic` YA hace el tmp+rename (escritura atomica):
         // MEASURED (2026-11-23): al hacerlo aqui tambien, el `rename` manual
-        // fallaba (el tmp ya no existia) y la instantanea NO se creaba.
+        // It failed (the tmp no longer existed) and the snapshot was NOT created.
         crate::util_fs::write_atomic(&foto, txt.as_bytes(), 0o600)
             .map_err(std::io::Error::other)?;
-        // El journal local se vacía (ya está en la instantánea).
+        // The local journal is emptied (it is already in the snapshot).
         let j = self.dir.join(format!("cartas-{}.jsonl", self.nodo));
         let _ = std::fs::write(&j, b"");
         Ok((cartas.len(), txt.len()))
     }
 
-    /// Estado del tablón (para la tool y el endpoint).
+    /// Board status (for the tool and the endpoint).
     pub fn estado(&self) -> Value {
         let por_tipo: std::collections::BTreeMap<String, usize> =
             self.cartas
@@ -386,10 +386,10 @@ impl Tablon {
     }
 }
 
-/// Sincroniza el tablón con Drive (subir + traer + fusionar).
+/// Sync the board with Drive (upload + bring + merge).
 ///
 /// Es el mismo patrón que `task_sync` (listar, descargar, fusionar) pero
-/// sobre el journal del tablón.
+/// on the board journal.
 pub fn sincronizar() -> Result<Value, String> {
     // MEASURED (2026-12-04): the knobs `drive.sincronizar` and `drive.tablón`
     // were documented and NOBODY read them: the board went to Drive on EVERY
@@ -445,16 +445,16 @@ pub fn sincronizar() -> Result<Value, String> {
         Some(&state),
     )?;
 
-    // 0) Los latidos son el estado VIVO de un nodo: de cada nodo sólo vale
-    //    el último.  MEDIDO (2026-12-03): 1066 de las 1067 cartas del
+    // 0) Heartbeats are the LIVE state of a node: each node is only valid
+    // latest.  MEASURED (2026-12-03): 1066 of the 1067 cards of the
     //    tablón eran latidos.
     let colapsados = t.colapsar_latidos();
 
-    // 1) Listar el tablón de Drive CON PAGINACIÓN.
+    // 1) List the Drive board WITH PAGE.
     //
-    // MEASURED (2026-12-03): la versión anterior pedía pageSize=200 sin
-    // paginar y la carpeta tenía 543 ficheros ⇒ el nodo sólo veía 200 de
-    // ellos (y los descargaba todos, una y otra vez).
+    // MEASURED (2026-12-03): the previous version requested pageSize=200 without
+    // paginate and the folder had 543 files ⇒ the node only saw 200 of
+    // them (and downloaded them all, over and over again).
     let q = format!(
         "'{carpeta}' in parents and (name contains 'cartas-' or name contains 'estado-') and trashed = false"
     );
@@ -476,7 +476,7 @@ pub fn sincronizar() -> Result<Value, String> {
             o
         })
         .map_err(|e| format!("listar el tablón en Drive: {e}"))?;
-        // MEASURED (2026-11-23): sin comprobar el status, un 403 de Drive se
+        // MEASURED (2026-11-23): without checking the status, a 403 from Drive is
         // traducía en "0 cartas traytas" con `ok: true` (fallo silencioso).
         if st >= 400 {
             let detalle: String = cuerpo.chars().take(160).collect();
@@ -502,8 +502,8 @@ pub fn sincronizar() -> Result<Value, String> {
     }
 
     // 2) Qué se descarga: SIEMPRE la foto de cada nodo (`estado-*.json`) y,
-    //    de las cartas viejas, sólo las 3 más recientes de cada nodo
-    //    (compatibilidad con los nodos que aún no publican foto).
+    // of the old cards, only the 3 most recent from each node
+    // (compatibility with nodes that do not yet publish a photo).
     let mut por_nodo: std::collections::HashMap<String, Vec<(u64, String, String)>> =
         Default::default();
     let mut fotos: Vec<(String, String)> = Vec::new();
@@ -528,9 +528,9 @@ pub fn sincronizar() -> Result<Value, String> {
             .push((e, id.clone(), name.clone()));
     }
 
-    // 3) Podar las cartas viejas PROPIAS: la carpeta tenía 543 ficheros
-    //    (MEDIDO 2026-12-03) y se descargaban todos en cada ciclo.  Se
-    //    dejan las 3 últimas (por si un nodo lleva un rato sin sincronizar).
+    // 3) Prune old OWN letters: the folder had 543 files
+    // (MEASURED 2026-12-03) and they were all downloaded in each cycle.  HE
+    // They leave the last 3 (in case a node hasn't synchronized for a while).
     let mut mias: Vec<(u64, String)> = por_nodo
         .get(&t.nodo)
         .map(|v| v.iter().map(|(e, id, _)| (*e, id.clone())).collect())
@@ -562,7 +562,7 @@ pub fn sincronizar() -> Result<Value, String> {
         }
     }
 
-    // 4) Traer las cartas de los demás y fusionarlas.
+    // 4) Bring each other's cards and merge them.
     let mut traytas = 0usize;
     let mut nuevas = 0usize;
     let mut errores: Vec<Value> = Vec::new();
@@ -580,9 +580,9 @@ pub fn sincronizar() -> Result<Value, String> {
                     if name.ends_with(".json") {
                         match serde_json::from_str::<Value>(&txt) {
                             Ok(v) => {
-                                // La clave publica del nodo (para verificar
-                                // sus cartas: sin esto sus ordenes se
-                                // rechazan por sin_clave_publica).
+                                // The public key of the node (to verify
+                                // his letters: without this his orders are
+                                // rejected by no_public_key).
                                 if let (Some(nodo), Some(pub_hex)) =
                                     (v["nodo"].as_str(), v["pub"].as_str())
                                 {
@@ -624,8 +624,8 @@ pub fn sincronizar() -> Result<Value, String> {
         }
     }
 
-    // 5) Publicar NUESTRA foto y borrar la anterior: la carpeta se queda
-    //    con UN fichero por nodo en vez de uno por ciclo.
+    // 5) Publish OUR photo and delete the previous one: the folder remains
+    // with ONE file per node instead of one per cycle.
     //
     // MEASURED (2026-12-01): las cartas remotas se fusionan en MEMORIA; si
     // no se pliegan a disco, se pierden al terminar el ciclo y el nodo no
@@ -633,9 +633,9 @@ pub fn sincronizar() -> Result<Value, String> {
     let (plegadas, _bytes) = t.plegar().unwrap_or((0, 0));
     let nombre = format!("estado-{}.json", t.nodo);
     let fichero = PathBuf::from(&state).join(&nombre);
-    // SÓLO las cartas PROPIAS (c.nodo == t.nodo): si se subieran todas, cada
-    // nodo volvería a subir las de los demás (que ya están en Drive) y la
-    // carpeta crecería sin límite (MEDIDO 2026-12-01).
+    // ONLY OWN cards (c.node == t.node): if all of them were uploaded, each
+    // node would re-upload those of the others (which are already in Drive) and the
+    // folder would grow without limit (MEASURED 2026-12-01).
     let cartas = t
         .cartas
         .iter()
@@ -671,9 +671,9 @@ pub fn sincronizar() -> Result<Value, String> {
                     let _ = crate::drive_native::delete_file(&previo, Some(&state));
                 }
                 guardar_subida(&state, &t.nodo, &u.file_id);
-                // Y las fotos ANTERIORES del mismo nodo (el upload crea un
+                // And the PREVIOUS photos from the same node (the upload creates a
                 // fichero nuevo cada vez => con el mismo nombre se
-                // acumularian copias).  Se queda la recien subida.
+                // copies would accumulate).  The recent rise remains.
                 for (fid, fname) in fotos.iter() {
                     if fname == &nombre && fid != &u.file_id {
                         let _ = crate::drive_native::delete_file(fid, Some(&state));
@@ -703,15 +703,15 @@ pub fn sincronizar() -> Result<Value, String> {
     }))
 }
 
-/// Guarda la clave PUBLICA de un nodo anunciado.
+/// Stores the PUBLIC key of an advertised node.
 ///
 /// MEDIDO (2026-12-03): las claves publicas NO se compartian => el
-/// ejecutor del bus rechazaba TODAS las ordenes del otro nodo
-/// (sin_clave_publica) y el subsistema de tareas no hacia nada: las tareas
-/// publicadas se ignoraban.  Ahora la foto de cada nodo lleva su clave
-/// publica y el nodo que la lee la guarda para poder verificar las cartas.
+/// bus executor rejected ALL orders from the other node
+/// (without_public_key) and the tasks subsystem did nothing: the tasks
+/// published were ignored.  Now the photo of each node has its key
+/// publishes it and the node that reads it saves it to be able to verify the letters.
 ///
-/// La clave publica no es un secreto: va en claro a proposito.
+/// The public key is not a secret: it is clear on purpose.
 pub fn guardar_pub_de_nodo(state: &str, nodo: &str, pub_hex: &str) -> bool {
     let nodo = nodo.trim();
     let hex = pub_hex.trim();
@@ -729,14 +729,14 @@ pub fn guardar_pub_de_nodo(state: &str, nodo: &str, pub_hex: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Último fichero de Drive subido por este nodo (para borrar el anterior).
+/// Last Drive file uploaded by this node (to delete the previous one).
 fn ruta_subida(state: &str, nodo: &str) -> PathBuf {
     PathBuf::from(state)
         .join("tablón")
         .join(format!("subido-{nodo}.json"))
 }
 
-/// El id del fichero que este nodo subió la última vez (si lo hay).
+/// The id of the file this node last uploaded (if there is one).
 fn subida_previa(state: &str, nodo: &str) -> Option<String> {
     let txt = std::fs::read_to_string(ruta_subida(state, nodo)).ok()?;
     let v: Value = serde_json::from_str(&txt).ok()?;
@@ -746,7 +746,7 @@ fn subida_previa(state: &str, nodo: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// Guarda el id del fichero recién subido.
+/// Save the id of the newly uploaded file.
 fn guardar_subida(state: &str, nodo: &str, file_id: &str) {
     let p = ruta_subida(state, nodo);
     if let Some(dir) = p.parent() {
@@ -823,10 +823,10 @@ fn hex_bytes(h: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Carga (o crea) la clave Ed25519 del nodo.
+/// Load (or create) the node key Ed25519.
 ///
 /// Devuelve `(pública_hex, privada_hex)`.  La clave privada se guarda con
-/// permisos 0600 y **nunca** sale de la máquina.
+/// permissions 0600 and **never** leaves the machine.
 fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, String)> {
     let ruta = dir.join(format!("clave-{nodo}.ed25519"));
     if let Ok(txt) = std::fs::read_to_string(&ruta) {
@@ -848,13 +848,13 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
     use ring::signature::KeyPair as _;
     let pub_hex = hex_bytes_of(kp.public_key().as_ref());
     let priv_hex = hex_bytes_of(&bytes);
-    // 0600: la clave privada es de este nodo y nadie más.
+    // 0600: The private key belongs to this node and no one else.
     crate::util_fs::write_atomic(&ruta, format!("{pub_hex}\n{priv_hex}\n").as_bytes(), 0o600)
         .map_err(std::io::Error::other)?;
     Ok((pub_hex, priv_hex))
 }
 
-/// Firma con la clave privada (hex).
+/// Sign with the private key (hex).
 fn firmar(priv_hex: &str, datos: &[u8]) -> Option<String> {
     let bytes = hex_bytes(priv_hex).ok()?;
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes).ok()?;
@@ -929,7 +929,7 @@ mod tests {
         let c = t.publicar("aviso", json!({"móvil": "caído"}));
         assert!(!c.firma.is_empty(), "la carta debe ir firmada");
         assert!(c.verificar(&t.pub_hex), "la firma debe verificar");
-        // El cuerpo no se puede tocar sin romper la firma.
+        // The body cannot be touched without breaking the signature.
         let mut c2 = c.clone();
         c2.cuerpo = json!({"móvil": "vivo"});
         assert!(!c2.verificar(&t.pub_hex), "el cuerpo alterado no verifica");
@@ -948,13 +948,13 @@ mod tests {
         assert!(bytes > 0);
         // MEASURED (2026-11-23): la instantánea vive en `<state>/tablon/`
         // (el subdirectorio del tablón), NO en `<state>/` => el test miraba
-        // en la ruta equivocada y fallaba aunque la escritura fuese buena.
+        // in the wrong path and it failed even though the writing was good.
         assert!(
             t.dir.join("foto.json").exists(),
             "debe quedar la instantánea en {:?}",
             t.dir
         );
-        // Al reabrir, las cartas siguen ahí (el estado no se pierde).
+        // When reopening, the cards are still there (the status is not lost).
         let t2 = Tablon::abrir(dir.to_str().unwrap()).expect("reabrir");
         assert_eq!(t2.cartas.len(), 2, "la instantánea conserva las cartas");
         let _ = std::fs::remove_dir_all(&dir);

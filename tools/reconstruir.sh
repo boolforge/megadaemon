@@ -4,7 +4,7 @@
 # `re_fusion`: mismo pipeline, mismos artefactos.
 #
 #   Ghidra (pseudocodigo)  +  Rizin (funciones/imports)  +  DiE/Binwalk
-#   +  motor propio (MBA/CFF/crypto)  +  pclntab (simbolos Go con fichero:linea)
+# + own engine (MBA/CFF/crypto) + pclntab (Go symbols with file:line)
 #   => comparativa + libro fusionado
 #
 # uso:
@@ -18,7 +18,7 @@
 #   --anchors TSV        anclas a decompilar (def: se generan del TSV de simbolos)
 #   --ghidra-dir DIR     instalacion de Ghidra (def: autodeteccion)
 #   --java-home DIR      JAVA_HOME (def: autodeteccion; Ghidra 11.2+ exige JDK 21)
-#   --batch N            funciones por lote de decompilacion (def: 200)
+# --batch N functions per decompilation batch (def: 200)
 #   --skip-ghidra        no ejecutar Ghidra (todo lo demas)
 #   --skip-import        no reimportar (el proyecto ya existe)
 
@@ -57,7 +57,7 @@ if [ -z "$BIN" ] || [ ! -f "$BIN" ]; then
 fi
 
 mkdir -p "$OUT"
-# el GhidraScript sale del propio modulo Rust (fuente unica)
+# The GhidraScript comes from the Rust module itself (single source)
 "$(dirname "$(readlink -f "$0")")/extraer-ghidra-script.sh" || true
 LOG="$OUT/pipeline.log"
 say() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$LOG"; }
@@ -129,7 +129,7 @@ if [ "$SKIP_GHIDRA" -eq 0 ] && [ -n "$GH" ]; then
         -postScript MdGhidra.java decompile "$SYMS" "$ANCHORS" "$OUT/pseudocodigo" >>"$LOG" 2>&1
     say "Ghidra: pseudocodigo rc=$? ($(ls "$OUT/pseudocodigo" 2>/dev/null | wc -l) ficheros)"
   fi
-  # resolver los strings referenciados por el pseudocodigo
+  # resolve the strings referenced by the pseudocode
   RES="$(dirname "$(readlink -f "$0")")/resolver-strings-ghidra.py"
   if [ -f "$RES" ] && [ -d "$OUT/pseudocodigo" ]; then
     say "resolviendo strings referenciados..."

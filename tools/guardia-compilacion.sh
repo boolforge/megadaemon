@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
 # guardia-compilacion.sh — GUARDIÁN DE COMPILACIÓN de MegaDaemon.
 #
-# POR QUÉ EXISTE (medido el 2026-11-23, 3 OOM en el sandbox):
-#   El sandbox de trabajo tiene ~3 GB de RAM.  El ENLAZADO del crate (o de
+# WHY IT EXISTS (measured on 2026-11-23, 3 OOM in the sandbox):
+# The working sandbox has ~3 GB of RAM.  The LINK of the crate (or
 #   los tests) se come >1,5 GB.  Con varios actores compilando a la vez, sus
 #   `rustc` (2,8 GB cada uno medido) provocan OOM: matan a los workers de
 #   Ghidra (que estaban decompilando el 100 % del binario Go de Antigravity:
 #   61.896 funciones) y al propio build.  MEASURED: 3 eventos de OOM en
 #   `dmesg`, todos matando un `rustc`.
 #
-#   Por eso en MegaDaemon **compila un solo actor**: el root (la sesión
+# That's why in MegaDaemon **compiles a single actor**: the root (the session
 #   principal).  Los agentes entregan CÓDIGO (rama + commit + nota) y
 #   comprueban la sintaxis con `tools/check-sintaxis.sh`, que no usa RAM.
 #
-# QUÉ HACE ESTE GUARDIÁN (salida 0 = se puede compular, 1 = no):
-#   1. Lock: si otro build ya está corriendo, NO se compila (se espera).
-#   2. RAM: si la memoria disponible baja del umbral, NO se compila.
+# WHAT THIS GUARDIAN DOES (output 0 = can be computed, 1 = cannot):
+# 1. Lock: if another build is already running, it is NOT compiled (expected).
+# 2. RAM: if the available memory falls below the threshold, it is NOT compiled.
 #   3. Actores: si hay otro `cargo`/`rustc` vivo, NO se compila.
 #
 # USO:
 #   tools/guardia-compilacion.sh            # veredicto (0 se puede, 1 no)
-#   tools/guardia-compilacion.sh --esperar  # esperar hasta que se pueda
+# tools/guardia-compilacion.sh --wait # wait until possible
 set -uo pipefail
 
-# Umbral de RAM libre para empezar a compilar (MB).  Con 3 GB de total, 2.000
+# Free RAM threshold to start compiling (MB).  With 3 GB total, 2,000
 # MB deja margen para el link con el perfil LIGERO (medido: `cargo test --lib`
-# con debug 0 y -j 1 entra en ~1,4 GB) sin que el OOM killer elija a
+# with debug 0 and -j 1 it comes in ~1.4 GB) without the OOM killer choosing a
 MIN_LIBRE_MB="${MD_BUILD_MIN_LIBRE_MB:-2000}"
 LOCK="${MD_BUILD_LOCK:-/workspace/.build-lock}"
 
@@ -39,18 +39,18 @@ mem_libre_mb() {
 }
 
 otros_actores() {
-    # Cuenta rustc/cargo vivos que NO sean de este arbol de procesos.
+    # Live rustc/cargo account that is NOT from this process tree.
     #
-    # MEASURED (2026-11-23): tres casos reales que hacian que el guardian se
-    # contara a si mismo y vetara siempre:
+    # MEASURED (2026-11-23): three real cases that made the guardian
+    # He will count himself and always veto:
     #   1) el shell que invoca `tools/build.sh cargo test ...` tiene "cargo
     #      test" en su linea de comandos => se contaba como un actor MAS;
-    #   2) los ZOMBIS (estado Z) no tienen RAM ni CPU (ya murieron, casi
+    # 2) ZOMBIES (Z state) have no RAM or CPU (they already died, almost
     #      siempre por el OOM) pero seguian contando => 15 `cargo` defunct
-    #      bloqueaban la compilacion para siempre;
-    #   3) el propio guardian aparecia en su propia cuenta.
-    # Aqui se excluyen: los zombies, las lineas con "build.sh" o
-    # "guardia-compilacion", y los antepasados del proceso actual.
+    # they blocked the compilation forever;
+    # 3) the guardian himself appeared in his own account.
+    # Excluded here: zombies, lines with "build.sh" or
+    # "guard-compilation", and the ancestors of the current process.
     local ancestros="" p=$$
     while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
         ancestros="$ancestros $p"

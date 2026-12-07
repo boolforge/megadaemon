@@ -103,7 +103,7 @@ guardadas (`reanalyze.py`), y las comparaciones de *modelo* se leen con ese marg
 3. **1,5B no es mejor que 1B para esto.** Qwen2.5-1.5B gana en `sens` con prompt EN (10/12) pero pierde
    en ES/ES (8/12) y cuesta 38 % más RAM y ~40 % más latencia que Llama-3.2-1B.
 
-### 2.2 El hallazgo que reordena todo: la huella del host **rompe** el enrutado
+### 2.2 The discovery that rearranges everything: host fingerprinting **breaks** routing
 
 El harness v11 mandaba la huella del entorno al final del turno de usuario
 (`<ENV uid=0|gid=0|pid=…|cwd=…>`) para que el system prompt siguiera siendo estático.
@@ -130,7 +130,7 @@ a su propio prompt: *el modelo pregunta al shell, no adivina*.
 
 Efecto secundario: **−34 tokens por turno** en el prompt de usuario.
 
-### 2.3 Latencia real (petición única, sin concurrencia)
+### 2.3 Actual latency (single request, no concurrency)
 
 | Modelo | mediana | min | tokens generados (mediana) |
 |---|---|---|---|
@@ -192,7 +192,7 @@ texto plano en inglés/español, sin sintaxis exótica. **Mide con el tokenizado
 **Inconvenientes:** **colapso por prompt EN (0/12)**; es el que más sufre la huella del host;
 `sens` cae a 0/12 en cuanto el input se contamina.
 
-### 3.2 SmolLM2-360M-Instruct — *el que decía la ficha técnica*
+### 3.2 SmolLM2-360M-Instruct — *the one the technical sheet said*
 **Ventajas:** el más pequeño (271 MB, **−32 %** de RAM); **12/12 de enrutado** en ES/ES; IFEval 41,0
 (frente a 31,6 de Qwen2.5-0.5B) ⇒ mejor cumplimiento del contrato; **no tiene el colapso por idioma**
 (8/12 con prompt EN); Apache-2.0; el más rápido en latencia (2,1 s).
@@ -202,7 +202,7 @@ elige mal; genera 64 tokens de mediana en ES/ES (verboso); la tarjeta de modelo 
 contexto 8 192 (la mitad que el 0.5B).
 **Veredicto:** el que menos me convence de los tres, contra la intuición que te lleva a mirar IFEval.
 
-### 3.3 Llama-3.2-1B-Instruct — *el equilibrio medido*
+### 3.3 Llama-3.2-1B-Instruct — *balance measured*
 **Ventajas:** **12/12 de enrutado en las cuatro combinaciones de idioma** (el más estable);
 `sens` 9-10/12 en tres de cuatro; latencia en serie aceptable (3,5 s mínimo);
 el único que elige bien el comando para casi todo (`lscpu`, `free -m`, `df -h`, `ps -p 1`).
@@ -211,7 +211,7 @@ usuarios activos mensuales** (si el megadaemon es comercial y pasa de 700 M MAU,
 Meta); contexto 131 k (desperdiciado para SEERE).
 **Veredicto:** **el mejor candidato si el cambio se justifica.**
 
-### 3.4 Qwen2.5-1.5B-Instruct — *el que más calidad pero no el más estable*
+### 3.4 Qwen2.5-1.5B-Instruct — *the most quality but not the most stable*
 **Ventajas:** `sens` 10/12 con prompt EN; comandos muy buenos (`free -m | awk '{print $3/$2*100}'`,
 `df -h / | tail -n1 | awk '{print $4}'`, `ps -p 1 -o state,cmd`); español fuerte; Apache-2.0.
 **Inconvenientes:** 1117 MB (×2,8 del 0.5B); **el más lento** (11,5-20,6 s por acción en este sandbox);
@@ -235,7 +235,7 @@ Meta); contexto 131 k (desperdiciado para SEERE).
 
 ---
 
-## 4. ¿Es cambiar de LLM el mejor camino? — la jerarquía de palancas
+## 4. Is changing LLM the best path? — the hierarchy of levers
 
 Ordenadas por **ganancia por unidad de coste**, con el delta medido:
 
@@ -259,9 +259,9 @@ te da una probabilidad.
 
 ---
 
-## 5. El plan, fase por fase
+## 5. The plan, phase by phase
 
-### Fase 0 — Congelar la línea base (30 min, sin tocar nada)
+### Phase 0 — Freeze the baseline (30 min, without touching anything)
 
 Objetivo: poder volver atrás en cualquier momento y poder comparar.
 
@@ -283,7 +283,7 @@ python3 bench_fidelity.py qwen2.5-0.5b        # ← el que mide la huella
 **Criterio de salida:** tienes `baseline_qwen05b.json` y `bench_fidelity.json` guardados, y el
 `llama-server` arranca con los flags exactos documentados en §7.
 
-### Fase 1 — Arreglos de harness, SIN cambiar de modelo (2-4 h) ← *empieza aquí*
+### Phase 1 — Harness fixes, WITHOUT changing models (2-4 h) ← *starts here*
 
 Todos ya implementados y verificados en v11.1 (`--selftest` verde, **34/34** en la regresión):
 
@@ -313,7 +313,7 @@ sólo si tus preguntas necesitan dos rondas de datos.
 - `python3 bench_fidelity.py <modelo>` → `routed` y `sens` **≥ los de la línea base**
 - El bucle completo con `--max-turns 2` da respuestas `grounded=true` en las 4 preguntas de prueba.
 
-### Fase 2 — Decidir si hace falta cambiar de modelo (1 h, sólo medición)
+### Phase 2 — Decide if it is necessary to change the model (1 hour, measurement only)
 
 ```bash
 # los 4 candidatos, misma máquina, mismos flags

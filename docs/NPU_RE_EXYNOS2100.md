@@ -4,7 +4,7 @@
 > sobre artefactos del ROM/vendor reconstruidos, no inferido de documentación pública.
 > Dossier completo (26 KB, nivel CS/CE): `port/exynos2100/docs/NPU_DOSSIER_V2.md`.
 
-## 1. La ruta de ejecución real (antes no documentada)
+## 1. The actual execution path (previously undocumented)
 
 ```text
 app → libneuralnetworks.so (APEX com.google.android.neuralnetworks)

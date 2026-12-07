@@ -1,11 +1,11 @@
-# Inventario de software del S21 Ultra — veredicto por app
+# S21 Ultra software inventory — verdict by app
 > Generado por `tools/verdict_inventory.py` desde el inventario **medido** de este
 > móvil (`inventory/inventory.json`, captura W2 del 2026-07-20) y el volcado real de
 > `dumpsys package`.  El catálogo de veredictos vive en el código
 > (`rust-core/src/app_intel.rs`, `VERDICT_CATALOG`): el documento y el escáner
 > leen la misma lista, así que no pueden discrepar.
 > Regenerable: `python3 tools/verdict_inventory.py`.
-## 0. Qué es este documento y de dónde sale cada celda
+## 0. What is this document and where does each cell come from?
 El móvil tiene **1719 paquetes** (1262 de usuario, 457 de sistema) y **1322 piden permisos de
 riesgo**; 119 están deshabilitados por el usuario (`pm list packages -d`).
 | Marca | Significado |
@@ -27,7 +27,7 @@ sólo hechos.  El juicio va en *Veredicto* y su motivo es el texto de la app.
 - **KEEP** — no hay evidencia medida en contra.  **Las apps de sistema no se
   desinstalan**: viven en `/system`, `/product`, `/vendor` o `/apex` (o las actualiza el
   firmware) ⇒ como mucho se **deshabilitan**.
-## 2. Estado medido del móvil
+## 2. Measured status of the mobile
 | Métrica | Valor medido |
 |---|---|
 | Paquetes instalados | 1719 (1262 de usuario, 457 de sistema) |
@@ -43,7 +43,7 @@ sólo hechos.  El juicio va en *Veredicto* y su motivo es el texto de la app.
 Los números de espacio son del volcado real (`du` + `df`): el móvil está **al 98 %** y
 el mayor bloque es `/data/app` (84,4 GiB de APK), seguido de `Download` (42,3 GiB).
 Quitar las apps que no se usan es la palanca más rápida.
-## 3. Veredicto por app (70 filas; 64 con datos medidos)
+## 3. Verdict by app (70 rows; 64 with measured data)
 Reparto: **38 KEEP** · **13 REIMPLEMENTAR EN RUST** · **13 DESINSTALAR**.
 | App | Paquete | Tipo | Qué aporta | Medido | Veredicto | Módulo Rust destino |
 |---|---|---|---|---|---|---|
@@ -141,7 +141,7 @@ el bloque total que ocupan (`/data/app` = 84,4 GiB) y el de los datos de las app
 (`/data/user` = 45,9 GiB), así que la limpieza se nota aunque el ahorro por app se
 midió en barridos anteriores del fleet (p. ej. `adb captain` = 29.174.974 B,
 `Magisk` = 12.770.643 B, `CarKey` = 7.708.419 B).
-## 5. Lo que hay que reimplementar en Rust (accionable)
+## 5. What to reimplement in Rust (actionable)
 | Módulo destino | Qué pone | Apps que cubre |
 |---|---|---|
 | `rust-core/src/dex_decompile.rs` | motor DEX: parcheo, re-firma, inyección de módulos y hook | LSPatch, KnoxPatch, EdXposed (manager), MonoPatch, SberbankPatcher |
@@ -153,7 +153,7 @@ midió en barridos anteriores del fleet (p. ej. `adb captain` = 29.174.974 B,
 Los módulos marcados **(nuevo)** en `RUST_TARGETS` (`rust-core/src/app_intel.rs`) son
 la pieza que **todavía no existe**: sin ellos, el veredicto «REIMPLEMENTAR» no se puede
 cerrar.
-## 6. Decisiones que son del usuario (no del escáner)
+## 6. Decisions that are the user's (not the scanner's)
 1. **MarinaPatcher / Marina** (`ru.drjmwdme.cgwbfzijr`, `gpyn.fi`): el APK reempaquetado
    sube el APK que parchea a `patch.chelpus.com` con IPs crudas y sin TLS.  El veredicto
    técnico es DESINSTALAR; si el usuario lo quiere, se queda y se documenta.
@@ -162,7 +162,7 @@ cerrar.
 3. **Maps de Google** frente a **OsmAnd+**: los dos están instalados; decidir uno.
 4. **Relictos de wearable** (Huami, Amazfit, Mi Fitness, Kids Watch 360, KDE Connect): si
    el usuario no tiene el reloj, fuera; si lo tiene, se reactivan.
-## 7. Lo que falta por medir (no se inventa)
+## 7. What remains to be measured (it is not invented)
 El canal con el móvil está caído (`530`), así que **no** se ha podido ejecutar el
 barrido en vivo (`apk_inventory::scan_installed`).  Cuando vuelva:
 

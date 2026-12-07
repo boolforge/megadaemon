@@ -14,7 +14,7 @@
 
 ---
 
-## 0. Regla de oro: *el binario que se ejecuta, no el del volcado*
+## 0. Rule of thumb: *the binary that is executed, not the one in the dump*
 
 El error más caro de la fase RE fue tratar el volcado de ROM como si fuera el firmware vivo.
 Corregido por medición, no por suposición:
@@ -35,7 +35,7 @@ contra el móvil** antes de usarse. La tool `env_introspect` existe exactamente 
 
 ## 1. Tabla de ioctls VS4L del driver `vertex10`
 
-### 1.1 El cálculo (determinista, no una suposición)
+### 1.1 The calculation (deterministic, not a guess)
 
 En Linux, `_IOC(dir, type, nr, size)` se codifica así:
 
@@ -64,7 +64,7 @@ Con `type = 0x56`:
 ⇒ **La aritmética es exacta y verificable** (no depende del volcado): quien tenga el
 `_IOC` de `asm-generic/ioctl.h` puede reproducir estos 9 códigos en un segundo.
 
-### 1.2 La tabla VS4L contra el driver VIVO (veredicto medido)
+### 1.2 The VS4L table against the VIVO driver (measured verdict)
 
 **Método correcto de sondeo**: `fcntl.ioctl(fd, code)` **sin argumento**. Convención Linux:
 cuando el driver recibe `arg == 0` devuelve **el tamaño de datos que espera** (`if (!arg) return size;`).
@@ -131,7 +131,7 @@ for code in (0x40205600, 0x40105601, 0x40105602, 0x40805606,
 
 Salida real: `32 · 16 · 16 · 128 · 128 · 128 · 8 · EINVAL(22) · EINVAL(22)`.
 
-### 1.3 Por qué el barrido de bytes dio 0 (y por qué eso NO invalida la tabla)
+### 1.3 Why the byte sweep gave 0 (and why that does NOT invalidate the table)
 
 | Hallazgo | Evidencia | Confianza |
 |---|---|---|
@@ -157,7 +157,7 @@ fuente de verdad y funciona sin root (el nodo es 0644) y sin desensamblar.
 
 ## 2. NPU / EDEN (P1 y P4)
 
-### 2.1 Binarios y firmware del NPU (sha256 **del móvil**)
+### 2.1 NPU binaries and firmware (sha256 **from mobile**)
 
 | Artefacto | sha256 | Bytes |
 |---|---|---|
@@ -181,7 +181,7 @@ sha256sum /vendor/lib64/libeden_ud_npu.so /vendor/firmware/NPU.bin
 ls /vendor/etc/init | grep -i eden
 ```
 
-### 2.2 Qué hay en el árbol EDEN (medido)
+### 2.2 What is in the EDEN tree (measured)
 
 `libeden_ud_{npu,cpu,dsp,gpu}.so` · `libeden_{nn,rt,model,osal,profiler,gb_on_vendor,nn_on_vendor}.so` ·
 `libeden_wrapper{,_sdk}.so` · `libeden_xtool.so` · `libnpu_{compiler,api,backend,cmdq,controller,frontend,graph,template}.so` ·
@@ -195,7 +195,7 @@ NPU Compiler) ⇒ es la pieza clave para compilar modelos al NPU sin Java.
 
 ## 3. TEE y material de claves (P2)
 
-### 3.1 Binarios de la TEE (sha256 **del móvil**)
+### 3.1 TEE binaries (sha256 **from mobile**)
 
 | Ruta | sha256 | Bytes |
 |---|---|---|
@@ -322,7 +322,7 @@ pm path com.samsung.android.app.contacts
 dumpsys package com.samsung.android.app.contacts | grep versionName
 ```
 
-### 5.1 Evidencia visual del inventario (y un dato que conecta con el CSC)
+### 5.1 Visual evidence of the inventory (and data that connects to the CSC)
 
 ![Inventario real de apps en el S21 Ultra](../assets/apps_apk_extractor_2026-11-20.jpg)
 
@@ -399,7 +399,7 @@ b1ef8b5108b1a333  vbmeta            254732e930687a6d  vbmeta_system  777350644d9
 
 ---
 
-## 8. Límites de este manual (lo que NO afirma)
+## 8. Limits of this manual (what it does NOT state)
 
 * **La tabla de ioctls no está confirmada contra el firmware vivo** (§1.2): la aritmética es
   sólida, la correspondencia con nombres y la presencia en el binario vivo, no.
@@ -504,7 +504,7 @@ es texto ⇒ el envoltorio OMC es **un formato binario propio con cabecera**, no
 ⇒ el algoritmo hay que sacarlo del repo de referencia (`soulr344/OMCDecoder`) o de un APK de
 OMC en `/optics`.
 
-### P5 · Swift Backup — **sin respuesta aún** (no he dedicado tiempo a su formato)
+### Q5 · Swift Backup — **no answer yet** (I haven't spent time on its format)
 
 Pendiente: derivación de clave AEGIS-256, formato `.splits`/`.dat`/`.med`, esquema JSON de
 `Config`/`Blacklist`, proveedores cloud y el caso Chrome. Los DEX están **en el móvil**
@@ -512,7 +512,7 @@ Pendiente: derivación de clave AEGIS-256, formato `.splits`/`.dat`/`.med`, esqu
 17.205 cadenas) ⇒ en cuanto `dex_decompile` arregle `VALUE_NULL`/`VALUE_BOOLEAN` (P2), su
 `action:"strings"` sirve de punto de partida. **No he touching ese APK**: lo tiene el agente RE.
 
-### P6 · El HAL de audio: **sin camino de captura de voz** (veredicto)
+### Q6 · The audio HAL: **no voice capture path** (verdict)
 
 Módulos de audio presentes en el móvil: **`/system/lib64/libaudiohal.so` (33.184 B)** y los HAL
 de efectos en `/vendor/lib64/`. Barrido de cadenas (`voice|voip|csd|VOICE_CALL|AUDIO_DEVICE_IN_|capture|in_call`):
@@ -534,7 +534,7 @@ poder medir la diferencia de `cscfeature.xml` entre AMO y ese CSC.
 
 ## 10. El formato OMC (P4 **RESUELTO**) — rotación + XOR posicional, NO gzip+XOR
 
-### 10.1 El algoritmo (exacto, con referencia)
+### 10.1 The algorithm (exact, with reference)
 
 Fuente: **`soulr344/OMCDecoder`** → `include.h` (C++), reimplementado en
 **`tools/omc_codec.py`** (en este repo, Python de referencia, listo para portar a Rust).
@@ -598,7 +598,7 @@ python3 tools/omc_codec.py encode <plano.xml> -o out.omc
 
 ⇒ **Confianza: high.** No es una hipótesis: es el algoritmo exacto, con round-trip verificado.
 
-### 10.2 Qué CSC traen grabación nativa de llamadas (medido en los 126 CSC del móvil)
+### 10.2 Which CSCs have native call recording (measured in the 126 CSCs of the mobile)
 
 `CscFeature_VoiceCall_ConfigRecording` **existe en 19 de 126** CSCs **de fábrica** (el móvil medido el 2026-11-21 da 20 porque AMO entra **por el parche Magisk** `megadaemon_csc_recording`, no de fábrica):
 
@@ -620,7 +620,7 @@ actualizar **a la vez** `contents.db` (y el CSC en `mps_code.dat`) o el sistema 
 invalidar el paquete. Además el árbol `/optics` es de sólo lectura en runtime ⇒ el cambio
 va por una imagen de sistema (o `remount`), no escribiendo en vivo.
 
-### 10.3 Lo que esto NO resuelve (para que nadie lo dé por hecho)
+### 10.3 What this does NOT solve (so that no one takes it for granted)
 
 * **El mecanismo en runtime** (qué componente lee `cscfeature.xml` y cómo lo cachea) **sigue
   sin localizar**: el magic `2f2729b7` **no aparece en ninguno de los 2.476 ficheros**

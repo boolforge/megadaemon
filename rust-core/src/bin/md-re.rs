@@ -8,7 +8,7 @@
 //!   fusion                          — reconstrucción fusionada (multi-motor)
 //!
 //! `compare` y `fusion` orquestan los motores que YA viven en el repo
-//! (Ghidra, Rizin, DiE/Binwalk, motor propio y el pclntab) y comparan sus
+//! (Ghidra, Rizin, DiE/Binwalk, own engine and the pclntab) and compare their
 //! resultados; `fusion` junta lo mejor de cada uno.
 
 use megadaemon_core::re_fusion::{self, OpcionesFusion};
@@ -239,7 +239,7 @@ fn main() {
                     }
                 }
                 "both" => {
-                    // los dos motores sobre las mismas anclas y luego comparados
+                    // the two engines on the same anchors and then compared
                     let mut cfg = megadaemon_core::ghidra::GhidraConfig::default();
                     cfg.ghidra_dir = ghidra_dir.clone();
                     cfg.java_home = java_home.clone();

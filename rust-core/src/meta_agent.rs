@@ -1,22 +1,22 @@
-//! Meta-agente: una petición en lenguaje natural → tarea → servicio → acción.
+//! Meta-agent: a natural language request → task → service → action.
 //!
 //! El bus de servicios (`service_bus`) ya sabe **elegir** un servicio dado un
 //! `TaskType`; lo que faltaba era el paso anterior: entender **qué** pide el
-//! usuario (texto libre) y devolver un **plan** accionable (qué tool del MCP
-//! llamar, qué tarea del tablón crear, con qué Capability).
+//! user (free text) and return an actionable **plan** (what MCP tool
+//! call, what board task to create, with what Capability).
 //!
-//! Reglas de este módulo:
-//! * **no inventa**: si no hay servicio sano para la petición, lo dice;
+//! Rules of this module:
+//! * **does not invent**: if there is no healthy service for the request, he says it;
 //! * **no filtra secretos**: el plan sólo lleva `id`, `kind`, capacidades y
-//!   coste; las claves siguen en sus ficheros;
-//! * **no ejecuta**: devuelve el plan y el llamador decide (así el MCP y la
-//!   web pueden pedir *preview* antes de actuar).
+//! cost; the keys are still in their files;
+//! * **does not execute**: returns the plan and the caller decides (thus the MCP and the
+//! website can ask for *preview* before acting).
 
 use serde_json::{json, Value};
 
 use crate::service_bus::{ServiceBus, TaskType};
 
-/// Pistas léxicas por tipo de tarea (ES + EN). Orden: gana la primera
+/// Lexical clues by type of task (ES + EN). Order: first wins
 /// categoría con más coincidencias; a igualdad, `analysis` (el más conservador).
 const HINTS: &[(&str, &[&str])] = &[
     (
@@ -127,10 +127,10 @@ const HINTS: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Clasifica una petición en texto libre a un tipo de tarea.
+/// Classifies a free text request to a task type.
 ///
-/// Determinista y explicable: devuelve también las palabras que dispararon
-/// la categoría, para que la decisión sea auditable.
+/// Deterministic and explainable: also returns the words that triggered
+/// the category, so that the decision is auditable.
 pub fn classify(request: &str) -> (TaskType, Vec<String>) {
     let low = request.to_lowercase();
     let mut best: Option<(&str, TaskType, Vec<String>)> = None;
@@ -157,14 +157,14 @@ pub fn classify(request: &str) -> (TaskType, Vec<String>) {
     }
     match best {
         Some((_, task, hits)) => (task, hits),
-        // Sin pistas: "inference" es el tipo por defecto del bus.
+        // No hints: "inference" is the default bus type.
         None => (TaskType::Inference, Vec::new()),
     }
 }
 
-/// Herramienta MCP que encaja con el tipo de tarea elegido.
+/// MCP tool that fits the type of task chosen.
 ///
-/// Mapeo **explícito** (no heurístico): si el bus elige un servicio, la tool
+/// **Explicit** mapping (non-heuristic): if the bus chooses a service, the tool
 /// es la que ese servicio expone. Para el MCP local (`id == "mcp"`) la tool
 /// canónica es `minimax_chat` (el meta-agente local) y para el cliente
 /// Antigravity (`id == "antigravity"`) es el propio endpoint MCP.
@@ -181,11 +181,11 @@ fn suggested_tool(service_id: &str, task: TaskType) -> String {
     }
 }
 
-/// Construye el **plan** de una petición: qué tarea es, qué servicio la
-/// cubre (con su salud real), qué tool llamar y qué tarea del tablón crear.
+/// Build the **plan** of a request: what task it is, what service it
+/// covers (with your actual health), what tool to call and what board task to create.
 ///
-/// No ejecuta nada: el llamador decide. Es lo que permite que Antigravity
-/// (vía MCP) y la web (vía HTTP) obtengan **el mismo plan**.
+/// It does not execute anything: the caller decides. It is what allows Antigravity
+/// (via MCP) and the web (via HTTP) get **the same plan**.
 pub fn plan(request: &str, bus: &ServiceBus) -> Value {
     let (task, hits) = classify(request);
     let sel = bus.select(task);
@@ -268,8 +268,8 @@ pub fn handle(request: &str, execute: bool) -> Value {
     );
     let mut plan = plan(request, &bus);
     // Traza: queda en <state_dir>/audit.ndjson (task, servicio, salud, coste).
-    // **Sin secretos**: ni la petición ni la respuesta se redactan aquí, pero
-    // el cuerpo del model va por el canal del provider, no por este log.
+    // **No secrets**: neither the request nor the response are written here, but
+    // The body of the model goes through the provider channel, not through this log.
     crate::android::audit(
         "meta_route.plan",
         &json!({
@@ -284,8 +284,8 @@ pub fn handle(request: &str, execute: bool) -> Value {
         plan["executed"] = json!(false);
         return plan;
     }
-    // Ejecución mínima: sólo la tool local de inferencia (la única que el
-    // meta-agente puede lanzar sin credenciales externas ni coste).
+    // Minimum execution: only the local inference tool (the only one that the
+    // meta-agent can launch without external credentials or cost).
     let tool = plan
         .get("action")
         .and_then(|a| a.get("tool"))
@@ -318,8 +318,8 @@ mod tests {
     use super::*;
     use crate::service_bus::{ServiceEntry, ServiceKind};
 
-    /// Servicio local sano con TODAS las capacidades del bus (asi lo selecciona
-    /// el bus para cualquier tipo de tarea).
+    /// Healthy local service with ALL bus capabilities (as selected
+    /// the bus for any type of task).
     fn bus_con_un_servicio() -> ServiceBus {
         let mut e = ServiceEntry::new("mcp", ServiceKind::McpServer);
         e.health = crate::service_bus::Health::ok(3);
@@ -361,7 +361,7 @@ mod tests {
         assert_eq!(p["healthy"], json!(true));
         assert_eq!(p["action"]["kind"], json!("dispatch"));
         assert_eq!(p["action"]["tool"], json!("dex_decompile"));
-        // El plan lleva la señal que lo decidió (auditable).
+        // The plan carries the signal that decided it (auditable).
         assert!(!p["signals"].as_array().unwrap().is_empty());
     }
 
@@ -376,9 +376,9 @@ mod tests {
 
     #[test]
     fn test_plan_con_servicio_caido_no_dispacha() {
-        // Un servicio **comprobado y caido** lo descarta el propio bus
+        // A service **checked and down** is discarded by the bus itself
         // (`candidates` lo rechaza con el motivo) => el plan no puede
-        //.dispatcharlo y ademas dice POR QUE.
+        // .dispatch it and also says WHY.
         let mut e = ServiceEntry::new("mcp", ServiceKind::McpServer);
         e.health = crate::service_bus::Health::down("sin tunnel", "530");
         e.capabilities = vec!["analysis".to_string()];

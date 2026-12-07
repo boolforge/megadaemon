@@ -1,4 +1,4 @@
-# Swift Backup · formato real, medido (y qué falta para leerlo)
+# Swift Backup · real, measured format (and what is missing to read it)
 
 > **Cómo se midió sin el móvil**: el APK se bajó de un mirror
 > (`d.apkpure.net`) y sus **DEX son byte a byte los del móvil**:
@@ -34,7 +34,7 @@ Exportaciones JNI de `libsba_archive.so` (sólo 20; el resto está stripped):
 ⇒ **Contenedor = TAR + ZSTD + AEGIS**, no un formato propietario opaco.
 ⇒ Mi lector **TAR** (`backup_formats.rs`) aplica directamente al payload.
 
-## 2. La criptografía, con sus límites exactos (medidos en la nativa)
+## 2. Cryptography, with its exact limits (measured in the native)
 
 | Parámetro | Valor / rango (de los mensajes de error de la nativa) |
 |---|---|
@@ -91,7 +91,7 @@ la cabecera, la derivación **nativa** de nonce/AAD por trozo, y un fichero
 real contra el que validar. El **KDF ya no bloquea** (Argon2id verificado) y
 **zstd tampoco**.
 
-## 3.2. Regla de oro del formato: no congelar lo no medido
+## 3.2. Golden rule of format: do not freeze what is not measured
 
 El `SBA1` **no** tiene todavía un layout publicado. Por eso `leer_cabecera()`
 devuelve `crudo` + `campos` (offset, valor) en vez de un `struct` con campos
@@ -107,7 +107,7 @@ Lo que se reimplementa en MegaDaemon es **nuestro** (AEGIS-256 con la RFC,
 TAR con el formato público, Argon2id con la RFC 9106). Ver
 `docs/BACKUP_FORMATS_CATALOG.md` para la regla de licencias por proyecto.
 
-## 5. Reglas aprendidas (para el que siga)
+## 5. Rules learned (for those who follow)
 
 1. **El mirror sirve si los DEX coinciden**: compara **sha256 de `classes.dex`**
    (no del APK) con el del dispositivo ⇒ si cuadra, el RE se hace entero en
@@ -120,7 +120,7 @@ TAR con el formato público, Argon2id con la RFC 9106). Ver
 
 ---
 
-## 6. El layout **byte a byte** de la cabecera (medido en el escritor)
+## 6. The **byte by byte** layout of the header (measured at the writer)
 
 > Añadido por el agente RE de APK/nativo.  Source: **escritor ARM64**
 > (`SbaArchiveNative_createArchive` de `libsba_archive.so`, la arquitectura
@@ -137,7 +137,7 @@ TAR con el formato público, Argon2id con la RFC 9106). Ver
 3. A partir de ahí, la secuencia de llamadas a los *helpers* de *append*
    da el orden exacto de los campos.
 
-### 6.2 Los helpers (y lo que dicen)
+### 6.2 The helpers (and what they say)
 
 | Helper | Qué es | Evidencia |
 |---|---|---|
@@ -147,7 +147,7 @@ TAR con el formato público, Argon2id con la RFC 9106). Ver
 | `0x6b140` | **append de bytes** (sin prefijo) | `memcpy` de `x4` bytes |
 | `0x6b524` | **append de bloque** (longitud + bytes) | `mov x21,x2` (longitud) · `mov x22,x3` (puntero) |
 
-### 6.3 La tabla: los campos, con su offset y su ancho
+### 6.3 The table: the fields, with their offset and width
 
 > **Tabla canónica**: `rust-core/src/swift_archive.rs::sba1_layout(formato)`
 > (fuente de verdad de la flota) y `docs/SWIFT_SBA1_HEADER_ARM64.md`.
@@ -221,7 +221,7 @@ confirmado** ⇒ no se les pone nombre.  El lector de la flota
 (`KeyCheckSpec::probar_permutaciones`) **descubre el orden probando las 6
 permutaciones**, así que con un `.dat` real se cierra solo.
 
-### 6.5 Reglas del formato que sí quedan **cerradas**
+### 6.5 Format rules that are **closed**
 
 1. **BIG-ENDIAN para todos los enteros, sin excepción.**  Verificado en dos
    helpers independientes: el de 2 bytes (`0x6aa00`: `value>>8` primero) y
@@ -251,7 +251,7 @@ completa y saneado de rutas):
 ⇒ **No hay `Perfil`**: los anchos son fijos y salen de la tabla canónica;
 así el lector **no puede desalinear** la cabecera real.
 
-### 6.7 Lo que **sigue** sin poder cerrarse
+### 6.7 What **still** cannot be closed
 
 | Pieza | Por qué | Dónde está |
 |---|---|---|
@@ -260,7 +260,7 @@ así el lector **no puede desalinear** la cabecera real.
 | **nombre de los 3 bloques** | faltan bytes reales | §6.4 |
 | **un `.dat` real** | el usuario tiene que exportar el backup | — |
 
-### 6.8 Lo que se ha cerrado desde que se escribió esto
+### 6.8 What has been closed since this was written
 
 * **El key-check ya tiene fórmula exacta** (otro agente, commit `42bb52a`):
   `SHA-256( tag ‖ salt ‖ nonce2 ‖ clave )[:16]`, con la etiqueta
@@ -283,7 +283,7 @@ interoperabilidad con la app, que necesita el `.dat` real y la derivación
 nativa de nonce/AAD.
 
 
-### 6.9 ¿Qué se puede verificar **sin** replicar el AEAD? (medido)
+### 6.9 What can be verified **without** replicating the AEAD? (measured)
 
 Cadena medida de los callers de `Ly87;.b` (el **único** primitivo HMAC de
 Swift Backup) y de la tabla de imports de la nativa:
@@ -316,7 +316,7 @@ Swift Backup) y de la tabla de imports de la nativa:
 
 ---
 
-## 7. El AEAD por trozos: lo que se ha medido en la nativa
+## 7. The AEAD in pieces: what has been measured in the native
 
 > Medición sobre `libsba_archive.so` (x86_64, `lib/x86_64/`), el mismo
 > binario que la app usa en Android (ARM64) — las dos arquitecturas
@@ -324,7 +324,7 @@ Swift Backup) y de la tabla de imports de la nativa:
 > Código: `rust-core/src/swift_archive.rs` (funciones `derive_chunk_nonce`,
 > `derive_chunk_aad`, `aead_cifrar`, `aead_descifrar`).
 
-### 7.1 El AESEA es **SHA-256** (no hay AES detrás)
+### 7.1 The AESEA is **SHA-256** (there is no AES behind it)
 
 Los valores iniciales que la nativa carga en `.rodata` son **exactamente**
 los de SHA-256:
@@ -376,7 +376,7 @@ ctx+0x60 = <N B>             (bloque variable)
 (`SHA-256(etiqueta ‖ salt ‖ nonce2 ‖ clave)`) y por los tres bloques de
 16 B de la cabecera, **D = el `salt`** (`bloque1`).
 
-### 7.4 El AEAD es un **flujo continuo**, no un AEAD por trozo
+### 7.4 The AEAD is a **continuous flow**, not one AEAD per chunk
 
 El contexto se construye **una vez** por entrada y el bucle de trozos
 (`ctx+0x88/0x90` = par *offset/length*, `ctx+0xb8` = cursor) reutiliza el
@@ -408,7 +408,7 @@ AEAD verificada.
 
 
 
-### 7.7 El encuadre del contenedor (modelo medido + autodeteción)
+### 7.7 Container framing (measured model + auto-detection)
 
 La estructura que la nativa deja (lectura de los mensajes de error y del
 escritor):

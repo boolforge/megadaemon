@@ -3,8 +3,8 @@
 //! Por qué existe
 //! -------------
 //! En el sandbox **no hay móvil** (ADB bloqueado a nivel de `adbd`), así que
-//! cualquier port del tooling del PC tiene que poder verificarse **sin
-//! hardware**.  Por eso todo lo que habla con el teléfono pasa por el trait
+//! any port of the PC tooling must be able to be verified **without
+//! hardware**.  That's why everything you talk to the phone goes through the trait
 //! [`Movil`], y hay tres implementaciones:
 //!
 //! * [`AdbServidor`] — el **servidor ADB** local (`127.0.0.1:5037`, o sea el
@@ -16,14 +16,14 @@
 //! MEASURED (2026-11-23): el cliente ADB nativo de [`crate::adb_client`] ya
 //! habla el protocolo bien (magic = `comando ^ 0xFFFFFFFF`, CRC JAMCRC con
 //! init 0 y **sin** XOR final) ⇒ aquí **no** se llama al binario `adb`
-//! externo: se reutiliza ese cliente tal cual.
+//! external: that client is reused as is.
 //!
 //! El código de salida
 //! -------------------
 //! El protocolo `shell:` de ADB **no** devuelve el estado de salida del
-//! comando (sólo stdout, con stderr mezclado dentro).  Los guiones del repo
+//! command (stdout only, with stderr mixed in).  The repo scripts
 //! lo suplían con `grep`, `|| echo NO` y `&&` a ojo.  Aquí se hace
-//! explícito: cada comando se envuelve con un **marcador** que imprime el
+//! explicit: each command is wrapped with a **marker** that prints the
 //! `$?` real, y [`Salida::codigo`] lo recoge.
 //!
 //! MEASURED (2026-11-23): `adb shell` mete un `\r` al final de cada línea ⇒
@@ -39,21 +39,21 @@ use crate::adb_client::{
     SYNC_DONE, SYNC_FAIL, SYNC_OKAY, SYNC_RECV, SYNC_SEND,
 };
 
-/// Marca con la que el móvil imprime el código de salida real.
+/// Brand with which the mobile prints the real exit code.
 ///
-/// Es improbable que un comando la genere por casualidad (cadena larga y
-/// específica), pero aun así se busca **la última** aparición.
+/// It is unlikely that a command will generate it by chance (long string and
+/// specific), but **the last** occurrence is still searched.
 pub const MARCA_RC: &str = "__MEGADAEMON_RC__=";
 
 /// Tope por defecto de la salida de un comando (1 MiB, como `adb_client`).
 pub const MAX_BYTES_SHELL: usize = 1024 * 1024;
 
-/// Salida de un comando ejecutado en el móvil.
+/// Output of a command executed on the mobile.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Salida {
     /// Código de salida real (`$?` del shell del móvil).  `0` = bien.
     pub codigo: i32,
-    /// stdout (con stderr mezclado dentro: ADB los une).
+    /// stdout (with stderr mixed inside: ADB joins them together).
     pub stdout: String,
 }
 
@@ -63,23 +63,23 @@ impl Salida {
         self.codigo == 0
     }
 
-    /// La salida sin CR y sin líneas vacías al final.
+    /// The output without CR and without empty lines at the end.
     pub fn lineas(&self) -> Vec<String> {
         super::lineas_limpias(&self.stdout)
     }
 
-    /// La primera línea no vacía.
+    /// The first line is not empty.
     pub fn primera_linea(&self) -> Option<String> {
         self.lineas().into_iter().find(|l| !l.is_empty())
     }
 }
 
-/// La frontera con el móvil.
+/// The border with the mobile.
 ///
-/// Todo el tooling del PC habla con el teléfono **sólo** a través de este
-/// trait: así los tests pueden inyectar un doble y no hace falta hardware.
+/// All PC tooling talks to the phone **only** through it
+/// trait: so the tests can inject a double and no hardware is needed.
 pub trait Movil {
-    /// Ejecuta un comando **sin** root.
+    /// Run a command **without** root.
     fn shell(&mut self, cmd: &str) -> Resultado<Salida>;
 
     /// Ejecuta un comando **como root** (`su -mm -c`).
@@ -92,10 +92,10 @@ pub trait Movil {
         self.shell(&format!("{prefijo} {}", crate::sync::shell_quote(cmd)))
     }
 
-    /// Sube un fichero al móvil.  Devuelve los bytes enviados.
+    /// Upload a file to your mobile.  Returns the bytes sent.
     fn push(&mut self, local: &Path, remoto: &str) -> Resultado<u64>;
 
-    /// Baja un fichero del móvil.  Devuelve los bytes recibidos.
+    /// Download a file from your mobile.  Returns the bytes received.
     fn pull(&mut self, remoto: &str, local: &Path) -> Resultado<u64>;
 
     /// Cómo se pide root en este dispositivo (`su -mm -c` por defecto).
@@ -103,12 +103,12 @@ pub trait Movil {
         "su -mm -c"
     }
 
-    /// Nombre del dispositivo (para los informes).
+    /// Device name (for reports).
     fn nombre(&self) -> String {
         "movil".to_string()
     }
 
-    /// ¿Existe la ruta en el móvil?
+    /// Does the route exist on the mobile?
     fn existe(&mut self, ruta: &str) -> bool {
         let cmd = format!(
             "test -e {} && echo SI || echo NO",
@@ -129,7 +129,7 @@ pub trait Movil {
         }
     }
 
-    /// Contenido **binario** de un fichero del móvil (bytes exactos).
+    /// **Binary** content of a mobile file (exact bytes).
     ///
     /// El `cat` del shell no vale: el protocolo `shell:` de ADB no es
     /// binario-safe (el shell mete `\r` y puede truncar).  Por eso se usa el
@@ -144,7 +144,7 @@ pub trait Movil {
         datos
     }
 
-    /// Nombres de las entradas de un directorio del móvil.
+    /// Names of entries in a mobile directory.
     fn listar(&mut self, dir: &str) -> Vec<String> {
         let cmd = format!("ls -1 {}", crate::sync::shell_quote(dir));
         match self.shell(&cmd) {
@@ -153,7 +153,7 @@ pub trait Movil {
         }
     }
 
-    /// Código HTTP de una URL **desde el móvil**.
+    /// HTTP code of a URL **from the mobile**.
     ///
     /// MEASURED (2026-11-21, S21 con Android 14): el móvil **no tiene `curl`**
     /// (`toybox wget` tampoco sirve) ⇒ el sondeo fiable es el propio binario
@@ -161,7 +161,7 @@ pub trait Movil {
     /// stdout).  Ése es el primer camino; `curl` y `toybox wget` son el
     /// respaldo.
     fn http_code(&mut self, url: &str) -> u16 {
-        // 1) El binario del daemon (siempre instalado si el móvil funciona).
+        // 1) The daemon binary (always installed if the mobile works).
         let cmd = format!(
             "{BIN_MOVIL} probe {} 2>/dev/null",
             crate::sync::shell_quote(url)
@@ -209,13 +209,13 @@ pub trait Movil {
     }
 }
 
-/// Envuelve un comando para que imprima su código de salida real.
+/// Wraps a command so that it prints its actual exit code.
 pub fn envolver_con_rc(cmd: &str) -> String {
     // `printf '__MEGADAEMON_RC__=%s\n' "$?"` (el `\n` literal lo pone el shell).
     format!("{cmd}; printf '") + MARCA_RC + "%s\\n' \"$?\""
 }
 
-/// Extrae el código de salida del marcador de una salida.
+/// Extracts the exit code from the marker of an exit.
 pub fn extraer_rc(salida: &str) -> Option<i32> {
     let mut encontrado = None;
     for l in quitar_cr(salida).lines() {
@@ -228,7 +228,7 @@ pub fn extraer_rc(salida: &str) -> Option<i32> {
     encontrado
 }
 
-/// Separa la salida real del marcador (y deja el código de salida).
+/// Separates the actual output from the marker (and leaves the exit code).
 pub fn partir_salida(salida: &str) -> (i32, String) {
     let codigo = extraer_rc(salida).unwrap_or(0);
     let limpio = quitar_cr(salida)
@@ -243,7 +243,7 @@ pub fn partir_salida(salida: &str) -> (i32, String) {
 // Transporte 1: el SERVIDOR ADB local (el `adb` de platform-tools)
 // ========================================================================= //
 
-/// Habla con el móvil a través del **servidor ADB** local.
+/// Talk to the mobile through the local **ADB server**.
 ///
 /// MEASURED: [`crate::adb_client::AdbServer`] sólo implementa `devices()` y
 /// `shell()` ⇒ la **subida** se hace aquí, con el servicio `sync:` del
@@ -269,7 +269,7 @@ impl AdbServidor {
         }
     }
 
-    /// Lista los dispositivos que ve el servidor ADB.
+    /// Lists the devices that the ADB server sees.
     pub fn dispositivos(&self) -> Resultado<Vec<Device>> {
         Ok(self.server.devices()?)
     }
@@ -341,7 +341,7 @@ impl Movil for AdbServidor {
 }
 
 impl AdbServidor {
-    /// Dirección del servidor ADB (para los informes).
+    /// ADB server address (for reporting).
     pub fn server_addr(&self) -> &str {
         &self.addr
     }
@@ -367,7 +367,7 @@ fn push_por_servidor(
         ))?;
         let peticion = format!("host:transport:{serial}:sync:");
         c.send(&Message::new(CMD_OPEN, 1, 0, peticion.into_bytes()))?;
-        // El servidor responde OKAY al OPEN.
+        // The server responds OKAY to OPEN.
         let mut abierto = false;
         loop {
             let m = c.recv()?;
@@ -563,7 +563,7 @@ fn leer_paquete_sync(c: &mut crate::adb_client::AdbClient) -> Resultado<(u32, Ve
 /// Habla con `adbd` **directo** por TCP (`<ip>:5555`).
 ///
 /// Es el mismo cliente nativo de [`crate::adb_client::Adbd`] que usa el
-/// daemon en el móvil: shell, push y pull.
+/// daemon on mobile: shell, push and pull.
 pub struct AdbDirecto {
     adbd: Adbd,
     max_bytes: usize,
@@ -617,10 +617,10 @@ impl Movil for AdbDirecto {
 }
 
 // ========================================================================= //
-// El DOBLE DE PRUEBAS
+// DOUBLE THE TESTS
 // ========================================================================= //
 
-/// Una regla del guion del móvil falso: si el comando **empieza** por
+/// A fake mobile script rule: if the command **starts** with
 /// `prefijo`, se responde con `codigo` y `salida`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Regla {
@@ -632,7 +632,7 @@ pub struct Regla {
     pub salida: String,
 }
 
-/// Un móvil de mentira: responde a un guion y **graba** lo que se le pide.
+/// A fake cell phone: it responds to a script and **records** what is asked of it.
 ///
 /// Es lo que permite verificar el 100 % del tooling del PC sin hardware
 /// (y sin el `adb` de platform-tools instalado).
@@ -644,16 +644,16 @@ pub struct MovilFalso {
     pub llamadas: Vec<String>,
     /// Ficheros "subidos": (ruta remota, contenido).
     pub subidos: Vec<(String, Vec<u8>)>,
-    /// Ficheros que "existen" en el móvil falso.
+    /// Files that "exist" on the fake mobile.
     pub ficheros: BTreeMap<String, String>,
-    /// Ficheros **binarios** del móvil falso (bytes exactos).
+    /// **binary** files of the fake mobile (exact bytes).
     ///
     /// MEASURED (2026-12-01): el `cscfeature.xml` del CSC es un fichero OMC
     /// (gzip con sal y rotaciones) ⇒ NO es texto: si se guardaba en
     /// [`Self::ficheros`] (un `String`), los bytes se estropeaban al pasar
     /// por `String::from_utf8_lossy` y el parche nunca se podía verificar.
     pub ficheros_bin: BTreeMap<String, Vec<u8>>,
-    /// Módulos instalados (para el CSC y el inventario).
+    /// Installed modules (for CSC and inventory).
     pub modulos: Vec<String>,
     /// Código HTTP que devuelve [`Movil::http_code`] (por URL).
     pub http: BTreeMap<String, u16>,
@@ -666,7 +666,7 @@ impl Default for MovilFalso {
 }
 
 impl MovilFalso {
-    /// Móvil falso vacío (todo comando responde con salida vacía y código 0).
+    /// False empty mobile (every command responds with empty output and code 0).
     pub fn nuevo() -> MovilFalso {
         MovilFalso {
             reglas: Vec::new(),
@@ -694,7 +694,7 @@ impl MovilFalso {
         self
     }
 
-    /// Añade una regla **con código de salida**.
+    /// Add a rule **with exit code**.
     pub fn responde_con(mut self, prefijo: &str, codigo: i32, salida: &str) -> MovilFalso {
         self.reglas.push(Regla {
             prefijo: prefijo.to_string(),
@@ -710,17 +710,17 @@ impl MovilFalso {
         self
     }
 
-    /// Declara que un fichero existe en el móvil falso.
+    /// It declares that a file exists on the fake mobile.
     pub fn con_fichero(mut self, ruta: &str, contenido: &str) -> MovilFalso {
         self.ficheros
             .insert(ruta.to_string(), contenido.to_string());
         self
     }
 
-    /// Un fichero **binario** en el móvil falso (bytes exactos).
+    /// A **binary** file on the fake mobile (exact bytes).
     ///
-    /// MEASURED (2026-12-01): el mock guardaba los ficheros como texto, así
-    /// que un fichero binario (el OMC del CSC) llegaba corrupto al móvil
+    /// MEASURED (2026-12-01): the mock saved the files as text, like this
+    /// that a binary file (the OMC of the CSC) arrived corrupted on the mobile
     /// falso y el parche no se podía verificar.
     pub fn con_fichero_bytes(mut self, ruta: &str, contenido: &[u8]) -> MovilFalso {
         self.ficheros_bin
@@ -728,13 +728,13 @@ impl MovilFalso {
         self
     }
 
-    /// Declara un módulo instalado.
+    /// Declares an installed module.
     pub fn con_modulo(mut self, nombre: &str) -> MovilFalso {
         self.modulos.push(nombre.to_string());
         self
     }
 
-    /// Declara el código HTTP que devuelve el sondeo para una URL.
+    /// Declares the HTTP code that returns the probe for a URL.
     pub fn con_http(mut self, url: &str, codigo: u16) -> MovilFalso {
         self.http.insert(url.to_string(), codigo);
         self
@@ -759,7 +759,7 @@ impl MovilFalso {
     }
 
     fn buscar(&self, cmd: &str) -> &Regla {
-        // La PRIMERA regla que encaja gana (orden de definición).
+        // The FIRST rule that fits wins (defining order).
         for r in &self.reglas {
             if cmd.starts_with(&r.prefijo) {
                 return r;
@@ -780,7 +780,7 @@ impl Movil for MovilFalso {
     }
 
     fn shell_root(&mut self, cmd: &str) -> Resultado<Salida> {
-        // Se registra como root para poder distinguirlo del shell normal.
+        // It logs in as root to distinguish it from the normal shell.
         self.llamadas.push(format!("ROOT {cmd}"));
         let r = self.buscar(cmd);
         Ok(Salida {
@@ -846,12 +846,12 @@ impl Movil for MovilFalso {
     }
 }
 
-/// Atajo: construye el móvil falso con una serie de reglas.
+/// Shortcut: build the fake mobile with a series of rules.
 pub fn falso() -> MovilFalso {
     MovilFalso::nuevo()
 }
 
-/// Ruta local de un fichero temporal (para los pushes de prueba).
+/// Local path of a temporary file (for test pushes).
 pub fn temporal(dir: &Path, nombre: &str) -> PathBuf {
     dir.join(nombre)
 }

@@ -1,11 +1,11 @@
 //! Arnés de pruebas de la bóveda de certificados (`cert_vault`).
 //!
-//! Los tests son **deterministas**: el certificado está congelado en DER
+//! The tests are **deterministic**: the certificate is frozen in DER
 //! (generado con `openssl` una vez y embebido aquí), las fechas se comprueban
 //! con un instante **inyectado** y el KDF usa el coste mínimo (`KdfParams::fast`)
-//! para que la suite no tarde minutos.
+//! so that the suite does not take minutes.
 //!
-//! El módulo se compila **autocontenido** (mismo patrón que
+//! The module compiles **self-contained** (same pattern as
 //! `tests/argon2_smoke.rs`): `cert_vault` sólo depende de `crate::argon2` y
 //! `crate::aegis` de la biblioteca.
 
@@ -41,14 +41,14 @@ const CERT_DER_HEX: &str = concat!(
     "a30c7cb3ecd9047c2815c9393812d32d8eb7caa86ac5e2dc0c71d8b896",
 );
 
-/// Material de clave **sintético** para las pruebas.
+/// **synthetic** key material for testing.
 ///
-/// No es una clave real (ni de prueba real): es un patrón de bytes para
-/// comprobar que el cifrado funciona y que **no aparece en claro** en disco.
-/// No hay ningún secreto en el repo.
+/// It is not a real key (or a real test key): it is a byte pattern to
+/// check that the encryption works and that it **does not appear clear** on disk.
+/// There is no secret in the repo.
 const CLAVE_SINTETICA: &[u8] = b"MDAEMON-PRUEBA-MATERIAL-CLAVE-NO-ES-UNA-CLAVE-REAL";
 
-/// Frase de paso de las pruebas (no es un secreto: es una constante de test).
+/// Test passphrase (it's not a secret: it's a test constant).
 const PASS: &str = "clave-de-prueba-local";
 
 fn hex_to_bytes(h: &str) -> Vec<u8> {
@@ -76,12 +76,12 @@ fn tmp_dir(tag: &str) -> std::path::PathBuf {
     d
 }
 
-/// Bytes aleatorios deterministas (para nombres de directorio sin colisiones).
+/// Deterministic random bytes (for collision-free directory names).
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{:02x}", x)).collect()
 }
 
-/// Vault con un certificado exportable y uno no exportable.
+/// Vault with an exportable and a non-exportable certificate.
 fn vault_con_dos(dir: &Path) -> CertVault {
     let v = CertVault::new(dir).unwrap();
     v.add_certificate(
@@ -143,8 +143,8 @@ fn un_der_corrupto_se_rechaza_sin_panicar() {
     let mut roto = cert_der();
     let n = roto.len();
     roto[n - 1] ^= 0xff;
-    // El último byte es de la firma: el resto del certificado debe seguir
-    // parseando (no se valida la firma, sólo la estructura).
+    // The last byte is the signature: the rest of the certificate must follow
+    // parsing (the signature is not validated, only the structure).
     assert!(parse_certificate(&roto).is_ok());
 }
 
@@ -177,7 +177,7 @@ fn el_fichero_en_disco_no_contiene_la_clave_en_claro() {
     let dir = tmp_dir("claro");
     let v = vault_con_dos(&dir);
 
-    // El material de la clave NO puede aparecer en ningún fichero de la bóveda.
+    // The key material may NOT appear in any files in the vault.
     let mut offenders: Vec<String> = Vec::new();
     for entry in walk(v.root()) {
         let data = fs::read(&entry).unwrap();
@@ -198,7 +198,7 @@ fn el_fichero_en_disco_no_contiene_la_clave_en_claro() {
         offenders
     );
 
-    // Y el blob cifrado está donde toca, con 0600.
+    // And the encrypted blob is where it belongs, with 0600.
     let key_file = v.root().join("keys").join("fnmt.key");
     assert!(key_file.exists(), "el blob cifrado debe existir");
     assert_eq!(
@@ -221,7 +221,7 @@ fn round_trip_de_exportar_e_importar_con_clave_cifrada() {
         .export_certificate("fnmt", PASS, true, KdfParams::fast())
         .expect("la exportación con confirm debe funcionar");
 
-    // El paquete NO lleva la clave en claro (lleva el material cifrado).
+    // The package does NOT have the key in clear (it has the encrypted material).
     assert!(
         !bundle
             .windows(CLAVE_SINTETICA.len())
@@ -229,7 +229,7 @@ fn round_trip_de_exportar_e_importar_con_clave_cifrada() {
         "el paquete no puede llevar la clave en claro"
     );
 
-    // Importar en otra bóveda (otro "nodo").
+    // Import into another vault (another "node").
     let dir2 = tmp_dir("roundtrip2");
     let v2 = CertVault::new(&dir2).unwrap();
     let entry = v2
@@ -242,7 +242,7 @@ fn round_trip_de_exportar_e_importar_con_clave_cifrada() {
         v.get("fnmt").unwrap().fingerprint_sha256
     );
 
-    // La clave se abre con la misma frase de paso y da el material original.
+    // The key opens with the same passphrase and gives the original material.
     let plain = v2
         .unlock_private_key("fnmt", PASS)
         .expect("la clave debe abrirse");
@@ -252,7 +252,7 @@ fn round_trip_de_exportar_e_importar_con_clave_cifrada() {
         "el material debe volver idéntico"
     );
 
-    // Con otra frase de paso NO se abre (fail-closed).
+    // With another passphrase it is NOT opened (fail-closed).
     assert!(v2.unlock_private_key("fnmt", "otra-frase").is_err());
 
     let _ = fs::remove_dir_all(&dir);
@@ -269,7 +269,7 @@ fn la_exportacion_de_clave_privada_exige_confirm() {
         .expect_err("sin confirm no se exporta la clave privada");
     assert!(err.contains("confirm"), "{}", err);
 
-    // Y queda traza en la auditoría.
+    // And there is a trace in the audit.
     let audit = v.read_audit().unwrap();
     assert!(
         audit
@@ -279,8 +279,8 @@ fn la_exportacion_de_clave_privada_exige_confirm() {
         audit
     );
 
-    // Un certificado NO exportable sí se puede exportar sin confirm
-    // (sólo viaja el certificado público y la referencia).
+    // A NOT exportable certificate can be exported without confirmation
+    // (only the public certificate and the reference travel).
     let bundle = v
         .export_certificate("dnie", PASS, false, KdfParams::fast())
         .expect("el certificado público se exporta sin confirm");
@@ -331,7 +331,7 @@ fn la_auditoria_no_guarda_la_frase_de_paso() {
             "la clave no puede ir al log"
         );
     }
-    // Pero sí la huella del certificado (para poder correlacionar).
+    // But the fingerprint of the certificate (to be able to correlate).
     let fp = v.get("fnmt").unwrap().fingerprint_sha256;
     assert!(audit
         .iter()
@@ -358,7 +358,7 @@ fn el_manifiesto_es_estable_mismo_contenido_mismo_sha256() {
     assert_eq!(m1.digest.len(), 64, "digest SHA-256 en hexadecimal");
     assert_eq!(m1.entries.len(), 2);
 
-    // El manifiesto persistido también es estable (mismo fichero byte a byte).
+    // The persisted manifest is also stable (same file byte for byte).
     v.refresh_manifest().unwrap();
     let a = fs::read(v.manifest_path()).unwrap();
     v.refresh_manifest().unwrap();
@@ -373,14 +373,14 @@ fn un_certificado_no_exportable_no_materializa_clave_privada() {
     let dir = tmp_dir("noexp");
     let v = vault_con_dos(&dir);
 
-    // En disco: el certificado público sí; la clave privada, **no**.
+    // On disk: the public certificate yes; the private key, **no**.
     assert!(v.root().join("certs").join("dnie.der").exists());
     assert!(
         !v.root().join("keys").join("dnie.key").exists(),
         "una clave no exportable no puede tener fichero de clave"
     );
 
-    // En el manifiesto: sólo la referencia (backend + handle), nunca material.
+    // In the manifest: only the reference (backend + handle), never material.
     let m = v.build_manifest().unwrap();
     let e = m.entries.iter().find(|e| e.id == "dnie").unwrap();
     match &e.key {
@@ -394,7 +394,7 @@ fn un_certificado_no_exportable_no_materializa_clave_privada() {
     let texto = serde_json::to_string(&m).unwrap();
     assert!(!texto.contains("exportable\":{\"backend\":\"android_keystore\",\"sha256"));
 
-    // Y el paquete de sincronización del certificado no exportable **no**
+    // And the non-exportable certificate sync package is **not**
     // lleva ningún material de clave.
     let mut buf: Vec<u8> = Vec::new();
     v.write_sync_bundle(&mut buf, "nodo-destino", SyncOptions::default())
@@ -418,12 +418,12 @@ fn la_sincronizacion_por_defecto_no_replica_claves_exportables() {
         .write_sync_bundle(&mut buf, "nodo-destino", SyncOptions::default())
         .unwrap();
 
-    // El paquete declara que NO lleva material privado.
+    // The package states that it does NOT carry private material.
     let texto = String::from_utf8_lossy(&buf).to_string();
     assert!(texto.contains("\"include_exportable_keys\":false"));
 
-    // En destino se importan los dos certificados; el exportable llega **sin**
-    // material de clave (sólo el certificado público).
+    // At destination, the two certificates are imported; the exportable arrives **without**
+    // key material (public certificate only).
     let dir2 = tmp_dir("sync2");
     let v2 = CertVault::new(&dir2).unwrap();
     let mut cursor = std::io::Cursor::new(buf);
@@ -441,18 +441,18 @@ fn la_sincronizacion_por_defecto_no_replica_claves_exportables() {
         "la clave queda como referencia remota: {:?}",
         entry.key
     );
-    // Y **no** se puede abrir con ninguna frase de paso.
+    // And it **cannot** be opened with any passphrase.
     let err = v2.unlock_private_key("fnmt", PASS).unwrap_err();
     assert!(err.contains("este nodo"), "{}", err);
 
-    // Los certificados públicos sí han llegado: mismo DER, misma huella.
+    // The public certificates have arrived: same DER, same footprint.
     assert_eq!(
         v2.get("fnmt").unwrap().fingerprint_sha256,
         v.get("fnmt").unwrap().fingerprint_sha256
     );
     // El manifiesto del destino **difiere** del origen en `present` (aquí la
-    // clave no está) ⇒ digests distintos: es la señal correcta de "aquí sólo
-    // está el certificado".
+    // key is not there) ⇒ different digests: it is the correct signal of "here only
+    // "There is the certificate."
     assert_ne!(
         report.manifest_digest, manifest.digest,
         "sin el material de clave los manifiestos no pueden ser iguales"
@@ -481,7 +481,7 @@ fn la_sincronizacion_replica_claves_exportables_solo_con_confirm() {
         .expect_err("sin confirm no se replica la clave privada");
     assert!(err.contains("confirm"), "{}", err);
 
-    // Con los dos sí.
+    // With both yes.
     let mut buf: Vec<u8> = Vec::new();
     let manifest_origen = v
         .write_sync_bundle(
@@ -501,7 +501,7 @@ fn la_sincronizacion_replica_claves_exportables_solo_con_confirm() {
     let mut cursor = std::io::Cursor::new(buf);
     let report = v2.read_sync_bundle(&mut cursor).unwrap();
 
-    // En destino la clave está cifrada y se abre con la misma frase de paso.
+    // At the destination, the key is encrypted and is opened with the same passphrase.
     let plain = v2
         .unlock_private_key("fnmt", PASS)
         .expect("la clave debe abrirse");
@@ -510,7 +510,7 @@ fn la_sincronizacion_replica_claves_exportables_solo_con_confirm() {
     // Nodo plenamente sincronizado => **mismo manifiesto** (mismo digest).
     assert_eq!(report.manifest_digest, manifest_origen.digest);
 
-    // Y en el disco del destino tampoco hay material en claro.
+    // And on the disk of destiny there is no clear material either.
     for entry in walk(v2.root()) {
         let data = fs::read(&entry).unwrap();
         assert!(
@@ -542,7 +542,7 @@ fn la_sincronizacion_es_idempotente() {
     assert_eq!(r1.imported, 2);
 
     // Segunda vez: nada cambia (ni entradas ni ficheros de material).
-    // El log de auditoría **sí** crece: es append-only y deja traza de la
+    // The audit log **does** grow: it is append-only and leaves a trace of the
     // segunda sincronización (eso es lo que se quiere).
     let before: Vec<(std::path::PathBuf, Vec<u8>)> = walk(v2.root())
         .into_iter()
@@ -589,8 +589,8 @@ fn un_paquete_con_sha256_rotado_se_rechaza_fail_closed() {
     v.write_sync_bundle(&mut buf, "nodo-destino", SyncOptions::default())
         .unwrap();
 
-    // Se toca un byte del DER que va dentro del paquete (justo detrás de la
-    // cabecera: se localiza el DER por su sha256 declarado).
+    // A byte of the DER that goes inside the packet is touched (just behind the
+    // header: the DER is located by its declared sha256).
     let mut roto = buf.clone();
     let pos = roto
         .windows(4)

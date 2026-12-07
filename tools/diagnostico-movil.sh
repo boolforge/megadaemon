@@ -1,26 +1,26 @@
 #!/system/bin/sh
-# diagnostico-movil.sh — el móvil publica su estado en Drive.
+# diagnostico-movil.sh — the mobile publishes its status in Drive.
 #
 # POR QUÉ EXISTE
 # --------------
-# MEASURED (2026-11-25): el móvil estaba en un bucle (arrancaba, moría, el
-# supervisor lo reiniciaba) y cada diagnóstico exigía que el usuario pegase
-# un bloque de texto en el chat.  Eso es lento, se pierde y no se
+# MEASURED (2026-11-25): the phone was in a loop (started, died, the
+# supervisor restarted it) and each diagnostic required the user to hit
+# a block of text in the chat.  That is slow, it is lost and it is not
 # reproducible.
 #
-# AHORA: el daemon publica su estado completo en Drive
+# NOW: The daemon publishes its full state to Drive
 # (`MegaDaemon/diagnostico/<nodo>/`) y el root lo lee desde el sandbox con
 #   tools/leer-diagnostico.py
-# sin ADB, sin túnel y sin que nadie pegue nada.
+# without ADB, without tunnel and without anyone gluing anything.
 #
-# USO (desde Termux, con root):
+# USAGE (from Termux, with root):
 #   su -mm -c 'sh ~/storage/downloads/MiniMax/diagnostico.sh'
 #
 # Qué hace:
-#   1. Sube el diagnóstico a Drive con el propio binario del daemon (que
-#      ya tiene el cliente de Drive y las credenciales) ⇒ funciona aunque
+# 1. Upload the diagnostic to Drive with the daemon's own binary (which
+# already have the Drive client and credentials) ⇒ it works though
 #      el daemon NO esté corriendo.
-#   2. Si la subida falla, deja el informe en local y lo dice (para poder
+# 2. If the upload fails, leave the report local and say so (so you can
 #      pegarlo a mano como último recurso).
 
 PREFIX=/data/adb/megadaemon

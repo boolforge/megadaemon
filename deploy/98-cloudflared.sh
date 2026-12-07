@@ -355,7 +355,7 @@ cf_pids() {
     ps -A -o PID,NAME 2>/dev/null | grep -i cloudflared | grep -v grep | awk '{print $1}'
 }
 
-# --- ¿el móvil está saturado? ---------------------------------------------
+# --- Is the mobile phone saturated? ---------------------------------------------
 load1() {
     if [ -r /proc/loadavg ]; then
         set -- $(cat /proc/loadavg)

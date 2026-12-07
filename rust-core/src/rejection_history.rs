@@ -1,24 +1,24 @@
-//! Hechos de gate: un rechazo y una excepcion son **datos contables por
+//! Gate facts: a rejection and an exception are **accounting data for
 //! codigo**, no texto suelto en un log.
 //!
-//! PROBLEMA REAL: el gate de MegaDaemon decide, pero si sus rechazos no quedan
-//! **contados por codigo**, no hay forma de saber que gate molesta de verdad,
-//! que excepcion se esta usando de mas, ni que un codigo ya no hace falta. Sin
-//! eso, el gate es una caja negra y nadie se atreve a tocarlo.
+//! REAL PROBLEM: MegaDaemon's gate decides, but if its rejections are not
+//! **told by code**, there is no way to know which gate is really annoying,
+//! What exception is being used too much, or that a code is no longer needed. Without
+//! That's right, the gate is a black box and no one dares to touch it.
 //!
 //! LA IDEA QUE SE TRASPLANTA (de `Richards-LLC/cassy`,
 //! `cas-cli/src/gates/facts.rs`):
 //!
-//! 1. Cada rechazo se registra **por codigo**: un hecho por codigo emitido.
-//! 2. Un rechazo **sin codigo registrado** tambien es contable: se guarda
+//! 1. Each rejection is recorded **by code**: one fact per code issued.
+//! 2. A rejection **without a registered code** is also countable: it is saved
 //!    bajo `SIN_CODIGO`. Un gate que no dice por que para es un dato, no un
 //!    ruido.
-//! 3. Una **excepcion** (override) se atribuye a los codigos que nombra su
+//! 3. An **exception** (override) is attributed to the codes named by your
 //!    motivo; si el motivo no nombra ninguno, se atribuye al **ultimo rechazo
 //!    de esa tarea**; y si tampoco hay, a `SIN_CODIGO`.
-//! 4. El **resumen** cuenta, por codigo, rechazos, excepciones, falsos
+//! 4. The **summary** counts, by code, rejections, exceptions, false
 //!    positivos y sombreados: de ahi sale que gate sobra.
-//! 5. Una excepcion **siempre** necesita motivo.
+//! 5. An exception **always** needs a reason.
 //!
 //! QUE SE TRASPLANTA Y QUE NO
 //!
@@ -34,22 +34,22 @@
 
 use std::collections::BTreeMap;
 
-/// Codigo con el que se cuenta un rechazo que no dijo por que para.
+/// Code used to count a rejection that did not say why it stopped.
 pub const SIN_CODIGO: &str = "sin-codigo";
 
-/// Longitud maxima del detalle guardado: el hecho es un resumen, no el texto.
+/// Maximum length of saved detail: The fact is a summary, not the text.
 pub const MAX_DETALLE: usize = 400;
 
 /// Tipo de hecho de gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TipoHecho {
-    /// El gate rechazo la llamada.
+    /// The gate rejected the call.
     Rechazo,
-    /// Un supervisor dejo pasar la llamada de todas formas.
+    /// A supervisor let the call go through anyway.
     Excepcion,
-    /// El supervisor dijo que era un falso positivo.
+    /// The supervisor said it was a false positive.
     FalsoPositivo,
-    /// El gate habria denegado, pero otro mecanismo (sandbox) ya lo impidio.
+    /// The gate would have denied, but another mechanism (sandbox) already prevented it.
     Sombreado,
 }
 
@@ -60,7 +60,7 @@ pub struct Hecho {
     pub tipo: TipoHecho,
     /// Codigos de gate implicados.
     pub codigos: Vec<String>,
-    /// Tarea a la que pertenece, si se sabe.
+    /// Task to which it belongs, if known.
     pub tarea: Option<String>,
     /// Detalle (recortado).
     pub detalle: String,
@@ -71,13 +71,13 @@ pub struct Hecho {
 /// Recuentos por codigo.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Recuentos {
-    /// Veces que el gate denego.
+    /// Times that the gate denied.
     pub rechazos: u64,
     /// Veces que alguien lo dejo pasar.
     pub excepciones: u64,
     /// Veces que se declaro falso positivo.
     pub falsos_positivos: u64,
-    /// Veces que habria denegado y otro mecanismo lo impidio.
+    /// Times that I would have denied and another mechanism prevented it.
     pub sombreados: u64,
 }
 
@@ -93,7 +93,7 @@ impl HistorialRechazos {
         Self::default()
     }
 
-    /// Registra un rechazo y devuelve los codigos con los que se conto.
+    /// Register a rejection and return the codes that were counted.
     ///
     /// Si no hay codigo, se cuenta bajo `SIN_CODIGO`: un rechazo sin codigo
     /// es informacion, no ruido.
@@ -119,10 +119,10 @@ impl HistorialRechazos {
         contados
     }
 
-    /// Registra una excepcion (un supervisor dejo pasar la llamada).
+    /// Log an exception (a supervisor let the call go through).
     ///
-    /// Los codigos se toman, en este orden: los que se pasan, los que nombra
-    /// el motivo, el ultimo rechazo de la tarea y, si no hay nada de eso,
+    /// The codes are taken, in this order: those that are passed, those that are named
+    /// the reason, the last rejection of the task and, if there is nothing of that,
     /// `SIN_CODIGO`.
     pub fn registrar_excepcion(
         &mut self,
@@ -156,7 +156,7 @@ impl HistorialRechazos {
         Ok(contados)
     }
 
-    /// Registra un falso positivo declarado por un supervisor.
+    /// Records a false positive declared by a supervisor.
     pub fn registrar_falso_positivo(
         &mut self,
         codigo: &str,
@@ -176,9 +176,9 @@ impl HistorialRechazos {
         Ok(())
     }
 
-    /// Registra que el gate habria denegado pero otro mecanismo ya lo impidio.
+    /// It records that the gate would have denied but another mechanism already prevented it.
     ///
-    /// Sirve para medir si un gate de texto se puede borrar: si el sandbox ya
+    /// It is used to measure whether a text gate can be deleted: if the sandbox is already
     /// cubre el caso, el gate sobra.
     pub fn registrar_sombreado(&mut self, codigo: &str, detalle: &str) {
         self.hechos.push(Hecho {
@@ -190,7 +190,7 @@ impl HistorialRechazos {
         });
     }
 
-    /// Codigos del **ultimo** rechazo de una tarea.
+    /// Codes for the **last** rejection of a task.
     pub fn ultimos_codigos_rechazados(&self, tarea: &str) -> Vec<String> {
         self.hechos
             .iter()
@@ -217,13 +217,13 @@ impl HistorialRechazos {
         mapa
     }
 
-    /// Todos los hechos, en orden.
+    /// All the facts, in order.
     pub fn hechos(&self) -> &[Hecho] {
         &self.hechos
     }
 }
 
-/// Codigos conocidos que aparecen nombrados en un texto libre.
+/// Known codes that appear named in free text.
 ///
 /// Se parte por todo lo que no sea alfanumerico ni `-`, de modo que
 /// `[gate-001]` y `gate-001` se reconocen igual.
@@ -250,7 +250,7 @@ fn primera_linea(texto: &str) -> String {
     )
 }
 
-/// Recorta el detalle a la longitud maxima.
+/// Trim the detail to the maximum length.
 fn recorte(texto: &str) -> String {
     texto.chars().take(MAX_DETALLE).collect()
 }
@@ -259,7 +259,7 @@ fn recorte(texto: &str) -> String {
 mod tests {
     use super::*;
 
-    /// Un rechazo sin codigo registrado tambien se cuenta.
+    /// A rejection without a registered code is also counted.
     #[test]
     fn un_rechazo_sin_codigo_tambien_es_contable() {
         let mut h = HistorialRechazos::nueva();
@@ -269,7 +269,7 @@ mod tests {
         assert_eq!(resumen.get(SIN_CODIGO).map(|r| r.rechazos), Some(1));
     }
 
-    /// El rechazo se cuenta bajo el codigo que emitio.
+    /// The rejection is counted under the code you issued.
     #[test]
     fn el_rechazo_se_cuenta_por_codigo() {
         let mut h = HistorialRechazos::nueva();
@@ -280,7 +280,7 @@ mod tests {
         assert_eq!(resumen.get("gate-002").map(|r| r.rechazos), Some(1));
     }
 
-    /// La excepcion se atribuye a los codigos que nombra el motivo.
+    /// The exception is attributed to the codes named by the reason.
     #[test]
     fn la_excepcion_se_atribuye_a_los_codigos_del_motivo() {
         let mut h = HistorialRechazos::nueva();
@@ -293,7 +293,7 @@ mod tests {
         assert_eq!(resumen.get("gate-001").map(|r| r.excepciones), Some(1));
     }
 
-    /// Si el motivo no nombra codigo, se atribuye al ultimo rechazo de la tarea.
+    /// If the reason does not name a code, it is attributed to the last rejection of the task.
     #[test]
     fn la_excepcion_sin_codigo_cae_en_el_ultimo_rechazo_de_la_tarea() {
         let mut h = HistorialRechazos::nueva();
@@ -305,7 +305,7 @@ mod tests {
         assert_eq!(codigos, vec!["gate-001".to_string()]);
     }
 
-    /// Sin nada a lo que atribuirlas, la excepcion va a SIN_CODIGO.
+    /// With nothing to attribute them to, the exception goes to NO_CODE.
     #[test]
     fn la_excepcion_sin_rechazos_previos_cae_en_sin_codigo() {
         let mut h = HistorialRechazos::nueva();
@@ -315,7 +315,7 @@ mod tests {
         assert_eq!(codigos, vec![SIN_CODIGO.to_string()]);
     }
 
-    /// Una excepcion sin motivo no se registra.
+    /// An exception without reason is not recorded.
     #[test]
     fn una_excepcion_sin_motivo_no_se_registra() {
         let mut h = HistorialRechazos::nueva();
@@ -329,7 +329,7 @@ mod tests {
         );
     }
 
-    /// El ultimo rechazo es el de la tarea, no el de otra.
+    /// The last rejection is that of the task, not that of another.
     #[test]
     fn los_ultimos_codigos_rechazados_son_los_de_la_tarea() {
         let mut h = HistorialRechazos::nueva();
@@ -347,7 +347,7 @@ mod tests {
         assert!(h.ultimos_codigos_rechazados("t9").is_empty());
     }
 
-    /// El resumen cuenta cada tipo por codigo.
+    /// The summary counts each type by code.
     #[test]
     fn el_resumen_cuenta_cada_tipo_por_codigo() {
         let mut h = HistorialRechazos::nueva();
@@ -363,7 +363,7 @@ mod tests {
         assert_eq!(r.excepciones, 0);
     }
 
-    /// El detalle se recorta: el hecho es un resumen.
+    /// The detail is cut: the fact is a summary.
     #[test]
     fn el_detalle_se_recorta() {
         let mut h = HistorialRechazos::nueva();
@@ -373,7 +373,7 @@ mod tests {
         assert_eq!(detalle, MAX_DETALLE);
     }
 
-    /// Los codigos nombrados en texto libre se reconocen con o sin corchetes.
+    /// Codes named in free text are recognized with or without square brackets.
     #[test]
     fn los_codigos_en_texto_libre_se_reconocen() {
         let conocidos = ["gate-001", "gate-002"];

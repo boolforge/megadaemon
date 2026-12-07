@@ -10,7 +10,7 @@
 
 ---
 
-## 0. RESUMEN: qué tienes que darle APARTE de la API key
+## 0. SUMMARY: what do you have to give it APART from the API key
 
 La API key sola **no basta**. Sin lo que sigue, el agente externo podrá leer el
 catálogo de tools pero **no podrá escribir ni una sola línea** en la instancia
@@ -28,7 +28,7 @@ catálogo de tools pero **no podrá escribir ni una sola línea** en la instanci
 | 8 | **Límite de recursos** | El móvil va JUSTO de RAM (10,2 GB de 10,5 GB). Un bucle agresivo lo tumba. | Incluido en el prompt |
 | 9 | **Cliente MCP** (`tools/mdmcp.py`) | Listo para usar: `tools` / `call` / `raw`. Ya sabe las cabeceras. | `tools/mdmcp.py` del repo |
 
-### Lo que **NO** debes darle (y por qué)
+### What **NOT** to give him (and why)
 
 | No darle | Por qué |
 |---|---|
@@ -39,7 +39,7 @@ catálogo de tools pero **no podrá escribir ni una sola línea** en la instanci
 
 ---
 
-## 1. EL PROMPT (copiar y pegar tal cual)
+## 1. THE PROMPT (copy and paste as is)
 
 ```
 Tienes acceso a una instancia de MegaDaemon que YA está funcionando y que actúa
@@ -395,7 +395,7 @@ FASE 3 — APORTE AL ENJAMBRE (si te queda margen)
 
 ---
 
-## 2. Lo que MEGADAEMON es (para explicárselo a quien pregunte)
+## 2. What MEGADAEMON is (to explain to anyone who asks)
 
 | Capa | Qué es |
 |---|---|
@@ -410,7 +410,7 @@ FASE 3 — APORTE AL ENJAMBRE (si te queda margen)
 
 ---
 
-## 3. Canales verificados (probados contra la instancia en vivo)
+## 3. Verified channels (tested against the live instance)
 
 | Canal | Uso | Verificado |
 |---|---|---|
@@ -424,7 +424,7 @@ FASE 3 — APORTE AL ENJAMBRE (si te queda margen)
 
 ---
 
-## 4. Lo que el agente externo NO puede hacer (límites reales)
+## 4. What the external agent CANNOT do (real limits)
 
 | No puede | Por qué | Alternativa |
 |---|---|---|

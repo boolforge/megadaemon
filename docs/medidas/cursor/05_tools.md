@@ -105,7 +105,7 @@ MegaDaemon debería normalizar a `mcp__<server>__<tool>` (con doble underscore) 
 
 ---
 
-## 5.2 Esquemas de entrada de las tools: DÓNDE ESTÁN
+## 5.2 Tool input schemes: WHERE THEY ARE
 
 **NOT MEASURED como JSON Schema en el cliente.** El catálogo de tools con sus esquemas se
 resuelve en el **backend** (`api2.cursor.sh`). Lo que sí está en el cliente es:
@@ -167,7 +167,7 @@ case"success": return null;
 
 ---
 
-## 5.4 Las tools propias de Cursor que SÍ son locales
+## 5.4 Cursor's own tools that ARE local
 
 | Extensión | Tamaño | Qué es |
 |---|---|---|

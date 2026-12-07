@@ -1,6 +1,6 @@
 //! `re_fusion` — reconstrucción **multi-método** de un binario.
 //!
-//! La idea (pedida explícitamente): **varios motores, comparación y fusión**.
+//! The idea (explicitly requested): **various engines, comparison and fusion**.
 //! Ninguna herramienta sola da la reconstrucción completa:
 //!
 //! | método | qué aporta de verdad | límite |
@@ -11,18 +11,18 @@
 //! | `ghidra` (ghidra.rs) | **pseudocódigo real** por función, con los símbolos Go aplicados | lento y pesado (JVM) |
 //! | `pclntab` (TSV de símbolos) | **nombre Go + fichero:línea original** de cada función | no código |
 //!
-//! La **fusión** es lo que vale: pseudocódigo de Ghidra + origen Go del
-//! pclntab + strings de Rizin ⇒ una reconstrucción que ningún motor da solo.
+//! The **fusion** is what it counts: Ghidra pseudocode + Go origin of the
+//! pclntab + Rizin strings ⇒ a reconstruction that no engine provides alone.
 //!
-//! Todo lo que este módulo afirma sale de ejecutarlo: cada método deja su
-//! artefacto, su duración y su recuento. Si un método no puede correr
-//! (no hay rizin, no hay JDK, no hay tiempo) ⇒ lo dice, no lo inventa.
+//! Everything that this module claims comes from executing it: each method leaves its
+//! artifact, its duration and its count. If a method cannot run
+//! (no rizin, no JDK, no time) ⇒ he says it, he doesn't make it up.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Opciones de la reconstrucción multi-método.
+/// Multi-method reconstruction options.
 #[derive(Debug, Clone)]
 pub struct OpcionesFusion {
     /// Binario a analizar.
@@ -76,7 +76,7 @@ impl Default for OpcionesFusion {
     }
 }
 
-/// El resultado medido de **un** método.
+/// The measured result of **a** method.
 #[derive(Debug, Clone, Default)]
 pub struct Metodo {
     pub nombre: String,
@@ -88,7 +88,7 @@ pub struct Metodo {
     pub strings: usize,
     /// Imports (símbolos importados).
     pub imports: usize,
-    /// Símbolos Go aplicados (sólo Ghidra).
+    /// Go symbols applied (Ghidra only).
     pub simbolos: usize,
     /// Cadenas cifradas detectadas.
     pub cadenas_cifradas: usize,
@@ -98,9 +98,9 @@ pub struct Metodo {
     pub chains: usize,
     /// Ficheros de pseudocódigo generados.
     pub pseudocodigo: usize,
-    /// Artefactos escritos por este método.
+    /// Artifacts written by this method.
     pub artefactos: Vec<String>,
-    /// Por qué falló (si falló).
+    /// Why it failed (if it failed).
     pub nota: String,
 }
 
@@ -120,7 +120,7 @@ impl Metodo {
 ///
 /// Se leen con `goblin` (ya dependencia del repo) para poder pasar del
 /// **offset de fichero** (que es lo que dan `re_strings` y `strings`) a la
-/// **dirección virtual** (que es lo que usan Ghidra y el pclntab).
+/// **virtual address** (which is what Ghidra and pclntab use).
 pub fn segmentos_elf(data: &[u8]) -> Vec<(u64, u64, u64)> {
     use goblin::elf::Elf;
     match Elf::parse(data) {
@@ -134,7 +134,7 @@ pub fn segmentos_elf(data: &[u8]) -> Vec<(u64, u64, u64)> {
     }
 }
 
-/// Convierte un offset de fichero en dirección virtual.
+/// Converts a file offset to a virtual address.
 pub fn offset_a_vaddr(offset: u64, segmentos: &[(u64, u64, u64)]) -> Option<u64> {
     segmentos
         .iter()
@@ -142,11 +142,11 @@ pub fn offset_a_vaddr(offset: u64, segmentos: &[(u64, u64, u64)]) -> Option<u64>
         .map(|(paddr, _, vaddr)| vaddr + (offset - paddr))
 }
 
-/// Image base con el que Ghidra carga este ELF.
+/// Base image with which Ghidra charges this ELF.
 ///
-/// MEASURED: Ghidra lo carga en 0x100000, así que las direcciones que da
+/// MEASURED: Ghidra loads it at 0x100000, so the addresses it gives
 /// (`entry address : 0726e828`) son `vaddr + 0x100000`.  Para cruzarlas con
-/// el export de símbolos (que da el offset real) hay que restar esta constante.
+/// the symbol export (which gives the real offset) this constant must be subtracted.
 /// Base address of the image that the decompiler reports (`re.fusion_image_base`).
 ///
 /// MEASURED (2026-12-04): the base was a constant (0x100000), so the
@@ -165,7 +165,7 @@ fn fusion_queue_wait_s() -> u64 {
     crate::effective_config::u64_de("re.fusion_queue_wait_s", 60)
 }
 
-/// Ejecuta los métodos pedidos y devuelve la comparativa.
+/// Executes the requested methods and returns the comparison.
 pub fn ejecutar(o: &OpcionesFusion) -> Value {
     let mut metodos: Vec<Metodo> = Vec::new();
     if !o.binario.exists() {
@@ -291,7 +291,7 @@ fn metodo_die(o: &OpcionesFusion) -> Metodo {
 }
 
 // ---------------------------------------------------------------------------
-// Método 3: Rizin (a través del puente que ya tenía el repo)
+// Method 3: Rizin (via the bridge that already had the repo)
 // ---------------------------------------------------------------------------
 
 fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
@@ -300,7 +300,7 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
     let ruta = o.binario.display().to_string();
 
     // tres modos: funciones, imports y strings (con direccion) => son los
-    // que la fusion necesita (las strings se cruzan con el pseudocodigo).
+    // that the fusion needs (the strings are crossed with the pseudocode).
     let funcs = crate::frida_dbi::run_rizin_analysis(&ruta, "functions", None);
     if funcs.get("status").and_then(|v| v.as_str()) == Some("error") {
         m.nota = funcs
@@ -326,7 +326,7 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
     // Las strings NO salen de rizin: `izj`/`izzj` no existen en 0.9.1 y
     // `rz-bin -zz` aborta con este ELF ("search interval size exceeds max
     // region size").  Se usan las del motor nativo `re_strings`, que además
-    // es lo que ya tiene el repo.
+    // It is what the repo already has.
     let mut lista_strings: Vec<Value> = Vec::new();
     match std::fs::read(&o.binario) {
         Ok(data) => {
@@ -355,7 +355,7 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
 }
 
 // ---------------------------------------------------------------------------
-// Método 4: Ghidra (el pesado: pseudocódigo real)
+// Method 4: Ghidra (the heavy one: real pseudocode)
 // ---------------------------------------------------------------------------
 
 fn metodo_ghidra(o: &OpcionesFusion) -> Metodo {
@@ -448,7 +448,7 @@ fn metodo_ghidra(o: &OpcionesFusion) -> Metodo {
 // Comparativa
 // ---------------------------------------------------------------------------
 
-/// Compara los métodos: quién gana en qué, y quién gana globalmente.
+/// Compare the methods: who wins in what, and who wins globally.
 pub fn comparar(metodos: &[Metodo]) -> Value {
     let filas: Vec<Value> = metodos
         .iter()
@@ -509,7 +509,7 @@ pub fn comparar(metodos: &[Metodo]) -> Value {
 // Fusión: pseudocódigo (Ghidra) + origen Go (pclntab) + strings (Rizin)
 // ---------------------------------------------------------------------------
 
-/// Un símbolo del TSV: dirección, nombre Go y fichero:línea original.
+/// A TSV symbol: address, Go name and file:original line.
 #[derive(Debug, Clone)]
 pub struct Simbolo {
     pub addr: u64,
@@ -548,12 +548,12 @@ pub fn leer_simbolos(tsv: &Path) -> Vec<Simbolo> {
     out
 }
 
-/// Fusiona los artefactos de los métodos en un único "libro" reconstruido.
+/// It merges the artifacts of the methods into a single reconstructed "book."
 ///
-/// Por cada función decompilada por Ghidra se adjunta:
+/// For each function decompiled by Ghidra, the following is attached:
 /// * el **pseudocódigo** (Ghidra),
 /// * el **nombre Go y el fichero:línea original** (pclntab / export de `unstrip`),
-/// * y el **string de Rizin** si la función apunta a uno.
+/// * and the **Rizin string** if the function points to one.
 pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
     let mut simbolos: Vec<Simbolo> = Vec::new();
     if let Some(tsv) = &o.simbolos_tsv {
@@ -572,15 +572,15 @@ pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
                 if p.extension().and_then(|s| s.to_str()) != Some("c") {
                     continue;
                 }
-                // la cabecera del .c lleva el simbolo Go, el fichero:linea y la
-                // direccion de entrada (con el image base de Ghidra).
+                // The header of the .c has the Go symbol, the file:line and the
+                // input address (with Ghidra's base image).
                 let (addr, sym_go, origen) = leer_cabecera_c(&p);
                 pseudo.push((addr, p.display().to_string(), p.clone(), sym_go, origen));
             }
         }
     }
 
-    // Strings de Rizin (si el método corrió).
+    // Rizin strings (if the method ran).
     let strings = leer_strings_rizin(&o.out_dir.join("rizin.json"));
 
     let mut md = String::new();
@@ -598,8 +598,8 @@ pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
 
     let mut con_origen = 0usize;
     for (addr, ruta, path, sym_go, origen_c) in &pseudo {
-        // el simbolo del TSV manda (trae el nombre Go y el fichero:linea);
-        // si no esta, usamos lo que dice la cabecera de Ghidra.
+        // the TSV symbol commands (it brings the name Go and the file:line);
+        // If it is not there, we use what the Ghidra header says.
         let sym = por_addr.get(addr);
         if sym.is_some() {
             con_origen += 1;
@@ -651,7 +651,7 @@ pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
 /// ```
 ///
 /// Devuelve `(direccion real, simbolo Go, fichero:linea)`.  La direccion de
-/// la cabecera incluye el image base de Ghidra ⇒ se le resta.
+/// The header includes the Ghidra base image ⇒ it is subtracted.
 pub fn leer_cabecera_c(p: &Path) -> (u64, String, String) {
     let txt = match std::fs::read_to_string(p) {
         Ok(t) => t,

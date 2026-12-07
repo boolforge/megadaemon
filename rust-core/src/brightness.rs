@@ -1293,7 +1293,7 @@ pub fn escribir_via_cmd_display(valor: u8) -> Escritura {
     let texto = format!("{}{}", r2.stdout, r2.stderr);
     let mut ok = r2.ok() && !texto.contains("Error:");
     if !ok && texto.contains("between 0 and 1") {
-        // AOSP ≤11 usaba un entero 0..255: reintentamos con esa forma.
+        // AOSP ≤11 used an integer 0..255: we retried that way.
         let r3 = sh(
             &format!("cmd display set-brightness {v} 2>&1"),
             true,

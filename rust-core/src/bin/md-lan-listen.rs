@@ -1,8 +1,8 @@
 //! `md-lan-listen` — descubre el móvil por el canal LAN (sin internet).
 //!
-//! Escucha el beacon UDP que emite el daemon y, si lo encuentra, comprueba
-//! que el cockpit responde por HTTP.  Pensado para el PC de casa y para el
-//! sandbox, que están en la misma red que el móvil.
+//! Listens for the UDP beacon issued by the daemon and, if found, checks
+//! that the cockpit responds via HTTP.  Designed for the home PC and for the
+//! sandbox, which are on the same network as the mobile.
 //!
 //! Uso:
 //!     md-lan-listen                  # escucha 15 s y muestra lo que encuentre
@@ -10,7 +10,7 @@
 //!     md-lan-listen --json           # salida JSON (para scripts)
 //!     md-lan-listen --probe          # además comprueba /health por HTTP
 //!
-//! Códigos de salida: 0 = móvil encontrado (y vivo si --probe) · 1 = no
+//! Exit codes: 0 = mobile found (and alive if --probe) · 1 = no
 //! encontrado o no responde.
 
 use std::time::Duration;
@@ -63,7 +63,7 @@ fn main() -> std::process::ExitCode {
     let mut http_code = 0u16;
     let mut vivo = false;
     if probe {
-        // HTTP mínimo con std (sin dependencias): GET /health.
+        // Minimal HTTP with std (no dependencies): GET /health.
         let host = url
             .trim_start_matches("http://")
             .trim_end_matches('/')

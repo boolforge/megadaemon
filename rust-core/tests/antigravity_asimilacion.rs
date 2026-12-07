@@ -1,22 +1,22 @@
-//! Arnés de la **asimilación de Antigravity**.
+//! **Antigravity Assimilation** Harness.
 //!
-//! Qué se prueba (todo **puro**, sin red y sin móvil):
+//! What is tested (all **pure**, without network and without mobile):
 //!
-//!   1. El **dialecto Gemini** del gateway canónico: es el idioma que habla
+//! 1. The **Gemini dialect** of the canonical gateway: it is the language it speaks
 //!      el language server de Antigravity (MEASURED 2026-11-22 en
 //!      `liblanguage_server.so`: `genai.Models.generateContent` y las rutas
 //!      `/v1internal:generateContent` / `:streamGenerateContent`).
 //!   2. El **BYOM**: el `ModelInfo` que registra Antigravity tiene que
-//!      tener **exactamente** los mismos campos que construye su GUI
+//! have **exactly** the same fields as your GUI builds
 //!      (`modelId`, `apiProvider`, `chatModelName`, `modelName`, `maxTokens`,
 //!      `modelFeatures`), porque el que lee y escribe es el mismo proto.
 //!   3. La **credencial de proveedor** se escribe en `mcp_config.json` sin
-//!      romper lo que ya había.
+//! break what already existed.
 //!   4. El **entorno absorbido** de Antigravity (el userland Termux) se
-//!      cataloga sin petar cuando no hay móvil.
+//! catalog without a hitch when there is no cell phone.
 //!   5. La **jerarquía**: `antigravity_clone` ya **no** tiene motor de pull
 //!      propio (el segundo motor): delega en el mecanismo canónico.
-//!   6. La **paridad**: el catálogo MCP anuncia las tools nuevas y las
+//! 6. **Parity**: the MCP catalog announces new tools and
 //!      despacha.
 
 use megadaemon_core::antigravity_clone;
@@ -65,7 +65,7 @@ fn la_peticion_gemini_se_traduce_a_prompt() {
 #[test]
 fn una_peticion_gemini_vacia_da_error_claro() {
     let e = gw::gemini_prompt(&json!({"contents": []})).expect_err("debe fallar");
-    // El error dice QUE falta: no un 500 opaco.
+    // The error says WHAT is missing: not an opaque 500.
     assert!(!e.message.is_empty());
     assert!(
         e.message.contains("texto") || e.message.contains("contents"),
@@ -85,7 +85,7 @@ fn el_modelo_personalizado_apunta_al_gateway_canonico() {
     assert_eq!(spec.base_url, "http://127.0.0.1:9090");
 
     let info = am::model_info(&spec);
-    // Mismos nombres de campo que la GUI (main.js).
+    // Same field names as the GUI (main.js).
     for k in [
         "modelId",
         "apiProvider",
@@ -99,7 +99,7 @@ fn el_modelo_personalizado_apunta_al_gateway_canonico() {
     assert_eq!(info["modelId"], "GOOGLE_GEMINI_INTERNAL_BYOM");
     assert_eq!(info["apiProvider"], "API_PROVIDER_GOOGLE_EVERGREEN");
     assert_eq!(info["modelName"], "http://127.0.0.1:9090");
-    // El modelo tiene que poder usar tools: es lo que hace que Antigravity
+    // The model has to be able to use tools: this is what makes Antigravity
     // pueda llamar a las tools de MegaDaemon.
     assert_eq!(info["modelFeatures"]["supportsToolCalls"], true);
 }
@@ -131,7 +131,7 @@ fn el_resumen_del_modelo_no_trae_secretos() {
 }
 
 // ---------------------------------------------------------------------------
-// 3. La credencial del proveedor
+// 3. The provider credential
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -153,7 +153,7 @@ fn la_credencial_se_escribe_sin_romper_el_resto() {
         am::provider_key(&nuevo, "minimax").as_deref(),
         Some("VIEJA")
     );
-    // El servidor MCP sigue intacto.
+    // The MCP server is still intact.
     assert!(nuevo.contains("127.0.0.1:9090/mcp"));
 }
 
@@ -171,7 +171,7 @@ fn el_entorno_se_cataloga_sin_petar_sin_movil() {
 
 #[test]
 fn las_herramientas_clave_son_las_que_tenia_antigravity() {
-    // MEASURED 2026-11-22 en el móvil: git 2.56.0, python3 3.14.10,
+    // MEASURED 2026-11-22 on mobile: git 2.56.0, python3 3.14.10,
     // openjdk 17.0.21.1, aapt 1.360.584 B, zipalign, llvm-ar, node, curl.
     for t in [
         "git",
@@ -195,13 +195,13 @@ fn resolver_una_herramienta_inexistente_no_peta() {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Jerarquía: el clon ya no tiene motor de pull propio
+// 5. Hierarchy: the clone no longer has its own pull motor
 // ---------------------------------------------------------------------------
 
 #[test]
 fn el_clon_delega_el_pull_en_el_mecanismo_canonico() {
-    // En el sandbox no hay móvil: no hay instalador canónico ⇒ el informe
-    // dice que el clon NO tiene motor propio (y no intenta bajarse nada).
+    // There is no mobile in the sandbox: there is no canonical installer ⇒ the report
+    // It says that the clone does NOT have its own engine (and does not try to download anything).
     let r = antigravity_clone::sincronizar_codigo().expect("informe");
     assert!(!r.aplicado);
     assert_eq!(r.mecanismo_canonico, None);
@@ -211,16 +211,16 @@ fn el_clon_delega_el_pull_en_el_mecanismo_canonico() {
 
 #[test]
 fn la_unificacion_del_runtime_sigue_viva() {
-    // MEASURED (2026-11-23): el binario canónico **NO** puede ir al runtime de
+    // MEASURED (2026-11-23): The canonical binary **NOT** can go to the runtime
     // la app (`files/runtime/bin`): ese directorio lo desempaqueta la app en
-    // cada arranque, y un fichero root dentro (o un directorio root-owned)
-    // impide que la app arranque:
+    // every boot, and a root file inside (or a root-owned directory)
+    // prevents the app from starting:
     //
     //   "cannot unpack assets/runtime into /data/user/0/com.agy/files/runtime:
     //    cannot delete .../runtime/etc/antigravity/admin_settings.json"
     //
     // Ahora el binario vive en el clon del daemon (`files/megadaemon/bin/`),
-    // que la app no toca, y el intruso del runtime se limpia.
+    // that the app doesn't touch, and the runtime intruder is cleaned up.
     let e = antigravity_clone::estado_runtime();
     assert!(
         !e.ruta.contains("runtime/bin"),
@@ -232,7 +232,7 @@ fn la_unificacion_del_runtime_sigue_viva() {
         "el binario debe estar en el clon del daemon: {}",
         e.ruta
     );
-    // Y el intruso no puede estar: si lo hay, la app no arranca.
+    // And the intruder cannot be there: if there is, the app does not start.
     let intruso = std::path::Path::new(antigravity_clone::RUNTIME).join("megadaemon-core");
     assert!(
         !intruso.exists(),
@@ -272,7 +272,7 @@ fn las_tools_nuevas_se_despachan() {
     assert!(r.get("content").is_some());
     assert!(r.get("structuredContent").is_some());
 
-    // Un nombre desconocido NO lo gestiona este módulo.
+    // An unknown name is NOT handled by this module.
     assert!(am::dispatch("herramienta_del_otro_módulo", &json!({})).is_none());
     assert!(ae::dispatch("herramienta_del_otro_módulo", &json!({})).is_none());
 }
@@ -280,7 +280,7 @@ fn las_tools_nuevas_se_despachan() {
 #[test]
 fn agent_coding_llega_a_las_tools_nuevas() {
     // `agent_coding` enruta por `megadaemon_tool` -> `mcp_ext::dispatch`:
-    // las tools de asimilación tienen que estar ahí también.
+    // the assimilation tools have to be there too.
     let r = megadaemon_core::mcp_ext::dispatch(
         "antigravity_env",
         &json!({"action": "tool", "name": "no-existe-jamas-esta"}),

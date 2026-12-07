@@ -163,13 +163,13 @@ Let me write the final answer.
 
 ## [7] assistant · 1795164261471
 
-## El final está preparado: **un comando** falta, y es tuyo
+## The ending is prepared: **one command** is missing, and it is yours
 
-### Ya está todo listo y verificado
+### Everything is ready and verified
 - **Un solo binario ARM64** (10.531.152 B, `sha256 67cde349cb49…` = el del artefacto del CI) ⇒ confirmado por el agente de energía que **ya lleva dentro** su bloque completo (política de energía, watchdog de responsividad, módulo Magisk) **y los P0 cerrados** (A-01/A-02, A-18, A-04, I-01) + `panic="abort"` fuera + el hook de panic con backtrace ⇒ **no hace falta compilar nada más** (el agente de energía ha parado su build local: te estaba robando RAM).
 - **Script de cierre de una orden**: `/workspace/md-tools/final-deploy.sh` (sintaxis validada) ⇒ *esperar MCP → subir el binario → subir `install-arm64-phone.sh` + `final-audit.sh` → **instalar con verificación y rollback** (sha256 + ELF aarch64 + backup + `mv` + **`chmod 755` después** + assert `[ -x ]` + `/health` 200; si falla, restaura el binario anterior) → **`final-audit.sh --prune`** (mediciones con números + poda de los 178 kB) → **bajar AOSP** a `docs/aosp_ref/`* ⇒ **sin ADB, sin teclear 20 comandos**.
 
-### Lo único que falta: que la key llegue donde el daemon la busca
+### The only thing missing: that the key reaches where the daemon is looking for it
 ```bash
 # Termux con root en el móvil (o ADB desde el PC con LAN):
 su -mm -c 'mkdir -p /data/user/0/com.agy/files/megadaemon/state && cp -f /data/local/tmp/megadaemon/state/megadaemon_api.key /data/user/0/com.agy/files/megadaemon/state/ && cp -f /data/local/tmp/megadaemon/state/megadaemon_api.keys /data/user/0/com.agy/files/megadaemon/state/ 2>/dev/null; chmod 600 /data/user/0/com.agy/files/megadaemon/state/megadaemon_api.* 2>/dev/null'

@@ -1,4 +1,4 @@
-# Backlog de ideas (todo lo pedido, con estado) — 2026-11-20
+# Backlog of ideas (everything requested, with status) — 2026-11-20
 
 > "Apunta todas las ideas en el repo YA, todo organizado. Por si acaso."
 > Este documento es el índice maestro. Cada bloque apunta al documento de detalle.
@@ -70,7 +70,7 @@
 | E6 | ADB/TCP: el `adbd` del ROM **descarta el CNXN** (64 combinaciones) ⇒ hace falta **pairing+TLS** (wireless debugging) | 🟡 | `docs/ADB_HANDSHAKE_DIAG.md` |
 | E7 | **DNS roto en el móvil** (el VPN ata el DNS por uid; root sí resuelve, las apps no) | 🟡 | `docs/DNS_DIAG_20261120.md` |
 
-## F. things que dependen del usuario
+## F. things that depend on the user
 
 | # | qué hace falta | para qué |
 |---|---|---|
@@ -80,7 +80,7 @@
 | F4 | Decidir qué se limpia en el móvil **después** del backup | A5 |
 | F5 | Confirmar si se instala **LSPosed** y se quitan `cromite-webview`/`hosts`/`luckypatcher_*` | C2 |
 
-## G. Antigravity — backlog del cliente en el móvil (2026-11-22)
+## G. Antigravity — client backlog on mobile (2026-11-22)
 
 > Recuperado del S21 Ultra por root. Detalle y evidencia: `docs/ANTIGRAVITY_BACKLOG.md`.
 
@@ -161,7 +161,7 @@
 | J6 | **Credenciales de Jazztel**: fuera del repo (el repo es PÚBLICO), sólo en ficheros 0600 | ⏡ | regla dura del encargo |
 | J7 | ⚠️ **PII en las facturas**: el **NIF del titular está en el nombre** de los 9 PDF de `Facturas jazztel` (Drive). El repo es PÚBLICO ⇒ ningún fichero del repo puede contener ese nombre ni el NIF | ⛔ regla dura | los PDF sólo se leen desde la carpeta **privada** de Drive y se **enmascaran** (`<NIF>_J….pdf`) en cualquier informe; lo mismo con el resto de datos de la factura (importe, IBAN) |
 
-## K. Telemetría a Drive + autodetección de "listo" (2026-11-26) — encargo del jefe
+## K. Telemetry to Drive + auto-detection of "ready" (2026-11-26) — order from the boss
 
 > «Suba muchísima más telemetría automáticamente a Google Drive y que
 > autodetecte cuando esté listo y suba los datos de conexión a Google Drive, y
@@ -177,7 +177,7 @@
 | K6 | **One-liner de instalación y ejecución**: una línea, idempotente, con resolución del release en 3 capas, verificación **por valor**, instalación atómica con rollback, health-check real y auto-cura | ✅ | `deploy/megadaemon-oneliner.sh` + `deploy/mdo.sh` (lanzador de una línea). **Verificado en el sandbox**: descarga del asset real (12.881.744 B) y **sha256 por valor VERIFICADO** (el `.sha256` del CI trae la ruta `dist/…` ⇒ la comparación por valor es obligatoria, no opcional); el bundle contiene las rutas que el script busca (`bin/megadaemon-core`, `deploy/*.sh`); el binario extraído es **ELF aarch64**; `sh -n` y `dash -n` OK |
 | K7 | Publicación del canal en el **repo** desde el one-liner (`state/channel.json`) | ✅ | el one-liner descarga `channel-publish-arm64` y lo llama con `--repo-publish --token-file` (el token nunca va en la línea de comandos) |
 
-## L. Verificación del one-liner (2026-11-26) — lo que está medido
+## L. One-liner verification (2026-11-26) — what is measured
 
 > Un subagente evaluador revisó los dos scripts y encontró **11 bugs
 > bloqueantes** (el watchdog sin entorno, el estado en el sitio equivocado,
@@ -198,7 +198,7 @@
 | L9 | Prueba real contra el release publicado | ✅ | descarga del bundle real (12.881.744 B) + **sha256 verificado por valor** (el `.sha256` del CI lleva la ruta `dist/…` ⇒ la comparación por valor es obligatoria) |
 | L10 | Prueba real en el móvil | ⛔ | `NO VERIFICADO`: el móvil está inalcanzable. Comandos exactos en `docs/TELEMETRIA_DRIVE.md` y en el propio script (`--diagnostico`) |
 
-## N. Hallazgos medidos en los decodificadores DEX del repo (2026-11-26) — para el dueño de cada módulo
+## N. Findings measured on DEX decoders in the repo (2026-11-26) — for the owner of each module
 
 > Salieron al integrar `re_deep`: la tabla de anchos y el reparto de operandos
 > de los decodificadores **del repo** no coinciden con lo que se mide en un APK
@@ -213,7 +213,7 @@
 | N4 | `apk_deobfuscator::decode_insn` (formato `22c`) | `iget`/`iput` leen el índice de **campo** de `unit2`; está en **`unit1`** | medido por el subagente de RE | ⛔ pendiente |
 | N5 | `apk_deobfuscator::decode_insn` (formato `35c`) | intercambia el nº de argumentos y el registro `G`: lo correcto es `argc = unit0>>12` y `G = unit0>>8` | con el índice de método en `unit1` la firma del callee coincide en el **100 %** de las 88.600 invocaciones con argumentos; con `unit2`, en el 39,3 % | ⛔ pendiente |
 
-## M. RE profunda de APK (2026-11-26) — la parte que faltaba de la RE de Jazztel
+## M. APK Deep RE (2026-11-26) — the missing part of Jazztel RE
 
 > `dex_decompile` + `apk_deobfuscator` + `apk_inventory` cubren el
 > desensamblado, el manifiesto, la firma y el fingerprint de ofuscación. Faltaban

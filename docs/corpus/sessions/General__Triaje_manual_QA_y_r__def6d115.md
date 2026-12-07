@@ -1352,7 +1352,7 @@ Ficheros del commit (sólo `docs/`, **cero** código Rust/scripts):
 - `docs/REPO_TRIAGE.md` (nuevo, 337 líneas)
 - `docs/README.md` (+2 líneas: entrada en el índice)
 
-## (b) Las 3 decisiones más importantes
+## (b) The 3 most important decisions
 
 1. **El motor de QA se modela como caja negra sobre ADB (estilo Maestro), no white-box.** Espresso/Kaspresso/Detox/Patrol/Paparazzi exigen instrumentación *dentro* de la app ⇒ exigen el código fuente ⇒ incompatibles con el modelo agente-externo. Lo que sí es portable a Rust puro son las primitivas que ya existen (`android.rs:689` `uiautomator dump`, `:695` `input tap`, `:680` `screencap`) más una capa de *selectores + aserciones con reintento* encima. Por eso el `qa_engine.rs` propuesto se apoya en `adb_client.rs` + `persistent_shell.rs` y no en un driver nuevo.
 
@@ -1360,7 +1360,7 @@ Ficheros del commit (sólo `docs/`, **cero** código Rust/scripts):
 
 3. **La frontera de alcance se redacta como decisión de ingeniería, no como sermón**, apoyada en lo que el propio código ya dice (`apk_deobfuscator.rs:23-31` "Alcance legal", `root_hide.rs:26-32`, `root_stealth.rs:12-16`). No se implementa cracking de licencias ni bypass de DRM; sí análisis, auditoría, escáner y laboratorio sobre apps propias. Y se documenta explícitamente qué se hace *en su lugar* (medir qué delata el root, verificar el cifrado de la app propia, interceptar el tráfico de las cuentas del usuario).
 
-## (c) Qué queda sin verificar
+## (c) What remains unverified
 
 - **La línea base se movió durante el trabajo**: `origin/main` pasó de `c7c0e2c` a `c757542` (nuevo canal LAN en `rust-core/src/lan.rs`). Rebaseé el commit sobre `c757542` y re-verifiqué los ficheros citados que cambiaron (`cockpit_server.rs`, `lib.rs`); el resto de módulos citados no se tocaron. Hay además un worktree `md-kde` de otro agente en `0d83963`: mi recomendación nº1 (KDE Connect) puede solaparse con su trabajo.
 - **Licencias**: 8 repos quedan `NO VERIFICADO` (sin fichero `LICENSE` ni badge ⇒ sin licencia implícita): `awsl-project/maxx`, `securitycipher/guide-for-burp-suite`, `alphaSeclab/awesome-burp-suite`, `PortSwigger/extension-template-project`, `Nishacid/WSAAR`, `exoskeletonzj/MAXS`, `botesjuan/Burp-Suite-Certified-Practitioner-Exam-Study`, `KDE/kdeconnect-meta`. `zack0x01/burp-sectivai` sólo tiene badge MIT.

@@ -1,24 +1,24 @@
-//! Middleware de API key para el cockpit (Fase 4 del prompt maestro).
+//! API key middleware for the cockpit (Phase 4 of the master prompt).
 //!
 //! Objetivo: que el cockpit pueda exponerse fuera de `localhost` (por un
-//! túnel, un reverse proxy o directamente en la LAN) **exigiendo un
-//! identificador**, sin por ello romper el uso local ni la UI.
+//! tunnel, a reverse proxy or directly on the LAN) **requiring a
+//! identifier**, without breaking local use or the UI.
 //!
 //! Reglas:
 //! * la key se toma de `MEGADAEMON_API_KEY` o de `<STATE_DIR>/megadaemon_api.key`
-//!   (permisos 600).  Si no hay ninguna, el middleware queda **inactivo**
-//!   (el cockpit se comporta como hasta ahora: fail-closed del token local);
+//! (permissions 600).  If there are none, the middleware is **inactive**
+//! (the cockpit behaves as before: fail-closed of the local token);
 //! * cabecera aceptada: `X-API-Key: <key>` o `Authorization: Bearer <key>`;
 //! * **loopback exento**: 127.0.0.1 / ::1 pasan sin key (uso local, la UI y
-//!   el reverse proxy en la misma máquina);
+//! the reverse proxy on the same machine);
 //! * petición externa **sin** key → `401`;
 //! * petición externa **con key incorrecta** → `403` + registro de auditoría
 //!   (IP, timestamp, user-agent, path);
 //! * rate limit: 60 peticiones/minuto por IP externa; al superarlo → `429`.
 //!
 //! La comparación de keys es de **tiempo constante**: un `==` normal filtra
-//! información por temporización y la key es el único control de acceso
-//! cuando el servicio está expuesto a internet.
+//! information by timing and the key is the only access control
+//! when the service is exposed to the internet.
 
 use std::collections::HashMap;
 use std::fs;
@@ -26,7 +26,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Mutex;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-/// Ventana del rate limit (1 minuto) y máximo de peticiones por IP.
+/// Rate limit window (1 minute) and maximum requests per IP.
 const RATE_WINDOW_SECS: u64 = 60;
 const RATE_MAX_REQUESTS: u32 = 60;
 
@@ -71,11 +71,11 @@ fn api_key_bytes_aleatorios() -> usize {
 
 /// Límite de peticiones por IP y ventana, configurable por entorno.
 ///
-/// v14 (AUDIT-OPS-01): el límite fijo de 60/min hace que TODOS los agentes
-/// que entran por el túnel Cloudflare compartan el mismo cubo (el peer
-///Seen es 127.0.0.1) ⇒ 429 en cascada ⇒ los agentes leen "la instancia
-/// está caída" y se rinden.  Con esto el operador puede subirlo, y el
-/// loopback (UI local y proxy) queda exento por defecto.
+/// v14 (AUDIT-OPS-01): Fixed 60/min limit causes ALL agents to
+/// that enter through the Cloudflare tunnel share the same bucket (the peer
+/// Seen is 127.0.0.1) ⇒ 429 cascade ⇒ agents read "the instance
+/// "is down" and they give up. With this the operator can raise it, and the
+/// loopback (local and proxy UI) is exempt by default.
 pub fn rate_max_requests() -> u32 {
     // MEASURED (2026-12-04): the knob `seguridad.rate_max_peticiones` was
     // documented and NOBODY read it: the limit was the environment or a
@@ -86,12 +86,12 @@ pub fn rate_max_requests() -> u32 {
         as u32
 }
 
-/// ¿Hay que exigir la clave aunque no haya ninguna configurada?
+/// Should the password be required even if none is configured?
 ///
 /// MEASURED (2026-12-04): el knob `seguridad.exigir_api_key` estaba
-/// documentado y NADIE lo leia: solo el entorno decidia.  Ahora lo decide la
-/// configuracion, y el entorno sigue mandando encima con su semantica
-/// exacta (los mismos valores que se aceptaban antes).
+/// documented and NO ONE read it: only the environment decided.  Now it is decided by
+/// configuration, and the environment continues to rule over it with its semantics
+/// exact (the same values ​​that were accepted before).
 pub fn exigir_api_key() -> bool {
     if let Ok(v) = std::env::var("MEGADAEMON_REQUIRE_API_KEY") {
         return matches!(v.trim(), "1" | "true" | "yes" | "on");
@@ -99,15 +99,15 @@ pub fn exigir_api_key() -> bool {
     crate::effective_config::bool_de("seguridad.exigir_api_key", false)
 }
 
-/// ¿El límite de ritmo se aplica a esta IP?
+/// Does rate limiting apply to this IP?
 ///
-/// Por defecto NO se aplica al loopback: la UI local y el proxy interno no
-/// deben competir por el cubo de los agentes remotos.  Se puede forzar con
+/// By default it does NOT apply to loopback: the local UI and the internal proxy do not
+/// They must compete for the bucket of remote agents.  It can be forced with
 /// `MEGADAEMON_RATE_LOOPBACK=1`.
 pub fn rate_applies_to(ip: &IpAddr) -> bool {
     // MEASURED (2026-12-04): el knob `seguridad.rate_loopback` estaba
-    // documentado y NADIE lo leia: solo el entorno.  Ahora lo decide la
-    // configuracion (el entorno sigue mandando encima, con su semantica
+    // documented and NO ONE read it: only the environment.  Now it is decided by
+    // configuration (the environment continues to rule, with its semantics
     // exacta: solo el "1" lo activa).
     let force = match std::env::var("MEGADAEMON_RATE_LOOPBACK") {
         Ok(v) => v.trim() == "1",
@@ -124,63 +124,63 @@ pub fn rate_applies_to(ip: &IpAddr) -> bool {
 pub enum Decision {
     /// Pasa.
     Allow,
-    /// Sin cabecera de key y la IP no es de loopback.
+    /// No key header and the IP is not loopback.
     Unauthorized,
     /// Key presente pero incorrecta.
     Forbidden,
-    /// Se ha superado el rate limit de la IP.
+    /// The IP rate limit has been exceeded.
     RateLimited,
 }
 
-/// Configuración del middleware.
+/// Middleware configuration.
 #[derive(Debug, Clone, Default)]
 pub struct ApiKeyConfig {
     /// Key activa (vacía = middleware inactivo).
     pub key: String,
     /// Claves adicionales por agente (una por línea en `megadaemon_api.keys`).
     ///
-    /// Antes sólo existía una clave: acuñar otra invalidaba a toda la flota.
-    /// Con este registro cada agente (o un agente externo) tiene la suya y
-    /// puede revocarse sin tocar a los demás.
+    /// Before there was only one key: minting another one invalidated the entire fleet.
+    /// With this registry each agent (or an external agent) has its own and
+    /// can be revoked without touching the others.
     pub extra_keys: Vec<String>,
     /// Si está activa, se exige fuera de loopback.
     pub enabled: bool,
-    /// Fuerza la key incluso para loopback.
+    /// Force the key even for loopback.
     ///
-    /// Necesario cuando el cockpit está **detrás de un proxy local** (túnel
-    /// Cloudflare, nginx, caddy): el proxy conecta desde 127.0.0.1, así que
-    /// sin esto la exemption de loopback dejaría el servicio abierto a
-    /// cualquiera que alcance el proxy.  Se activa con
+    /// Required when the cockpit is **behind a local proxy** (tunnel
+    /// Cloudflare, nginx, caddy): proxy connects from 127.0.0.1, so
+    /// Without this the loopback exemption would leave the service open to
+    /// anyone that reaches the proxy.  It is activated with
     /// `MEGADAEMON_REQUIRE_API_KEY=1`.
     pub forced: bool,
 }
 
 impl ApiKeyConfig {
-    /// Carga la configuración: env primero, luego fichero.
+    /// Load configuration: env first, then file.
     pub fn load(state_dir: &str) -> Self {
         let forced = exigir_api_key();
         Self::load_with(state_dir, forced)
     }
 
     /// Igual que [`load`], pero con el flag `forced` explícito (testeable
-    /// sin tocar el entorno).
+    /// without touching the environment).
     pub fn load_with(state_dir: &str, forced: bool) -> Self {
         let env_key = std::env::var("MEGADAEMON_API_KEY").ok();
         Self::load_with_env(state_dir, forced, env_key)
     }
 
     /// Igual que [`load_with`], pero con la key del entorno pasada de forma
-    /// explícita, para poder probar la resolución **sin mutar el entorno del
+    /// explicit, to be able to test the resolution **without mutating the environment of the
     /// proceso** (los tests que usan `set_var` se pisan entre hilos).
     ///
-    /// v16 · **P0 de disponibilidad**: antes, si el entorno traía una key
-    /// válida, el daemon **ignoraba el fichero de estado** y no lo
-    /// sincronizaba.  Resultado medido en el S21: el supervisor arrancaba con
+    /// v16 **P0 availability**: before, if the environment came with a key
+    /// valid, the daemon **ignored the state file** and did not
+    /// synchronized  Result measured in S21: the supervisor started with
     /// `MEGADAEMON_API_KEY` antigua mientras `state/megadaemon_api.key` contenía
-    /// otra ⇒ el daemon servía la antigua y **quien copiaba la del fichero
-    /// recibía 403 "API key invalida"** sin ninguna pista de por qué (pasó dos
-    /// veces seguidas con la flota completa).  Ahora el entorno manda **y**
-    /// el fichero se sincroniza con él: una sola fuente de verdad.
+    /// another ⇒ the daemon served the old one and **whoever copied the one from the file
+    /// I was getting 403 "Invalid API key"** without any clue as to why (it took two
+    /// times in a row with the entire fleet).  Now the environment rules **and**
+    /// the file is synchronized with it: a single source of truth.
     pub fn load_with_env(state_dir: &str, forced: bool, env_key: Option<String>) -> Self {
         let extra_keys = load_extra_keys(state_dir);
         let path = format!("{}/megadaemon_api.key", state_dir);
@@ -188,11 +188,11 @@ impl ApiKeyConfig {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| s.len() >= api_key_longitud_min());
-        // v14: el env manda sólo si contiene una key REAL.  Antes una
+        // v14: the env sends only if it contains a REAL key.  Before a
         // basura de 5 caracteres en `megadaemon.env` (p. ej. "none")
         // tapaba la key buena del fichero de estado => el daemon
-        // rechazaba a todos con "API key invalida" y el puente inyectaba
-        // la misma basura.  Mismo criterio de longitud que el fichero.
+        // rejected everyone with "invalid API key" and the bridge injected
+        // the same garbage.  Same length criteria as the file.
         let env_key = env_key
             .map(|s| s.trim().to_string())
             .filter(|s| s.len() >= api_key_longitud_min());
@@ -210,8 +210,8 @@ impl ApiKeyConfig {
                     );
                 }
             }
-            // Sincroniza el fichero con el entorno (fuente de verdad del
-            // supervisor) para que no vuelvan a divergir.
+            // Synchronizes the file with the environment (source of truth of the
+            // supervisor) so that they do not diverge again.
             if file_key.as_deref() != Some(k.as_str()) {
                 if fs::create_dir_all(state_dir).is_ok() {
                     if let Err(e) = escribir_secreto(&path, &format!("{}\n", k)) {
@@ -236,8 +236,8 @@ impl ApiKeyConfig {
         }
         if forced {
             // A-04 (P0): `forced` sin key NO puede significar "sirve sin
-            // credencial".  Se acuña una key y se avisa (ruidoso, pero sin
-            // imprimir el secreto: sólo ruta y huella).
+            // credential". A key is minted and a warning is given (noisy, but without
+            // print the secret: only route and fingerprint).
             match Self::generate_and_store(state_dir) {
                 Ok(k) => {
                     eprintln!(
@@ -277,7 +277,7 @@ impl ApiKeyConfig {
         }
     }
 
-    /// Crea una key nueva con el prefijo de la casa y la deja en el disco
+    /// Create a new key with the house prefix and leave it on the disk
     /// con permisos 600.
     pub fn generate_and_store(state_dir: &str) -> Result<String, String> {
         let key = format!("mdaemon_sk_live_{}", random_hex(api_key_bytes_aleatorios()));
@@ -287,7 +287,7 @@ impl ApiKeyConfig {
         Ok(key)
     }
 
-    /// ¿Esta clave concreta está autorizada (principal o de un agente)?
+    /// Is this particular key authorized (principal or agent)?
     pub fn accepts(&self, k: &str) -> bool {
         if constant_time_eq(k, &self.key) {
             return true;
@@ -314,9 +314,9 @@ fn load_extra_keys(state_dir: &str) -> Vec<String> {
         .collect()
 }
 
-/// Acuña una clave **nueva** para un agente y la añade al registro de claves
-/// adicionales, sin tocar la clave principal: los demás agentes siguen
-/// funcionando y esta se revoca quitando su línea.
+/// Mint a **new** key for an agent and add it to the key registry
+/// without touching the primary key: the other agents continue
+/// running and it is revoked by removing its line.
 pub fn generate_extra_key(state_dir: &str, label: &str) -> Result<String, String> {
     let key = format!("mdaemon_sk_live_{}", random_hex(api_key_bytes_aleatorios()));
     let path = extra_keys_path(state_dir);
@@ -339,13 +339,13 @@ pub fn generate_extra_key(state_dir: &str, label: &str) -> Result<String, String
     Ok(key)
 }
 
-/// Revoca una clave del registro de claves adicionales **sin tocar la clave
+/// Revoke a key from the additional key registry **without touching the key
 /// principal**: los demás agentes siguen funcionando.
 ///
 /// `target` admite la clave completa, un prefijo de 8 caracteres o más, o la
-/// etiqueta que se puso al acuñarla.  Quita también el comentario de
-/// etiqueta que la acompaña, para que el registro no guarde metadatos de
-/// claves que ya no existen.
+/// label that was put on when it was minted.  Also remove the comment from
+/// label that accompanies it, so that the registry does not save metadata of
+/// keys that no longer exist.
 ///
 /// Devuelve `true` si se revocó algo.
 pub fn revoke_extra_key(state_dir: &str, target: &str) -> Result<bool, String> {
@@ -367,7 +367,7 @@ pub fn revoke_extra_key(state_dir: &str, target: &str) -> Result<bool, String> {
     for line in existing.lines() {
         let t = line.trim();
         if t.starts_with('#') {
-            // Comentario de etiqueta: se conserva sólo si su clave sigue viva.
+            // Tag comment: preserved only if your key is still alive.
             pending_label = Some(t.to_string());
             continue;
         }
@@ -420,7 +420,7 @@ pub fn list_extra_keys(state_dir: &str, reveal: bool) -> Vec<(String, String)> {
     out
 }
 
-/// Enmascara una clave dejando sólo el prefijo y los 4 últimos caracteres.
+/// Masks a key leaving only the prefix and the last 4 characters.
 fn mask_key(k: &str) -> String {
     if k.len() <= api_key_enmascarar_min_chars() {
         return "*".repeat(k.len());
@@ -449,18 +449,18 @@ fn random_hex(nbytes: usize) -> String {
 /// Escribe un fichero de **secreto** con permisos `0600` DESDE EL PRINCIPIO
 /// (y de forma atómica: tmp + rename).
 ///
-/// MEASURED (2026-11-23, auditoría de calidad): el patrón que se usaba en los
-/// cuatro sitios que guardan la key era
+/// MEASURED (2026-11-23, quality audit): the pattern used in the
+/// four sites that save the era key
 ///     fs::write(&path, ...)?;   // crea el fichero con el modo del umask
-///     set_mode_600(&path);       // (además IGNORANDO el error del chmod)
-/// ⇒ (a) entre las dos operaciones la credencial estaba en un fichero
-/// legible por cualquier otro usuario del móvil (0644 con el umask normal),
+/// set_mode_600(&path);       // (also IGNORING the chmod error)
+/// ⇒ (a) between the two operations the credential was in a file
+/// readable by any other mobile user (0644 with the normal umask),
 /// y (b) si el `chmod` fallaba, el fichero se quedaba legible para siempre
 /// y nadie se enteraba (el error se callaba con `let _ =`).
 ///
 /// `util_fs::write_atomic` crea el temporal con el modo pedido (0600) en el
-/// momento de crearlo y lo renombra encima del destino: no hay ni un
-/// instante en el que el secreto exista con otro modo.
+/// moment of creating it and renames it above the destination: there is not a single
+/// instant in which the secret exists in another way.
 fn escribir_secreto(path: &str, contenido: &str) -> Result<(), String> {
     crate::util_fs::write_atomic(std::path::Path::new(path), contenido.as_bytes(), 0o600)
         .map_err(|e| format!("escribir {path}: {e}"))
@@ -499,7 +499,7 @@ pub fn extract_key(headers: &str) -> Option<String> {
     found.filter(|s| !s.is_empty())
 }
 
-/// Comparación en tiempo constante (evita fugas por temporización).
+/// Comparison in constant time (avoids leaks due to timing).
 pub fn constant_time_eq(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     if a.len() != b.len() {
@@ -512,7 +512,7 @@ pub fn constant_time_eq(a: &str, b: &str) -> bool {
     diff == 0
 }
 
-/// Estado del rate limit por IP.
+/// Rate limit status by IP.
 #[derive(Default)]
 pub struct RateLimiter {
     buckets: Mutex<HashMap<IpAddr, (Instant, u32)>>,
@@ -526,7 +526,7 @@ impl RateLimiter {
     /// Cuenta una petición de `ip` y devuelve `true` si está dentro del límite.
     pub fn allow(&self, ip: &IpAddr, now: Instant) -> bool {
         // Exención de loopback (ver `rate_applies_to`): la UI local y el proxy
-        // interno no deben agotar el cubo de los agentes remotos.
+        // internal agents should not deplete the bucket of remote agents.
         if !rate_applies_to(ip) {
             return true;
         }
@@ -566,8 +566,8 @@ pub fn decide(
 ) -> Decision {
     if !cfg.enabled {
         // A-04 (P0) fail-closed: con `forced` (= MEGADAEMON_REQUIRE_API_KEY=1)
-        // la ausencia de key NO puede dejar el servicio abierto: el túnel
-        // público serviría el daemon sin credencial (con root_exec detrás).
+        // the absence of key CANNOT leave the service open: the tunnel
+        // public would serve the daemon without a credential (with root_exec behind it).
         if cfg.forced {
             warn_once_no_key();
             return Decision::Unauthorized;
@@ -575,13 +575,13 @@ pub fn decide(
         return Decision::Allow;
     }
     // Loopback exento, EXCEPTO si se fuerza (cockpit detrás de un proxy
-    // local: el proxy entra por 127.0.0.1 y la exemption abriría el servicio).
+    // local: the proxy enters through 127.0.0.1 and the exemption would open the service).
     if is_loopback(peer) && !cfg.forced {
         return Decision::Allow;
     }
     match extract_key(headers) {
         None => {
-            // Sin key: se cuenta igual para que el rate limit también
+            // Without key: it is counted the same so that the rate limit also
             //protege el endpoint de fuerza bruta.
             let _ = limiter.allow(peer, now);
             Decision::Unauthorized
@@ -599,7 +599,7 @@ pub fn decide(
     }
 }
 
-/// Línea de auditoría para una petición rechazada.
+/// Audit line for a rejected request.
 pub fn audit_line(peer: &IpAddr, path: &str, user_agent: &str, reason: &str) -> String {
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -611,8 +611,8 @@ pub fn audit_line(peer: &IpAddr, path: &str, user_agent: &str, reason: &str) -> 
     )
 }
 
-/// Huella no criptográfica de una key, para poder correlacionar en logs
-/// **sin revelar el secreto** (no es sha16: es FNV-1a 64, sin dependencias).
+/// Non-cryptographic fingerprint of a key, to be able to correlate in logs
+/// **without revealing the secret** (it is not sha16: it is FNV-1a 64, without dependencies).
 pub fn fingerprint(key: &str) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in key.as_bytes() {
@@ -622,20 +622,20 @@ pub fn fingerprint(key: &str) -> String {
     format!("{:016x}", h)
 }
 
-/// Cuerpo del **403** (I-08) que deja claro que el problema es la credencial
+/// Body of **403** (I-08) that makes it clear that the problem is the credential
 /// local y **no** el movil.
 ///
-/// **Lo que NO hacemos** (y es lo que proponia el informe): publicar una
-/// huella de la key *vigente*.  Un hash de 64 bits de un secreto de alta
-/// entropia, expuesto a cualquiera que llegue al daemon, es un **oraculo de
-/// verificacion**: permite probar candidatos offline contra la huella.
+/// **What we DON'T do** (and this is what the report proposed): publish a
+/// imprint of the *current* key.  A 64-bit hash of a high secret
+/// entropy, exposed to anyone who reaches the daemon, is an oracle of
+/// verification**: allows you to test candidates offline against the fingerprint.
 ///
 /// Lo que si es seguro y util:
 ///   - `sent_key_fp`: la huella de la key que el cliente **si** presento (su
 ///     propio secreto => no filtra nada) => el agente ve "el daemon recibio MI
-///     key", no "la key del movil es X".
+/// key", not "the mobile key is X".
 ///   - `key_rotated_at`: mtime del fichero de la key vigente => si la copia
-///     local del agente es mas antigua, ve al instante que su key caducó.
+/// agent location is older, you instantly see that your key has expired.
 pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
     let fp = presented
         .map(fingerprint)
@@ -653,9 +653,9 @@ pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
         .trim()
         .to_string();
     let env_ok = env_key.len() >= api_key_longitud_min();
-    // Si no hay fichero de key NI key en el env ⇒ el daemon **no tiene
-    // ninguna**: rechaza TODAS las credenciales y el 403 debe decirlo con
-    // la ruta exacta (si no, el enjambre busca a ciegas).
+    // If there is no key file OR key in the env ⇒ the daemon **does not have
+    // none**: rejects ALL credentials and the 403 must say so
+    // the exact route (if not, the swarm searches blindly).
     if meta.is_none() && !env_ok {
         return serde_json::json!({
             "error": "forbidden",
@@ -688,10 +688,10 @@ pub fn forbidden_body(state_dir: &str, presented: Option<&str>) -> String {
     .to_string()
 }
 
-/// Cuerpo del 403 cuando falta el **token de sesión** (no la API key).
+/// 403 body when **session token** (not API key) is missing.
 ///
 /// Nombra el `state_dir` efectivo y, si además el daemon no tiene key
-/// configurada, lo dice: así el 403 se autodiagnostica sin abrir el móvil.
+/// configured, it says it: this way the 403 diagnoses itself without opening the mobile.
 pub fn token_required_body(state_dir: &str) -> String {
     let key_path = format!("{}/megadaemon_api.key", state_dir);
     let has_key = std::fs::metadata(&key_path).is_ok()
@@ -720,8 +720,8 @@ pub fn token_required_body(state_dir: &str) -> String {
     v.to_string()
 }
 
-/// Log de arranque (una vez por proceso): **la ruta que usa el daemon** y la
-/// huella de su key (nunca el secreto) ⇒ cualquier "403" futuro se lee en el
+/// Boot log (once per process): **the path used by the daemon** and the
+/// fingerprint of your key (never the secret) ⇒ any future "403" is read in the
 /// log sin adivinar.
 pub fn log_startup_state(state_dir: &str) {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -749,8 +749,8 @@ fn warn_once_no_key() {
     use std::sync::atomic::{AtomicBool, Ordering};
     static WARNED: AtomicBool = AtomicBool::new(false);
     // El `state_dir` efectivo es el que usa el daemon (env
-    // MEGADAEMON_STATE_DIR o el valor por defecto): lo nombramos, porque un
-    // aviso sin ruta hace que todo el enjambre busque a ciegas.
+    // MEGADAEMON_STATE_DIR or the default value): we name it, because a
+    // warning without route causes the entire swarm to search blindly.
     let state_dir = crate::cockpit_server::state_dir();
     let state_dir = state_dir.as_str();
     if !WARNED.swap(true, Ordering::Relaxed) {
@@ -901,7 +901,7 @@ mod tests {
             decide(&cfg, &lim, &ext, "X-API-Key: secreta\r\n", now),
             Decision::RateLimited
         );
-        // Tras pasar la ventana, vuelve a admitirse.
+        // After passing the window, it is admitted again.
         let later = now + std::time::Duration::from_secs(RATE_WINDOW_SECS + 1);
         assert_eq!(
             decide(&cfg, &lim, &ext, "X-API-Key: secreta\r\n", later),
@@ -911,7 +911,7 @@ mod tests {
 
     #[test]
     fn forced_exige_key_aunque_venga_de_loopback() {
-        // Caso del túnel: el proxy conecta desde 127.0.0.1, pero el servicio
+        // Tunnel case: the proxy connects from 127.0.0.1, but the service
         // está expuesto -> la key es obligatoria.
         let cfg = ApiKeyConfig {
             key: "secreta".into(),
@@ -965,7 +965,7 @@ mod tests {
         assert_eq!(extract_key("Host: x\r\n"), None);
     }
 
-    /// Directorio temporal propio de cada test (sin dependencias externas).
+    /// Temporary directory of each test (without external dependencies).
     fn tmp_dir(tag: &str) -> String {
         let d = format!(
             "/tmp/md_apikey_test_{}_{}_{}",
@@ -996,10 +996,10 @@ mod tests {
             "la principal sigue viva"
         );
 
-        // Revocar por prefijo (8+ caracteres): el target tiene que ser un
+        // Revoke by prefix (8+ characters): the target must be a
         // PREFIJO real de la key (la funcion hace `t.starts_with(target)`).
-        // Antes se cortaba por la mitad ("ve_...") y el revoke no encajaba:
-        // test rojo desde antes de A-04 (verificado contra HEAD sin mis cambios).
+        // Before it was cut in half ("ve_...") and the revoke didn't fit:
+        // red test from before A-04 (verified against HEAD without my changes).
         let target = &key[..20];
         assert!(revoke_extra_key(&dir, target).unwrap());
         let cfg2 = ApiKeyConfig::load_with_env(&dir, false, None);
@@ -1070,7 +1070,7 @@ mod tests {
     }
 
     /// A-04: `forced` sin key ⇒ `load_with` acuña una key, la persiste (0600)
-    /// y deja el middleware activo.
+    /// and leave the middleware active.
     #[test]
     fn a04_forced_sin_key_autogenera_key() {
         let dir = std::env::temp_dir()
@@ -1103,11 +1103,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// v16 · P0 de disponibilidad: el entorno y el fichero de estado pueden
-    /// llevar keys distintas.  El daemon servía la del entorno y **nadie**
-    /// avisaba de que la del fichero (la que se copia a mano) ya no valía
-    /// ⇒ 403 "API key invalida" sin diagnóstico.  Ahora el entorno manda **y**
-    /// el fichero se sincroniza.
+    /// v16 · Availability P0: the environment and the state file can
+    /// carry different keys.  The daemon served the environment and **nobody**
+    /// warned that the one in the file (the one copied by hand) was no longer valid
+    /// ⇒ 403 "Invalid API key" without diagnosis.  Now the environment rules **and**
+    /// the file is synchronized.
     #[test]
     fn el_entorno_sincroniza_el_fichero_y_evita_el_403_por_divergencia() {
         let dir = tmp_dir("sync");
@@ -1126,7 +1126,7 @@ mod tests {
         );
         assert!(cfg.accepts(&del_entorno));
 
-        // El fichero queda sincronizado con el entorno: una sola fuente.
+        // The file remains synchronized with the environment: a single source.
         let despues = fs::read_to_string(format!("{}/megadaemon_api.key", &dir)).unwrap();
         assert_eq!(
             despues.trim(),
@@ -1137,7 +1137,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Sin entorno, manda el fichero y **no** se toca.
+    /// Without an environment, it sends the file and it is **not** touched.
     #[test]
     fn sin_entorno_manda_el_fichero_y_no_se_modifica() {
         let dir = tmp_dir("nofich");
@@ -1158,8 +1158,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Una basura corta en el entorno (p. ej. "none") **no** puede tapar la
-    /// key buena del fichero (regresión de v14 que volvió a aparecer).
+    /// A short garbage in the environment (e.g. "none") **cannot** cover the
+    /// good key of the file (v14 regression that reappeared).
     #[test]
     fn una_basura_corta_en_el_entorno_no_tapa_la_key_del_fichero() {
         let dir = tmp_dir("basura");

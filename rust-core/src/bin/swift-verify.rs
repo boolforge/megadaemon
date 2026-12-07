@@ -6,23 +6,23 @@
 //! swift-verify --file backup.dat --passphrase "mi clave" --pretty
 //! ```
 //!
-//! ⚠️ **Fuente de verdad única**: este binario **no implementa** la
+//! ⚠️ **Single source of truth**: This binary **does not implement** the
 //! verificación; delega en `crate::swift_archive` (el mismo módulo que
-//! usan el resto del repo y los tests) ⇒ la CLI y la librería no pueden
+//! they use the rest of the repo and the tests) ⇒ the CLI and the library cannot
 //! divergir.
 //!
 //! Qué hace, exactamente:
 //! 1. Detecta el magic `SBA1` y **elige la variante de cabecera** (96 B ó
 //!    144 B) leyendo el campo `formato`.
-//! 2. Parsea la cabecera con el layout **medido** en el escritor nativo
+//! 2. Parse the header with the **measured** layout in the native writer
 //!    ARM64 de `libsba_archive.so`.
-//! 3. **Deriva la clave** con el Argon2id **verificado del repo**
+//! 3. **Derives the key** with the Argon2id **verified from the repo**
 //!    (`crate::argon2::derive_key`: una sola implementación del KDF).
 //! 4. **Verifica el key-check**: `SHA-256(etiqueta || salt || nonce2 ||
 //!    clave)[:16]`. Como el orden de los tres bloques de la cabecera no
-//!    está cerrado en el binario nativo, prueba las 6 permutaciones: la
-//!    que cuadra **demuestra que la passphrase es correcta** y además
-//!    **revela el orden real** de los bloques.
+//! is closed in the native binary, try the 6 permutations: the
+//! which fits **proves that the passphrase is correct** and also
+//! **reveals the real order** of the blocks.
 //!
 //! Salida: **JSON por stdout**. `status`:
 //! · `ok` ⇒ la passphrase es correcta y la cabecera no está manipulada;
@@ -30,9 +30,9 @@
 //! · `kdf_error` ⇒ parámetros del KDF fuera de los que acepta la app;
 //! · `layout_no_verificado` ⇒ el fichero no encaja con el layout medido.
 //!
-//! ⚠️ El **contenido** (AEAD por trozos) **no** se extrae: la derivación del
-//! nonce/AAD por trozo es **nativa** y no está replicada. Este binario
-//! verifica la cabecera, no descifra el payload.
+//! ⚠️ The **content** (piecewise AEAD) is **not** extracted: the derivation of the
+//! nonce/AAD per chunk is **native** and is not replicated. This binary
+//! verifies the header, does not decrypt the payload.
 
 use megadaemon_core::swift_archive::{
     key_check_tag, sba1_detectar, verificar_y_desempaquetar, KdfParams,
@@ -100,7 +100,7 @@ fn main() {
 
     let layout = match sba1_detectar(&bytes) {
         Some(mut l) => {
-            // La etiqueta de dominio depende del metodo de cifrado.
+            // The domain label depends on the encryption method.
             if let (Some(spec), Some(tag)) = (l.key_check.as_mut(), key_check_tag(&metodo)) {
                 spec.tag = tag.to_string();
             }

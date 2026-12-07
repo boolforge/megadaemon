@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# verify_canal.sh — comprueba, DE UNA VEZ, que el canal del enjambre vive
+# verify_canal.sh — verifies, AT ONCE, that the swarm channel is alive
 #
-# Para qué: después de los 3 pasos (túnel en el móvil · release nueva ·
-# relay + 443→PC en el router) hay que confirmar que el canónico responde
-# y que trae la URL viva del túnel. Antes eso exigía 4 comandos sueltos y
-# un ojo humano; aquí sale un OK/FAIL por cada punto.
+# What for: after the 3 steps (tunnel on mobile · new release ·
+# relay + 443→PC on the router) you must confirm that the canonical responds
+# and that brings the live URL of the tunnel. Before that required 4 separate commands and
+# a human eye; Here an OK/FAIL appears for each point.
 #
-# Es de **sólo lectura**: no escribe nada, no publica nada, no toca el móvil
-# ni el repo. NO imprime secretos (ni la key ni el token).
+# It is **read only**: it does not write anything, it does not publish anything, it does not touch the mobile
+# nor the repo. It does NOT print secrets (neither the key nor the token).
 #
 # Uso:
 #     tools/verify_canal.sh                      # dominio por defecto
 #     tools/verify_canal.sh --dominio mdtmfnc.duckdns.org
 #     tools/verify_canal.sh --canonico http://127.0.0.1:8099/channel.json
-#     tools/verify_canal.sh --json               # sólo el resumen JSON
+# tools/verify_canal.sh --json # just the JSON summary
 #
-# Códigos de salida: 0 = todo OK · 1 = algún fallo · 2 = uso incorrecto
+# Exit codes: 0 = all OK · 1 = some fault · 2 = incorrect use
 # ---------------------------------------------------------------------------
 set -u
 
@@ -46,7 +46,7 @@ fail() {
 }
 info() { [ "$SOLO_JSON" -eq 1 ] || echo "    ..    $*"; }
 
-# curl con tiempo límite; devuelve el código HTTP (000 si no hay respuesta)
+# timed curl; returns HTTP code (000 if no response)
 http_code() {
     local url="$1" code
     code="$(curl -s -m "$TIMEOUT" -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)"
@@ -54,7 +54,7 @@ http_code() {
     printf '%s' "$code"
 }
 
-# Resolutor DoH (JSON): imprime la IP A del nombre o nada.
+# DoH Resolver (JSON): Print the IP A of the name or nothing.
 doh_status() {
     curl -s -m "$TIMEOUT" -H 'accept: application/dns-json' "$1" 2>/dev/null | python3 -c '
 import json, sys
@@ -72,10 +72,10 @@ print("|%s|%s" % (st, ip))
 ' 2>/dev/null
 }
 
-# ── 1) DNS: el A record del dominio ───────────────────────────────────────
+# ── 1) DNS: the A record of the domain ───────────────────────────────────────
 say "1) DNS de $DOMAIN"
 # NIVEL: auto (dig -> getent -> DoH) | local (solo dig/getent) | doh (solo DoH).
-# Para PROBAR cada nivel en cualquier maquina (p.ej. en un movil donde
+# To TRY each level on any machine (e.g. on a mobile where
 # `getent` puede fallar y dejaria un falso negativo).
 NIVEL="${VERIFY_CANAL_DNS:-auto}"
 A_IP=""; DNS_COMO=""; DNS_ESTADO=""
@@ -116,7 +116,7 @@ else
     fail "$DOMAIN NO resuelve (¿arrancó el relay? ¿se publicó el A record?)" "dns"
 fi
 
-# ── 2) el canónico por HTTPS ──────────────────────────────────────────────
+# ── 2) the canonical over HTTPS ─────────────────────── ───────────────────────
 say "2) canónico $CANON"
 BODY_FILE="$(mktemp 2>/dev/null || echo /tmp/.verify_canal.$$)"
 CODE="$(curl -s -m "$TIMEOUT" -o "$BODY_FILE" -w '%{http_code}' "$CANON" 2>/dev/null)"
@@ -130,7 +130,7 @@ case "$CODE" in
 esac
 RES="$RES\"canonico_http\":$CNUM,"
 
-# ── 3) el payload: ¿trae las URLs y el 'quick'? ────────────────────────────
+# ── 3) the payload: does it include the URLs and the 'quick'? ────────────────────────────
 QUICK=""; DUCK=""; TS=""
 if [ -n "$BODY" ] && command -v python3 >/dev/null 2>&1; then
     EVAL="$(printf '%s' "$BODY" | python3 -c '
@@ -166,7 +166,7 @@ else
     RES="$RES\"duckdns\":\"\","
 fi
 
-# ── 4) ¿vive el túnel que anuncia el 'quick'? ─────────────────────────────
+# ── 4) Do you live in the tunnel that announces the 'quick'? ─────────────────────────────
 if [ -n "$QUICK" ]; then
     say "4) sondeo del túnel anunciado"
     QCODE="$(http_code "$QUICK/mcp")"
@@ -179,7 +179,7 @@ if [ -n "$QUICK" ]; then
     RES="$RES\"tunel_http\":$QNUM,"
 fi
 
-# ── 5) el lector oficial de la flota ──────────────────────────────────────
+# ── 5) the official fleet reader ──────────────────────────────────────
 say "5) lector oficial (tools/channel_discover.py)"
 LECTOR="$(dirname "$0")/channel_discover.py"
 if [ -f "$LECTOR" ] && command -v python3 >/dev/null 2>&1; then
@@ -203,7 +203,7 @@ print(d.get("_fuente") or "ok")
             RES="$RES\"lector_fuente\":\"$SRC\","
             CANON_DEF="https://${DOMAIN}/channel.json"
             if [ "$CNUM" = "200" ] && [ "$CANON" = "$CANON_DEF" ]; then
-                # El canonico responde 200 pero el lector oficial NO lo usa
+                # The canonical answers 200 but the official reader does NOT use it
                 # => el enjambre no encontraria el movil por la via
                 # principal => "CANAL OK" no seria verdad.  => FAIL.
                 fail "el canónico responde 200 pero el lector cayó al respaldo ($SRC)" "lector"

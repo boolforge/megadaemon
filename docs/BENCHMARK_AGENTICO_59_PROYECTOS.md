@@ -15,7 +15,7 @@
 
 ---
 
-## 1. La tabla medida (59 de 60 repos)
+## 1. The measured table (59 of 60 repos)
 
 | repo | ★ | lang | licencia | KB | qué es |
 |---|---|---|---|---|---|
@@ -82,7 +82,7 @@
 
 ---
 
-## 2. Clasificación por función y **qué falta a MegaDaemon**
+## 2. Classification by function and **what is missing from MegaDaemon**
 
 MegaDaemon hoy: **249 ficheros `.rs`, 242.317 líneas** en `rust-core/src`
 (medido ✓). Ya tiene módulos de *muchas* de estas áreas (el botín ya está
@@ -106,7 +106,7 @@ parcialmentecollected por la flota ✓):
 
 ---
 
-## 3. El botín: **qué copiar de cada uno** (con el fichero de MegaDaemon donde aterriza)
+## 3. The loot: **what to copy from each one** (with the MegaDaemon file where it lands)
 
 | # | de dónde | qué se copia | aterriza en |
 |---|---|---|---|
@@ -131,7 +131,7 @@ parcialmentecollected por la flota ✓):
 | B19 | **agentbench** + **toolport** | **worktrees por tarea** y **config común** para todos los agentes ⇒ cada agente trabaja en su worktree y con la misma config | `git_ops.rs` + `tools/` |
 | B20 | **browser/terminator/napaxi/nanocode** | **computer use** como *probe* portable (captura→acción→verificación) y **SDK on-device** | `automation_bridge.rs` |
 
-### 3.0b El **ACP** (Agent Client Protocol): un estándar que hay que hablar
+### 3.0b **ACP** (Agent Client Protocol): a standard that must be talked about
 
 Medido en **tres** sitios independientes ⇒ no es una moda de un proyecto, es
 un estándar de facto:
@@ -213,7 +213,7 @@ exactamente lo que ya hay en `cc-beautified/`.
 
 Prioridad = (impacto × facilidad) ÷ riesgo. Cada punto con su puerta.
 
-### P0 · **Un solo núcleo y un contrato** (días 1-3)
+### P0 · **Single core and one contract** (days 1-3)
 * `rust-core/src/core/` nuevo: `agent_loop` (orquestación con estado, de
   **langgraph-rs**), `tools` (catálogo), `memory` (de **leteo**), `policy`
   (de **praetore**), `provider` (de **broca**), `protocol` (mi `protocol.rs` ✓).
@@ -253,7 +253,7 @@ Prioridad = (impacto × facilidad) ÷ riesgo. Cada punto con su puerta.
 
 ---
 
-## 7. "Transpilar a Rust" — de dónde viene cada idea
+## 7. "Transpile to Rust" — where every idea comes from
 
 Casi todo el botín **ya es Rust** ✓ (los 59 proyectos medidos: Rust en 58 ✓) ⇒
 no hay transpilación que hacer: hay **adaptación de diseño** ✓. Lo no-Rust:

@@ -1,14 +1,14 @@
 //! **Memoria y registros de otro proceso** (la parte de `ptrace`).
 //!
-//! POR QUÉ ESTE MÓDULO
+//! WHY THIS MODULE
 //! -------------------
 //! Leer y escribir la memoria de otro proceso es `unsafe` de verdad: son
-//! punteros que el kernel valida contra el **ABI** del proceso objetivo
+//! pointers that the kernel validates against the **ABI** of the target process
 //! (`user_pt_regs` en ARM64, `user_regs_struct` en x86_64).  Aquí vive
 //! confinado; la API de arriba es **100 % segura** y quien la usa nunca ve un
 //! puntero.
 //!
-//! LAS DOS VÍAS (y por qué se pueden conmutar)
+//! THE TWO WAYS (and why they can be switched)
 //! -------------------------------------------
 //! * [`ViaMemoria::Ptrace`]: `PTRACE_PEEKDATA`/`POKEDATA`.  No abre nada: el
 //!   permiso lo da el propio `PTRACE_ATTACH`.
@@ -23,7 +23,7 @@
 //! `PTRACE_PEEKDATA` **devuelve el valor leído**, y ese valor puede ser
 //! legítimamente `-1` ⇒ el único indicador de error real es `errno`.  Por eso
 //! toda la lectura pasa por [`super::ptrace_con_errno`], que pone `errno` a 0
-//! antes de la llamada.
+//! before the call.
 
 use super::{Error, Result};
 use std::io;
@@ -51,7 +51,7 @@ const NT_PRSTATUS: i32 = 1;
 // Registros del proceso objetivo
 // ========================================================================= //
 
-/// Registros generales de un proceso (el layout es **ABI del kernel**).
+/// General registers of a process (the layout is **kernel ABI**).
 ///
 /// `arm64`: `struct user_pt_regs` (31 registros + `sp` + `pc` + `pstate`).
 /// `x86_64`: `struct user_regs_struct` (los 17 campos de 64 bits, en el
@@ -153,7 +153,7 @@ pub fn valor_devuelto(r: &Registros) -> u64 {
     r.rax
 }
 
-/// Lee los registros generales de un proceso **parado**.
+/// Reads the general logs of a **stopped** process.
 pub fn leer_registros(pid: i32) -> Result<Registros> {
     let mut regs = Registros::default();
     let mut iov = libc::iovec {
@@ -178,7 +178,7 @@ pub fn leer_registros(pid: i32) -> Result<Registros> {
     Ok(regs)
 }
 
-/// Escribe los registros generales de un proceso **parado**.
+/// Writes the general logs of a **stopped** process.
 pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<()> {
     let mut iov = libc::iovec {
         iov_base: regs as *const Registros as *mut libc::c_void,
@@ -205,7 +205,7 @@ pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<()> {
 // Memoria de otro proceso
 // ========================================================================= //
 
-/// Vía de escritura en la memoria de otro proceso.
+/// Writing path in the memory of another process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViaMemoria {
     /// `PTRACE_PEEKDATA`/`POKEDATA` (la principal).
@@ -215,7 +215,7 @@ pub enum ViaMemoria {
 }
 
 impl ViaMemoria {
-    /// Nombre corto para los informes.
+    /// Short name for reports.
     pub fn nombre(&self) -> &'static str {
         match self {
             ViaMemoria::Ptrace => "ptrace-pokedata",
@@ -233,9 +233,9 @@ impl ViaMemoria {
     }
 }
 
-/// Escritor sobre la memoria de otro proceso.
+/// Writer about the memory of another process.
 ///
-/// Hay **dos** vías y se pueden conmutar (ver el módulo).
+/// There are **two** paths and they can be switched (see module).
 pub struct Memoria {
     pid: i32,
     via: ViaMemoria,
@@ -382,10 +382,10 @@ fn escribir_palabra(pid: i32, addr: u64, valor: u64) -> Result<()> {
 // ptrace: adjuntar, continuar y soltar
 // ========================================================================= //
 
-/// Adjunta el proceso (lo para) y **espera a que se detenga**.
+/// Attaches the process (stops it) and **waits for it to stop**.
 ///
-/// Espera con **tope de tiempo**: si el proceso no se para, se devuelve un
-/// error (nunca se queda esperando para siempre).
+/// Wait with **timeout**: if the process is not stopped, a
+/// error (it never waits forever).
 pub fn ptrace_adjuntar(pid: i32) -> Result<()> {
     let (_, errno) = super::ptrace_con_errno(PTRACE_ATTACH, pid, 0, 0)?;
     if errno != 0 {
@@ -398,7 +398,7 @@ pub fn ptrace_adjuntar(pid: i32) -> Result<()> {
     Ok(())
 }
 
-/// Reanuda el proceso **sin** entregarle ninguna señal.
+/// Resume the process **without** giving you any signal.
 pub fn ptrace_continuar(pid: i32) -> Result<()> {
     let (_, errno) = super::ptrace_con_errno(PTRACE_CONT, pid, 0, 0)?;
     if errno != 0 {
@@ -412,24 +412,24 @@ pub fn ptrace_continuar(pid: i32) -> Result<()> {
 
 /// Suelta el proceso (deja de estar en modo `ptrace`).
 ///
-/// Si el proceso ya terminó, no es un error: no hay nada que soltar.
+/// If the process has already finished, it is not an error: there is nothing to drop.
 pub fn ptrace_soltar(pid: i32) {
     let (_, errno) = super::ptrace_con_errno(PTRACE_DETACH, pid, 0, 0).unwrap_or((-1, 0));
     let _ = errno;
 }
 
-/// Estado de un proceso que ha cambiado.
+/// State of a process that has changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
-    /// El proceso está parado por una señal.
+    /// The process is stopped by a signal.
     Parado { senal: i32 },
-    /// El proceso ha terminado con este código.
+    /// The process is finished with this code.
     Terminado { codigo: i32 },
-    /// El proceso ha terminado por esta señal.
+    /// The process is terminated by this signal.
     Señal { senal: i32 },
 }
 
-/// Espera a que un proceso se detenga, con **tope de tiempo**.
+/// Waits for a process to stop, with **timeout**.
 ///
 /// Devuelve el estado con el que paró (o `Terminado`/`Señal` si murió).
 pub fn esperar_parado(pid: i32, timeout_ms: u64) -> Result<Estado> {
@@ -478,7 +478,7 @@ mod pruebas {
 
     #[test]
     fn esperar_parado_con_un_pid_inexistente_da_error() {
-        // El tope es corto: un PID que no existe no se para nunca.
+        // The limit is short: a PID that does not exist is never stopped.
         let r = esperar_parado(0x7fff_0000, 200);
         assert!(r.is_err(), "esperaba error, {:?}", r);
     }
@@ -498,10 +498,10 @@ mod pruebas {
         // `orig_rax`) + rip + cs + eflags + rsp + ss = 21 u64 (los 168 bytes
         // del `user_regs_struct` del kernel, EXACTO).
         //
-        // MEASURED (2026-11-30): el test decía 17 porque el struct tenía 17
+        // MEASURED (2026-11-30): the test said 17 because the struct had 17
         // campos ⇒ `leer_registros` pasaba a ptrace 136 bytes de los 168 que
-        // el kernel escribe ⇒ los últimos registros (rip, cs, eflags, rsp,
-        // ss) salían SIN LEER.  El struct ya tiene los 21; el que estaba
+        // the kernel writes ⇒ the latest registers (rip, cs, eflags, rsp,
+        // ss) came out UNREAD.  The struct already has 21; the one who was
         // caducado era el test.
         let esperado = if cfg!(target_arch = "aarch64") {
             34

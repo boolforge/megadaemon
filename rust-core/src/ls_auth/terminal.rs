@@ -1,7 +1,7 @@
-//! Clasificación de los errores del backend: rechazo **terminal** vs
+//! Classification of backend errors: **terminal** vs rejection
 //! **transitorio**.
 //!
-//! LA REGLA (VERIFICADA POR DESENSAMBLADO)
+//! THE RULE (VERIFIED BY DISASSEMBLY)
 //! ----------------------------------------
 //! `isTerminalCredentialRejection` (`auth_client/auth_client.go:303`,
 //! **0x70e1c10**):
@@ -37,29 +37,29 @@
 //!
 //! CONSECUENCIAS
 //! -------------
-//! * **404 se trata EXACTAMENTE como 401 y 403**: los tres son 4xx, los tres
+//! * **404 is treated EXACTLY like 401 and 403**: all three are 4xx, all three
 //!   son rechazo terminal ⇒ `Logout()` + `buildErrorResp()` ⇒ el usuario ve
 //!   "sin autenticación".
-//! * **Sólo 408 (timeout) y 429 (cuota) son transitorios**: no tiran la
+//! * **Only 408 (timeout) and 429 (quota) are temporary**: they do not throw the
 //!   sesión.
 //! * El código HTTP **no** se propaga al `AuthResult`: el usuario ve
 //!   `has_valid_auth=false` y un `general_error`, sin saber si fue 401 o 404.
 //!
 //! Y, por encima, la capa HTTP del backend **sólo** comprueba `status == 200`
 //! (`cmp x11, 0xc8` en 0x66e8b38 y 0x66e8f9c): 401, 403 y 404 caen todos en
-//! el mismo error.
+//! the same error.
 
 use serde::{Deserialize, Serialize};
 
-/// Motivo OAuth que el LS trata como rechazo terminal aunque el status HTTP
+/// OAuth reason LS treats as terminal rejection even though HTTP status
 /// no sea 4xx.
 ///
-/// La comparación en el binario es por longitud (**13** bytes:
+/// The comparison in the binary is by length (**13** bytes:
 /// `cmp x3, 0xd` en 0x70e1c74) y por bytes, no por comparación completa de
 /// cadena: el runtime optimiza `"invalid_grant"` a 8 B + 4 B + 1 B.
 pub const INVALID_GRANT_REASON: &str = "invalid_grant";
 
-/// Error de una respuesta no-200 del backend de Code Assist.
+/// A non-200 response from the Code Assist backend failed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackendError {
     /// Código HTTP de la respuesta.
@@ -76,7 +76,7 @@ pub struct BackendError {
     pub body: String,
 }
 
-/// Longitud máxima del cuerpo de error que se conserva.
+/// Maximum length of the error body that is preserved.
 pub const MAX_BODY_BYTES: usize = 4096;
 
 impl BackendError {
@@ -123,13 +123,13 @@ impl std::fmt::Display for BackendError {
 
 impl std::error::Error for BackendError {}
 
-/// Resultado de clasificar un error del backend.
+/// Result of classifying a backend error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TerminalRejection {
-    /// Rechazo terminal: las credenciales ya no valen ⇒ cerrar sesión.
+    /// Terminal rejection: credentials are no longer valid ⇒ log out.
     Terminal,
-    /// Transitorio: reintentar sin invalidar la sesión.
+    /// Temporary: retry without invalidating the session.
     Transient,
 }
 
@@ -140,17 +140,17 @@ impl TerminalRejection {
     }
 }
 
-/// Decide si un error del backend es un rechazo terminal de credenciales.
+/// Decides whether a backend error is a terminal credential rejection.
 ///
-/// Ésta es **la** función que responde a la pregunta "¿el cliente distingue
-/// 401/403 de 404?": **no**. Los tres caen en el mismo bucket.
+/// This is **the** function that answers the question "does the client distinguish
+/// 401/403 of 404?": **no**. All three fall into the same bucket.
 pub fn is_terminal_credential_rejection(reason: &str, status: u16) -> bool {
-    // "invalid_grant": el refresh token está revocado o caducado; reintentar
+    // "invalid_grant": the refresh token is revoked or expired; retry
     // no tiene sentido.
     if reason == INVALID_GRANT_REASON {
         return true;
     }
-    // Rango 4xx (400..=499), comprobado sin signo como en el binario:
+    // Rank 4xx (400..=499), checked unsigned as in binary:
     // `status - 400` debe ser < 100.
     if !(400..=499).contains(&status) {
         return false;
@@ -162,12 +162,12 @@ pub fn is_terminal_credential_rejection(reason: &str, status: u16) -> bool {
     true
 }
 
-/// Clasifica un error del backend.
+/// Classifies a backend error.
 ///
-/// Un error que no venga del backend (corte de red, DNS, TLS) se considera
-/// **transitorio**: el LS original no puede distinguirlo de un rechazo, y
-/// tratar un corte de red como rechazo terminal tiraría la sesión del
-/// usuario sin motivo.
+/// An error that does not come from the backend (network outage, DNS, TLS) is considered
+/// **transient**: the original LS cannot distinguish it from a rejection, and
+/// Treating a network outage as a terminal rejection would terminate the session.
+/// user without reason.
 pub fn classify(err: &BackendError) -> TerminalRejection {
     if is_terminal_credential_rejection(&err.reason, err.status) {
         TerminalRejection::Terminal

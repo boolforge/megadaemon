@@ -1,40 +1,40 @@
 //! `pc/instalar` — PORT NATIVO de `deploy/install-phone.sh` (379 líneas) y
 //! `deploy/phone_finalize.sh` (261 líneas).
 //!
-//! Qué hacen los guiones originales
+//! What original scripts do
 //! --------------------------------
 //! `install-phone.sh` despliega (y **repara**) el cockpit en el móvil:
 //! diagnóstico, binario ARM64 con SHA-256 verificado, plantillas web,
 //! supervisor de Magisk, reinicio del daemon, espera activa a `/health`, sonda
-//! de UI y **rollback** si el arranque falla.
+//! of UI and **rollback** if boot fails.
 //!
 //! `phone_finalize.sh` deja el móvil **finalizado** en un pegado: credencial
-//! en el sitio que el daemon mira, binario oficial con SHA-256 verificado,
-//! **reparche legal del CSC** (el valor que AVISA), reinicio del daemon,
+//! on the site the daemon looks at, official binary with SHA-256 verified,
+//! **CSC legal patch** (the value that NOTICES), daemon restart,
 //! mediciones y túnel.
 //!
-//! Aquí los dos son **un solo camino nativo** que el PC lleva por ADB, con el
+//! Here the two are **a single native path** that the PC carries through ADB, with the
 //! cliente ADB de [`crate::adb_client`] (nada de `adb push` shelling out) y
 //! la lógica de CSC de [`crate::rom_migration`]/[`crate::csc_patch`] (nada de
 //! `omc_codec.py` en el móvil).
 //!
-//! Fidelidad (bugs de los guiones que aquí quedan corregidos)
+//! Fidelity (bugs in the scripts that are corrected here)
 //! -----------------------------------------------------------
 //! 1. `install-phone.sh` definía `verify()` **dos veces** y `rollback()`
-//!    **dos veces**: en shell gana la **última** ⇒ se perdía la tabla de
-//!    códigos HTTP por puerto y el token de sesión, que son justo lo que el
-//!    usuario necesita para abrir el cockpit.  Aquí se conservan.
+//! **twice**: in shell the **last** wins ⇒ the table of
+//! HTTP codes per port and the session token, which are just what the
+//! user needs to open the cockpit.  They are preserved here.
 //! 2. `install-phone.sh` llamaba a `die`, que **no estaba definido** en el
 //!    script ⇒ `die: not found` y el script seguía como si el `adb push`
-//!    hubiera fallado.  Aquí los errores son errores de verdad.
+//! I would have failed.  Here the errors are real errors.
 //! 3. `install-phone.sh` comprobaba `/health` con `adb shell curl`, pero el
 //!    móvil **no tiene `curl`** (MEASURED 2026-11-21) ⇒ el sondeo daba `000`
-//!    siempre y el despliegue se deshacía con un rollback **falso**.  Aquí el
+//! always and the deployment was undone with a **false** rollback.  Here the
 //!    sondeo usa [`super::adbio::Movil::http_code`], que va **primero**
 //!    por el binario del propio daemon (`megadaemon-core probe`), que es lo
-//!    que sí funciona en el móvil.
+//! that does work on mobile.
 //! 4. `phone_finalize.sh`ABAJO parcheaba el CSC con `omc_codec.py` **en el
-//!    móvil**.  Aquí el parche se hace en el PC con el código nativo de
+//! mobile**.  Here the patch is done on the PC with the native code
 //!    [`crate::rom_migration`] y se sube el resultado.
 
 use std::path::{Path, PathBuf};
@@ -46,53 +46,53 @@ use super::{
     SUPERVISOR,
 };
 
-/// Modo de la instalación.
+/// Installation mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modo {
-    /// Despliega el cockpit (instalación completa).
+    /// Deploy the cockpit (complete installation).
     Instalar,
-    /// Sólo diagnóstico: no se toca nada.
+    /// Only diagnosis: nothing is touched.
     Diagnostico,
     /// Finalización: credencial + binario oficial + CSC + mediciones.
     Finalizar,
 }
 
-/// El valor **legal** del CSC para la grabación de llamadas.
+/// The **legal** value of the CSC for call recording.
 ///
 /// MEASURED: el valor a secas (`RecordingAllowed`) deja la grabación NATIVA
 /// AUTOMÁTICA Y SILENCIOSA ⇒ en España es delito (art. 197 CP) y vulnera el
-/// GDPR.  Este valor es el que Samsung trae de fábrica y el que **avisa**.
+/// GDPR.  This value is the one that Samsung comes from the factory and the one that **warns**.
 pub const VALOR_CSC_LEGAL: &str = "RecordingAllowedByMenu,disclaimer_latin";
 
-/// La feature de CSC que decide si se puede grabar.
+/// The CSC feature that decides if it can be recorded.
 pub const FEATURE_CSC: &str = "CscFeature_VoiceCall_ConfigRecording";
 
 /// Módulo Magisk donde vive el `cscfeature.xml` parcheado.
 pub const MODULO_CSC: &str = "/data/adb/modules/megadaemon_csc_recording";
 
-/// Ficheros web que el daemon sirve desde disco (si existen).
+/// Web files that the daemon serves from disk (if they exist).
 pub const WEB_V2_HTML: &str = "cockpit_v2.html";
 /// Hoja de estilo de la UI v2.
 pub const WEB_V2_CSS: &str = "webui_v2.css";
 /// Plantilla v1 del cockpit.
 pub const WEB_V1_HTML: &str = "cockpit_template.html";
 
-/// Opciones de la instalación.
+/// Installation options.
 #[derive(Debug, Clone)]
 pub struct Opciones {
     /// Modo de la operación.
     pub modo: Modo,
-    /// Binario ARM64 a instalar (si no, se busca en los sitios de siempre).
+    /// ARM64 binary to install (if not, search the usual sites).
     pub binario: Option<PathBuf>,
     /// Ficheros web a desplegar (plantillas y CSS).
     pub web: Vec<PathBuf>,
     /// Supervisor de Magisk a instalar.
     pub supervisor: Option<PathBuf>,
-    /// Extras del canal (binarios y guiones que se despliegan junto al daemon).
+    /// Channel extras (binaries and scripts that are displayed next to the daemon).
     pub extras: Vec<PathBuf>,
     /// Segundos que se espera a `/health`.
     pub timeout_health_s: u64,
-    /// Puertos donde se busca el cockpit.
+    /// Ports where the cockpit is searched.
     pub puertos: Vec<u16>,
     /// Release a instalar (vacío = la última; `None` = no instalar binario).
     pub release: Option<String>,
@@ -100,19 +100,19 @@ pub struct Opciones {
     pub asset: String,
     /// Repositorio de GitHub (owner/repo).
     pub repo: String,
-    /// Aplicar el reparche legal del CSC.
+    /// Apply the CSC legal patch.
     pub aplicar_csc: bool,
-    /// Valor del CSC (por defecto, el legal).
+    /// CSC value (by default, the legal one).
     pub valor_csc: String,
     /// Reiniciar el sistema al final (sólo con `REBOOT=1`).
     pub reboot: bool,
-    /// Ficheros donde puede estar la credencial (en el móvil).
+    /// Files where the credential can be (on the mobile).
     pub rutas_credencial: Vec<String>,
-    /// Estado por defecto del daemon (donde mira la key).
+    /// Default state of the daemon (where the key looks).
     pub state_defecto: String,
     /// URL del repositorio de releases.
     pub url_releases: String,
-    /// No relanzar el túnel aunque esté muerto.
+    /// Do not relaunch the tunnel even if it is dead.
     pub sin_tunel: bool,
 }
 
@@ -144,7 +144,7 @@ impl Default for Opciones {
     }
 }
 
-/// Qué se ha encontrado en el móvil (diagnóstico).
+/// What was found on the mobile phone (diagnosis).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Diagnostico {
     /// ¿Vive el daemon?
@@ -153,17 +153,17 @@ pub struct Diagnostico {
     pub binario: bool,
     /// ¿Existe la plantilla web?
     pub plantilla: bool,
-    /// ¿Existe el token de sesión?
+    /// Does session token exist?
     pub token: bool,
     /// ¿Existe la API key?
     pub api_key: bool,
-    /// ¿Está instalado el supervisor de Magisk?
+    /// Is Magisk supervisor installed?
     pub supervisor: bool,
-    /// Puertos donde el cockpit responde.
+    /// Ports where the cockpit responds.
     pub puertos_vivos: Vec<u16>,
 }
 
-/// Diagnostica el móvil (sin tocar nada).
+/// Diagnose the mobile (without touching anything).
 pub fn diagnosticar(movil: &mut dyn Movil, puertos: &[u16]) -> Diagnostico {
     let mut d = Diagnostico::default();
     if let Ok(s) = movil.shell("pidof megadaemon-core") {
@@ -185,11 +185,11 @@ pub fn diagnosticar(movil: &mut dyn Movil, puertos: &[u16]) -> Diagnostico {
     d
 }
 
-/// Busca el binario ARM64 en los sitios de siempre.
+/// Look for the ARM64 binary on the usual sites.
 ///
 /// El guion miraba `MEGADAEMON_BIN`, luego el `target/` de aarch64 y luego
 /// el `target/` normal.  Aquí se busca con la misma lista (más el que pase
-/// el usuario).
+/// the user).
 pub fn buscar_binario(binario: Option<&Path>, raices: &[PathBuf]) -> Option<PathBuf> {
     if let Some(b) = binario {
         if b.exists() {
@@ -218,13 +218,13 @@ pub fn buscar_binario(binario: Option<&Path>, raices: &[PathBuf]) -> Option<Path
     None
 }
 
-/// SHA-256 local de un fichero.
+/// SHA-256 local to a file.
 pub fn sha256_local(p: &Path) -> Resultado<String> {
     let datos = std::fs::read(p).map_err(|e| ErrorPc::Io(format!("{}: {e}", p.display())))?;
     Ok(crate::rom_migration::sha256_hex(&datos))
 }
 
-/// SHA-256 de un fichero **del móvil**.
+/// SHA-256 from a file **on the mobile**.
 pub fn sha256_remoto(movil: &mut dyn Movil, ruta: &str) -> String {
     match movil.shell(&format!(
         "sha256sum {ruta} 2>/dev/null | awk '{{print $1}}'"
@@ -234,7 +234,7 @@ pub fn sha256_remoto(movil: &mut dyn Movil, ruta: &str) -> String {
     }
 }
 
-/// Sube un fichero al móvil con permisos (escribe y luego los da).
+/// Upload a file to your mobile with permissions (write and then give them).
 pub fn subir_con_permisos(
     movil: &mut dyn Movil,
     local: &Path,
@@ -256,10 +256,10 @@ pub fn subir_con_permisos(
 // INSTALACIÓN (install-phone.sh)
 // ========================================================================= //
 
-/// Despliega el cockpit en el móvil.
+/// Display the cockpit on your mobile.
 ///
-/// Idempotente: se puede repetir sin romper nada.  Si el arranque falla,
-/// hace **rollback** al binario anterior.
+/// Idempotent: can be repeated without breaking anything.  If the boot fails,
+/// **rollback** to the previous binary.
 pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · instalar el cockpit en el móvil");
 
@@ -283,7 +283,7 @@ pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
         return inf;
     }
 
-    // --- 2) Binario + SHA-256 (verificado EN EL MÓVIL) ----------------------
+    // --- 2) Binary + SHA-256 (verified ON MOBILE) ----------------------
     let Some(binario) = opts.binario.clone() else {
         inf.push(Linea::error(
             "binario",
@@ -325,7 +325,7 @@ pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
     }
     let sha_remoto = sha256_remoto(movil, BIN_MOVIL);
     if !sha_remoto.is_empty() && sha_remoto != sha_local {
-        // El guion abortaba aquí ("si no coincide, aborta y no toca nada").
+        // The script aborted here ("if it doesn't match, it aborts and doesn't touch anything").
         let _ = movil.shell(&format!("cp -f {BIN_MOVIL}.bak {BIN_MOVIL}"));
         inf.push(Linea::error(
             "binario",
@@ -355,8 +355,8 @@ pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
                  actualizar sin recompilar",
             )),
         }
-        // La UI v2 también va al directorio privado de la app (es el que mira
-        // el daemon: MEASURED 2026-11-23, sin esto el móvil se queda con la V1).
+        // The v2 UI also goes to the private directory of the app (it is the one that looks
+        // the daemon: MEASURED 2026-11-23, without this the mobile stays with V1).
         if matches!(nombre, WEB_V2_HTML | WEB_V2_CSS) {
             let _ = movil.shell(&format!("mkdir -p {}/web", opts.state_defecto));
             let _ = subir_con_permisos(
@@ -420,7 +420,7 @@ pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
                 let code = movil.http_code(&format!("http://127.0.0.1:{p}/health"));
                 inf.push(Linea::ok("puerto", format!("{p} -> HTTP {code}")));
             }
-            // El token de sesión (también se perdía).
+            // The session token (was also lost).
             if let Some(t) = movil.leer(&format!("{STATE_MOVIL}/cockpit_token")) {
                 let t = t.trim().to_string();
                 if !t.is_empty() {
@@ -458,7 +458,7 @@ pub fn instalar(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
 
 /// Espera a que el cockpit conteste `/health` en alguno de los puertos.
 ///
-/// Devuelve el puerto que respondió.
+/// Returns the port that responded.
 pub fn esperar_sano(movil: &mut dyn Movil, puertos: &[u16], timeout_s: u64) -> Option<u16> {
     let espera = std::time::Duration::from_secs(2);
     let intentos = (timeout_s / 2).max(1);
@@ -476,30 +476,30 @@ pub fn esperar_sano(movil: &mut dyn Movil, puertos: &[u16], timeout_s: u64) -> O
     None
 }
 
-/// Sonda de UI (UI-16): el despliegue **no** se da por bueno si la UI no
+/// UI Probe (UI-16): Deployment is **not** successful if the UI is not
 /// puede autenticarse.
 ///
-/// Con la v14 el servidor ya no incrusta el token en la página y
+/// With v14 the server no longer embeds the token in the page and
 /// `POST /api/session/exchange` exige un token de sesión que el navegador
-/// todavía no tiene ⇒ la página carga y **todas** las llamadas de datos
+/// not yet ⇒ page loads and **all** data calls
 /// devuelven 403 ("cockpit vivo pero UI muerta").
 pub fn sonda_ui(movil: &mut dyn Movil, puerto: u16) -> bool {
     let url = format!("http://127.0.0.1:{puerto}/");
     let pagina = movil.leer(&url).unwrap_or_default();
     if pagina.contains("MEGADAEMON_TOKEN=\"\"") {
-        // Sin token embebido: sólo vale el canje.
+        // No embedded token: only the exchange is valid.
     } else if pagina.contains("MEGADAEMON_TOKEN=") {
-        // Trae token de sesión embebido: la UI puede autenticarse.
+        // It has an embedded session token: the UI can authenticate itself.
         return true;
     }
-    // El canje sólo vale si devuelve un token REAL (no un 200 genérico).
+    // The exchange is only valid if it returns a REAL token (not a generic 200).
     let cuerpo = movil
         .leer(&format!("http://127.0.0.1:{puerto}/api/session/exchange"))
         .unwrap_or_default();
     cuerpo.contains("\"token\"")
 }
 
-/// Rollback: restaura el binario anterior y deja el motivo en el log.
+/// Rollback: restores the previous binary and leaves the reason in the log.
 pub fn rollback(movil: &mut dyn Movil, inf: &mut Informe) {
     let _ = movil.shell_root("killall megadaemon-core 2>/dev/null");
     if movil.existe(&format!("{BIN_MOVIL}.bak")) {
@@ -523,7 +523,7 @@ pub fn rollback(movil: &mut dyn Movil, inf: &mut Informe) {
 // FINALIZACIÓN (phone_finalize.sh)
 // ========================================================================= //
 
-/// Finaliza el móvil: credencial, binario oficial, CSC legal y mediciones.
+/// Mobile ends: credential, official binary, legal CSC and measurements.
 pub fn finalizar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · finalizar el móvil");
 
@@ -590,7 +590,7 @@ pub fn finalizar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         }
     }
 
-    // --- 3) Reinicio SÓLO del daemon (cloudflared no se toca) ----------------
+    // --- 3) Restart ONLY the daemon (cloudflared is not touched) ----------------
     let _ = movil.shell_root("killall megadaemon-core 2>/dev/null");
     std::thread::sleep(std::time::Duration::from_secs(2));
     let vivo = match movil.shell("pidof megadaemon-core") {
@@ -643,7 +643,7 @@ pub fn finalizar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
     if let Ok(s) = movil.shell("cat /proc/loadavg") {
         inf.push(Linea::ok("carga", s.stdout.trim().to_string()));
     }
-    // El env del daemon: la key **nunca** se imprime.
+    // The daemon env: key is **never** printed.
     if let Ok(s) =
         movil.shell("tr '\\0' '\\n' < /proc/$(pidof megadaemon-core)/environ | grep '^MEGADAEMON_'")
     {
@@ -680,7 +680,7 @@ pub fn finalizar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         }
     }
 
-    // --- 6) Reinicio del sistema SÓLO si se pide -----------------------------
+    // --- 6) System reboot ONLY if requested -----------------------------
     if opts.reboot {
         let _ = movil.shell_root("svc power reboot");
         inf.push(Linea::ok(
@@ -696,18 +696,18 @@ pub fn finalizar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
     inf
 }
 
-/// Busca la credencial y la coloca donde el daemon la mira.
+/// He finds the credential and places it where the daemon looks at it.
 ///
-/// El guion miraba tres sitios; si encuentra la key, la copia al estado por
+/// The script looked at three places; If it finds the key, it copies it to the state by
 /// defecto (`/data/user/0/com.agy/files/megadaemon/state/`) con 0600 y
 /// sincroniza el `megadaemon.env`.
 ///
 /// Devuelve `(ruta_origen, el_env_ya_tenia_la_misma_key)`.
 ///
-/// ⚠️ **No se imprime ninguna huella del secreto**: el guion imprimía los
-/// 16 primeros del SHA-256 de la key, que es justo el "oráculo de
+/// ⚠️ **No trace of the secret is printed**: the script printed the
+/// First 16 of the SHA-256 key, which is just the "oracle of
 /// verificación" que [`crate::api_key`] prohíbe en su propio doc (permite
-/// probar candidatos offline).  Aquí la comparación se hace con
+/// test candidates offline).  Here the comparison is made with
 /// [`crate::api_key::fingerprint`] y **no sale del proceso**.
 pub fn colocar_credencial(
     movil: &mut dyn Movil,
@@ -762,7 +762,7 @@ pub fn colocar_credencial(
     Ok(Some((origen, env_coincide)))
 }
 
-/// Sube un texto al móvil (permiso 600).
+/// Upload a text to your mobile (permission 600).
 pub fn subir_texto(movil: &mut dyn Movil, texto: &str, remoto: &str) -> Resultado<u64> {
     let dir = super::dir_temporal_exclusivo("md-f5-txt")?;
     let local = super::escribir_exclusivo(&dir, "subida.txt", texto.as_bytes())?;
@@ -787,10 +787,10 @@ pub fn resolver_release(web: &mut dyn Web, opts: &Opciones) -> Option<String> {
     v.get("tag_name")?.as_str().map(|s| s.to_string())
 }
 
-/// Descarga e instala el binario de una release, verificando el SHA-256.
+/// Download and install the binary of a release, verifying SHA-256.
 ///
 /// El SHA-256 sale del **propio release** (fichero `.sha256`), no de una
-/// constante en el código ⇒ si el release cambia, la comprobación sigue
+/// constant in the code ⇒ if the release changes, the check continues
 /// valiendo (fail-closed si no cuadra).
 pub fn instalar_release(
     movil: &mut dyn Movil,
@@ -829,7 +829,7 @@ pub fn instalar_release(
     let _ = movil.shell(&format!("cp -f {BIN_MOVIL} {BIN_MOVIL}.prev"));
     subir_bytes_a(movil, BIN_MOVIL, &datos)?;
     // MEASURED (phone_finalize.sh): el `chmod` va **DESPUÉS** del `mv`: si el
-    // fichero se moviera ya con permisos, el daemon podría arrancar a medias.
+    // If the file were already moved with permissions, the daemon could start halfway.
     let _ = movil.shell(&format!("chmod 755 {BIN_MOVIL}"));
     Ok(sha_real)
 }
@@ -852,9 +852,9 @@ pub fn subir_bytes_a(movil: &mut dyn Movil, remoto: &str, datos: &[u8]) -> Resul
 ///    original del sistema).
 /// 2. Se decodifica (OMC → gzip → XML), se cambia la feature y se
 ///    re-codifica, con la **doble verificación** de [`crate::csc_patch`]:
-///    en caliente (el XML nuevo tiene el valor) y en frío (lo re-decodificado
+/// hot (the new XML has the value) and cold (the re-decoded
 ///    también).
-/// 3. Se sube el fichero parcheado al módulo.
+/// 3. The patched file is uploaded to the module.
 pub fn reparar_csc(movil: &mut dyn Movil, valor: &str) -> Resultado<Linea> {
     let rutas = [
         format!("{MODULO_CSC}/cscfeature.xml"),
@@ -890,7 +890,7 @@ pub fn reparar_csc(movil: &mut dyn Movil, valor: &str) -> Resultado<Linea> {
     }
     let datos = crate::rom_migration::omc_encode_gzip(nuevo_xml.as_bytes())
         .map_err(|e| ErrorPc::Io(format!("no se pudo re-codificar el CSC: {e}")))?;
-    // Verificación en frío: lo escrito, re-decodificado, debe tener el valor.
+    // Cold verification: what is written, re-decoded, must have the value.
     let releido = crate::rom_migration::omc_decode_gzip(&datos)
         .map_err(|e| ErrorPc::Io(format!("re-decodificar lo escrito: {e}")))?;
     if crate::rom_migration::csc_feature_get(&releido, FEATURE_CSC).as_deref() != Some(valor) {
@@ -911,7 +911,7 @@ pub fn reparar_csc(movil: &mut dyn Movil, valor: &str) -> Resultado<Linea> {
     ))
 }
 
-/// El valor de la feature de CSC tal y como está **en el móvil**.
+/// The value of the CSC feature as it is **on mobile**.
 pub fn valor_csc_remoto(movil: &mut dyn Movil) -> Option<String> {
     let bytes = movil.leer_binario(&format!("{MODULO_CSC}/cscfeature.xml"))?;
     let xml = crate::rom_migration::omc_decode_gzip(&bytes).ok()?;
@@ -964,7 +964,7 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("dir");
         let bin = dir.join("megadaemon-core");
         std::fs::write(&bin, b"ELF-falso").expect("write");
-        // El móvil devuelve un SHA que NO cuadra.
+        // The mobile returns a SHA that does NOT match.
         let mut m = mobile().responde(
             "sha256sum /data/local/tmp/megadaemon/megadaemon-core",
             "0000",
@@ -1016,11 +1016,11 @@ mod tests {
 
     #[test]
     fn el_parche_del_csc_es_nativo_y_verificado() {
-        // XML de ejemplo con la feature presente.
+        // Example XML with the feature present.
         let xml = "<root><FeatureSet><CscFeature_VoiceCall_ConfigRecording>RecordingAllowed</CscFeature_VoiceCall_ConfigRecording></FeatureSet></root>";
-        // MEASURED (2026-12-01): el OMC del CSC es BINARIO (gzip con sal) y el
+        // MEASURED (2026-12-01): the CSC OMC is BINARY (gzip with salt) and the
         // móvil falso lo guardaba como texto (`from_utf8_lossy` estropea los
-        // bytes) ⇒ el parche no se podía ni leer.  Ahora el móvil falso
+        // bytes) ⇒ the patch could not even be read.  Now the fake mobile
         // tiene un mapa BINARIO (`con_fichero_bytes`).
         let datos = crate::rom_migration::omc_encode_gzip(xml.as_bytes()).expect("encode");
         let mut m = MovilFalso::nuevo().con_fichero_bytes(

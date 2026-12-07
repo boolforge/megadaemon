@@ -1,0 +1,18 @@
+# The dump of the fleet: one line per session (the CURRENT snapshot).
+# <title>	<tokens>	<unix_seconds>	<quota_percent_seen>
+# MEASURED (2026-12-07 08:57Z): the tokens are the anchored spend of each
+# session (PROVIDER_USAGE_ANCHORED, read from the session tools).  The
+# fourth column is OPTIONAL: the percentage is what the CLIENT shows and
+# only the boss sees it, so it is NOT invented here.  The previous snapshot
+# (07:26Z) is kept next to this one: state/cuota-flotilla-20261207T0726Z.tsv
+root (Full file)	287466	1796638290
+revision-arquitectura	676818	1796638290
+rescate-rust	692630	1796638290
+phone-webui-diagnosis	376289	1796638290
+Nativizacion masiva	657019	1796638290
+nativ-drive-oauth	608403	1796638290
+nativ-watchdog-tunel	600175	1796638290
+revision-resiliencia	706923	1796638290
+nativ-bootstrap-canal	384858	1796638290
+manus-backup-upload	347532	1796638290
+revision-ui-oauth-manus	561470	1796638290

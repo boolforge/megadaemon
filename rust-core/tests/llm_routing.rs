@@ -1,27 +1,27 @@
 //! MegaDaemon v16 — AUDITORÍA PROFUNDA DE LA PARTE DE CHAT/LLM (cascada).
 //!
-//! Suite **determinista y SIN RED**: el transporte HTTP se INYECTA
+//! **Deterministic and NON-NETWORK** Suite: HTTP transport is INJECTED
 //! (`providers::LlmTransport`), así que cada caso de la cascada se puede
-//! probar sin tocar la red y sin credenciales.
+//! try without touching the network and without credentials.
 //!
-//! Qué se fija aquí (todo con su DEFECTO en docs/AUDIT_LLM_V16.md):
+//! What is fixed here (all with its DEFECT in docs/AUDIT_LLM_V16.md):
 //!
-//! * la cascada elige el proveedor pedido;
-//! * cae al siguiente si el primero falla;
+//! * cascade chooses the requested supplier;
+//! * falls to the next if the first fails;
 //! * el SEERE local es el ÚLTIMO recurso;
 //! * `fallback_used` dice la verdad;
-//! * un proveedor RETIRADO no se usa en silencio (ni pedido ni de rebote);
-//! * el presupuesto bloquea la llamada cara;
+//! * a RETIRED supplier is not used silently (neither order nor bounce);
+//! * budget blocks expensive call;
 //! * en `pausa` de cuota la cascada salta al siguiente;
 //! * un 401 NO se reintenta; un 429/5xx SI;
-//! * la API key del proveedor NO puede acabar en la respuesta del cliente;
+//! * the provider's API key CANNOT end up in the client's response;
 //! * `tools_used` refleja las tool calls nativas;
 //! * `max_tokens` sale acotado y el timeout se pasa al transporte;
-//! * PROPIEDAD: para N respuestas capturadas (y para TODOS sus cortes) el
-//!   parseo nunca entra en panic y siempre devuelve algo o un error con
+//! * PROPERTY: for N captured responses (and for ALL their cuts) the
+//! Parseo never panics and always returns something or an error with
 //!   mensaje útil.
 //!
-//! Ejecutar (lo compila y testea el root, ver docs/PROTOCOLO_FLOCKA.md):
+//! Run (it is compiled and tested by root, see docs/PROTOCOLO_FLOCKA.md):
 //!   cd rust-core && cargo test --test llm_routing -- --nocapture
 
 mod fixtures;
@@ -57,7 +57,7 @@ fn la_cascada_elige_el_proveedor_pedido() {
     assert_eq!(res.model_id, "p1", "no atendió el proveedor pedido");
     assert!(!res.fallback_used, "fallback_used debe ser false");
     assert_eq!(res.reply, "PONG");
-    // Sólo se llamó al pedido: la cascada no tiene por qué ir a buscar a
+    // Only the order was called: the waterfall does not have to go looking for
     // los demás.
     assert_eq!(t.endpoints(), vec!["https://p1.test/v1".to_string()]);
 }
@@ -330,7 +330,7 @@ fn un_4xx_no_se_reintenta_y_un_429_si() {
 #[test]
 fn la_api_key_del_proveedor_no_llega_al_cliente() {
     let t = MockTransport::new();
-    // El cuerpo de error ECOA la clave (caso real de algunos proveedores).
+    // The ECOA error body is the key (real case of some providers).
     t.responde(
         "https://p1.test/v1",
         401,
@@ -350,7 +350,7 @@ fn la_api_key_del_proveedor_no_llega_al_cliente() {
         "la API key llegó a la traza: {}",
         traza
     );
-    // Pero el diagnóstico sigue siendo útil.
+    // But the diagnosis is still useful.
     assert!(
         traza.contains("401"),
         "la traza debe decir el status: {}",
@@ -433,7 +433,7 @@ fn un_proveedor_sin_credencial_se_salta() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. Funciones puras: redacción, recorte y validación de endpoint
+// 2. Pure functions: redaction, trimming and endpoint validation
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -470,7 +470,7 @@ fn validar_endpoint_rechaza_lo_peligroso() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3. PROPIEDAD: el parseo NUNCA entra en panic y siempre dice algo útil
+// 3. PROPERTY: parser NEVER panics and always says something useful
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -541,7 +541,7 @@ fn todos_los_fixtures_declaran_su_origen_y_no_tienen_credenciales() {
             "{}: sin nota de procedencia",
             f.file
         );
-        // Ninguna credencial real en el banco.
+        // No real credentials at the bank.
         let texto = serde_json::to_string(&v).unwrap();
         assert!(
             !texto.contains("sk-prod-") && !texto.contains("AIza") && !texto.contains("Bearer sk-"),
@@ -648,7 +648,7 @@ fn un_429_dice_el_motivo_de_la_cuota() {
     assert_eq!(e.status(), Some(429));
     assert!(e.retryable(), "un 429 debe ser reintentable");
     assert!(e.detail().contains("rate limit") || e.detail().contains("Rate limit"));
-    // Y el quota_guard tiene que poder entenderlo.
+    // And the quota_guard has to be able to understand it.
     let detectada = megadaemon_core::quota_guard::parsear_error_cuota(&format!(
         "HTTP 429 (groq-free): {}",
         e.detail()
@@ -667,7 +667,7 @@ fn un_429_dice_el_motivo_de_la_cuota() {
 fn el_retry_after_del_cuerpo_viaja_en_el_error() {
     // MEASURED (2026-11-28): el `retry_after` se parseaba del texto **sólo**
     // en `quota_guard` (para la pausa por cuota).  El error que usa el bucle
-    // de reintentos NO lo llevaba ⇒ se reintentaba antes de tiempo y el
+    // of retries did NOT have it ⇒ it was retried before time and the
     // proveedor volvía a contestar 429.
     let cuerpo = fixtures::cuerpo("groq-free__http_429.json");
     let e = parse_provider_error("groq-free", 429, &cuerpo);
@@ -676,7 +676,7 @@ fn el_retry_after_del_cuerpo_viaja_en_el_error() {
 
 #[test]
 fn la_cabecera_retry_after_manda_sobre_el_cuerpo() {
-    // La cabecera es la fuente fiable; el cuerpo es texto libre.
+    // The header is the reliable source; the body is free text.
     let cuerpo = fixtures::cuerpo("groq-free__http_429.json");
     let e = parse_provider_error_con_retry("groq-free", 429, &cuerpo, Some(7));
     assert_eq!(e.retry_after(), Some(7));
@@ -748,8 +748,8 @@ fn un_cuerpo_html_no_entra_en_panic() {
 
 #[test]
 fn el_400_con_max_tokens_absurdo_lo_dice_el_proveedor() {
-    // Reproducción del DEFECTO-09: el daemon debe poder distinguir un
-    // "max_tokens absurdo" de un fallo del proveedor.
+    // Reproduction of DEFECT-09: The daemon must be able to distinguish a
+    // "absurd max_tokens" from a vendor bug.
     let e = parse_provider_error(
         "p1",
         400,
@@ -762,8 +762,8 @@ fn el_400_con_max_tokens_absurdo_lo_dice_el_proveedor() {
 
 #[test]
 fn la_respuesta_local_no_se_parsea_como_openai() {
-    // El SEERE local tiene su PROPIA forma: no es un error de parseo, es otro
-    // motor.  Este test deja claro que no se puede meter por el mismo camino.
+    // The local SEERE has its OWN form: it is not a parsing error, it is another
+    // engine.  This test makes it clear that you cannot go down the same path.
     let cuerpo = fixtures::cuerpo("local-seere__offline.json");
     let v: Value = serde_json::from_str(&cuerpo).unwrap();
     assert!(v["answer"].is_string());
@@ -818,11 +818,11 @@ fn la_traza_va_dentro_del_json_del_resultado() {
         .iter()
         .map(|v| v.as_str().unwrap_or("").to_string())
         .collect::<Vec<_>>();
-    // MEASURED (2026-11-27): la traza es una CRONOLOGÍA de la cascada, así que
-    // ya no empieza por el "OK" (ahora empieza por la línea del POST: qué
-    // endpoint, qué modelo y cuántos caracteres se mandaron — sin eso no se
-    // podía diagnosticar el 400 de google-ai-studio).  El contenido del
-    // "tier" se sigue exigiendo (DEFECTO-18), sólo que buscandolo donde
+    // MEASURED (2026-11-27): the trace is a CHRONOLOGY of the waterfall, so
+    // It no longer starts with "OK" (now it starts with the POST line: what
+    // endpoint, what model and how many characters were sent — without that it is not possible
+    // could diagnose 400 from google-ai-studio).  The content of
+    // "tier" is still required (DEFAULT-18), just looking for it where
     // está.  Los tests hermanos ya usaban `contains` para lo mismo.
     assert!(
         traza.iter().any(|t| t == "p1 => OK (tier free)"),
@@ -836,7 +836,7 @@ fn la_traza_va_dentro_del_json_del_resultado() {
         "la traza dice a qué endpoint se mandó y con qué tamaño: {:?}",
         traza
     );
-    // Y el campo nuevo NO rompe la forma antigua: un JSON sin
+    // And the new field does NOT break the old way: a JSON without
     // `provider_trace` se sigue deserializando (serde default).
     let antiguo = r#"{"reply":"x","reasoning":"","model_id":"a","model_name":"b","vendor":"c","latency_ms":1.0,"tokens_used":0,"tools_used":[],"fallback_used":false}"#;
     let r: ChatResult = serde_json::from_str(antiguo).expect("no se pudo deserializar");
@@ -875,12 +875,12 @@ fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
         "p-usage-test",
     );
     let d = deps(&v, &t);
-    // MEASURED 2026-11-23: los contadores del presupuesto diario son de
+    // MEASURED 2026-11-23: the daily budget counters are
     // PROCESO (globales) y `cargo test` corre los tests de este binario en
-    // PARALELO: cualquier otro test que hace una llamada con exito tambien
+    // PARALLEL: any other test that makes a successful call too
     // los incrementa => los valores ABSOLUTOS ("1 llamada", "2000 tokens")
-    // dependian del orden de ejecucion (rojo intermitente en el CI).  Se
-    // comprueba el DELTA de esta llamada.
+    // They depended on the order of execution (flashing red on the IC).  HE
+    // check the DELTA of this call.
     let antes = megadaemon_core::providers::daily_budget_snapshot();
     let res = execute_chat_with("hola", Some("p-usage-test"), None, None, 128, &d);
     assert_eq!(res.model_id, "p-usage-test");
@@ -905,8 +905,8 @@ fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
         "la llamada debe registrar sus 2000 tokens: {}",
         snap
     );
-    // El GASTO si es exacto: solo lo mueven los proveedores con precio
-    // (este test y el del tope, y ambos tienen el cerrojo puesto).
+    // The EXPENSE is accurate: it is only moved by suppliers with a price
+    // (this test and the one with the stop, and both have the lock on).
     let spend = snap["spend_usd"].as_f64().unwrap();
     assert!(
         (spend - 0.00075).abs() < 1e-9,
@@ -1024,7 +1024,7 @@ fn cero_significa_sin_tope_en_todos_los_canales() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 6. Casos que faltaban (v16): default del vault, camino local, credencial
+// 6. Missing cases (v16): vault default, local path, credential
 //    opcional, fallo de transporte, respuesta ilegible y TIER en la traza.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1102,10 +1102,10 @@ fn un_fallo_de_transporte_cae_al_siguiente() {
 #[test]
 fn un_cuerpo_que_no_es_json_se_devuelve_como_texto_plano() {
     // v16: `parse_provider_reply` es DELIBERADAMENTE tolerante con los
-    // endpoints que responden texto plano (los zero-key devuelven HTML o
-    // texto): no se cae al siguiente proveedor, se devuelve el cuerpo tal
-    // cual.  Este test fija ese comportamiento para que no cambie por
-    // accidente (y para que quede escrito que NO hay fallback aqui).
+    // endpoints that respond to plain text (zero-keys return HTML or
+    // text): it is not dropped to the next provider, the body is returned as
+    // which.  This test fixes that behavior so that it does not change for
+    // accident (and to make it clear that there is NO fallback here).
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, "esto no es json");
     t.responde("https://p2.test/v1", 200, OK);
@@ -1130,8 +1130,8 @@ fn un_cuerpo_que_no_es_json_se_devuelve_como_texto_plano() {
 
 #[test]
 fn la_traza_dice_el_tier_del_proveedor() {
-    // v16 (DEFECTO-18): el reenvío a un proveedor de PAGO tiene que ser
-    // visible en la traza; si no, el usuario no sabe que se gastó dinero.
+    // v16 (DEFAULT-18): Forwarding to a PAID provider has to be
+    // visible in the trace; If not, the user does not know that money was spent.
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, OK);
     let v = vault(vec![prov("p1", "https://p1.test/v1", "m1", "paid")], "p1");
@@ -1147,16 +1147,16 @@ fn la_traza_dice_el_tier_del_proveedor() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Patrón 5: el bucle ESPERA lo que dice el proveedor, y el proveedor ANTHROPIC
-// habla SU dialecto (el catálogo lo declaraba, el código no lo speakaba)
+// Pattern 5: The loop WAITS for what the provider says, and the provider ANTHROPIC
+// speaks HIS dialect (the catalog declared it, the code did not speak it)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Las esperas que el bucle de reintentos pidió (patrón 5).
+/// The retry loop waits for the request (pattern 5).
 ///
 /// MEASURED (2026-11-28): antes la espera era un `thread::sleep` clavado y los
 /// tests usaban `backoff_ms = 0` ⇒ `espera_reintento` devolvía CERO y el
 /// `retry_after` del proveedor quedaba **enmascarado**: ningún test podía
-/// detectar que el bucle hubiera vuelto al backoff fijo.
+/// detect that the loop had returned to the fixed backoff.
 static ESPERAS: std::sync::Mutex<Vec<Duration>> = std::sync::Mutex::new(Vec::new());
 
 /// Hook de espera: **apunta** en vez de dormir.
@@ -1208,8 +1208,8 @@ fn cuerpo_anthropic_ok() -> String {
 #[test]
 fn el_bucle_espera_lo_que_dice_el_proveedor() {
     // MEASURED (2026-11-28): el `retry_after` viaja en el error, pero la
-    // espera era invisible ⇒ el "esperar lo que dice el proveedor" no lo
-    // fijaba NINGÚN test.  Con el hook de espera sí.
+    // waiting was invisible ⇒ "wait what the supplier says" did not
+    // set NO tests.  With the waiting hook yes.
     ESPERAS.lock().unwrap_or_else(|p| p.into_inner()).clear();
     let t = MockTransport::new();
     t.responde_n(
@@ -1244,8 +1244,8 @@ fn el_bucle_espera_lo_que_dice_el_proveedor() {
 
 #[test]
 fn un_401_no_espera_nada() {
-    // Un 4xx que no se reintenta tampoco se espera: dormir para nada
-    // retrasa al usuario sin motivo.
+    // A 4xx that is not retried is not expected either: sleep for nothing
+    // delays the user without reason.
     ESPERAS.lock().unwrap_or_else(|p| p.into_inner()).clear();
     let t = MockTransport::new();
     t.responde_n(
@@ -1278,8 +1278,8 @@ fn un_401_no_espera_nada() {
 #[test]
 fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
     // MEASURED (2026-11-28): el `retry_after` de la CABECERA se perdía al
-    // llegar al quota_guard (sólo se pasaba el TEXTO del error) ⇒ la pausa
-    // se caía a un cooldown a ciegas en vez de esperar lo que pidió el
+    // reach the quota_guard (only the TEXT of the error was passed) ⇒ the pause
+    // fell into a cooldown blindly instead of waiting for what the
     // proveedor.
     let cuerpo = "You have exceeded your quota";
     megadaemon_core::quota_guard::registrar_error_cuota_con_retry_after(
@@ -1305,7 +1305,7 @@ fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
     );
 
     // Y SIN `retry_after` estructurado no se inventa un reset_at (el
-    // cooldown acotado es lo que hay).
+    // limited cooldown is what it is).
     megadaemon_core::quota_guard::registrar_error_cuota("p5-sin-cabecera", 429, cuerpo)
         .expect("se registra el 429");
     let estado2 = megadaemon_core::quota_guard::estado(Some("p5-sin-cabecera"));
@@ -1323,9 +1323,9 @@ fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
 #[test]
 fn la_cascada_pasa_el_retry_after_de_la_cabecera_a_la_pausa() {
     // MEASURED (2026-11-28): el `retry_after` de la CABECERA se perdía al
-    // llegar al quota_guard (sólo se pasaba el TEXTO del error) ⇒ la pausa
-    // se caía a un cooldown a ciegas.  Aquí el proveedor dice "42 s" en la
-    // cabecera y el cuerpo NO lo repite: la cascada tiene que arrastrarlo.
+    // reach the quota_guard (only the TEXT of the error was passed) ⇒ the pause
+    // it fell into a blind cooldown.  Here the supplier says "42 s" on the
+    // header and the body does NOT repeat it: the waterfall has to drag it.
     let t = MockTransport::new();
     // El cuerpo NO menciona el tiempo de espera.
     t.responde_con_retry_after(
@@ -1364,9 +1364,9 @@ fn la_cascada_pasa_el_retry_after_de_la_cabecera_a_la_pausa() {
 
 #[test]
 fn un_motor_offline_no_recibe_tools_estructuradas() {
-    // Patrón 5(c): los motores **offline** no hablan tool-calling ⇒ sus
-    // tools van como TEXTO en el prompt.  Mandárselas estructuradas gasta
-    // contexto explicándolas sin que el motor pueda usarlas.
+    // Pattern 5(c): **offline** engines do not speak tool-calling ⇒ their
+    // tools go as TEXT in the prompt.  Sending them structured costs
+    // context explaining them without the engine being able to use them.
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, OK);
     let v = vault(
@@ -1412,7 +1412,7 @@ fn el_proveedor_anthropic_habla_su_dialecto() {
     // `api.anthropic.com` y Anthropic es proveedor de primera clase, pero
     // el cuerpo que se le mandaba era el de **OpenAI** (`messages` con rol
     // `system`, `tools: [{type:"function",…}]`, `tool_choice: "auto"`) ⇒
-    // la API lo rechaza con HTTP 400.  El formateador decía una cosa y el
+    // the API rejects it with HTTP 400. The formatter said one thing and the
     // código otra.
     let t = MockTransport::new();
     t.responde(
@@ -1449,7 +1449,7 @@ fn el_proveedor_anthropic_habla_su_dialecto() {
         "el system de Anthropic va arriba: {}",
         cuerpo
     );
-    // Y las tools van con el dialecto de Anthropic.
+    // And the tools go with the Anthropic dialect.
     let tool = &cuerpo["tools"][0];
     assert_eq!(tool["name"], "leer");
     assert!(
@@ -1467,7 +1467,7 @@ fn el_proveedor_anthropic_habla_su_dialecto() {
         "`tool_choice` de Anthropic es un objeto: {}",
         cuerpo["tool_choice"]
     );
-    // Y la respuesta se lee con el dialecto de Anthropic.
+    // And the answer is read with the Anthropic dialect.
     assert_eq!(res.reply, "PONG", "la respuesta se lee de `content`");
     assert!(!res.fallback_used);
 }

@@ -1,27 +1,27 @@
-//! **Verificador post-parche del CSC**: ¿el framework del móvil se ha quedado
-//! con la bandera de grabación nativa de llamadas?
+//! **CSC post-patch checker**: has the mobile framework remained
+//! with native call recording flag?
 //!
 //! # Por qué existe
 //!
 //! El parche del CSC (añadir `<CscFeature_VoiceCall_ConfigRecording>` al
 //! `cscfeature.xml` del CSC activo) se puede aplicar y **aún así no servir**
-//! de nada: si el framework no lo lee (cacheado, otra ruta, verificación de
+//! you're welcome: if the framework doesn't read it (caching, another route, verification of
 //! `contents.db`), el móvil sigue sin la feature. Esta tool **mide** el estado
-//! real en el dispositivo en vez de asumir que el parche funcionó.
+//! on the device instead of assuming the patch worked.
 //!
 //! # Qué comprueba
 //!
 //! 1. **CSC activo**: `mps_code.dat` (3 bytes) ⇒ p. ej. `AMO`.
-//! 2. **Fichero OMC del CSC activo**: lo descifra (OMC = rotación+XOR posicional
+//! 2. **OMC file of the active CSC**: decrypts it (OMC = rotation+positional XOR
 //!    + gzip, ver `rom_migration::omc_decode_gzip`) y lee el valor de la
 //!    bandera.
 //! 3. **Inventario `contents.db`**: guarda el `fileSize` de cada fichero del
-//!    CSC ⇒ si el XML parcheado tiene otro tamaño, **el sistema puede
+//! CSC ⇒ if the patched XML has another size, **the system can
 //!    detectarlo** ⇒ se reporta si coincide.
-//! 4. **Copias en claro**: si el framework dejó una copia *descifrada* del
-//!    XML (caché de arranque), se lee también ⇒ esa es la **prueba de runtime**.
-//! 5. **Matriz de CSC**: para todos los CSC presentes en el dispositivo, si
-//!    traen la bandera y con qué valor ⇒ el mapa vivo (19 de 126 en el
+//! 4. **Clear Copies**: If the framework left a *clear* copy of the
+//! XML (boot cache), it is also read ⇒ that is the **runtime test**.
+//! 5. **CSC Array**: for all CSCs present on the device, if
+//! bring the flag and with what value ⇒ the live map (19 of 126 in the
 //!    firmware medido).
 //!
 //! Uso: `megadaemon-core csc-verify`
@@ -33,14 +33,14 @@ use crate::rom_migration::{
     csc_feature_get, omc_decode_gzip, CSC_ROOT, CSC_SYSTEM_ROOT, MPS_CODE_PATH,
 };
 
-/// La bandera que decide si el móvil graba llamadas de forma nativa.
+/// The flag that decides whether the mobile records calls natively.
 pub const FEATURE: &str = "CscFeature_VoiceCall_ConfigRecording";
 
-/// Valor de la feature **sin** disclaimer (variante "sin aviso").
-/// OJO: el verificador NO presupone cual de las dos variantes es la legal:
-/// las compara y las exige por parametro.
+/// Value of the feature **without** disclaimer ("without warning" variant).
+/// NOTE: the verifier does NOT assume which of the two variants is legal:
+/// compares them and requires them by parameter.
 pub const VARIANT_PLAIN: &str = "RecordingAllowed";
-/// Prefijo de las variantes **con** disclaimer (con aviso al usuario).
+/// Variant prefix **with** disclaimer (with notice to the user).
 pub const VARIANT_DISCLAIMER: &str = "RecordingAllowedByMenu";
 
 /// Clasifica el valor de la feature: `sin-disclaimer` | `con-disclaimer` |
@@ -59,12 +59,12 @@ pub fn classify_variant(value: &str) -> &'static str {
     "otro-valor"
 }
 
-/// Estado de una copia en claro del XML de CSC.
+/// Status of a clear copy of the CSC XML.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RuntimeCopy {
     pub path: String,
     pub bytes: u64,
-    /// ¿Es XML legible (o sea, ya descifrado por el framework)?
+    /// Is XML readable (that is, already decrypted by the framework)?
     pub plaintext: bool,
     /// Valor de la bandera en esa copia.
     pub feature: Option<String>,
@@ -77,8 +77,8 @@ pub struct CscRow {
     pub bytes: u64,
     pub has_feature: bool,
     pub value: Option<String>,
-    /// Valor que se **espera** encontrar (lo exige quien llama, no el modulo).
-    /// ¿Coincide el valor presente con el esperado?
+    /// Value that is **expected** to be found (required by the caller, not the module).
+    /// Does the present value match the expected value?
     /// `sin-disclaimer` | `con-disclaimer` | `apagado` | `otro-valor`.
     pub decode_error: Option<String>,
 }
@@ -103,25 +103,25 @@ pub struct CscVerifyReport {
     pub feature: String,
     /// `ON` | `OFF` | `UNKNOWN`.
     pub verdict: String,
-    /// Valor de la bandera en el CSC activo.
+    /// Flag value in the active CSC.
     pub value: Option<String>,
-    /// Valor que se **espera** encontrar (lo exige quien llama, no el modulo).
+    /// Value that is **expected** to be found (required by the caller, not the module).
     pub expected_value: Option<String>,
-    /// ¿Coincide el valor presente con el esperado?
+    /// Does the present value match the expected value?
     pub value_matches: Option<bool>,
     /// `sin-disclaimer` | `con-disclaimer` | `apagado` | `otro-valor`.
     pub variant: Option<String>,
-    /// Fichero del CSC activo del que se leyó.
+    /// Active CSC file from which it was read.
     pub source: Option<String>,
     /// `omc` | `plain`.
     pub source_encoding: Option<String>,
     pub decode_error: Option<String>,
     pub file_bytes: Option<u64>,
-    /// ¿Coincide el tamaño con el inventario?
+    /// Does the size match the inventory?
     pub contents_db: Option<ContentsDbCheck>,
     /// Copias en claro halladas (prueba de runtime).
     pub runtime_copies: Vec<RuntimeCopy>,
-    /// Todos los CSC del dispositivo y si traen la bandera.
+    /// All CSCs on the device and whether they have the flag.
     pub csc_matrix: Vec<CscRow>,
     /// Notas legibles.
     pub notes: Vec<String>,
@@ -154,11 +154,11 @@ pub fn csc_xml_candidates(csc: &str) -> Vec<PathBuf> {
     ]
 }
 
-/// Descifra el fichero OMC (o lo lee como XML plano si ya está descifrado).
+/// Decrypts the OMC file (or reads it as plain XML if it is already decrypted).
 ///
 /// Devuelve `(xml, encoding, error)`.
 pub fn decode_csc_file(bytes: &[u8]) -> (Option<String>, &'static str, Option<String>) {
-    // Si ya es XML plano (el framework lo descifró), se usa tal cual.
+    // If it is already plain XML (the framework decrypted it), it is used as is.
     if bytes.starts_with(b"<?xml") || bytes.starts_with(b"<SamsungMobileFeature") {
         return (
             Some(String::from_utf8_lossy(bytes).to_string()),
@@ -172,7 +172,7 @@ pub fn decode_csc_file(bytes: &[u8]) -> (Option<String>, &'static str, Option<St
     }
 }
 
-/// Lee la bandera de un fichero OMC de CSC.
+/// Reads the flag of a CSC OMC file.
 pub fn feature_of_file(path: &Path) -> (Option<String>, Option<u64>, &'static str, Option<String>) {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
@@ -236,7 +236,7 @@ pub fn check_contents_db(csc: &str, real_size: Option<u64>) -> Option<ContentsDb
     Some(chk)
 }
 
-/// Busca copias **en claro** del XML de CSC (la prueba de que el framework lo
+/// Look for **clear** copies of the CSC XML (proof that the framework did it).
 /// leyó y lo descifró). Búsqueda acotada: profundidad ≤ 3 y sin `/data/user`.
 fn find_runtime_copies() -> Vec<RuntimeCopy> {
     let roots = [
@@ -292,7 +292,7 @@ fn find_runtime_copies() -> Vec<RuntimeCopy> {
     out
 }
 
-/// Mapa vivo: todos los CSC presentes y si traen la bandera.
+/// Live map: all CSCs present and if they bring the flag.
 pub fn csc_matrix() -> Vec<CscRow> {
     let mut rows = Vec::new();
     let Ok(rd) = std::fs::read_dir(CSC_SYSTEM_ROOT) else {
@@ -325,8 +325,8 @@ pub fn verify() -> CscVerifyReport {
 
 /// Igual que [`verify`], pero **exige** un valor concreto de la feature.
 ///
-/// No presupone si el valor correcto es el de disclaimer o el que no lo lleva:
-/// el llamante dice que espera y el verificador comprueba, compara y anota
+/// It does not presuppose whether the correct value is the disclaimer one or the one that does not have it:
+/// the caller says wait and the verifier checks, compares and notes
 /// la discrepancia (veredicto `MISMATCH`).
 pub fn verify_expecting(expect: Option<&str>) -> CscVerifyReport {
     let mut notes: Vec<String> = Vec::new();

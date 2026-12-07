@@ -1,20 +1,20 @@
-//! MegaDaemon v13.2 — Pruebas del backend NNAPI real.
+//! MegaDaemon v13.2 — Testing the actual NNAPI backend.
 //!
-//! Qué se verifica AQUÍ (ejecutable, sin hardware Exynos):
-//!  1. El **camino FFI completo** contra una implementación independiente de
+//! What is verified HERE (executable, without Exynos hardware):
+//! 1. The **full FFI path** versus a standalone implementation of
 //!     la ABI NNAPI (`tests/fake_nnapi.c`, compilada en runtime con `cc`):
-//!     dlopen, layout del struct OperandType, orden de argumentos de cada
-//!     función, longitudes en bytes, índices del grafo.
-//!  2. Que la ruta NNAPI y la **referencia CPU** dan el MISMO resultado
+//! dlopen, layout of the OperandType struct, order of arguments of each
+//! function, lengths in bytes, graph indices.
+//! 2. That the NNAPI route and the **CPU reference** give the SAME result
 //!     numérico (equivalencia exacta, no "aproximadamente").
-//!  3. Que sin NNAPI se cae a la referencia CPU y la telemetría lo dice
+//! 3. That without NNAPI it falls to the CPU reference and the telemetry says so
 //!     (`executed_on_hardware == false`, `fallback_reason` no vacío).
-//!  4. Que el detector de bordes es correcto (frame plano → 0; borde en una
+//! 4. That the edge detector is correct (flat frame → 0; edge in a
 //!     banda → energía concentrada en esa banda).
-//!  5. Que la política de aceleradores NO promete NPU para el LLM.
+//! 5. That the accelerator policy DOES NOT promise NPU for the LLM.
 //!
-//! Qué NO se puede verificar aquí (y por tanto no se afirma):
-//!  * Que el driver de Samsung acepte el grafo y lo ejecute en el NPU real.
+//! What CANNOT be verified here (and therefore is not stated):
+//! * That the Samsung driver accepts the graph and executes it on the real NPU.
 //!    Eso requiere un Exynos 2100 con `libneuralnetworks.so`; el contrato de
 //!    ABI sí está verificado contra el header AOSP (`nnapi-sys` 0.1.1).
 
@@ -23,7 +23,7 @@ use megadaemon_core::npu_nnapi::{self, CpuBackend, EdgeBackend, NnapiApi, NnapiB
 use std::path::PathBuf;
 use std::process::Command;
 
-/// Compila la librería NNAPI falsa; devuelve su ruta.
+/// Compile the fake NNAPI library; returns its route.
 fn build_fake_lib() -> Option<PathBuf> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let src = manifest.join("tests/fake_nnapi.c");
@@ -33,7 +33,7 @@ fn build_fake_lib() -> Option<PathBuf> {
     let outdir = manifest.join("target/test-libs");
     std::fs::create_dir_all(&outdir).ok()?;
     let out = outdir.join("libfake_nnapi.so");
-    // Recompilar siempre: evita falsos verdes con una .so obsoleta.
+    // Always recompile: avoid false greens with an outdated .so.
     let _ = std::fs::remove_file(&out);
     let status = Command::new("cc")
         .args(["-shared", "-fPIC", "-O2", "-w", "-o"])
@@ -72,7 +72,7 @@ fn camino_ffi_nnapi_es_equivalente_a_la_referencia_cpu() {
     };
     let api = NnapiApi::open_path(fake.to_str().unwrap()).expect("la NNAPI falsa debe abrir");
 
-    // 1) Dispositivos: el fake expone un ACCELERATOR y un CPU.
+    // 1) Devices: the fake exposes an ACCELERATOR and a CPU.
     let devices = api.devices();
     assert_eq!(devices.len(), 2, "deben verse 2 dispositivos NNAPI");
     let accel = devices
@@ -81,13 +81,13 @@ fn camino_ffi_nnapi_es_equivalente_a_la_referencia_cpu() {
         .expect("debe existir un dispositivo ACCELERATOR");
     assert!(accel.name.contains("Fake"));
 
-    // 2) Compilar el grafo contra el dispositivo acelerador.
+    // 2) Compile the graph against the accelerator device.
     let (w, h) = (64u32, 32u32);
     let graph = npu_nnapi::build_edge_graph(w, h);
     let backend = NnapiBackend::compile(api, accel.clone(), &graph)
         .expect("la compilación NNAPI debe funcionar con la lib falsa");
 
-    // 3) Ejecutar y comparar con la referencia CPU.
+    // 3) Run and compare with CPU reference.
     let frame = synth_frame(w as usize, h as usize, Some(20));
     let npu_out = backend
         .run(&graph, &frame)
@@ -122,7 +122,7 @@ fn el_grafo_declara_operadores_consistentes() {
             assert!((*o as usize) < g.operands.len());
         }
     }
-    // Los escalares tienen valor.
+    // Scalars have value.
     let scalars: Vec<i32> = g
         .operands
         .iter()
@@ -130,7 +130,7 @@ fn el_grafo_declara_operadores_consistentes() {
         .collect();
     assert!(scalars.contains(&1), "padding de la conv = 1");
     assert!(scalars.contains(&2), "stride/filtro del maxpool = 2");
-    // El filtro está cuantizado en int8 y es múltiplo exacto de 32.
+    // The filter is quantized to int8 and is an exact multiple of 32.
     let f = npu_nnapi::sobel_filters_i8();
     assert!(f.iter().all(|v| (*v as i32) % 32 == 0));
 }
@@ -148,7 +148,7 @@ fn frame_plano_no_tiene_energia() {
 fn la_energia_se_concentra_en_la_banda_del_borde() {
     let (w, h) = (64u32, 64u32);
     let g = npu_nnapi::build_edge_graph(w, h);
-    // Borde horizontal sólo en el tercio inferior.
+    // Horizontal border only in the lower third.
     let frame = synth_frame(w as usize, h as usize, Some(56));
     let out = npu_nnapi::interpret_graph(&g, &frame).unwrap();
     let res = npu_nnapi::build_result(&g, out);
@@ -183,7 +183,7 @@ fn sin_nnapi_se_cae_a_cpu_y_la_telemetria_lo_dice() {
 #[test]
 fn la_sonda_informa_del_dispositivo_real() {
     let info = npu_nnapi::probe();
-    // Sin hardware: no NNAPI.  Con hardware: dispositivos reales.
+    // No hardware: no NNAPI.  With hardware: real devices.
     if !info.nnapi_present {
         assert_eq!(info.backend, "cpu-reference");
         assert_eq!(info.nnapi_device_count, 0);
@@ -212,7 +212,7 @@ fn la_politica_no_promete_npu_para_el_llm() {
     assert_eq!(v.device, "npu");
     assert!(v.implemented);
 
-    // El LLM va a la CPU con dotprod; nunca a la GPU en Mali.
+    // The LLM goes to the CPU with dotprod; never to the GPU in Mali.
     let d = p.rules.iter().find(|r| r.workload == "llm-decode").unwrap();
     assert_eq!(d.device, "cpu");
     assert!(p.llama_build_flags.iter().any(|f| f.contains("dotprod")));
@@ -220,12 +220,12 @@ fn la_politica_no_promete_npu_para_el_llm() {
 
 #[test]
 fn el_informe_de_vision_expone_el_backend_real() {
-    // El informe de CV debe declarar siempre el backend que se ejecutó.
+    // The CV report should always declare the backend that was executed.
     let rep = megadaemon_core::npu_cv::analyze_vla_frame_and_accel();
     assert!(!rep.vision_backend.is_empty());
     assert!(rep.edge_energy_model.contains("conv3x3"));
     assert_eq!(rep.hud_rois.len(), 3);
-    // La telemetría del hardware no puede prometer NPU para el LLM.
+    // Hardware telemetry cannot promise NPUs for the LLM.
     assert!(rep
         .hardware
         .npu_workloads_impossible
@@ -278,7 +278,7 @@ fn la_politica_de_energia_prohibe_el_trabajo_pesado_cuando_toca() {
     assert_eq!(termico.name, "thermal");
     assert!(!termico.allow_heavy);
 
-    // Con cargador y batería alta → operación completa.
+    // With charger and high battery → complete operation.
     let completa = policy_for(&PowerState {
         charging: true,
         capacity_pct: Some(88),
@@ -297,10 +297,10 @@ fn la_politica_de_energia_prohibe_el_trabajo_pesado_cuando_toca() {
 mod contrato_identify {
     //! Tests de NEGATIVOS del contrato de identificacion de modelos.
     //!
-    //! Se habla con la libreria falsa directamente por su ABI C (dlsym),
-    //! porque la API de Rust SIEMPRE identifica (y por tanto no puede construir
-    //! un modelo invalido).  Lo que se comprueba aqui es que el driverfake
-    //! aplica el mismo contrato que el NDK: un modelo sin clasificar, con
+    //! You talk to the fake library directly through its ABI C (dlsym),
+    //! because the Rust API ALWAYS identifies (and therefore cannot build
+    //! an invalid model).  What is verified here is that the driverfake
+    //! applies the same contract as the NDK: an unclassified model, with
     //! entradas/salidas duplicadas o con operandos huerfanos NO se finalize.
 
     use super::*;
@@ -400,7 +400,7 @@ mod contrato_identify {
 
     #[test]
     fn el_grafo_se_identifica_antes_de_finalizar() {
-        // El grafo de produccion declara una entrada y una salida.
+        // The production graph declares an input and an output.
         let g = npu_nnapi::build_edge_graph(32, 16);
         assert_eq!(g.input_indexes.len(), 1);
         assert_eq!(g.output_indexes.len(), 1);
@@ -416,7 +416,7 @@ mod contrato_identify {
 
 #[test]
 fn los_pesos_sobel_se_codifican_en_offset_binary() {
-    // El enum publico de NNAPI no tiene TENSOR_INT8: los pesos firmados van
+    // NNAPI public enum does not have TENSOR_INT8: signed weights go
     // en QUANT8_ASYMM con zeroPoint = 128 y codificacion offset-binary.
     let g = npu_nnapi::build_edge_graph(32, 16);
     let filter = &g.operands[1];
@@ -450,7 +450,7 @@ fn las_salidas_firmadas_usan_zero_point_128() {
             "las salidas con valor firmado necesitan offset-binary"
         );
     }
-    // La entrada es luma SIN signo: zero point 0.
+    // The input is UNsigned luma: zero point 0.
     assert_eq!(g.operands[g.input_index as usize].zero_point, 0);
 }
 
@@ -478,7 +478,7 @@ fn el_nombre_del_accelerator_es_solo_una_sugerencia_no_verificada() {
 
 #[test]
 fn la_telemetria_distingue_anclado_de_generico() {
-    // Sin hardware: analyze_edges debe caer a la referencia CPU y decirlo.
+    // Without hardware: analyze_edges should drop to the CPU reference and say so.
     let luma = vec![7u8; 16 * 8];
     let (_res, info) = npu_nnapi::analyze_edges(&luma, 16, 8);
     assert!(!info.executed_on_hardware, "sin NNAPI no hay hardware");

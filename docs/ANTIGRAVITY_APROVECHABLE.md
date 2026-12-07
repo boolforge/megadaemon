@@ -1,4 +1,4 @@
-# ANTIGRAVITY APROVECHABLE — la IDE agéntica de Google como motor de la flota
+# USABLE ANTIGRAVITY — Google's agentic IDE as a fleet engine
 
 > **Workstream W5 (continuación instrumentada)** · Samsung S21 Ultra del usuario
 > (`com.agy`, "AGY v2" 2.11.0) · measurements del **2026-11-22 13:5x–14:2x**
@@ -26,7 +26,7 @@
 
 ## 1. Qué es Antigravity (medido)
 
-### 1.1 La app y su language server
+### 1.1 The app and its language server
 
 `com.agy` es una **shell WebView** (`classes.dex` = 212 KB): el producto real
 está en `assets/runtime/bin/liblanguage_server.so` (181 MB, binario **Go** de
@@ -70,7 +70,7 @@ El binario expone **332 métodos** del servicio (extraídos de las cadenas del
 `GetMcpServerStates`, `GetStatus`, `GetCapabilities`, `GetAuthStatus`,
 `GetUserStatus`, `JetboxReadAppState`, `GetUserSettings`, `SetUserSettings`.
 
-### 1.3 Autenticación (el hallazgo que cambia el enfoque)
+### 1.3 Authentication (the discovery that changes the focus)
 
 | Petición | Resultado **medido** |
 |---|---|
@@ -86,7 +86,7 @@ El binario expone **332 métodos** del servicio (extraídos de las cadenas del
 El token **nunca** se imprime: el puente expone su `sha16`
 (`antigravity_bridge::AntigravityBridge::csrf_sha16`).
 
-### 1.4 Los ids de modelo están ofuscados (y se traducen)
+### 1.4 Model ids are obfuscated (and translated)
 
 El estado del móvil (`antigravity_state.pbtxt`) guarda el id **ofuscado**:
 
@@ -130,7 +130,7 @@ Anthropic (6): `claude-opus-5-5-{high,low,medium}`,
 
 ---
 
-## 2. Qué puede hacer la flota con él (y ya lo hace)
+## 2. What the fleet can do with it (and already does)
 
 Todo esto está implementado en `rust-core/` y es **paridad total** entre las
 tres superficies (CLI, MCP y agente), con tests propios:
@@ -144,7 +144,7 @@ tres superficies (CLI, MCP y agente), con tests propios:
 | **API del daemon** | `rust-core/src/webui.rs` | `GET /api/v2/antigravity`, `/antigravity/models`, `/antigravity/conversations`, `/antigravity/search?q=`, `/antigravity/conversation?id=`, `/antigravity/tasks`, `POST /api/v2/antigravity/enqueue` (también `confirm=true`). Configurable con `MD_ANTIGRAVITY_URL` y `MD_ANTIGRAVITY_TIMEOUT`. |
 | **GUI** | `web/cockpit_v2.html` (vista "Antigravity") + `web/cockpit_antigravity.html` (página de chat) | Estado, catálogo real con cuota, conversaciones, búsqueda, encolado, cola de tareas **y el control de la instrumentación** (hook del LS y MITM de la DB). MEASURED 2026-11-30: el panel suelto `web/panels/antigravity_panel.*` **no lo servía NADA** ⇒ se borró (era una tercera copia que además no funcionaba); la vista ANTIG del cockpit v2 ya lo cubría. |
 
-### 2.1 El superloop, qué es y qué NO es
+### 2.1 The superloop, what it is and what it is NOT
 
 `daemon/tasks.json` (dentro del sandbox de Antigravity) declara **2 tareas**:
 
@@ -178,7 +178,7 @@ ciclos / 923 descompiladas** (medido en `last_output`).
 
 ## 3. Cómo se arranca el superloop **de forma controlada**
 
-### 3.1 Por qué no basta con la tarea del IDE
+### 3.1 Why the IDE task is not enough
 
 **Medido**: el micro-daemon de Antigravity vive **dentro** del proceso
 `com.agy`. Cuando la app muere, el planificador muere con ella y las 2 tareas
@@ -191,7 +191,7 @@ Por eso existen `deploy/antigravity-task-supervisor.sh` (supervisor + *catch-up*
 y `deploy/antigravity-task-runner.sh` (un ciclo), instalables como
 `/data/adb/service.d/97-antigravity-tasks.sh`.
 
-### 3.2 Las 5 garantías del runner (medibles desde fuera)
+### 3.2 The 5 guarantees of the runner (measurable from the outside)
 
 1. **Nunca se solapan dos ciclos** — lock atómico con `mkdir`
    (`$STATE_DIR/runner.lock.d`): `mkdir` es atómico en POSIX y este móvil no
@@ -206,7 +206,7 @@ Y el supervisor **no pisa al daemon vivo**: si `daemon.log` se ha tocado hace
 menos de `ANTIGRAVITY_DAEMON_ALIVE_WINDOW` (600 s) ⇒ el daemon de la app es el
 dueño del ciclo y el supervisor se aparta.
 
-### 3.3 La receta para NO dejar el móvil en load 20
+### 3.3 The recipe for NOT leaving your phone on load 20
 
 **El dato que obliga a cambiar los valores por defecto**: el ciclo dura
 **211 s** (el último medido) y hasta **570 s** en el historial, pero el
@@ -251,7 +251,7 @@ lo ha corregido el agente MITM (tope adaptativo) y el jefe lo ha mergeado
 
 ---
 
-## 4. Lo que **no** se ha conseguido (con la evidencia)
+## 4. What **has not** been achieved (with the evidence)
 
 ### 4.1 MiniMax en el selector de modelos — NO
 
@@ -296,7 +296,7 @@ esas variables**, y hoy el LS lo lanza la app ⇒ toca hacerlo desde el PC con
 ADB o desde un `service.d` propio. **NO VERIFICADO**: que el Tier 3 llegue a
 pintar el selector de la UI.
 
-### 4.2 El formato del BYOK del propio IDE (medido en el bundle web)
+### 4.2 The BYOK format of the IDE itself (measured in the web bundle)
 
 `web/generated/main.js` (9,9 MB) construye los modelos propios así:
 

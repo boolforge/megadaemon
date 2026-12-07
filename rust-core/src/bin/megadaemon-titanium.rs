@@ -13,10 +13,10 @@
 //!
 //! Reglas:
 //! * **sólo lectura** por defecto: nada se escribe fuera de `--dest`;
-//! * **JSON por stdout**: la salida es parseable por el bus;
+//! * **JSON over stdout**: output is bus parseable;
 //! * **la passphrase nunca se imprime**: se lee de `--passphrase-file` (0600,
 //!   fuera del repo) o de `${SWIFT_BACKUP_PASSPHRASE}` y no se escribe ni en
-//!   la salida ni en los logs.
+//! the output or in the logs.
 
 use megadaemon_core::backup_catalog;
 use megadaemon_core::migration_plan;
@@ -116,7 +116,7 @@ fn main() {
             }
         }
         "roundtrip" => {
-            // La passphrase NUNCA se imprime: se lee del fichero 0600 o del
+            // The passphrase is NEVER printed: it is read from file 0600 or from
             // entorno (`$SWIFT_BACKUP_PASSPHRASE`).
             let file = arg("--file").unwrap_or_else(|| uso());
             let passphrase = match arg("--passphrase-file") {

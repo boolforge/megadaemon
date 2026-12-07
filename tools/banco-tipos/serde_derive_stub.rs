@@ -2,11 +2,11 @@
 //!
 //! Compila como crate de macro procedural (`--crate-type proc-macro`) y
 //! define `Serialize` y `Deserialize` como derivaciones **vacías**: al banco
-//! le importa que la DERIVACIÓN exista y que los tipos encajen, no lo que
+//! he cares that the DERIVATION exists and that the types fit, not what
 //! genere.
 //!
 //! En el crate real, `serde` usa `serde_derive` (un crate de macro
-//! procedural aparte); aquí el stub une las dos cosas en un crate.
+//! procedural aside); Here the stub unites the two things in a crate.
 
 extern crate proc_macro;
 

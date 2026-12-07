@@ -1,7 +1,7 @@
 //! MegaDaemon — AUDITORÍA ADVERSARIAL DEL "HARDWARE" (scout)
 //!
 //! Suite **independiente** de `audit_v13.rs` y `npu_nnapi.rs`: NO repite ninguno
-//! de los 38 defectos ya documentados (auditoría v13.1 + addendum v13.2).  Busca
+//! of the 38 defects already documented (audit v13.1 + addendum v13.2).  Seeks
 //! lo que se ESCAPABA.
 //!
 //! Ejecutar:
@@ -9,9 +9,9 @@
 //!   cd /workspace/megadaemon/rust-core
 //!   cargo test --test audit_scout_hw -- --nocapture
 //!
-//! Cada test reproduce un defecto REAL y falla con el código actual.
-//! Los tests que tocan estado global (SHM, providers.json, cockpit) están
-//! serializados con un mutex para que el orden de ejecución no altere el
+//! Each test reproduces a REAL defect and fails with the current code.
+//! Tests that touch global state (SHM, providers.json, cockpit) are
+//! serialized with a mutex so that the order of execution does not alter the
 //! resultado.
 
 use std::io::{Read, Write};
@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Constantes / rutas (las mismas que usa el daemon)
+// Constants/paths (the same ones used by the daemon)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SHM_PATH: &str = "/data/user/0/com.agy/files/snatcher_vla_shm.bin";
@@ -29,15 +29,15 @@ const SHM_SIZE: usize = 1_048_576;
 const FRAME_OFFSET: usize = 32824;
 const APP_USR_LIB: &str = "/data/user/0/com.agy/files/usr/lib";
 
-/// Directorio de estado de los TESTS (no el del móvil).
+/// TESTS status directory (not the mobile one).
 ///
-/// MEASURED 2026-11-23: la ruta estaba FIJA en el móvil
+/// MEASURED 2026-11-23: the route was FIXED on the mobile
 /// (`/data/user/0/com.agy/files/megadaemon/state`), que en el runner del CI
 /// no existe y no se puede crear sin root => la bóveda y el fichero de
-/// estado no se podían escribir y estos tests morían por el ENTORNO, no por
-/// el defecto que auditan.  Ahora el estado vive en un directorio temporal
+/// status could not be written and these tests died because of the ENVIRONMENT, not because of
+/// the defect they audit.  Now the state lives in a temporary directory
 /// propio y el daemon lo encuentra por `MEGADAEMON_STATE_DIR` (la misma
-/// variable que el daemon usa en el móvil).
+/// variable that the daemon uses on the mobile).
 fn state_dir() -> String {
     static DIR: OnceLock<String> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -51,33 +51,33 @@ fn state_dir() -> String {
     .clone()
 }
 
-/// Ruta de la bóveda de proveedores (la que usa el daemon).
+/// Vendor vault path (the one used by the daemon).
 fn providers_path() -> String {
     format!("{}/providers.json", state_dir())
 }
 
-/// ¿Se puede usar el SHM del dispositivo?  Su ruta la tiene FIJA el daemon
+/// Can the device's SHM be used?  The daemon has its route FIXED
 /// (`shm::SHM_PATH`): en un runner sin root no existe y no se puede crear
 /// => los tests que lo necesitan se SALTAN (con su motivo) en vez de
-/// fallar por el entorno.
+/// fail because of the environment.
 fn shm_disponible() -> bool {
     std::path::Path::new(SHM_PATH).exists()
 }
 
-/// ¿Existe el directorio de librerías de la app?  También tiene la ruta
+/// Does the app's library directory exist?  It also has the route
 /// FIJA (`npu_bridge` la usa para el KleidiAI).
 fn librerias_app_disponibles() -> bool {
     std::path::Path::new(APP_USR_LIB).is_dir()
 }
 
-/// Serializa los tests que comparten estado global (SHM, vault, cockpit).
+/// Serializes tests that share global state (SHM, vault, cockpit).
 fn global_lock() -> &'static Mutex<()> {
     static L: OnceLock<Mutex<()>> = OnceLock::new();
     L.get_or_init(|| Mutex::new(()))
 }
 
-/// Adquiere el cerrojo global ignorando el envenenamiento (un test que falla
-/// no debe impedir que corran los demás).
+/// Acquire the global lock ignoring poisoning (a test that fails
+/// should not prevent others from running).
 fn lock_guard() -> std::sync::MutexGuard<'static, ()> {
     global_lock()
         .lock()
@@ -88,7 +88,7 @@ fn lock_guard() -> std::sync::MutexGuard<'static, ()> {
 // Utilidades
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Escribe un frame SHM válido con el tamaño indicado.
+/// Write a valid SHM frame with the indicated size.
 fn write_shm(width: u16, height: u16, frame_byte: u8) {
     let mut buf = vec![0u8; SHM_SIZE];
     buf[0..4].copy_from_slice(&0x534E4154u32.to_le_bytes()); // "SNAT"
@@ -100,7 +100,7 @@ fn write_shm(width: u16, height: u16, frame_byte: u8) {
     buf[24..26].copy_from_slice(&24u16.to_le_bytes());
     buf[26..28].copy_from_slice(&1u16.to_le_bytes());
     buf[32..37].copy_from_slice(b"SCOUT");
-    // El frame se rellena hasta donde quepa; si no cabe entero, al menos se
+    // The frame is filled as far as it will fit; If it doesn't fit in its entirety, at least it
     // marca un byte no nulo (si no, `is_active` sería false y el daemon ni
     // miraría la cabecera).
     let start = FRAME_OFFSET;
@@ -111,7 +111,7 @@ fn write_shm(width: u16, height: u16, frame_byte: u8) {
     std::fs::write(SHM_PATH, &buf).expect("no se pudo escribir el SHM de prueba");
 }
 
-/// Copia de seguridad/restaura un fichero (para no dejar basura en el device).
+/// Backup/restore a file (to avoid leaving garbage on the device).
 struct Backup {
     path: String,
     data: Option<Vec<u8>>,
@@ -137,14 +137,14 @@ impl Backup {
     }
 }
 
-/// Petición HTTP cruda contra el cockpit.  Devuelve (cabeceras, cuerpo).
+/// Raw HTTP request against the cockpit.  Returns (headers, body).
 fn http_raw(port: u16, method: &str, path: &str, body: Option<&str>) -> (String, String) {
     http_raw_auth(port, method, path, body, false)
 }
 
-/// v13.2.3: el cockpit es fail-closed (todo /api/* exige token).  Con
+/// v13.2.3: cockpit is fail-closed (all /api/* requires token).  With
 /// `with_token` se manda `X-Seere-Auth-Token` para poder ejercitar los
-/// handlers; sin él se comprueba que el endpoint RECHAZA la llamada.
+/// handlers; Without it, it is verified that the endpoint REJECTS the call.
 fn http_raw_auth(
     port: u16,
     method: &str,
@@ -182,7 +182,7 @@ fn http_raw_auth(
     }
 }
 
-/// Arranca el cockpit en un hilo y espera a que acepte conexiones.
+/// Start the cockpit in a thread and wait for it to accept connections.
 fn start_cockpit(port: u16) {
     // ANTES de arrancar: el daemon lee `MEGADAEMON_STATE_DIR` al arrancar
     // (de ahí sale el token y la bóveda) => hay que fijarlo antes.
@@ -296,7 +296,7 @@ fn write_vault(endpoint: &str, api_key: &str) -> Backup {
     backup
 }
 
-/// RSS del proceso actual en KiB (para medir amplificaciones de memoria).
+/// RSS of the current process in KiB (to measure memory amplifications).
 fn rss_kb() -> u64 {
     let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     for l in s.lines() {
@@ -312,7 +312,7 @@ fn rss_kb() -> u64 {
     0
 }
 
-/// Ejecuta un test del propio binario en un proceso hijo (estado limpio).
+/// Run a test of the binary itself in a child process (clean state).
 fn run_child(
     test_name: &str,
     extra_env: &[(&str, &str)],
@@ -353,17 +353,17 @@ fn run_child(
 // ========================================================================= //
 //
 // `read_json_file_fallback` devuelve el JSON TAL CUAL (puede ser un array, un
-// número o un string si el fichero de estado está corrupto pero es JSON
+// number or a string if the status file is corrupt but is JSON
 // válido).  `/api/status` hace `st["cockpit_engine"] = ...` sobre ese valor:
 // el `IndexMut<&str>` de serde_json PANIQUE si el valor no es un objeto.
 //
 // El perfil release usa `panic = "unwind"` (v15, a proposito en Cargo.toml):
-// un panic NO mata el proceso entero, solo el hilo del handler.  Por eso este
-// test comprueba las DOS cosas: que el handler responde (500/err) y que el
-// daemon SIGUE VIVO despues del panic.  (El 134 que se vio en el movil en otro
-// momento no venia de aqui: con unwind un panic no produce 134.)
-// ENTERO y el cockpit cae.  Además, un fichero de estado corrupto es
-// precisamente lo que el daemon debe tolerar.
+// A panic does NOT kill the entire process, only the handler thread.  That's why this
+// test checks BOTH things: that the handler responds (500/err) and that the
+// daemon is STILL ALIVE after the panic.  (The 134 that was seen on the mobile in another
+// moment did not come from here: with unwind a panic does not produce 134.)
+// WHOLE and the cockpit falls.  Furthermore, a corrupt state file is
+// precisely what the daemon must tolerate.
 
 #[test]
 fn hw01_status_handler_no_debe_panicar_con_estado_corrupto() {
@@ -371,7 +371,7 @@ fn hw01_status_handler_no_debe_panicar_con_estado_corrupto() {
     let state_file = format!("{}/megadaemon_state.json", state_dir());
     std::fs::create_dir_all(state_dir()).unwrap();
     let backup = Backup::take(&state_file);
-    // JSON válido pero NO objeto: lo que deja un fichero de estado a medias.
+    // Valid JSON but NO object: which leaves a half-state file.
     std::fs::write(&state_file, "[]").unwrap();
 
     let port = 39411u16;
@@ -389,7 +389,7 @@ fn hw01_status_handler_no_debe_panicar_con_estado_corrupto() {
 
 // ========================================================================= //
 // HW-02 · cockpit_server.rs · ESCRITURA ARBITRARIA DE FICHEROS vía
-//         /api/memory_freeze  (y el cockpit no tiene autenticación + CORS *)
+// /api/memory_freeze (and the cockpit has no authentication + CORS *)
 // ========================================================================= //
 
 #[test]
@@ -429,7 +429,7 @@ fn hw02_memory_freeze_no_escribe_fuera_del_sandbox() {
 }
 
 // ========================================================================= //
-// HW-03 · providers.rs · SSRF + EXFILTRACIÓN DE LA API KEY AL GUARDAR
+// HW-03 providers.rs SSRF + API KEY EXFILTRATION ON SAVE
 //         EL `endpoint` de un proveedor existente
 // ========================================================================= //
 
@@ -442,7 +442,7 @@ fn hw03_endpoint_de_proveedor_no_puede_redirigir_la_key() {
         "SCOUT-SECRET-KEY-0001",
     );
 
-    // El cliente POST /api/providers re-apunta el endpoint de un proveedor
+    // POST client /api/providers repoints a provider endpoint
     // que YA tiene key guardada.  `update_provider` no toca `api_key`.
     let r = megadaemon_core::providers::update_provider(
         "scout-p1",
@@ -474,7 +474,7 @@ fn hw03_endpoint_de_proveedor_no_puede_redirigir_la_key() {
 }
 
 // ========================================================================= //
-// HW-04 · providers.rs · el adjunto puede ser CUALQUIER fichero local y su
+// HW-04 · providers.rs · the attachment can be ANY local file and its
 //         contenido se sube al proveedor (fuga de datos del dispositivo)
 // ========================================================================= //
 
@@ -487,7 +487,7 @@ fn hw04_adjunto_no_filtra_contenido_de_ficheros_locales() {
         "SCOUT-KEY-0002",
     );
 
-    // Un fichero local cualquiera (fuera de uploads/): la clave del wallet.
+    // Any local file (outside uploads/): the wallet key.
     let secret = std::env::temp_dir().join("scout_secret_hw04.txt");
     std::fs::write(&secret, "SCOUT_TOP_SECRET_WALLET_ABC123\n").unwrap();
     let secret_s = secret.to_string_lossy().to_string();
@@ -516,7 +516,7 @@ fn hw04_adjunto_no_filtra_contenido_de_ficheros_locales() {
 
 // ========================================================================= //
 // HW-05 · cockpit_server.rs · `Content-Length` sin límite razonable =>
-//         100 MB de RAM por conexión (y hay un hilo por conexión)
+// 100 MB of RAM per connection (and there is one thread per connection)
 // ========================================================================= //
 
 #[test]
@@ -528,7 +528,7 @@ fn hw05_content_length_no_reserva_100mb_por_conexion() {
     let before = rss_kb();
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-    // 40 bytes de payload ⇒ ~100 MB reservados en el servidor.
+    // 40 bytes of payload ⇒ ~100 MB reserved on the server.
     s.write_all(b"POST /api/chat HTTP/1.1\r\nHost: x\r\nContent-Length: 104857600\r\n\r\n")
         .unwrap();
     std::thread::sleep(Duration::from_millis(700));
@@ -550,7 +550,7 @@ fn hw05_content_length_no_reserva_100mb_por_conexion() {
 
 // ========================================================================= //
 // HW-06 · npu_bridge.rs · `su -c` SIN timeout: la sonda NPU se cuelga para
-//         siempre y se lanza en CADA sondeo (npu_status, brain_status, ...)
+// always and is thrown on EVERY probe (npu_status, brain_status, ...)
 // ========================================================================= //
 
 #[test]
@@ -631,7 +631,7 @@ fn hw06_su_sin_timeout_no_cuelga_la_sonda() {
 }
 
 // ========================================================================= //
-// HW-07 · npu_cv.rs / shm.rs · la cabecera del SHM (28 bytes) controla una
+// HW-07 · npu_cv.rs / shm.rs · SHM header (28 bytes) controls a
 //         asignación de hasta 12,9 GB => SIGABRT del proceso
 // ========================================================================= //
 
@@ -653,7 +653,7 @@ fn hw07_cabecera_shm_no_puede_forzar_12gb() {
         // Hijo: limita el segmento de datos/heap a 1 GiB (en Android Bionic,
         // Scudo reserva ~64 GiB de espacio de direcciones virtual no-residente
         // durante execve, por lo que `ulimit -v` hace fallar `exec: Out of space`
-        // antes de main(); RLIMIT_DATA / RLIMIT_AS tras arrancar caza una
+        // before main(); RLIMIT_DATA / RLIMIT_AS after starting hunt
         // reserva real de 12,9 GB sin impedir execve).
         #[cfg(unix)]
         unsafe {
@@ -663,7 +663,7 @@ fn hw07_cabecera_shm_no_puede_forzar_12gb() {
             };
             let _ = libc::setrlimit(libc::RLIMIT_DATA, &lim);
         }
-        // Hijo: analiza el frame con una cabecera hostil (65535x65535).
+        // Child: Analyzes the frame with a hostile header (65535x65535).
         let rep = megadaemon_core::npu_cv::analyze_vla_frame_and_accel();
         println!(
             "[HW-07] análisis terminado: {}x{}",
@@ -717,7 +717,7 @@ fn hw08_shm_frame_bmp_no_panea() {
         return;
     }
     let backup = Backup::take(SHM_PATH);
-    // 1000x1000x3 = 3 MB de frame en un fichero de 1 MB.
+    // 1000x1000x3 = 3 MB of frame in a 1 MB file.
     write_shm(1000, 1000, 0xAB);
 
     let out = Command::new(env!("CARGO_BIN_EXE_megadaemon-core"))
@@ -740,7 +740,7 @@ fn hw08_shm_frame_bmp_no_panea() {
 
 // ========================================================================= //
 // HW-09 · main.rs · `--max-turns N` (con espacio) no se parsea: el número se
-//         cuela en la consulta del usuario
+// sneaks into the user's query
 // ========================================================================= //
 
 #[test]
@@ -755,7 +755,7 @@ fn hw09_max_turns_no_altera_la_consulta() {
         .output()
         .unwrap();
     // Se compara el CONTENIDO (respuesta + modo), no el JSON entero: el campo
-    // "ms" cambia entre ejecuciones y no es lo que se quiere comparar.
+    // "ms" changes between runs and is not what you want to compare.
     let key = |out: &[u8]| -> String {
         let v: serde_json::Value =
             serde_json::from_slice(String::from_utf8_lossy(out).trim().as_bytes())
@@ -779,7 +779,7 @@ fn hw09_max_turns_no_altera_la_consulta() {
 
 // ========================================================================= //
 // HW-10 · npu_bridge.rs · telemetría FALSA: se declara KleidiAI/dotprod
-//         activo (y los símbolos EDEN "ELF-verified") cuando la carga FALLÓ
+// active (and EDEN "ELF-verified" symbols) when the upload FAILED
 // ========================================================================= //
 
 #[test]
@@ -797,7 +797,7 @@ fn hw10_telemetria_no_declara_kleidiai_sin_cargar_la_lib() {
     std::fs::create_dir_all(APP_USR_LIB).unwrap();
     let fake_so = format!("{}/libggml-cpu.so", APP_USR_LIB);
     let backup = Backup::take(&fake_so);
-    // NO es una ELF válida: dlopen fallará.
+    // NOT a valid ELF: dlopen will fail.
     std::fs::write(&fake_so, b"NOT-AN-ELF").unwrap();
 
     let tel = megadaemon_core::npu_bridge::probe_exynos_npu();
@@ -822,8 +822,8 @@ fn hw10_telemetria_no_declara_kleidiai_sin_cargar_la_lib() {
 }
 
 // ========================================================================= //
-// HW-11 · npu_cv.rs · el PRIMER frame fabrica un delta L1 de 12,5 y dice
-//         "scene_changed: true" aunque no haya frame anterior
+// HW-11 · npu_cv.rs · the FIRST frame makes a delta L1 of 12.5 and says
+// "scene_changed: true" even if there is no previous frame
 // ========================================================================= //
 
 #[test]
@@ -908,7 +908,7 @@ fn hw12_mascara_de_key_no_filtra_casi_toda_la_key() {
     backup.restore();
     println!("[HW-12] key='{}' mask='{}'", key, masked);
 
-    // Cuántos caracteres de la clave original quedan visibles en la máscara.
+    // How many characters of the original key remain visible in the mask.
     let revealed = key.chars().filter(|c| masked.contains(*c)).count();
     println!(
         "[HW-12] caracteres de la clave visibles en la máscara: {}/{}",
@@ -963,7 +963,7 @@ fn hw13_modelo_retirado_no_se_sustituye_en_silencio() {
 }
 
 // ========================================================================= //
-// HW-14 · hw_mapper.rs · los "inferred_structs" son constantes (idem para
+// HW-14 · hw_mapper.rs · "inferred_structs" are constants (ideal for
 //         cualquier plataforma) y su `total_size_est` contradice los campos
 // ========================================================================= //
 
@@ -984,7 +984,7 @@ fn hw14_structs_inferidos_no_pueden_ser_contradicitorios() {
         .collect();
     println!("[HW-14] structs msx2={:?} pce={:?}", na, nb);
 
-    // 1) Coherencia interna: el tamaño declarado debe cubrir los campos.
+    // 1) Internal consistency: the declared size must cover the fields.
     for s in &a.inferred_structs {
         let last = s
             .fields
@@ -1019,7 +1019,7 @@ fn hw14_structs_inferidos_no_pueden_ser_contradicitorios() {
     }
 
     // 2) "Inferidos" ≠ constantes: dos plataformas distintas no pueden dar
-    //    exactamente la misma estructura de un platform-specific.
+    // exactly the same structure as a platform-specific.
     let sa: Vec<(String, String, usize)> = a
         .inferred_structs
         .iter()
@@ -1039,16 +1039,16 @@ fn hw14_structs_inferidos_no_pueden_ser_contradicitorios() {
 }
 
 // ========================================================================= //
-// HW-15 · power_policy.rs · el governor del cluster PEQUEÑO (policy0)
-//         marca el sistema como "power save" y la rama "saver" tapa la
-//         rama "thermal": un móvil al 70 °C se reporta como "ahorro"
+// HW-15 · power_policy.rs · SMALL cluster governor (policy0)
+// marks the system as "power save" and the "saver" branch covers the
+// "thermal" branch: a mobile phone at 70 °C is reported as "savings"
 // ========================================================================= //
 
 #[test]
 fn hw15_thermal_no_se_reporta_como_ahorro() {
     use megadaemon_core::power_policy::{policy_for, PowerState};
 
-    // Estado real de un móvil Android: policy0 (little) en "powersave" — lo
+    // Real status of an Android mobile: policy0 (little) in "powersave" — what
     // normal —, cargando, al 100 % y con la CPU a 70 °C.
     let st = PowerState {
         charging: true,

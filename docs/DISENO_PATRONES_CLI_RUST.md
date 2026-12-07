@@ -7,7 +7,7 @@
 > Worker: sesión de RE de Devin (commit `1f3c788`), documentos
 > `docs/RE_DEVIN_CLI_RUST.md` y `docs/RE_DEVIN_DESKTOP_CONTRATOS.md`.
 
-## 0. Los crates (medido)
+## 0. The crates (measured)
 
 | crate | ficheros | qué es |
 |---|---:|---|
@@ -28,7 +28,7 @@ motor de navegador **en Rust** dentro de la terminal).
 escritorio** sin Electron ni navegador. Es el mismo camino que llevó a
 `vercel-labs/agent-desktop` (medido en el benchmark).
 
-## 1. Los diez patrones y a dónde van en MegaDaemon
+## 1. The ten patterns and where they go in MegaDaemon
 
 | # | patrón (medido) | nuestro módulo | qué hay que escribir | coste |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ escritorio** sin Electron ni navegador. Es el mismo camino que llevó a
 | 9 | **plugins**: `PLUGIN_DATA` persistente **por identidad, no por versión**; globs prohibidos **sin `..`, `#` ni `@`** | **nuevo `plugin_data.rs`** | ya hecho: persistencia por identidad + validación de globs (anti path-traversal) | **hecho** |
 | 10 | **esquema SQLite de sesiones (10 tablas)** medido literal | **nuevo `board_schema.rs`** | **hecho**: DDL medido transcrito, migración idempotente e introspección para comparar tabla por tabla (13 tests); **cableado**: `board.rs` lo aplica y el store de sesiones ACP **usa** esas tablas (`sessions`, `messages`, `app_state`) | **hecho** |
 
-### 2.1 Los tres que se concretan primero
+### 2.1 The three that are specified first
 
 * **(2) keepalive del caché de prompt** — dinero. Un `cache_keepalive` que
   re-envía la prefija cacheada al proveedor antes de que expire.
@@ -52,7 +52,7 @@ escritorio** sin Electron ni navegador. Es el mismo camino que llevó a
 * **(9) `PLUGIN_DATA` por identidad** — sobrevive a las actualizaciones y se
   borra al desinstalar; con la validación de globs (sin `..`, `#`, `@`).
 
-## 3. Lo que YA está hecho en el repo por este camino
+## 3. What is ALREADY done in the repo this way
 
 | entregable | commit | qué |
 |---|---|---|
@@ -81,7 +81,7 @@ El módulo de sandbox se apoya en el modelo de permisos que ya existe:
 decisión a una regla de aislamiento** — que es exactamente la idea del agente de
 Devin: *el permiso lógico y el aislamiento son el mismo objeto*.
 
-## 4. Reglas que se siguen (del propio repo)
+## 4. Rules that are followed (from the repo itself)
 
 * Nada de `cargo` en local (2 CPU, 3 GB sin swap): el CI compila y testea.
 * Todo en castellano; lo no medido, **NOT MEASURED**.

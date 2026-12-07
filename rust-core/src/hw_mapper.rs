@@ -349,10 +349,10 @@ pub fn analyze_text_for_mmio_and_structs(plat: &str, text: &str) -> HardwareMapR
             ),
         },
         InferredStruct {
-            // v13.2 (HW-14): la estructura era idéntica para cualquier
+            // v13.2 (HW-14): The structure was identical for any
             // plataforma y declaraba `total_size_est: 34` con campos que
-            // llegan hasta 0x48 (72 bytes).  Ahora es platform-specific y el
-            // tamaño cubre a los campos.
+            // they go up to 0x48 (72 bytes).  It is now platform-specific and the
+            // size covers the fields.
             struct_name: format!("Snatcher{}ActorContext", plat.to_uppercase()),
             base_var: "DAT_800a08e8".to_string(),
             total_size_est: 72,
@@ -379,7 +379,7 @@ pub fn analyze_text_for_mmio_and_structs(plat: &str, text: &str) -> HardwareMapR
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): este módulo tenía 203 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): this module had 203 lines and **ZERO** tests (one of
 // los 45 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Es puro (tabla de MMIO + análisis de texto) => se testea OFFLINE.
 
@@ -407,7 +407,7 @@ mod tests {
 
     #[test]
     fn un_rango_entero_tiene_el_mismo_registro() {
-        // 0x1F801080..=0x1F8010FF es el control del DMA.
+        // 0x1F801080..=0x1F8010FF is the DMA control.
         for a in [0x1F801080u64, 0x1F801090, 0x1F8010FF] {
             let r = lookup_mmio("ps1", a).expect("deberia estar");
             assert_eq!(r.register_name, "PS1_DMA_CTRL");
@@ -425,8 +425,8 @@ mod tests {
 
     #[test]
     fn el_mega_drive_mascara_la_direccion() {
-        // El Sega CD usa una ventana de 24 bits: la misma direccion con el
-        // bit alto puesto es el mismo registro.
+        // The Sega CD uses a 24-bit window: the same address as the
+        // set high bit is the same register.
         let a = lookup_mmio("segacd", 0xFF8000).expect("SCD_GA_RESET_LED");
         let b = lookup_mmio("segacd", 0x1FF8000).expect("la mascara debe dar lo mismo");
         assert_eq!(a.register_name, "SCD_GA_RESET_LED");
@@ -491,9 +491,9 @@ mod tests {
 
     #[test]
     fn las_estructuras_inferidas_cubren_sus_campos() {
-        // v13.2 (HW-14): la estructura del actorcontext es de 72 bytes y sus
-        // campos LLEGAN hasta 0x48.  Antes declaraba 34 con campos hasta
-        // 0x48: el tamaño no cubria los campos.
+        // v13.2 (HW-14): The actorcontext structure is 72 bytes and its
+        // fields REACH up to 0x48.  Before it declared 34 with fields up to
+        // 0x48: the size did not cover the fields.
         let r = analyze_text_for_mmio_and_structs("ps1", "x");
         assert_eq!(r.inferred_structs.len(), 2);
         let cmd = &r.inferred_structs[0];

@@ -48,7 +48,7 @@ Por ello, un parser que trate Go 1.27 como «Go 1.20 con unos offsets distintos�
 
 ---
 
-## 1. Qué se ha auditado y cómo leer las conclusiones
+## 1. What has been audited and how to read the conclusions
 
 Se han consolidado estos materiales del proyecto:
 
@@ -218,7 +218,7 @@ No confundir «el proyecto declara soporte» con «la versión instalada de Ghid
 
 - https://github.com/NationalSecurityAgency/ghidra/issues/9219
 
-### 2.8 Corrección: el ejemplo Frida/ABI contenía un comentario invertido
+### 2.8 Correction: the Frida/ABI example contained an inverted comment
 
 La función runtime tiene la firma:
 
@@ -241,7 +241,7 @@ Fuentes:
 
 Además, ese hook solo es válido para amd64 con esa ABI y esa firma. En arm64 cambian los registros; en otros targets también. El helper puede no ser llamado en todos los caminos, puede haber optimizaciones/inlining y muchas conversiones ordinarias producirán ruido. No se debe describir como un «hook universal que captura todos los literales Garble».
 
-### 2.9 Corrección: el catálogo de herramientas debe separar capacidades declaradas y alcance real
+### 2.9 Fix: Tool catalog should separate declared capabilities and actual scope
 
 - `GoStringUngarbler`: Windows PE y Linux ELF; Garble v0.11.0–v0.13.0; Go 1.21–1.23. El proyecto declara que necesita nuevos patrones para versiones posteriores y deja «otras arquitecturas» como TODO. No generalizar a arm64, Mach-O o Go moderno.
 - `disrobe`: el README consultado declara Go 1.15–1.26; el soporte de recuperación de literales Garble es más estrecho y debe comprobarse por arquitectura. No extrapolar a Go 1.27.
@@ -258,7 +258,7 @@ Fuentes:
 
 ## 3. Modelo técnico de los metadatos Go
 
-### 3.1 Qué sobrevive al stripping y por qué
+### 3.1 What survives stripping and why
 
 Go necesita metadatos internos para stack traces, GC, reflexión, dispatch de interfaces y resolución de PCs. Por eso un binario compilado con `-ldflags="-s -w"` puede conservar `pclntab`, `moduledata` y tipos que el runtime aún necesita. Pero no significa que conserve todo:
 
@@ -594,7 +594,7 @@ Fuente:
 
 - https://github.com/mandiant/gostringungarbler
 
-### 4.9 Garble — comprender el generador de la ofuscación
+### 4.9 Garble — understanding the obfuscation generator
 
 **URL:** https://github.com/burrowers/garble  
 **Changelog:** https://github.com/burrowers/garble/blob/master/CHANGELOG.md
@@ -637,7 +637,7 @@ No usarlo como base de una arquitectura propia hasta superar estos puntos.
 
 ---
 
-## 5. Herramientas generales: qué aporta cada una y qué no
+## 5. General tools: what each one contributes and what it does not
 
 ### 5.1 Toolchain oficial de Go
 
@@ -831,7 +831,7 @@ El código original es un prototipo didáctico, no una herramienta segura para m
 
 El código abre el fichero con `write(false)` en dry-run y después crea `MmapMut::map_mut`. Un mapping mutable requiere permisos de escritura compatibles; el modo dry-run debería usar `Mmap` de solo lectura o cargar bytes en memoria sin escribir. No basta con no ejecutar el bloque `copy_from_slice`.
 
-### 6.4 La idea de null-padding es válida, pero la implementación no
+### 6.4 The idea of ​​null-padding is valid, but the implementation is not
 
 El principio de reemplazar un nombre por otro de igual o menor longitud de bytes puede conservar offsets si se escribe sobre el slot exacto y se termina el nuevo string con NUL. Pero el método correcto es:
 
@@ -907,7 +907,7 @@ El importador debe aplicar etiquetas con `SourceType.ANALYSIS` o categoría equi
 
 ---
 
-## 8. Recuperación semántica: de metadata a comprensión del programa
+## 8. Semantic recovery: from metadata to program understanding
 
 ### 8.1 Niveles de recuperación
 
@@ -1379,7 +1379,7 @@ No afirmar que una modificación es inocua porque solo «añade bytes al final»
 
 ---
 
-## 12. Plan de pruebas que sí permite llamar robusto al sistema
+## 12. Test plan that does allow the system to be called robust
 
 ### 12.1 Matriz mínima de toolchains
 
@@ -1479,7 +1479,7 @@ El parser debe terminar con error tipado y presupuesto de recursos, no panic, ha
 
 ## 13. Laboratorios prioritarios y orden de implementación
 
-### Laboratorio A — Go 1.27 V5, la prueba más importante
+### Laboratory A — Go 1.27 V5, the most important test
 
 Objetivo: confirmar `.go.type`, desaparición de `typelinks`/`itablinks`, base de texto y parsing de funciones.
 
@@ -1633,7 +1633,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 
 ## 16. Lista de comprobación operativa
 
-### Antes del análisis
+### Before analysis
 
 - [ ] Calcular SHA-256 y guardar tamaño/fecha.
 - [ ] Guardar original en almacenamiento read-only.
@@ -1642,7 +1642,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 - [ ] Extraer buildinfo/build ID.
 - [ ] Estimar Go version con evidencia múltiple.
 
-### Durante el análisis
+### During the analysis
 
 - [ ] Ejecutar GoReSym.
 - [ ] Ejecutar gobin cuando el rango incluya 1.27 o Wasm.
@@ -1653,7 +1653,7 @@ Solo `observed` y `matched` deben aplicarse automáticamente. `strong_candidate`
 - [ ] Marcar unsupported/partial.
 - [ ] Importar en Ghidra/IDA/BN/Rizin sobre una copia del proyecto.
 
-### Antes de aceptar una hipótesis
+### Before accepting a hypothesis
 
 - [ ] ¿Hay metadata directa?
 - [ ] ¿El CFG depende de una versión/arquitectura diferente?
@@ -1815,7 +1815,7 @@ Fuentes primarias:
 - `runtime/runtime2.go`, definición interna de `_func` y estructuras adyacentes: https://go.dev/src/runtime/runtime2.go
 - Documentación de plugins: https://pkg.go.dev/plugin
 
-### 19.2 Qué significa para el análisis estático
+### 19.2 What it means for static analysis
 
 No se debe deducir que un ELF en disco contiene necesariamente todos los nodos que pueden aparecer en el proceso vivo. Un plugin es otro artefacto cargable, y el estado enlazado de módulos es un estado de proceso después de la carga. Por tanto, hay dos problemas distintos:
 
@@ -1888,7 +1888,7 @@ El runtime comprueba solapamientos entre regiones relevantes al cargar plugins y
 - Los símbolos importados/resueltos del host no deben confundirse con funciones compiladas dentro del plugin.
 - Las referencias cruzadas entre módulos se modelan como edges con origen, destino, relocation/callsite y evidencia, no fusionando ambos grafos.
 
-### 19.6 Laboratorio M1 — plugins y múltiples módulos
+### 19.6 M1 Lab — plugins and multiple modules
 
 **Fixture mínimo:** host que importa `plugin`, plugin con métodos, tipos, funciones genéricas y strings embed. Compilar ambos con la misma versión exacta, `GOOS`, `GOARCH`, tags, cgo y flags. Luego:
 
@@ -1940,7 +1940,7 @@ Cada iteración:
 
 La primera pareja tiene una regla especial: el primer `uvdelta` cero no termina el stream porque el runtime permite que el primer valor inicial siga siendo `-1`. La condición de terminación solo se aplica tras la primera pareja. Ignorar este detalle causa streams vacíos o truncados.
 
-### 20.3 Varint: límites que debe imponer Rust
+### 20.3 Varint: limits that Rust must impose
 
 El `readvarint` del runtime presupone que el stream es válido y opera sobre memoria interna confiable. Un parser forense procesa bytes hostiles y no puede copiar esa función literalmente. Debe imponer:
 
@@ -2110,7 +2110,7 @@ No exportar `signature: "func(*T, string) int"` a partir de un mapa GC. Exportar
 }
 ```
 
-### 21.6 Reglas para el LLM
+### 21.6 Rules for the LLM
 
 El prompt debe decir expresamente:
 
@@ -2438,7 +2438,7 @@ No declarar «100 % compatible» por haber parseado un solo binario. Para cada r
 
 ## 26. Fuzzing, parsers hostiles y propiedades formales
 
-### 26.1 Ataques contra el parser
+### 26.1 Attacks against the parser
 
 Entradas maliciosas pueden incluir:
 
@@ -2552,7 +2552,7 @@ La asignación de argumentos/register ABI depende de GOARCH. Las estructuras de 
 
 ## 29. Integración con análisis de tipos Go 1.27 y `.go.type`
 
-### 29.1 Separar recuperación de funciones y recuperación de tipos
+### 29.1 Separate function recovery and type recovery
 
 El éxito del parser `pclntab` no demuestra que `.go.type` esté bien parseado. La arquitectura debe publicar estados independientes:
 
@@ -2712,7 +2712,7 @@ Enlaces de los proyectos auxiliares (mantenerlos solo aquí o en el apartado de 
 
 ---
 
-## 32. Registro explícito de correcciones de esta edición
+## 32. Explicit record of corrections of this edition
 
 1. Eliminados los bloques de URLs de herramientas auxiliares que se habían pegado al final de 2.9 y 4.8; esos enlaces quedan agrupados en el catálogo de herramientas auxiliares y referencias.
 2. Corregido el JSON de la sección 10.3: `modules[]`, `start_va`/`end_va` nullable y `text_section_index` nullable; el offset relativo permanece aunque no exista VA.

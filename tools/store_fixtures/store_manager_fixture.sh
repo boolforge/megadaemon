@@ -3,9 +3,9 @@
 # formato `n:e` que exige `parse_public_key`) y lo VERIFICA con openssl
 # antes de escribirlo.
 #
-# MEASURED el 2026-11-22: el fixture que tenía el repo traía la clave pública
+# MEASURED on 2026-11-22: the fixture that had the repo had the public key
 # en binario ⇒ `parse_public_key` fallaba ⇒ el test de la firma RSA no podía
-# pasar nunca ⇒ la firma nunca se daba por válida.
+# never pass ⇒ the signature was never considered valid.
 #
 # Uso: tools/store_fixtures/store_manager_fixture.sh
 set -euo pipefail

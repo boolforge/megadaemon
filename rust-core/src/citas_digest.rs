@@ -1,40 +1,40 @@
-//! Citas con digest: cada afirmacion del motor de auto-mejora apunta al
-//! fichero y a la linea de donde sale, con la revision con la que se
-//! calculo. Si la revision ya no cuadra, la cita NO se entrega.
+//! Dating with digest: every self-improvement engine affirmation points to the
+//! file and to the line from which it comes, with the revision with which it is
+//! calculation. If the review no longer fits, the appointment is NOT delivered.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3):
 //! `nosliwhtes/ozark-wayfinder-mcp`, `src/tools.rs` — `open_passage`,
 //! `digest_of`, `references`.
 //! DESTINO: `rust-core/src/agent_mejora.rs`.
 //!
-//! AVISO IMPORTANTE: ESE REPO **NO TIENE FICHERO LICENSE**. No hay cesion
-//! de derechos, asi que **no hay permiso de copiar** y esto NO es una copia:
-//! es una **REIMPLEMENTACION** de la idea (200-400 lineas por idea), escrita
-//! para el daemon con sus convenciones. La idea que se trasplanta es:
+//! IMPORTANT NOTICE: THIS REPO **DOES NOT HAVE A LICENSE FILE**. There is no transfer
+//! of rights, so **there is no permission to copy** and this is NOT a copy:
+//! It is a **REIMPLEMENTATION** of the idea (200-400 lines per idea), written
+//! for the daemon with its conventions. The idea that is transplanted is:
 //!
 //! * una cita es `ruta:inicio-fin` (mas la seccion Markdown que la cubre);
-//! * la cita lleva la REVISION del fichero con la que se leyo (un digest);
-//! * si se espera una revision y la actual no es la misma, la cita esta
-//!   OBSOLETA y no se sirve: el motor no afirma nada sobre un fichero que
+//! * the citation carries the REVISION of the file with which it was read (a digest);
+//! * if a revision is expected and the current one is not the same, the appointment is
+//! OBSOLETE and not useful: the engine does not affirm anything about a file that
 //!   ha cambiado;
-//! * el passage se corta por lineas, con un tope de tamano, y se dice
-//!   con honestidad cuando no se puede (vacio, fuera de rango, demasiado
+//! * the passage is cut by lines, with a size limit, and is said
+//! honestly when you can't (empty, out of range, too much
 //!   grande).
 //!
 //! La revision la calcula el daemon (`self_update::sha256_hex`); este
-//! modulo solo la COMPARA, que es donde esta la decision.
+//! I only module COMPARE, which is where the decision is.
 //!
 //! ESTE MODULO NO EDITA `agent_mejora.rs`: es pieza propia; el modulo
 //! compartido la llama.
 
-/// Tope de bytes de un passage (por encima, no se sirve).
+/// Byte limit of a passage (above, not served).
 pub const MAXIMO_PASAJE_BYTES: usize = 16_000;
 
-/// Una cita a un fichero: ruta y rango de lineas (1-based, ambos extremos
+/// A citation to a file: path and range of lines (1-based, both ends
 /// incluidos).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cita {
-    /// Ruta del fichero, tal como se cita.
+    /// File path, as cited.
     pub ruta: String,
     /// Primera linea citada (1-based).
     pub inicio: u64,
@@ -49,35 +49,35 @@ impl Cita {
     }
 }
 
-/// Por que no se puede servir un passage.
+/// Because you can't serve a passage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
-    /// El passage se sirve y su revision cuadra.
+    /// The passage is served and its revision fits.
     Verificada,
-    /// La revision ya no es la que se esperaba: el fichero cambio.
+    /// The revision is no longer what was expected: the file changed.
     Obsoleta,
-    /// La linea pedida esta mas alla del final del fichero.
+    /// The requested line is beyond the end of the file.
     FueraDeRango,
-    /// El passage no tiene contenido.
+    /// The passage has no content.
     Vacia,
-    /// El passage es demasiado grande para pasar de una vez.
+    /// The passage is too big to pass in one go.
     PasajeDemasiadoGrande,
 }
 
-/// Lo que se entrega cuando la cita es valida.
+/// What is delivered when the appointment is valid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Veredicto {
-    /// La cita, ya formateada.
+    /// The appointment, already formatted.
     pub cita: Cita,
-    /// El contenido del passage.
+    /// The content of the passage.
     pub contenido: String,
-    /// Seccion Markdown que cubre el passage (linea y texto), si la hay.
+    /// Markdown section that covers the passage (line and text), if there is one.
     pub seccion: Option<(usize, String)>,
 }
 
 /// Extrae el passage que empieza en `inicio` y tiene `cantidad` lineas.
 ///
-/// Devuelve el contenido y las lineas reales (1-based, inclusivas).
+/// Returns the content and the real lines (1-based, inclusive).
 pub fn extraer_pasaje(
     lineas: &[&str],
     inicio: u64,
@@ -103,9 +103,9 @@ pub fn extraer_pasaje(
     Ok((contenido, inicio, fin as u64))
 }
 
-/// ¿La revision que se espera es la que tiene el fichero ahora?
+/// Is the expected revision the one the file has now?
 ///
-/// Si no se espera ninguna revision concreta, se acepta la actual: el
+/// If no specific revision is expected, the current one is accepted: the
 /// llamante no ha pedido garantia de inmovilidad.
 pub fn revision_cuadra(esperada: Option<&str>, actual: &str) -> bool {
     match esperada {
@@ -116,7 +116,7 @@ pub fn revision_cuadra(esperada: Option<&str>, actual: &str) -> bool {
 
 /// La seccion Markdown (encabezado) que cubre la linea `antes_de`.
 ///
-/// Devuelve la linea (1-based) y el texto del encabezado.
+/// Returns the line (1-based) and the header text.
 pub fn seccion_anterior(lineas: &[&str], antes_de: usize) -> Option<(usize, String)> {
     let mut encontrada: Option<(usize, String)> = None;
     for (indice, linea) in lineas.iter().enumerate() {
@@ -134,7 +134,7 @@ pub fn seccion_anterior(lineas: &[&str], antes_de: usize) -> Option<(usize, Stri
     encontrada
 }
 
-/// Revisa una cita de punta a punta.
+/// Review a quote from end to end.
 ///
 /// `lineas` son las lineas del fichero YA LEIDAS, `revision_actual` su
 /// digest y `revision_esperada` el que se esperaba (si lo hay).
@@ -164,8 +164,8 @@ pub fn revisar(
 
 /// Revision corta de un contenido (FNV-1a de 64 bits, en hexadecimal).
 ///
-/// Es una revision DE COMPARACION, no criptografica: sirve para detectar que
-/// un fichero cambio entre dos lecturas. Para la garantia criptografica, el
+/// It is a COMPARISON review, not cryptographic: it serves to detect that
+/// a file changes between two readings. For the cryptographic guarantee, the
 /// daemon pasa `self_update::sha256_hex`.
 pub fn revision_de_contenido(contenido: &[u8]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;

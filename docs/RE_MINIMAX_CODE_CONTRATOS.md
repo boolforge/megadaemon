@@ -3,7 +3,7 @@
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
 ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-## 1. Qué se descargó (con hashes)
+## 1. What was downloaded (with hashes)
 
 | paquete | versión | bytes (tgz) | sha256 |
 |---|---|---:|---|
@@ -51,7 +51,7 @@ Es el **mismo modelo `terminal`/`env_var`** que usa ACP v1, pero con **regiones*
 (China/global) como dimensión de la autenticación. MegaDaemon no tiene el
 concepto de región ⇒ es una extensión que OURDI.
 
-### 3.2 Los 17 métodos de extensión + 3 notificaciones
+### 3.2 The 17 extension methods + 3 notifications
 
 `BASE_EXTENSION_METHODS` (13):
 
@@ -132,7 +132,7 @@ mavis  ·  bunny  ·  explore  ·  worker  ·  verifier
   convergencia medida.
 * `bunny` tiene `PERSONA.md`: hay una noción de **persona** configurable.
 
-## 5. La política de exclusión de rutas y secretos (medida)
+## 5. Route and secret exclusion policy (measurement)
 
 En `chunks/chunk-JNRKF55Q.js`, dos listas que se combinan en `dct` y se pasan
 como `--iglob=`:
@@ -162,7 +162,7 @@ trabajan con el mismo problema por el otro lado (redactar en vez de excluir).
 Los 14 patrones de arriba son, literalmente, **la lista que el motor de
 MegaDaemon debería reconocer** como "no tocar" — se pueden portar tal cual.
 
-## 6. Las 30 skills que trae (medidas)
+## 6. The 30 skills it comes with (measurements)
 
 `agent-manage` · `app-manage` · `bunny-task` · `code-review` · `cron-manage` ·
 `deep-research` · `deploy-website` · `edit-deployed-website` · `im-routing` ·
@@ -194,7 +194,7 @@ usa el sistema de skills de este entorno. Es el mismo concepto que
 (`MCODE_PRIVATE_SID`/`PATH`/`KIND` aparecen junto a los endpoints OAuth ⇒
 probablemente identificadores de sesión privada; **NOT MEASURED** su semántica.)
 
-## 8. Computer Use embebido (relevante para el P4)
+## 8. Embedded Computer Use (relevant for P4)
 
 `embedded/computer-use/0.34.1/<plataforma>/` trae la app **"MiniMax Computer
 Use"** (`minimax-computer-use`), `cua_driver_sdk.dll` (Windows) y un tema de

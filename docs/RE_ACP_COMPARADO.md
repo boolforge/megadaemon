@@ -19,7 +19,7 @@
 
 ---
 
-## 0. El hallazgo que decide el diseño ⭐
+## 0. The discovery that decides the design ⭐
 
 **No hay que escribir los tipos a mano.** Existe un **crate Rust oficial** con el
 esquema completo, v1 y v2:
@@ -43,7 +43,7 @@ depender directamente.
 
 ---
 
-## 1. El canónico: métodos ACP v1
+## 1. The canonical: ACP v1 methods
 
 Extraídos de `agent-client-protocol-schema/src/v1/agent.rs` y `v1/client.rs`.
 
@@ -146,12 +146,12 @@ el JSON es camelCase (`#[serde(rename_all = "camelCase")]`).
 
 ---
 
-## 2. Matriz de los **42 agentes** del registro oficial
+## 2. Matrix of the **42 agents** of the official registry
 
 `registry/.protocol-matrix/latest.json`, fecha **2026‑11‑26**, `agentsProbed: 42`,
 `initializeSuccess: 41`.
 
-### 2.1 Soporte por capacidad (sobre los 41 que inicializan)
+### 2.1 Support by capacity (over the 41 that initialize)
 
 | Capacidad | Soportada por |
 |---|---|
@@ -173,7 +173,7 @@ y Devin lo usa, pero **nadie más lo habla**. La matriz se regenera a diario.
 
 `terminal` 22 · `agent` 23 · `env_var` 3 ⇒ los tres mecanismos conviven.
 
-### 2.4 Los dos agentes de nuestra comparación, en la matriz
+### 2.4 The two agents of our comparison, in the matrix
 
 | Agente | `protocolVersion` | `initialize` | `authMethods` | capacidades |
 |---|---|---|---|---|
@@ -191,7 +191,7 @@ probe no lo-conditioning (auth). Coherente.
 
 ---
 
-## 3. Tabla **método a método**: los tres dialectos
+## 3. Table **method by method**: the three dialects
 
 `✔` = implementado · `—` = no · `?` = no medido
 
@@ -298,7 +298,7 @@ de libro de por qué el dialecto mínimo tiene que fijar su forma.
 
 ---
 
-## 5. Extensiones propietarias: cada dialecto tiene las suyas
+## 5. Proprietary extensions: each dialect has its own
 
 | Dialecto | Extensión | Contenido |
 |---|---|---|
@@ -326,7 +326,7 @@ a diario y lo comprueba con una matriz de 42 agentes.
 que lo pida. El campo `protocolVersion` se negocia en `initialize` y el resto
 del mundo es v1.
 
-### 6.2 Núcleo mínimo (lo que los 3 dialectos + 41 agentes hacen)
+### 6.2 Minimum core (what the 3 dialects + 41 agents do)
 
 | Elemento | Decisión |
 |---|---|

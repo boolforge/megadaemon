@@ -1,6 +1,6 @@
 //! `megadaemon-lab` — el mega-binario de MegaDaemon.
 //!
-//! Un solo binario para lo que hasta ahora eran 6-8 apps del móvil:
+//! A single binary for what until now were 6-8 mobile apps:
 //!
 //! ```text
 //! megadaemon-lab lab <apk|dex>              Informe de laboratorio (desofuscación)
@@ -9,7 +9,7 @@
 //! megadaemon-lab backup <file>               Catálogo de un backup (AB / tar)
 //! ```
 //!
-//! Todo lo que imprime procede de leer ficheros: no inventa nada.  Los
+//! Everything it prints comes from reading files: it doesn't invent anything.  The
 //! secretos se muestran **redactados** y el gestor de grabaciones **no**
 //! graba: gestiona las que ya existen (nota legal en `lab_kit`).
 

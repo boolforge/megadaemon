@@ -630,9 +630,9 @@ pub const UNPRICED_WITH_REASON: &[(&str, &str)] = &[
 /// A SUBSCRIPTION plan: what the user pays per month for a flat price.
 ///
 /// MEASURED (2026-12-03): el jefe pidio "precios de tokens y tambien de
-/// suscripciones".  Con una suscripcion el coste MARGINAL de cada token es
-/// 0 (ya esta pagado): el router tiene que tratar esas cuentas como
-/// gratuitas, que es justo lo que decide que un plan de pago no se gasta.
+/// subscriptions". With a subscription the MARGINAL cost of each token is
+/// 0 (already paid): the router has to treat these accounts as
+/// free, which is just what decides that a paid plan is not spent.
 ///
 /// The prices are the US list prices published by each vendor; the source
 /// and the date they were read are in every row (nothing is invented).

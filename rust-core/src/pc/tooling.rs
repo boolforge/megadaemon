@@ -9,7 +9,7 @@
 //! * `tools/kernel_backup_drive.sh` (113 líneas).
 //! * `tools/agy_install_token.sh` (102 líneas).
 //!
-//! LO QUE YA EXISTÍA EN RUST (NO SE REIMPLEMENTA)
+//! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
 //! * `tools/md-recordings.sh` era YA un envoltorio del binario nativo
 //!   `rust-core/src/bin/md-recordings.rs` ⇒ aquí **se expone** el módulo
@@ -21,7 +21,7 @@
 //!   **reutiliza** el motor (`backup_apps`), sin reimplementar la subida.
 //! * `tools/kernel_backup_drive.sh` reimplementaba a mano el troceado
 //!   resumible de Drive ⇒ aquí se **reutiliza** `drive_client::chunk_plan`
-//!   (que ya ajusta a la granularidad de 256 KiB que Drive exige).
+//! (which already adjusts to the 256 KiB granularity that Drive requires).
 //! * `tools/agy_install_token.sh` acuñaba el token con un `agy_auth.py`
 //!   (Python) ⇒ aquí se **reutiliza** `google_auth::refresh_from_file` (que
 //!   ya habla con `oauth2.googleapis.com` y cachea).
@@ -36,7 +36,7 @@ use std::path::{Path, PathBuf};
 // `tools/md-recordings.sh` — YA ERA NATIVO (`bin/md-recordings.rs`)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Inventario unificado de las grabaciones de una raíz de audio.
+/// Unified inventory of the recordings of an audio root.
 ///
 /// Delega en `recordings::escanear` (el motor que ya usaba el binario
 /// `md-recordings`).
@@ -57,16 +57,16 @@ pub fn respaldar_grabaciones(
     )
 }
 
-/// Verifica el destino de la copia de seguridad.
+/// Check the backup destination.
 pub fn verificar_grabaciones(destino: &Path) -> Result<crate::recordings::Verificacion, String> {
     crate::recordings::verificar(destino)
 }
 
 /// La prueba determinista del `--self-test` del script.
 ///
-/// Reproduce EXACTAMENTE lo que hacía el shell: scan → backup → backup (que
-/// **no** debe copiar nada) → verify, y el MANIFEST tiene que quedar
-/// **byte a byte idéntico** entre las dos ejecuciones (idempotencia).
+/// It reproduces EXACTLY what the shell did: scan → backup → backup (which
+/// **you should not** copy anything) → verify, and the MANIFEST has to be
+/// **byte by byte identical** between the two executions (idempotence).
 pub fn auto_test_recordings(dir: &Path) -> Result<bool, String> {
     let audio = dir.join("audio");
     let dest = dir.join("dest");
@@ -102,7 +102,7 @@ pub fn auto_test_recordings(dir: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
-/// SHA-256 del MANIFEST de un destino de backup.
+/// SHA-256 of the MANIFEST of a backup destination.
 pub fn hash_manifest(destino: &Path) -> String {
     let base = crate::recordings::leer_manifest(destino).ok();
     let ruta = destino.join("MANIFEST.ndjson");
@@ -115,11 +115,11 @@ pub fn hash_manifest(destino: &Path) -> String {
 // `tools/md_backup_prueba.sh` — el ARNÉS sobre el motor nativo `md-backup`
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Apps de la prueba por defecto (MEDIDAS en el móvil el 2026-11-22).
+/// Default test apps (MEASUREMENTS on mobile on 2026-11-22).
 pub const PAQUETES_PRUEBA: &str = "com.android.settings,app.lawnchair,org.schabi.newpipe,\
 com.google.android.youtube,com.google.android.apps.messaging";
 
-/// Estado medido del móvil (números, no estimas).
+/// Measured state of the mobile (numbers, not estimates).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct EstadoMovil {
     /// `/proc/loadavg`.
@@ -128,7 +128,7 @@ pub struct EstadoMovil {
     pub mem_libre_kb: u64,
     /// Espacio libre de la partición de datos, en KiB.
     pub disco_libre_kb: u64,
-    /// Tamaño total de la partición de datos, en KiB.
+    /// Total size of the data partition, in KiB.
     pub disco_total_kb: u64,
     /// Núcleos (`/proc/cpuinfo`).
     pub nproc: u32,
@@ -170,7 +170,7 @@ pub struct Paso {
 /// Plan de la prueba de backup (`md_backup_prueba.sh`).
 ///
 /// El motor ya es nativo (`md-backup`); aquí se construye el **plan** con
-/// los mismos flags que usaba el script.
+/// the same flags that the script used.
 pub fn plan_prueba_backup(
     bin: &str,
     state: &str,
@@ -363,7 +363,7 @@ pub fn lista_de_ficheros(texto: &str, limite: usize) -> Vec<(u64, String)> {
     v
 }
 
-/// Guarda un secreto en un fichero **0600** (nunca 0644).
+/// Save a secret in a file **0600** (never 0644).
 pub fn guardar_secreto(destino: &Path, datos: &[u8]) -> Result<(), String> {
     crate::pc::escribir_atomico(destino, datos, 0o600)
 }
@@ -385,7 +385,7 @@ pub struct SalidaTool {
     pub duration_ms: Option<u64>,
 }
 
-/// Desempaqueta el resultado de una tool MCP.
+/// Unpacks the output of an MCP tool.
 ///
 /// MEASURED: hay dos formas según el servidor: `structuredContent.result` (con
 /// `stdout`/`stderr`/`exit_code`/`duration_ms`) y `content[].text` con el
@@ -524,7 +524,7 @@ fn post_mcp(
 // `tools/kernel_backup_drive.sh`
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Tamaño del trozo de la subida resumible (MEASURED: Drive exige múltiplos
+/// Summarizable upload chunk size (MEASURED: Drive requires multiples
 /// de 256 KiB; el script usaba 8 MiB).
 pub const TROZO_KERNEL: u64 = 8 * 1024 * 1024;
 
@@ -546,7 +546,7 @@ pub struct PlanSubida {
 /// Plan de subida de todas las imágenes `.img` de un directorio.
 ///
 /// El troceado **NO** se reimplementa: se usa `drive_client::chunk_plan`
-/// (que ya ajusta el tamaño a la granularidad de 256 KiB que Drive exige).
+/// (which already adjusts the size to the 256 KiB granularity that Drive requires).
 pub fn plan_kernel(dir: &Path, prefijo_nombre: &str) -> Vec<PlanSubida> {
     let mut out = Vec::new();
     let Ok(entradas) = std::fs::read_dir(dir) else {
@@ -587,8 +587,8 @@ pub fn plan_kernel(dir: &Path, prefijo_nombre: &str) -> Vec<PlanSubida> {
 
 /// La cabecera `Content-Range` de un trozo (`bytes 0-8388607/12345`).
 ///
-/// El último trozo puede no ser múltiplo de 256 KiB: Drive lo exige sólo en
-/// los trozos intermedios; el final puede llevar la longitud real.
+/// The last bit may not be a multiple of 256 KiB: Drive requires it only in
+/// the intermediate pieces; the end can take the actual length.
 pub fn content_rango(r: &crate::drive_client::DriveChunkRange, total: u64) -> String {
     format!("bytes {}-{}/{}", r.start, r.end, total)
 }
@@ -598,7 +598,7 @@ pub fn metadatos_subida(nombre: &str, sha256: &str, folder_id: &str) -> String {
     let target = crate::drive_client::DriveTarget::folder(folder_id);
     let cuerpo = crate::drive_client::file_metadata(nombre, 0, &target);
     // El `appProperties.sha256` lo añadía el script; `file_metadata` no lo
-    // pone, así que se inyecta aquí sin romper el JSON.
+    // puts, so it is injected here without breaking the JSON.
     match serde_json::from_str::<Value>(&cuerpo) {
         Ok(mut v) => {
             if let Some(o) = v.as_object_mut() {
@@ -610,7 +610,7 @@ pub fn metadatos_subida(nombre: &str, sha256: &str, folder_id: &str) -> String {
     }
 }
 
-/// ¿Cuadra el MD5 que devuelve Drive con el del fichero local?
+/// Does the MD5 returned by Drive match that of the local file?
 pub fn verificar_md5(md5_drive: &str, md5_local: &str) -> bool {
     !md5_drive.is_empty() && md5_drive.eq_ignore_ascii_case(md5_local)
 }
@@ -619,7 +619,7 @@ pub fn verificar_md5(md5_drive: &str, md5_local: &str) -> bool {
 // `tools/agy_install_token.sh`
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Nombre del fichero de token que abre el Language Server de Antigravity.
+/// Name of the token file that the Antigravity Language Server opens.
 ///
 /// MEASURED (2026-11-26): el LS abre exactamente
 /// `$HOME/.gemini/jetski-standalone-oauth-token` y lo deserializa como JSON.
@@ -660,7 +660,7 @@ pub fn directorios_gemini(bases: &[PathBuf]) -> Vec<PathBuf> {
 /// Instala el token en todos los directorios `.gemini` (0600).
 ///
 /// Devuelve el nº de ubicaciones preparadas. **No** imprime ningún valor de
-/// token (sólo longitudes), como exigía el script.
+/// token (lengths only), as the script required.
 pub fn instalar_token(dirs: &[PathBuf], contenido: &[u8]) -> Result<usize, String> {
     let mut n = 0usize;
     for g in dirs {
@@ -685,7 +685,7 @@ pub fn acuñar_token(adc: &Path) -> Result<String, String> {
     Ok(t.access_token)
 }
 
-/// Resumen del token instalado (longitudes y rutas, NUNCA el valor).
+/// Summary of the installed token (lengths and routes, NEVER the value).
 pub fn resumen_token(dirs: &[PathBuf]) -> Vec<(String, u64)> {
     dirs.iter()
         .filter_map(|d| {
@@ -696,7 +696,7 @@ pub fn resumen_token(dirs: &[PathBuf]) -> Vec<(String, u64)> {
         .collect()
 }
 
-/// El plan de la extracción de Swift, en texto.
+/// The Swift extraction plan, in text.
 pub fn plan_swift(destino: &Path) -> Vec<String> {
     vec![
         format!("destino: {}", destino.display()),
@@ -708,7 +708,7 @@ pub fn plan_swift(destino: &Path) -> Vec<String> {
     ]
 }
 
-/// Log de una línea (para que el root imprima el mismo formato).
+/// One-line log (so that root prints the same format).
 pub fn log(salida: &mut dyn Salida, texto: &str) {
     salida.linea(texto);
 }
@@ -719,10 +719,10 @@ mod tests {
     use crate::pc::dobles::CanalFalso;
 
     fn temporal(nombre: &str) -> PathBuf {
-        // MEASURED (2026-12-01): dos tests usaban el MISMO temporal (el pid
-        // NO basta: los tests corren EN PARALELO dentro del mismo proceso) ⇒
-        // uno borraba el directorio del otro y el CI salía rojo de forma
-        // intermitente.  Cada llamada usa su propio directorio.
+        // MEASURED (2026-12-01): two tests used the SAME temporal (the pid
+        // NOT enough: the tests run IN PARALLEL within the same process) ⇒
+        // one deleted the other's directory and the CI came out red
+        // intermittent.  Each call uses its own directory.
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let base =
@@ -804,7 +804,7 @@ mod tests {
         let v = lista_de_ficheros(salida, 60);
         assert_eq!(v[0].0, 900);
         assert_eq!(v[2].0, 100);
-        // El límite del shell (head -60).
+        // The shell limit (head -60).
         let v = lista_de_ficheros(&salida, 2);
         assert_eq!(v.len(), 2);
     }
@@ -933,7 +933,7 @@ mod tests {
                 & 0o777;
             assert_eq!(modo, 0o600);
         }
-        // El resumen NO contiene el valor del token.
+        // The digest does NOT contain the token value.
         let r = resumen_token(&[g1]);
         assert_eq!(r.len(), 1);
         assert!(!r[0].0.contains("x\"}"));
@@ -942,7 +942,7 @@ mod tests {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SUBCOMANDO PARA EL ROOT
+// SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Subcomandos que el root enchufa en `main.rs`.
@@ -1132,7 +1132,7 @@ pub fn ejecutar(args: &[String]) -> i32 {
             };
             match acuñar_token(std::path::Path::new(&adc)) {
                 Ok(tok) => {
-                    // NO se imprime el token: sólo su longitud.
+                    // The token is NOT printed: only its length.
                     println!("token acuñado ({} caracteres)", tok.len());
                     0
                 }

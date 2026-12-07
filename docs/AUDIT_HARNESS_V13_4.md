@@ -121,7 +121,7 @@ función `write_requires_confirm`, que compara `path == "/system"` aparte.
 
 ---
 
-## 2. Landmines de integración (NO corregidos: son de otro módulo)
+## 2. Integration landmines (NOT corrected: they are from another module)
 
 Estos dos los ha dejado otra sesión y **no son míos**, pero rompen el
 `cargo build` en cuanto alguien cablee el módulo. Se documentan aquí para que
@@ -176,7 +176,7 @@ fuera de su ámbito por instrucción expresa, y `repo_updates.rs` /
 con funciones internas: por eso la suite **compilaba y fallaba en rojo antes
 del arreglo**.
 
-### En rojo (antes del arreglo)
+### In red (before fix)
 
 ```
 test h01_escribir_en_system_con_chmod_exige_confirmacion ... FAILED
@@ -203,7 +203,7 @@ Y la de H-03, donde la escritura se ejecutó de principio a fin:
 {"ok":true,"output":"","path":"/system"}
 ```
 
-### En verde (después del arreglo)
+### In green (after fix)
 
 ```
 running 10 tests

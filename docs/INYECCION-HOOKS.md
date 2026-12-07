@@ -43,7 +43,7 @@
 
 ---
 
-## 2. La API real de frida-gum que se usa
+## 2. The actual frida-gum API used
 
 Todo lo de abajo está **medido** sobre el crate publicado
 (`frida-gum 0.17.2`, 2026-05-03), leído del `.crate` de crates.io:
@@ -194,7 +194,7 @@ para validar la redacción y el escritor NDJSON sin tocar el móvil.
 
 ---
 
-## 5. Instalar, activar y leer (desde el daemon)
+## 5. Install, activate and read (from the daemon)
 
 Tool MCP **`hooks_payload`** (`rust-core/src/hooks_payload.rs`):
 
@@ -243,7 +243,7 @@ proceso).  **El módulo en sí NO está escrito**: es trabajo pendiente.
 
 ---
 
-## 7. Verificación en el móvil (comandos exactos)
+## 7. Verification on mobile (exact commands)
 
 ```bash
 # 0) el payload está instalado y es el bueno

@@ -75,7 +75,7 @@ y el diff del fix debe mostrar **un lock por brazo** y `catch_unwind` alrededor 
 
 ---
 
-## F-02 · P0 · El redactor deja el secreto pegado
+## F-02 · P0 · The editor leaves the secret stuck
 
 **Cómo lo he medido**:
 ```bash
@@ -98,7 +98,7 @@ credencial** en la salida, sea cual sea el carácter que la preceda ⇒ detector
 
 ---
 
-## F-03 · P0 · El buzón del peer escribe la credencial en claro
+## F-03 · P0 · Peer mailbox writes credential in clear
 
 **Cómo lo he medido**:
 ```bash
@@ -145,7 +145,7 @@ el cerebro LLM. El executor sí queda limitado por la allow-list (F-11).
 
 ---
 
-## F-05 · P1 · El canal 4 manda al proveedor el texto sin redactar
+## F-05 · P1 · Channel 4 sends the unwritten text to the provider
 
 `voice_runtime.rs:691-704`: `spoken` se construye con las líneas **originales**
 (`lines.iter()`), mientras que los canales 1-3 usan `safe_line` (`:657-660`).
@@ -249,7 +249,7 @@ que nadie se entere.
 
 ---
 
-## F-12 · P2 · El instalador copiaba encima del destino (el 502)
+## F-12 · P2 · The installer copied over the destination (502)
 
 **Cómo lo he medido** (log del supervisor en el móvil, vía `root_exec`):
 ```
@@ -287,7 +287,7 @@ un** supervisor y `/health` responde.
 
 ---
 
-## Controles verdes (lo que NO es un hallazgo)
+## Green controls (which is NOT a finding)
 
 | Test | Qué comprueba | Resultado |
 |------|---------------|-----------|
@@ -332,7 +332,7 @@ test voice08_los_hashes_se_preservan_por_campo_y_los_formatos_conocidos_se_redac
 test result: FAILED. 3 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
-### Nota de método (dos falsos positivos que detecté en mi propio test)
+### Method note (two false positives that I detected in my own test)
 1. `mcp_ext::tool_definitions()` devuelve **un array**, no un objeto con clave
    `"tools"` ⇒ leerlo como objeto daba un catálogo vacío ⇒ "9 tools muertas"
    (**FALSO**). El catálogo canónico es `mcp_server::tool_definitions()` (51).

@@ -1,17 +1,17 @@
 //! PLUGIN_DATA persistente **por identidad** (patrón 9 de
 //! `docs/DISENO_PATRONES_CLI_RUST.md`, medido en el CLI de Rust de Devin
 //! Desktop: `PLUGIN_DATA` sobrevive a las actualizaciones porque la ruta
-//! depende de la IDENTIDAD del plugin, no de su versión; y los globs se
+//! depends on the IDENTITY of the plugin, not its version; and the globs
 //! validan **sin** `..`, `#` ni `@` para que no se puedan convertir en un
 //! path traversal).
 //!
-//! Por qué aquí y no en un script: la regla del proyecto es que toda
-//! capacidad nueva vive en Rust dentro del daemon y se expone por CLI y por
-//! tool MCP.  Este módulo no depende de nada externo (ni de Drive, ni de
-//! la red): es almacenamiento local del nodo.
+//! Why here and not in a script: the rule of the project is that all
+//! new capability lives in Rust within the daemon and is exposed by CLI and by
+//! MCP tool.  This module does not depend on anything external (neither Drive nor
+//! the network): is local storage of the node.
 //!
-//! MEASURED 2026-11-27: implementación propia; el fichero de Devin Desktop es
-//! material propietario y NO se ha copiado (sólo la arquitectura).
+//! MEASURED 2026-11-27: own implementation; the Devin Desktop file is
+//! proprietary material and has NOT been copied (only the architecture).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ use serde_json::{json, Value};
 /// Identidad válida de un plugin.
 ///
 /// Medido en el producto de referencia: la ruta de `PLUGIN_DATA` se deriva
-/// de la identidad, así que la identidad NO puede llevar separadores ni
+/// of the identity, so the identity CANNOT have separators or
 /// `..` (si los llevara, la "persistencia por identidad" sería un
 /// path traversal).  Aquí el alfabeto es ASCII en minúsculas, dígitos, `.`,
 /// `_` y `-`.
@@ -51,7 +51,7 @@ pub fn validar_identidad(identidad: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Glob seguro (patrón de ficheros que un plugin puede reclamar).
+/// Secure glob (pattern of files that a plugin can claim).
 ///
 /// Reglas medidas: sin `..`, sin `#`, sin `@`, y nunca una ruta absoluta.
 /// `..` es el vector de traversal; `#` y `@` se prohíben porque rompen la
@@ -78,7 +78,7 @@ pub fn validar_glob(glob: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Nombre de fichero válido dentro del directorio de datos de un plugin.
+/// Valid file name within a plugin's data directory.
 pub fn validar_nombre(nombre: &str) -> Result<(), String> {
     if nombre.is_empty() {
         return Err("el nombre está vacío".to_string());
@@ -95,9 +95,9 @@ pub fn validar_nombre(nombre: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Directorio de datos de un plugin, **por identidad**.
+/// Data directory for a plugin, **by identity**.
 ///
-/// La versión NO entra en la ruta: por eso los datos sobreviven a una
+/// The version does NOT enter the path: that is why the data survives a
 /// actualización del plugin (y se borran al desinstalarlo).
 pub fn dir_datos(base: &Path, identidad: &str) -> Result<PathBuf, String> {
     validar_identidad(identidad)?;
@@ -113,7 +113,7 @@ pub fn raiz() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("plugins")
 }
 
-/// Escribe un fichero de datos de un plugin.  Devuelve la ruta escrita.
+/// Write a plugin data file.  Returns the written path.
 pub fn escribir(
     base: &Path,
     identidad: &str,
@@ -129,7 +129,7 @@ pub fn escribir(
     Ok(ruta)
 }
 
-/// Lee un fichero de datos de un plugin (UTF-8 con pérdida).
+/// Reads a plugin data file (lossy UTF-8).
 pub fn leer(base: &Path, identidad: &str, nombre: &str) -> Result<String, String> {
     let dir = dir_datos(base, identidad)?;
     validar_nombre(nombre)?;
@@ -138,7 +138,7 @@ pub fn leer(base: &Path, identidad: &str, nombre: &str) -> Result<String, String
     Ok(String::from_utf8_lossy(&b).to_string())
 }
 
-/// Una entrada del directorio de datos de un plugin.
+/// An entry in a plugin's data directory.
 #[derive(Clone, Debug)]
 pub struct Entrada {
     pub nombre: String,
@@ -146,7 +146,7 @@ pub struct Entrada {
     pub modificado_s: u64,
 }
 
-/// Lista los datos de un plugin (ordenados por nombre).
+/// Lists a plugin's data (sorted by name).
 pub fn listar(base: &Path, identidad: &str) -> Result<Vec<Entrada>, String> {
     let dir = dir_datos(base, identidad)?;
     let mut out = Vec::new();
@@ -179,7 +179,7 @@ pub fn listar(base: &Path, identidad: &str) -> Result<Vec<Entrada>, String> {
     Ok(out)
 }
 
-/// Borra TODOS los datos de un plugin (desinstalación).  Devuelve los B.
+/// Delete ALL data for a plugin (uninstall).  Return the B's.
 pub fn purgar(base: &Path, identidad: &str) -> Result<u64, String> {
     let dir = dir_datos(base, identidad)?;
     let entradas = listar(base, identidad)?;
@@ -194,7 +194,7 @@ pub fn purgar(base: &Path, identidad: &str) -> Result<u64, String> {
     Ok(bytes)
 }
 
-/// Lista los plugins que tienen datos (por identidad).
+/// Lists plugins that have data (by identity).
 pub fn listar_plugins(base: &Path) -> Result<Vec<String>, String> {
     let raiz = base.join("plugins");
     let mut out = Vec::new();
@@ -376,7 +376,7 @@ mod tests {
         let bytes = purgar(&b, "p1").unwrap();
         assert_eq!(bytes, 3);
         assert!(listar(&b, "p1").unwrap().is_empty());
-        // El otro plugin NO se toca.
+        // The other plugin is NOT touched.
         assert_eq!(listar(&b, "p2").unwrap().len(), 1);
         let _ = fs::remove_dir_all(&b);
     }
@@ -392,7 +392,7 @@ mod tests {
     fn listar_plugins_solo_devuelve_identidades_validas() {
         let b = tmp("plugins");
         escribir(&b, "p1", "a.txt", b"x").unwrap();
-        // Un directorio con nombre INVÁLIDO (creado a mano) se ignora.
+        // A directory with an INVALID name (created by hand) is ignored.
         fs::create_dir_all(b.join("plugins").join("NO VALIDO")).unwrap();
         let ids = listar_plugins(&b).unwrap();
         assert!(ids.contains(&"p1".to_string()));
@@ -402,8 +402,8 @@ mod tests {
 
     #[test]
     fn el_glob_se_puede_usar_para_seleccionar() {
-        // El glob validado se puede aplicar a un nombre de fichero sin
-        // que se escape del directorio del plugin.
+        // The validated glob can be applied to a filename without
+        // it escapes from the plugin directory.
         let b = tmp("glob");
         escribir(&b, "p1", "notas.md", b"x").unwrap();
         let glob = "*.md";

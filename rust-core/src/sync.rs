@@ -1,24 +1,24 @@
 //! MegaDaemon v13.3 — Motor de sincronización de conversaciones.
 //!
-//! Objetivo: **una sola copia, completa y buscable**, de las conversaciones
-//! de las apps de IA del usuario (ChatGPT, Claude, Gemini, DeepSeek, Kimi,
+//! Goal: **a single, complete and searchable** copy of the conversations
+//! of the user's AI apps (ChatGPT, Claude, Gemini, DeepSeek, Kimi,
 //! Perplexity, Mistral, Copilot, Poe), sin intervención manual.
 //!
-//! Diseño (y por qué es mejor que un script suelto):
+//! Layout (and why it's better than a loose script):
 //!
-//! 1. **Descubrimiento automático**: no hay rutas fijas; se barren los
+//! 1. **Auto discovery**: no fixed routes; they are swept
 //!    almacenes privados de cada app (SQLite + WebView/LevelDB) buscando
 //!    tablas que contengan estructura de conversación.
-//! 2. **Lectura consistente**: cada DB se copia a un temporal antes de
-//!    leerse, porque las apps escriben en caliente.
-//! 3. **Normalización**: todo se reduce a un esquema común
+//! 2. **Read Consistent**: Each DB is copied to a temporary before
+//! be read, because apps write hot.
+//! 3. **Normalization**: everything comes down to a common scheme
 //!    (`Conversation { service, id, title, updated_at, model, messages[] }`),
 //!   including bloques de razonamiento, tool_use y citas.
-//! 4. **Almacén propio**: NDJSON por servicio en el state dir, con merge
+//! 4. **Own store**: NDJSON per service in the state dir, with merge
 //!    idempotente por `service+id` (se puede re-sincronizar sin duplicar).
-//! 5. **Búsqueda**: índice invertido en memoria con tokenización y
+//! 5. **Search**: in-memory inverted index with tokenization and
 //!    puntuación posicional; sin dependencias externas.
-//! 6. **Auditable**: cada sincronización queda registrada y cada salida
+//! 6. **Auditable**: every sync is recorded and every output
 //!    expone su procedencia (`source` = fichero exacto del que salió).
 
 use serde_json::{json, Value};
@@ -58,7 +58,7 @@ pub use crate::conversation_hub::{import_all, import_source, inventory, last_imp
 /// Extractor Python embebido en el binario (ver `assets/sync_extract.py`).
 const EXTRACTOR_SRC: &str = include_str!("../assets/sync_extract.py");
 
-/// Servicios soportados por el extractor.
+/// Services supported by the extractor.
 pub const SERVICES: &[&str] = &[
     "chatgpt",
     "claude",
@@ -125,16 +125,16 @@ fn permissions_exec() -> std::fs::Permissions {
     )
 }
 
-/// Ruta del extractor embebido, listo para ejecutar (lo escribe si hace falta).
+/// Path to the embedded extractor, ready to run (writes it if necessary).
 pub fn extractor_argv() -> Option<String> {
     ensure_extractor()
         .ok()
         .map(|p| p.to_string_lossy().into_owned())
 }
 
-/// Comando completo para ejecutar el extractor embebido con el intérprete
+/// Complete command to run the embedded extractor with the interpreter
 /// del dispositivo.  En el contexto `su` no hay `python3` en el PATH, así que
-/// se usa la ruta absoluta de Termux.
+/// Termux absolute path is used.
 pub fn extractor_cmd(args: &[&str]) -> Option<String> {
     let script = extractor_argv()?;
     let py = python_candidates()
@@ -154,7 +154,7 @@ pub fn extractor_cmd(args: &[&str]) -> Option<String> {
 /// Se usa `curl` (y no un cliente TLS de Rust) para el pull web porque
 /// Cloudflare distingue la huella TLS: con `ureq` el servicio responde 401/403
 /// aunque la cookie sea válida.  Con `curl` (que usa la misma pila que las
-/// apps) la petición es legítima.
+/// apps) the request is legitimate.
 pub fn curl_path() -> Option<String> {
     for cand in [
         "/data/data/com.termux/files/usr/bin/curl",
@@ -196,7 +196,7 @@ fn python_candidates() -> Vec<String> {
     v
 }
 
-/// Ejecuta el extractor y devuelve las líneas NDJSON.
+/// Run the extractor and return the NDJSON lines.
 fn run_extractor(args: &[String]) -> Result<(String, String), String> {
     let script = ensure_extractor()?;
     let mut last_err = String::from("no se encontró un intérprete Python en el dispositivo");
@@ -290,7 +290,7 @@ fn load_store() -> HashMap<String, Value> {
     map
 }
 
-/// Guarda el almacén (un fichero NDJSON por servicio).
+/// Save the store (one NDJSON file per service).
 fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
     let dir = sync_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("mkdir {:?}: {}", dir, e))?;
@@ -304,7 +304,7 @@ fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
             .to_string();
         by_service.entry(svc).or_default().push(v);
     }
-    // borrar ficheros de servicios que ya no tienen conversaciones
+    // delete service files that no longer have conversations
     if let Ok(entries) = fs::read_dir(&dir) {
         for e in entries.flatten() {
             let p = e.path();
@@ -402,7 +402,7 @@ pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
         e.0 += 1;
     }
 
-    // Cookies (para el pull web-side posterior)
+    // Cookies (for subsequent web-side pull)
     if include_cookies {
         if let Ok((cout, _)) = run_extractor(&["--cookies".to_string()]) {
             for line in cout.lines() {
@@ -489,7 +489,7 @@ fn read_sync_meta() -> Value {
         .unwrap_or(json!({}))
 }
 
-/// Inyecta conversaciones en el almacén (merge idempotente por servicio+id).
+/// Inject conversations into the store (idempotent merge by service+id).
 /// Devuelve cuántas han quedado en total.
 pub fn ingest_conversations(convs: Vec<Value>) -> usize {
     if convs.is_empty() {
@@ -622,7 +622,7 @@ fn tokenize(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// Búsqueda full-text sobre el almacén.
+/// Full-text search about the warehouse.
 pub fn search(query: &str, service: Option<&str>, account: Option<&str>, limit: usize) -> Value {
     let terms = tokenize(query);
     if terms.is_empty() {
@@ -668,7 +668,7 @@ pub fn search(query: &str, service: Option<&str>, account: Option<&str>, limit: 
                 }
                 if count > 0 {
                     score += 1.0 + (count as f64).ln();
-                    // bonus por aparecer en el título
+                    // bonus for appearing in the title
                     if title.to_lowercase().contains(t.as_str()) {
                         score += 1.5;
                     }
@@ -767,7 +767,7 @@ pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: u
             Some(s) => v.get("service").and_then(|x| x.as_str()) == Some(s),
             None => true,
         })
-        // MEASURED (2026-12-04, the boss): la lista se filtra por cuenta.
+        // MEASURED (2026-12-04, the boss): The list is filtered by account.
         .filter(|v| crate::accounts::matches(&account_of(v), account))
         .map(|v| {
             // MEASURED (2026-12-04, the boss): the list shows the NAME of the

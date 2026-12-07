@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Envoltorio LOCAL del helper del MITM (el que se instala en el movil).
+# LOCAL wrapper of the MITM helper (the one that is installed on the mobile).
 #
-# La implementación vive en UN solo sitio:
+# The implementation lives in ONE place:
 #   deploy/magisk-mitm-sqlite/mitm-sqlite.sh
-# y este script es su equivalente en el repo (mismo argumentos, misma
-# salida JSON).  En el movil, el modulo Magisk usa la copia que hay en
+# and this script is its equivalent in the repo (same arguments, same
+# JSON output).  On mobile, the Magisk module uses the copy that is on
 #   /data/adb/modules/megadaemon_mitm_sqlite/mitm-sqlite.sh
 #
 # USO: tools/mitm-sqlite.sh activar|desactivar|estado [opciones]

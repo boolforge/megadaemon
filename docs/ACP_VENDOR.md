@@ -1,4 +1,4 @@
-# ACP vendorizado: por qué el esquema canónico vive dentro del repo
+# Vendorized ACP: why the canonical schema lives inside the repo
 
 **Fecha de la medición:** 2026-11-27 · **Decisión:** opción A (vendorizar).
 
@@ -66,7 +66,7 @@ de **build**:
 Las adaptaciones (fieles, pero sin las dependencias del upstream) están
 listadas en `docs/ACP_VENDOR_LICENSE.md`.
 
-## 4. El esquema completo sigue disponible
+## 4. The complete scheme is still available
 
 El `.crate` original **no** se redistribute en el repo: se sube a la Drive
 privada con su sha256, para poder regenerar o comparar cuando haga falta.
@@ -78,7 +78,7 @@ curl -sL -o acp-schema.crate \
 echo "650e76dae0c8d3e772acb35184e6dd4defa0e15e130c96bf4c4586597f1f2d91  acp-schema.crate" | sha256sum -c -
 ```
 
-## 5. Qué queda medido por el camino
+## 5. What is measured along the way
 
 * **ACP v1 es el estándar de facto**: de los 42 agentes del registro oficial,
   41 inicializan y **los 41 son v1**. `sessionStop` no lo implementa nadie

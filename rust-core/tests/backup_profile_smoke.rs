@@ -1,6 +1,6 @@
 //! Smoke del respaldo de PERFIL: plan, exclusiones, streaming y verificación.
 //!
-//! **Determinista**: todo ocurre sobre un directorio temporal que imita la
+//! **Deterministic**: everything happens on a temporary directory that imitates the
 //! estructura de `/data` del móvil. Ni red, ni móvil, ni root.
 
 use megadaemon_core::backup_profile as bp;
@@ -22,7 +22,7 @@ fn write(path: &Path, data: &[u8]) {
 
 /// Monta un `/data` de mentira con lo que importa.
 fn fake_device(root: &Path) {
-    // Una app con shared_prefs, files y caché.
+    // An app with shared_prefs, files and cache.
     write(
         &root.join("data/user/0/com.ejemplo.app/shared_prefs/app.xml"),
         b"<prefs/>",
@@ -35,12 +35,12 @@ fn fake_device(root: &Path) {
         &root.join("data/user/0/com.ejemplo.app/cache/regenerable.bin"),
         &[0u8; 4096],
     );
-    // Otra app con un .p12 del usuario.
+    // Another app with a .p12 of the user.
     write(
         &root.join("data/user/0/com.banco.app/files/certs/cliente.p12"),
         b"P12",
     );
-    // Configuración del sistema.
+    // System configuration.
     write(&root.join("data/system/packages.xml"), b"<packages/>");
     write(&root.join("data/system/blobstore/blob1"), &[0u8; 2048]);
     // Keychain y keystore.
@@ -97,11 +97,11 @@ fn el_plan_entra_lo_que_debe_y_explica_el_por_que() {
     let policy = bp::ProfilePolicy::for_profile(bp::BackupProfile::P1Profile);
     let plan = bp::plan(d.to_str().unwrap(), &policy);
 
-    // Las preferencias de la app están.
+    // The app preferences are there.
     assert!(plan
         .included()
         .any(|e| e.rel_path == "profile/apps/com.ejemplo.app/shared_prefs/app.xml"));
-    // La caché NO (es regenerable) y se dice por qué.
+    // The cache is NOT (it is regenerable) and it is said why.
     let cache = plan
         .entries
         .iter()
@@ -109,7 +109,7 @@ fn el_plan_entra_lo_que_debe_y_explica_el_por_que() {
         .expect("la caché debe aparecer en el plan (aunque fuera)");
     assert!(!cache.included);
     assert!(cache.reason.contains("caché"));
-    // El blobstore de /data/system queda fuera con su motivo.
+    // The /data/system blobstore is left out with its reason.
     let blob = plan
         .entries
         .iter()
@@ -117,7 +117,7 @@ fn el_plan_entra_lo_que_debe_y_explica_el_por_que() {
         .expect("el blobstore debe aparecer en el plan");
     assert!(!blob.included);
     assert!(blob.reason.contains("blobstore"));
-    // Los certificados del usuario sí.
+    // User certificates do.
     assert!(plan
         .included()
         .any(|e| e.rel_path == "profile/certs/user/com.banco.app/cliente.p12"));
@@ -153,7 +153,7 @@ fn el_plan_entra_lo_que_debe_y_explica_el_por_que() {
     // KDE Connect.
     assert!(plan.included().any(|e| e.rel_path.contains("kdeconnect")));
 
-    // El informe JSON cuadra con el plan.
+    // The JSON report fits the plan.
     let j = plan.to_json();
     assert_eq!(j["profile"], "P1");
     assert!(j["included_bytes"].as_u64().unwrap() > 0);
@@ -168,7 +168,7 @@ fn la_lista_blanca_de_paquetes_filtra() {
     policy.include_packages = vec!["com.ejemplo.app".to_string()];
     let plan = bp::plan(d.to_str().unwrap(), &policy);
     assert!(plan.included().any(|e| e.package == "com.ejemplo.app"));
-    // Los navegadores no están en la lista blanca ⇒ fuera, con motivo.
+    // Browsers are not whitelisted ⇒ out, for good reason.
     let chrome = plan
         .entries
         .iter()
@@ -206,7 +206,7 @@ fn el_stream_genera_un_tar_reconstruible_y_verificable() {
 
     // Destino local (sin red).
     let sink = Arc::new(bs::FileSink::new(&out, "perfil").unwrap());
-    // El total se calcula como el TAR exacto (así lo exige Drive).
+    // The total is calculated as the exact TAR (as required by Drive).
     let files = bp::hash_files(&plan).unwrap();
     let manifest_json = serde_json::to_string(&files).unwrap();
     let sizes: Vec<u64> = files.iter().map(|f| f.size).collect();
@@ -219,7 +219,7 @@ fn el_stream_genera_un_tar_reconstruible_y_verificable() {
     assert_eq!(summary.bytes, total);
     assert_eq!(manifest.total_bytes, total);
 
-    // Se reensambla y se comprueba que están todos los ficheros con su hash.
+    // It is reassembled and it is verified that all the files are with their hash.
     manifest.parts = vec![
         bp::PartRecord {
             stream: 0,
@@ -271,8 +271,8 @@ fn la_verificacion_del_stream_detecta_una_corrupcion() {
     // Correcto: todo cuadra.
     let v = bp::verify_stream(&out, &manifest).unwrap();
     assert!(v.ok, "debería cuadrar: {:?}", v.chunks_bad);
-    // Corrupto: se toca un byte del tramo.
-    // MEASURED (2026-11-25): el tramo se llama como lo escribe el sink,
+    // Corrupt: a byte of the section is touched.
+    // MEASURED (2026-11-25): the section is called as the sink writes it,
     // `{prefijo}.part{NN}` (= "perfil.part00"), NO "part00".
     let part = out.join(&manifest.parts[0].name);
     let mut data = std::fs::read(&part).unwrap();

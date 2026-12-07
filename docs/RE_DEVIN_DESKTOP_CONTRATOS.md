@@ -15,7 +15,7 @@
 vieja en muchísimos sitios (motivo por el que el paquete sigue siendo "Windsurf" por
 dentro).
 
-### 1.1 Prueba primaria — la respuesta de la API de actualización
+### 1.1 Primary test — update API response
 
 `artifacts/vendor/devin.json` (566 B), servido por
 `https://windsurf-stable.codeium.com/api/update/linux-x64/stable/latest`:
@@ -46,7 +46,7 @@ El `sha256hash` del JSON **coincide byte a byte** con el tarball descargado:
 
 ⇒ integridad verificada, no es un artefacto reconstruido.
 
-### 1.2 Prueba en el propio paquete
+### 1.2 Test on the package itself
 
 | Evidencia | Ruta exacta dentro del paquete | Valor medido |
 |---|---|---|
@@ -123,7 +123,7 @@ manifiesto de tamaños en `artifacts/devin/asar_manifest.tsv`.
 > Nota: `resources/app` **no** es un asar (es un directorio). El único asar del paquete
 > es `node_modules.asar`.
 
-### 2.2 El hallazgo mayor: el producto **embarca su propia documentación y su CLI**
+### 2.2 The biggest finding: the product **ships its own documentation and CLI**
 
 `extensions/windsurf/devin/` contiene un **bundle completo de la CLI Devin**:
 
@@ -534,7 +534,7 @@ agentes locales), `-h/--help`.
 (`config-file.mdx` / strings `SessionStoreSettingsqlitefiles`).
 **NOT MEASURED**: el esquema de la tabla SQLite y el layout exacto de los ficheros.
 
-### 4.j — Capa ACP (el contrato más profundo)
+### 4.j — ACP layer (the deepest contract)
 
 Fuente: `resources/app/extensions/windsurf/dist/acp/AGENTS.md` (31.656 B), que es
 **documentación de arquitectura escrita por el propio equipo** (Cognition).
@@ -665,7 +665,7 @@ Devin y añadir los campos de Cursor como alias.
 
 ---
 
-## 6. Diferencias con el bundle de Cursor (medido)
+## 6. Differences with the Cursor bundle (measured)
 
 | Eje | Cursor 3.32.4 (`artifacts/cursor/`) | Devin Desktop 3.15.14 |
 |---|---|---|

@@ -1,4 +1,4 @@
-# Forense online: diagnosticar y recuperar el móvil como root
+# Online forensics: diagnose and recover the mobile as root
 
 > Todo esto vive en **un binario de C de 43 KB** (`mddoctor`) que se instala
 > desde el propio release. No depende de Rust, ni de la librería de
@@ -6,7 +6,7 @@
 > **no existen**. Funciona, por tanto, **cuando el daemon está muerto**, que
 > es justo cuando hace falta.
 
-## 1. El "online": pegar esto en el móvil
+## 1. The "online": paste this on your mobile
 
 Desde Termux en el **Samsung Galaxy S21 Ultra** (con root):
 
@@ -31,7 +31,7 @@ saber la URL nueva):
 sh -c 'curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/megadaemon-oneliner.sh | sh -s -- --reconectar'
 ```
 
-## 2. Los modos del binario
+## 2. Binary modes
 
 | Modo | Qué hace | ¿Toca el sistema? |
 |---|---|---|
@@ -48,7 +48,7 @@ Códigos de salida: `0` = todo OK · `1` = hay avisos · `2` = hay críticos ·
 `3` = uso incorrecto. Formato JSON estable (`schema: megadaemon.doctor/1`),
 con `--json`, e incluye `memoria_kb` (su propio consumo).
 
-## 3. Desde MegaDaemon (sin ssh ni ADB)
+## 3. From MegaDaemon (without ssh or ADB)
 
 ```sh
 megadaemon-core doctor salud        # el CLI reenvía cualquier subcomando
@@ -59,7 +59,7 @@ Y por la tool MCP `doctor` (acciones: `doctor`, `salud`, `entorno`, `repair`,
 `reconectar`, `scan`, `recover`, `todo`, `selftest`). Las acciones que tocan
 el sistema exigen `aplicar: true` **y** `confirmar: true`.
 
-## 4. Por qué es fiable (todo MEASURED)
+## 4. Why it is reliable (all MEASURED)
 
 - **SHA-256 propio**, contrastado contra `sha256sum` y contra el vector
   conocido de la RFC: permite comprobar que el binario *en servicio* es la

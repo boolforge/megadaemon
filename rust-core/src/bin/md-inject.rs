@@ -1,16 +1,16 @@
 //! `md-inject` — inyector `ptrace` para el móvil.
 //!
 //! Se ejecuta **en el móvil** y **como root** (`su -mm -c`): el proceso
-//! objetivo (Antigravity) pertenece a otra aplicación, así que sin root no
+//! target (Antigravity) belongs to another application, so without root no
 //! hay `ptrace`.
 //!
-//! ## Por qué un binario aparte y no una tool del daemon
+//! ## Why a separate binary and not a daemon tool
 //!
 //! El daemon corre como usuario normal y usa `su -mm -c` para lo que necesita
 //! root.  `ptrace` necesita el **permiso del kernel** (CAP_SYS_PTRACE +
 //! `SELinux`), y en Android ese permiso se pide desde el dominio `magisk`:
-//! ejecutarlo dentro del daemon (dominio de la app) fallaría.  Por eso el
-//! inyector es un binario que el daemon **copia al móvil y ejecuta con
+//! running it within the daemon (app domain) would fail.  That's why he
+//! injector is a binary that the daemon **copies to the mobile and executes with
 //! `root_exec`**.
 //!
 //! ## Uso
@@ -22,14 +22,14 @@
 //! md-inject inject <pid|proceso> <ruta.so> [--mem=ptrace|mem]
 //! ```
 //!
-//! Toda la salida es **JSON por stdout** (el daemon la parsea) y los errores
+//! All output is **JSON per stdout** (the daemon parses it) and errors
 //! también salen en JSON (`{"ok":false,"error":"..."}`) con el `errno` cuando
 //! lo hay.
 
 use megadaemon_core::inject;
 use serde_json::{json, Value};
 
-/// Uso por pantalla.
+/// Screen use.
 const USO: &str = "\
 md-inject — inyector ptrace (carga una .so en un proceso vivo)
 
@@ -46,7 +46,7 @@ fn main() {
     std::process::exit(codigo);
 }
 
-/// Ejecuta la orden y devuelve el código de salida (0 = todo bien).
+/// Execute the command and return the exit code (0 = all good).
 fn ejecutar(args: &[String]) -> i32 {
     if args.is_empty() {
         println!(
@@ -106,7 +106,7 @@ fn estado(args: &[String]) -> i32 {
             if m.ruta.is_empty() || v.contains(&m.ruta) {
                 continue;
             }
-            // Sólo las que "suenan" a payload de hooks.
+            // Only the ones that "sound" like a hook payload.
             if m.ruta.contains("hooks") || m.ruta.contains("megadaemon") {
                 v.push(m.ruta.clone());
             }

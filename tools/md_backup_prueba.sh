@@ -1,26 +1,26 @@
 #!/bin/sh
 # Prueba real del motor de backup nativo de apps (`md-backup`) en el móvil.
 #
-# Qué hace (todo se mide en el propio móvil):
+# What it does (everything is measured on the mobile itself):
 #   1. estado ANTES: loadavg, RAM y disco (números, no estimas);
-#   2. inventario de las apps elegidas (sin escribir nada);
+# 2. inventory of the chosen apps (without writing anything);
 #   3. SUBIDA PIPELINING de verdad (sin `--delete-after-upload`: el
-#      contenedor local se necesita para verificar y restaurar después; la
+# local container is needed to verify and restore afterwards; the
 #      limpieza se hace al final, paso 8): `upload --create` recoge y sube a la vez
-#      (cada segmento ya cerrado se sube mientras se recoge el siguiente) y
+# (each already closed segment is uploaded while the next one is collected) and
 #      mide MiB/s y ETA reales;
 #   4. verificación LOCAL (manifiesto + AEAD);
 #   5. verificación REMOTA: se baja el contenedor de Drive y se comprueba
-#      el SHA-256 del fichero entero y el de CADA trozo;
-#   6. restauración a un directorio temporal (nunca sobre datos vivos);
+# the SHA-256 of the entire file and that of EACH chunk;
+# 6. restore to a temporary directory (never on live data);
 #   7. estado DESPUÉS: loadavg, RAM y disco.
 #
-# Uso en el móvil:
+# Use on mobile:
 #   sh /data/local/tmp/megadaemon/md_backup_prueba.sh <binario> [carpeta_drive] [subcarpeta]
 #
 # La credencial de Drive **nunca** se escribe aquí: se lee del `state_dir`
 # (`gdrive_credentials.json`, 0600). La clave del contenedor sale en un
-# fichero 0600 **fuera** del contenedor.
+# file 0600 **outside** the container.
 
 set -u
 
@@ -35,14 +35,14 @@ OUT="$WORK/prueba_p0"
 REST="$WORK/restore_prueba"
 LOG=/data/local/tmp/megadaemon/md_backup_prueba.log
 
-# 5 apps: tres pequeñas, una mediana (YouTube) y una con bastante dato
-# (Mensajes). Medido en el móvil el 2026-11-22:
+# 5 apps: three small, one medium (YouTube) and one with a lot of data
+# (Messages). Measured on mobile on 2026-11-22:
 #   app.lawnchair 3,9 MiB · org.schabi.newpipe 4,8 MiB · com.android.settings 11 KiB
 #   com.google.android.youtube 36,9 MiB · com.google.android.apps.messaging 136,9 MiB
 PACKAGES="${PACKAGES:-com.android.settings,app.lawnchair,org.schabi.newpipe,com.google.android.youtube,com.google.android.apps.messaging}"
 
-# El móvil estaba con loadavg 31 (medido): el tope de espera por carga se
-# sube para que la prueba no se congele ni para siempre.
+# The mobile was with loadavg 31 (measured): the waiting limit for charging was
+# rise so that the test does not freeze forever.
 LOAD_HIGH="${LOAD_HIGH:-40}"
 
 mkdir -p "$WORK" "$KEYS"
@@ -64,7 +64,7 @@ estado() {
     echo "nproc      : $(grep -c ^processor /proc/cpuinfo)"
 }
 
-# --- 0. Estado del móvil ANTES (carga, RAM y disco) ------------------------
+# --- 0. Mobile status BEFORE (charge, RAM and disk) ------------------------
 say "ESTADO ANTES"
 {
     estado
@@ -75,12 +75,12 @@ say "ESTADO ANTES"
     echo "md-backup en marcha: $(pidof md-backup 2>/dev/null | tr '\n' ' ')"
 } >> "$LOG" 2>&1
 
-# --- 1. Inventario (sin escribir nada) -------------------------------------
+# --- 1. Inventory (without writing anything) -------------------------------------
 run "$BIN" inventory --root / --packages "$PACKAGES" --measure
 
 # --- 2. SUBIDA PIPELINING (recoger y subir a la vez) -----------------------
 # `upload --create` es el pipelining de verdad: el productor entrega cada
-# segmento cerrado y el consumidor lo sube mientras sigue la recogida.
+# closed segment and the consumer uploads it while the collection continues.
 say "SUBIDA PIPELINING (upload --create)"
 {
     echo "inicio: $(date -Is)"
@@ -101,7 +101,7 @@ run "$BIN" upload --out "$OUT" --folder "$FOLDER" --subfolder "$SUBFOLDER" \
 # --- 3. Verificar LOCAL (manifiesto + AEAD) -------------------------------
 run "$BIN" verify "$OUT" --key "$KEYS/prueba_p0.keys.json"
 
-# --- 4. Verificar REMOTO (Drive: tamaño + SHA-256 por trozo) --------------
+# --- 4. Check REMOTE (Drive: size + SHA-256 per chunk) --------------
 run "$BIN" fetch --folder "$FOLDER" --name prueba_p0 --dest "$WORK/fetch_p0" \
     --state-dir "$STATE"
 
@@ -109,7 +109,7 @@ run "$BIN" fetch --folder "$FOLDER" --name prueba_p0 --dest "$WORK/fetch_p0" \
 run "$BIN" restore "$OUT" --key "$KEYS/prueba_p0.keys.json" --dest "$REST" \
     --confirm --overwrite
 
-# --- 6. Comparar lo restaurado con el original ----------------------------
+# --- 6. Compare the restored with the original ----------------------------
 say "COMPARACION"
 {
     for rel in \
@@ -125,14 +125,14 @@ say "COMPARACION"
     echo "bytes restaurados    : $(du -sk "$REST" 2>/dev/null | cut -f1) kB"
 } >> "$LOG" 2>&1
 
-# --- 7. Estado del móvil DESPUÉS ------------------------------------------
+# --- 7. Mobile status AFTER ------------------------------------------
 say "ESTADO DESPUES"
 {
     estado
     echo "md-backup en marcha: $(pidof md-backup 2>/dev/null | tr '\n' ' ')"
 } >> "$LOG" 2>&1
 
-# --- 8. Limpieza del contenedor local (el disco del móvil es escaso) ------
+# --- 8. Cleaning the local container (mobile disk is scarce) ------
 say "LIMPIEZA"
 {
     echo "contenedor local antes: $(du -sk "$OUT" 2>/dev/null | cut -f1) kB"

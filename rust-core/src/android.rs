@@ -1,28 +1,28 @@
 //! MegaDaemon v13.3 — Capa de control del dispositivo Android.
 //!
-//! Absorbe las capacidades del servidor MCP "android-root" (Python + shell)
-//! y las implementa **en Rust, tipadas**, que es la diferencia real:
+//! Absorbs the capabilities of the "android-root" MCP server (Python + shell)
+//! and implements them **in Rust, typed**, which is the real difference:
 //!
 //! | Python (chapucilla)                | Rust (esto)                                  |
 //! |-----------------------------------|----------------------------------------------|
 //! | `subprocess.run("su -mm -c " + cmd)`| `su -mm -c` con argv propio, sin concatenar     |
-//! | el LLM elige el shell               | el LLM elige **parámetros tipados**            |
-//! | sin timeout                        | timeout obligatorio (30 s por defecto, 300 s)  |
-//! | sin límite de salida               | tope de salida (64 KB por defecto, 512 KB)    |
-//! | duplicados vía jdupes (hay que     | SHA-256 nativo en streaming, sin dependencias  |
+//! | the LLM chooses the shell | the LLM chooses **typed parameters** |
+//! | no timeout | mandatory timeout (default 30s, 300s) |
+//! | no output limit | output cap (default 64KB, 512KB) |
+//! | duplicates via jdupes (you have to | SHA-256 native in streaming, without dependencies |
 //! | compilarlo a mano)                 |                                                 |
 //! | `rm -rf` sin pedir permiso         | política destructiva: exige `confirm` explícito|
 //! | sin registro                       | auditoría de cada llamada en `audit.ndjson`    |
-//! | 200/500 sin contexto               | errores estructurados con código y pista      |
+//! | 200/500 without context | structured errors with code and hint |
 //!
-//! Todo lo que sale a la red o escribe en disco pasa por aquí.
+//! Everything that goes out to the network or writes to disk passes through here.
 
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Tope por defecto de salida de una orden.
+/// Default output limit for an order.
 pub const DEFAULT_MAX_CHARS: usize = 64 * 1024;
 /// Tope absoluto.
 pub const MAX_CHARS_CEILING: usize = 512 * 1024;
@@ -109,7 +109,7 @@ const DESTRUCTIVE_MARKERS: &[&str] = &[
     // denegación de servicio
     ":(){",
     ":|:&",
-    // ejecución de código descargado (un agente no debe correr lo que baja)
+    // execution of downloaded code (an agent should not run what it downloads)
     "curl | sh",
     "curl | bash",
     "wget | sh",
@@ -124,7 +124,7 @@ const DESTRUCTIVE_MARKERS: &[&str] = &[
     "mv /sdcard",
 ];
 /// Escapa un valor para interpolarlo **de forma segura** en un `sh -c`.
-/// Todo lo que venga del modelo pasa por aquí: sin esto, un parámetro con
+/// Everything that comes from the model passes through here: without this, a parameter with
 /// `;` o `$(...)` es ejecución arbitraria.
 pub fn sh_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -140,7 +140,7 @@ pub fn sh_quote(s: &str) -> String {
     out
 }
 
-/// Normaliza un comando para que la política destructiva no se esquive con
+/// Normalizes a command so that the destructive policy is not bypassed with
 /// espacios de más, tabuladores ni mayúsculas (`rm  -rf /` ≡ `rm -rf /`).
 fn normalize_cmd(cmd: &str) -> String {
     let mut out = String::with_capacity(cmd.len());
@@ -160,13 +160,13 @@ fn normalize_cmd(cmd: &str) -> String {
     out
 }
 
-/// ¿El comando toca algo irreversible?
+/// Does the command touch something irreversible?
 ///
-/// BUG v15 (ADV-A-03): era una lista de subcadenas sobre el comando en
+/// BUG v15 (ADV-A-03): was a list of substrings about the command in
 /// minúsculas ⇒ se esquivaba con un espacio de más (`rm  -rf /`), con una
 /// opción larga (`rm -rf --no-preserve-root /`) o con otra forma de borrar
 /// (`cat /dev/zero > /dev/block/sda`).  Ahora se normalizan los espacios y
-/// la lista cubre las variantes.
+/// The list covers the variants.
 pub fn is_destructive(cmd: &str) -> bool {
     let c = normalize_cmd(cmd);
     DESTRUCTIVE_MARKERS.iter().any(|m| c.contains(m))
@@ -194,7 +194,7 @@ impl ExecResult {
             "truncated": self.truncated,
         })
     }
-    /// Texto combinado para las herramientas de solo lectura.
+    /// Combined text for read-only tools.
     pub fn combined(&self) -> String {
         if self.stderr.trim().is_empty() {
             self.stdout.clone()
@@ -237,7 +237,7 @@ pub fn root_exec(command: &str, timeout_ms: u64, max_chars: usize) -> ExecResult
         }
     };
 
-    // Lectura en hilo aparte para no bloquear en un pipe lleno.
+    // Reading in a separate thread to avoid blocking in a full pipe.
     let mut out_pipe = child.stdout.take();
     let mut err_pipe = child.stderr.take();
     let out_handle = std::thread::spawn(move || {
@@ -499,7 +499,7 @@ const CAMPOS_SECRETOS: &[&str] = &[
 ///
 /// THE RULE (of the fleet, verbatim): *"Del catalogo/tablon/journal solo sale
 /// `auth_kind` + la RUTA del fichero de secretos (0600). NUNCA la
-/// credencial, ni su prefijo, NI SU HASH."*
+/// credential, nor its prefix, NOR ITS HASH."*
 ///
 /// So the value is replaced by a CONSTANT: **nothing derived from the
 /// secret** goes out (not the value, not a prefix, not a length and **not a
@@ -686,7 +686,7 @@ pub fn magisk_module(
         }
         "shamiko" => {
             if zip_path.trim().is_empty() {
-                // Sin ZIP: se devuelve la ficha de la release y el estado real.
+                // Without ZIP: the release card and the actual status are returned.
                 return json!({
                     "ok": true,
                     "release": crate::magisk_module::shamiko_release_info(),
@@ -741,8 +741,8 @@ magisk --sqlite "SELECT key,value FROM settings;" 2>/dev/null
             {
                 return err("bad_module_id", "module_id con caracteres no permitidos");
             }
-            // Nunca se borra sin confirmar: quitar un módulo puede dejar el
-            // móvil sin root.
+            // It is never deleted without confirmation: removing a module can leave the
+            // mobile without root.
             let cmd = format!(
                 "mv /data/adb/modules/{} /data/adb/modules_update/ 2>/dev/null || mv /data/adb/modules/{} /data/local/tmp/megadaemon-module-removed-{}",
                 sh_quote(id),
@@ -1211,7 +1211,7 @@ pub fn screen_and_ui(
 // ========================================================================= //
 // fs_read / fs_write
 
-/// ¿Esta ruta cae en una zona del sistema cuya escritura exige confirmación
+/// Does this route fall into an area of ​​the system whose writing requires confirmation
 /// explícita (`confirm_destructive=true`)?
 ///
 /// Cubre `/dev/block` (particiones), `/system` y `/system/...`.  La barra
@@ -1242,14 +1242,14 @@ pub fn fs_read(path: &str, base64: bool, max_bytes: usize) -> Value {
             "content": r.stdout, "stderr": r.stderr })
 }
 
-/// Trocea el base64 para que **ningún argv** pase del límite del kernel.
+/// Hash the base64 so that **no argv** crosses the kernel boundary.
 ///
-/// MEASURED (2026-11-26, móvil): un argumento de Linux no puede pasar de
+/// MEASURED (2026-11-26, mobile): A Linux argument cannot pass
 /// 128 KiB (`MAX_ARG_STRLEN`) y el comando entero viaja como un único
 /// argumento de `su -c` ⇒ escribir un binario de 133 KB (180 KB de base64)
 /// moría con `Argument list too long (os error 7)`.
 ///
-/// Función **PURO** (⇒ testeable sin root): concatenar los trozos devuelve
+/// **PURE** function (⇒ testable without root): concatenate the chunks returns
 /// el payload ORIGINAL.
 pub fn trocear_para_escritura(payload: &str, trozo: usize) -> Vec<String> {
     let trozo = trozo.max(1);
@@ -1277,7 +1277,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     // y en Rust `&&` liga más fuerte que `||`, o sea que se leía como
     // `A || (B && C)`: escribir en `/system/...` CON `chmod` saltaba la
     // confirmación.  Además el error pedía un `confirm_destructive` que la
-    // función no tenía ni el esquema declaraba (contrato muerto).
+    // function did not have nor did the schema declare it (dead contract).
     if write_requires_confirm(path) && !confirm {
         audit("fs_write.blocked", &json!({"path": path}));
         return err(
@@ -1291,21 +1291,21 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
         std::process::id()
     );
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
-    // El contenido se escribe vía heredoc para no meterlo en el argv
+    // The content is written via heredoc so as not to put it in the argv
     // (ni que aparezca en `ps`).  En modo base64 se decodifica primero,
-    // de modo que el binario llega intacto.
+    // so the binary arrives intact.
     let ch = if chmod.is_empty() {
         String::new()
     } else {
         format!(" && chmod {} {}", sh_quote(chmod), sh_quote(path))
     };
-    // BUG v15 (ADV-A-01, P0 — RCE root): el contenido CRUDO del usuario
+    // BUG v15 (ADV-A-01, P0 — RCE root): RAW user content
     // viajaba dentro de un heredoc `<<'__MD_EOF__'`.  Una línea `__MD_EOF__`
-    // en el contenido cerraba el heredoc ANTES de tiempo y todo lo que
+    // in the content I closed the heredoc BEFORE time and everything that
     // venía detrás se ejecutaba como shell ROOT (`su -mm -c`).
     //
-    // Arreglo: el contenido SIEMPRE viaja en base64 ⇒ el shell nunca ve el
-    // texto del usuario y no hay delimitador que cerrar.  Sin crates nuevas:
+    // Fix: content ALWAYS travels in base64 ⇒ the shell never sees the
+    // user text and there is no delimiter to close.  No new crates:
     // se reutiliza `base64ct` (la misma que usa el cliente ADB).
     //
     // El modo `base64: true` significa "el contenido YA viene en base64"
@@ -1316,15 +1316,15 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
         use base64ct::Encoding;
         base64ct::Base64::encode_string(content.as_bytes())
     };
-    // MEASURED (2026-11-26, móvil): con TODO el base64 en el argv, escribir
-    // el inyector (133 KB → 180 KB de base64) moría con
+    // MEASURED (2026-11-26, mobile): with ALL base64 in the argv, write
+    // the injector (133 KB → 180 KB base64) died with
     //     "no se pudo ejecutar 'su': Argument list too long (os error 7)"
     // porque el límite de UN argumento en Linux son 128 KiB (`MAX_ARG_STRLEN`)
     // y el comando entero travels como un único argumento de `su -c`.
     //
-    // Arreglo: si el base64 no cabe, se escribe TROCEADO (cada trozo en su
-    // propia invocación) ⇒ ningún argv se pasa de tamaño.  El resultado es
-    // EXACTAMENTE el mismo fichero.
+    // Fix: if the base64 does not fit, it is written CHUNKED (each piece in its own
+    // own invocation) ⇒ no argv is oversized.  The result is
+    // EXACTLY the same file.
     let troceado = troceado_bytes();
     if payload.len() > troceado {
         let trozos = trocear_para_escritura(&payload, troceado);
@@ -1342,7 +1342,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
             audit("fs.write", &json!({"path": path, "bytes": content.len()}));
             return json!({ "ok": false, "path": path, "output": r0.combined() });
         }
-        // 2) Añadir el base64 a trozos.
+        // 2) Add the base64 in pieces.
         for trozo in &trozos {
             let c = sh_quote(trozo);
             let r = root_exec(
@@ -1399,16 +1399,16 @@ pub fn find_duplicates(path: &str, min_size_kb: u64) -> Value {
         return err("bad_path", "path no puede contener '..'");
     }
     let min = min_size_kb.clamp(1, 1024 * 1024);
-    // BUG v15 (ADV-A-02, P0 — RCE root): el nombre del fichero se
-    // interpolaba DENTRO de un comando de shell construido desde AWK
+    // BUG v15 (ADV-A-02, P0 — RCE root): the file name is
+    // interpolated INSIDE a shell command built from AWK
     // (`cmd="stat -c %s \"" p "\""`) ⇒ un fichero llamado
     // `x";touch /tmp/PWNED;echo "` ejecutaba el comando como ROOT (el
     // `find_duplicates` es alcanzable desde el MCP).
     //
-    // Arreglo: el nombre se mete en el shell CON comillas simples y sus
+    // Fix: name gets into shell WITH single quotes and their
     // comillas simples internas se escapan (`'` -> `'\''`), que es el
     // escapado POSIX estándar: un `;` o un `$` dentro del nombre ya no
-    // significa nada para el shell.
+    // means nothing to the shell.
     let script = format!(
         r#"
 MIN={min}
@@ -1599,13 +1599,13 @@ pub fn tool_definitions() -> Value {
                 "required": ["action"]
             }
         },
-        // v13.4 — herramienta de RESPALDO SEGURO del kernel (el punto de
-        // retorno antes de tocar la partición de arranque): volcado + SHA-256
+        // v13.4 — Kernel SECURE BACKUP tool (point of
+        // return before touching boot partition): dump + SHA-256
         // + subida a Drive + plan de rollback. Nunca escribe en /dev/block.
         crate::kernel_and_blocks::tool_definition(),
-        // v16 — INSTRUMENTACIÓN REAL por ptrace: instala el payload de hooks
-        // (SQLite/red/ficheros) en el móvil, lo inyecta en el proceso de la
-        // app y lee el NDJSON que genera.  El inyector corre como root
+        // v16 — REAL INSTRUMENTATION by ptrace: install the hooks payload
+        // (SQLite/network/files) on the mobile, injects it into the
+        // app and read the NDJSON it generates.  The injector runs as root
         // (`su -mm -c`) porque `ptrace` a una app de terceros lo exige.
         crate::hooks_bridge::tool_definition(),
         {
@@ -1772,7 +1772,7 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
         // v13.4 — respaldo seguro del kernel (volcado + SHA-256 + Drive +
         // plan de rollback). Módulo propio: `kernel_and_blocks.rs`.
         "kernel_backup" => crate::kernel_and_blocks::tool_dispatch(args),
-        // v16 — instrumentación real (ptrace) del proceso de una app.
+        // v16 — real instrumentation (ptrace) of an app process.
         // Módulo propio: `hooks_bridge.rs`.
         "inject_hooks" => crate::hooks_bridge::dispatch(args),
         "app_control" => app_control(
@@ -1798,9 +1798,9 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
             &s("text"),
             &s("save_path"),
         ),
-        // AUTORREPARACION: la orden del bus de ordenes (Drive) que dice
-        // "arreglate" al movil.  Es el MISMO camino que la API y el MCP
-        // (una sola implementacion) y el motor se guarda el presupuesto
+        // SELF-REPAIR: the order of the command bus (Drive) that says
+        // "fix" your cell phone.  It is the SAME path as the API and the MCP
+        // (a single implementation) and the engine saves the budget
         // ⇒ no puede entrar en bucle.
         "autorreparar" | "reparar_entorno" => crate::self_repair::tool_dispatch(args),
         other => err(
@@ -1817,7 +1817,7 @@ mod tests {
     #[test]
     fn sh_quote_escapa_la_inyeccion() {
         assert_eq!(sh_quote("hola"), "'hola'");
-        // Un payload con comilla simple no puede cerrar la cadena.
+        // A payload with a single quote cannot close the string.
         assert_eq!(sh_quote("a'; rm -rf /; '"), "'a'\\''; rm -rf /; '\\'''");
         assert!(sh_quote("$(id)").contains("'$(id)'"));
     }
@@ -1833,18 +1833,18 @@ mod tests {
 
     #[test]
     fn el_troceado_no_pierde_un_solo_byte() {
-        // MEASURED (2026-11-26, movil): con el base64 entero en el argv la
-        // escritura del inyector (180 KB) moria con E2BIG.
+        // MEASURED (2026-11-26, mobile): with the integer base64 in the argv the
+        // write injector (180 KB) moria with E2BIG.
         let payload = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo="; // 36 B
         let trozos = trocear_para_escritura(payload, 10);
         assert_eq!(trozos.len(), 4);
         assert!(trozos.iter().all(|t| t.len() <= 10));
         assert_eq!(trozos.concat(), payload, "el contenido debe ser idéntico");
-        // Un payload corto NO se trocea (una sola invocación).
+        // A short payload is NOT chopped (a single invocation).
         let uno = trocear_para_escritura(payload, 1000);
         assert_eq!(uno.len(), 1);
         assert_eq!(uno[0], payload);
-        // Y el troceado tiene que aguantar un payload grande (el inyector).
+        // And the chopping has to withstand a large payload (the injector).
         let grande = "A".repeat(200_000);
         let t = trocear_para_escritura(&grande, 48 * 1024);
         assert!(t.len() >= 5);
@@ -1925,14 +1925,14 @@ mod tests {
 
     #[test]
     fn escribir_en_el_sistema_exige_confirmacion() {
-        // La política pura: qué rutas la activan y cuáles no.
+        // Pure politics: which routes activate it and which do not.
         assert!(write_requires_confirm("/system"));
         assert!(write_requires_confirm("/system/app/x.apk"));
         assert!(write_requires_confirm("/dev/block"));
         assert!(write_requires_confirm("/dev/block/sda"));
         assert!(!write_requires_confirm("/data/local/tmp/x"));
         assert!(!write_requires_confirm("/tmp/x"));
-        // El contrato completo: sin confirmar, la escritura se rechaza
+        // The entire contract: unconfirmed, the deed is rejected
         // ANTES de tocar el sistema (con `chmod` y sin él).
         for p in ["/system/app/x.apk", "/system", "/dev/block/sda"] {
             let r = fs_write(p, "x", false, "644", false);

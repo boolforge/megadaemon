@@ -1,4 +1,4 @@
-# PROMPT PARA EL AGENTE EXTERNO — Archivador forense de ChatGPT dentro de MegaDaemon
+# PROMPT FOR EXTERNAL AGENT — ChatGPT Forensic Archiver within MegaDaemon
 
 > **Cómo usar este documento.** La §1 es el bloque que se **copia y pega** tal
 > cual en la sesión del agente externo. Las §2–§9 son el contexto que acompaña
@@ -317,7 +317,7 @@ ejecuta los gates sueltos que no necesiten red y DÍLO CONCRETO en el informe
 
 ---
 
-## 2. Por qué NO otro exportador (el razonamiento que hay que preservar)
+## 2. Why NOT another exporter (the reasoning that must be preserved)
 
 El encargo tiene una trampa fácil: ChatGPT Bulk Exporter, `ezwep/chatgpt-exporter`
 y `chatgpt-thread-exporter` ya existen y son buenos. **Copiar su arquitectura
@@ -341,7 +341,7 @@ sesiones cosechadas, almacén incremental y bóveda de secretos. Lo que falta es
 la **capa forense**: escribir lo crudo, indexarlo, hashearlo y poder
 reconstruirlo.
 
-## 3. El hueco exacto, con anclajes
+## 3. The exact gap, with anchors
 
 | Qué se pierde hoy | Dónde | Qué hay que hacer |
 |---|---|---|
@@ -379,7 +379,7 @@ la búsqueda de siempre.
 | Puertas | `crates/gates/src/`, `crates/calidad/src/steps.rs:65` | la lista de la §10 |
 | Documento hermano | `docs/SYNC_CHATS_POR_SERVICIO.md` | el modelo documental a imitar |
 
-## 5. Decisiones ya tomadas (para que no se re-litiguen)
+## 5. Decisions already made (so that they are not re-litigated)
 
 1. **Módulo propio, no ampliar el normalizador.** `chatgpt_forense.rs` al lado
    de `sync_web.rs`. Motivo: el normalizador sirve al hub; el archivo sirve a
@@ -416,7 +416,7 @@ Esto ya lo decidió el análisis previo y hay que mantenerlo:
 - **Riesgo real**: Cloudflare puede devolver 403 aunque la cookie sea
   válida. El informe debe distinguir "sesión caducada" de "bloqueo del borde".
 
-## 7. Formato de los ficheros del archivo
+## 7. Format of archive files
 
 ```
 <state_dir>/forense/chatgpt/
@@ -468,7 +468,7 @@ Esto ya lo decidió el análisis previo y hay que mantenerlo:
 }
 ```
 
-## 8. Glosario para el agente
+## 8. Glossary for the agent
 
 | Término | Significado en este encargo |
 |---|---|

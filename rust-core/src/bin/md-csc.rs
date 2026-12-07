@@ -1,13 +1,13 @@
 //! `megadaemon-core csc` — parche del CSC **en Rust**, sin Python.
 //!
-//!     megadaemon-core csc list                       # descubre TODAS las features
+//! megadaemon-core csc list # discover ALL the features
 //!     megadaemon-core csc set RecordingAllowed        # parchea la de grabación
 //!     megadaemon-core csc set <valor> --csc TPA
 //!     megadaemon-core csc set <valor> --feature CscFeature_Otra
 //!     megadaemon-core csc set <valor> --json
 //!
 //! Escribe en el módulo Magisk `/data/adb/modules/megadaemon_csc_recording`
-//! (bind-mount systemless: el fichero original del CSC NO se toca; revertir
+//! (bind-mount systemless: the original CSC file is NOT touched; revert
 //! es desactivar el módulo).  El `contents.db` se actualiza para que el
 //! `fileSize` cuadre con el fichero servido.
 
@@ -117,7 +117,7 @@ fn main() {
             }
         }
         "matrix" => {
-            // COMPARA TODOS los CSC del firmware: que features trae cada uno
+            // COMPARE ALL firmware CSCs: what features does each one come with?
             let rows = megadaemon_core::csc_patch::matrix();
             if json {
                 println!("{}", serde_json::to_string(&rows).unwrap_or_default());

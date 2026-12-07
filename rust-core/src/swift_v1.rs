@@ -3,7 +3,7 @@
 //! # Qué es
 //!
 //! Swift Backup (`org.swiftapps.swiftbackup`) guarda cada pieza de una copia
-//! de seguridad como un fichero de texto con esta forma:
+//! security as a text file with this form:
 //!
 //! ```text
 //! v1:::<base64 bloque 1>:::<base64 bloque 2>
@@ -17,15 +17,15 @@
 //! | `com.samsung.android.mtp.xml`  | 374 | metadatos de la copia MTP |
 //! | `com.samsung.android.mtp.extra`| 788 | datos de la copia MTP |
 //!
-//! # Lo que se sabe (medido, no supuesto)
+//! # What is known (measured, not assumed)
 //!
 //! * El prefijo textual es exactamente `v1:::` (dos bloques separados por
 //!   `:::`).
-//! * Los bloques van en **base64 estándar** con saltos de línea (76
+//! * Blocks are in **base64 standard** with line breaks (76
 //!   caracteres), como `MimeEncoder`/`Base64.encodeToString` de Java.
 //! * **Los dos bloques empiezan por los mismos dos bytes: `01 02`.**
-//!   ⇒ hay una cabecera binaria común de 2 bytes antes del contenido.
-//! * A partir de ahí, los bytes son de **entropía alta** (cifrados o
+//! ⇒ there is a common 2-byte binary header before the content.
+//! * From there, the bytes are **high entropy** (encrypted or
 //!   comprimidos): no son texto ni XML.
 //! * El `base64` **no** empieza con un `SBA1`: este contenedor es
 //!   **distinto** del formato de exportación `.dat`/`SBA1` que ya
@@ -34,12 +34,12 @@
 //! # Lo que NO se sabe (y no se inventa)
 //!
 //! * Qué significan exactamente `01 02` (versión + tipo, o flags).
-//! * Qué cifrado se usa (ni siquiera si lo hay: podría ser sólo compresión).
+//! * What encryption is used (not even if there is one: it could just be compression).
 //! * Cómo se relacionan `01 02` con el `SBA1` del export.
 //!
-//! Por eso este módulo **no descifra nada**: **parsea, separa, mide y
-//! reporta**. Cuando se traiga el fichero completo (o el APK) se podrá
-//! cerrar el formato con evidencia.
+//! That's why this module **does not decipher anything**: **parses, separates, measures and
+//! reports**. When the complete file (or the APK) is brought, you can
+//! close the form with evidence.
 //!
 //! # Uso
 //!
@@ -60,7 +60,7 @@ pub const SEPARADOR: &str = ":::";
 /// Bytes que preceden al contenido en cada bloque (medido: `01 02`).
 pub const CABECERA_COMUN: [u8; 2] = [0x01, 0x02];
 
-/// Un bloque binario dentro del contenedor.
+/// A binary block inside the container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bloque {
     /// Posición (0 = primero).
@@ -75,7 +75,7 @@ impl Bloque {
         self.datos.len()
     }
 
-    /// ¿Está vacío?
+    /// Is it empty?
     pub fn is_empty(&self) -> bool {
         self.datos.is_empty()
     }
@@ -87,12 +87,12 @@ impl Bloque {
             && self.datos[1] == CABECERA_COMUN[1]
     }
 
-    /// Bytes de cabecera tal cual (los 2 primeros, o lo que haya).
+    /// Header bytes as is (the first 2, or whatever).
     pub fn cabecera(&self) -> Vec<u8> {
         self.datos.iter().take(2).copied().collect()
     }
 
-    /// Contenido sin la cabecera.
+    /// Content without the header.
     pub fn cuerpo(&self) -> &[u8] {
         if self.datos.len() > 2 {
             &self.datos[2..]
@@ -101,10 +101,10 @@ impl Bloque {
         }
     }
 
-    /// Entropía de Shannon (bits por byte, máximo 8).
+    /// Shannon entropy (bits per byte, maximum 8).
     ///
     /// Sirve para distinguir "cifrado/comprimido" (≈8) de "texto/estructura"
-    /// (mucho menos) **sin adivinar el algoritmo**.
+    /// (much less) **without guessing the algorithm**.
     pub fn entropia(&self) -> f64 {
         entropia(&self.datos)
     }
@@ -197,7 +197,7 @@ impl std::fmt::Display for Error {
     }
 }
 
-/// Parsea el texto del contenedor.
+/// Parses the container text.
 ///
 /// Acepta saltos de línea dentro del base64 (los mete `Base64.encodeToString`
 /// de Java con `BASE64` normal, que corta a 76 caracteres).
@@ -267,7 +267,7 @@ fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Base64 estándar con relleno (para escribir).
+/// Standard Base64 with padding (for writing).
 pub fn base64_encode(datos: &[u8]) -> String {
     const TABLA: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
@@ -300,7 +300,7 @@ pub fn base64_encode(datos: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    /// Muestra REAL medida en el móvil (20261119-063712-BY, .xml).
+    /// REAL sample measured on mobile (20261119-063712-BY, .xml).
     const MUESTRA_XML: &str = "v1:::AQL7810KHg6TWid2NqFGI88/CP6v5Wn//iaXz4cFqqotFMciY+5hedNMz+WHjDjmNdh1PC2Q0fUJ\niw==\n:::AQKE+kIheaARMujL8+C/pPbwvnJqlqfObqorVjW1oB5SGu/4g7+AA8IJqD62zWxI8gfgb3M/jQ0a\nFjljmMzWFo0PZJIVPZRMu6hHq9tmpIKENST1N+BONuGs6uMQPOrgtHv/qy+Pvci7vvDwLBckDivi\nIGrc8AYAVoO9IcCt44VjZMXU67UqR4BmF3ajNqvIzJic1f9qZkP9G6nc\n";
 
     #[test]
@@ -321,9 +321,9 @@ mod tests {
 
     #[test]
     fn el_cuerpo_es_de_alta_entropia() {
-        // OJO: la entropia maxima de una muestra de n bytes es log2(n).  Con
+        // NOTE: the maximum entropy of a sample of n bytes is log2(n).  With
         // 58 bytes el techo es 5,86 bits/byte: pedir >7 seria imposible.
-        // Lo que se comprueba es que el cuerpo este cerca del techo, es
+        // What is checked is that the body is close to the ceiling, that is
         // decir: distribution uniforme, no texto ni estructura.
         let c = parse_texto(MUESTRA_XML).unwrap();
         for b in &c.bloques {

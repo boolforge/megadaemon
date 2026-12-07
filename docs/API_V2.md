@@ -60,7 +60,7 @@ pub mod webui;
 `webui::dispatch` devuelve `None` para cualquier ruta que no sea `/api/v2/*`,
 así que **no interfiere** con el flujo actual.
 
-### La UI v2 se puede actualizar **sin recompilar**
+### UI v2 can be updated **without recompiling**
 
 `GET /v2` (y `/ui`) y `GET /webui_v2.css` se sirven así:
 
@@ -555,7 +555,7 @@ Si la capacidad baja del 5 % o hay un bloqueo (dedicada, sin cargador,
 batería baja, térmico, temperatura alta) el nodo **no comparte** y la
 respuesta explica por qué.
 
-### Puntuação (equidad: todos deben contribuir)
+### Puntuação (equity: everyone must contribute)
 
 ```
 puntuación = capacidad × (1 + priority_bias/100) × equidad
@@ -713,7 +713,7 @@ Markdown se genera en memoria y se devuelve.
 
 ---
 
-## 5.15 Tablero del bus, voz y administración
+## 5.15 Bus board, voice and administration
 
 ### `POST /api/v2/tasks/claim` · `/release` · `/report`
 
@@ -755,7 +755,7 @@ el móvil necesite un PAT de GitHub** (ninguna credencial de escritura en el
 dispositivo).  Si el móvil aún no ha publicado estado ⇒ `404`
 `{"error":"channel_state_missing"}`.
 
-### Política de acciones que **publican datos del móvil fuera**
+### Policy on actions that **publish mobile data outside**
 
 Regla (aplicada ya por `channel_publish` y por las acciones de esta API):
 

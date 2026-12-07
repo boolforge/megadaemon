@@ -140,7 +140,7 @@ agentes y no deben inflar la cifra:
 - `punkpeye/awesome-mcp-servers` — A collection of MCP servers.
 - `x1xhlol/system-prompts-and-models-of-ai-tools` — FULL Augment Code, Claude Code, Cluely, CodeBuddy, Comet, Cursor, Devin AI, Junie, Kiro, Leap.new, Lovable, Manus, NotionAI, Orchids.app, Perplexity, Poke, Qoder, Replit, Same.dev, Trae, Traycer AI, VSCode Agent, Warp.de
 
-## 3. Los 22 del registro ACP que el barrido no cubria
+## 3. The 22 of the ACP registry that the sweep did not cover
 
 El registro oficial de ACP prueba 42 agentes; 32 publican repo. De esos 32,
 **22 no estaban en nuestro
@@ -173,7 +173,7 @@ barrido de 84 candidatos**. {len(acp_esc)} se han medido con la API:
 Otros 1 no se
 pudieron medir por REST (`cortex-code` publica docs, no repo).
 
-## 4. Los escapados del barrido (138)
+## 4. Those who escaped from the sweep (138)
 
 Salen de 12 busquedas REST por topico y descripcion. La columna **veredicto**
 es la revision manual del top 100; el resto se marca NO REVISADO (no se
@@ -320,7 +320,7 @@ inventa un veredicto).
 | `ruslanlap/loopguard` | 3 | Python | `MIT` | NO REVISADO | Stop AI agent loops before they burn your tokens. Watchdog for Claude Code / age |
 | `POSTTTT/agent-cli-session` | 2 | TypeScript | `MIT` | NO REVISADO | A local web app for browsing, searching, and managing the session logs your codi |
 
-## 5. Los que devolvieron 404
+## 5. Those who returned 404
 
 404 con token válido = el repo ya no existe con ese nombre. Se busco el
 renombrado real por nombre y propietario:
@@ -350,7 +350,7 @@ renombrado real por nombre y propietario:
 Los **no encontrados** no se han movido: o se borraron, o el nombre nunca
 existio tal cual. **NOT MEASURED** que clase de producto era.
 
-## 6. El registro ACP: la foto del ecosistema
+## 6. The ACP registry: the photo of the ecosystem
 
 Matriz del **2026-11-26**: 42 agentes
 probados, `initialize` con exito en **41**.

@@ -1,17 +1,17 @@
-//! MegaDaemon v13.4 — Comparacion diferencial: dos implementaciones, un mismo caso.
+//! MegaDaemon v13.4 — Differential comparison: two implementations, the same case.
 //!
-//! Qué trae: la pieza que hace un gate de EQUIVALENCIA y no un gate de
-//! "compila y ya". Se construye el mismo caso para dos implementaciones (la del
-//! daemon y la de referencia), se ejecuta en las dos y se comparan los
-//! resultados **campo a campo**, listando cada diferencia con su ruta en vez de
-//! quedarse con la primera.
+//! What it brings: the piece that makes an EQUIVALENCE gate and not a
+//! "compile and that's it." The same case is built for two implementations (that of the
+//! daemon and the reference one), is executed on both and the results are compared.
+//! results **field by field**, listing each difference with its path instead of
+//! stay with the first one.
 //!
 //! De donde sale (puerto): `romaine-life/codexguidance`, `rust/src/compare.rs`
 //! (`hex`, `set_readonly`, `run_case`). El upstream monta un caso en disco
 //! (ficheros + ficheros de solo lectura + argumentos), lo ejecuta en la
-//! implementacion de Rust y en la de Go, y **imprime todas las diferencias**.
-//! Ese repo **no tiene LICENSE en la raiz**: no hay cesion de derechos y no hay
-//! permiso de copiar, asi que esto es una **reimplementacion** de la idea, no
+//! implementation of Rust and in that of Go, and **prints all the differences**.
+//! That repo **does not have a LICENSE in the root**: there is no transfer of rights and there is no
+//! permission to copy, so this is a **reimplementation** of the idea, not
 //! una copia.
 //!
 //! Donde se usa en el daemon: `crates/gates` (un gate que compara la salida
@@ -22,14 +22,14 @@
 
 use serde_json::{json, Value};
 
-/// Una diferencia entre dos resultados.
+/// A difference between two results.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Difference {
     /// Ruta del campo que difiere (`plan.steps[0].kind`).
     pub path: String,
     /// Valor en la implementacion de referencia.
     pub left: String,
-    /// Valor en la implementacion del daemon.
+    /// Value in the implementation of the daemon.
     pub right: String,
 }
 
@@ -44,9 +44,9 @@ pub struct CaseResult {
 
 /// Compara dos resultados JSON y devuelve las diferencias.
 ///
-/// La recursion es por estructura: si los dos son objetos, se comparan campo a
-/// campo; si son listas, elemento a elemento. Una lista mas larga que la otra
-/// deja los sobrantes como diferencias, no se truncan en silencio.
+/// The recursion is by structure: if both are objects, they are compared field by
+/// field; if they are lists, element by element. One list longer than the other
+/// Leave the leftovers as differences, they are not truncated in silence.
 #[must_use]
 pub fn diff_json(left: &Value, right: &Value) -> Vec<Difference> {
     let mut diffs = Vec::new();
@@ -142,8 +142,8 @@ fn render(value: &Value) -> String {
 
 /// Compara dos resultados TEXTUALES linea a linea.
 ///
-/// La comparacion es por linea completa: una linea que cambia es una
-/// diferencia, y se dice en que numero de linea esta.
+/// The comparison is by complete line: a line that changes is a
+/// difference, and it is said which line number it is on.
 #[must_use]
 pub fn diff_lines(left: &str, right: &str) -> Vec<Difference> {
     let left_lines: Vec<&str> = left.lines().collect();
@@ -165,8 +165,8 @@ pub fn diff_lines(left: &str, right: &str) -> Vec<Difference> {
 
 /// Compara dos conjuntos de casos por identificador.
 ///
-/// Un caso que solo existe en un lado es una diferencia (no se ignora): un caso
-/// que se ejecuta en la referencia y no en el daemon es un fallo, no un detalle.
+/// A case that only exists on one side is a difference (not ignored): a case
+/// that it is executed in the reference and not in the daemon is a bug, not a detail.
 #[must_use]
 pub fn compare_cases(left: &[CaseResult], right: &[CaseResult]) -> Vec<Difference> {
     let mut diffs = Vec::new();
@@ -194,9 +194,9 @@ pub fn compare_cases(left: &[CaseResult], right: &[CaseResult]) -> Vec<Differenc
     diffs
 }
 
-/// API publica en JSON: las diferencias y si la comparacion pasa o no.
+/// Public API in JSON: the differences and whether the comparison passes or not.
 ///
-/// Pasa cuando no hay ninguna diferencia: el gate es fail-closed.
+/// It happens when there is no difference: the gate is fail-closed.
 #[must_use]
 pub fn comparison_json(differences: &[Difference]) -> Value {
     let items: Vec<Value> = differences

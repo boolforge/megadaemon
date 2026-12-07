@@ -1,14 +1,14 @@
-//! MegaDaemon — **AUTORREPARACIÓN DEL ENTORNO** con un solo comando.
+//! MegaDaemon — **SELF-REPAIR OF THE ENVIRONMENT** with a single command.
 //!
 //! QUÉ ES
 //!   Hasta ahora el entorno se reparaba desde FUERA (`tools/recuperar-movil.sh`,
 //!   `deploy/bootstrap-movil.sh`, `tools/md-repair-entorno.sh`) ⇒ si el móvil
-//!   se rompía y no había PC, nadie lo arreglaba.  Este módulo mete la
-//!   reparación DENTRO del daemon: el propio proceso que está roto es el
-//!   que la sabe hacer.
+//! It broke and there was no PC, no one fixed it.  This module puts the
+//! repair INSIDE the daemon: the process itself that is broken is the
+//! who knows how to do it.
 //!
-//! POR QUÉ UN VEREDICTO Y NO UN "OK"
-//!   Cada eslabón dice tres cosas, como el reparador de shell del repo:
+//! WHY A VERDICT AND NOT AN "OK"
+//! Each link says three things, like the repo shell fixer:
 //!     * `que`   — qué pasa (o qué pasaba antes de reparar);
 //!     * `toca`  — qué se ha hecho (o qué hay que hacer a mano);
 //!     * `bloquea` — si esto deja al nodo inservible.
@@ -17,32 +17,32 @@
 //! DISEÑO (puro y testeable)
 //!   Toda la lógica pasa por el trait [`Entorno`], así que el mismo código
 //!   que corre en el móvil se testea en un PC con un [`Entorno`] de mentira.
-//!   Los motores que ya existen se reutilizan (NO se reimplementan):
+//! Engines that already exist are reused (NOT reimplemented):
 //!     * [`crate::supervisor::WATCHDOG_SH`] / [`crate::supervisor::KEEPER_SH`]
 //!       — fuente única del watchdog y del keeper;
 //!     * [`crate::api_key::ApiKeyConfig::generate_and_store`] — acuñar la API key;
 //!     * [`crate::cockpit_server::EMBEDDED_TEMPLATE`] — plantilla web.
 //!
-//! MEASURED (2026-11-23, S21 Ultra): las 4 causas por las que el móvil se
-//! quedaba sin daemon eran, en orden de frecuencia:
+//! MEASURED (2026-11-23, S21 Ultra): the 4 causes why the mobile phone crashes
+//! left without daemon were, in order of frequency:
 //!   1. el binario vivía en `/data/local/tmp` (volátil) y el reinicio lo
 //!      borraba ⇒ el supervisor entraba en bucle;
-//!   2. el supervisor no estaba instalado (o era de una versión anterior);
-//!   3. faltaba la API key ⇒ TODO respondía 403;
-//!   4. las credenciales de Drive no estaban ⇒ el tablón y los backups
+//! 2. the supervisor was not installed (or was from an older version);
+//! 3. API key was missing ⇒ EVERYTHING responded 403;
+//! 4. Drive credentials were missing ⇒ the board and backups
 //!      fallaban con 401.
-//!   Las cuatro están cubiertas aquí.
+//! All four are covered here.
 //!
-//! Autoría: sesión root de MegaDaemon (2026-11-23).
+//! Author: MegaDaemon root session (2026-11-23).
 
 use serde_json::{json, Value};
 use std::path::Path;
 
-/// Prefijo **persistente** de la instalación en Android.
+/// **Persistent** installation prefix on Android.
 ///
 /// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
 /// el binario y el estado NO pueden vivir ahí.  `/data/adb` sobrevive a los
-/// reinicios y es el directorio que usa Magisk.
+/// reboots and is the directory that Magisk uses.
 pub const PREFIJO_PERSISTENTE: &str = "/data/adb/megadaemon";
 
 /// Prefijo LEGACY (volátil).  Se migra, no se usa.
@@ -51,23 +51,23 @@ pub const PREFIJO_LEGACY: &str = "/data/local/tmp/megadaemon";
 /// Watchdog de arranque (Magisk `service.d`).
 pub const RUTA_SUPERVISOR: &str = "/data/adb/service.d/99-megadaemon.sh";
 
-/// Guardian del supervisor (evita que el watchdog entre en bucle).
+/// Supervisor's Guardian (prevents the watchdog from going into a loop).
 pub const RUTA_KEEPER: &str = "/data/adb/service.d/97-megadaemon-keeper.sh";
 
 /// Nombre del binario del daemon.
 pub const NOMBRE_BINARIO: &str = "megadaemon-core";
 
-/// Estado de un eslabón del entorno.
+/// State of a link in the environment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
-    /// Estaba bien y no hubo que tocar nada.
+    /// It was fine and nothing had to be touched.
     Ok,
     /// Estaba roto y **se ha reparado**.
     Reparado,
-    /// Aviso: no es un fallo, pero conviene enterarse (y hay algo que
-    /// hacer que el daemon no puede hacer solo).
+    /// Warning: it is not a bug, but it is worth knowing (and there is something that
+    /// do that the daemon cannot do alone).
     Aviso,
-    /// Fallo: el daemon **no** puede repararlo solo.
+    /// Failure: The daemon **cannot** repair it on its own.
     Fallo,
 }
 
@@ -82,18 +82,18 @@ impl Estado {
     }
 }
 
-/// Un eslabón del entorno (con su veredicto y su explicación).
+/// A link in the environment (with its verdict and explanation).
 #[derive(Debug, Clone)]
 pub struct Eslabon {
-    /// Nombre estable del eslabón (para scripts y tests).
+    /// Stable name of the link (for scripts and tests).
     pub nombre: &'static str,
     /// Veredicto.
     pub estado: Estado,
-    /// Qué pasa (o qué pasaba antes de reparar).
+    /// What's happening (or what was happening before repairing).
     pub que: String,
-    /// Qué se ha hecho, o qué hay que hacer a mano.
+    /// What has been done, or what needs to be done by hand.
     pub toca: String,
-    /// Si esto deja al nodo inservible.
+    /// If this leaves the node unusable.
     pub bloquea: bool,
 }
 
@@ -108,7 +108,7 @@ impl Eslabon {
         }
     }
 
-    /// Una línea de resumen (una por eslabón).
+    /// One summary line (one per link).
     pub fn linea(&self) -> String {
         format!(
             "[{}] {} :: {} :: {}",
@@ -129,7 +129,7 @@ pub struct Veredicto {
 }
 
 impl Veredicto {
-    /// El nodo sirve: ningún eslabón bloqueante.
+    /// The node serves: no blocking link.
     pub fn ok(&self) -> bool {
         !self.eslabones.iter().any(|e| e.bloquea)
     }
@@ -142,7 +142,7 @@ impl Veredicto {
             .count()
     }
 
-    /// Las 3 líneas del informe (qué / toca / bloquea).
+    /// The 3 lines of the report (what / touches / blocks).
     pub fn informe(&self) -> Vec<String> {
         let rotos: Vec<&Eslabon> = self.eslabones.iter().filter(|e| e.bloquea).collect();
         let reparados: Vec<&Eslabon> = self
@@ -207,7 +207,7 @@ impl Veredicto {
     }
 }
 
-/// El entorno (disco).  Todo pasa por aquí ⇒ el módulo es testeable.
+/// The environment (disk).  Everything happens here ⇒ the module is testable.
 pub trait Entorno {
     fn existe(&self, ruta: &str) -> bool;
     fn es_dir(&self, ruta: &str) -> bool;
@@ -219,13 +219,13 @@ pub trait Entorno {
     fn remover(&self, ruta: &str) -> Result<(), String>;
     /// Acuña una API key nueva en el `state_dir` (0600).
     ///
-    /// Va por el trait (y no por una llamada directa) para que el modulo
-    /// sea testeable de verdad: la implementacion real delega en el motor
+    /// It goes through the trait (and not through a direct call) so that the module
+    /// be truly testable: the real implementation delegates to the engine
     /// que YA existe ([`crate::api_key::ApiKeyConfig::generate_and_store`]).
     fn acunar_api_key(&self, state_dir: &str) -> Result<(), String>;
 }
 
-/// Implementación real sobre el sistema de ficheros.
+/// Real implementation on the file system.
 pub struct FsEntorno;
 
 impl Entorno for FsEntorno {
@@ -239,8 +239,8 @@ impl Entorno for FsEntorno {
         std::fs::read_to_string(ruta).ok()
     }
     fn escribir(&self, ruta: &str, contenido: &str, modo: u32) -> Result<(), String> {
-        // Escritura ATOMICA: temporal + rename.  Un fichero a medias deja el
-        // móvil sin daemon (el watchdog encuentra un script truncado).
+        // ATOMIC writing: temporary + rename.  A half-finished file leaves the
+        // mobile without daemon (watchdog finds truncated script).
         crate::util_fs::write_atomic(Path::new(ruta), contenido.as_bytes(), modo)
     }
     fn mkdir(&self, ruta: &str, modo: u32) -> Result<(), String> {
@@ -267,10 +267,10 @@ impl Entorno for FsEntorno {
     }
 }
 
-/// Configuración del entorno a reparar.
+/// Configuration of the environment to be repaired.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// Prefijo persistente de la instalación.
+    /// Persistent installation prefix.
     pub prefijo: String,
     /// Prefijo legacy (volátil): se migra.
     pub prefijo_legacy: String,
@@ -308,7 +308,7 @@ impl Config {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| PREFIJO_PERSISTENTE.to_string());
         let state_dir = crate::cockpit_server::state_dir();
-        // Las rutas del stack: **una sola fuente de verdad** (las usa el
+        // Stack paths: **single source of truth** (used by
         // motor de autorreparacion, que no repite ninguna).
         let service_d = std::path::Path::new(RUTA_SUPERVISOR)
             .parent()
@@ -336,12 +336,12 @@ impl Config {
         }
     }
 
-    /// Ruta del binario del daemon en el prefijo persistente.
+    /// Path to the daemon binary in the persistent prefix.
     pub fn binario(&self) -> String {
         format!("{}/{}", self.prefijo, NOMBRE_BINARIO)
     }
 
-    /// Ruta del binario en el prefijo legacy.
+    /// Binary path in the legacy prefix.
     pub fn binario_legacy(&self) -> String {
         format!("{}/{}", self.prefijo_legacy, NOMBRE_BINARIO)
     }
@@ -371,7 +371,7 @@ impl Config {
 // DIAGNÓSTICO
 // ---------------------------------------------------------------------------
 
-/// **DIAGNÓSTICA** el entorno.  No toca nada.
+/// **DIAGNOSIS** the environment.  It doesn't touch anything.
 pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
     let mut v = Vec::new();
 
@@ -445,7 +445,7 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
         ));
     }
 
-    // 4) binario en el prefijo legacy (volátil): hay que migrarlo
+    // 4) binary in the legacy (volatile) prefix: it must be migrated
     let bin_legacy = cfg.binario_legacy();
     if env.existe(&bin_legacy) {
         v.push(Eslabon::nuevo(
@@ -598,9 +598,9 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
 // Reparación
 // ---------------------------------------------------------------------------
 
-/// **REPARA** el entorno.  Devuelve el veredicto (con lo que se hizo).
+/// **REPAIR** the environment.  Return the verdict (with what was done).
 ///
-/// Es IDEMPOTENTE: se puede repetir mil veces; sólo toca lo que está roto.
+/// It is IDEMPOTENT: it can be repeated a thousand times; only touch what is broken.
 pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
     let _antes = verificar(env, cfg);
     let mut v: Vec<Eslabon> = Vec::new();
@@ -670,8 +670,8 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
 
     // --- 2) binario -----------------------------------------------------
     // Orden de preferencia: el `.prev` (última build buena), luego el
-    // legacy (misma build, ruta volátil).  Si no hay ninguno, NO se puede
-    // fabricar el binario: se dice con precisión qué falta.
+    // legacy (same build, volatile path).  If there is none, you CANNOT
+    // fabricate the binary: it is said precisely what is missing.
     let bin = cfg.binario();
     let prev = cfg.binario_prev();
     let legacy = cfg.binario_legacy();
@@ -867,7 +867,7 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
             }
         }
         _ => {
-            // Se acuña con el motor que ya existe (no se reimplementa).
+            // It is minted with the engine that already exists (it is not reimplemented).
             match env.acunar_api_key(&cfg.state_dir) {
                 Ok(_) => {
                     reparado = true;
@@ -947,7 +947,7 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
     }
 }
 
-/// Diagnostica (sin tocar nada).
+/// Diagnose (without touching anything).
 pub fn diagnosticar() -> Veredicto {
     let cfg = Config::del_entorno();
     Veredicto {
@@ -1144,7 +1144,7 @@ mod tests {
 
     #[test]
     fn el_binario_se_migra_desde_la_ruta_volatil() {
-        // MEASURED (2026-11-23): el bug que tumbaba el movil era el binario en
+        // MEASURED (2026-11-23): the bug that knocked down the phone was the binary in
         // /data/local/tmp (volatil) => el reinicio lo borraba.
         let e = Fake::nuevo()
             .con_dir("/data/local/tmp/megadaemon")

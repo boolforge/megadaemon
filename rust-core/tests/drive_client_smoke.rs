@@ -1,4 +1,4 @@
-//! Arnés de pruebas del cliente de Drive en streaming.
+//! Drive streaming client testing harness.
 
 
 use megadaemon_core::drive_client::*;
@@ -30,7 +30,7 @@ fn el_plan_de_trozos_cubre_el_fichero_sin_huecos() {
             assert_eq!(r.start, expect, "sin huecos");
             expect = r.end + 1;
         }
-        // todos menos el ultimo son multiplos de 256 KiB (lo exige Google)
+        // all but the last one are multiples of 256 KiB (Google requires it)
         for r in plan.iter().take(plan.len().saturating_sub(1)) {
             assert_eq!(r.len() % DRIVE_CHUNK_GRANULARITY, 0, "trozo no alineado");
         }
@@ -127,7 +127,7 @@ fn la_descarga_escribe_y_verifica_el_hash_en_la_misma_pasada() {
     let (n, h2) = sha256_reader(&datos[..]).unwrap();
     assert_eq!(n, 300_000);
     assert_eq!(h2, r.sha256);
-    // el hash calculado coincide con el del fichero ya escrito
+    // The calculated hash matches that of the file already written
     assert!(
         verify_file_sha256(&path.to_string_lossy(), &r.sha256).is_ok()
     );

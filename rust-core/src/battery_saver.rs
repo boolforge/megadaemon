@@ -1,17 +1,17 @@
 //! MegaDaemon v13.4 — Battery saver avanzado (integración Xtreme Battery Saver).
 //!
-//! Xtreme Battery Saver es una app Android muy popular que mata los procesos
-//! en segundo plano para alargar la batería.  Megadaemon no la sustituye:
-//! **la integra**, es decir:
+//! Xtreme Battery Saver is a very popular Android app that kills processes
+//! in the background to extend the battery.  Megadaemon does not replace it:
+//! **it integrates**, that is:
 //!
 //! * lee su configuración real (`shared_prefs`) si está instalada, de modo que
-//!   la lista blanca y el modo agresivo son los del usuario, no los de otro;
-//! * implementa su **función** de forma nativa y más fina: en vez de matar a
+//! the white list and aggressive mode are those of the user, not those of another;
+//! * implements its **function** natively and finer: instead of killing
 //!   ciegas, usa `cmd activity idle-maintenance`, `am kill` (sólo procesos en
 //!   background cacheables), y respeta **App Standby / Doze** y la política de
 //!   energía de megadaemon (`crate::power_policy`);
-//! * nunca mata un proceso que esté en primer plano, con pantalla encendida o
-//!   con una notificación activa;
+//! * never kills a process that is in the foreground, with the screen on or
+//! with an active notification;
 //! * todo queda auditado en `battery_saver.ndjson`.
 
 use serde_json::{json, Value};
@@ -23,7 +23,7 @@ pub const XBS_PACKAGES: &[&str] = &[
     "com.ryangconrad.xbs.free",
 ];
 
-/// Apps que nunca deben matarse por defecto.
+/// Apps that should never be killed by default.
 const NEVER_KILL: &[&str] = &[
     "com.android.systemui",
     "com.android.phone",
@@ -75,7 +75,7 @@ fn error_chars() -> usize {
     crate::effective_config::u64_de("energia.error_chars", 120) as usize
 }
 
-/// Configuración de XBS instalada en el dispositivo.
+/// XBS configuration installed on the device.
 pub fn xbs_config() -> Value {
     let mut found = vec![];
     for pkg in xbs_packages() {
@@ -204,7 +204,7 @@ pub fn status() -> Value {
     })
 }
 
-/// Aplica el saver: mata procesos en background que no estén protegidos.
+/// Apply the saver: kill background processes that are not protected.
 ///
 /// `confirm` es obligatorio: mata procesos de otras apps (impacto real).
 pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) -> Value {
@@ -237,7 +237,7 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
                 continue;
             }
             // Sólo se mata lo que está en background; `am kill` respeta al
-            // usuario activo (no mata lo que está en primer plano).
+            // active user (does not kill what is in the foreground).
             let cmd = if aggressive {
                 format!("am force-stop {} 2>&1", crate::android::sh_quote(&pkg))
             } else {
@@ -272,7 +272,7 @@ pub fn apply(confirm: bool, aggressive: bool, whitelist: Option<Vec<String>>) ->
     })
 }
 
-/// Sustituye la lista protegida de apps (persistente en el estado).
+/// Replaces the protected list of apps (state-persistent).
 pub fn set_protected(packages: Vec<String>) -> Value {
     let path = format!(
         "{}/battery_protected.json",

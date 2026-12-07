@@ -1,14 +1,14 @@
 # Techos del PYTHON (los usa `md-gates python`, en crates/gates).
 #
 # Formato:  familia|techo_lineas|motivo
-#   familia = el PRIMER directorio del fichero Python.
+# family = the FIRST directory of the Python file.
 #
-# MEASURED (2026-11-30): 468 ficheros Python, 82.542 lineas.  Antes de esta
+# MEASURED (2026-11-30): 468 Python files, 82,542 lines.  Before this
 # lista el Python **no tenia ningun techo** (el medidor de nativizacion solo
-# cuenta shell) ⇒ podia crecer sin que nadie se enterase.
+# shell account) ⇒ it could grow without anyone knowing.
 #
-# MEASURED: el techo no puede CRECER.  Cada fase que nativiza Python baja el
-# suyo.  Cuando una familia baje, el gate avisa para que se baje el techo.
+# MEASURED: the roof cannot GROW.  Each phase that nativeizes Python lowers the
+# his.  When a family comes down, the gate warns the roof to be lowered.
 # MEASURED (2026-12-05, the nativization lane): the ceilings were re-measured
 # and they already were the REAL values (zero slack): one line of Python
 # anywhere and the gate fails.  A family with no ceiling is an error, so a new

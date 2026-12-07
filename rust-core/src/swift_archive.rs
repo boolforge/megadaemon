@@ -1,35 +1,35 @@
-// Lector (sólo lectura) del contenedor de backup exportado por Swift Backup.
+// Reader (read-only) of the backup container exported by Swift Backup.
 //
 // # Alcance honesto
 //
 // Este módulo **no adivina el formato**. El layout de la cabecera `SBA1` se
 // describe en una **tabla versionada** (`HeaderLayout`) que se rellena con lo
-// medido (hoy: el RE del escritor ARM64 + el marshalling de Kotlin). Mientras
-// la tabla esté incompleta, el lector **se niega a parsear** y lo dice:
+// measured (today: ARM64 writer RE + Kotlin marshalling). While
+// the table is incomplete, the reader **refuses to parse** and says so:
 //
 // * `status: "layout_no_verificado"` — falta el layout ⇒ no se inventa nada.
 // * `status: "kdf_error"`             — el KDF falló (parámetros fuera de
-//   rango). El KDF **ya no falta**: el valor por defecto es
+// range). The KDF is **no longer missing**: the default value is
 //   `crate::argon2::derive_key` (Argon2id, verificado contra la RFC 9106 y
-//   el oráculo C 36/36) ⇒ **una sola implementación del KDF en el repo**.
+// the oracle C 36/36) ⇒ **a single implementation of the KDF in the repo**.
 //   Se puede seguir **inyectando** otro KDF (`KdfFn`) para el arnés
 //   aislado, pero entonces el informe lo dice (`kdf.verificada = false`).
 // * `status: "aead_no_replicado"`    — la derivación de nonce/AAD por trozo es
 //   **nativa** (`SBA1-AEGIS256-entry-chunk-nonce-v1`): **no se replica**.
 //
-// Lo que sí se puede hacer sin replicar el AEAD: **parsear la cabecera**,
-// **derivar la clave** y **verificar el key-check** ⇒ eso demuestra que la
-// passphrase es correcta y que el fichero no está manipulado ⇒ interop real.
+// What can be done without replicating the AEAD: **parsing the header**,
+// **derive the key** and **verify the key-check** ⇒ that shows that the
+// passphrase is correct and that the file is not manipulated ⇒ real interop.
 
 use serde::{Deserialize, Serialize};
 
 /// KDF inyectado (Argon2id). La implementación es del módulo `argon2` del repo.
 pub type KdfFn = fn(&str, &[u8], u32, u32, u32, usize) -> Result<Vec<u8>, String>;
 
-/// **El KDF por defecto**: la implementación **única** del repo.
+/// **The default KDF**: the **single** implementation of the repo.
 ///
 /// `crate::argon2::derive_key` = Argon2id (RFC 9106) verificado por el
-/// agente del signer contra los vectores oficiales **y** contra el oráculo C
+/// signer agent against official vectors **and** against oracle C
 /// `phc-winner-argon2` (36/36 en el rango de parámetros de Swift:
 /// iter 1..100, memoria 16384..65536 KiB, paralelismo 1..8, salida 16..128 B).
 ///
@@ -56,7 +56,7 @@ pub fn kdf_argon2id(
     Ok(out)
 }
 
-/// Parámetros del KDF, tal y como se leen de la cabecera.
+/// KDF parameters, as read from the header.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq)]
 pub struct KdfParams {
     pub iterations: u32,
@@ -66,7 +66,7 @@ pub struct KdfParams {
 }
 
 impl KdfParams {
-    /// Rangos que **la propia app** impone (medidos en el DEX de Swift
+    /// Ranks that **the app itself** imposes (measured in the Swift DEX
     /// Backup, clase `Ly87;.a([C[BIIII)[B`):
     /// * sal: **16 bytes exactos** (`array-length` == 16),
     /// * iteraciones: **1..=100**,
@@ -74,8 +74,8 @@ impl KdfParams {
     /// * paralelismo: **1..=8**,
     /// * salida: **> 0** (la app comprueba `outputBytes > 0`).
     ///
-    /// ⇒ si algo se sale, la app falla antes de derivar ⇒ el lector avisa
-    /// en vez de derivar una clave que la app nunca produciría.
+    /// ⇒ if something goes wrong, the app crashes before transferring ⇒ the reader warns
+    /// instead of deriving a key that the app would never produce.
     pub fn validate(&self, salt_len: usize) -> Result<(), String> {
         if salt_len != 16 {
             return Err(format!(
@@ -108,7 +108,7 @@ impl KdfParams {
     }
 }
 
-/// Cómo se compone el **key-check** (la autocomprobación de la cabecera).
+/// How the **key-check** (the header self-check) is composed.
 ///
 /// **Medido** en el DEX de Swift Backup (clase `Ly87;.d(sc7;[B[B[B)[B`):
 /// ```text
@@ -116,7 +116,7 @@ impl KdfParams {
 /// md.update(etiqueta);   // "SBA1-<cipher>-key-check-v1"
 /// md.update(salt);
 /// md.update(nonce2);      // el segundo bloque aleatorio de 16 B
-/// md.update(clave);      // la clave derivada con Argon2id
+/// md.update(key);      // the key derived with Argon2id
 /// return Arrays.copyOf(md.digest(), 16);   // TRUNCADO a 16 bytes
 /// ```
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -128,7 +128,7 @@ pub enum KeyCheckComposition {
     SwiftTagged,
 }
 
-/// Etiqueta de dominio de la **clave HMAC del payload**.
+/// Domain label of the **payload HMAC key**.
 ///
 /// Medida en el DEX (`Ly87;.c([B[B[B)[B`, y el `static final byte[] f` de
 /// `Ly87;`): `SHA-256("SBA1-payload-hmac-key-v1" || salt || nonce2 ||
@@ -139,7 +139,7 @@ pub enum KeyCheckComposition {
 /// `e = Ly87;.c(a, c, d)` = `SHA-256(tag || salt || nonce2 || clave)`.
 pub const PAYLOAD_HMAC_TAG: &str = "SBA1-payload-hmac-key-v1";
 
-/// Etiqueta de dominio del key-check según el método de cifrado.
+/// Key-check domain label according to encryption method.
 ///
 /// Medidas en `Ly87;.<clinit>` (los `static final byte[]`):
 /// `a`=7zAES, `b`=AES256GCM, `c`=AES256GCMSIV, `d`=AEGIS256,
@@ -157,14 +157,14 @@ pub fn key_check_tag(encryption_method: &str) -> Option<&'static str> {
     }
 }
 
-/// Un campo de la cabecera: dónde está, cuánto ocupa y cómo se lee.
+/// A header field: where it is, how much it occupies and how it is read.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct HeaderField {
     pub name: String,
     pub offset: u64,
     /// Ancho en bytes.
     pub width: u8,
-    /// Los enteros de la cabecera son **big-endian** (invariante medida).
+    /// The header integers are **big-endian** (measure invariant).
     pub big_endian: bool,
 }
 
@@ -174,46 +174,46 @@ pub struct ByteBlock {
     pub name: String,
     /// Offset del **prefijo de longitud**.
     pub len_offset: u64,
-    /// Ancho del prefijo de longitud (2 en el layout medido).
+    /// Width of the length prefix (2 in the measured layout).
     pub len_width: u8,
-    /// Longitud del prefijo de longitud (2 en el layout medido).
+    /// Length prefix length (2 in measured layout).
     pub data_offset: u64,
 }
 
 /// Cómo se comprueba el key-check (si se conoce).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct KeyCheckSpec {
-    /// Offset del key-check dentro de la cabecera.
+    /// Key-check offset within the header.
     pub offset: u64,
     pub width: u8,
     /// Ordinal del metodo KDF/cifrado.
     pub method_ordinal: u32,
-    /// ¿El hash del key-check incluye el ordinal del metodo?
-    /// **NO DETERMINADO todavia** (el agente DEX lo cierra con el marshalling):
-    /// por eso es un flag explicito y no una suposicion escondida.
+    /// Does the key-check hash include the ordinal of the method?
+    /// **NOT DETERMINED yet** (DEX agent closes it with marshalling):
+    /// That's why it is an explicit flag and not a hidden assumption.
     pub include_ordinal: bool,
-    /// Composición del key-check (medida en el DEX: etiqueta + salt + nonce2
+    /// Key-check composition (measured in the DEX: tag + salt + nonce2
     /// + clave, SHA-256 truncado a 16 B).
     #[serde(default)]
     pub composition: KeyCheckComposition,
-    /// Etiqueta de dominio que se hashea antes que la clave
+    /// Domain tag that is hashed before the key
     /// (`SBA1-AEGIS256-key-check-v1`…); vacía = sin etiqueta.
     #[serde(default)]
     pub tag: String,
-    /// Nombres de los bloques de la cabecera que entran en el key-check:
+    /// Names of the header blocks that enter the key-check:
     /// el salt y el "segundo bloque aleatorio" (16 B).
     #[serde(default)]
     pub salt_block: String,
     #[serde(default)]
     pub nonce_block: String,
-    /// Si está a true, el lector **prueba todas las permutaciones** de los
-    /// bloques de la cabecera para (key-check, salt, nonce2) y se queda con
-    /// la que cuadra.
+    /// If true, the reader **tests all permutations** of the
+    /// header blocks for (key-check, salt, nonce2) and is left with
+    /// the one that fits.
     ///
-    /// Hace falta porque el **orden de los 3 bloques** dentro de la cabecera
+    /// It is necessary because the **order of the 3 blocks** within the header
     /// no se pudo cerrar en el `.so` (los tres `byte[]` llegan por orden JNI
-    /// y el escritor los vuelca en el orden del struct).  Probando se
-    /// **descubre** el orden, que es justo lo que hay que documentar.
+    /// and the writer dumps them in the order of the struct).  testing
+    /// **discovers** the order, which is exactly what needs to be documented.
     #[serde(default)]
     pub probar_permutaciones: bool,
 }
@@ -234,13 +234,13 @@ impl Default for KeyCheckSpec {
     }
 }
 
-/// Tabla del layout de la cabecera. **Versionada a propósito**: si la
-/// medición cambia, se cambia la tabla, no el lector.
+/// Header layout table. **Version on purpose**: if the
+/// measurement changes, the table is changed, not the reader.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct HeaderLayout {
     /// Magic del fichero (p.ej. `"SBA1"`).
     pub magic: Option<String>,
-    /// Tamaño de la cabecera en bytes (0x60 = 96 en el layout medido).
+    /// Header size in bytes (0x60 = 96 in the measured layout).
     pub header_size: Option<u64>,
     pub fields: Vec<HeaderField>,
     pub byte_blocks: Vec<ByteBlock>,
@@ -253,11 +253,11 @@ pub struct HeaderLayout {
 /// (sha16 `798750abd220a8ae`), función `createArchive+0x2cac`
 /// (0x655b8..0x65920), desensamblado instrucción a instrucción.
 ///
-/// Los enteros se escriben con dos helpers distintos:
+/// Integers are written with two different helpers:
 /// * `0x6aa00` ⇒ **u16 BIG-ENDIAN** (`lsr w20,#8` y luego el byte bajo);
 /// * `0x6ab6c` ⇒ **u32 BIG-ENDIAN** (`lsr w20,#24`, `#16`, `#8` y el bajo).
 ///
-/// Los tres bloques de bytes se escriben con su **longitud (u16 BE) delante**
+/// The three byte blocks are written with their **length (u16 BE) in front**
 /// y se **rellenan con ceros hasta 16 bytes** (`0x6b524` = "append n copias
 /// del byte 0", con `n = 16 - longitud`).
 ///
@@ -363,7 +363,7 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
     ];
     if ext {
         // MEASURED: 16384 => es la MEMORIA (KiB) de Argon2id del KDF
-        // (coincide con el rango medido en el DEX: 16384..65536 KiB).
+        // (coincides with the range measured in the DEX: 16384..65536 KiB).
         fields.push(HeaderField {
             name: "argon2MemoryKib".into(),
             offset: 92,
@@ -403,7 +403,7 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
             width: 32,
             big_endian: true,
         });
-        // Los ultimos 8 B son CERO en todas las cabeceras medidas.
+        // The last 8 B's are ZERO in all measured headers.
         fields.push(HeaderField {
             name: "reservado8".into(),
             offset: 136,
@@ -423,8 +423,8 @@ pub fn sba1_layout(formato: u16) -> HeaderLayout {
         header_size: Some(header_size),
         fields,
         byte_blocks: vec![
-            // Los 3 bloques van followed de su longitud (u16 BE) y ocupan 16 B
-            // fijos (rellenados con ceros por la derecha).
+            // The 3 blocks follow their length (u16 BE) and occupy 16 B
+            // fixed (padded with zeros on the right).
             ByteBlock {
                 name: "bloque1".into(),
                 len_offset: 30,
@@ -469,7 +469,7 @@ pub fn sba1_detectar(bytes: &[u8]) -> Option<HeaderLayout> {
 }
 
 impl HeaderLayout {
-    /// ¿Está la tabla completa? Si no, el lector no parsea.
+    /// Is the table complete? If not, the reader does not parse.
     pub fn complete(&self) -> bool {
         self.magic.is_some() && !self.fields.is_empty()
     }
@@ -491,7 +491,7 @@ impl HeaderLayout {
     }
 }
 
-/// Valor de un campo ya leído.
+/// Value of a field already read.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct HeaderValue {
     pub name: String,
@@ -524,32 +524,32 @@ pub struct HeaderReport {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct KeyCheckReport {
     pub matched: bool,
-    /// Hex del key-check esperado (para diagnóstico).
+    /// Hex of the expected key-check (for diagnosis).
     pub expected_hex: String,
     pub method_ordinal: u32,
-    /// Nombre del bloque que resultó ser el **key-check** (si está dentro de
-    /// un bloque de la cabecera).
+    /// Name of the block that turned out to be the **key-check** (if it is within
+    /// a header block).
     pub key_check_block: Option<String>,
-    /// Nombre del bloque que resultó ser el **salt**.
+    /// Name of the block that turned out to be the **salt**.
     pub salt_block: Option<String>,
-    /// Nombre del bloque que resultó ser el **nonce2**.
+    /// Name of the block that turned out to be **nonce2**.
     pub nonce_block: Option<String>,
 }
 
-/// Informe del KDF que se ha usado.
+/// KDF report that has been used.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct KdfInfo {
     /// `"argon2id"` (la del repo) o `"inyectado"` (arnés/tests).
     pub algoritmo: String,
     /// `true` ⇒ se ha usado la implementación **verificada** del repo.
     pub verificada: bool,
-    /// De dónde sale (ruta del código).
+    /// Where it comes from (code path).
     pub source: String,
     pub iterations: u32,
     pub memory_kib: u32,
     pub parallelism: u32,
     pub out_len: usize,
-    /// Longitud de la sal leída de la cabecera (0 ⇒ no se encontró).
+    /// Length of salt read from header (0 ⇒ not found).
     pub salt_len: usize,
 }
 
@@ -566,15 +566,15 @@ pub struct SwiftArchiveReport {
     /// **Clave HMAC del payload** (hex): `SHA-256(etiqueta || salt ||
     /// nonce2 || clave)` con la etiqueta `SBA1-payload-hmac-key-v1`.
     ///
-    /// Se calcula cuando la clave se ha derivado ⇒ sirve para **autenticar
-    /// el contenido** cuando el AEAD por trozos esté replicado.
+    /// It is calculated when the key has been derived ⇒ it is used to **authenticate
+    /// the content** when the piecewise AEAD is replicated.
     #[serde(default)]
     pub payload_hmac_key: Option<String>,
-    /// ¿El HMAC del payload que calcula el lector coincide con el que lleva
+    /// Does the HMAC of the payload calculated by the reader match the one carried
     /// la cabecera?  (`None` = la variante de cabecera no lo lleva).
     #[serde(default)]
     pub payload_hmac_verified: Option<bool>,
-    /// Lo que **no** se ha hecho (por qué).
+    /// What **has not** been done (why).
     pub notes: Vec<String>,
     /// Resultado del **descifrado** del contenedor (si se pudo).
     #[serde(default)]
@@ -586,8 +586,8 @@ pub fn hex_bytes(b: &[u8]) -> String {
     b.iter().map(|x| format!("{:02x}", x)).collect()
 }
 
-/// Bytes **crudos** de un campo de la cabecera por su nombre (para campos
-/// que no son enteros, como el HMAC del payload de 32 B).
+/// **Raw** bytes of a header field by name (for fields
+/// that are not integers, such as the HMAC of the 32 B payload).
 pub fn campo_named_bytes(header: &HeaderReport, bytes: &[u8], name: &str) -> Option<Vec<u8>> {
     let f = header
         .fields
@@ -631,7 +631,7 @@ pub fn read_uint(bytes: &[u8], big_endian: bool) -> u64 {
     v
 }
 
-/// Parsea la cabecera con la tabla dada. **No inventa**: si la tabla está
+/// Parse the header with the given table. **Does not invent**: if the table is
 /// incompleta devuelve `Err` con el motivo.
 pub fn parse_header(bytes: &[u8], layout: &HeaderLayout) -> Result<HeaderReport, String> {
     if !layout.complete() {
@@ -694,11 +694,11 @@ pub fn parse_header(bytes: &[u8], layout: &HeaderLayout) -> Result<HeaderReport,
     })
 }
 
-/// Verifica el key-check con la clave derivada.
+/// Verify the key-check with the derived key.
 ///
 /// `kdf` es **inyectable** (arnés aislado / tests). Si se pasa `None` se usa
 /// **la implementación verificada del repo** (`crate::argon2::derive_key`,
-/// Argon2id: RFC 9106 + oráculo C 36/36) ⇒ ⇒ **una sola implementación del
+/// Argon2id: RFC 9106 + oracle C 36/36) ⇒ ⇒ **a single implementation of the
 /// KDF** ⇒ ⇒ el estado `kdf_no_verificado` **ya no existe**: el KDF siempre
 /// está; si falla (parámetros fuera de rango) ⇒ `kdf_error`.
 pub fn verify_key_check(
@@ -740,7 +740,7 @@ pub fn verify_key_check(
             };
         }
     };
-    // El KDF: el **verificado del repo**, salvo que se inyecte otro (arnés).
+    // The KDF: the **verified one of the repo**, unless another one is injected (harness).
     let (kdf_fn, kdf_verificada, kdf_source) = match kdf {
         Some(k) => (k, false, "KdfFn inyectado (arnes aislado)".to_string()),
         None => (
@@ -752,11 +752,11 @@ pub fn verify_key_check(
     };
     // ---- Candidatos (key-check, salt, nonce2) ------------------------------
     //
-    // El orden de los 3 bloques de bytes dentro de la cabecera **no** se pudo
+    // The order of the 3 byte blocks within the header **could not** be
     // cerrar en el `.so` (los tres arrays llegan por orden JNI y el escritor
-    // los vuelca en el orden del struct).  Por eso el lector puede **probar
-    // todas las permutaciones**: la que cuadra es la buena, y de paso
-    // **descubre** el orden real (que es lo que hay que documentar).
+    // dumps them in the order of the struct).  That's why the reader can try
+    // all the permutations**: the one that fits is the good one, and by the way
+    // **discovers** the real order (which is what needs to be documented).
     let nombres: Vec<String> = header.blocks.iter().map(|b| b.name.clone()).collect();
     let bytes_de = |nombre: &str| bloque_named(&header, bytes, nombre).unwrap_or_default();
 
@@ -795,7 +795,7 @@ pub fn verify_key_check(
             ultimo_error = Some(format!("bloque '{}' vacio o inexistente", nombre_salt));
             continue;
         }
-        // Los rangos del KDF los impone la propia app (medidos en el DEX).
+        // The KDF ranges are imposed by the app itself (measured in the DEX).
         if let Err(e) = params.validate(salt.len()) {
             ultimo_error = Some(format!(
                 "parametros del KDF fuera de lo que acepta la app: {}",
@@ -832,14 +832,14 @@ pub fn verify_key_check(
                 continue;
             }
         };
-        // La COMPOSICION del key-check la fija la tabla (medida en el DEX), no
+        // The COMPOSITION of the key-check is set by the table (measured in the DEX), not
         // el codigo:
         //   * `Sha256KeyOnly`: SHA-256(clave[||ordinal])
         //   * `SwiftTagged`:   SHA-256(etiqueta || salt || nonce2 || clave)
         //                      truncado al ancho (16 B en Swift Backup)
         let mut buf: Vec<u8> = Vec::new();
         // El "nonce2" (segundo bloque aleatorio de 16 B) entra tanto en el
-        // key-check como en la clave HMAC del payload.
+        // key-check as in the HMAC key of the payload.
         let mut nonce: Vec<u8> = Vec::new();
         match spec.composition {
             KeyCheckComposition::Sha256KeyOnly => {
@@ -864,7 +864,7 @@ pub fn verify_key_check(
         }
         let expected = sha256(&buf);
 
-        // La clave HMAC del payload tiene la **misma forma** que el key-check
+        // The HMAC key of the payload has the **same form** as the key-check
         // (medido en el DEX: `Ly87;.c([B[B[B)[B` = SHA-256(etiqueta || salt
         // || nonce2 || clave)) pero con **otra etiqueta** y **sin truncar**.
         let payload_hmac_key: Option<String> = match spec.composition {
@@ -879,7 +879,7 @@ pub fn verify_key_check(
             KeyCheckComposition::Sha256KeyOnly => None,
         };
 
-        // El key-check esperado, ya sea en un offset fijo o dentro de un bloque.
+        // The expected key-check, either at a fixed offset or within a block.
         let found: Vec<u8> = if nombre_kc.is_empty() {
             let off = spec.offset as usize;
             let end = off + spec.width as usize;
@@ -900,7 +900,7 @@ pub fn verify_key_check(
         let matched = width > 0 && expected[..width] == found[..width];
 
         // **Segundo check, independiente del key-check**: en la variante
-        // extendida (formato == 2) la cabecera guarda el HMAC del payload
+        // extended (format == 2) header saves the HMAC of the payload
         // (32 B) => se compara con el que acabamos de calcular.
         let mut payload_hmac_verified: Option<bool> = None;
         if let (Some(calc), Some(cab)) = (
@@ -908,7 +908,7 @@ pub fn verify_key_check(
             campo_named_bytes(&header, bytes, "payloadHmac"),
         ) {
             // `calc` es el hex del HMAC calculado; lo pasamos a bytes crudos
-            // para compararlo con los 32 B de la cabecera.
+            // to compare it with the 32 B of the header.
             let calc_bytes: Vec<u8> = calc
                 .as_bytes()
                 .chunks(2)
@@ -1011,10 +1011,10 @@ pub fn verify_key_check(
     }
 }
 
-/// Atajo: verifica con el KDF **verificado** del repo (sin inyectar nada).
+/// Shortcut: Verify with the **verified** KDF of the repo (without injecting anything).
 ///
-/// Es la vía que debe usar el resto del código: una sola implementación del
-/// KDF en el repo ⇒ ningún otro sitio deriva claves por su cuenta.
+/// It is the path that the rest of the code should use: a single implementation of the
+/// KDF in repo ⇒ no other site derives keys on their own.
 pub fn verificar(
     bytes: &[u8],
     layout: &HeaderLayout,
@@ -1024,12 +1024,12 @@ pub fn verificar(
     verify_key_check(bytes, layout, None, passphrase, params)
 }
 
-/// Verifica la cabecera **y** descifra el contenido del contenedor.
+/// Verifies the header **and** decrypts the contents of the container.
 ///
 /// 1. `verificar()` (key-check con el Argon2id del repo).
-/// 2. Si el key-check cuadra, deriva el **nonce** y el **AAD** por trozo
-///    (medidos) y **descubre el encuadre** validando el MAC del índice.
-/// 3. Descifra con el AEAD y **verifica su etiqueta**.
+/// 2. If the key-check matches, derive the **nonce** and **AAD** per chunk
+/// (measured) and **discovers the frame** by validating the MAC of the index.
+/// 3. Decrypt with the AEAD and **verify its label**.
 ///
 /// El campo `descifrado` del informe lleva el resultado (o el motivo).
 pub fn verificar_y_desempaquetar(
@@ -1081,7 +1081,7 @@ pub fn verificar_y_desempaquetar(
 }
 
 /// SHA-256 mínimo (el repo ya tiene `sha2`; aquí se evita depender de el para
-/// que este modulo se pueda compilar y testear aislado).
+/// so that this module can be compiled and tested in isolation).
 fn sha256(data: &[u8]) -> Vec<u8> {
     // Implementación recortada: delegamos en `sha2` si está disponible.
     // (El crate real usa `sha2::Sha256`; esta copia es para el arnés aislado.)
@@ -1199,37 +1199,37 @@ fn sha256_impl(data: &[u8]) -> Vec<u8> {
 //    y por los 3 bloques de 16 B de la cabecera, `D` es el **salt**
 //    (`bloque1`).
 //
-// 5. **El tamaño máximo de trozo es 64 KiB**: la validación compara la
+// 5. **Maximum chunk size is 64 KiB**: Validation compares the
 //    longitud con `0x10001` ⇒ el rango válido es `1..=0x10000`
 //    (error *"AEGIS-256 chunk size is out of range"*).
 //
 // 6. **La etiqueta del AEAD es de 16 bytes**: `mov $0x10,%edx` justo antes
 //    de la llamada al callback de AEGIS.
 //
-// 7. **El AEAD es un flujo continuo por entrada**, no un AEAD por trozo:
+// 7. **The AEAD is a continuous stream per input**, not one AEAD per chunk:
 //    el contexto (`ctx`) se construye **una vez** y el bucle de trozos
 //    (`ctx+0x88/0x90` = par offset/length, `ctx+0xb8` = cursor) reutiliza
-//    el mismo estado ⇒ ⇒ el relleno con ceros del último bloque parcial
-//    ocurre **al final del mensaje**, no por trozo ⇒ ⇒ equivale a cifrar
-//    el mensaje entero de una vez.
+// same state ⇒ ⇒ zero padding of last partial block
+// occurs **at the end of the message**, not per chunk ⇒ ⇒ is equivalent to encryption
+// the entire message at once.
 
-/// Etiqueta de dominio del **nonce** por trozo (AEGIS-256).
+/// **nonce** domain label per bit (AEGIS-256).
 pub const CHUNK_NONCE_TAG_AEGIS256: &str = "SBA1-AEGIS256-entry-chunk-nonce-v1";
-/// Etiqueta de dominio del **AAD** por trozo (AEGIS-256).
+/// **AAD** domain label per chunk (AEGIS-256).
 pub const CHUNK_AAD_TAG_AEGIS256: &str = "SBA1-AEGIS256-entry-chunk-aad-v1";
-/// Etiqueta de dominio del **nonce** por trozo (AEGIS-128X2).
+/// **nonce** domain label per bit (AEGIS-128X2).
 pub const CHUNK_NONCE_TAG_AEGIS128X2: &str = "SBA1-AEGIS128X2-entry-chunk-nonce-v1";
-/// Etiqueta de dominio del **AAD** por trozo (AEGIS-128X2).
+/// **AAD** domain label per chunk (AEGIS-128X2).
 pub const CHUNK_AAD_TAG_AEGIS128X2: &str = "SBA1-AEGIS128X2-entry-chunk-aad-v1";
 
-/// Tamaño **máximo** de un trozo: 0x10000 = 64 KiB (medido).
+/// **Maximum** size of a chunk: 0x10000 = 64 KiB (measured).
 pub const CHUNK_SIZE_MAX: usize = 0x1_0000;
 /// Tamaño **mínimo** de un trozo: 1 (medido: el rango es `1..=0x10000`).
 pub const CHUNK_SIZE_MIN: usize = 1;
-/// Longitud de la **etiqueta AEAD** (GCM-style): 16 bytes (medido).
+/// Length of **AEAD tag** (GCM-style): 16 bytes (measured).
 pub const AEGIS_TAG_LEN: usize = 16;
 
-/// Las dos etiquetas de dominio de un método de cifrado.
+/// The two domain labels of an encryption method.
 ///
 /// `None` si el método no usa el AEAD por trozos.
 pub fn chunk_domain_tags(metodo: &str) -> Option<(&'static str, &'static str)> {
@@ -1274,12 +1274,12 @@ pub fn derive_chunk_aad(bloque: &[u8], metodo: &str) -> Result<[u8; 32], String>
     Ok(out)
 }
 
-/// Cifra un mensaje con el AEAD por trozos.
+/// Encrypt a message with the AEAD in pieces.
 ///
-/// Devuelve el payload **tal como se guarda en el contenedor**:
+/// Returns the payload **as saved in the container**:
 /// `cifrado || etiqueta` (la etiqueta al final, como en la nativa).
-/// El mensaje se cifra **como un flujo continuo** (que es lo que hace la
-/// nativa: el estado del AEAD se mantiene entre trozos ⇒ el relleno del
+/// The message is encrypted **as a continuous stream** (which is what the
+/// native: AEAD state is maintained between chunks ⇒ padding
 /// último bloque parcial va al final, no por trozo).
 pub fn aead_cifrar(
     metodo: &str,
@@ -1304,9 +1304,9 @@ pub fn aead_cifrar(
     }
 }
 
-/// Descifra un mensaje con el AEAD por trozos y **verifica** la etiqueta.
+/// Decrypt a message with the AEAD piecewise and **verify** the label.
 ///
-/// Devuelve el texto plano; si la etiqueta no cuadra, error (el mensaje va
+/// Returns plain text; if the label does not match, error (the message goes
 /// autenticado: es `aead_no_replicado` lo que ya no queda).
 pub fn aead_descifrar(
     metodo: &str,
@@ -1337,13 +1337,13 @@ pub fn aead_descifrar(
 }
 
 // ========================================================================= //
-// HMAC-SHA256 (para el MAC del indice)
+// HMAC-SHA256 (for index MAC)
 // ========================================================================= //
 
-/// Etiqueta de dominio del **MAC del indice** (medido en el DEX:
+/// **Index MAC Domain Label** (measured on the DEX:
 /// `Ly87;-><clinit>` inicializa las 8 etiquetas).
 pub const INDEX_MAC_TAG: &str = "SBA2-index-mac-key-v1";
-/// Etiqueta de dominio del **MAC de los metadatos del indice**.
+/// Index metadata **MAC domain label**.
 pub const INDEX_METADATA_MAC_TAG: &str = "SBA2-index-metadata-mac-v1";
 
 /// HMAC-SHA256 (RFC 2104) sobre SHA-256.
@@ -1371,8 +1371,8 @@ pub fn hmac_sha256(clave: &[u8], datos: &[u8]) -> Vec<u8> {
     sha256(&outer)
 }
 
-/// La clave del **MAC del indice**: misma forma que el key-check pero con
-/// otra etiqueta y **sin truncar** (32 B).
+/// The **MAC index key**: same form as the key-check but with
+/// another label and **untruncated** (32 B).
 pub fn index_mac_key(tag: &str, salt: &[u8], nonce2: &[u8], clave: &[u8]) -> [u8; 32] {
     let mut b = Vec::new();
     b.extend_from_slice(tag.as_bytes());
@@ -1391,7 +1391,7 @@ pub fn index_mac(indice: &[u8], clave_mac: &[u8; 32]) -> Vec<u8> {
 }
 
 // ========================================================================= //
-// Lector del contenedor: descubrir el encuadre y descifrar el contenido
+// Container reader: discover the frame and decipher the content
 // ========================================================================= //
 
 /// Geometría de un contenedor `SBA1`: dónde está cada parte.
@@ -1401,26 +1401,26 @@ pub struct Geometria {
     pub header_size: usize,
     /// Inicio del payload cifrado (stream AEAD).
     pub payload_off: usize,
-    /// Longitud del payload cifrado (sin la etiqueta).
+    /// Length of the encrypted payload (without the label).
     pub payload_len: usize,
     /// Inicio del índice (cifrado, dentro del stream).
     pub index_off: usize,
     /// Longitud del índice.
     pub index_len: usize,
-    /// Inicio de la **etiqueta AEAD** (16 B, entre el stream y el MAC).
+    /// Start of the **AEAD label** (16 B, between the stream and the MAC).
     pub tag_off: usize,
-    /// Inicio del MAC del índice (al final del fichero).
+    /// Start of the MAC of the index (at the end of the file).
     pub mac_off: usize,
     /// Longitud del MAC del índice.
     pub mac_len: usize,
 }
 
-/// Lo que se pudo abrir de un contenedor.
+/// What could be opened from a container.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Desempaquetado {
     /// `ok`, `aead_no_replicado`, `en_layout_no_verificado`…
     pub status: String,
-    /// La geometría encontrada (si se encontró).
+    /// The geometry found (if found).
     pub geometria: Option<Geometria>,
     /// El contenido **descifrado** (payload + índice, si el AEAD es continuo).
     pub contenido: Option<Vec<u8>>,
@@ -1432,8 +1432,8 @@ pub struct Desempaquetado {
     pub intentos: Vec<String>,
 }
 
-/// Los bloques de la cabecera que pueden ser el salt y el nonce2, en el
-/// orden que **ganó** el key-check (el lector ya lo sabe).
+/// The header blocks that can be the salt and the nonce2, in the
+/// order that **won** the key-check (the reader already knows this).
 pub struct BloquesGanadores {
     /// Salt (16 B).
     pub salt: Vec<u8>,
@@ -1443,14 +1443,14 @@ pub struct BloquesGanadores {
 
 /// Descifra el contenido de un contenedor `SBA1`.
 ///
-/// Procedimiento (todo medido salvo el encuadre, que se **descubre**):
-/// 1. Deriva la clave con el Argon2id del repo y verifica el key-check.
+/// Procedure (everything measured except the framing, which is **discovered**):
+/// 1. Derive the key with the Argon2id of the repo and verify the key-check.
 /// 2. Deduce el **nonce** (`SHA-256(tag_nonce || salt)`) y el **AAD**
 ///    (`SHA-256(tag_aad || salt)`).
-/// 3. **Descubre el encuadre**: el índice está al final del fichero
-///    seguido de su MAC; se prueban las longitudes plausibles y se **valida
-///    con el MAC del índice** (HMAC-SHA256 ⇒ 32 bytes ⇒ sin falsos positivos).
-/// 4. Descifra el payload con el AEAD y **verifica su etiqueta**.
+/// 3. **Discover the frame**: the index is at the end of the file
+/// followed by your MAC; plausible lengths are tested and **validated
+/// with the MAC of the index** (HMAC-SHA256 ⇒ 32 bytes ⇒ no false positives).
+/// 4. Decrypt the payload with the AEAD and **verify its label**.
 pub fn desempaquetar(
     bytes: &[u8],
     header: &HeaderReport,
@@ -1521,7 +1521,7 @@ pub fn desempaquetar(
     out.nonce = Some(hex_bytes(&nonce));
     out.aad = Some(hex_bytes(&aad));
 
-    // 3. Descubrir el encuadre con el MAC del indice.
+    // 3. Discover the frame with the MAC of the index.
     let mac_key = index_mac_key(INDEX_MAC_TAG, &bloques.salt, &bloques.nonce2, &clave);
     let mac_meta_key = index_mac_key(
         INDEX_METADATA_MAC_TAG,
@@ -1529,8 +1529,8 @@ pub fn desempaquetar(
         &bloques.nonce2,
         &clave,
     );
-    // Longitudes candidatas del indice: las que **declara la cabecera**
-    // (la longitud del indice va en uno de sus 12 campos) mas una lista de
+    // Candidate index lengths: those declared by **the header**
+    // (the length of the index goes in one of its 12 fields) plus a list of
     // valores plausibles.
     let mut largos: Vec<usize> = header
         .fields
@@ -1543,10 +1543,10 @@ pub fn desempaquetar(
     ]);
     largos.sort_unstable();
     largos.dedup();
-    // Estructura del contenedor (medida en la nativa):
+    // Container structure (measured in native):
     //   [cabecera][ stream AEAD (payload || indice) ][ etiqueta 16 B ][ MAC ]
-    // El indice va cifrado (dentro del stream) y su MAC va **fuera**, en
-    // claro, al final del fichero ("SBA encrypted index MAC mismatch").
+    // The index is encrypted (inside the stream) and its MAC goes **outside**, in
+    // of course, at the end of the file ("SBA encrypted index MAC mismatch").
     let mut candidatas: Vec<Geometria> = Vec::new();
     for mac_len in [32usize, 16, 48, 64] {
         if header_size + mac_len + AEGIS_TAG_LEN + 4 > bytes.len() {
@@ -1609,10 +1609,10 @@ pub fn desempaquetar(
     };
     out.geometria = Some(geo);
 
-    // 4. Descifrar.  El AEAD es un **flujo continuo** y el indice tambien
+    // 4. Decipher.  The AEAD is a **continuous flow** and the index is also
     //    va cifrado ("SBA encrypted index MAC mismatch"): ⇒ la region
     //    cifrada es [payload_off, index_off + index_len) y el MAC del
-    //    indice va **fuera** (en claro, al final del fichero).
+    // index goes **outside** (in clear, at the end of the file).
     // La region cifrada es [payload_off, mac_off): el stream AEAD mas la
     // etiqueta (que va justo despues).
     if geo.mac_off > bytes.len() || geo.mac_off <= geo.payload_off {
@@ -1637,7 +1637,7 @@ pub fn desempaquetar(
 
 #[cfg(test)]
 mod tests {
-    /// KDF inyectado: devuelve siempre la clave "9" (para el round-trip).
+    /// Injected KDF: always returns the key "9" (for the round-trip).
     fn kdf_fijo_9(
         _p: &str,
         _s: &[u8],
@@ -1649,7 +1649,7 @@ mod tests {
         Ok(vec![9u8; 32])
     }
 
-    /// KDF inyectado: devuelve una clave que NO es la buena.
+    /// KDF injected: returns a key that is NOT the good one.
     fn kdf_cero(
         _p: &str,
         _s: &[u8],
@@ -1780,7 +1780,7 @@ mod tests {
                 out_len: 32,
             },
         );
-        // El estado "kdf_no_verificado" ya no existe: el KDF del repo se usa.
+        // The status "kdf_not_verified" no longer exists: the KDF from the repo is used.
         assert_ne!(r.status, "kdf_no_verificado");
         let k = r.kdf.expect("el informe debe decir que KDF se uso");
         assert!(
@@ -1837,7 +1837,7 @@ mod tests {
     #[test]
     fn kdf_roto_da_kdf_error() {
         // iterations = 0 => el KDF del repo lo rechaza => "kdf_error"
-        // (y NO "kdf_no_verificado", que ya no existe).
+        // (and NOT "kdf_not_verified", which no longer exists).
         let r = verificar(
             &cabecera_demo(),
             &layout_demo(),
@@ -1850,8 +1850,8 @@ mod tests {
             },
         );
         assert_eq!(r.status, "kdf_error");
-        // el rechazo puede venir de la validacion de rangos (la app los
-        // impone antes de derivar) o del propio KDF
+        // the rejection can come from the validation of ranges (the app
+        // imposes before deriving) or from the KDF itself
         assert!(
             r.notes.iter().any(|n| n.contains("el KDF fallo"))
                 || r.notes
@@ -1862,7 +1862,7 @@ mod tests {
         );
     }
 
-    /// Layout con la forma **medida** de Swift Backup: magic, un entero,
+    /// Layout with the **measure** form of Swift Backup: magic, an integer,
     /// tres bloques de bytes (salt, nonce2) y el key-check de 16 B.
     fn layout_swift() -> HeaderLayout {
         HeaderLayout {
@@ -1915,7 +1915,7 @@ mod tests {
 
     #[test]
     fn key_check_con_etiqueta_da_ok_con_el_algoritmo_medido() {
-        // Reproduce la composicion medida en el DEX:
+        // Reproduce the composition measured in the DEX:
         //   keyCheck = SHA-256("SBA1-AEGIS256-key-check-v1" || salt || nonce2
         //                      || claveArgon2id)[0..16]
         let salt = [0x02u8; 16];
@@ -1958,7 +1958,7 @@ mod tests {
         let salt = [0x02u8; 16];
         let nonce2 = [0x03u8; 16];
         let cab = cabecera_swift(&salt, &nonce2);
-        // 100 iteraciones es el máximo de la app: vale
+        // 100 iterations is the maximum of the app: okay
         assert!(KdfParams {
             iterations: 100,
             memory_kib: 16384,
@@ -1976,7 +1976,7 @@ mod tests {
         }
         .validate(16)
         .is_err());
-        // la sal tiene que medir 16 B
+        // the salt has to measure 16 B
         assert!(KdfParams {
             iterations: 1,
             memory_kib: 16384,
@@ -2001,7 +2001,7 @@ mod tests {
     }
 
     /// Construye una cabecera **con el layout medido** (`sba1_layout`) y
-    /// comprueba que el lector la parsea y **descubre el orden de los
+    /// checks that the reader parses it and **discovers the order of the
     /// bloques** probando permutaciones.
     #[test]
     fn layout_medido_se_parsea_y_el_orden_se_descubre() {
@@ -2047,7 +2047,7 @@ mod tests {
         cab[52..68].copy_from_slice(&salt);
         cab[68..84].copy_from_slice(&nonce2);
 
-        // La deteccion automatica lee el formato y da el layout.
+        // The automatic detection reads the format and gives the layout.
         let detectada = sba1_detectar(&cab).expect("debe detectar el magic SBA1");
         assert_eq!(detectada.header_size, Some(96));
 
@@ -2062,7 +2062,7 @@ mod tests {
             r.notes
         );
 
-        // La clave HMAC del payload: MISMA forma que el key-check (SHA-256 de
+        // The HMAC key of the payload: SAME form as the key-check (SHA-256 of
         // etiqueta||salt||nonce2||clave) pero con la etiqueta del payload y
         // **sin truncar** (medido en el DEX: `Ly87;.c`).
         let mut hbuf = Vec::new();
@@ -2082,7 +2082,7 @@ mod tests {
         assert_eq!(r2.status, "key_check_mismatch");
     }
 
-    /// La variante de 144 B (formato == 2) tiene los campos extra al final.
+    /// The 144 B variant (format == 2) has the extra fields at the end.
     #[test]
     fn layout_medido_de_144_bytes() {
         let layout = sba1_layout(2);
@@ -2134,7 +2134,7 @@ mod tests {
             Ok(v)
         }
         let mut cab = cabecera_demo();
-        // key-check = sha256(clave) (el ordinal entra solo si la tabla lo dice).
+        // key-check = sha256(key) (the ordinal enters only if the table says so).
         let mut clave = Vec::new();
         clave.extend_from_slice(b"secreto");
         clave.extend_from_slice(&[7u8; 16]);
@@ -2175,7 +2175,7 @@ mod tests {
     }
 
     // ------------------------------------------------------------------ //
-    // AEAD por trozos (medido en la nativa)
+    // AEAD by pieces (measured in the native)
     // ------------------------------------------------------------------ //
 
     #[test]
@@ -2256,9 +2256,9 @@ mod tests {
 
     #[test]
     fn el_descubrimiento_descifra_un_contenedor_sintetico_completo() {
-        // Contenedor sintetico con la forma medida:
+        // Synthetic container with the measured shape:
         //   [cabecera][payload cifrado || indice cifrado][MAC del indice]
-        // El MAC va **sobre los bytes cifrados del indice** (el indice va
+        // The MAC goes **over the encrypted bytes of the index** (the index goes
         // cifrado: "SBA encrypted index MAC mismatch") y **fuera** del
         // stream AEAD.
         let clave = [9u8; 32];
@@ -2272,7 +2272,7 @@ mod tests {
         plano.extend_from_slice(&index_plain);
         let cifrado = aead_cifrar(metodo, &clave, &salt, &plano).unwrap();
 
-        // El indice cifrado es la cola del stream (antes de la etiqueta).
+        // The encrypted index is the tail of the stream (before the label).
         let cut = payload_plain.len();
         let ct_len = plano.len();
         let index_ct = &cifrado[cut..ct_len];
@@ -2288,8 +2288,8 @@ mod tests {
         let header = HeaderReport {
             magic: "SBA1".into(),
             header_size: header_size as u64,
-            // La longitud del indice va declarada en la cabecera (uno de sus
-            // 12 campos): es lo que permite al lector dar con el encuadre.
+            // The length of the index is declared in the header (one of its
+            // 12 fields): is what allows the reader to find the frame.
             fields: vec![HeaderValue {
                 name: "indexLength".into(),
                 offset: 84,
@@ -2298,7 +2298,7 @@ mod tests {
             }],
             blocks: vec![],
         };
-        // KDF inyectado que devuelve exactamente la clave que usamos.
+        // Injected KDF which returns exactly the key we used.
         let d = desempaquetar(
             &bytes,
             &header,
@@ -2316,8 +2316,8 @@ mod tests {
                 nonce2: nonce2.to_vec(),
             },
         );
-        // Con el KDF inyectado (que devuelve la clave correcta) el lector
-        // debe encontrar la geometria y descifrar el contenido.
+        // With the KDF injected (which returns the correct key) the reader
+        // You must find the geometry and decipher the content.
         assert_eq!(d.status, "ok", "intentos: {:?}", d.intentos);
         let geo = d.geometria.expect("geometria");
         assert_eq!(geo.header_size, header_size);
@@ -2325,7 +2325,7 @@ mod tests {
         assert_eq!(geo.index_len, index_plain.len());
         let contenido = d.contenido.expect("contenido");
         assert_eq!(contenido, plano, "el contenido descifrado no coincide");
-        // Y con una clave distinta NO debe devolver nada.
+        // And with a different key it should NOT return anything.
         let d2 = desempaquetar(
             &bytes,
             &header,
@@ -2348,7 +2348,7 @@ mod tests {
 
     #[test]
     fn el_descubrimiento_del_encuadre_encuentra_el_indice_por_su_mac() {
-        // Contenedor sintetico con la MISMA forma que medimos:
+        // Synthetic container with the SAME shape that we measured:
         // [cabecera][payload cifrado][indice][MAC del indice].
         let clave = [9u8; 32];
         let salt = [5u8; 16];
@@ -2363,8 +2363,8 @@ mod tests {
 
         let mut cab = Vec::new();
         cab.extend_from_slice(b"SBA1");
-        // Una cabecera minima: el lector real usaria sba1_layout; aqui basta
-        // con el tamano para que el descubrimiento تعمل sobre el cuerpo.
+        // A minimal header: the actual reader would use sba1_layout; here is enough
+        // with the size so that the discovery تعمل on the body.
         let header_size = 96usize;
         let mut bytes = vec![0u8; header_size];
         bytes[0..4].copy_from_slice(b"SBA1");

@@ -200,7 +200,7 @@ NOT MEASURED** (no está en el paquete).
 
 ---
 
-## 9.6 Lo que el daemon NO tiene (NOT MEASURED)
+## 9.6 What the daemon does NOT have (NOT MEASURED)
 
 - No hay binario `cursor-agent` en el `.deb`: `usr/share/cursor/bin/` solo contiene
   `cursor`, `cursor-tunnel`, `code-tunnel`. El CLI `cursor-agent` se distribuye aparte

@@ -1,16 +1,16 @@
 //! Banco de verificacion **TIPOS** de `rust-core/src/sys/{proc,ficheros}.rs`.
 //!
-//! POR QUE EXISTE
+//! WHY IT EXISTS
 //! --------------
 //! `tools/verificar-commit.sh` comprueba **formato** y **geometria de
 //! modulos**, pero NO los tipos: un error de tipo (un `transmute` con el
 //! tipo cambiado, un `libc::WALL` que no existe) sólo lo ve el compilador
-//! del crate entero, que segun el protocolo §0 compila el root (3 GB, 10-15
+//! of the entire crate, which according to the §0 protocol compiles the root (3 GB, 10-15
 //! min).
 //!
 //! Este banco replica el API real de `rust-core/src/sys.rs` y compila SOLO
 //! los modulos nuevos con `rustc --emit=metadata` (sin `cargo`, sin enlazar,
-//! sin los 3 GB): **4 segundos**.
+//! without the 3 GB): **4 seconds**.
 //!
 //! MEASURED (2026-11-30): asi se cazaron 3 errores que `main` tenia
 //! (`libc::ptrace` con `c_int` donde glibc quiere `c_uint`, `libc::WALL` que

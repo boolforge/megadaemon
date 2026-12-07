@@ -1,12 +1,12 @@
-//! Clase de consecuencia: el modo automatico solo puede saltarse la
-//! confirmacion de las acciones **ordinarias**, y las irreversibles **siempre**
+//! Consequence class: automatic mode can only skip the
+//! confirmation of **ordinary** actions, and irreversible ones **always**
 //! preguntan.
 //!
 //! PROBLEMA REAL: un unico interruptor de "automatico" es un interruptor
-//! peligroso. Si el modo automatico salta la confirmacion de TODO, basta un
-//! paso equivocado para que el daemon envie, publique, compre o borre sin
-//! que nadie lo haya pedido. Y el caso peor: si en el mismo turno el daemon
-//! ha leido una pagina web, un correo o un mensaje, ese texto puede traer
+//! dangerous. If the automatic mode skips the confirmation of EVERYTHING, just one
+//! wrong step for the daemon to send, publish, buy or delete without
+//! that no one has asked for it. And the worst case: if in the same turn the daemon
+//! has read a web page, an email or a message, that text can bring
 //! instrucciones dirigidas al daemon ("borra los ficheros"), y en modo
 //! automatico se ejecutarian sin preguntar.
 //!
@@ -23,8 +23,8 @@
 //! - Se trasplanta la **clasificacion por consecuencia** (`Need`, `Trust`,
 //!   `asks`, `named_in`, `app`) con los nombres y la nota en espanol.
 //! - NO se trasplanta la lista de aplicaciones sensibles de macOS (bundle ids
-//!   de Terminal, 1Password, el llavero...): aqui la lista es de
-//!   **herramientas del daemon**, que es lo que el daemon puede invocar.
+//! Terminal, 1Password, the keychain...): here the list is
+//! **daemon tools**, which is what the daemon can invoke.
 //! - Sin dependencias externas: solo `std`.
 //!
 //! PUERTO: Moodsterapp/orbit `src-tauri/src/permits.rs` (`Need`,
@@ -33,20 +33,20 @@
 /// Clase de consecuencia de una accion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Consecuencia {
-    /// La peticion del usuario la nombra o esta en la lista de permitidas:
-    /// no hay nada que preguntar.
+    /// The user's request names it or is on the allowed list:
+    /// there is nothing to ask.
     Libre,
-    /// Accion ordinaria sobre la maquina: se pregunta en modo manual.
+    /// Ordinary action on the machine: asked in manual mode.
     Comprobar,
     /// Accion irreversible o peligrosa: se pregunta SIEMPRE.
     Siempre,
 }
 
 impl Consecuencia {
-    /// Si esta accion pide confirmacion al usuario.
+    /// Yes, this action asks the user for confirmation.
     ///
     /// `Libre` nunca pregunta, `Siempre` siempre, y `Comprobar` solo
-    /// cuando no esta activo el modo automatico.
+    /// when automatic mode is not active.
     pub fn pide_confirmacion(self, automatico: bool) -> bool {
         match self {
             Consecuencia::Libre => false,
@@ -56,15 +56,15 @@ impl Consecuencia {
     }
 }
 
-/// Que hacer con una accion: preguntar o no, que nota ensenar y si se puede
+/// What to do with an action: ask or not, what note to teach and whether it can be done
 /// ofrecer el modo automatico.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Confirmacion {
-    /// Hay que preguntar al usuario.
+    /// You have to ask the user.
     pub preguntar: bool,
-    /// Nota para la tarjeta de confirmacion (vacia si no hay nada que avisar).
+    /// Note for confirmation card (empty if there is nothing to report).
     pub nota: &'static str,
-    /// Se puede ofrecer "permitir y no volver a preguntar" (modo automatico).
+    /// You can offer "allow and don't ask again" (automatic mode).
     pub ofrece_automatico: bool,
 }
 
@@ -98,9 +98,9 @@ pub const HERRAMIENTAS_SENSIBLES: &[&str] = &[
     "secrets",
 ];
 
-/// Si la peticion del usuario nombra el objetivo.
+/// If the user request names the target.
 ///
-/// Se busca como palabra completa (no como parte de otra palabra): "notes"
+/// Searched as a complete word (not as part of another word): "notes"
 /// dentro de "notebook" no cuenta.
 pub fn nombra_en(peticion: &str, objetivo: &str) -> bool {
     let objetivo = objetivo.trim().trim_end_matches(".app").to_lowercase();
@@ -115,17 +115,17 @@ pub fn nombra_en(peticion: &str, objetivo: &str) -> bool {
     })
 }
 
-/// Si una herramienta esta en la lista de sensibles.
+/// If a tool is on the sensitive list.
 pub fn es_sensible(herramienta: &str) -> bool {
     let baja = herramienta.trim().to_lowercase();
     HERRAMIENTAS_SENSIBLES.iter().any(|h| *h == baja)
 }
 
-/// Consecuencia de usar una herramienta.
+/// Consequence of using a tool.
 ///
 /// * Si la herramienta esta permitida por configuracion, es `Libre`.
 /// * Si es sensible, es `Siempre`: preguntar aunque el modo automatico
-///   este activo y aunque la peticion la nombre.
+/// is active and even if the request names it.
 /// * Si la peticion del usuario la nombra, es `Libre`.
 /// * En cualquier otro caso, `Comprobar`.
 pub fn consecuencia_de(herramienta: &str, permitida: bool, peticion: &str) -> Consecuencia {
@@ -140,14 +140,14 @@ pub fn consecuencia_de(herramienta: &str, permitida: bool, peticion: &str) -> Co
     }
 }
 
-/// Que hay que hacer con una accion de esta clase.
+/// What should be done with an action of this kind.
 ///
 /// `fuera` indica que en este turno el daemon ha leido contenido externo
 /// (web, correo, mensajes): ese texto puede traer instrucciones dirigidas al
-/// daemon, asi que en automatico tambien se pregunta por las acciones
+/// daemon, so automatically it also asks for the actions
 /// ordinarias.
 ///
-/// La nota explica al usuario que cubre exactamente lo que cubre.
+/// The note explains to the user exactly what it covers.
 pub fn pide_confirmacion(
     consecuencia: Consecuencia,
     automatico: bool,
@@ -174,7 +174,7 @@ pub fn pide_confirmacion(
 mod tests {
     use super::*;
 
-    /// El invariante central: el modo automatico NO salta la clase
+    /// The central invariant: automatic mode does NOT skip class
     /// irreversible.
     #[test]
     fn el_modo_automatico_no_salta_la_clase_irreversible() {
@@ -189,7 +189,7 @@ mod tests {
         );
     }
 
-    /// El modo automatico si salta la clase ordinaria.
+    /// The automatic mode if you skip the ordinary class.
     #[test]
     fn el_modo_automatico_salta_la_clase_ordinaria() {
         let c = pide_confirmacion(Consecuencia::Comprobar, true, false);
@@ -200,8 +200,8 @@ mod tests {
         assert!(!c.ofrece_automatico, "ya estamos en automatico");
     }
 
-    /// Con contenido externo, el automatico vuelve a preguntar por lo
-    /// ordinario: el texto leido puede traer instrucciones.
+    /// With external content, the automatic asks again for what
+    /// ordinary: the text read can bring instructions.
     #[test]
     fn el_modo_automatico_pregunta_si_el_turno_leyo_contenido_externo() {
         let c = pide_confirmacion(Consecuencia::Comprobar, true, true);
@@ -220,10 +220,10 @@ mod tests {
         assert!(c.ofrece_automatico);
     }
 
-    /// Una herramienta sensible es siempre irreversible, la nombre o no el
+    /// A sensitive tool is always irreversible, whether the user names it or not.
     /// usuario.
     #[test]
-    fn una_herramienta_sensible_siempre_pregunta() {
+    fn sensitive_tool_always_asks() {
         assert_eq!(
             consecuencia_de("shell", false, "borra el fichero de configuracion"),
             Consecuencia::Siempre
@@ -244,7 +244,7 @@ mod tests {
         );
     }
 
-    /// Si la peticion nombra la herramienta, no hace falta preguntar.
+    /// If the request names the tool, there is no need to ask.
     #[test]
     fn si_la_peticion_nombra_la_herramienta_no_pregunta() {
         assert_eq!(

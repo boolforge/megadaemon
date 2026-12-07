@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Extrae el GhidraScript embebido en rust-core/src/ghidra.rs (MD_GHIDRA_SCRIPT)
 # a tools/ghidra-scripts/MdGhidra.java.
-# La FUENTE UNICA es el modulo Rust: asi el script usado por linea de
+# The ONLY SOURCE is the Rust module: thus the script used per line of
 # comandos nunca se desincroniza del que usa `md-ghidra`.
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"

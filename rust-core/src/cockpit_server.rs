@@ -205,7 +205,7 @@ pub fn template_path() -> String {
 /// * endpoints that execute or modify state require the header
 ///     `X-Seere-Auth-Token`;
 ///   * el CORS deja de ser `*`: sólo se refleja el Origin si coincide con el
-///     Host de la petición o está en MEGADAEMON_ALLOWED_ORIGINS;
+/// Host of the request or is in MEGADAEMON_ALLOWED_ORIGINS;
 /// * the UI receives the embedded token (same-origin readable only).
 static AUTH_TOKEN: OnceLock<String> = OnceLock::new();
 
@@ -1345,7 +1345,7 @@ pub fn antigravity_linea_estado() -> (String, Value) {
                            crate::providers::PROMPT_LIMITE_ESTRICTO_PROVEEDOR),
     });
 
-    // --- la línea ------------------------------------------------------
+    // --- the line ------------------------------------------------------
     let l1 = if llm["vivo"].as_bool().unwrap_or(false) {
         "LLM local OK".to_string()
     } else {
@@ -1546,7 +1546,7 @@ fn send_json(stream: &mut TcpStream, val: &Value) {
 // SSE (Server-Sent Events) for Antigravity chat
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// MEASURED (2026-11-27): la UI de Antigravity **no tenía streaming**: el
+// MEASURED (2026-11-27): Antigravity UI **did not have streaming**:
 // client would wait for the entire call to finish and, if the daemon took a while
 // (or died), he would hang without saying anything.  The Gemini dialect that already
 // tenía el gateway (`gemini_a_sse`) emitía **un único chunk con TODO el
@@ -1985,7 +1985,7 @@ fn handle_client(mut stream: TcpStream) {
         Some(idx) => (&raw_uri[..idx], &raw_uri[idx + 1..]),
         None => (raw_uri, ""),
     };
-    // MEASURED (2026-11-23): el language server de Antigravity, ya
+    // MEASURED (2026-11-23): the Antigravity language server, now
     // instrumented, calls the gateway via loopback with the prefix
     // "/mda/<secreto>" ⇒ la petición se autentica con ese secreto y se
     // remove the prefix for the shim to route it (normal Gemini).  Without
@@ -2425,7 +2425,7 @@ fn handle_client(mut stream: TcpStream) {
             return;
         }
         // MEASURED (2026-12-02, boss complaint): "THE LOG VIEWER SUCKS, ITS
-        // MOSTLY USELESS": el visor enseña 200 líneas de un stdout de 1,2 MB
+        // MOSTLY USELESS": the viewer shows 200 lines of a 1.2 MB stdout
         // and there was NO way to download the log.  This route returns the FILE
         // integer (capped at 8 MiB) as plain text, with your name in the
         // cabecera `Content-Disposition`.
@@ -5314,7 +5314,7 @@ mod chunked_tests {
         assert_eq!(cuerpo, texto.as_bytes());
     }
 
-    /// REGRESIÓN (medido 2026-11-26, móvil): el decoder se aplicaba al
+    /// REGRESSION (measured 2026-11-26, mobile): the decoder was applied to the
     /// INTEGER buffer, so it read the HTTP headers line as if it were
     /// el tamaño del chunk ⇒ `from_str_radix` fallaba ⇒ cuerpo vacío.
     ///

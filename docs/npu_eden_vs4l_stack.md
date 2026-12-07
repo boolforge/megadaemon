@@ -1,4 +1,4 @@
-# Stack de usuario del NPU del Exynos 2100: EDEN + VS4L(/dev/vertex10) + bauthserver
+# Exynos 2100 NPU user stack: EDEN + VS4L(/dev/vertex10) + bauthserver
 
 **Target**: Exynos 2100, ROM `G998BXXSBGXED` (Dr.Ketan U08), vendor tree en `/workspace/tools/rom/vendor_root/`.
 **Metodo**: 100 % offline sobre artefactos ya presentes en `/workspace`. Nada de red, nada de Ghidra, nada del movil.
@@ -84,7 +84,7 @@ LINES_IN_CELL INTERLEAVED_SLICES IDPS UNITSIZE PERM REDUCTION_INDICES SPLIT_DIM
 FILTER BIAS PADDING_SHAPE PADDING_VALUE KEY STRIDES UNPACK BEGIN END
 ```
 
-### 1.3 Versionado del modelo compilado (4 capas, todas medidas)
+### 1.3 Versioning of the compiled model (4 layers, all measurements)
 
 | Capa | Mecanismo | Evidencia |
 |---|---|---|
@@ -239,7 +239,7 @@ El ENNC guarda opciones de compilacion (`libeden_model.so` `.data.rel.ro 0x77170
 
 ## 4. VS4L / `/dev/vertex10`: ioctls del NPU
 
-### 4.0 Quien abre que (medido)
+### 4.0 Who opens what (measured)
 
 * `grep -rl 'vertex10' vendor/lib64 vendor/lib` -> **solo `libeden_ud_npu.so`** (y su gemelo de 32 bits).
 * `libexynosv4l2.so` -> `/dev/video%d`, `/dev/v4l-subdev%d`.
@@ -310,7 +310,7 @@ Medido en `libbauthserver.so__v64.c` (y `libbauthserver.so__v32.c`):
 
 Es decir: **`g/k` = la familia de ioctls del driver EGIS de huella**, y el dossier previo confundio ese canal con una autorizacion del NPU. Correccion explicita: **no existe ningun token, clave ni credencial de autorizacion del NPU en `libbauthserver.so`**.
 
-### 5.3 Hay daemon de autorizacion del NPU en el ROM?
+### 5.3 Is there an NPU authorization daemon in the ROM?
 
 **No, en el userland del vendor.**
 
@@ -319,7 +319,7 @@ Es decir: **`g/k` = la familia de ioctls del driver EGIS de huella**, y el dossi
 * TAs de TEE presentes en `vendor/tee/` (nombres decodificados): `FINGE\x02` (huella), `BUSOIB` (bio), `EKETAG` (GATEKEY), `TSMYEK` (KEYMASTER), `MPKS`/`MKS` (SKPM), `MRDVW` (WIDEVINE), `ESeMES`, `RPKTLV`, `RF_CES`, `PCDH` (HDCP), `ACORP` (PRO CA), `domgne` (ENG MOD), `moscite` (MCT SEC), `grZmeM` (MemZone), `WtUAvH`, `YXPXBS`, `AT_tsm`, `RADlud`, `dugxnk`, `EETVRP` => **ningun TA especifico de NPU**.
 * El unico control de acceso al NPU es **DAC + SELinux sobre `/dev/vertex10`** y el **service manager** (`bauthserver_service_30_0` si figura en `system_api_service` de la plataforma, `etc/selinux/plat_pub_versioned.cil:70`, o sea, solo apps con firma de plataforma).
 
-### 5.4 Que pasa si no hay token?
+### 5.4 What happens if there is no token?
 
 El concepto no aplica. Lo que si ocurre:
 
@@ -331,7 +331,7 @@ El concepto no aplica. Lo que si ocurre:
 
 ## 6. Superficie de ataque
 
-### 6.1 El nodo y sus permisos (medido)
+### 6.1 The node and its permissions (measured)
 
 ```
 /vendor/ueventd.rc:244      /dev/vertex10             0660   system      system
@@ -359,7 +359,7 @@ El concepto no aplica. Lo que si ocurre:
 | `hal_camera_default` | `ioctl read write open` | 14285 |
 | `snap_hidl` | `ioctl read write getattr lock append map open watch watch_reads` | 15723 |
 
-### 6.3 Que es alcanzable sin privilegio
+### 6.3 What is achievable without privilege
 
 Combinando DAC (0644 => **solo lectura** para terceros) y SELinux:
 
@@ -370,7 +370,7 @@ Combinando DAC (0644 => **solo lectura** para terceros) y SELinux:
 
 => **Hallazgo concreto y medido**: un app sin privilegios puede abrir `/dev/vertex10` en solo-lectura y emitir **`VS4L_VERTEXIOC_STREAM_ON` (0x5604)** y **`VS4L_VERTEXIOC_STREAM_OFF` (0x5605)**. Impacto plausible: manipular el estado de stream de un contexto NPU ajeno (DoS / confused deputy) - el alcance exacto en el kernel es **no determined** (no hay fuente del driver en la ROM).
 
-### 6.4 La superficie de peso: los servicios del sistema
+### 6.4 The weight surface: system services
 
 1. **NNAPI**: `vendor/bin/hw/android.hardware.neuralnetworks@1.3-service.eden-drv` (`user system`, `group system`, `etc/init/android.hardware.neuralnetworks@1.3-service.eden-drv.rc`). Enlaza **todo** el stack EDEN **y el compilador on-device** (`libgraphgen_*`, `libcrane_compiler.so`, `libir.so`, `libnpu_compiler.so`, `libsait_npu_compiler.so`, `libnpuc_*`). Es decir: **un modelo que envie una app se parsea y compila dentro de un proceso con privilegio `system`**, y desde ahi se emiten los ioctls con `read+write` sobre `vendor_npu_device`.
 2. **eden_runtime HIDL**: `vendor.samsung_slsi.hardware.eden_runtime::IEdenruntime` (`etc/selinux/vendor_hwservice_contexts`, tipo `hal_vendor_eden_runtime_hwservice`) expone `openModel`, `openModelFromMemory`, `openModelFromFd`, `executeReq`, `setCoreAffinity`, `releaseResource`, `edenNotify` (`vendor.samsung_slsi.hardware.eden_runtime@1.0-impl__v64.index.tsv`), con seguimiento por PID (`__PidData`, `IsValidPID`, `processAliveMointorMain`).
@@ -397,7 +397,7 @@ Combinando DAC (0644 => **solo lectura** para terceros) y SELinux:
 
 ## 7. 32 vs 64 bits
 
-### 7.1 ioctls del NPU (mismo nombre, distinto ABI)
+### 7.1 NPU ioctls (same name, different ABI)
 
 | ioctl | 64-bit | 32-bit | delta size | delta punteros |
 |---|---|---|---|---|
@@ -437,7 +437,7 @@ El tamano va **dentro del numero de ioctl**, asi que el kernel rechaza (o peor, 
 
 ---
 
-## 8. Anexo: como se obtuvo cada cosa (reproducibilidad, todo offline)
+## 8. Annex: how each thing was obtained (reproducibility, everything offline)
 
 ```bash
 # 1) tabla de ioctls del NPU (decompilado)

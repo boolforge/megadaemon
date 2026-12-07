@@ -1,11 +1,11 @@
-# Conexión de un agente externo a la instancia MAESTRA (Samsung)
+# Connecting an external agent to the MASTER instance (Samsung)
 
 > Documento **sin secretos**. Las credenciales viven en ficheros `0600` fuera
 > del repo (`/workspace/md-secrets/`), nunca en el chat ni en el control de
 > versiones. Este doc explica *qué* es MegaDaemon, *cómo* conectarse y *qué*
 > hay que devolver para que el enjambre se beneficie.
 
-## 0. TL;DR para el agente externo
+## 0. TL;DR for the external agent
 
 > **Prioridad de canal**: si estás en la **LAN del usuario**, usa la **LAN**
 > (`http://<IP_DEL_MOVIL>:3000`) — es estable. El túnel de Cloudflare es un
@@ -53,9 +53,9 @@ La instancia se identifica por `<STATE_DIR>/instance.json`
 (`name`, `role`, `device`, `model`…). La del móvil está en
 `/data/local/tmp/megadaemon/state/instance.json`.
 
-## 2. Conectarse (tres caminos, todos con la misma identidad)
+## 2. Connect (three paths, all with the same identity)
 
-### 2.1 MCP por el túnel (recomendado desde fuera de la LAN del móvil)
+### 2.1 MCP through the tunnel (recommended from outside the mobile LAN)
 
 ```bash
 set -a; . /workspace/md-secrets/instance.env; set +a
@@ -75,7 +75,7 @@ curl -s -X POST "$MEGADAEMON_MCP" \
   -d '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"root_exec","arguments":{"command":"getprop ro.product.model; free -m | head -2"}}}'
 ```
 
-### 2.2 Web del móvil (navegador)
+### 2.2 Mobile Web (browser)
 
 * **Desde el PC del usuario, en la misma LAN**: <http://<IP_DEL_MOVIL>:3000>
   (también `:3030`, `:8090`, `:9090`).
@@ -142,7 +142,7 @@ curl -s -X POST "$MEGADAEMON_MCP" \
 * **Secretos**: se leen de ficheros `0600`, nunca se pegan en conversaciones
   (el historial es público para quien lo lea).
 
-## 5. Prompt listo para pegar a un agente externo
+## 5. Prompt ready to paste to an external agent
 
 ```
 Eres un agente que se conecta a la instancia MAESTRA de MegaDaemon (un

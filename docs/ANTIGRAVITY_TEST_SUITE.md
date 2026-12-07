@@ -1,4 +1,4 @@
-# Suite de pruebas automática del Language Server de Antigravity
+# Antigravity Language Server Automated Test Suite
 
 `tools/agy_tests/run.py` + `tools/agy_tests/testproj/`.
 
@@ -8,7 +8,7 @@
 
 ---
 
-## 1. El contrato del protocolo, MEASURED (no supuesto)
+## 1. The protocol contract, MEASURED (not assumed)
 
 Capturado el **2026-11-26** conduciendo el Language Server real contra el
 servidor local. Esto no es de la documentación del vendor: es lo que el
@@ -83,7 +83,7 @@ protegen al usuario (allowlist, tope, no filtrar el secreto).
 
 Informe: `recon/testruns/resultado.json` (JSON, una entrada por test).
 
-### 2.1 La suite "local" necesita una credencial VIVA (medido)
+### 2.1 The "local" suite needs a VIVA credential (metered)
 
 Parece contraintuitivo, pero es lo que dice el binario: **el LS no emite ni una
 petición si el token no es real**. Con un token falso responde
@@ -124,7 +124,7 @@ Por eso el ADC está **persistido** en
 fuera del repo y fuera de `attachments/`, que es efímero) y la suite lo toma
 por `--adc` / `$AGY_ADC`.
 
-### 2.2 El primer contacto real con Google (MEASURED, 2026-11-26)
+### 2.2 The first real contact with Google (MEASURED, 2026-11-26)
 
 ```
 POST /v1internal:loadCodeAssist  ->  cloudcode-pa.googleapis.com
@@ -196,7 +196,7 @@ en vez del código, la suite debe fallar.
 python3 tools/agy_tests/run.py --online --min-interval 25 --max-requests 10
 ```
 
-### 4.1 La topología: un forwarder entre el LS y Google
+### 4.1 The topology: a forwarder between the LS and Google
 
 ```
 LS real ──HTTP/1.1──▶  forwarder 127.0.0.1:PORT ──HTTPS──▶ cloudcode-pa.googleapis.com
@@ -252,7 +252,7 @@ pudiera leer como anómalo.
 
 ---
 
-## 5. Requisitos medidos para ejecutar el LS aquí
+## 5. Measured requirements for running the LS here
 
 Tres, y sin ellos el proceso sale con rc=1 y **sin ningún mensaje**:
 

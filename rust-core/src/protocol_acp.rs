@@ -1,41 +1,41 @@
-//! MegaDaemon — integración con el **ACP canónico** (Agent Client Protocol).
+//! MegaDaemon — integration with **canonical ACP** (Agent Client Protocol).
 //!
-//! Qué es: ACP es el estándar de facto para que un editor (cliente) hable con
-//! un agente. Lo medido el 2026-11-27:
+//! What it is: ACP is the de facto standard for a publisher (client) to talk to
+//! an agent. What was measured on 2026-11-27:
 //!
-//! * **42 agentes** probados por el registro oficial; **41 inicializan** y
+//! * **42 agents** tested by the official registry; **41 initialize** and
 //!   **los 41 son `protocolVersion: 1`** ⇒ ACP v2 (el que habla Devin Desktop)
 //!   todavía no se ha extendido.
 //! * `sessionStop` no lo implementa **nadie** (0/41).
 //! * Soporte: `loadSession` 39/41 · `sessionList` 35/41 · `sessionResume`
 //!   25/41 · `sessionFork` 18/41 · `setModel` 2/41.
 //!
-//! Por qué el crate oficial y no escribir los tipos a mano: existe
+//! Why the official crate and not writing the types by hand: it exists
 //! `agent-client-protocol-schema` **v1.22.0**, **Apache-2.0**, del repo
 //! canónico `agentclientprotocol/agent-client-protocol`, con `src/v1/` (13
 //! módulos) y `src/v2/`. Depender de él **baja el trabajo de `protocol.rs` de
-//! 2.200-3.150 líneas a 1.500-2.200** (tipos canónicos gratis; queda el
+//! 2,200-3,150 lines at 1,500-2,200** (free canonical types; the
 //! transporte y nuestras extensiones) y nos ata al estándar de verdad.
 //!
-//! Lo que este módulo hace:
+//! What this module does:
 //!
 //! 1. Reexporta el **esquema canónico vendorizado** (`crate::acp_schema`),
-//!    que es el subconjunto estable del crate oficial
+//! which is the stable subset of the official crate
 //!    `agent-client-protocol-schema` 1.22.0 (Apache-2.0) reimplementado sin
 //!    dependencias nuevas — ver `rust-core/src/acp_schema.rs` y
 //!    `docs/ACP_VENDOR.md`.
 //! 2. Define **nuestro espacio de extensiones** (`mdaemon/…`), que es donde
-//!    viven lo que ACP no cubre: la política de permisos, el tablón, la
+//! They live what ACP does not cover: the permit policy, the board, the
 //!    automatización y el RE.
-//! 3. Declara el **mínimo común** que debe hablar cualquier cliente ACP
-//!    (medido en el registro oficial).
+//! 3. State the **common minimum** that any ACP client should speak
+//! (measured in the official record).
 //!
 //! Las extensiones de terceros que medimos (`cognition.ai/*` de Devin,
 //! `mcode/session/*` de MiniMax, `acpira/*`) **no** se copian: se documentan
 //! en `docs/RE_ACP_COMPARADO.md` para saber qué convergencias industriales
 //! existen (p.ej. `acpira/rewind` ≈ `cognition.ai/revert`).
 
-/// El esquema canónico de ACP, **vendorizado** (núcleo estable de ACP v1).
+/// The canonical ACP schema, **vendorized** (ACP v1 stable core).
 pub use crate::acp_schema as acp;
 
 // ---------------------------------------------------------------------------
@@ -54,7 +54,7 @@ pub mod permisos;
 /// Dispatch de la notificación `session/update` (updates de la sesión).
 pub mod updates;
 
-/// Versión del crate del esquema canónico que usamos.
+/// Crate version of the canonical schema we use.
 ///
 /// MEASURED (2026-11-27): el `pub use` de arriba renombra el modulo a `acp`,
 /// asi que aqui va `crate::acp_schema::` (con el `crate::` explicito): sin
@@ -62,7 +62,7 @@ pub mod updates;
 /// fichero => E0433 "cannot find module or crate `acp_schema`".
 pub const ESQUEMA_CANONICO: &str = crate::acp_schema::ESQUEMA_CANONICO;
 
-/// Versión del protocolo que hablamos por defecto.
+/// Version of the protocol that we speak by default.
 ///
 /// MEASURED: los 41 agentes que inicializan en el registro oficial usan `1`.
 /// `2` existe (Devin Desktop) pero hoy no lo usa nadie más ⇒ el dialecto
@@ -80,21 +80,21 @@ pub fn namespace_propio() -> String {
     crate::effective_config::string_de("protocolos.acp_namespace", NAMESPACE_PROPIO)
 }
 
-/// Construye el nombre completo de un método de extensión.
+/// Constructs the full name of an extension method.
 ///
 /// Formato ACP: `<namespace>/<método>` (p.ej. `mdaemon/board/subscribe`).
-/// Los métodos del núcleo (los de ACP v1) **no** llevan namespace.
+/// Kernel methods (those from ACP v1) **do not** carry namespace.
 pub fn metodo_extension(namespace: &str, metodo: &str) -> String {
     format!("{}/{}", namespace, metodo)
 }
 
-/// ¿Es este un método del núcleo de ACP (sin namespace) o una extensión?
+/// Is this a core ACP method (without namespace) or an extension?
 pub fn es_extension(metodo: &str) -> bool {
     metodo.contains('/')
 }
 
-/// Métodos del núcleo ACP v1 que el registro oficial marca como de uso
-/// mayoritario (medido sobre 41 agentes que inicializan).
+/// ACP v1 kernel methods that the official registry marks as in use
+/// majority (measured over 41 initializing agents).
 ///
 /// Sirve de checklist para `protocol.rs`: lo que no esté en esta lista es
 /// opcional de verdad.
@@ -111,14 +111,14 @@ pub fn nucleo_comun() -> &'static [&'static str] {
     ]
 }
 
-/// Una extensión propia: el namespace, el método y una nota de para qué sirve.
+/// An extension of its own: the namespace, the method and a note about what it is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Extension {
     /// Namespace (`mdaemon`).
     pub namespace: String,
     /// Método dentro del namespace.
     pub metodo: &'static str,
-    /// Para qué sirve (una línea).
+    /// What is it for (one line).
     pub para_que: &'static str,
 }
 
@@ -129,7 +129,7 @@ impl Extension {
     }
 }
 
-/// Nuestras extensiones medidas (las que el ACP canónico no cubre).
+/// Our measured extensions (which the canonical ACP does not cover).
 ///
 /// Cada una está atada a un módulo del crate (`rust-core/src/…`).
 pub fn extensiones_propias() -> Vec<Extension> {
@@ -159,10 +159,10 @@ pub fn extensiones_propias() -> Vec<Extension> {
             metodo: "re/status",
             para_que: "estado del motor de RE y cobertura medida de un binario",
         },
-        // MEASURED (2026-11-28): las capacidades propias escritas con el
+        // MEASURED (2026-11-28): own capabilities written with the
         // procedimiento AST -> Rust de `docs/EXTENSIONES_PROPIETARIAS.md` §4
-        // y los patrones CLI/Rust que ya estan cerrados.  Cada una esta
-        // atada a su modulo del crate.
+        // and the CLI/Rust patterns that are already closed.  Each one is
+        // tied to its crate module.
         Extension {
             namespace: namespace_propio(),
             metodo: "queue/list",
@@ -308,7 +308,7 @@ mod tests {
         assert!(n.contains(&"initialize"));
         assert!(n.contains(&"session/prompt"));
         assert!(n.contains(&"session/update"));
-        // sessionStop no lo implementa nadie: no debe estar en el mínimo común
+        // sessionStop is not implemented by anyone: it should not be in the minimum common
         assert!(!n.contains(&"sessionStop"));
     }
 

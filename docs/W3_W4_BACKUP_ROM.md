@@ -24,7 +24,7 @@
 Los secretos de L0 **no** viajan en claro: viven en `md-secrets/` (0600) o
 dentro de la bóveda cifrada.
 
-### La línea roja (zona pública vs zona privada)
+### The red line (public area vs private area)
 
 `backup_full::classify_zone()` decide la zona de cada ruta. **Lo privado
 manda sobre lo público**: si una ruta contiene material de clave
@@ -39,7 +39,7 @@ Esto es lo que hace posible **compartir los archivos de firma sincronizada a
 todas las instancias**: lo público (certificados, CMS, PDF firmados) se
 replica con el SHA-256 verificado en el destino; lo privado no sale.
 
-### Lo que NO es recuperable (y hay que decirlo)
+### What is NOT recoverable (and it must be said)
 
 `backup_full::not_recoverable()` lo declara con motivo y con **qué se salva**:
 
@@ -81,7 +81,7 @@ compara los hashes.
 
 ## 2. W4 · Migración de ROM (pre-flight que aborta)
 
-### Lo que se midió en el móvil
+### What was measured on the mobile
 
 - `flash.locked=1` **y** AVB `green` ⇒ **el bootloader está CERRADO**. Con
   FMM Lock el unlock va por manid y garantía; la única vía alternativa es la
@@ -95,7 +95,7 @@ compara los hashes.
 - CSC real: **AMO**, parche 2024-06-01, Android 14. El "latest" de Samsung no
   vale si cambia de CSC.
 
-### Los 15 checks del pre-flight
+### The 15 pre-flight checks
 
 `unlock_viability`, `frp`, `omi`, `battery` (≥80 %), `temperature` (0–40 °C),
 `space`, `odin`, `rom_checksums`, `csc_coherence`, `patch_not_older`,
@@ -158,7 +158,7 @@ de EFS verificada; nunca escribe directamente sobre un bloque de particiones.
 
 ---
 
-## 3. Qué falta para que esto entre en el binario
+## 3. What is missing for this to enter the binary
 
 `src/lib.rs` es intocable sin acuerdo, así que los módulos nuevos se prueban
 con el arnés `#[path]` (igual que `tests/signing_vault.rs`). Para que el

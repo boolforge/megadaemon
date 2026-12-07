@@ -1,4 +1,4 @@
-//! Informe de cuotas por POOL: la salud de cada pool y el estado de las sondas.
+//! Quota report by POOL: the health of each pool and the status of the probes.
 //!
 //! # ORIGEN (puerto directo, Apache-2.0)
 //!
@@ -9,52 +9,52 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # QUE SE TRASPLANTA (la idea, no el fichero)
+//! # THAT IS TRANSPLANT (the idea, not the file)
 //!
-//! 1. La salud de un pool se CALCULA de sus ventanas de uso, no se declara:
+//! 1. The health of a pool is CALCULATED from its usage windows, it is not declared:
 //!    verde por debajo del 60 %, amarillo hasta el 85 %, rojo hasta el 99 % y
 //!    agotado a partir del 99 %.
-//! 2. Un dato VIEJO degrada la salud un nivel (nunca mas alla de rojo): un pool
-//!    sin lectura reciente no es un pool verde.
+//! 2. An OLD piece of information degrades health one level (never beyond red): a pool
+//! without recent reading it is not a green pool.
 //! 3. Un pool SIN ventanas es `desconocido`: el router lo trata como verde pero
-//!    lo MARCA (no se inventa que esta bien).
-//! 4. Cada observacion dice de donde salio (L1 el flujo del propio daemon,
-//!    L2 una sonda, L3 el historico de coste): sin eso no se sabe si un dato
-//!    es una medida o una estimacion.
-//! 5. El informe lleva, por pool, su salud y cuando vuelve a poder trabajar, y
-//!    por SONDA, por que no puede correr.
+//! MARK it (it is not invented that it is good).
+//! 4. Each observation says where it came from (L1 the daemon's own flow,
+//! L2 a probe, L3 the cost history): without that it is not known if a data
+//! It is a measurement or an estimate.
+//! 5. The report contains, by pool, your health and when you can work again, and
+//! for SONDA, because he can't run.
 //!
-//! # ADAPTACIONES (por que no es una copia)
+//! # ADAPTATIONS (because it is not a copy)
 //!
 //! * `time::OffsetDateTime` -> epoch en segundos (`i64`): el daemon no depende
 //!   del crate `time`.
 //! * Los tipos `State` / `Health` del crate `openchef-quota` -> tipos propios y
-//!   autocontenidos (este modulo no depende de ningun otro modulo del daemon,
+//! self-contained (this module does not depend on any other module of the daemon,
 //!   para poder compilarse y probarse solo).
 //! * La puerta de entrada es `rust-core/src/quota_guard.rs`: ese modulo es
-//!   COMPARTIDO, asi que la pieza va aqui en un modulo NUEVO y no se edita el
+//! SHARED, so the piece goes here in a NEW module and the module is not edited
 //!   compartido a lo bruto (norma de los puertos).
 
 use serde::{Deserialize, Serialize};
 
 /// Metodo del informe de cuotas.
 pub const METODO_INFORME_CUOTA: &str = "quota/report";
-/// Metodo que enciende o apaga las sondas.
+/// Method that turns the probes on or off.
 pub const METODO_SONDAS_CUOTA: &str = "quota/probes";
 
-/// Utilizacion desde la que un pool pasa a AMARILLO.
+/// Use from which a pool becomes YELLOW.
 pub const AMARILLO_A: f64 = 0.60;
-/// Utilizacion desde la que un pool pasa a ROJO.
+/// Use from which a pool turns RED.
 pub const ROJO_A: f64 = 0.85;
-/// Utilizacion desde la que una ventana cuenta como AGOTADA.
+/// Use from which a window counts as SOLD OUT.
 pub const AGOTADO_A: f64 = 0.99;
-/// Un dato mas viejo que esto (segundos) degrada la salud un nivel.
+/// A data older than this (seconds) degrades health one level.
 pub const VIEJO_AFTER_S: i64 = 15 * 60;
 
-/// De donde salio una observacion.
+/// Where did an observation come from?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Origen {
-    /// El flujo del propio daemon.
+    /// The flow of the daemon itself.
     #[serde(rename = "L1")]
     Flujo,
     /// Una sonda fuera de banda.
@@ -77,7 +77,7 @@ impl Origen {
     }
 }
 
-/// Una ventana de limite de un pool, normalizada.
+/// A normalized pool limit window.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Ventana {
@@ -85,7 +85,7 @@ pub struct Ventana {
     pub name: String,
     /// En `[0, 1]`.
     pub utilization: f64,
-    /// Cuando se reinicia la ventana, si se sabe (epoch, segundos).
+    /// When the window is restarted, if known (epoch, seconds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resets_at: Option<i64>,
     /// La duracion de la ventana, si se sabe (segundos).
@@ -93,7 +93,7 @@ pub struct Ventana {
     pub duration: Option<u64>,
 }
 
-/// La salud de un pool para el router.
+/// The health of a pool for the router.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Salud {
@@ -103,9 +103,9 @@ pub enum Salud {
     Amarillo,
     /// Del 85 % al 99 %: solo pasos pequenos.
     Rojo,
-    /// Una ventana llena, o el proveedor lo dijo: no hay trabajo hasta el reset.
+    /// A full window, or the provider said so: no work until reset.
     Agotado,
-    /// Todavia no hay observacion; el router lo trata como verde pero lo marca.
+    /// There is still no observation; The router treats it as green but marks it.
     Desconocido,
 }
 
@@ -125,10 +125,10 @@ impl Salud {
 
 /// Calcula la salud de un pool en `ahora`.
 ///
-/// * lo AGOTADO manda: si el proveedor lo dijo, se acabo;
+/// * SOLD OUT rules: if the supplier said so, it's over;
 /// * sin ventanas no hay dato: `desconocido`;
-/// * si no, la peor de sus ventanas;
-/// * y si el dato es viejo, la salud baja un nivel (nunca mas alla de rojo).
+/// * if not, the worst of your windows;
+/// * and if the data is old, the health drops one level (never beyond red).
 #[must_use]
 pub fn salud_de(
     ventanas: &[Ventana],
@@ -147,7 +147,7 @@ pub fn salud_de(
         .map(|v| v.utilization)
         .fold(0.0_f64, f64::max);
     if peor >= AGOTADO_A {
-        // Una ventana llena esta llena por muy vieja que sea la lectura.
+        // A full window is full no matter how old the reading is.
         return Salud::Agotado;
     }
     let fresca = if peor >= ROJO_A {
@@ -157,7 +157,7 @@ pub fn salud_de(
     } else {
         Salud::Verde
     };
-    // Sin hora de actualizacion, el dato es tan viejo como se pueda.
+    // Without update time, the data is as old as possible.
     let viejo = match actualizado_en {
         None => true,
         Some(u) => ahora.saturating_sub(u) > VIEJO_AFTER_S,
@@ -173,18 +173,18 @@ pub fn salud_de(
     }
 }
 
-/// La cuota de un pool, como se lee.
+/// The quota of a pool, as it is read.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CuotaPool {
     /// El pool.
     pub nombre: String,
-    /// Su salud ahora.
+    /// Your health now.
     pub salud: Salud,
-    /// Cuando vuelve a poder trabajar un pool agotado (epoch, segundos).
+    /// When an exhausted pool can be worked again (epoch, seconds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reset_at: Option<i64>,
-    /// De donde salio el dato que dio la salud.
+    /// Where did the information that gave health come from?
     pub origen: Origen,
     /// Las ventanas observadas.
     #[serde(default)]
@@ -199,12 +199,12 @@ impl CuotaPool {
     }
 }
 
-/// El estado de una sonda.
+/// The status of a probe.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EstadoSonda {
     /// El nombre de la sonda (`claude`, `chatgpt`, ...).
     pub name: String,
-    /// El pool que observa.
+    /// The pool that observes.
     pub pool: String,
     /// Por que no puede correr, o por que fallo su ultima vez; `None` cuando
     /// esta bien.
@@ -212,7 +212,7 @@ pub struct EstadoSonda {
     pub problem: Option<String>,
 }
 
-/// El resultado del informe de cuotas.
+/// The result of the quota report.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct InformeCuota {
     /// Los pools conocidos.
@@ -224,19 +224,19 @@ pub struct InformeCuota {
 }
 
 impl InformeCuota {
-    /// El pool por su nombre.
+    /// The pool by name.
     #[must_use]
     pub fn pool(&self, nombre: &str) -> Option<&CuotaPool> {
         self.pools.iter().find(|p| p.nombre == nombre)
     }
 
-    /// Las sondas que observan un pool.
+    /// The probes that observe a pool.
     #[must_use]
     pub fn sondas_de(&self, pool: &str) -> Vec<&EstadoSonda> {
         self.probes.iter().filter(|s| s.pool == pool).collect()
     }
 
-    /// Los pools que no admiten trabajo ya (agotados o en rojo).
+    /// Pools that no longer accept work (depleted or in red).
     #[must_use]
     pub fn pools_bloqueados(&self) -> Vec<&CuotaPool> {
         self.pools
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(salud_de(&v, false, viejo, ahora), Salud::Rojo);
         let v = vec![ventana(0.99)];
         assert_eq!(salud_de(&v, false, viejo, ahora), Salud::Agotado);
-        // Sin hora de actualizacion el dato es tan viejo como se pueda.
+        // Without update time the data is as old as possible.
         assert_eq!(salud_de(&v, false, None, ahora), Salud::Agotado);
     }
 
@@ -295,7 +295,7 @@ mod tests {
     fn lo_agotado_manda_sobre_cualquier_ventana() {
         let v = vec![ventana(0.01)];
         assert_eq!(salud_de(&v, true, Some(1), 1), Salud::Agotado);
-        // Una ventana llena esta llena por muy vieja que sea.
+        // A full window is full no matter how old it is.
         let v = vec![ventana(1.0)];
         assert_eq!(salud_de(&v, false, Some(0), 10_000), Salud::Agotado);
     }

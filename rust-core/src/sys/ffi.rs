@@ -1,4 +1,4 @@
-//! La parte de la frontera que **carga librerías del sistema**.
+//! The part of the border that **loads system libraries**.
 //!
 //! MEASURED (2026-11-30, unificacion del root): el modulo `npu_bridge.rs`
 //! hacia `dlopen` + `dlsym` **a mano** y convertia el puntero devuelto en
@@ -15,7 +15,7 @@
 //! lo que la frontera ya tenia (`bloquear_exclusivo`, `hora_local`,
 //! `uid_actual`, `ticks_por_segundo`, `ioctl`).  Aqui solo queda lo que la
 //! frontera **no** tenia: la carga de librerias dinamicas y la afinidad de
-//! CPU.  Una sola implementacion de cada primitiva.
+//! CPU.  A single implementation of each primitive.
 //!
 //! REGLAS
 //! ------
@@ -44,7 +44,7 @@ impl DynLib {
     /// Carga una libreria con `RTLD_NOW | RTLD_LOCAL`.
     ///
     /// `RTLD_NOW` es lo que usaba el codigo anterior: obliga a resolver
-    /// **todos** los simbolos al abrir, asi que una libreria con la version
+    /// **all** the symbols upon opening, so a library with the version
     /// equivocada falla al abrir y no a media ejecucion.
     pub fn open(path: &str) -> io::Result<Self> {
         if path.as_bytes().contains(&0) {
@@ -66,7 +66,7 @@ impl DynLib {
         })
     }
 
-    /// Resuelve un simbolo de la libreria.
+    /// Solve a symbol from the library.
     ///
     /// Devuelve `None` si la libreria no lo expone (mismo contrato que el
     /// `dlsym` opcional que se usaba antes).
@@ -75,7 +75,7 @@ impl DynLib {
     /// firma `extern "C" fn(...)` que coincida con la de la libreria).  El
     /// tamano lo comprueba el propio `libloading`
     /// (`ensure_compatible_types`), que devuelve `SizeMismatch` si `T` no
-    /// mide lo mismo que un puntero.
+    /// It measures the same as a pointer.
     pub fn get<T: Copy>(&self, name: &str) -> Option<T> {
         // `libloading` exige que el nombre del simbolo termine en NUL
         // (`cstr_cow_from_bytes`): sin el, `dlsym` no se llama siquiera.
@@ -87,18 +87,18 @@ impl DynLib {
         Some(*sym)
     }
 
-    /// Ruta con la que se abrio la libreria.
+    /// Route with which the bookstore opened.
     pub fn path(&self) -> &str {
         &self.path
     }
 
-    /// Consume la libreria y la deja **cargada para siempre** (nunca hay
+    /// It consumes the library and leaves it **charged forever** (there is never
     /// `dlclose`).
     ///
-    /// MEASURED (2026-11-30): es la semantica que tenian los modulos que
+    /// MEASURED (2026-11-30): it is the semantics that the modules that had
     /// hacian `dlopen` a mano (p. ej. `sys/nnapi.rs`): la libreria del
-    /// driver NPU se queda mapeada porque los objetos que entrega (modelos,
-    /// compilaciones) pueden seguir vivos **despues** de que el backend
+    /// NPU driver remains mapped because the objects it delivers (models,
+    /// builds) can still be alive **after** the backend
     /// suelte su envoltorio; un `dlclose` en ese momento dejaria punteros
     /// colgando.
     pub fn into_persistida(self) -> String {
@@ -109,26 +109,26 @@ impl DynLib {
         path
     }
 
-    /// ¿La libreria expone este simbolo?
+    /// Does the bookstore display this symbol?
     ///
-    /// Sirve para los sondeos que solo quieren saber si el simbolo existe
-    /// (no lo llaman), sin tener que inventar una firma de funcion.
+    /// It is used for surveys that only want to know if the symbol exists
+    /// (they don't call it), without having to invent a function signature.
     pub fn has_symbol(&self, name: &str) -> bool {
         let mut simbolo = name.as_bytes().to_vec();
         simbolo.push(0);
         // SAFETY: el simbolo se resuelve como puntero opaco (`*mut c_void`),
-        // que es del tamaño de un puntero, asi que la conversion interna de
+        // which is the size of a pointer, so the internal conversion of
         // `libloading` es valida; ademas no se desreferencia nunca.
         unsafe { self.inner.get::<*mut c_void>(&simbolo) }.is_ok()
     }
 
-    /// Resuelve un simbolo y devuelve su **direccion opaca** (sin convertir).
+    /// Resolves a symbol and returns its **opaque address** (unconverted).
     ///
-    /// MEASURED (2026-11-30): el backend NNAPI no llama al simbolo con una
-    /// firma generica, sino con la **firma exacta** del driver de Android.
-    /// Por eso aqui se devuelve el puntero opaco y la conversion la hace el
-    /// modulo que tiene la tabla de firmas (con un trait sellado, de modo que
-    /// el compilador comprueba el tamaño en la conversion).
+    /// MEASURED (2026-11-30): NNAPI backend does not call symbol with a
+    /// generic signature, but with the **exact signature** of the Android driver.
+    /// That is why the opaque pointer is returned here and the conversion is done by
+    /// module that has the signature table (with a sealed trait, so that
+    /// the compiler checks the size in the conversion).
     ///
     /// `None` si la libreria no expone el simbolo.
     pub fn get_opaco(&self, name: &str) -> Option<*mut c_void> {
@@ -137,13 +137,13 @@ impl DynLib {
         let mut simbolo = name.as_bytes().to_vec();
         simbolo.push(0);
         // SAFETY: el puntero devuelto no se desreferencia aqui: lo
-        // convierte el modulo que conoce la firma.
+        // converts the module that knows the signature.
         let sym = unsafe { self.inner.get::<*mut c_void>(&simbolo) }.ok()?;
         Some(*sym)
     }
 }
 
-/// Fija la mascara de afinidad de un proceso a los nucleos indicados.
+/// Sets the affinity mask of a process to the indicated nuclei.
 ///
 /// Devuelve `true` si el nucleo la aplico.  Los indices se acotan a
 /// `CPU_SETSIZE`: `CPU_SET` con un indice mayor desbordaria el conjunto.

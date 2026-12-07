@@ -388,7 +388,7 @@ pub fn nombre_seguro(nombre: &str) -> String {
         } else if c == '.' {
             // MEASURED (2026-12-06, CI): los puntos de followed se
             // quedaban DOS seguidos ('.._.._etc_passwd') => el nombre podia
-            // contener '..' y un ruta con '..' todavia podia subir.  Ahora
+            // contain '..' and a route with '..' could still go up.  Now
             // solo se acepta UN punto seguido.
             puntos += 1;
             if puntos == 1 {
@@ -1336,11 +1336,11 @@ fn descargar_adjunto(
     );
     let mut intentos: Vec<Value> = Vec::new();
     for url in urls_de_adjunto(&puntero) {
-        // MEASURED (2026-12-06, CI): el temporal llevaba SOLO el hash de la
+        // MEASURED (2026-12-06, CI): the temporary carried ONLY the hash of the
         // URL => dos conversaciones con el MISMO adjunto (o dos hilos con la
-        // misma URL) compartian el temporal: uno lo renombraba y el otro
+        // same URL) shared the temporary one: one renamed it and the other
         // encontraba el fichero vanished => hash vacio y `&hash[..16]` fuera
-        // de rango (panic).  El temporal lleva ahora un sufijo UNICO.
+        // range (panic).  The temporary now has a UNICO suffix.
         let temporal = dir.join(format!(
             ".tmp-{}-{}",
             &sha256_hex(url.as_bytes())[..16],
@@ -1360,8 +1360,8 @@ fn descargar_adjunto(
                 }
                 let hash = sha256_archivo(&temporal).unwrap_or_default();
                 if hash.len() < 16 {
-                    // MEASURED (2026-12-06, CI): un fichero que no se puede leer
-                    // es un ERROR con su motivo, nunca un panic por un corte de
+                    // MEASURED (2026-12-06, CI): a file that cannot be read
+                    // It is a MISTAKE with its reason, never a panic due to a power outage
                     // cadena.
                     let _ = fs::remove_file(&temporal);
                     intentos.push(json!({

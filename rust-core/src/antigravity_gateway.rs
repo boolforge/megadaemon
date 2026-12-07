@@ -1,43 +1,43 @@
-//! **Antigravity como cliente de MegaDaemon**: el daemon hace de *gateway*
-//! de modelos para el language server de Antigravity (la IDE agéntica de
-//! Google que corre en el móvil).
+//! **Antigravity as a MegaDaemon client**: the daemon acts as a *gateway*
+//! of models for the Antigravity language server (the agentic IDE of
+//! Google that runs on mobile).
 //!
 //! POR QUÉ EXISTE
 //! -------------
 //! MEASURED (2026-11-22/23, S21 Ultra):
 //!
-//! * El catálogo de Antigravity es de Google/Anthropic/OpenAI y su binario
+//! * Antigravity catalog is from Google/Anthropic/OpenAI and its binary
 //!   **no contiene** la cadena `minimax` ⇒ para usar otros modelos hay que
-//!   meter un gateway por medio.
-//! * El binario del LS trae la palanca exacta:
+//! put a gateway in between.
+//! * The LS binary brings the exact lever:
 //!   `[ModelConfig] Resolving models from Tier 3 (Gateway discovery at %s,
 //!   wireProtocol: %s)` y las variables
 //!   `AGY_LLM_GATEWAY_{URL,API_KEY,HEADERS,MODELS,PROXY_URL,CA_CERT,WIRE_PROTOCOL}`.
-//! * El dialecto que habla Antigravity (y que ya habla nuestro gateway) es
+//! * The dialect that Antigravity speaks (and that our gateway already speaks) is
 //!   el **Gemini**: `/v1internal:generateContent`, `/v1internal:streamGenerateContent`
 //!   y `/v1beta/models/{model}:generateContent`
 //!   (ver `llm_gateway::gemini_route`).
 //!
-//! ⇒ El **cockpit server de MegaDaemon puede ser ese gateway**: ya habla
-//! OpenAI *y* Gemini, ya tiene el vault de proveedores, el presupuesto y el
+//! ⇒ MegaDaemon's **cockpit server can be that gateway**: already speaking
+//! OpenAI *and* Gemini, already has the supplier vault, the budget and the
 //! bus.  Sólo faltaba el **descubrimiento de modelos** (`GET /v1/models`),
-//! que es lo que la app lee para pintar el selector, y la **instrumentación**
-//! de cada llamada (que es el objetivo: verlo todo).
+//! which is what the app reads to paint the selector, and the **instrumentation**
+//! of each call (which is the goal: to see everything).
 //!
-//! QUÉ HACE ESTE MÓDULO
+//! WHAT THIS MODULE DOES
 //! -------------------
 //! 1. [`models_openai`] / [`models_gemini`]: el catálogo que Antigravity ve.
-//!    Por defecto son los proveedores **listos** del vault (p. ej. MiniMax),
-//!    que es exactamente lo que queremos que aparezca en el selector.
+//! By default they are the **ready** providers of the vault (e.g. MiniMax),
+//! which is exactly what we want to appear in the selector.
 //! 2. [`instrumentar`]: cada llamada que pasa por el gateway se anexa a un
 //!    NDJSON (`state/antigravity_gateway.ndjson`) con modelo, prompt, lo que
-//!    se pidió y lo que se respondió — sin secretos.
+//! was asked and what was answered — no secrets.
 //!
-//! LO QUE SIGUE SIN VERIFICAR
+//! WHAT REMAINS UNVERIFIED
 //! --------------------------
 //! Que el LS acepte de verdad `AGY_LLM_GATEWAY_URL` y pinte el catálogo del
-//! gateway: **NO VERIFICADO** (el móvil estaba sin daemon cuando se escribió
-//! esto).  La arquitectura está preparada y es reversible.
+//! gateway: **NOT VERIFIED** (the mobile was without daemon when it was written
+//! this).  The architecture is prepared and reversible.
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -48,7 +48,7 @@ pub const MODELS_OPENAI_PATH: &str = "/v1/models";
 /// Ruta del descubrimiento de modelos en dialecto Gemini.
 pub const MODELS_GEMINI_PATH: &str = "/v1internal:listModels";
 
-/// Dónde se anota el tráfico del gateway (NDJSON, un evento por línea).
+/// Where gateway traffic is logged (NDJSON, one event per line).
 pub fn traza_path() -> PathBuf {
     let dir = crate::mesh::default_state_dir();
     PathBuf::from(dir).join(crate::effective_config::string_de(
@@ -72,15 +72,15 @@ pub fn propietario() -> String {
     crate::effective_config::string_de("protocolos.gateway_propietario", "megadaemon")
 }
 
-/// Proveedores que el gateway ofrece a Antigravity.
+/// Providers that the gateway offers to Antigravity.
 ///
-/// Filtra los que están **listos** (con credencial) y tienen modelo.  Si el
-/// vault está vacío, devuelve una lista vacía (no inventa nada).
+/// Filter those that are **ready** (with credentials) and have a model.  If he
+/// vault is empty, returns an empty list (doesn't invent anything).
 pub fn proveedores_gateway() -> Vec<Value> {
     let vault = crate::providers::load_vault();
     let mut out = Vec::new();
     for p in &vault.providers {
-        // "Listo" = habilitado y con credencial (o sin necesitarla).
+        // "Ready" = enabled and with credential (or without needing one).
         let listo = p.enabled && (!p.api_key.is_empty() || p.auth_type == "none");
         if !listo || p.model.is_empty() {
             continue;
@@ -99,8 +99,8 @@ pub fn proveedores_gateway() -> Vec<Value> {
 
 /// El catálogo en dialecto OpenAI (`GET /v1/models`).
 ///
-/// Éste es el formato que un gateway OpenAI-compatible devuelve y, por tanto,
-/// el que Antigravity lee para saber qué modelos puede usar.
+/// This is the format that an OpenAI-compatible gateway returns and, therefore,
+/// which Antigravity reads to know which models it can use.
 pub fn models_openai() -> Value {
     let data: Vec<Value> = proveedores_gateway()
         .iter()
@@ -140,11 +140,11 @@ pub fn models_gemini() -> Value {
     json!({ "models": models })
 }
 
-/// Anota una llamada que ha pasado por el gateway.
+/// Write down a call that has passed through the gateway.
 ///
-/// **Nunca** se guarda una credencial: sólo metadatos, longitudes y un
-/// recorte del prompt (los primeros 400 caracteres) para poder ver qué
-/// pidió Antigravity sin volcar el contexto entero del usuario.
+/// A credential is **never** saved: only metadata, lengths, and a
+/// clipping of the prompt (the first 400 characters) so you can see what
+/// Antigravity requested without dumping the entire user context.
 pub fn instrumentar(event: &str, modelo: &str, prompt: &str, extra: Value) {
     let linea = json!({
         "ts": crate::mesh::now_iso(),
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn la_instrumentacion_no_guarda_secretos() {
-        // El prompt se recorta; no hay campos de credencial en el evento.
+        // The prompt is cut; there are no credential fields in the event.
         let largo = "secreto ".repeat(200);
         instrumentar("test", "minimax", &largo, json!({"ok": true}));
         let p = traza_path();

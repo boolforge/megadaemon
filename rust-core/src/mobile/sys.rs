@@ -1,6 +1,6 @@
 //! `sys` — la **FRONTERA de `unsafe`** del runtime nativo del móvil.
 //!
-//! LA REGLA (directiva del jefe, 2026-11-30)
+//! THE RULE (chief directive, 2026-11-30)
 //! -----------------------------------------
 //! * **Todo** el `unsafe` del frente vive **aquí** y **nada más**.
 //! * La API de este módulo es **100 % segura** por encima: los demás
@@ -13,18 +13,18 @@
 //! LAS TRES LLAMADAS
 //! -----------------
 //! 1. [`localtime_r`] — el desfase de la zona horaria local (para que el
-//!    log salga en hora local, como el del shell).
+//! log exits in local time, like the shell time).
 //!    **Alternativa eliminada**: leer `/etc/localtime` a mano (binario
 //!    dependent del tzdata) o lanzar `date` (un fork por línea de log).
 //! 2. [`setsid`] — el hijo desacoplado (el daemon y el `cloudflared` NO
-//!    deben morir con el supervisor).
+//! They must die with the supervisor).
 //!    **Alternativa eliminada**: `setsid nohup sh -c …` (dos procesos
-//!    extra y una línea de comandos con el comando dentro ⇒ el secreto
+//! extra and a command line with the command inside ⇒ the secret
 //!    acabaría en `/proc/*/cmdline`).
 //! 3. [`killpg`] — matar al **grupo** de procesos del comando del ciclo
 //!    (el `timeout` de toybox mata al proceso, no a sus nietos).
 //!    **Alternativa eliminada**: `timeout -k 10 …` (otro binario) o matar
-//!    sólo al hijo (dejaba nietos huérfanos ⇒ el backlog se solapaba).
+//! only the son (he left orphaned grandchildren ⇒ the backlog overlapped).
 
 // Este módulo es la ÚNICA excepción al `#![deny(unsafe_code)]` del padre:
 // es, precisamente, la frontera.
@@ -32,9 +32,9 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(clippy::missing_safety_doc)]
 
-/// El desfase de la zona horaria local (segundos) para un instante UNIX.
+/// The local time zone offset (seconds) for a UNIX instant.
 ///
-/// MEASURED (2026-11-30): el log del shell salía en **hora local**
+/// MEASURED (2026-11-30): the shell log came out in **local time**
 /// (`date '+%Y-%m-%d %H:%M:%S'`) ⇒ hay que conservarlo: el diagnóstico
 /// lo compara con el `dmesg` y con las capturas del usuario.
 ///
@@ -44,7 +44,7 @@ pub fn offset_local(epoch: i64) -> i64 {
     // tamaño suficiente) y devuelve un puntero a ese mismo buffer o `NULL`
     // si no puede convertir.  `epoch` cabe en un `time_t` de 64 bits
     // (Android y Linux x86_64/ARM64 lo tienen de 64 bits) y el buffer `tm`
-    // vive toda la llamada.
+    // live the entire call.
     unsafe {
         let t: libc::time_t = epoch as libc::time_t;
         let mut tm: libc::tm = std::mem::zeroed();
@@ -55,14 +55,14 @@ pub fn offset_local(epoch: i64) -> i64 {
     }
 }
 
-/// Prepara un comando para que su hijo sea su **propio líder de sesión**.
+/// Prepare a command for your child to be their **own session leader**.
 ///
-/// El hijo queda en su propio grupo de procesos y **no** es hijo del
-/// supervisor ⇒ cuando el supervisor muere, el daemon y el túnel siguen
+/// The child remains in its own process group and is **not** a child of the
+/// supervisor ⇒ when the supervisor dies, the daemon and tunnel continue
 /// vivos (MEASURED 2026-11-23: el `setsid nohup` del shell hacía esto).
 ///
 /// Es seguro: `setsid` sólo cambia la sesión y el grupo del proceso que
-/// llama; no toca la memoria ni puede fallar de forma fatal.
+/// calls; It does not touch memory nor can it fail fatally.
 pub fn desensillar(cmd: &mut std::process::Command) {
     use std::os::unix::process::CommandExt;
     // SAFETY: `pre_exec` corre en el hijo, entre `fork` y `exec`.  La
@@ -82,11 +82,11 @@ pub fn desensillar(cmd: &mut std::process::Command) {
 ///
 /// # Safety
 ///
-/// Debe llamarse en un proceso que **no** sea ya líder de un grupo de
+/// Should be called on a process that is **not** already the leader of a group of
 /// procesos (si lo fuera, `setsid` devuelve `-1` y no hace nada).  Es
 /// `async-signal-safe`.
 unsafe fn setsid() {
-    // SAFETY: el llamante garantiza el contexto (ver la documentación de
+    // SAFETY: The caller guarantees the context (see the documentation for
     // `desensillar`); `setsid` no recibe punteros ni toca memoria.
     let _ = unsafe { libc::setsid() };
 }
@@ -94,7 +94,7 @@ unsafe fn setsid() {
 /// Envía una señal a un proceso (o a un **grupo** si `pgid` es negativo).
 ///
 /// Devuelve `true` si la señal se entregó (o si el proceso existe pero no
-/// se puede señalar: no se puede distinguir, y el shell tampoco lo
+/// can be pointed out: it cannot be distinguished, and neither can the shell
 /// distinguía).
 pub fn kill_grupo(pgid: i32, sig: i32) -> bool {
     if pgid <= 0 {
@@ -105,10 +105,10 @@ pub fn kill_grupo(pgid: i32, sig: i32) -> bool {
     unsafe { libc::kill(-pgid, sig) == 0 }
 }
 
-/// El disco libre (kB) de una ruta.
+/// The free disk (kB) of a path.
 ///
 /// El shell lo hacía con `df -k /storage/emulated/0 | awk 'NR==2 {print $4}'`
-/// ⇒ **dos forks** por vuelta del supervisor.  Aquí es una llamada al
+/// ⇒ **two forks** per supervisor turn.  Here is a call to
 /// sistema (cero forks).
 pub fn disco_libre_kb(ruta: &str) -> Option<i64> {
     let c = std::ffi::CString::new(ruta).ok()?;
@@ -134,7 +134,7 @@ mod tests {
     #[test]
     fn el_desfase_local_es_un_numero() {
         let o = offset_local(1_793_685_728);
-        // El desfase tiene que estar en el rango de los husos reales
+        // The offset must be within the range of the real zones
         // (-12 h … +14 h).
         assert!(
             (-43_200..=50_400).contains(&o),

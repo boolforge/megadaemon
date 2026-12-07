@@ -3,7 +3,7 @@
 > 2026-11-21.  Decisión del principal y del usuario: **un tablón**, **un
 > formato**, **una** máquina de estados, **un** modelo de bloqueo.
 
-## 1. El problema, medido
+## 1. The problem, measured
 
 El enjambre tenía **tres** tableros de tareas coexistiendo:
 
@@ -79,7 +79,7 @@ reconstrucción de proyecciones y diagnóstico forense.
 
 El **original no se borra** ⇒ la migración es reversible.
 
-## 6. Qué cambia en cada módulo (NO es mi carril)
+## 6. What changes in each module (NOT my lane)
 
 * `coordination.rs`: pasa a ser cliente del tablón unificado.
 * `mesh.rs`: su JSON pasa a réplica (o queda deprecado).
@@ -92,7 +92,7 @@ El **original no se borra** ⇒ la migración es reversible.
 > `coordination.rs`/`mesh.rs`/`task_scheduler.rs` son de sus dueños.  Yo
 > dejo el módulo `board` y la CLI, que son **aditivos**.
 
-## 7. Preparado para el futuro
+## 7. Prepared for the future
 
 * **Esquema versionado**: `schema_version` + cadena de migraciones **lineal y
   transaccional**; añadir una columna es un `ALTER TABLE` idempotente.

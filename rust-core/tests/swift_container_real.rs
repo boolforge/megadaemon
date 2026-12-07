@@ -1,6 +1,6 @@
 //! Tests del contenedor **Swift Backup `SBA1`** sobre el **`.dat` real**.
 //!
-//! # El fichero
+//! # The file
 //!
 //! `tests/data/swift/com.letsappbuilder.dat` — el **backup real de 944 B**
 //! (`com.letsappbuilder.dat (SM-G998B) (id-20261120-043914-ES)`) descargado
@@ -13,13 +13,13 @@
 //! | sha256 | `1f85eb55cf45b78c7b1ea3e43cb79e2dbbb0ecc762c786a7b16a7ea266184c90` |
 //! | Magic | `SBA1` (cabecera de 144 B) + `SAE1` + `SAI1` + `SAF1` |
 //!
-//! Los **valores esperados** de la cabecera están **congelados** aquí: se
-//! midieron comparando **tres** ficheros reales del mismo backup (este, más
+//! The **expected values** of the header are **frozen** here:
+//! measured by comparing **three** real files from the same backup (this one, plus
 //! `com.android.chrome.dat` e `io.github.forkmaintainers.iceraven.dat`), y
-//! los que **cambian** entre backups (sal, nonce, key-check, HMAC) **no** se
-//! congelan: son aleatorios por diseño.
+//! those that **change** between backups (sal, nonce, key-check, HMAC) **do not**
+//! freeze: they are random by design.
 //!
-//! Lo que **sí** se congela son los parámetros del KDF y del troceo, que son
+//! What **does** freeze are the KDF and chopping parameters, which are
 //! **constantes** en los tres ficheros reales:
 //!
 //! * `payloadChunkSize` = **1048576** (1 MiB)
@@ -74,12 +74,12 @@ fn la_cabecera_real_cumple_el_layout_medido() {
 #[test]
 fn el_lector_del_repo_ve_la_misma_cabecera() {
     // `swift_archive` es la fuente de verdad del formato: tiene que coincidir
-    // con lo que medimos aquí (o el repo miente).
+    // with what we measure here (or the report lies).
     let b = bytes();
     let layout = swift_archive::sba1_detectar(&b).expect("debe detectar SBA1");
     assert_eq!(layout.header_size, Some(144));
     let informe = swift_archive::parse_header(&b, &layout).expect("debe parsear");
-    // Los nombres de campo son los **medidos** en el layout actual del repo
+    // The field names are **measured** in the current repo layout
     // (`chunkSize`, `argon2MemoryKib`, `keyLength`); antes se llamaban
     // `campo12`, `campo13` y `campo16`.
     let get = |n: &str| informe.fields.iter().find(|h| h.name == n).map(|h| h.value);
@@ -95,20 +95,20 @@ fn el_lector_del_repo_ve_la_misma_cabecera() {
 #[test]
 fn el_contenedor_real_tiene_sae1_sai1_y_saf1() {
     let b = bytes();
-    // El fixture commiteado es una MUESTRA de 944 B (cabecera + SAE1 + SAF1)
-    // del contenedor real, cuyo payload declarado son 11.264 B: la seccion
-    // SAI1 (los metadatos) queda fuera de la muestra.  Sin ella el
-    // contenedor no se puede abrir y el test no puede afirmar nada.
-    // MEASURED (2026-11-23): el test fallaba en el CI con "una entrada: []".
-    // El contenedor completo vive en la carpeta PRIVADA de Drive del
+    // The committed fixture is a SAMPLE of 944 B (header + SAE1 + SAF1)
+    // of the real container, whose declared payload is 11,264 B: the section
+    // SAI1 (the metadata) is left out of the sample.  Without it the
+    // container cannot be opened and the test cannot assert anything.
+    // MEASURED (2026-11-23): The test failed in the CI with "an entry: []".
+    // The entire container lives in the PRIVATE Drive folder of the
     // usuario (no en el repo publico) => aqui el test se salta.
     let cont = sc::abrir(&b).expect("debe abrir");
     if cont.entradas.is_empty() {
-        // MEASURED (2026-11-23, CI): el fixture commiteado es una MUESTRA de
+        // MEASURED (2026-11-23, CI): the committed fixture is a SAMPLE of
         // 944 B (cabecera + SAE1 + SAI1 + SAF1).  El PAYLOAD cifrado (11.264
-        // B) NO esta: sin el, el contenedor no puede listar entradas y el
-        // test fallaba con "una entrada: []".  El contenedor COMPLETO vive en
-        // la carpeta PRIVADA de Drive del usuario (no en el repo publico).
+        // B) NOT this: without it, the container cannot list entries and the
+        // test failed with "one entry: []".  The ENTIRE container lives in
+        // the user's PRIVATE Drive folder (not in the public repo).
         eprintln!(
             "fixture de muestra sin payload: test saltado; el contenedor completo esta en la carpeta privada de Drive"
         );
@@ -117,7 +117,7 @@ fn el_contenedor_real_tiene_sae1_sai1_y_saf1() {
     assert_eq!(cont.entradas.len(), 1, "una entrada: {:?}", cont.entradas);
     assert_eq!(cont.entradas[0].nombre, "data");
     assert_eq!(cont.entradas[0].header_size, 24);
-    // El payload cifrado de la entrada empieza justo detrás del nombre.
+    // The encrypted payload of the entry starts right after the name.
     assert_eq!(cont.entradas[0].payload_offset, 172);
 
     let met = cont.metadatos.expect("debe haber SAI1");
@@ -132,7 +132,7 @@ fn el_contenedor_real_tiene_sae1_sai1_y_saf1() {
 
     let pie = cont.pie.expect("debe haber SAF1");
     assert_eq!(pie.header_size, 32);
-    // Invariante medida: el pie apunta a la posición real de SAI1.
+    // Measured invariant: the foot points to the actual position of SAI1.
     assert_eq!(
         pie.offset_sai as u64, met.offset,
         "el pie SAF1 debe apuntar al SAI1 real"
@@ -142,8 +142,8 @@ fn el_contenedor_real_tiene_sae1_sai1_y_saf1() {
 
 #[test]
 fn el_contenedor_sba1_no_se_descifra_a_ciegas() {
-    // Sin la passphrase correcta el key-check **no** puede cuadrar: el lector
-    // tiene que decirlo, no devolver basura.
+    // Without the correct passphrase the key-check **cannot** match: the reader
+    // You have to say it, don't return trash.
     let b = bytes();
     let r = sc::round_trip(&b, "una-passphrase-que-no-es-la-buena")
         .expect("el round-trip debe devolver veredicto, no panic");
@@ -159,7 +159,7 @@ fn el_contenedor_sba1_no_se_descifra_a_ciegas() {
         "el motivo debe ser explícito: {}",
         kc.detalle
     );
-    // Los metadatos en claro se leen **igual** (no dependen de la clave).
+    // Clear metadata is read **the same** (does not depend on the key).
     let m = r
         .metadatos
         .expect("los metadatos en claro no dependen de la clave");
@@ -168,12 +168,12 @@ fn el_contenedor_sba1_no_se_descifra_a_ciegas() {
 
 #[test]
 fn la_busqueda_de_clave_es_acotada_y_determinista() {
-    // Con la passphrase equivocada la búsqueda agota el espacio medido y
-    // falla con un motivo concreto (no se cuelga).
+    // With the wrong passphrase the search exhausts the measured space and
+    // fails for a specific reason (does not hang).
     let b = bytes();
     let e = sc::buscar_clave(&b, "mala").expect_err("no puede achar con una mala");
     assert!(e.contains("candidatos"), "{e}");
-    // La búsqueda es determinista: dos veces, el mismo resultado.
+    // The search is deterministic: twice, the same result.
     let e2 = sc::buscar_clave(&b, "mala").expect_err("otra vez");
     assert_eq!(e, e2);
 }

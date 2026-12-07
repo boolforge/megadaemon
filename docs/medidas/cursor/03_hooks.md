@@ -5,7 +5,7 @@ Todas las rutas son relativas a `usr/share/cursor/resources/app/`.
 
 ---
 
-## 3.1 Dónde vive el fichero de hooks
+## 3.1 Where the hooks file lives
 
 | Ámbito | Ruta | Evidencia |
 |---|---|---|
@@ -17,7 +17,7 @@ Todas las rutas son relativas a `usr/share/cursor/resources/app/`.
 
 ---
 
-## 3.2 Formato del fichero (contrato nativo Cursor)
+## 3.2 File format (native Cursor contract)
 
 Generado por el propio producto — `workbench.desktop.main.js:18714`:
 
@@ -91,7 +91,7 @@ function tgu(e,t){if(!e.matcher||e.matcher===""||e.matcher==="*"||t===void 0)ret
 
 ---
 
-## 3.4 Respuestas de los hooks (JSON por stdout)
+## 3.4 Hook responses (JSON over stdout)
 
 Cada hook escribe un JSON por stdout. Esquemas (`workbench.desktop.main.js:634`):
 

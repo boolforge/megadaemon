@@ -1,14 +1,14 @@
-//! Arnés de pruebas del archivador forense de ChatGPT, por la API pública.
+//! ChatGPT Forensic Archiver Testing Harness, via public API.
 //!
-//! Qué comprueba (todo determinista, sin red y sin móvil):
+//! What it checks (all deterministic, without network and without mobile):
 //!
-//! * el árbol conserva los nodos sin mensaje y las ramas alternativas;
-//! * el árbol conserva el objeto original de la parte y el metadata;
-//! * el manifiesto y su SHA-256 cuadran, y verificar detecta un fichero
+//! * the tree preserves non-message nodes and alternative branches;
+//! * the tree preserves the original part object and metadata;
+//! * the manifest and its SHA-256 match, and verify detects a file
 //!   alterado;
-//! * la reanudación NO vuelve a descargar lo que ya está en el archivo;
-//! * un 403 se reporta como error y no produce datos falsos;
-//! * el reindexado reconstruye el manifiesto a partir de los ficheros crudos;
+//! * resume does NOT redownload what is already in the file;
+//! * a 403 is reported as an error and does not produce false data;
+//! * reindexing rebuilds the manifest from the raw files;
 //! * los adjuntos se descargan, se nombran de forma segura y se verifican.
 
 use megadaemon_core::chatgpt_forense::{

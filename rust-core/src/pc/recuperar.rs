@@ -1,21 +1,21 @@
 //! `pc/recuperar` — PORT NATIVO de `deploy/phone-recover.sh` (497 líneas) y
 //! `deploy/phone-recover-from-pc.sh` (291 líneas).
 //!
-//! Qué hace el guion original
+//! What does the original script do?
 //! -------------------------
 //! `phone-recover.sh` se ejecuta **en el móvil** (`su -mm -c 'sh ...'`): deja
 //! el móvil recuperado y autocurable (estado, env, `service.d`, daemon sano,
-//! túnel vivo, canal publicado, beacon LAN) **sin reiniciar el móvil** y sin
+//! live tunnel, published channel, LAN beacon) **without restarting the mobile** and without
 //! tocar el binario salvo que se le pase `--install`.
 //!
 //! `phone-recover-from-pc.sh` se ejecuta **en el PC** y hace lo mismo por
-//! ADB: detecta el móvil, sube el instalador y el token de DuckDNS, ejecuta el
-//! instalador como root y **verifica desde el PC** (A record por DoH,
+//! ADB: detect the mobile, upload the DuckDNS installer and token, run the
+//! installer as root and **verify from PC** (A record by DoH,
 //! `/health` por el dominio y el túnel rápido).
 //!
-//! Aquí los dos se han **unido** en un solo camino nativo: el PC lleva al
+//! Here the two have been **joined** into a single native path: the PC leads to the
 //! móvil por ADB (cliente nativo, sin el binario `adb`) y verifica por red
-//! (cliente HTTP nativo, con doble de pruebas).
+//! (native HTTP client, with double testing).
 //!
 //! Modos
 //! -----
@@ -23,9 +23,9 @@
 //! * [`Modo::Diagnostico`] — sólo informa: **no toca nada**.
 //! * [`Modo::SoloDaemon`] — el "modo rápido" del guion: relanza **sólo** el
 //!   daemon (sin tocar `cloudflared` ⇒ el hostname del túnel NO cambia, que es
-//!   lo que hace que la URL de la flota siga valiendo).
+//! which makes the fleet URL still valid).
 //!
-//! Fidelidad (bugs del guion que aquí quedan corregidos y documentados)
+//! Fidelity (bugs in the script that are corrected and documented here)
 //! ---------------------------------------------------------------------
 //! 1. `phone-recover.sh` llamaba a `auto_update` **antes de definirla**
 //!    (línea 257 la llama, la 261 la define) ⇒ con `--auto-update` el shell
@@ -55,16 +55,16 @@ use super::{
 pub enum Modo {
     /// Recuperación completa.
     Recuperar,
-    /// Sólo informe: no se toca nada.
+    /// Just report: nothing is touched.
     Diagnostico,
-    /// Relanza **sólo** el daemon (el túnel no se toca).
+    /// Relaunch **only** the daemon (the tunnel is not touched).
     SoloDaemon,
 }
 
-/// De dónde sale un fichero que hay que desplegar en el móvil.
+/// Where does a file come from that must be displayed on the mobile.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fuente {
-    /// Un fichero del PC.
+    /// A file from the PC.
     Local(PathBuf),
     /// Una ruta dentro del repo (`deploy/99-megadaemon.sh`): se descarga.
     Repo(String),
@@ -75,11 +75,11 @@ pub enum Fuente {
 pub struct Opciones {
     /// Modo de la operación.
     pub modo: Modo,
-    /// Serie del móvil (vacío = la que detects).
+    /// Mobile series (empty = the one you detect).
     pub serie: Option<String>,
-    /// IPs de la LAN donde se busca el móvil por ADB TCP (en orden).
+    /// IPs of the LAN where the mobile is searched by ADB TCP (in order).
     pub ips_lan: Vec<String>,
-    /// Instalador canónico a subir al móvil.
+    /// Canonical installer to upload to mobile.
     pub instalador: Option<Fuente>,
     /// Token de DuckDNS a subir al móvil (0600).
     pub token_ruta: Option<PathBuf>,
@@ -91,17 +91,17 @@ pub struct Opciones {
     pub watchdog: Option<Fuente>,
     /// Binario a instalar en el móvil (`--install`).
     pub instalar_binario: Option<PathBuf>,
-    /// URL del túnel con el que se verifica (si no, se lee del móvil).
+    /// URL of the tunnel with which it is verified (if not, it is read from the mobile).
     pub tunel: Option<String>,
     /// Subdominio de DuckDNS.
     pub ddns: String,
-    /// Cuántos intentos de verificación del túnel.
+    /// How many tunnel verification attempts.
     pub intentos_tunel: u32,
     /// Segundos entre intentos.
     pub espera_s: u64,
-    /// Repositorio de origen (para descargar ficheros que no están en el PC).
+    /// Source repository (to download files that are not on the PC).
     pub repo_raw: String,
-    /// No relanzar el túnel aunque esté muerto.
+    /// Do not relaunch the tunnel even if it is dead.
     pub sin_tunel: bool,
 }
 
@@ -127,10 +127,10 @@ impl Default for Opciones {
     }
 }
 
-/// Estado del móvil tras el diagnóstico (lo que se lee por ADB).
+/// Mobile phone status after diagnosis (what is read by ADB).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EstadoMovil {
-    /// ¿Somos root en el móvil?
+    /// Are we root on the mobile?
     pub root: bool,
     /// ¿Vive el daemon (`megadaemon-core`)?
     pub daemon_vivo: bool,
@@ -159,10 +159,10 @@ pub struct EstadoMovil {
 pub const RSS_MIN_KB: u64 = 204_800;
 /// Tope máximo del RSS adaptativo (500 MB).
 pub const RSS_MAX_KB: u64 = 512_000;
-/// Tope por defecto cuando no se puede medir la RAM libre (312 MB).
+/// Default cap when free RAM cannot be measured (312 MB).
 pub const RSS_POR_DEFECTO_KB: u64 = 320_000;
 
-/// Calcula el tope de RSS a partir de la RAM libre.
+/// Calculates the RSS limit from the free RAM.
 ///
 /// Un octavo de la RAM libre, acotado a `[204800, 512000]` kB.
 pub fn tope_rss(ram_libre_kb: u64) -> u64 {
@@ -173,11 +173,11 @@ pub fn tope_rss(ram_libre_kb: u64) -> u64 {
     cap.clamp(RSS_MIN_KB, RSS_MAX_KB)
 }
 
-/// Detecta el móvil: USB primero, luego ADB TCP en la LAN.
+/// Detect mobile: USB first, then ADB TCP on LAN.
 ///
 /// Devuelve la serie detectada (`host:puerto` para el ADB TCP).
 pub fn detectar_movil(ips_lan: &[String]) -> Resultado<Option<String>> {
-    // 1) ADB TCP en la LAN (el móvil con el puerto 5555 abierto).
+    // 1) ADB TCP on the LAN (the mobile with port 5555 open).
     for ip in ips_lan {
         let serie = format!("{ip}:5555");
         if adb_tcp_contesta(&serie) {
@@ -202,7 +202,7 @@ pub fn adb_tcp_contesta(serie: &str) -> bool {
     }
 }
 
-/// Lee el estado real del móvil (por ADB).
+/// Read the real state of the mobile (by ADB).
 pub fn leer_estado(movil: &mut dyn Movil) -> EstadoMovil {
     let mut st = EstadoMovil::default();
 
@@ -212,7 +212,7 @@ pub fn leer_estado(movil: &mut dyn Movil) -> EstadoMovil {
     }
 
     // Procesos: `pidof` (no `pgrep -f`: MEASURED 2026-11-27, no es de fiar en
-    // toybox y hacía que el guardian duplicara el stack).
+    // toybox and made the guardian double the stack).
     if let Ok(s) = movil.shell("pidof megadaemon-core") {
         st.daemon_vivo = !s.stdout.trim().is_empty();
     }
@@ -283,7 +283,7 @@ pub fn extraer_url_quick(canal: &str) -> Option<String> {
     }
 }
 
-/// Sube un fichero al móvil (desde el PC o desde el repo) y le da permisos.
+/// Upload a file to the mobile (from the PC or from the repo) and give it permissions.
 ///
 /// `modo` son los permisos en octal (`755`).
 pub fn desplegar(
@@ -314,11 +314,11 @@ pub fn desplegar(
     Ok(n)
 }
 
-/// Sube bytes al móvil (escribe en un temporal y lo mueve: atómico).
+/// Upload bytes to the mobile (write to a temporary and move it: atomic).
 pub fn subir_bytes(movil: &mut dyn Movil, remoto: &str, datos: &[u8]) -> Resultado<u64> {
     let temporal = format!("{remoto}.mdtmp");
     // El `push` real va por el trait; aquí se hace con un fichero temporal
-    // para que el móvil aplique el permiso al final.
+    // so that the mobile applies the permission at the end.
     let dir = super::dir_temporal_exclusivo("md-f5-subida")?;
     let local = super::escribir_exclusivo(&dir, "subida.bin", datos)?;
     let r = movil.push(&local, &temporal);
@@ -331,11 +331,11 @@ pub fn subir_bytes(movil: &mut dyn Movil, remoto: &str, datos: &[u8]) -> Resulta
 /// ¿Está el daemon sano? (proceso + `/health` que conteste).
 ///
 /// El guion `phone-recover.sh` sondaba los puertos 9090, 3030, 8090 y 3000 y
-/// daba el daemon por sano con un 200 **o un 401/403** (el daemon detrás de
-/// credencial sigue siendo un daemon vivo).
+/// I considered the daemon healthy with a 200 **or a 401/403** (the daemon behind
+/// credential is still a live daemon).
 pub fn daemon_sano(movil: &mut dyn Movil, puertos: &[u16]) -> Option<u16> {
     for p in puertos {
-        // MEASURED (2026-12-01): se sondeaba la RAÍZ del puerto; el daemon
+        // MEASURED (2026-12-01): the ROOT of the port was probed; the daemon
         // sirve el estado en `/health` (como hace el shell: `probe_path
         // "$port" /health`) ⇒ la raíz puede contestar 404 y el daemon se
         // daba por MUERTO.
@@ -347,7 +347,7 @@ pub fn daemon_sano(movil: &mut dyn Movil, puertos: &[u16]) -> Option<u16> {
     None
 }
 
-/// El túnel está vivo si su URL contesta 200/401/403.
+/// The tunnel is live if its URL answers 200/401/403.
 pub fn tunel_vivo(movil: &mut dyn Movil, url: &str) -> bool {
     if url.trim().is_empty() {
         return false;
@@ -425,7 +425,7 @@ pub fn fijar_tope_rss(movil: &mut dyn Movil, tope_kb: u64) -> Resultado<u64> {
     Ok(tope_kb)
 }
 
-/// Resuelve el A record del subdominio por DoH (Cloudflare, JSON).
+/// Resolves the A record of the subdomain by DoH (Cloudflare, JSON).
 ///
 /// Devuelve la IP o `None` si no resuelve.
 pub fn resolver_a_doh(web: &mut dyn Web, dominio: &str) -> Option<String> {
@@ -470,7 +470,7 @@ pub fn url_canonica(ddns: &str) -> String {
     format!("https://{ddns}.duckdns.org/channel.json")
 }
 
-/// El dominio estable del canal.
+/// The stable dominance of the channel.
 pub fn dominio(ddns: &str) -> String {
     format!("{ddns}.duckdns.org")
 }
@@ -489,7 +489,7 @@ pub fn dominio(ddns: &str) -> String {
 pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · recuperar el móvil desde el PC");
 
-    // --- 1) Diagnóstico del móvil -------------------------------------------
+    // --- 1) Mobile phone diagnosis -------------------------------------------
     let estado = leer_estado(movil);
     inf.push(Linea::ok(
         "diagnóstico",
@@ -525,7 +525,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         return inf;
     }
 
-    // --- 2) Modo rápido: relanzar SÓLO el daemon -----------------------------
+    // --- 2) Quick mode: relaunch ONLY the daemon -----------------------------
     if opts.modo == Modo::SoloDaemon {
         return solo_daemon(movil, web, opts, &mut inf, estado);
     }
@@ -718,7 +718,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         )),
     }
 
-    // --- 10) Verificación DESDE EL PC (esto sí tiene red de casa) ------------
+    // --- 10) Verification FROM THE PC (this does have a home network) ------------
     let dom = dominio(&opts.ddns);
     match resolver_a_doh(web, &dom) {
         Some(ip) => {
@@ -762,12 +762,12 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
     inf
 }
 
-/// El "modo rápido": relanzar **sólo** el daemon (el túnel no se toca).
+/// The "fast mode": relaunch **only** the daemon (the tunnel is not touched).
 ///
-/// MEASURED (2026-11-23): el túnel rápido contestaba **502 Bad Gateway** ⇒
+/// MEASURED (2026-11-23): the fast tunnel answered **502 Bad Gateway** ⇒
 /// `cloudflared` estaba vivo y lo que estaba caído era el **origin**
 /// (`127.0.0.1:9090` = el daemon).  Relanzar el daemon NO cambia el hostname
-/// del túnel ⇒ la URL de la flota sigue valiendo.
+/// of the tunnel ⇒ the fleet URL is still valid.
 fn solo_daemon(
     movil: &mut dyn Movil,
     web: &mut dyn Web,
@@ -802,7 +802,7 @@ fn solo_daemon(
         }
     }
 
-    // 3) Relanzar el supervisor (sin tocar cloudflared).
+    // 3) Relaunch the supervisor (without touching cloudflared).
     match movil.shell_root(&format!("sh {SUPERVISOR}")) {
         Ok(s) if s.ok() => inf.push(Linea::ok(
             "supervisor",
@@ -820,7 +820,7 @@ fn solo_daemon(
         )),
     }
 
-    // 4) Verificar por el TÚNEL (el mismo camino que usa la flota).
+    // 4) Check through the TUNNEL (the same road used by the fleet).
     let tunel = opts.tunel.clone().or_else(|| estado.tunnel_url.clone());
     let Some(url) = tunel else {
         inf.push(Linea::aviso(
@@ -859,7 +859,7 @@ fn solo_daemon(
     std::mem::take(inf)
 }
 
-/// Instala un binario en el móvil y devuelve (sha antes, sha después).
+/// Installs a binary on the mobile and returns (sha before, sha after).
 pub fn instalar_binario_en_movil(
     movil: &mut dyn Movil,
     binario: &Path,
@@ -878,7 +878,7 @@ pub fn instalar_binario_en_movil(
     Ok((antes, despues))
 }
 
-/// SHA-256 de un fichero **del móvil**.
+/// SHA-256 from a file **on the mobile**.
 pub fn sha256_remoto(movil: &mut dyn Movil, ruta: &str) -> String {
     match movil.shell(&format!(
         "sha256sum {ruta} 2>/dev/null | awk '{{print $1}}'"
@@ -888,7 +888,7 @@ pub fn sha256_remoto(movil: &mut dyn Movil, ruta: &str) -> String {
     }
 }
 
-/// El dominio canónico por defecto.
+/// The default canonical domain.
 pub fn dominio_por_defecto() -> &'static str {
     DOMINIO_CANONICO
 }
@@ -960,7 +960,7 @@ mod tests {
         };
         let inf = recuperar(&mut m, &mut w, &opts);
         assert!(inf.ok);
-        // Sólo debe haber leído: ni push, ni chmod, ni mv.
+        // You should only have read: no push, no chmod, no mv.
         assert!(m.llamadas().iter().all(|c| !c.starts_with("PUSH")));
         assert!(!m.llamadas().iter().any(|c| c.contains("chmod")));
     }
@@ -990,7 +990,7 @@ mod tests {
             .llamadas()
             .iter()
             .any(|c| c.contains("killall cloudflared")));
-        // El tope se sube al env (el contenido va en el fichero subido).
+        // The cap is uploaded to the env (the content goes in the uploaded file).
         let env = m
             .subio("/data/local/tmp/megadaemon/megadaemon.env.mdtmp")
             .map(|b| String::from_utf8_lossy(b).to_string())
@@ -1009,9 +1009,9 @@ mod tests {
             "MEGADAEMON_API_KEY=secreto\nMEGADAEMON_STATE_DIR=/data/local/tmp/megadaemon/state\n",
         );
         let _ = asegurar_env(&mut m);
-        // Seempsotó el LISTEN pero NO se lostó la key.
+        // The LISTEN was pressed but the key was NOT lost.
         let subido = m.subio("/data/local/tmp/megadaemon/megadaemon.env.mdtmp");
-        // El push va al temporal: el móvil falso guarda la ruta final.
+        // The push goes to the temporary one: the fake mobile saves the final route.
         assert!(m
             .llamadas()
             .iter()

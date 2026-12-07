@@ -1,22 +1,22 @@
 //! W4 · Migración de ROM automatizada y anti-brick.
 //!
-//! Este módulo **nunca flashea nada**: produce *planes* (qué se haría, con qué
-//! comandos y con qué verificación) y decide si un plan es ejecutable. La
+//! This module **never flashes anything**: it produces *plans* (what would be done, with what
+//! commands and with what verification) and decides whether a plan is executable. The
 //! ejecución la hace `deploy/rom_migrate.sh`, que además **por defecto sólo
 //!dry-run** y exige `--confirm` **y** un terminal humano delante.
 //!
-//! La razón es lo que se midió en el móvil (Samsung S21 Ultra, Android 14):
+//! The reason is what was measured on the mobile (Samsung S21 Ultra, Android 14):
 //!
 //! - `flash.locked=1` **y** AVB en `green` ⇒ el **bootloader está CERRADO**.
-//!   Con FMM Lock el unlock va por manid + garantía; la única vía alternativa
+//! With FMM Lock the unlock goes through manual + warranty; the only alternative way
 //!   es la de servicio (`try jtag unlock`). Por eso el pre-flight **no** da por
-//!   hecho que se puede flashear: primero pregunta si el unlock es viable.
+//! fact that it can be flashed: first ask if unlocking is viable.
 //! - La cadena AVB de este firmware tiene **2 niveles**, no 3: `init_boot`,
 //!   `vbmeta_vendor` y `sec` **no existen** en este dispositivo. Pedirlos sería
 //!   inventar particiones.
 //! - La `boot.img` reempaquetada de la VN-ROM con
 //!   `androidboot.selinux=permissive` **no es stock**: el pre-flight la aborta.
-//! - El CSC real del móvil es **AMO** (parche 2024-06-01, Android 14). El
+//! - The real CSC of the mobile is **AMO** (patch 2024-06-01, Android 14). He
 //!   "latest" que ofrece Samsung no vale si cambia de CSC.
 //!
 //! El módulo es **autocontenido** (sólo `std`, `serde` y `sha2`) para poder
@@ -40,7 +40,7 @@ use std::path::Path;
 /// Estado de la cadena AVB (`dm-verity`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AvbState {
-    /// AVB verde: la cadena está intacta y el bootloader está cerrado.
+    /// Green AVB: The chain is intact and the bootloader is closed.
     Green,
     /// AVB amarillo: verificación con avisos (bootloader abierto).
     Yellow,
@@ -51,7 +51,7 @@ pub enum AvbState {
 }
 
 impl AvbState {
-    /// Nombre estable (para el JSON del plan).
+    /// Stable name (for the plan JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             AvbState::Green => "green",
@@ -89,7 +89,7 @@ impl UnlockState {
     }
 }
 
-/// Hechos del dispositivo, tal y como se miden en el móvil.
+/// Device facts, as measured on mobile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeviceFacts {
     /// Modelo (p. ej. `SM-G998B`).
@@ -98,7 +98,7 @@ pub struct DeviceFacts {
     pub csc: String,
     /// Fecha del parche de seguridad del móvil (ISO `YYYY-MM-DD`).
     pub patch_date: String,
-    /// Versión de Android del móvil.
+    /// Android version of the mobile.
     pub android_version: String,
     /// Versión de bootloader instalada.
     pub bootloader_version: String,
@@ -120,7 +120,7 @@ pub struct DeviceFacts {
     pub battery_temp_c: f32,
     /// Espacio libre en el destino de trabajo, en MiB.
     pub free_space_mb: u64,
-    /// Espacio que exige la operación, en MiB.
+    /// Space required by the operation, in MiB.
     pub required_space_mb: u64,
     /// Versión de Odin disponible (si hay).
     pub odin_version: Option<String>,
@@ -128,18 +128,18 @@ pub struct DeviceFacts {
     pub odin_min_version: Option<String>,
     /// `true` si la `boot.img` **actual** del móvil es la de fábrica.
     pub stock_bootimg: bool,
-    /// Particiones del "mundo seguro" presentes en el móvil.
+    /// "Safe world" partitions present on the mobile.
     pub efs_partitions: Vec<String>,
-    /// Ruta del fichero de protección **anti-rollback** (FRL/FLL de Samsung),
+    /// **anti-rollback** protection file path (Samsung FRL/FLL),
     /// si se ha localizado en el dispositivo.
     pub anti_rollback_path: Option<String>,
-    /// SHA-256 del fichero anti-rollback (vacío si no se ha respaldado).
+    /// SHA-256 of the anti-rollback file (empty if it has not been backed up).
     pub anti_rollback_sha256: String,
 }
 
 impl Default for DeviceFacts {
-    /// Hechos del S21 Ultra medidos en el nodo (los valores por defecto son
-    /// **pesimistas** a propósito: el pre-flight debe abortar por defecto).
+    /// S21 Ultra facts measured on the node (default values ​​are
+    /// **pessimistic** on purpose: pre-flight should abort by default).
     fn default() -> Self {
         DeviceFacts {
             model: "SM-G998B".to_string(),
@@ -184,12 +184,12 @@ impl DeviceFacts {
 // Paquete de ROM
 // ---------------------------------------------------------------------------
 
-/// Artefacto de la ROM con su hash declarado.
+/// ROM artifact with its declared hash.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Artifact {
     /// Nombre lógico (`AP_MDPO_Gxxx`, `CSC_MD1`, `HOME_CSC`, `BL`, `PIT`…).
     pub name: String,
-    /// Ruta en el disco donde vive el artefacto.
+    /// Path on the disk where the artifact lives.
     pub path: String,
     /// Tamaño en bytes.
     pub size_bytes: u64,
@@ -209,7 +209,7 @@ impl Artifact {
 pub struct RomPackage {
     /// Nombre del paquete.
     pub name: String,
-    /// CSC de la ROM (debe coincidir con el del móvil).
+    /// CSC of the ROM (must match that of the mobile).
     pub csc: String,
     /// Fecha de parche de la ROM (ISO `YYYY-MM-DD`).
     pub patch_date: String,
@@ -217,7 +217,7 @@ pub struct RomPackage {
     pub android_version: String,
     /// Región del módem (`EU`, `SA`, `SM`…).
     pub modem_region: String,
-    /// Versión de bootloader que trae la ROM.
+    /// Bootloader version that comes with the ROM.
     pub bootloader_version: String,
     /// `true` si la `boot.img` de la ROM es **la de fábrica**.
     pub stock_bootimg: bool,
@@ -225,12 +225,12 @@ pub struct RomPackage {
     pub bootimg_note: Option<String>,
     /// `true` si el PIT de la ROM corresponde a este modelo/variant.
     pub pit_match: bool,
-    /// Artefactos con su hash declarado.
+    /// Artifacts with their declared hash.
     pub artifacts: Vec<Artifact>,
 }
 
 impl RomPackage {
-    /// Busca un artefacto por nombre lógico.
+    /// Search for an artifact by logical name.
     pub fn artifact(&self, name: &str) -> Option<&Artifact> {
         self.artifacts
             .iter()
@@ -242,12 +242,12 @@ impl RomPackage {
 // Pre-flight
 // ---------------------------------------------------------------------------
 
-/// Gravedad de un check del pre-flight.
+/// Severity of a pre-flight check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Severity {
     /// Impide el flash: el pre-flight aborta.
     Blocker,
-    /// No impide el flash pero hay que saberlo.
+    /// It doesn't prevent the flash but you have to know.
     Warning,
     /// Informativo.
     Info,
@@ -264,7 +264,7 @@ impl Severity {
     }
 }
 
-/// Un check del pre-flight.
+/// A pre-flight check.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Check {
     /// Identificador estable del check.
@@ -273,18 +273,18 @@ pub struct Check {
     pub severity: Severity,
     /// `true` si el check pasa.
     pub ok: bool,
-    /// Explicación en castellano (con el número medido).
+    /// Explanation in Spanish (with the measured number).
     pub detail: String,
 }
 
 /// Resultado del pre-flight.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PreflightReport {
-    /// Todos los checks ejecutados, en orden.
+    /// All checks executed, in order.
     pub checks: Vec<Check>,
     /// `true` si algún blocker falla ⇒ **no se flashea**.
     pub abort: bool,
-    /// Los motivos concretos del aborto.
+    /// The specific reasons for abortion.
     pub blockers: Vec<String>,
 }
 
@@ -342,7 +342,7 @@ pub fn cmp_version(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
-/// Calcula el SHA-256 de un fichero leyéndolo en trozos (memoria acotada).
+/// Calculates the SHA-256 of a file by reading it in chunks (bounded memory).
 pub fn sha256_file(path: &Path) -> Option<String> {
     let mut f = File::open(path).ok()?;
     let mut h = Sha256::new();
@@ -365,12 +365,12 @@ pub fn sha256_hex(data: &[u8]) -> String {
 /// Ejecuta el pre-flight completo.
 ///
 /// `computed_sha256` son los hashes **calculados** de los artefactos (clave =
-/// nombre lógico). Si un artefacto está en el mapa y no coincide con el hash
+/// logical name). If an artifact is in the map and does not match the hash
 /// declarado, es un blocker.
 ///
 /// El pre-flight **aborta** (`report.abort == true`) si cualquier blocker
-/// falla. Con los hechos por defecto del S21 Ultra aborta, que es lo correcto:
-/// el bootloader está cerrado con FMM Lock, la FRP está activa, la batería está
+/// failure. With the default facts the S21 Ultra aborts, which is the correct thing to do:
+/// bootloader is locked with FMM Lock, FRP is active, battery is
 /// al 62 % y la `boot.img` no es stock.
 pub fn preflight(
     device: &DeviceFacts,
@@ -379,7 +379,7 @@ pub fn preflight(
 ) -> PreflightReport {
     let mut checks: Vec<Check> = Vec::new();
 
-    // 1) ¿Es viable el unlock? (lo primero: sin unlock no hay flash)
+    // 1) Is unlocking viable? (first thing: without unlock there is no flash)
     match device.unlock_state() {
         UnlockState::Unlocked => checks.push(Check {
             id: "unlock_viability".into(),
@@ -534,7 +534,7 @@ pub fn preflight(
         },
     });
 
-    // 9) Coherencia de CSC con el CSC REAL del móvil
+    // 9) Consistency of CSC with the REAL CSC of the mobile
     let csc_ok = !rom.csc.is_empty() && rom.csc.eq_ignore_ascii_case(&device.csc);
     checks.push(Check {
         id: "csc_coherence".into(),
@@ -552,7 +552,7 @@ pub fn preflight(
         ),
     });
 
-    // 10) El parche no puede ser más viejo que el del móvil
+    // 10) The patch cannot be older than the one on the mobile
     let patch_ok = cmp_version(&rom.patch_date, &device.patch_date) != std::cmp::Ordering::Less;
     checks.push(Check {
         id: "patch_not_older".into(),
@@ -570,7 +570,7 @@ pub fn preflight(
         ),
     });
 
-    // 11) El bootloader no puede bajar de versión
+    // 11) The bootloader cannot downgrade
     let bl_ok = cmp_version(&rom.bootloader_version, &device.bootloader_version)
         != std::cmp::Ordering::Less;
     checks.push(Check {
@@ -589,7 +589,7 @@ pub fn preflight(
         ),
     });
 
-    // 12) La boot.img debe ser stock
+    // 12) The boot.img must be stock
     checks.push(Check {
         id: "bootimg_stock".into(),
         severity: Severity::Blocker,
@@ -622,8 +622,8 @@ pub fn preflight(
         ),
     });
 
-    // 14) Particiones del mundo seguro (EFS) presentes: sin copia no hay
-    //     anti-brick, y sin anti-brick no se toca nada.
+    // 14) Secure World Partitions (EFS) present: no copy, no
+    // anti-brick, and without anti-brick nothing is touched.
     let efs = efs_backup_plan(device, "/sdcard/megadaemon/efs-backup");
     checks.push(Check {
         id: "efs_partitions".into(),
@@ -643,7 +643,7 @@ pub fn preflight(
         },
     });
 
-    // 15) Fichero anti-rollback (FRL/FLL): sin copia verificada no se flashea.
+    // 15) Anti-rollback file (FRL/FLL): without a verified copy it will not be flashed.
     let ar = AntiRollbackState::from_measurement(
         device.anti_rollback_path.as_deref(),
         &device.anti_rollback_sha256,
@@ -705,15 +705,15 @@ pub fn preflight(
 /// Criterios explícitos de selección.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SelectionCriteria {
-    /// Exigir el mismo CSC que el móvil.
+    /// Require the same CSC as the mobile.
     pub require_same_csc: bool,
-    /// Exigir parche ≥ el del móvil.
+    /// Require patch ≥ that of the mobile phone.
     pub require_patch_not_older: bool,
     /// Exigir `boot.img` de fábrica.
     pub require_stock_bootimg: bool,
     /// Exigir PIT coherente.
     pub require_pit_match: bool,
-    /// Preferir la misma región de módem.
+    /// Prefer the same modem region.
     pub prefer_same_modem_region: bool,
 }
 
@@ -729,21 +729,21 @@ impl Default for SelectionCriteria {
     }
 }
 
-/// Un candidato rechazado, con el motivo.
+/// A rejected candidate, with the reason.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rejection {
     /// Nombre del candidato.
     pub name: String,
-    /// Por qué se descartó.
+    /// Why was it discarded?
     pub reason: String,
 }
 
 /// Resultado de la selección de ROM.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RomSelection {
-    /// El candidato elegido (si hay alguno).
+    /// The chosen candidate (if there is one).
     pub chosen: Option<RomPackage>,
-    /// Los descartados, con su motivo.
+    /// Those discarded, with their reason.
     pub rejected: Vec<Rejection>,
 }
 
@@ -754,10 +754,10 @@ impl RomSelection {
     }
 }
 
-/// Elige la ROM válida para el móvil según criterios explícitos.
+/// Choose the valid ROM for the mobile according to explicit criteria.
 ///
-/// Entre los válidos gana la de **parche más reciente**; a igualdad de parche,
-/// la de **misma región de módem**. Cada descarte queda justificado.
+/// Among the valid ones, the one with **most recent patch** wins; equal patch,
+/// that of **same modem region**. Every discard is justified.
 pub fn select_rom(
     candidates: &[RomPackage],
     device: &DeviceFacts,
@@ -807,8 +807,8 @@ pub fn select_rom(
             return pa;
         }
         if criteria.prefer_same_modem_region {
-            // La región de módem del móvil es el dato medido; a igualdad de
-            // parche gana la ROM de la misma región.
+            // The mobile modem region is the measured data; equal to
+            // patch wins the ROM from the same region.
             let ra = a.modem_region.eq_ignore_ascii_case(&device.modem_region);
             let rb = b.modem_region.eq_ignore_ascii_case(&device.modem_region);
             return ra.cmp(&rb);
@@ -823,13 +823,13 @@ pub fn select_rom(
 }
 
 // ---------------------------------------------------------------------------
-// Anti-brick: las 7 particiones del mundo seguro
+// Anti-brick: the 7 partitions of the safe world
 // ---------------------------------------------------------------------------
 
-/// Las **7 particiones reales** del mundo seguro en este firmware.
+/// The **7 real partitions** of the world are safe in this firmware.
 ///
 /// Las del volcado (`init_boot`, `vbmeta_vendor`, `sec`) **no existen** en este
-/// dispositivo: la cadena AVB tiene 2 niveles, no 3. Pedirlas o respaldarlas
+/// device: AVB chain has 2 levels, not 3. Order or support them
 /// sería inventar particiones.
 pub const EFS_SAFE_WORLD: [&str; 7] = [
     "sec_efs",
@@ -841,14 +841,14 @@ pub const EFS_SAFE_WORLD: [&str; 7] = [
     "prism",
 ];
 
-/// Particiones que se agradecerían en un volcado pero **no existen** aquí.
+/// Partitions that would be appreciated in a dump but **do not exist** here.
 pub const EFS_NON_EXISTENT: [&str; 3] = ["init_boot", "vbmeta_vendor", "sec"];
 
 /// Candidatos al fichero de protección **anti-rollback** (FRL/FLL) de Samsung.
 ///
-/// Si el bootloader baja de versión, ese fichero bloquea el arranque. Antes de
-/// tocar la ROM hay que **copiarlo y verificar su hash**: es la última línea
-/// contra el ladrillo.
+/// If the bootloader downgrades, that file blocks booting. Before
+/// touch the ROM you have to **copy it and verify its hash**: it is the last line
+/// against the brick.
 ///
 /// Medido en este S21 Ultra: **`/root/` no existe** (el shell `su` no lo
 /// monta) y el fichero tampoco está en `/efs/` (que es el contenido de
@@ -862,10 +862,10 @@ pub const ANTI_ROLLBACK_CANDIDATES: [&str; 5] = [
     "/efs/locksettings",
 ];
 
-/// Estado del fichero anti-rollback.
+/// Status of the anti-rollback file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AntiRollbackState {
-    /// Ruta donde se encontró (si se encontró).
+    /// Path where it was found (if found).
     pub path: Option<String>,
     /// SHA-256 de la copia.
     pub sha256: String,
@@ -874,7 +874,7 @@ pub struct AntiRollbackState {
 }
 
 impl AntiRollbackState {
-    /// Construye el estado a partir de lo medido.
+    /// Build the state from what is measured.
     pub fn from_measurement(path: Option<&str>, sha256: &str) -> AntiRollbackState {
         let ok_sha = sha256.len() == 64 && sha256.chars().all(|c| c.is_ascii_hexdigit());
         AntiRollbackState {
@@ -885,7 +885,7 @@ impl AntiRollbackState {
     }
 }
 
-/// Una partición a respaldar antes de tocar nada.
+/// A partition to backup before touching anything.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EfsPartition {
     /// Nombre en `/dev/block/by-name/`.
@@ -894,7 +894,7 @@ pub struct EfsPartition {
     pub block: String,
     /// Tamaño en bytes.
     pub size_bytes: u64,
-    /// SHA-256 de la copia (vacío si aún no está hecha).
+    /// SHA-256 of the copy (empty if not already made).
     pub sha256: String,
 }
 
@@ -903,13 +903,13 @@ pub struct EfsPartition {
 pub struct EfsBackupPlan {
     /// Particiones a copiar.
     pub partitions: Vec<EfsPartition>,
-    /// Las que el móvil no tiene.
+    /// The ones that the cell phone does not have.
     pub missing: Vec<String>,
     /// `true` si **todas** las particiones tienen copia y hash verificado.
     pub verified: bool,
-    /// Dónde se deja la copia.
+    /// Where to leave the copy.
     pub dest: String,
-    /// Comandos de recuperación si el móvil queda en ladrillo.
+    /// Recovery commands if the mobile is bricked.
     pub recovery: Vec<String>,
 }
 
@@ -924,10 +924,10 @@ impl EfsBackupPlan {
     }
 }
 
-/// Construye el plan de copia del mundo seguro a partir de los hechos medidos.
+/// Build the safe world copy plan from the measured facts.
 ///
-/// El plan **exige** las 7 particiones reales y **no** menciona las que no
-/// existen. La copia tiene que estar verificada por hash antes de permitir
+/// The plan **requires** the 7 actual partitions and **does not** mention the ones that are not
+/// they exist. The copy has to be verified by hash before allowing
 /// cualquier "Erase Download".
 pub fn efs_backup_plan(device: &DeviceFacts, dest: &str) -> EfsBackupPlan {
     let mut partitions: Vec<EfsPartition> = Vec::new();
@@ -956,7 +956,7 @@ pub fn efs_backup_plan(device: &DeviceFacts, dest: &str) -> EfsBackupPlan {
     }
 }
 
-/// Marca el plan de EFS como verificado asignando los hashes medidos.
+/// Marks the EFS plan as verified by assigning the measured hashes.
 pub fn mark_efs_verified(plan: &mut EfsBackupPlan, hashes: &BTreeMap<String, String>) {
     for p in plan.partitions.iter_mut() {
         if let Some(h) = hashes.get(&p.name) {
@@ -968,7 +968,7 @@ pub fn mark_efs_verified(plan: &mut EfsBackupPlan, hashes: &BTreeMap<String, Str
         && plan.partitions.iter().all(|p| !p.sha256.is_empty());
 }
 
-/// Comandos de recuperación si el móvil queda en ladrillo.
+/// Recovery commands if the mobile is bricked.
 ///
 /// Tres vías, de menos a más invasiva: sideload de la partición `recovery` con
 /// TWRP (la que conserva EFS), `heimdall` desde un PC Linux y fastboot como
@@ -1038,7 +1038,7 @@ impl FlashStage {
     }
 }
 
-/// Verificación de un artefacto antes o después de escribirlo.
+/// Verifying an artifact before or after writing it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArtifactCheck {
     /// Nombre lógico del artefacto.
@@ -1049,7 +1049,7 @@ pub struct ArtifactCheck {
     pub verified: bool,
 }
 
-/// Un paso del flash.
+/// One step of the flash.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FlashStep {
     /// Etapa.
@@ -1064,9 +1064,9 @@ pub struct FlashStep {
     pub requires_efs_backup: bool,
     /// Verificaciones *antes* de escribir.
     pub pre_verify: Vec<ArtifactCheck>,
-    /// Verificaciones *después* de escribir (hash leído de vuelta del móvil).
+    /// Verifications *after* writing (hash read back from mobile).
     pub post_verify: Vec<ArtifactCheck>,
-    /// Si el paso está bloqueado, el motivo.
+    /// If the passage is blocked, the reason.
     pub blocked_reason: Option<String>,
 }
 
@@ -1075,7 +1075,7 @@ pub struct FlashStep {
 pub struct FlashPlan {
     /// Los 4 pasos, en orden.
     pub steps: Vec<FlashStep>,
-    /// El plan de EFS que respalda el paso 1.
+    /// The EFS plan that supports step 1.
     pub efs: EfsBackupPlan,
     /// `true` si el plan **no** se puede ejecutar.
     pub abort: bool,
@@ -1095,9 +1095,9 @@ impl FlashPlan {
 
 /// Construye el plan de flash guardado en 4 pasos.
 ///
-/// **Guardas**: el paso 1 (Erase Download) está bloqueado si la copia de EFS no
-/// está verificada por hash; cada paso lleva sus verificaciones antes y
-/// después; y el plan aborta entero si el pre-flight falló.
+/// **Saves**: Step 1 (Erase Download) is blocked if the EFS copy is not
+/// is verified by hash; each step has its verifications before and
+/// after; and the entire plan aborts if the pre-flight failed.
 pub fn flash_plan(
     rom: &RomPackage,
     _device: &DeviceFacts,
@@ -1204,7 +1204,7 @@ pub fn flash_plan(
         blocked_reason: None,
     });
 
-    // Si el pre-flight falló, todos los pasos quedan bloqueados.
+    // If the pre-flight failed, all steps are blocked.
     if !preflight_ok {
         for s in steps.iter_mut() {
             s.blocked_reason = Some("pre-flight fallido: plan abortado".into());
@@ -1223,7 +1223,7 @@ pub fn flash_plan(
 // Post-flash
 // ---------------------------------------------------------------------------
 
-/// Un paso del post-flash.
+/// A post-flash step.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PostStep {
     /// Identificador estable.
@@ -1236,7 +1236,7 @@ pub struct PostStep {
     pub success_check: String,
 }
 
-/// Plan de post-flash: primer arranque, re-root, módulos Magisk y re-inventario.
+/// Post-flash plan: first boot, re-root, Magisk modules and re-inventory.
 pub fn post_flash_plan(device: &DeviceFacts, magisk_modules: &[String]) -> Vec<PostStep> {
     let mut steps = vec![
         PostStep {
@@ -1288,18 +1288,18 @@ pub fn post_flash_plan(device: &DeviceFacts, magisk_modules: &[String]) -> Vec<P
     steps
 }
 
-/// Una diferencia entre el inventario de antes y el de después.
+/// A difference between the before and after inventory.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InventoryDiff {
     /// Campo comparado.
     pub field: String,
-    /// Valor antes del flash.
+    /// Value before flash.
     pub before: String,
-    /// Valor después del flash.
+    /// Value after flash.
     pub after: String,
 }
 
-/// Compara dos inventarios (clave → valor) y devuelve **sólo** lo que cambió.
+/// Compares two inventories (key → value) and returns **only** what changed.
 pub fn compare_inventories(
     before: &BTreeMap<String, String>,
     after: &BTreeMap<String, String>,
@@ -1363,7 +1363,7 @@ impl fmt::Display for PreflightReport {
 }
 
 /// Genera el informe de dry-run: pre-flight, selección de ROM y plan de flash
-/// en texto plano, con **todos** los comandos que se ejecutarían.
+/// in plain text, with **all** the commands that would be executed.
 ///
 /// No ejecuta nada: es la salida de `--dry-run` de `deploy/rom_migrate.sh`.
 pub fn dry_run_report(
@@ -1475,7 +1475,7 @@ pub fn dry_run_report(
     out
 }
 
-/// Serializa el plan completo a JSON (para que el script lo consuma).
+/// Serializes the entire plan to JSON (for the script to consume).
 pub fn plan_json(
     device: &DeviceFacts,
     rom: &RomPackage,
@@ -1500,7 +1500,7 @@ pub fn plan_json(
 // Utilidades internas
 // ---------------------------------------------------------------------------
 
-/// Hexadecimal en minúsculas (evita depender de otro módulo del crate).
+/// Lowercase hexadecimal (avoids depending on another crate module).
 fn hex_fallback(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -1510,10 +1510,10 @@ fn hex_fallback(bytes: &[u8]) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Cambio de CSC (dentro de MegaDaemon, como en SamFW pero con las guardas)
+// CSC change (within MegaDaemon, as in SamFW but with guards)
 // ---------------------------------------------------------------------------
 
-/// Ruta donde vive la configuración del CSC en este firmware.
+/// Path where the CSC configuration lives in this firmware.
 ///
 /// Medido en el S21 Ultra: `mdc.sys.omc_etcpath=/prism/etc/carriers/single/AMO`
 /// y `mdc.sys.path=/optics/configs/carriers/single/AMO/conf/system`.
@@ -1533,13 +1533,13 @@ pub struct CscCandidate {
     pub firmware: String,
     /// Modelo del firmware (`G998BXXU2EUXG`): debe ser el mismo dispositivo.
     pub model: String,
-    /// Versión de bootloader que trae: no puede ser **menor** que la actual.
+    /// Bootloader version included: cannot be **lower** than the current one.
     pub bootloader_version: String,
     /// SHA-256 de la imagen CSC.
     pub sha256: String,
 }
 
-/// Un paso del cambio de CSC.
+/// A step of CSC's change.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CscStep {
     /// Identificador del paso.
@@ -1557,13 +1557,13 @@ pub struct CscStep {
 /// Plan de cambio de CSC.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CscChangePlan {
-    /// CSC actual del móvil.
+    /// Current CSC of the mobile.
     pub current: String,
     /// CSC de destino.
     pub target: String,
     /// Los pasos, en orden.
     pub steps: Vec<CscStep>,
-    /// Motivos por los que no se puede ejecutar.
+    /// Reasons why it cannot be executed.
     pub blockers: Vec<String>,
     /// `false` si el cambio **no** sobrevive a un factory reset ni a una OTA.
     pub persistent: bool,
@@ -1578,7 +1578,7 @@ impl CscChangePlan {
     }
 }
 
-/// ¿El firmware del CSC es del mismo dispositivo?
+/// Is the CSC firmware from the same device?
 ///
 /// El modelo del móvil es `SM-G998B` y el del firmware es `G998BXXU2EUXG`
 /// (sin el prefijo `SM-`): hay que comparar el "core" del modelo.
@@ -1592,23 +1592,23 @@ pub fn same_device_family(device_model: &str, fw_model: &str) -> bool {
     fw.starts_with(dev) || fw.contains(dev) || dev.contains(&fw)
 }
 
-/// Ruta del fichero **persistente** del CSC.
+/// CSC **persistent** file path.
 ///
 /// Medido en este S21 Ultra: `/mnt/vendor/efs/mps_code.dat` son 3 bytes con
 /// el código del CSC (`AMO`). Es el mismo fichero que escribe el módem con
 /// `AT+PRECONFG=2,<CSC>`: cambiarlo con root equivale a cambiar el CSC por
-/// la vía del módem, **sin tocar el bootloader y sin triangular el Knox**.
+/// the modem path, **without touching the bootloader and without triangulating the Knox**.
 pub const MPS_CODE_PATH: &str = "/mnt/vendor/efs/mps_code.dat";
 
-/// Códigos de CSC que habilitan la **grabación nativa** de llamadas.
+/// CSC codes that enable **native recording** of calls.
 ///
-/// Con un CSC de América (el de este móvil es AMO) la grabación nativa está
+/// With a CSC from America (the one on this mobile is AMO) the native recording is
 /// desactivada por el flag `CscFeature_VoiceCall_ConfigRecording` del
 /// `cscfeature.xml`. Con un CSC de Asia (THL, INS) el sistema graba solo, sin
 /// hook ni AudioFlinger parcheado: es la vía preferente.
 pub const CALL_RECORDING_CSC_CODES: [&str; 4] = ["THL", "INS", "ILO", "XXV"];
 
-/// ¿Este CSC permite la grabación nativa de llamadas?
+/// Does this CSC allow native call recording?
 pub fn csc_allows_native_recording(csc: &str) -> bool {
     let c = csc.trim().to_ascii_uppercase();
     CALL_RECORDING_CSC_CODES.iter().any(|k| *k == c)
@@ -1620,14 +1620,14 @@ pub fn csc_allows_native_recording(csc: &str) -> bool {
 ///
 /// * El CSC actual es `AMO`; el de destino debe existir en el paquete.
 /// * El firmware de destino tiene que ser del **mismo modelo** (`G998B`).
-/// * La versión de bootloader del destino **no puede ser menor** que la
-///   actual: si lo fuera, el fichero anti-rollback (FRL/FLL) bloquea el
-///   arranque y el móvil queda en ladrillo.
+/// * The target bootloader version **cannot be lower** than the
+/// current: if it were, the anti-rollback file (FRL/FLL) blocks the
+/// It starts and the phone remains bricked.
 /// * La partición `prism` (donde vive el CSC) es una de las 7 del mundo
 ///   seguro: **sin copia verificada, no se toca**.
 /// * Con el bootloader cerrado y AVB `green`, el cambio **no es permanente**:
 ///   `/system/priv-app/CSC/CSC.apk` y `/optics` están protegidos por
-///   dm-verity, así que un factory reset o una OTA lo revierten.
+/// dm-verity, so a factory reset or an OTA reverts it.
 pub fn csc_change_plan(
     device: &DeviceFacts,
     target: &CscCandidate,
@@ -1729,14 +1729,14 @@ pub fn csc_change_plan(
     }
 }
 
-/// Vía para cambiar el CSC.
+/// Way to change the CSC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CscSwapMethod {
     /// Escribir `mps_code.dat` con root (3 bytes). Equivale a `AT+PRECONFG`,
-    /// pero desde el propio móvil. No triangular el Knox.
+    /// but from the mobile itself. Don't triangulate the Knox.
     MpsCodeFile,
     /// Comando AT al módem (`AT+PRECONFG=2,<CSC>`) por el puerto de
-    /// diagnóstico: **sin root**, pero necesita un PC con USB.
+    /// diagnosis: **without root**, but you need a PC with USB.
     AtCommand,
     /// Copiar el directorio del CSC en `/prism` (más invasivo).
     PrismCopy,
@@ -1760,9 +1760,9 @@ impl CscSwapMethod {
 
 /// Plan de cambio de CSC por la vía de `mps_code.dat` (root, sin Knox).
 ///
-/// Es la vía más simple y reversible: se copia el fichero original, se
-/// escriben 3 bytes con el código nuevo y se reinicia. Si algo va mal, se
-/// restaura la copia y se reinicia otra vez.
+/// It is the simplest and most reversible way: the original file is copied,
+/// They write 3 bytes with the new code and it restarts. If something goes wrong,
+/// restores the copy and restarts again.
 pub fn csc_swap_via_mps_code(
     device: &DeviceFacts,
     target_code: &str,
@@ -1832,7 +1832,7 @@ pub fn csc_swap_via_mps_code(
     }
 }
 
-/// Comandos AT para cambiar el CSC **sin root** (desde un PC con USB).
+/// AT commands to change the CSC **without root** (from a PC with USB).
 ///
 /// El módem escribe el `mps_code.dat` del propio `/efs/imei/`.
 pub fn csc_at_commands(target_code: &str) -> Vec<String> {
@@ -1844,7 +1844,7 @@ pub fn csc_at_commands(target_code: &str) -> Vec<String> {
     ]
 }
 
-/// Plan de reversión: dejar el CSC como estaba.
+/// Reversion plan: leave the CSC as it was.
 pub fn csc_revert_plan(device: &DeviceFacts, backup_path: &str) -> Vec<CscStep> {
     vec![
         CscStep {
@@ -1982,7 +1982,7 @@ mod tests {
         assert_eq!(plan.target, "EUX");
         assert!(!plan.persistent, "con AVB green el cambio no es permanente");
 
-        // Con copia verificada: se puede ejecutar.
+        // With verified copy: can be executed.
         let plan2 = csc_change_plan(&dev, &csc, true);
         assert!(plan2.is_executable(), "{:?}", plan2.blockers);
         assert_eq!(plan2.steps.len(), 4);
@@ -2057,7 +2057,7 @@ mod tests {
 
     #[test]
     fn el_movil_real_aborta_el_preflight() {
-        // Hechos por defecto = S21 Ultra medido: bootloader cerrado con FMM.
+        // Default facts = S21 Ultra measured: closed bootloader with FMM.
         let dev = DeviceFacts::default();
         let rom = rom_ok();
         let rep = preflight(&dev, &rom, &BTreeMap::new());
@@ -2225,7 +2225,7 @@ mod tests {
                 p
             );
         }
-        // Si el móvil no tiene una de las 7, se avisa.
+        // If the mobile phone does not have one of the 7, it is notified.
         let mut dev2 = device_ok();
         dev2.efs_partitions.retain(|p| p != "prism");
         let efs2 = efs_backup_plan(&dev2, "/dest");
@@ -2277,16 +2277,16 @@ mod tests {
 // Codec OMC (ficheros de CSC de Samsung: `cscfeature.xml`)
 // ===========================================================================
 //
-// Formato **medido y descifrado**: el fichero es
+// Format **measured and decrypted**: the file is
 // `gzip(XML) -> OMC` y el OMC es **rotación a la izquierda de SHIFTS[i % 256]
 // bits + XOR con SALTS[i % 256]** (la clave gira cada 256 bytes). Referencia:
 // `soulr344/OMCDecoder` (`include.h`); verificado con `encode(decode(x)) == x`
-// en los **126/126** CSC del móvil.
+// in the **126/126** CSC of the mobile.
 //
 // El `gzip` va debajo: para descomprimir hace falta `flate2` (ya dependencia
-// del crate), no hace falta ninguna dependencia nueva.
+// of the crate), no new dependency is needed.
 
-/// Rotaciones por byte del envoltorio OMC (la clave gira cada 256 bytes).
+/// OMC wrapper rotations per byte (key rotates every 256 bytes).
 pub const OMC_SHIFTS: [u8; 256] = [
     1, 1, 0, 2, 2, 4, 5, 0, 4, 7, 1, 6, 5, 3, 3, 1, 2, 5, 0, 6, 2, 2, 4, 2, 2, 3, 0, 2, 1, 2, 4, 3,
     4, 0, 0, 0, 3, 5, 3, 1, 6, 5, 6, 1, 1, 1, 0, 0, 3, 2, 7, 7, 5, 6, 7, 3, 5, 1, 0, 7, 6, 3, 6, 5,
@@ -2298,7 +2298,7 @@ pub const OMC_SHIFTS: [u8; 256] = [
     5, 0, 1, 3, 3, 2, 6, 7, 7, 2, 5, 6, 0, 4, 1, 2, 5, 3, 7, 6, 5, 2, 5, 2, 0, 1, 3, 1, 4, 3, 4, 2,
 ];
 
-/// Sales por byte del envoltorio OMC (con signo en el original; aquí u8).
+/// Outputs per byte from the OMC wrapper (signed in the original; here u8).
 pub const OMC_SALTS: [u8; 256] = [
     65, 197, 33, 222, 107, 28, 149, 55, 78, 17, 175, 6, 176, 135, 221, 233, 72, 122, 193, 213, 68,
     119, 178, 145, 196, 31, 60, 57, 92, 168, 156, 187, 150, 91, 69, 93, 110, 23, 93, 53, 212, 205,
@@ -2330,7 +2330,7 @@ pub fn omc_decode(data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Vuelve a poner el envoltorio OMC (XOR + rotación a la derecha).
+/// Put the OMC wrapper back on (XOR + right rotation).
 pub fn omc_encode(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     for (i, &b) in data.iter().enumerate() {
@@ -2341,7 +2341,7 @@ pub fn omc_encode(data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Descomprime el fichero OMC completo: OMC → gzip → XML plano.
+/// Decompress the complete OMC file: OMC → gzip → Plain XML.
 pub fn omc_decode_gzip(data: &[u8]) -> Result<String, String> {
     use flate2::read::GzDecoder;
     use std::io::Read;
@@ -2364,7 +2364,7 @@ pub fn omc_encode_gzip(xml: &[u8]) -> Result<Vec<u8>, String> {
     Ok(omc_encode(&gz))
 }
 
-/// Valor de una bandera de CSC dentro del XML plano.
+/// Value of a CSC flag within the plain XML.
 pub fn csc_feature_get(xml: &str, feature: &str) -> Option<String> {
     let open = format!("<{feature}>");
     let close = format!("</{feature}>");
@@ -2373,7 +2373,7 @@ pub fn csc_feature_get(xml: &str, feature: &str) -> Option<String> {
     Some(xml[start..end].trim().to_string())
 }
 
-/// Todas las banderas de CSC del XML (pares nombre → valor).
+/// All CSC flags from the XML (name → value pairs).
 pub fn csc_features(xml: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut rest = xml;
@@ -2427,24 +2427,24 @@ pub fn csc_feature_set(xml: &str, feature: &str, value: &str) -> Result<String, 
 
 /// Plan de parche del `cscfeature.xml` para habilitar la grabación nativa.
 ///
-/// **El parche mínimo**: añadir al CSC **actual** el flag que le falta, en vez
-/// de cambiar el CSC entero (lo que cambiaría el perfil de operador: OOBE,
+/// **The minimum patch**: add the missing flag to the **current** CSC, instead
+/// to change the entire CSC (which would change the operator profile: OOBE,
 /// APN, VoLTE, apps del carrier).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OmcFeaturePatch {
-    /// CSC al que se parchea (el actual del móvil).
+    /// CSC to which it is patched (the current one on the mobile).
     pub csc: String,
     /// Bandera a escribir.
     pub feature: String,
     /// Valor a escribir.
     pub value: String,
-    /// Ruta del fichero OMC.
+    /// OMC file path.
     pub path: String,
-    /// Tamaño del OMC antes del parche.
+    /// OMC size before patch.
     pub omc_before: usize,
     /// Tamaño del OMC después del parche (cambia ⇒ hay que actualizar `contents.db`).
     pub omc_after: usize,
-    /// Tamaño del XML plano después del parche.
+    /// Flat XML size after patch.
     pub xml_after: usize,
     /// Pasos exactos, en orden.
     pub steps: Vec<String>,
@@ -2511,29 +2511,29 @@ pub fn omc_feature_patch_plan(
     })
 }
 
-/// La bandera que habilita la grabación nativa de llamadas.
+/// The flag that enables native call recording.
 pub const RECORDING_FEATURE: &str = "CscFeature_VoiceCall_ConfigRecording";
 
-/// Valor que usan los CSC con grabación nativa **sin** diálogo de aviso.
+/// Value used by CSCs with native recording **without** warning dialog.
 ///
-/// ⚠️ **Medido en los 126 CSC**: lo usan 14 (THL, ILO, XXV, BKD, BTC, CAL,
-/// EGY, ILP, LYS, MYM, NPL, SEK, SLK, TUN) ⇒ la grabación queda
-/// **automática y sin avisar a la otra parte**. En España eso es un
+/// ⚠️ **Measured in the 126 CSC**: 14 use it (THL, ILO, XXV, BKD, BTC, CAL,
+/// EGY, ILP, LYS, MYM, NPL, SEK, SLK, TUN) ⇒ the recording remains
+/// **automatically and without notifying the other party**. In Spain that is a
 /// **delito** (art. 197 CP) y vulnera el GDPR ⇒ **no lo usamos**.
 pub const RECORDING_VALUE_ALLOWED: &str = "RecordingAllowed";
 
-/// Valor con **aviso** (diálogo y locución) — el que corresponde a Europa.
+/// Value with **notice** (dialogue and locution) — the one that corresponds to Europe.
 ///
 /// Lo usan CHO, EON, GTO y TPA (`disclaimer_latin`) e INU (`disclaimer_india`).
-/// La grabación **no** es automática: aparece en el menú y **avisa por voz**
-/// a la otra parte, que es lo legal en España.
+/// The recording is **not** automatic: it appears in the menu and **notices by voice**
+/// to the other part, which is legal in Spain.
 pub const RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER: &str = "RecordingAllowedByMenu,disclaimer_latin";
 
-/// Variante para la India (mismo sentido, texto del aviso distinto).
+/// Variant for India (same meaning, different notice text).
 pub const RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER_INDIA: &str =
     "RecordingAllowedByMenu,disclaimer_india";
 
-/// ¿Este valor de la feature **incluye aviso** a la otra parte?
+/// Does this feature value **include notice** to the other party?
 ///
 /// `true` ⇒ la grabadora nativa avisa (legal en España).
 /// `false` ⇒ grabación automática y silenciosa (delito en España).
@@ -2541,15 +2541,15 @@ pub fn recording_value_has_disclaimer(value: &str) -> bool {
     value.contains("disclaimer")
 }
 
-/// Valor recomendado en España: con aviso, y **no** automático.
+/// Recommended value in Spain: with notice, and **not** automatic.
 pub fn recording_value_recommended() -> &'static str {
     RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER
 }
 
-/// Un fichero del módulo Magisk (systemless) que activa la grabación nativa.
+/// A file from the Magisk module (systemless) that activates native recording.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CscModuleFile {
-    /// Ruta dentro del directorio del módulo.
+    /// Path within the module directory.
     pub path: String,
     /// Contenido (texto).
     pub content: String,
@@ -2557,8 +2557,8 @@ pub struct CscModuleFile {
     pub mode: u32,
 }
 
-/// Los ficheros del **módulo Magisk systemless** que activan la grabación
-/// nativa en el CSC actual, sin cambiar de CSC.
+/// The **Magisk systemless module** files that activate recording
+/// native in the current CSC, without changing CSC.
 ///
 /// El módulo hace bind-mount del `cscfeature.xml` parcheado sobre el original
 /// (`/optics` es de sólo lectura ⇒ tocar la partición sería peor) y del
@@ -2621,14 +2621,14 @@ pub fn csc_recording_module_files(csc: &str) -> Vec<CscModuleFile> {
 /// Paquete de la app de preconfiguración de Samsung.
 ///
 /// En los firmwares antiguos venía como `/system/app/Preconfig/Preconfig.apk`.
-/// **En este firmware (One UI 6, SM-G998B) no existe**: ni instalado, ni en la
+/// **In this firmware (One UI 6, SM-G998B) it does not exist**: neither installed, nor in the
 /// imagen de sistema, ni en la lista de APKs OMC de `/prism/etc`.
 pub const PRECONFIG_PACKAGE: &str = "com.sec.android.Preconfig";
 
 /// Actividad principal de Preconfig.
 pub const PRECONFIG_ACTIVITY: &str = "com.sec.android.Preconfig/.Preconfig";
 
-/// Código USSD de Preconfig (marcado desde el teclado).
+/// Preconfig USSD code (dial from keyboard).
 pub const PRECONFIG_USSD: &str = "*#272*<IMEI>#*";
 
 /// Estado de Preconfig en el dispositivo.
@@ -2636,9 +2636,9 @@ pub const PRECONFIG_USSD: &str = "*#272*<IMEI>#*";
 pub struct PreconfigState {
     /// Paquete.
     pub package: String,
-    /// ¿Está instalado para el usuario actual?
+    /// Is it installed for the current user?
     pub installed: bool,
-    /// ¿Está en la imagen de sistema aunque no esté instalado?
+    /// Is it in the system image even though it is not installed?
     pub in_system_image: bool,
     /// Actividad a lanzar.
     pub activity: String,
@@ -2647,7 +2647,7 @@ pub struct PreconfigState {
 }
 
 impl PreconfigState {
-    /// ¿Se puede lanzar tal cual?
+    /// Can it be launched as is?
     pub fn usable(&self) -> bool {
         self.installed
     }
@@ -2664,15 +2664,15 @@ pub fn preconfig_state(installed: bool, in_system_image: bool) -> PreconfigState
     }
 }
 
-/// Plan de instalación de Preconfig, con las vías ordenadas de menos a más
+/// Preconfig installation plan, with the paths ordered from least to most
 /// invasiva.
 ///
-/// 1. Si el paquete está en la imagen de sistema pero desinstalado para el
+/// 1. If the package is in the system image but uninstalled for the
 ///    usuario: `cmd package install-existing` (lo restaura sin tocar nada).
 /// 2. Si no está en la imagen: extraer `Preconfig.apk` de un firmware Samsung
-///    que lo traiga e instalarlo como app de sistema (priv-app), porque pide
+/// to bring it and install it as a system app (priv-app), because it asks
 ///    permisos de plataforma.
-/// 3. Si ninguna de las dos: **reimplementar su función** (leer el CSC con
+/// 3. If neither of the two: **reimplement your function** (read the CSC carefully
 ///    `AT+PRECONFG=1,0` y escribirlo con `AT+PRECONFG=2,<CSC>`, o editar
 ///    `mps_code.dat` con root), que es lo que ya hace `csc_swap_via_mps_code`.
 pub fn preconfig_install_plan(state: &PreconfigState) -> Vec<String> {

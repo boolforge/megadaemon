@@ -1,18 +1,18 @@
 //! MegaDaemon v13.4 — Identidad de servicio y cliente HTTP discreto.
 //!
-//! Objetivo: cuando megadaemon habla con un servicio, lo hace **como lo haría
-//! la aplicación real** de ese servicio: mismo User-Agent, mismas cabeceras,
+//! Goal: When megadaemon talks to a service, it does so **as it would
+//! the actual** application of that service: same User-Agent, same headers,
 //! mismo orden, mismas cookies.  No se trata de engañar a nadie: se trata de
-//! que el servicio devuelva a megadaemon **lo mismo que le devuelve a su
-//! propia app**, en lugar de una página de "navegador no soportado" o un 403.
+//! that the service returns to megadaemon **the same thing that it returns to your
+//! app itself**, instead of a "browser not supported" page or a 403.
 //!
-//! Aplicaciones reales de este módulo:
+//! Real applications of this module:
 //!
-//! * el *pull* de conversaciones usa el perfil del cliente real del servicio;
-//! * el **scraping** usa perfiles genéricos (Chrome de escritorio/móvil,
+//! * the *pull* of conversations uses the profile of the real customer of the service;
+//! * **scraping** uses generic profiles (Chrome desktop/mobile,
 //!   bots honestos como `Megadaemon-Bot`) según el caso;
-//! * el scraper puede **rotar** entre perfiles cuando recibe un 403/429, que
-//!   es el comportamiento correcto (y el único que no rompe los ToS: se
+//! * the scraper can **rotate** between profiles when it receives a 403/429, which
+//! is the correct behavior (and the only one that does not break the ToS: it is
 //!   respeta `robots.txt` por defecto y hay límites de ritmo).
 
 use serde_json::{json, Value};
@@ -23,12 +23,12 @@ pub struct Identity {
     pub id: &'static str,
     pub service: &'static str,
     pub user_agent: &'static str,
-    /// Cabeceras adicionales en el orden en que se envían.
+    /// Additional headers in the order they are sent.
     pub headers: &'static [(&'static str, &'static str)],
     pub accept: &'static str,
     pub accept_language: &'static str,
     pub referer: &'static str,
-    /// ¿La app móvil usa este servicio? (afecta al perfil por defecto)
+    /// Does the mobile app use this service? (affects the default profile)
     pub mobile: bool,
 }
 
@@ -199,13 +199,13 @@ pub fn by_id(id: &str) -> Option<&'static Identity> {
 ///
 /// OJO: el campo `mobile` de un perfil dice si su **user-agent** es de móvil,
 /// NO si el perfil es la app nativa o la web: las variantes `.web` de ChatGPT
-/// y Claude usan también UA de móvil (navegador en Android).  La variante se
+/// and Claude also use mobile UA (browser on Android).  The variant is
 /// decide por el **sufijo del id** (`.app` / `.web`).
 ///
 /// BUG v14: el filtro usaba `i.mobile == mobile`, así que para
 /// `for_service("chatgpt", false)` no encontraba ninguna variante `mobile:
 /// false` (ambas lo son) y caía al `or_else`, que devolvía la **app** ⇒ la
-/// web y la app mandaban el mismo user-agent.
+/// The website and the app sent the same user-agent.
 pub fn for_service(service: &str, app_variant: bool) -> Option<&'static Identity> {
     IDENTITIES
         .iter()
@@ -237,8 +237,8 @@ pub fn list() -> Value {
 /// Construye la línea de comando `curl` con el perfil aplicado.
 ///
 /// Se usa `curl` del dispositivo en lugar de un cliente HTTP de Rust porque la
-/// huella TLS de Cloudflare distingue navegadores reales del resto: con el
-/// cliente de Rust la API responde 401 aunque la cookie sea correcta.
+/// Cloudflare's TLS fingerprint distinguishes real browsers from the rest: with the
+/// Rust client API responds 401 even if the cookie is correct.
 pub fn curl_command(
     url: &str,
     ident: &Identity,
@@ -321,7 +321,7 @@ pub fn request(
     }
 }
 
-/// Petición con rotación de perfiles ante 403/429 (reintentos acotados).
+/// Request with rotation of profiles before 403/429 (limited retries).
 pub fn request_rotating(url: &str, ids: &[&str], cookie: &str) -> (u16, String, String) {
     let mut last = (0u16, String::new(), String::new());
     for id in ids {
@@ -338,7 +338,7 @@ pub fn request_rotating(url: &str, ids: &[&str], cookie: &str) -> (u16, String, 
 /// Scraping de una página: devuelve texto plano y enlaces.
 ///
 /// Respeta `robots.txt` por defecto (se puede desactivar explícitamente por
-/// tarea, nunca por omisión).
+/// task, never by omission).
 pub fn scrape(url: &str, identity: &str, respect_robots: bool, max_bytes: usize) -> Value {
     let Some(ident) = by_id(identity).or_else(|| by_id("browser.mobile")) else {
         return json!({ "ok": false, "error": "unknown_identity" });
@@ -425,15 +425,15 @@ pub fn strip_html(html: &str) -> String {
                 in_tag = false;
             } else {
                 in_tag = true;
-                // Etiquetas cuyo contenido no debe aparecer en el texto.
+                // Tags whose content should not appear in the text.
                 let rest: String = bytes[i..].iter().take(8).collect::<String>().to_lowercase();
                 if rest.starts_with("<script") || rest.starts_with("<style") {
                     skip_depth += 1;
                 } else if rest.starts_with("</script") || rest.starts_with("</style") {
-                    // La etiqueta de CIERRE se consume aquí.  BUG v14: se
+                    // The CLOSE tag is consumed here.  BUG v14:
                     // esperaba al '>' para bajar el contador, pero al llegar al
                     // '>' el `in_tag` ya estaba a true (lo puso el '<'), así
-                    // que el contador NUNCA bajaba ⇒ todo el texto posterior
+                    // that the counter NEVER went down ⇒ all subsequent text
                     // a un <script>/<style> desaparecía (y con él, el
                     // `<h1>Título</h1>` de la prueba).
                     skip_depth = skip_depth.saturating_sub(1);
@@ -530,7 +530,7 @@ pub fn robots_forbids(robots: &str, url: &str) -> bool {
             _ => {}
         }
     }
-    // Regla de robots.txt (Google): gana la regla MÁS ESPECÍFICA y, a igual
+    // robots.txt rule (Google): the MOST SPECIFIC rule wins, and equally
     // longitud, gana `Allow`.
     //
     // BUG v14: el `Allow` se aplicaba con `disallow.retain(...)`, que
@@ -561,7 +561,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hay_perfil_para_cada_servicio_pedido() {
+    fn there_is_profile_for_each_service_requested() {
         for s in ["chatgpt", "claude", "deepseek", "kimi", "gemini", "web"] {
             assert!(for_service(s, true).is_some(), "falta perfil para {}", s);
         }

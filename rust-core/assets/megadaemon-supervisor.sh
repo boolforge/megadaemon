@@ -7,9 +7,9 @@
 #   2. cloudflared tunnel -> 9090     -> exposición remota (URL efímera)
 #   3. python android-mcp (8765)      -> MCP legado (compatibilidad)
 #
-# Diseño: cada componente se comprueba por separado, con backoff creciente y
-# rotación de log.  La URL del túnel se guarda en tunnel.url para poder
-# consultarla sin hacer grep.
+# Design: each component is tested separately, with increasing backoff and
+# log rotation  The tunnel URL is saved in tunnel.url so that
+# consult it without doing grep.
 # =============================================================================
 P=/data/local/tmp/megadaemon
 LOG=/sdcard/megadaemon.log
@@ -32,8 +32,8 @@ log() { echo "[$(date '+%F %T')] $*" >> "$LOG"; }
 
 start_cockpit() {
   # v15: "existe pero no es ejecutable" (un `mv` sin `chmod` lo deja en
-  # 644) es un fallo distinto de "no existe": antes el supervisor lo
-  # reportaba como "ausente" y se quedaba sin daemon.  Ahora se repara.
+  # 644) is a failure other than "does not exist": before the supervisor
+  # reported as "absent" and was left without a daemon.  Now it is repaired.
   if [ ! -f "$P/megadaemon-core" ]; then
     log "cockpit: binario ausente"
     return 1
@@ -58,7 +58,7 @@ start_tunnel() {
   [ -n "$CF" ] || { log "tunnel: cloudflared no encontrado"; return 1; }
   setsid "$CF" tunnel --no-autoupdate --url http://127.0.0.1:9090 >> "$P/tunnel.log" 2>&1 < /dev/null &
   log "tunnel arrancado PID $!"
-  # guardar la URL cuando aparezca
+  # save the URL when it appears
   n=0
   while [ $n -lt 30 ]; do
     U=$(grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' "$P/tunnel.log" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1)
@@ -75,9 +75,9 @@ start_android_mcp() {
 }
 
 # ---------------------------------------------------------------------------
-# Sincronización automática de conversaciones (sin intervención humana).
-# Cada 30 min: cosecha local + pull web + reindexado.  El motor es idempotente,
-# así que repetirlo no duplica nada.
+# Automatic conversation synchronization (without human intervention).
+# Every 30 min: local harvest + web pull + reindexing.  The motor is idempotent,
+# so repeating it doesn't duplicate anything.
 # ---------------------------------------------------------------------------
 SYNC_EVERY=$((30*60))
 last_sync=0
@@ -93,24 +93,24 @@ run_sync() {
 #
 # `pgrep` sólo dice que el proceso existe.  Con un mutex envenenado por un
 # panic, el proceso sigue vivo pero CADA petición muere a medias => el
-# túnel de Cloudflare ve 502 y el móvil parece "caído" sin estarlo.
-# Aquí se pregunta de verdad: ¿contesta /health por localhost?  Con DOS
-# fallos seguidos (la red del móvil da falsos positivos) se reinicia.
-# El sondeo es LOCAL (127.0.0.1): salir a internet y volver por el túnel
+# Cloudflare tunnel sees 502 and the phone seems "down" without being down.
+# The real question here is: does /health answer for localhost?  With TWO
+# consecutive failures (the mobile network gives false positives) it restarts.
+# The poll is LOCAL (127.0.0.1): exit to the internet and return through the tunnel
 # daría falsos positivos y no mide lo que importa.
 # ---------------------------------------------------------------------------
 # v15: watchdog de RESPONSIVIDAD (no de "vivo").
 #
 # `pgrep` sólo dice que el proceso existe.  Con un mutex envenenado por un
 # panic, el proceso sigue vivo pero CADA petición muere a medias => el
-# túnel de Cloudflare ve 502 y el móvil parece "caído" sin estarlo.
+# Cloudflare tunnel sees 502 and the phone seems "down" without being down.
 #
 # Reglas (importantes, aprendidas en caliente): el sondeo es LOCAL
-# (127.0.0.1): salir a internet y volver por el túnel daría falsos
-# positivos.  NO se sondea en bucle rápido: durante un arranque /health no
+# (127.0.0.1): going out to the internet and returning through the tunnel would give false
+# positive.  NOT polled in fast loop: during a boot /health no
 # contesta y eso NO es un fallo => se exige 1 sondeo cada 30 s y 3 fallos
-# SEGUIDOS antes de reiniciar, y tras reiniciar se ESPERA a que vuelva
-# (si no, el propio watchdog se dispara en bucle y tumba el móvil solo).
+# FOLLOWED before restarting, and after restarting it WAITS for it to return
+# (if not, the watchdog itself triggers in a loop and knocks down the phone by itself).
 daemon_unresponsive_streak=0
 last_resp_check=0
 daemon_responsive() {
@@ -146,7 +146,7 @@ wait_daemon_responsive() {
 check_daemon_responsive() {
     local port="${1:-9090}" now
     now=$(date +%s)
-    # Como mucho una comprobación cada 30 s.
+    # At most one check every 30 s.
     [ $((now - last_resp_check)) -lt 30 ] && return 0
     last_resp_check=$now
     if daemon_responsive "$port"; then
@@ -168,15 +168,15 @@ check_daemon_responsive() {
 }
 
 # ---------------------------------------------------------------------------
-# v15 (F3): shell root PERSISTENTE para el bucle agentico.
+# v15 (F3): PERSISTENT root shell for the agentic loop.
 #
-# El bucle agentico NO puede abrir un 'su' por llamada: en este movil cada
-# llamada crea 2+ procesos (su -mm -c sh -c ...) y la maquina va al limite
+# The agentic loop CANNOT open a 'su' per call: on this mobile each
+# call creates 2+ processes (su -mm -c sh -c ...) and the machine goes to the limit
 # (load 17,65, 876 procesos) => un bucle cerrado tumba el movil.  Con UN
-# shell vivo por socket unix, las llamadas cuestan 0 procesos.
+# live shell per unix socket, calls cost 0 processes.
 #
-# El socket va 0600 (acceso root) y las acciones destructivas exigen
-# 'confirm: true' explicito (politica del veto de la voz).
+# The socket goes 0600 (root access) and destructive actions require
+# 'confirm: true' explicit (voice veto policy).
 SHELL_SOCK="$P/state/shell.sock"
 ensure_shell_service() {
     [ -x "$P/md-shell-serve" ] || return 0

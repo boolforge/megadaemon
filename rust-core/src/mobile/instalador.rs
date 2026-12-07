@@ -1,9 +1,9 @@
-//! **FRENTE 3** — la instalación, el bootstrap y la auto-actualización del
+//! **FRONT 3** — installation, bootstrap and auto-updating
 //! móvil, **en Rust nativo**.
 //!
-//! QUÉ PORTA ESTE MÓDULO
+//! WHAT THIS MODULE CARRIES
 //! ----------------------
-//! Los seis guiones que hacían de "instalador real" del móvil:
+//! The six scripts that acted as the "real installer" of the mobile:
 //!
 //! | Guion (shell)                | Nativo                  |
 //! |------------------------------|-------------------------|
@@ -14,22 +14,22 @@
 //! | `deploy/auto-update.sh`           | [`auto_update`]   |
 //! | `deploy/recover_channels.sh`      | [`canal`]         |
 //!
-//! REGLAS DE ORO (heredadas del shell, y ahora con pruebas)
+//! GOLDEN RULES (inherited from the shell, and now with tests)
 //! -------------------------------------------------------
 //! 1. **El stack se instala desde [`crate::stack::STACK`]**, que es la fuente
-//!    ÚNICA de lo que hay en el móvil.  Aquí **no** hay una copia de la lista:
-//!    si mañana el stack cambia, el instalador nativo cambia con él.
+//! UNIQUE of what is on the mobile.  Here is **not** a copy of the list:
+//! If tomorrow the stack changes, the native installer changes with it.
 //! 2. **Nunca se forkea por PID al recorrer `/proc`**: todo el inventario de
 //!    procesos pasa por [`crate::procs::procesos`], que lee `/proc` directamente
 //!    (MEASURED 2026-11-30: la versión anterior forkeaba un `tr` por PID — 849
-//!    forks por barrido — y tumbó el móvil).
+//! forks by sweep — and knocked down the mobile).
 //! 3. **Toda escritura de estado es ATÓMICA** ([`crate::util_fs::write_atomic`]):
-//!    un estado a medias deja el móvil sin daemon.
-//! 4. **Idempotente**: instalar dos veces deja EXACTAMENTE el mismo estado.
-//! 5. **Los secretos no se imprimen**: de la API key sólo se publica su
+//! a half state leaves the mobile without a daemon.
+//! 4. **Idempotent** - Installing twice leaves EXACTLY the same state.
+//! 5. **Secrets are not printed**: the API key only publishes its
 //!    `sha16` (16 hex), igual que hacía el shell.
 //!
-//! CÓMO SE ENCHUFA (lo que tiene que hacer el root al integrar)
+//! HOW TO PLUG IN (what root has to do when integrating)
 //! -----------------------------------------------------------
 //! 1. **`rust-core/src/lib.rs`**: una línea más —
 //!    `pub mod movil;` (junto a los demás `pub mod`).
@@ -46,7 +46,7 @@
 //!    `mobile.rs` añada
 //!    `pub use instalador::{auto_update, bootstrap, canal, fix, instalar};`.
 //! 2. **`rust-core/src/main.rs`**: un grupo de subcomandos.  Contrato
-//!    propuesto (los códigos de salida son los del shell):
+//! proposed (the exit codes are those of the shell):
 //!
 //!    ```text
 //!    megadaemon-core movil instalar   [--dry-run] [--csc-valor=V] [--sin-csc]
@@ -62,8 +62,8 @@
 //! 3. **`rust-core/src/stack.rs`**: **NO hay que tocarlo**.  `STACK` ya es
 //!    la fuente única y [`instalar::instalar_stack`] la reconcilia tal cual.
 //! 4. **`rust-core/src/bundle.rs`**: **NO hay que tocarlo**.  El bundle
-//!    sigue siendo la vía de entrada (instalar desde cero); este módulo es
-//!    la autorreparación y la actualización.
+//! it is still the entry way (install from scratch); this module is
+//! self-repair and update.
 //! 5. **`rust-core/src/supervisor.rs`**: **NO hay que tocarlo**.  El
 //!    supervisor y el keeper se instalan desde `STACK` (escritura atómica) y
 //!    [`instalar`] llama a `supervisor::instalar_keeper()` para que el
@@ -74,7 +74,7 @@
 //!    `deploy/fix-movil.sh`, `deploy/auto-update.sh` y
 //!    `deploy/recover_channels.sh` **no están embebidos** con `include_str!`
 //!    en ningún sitio (MEASURED 2026-11-30: `grep -rn include_str! rust-core/src`
-//!    ⇒ ninguno) ⇒ se pueden borrar sin romper la compilación.  Después,
+//! ⇒ none) ⇒ can be deleted without breaking the compilation.  After,
 //!    `tools/nativo-allowlist.txt` pierde sus seis entradas y el medidor de
 //!    nativización sube.
 //!
@@ -87,7 +87,7 @@
 // después.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![forbid(unsafe_code)]
-// Todo lo público tiene que estar documentado (mismo criterio que el resto
+// Everything public has to be documented (same criteria as the rest
 // del crate).
 #![warn(missing_docs)]
 
@@ -119,11 +119,11 @@ use std::path::{Path, PathBuf};
 
 use crate::repair_environment::{Eslabon, Estado, Veredicto};
 
-/// Prefijo **persistente** de la instalación en Android.
+/// **Persistent** installation prefix on Android.
 ///
 /// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
 /// el binario y el estado NO pueden vivir ahí.  `/data/adb` sobrevive a los
-/// reinicios y es el directorio que usa Magisk.
+/// reboots and is the directory that Magisk uses.
 pub const PREFIJO: &str = "/data/adb/megadaemon";
 
 /// Prefijo LEGACY (volátil): se migra, no se usa.
@@ -135,15 +135,15 @@ pub const NOMBRE_BINARIO: &str = "megadaemon-core";
 /// Fichero de entorno del móvil (`<prefijo>/megadaemon.env`).
 pub const NOMBRE_ENV: &str = "megadaemon.env";
 
-/// Configuración común de los cinco frontalitos.
+/// Common configuration of the five frontalites.
 ///
-/// Es **parametrizable** a propósito: los tests montan un móvil de mentira en
+/// It is **parametrizable** on purpose: the tests set up a fake motive in
 /// un temporal y el código real trabaja sobre `/data/adb/megadaemon`.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// Prefijo persistente de la instalación.
+    /// Persistent installation prefix.
     pub prefijo: String,
-    /// Directorio de estado del daemon (donde vive la API key).
+    /// Daemon state directory (where the API key lives).
     pub state_dir: String,
     /// Directorio de los guiones de Magisk (`service.d`).
     pub service_d: String,
@@ -185,7 +185,7 @@ impl Config {
         }
     }
 
-    /// Configuración de **pruebas**: todo el móvil en un temporal.
+    /// **Test** configuration: the entire mobile in a temporary.
     ///
     /// `raiz` es el equivalente de `/data/adb`: dentro van `megadaemon/`
     /// (el prefijo) y `service.d/` (los guiones de Magisk).
@@ -206,27 +206,27 @@ impl Config {
         Path::new(&self.prefijo).join(NOMBRE_BINARIO)
     }
 
-    /// Ruta del binario anterior (para el rollback).
+    /// Path of the previous binary (for rollback).
     pub fn binario_prev(&self) -> PathBuf {
         Path::new(&self.prefijo).join(format!("{NOMBRE_BINARIO}.prev"))
     }
 
-    /// Ruta del fichero de entorno.
+    /// Environment file path.
     pub fn ruta_env(&self) -> PathBuf {
         Path::new(&self.prefijo).join(NOMBRE_ENV)
     }
 
-    /// Ruta de la API key (la credencial de la flota).
+    /// Path to the API key (the fleet credential).
     pub fn ruta_api_key(&self) -> PathBuf {
         Path::new(&self.state_dir).join("megadaemon_api.key")
     }
 
-    /// Ruta del log del túnel (donde cloudflared imprime su URL).
+    /// Tunnel log path (where cloudflared prints its URL).
     pub fn ruta_tunnel_log(&self) -> PathBuf {
         Path::new(&self.prefijo).join("tunnel.log")
     }
 
-    /// Ruta del fichero con la URL del túnel.
+    /// File path with the tunnel URL.
     pub fn ruta_tunnel_url(&self) -> PathBuf {
         Path::new(&self.state_dir).join(crate::channel::TUNNEL_URL)
     }
@@ -236,7 +236,7 @@ impl Config {
 // HELPERS COMPARTIDOS
 // ---------------------------------------------------------------------------
 
-/// Construye un eslabón del informe (reusa el veredicto del módulo de
+/// Build a report link (reuse the verdict from the report module)
 /// autorreparación: una sola forma de informar).
 pub fn eslabon(
     nombre: &'static str,
@@ -254,7 +254,7 @@ pub fn eslabon(
     }
 }
 
-/// Construye el veredicto a partir de sus eslabones.
+/// Build the verdict from its links.
 pub fn veredicto(eslabones: Vec<Eslabon>) -> Veredicto {
     let reparado = eslabones.iter().any(|e| e.estado == Estado::Reparado);
     Veredicto {
@@ -263,10 +263,10 @@ pub fn veredicto(eslabones: Vec<Eslabon>) -> Veredicto {
     }
 }
 
-/// ¿Estamos en un móvil (y no en un PC/sandbox)?
+/// Are we on mobile (and not on a PC/sandbox)?
 ///
 /// MEASURED (2026-11-21): `/data/adb` existe también en algunos sandboxes ⇒ NO
-/// basta con eso para decir "esto es Android".  El shell miraba
+/// That's enough to say "this is Android."  The shell looked
 /// `/system/build.prop`, `getprop` y `uname`; aquí se hace lo mismo (más el
 /// propio target de compilación).
 pub fn es_movil() -> bool {
@@ -288,7 +288,7 @@ pub fn es_movil() -> bool {
     false
 }
 
-/// Huella de 16 hex de un secreto (la API key NUNCA se imprime).
+/// 16 hex footprint of a secret (the API key is NEVER printed).
 ///
 /// MEASURED (2026-11-21): de las keys y URLs sólo se publica su `sha16` para
 /// poder compararlas sin filtrarlas.
@@ -331,12 +331,12 @@ pub fn url_de_fichero(ruta: &Path) -> Option<String> {
     url_del_texto(&texto)
 }
 
-/// La **URL vigente** del túnel.
+/// The **current URL** of the tunnel.
 ///
-/// MEASURED (2026-11-21): el watchdog la publicaba en
+/// MEASURED (2026-11-21): the watchdog published it in
 /// `/data/local/tmp/megadaemon/tunnel.url`, pero el daemon (y la flota) leen
 /// `<state_dir>/tunnel.url` ⇒ el "quick" salía VACÍO.  Se miran los tres
-/// sitios y se gana el último que exista (el del daemon es la fuente de
+/// sites and the last one that exists is won (the daemon's is the source of
 /// verdad).
 pub fn url_vigente(cfg: &Config) -> Option<String> {
     let candidatos = [
@@ -357,21 +357,21 @@ pub fn url_vigente(cfg: &Config) -> Option<String> {
 ///
 /// MEASURED: `channel::write_url_file` usa `fs::write` (trunca el destino) ⇒ si
 /// el móvil se queda sin batería en mitad, `tunnel.url` queda a medias y la
-/// flota cree que tiene una URL muerta.  Aquí se usa
+/// fleet thinks it has a dead URL.  Here it is used
 /// [`crate::util_fs::write_atomic`].
 pub fn escribir_url(ruta: &Path, url: &str) -> Result<(), String> {
     crate::util_fs::write_atomic(ruta, format!("{url}\n").as_bytes(), 0o644)
 }
 
-/// **Vacía** un fichero de URL (para que nadie use una URL muerta).
+/// **Empties** a URL file (so no one uses a dead URL).
 ///
 /// Es el `: > tunnel.url` del shell, pero atómico (nunca queda truncado a
-/// medias: o vacío o con su contenido anterior).
+/// stockings: either empty or with its previous content).
 pub fn vaciar_url(ruta: &Path) -> Result<(), String> {
     crate::util_fs::write_atomic(ruta, b"", 0o644)
 }
 
-/// ¿Hay **algún** proceso escuchando en ese puerto TCP?
+/// Are there **any** processes listening on that TCP port?
 ///
 /// Lee `/proc/net/tcp` y `/proc/net/tcp6` (CERO forks, CERO `ss`/`netstat`).
 ///
@@ -403,10 +403,10 @@ pub fn puerto_escuchando(puerto: u16) -> bool {
     false
 }
 
-/// Los PIDs de **nuestros** ascendientes: NUNCA se matan.
+/// The PIDs of **our** ancestors: NEVER kill each other.
 ///
-/// MEASURED (2026-11-21): matar al padre deja el script a medias y puede tumbar
-/// la sesión de Termux.
+/// MEASURED (2026-11-21): killing the father leaves the script halfway and can knock down
+/// Termux session.
 pub fn ancestros() -> Vec<i32> {
     let mut salida = Vec::new();
     let mut pid = std::process::id() as i32;
@@ -420,7 +420,7 @@ pub fn ancestros() -> Vec<i32> {
             break;
         };
         let campos: Vec<&str> = resto.split_whitespace().collect();
-        // Tras quitar "pid (comm) " el primero es el ESTADO y el segundo el PPID.
+        // After removing "pid (comm) " the first is the STATUS and the second is the PPID.
         let Some(ppid) = campos.get(1).and_then(|s| s.parse::<i32>().ok()) else {
             break;
         };
@@ -450,8 +450,8 @@ pub fn pids_con_aguja(aguja: &str) -> Vec<i32> {
 /// El PID del daemon (`megadaemon-core`), buscado por **nombre exacto**.
 ///
 /// MEASURED (2026-11-21): el shell usaba `pgrep -x megadaemon-core`; con `-f`
-/// (subcadena) el propio comando de búsqueda se cuenta a sí mismo (MEASURED
-/// 2026-11-28: el diagnóstico decía "1 supervisor" y ese "1" era su propio
+/// (substring) the search command itself counts itself (MEASURED
+/// 2026-11-28: The diagnosis said "1 supervisor" and that "1" was its own
 /// `grep`).
 pub fn pid_del_daemon() -> Option<i32> {
     crate::procs::procesos()
@@ -481,13 +481,13 @@ pub fn pids_del_daemon() -> Vec<i32> {
         .collect()
 }
 
-/// Fija (o replaces) una clave del fichero de entorno del móvil.
+/// Sets (or replaces) a key from the mobile environment file.
 ///
 /// Es el `grep -q 'CLAVE=' f || echo 'CLAVE=valor' >> f` del shell, pero:
-/// * **idempotente de verdad**: si ya está el valor, NO se toca el fichero
+/// * **truly idempotent**: if the value is already there, the file is NOT touched
 ///   (ni siquiera la mtime);
 /// * **atómico**: se reescribe entero con [`crate::util_fs::write_atomic`];
-/// * **sin duplicar**: si la clave estaba repetida, deja **una** línea.
+/// * **unduplicated**: If the key was repeated, leave **one** line.
 ///
 /// Devuelve `true` si el fichero ha cambiado.
 pub fn escribir_env(ruta: &Path, clave: &str, valor: &str) -> Result<bool, String> {
@@ -528,7 +528,7 @@ pub fn escribir_env(ruta: &Path, clave: &str, valor: &str) -> Result<bool, Strin
     Ok(true)
 }
 
-/// Lee el fichero de entorno como pares clave/valor.
+/// Reads the environment file as key/value pairs.
 pub fn leer_env(ruta: &Path) -> Vec<(String, String)> {
     let Ok(texto) = std::fs::read_to_string(ruta) else {
         return Vec::new();
@@ -546,7 +546,7 @@ pub fn leer_env(ruta: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-/// El valor de una clave del entorno (si está).
+/// The value of an environment key (if present).
 pub fn valor_env(ruta: &Path, clave: &str) -> Option<String> {
     leer_env(ruta)
         .into_iter()
@@ -554,7 +554,7 @@ pub fn valor_env(ruta: &Path, clave: &str) -> Option<String> {
         .map(|(_, v)| v)
 }
 
-/// Convierte un informe (veredicto) en JSON para la CLI y la Web UI.
+/// Converts a report (verdict) to JSON for the CLI and Web UI.
 pub fn informe_json(v: &Veredicto) -> Value {
     v.a_json()
 }
@@ -571,9 +571,9 @@ mod tests {
 
     /// MEASURED (2026-11-23): el shell hacía
     /// `grep -q 'MD_AUTO_UPDATE_INTERVAL_MIN' "$ENVF" || echo … >> "$ENVF"`
-    /// ⇒ la clave se escribía **una** vez, pero el fichero crecía con cada
-    /// clave y nunca se reordenaba.  Aquí la clave queda **una** vez y el
-    /// fichero **no se toca** si ya está bien.
+    /// ⇒ the key was written **once**, but the file grew with each
+    /// key and was never reordered.  Here the key remains **once** and the
+    /// file **is not touched** if it is already fine.
     #[test]
     fn el_entorno_no_se_duplica_ni_se_toca_si_ya_esta_bien() {
         let d = temporal("env");
@@ -583,12 +583,12 @@ mod tests {
         assert!(escribir_env(&ruta, "MEGADAEMON_LISTEN", "127.0.0.1:9090").unwrap());
 
         let antes = std::fs::read(&ruta).unwrap();
-        // La segunda vez NO cambia nada (ni el contenido, ni la mtime).
+        // The second time DOES NOT change anything (neither the content nor the mtime).
         assert!(!escribir_env(&ruta, "MEGADAEMON_STATE_DIR", "/data/x").unwrap());
         let despues = std::fs::read(&ruta).unwrap();
         assert_eq!(antes, despues, "el .env no se puede tocar si ya esta bien");
 
-        // Cada clave aparece UNA vez.
+        // Each key appears ONE time.
         let texto = String::from_utf8(antes).unwrap();
         assert_eq!(
             texto
@@ -599,7 +599,7 @@ mod tests {
             "la clave no se puede duplicar: {texto}"
         );
 
-        // Cambiar el valor REEMPLAZA (no añade una línea más).
+        // Change the value REPLACES (does not add another line).
         assert!(escribir_env(&ruta, "MEGADAEMON_STATE_DIR", "/data/y").unwrap());
         let texto = String::from_utf8(std::fs::read(&ruta).unwrap()).unwrap();
         assert_eq!(
@@ -618,7 +618,7 @@ mod tests {
     }
 
     /// Una clave repetida en el fichero (herencia de un `.env` viejo) se
-    /// deja en UNA línea.
+    /// leave in ONE line.
     #[test]
     fn una_clave_repetida_se_colapsa_en_una_linea() {
         let d = temporal("env-dup");
@@ -645,8 +645,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// MEASURED (2026-11-30): un estado a medias deja el móvil sin daemon.  Si
-    /// la escritura atómica falla, el fichero ANTERIOR tiene que quedar
+    /// MEASURED (2026-11-30): a half-state leaves the mobile without a daemon.  Yeah
+    /// the atomic write fails, the PREVIOUS file has to remain
     /// intacto (ni truncado ni vacío).
     #[test]
     fn una_escritura_fallida_no_deja_el_fichero_truncado() {
@@ -655,7 +655,7 @@ mod tests {
         std::fs::write(&ruta, "VIEJO=1\n").unwrap();
 
         // Se sabotea el temporal que usa `write_atomic` (un directorio en su
-        // lugar): la escritura falla y el destino NO se toca.
+        // place): the write fails and the destination is NOT touched.
         let tmp = ruta.with_extension(format!("env.tmp-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
 
@@ -670,7 +670,7 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // La URL del túnel: se extrae, no se inventa
+    // The tunnel URL: extracted, not invented
     // ------------------------------------------------------------------
 
     #[test]
@@ -695,7 +695,7 @@ mod tests {
     /// (otro fork).  Aquí se lee `/proc/net/tcp` **directlyamente**.
     #[test]
     fn el_puerto_escuchando_ve_el_puerto_real_y_sin_forks() {
-        // Se abre un puerto real y se comprueba que se ve.
+        // Open a real port and check that it is visible.
         let l = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
         let puerto = l.local_addr().unwrap().port();
         assert!(
@@ -703,16 +703,16 @@ mod tests {
             "un puerto abierto tiene que verse (leido de /proc/net/tcp)"
         );
         drop(l);
-        // Y uno que no está, no.
+        // And one that is not there, no.
         assert!(!puerto_escuchando(puerto));
     }
 
     // ------------------------------------------------------------------
-    // Los ascendientes: NUNCA se matan
+    // The ascendants: NEVER kill each other
     // ------------------------------------------------------------------
 
-    /// MEASURED (2026-11-21): matar al padre deja el script a medias y puede
-    /// tumbar la sesión de Termux.
+    /// MEASURED (2026-11-21): killing the father leaves the script halfway and can
+    /// kill the Termux session.
     #[test]
     fn los_ancestros_nunca_se_matan() {
         let a = ancestros();
@@ -733,7 +733,7 @@ mod tests {
     fn el_inventario_de_procesos_responde_sin_forkar() {
         let p = crate::procs::procesos();
         assert!(!p.is_empty(), "el inventario tiene que devolver algo");
-        // Y el PID propio está (con su argv).
+        // And the PID itself is there (with its argv).
         assert!(p.iter().any(|x| x.pid == std::process::id() as i32));
     }
 }

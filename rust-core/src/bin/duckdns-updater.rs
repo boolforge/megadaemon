@@ -1,24 +1,24 @@
 //! `duckdns-updater` — mantiene el dominio **DuckDNS** apuntando a la IP
-//! pública de la casa, para que el enjambre tenga un **canal estable** que no
-//! rota en cada reinicio del móvil (a diferencia del *quick tunnel*).
+//! public of the house, so that the swarm has a **stable channel** that does not
+//! It rotates every reboot of the phone (unlike *quick tunnel*).
 //!
 //! ```text
-//! duckdns-updater --once                 # una actualización y salir
+//! duckdns-updater --once # an update and exit
 //!
 //! OJO: el A record del dominio CANÓNICO (`mdtmfnc.duckdns.org`) lo escribe
 //! el relay del PC (`deploy/relay-pc.sh`), que corre en casa.  Este binario
 //! NO lo toca salvo que se pase `--allow-canonical` (o
 //! `MEGADAEMON_ALLOW_CANONICAL_DNS=1`): `duckdns.org/update` pone el
-//! registro a la IP de quien llama, así que un update desde el móvil con
-//! datos o desde el sandbox dejaría el dominio apuntando a la IP
+//! registration to the IP of the caller, so an update from the mobile with
+//! data or from the sandbox would leave the domain pointing to the IP
 //! equivocada y el relay inalcanzable.
 //! duckdns-updater --interval 300         # bucle cada 5 minutos
-//! duckdns-updater --status                # sólo informa del estado
+//! duckdns-updater --status # only reports status
 //! ```
 //!
 //! El token se lee de un **fichero 0600** (`--token-file`, por defecto
 //! `/data/local/tmp/megadaemon/duckdns.token`). Nunca se imprime, ni se
-//! guarda en el estado, ni va en la línea de órdenes.
+//! It is saved in the state, nor does it go on the command line.
 
 use megadaemon_core::duckdns;
 use serde_json::json;
@@ -85,7 +85,7 @@ fn main() -> std::process::ExitCode {
         .unwrap_or_else(|| duckdns::intervalo_actualizacion(300))
         .max(30);
 
-    // El token: fichero 0600. Si no está, se avisa con el motivo (y se sale).
+    // The token: file 0600. If it is not there, it is notified with the reason (and exited).
     let token = match duckdns::read_token(&std::path::PathBuf::from(
         token_file
             .clone()
@@ -107,17 +107,17 @@ fn main() -> std::process::ExitCode {
     let una_vez = flag("--once");
     let state_dir = arg("--state-dir");
 
-    // ── Un solo escritor del A record canónico ──────────────────────────
+    // ── A single writer of the canonical A record ──────────────────────────
     // El A record de `mdtmfnc.duckdns.org` lo escribe el RELAY DEL PC
     // (deploy/relay-pc.sh, que corre en casa).  `duckdns.org/update` pone
-    // el registro a la IP de QUIEN LLAMA, así que si el móvil lo actualiza
-    // desde la red móvil (o si lo hace el sandbox) el dominio se va a la
-    // IP equivocada y el relay deja de ser alcanzable.
-    // MEASURED (2026-11-21): el canónico apuntaba a 47.253.152.120, que es
-    // la IP pública del sandbox, no la del PC de casa.
+    // the registration to the IP of THE CALLER, so if the mobile updates it
+    // from the mobile network (or if you do the sandbox) the domain goes to the
+    // Wrong IP and the relay is no longer reachable.
+    // MEASURED (2026-11-21): the canonical pointed to 47,253,152,120, which is
+    // the public IP of the sandbox, not the one of the home PC.
     //
-    // Por defecto este actualizador SÓLO INFORMA del canónico; para
-    // tocarlo hay que pedirlo explícitamente.
+    // By default this updater ONLY REPORTS the canonical; for
+    // To touch it you have to ask explicitly.
     let permitir_canonico = flag("--allow-canonical")
         || std::env::var("MEGADAEMON_ALLOW_CANONICAL_DNS")
             .map(|v| v.trim() == "1")
@@ -144,14 +144,14 @@ fn main() -> std::process::ExitCode {
         let res = match ip {
             Some(ip) => {
                 let r = duckdns::update_once(&domain, &token, &ip, state_file.as_deref());
-                // URL viva del canal estable: se publica para que nadie la
+                // Live URL of the stable channel: it is published so that no one can see it.
                 // hardcodee (la leen de `channel.url`).
                 let ok = r.get("ok").and_then(|v| v.as_bool()) == Some(true);
                 let saltado = r.get("skipped").is_some();
                 if ok {
                     let url_estable = format!("https://{domain}");
                     let _ = duckdns::write_channel_url(state_dir.as_deref(), &url_estable);
-                    // Estado completo del canal (lo lee el sandbox).
+                    // Complete channel status (read by the sandbox).
                     let _ = megadaemon_core::channel::merge_channel_field(
                         state_dir.as_deref(),
                         "duckdns",
@@ -162,7 +162,7 @@ fn main() -> std::process::ExitCode {
                         "ip_publica",
                         serde_json::json!(ip),
                     );
-                    // El paste se publica SOLO cuando la URL cambia de verdad.
+                    // The paste is published ONLY when the URL actually changes.
                     if !saltado && flag("--publish") {
                         let _ = megadaemon_core::channel::publish(
                             state_dir.as_deref(),

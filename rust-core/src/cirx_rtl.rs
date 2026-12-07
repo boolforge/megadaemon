@@ -1241,12 +1241,12 @@ pub fn run_reference_pipeline(
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): este módulo tenía 759 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): this module had 759 lines and **ZERO** tests (one of
 // los 48 módulos sin cobertura queّمite `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sin dependencias del crate) ⇒ se testea **offline**.
 //
-// Los valores esperados NO son inventados: salen de las fórmulas normativas
-// que el propio módulo documenta (§6.1 riesgo, §15.2 closure lemma, el
+// Expected values ​​are NOT invented: they come from normative formulas
+// that the module itself documents (§6.1 risk, §15.2 closure lemma, the
 // cuantil conformal y las reglas de NZCV de AArch64).
 
 #[cfg(test)]
@@ -1309,7 +1309,7 @@ mod tests {
     }
 
     #[test]
-    fn las_condiciones_leen_las_banderas() {
+    fn conditions_read_flags() {
         let f = Nzcv {
             n: true,
             z: true,
@@ -1586,7 +1586,7 @@ mod tests {
 
     #[test]
     fn el_checker_detecta_un_uso_sin_definir() {
-        // SSA construida a mano con un uso que no tiene definicion.
+        // SSA built by hand with a use that has no definition.
         let cfg = Cfg::new(vec![BlockDef {
             instrs: vec![],
             succs: vec![],

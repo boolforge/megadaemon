@@ -1,9 +1,9 @@
-# Cómo MegaDaemon domina el entorno de Antigravity (sin que lo borre)
+# How MegaDaemon dominates the Antigravity environment (without erasing it)
 
 > Todo lo de aquí está **medido o es código verificable**. Lo que aún no está
 > aplicado en el móvil va marcado `PENDIENTE`. Nada de "fantasmadas".
 
-## 0. El estado real (medido)
+## 0. The actual state (measured)
 
 | Qué | Dato |
 |---|---|
@@ -16,9 +16,9 @@
 | Paquete del gateway | `third_party/jetski/gateway/` (4 ficheros, 81 funciones) |
 | Catálogo de modelos | `gateway/admin_settings.go:85` → `AdminFileSetsModels` |
 
-## 1. Los cinco puntos de control (y por qué Antigravity no puede quitarlos)
+## 1. The five checkpoints (and why Antigravity can't remove them)
 
-### 1.1 Red: el binario **ya** apunta a nosotros
+### 1.1 Network: the binary **already** points to us
 `antigravity_endpoint.rs` reescribe la URL **dentro del binario** ⇒ todo lo que
 el LS pide a Google pasa por `127.0.0.1:9090` (nuestro gateway).
 
@@ -51,7 +51,7 @@ Antigravity se guarda en nuestro y, si él lo borra, vuelve el nuestro.
 inyectar JSON, sustituir texto, bloquear**. Sus reglas viven en
 `state/agyshim_rules.json` y el log en `state/agyshim.ndjson`.
 
-### 1.5 El propio daemon: el móvil lo necesita para hablar con la GUI
+### 1.5 The daemon itself: the mobile needs it to talk to the GUI
 Antigravity usa el **MCP de la app**; MegaDaemon es quien publica el
 catálogo vivo de tools (62 frente a 26 congeladas) y el gateway. Si
 MegaDaemon muere, el catálogo vuelve a las 26 ⇒ **el móvil lo necesita**.
@@ -74,7 +74,7 @@ done
 * Corre como root ⇒ puede remontar si algo los tumba.
 * Cada acción deja rastro en `state/watchdog.log`.
 
-## 3. Lo que NO se hace (y por qué)
+## 3. What is NOT done (and why)
 
 * **No** se mata ni se reinicia el language server a ciegas: la GUI lo relanza
   y perderíamos el estado de las sesiones.
@@ -85,7 +85,7 @@ done
   sigue estando detrás de `megadaemon` y BYOM en Android está limitado por el
   propio producto (`supportsCustomModels` sólo en Linux interno).
 
-## 4. El plan de sitio, fichero a fichero
+## 4. The site plan, file by file
 
 | Capa | Fichero | Estado |
 |---|---|---|

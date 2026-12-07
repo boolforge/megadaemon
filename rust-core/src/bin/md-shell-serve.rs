@@ -1,12 +1,12 @@
 //! F3 — servicio de **shell root persistente**.
 //!
 //! El bucle agéntico no puede abrir un `su` por llamada: en el móvil cada
-//! llamada crea 2+ procesos y la máquina va al límite (load 17,65 · 876
-//! procesos).  Este binario levanta **un** shell root vivo y habla con él por
-//! un socket unix (0600), de modo que las llamadas del bucle cuestan **0
+//! call creates 2+ processes and the machine goes to the limit (load 17.65 876
+//! processes).  This binary raises **a** live root shell and talks to it for
+//! a unix socket (0600), so loop calls cost **0
 //! procesos**.
 //!
-//! Uso (en el móvil, con root):
+//! Usage (on mobile, with root):
 //! ```sh
 //! su -mm -c '/data/local/tmp/megadaemon/md-shell-serve \
 //!             /data/local/tmp/megadaemon/state/shell.sock'
@@ -19,9 +19,9 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-/// Ruta por defecto del socket.
+/// Default socket path.
 pub const DEFAULT_SOCKET: &str = "/data/local/tmp/megadaemon/state/shell.sock";
-/// Comando con el que se arma el shell root en el móvil.
+/// Command with which the root shell is armed on the mobile.
 pub const DEFAULT_SHELL_CMD: &str = "su -mm -c sh -s";
 
 fn main() {
@@ -45,12 +45,12 @@ fn main() {
         shell_cmd
     );
 
-    // El servicio vive hasta que lo maten: el supervisor lo vigila.
+    // The service lives until it is killed: the supervisor watches over it.
     loop {
         thread::sleep(Duration::from_secs(30));
         if shell.is_broken() {
-            // El shell interno murio (timeout): se rearma para que el proximo
-            // cliente no encuentre el socket dead.
+            // The internal shell died (timeout): it is reset so that the next
+            // client does not find the socket dead.
             if let Err(e) = shell.rearm() {
                 eprintln!("md-shell-serve: rearme fallo: {}", e);
             }

@@ -1,22 +1,22 @@
-//! El banco del tool: un Google FALSO en localhost, sin red.
+//! The tool bank: a FAKE Google on localhost, without a network.
 //!
 //! Sustituye a `tools/test-renovar-drive.sh` (490 lineas de shell, que
 //! falseaban el `curl`).  Aqui se falsea el SERVIDOR (Google), que es lo
-//! unico que hace falta: el tool habla HTTPS con ureq de verdad y contra un
+//! only thing needed: the tool speaks HTTPS with real ureq and against a
 //! fake HTTP en localhost.
 //!
-//! Las ramas que cubre (las mismas que cubria el banco de shell):
-//!   1. sin credencial: el tool dice DONDE la espera;
-//!   2. el token revocado (invalid_grant): dice REVOKED;
-//!   3. el token bueno: dice OK;
-//!   4. el flujo de pegar el codigo: canjea, valida contra Drive y guarda
-//!      el token nuevo con 0600;
-//!   5. el canje fallido: la credencial buena queda INTACTA;
+//! The branches it covers (the same ones that covered the shell bench):
+//! 1. without credential: the tool says WHERE it is expected;
+//! 2. the revoked token (invalid_grant): says REVOKED;
+//! 3. the good token: it says OK;
+//! 4. the flow of pasting the code: redeem, validate against Drive and save
+//! the new token with 0600;
+//! 5. the failed exchange: the good credential remains INTACT;
 //!   6. NINGUN secreto se imprime (solo la huella sha16);
-//!   7. se imprime UNA sola url de autorizacion (con un solo redirect_uri);
-//!   8. la idempotencia: si el token actual sirve, no se pide nada.
+//! 7. ONE authorization url is printed (with a single redirect_uri);
+//! 8. idempotence: if the current token works, nothing is requested.
 //!
-//! El fake se arranca en un hilo y se apaga al final (el drop).
+//! The fake starts in a thread and goes out at the end (the drop).
 
 use megadaemon_drive_oauth::*;
 use std::io::{Read, Write};
@@ -25,23 +25,23 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
-/// El token que el fake considera MUERTO (revocado).
+/// The token that the fake considers DEAD (revoked).
 const MUERTO: &str = "1//muerto";
-/// El token que el fake considera BUENO.
+/// The token that the fake considers GOOD.
 const BUENO: &str = "1//bueno";
-/// El token que el fake devuelve en el canje del codigo.
+/// The token that the fake returns when exchanging the code.
 const NUEVO: &str = "1//nuevo";
 
 /// Un Google falso: responde al endpoint de token y al de Drive.
 struct GoogleFalso {
     /// La url base (http://127.0.0.1:<puerto>).
     url: String,
-    /// La bandera que para el hilo.
+    /// The flag that stops the thread.
     parada: Arc<AtomicBool>,
 }
 
 impl GoogleFalso {
-    /// Arranca el fake (en un hilo) y devuelve su url.
+    /// Starts the fake (in a thread) and returns its url.
     fn arrancar() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("the fake Google did not bind");
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -111,7 +111,7 @@ fn leer_peticion(stream: &mut TcpStream) -> Option<(String, String)> {
     }
 }
 
-/// La respuesta del fake.
+/// The fake response.
 fn responder(cabecera: &str, cuerpo: &str) -> String {
     let ruta = cabecera
         .split_whitespace()
@@ -134,8 +134,8 @@ fn responder(cabecera: &str, cuerpo: &str) -> String {
         if cuerpo.contains("grant_type=authorization_code") {
             if cuerpo.contains("code=codigo-malo") {
                 // La descripcion de Google es TEXTO LIBRE: aqui se
-                // equivoca a ECHAR el secreto del cliente.  El tool no lo
-                // debe imprimir (la revision del 2026-12-07 lo encontro).
+                // mistakenly THROWING OUT the client's secret.  The tool does not
+                // must print (review on 2026-12-07 found it).
                 return http(
                     400,
                     r#"{"error":"invalid_grant","error_description":"el secreto es sec y el token es ya29.acceso"}"#,
@@ -160,7 +160,7 @@ fn http(codigo: u16, cuerpo: &str) -> String {
     )
 }
 
-/// El fake global (arranca una vez) y los puntos de las variables de entorno.
+/// The global fake (boots once) and the environment variables points.
 fn fake() -> &'static GoogleFalso {
     static FAKE: OnceLock<GoogleFalso> = OnceLock::new();
     FAKE.get_or_init(|| {
@@ -171,7 +171,7 @@ fn fake() -> &'static GoogleFalso {
     })
 }
 
-/// Un directorio temporal con la credencial escrita.
+/// A temporary directory with the credential written.
 fn credencial(tag: &str, refresh_token: &str) -> (PathBuf, PathBuf) {
     let dir = std::env::temp_dir().join(format!("md_drive_banco_{}_{}", tag, std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -185,7 +185,7 @@ fn credencial(tag: &str, refresh_token: &str) -> (PathBuf, PathBuf) {
     (dir, path)
 }
 
-/// La linea de comandos con el state dir del banco.
+/// The command line with the state dir of the bank.
 fn cli(dir: &Path, codigo: Option<&str>) -> Cli {
     Cli {
         command: if codigo.is_some() {
@@ -199,7 +199,7 @@ fn cli(dir: &Path, codigo: Option<&str>) -> Cli {
     }
 }
 
-/// Un sink que guarda todo lo que se imprimio.
+/// A sink that saves everything that was printed.
 #[derive(Default)]
 struct Banco {
     lineas: Vec<String>,
@@ -282,7 +282,7 @@ fn el_flujo_de_pegar_el_codigo_canjea_valida_y_guarda() {
             refresh_token_fingerprint,
             ..
         } => {
-            // La huella es la del token NUEVO (nunca el token en claro).
+            // The fingerprint is that of the NEW token (never the clear token).
             assert_ne!(refresh_token_fingerprint, sha16_hex(MUERTO.as_bytes()));
         }
         otro => panic!("unexpected outcome: {:?}", otro),
@@ -290,7 +290,7 @@ fn el_flujo_de_pegar_el_codigo_canjea_valida_y_guarda() {
     let credencial = read_credential(&path).unwrap();
     assert_eq!(credencial.refresh_token, NUEVO);
     assert_eq!(credencial.client_id, "cid");
-    // El fichero queda con 0600.
+    // The file is left with 0600.
     let modo = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
     assert_eq!(modo, 0o600, "the mode is {:o}", modo);
     let _ = std::fs::remove_dir_all(&dir);
@@ -299,7 +299,7 @@ fn el_flujo_de_pegar_el_codigo_canjea_valida_y_guarda() {
 #[test]
 fn un_canje_fallido_no_toca_la_credencial() {
     let _ = fake();
-    // El token actual esta MUERTO (el flujo sigue) y el canje del codigo falla.
+    // The current token is DEAD (flow continues) and the code redemption fails.
     let (dir, path) = credencial("fallido", MUERTO);
     let antes = std::fs::read_to_string(&path).unwrap();
     let cli = cli(&dir, Some("codigo-malo"));
@@ -369,8 +369,8 @@ fn la_descripcion_de_google_no_esparce_el_secreto() {
         &RetryPolicy::default(),
     )
     .unwrap_err();
-    // El error se imprime: el cliente_secret y el token de acceso que
-    // Google echoes en su descripcion NO pueden salir.
+    // The error is printed: the client_secret and the access token that
+    // Google echoes in its description CANNOT come out.
     let salida = format!("{} {:?}", error, banco.lineas);
     assert!(!salida.contains("ya29.acceso"), "{}", salida);
     assert!(!salida.contains("sec"), "{}", salida);
@@ -381,8 +381,8 @@ fn la_descripcion_de_google_no_esparce_el_secreto() {
 fn la_descripcion_del_error_de_la_url_pegada_no_esparce_nada() {
     let _ = fake();
     let (dir, _path) = credencial("urlerror", MUERTO);
-    // El jefe pega una url de redireccion con un error: su descripcion la
-    // escribio el servidor de la redireccion (texto libre).
+    // The boss pastes a redirect url with an error: its description
+    // wrote the redirect server (free text).
     let url = "http://localhost/?error=access_denied&error_description=el+secreto+GOCSPX-secreto-de-prueba";
     let cli = cli(&dir, Some(url));
     let paths = resolve_paths(&cli, None, None);
@@ -458,11 +458,11 @@ fn es_idempotente_cuando_el_token_actual_sirve() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// La fuente del codigo: fija o imposible.
+/// The source of the code: fixed or impossible.
 enum Fuente {
     /// Un codigo fijo.
     Codigo(String),
-    /// No se puede leer (el flujo no debe preguntar).
+    /// Cannot be read (the stream should not prompt).
     Nunca,
 }
 

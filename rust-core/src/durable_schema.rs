@@ -1,10 +1,10 @@
-//! MegaDaemon v13.4 — Contrato del esquema durable de la cola de tareas.
+//! MegaDaemon v13.4 — Task Queue Durable Schema Contract.
 //!
-//! Qué trae: la fila persistida de una tarea lleva un **ABI** (numero de
-//! version del formato) y una **tabla de campos durables**. Cada campo dice en
-//! que version aparecio y **como se restaura**. Un campo cuyo origen de
-//! restauracion no es el propio es un punto de migracion explicito, y un campo
-//! que se recalcula al cargar no se persiste: se declara.
+//! What it brings: the persisted queue of a task carries an **ABI** (number of
+//! format version) and a **durable field table**. Each field says in
+//! What version appeared and **how to restore it**. A field whose origin
+//! restoration is not its own, it is an explicit migration point, and a field
+//! which is recalculated upon loading is not persisted: it is declared.
 //!
 //! De donde sale (puerto): `MarsLuay/chatgpt-queue-optimizer`,
 //! `rust/queue_schema.rs` (`ABI`, `DurableField`, `DURABLE_FIELDS`). Alli
@@ -20,38 +20,38 @@
 
 use serde_json::{json, Value};
 
-/// Version actual del formato durable de la cola.
+/// Current version of the durable queue format.
 pub const ABI: u32 = 2;
 
-/// De donde sale el valor de un campo al restaurar una fila.
+/// Where does the value of a field come from when restoring a row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Restore {
-    /// El valor esta en el mismo campo.
+    /// The value is in the same field.
     Itself,
-    /// El valor esta en otro campo de la fila: hay que copiarlo.
+    /// The value is in another field of the row: you have to copy it.
     From(&'static str),
-    /// El valor se recalcula al cargar: no se persiste.
+    /// The value is recalculated on load: it is not persisted.
     Recomputed,
 }
 
 /// Descripcion de un campo durable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DurableField {
-    /// Nombre del campo en la fila.
+    /// Name of the field in the row.
     pub name: &'static str,
-    /// Version del ABI en la que aparece el campo.
+    /// Version of the ABI in which the field appears.
     pub since_abi: u32,
-    /// De donde se restaura el valor.
+    /// From where the value is restored.
     pub restore: Restore,
 }
 
-/// Los campos durables de una tarea, en orden alfabetico.
+/// The durable fields of a task, in alphabetical order.
 ///
 /// `since_abi` marca cuando aparece cada uno; `restore` marca de donde sale
 /// el valor al restaurar. `lease_owner` se recalcula (no se restaura: un
 /// lease que sobrevivio a un reinicio es un lease zombi) y `state` se
 /// restaura desde `prev_state`, que es donde el scheduler deja el estado
-/// anterior antes de cambiarlo.
+/// above before changing it.
 pub const DURABLE_FIELDS: &[DurableField] = &[
     DurableField {
         name: "attempts",
@@ -125,26 +125,26 @@ pub const DURABLE_FIELDS: &[DurableField] = &[
     },
 ];
 
-/// Un paso del plan de restauracion.
+/// One step of the restoration plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    /// El campo no existia en la fila: se queda con su valor por defecto.
+    /// The field did not exist in the row: it remains with its default value.
     Default { field: &'static str },
-    /// El valor se copia de otro campo.
+    /// The value is copied from another field.
     Copy {
         from: &'static str,
         to: &'static str,
     },
-    /// El valor se recalcula al cargar.
+    /// The value is recalculated upon loading.
     Recompute { field: &'static str },
-    /// El valor se queda donde esta.
+    /// The value stays where it is.
     Keep { field: &'static str },
 }
 
-/// Motivo por el que no se puede calcular un plan.
+/// Reason why a plan cannot be calculated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SchemaError {
-    /// La fila viene de una version de formato mas nueva que la actual.
+    /// The row comes from a newer format version than the current one.
     FutureAbi { stored: u32 },
     /// La tabla de campos es incoherente (un `Restore::From` apunta a un campo
     /// que no existe).
@@ -163,7 +163,7 @@ impl SchemaError {
 }
 
 /// Comprueba que la tabla de campos sea coherente: todo `Restore::From` tiene
-/// que apuntar a un campo que existe, y ningun campo puede desaparecer.
+/// You have to point to a field that exists, and no field can disappear.
 pub fn validate() -> Result<(), SchemaError> {
     for field in DURABLE_FIELDS {
         if let Restore::From(source) = field.restore {
@@ -183,7 +183,7 @@ pub fn validate() -> Result<(), SchemaError> {
 /// - Un campo con `Restore::Recomputed` se recalcula (`Step::Recompute`).
 /// - El resto se queda (`Step::Keep`).
 ///
-/// Si la fila viene de un formato **mas nuevo** que el actual, no se toca: el
+/// If the row comes from a **newer** format than the current one, it is not touched: the
 /// daemon declara que no sabe leerla en vez de adivinar.
 pub fn restore_plan(stored_abi: u32) -> Result<Vec<Step>, SchemaError> {
     if stored_abi > ABI {
@@ -209,7 +209,7 @@ pub fn restore_plan(stored_abi: u32) -> Result<Vec<Step>, SchemaError> {
     Ok(steps)
 }
 
-/// API publica en JSON: el plan de restauracion o el motivo del fallo.
+/// Public API in JSON: the restore plan or the reason for the failure.
 /// Nunca lanza excepcion.
 #[must_use]
 pub fn restore_plan_json(stored_abi: u32) -> Value {
@@ -264,7 +264,7 @@ mod tests {
                 field: "updated_at"
             })
         );
-        // El resto de campos de la version 1 se conservan.
+        // The rest of the fields from version 1 are preserved.
         assert!(steps
             .iter()
             .any(|step| matches!(step, Step::Keep { field } if *field == "id")));

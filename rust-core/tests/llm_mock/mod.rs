@@ -1,4 +1,4 @@
-//! Utilidades compartidas por las suites de chat/LLM (v16).
+//! Utilities shared by chat/LLM suites (v16).
 //!
 //! * `MockTransport`: un [`LlmTransport`] de mentira ⇒ la cascada se
 //!   testea **sin red** y **sin credenciales**.
@@ -12,13 +12,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// Transporte de mentira: cada endpoint tiene su cola de respuestas.
+/// Lie transport: each endpoint has its response queue.
 #[derive(Clone)]
 pub struct MockTransport {
     /// Endpoint → cola de respuestas `(status, cuerpo, retry_after)`.
     ///
     /// El `retry_after` es el de la **cabecera** `Retry-After` (patrón 5):
-    /// el caso real en el que el cuerpo del error **no** lo trae.
+    /// the actual case where the error body does **not** bring it.
     por_endpoint: Arc<Mutex<HashMap<String, Vec<(u16, String, Option<u64>)>>>>,
     /// Peticiones registradas: `(endpoint, cuerpo, timeout)`.
     llamadas: Arc<Mutex<Vec<(String, Value, Duration)>>>,
@@ -35,12 +35,12 @@ impl MockTransport {
         }
     }
 
-    /// Programa UNA respuesta para un endpoint.
+    /// Schedule ONE response for an endpoint.
     pub fn responde(&self, endpoint: &str, status: u16, cuerpo: &str) {
         self.responde_n(endpoint, status, cuerpo, 1);
     }
 
-    /// Programa N respuestas IGUALES para un endpoint (se van gastando).
+    /// Program N EQUAL responses for an endpoint (they wear out).
     pub fn responde_n(&self, endpoint: &str, status: u16, cuerpo: &str, n: usize) {
         let mut m = self.por_endpoint.lock().unwrap();
         let cola = m.entry(endpoint.to_string()).or_default();
@@ -53,7 +53,7 @@ impl MockTransport {
     /// `Retry-After` (patrón 5).
     ///
     /// MEASURED (2026-11-28): el `retry_after` de la cabecera es el caso real:
-    /// el cuerpo del error muchas veces **no** lo repite.
+    /// the error body often **does not** repeat it.
     pub fn responde_con_retry_after(
         &self,
         endpoint: &str,
@@ -71,7 +71,7 @@ impl MockTransport {
         self.caidas.lock().unwrap().push(endpoint.to_string());
     }
 
-    /// Los endpoints llamados (en orden, con duplicados).
+    /// The called endpoints (in order, with duplicates).
     pub fn endpoints(&self) -> Vec<String> {
         self.llamadas
             .lock()
@@ -81,7 +81,7 @@ impl MockTransport {
             .collect()
     }
 
-    /// Cuántas veces se llamó a un endpoint.
+    /// How many times an endpoint was called.
     pub fn veces(&self, endpoint: &str) -> usize {
         self.llamadas
             .lock()
@@ -91,7 +91,7 @@ impl MockTransport {
             .count()
     }
 
-    /// El cuerpo de la petición enviada a un endpoint.
+    /// The body of the request sent to an endpoint.
     pub fn cuerpo_enviado(&self, endpoint: &str) -> Option<Value> {
         self.llamadas
             .lock()
@@ -101,7 +101,7 @@ impl MockTransport {
             .map(|(_, b, _)| b.clone())
     }
 
-    /// El timeout con el que se llamó a un endpoint.
+    /// The timeout with which an endpoint was called.
     pub fn timeout_usado(&self, endpoint: &str) -> Option<Duration> {
         self.llamadas
             .lock()
@@ -158,11 +158,11 @@ impl LlmTransport for MockTransport {
     }
 }
 
-/// Clave FICTICIA (no es una credencial real: sirve para comprobar que la
+/// FICTITIOUS key (not a real credential: it is used to verify that the
 /// redacción la tapa).
 pub const KEY: &str = "sk-EXAMPLE-NO-ES-UNA-KEY-0000";
 
-/// Un proveedor de prueba.
+/// A test provider.
 pub fn prov(id: &str, endpoint: &str, model: &str, tier: &str) -> ProviderEntry {
     ProviderEntry {
         id: id.to_string(),
@@ -183,7 +183,7 @@ pub fn prov(id: &str, endpoint: &str, model: &str, tier: &str) -> ProviderEntry 
     }
 }
 
-/// Un vault de prueba.
+/// A test vault.
 pub fn vault(proveedores: Vec<ProviderEntry>, default_model: &str) -> ProviderVault {
     ProviderVault {
         default_model: default_model.to_string(),
@@ -191,7 +191,7 @@ pub fn vault(proveedores: Vec<ProviderEntry>, default_model: &str) -> ProviderVa
     }
 }
 
-/// Dependencias de prueba: sin esperas, sin reintentos, sin cuota, sin tope.
+/// Test dependencies: no waiting, no retries, no quota, no cap.
 pub fn deps<'a>(v: &'a ProviderVault, t: &'a MockTransport) -> ChatDeps<'a> {
     let mut d = ChatDeps::new(v, t);
     d.quota_paused = |_| false;

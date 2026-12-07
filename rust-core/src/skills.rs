@@ -3,8 +3,8 @@
 //! ## Qué es una skill
 //!
 //! Una skill es una **carpeta con un `SKILL.md`**: un `frontmatter` (metadatos
-//! en YAML) + un cuerpo en Markdown que son las instrucciones que el agente
-//! sigue cuando la skill aplica.  El formato NO es inventado aquí: es el que
+//! in YAML) + a body in Markdown that are the instructions that the agent
+//! continues when the skill applies.  The format is NOT invented here: it is the one
 //! miden las dos referencias:
 //!
 //! * **Claude Code** (fuente recuperada de `@anthropic-ai/claude-code@2.1.88`,
@@ -15,37 +15,37 @@
 //! * **Codex** (`codex-rs/skills`, `openai/plugins`): manifiesto
 //!   `.codex-plugin/plugin.json` con `skills/` y el estándar `agentskills.io`.
 //!
-//! ## Decisiones de diseño (y por qué)
+//! ## Design decisions (and why)
 //!
 //! * **`context: inline | fork`** (medido en Claude Code): una skill grande se
-//!   puede ejecutar en un **subagente** (fork) para no meter su texto en el
-//!   contexto principal.  En MegaDaemon eso es lo que permite una skill
-//!   enorme sin que el contexto se desborde.
+//! you can run on a **subagent** (fork) to avoid putting your text in the
+//! main context.  In MegaDaemon that is what a skill allows
+//! huge without the context spilling over.
 //! * **`files` + la línea "Base directory for this skill: <dir>"**: el cuerpo
-//!   de la skill no lleva los ficheros de referencia dentro; se le dice al
-//!   agente DÓNDE están y los lee cuando los necesita.
+//! of the skill does not have the reference files inside; is told to
+//! agent WHERE they are and reads them when you need them.
 //! * **Sin dependencias**: el `frontmatter` se parsea aquí (subconjunto
 //!   YAML: `clave: valor`, `clave: [a, b]`, `clave: "texto"`, `#` de
-//!   comentario) porque el crate no depende de un parser de YAML y una
-//!   skill rota tiene que dar un error legible, no un panic.
-//! * **Descubrimiento por varios raíz y deduplicación por nombre** (medido):
-//!   las skills personales, las del proyecto y las de directorios extra.
+//! comment) because the crate does not depend on a YAML parser and a
+//! broken skill has to give a readable error, not a panic.
+//! * **Multiple root discovery and name deduplication** (measured):
+//! personal skills, project skills and extra directory skills.
 //!
-//! Ejecutar (lo compila y testea el root, ver docs/PROTOCOLO_FLOCKA.md):
+//! Run (it is compiled and tested by root, see docs/PROTOCOLO_FLOCKA.md):
 //!   cd rust-core && cargo test --test skills -- --nocapture
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// El nombre del fichero de una skill.
+/// The file name of a skill.
 pub const SKILL_FILE: &str = "SKILL.md";
 
-/// Contexto en el que se ejecuta la skill.
+/// Context in which the skill is executed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Contexto {
-    /// La skill se ejecuta en el contexto principal (su texto entra ahí).
+    /// The skill runs in the main context (your text goes in there).
     Inline,
-    /// La skill se ejecuta en un subagente (fork): su texto NO ensucia el
+    /// The skill runs on a subagent (fork): its text DOES NOT dirty the
     /// contexto principal.
     Fork,
 }
@@ -64,9 +64,9 @@ impl Contexto {
 /// Una skill cargada.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Skill {
-    /// Identificador (único por catálogo).
+    /// Identifier (unique per catalog).
     pub nombre: String,
-    /// Cuándo aplicar la skill (lo lee el agente para decidir).
+    /// When to apply the skill (the agent reads it to decide).
     pub descripcion: String,
     /// Herramientas que la skill puede usar (`allowed-tools`).
     pub herramientas: Vec<String>,
@@ -82,15 +82,15 @@ pub struct Skill {
     pub licencia: Option<String>,
     /// `version`.
     pub version: Option<String>,
-    /// Carpeta donde vive la skill (su "directorio base").
+    /// Folder where the skill lives (your "base directory").
     pub dir: PathBuf,
-    /// Cuerpo de la skill (el Markdown sin el frontmatter).
+    /// Skill body (the Markdown without the frontmatter).
     pub cuerpo: String,
 }
 
 impl Skill {
-    /// La línea que el agente recibe para poder leer los ficheros de
-    /// referencia bajo demanda (convención medida en Claude Code).
+    /// The line that the agent receives to be able to read the files
+    /// reference on demand (measured convention in Claude Code).
     pub fn linea_directorio_base(&self) -> String {
         format!(
             "Base directory for this skill: {}",
@@ -98,13 +98,13 @@ impl Skill {
         )
     }
 
-    /// ¿Puede el modelo invocarla sin que el usuario la pida?
+    /// Can the model invoke it without the user requesting it?
     pub fn invocable_por_el_modelo(&self) -> bool {
         !self.solo_usuario
     }
 }
 
-/// Error de carga de una skill (SIEMPRE legible, nunca panic).
+/// Skill loading error (ALWAYS readable, never panic).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ErrorSkill {
     pub ruta: PathBuf,
@@ -120,7 +120,7 @@ impl std::fmt::Display for ErrorSkill {
 /// Divide el texto en `(frontmatter, cuerpo)`.
 ///
 /// Acepta el frontmatter con `---` al principio y al final.  Si no hay
-/// frontmatter, el mapa va vacío y todo el texto es el cuerpo.
+/// frontmatter, the map is empty and all the text is the body.
 pub fn partir_frontmatter(texto: &str) -> (BTreeMap<String, String>, String) {
     let t = texto.trim_start_matches('\u{feff}');
     if !t.starts_with("---") {
@@ -160,14 +160,14 @@ pub fn partir_frontmatter(texto: &str) -> (BTreeMap<String, String>, String) {
     (parsear_frontmatter(bloque), cuerpo)
 }
 
-/// Parsea el subconjunto de YAML que usan las skills.
+/// Parses the subset of YAML that the skills use.
 ///
 /// * `clave: valor`   → texto (se quita las comillas).
 /// * `clave: [a, b]`  → lista (la primera coma separa; se quitan comillas).
 /// * `clave:`         → vacío.
 /// * `#` al principio  → comentario.
 /// * `clave:` con lista multilínea `- item` → se ignora (queda vacía); no es
-///   un error: una skill con un frontmatter raro sigue siendo utilizable.
+/// a bug: a skill with a rare frontmatter is still usable.
 pub fn parsear_frontmatter(bloque: &str) -> BTreeMap<String, String> {
     let mut mapa = BTreeMap::new();
     for linea in bloque.lines() {
@@ -305,8 +305,8 @@ pub fn cargar_directorio(dir: &Path) -> (Vec<Skill>, Vec<ErrorSkill>) {
 
 /// Descubre skills en varios directorios raíz y deduplica por nombre.
 ///
-/// El **primer** directorio que trae una skill con ese nombre gana (el
-/// personal manda sobre el del proyecto), que es el orden que usa Claude
+/// The **first** directory to bring a skill with that name wins (the
+/// personnel rules over the project), which is the order that Claude uses
 /// Code (medido: `deduplicatedSkills`).
 pub fn descubrir(raices: &[PathBuf]) -> (Vec<Skill>, Vec<ErrorSkill>) {
     let mut skills: Vec<Skill> = Vec::new();

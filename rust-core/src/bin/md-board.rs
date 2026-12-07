@@ -1,9 +1,9 @@
 //! `md-board` — CLI del tablón unificado de tareas (Board v1).
 //!
-//! Un solo tablón para todo el enjambre: un formato, un espacio de ids, una
+//! A single board for the entire swarm: one format, one id space, one
 //! máquina de estados y un modelo de bloqueo (lease + dependencias).  Sirve
-//! **sin el enjambre**: el usuario puede listar, reclamar y reportar tareas
-//! desde su máquina.
+//! **without the swarm**: the user can list, claim and report tasks
+//! from your machine.
 //!
 //! ```text
 //! md-board --help

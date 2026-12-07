@@ -50,7 +50,7 @@ OpenCode y Zed (`config-file.mdx:394-409`).
 `~/.cursor/agents/`, `.cursor/commands/*.md`, `~/.cursor/hooks.json`,
 `.cursor/sandbox.json`, `.cursor/settings.json`, `.cursor/environment.json`.
 
-### 1.3 La lista **unificada** que hay que implementar
+### 1.3 The **unified** list that must be implemented
 
 | # | Ruta | Tipo | Ámbito |
 |---|---|---|---|
@@ -149,7 +149,7 @@ pub enum Activation {
 | **Claude** | `allowedTools:` presente | — | → `allowed_tools` |
 | **genérico** | sin frontmatter en formato Devin | `AlwaysOn` | `[]` |
 
-### 2.4 ⚠️ **Divergencia semántica medida** — hay que decidir
+### 2.4 ⚠️ **Measured semantic divergence** — you have to decide
 
 El **mismo fichero** `.cursor/rules/x.md` **sin frontmatter** se interpreta de
 **dos formas distintas** por los dos productos:
@@ -164,7 +164,7 @@ comportamiento de Cursor, que es el que manda sobre el formato) — porque un
 `.md` sin frontmatter es lo más común y tratarlo como manual perdería reglas.
 Pero conviene exponerlo como **configurable**.
 
-### 2.5 ⚠️ **Segunda divergencia**: dos nombres para lo mismo
+### 2.5 ⚠️ **Second divergence**: two names for the same thing
 
 `model_decision` (doc de Devin) vs `agent_decided` (binario de Devin). El
 **binario manda** sobre la doc (es el código que corre). ⇒ **soportar ambos
@@ -218,7 +218,7 @@ Medido en los dos productos.
 
 ---
 
-## 5. Reglas de precedencia para el **merge** (propuesta)
+## 5. Precedence rules for **merge** (proposal)
 
 1. **Nunca** se pierde una regla: si dos fuentes traen la misma `id`, gana la de
    mayor `precedence` y **se registra el conflicto** en el log (no se descarta en

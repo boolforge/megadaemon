@@ -116,9 +116,9 @@ distintas.
 
 ---
 
-## 3. Reconciliación: cómo se empareja cada grabador
+## 3. Reconciliation: How each recorder is paired
 
-### 3.1 Las cuatro estrategias (de la más fiable a la menos)
+### 3.1 The four strategies (from the most reliable to the least)
 
 | # | Estrategia | Cuándo se usa | Fiabilidad |
 |---|---|---|---|
@@ -128,7 +128,7 @@ distintas.
 | 4 | **Tamaño + primeros N bytes** | la app publica `head_hex` + `bytes` | baja: sólo distingue, no identifica |
 | 4' | **Tamaño único** | último recurso | **débil**: se marca `emparejado_por: "tamano"` |
 
-### 3.2 Por qué el hash es la clave fiable
+### 3.2 Why the hash is the reliable key
 
 * El **nombre es volátil**: depende del firmware, de la versión de la app y
   de dónde el sistema mueva el fichero. Un `.amr` puede llamarse
@@ -191,7 +191,7 @@ graba llamadas del **sistema**):
 
 ---
 
-## 4. Rutas en el móvil
+## 4. Routes on mobile
 
 | Qué | Dónde |
 |---|---|

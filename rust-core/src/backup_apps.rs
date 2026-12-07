@@ -780,7 +780,7 @@ pub struct SegmentInfo {
     pub bytes: u64,
 }
 
-/// Un segmento cerrado listo para subir.
+/// A closed segment ready to go up.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SealedSegment {
     /// Índice.
@@ -2529,7 +2529,7 @@ pub fn summary_of(dir: &Path) -> Result<ContainerSummary, String> {
 // 13. Subida nativa a Drive (pipelining)
 // ========================================================================= //
 
-/// Hash de un trozo subido (SHA-256 **por trozo**).
+/// Hash of an uploaded chunk (SHA-256 **per chunk**).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChunkHash {
     /// Index of the chunk (0-based).

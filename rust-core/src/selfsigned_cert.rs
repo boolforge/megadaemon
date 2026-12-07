@@ -1,20 +1,20 @@
-//! Certificado X.509 **autofirmado** para el canal KDE Connect.
+//! **self-signed** X.509 certificate for the KDE Connect channel.
 //!
-//! # Por qué hace falta
+//! # Why is it needed?
 //!
-//! KDE Connect **no** usa una autoridad de certificación: cada dispositivo
+//! KDE Connect does **not** use a certificate authority - each device
 //! genera su propio certificado autofirmado (CN = `deviceId`) y la
-//! confianza entre dos nodos se establece por *pinning*: al parear, cada
-//! lado guarda el certificado del otro y a partir de ese momento exige que
-//! el certificado que presenta el peer sea **byte a byte** el mismo que
+//! Trust between two nodes is established by *pinning*: when pairing, each
+//! one side keeps the other's certificate and from that moment on demands that
+//! the certificate presented by the peer is **byte by byte** the same as
 //! quedó guardado.  Es el mismo modelo que SSH (`known_hosts`).
 //!
-//! Aquí se hace igual, en Rust puro:
+//! Here it is done the same, in pure Rust:
 //!
 //! * la clave es **Ed25519** (`ring`, que ya está en el árbol porque
 //!   `rustls` lo usa) → generación instantánea (a diferencia de RSA-2048,
-//!   que tarda segundos buscando primos y hace los tests no deterministas);
-//! * el DER se escribe **a mano**: no se añade ningún crate de X.509 ni de
+//! which takes seconds searching for primes and makes the tests non-deterministic);
+//! * the DER is written **by hand**: no X.509 or X.509 crate is added
 //!   DER al repo;
 //! * el CN es el `deviceId` del nodo, igual que en KDE Connect.
 //!
@@ -30,12 +30,12 @@
 //!
 //! # Límites (honestos)
 //!
-//! * El certificado **no** lo valida ninguna CA: por eso el único control
+//! * The certificate is **not** validated by any CA: that is why the only control
 //!   de acceso real es el *pinning* del pareado (ver `kdeconnect`).
 //! * `valid_days` por defecto 3650 (10 años): el pin vive en el almacén de
-//!   peers, no en el certificado, así que la caducidad del certificado no
-//!   invalida un pareado (pero el TLS sí rechazará un cert caducado si
-//!   algún verificador mira las fechas; el nuestro comprueba el pin).
+//! peers, not in the certificate, so the expiration of the certificate does not
+//! invalidates a couplet (but TLS will reject an expired cert if
+//! some verifier looks at the dates; ours checks the pin).
 
 use base64ct::Encoding;
 use sha2::{Digest, Sha256};
@@ -158,7 +158,7 @@ const OID_ED25519: &[u8] = &[0x2b, 0x65, 0x70]; // 1.3.101.112
 // Fecha (UTCTime) sin chrono
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Fecha civil (año, mes, día) a partir de los días desde el epoch.
+/// Calendar date (year, month, day) from days since epoch.
 ///
 /// Algoritmo de Howard Hinnant (`civil_from_days`), dominio público.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
@@ -197,20 +197,20 @@ fn utc_time_string(epoch: u64) -> String {
 
 /// Material TLS de un nodo: certificado autofirmado + clave privada.
 ///
-/// La clave **nunca** sale del disco con permisos 0600 y nunca se imprime.
+/// The key **never** leaves the disk with permissions 0600 and is never printed.
 #[derive(Clone)]
 pub struct SelfSignedCert {
-    /// Certificado DER (el que se presenta en el handshake TLS).
+    /// DER certificate (the one presented in the TLS handshake).
     pub der: Vec<u8>,
-    /// Clave privada en PKCS#8 (v1, sólo la semilla Ed25519).
+    /// Private key in PKCS#8 (v1, Ed25519 seed only).
     pub key_pkcs8: Vec<u8>,
-    /// Huella SHA-256 del DER en hex (es el "pin" que se guarda al parear).
+    /// SHA-256 fingerprint of the DER in hex (it is the "pin" that is saved when pairing).
     pub fingerprint: String,
 }
 
 impl std::fmt::Debug for SelfSignedCert {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // NUNCA se imprime la clave privada.
+        // The private key is NEVER printed.
         f.debug_struct("SelfSignedCert")
             .field("fingerprint", &self.fingerprint)
             .field("der_len", &self.der.len())
@@ -234,7 +234,7 @@ pub fn fingerprint_hex(der: &[u8]) -> String {
 ///
 /// `SEQUENCE { SEQUENCE { OID 1.3.101.112 }, BIT STRING (clave) }`
 ///
-/// Tiene que ser **byte a byte** lo que rustls calcula a partir de la clave
+/// It has to be **byte by byte** what rustls calculates from the key
 /// privada, porque `CertifiedKey::keys_match()` compara ambos SPKI.
 fn spki_ed25519(public_key: &[u8]) -> Vec<u8> {
     der_sequence(&[
@@ -270,7 +270,7 @@ fn extensions(cn: &str) -> Vec<u8> {
         der_boolean(true), // critical
         der_octet_string(&der_bit_string(&[0x80])),
     ]);
-    // subjectAltName: dNSName = el deviceId (CN en el SAN, como hace KDE Connect).
+    // subjectAltName: dNSName = the deviceId (CN in the SAN, like KDE Connect does).
     let san = der_sequence(&[
         der_oid(OID_SUBJECT_ALT_NAME),
         der_octet_string(&der_sequence(&[tlv(0x82, cn.as_bytes())])),
@@ -281,7 +281,7 @@ fn extensions(cn: &str) -> Vec<u8> {
 /// Número de serie aleatorio (16 bytes, positivo).
 fn random_serial() -> Vec<u8> {
     let mut b = crate::kdeconnect::random_bytes(16);
-    // El bit alto a 0 para que el INTEGER sea positivo sin ceros extra.
+    // Set the high bit to 0 so that the INTEGER is positive without extra zeros.
     if let Some(first) = b.first_mut() {
         *first &= 0x7f;
     }
@@ -303,7 +303,7 @@ pub fn generate(common_name: &str, valid_days: u32) -> Result<SelfSignedCert> {
         return Err("el CN del certificado no puede estar vacío".into());
     }
 
-    // 1. Clave Ed25519 (PKCS#8 v1: sólo la semilla).
+    // 1. Key Ed25519 (PKCS#8 v1: seed only).
     use ring::signature::KeyPair;
     let rng = ring::rand::SystemRandom::new();
     let pkcs8_doc = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng)
@@ -336,8 +336,8 @@ pub fn generate(common_name: &str, valid_days: u32) -> Result<SelfSignedCert> {
         der_explicit(3, &extensions(&cn)),
     ]);
 
-    // 3. Firma (Ed25519 firma el DER del TBS tal cual, sin digest).
-    // Ed25519 firma directamente el DER del TBS (sin digest previo).
+    // 3. Signature (Ed25519 signs the TBS DER as is, without digest).
+    // Ed25519 directly signs the TBS DER (without prior digest).
     let signature = key_pair.sign(&tbs);
 
     // 4. Certificado.
@@ -449,13 +449,13 @@ mod tests {
     #[test]
     fn el_certificado_generado_es_autofirmado_y_tiene_spki_ed25519() {
         let c = generate("abc123", 365).expect("debe generar certificado");
-        // El certificado empieza por SEQUENCE y contiene el OID de Ed25519.
+        // The certificate begins with SEQUENCE and contains the OID of Ed25519.
         assert_eq!(c.der[0], 0x30);
         // SPKI de Ed25519: SEQUENCE { SEQUENCE { OID 1.3.101.112 }, BIT STRING }
         let spki = spki_ed25519(&[7u8; 32]);
         assert_eq!(spki[0], 0x30);
         assert!(spki.windows(5).any(|w| w == [0x06, 0x03, 0x2b, 0x65, 0x70]));
-        // La huella es SHA-256 del DER: 64 hex.
+        // The footprint is SHA-256 from the DER: 64 hex.
         assert_eq!(c.fingerprint.len(), 64);
         assert_eq!(c.fingerprint, fingerprint_hex(&c.der));
     }

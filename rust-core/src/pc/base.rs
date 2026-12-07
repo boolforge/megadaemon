@@ -1,8 +1,8 @@
-//! FRENTE 6 — port a nativo del tooling que quedaba en shell.
+//! FRONT 6 — native port of the tooling that was left in the shell.
 //!
-//! QUÉ ES ESTE MÓDULO
+//! WHAT IS THIS MODULE
 //! ------------------
-//! El objetivo del jefe es «maximizar la nativización al máximo posible, al
+//! The chief's goal is to "maximize nativization as much as possible, while
 //! 100 %». Este `pc/` sustituye, por subcomandos nativos, el tooling que aún
 //! era shell (`tools/recuperar-*.sh`, `tools/levantar_instancia.sh`,
 //! `tools/estado.sh`, `tools/subir_binario_movil.sh`,
@@ -11,12 +11,12 @@
 //! `deploy/deploy-arm64.sh`, `deploy/patch_csc_recording.sh`,
 //! `deploy/fix-entorno.sh`, `deploy/repatch_csc_disclaimer.sh`, …).
 //!
-//! POR QUÉ HAY TRAITS (CANAL / MÓVIL / SALIDA)
+//! WHY THERE ARE TRAITS (CHANNEL / MOBILE / OUTPUT)
 //! --------------------------------------------
-//! MEASURED (2026-11-30): desde el sandbox **el móvil no es accesible**: el
+//! MEASURED (2026-11-30): from the sandbox **the mobile is not accessible**: the
 //! puerto ADB está bloqueado a nivel de `adbd` (no hay `adbd` escuchando) y
-//! el túnel de Cloudflare ha caducado varias veces. Por eso TODO lo que
-//! habla con el móvil va detrás de un trait con **doble de pruebas**:
+//! Cloudflare tunnel has expired multiple times. That's why EVERYTHING
+//! talks to the mobile goes after a trait with **double evidence**:
 //!
 //! * [`Canal`] — HTTP (túnel, API de sesión, GitHub API, Drive).
 //! * [`Movil`] — ADB (`shell`, `shell_root`, `push`, `pull`).
@@ -25,13 +25,13 @@
 //! Los dobles viven en [`dobles`] y son PÚBLICOS a propósito: el arnés de
 //! integración (`rust-core/tests/`) es otro crate y necesita poder usarlos.
 //!
-//! REGLAS QUE ESTE MÓDULO RESPETA
+//! RULES THAT THIS MODULE RESPECTS
 //! ------------------------------
 //! * **Nunca forkear por PID al recorrer `/proc`**: se leen los ficheros de
 //!   `/proc` directamente (`std::fs`), sin `Command::new("pgrep")` ni similar.
 //! * **Los secretos no van en `argv` ni en el log**: la clave se lee de un
-//!   fichero 0600 y se manda por el cuerpo HTTP.
-//! * **Nada destructivo fuera del prefijo**: los scripts originales sólo
+//! file 0600 and is sent through the HTTP body.
+//! * **Nothing destructive outside the prefix**: the original scripts only
 //!   tocaban `/data/adb/megadaemon`, `/data/adb/service.d` y `/sdcard`; aquí
 //!   esas rutas son **configurables** ([`Entorno`]), y los tests corren en un
 //!   directorio temporal.
@@ -69,7 +69,7 @@ pub mod tooling;
 /// en los tests con `dobles::CanalFalso`.
 pub trait Canal {
     /// GET. Devuelve `(status, cuerpo)`. Un 4xx/5xx **no** es error: es un
-    /// dato (el shell original miraba el código HTTP para decidir).
+    /// data (the original shell looked at the HTTP code to decide).
     fn get(&mut self, url: &str, cabeceras: &[(String, String)]) -> Result<(u16, String), String>;
 
     /// POST con cuerpo.
@@ -86,13 +86,13 @@ pub trait Canal {
 /// `shell` es el shell del usuario; `shell_root` el de root. En Android
 /// MEASURED (2026-11-25): `sudo` NO es root; para root puntual, `su -mm -c`.
 pub trait Movil {
-    /// Ejecuta un comando en el móvil (sin root).
+    /// Run a command on your mobile (without root).
     fn shell(&mut self, cmd: &str) -> Result<String, String>;
 
     /// Ejecuta un comando en el móvil **con root** (`su -mm -c`).
     ///
     /// MEASURED (2026-11-25, móvil): `sudo` en Android NO es root; `su -mm -c`
-    /// es la forma que sí da root.
+    /// It is the form that does give root.
     fn shell_root(&mut self, cmd: &str) -> Result<String, String> {
         self.shell(&format!("su -mm -c {}", sh_quote(cmd)))
     }
@@ -106,13 +106,13 @@ pub trait Movil {
 
 /// Destino del log en pantalla (el `log()` de los scripts).
 pub trait Salida {
-    /// Escribe una línea (ya formateada, sin salto de línea final).
+    /// Write a line (already formatted, without a final line break).
     fn linea(&mut self, texto: &str);
 }
 
 /// Canal HTTP real (ureq vía `http_transfer`).
 pub struct CanalHttp {
-    /// Opciones de la transferencia (timeout, cabeceras por defecto…).
+    /// Transfer options (timeout, default headers...).
     pub opciones: crate::http_transfer::Opciones,
 }
 
@@ -150,22 +150,22 @@ impl Canal for CanalHttp {
     }
 }
 
-/// Móvil real por ADB.
+/// Real mobile by ADB.
 ///
-/// Hay DOS transportes, porque el repo ya los tenía medidos:
+/// There are TWO transports, because the repo already had them measured:
 ///
 /// * [`MovilAdb::nuevo_servidor`] — el servidor ADB local (`127.0.0.1:5037`):
 ///   `host:transport:<serial>:shell:<cmd>`. Es lo que usaban los scripts
 ///   (`adb -s SERIAL shell ...`).
 /// * [`MovilAdb::nuevo_directo`] — `adbd` TCP directo (puerto 5555): es el
-///   único modo que funciona desde el propio móvil, donde no hay servidor
+/// only way that works from the mobile itself, where there is no server
 ///   ADB, y además es el único que trae `push`/`pull` nativos.
 pub struct MovilAdb {
-    /// Servidor ADB (si se construyó por servidor).
+    /// ADB Server (if built by server).
     servidor: Option<crate::adb_client::AdbServer>,
     /// `adbd` directo (si se construyó por directo).
     directo: Option<crate::adb_client::Adbd>,
-    /// Serial del dispositivo (para el modo servidor).
+    /// Device serial (for server mode).
     serial: String,
     /// Timeout de red.
     timeout: Duration,
@@ -192,7 +192,7 @@ impl MovilAdb {
         }
     }
 
-    /// Lista los dispositivos que ve el servidor ADB.
+    /// Lists the devices that the ADB server sees.
     pub fn dispositivos(&self) -> Result<Vec<crate::adb_client::Device>, String> {
         match &self.servidor {
             Some(s) => s.devices().map_err(|e| e.to_string()),
@@ -244,7 +244,7 @@ impl Salida for SalidaStd {
     }
 }
 
-/// Quilla un valor para el shell.
+/// Keel a value to the shell.
 ///
 /// COPIA LITERAL de `android::sh_quote` (`rust-core/src/android.rs:55`):
 /// aquí no se puede usar `crate::android::sh_quote` porque `android.rs`
@@ -291,7 +291,7 @@ pub fn b64_decode(texto: &str) -> Result<Vec<u8>, String> {
     Base64::decode_vec(texto).map_err(|e| format!("invalid base64: {e}"))
 }
 
-/// Escribe un fichero de forma ATÓMICA y con el modo pedido.
+/// Write a file ATOMICLY and with the requested mode.
 ///
 /// Reutiliza `util_fs::write_atomic` (que ya hace `rename` + `chmod`).
 pub fn escribir_atomico(destino: &Path, datos: &[u8], modo: u32) -> Result<(), String> {
@@ -303,12 +303,12 @@ pub fn leer_si_existe(ruta: &Path) -> Option<String> {
     std::fs::read_to_string(ruta).ok()
 }
 
-/// Rutas del entorno del móvil.
+/// Mobile environment routes.
 ///
-/// MEASURED (2026-11-25): la ruta canónica del daemon en el móvil es
+/// MEASURED (2026-11-25): The canonical path of the daemon on mobile is
 /// `/data/adb/megadaemon` (**persistente**); `/data/local/tmp/megadaemon` es
-/// VOLÁTIL (se borra al reiniciar) y fue la causa de que el móvil perdiera el
-/// daemon tras cada reinicio.
+/// VOLATILE (it is deleted when restarting) and was the cause of the mobile losing power.
+/// daemon after each reboot.
 #[derive(Debug, Clone)]
 pub struct Entorno {
     /// Prefijo persistente del daemon.
@@ -328,7 +328,7 @@ pub struct Entorno {
 }
 
 impl Entorno {
-    /// Entorno real del móvil (rutas medidas).
+    /// Real mobile environment (measured routes).
     pub fn mobile() -> Entorno {
         Entorno {
             prefijo: PathBuf::from("/data/adb/megadaemon"),
@@ -354,7 +354,7 @@ impl Entorno {
         }
     }
 
-    /// Ruta del fichero de la URL del túnel.
+    /// Tunnel URL file path.
     pub fn tunnel_url(&self) -> PathBuf {
         self.prefijo.join("tunnel.url")
     }
@@ -369,7 +369,7 @@ impl Entorno {
         self.estado.join("agyshim.ndjson")
     }
 
-    /// Crea los directorios del entorno (idempotente).
+    /// Create the environment directories (idempotent).
     pub fn preparar(&self) -> Result<(), String> {
         std::fs::create_dir_all(&self.estado).map_err(|e| format!("estado: {e}"))?;
         std::fs::create_dir_all(&self.service_d).map_err(|e| format!("service.d: {e}"))?;
@@ -404,7 +404,7 @@ pub fn bandera(args: &[String], nombre: &str) -> bool {
     args.iter().any(|a| a == &format!("--{nombre}"))
 }
 
-/// Los argumentos que NO son opciones (ni los valores de una opción).
+/// Arguments that are NOT options (nor the values ​​of an option).
 pub fn posicionales(args: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -441,12 +441,12 @@ pub fn uso(msg: &str) -> i32 {
     RC_USO
 }
 
-/// Dobles de pruebas (públicos a propósito: los usa el arnés de integración).
+/// Test doubles (public by the way: used by the integration harness).
 pub mod dobles {
     use super::{Canal, Movil, Salida};
     use std::collections::HashMap;
 
-    /// Canal HTTP falso: responde por tabla y **registra** las peticiones.
+    /// Fake HTTP channel: responds by table and **records** the requests.
     #[derive(Default)]
     pub struct CanalFalso {
         /// Respuestas por (método, URL). El cuerpo es `(status, texto)`.
@@ -504,10 +504,10 @@ pub mod dobles {
         }
     }
 
-    /// Móvil falso: responde por tabla de comandos y guarda lo escrito.
+    /// Fake mobile: responds by command table and saves what was written.
     #[derive(Default)]
     pub struct MovilFalso {
-        /// Respuestas por comando EXACTO (si no, se prueba por prefijo).
+        /// Responses by EXACT command (if not, tested by prefix).
         pub respuestas: HashMap<String, String>,
         /// Comandos ejecutados, en orden.
         pub comandos: Vec<String>,
@@ -518,12 +518,12 @@ pub mod dobles {
     }
 
     impl MovilFalso {
-        /// Móvil falso vacío.
+        /// Empty fake mobile.
         pub fn nuevo() -> Self {
             MovilFalso::default()
         }
 
-        /// Programa la salida de un comando exacto.
+        /// Schedule the output of an exact command.
         pub fn con_respuesta(mut self, cmd: &str, salida: &str) -> Self {
             self.respuestas.insert(cmd.to_string(), salida.to_string());
             self
@@ -536,8 +536,8 @@ pub mod dobles {
             if let Some(r) = self.respuestas.get(cmd) {
                 return Ok(r.clone());
             }
-            // Coincidencia por prefijo: los guiones del móvil empiezan
-            // siempre por la misma raíz.
+            // Prefix Match: Mobile scripts start
+            // always from the same root.
             for (k, v) in self.respuestas.iter() {
                 if cmd.starts_with(k.as_str()) {
                     return Ok(v.clone());
@@ -565,7 +565,7 @@ pub mod dobles {
         }
     }
 
-    /// Salida en memoria: se puede afirmar sobre las líneas.
+    /// Output in memory: it can be stated on the lines.
     #[derive(Default)]
     pub struct SalidaMem {
         /// Líneas escritas.
@@ -578,7 +578,7 @@ pub mod dobles {
             SalidaMem::default()
         }
 
-        /// ¿Alguna línea contiene el fragmento?
+        /// Does any line contain the fragment?
         pub fn contiene(&self, frag: &str) -> bool {
             self.lineas.iter().any(|l| l.contains(frag))
         }

@@ -1,33 +1,33 @@
-//! **RE masivo por app**: una unidad de trabajo por app, con presupuesto,
+//! **Massive RE per app**: one unit of work per app, with budget,
 //! bitácora detallada y **digest compacto**.
 //!
 //! POR QUÉ EXISTE
 //! --------------
 //! El repo ya tiene las piezas (ver `apk_inventory`, `app_intel`,
 //! `root_intel`, `root_occlusion`, `dex_decompile`), pero cada una se consulta
-//! por separado y devuelve su JSON **completo**: meter eso en el contexto de
-//! un modelo son megabytes por app y el presupuesto de tokens se agota en
+//! separately and returns its **full** JSON: put that in the context of
+//! one model is megabytes per app and the token budget runs out in
 //! dos o tres apps.
 //!
-//! Este módulo es la **capa de orquestación** que falta:
+//! This module is the missing **orchestration layer**:
 //!
-//! 1. **Worklist**: qué apps mirar primero y **por qué** (puntaje + motivos).
-//!    La priorización sale de la evidencia ya medida (detección de root por
-//!    categorías, ofuscación del DEX, permisos, código nativo).
-//! 2. **Una unidad por app**: cada app se analiza con un **presupuesto**
-//!    (tiempo, bytes, señales) y su **bitácora** aparte (NDJSON): si una app
-//!    revienta, no arrastra a las demás y se puede leer qué pasó.
-//! 3. **Digest**: un único fichero (Markdown + NDJSON) con una línea por app.
-//!    Eso es lo que va al contexto del modelo: **una tabla**, no los volcados.
+//! 1. **Worklist**: which apps to look at first and **why** (score + reasons).
+//! Prioritization comes from evidence already measured (root detection by
+//! categories, DEX obfuscation, permissions, native code).
+//! 2. **One unit per app**: each app is analyzed with a **budget**
+//! (time, bytes, signals) and its separate **log** (NDJSON): if an app
+//! It bursts, it does not drag the others and you can read what happened.
+//! 3. **Digest**: a single file (Markdown + NDJSON) with one line per app.
+//! That's what goes into the model context: **a table**, not the dumps.
 //!
 //! REGLAS
 //! ------
-//! * **Sólo lectura**: no se modifica ninguna app ni ningún APK.
-//! * **Presupuesto siempre**: ninguna operación puede colgarse ni pasar de
-//!   los límites; si se agotan, se dice (no se oculta).
-//! * **Trazable**: cada paso deja su marca (nombre, ms, bytes, ok/error) en la
+//! * **Read only**: no app or APK is modified.
+//! * **Always budget**: no operation can hang or go beyond
+//! the limits; If they run out, it is said (not hidden).
+//! * **Traceable**: each step leaves its mark (name, ms, bytes, ok/error) on the
 //!   bitácora de la app.
-//! * **Nada de secretos**: los artefactos quedan en el directorio de estado
+//! * **No secrets**: the artifacts remain in the state directory
 //!   (0600) y el digest no lleva rutas privadas ni cadenas de credenciales.
 
 use crate::android::root_exec;
@@ -47,13 +47,13 @@ pub const NIVELES: [&str; 4] = ["bajo", "medio", "alto", "critico"];
 /// Presupuesto de una tanda (o de una app).
 #[derive(Debug, Clone, Copy)]
 pub struct Presupuesto {
-    /// Cuántas apps se analizan como máximo en una tanda.
+    /// Maximum how many apps are analyzed in one batch.
     pub max_apps: usize,
     /// Milisegundos máximos por app.
     pub max_por_app_ms: u64,
-    /// Bytes máximos que se leen por app (APK + DEX).
+    /// Maximum bytes read per app (APK + DEX).
     pub max_por_app_bytes: u64,
-    /// Cuántas señales se guardan por app (en la bitácora y en el digest).
+    /// How many signals are saved per app (in the log and in the digest).
     pub max_senales_por_app: usize,
 }
 
@@ -321,7 +321,7 @@ fn analizar_en_paralelo(paquetes: &[String], p: &Presupuesto, workers: usize) ->
 }
 
 impl Presupuesto {
-    /// Lee el presupuesto de un JSON (la tool MCP).
+    /// Read the quote from a JSON (the MCP tool).
     pub fn desde_json(v: &Value) -> Presupuesto {
         let d = Presupuesto::default();
         let n = |k: &str, def: u64| {
@@ -339,7 +339,7 @@ impl Presupuesto {
     }
 }
 
-/// Lo que se sabe de una app (evidencia agregada de varias fuentes).
+/// What is known about an app (aggregated evidence from various sources).
 #[derive(Debug, Clone, Default)]
 pub struct Evidencia {
     pub paquete: String,
@@ -357,11 +357,11 @@ pub struct Evidencia {
     pub nativas: usize,
     /// Permisos de riesgo alto o peligroso.
     pub permisos_peligrosos: usize,
-    /// Proporción de clases con nombre corto (0..1): la métrica de ofuscación.
+    /// Proportion of classes with short names (0..1): the obfuscation metric.
     pub ofuscacion: f32,
 }
 
-/// Resultado de puntuar una app: total, nivel y **por qué** (los motivos).
+/// Result of rating an app: total, level and **why** (the reasons).
 #[derive(Debug, Clone)]
 pub struct Puntaje {
     pub total: u32,
@@ -383,10 +383,10 @@ pub fn nivel_para(total: u32) -> &'static str {
     }
 }
 
-/// Palabras que delatan una app "sensible" (banca, pagos, seguridad).
+/// Words that betray a "sensitive" app (banking, payments, security).
 ///
-/// Heurística **por nombre de paquete**: no pretende ser exacta, sólo
-/// priorizar (la evidencia real la dan las señales).
+/// Heuristic **by package name**: not intended to be exact, just
+/// prioritize (the real evidence is given by the signs).
 const SENSIBLES: &[&str] = &[
     "bank",
     "bbva",
@@ -415,13 +415,13 @@ const SENSIBLES: &[&str] = &[
     "bizum",
 ];
 
-/// ¿El paquete parece de una app sensible?
+/// Does the package look like it's from a sensitive app?
 pub fn paquete_sensible(pkg: &str) -> bool {
     let p = pkg.to_lowercase();
     SENSIBLES.iter().any(|k| p.contains(k))
 }
 
-/// Puntos por familia de señal de detección de root.
+/// Points per root detection signal family.
 fn puntos_familia(familia: &str) -> u32 {
     match familia {
         // Play Integrity / SafetyNet
@@ -443,10 +443,10 @@ fn puntos_familia(familia: &str) -> u32 {
     }
 }
 
-/// Puntúa la evidencia de una app.
+/// Score the evidence of an app.
 ///
-/// **Función pura** (no toca el disco ni la red): se puede testear sola y es
-/// donde se ajustan las heurísticas sin tocar el resto del pipeline.
+/// **Pure function** (does not touch the disk or the network): it can be tested alone and is
+/// where heuristics are adjusted without touching the rest of the pipeline.
 pub fn puntuar(ev: &Evidencia) -> Puntaje {
     let mut motivos: Vec<(String, u32)> = Vec::new();
     let suma = |m: &str, p: u32, motivos: &mut Vec<(String, u32)>| {
@@ -475,7 +475,7 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
         _ => {}
     }
 
-    // 2) Familias de señal (lo que "sabe" la app).
+    // 2) Signal families (what the app "knows").
     let mut familias: Vec<String> = ev.familias.clone();
     familias.sort();
     familias.dedup();
@@ -486,14 +486,14 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
         }
     }
 
-    // 3) Variedad de técnicas (másfamilias = más difícil de evadir).
+    // 3) Variety of techniques (more families = more difficult to evade).
     if familias.len() >= 5 {
         suma("5+ familias de deteccion", peso_familias_5(), &mut motivos);
     } else if familias.len() >= 3 {
         suma("3+ familias de deteccion", peso_familias_3(), &mut motivos);
     }
 
-    // 4) Ofuscación: proporción de clases con nombre de 1-2 caracteres.
+    // 4) Obfuscation: proportion of classes with 1-2 character names.
     if ev.ofuscacion as f64 > umbral_ofuscacion_alta() {
         suma(
             "ofuscacion fuerte (>80% de clases)",
@@ -530,7 +530,7 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
         );
     }
 
-    // 7) Código nativo (la RE cuesta más y suele esconder el detector).
+    // 7) Native code (RE costs more and usually hides the detector).
     if ev.nativas > 0 {
         suma("codigo nativo presente", peso_codigo_nativo(), &mut motivos);
     }
@@ -544,7 +544,7 @@ pub fn puntuar(ev: &Evidencia) -> Puntaje {
     }
 }
 
-/// Coste estimado de la RE de una app (para repartir el presupuesto).
+/// Estimated cost of the RE of an app (to distribute the budget).
 pub fn coste_por_app(ev: &Evidencia) -> &'static str {
     let puntos = ev.dex as u64 * 3 + ev.nativas as u64 * 2 + (ev.tamano_apk / (8 * 1024 * 1024));
     if puntos >= 40 {
@@ -557,7 +557,7 @@ pub fn coste_por_app(ev: &Evidencia) -> &'static str {
 }
 
 // ========================================================================= //
-// Bitácora (NDJSON por app + una global)
+// Log (NDJSON per app + one global)
 // ========================================================================= //
 
 /// Directorio de trabajo del pipeline.
@@ -570,15 +570,15 @@ pub fn bitacora_app(pkg: &str) -> PathBuf {
     dir_trabajo().join(format!("{}.ndjson", pkg.replace('/', "_")))
 }
 
-/// Bitácora global (una línea por app terminada).
+/// Global log (one line per completed app).
 pub fn bitacora_global() -> PathBuf {
     dir_trabajo().join("batch.ndjson")
 }
 
-/// Escribe un evento en la bitácora de la app **y** en la global.
+/// Write an event to the app log **and** to the global log.
 ///
 /// `global` sólo se escribe para el resumen de la app (no para cada paso):
-/// si no, la global crecería como la suma de todos los pasos.
+/// If not, the global would grow as the sum of all the steps.
 fn registrar(pkg: &str, paso: &str, ok: bool, ms: u64, bytes: u64, detalle: &str) {
     let ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -610,7 +610,7 @@ fn registrar(pkg: &str, paso: &str, ok: bool, ms: u64, bytes: u64, detalle: &str
 // Análisis por app
 // ========================================================================= //
 
-/// Ruta del APK de un paquete instalado (third-party).
+/// APK path of an installed package (third-party).
 pub fn ruta_apk(pkg: &str) -> Option<String> {
     let r = root_exec(
         "pm list packages -3 -f 2>/dev/null",
@@ -624,17 +624,17 @@ pub fn ruta_apk(pkg: &str) -> Option<String> {
         .map(|(_, ruta)| ruta.clone())
 }
 
-/// ¿El nombre de la clase indica ofuscación? (R8/ProGuard: 1-2 caracteres).
+/// Does the class name indicate obfuscation? (R8/ProGuard: 1-2 characters).
 pub fn nombre_corto(clase: &str) -> bool {
     let simple = clase.rsplit('/').next().unwrap_or(clase);
     simple.len() <= 2 && !simple.is_empty()
 }
 
-/// Analiza **una** app: es la unidad de trabajo del pipeline.
+/// Analyze **an** app: it is the work unit of the pipeline.
 ///
-/// Respeta el presupuesto: si se agotan los bytes o el tiempo, para y lo
-/// dice (no sigue gastando).  Devuelve un resumen **compacto**: el volcado
-/// completo queda en la bitácora y en los artefactos del disco.
+/// Stick to your budget: if you run out of bytes or time, stop and do it.
+/// he says (does not continue spending).  Returns a **compact** summary: the dump
+/// complete remains in the log and in the disk artifacts.
 pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
     let inicio = Instant::now();
     let mut ev = Evidencia {
@@ -644,7 +644,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
     let deadline = p.max_por_app_ms;
     let mut senales: Vec<String> = Vec::new();
 
-    // 1) ¿Dónde está el APK?
+    // 1) Where is the APK?
     let ruta = match ruta_apk(pkg) {
         Some(r) => r,
         None => {
@@ -667,7 +667,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
     ev.apk = ruta.clone();
     registrar(pkg, "ruta_apk", true, 0, 0, &ruta);
 
-    // 2) Señales de detección de root (estático: DEX + .so del APK).
+    // 2) Root detection signals (static: DEX + .so from the APK).
     let t = Instant::now();
     let scan = root_occlusion::scan_apk(&ruta);
     ev.tamano_apk = scan.apk_size;
@@ -701,7 +701,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
         ),
     );
 
-    // 3) Ficha del APK (permisos, DEX, nativas) — sólo si queda presupuesto.
+    // 3) APK file (permissions, DEX, native) — only if there is budget left.
     let t = Instant::now();
     let analisis = apk_inventory::analyze_apk(&ruta);
     let ms = t.elapsed().as_millis() as u64;
@@ -736,7 +736,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
         ),
     );
 
-    // 4) Ofuscación: se parsea el DEX principal (la parte cara) sólo si el
+    // 4) Obfuscation: the main DEX (the expensive part) is parsed only if the
     //    presupuesto lo permite.
     let t = Instant::now();
     let mut ms: u64 = 0;
@@ -801,7 +801,7 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
         "ofuscacion": (ev.ofuscacion * 100.0).round() / 100.0,
         "ms": inicio.elapsed().as_millis() as u64,
     });
-    // La global: una línea por app (es lo que se resume en el digest).
+    // The global: one line per app (this is what is summarized in the digest).
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -828,14 +828,14 @@ pub fn analizar_app(pkg: &str, p: &Presupuesto) -> Value {
 }
 
 // ========================================================================= //
-// Worklist: qué mirar primero y por qué
+// Worklist: what to look at first and why
 // ========================================================================= //
 
-/// Construye la **worklist**: las apps con detección de root, priorizadas.
+/// Build the **worklist**: apps with root detection, prioritized.
 ///
 /// Reutiliza `root_intel::detectors` (que ya escanea los APK instalados y
-/// mide las categorías de señal); aquí sólo se **puntúa** y se ordena, y se
-/// añade el **por qué** (los motivos), que es lo que un agente necesita para
+/// measures signal categories); here it is only **scored** and ordered, and
+/// adds the **why** (the reasons), which is what an agent needs to
 /// decidir por dónde empezar.
 pub fn worklist(limite: usize, solo_terceros: bool) -> Value {
     let started = Instant::now();
@@ -877,7 +877,7 @@ pub fn worklist(limite: usize, solo_terceros: bool) -> Value {
         });
         filas.push((pj.total, pkg, fila));
     }
-    // Orden: más puntos primero; a igualdad, orden alfabético (reproducible).
+    // Order: most points first; equal, alphabetical order (reproducible).
     filas.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
 
     let por_nivel: Vec<(String, usize)> = NIVELES
@@ -903,13 +903,13 @@ pub fn worklist(limite: usize, solo_terceros: bool) -> Value {
 }
 
 // ========================================================================= //
-// Digest: la salida compacta (la que va al contexto del modelo)
+// Digest: the compact output (the one that goes to the model context)
 // ========================================================================= //
 
-/// Construye el **digest**: una línea por app, ordenadas por nivel.
+/// Build the **digest**: one line per app, ordered by level.
 ///
-/// Es el artefacto "de tokens": con 200 apps ocupa unos pocos KiB, mientras
-/// que los volcados completos ocupan cientos de MiB.
+/// It is the "token" artifact: with 200 apps it occupies a few KiB, while
+/// that full dumps occupy hundreds of MiB.
 pub fn digest() -> Value {
     let ruta = bitacora_global();
     let texto = std::fs::read_to_string(&ruta).unwrap_or_default();
@@ -933,7 +933,7 @@ pub fn digest() -> Value {
         )
     });
 
-    // Markdown: una tabla (lo que lee el modelo).
+    // Markdown: a table (what the model reads).
     let mut md = String::new();
     md.push_str("| app | nivel | pts | coste | por que |\n");
     md.push_str("|---|---|---:|---|---|\n");
@@ -969,7 +969,7 @@ pub fn digest() -> Value {
         })
         .collect();
 
-    // Se escribe en disco (0600) para poder pegarlo en un informe.
+    // It is written to disk (0600) so it can be pasted into a report.
     let dest = dir_trabajo().join("digest.md");
     let _ = write_atomic(&dest, md.as_bytes(), 0o600);
 
@@ -984,7 +984,7 @@ pub fn digest() -> Value {
     })
 }
 
-/// Lee las últimas líneas de la bitácora de una app.
+/// Read the last lines of an app's log.
 pub fn leer_bitacora(pkg: &str, lineas: usize) -> Value {
     let ruta = bitacora_app(pkg);
     let texto = std::fs::read_to_string(&ruta).unwrap_or_default();
@@ -1124,7 +1124,7 @@ mod pruebas {
         let p = puntuar(&e);
         assert!(p.total >= 75, "puntos: {}", p.total);
         assert_eq!(p.nivel, "critico");
-        // Los motivos están ordenados de más a menos.
+        // The reasons are ordered from most to least.
         let puntos: Vec<u32> = p.motivos.iter().map(|(_, x)| *x).collect();
         let mut orden = puntos.clone();
         orden.sort_by(|a, b| b.cmp(a));
@@ -1156,7 +1156,7 @@ mod pruebas {
     }
 
     #[test]
-    fn detecta_los_paquetes_sensibles() {
+    fn detect_sensitive_packets() {
         assert!(paquete_sensible("com.bbva.bbvacontigo"));
         assert!(paquete_sensible("com.google.android.apps.walletnfcrel"));
         assert!(!paquete_sensible("com.ejemplo.calculadora"));
@@ -1189,12 +1189,12 @@ mod pruebas {
         let p = Presupuesto::desde_json(&json!({"max_apps": 3, "max_por_app_ms": 1000}));
         assert_eq!(p.max_apps, 3);
         assert_eq!(p.max_por_app_ms, 1000);
-        // Lo que no se dice, vale el defecto.
+        // What is not said is worth the defect.
         assert_eq!(
             p.max_senales_por_app,
             Presupuesto::default().max_senales_por_app
         );
-        // Un 0 (o un valor no numérico) NO anula el límite.
+        // A 0 (or a non-numeric value) does NOT override the limit.
         let p2 = Presupuesto::desde_json(&json!({"max_apps": 0}));
         assert_eq!(p2.max_apps, Presupuesto::default().max_apps);
     }

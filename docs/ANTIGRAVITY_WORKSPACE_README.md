@@ -46,7 +46,7 @@ Enlaces de compatibilidad creados: `/workspace/out` → `antigravity/docs`,
 
 ---
 
-## 2. Los documentos que mandan
+## 2. The documents they send
 
 | Documento | Contenido | Estado |
 |---|---|---|
@@ -140,7 +140,7 @@ cd /workspace/megadaemon && python3 tools/ls_auth_contract_check.py
 
 ---
 
-## 7. Corpus de conversaciones (todos los agentes)
+## 7. Corpus of conversations (all agents)
 
 Todo lo dicho en las sesiones de todos los agentes, volcado a notas legibles,
 decodibles e indexables. Ver [`docs/corpus/README.md`](docs/corpus/README.md).

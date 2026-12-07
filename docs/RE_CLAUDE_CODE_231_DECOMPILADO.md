@@ -28,7 +28,7 @@ entry point: cli
 **3839 ficheros** extraídos byte a byte (no reconstruidos del código máquina),
 el punto de entrada es `cli` y el resto son *chunks* con los módulos.
 
-## 2. Lo que es y lo que no se puede decompilar
+## 2. What is and what cannot be decompiled
 
 | parte | estado |
 |---|---|
@@ -37,9 +37,9 @@ el punto de entrada es `cli` y el resto son *chunks* con los módulos.
 | **el bytecode JSC** | **NO** se decompila: Bun guarda 395,8 GB de caché de bytecode y el bundle se ejecuta como `// @bun @bytecode` ✓ ⇒ el JS extraído es el *pre-compilación* (la última fuente legible) |
 | el runtime nativo de Bun | es el ELF en sí (`not stripped` ✓) |
 
-## 3. Lo que se ha extraído del código deofuscado
+## 3. What has been extracted from the deobfuscated code
 
-### 3.1 Las 28 herramientas del Agent SDK presentes en 2.1.331
+### 3.1 The 28 Agent SDK tools present in 2.1.331
 
 `Bash, Read, Edit, Write, Glob, Grep, WebFetch, WebSearch, Task, TodoWrite, Skill, AskUserQuestion, EnterPlanMode, ExitPlanMode, EnterWorktree, ExitWorktree, SendMessage, TeamCreate, TeamDelete, ToolSearch, LSP, NotebookEdit, PowerShell, REPL, Config, Brief, Sleep, RemoteTrigger
 
@@ -51,7 +51,7 @@ web, **subagentes**, **skills**, **plan mode**, **worktrees**, **equipos**
 tienen que ir en un catálogo aparte y **búsqueda bajo demanda** (`ToolSearch`
 = hueco H9 ya medido).
 
-### 3.2 El prompt del sistema (extraído, offset 46.307.157 en el bundle)
+### 3.2 The system prompt (extracted, offset 46,307,157 in the bundle)
 
 ```
 You are Claude Code, Anthropic's official CLI for Claude.",v="You are Claude Code, Anthropic's official CLI for Claude, running within the Claude Agent SDK.",U="You are a Claude agent, built on Anthropic's Claude Agent SDK.",J=[k,v,U],I=new Set(J);function sEo(e){return I.has(e)}function iEo(e){if(we()==="vertex")return k;if(e?.recorded!==void 0)return e.recorded;if(e?.isNonInteractive){if(e.hasAppendSystemPrompt)return v;return U}return k}function XCl(e,n,r){let o=eta(r.fingerprint,r.agentContext,r.previousRequestId,r.promptId,r.turnOrigin,r.turnPosition,{attributionProject:YWi(),responseBeforeCompaction:r.responseBeforeCompaction}),p=Ol([o,n,...e].filter(Boolean));return H(p),p}function JCl(e,n){let r=eta(n.fingerprint,n.agentContext,void 0,void 0,void 0,void 0,{ignoreEnvOptOut:n.forceAttributionHeader===!0&&!xD(),attributionProject:YWi()});if(!r)return e;return[{type:"text",text:r},...e]}function H(e){try{let[n]=VWi(e,{skipTelemetry:!0}),r=n?.text;a("tengu_sysprompt_block",{length:r?.length??0,hash:r?Ce(N("sha256").update(r).digest("hex")):S("")})}catch(n){i(qe(L(n),"system prompt block telemetry failed"))}}function VWi(e,n){let r=Mte(),o=e.findIndex((u)=>u===R0);if(r&&n?.skipGl
@@ -73,7 +73,7 @@ You are Claude Code, Anthropic's official CLI for Claude.",v="You are Claude Cod
 `SKILL.md`, `plugin.json`, `marketplace.json`, `allowed-tools`,
 `disable-model-invocation` y `.claude-plugin` ✓.
 
-## 4. Lo que esto cambia en la hoja de ruta
+## 4. What this changes in the roadmap
 
 * **H2 (plugins/skills) deja de ser «una idea»**: hay un formato exacto y un
   catálogo de comandos para gestionarlos ⇒ el cargador ya implementado

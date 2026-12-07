@@ -1,4 +1,4 @@
-//! Una peticion de concesion (permiso) al servidor MCP: explicita, acotada y
+//! A grant (permission) request to the MCP server: explicit, limited and
 //! sin credenciales de mas.
 //!
 //! # ORIGEN (puerto directo, Apache-2.0)
@@ -9,44 +9,44 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # QUE SE TRASPLANTA (la idea, no el fichero)
+//! # THAT IS TRANSPLANT (the idea, not the file)
 //!
-//! 1. La peticion es EXPLICITA: solo se admiten los campos previstos
+//! 1. The request is EXPLICIT: only the provided fields are allowed
 //!    (`deny_unknown_fields`). Un cliente que mande un campo de mas NO entra:
-//!    si el formato acepta campos-sobra, un cliente puede colar permisos que el
+//! If the format accepts extra-fields, a client can sneak in permissions that the
 //!    servidor no pidio.
 //! 2. La respuesta se ACOTA: 4 KB como maximo, mirando el `content-length` y
-//!    contando los trozos que llegan. Un servidor hostil (o un error del
-//!    proxy) no puede inundar al que lee.
-//! 3. El token se lee del FICHERO del usuario y con un tope duro (16 KB + 1
-//!    para notar el desbordamiento), y se suelta en cuanto se usa. Nunca se
-//!    Interpolan valores de un fichero de entorno de operador.
+//! counting the pieces that arrive. A hostile server (or server error)
+//! proxy) cannot flood the reader.
+//! 3. The token is read from the user's FILE and with a hard limit (16 KB + 1
+//! to notice the overflow), and it releases as soon as it is used. I never know
+//! They interpolate values ​​from an operator environment file.
 //! 4. El servidor tiene que ser LOCAL: `http`/`https`, host literal de bucle
 //!    (`127.0.0.1` o `[::1]`), puerto obligatorio, sin usuario ni contrasena en
-//!    la URL, sin ruta, sin consulta y sin fragmento. Y sin redirecciones: una
-//!    redireccion puede llevar la peticion a otro sitio.
+//! the URL, without path, without query and without fragment. And without redirects: a
+//! redirection can take the request to another site.
 //!
-//! # ADAPTACIONES (por que no es una copia)
+//! # ADAPTATIONS (because it is not a copy)
 //!
-//! * Sin cliente HTTP: aqui solo se validan la URL, el token, el cuerpo y el
-//!   tamano de la respuesta; el transporte es del llamante.
+//! * Without HTTP client: only the URL, token, body and name are validated here.
+//! response size; transportation is the caller's.
 //! * `reqwest` / `url` fuera: la URL se comprueba con un analizador propio,
-//!   pequeno y explicito (este modulo no puede depender de nada).
+//! small and explicit (this module cannot depend on anything).
 //! * `SettingsTarget` del upstream -> `esperado` como texto: el destino
 //!   concreto es del daemon.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-/// El tamano maximo de la respuesta que se acepta (4 KB).
+/// The maximum size of the response that is accepted (4 KB).
 pub const MAX_CUERPO: usize = 4096;
-/// El tamano maximo del token del usuario (16 KB).
+/// The maximum size of the user's token (16 KB).
 pub const MAX_TOKEN: usize = 16 * 1024;
 
-/// Por que se rechaza una peticion de concesion.
+/// Why is a concession request rejected?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorConcesion {
-    /// El cuerpo no es valido (o trae campos que no se piden).
+    /// The body is not valid (or has fields that are not requested).
     PeticionInvalida,
     /// No hay token.
     TokenAusente,
@@ -54,7 +54,7 @@ pub enum ErrorConcesion {
     TokenDemasiadoLargo,
     /// La respuesta es mas larga de lo permitido.
     CuerpoDemasiadoLargo,
-    /// La URL no es de un servidor local valido.
+    /// The URL is not from a valid local server.
     ServidorNoLocal,
 }
 
@@ -79,18 +79,18 @@ impl ErrorConcesion {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PeticionConcesion {
-    /// Que se espera conceder (el destino que el operador confirmo).
+    /// What is expected to be granted (the destination that the operator confirmed).
     pub esperado: String,
-    /// Que el operador ha confirmado de verdad.
+    /// Which the operator has really confirmed.
     pub confirmado: bool,
 }
 
-/// El estado que se lee del servidor, con el token DEL USUARIO (nunca con
+/// The state that is read from the server, with the USER token (never with
 /// autoridad de operador).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InstantaneaAutorizacion {
-    /// Que se puede autorizar aqui.
+    /// Which can be authorized here.
     pub puede_autorizar: bool,
     /// Si hay agentes de codigo.
     pub agentes_codigo: bool,
@@ -98,19 +98,19 @@ pub struct InstantaneaAutorizacion {
     pub recursos_ssh: bool,
 }
 
-/// Si la URL es de un servidor LOCAL admisible.
+/// If the URL is from an allowable LOCAL server.
 ///
 /// * esquema `http` o `https`;
 /// * host literal de bucle: `127.0.0.1` o `[::1]`;
 /// * puerto obligatorio;
-/// * sin usuario ni contrasena;
+/// * without username or password;
 /// * sin ruta, sin consulta y sin fragmento.
 #[must_use]
 pub fn es_url_local(url: &str) -> bool {
     valida_url(url).is_ok()
 }
 
-/// Valida la URL del servidor local.
+/// Validate the local server URL.
 pub fn valida_url(url: &str) -> Result<(), ErrorConcesion> {
     let resto = if let Some(r) = url.strip_prefix("http://") {
         r
@@ -125,7 +125,7 @@ pub fn valida_url(url: &str) -> Result<(), ErrorConcesion> {
         .unwrap_or(resto.len());
     let (autoridad, cola) = resto.split_at(fin);
     if !cola.is_empty() && cola != "/" {
-        // Una ruta, una consulta o un fragmento: no se admiten.
+        // A route, a query, or a fragment: not supported.
         return Err(ErrorConcesion::ServidorNoLocal);
     }
     if autoridad.contains('@') {
@@ -145,10 +145,10 @@ pub fn valida_url(url: &str) -> Result<(), ErrorConcesion> {
     }
 }
 
-/// Lee el token del usuario: tiene que estar y no pasar del tope.
+/// Read the user's token: it must be there and not exceed the limit.
 ///
-/// El contenido se pasa entero (el llamante ya lo ha leido con su propio tope);
-/// aqui se comprueba el tamano y que no este en blanco.
+/// The content is passed in its entirety (the caller has already read it with its own limit);
+/// Here you check the size and that it is not blank.
 pub fn lee_token(contenido: &str) -> Result<String, ErrorConcesion> {
     if contenido.len() > MAX_TOKEN {
         return Err(ErrorConcesion::TokenDemasiadoLargo);
@@ -160,10 +160,10 @@ pub fn lee_token(contenido: &str) -> Result<String, ErrorConcesion> {
     Ok(token.to_string())
 }
 
-/// Lee el cuerpo de la respuesta, con el tope de tamano.
+/// Read the body of the response, with the size cap.
 ///
 /// El `content_length` se mira antes (si lo dice y es demasiado, se corta
-/// sin leer) y los trozos se cuentan mientras llegan.
+/// unread) and the pieces are counted as they arrive.
 pub fn valida_cuerpo<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, ErrorConcesion> {
     if bytes.len() > MAX_CUERPO {
         return Err(ErrorConcesion::CuerpoDemasiadoLargo);
@@ -180,7 +180,7 @@ pub fn content_length_admite(length: Option<u64>) -> bool {
     }
 }
 
-/// Si un trozo mas cabe en el tope.
+/// If one more piece fits on the top.
 #[must_use]
 pub fn trozo_admite(acumulado: usize, trozo: usize) -> bool {
     acumulado.saturating_add(trozo) <= MAX_CUERPO
@@ -204,7 +204,7 @@ mod tests {
     }
 
     #[test]
-    fn solo_servidores_locales_con_puerto() {
+    fn only_local_servers_with_port() {
         assert!(valida_url("http://127.0.0.1:8080/").is_ok());
         assert!(valida_url("https://127.0.0.1:8080/").is_ok());
         assert!(valida_url("http://[::1]:9000/").is_ok());

@@ -1,4 +1,4 @@
-# PLAN DE RESPALDO DEL S21 ULTRA — POR FASES (TODO MEASURED)
+# S21 ULTRA BACKUP PLAN — BY PHASES (ALL MEASURED)
 
 > Todos los pesos y tiempos de este plan salen de la medición del móvil del 2026-11-22
 > (ver `docs/PHONE_INVENTORY.md`). Las duraciones son **proyecciones calculadas con la tasa
@@ -23,7 +23,7 @@ de móvil a Drive con `rclone copy` (streaming), que es exactamente lo que ya ha
 
 ---
 
-## 1. Las 6 fases, con su peso medido
+## 1. The 6 phases, with their measured weight
 
 | Fase | Qué entra | Peso (KB) | Peso (GiB) | Horas @304.742 B/s | Días |
 |---|---|---|---|---|---|
@@ -35,7 +35,7 @@ de móvil a Drive con `rclone copy` (streaming), que es exactamente lo que ya ha
 | **F6** | Root. perfiles secundarios y misceláneo | 3.199.358 | 3.05 | 3.0 | 0.1 |
 | **Total** | | **205.600.475** | **196.08** | **191.9** | **8.0** |
 
-### Desglose de cada fase (medido)
+### Breakdown of each phase (measured)
 
 **F1 — Irreemplazable (25.656.310 KB = 24.47 GiB, 23.9 h)**
 
@@ -110,7 +110,7 @@ y `YTDLnis` ya está subida y verificada («0 differences found», 34 ficheros).
 
 ---
 
-## 2. El plan, fase por fase
+## 2. The plan, phase by phase
 
 ### FASE 0 — Manifiesto y Credentials (0 bytes, 0 h)
 
@@ -167,7 +167,7 @@ instalar con `pm install-multiple -r <base.apk> <split_*.apk…>`; con `pm insta
 falla. Un APK con firma distinta de la del sistema ⇒ `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
 ⇒ hay que desinstalar antes (y con eso se pierde el dato de F3: **orden: F3 antes de desinstalar**).
 
-### FASE 3 — Los datos de las apps (F3: 48.243.910 KB = 46,01 GiB, ~45,0 h)
+### PHASE 3 — App data (F3: 48,243,910 KB = 46.01 GiB, ~45.0 h)
 
 ```
 rclone copy /data/user/0 gdrive:Backup_Android/user0 --exclude '**/cache/**' --exclude '**/code_cache/**' \
@@ -211,7 +211,7 @@ incluyen customizaciones que no están en ningún repositorio** ⇒ hay que copi
 
 ---
 
-## 3. Presupuesto de espacio y tiempo (todo medido)
+## 3. Space and time budget (all measured)
 
 | | Medido |
 |---|---|
@@ -230,7 +230,7 @@ incluyen customizaciones que no están en ningún repositorio** ⇒ hay que copi
 
 ---
 
-## 3-bis. Cómo encaja con el motor de backup que la flota YA está construyendo
+## 3-bis. How it fits with the backup engine the fleet is ALREADY building
 
 Este plan **no inventa una herramienta nueva**: `rust-core/src/bin/md-backup.rs` (y
 `md-backup-perfil.rs`) ya existen en el repo y ya exponen exactamente las operaciones que
@@ -263,7 +263,7 @@ privada ni a la otra.
 
 ---
 
-## 4. Por qué esto es «mucho mejor que Swift Backup y Lucky Patcher» (con números medidos)
+## 4. Why this is “much better than Swift Backup and Lucky Patcher” (with measured numbers)
 
 | | Swift Backup (medido en el móvil) | Lucky Patcher | Este plan |
 |---|---|---|---|
@@ -294,7 +294,7 @@ escriba en local tiene ese techo. Éste no.
 
 ---
 
-## 6. Lo que NO está verificado en este plan
+## 6. What is NOT verified in this plan
 
 * **La tasa de subida aislada.** La única medición es el promedio de una invocación `rclone`
   real en curso (304.742 B/s, incluye listado y `check`). Las horas de las fases son

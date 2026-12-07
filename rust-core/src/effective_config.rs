@@ -1,42 +1,42 @@
-//! MegaDaemon — **motor de configuración canónico**.
+//! MegaDaemon — **canonical configuration engine**.
 //!
-//! EL PROBLEMA (medido el 2026-11-23)
+//! THE PROBLEM (measured on 2026-11-23)
 //! -----------------------------------
-//! El daemon tenía **91 variables de entorno** repartidas por 194 módulos y
+//! The daemon had **91 environment variables** spread across 194 modules and
 //! ~40 ficheros de estado sueltos.  Consecuencias reales:
 //!
-//! * Nada era editable en caliente: cambiar un umbral obligaba a reiniciar.
-//! * El usuario no tenía forma de **ver** qué estaba configurado.
-//! * La Web UI era un espejo de un tercio del daemon.
-//! * Dos módulos podían leer el mismo ajuste de dos maneras distintas.
+//! * Nothing was hot editable: changing a threshold forced a restart.
+//! * The user had no way to **see** what was configured.
+//! * The Web UI was a one-third mirror of the daemon.
+//! * Two modules could read the same setting in two different ways.
 //!
-//! QUÉ HACE ESTE MÓDULO
+//! WHAT THIS MODULE DOES
 //! --------------------
-//! Una **única fuente de verdad** de la configuración, en
+//! A **single source of truth** for the configuration, in
 //! `<state>/config.json`:
 //!
 //! * `leer()` ⇒ la configuración **efectiva**: valores de fábrica + fichero
-//!   + variables de entorno (las variables ganan, para no romper el arranque
+//! + environment variables (variables win, so as not to break boot
 //!   ya desplegado).
 //! * `escribir()` ⇒ guarda cambios de forma **atómica** y con validación.
 //! * Accesores con ruta punteada (`instrumentacion_agy.mitm_db`).
-//! * **Recarga en caliente**: se relee si el fichero ha cambiado (mtime), así
-//!   que editar desde la UI surte efecto en la siguiente llamada.
+//! * **Hot reload**: it is reread if the file has changed (mtime), like this
+//! editing from the UI takes effect on the next call.
 //!
 //! VALORES DE FÁBRICA
 //! ------------------
-//! Cada apartado lleva su valor por defecto **documentado en el propio
-//! código**: la UI los muestra como "por defecto" frente a "editado".
+//! Each section has its default value **documented in the section itself
+//! code**: The UI shows these as "default" vs. "edited".
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Fichero de configuración canónico.
+/// Canonical configuration file.
 pub const FICHERO: &str = "config.json";
 
-/// Ruta absoluta del fichero de configuración.
+/// Absolute path of the configuration file.
 pub fn ruta() -> PathBuf {
     PathBuf::from(format!("{}/{FICHERO}", crate::cockpit_server::state_dir()))
 }
@@ -54,11 +54,11 @@ static FABRICAS_CONSTRUIDAS: AtomicUsize = AtomicUsize::new(0);
 /// `((mtime, bytes), value)`.
 static EFECTIVA: Mutex<Option<((u64, u64), Arc<Value>)>> = Mutex::new(None);
 
-/// **Valores de fábrica** (la configuración documentada).
+/// **Factory defaults** (the documented configuration).
 ///
-/// Todo lo que el daemon puede ajustar está aquí.  Si algo se puede tocar,
+/// Everything the daemon can adjust is here.  If something can be touched,
 /// se toca desde aquí: no hay ajustes escondidos en `env::var` sueltos para
-/// lo que el usuario pueda necesitar cambiar.
+/// what the user may need to change.
 /// The factory values (a clone: the caller owns it).
 pub fn por_defecto() -> Value {
     fabrica().clone()
@@ -1216,25 +1216,25 @@ crate::seccion_knobs! {
         token_renew_margin_s: u64 = 60, rango 0..=86400;
         /// The backoff of the renewal, per consecutive attempt (seconds).
         token_backoff_1_s: u64 = 60, rango 0..=86400;
-        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        /// Seconds to wait before trying again (with a limit of 1 hour).
         ///
         /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
         /// of the instance could not tune how long the daemon waits between two
         /// attempts of the renewal.
         token_backoff_2_s: u64 = 120, rango 0..=86400;
-        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        /// Seconds to wait before trying again (with a limit of 1 hour).
         ///
         /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
         /// of the instance could not tune how long the daemon waits between two
         /// attempts of the renewal.
         token_backoff_3_s: u64 = 300, rango 0..=86400;
-        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        /// Seconds to wait before trying again (with a limit of 1 hour).
         ///
         /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
         /// of the instance could not tune how long the daemon waits between two
         /// attempts of the renewal.
         token_backoff_4_s: u64 = 900, rango 0..=86400;
-        /// Segundos que se espera antes de volver a intentar (con tope de 1 hora).
+        /// Seconds to wait before trying again (with a limit of 1 hour).
         ///
         /// MEASURED (2026-12-04): the backoff was an array of constants: the owner
         /// of the instance could not tune how long the daemon waits between two
@@ -1242,7 +1242,7 @@ crate::seccion_knobs! {
         token_backoff_5_s: u64 = 3600, rango 0..=86400;
         /// The timeouts of the HTTP client of the OAuth.
         token_http_timeout_s: u64 = 60, rango 0..=86400;
-        /// Agente HTTP de ureq con tiempos acotados (nada de esperas infinitas).
+        /// Ureq HTTP agent with limited times (no infinite waits).
         token_connect_timeout_s: u64 = 15, rango 0..=86400;
         /// The token read from the configuration of rclone is valid this
         /// long (the API does not give its expiry).
@@ -1487,27 +1487,27 @@ crate::seccion_knobs! {
         /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
         mitm_db: bool = false;
         // MEASURED (2026-11-23): tras re-parchear el `.so` hay que
-        // reiniciar la app para que el language server cargue el
-        /// binario nuevo (lo tiene en memoria).  Con cooldown de 5 min.
+        // restart the app so that the language server loads the
+        /// new binary (it has it in memory).  With 5 min cooldown.
         reiniciar_app: bool = true;
-        // MEASURED (2026-11-24): la app re-extrae su runtime en cada
+        // MEASURED (2026-11-24): the app re-extracts its runtime at each
         // arranque ⇒ reiniciarla se come el parche del `.so`.  En vez de
-        // eso se mata el LS (que la app relanza solo) para que cargue el
-        /// binario parcheado sin tumbar la UI.
+        // that kills the LS (which the app relaunches itself) so that it loads the
+        /// Patched binary without crashing the UI.
         relanzar_ls: bool = true;
-        // Sanea los grants de permisos de Antigravity: el LS sólo
+        // Clean up Antigravity permission grants: LS only
         // acepta `command(...)` y `n(...)`; si no, la app pinta el
-        // error en la UI (medido 2026-11-24).
+        // UI bug (measured 2026-11-24).
         /// **Applies** the instrumentation according to the configuration.
         ///
         /// Returns a report per piece: `aplicado` (it was already applied),
         /// `aplicado_ahora` (just done), `omitido` (the config turns it off) or
         /// `fallo` (with the reason).  It never gives up: if one part fails, the others go on.
         sanear_grants: bool = true;
-        // solo al aplicar la instrumentación (sin red).
+        // only when applying instrumentation (without network).
         /// El payload de frida-gum va EMBEBIDO en el daemon: se instala
         payload_frida: bool = true;
-        // El plan de hooks (direcciones del pclntab) que lee el payload
+        // The hooks plan (pclntab addresses) that reads the payload
         // de frida-gum: se reescribe cada vez que cambia el `.so`.
         /// **Applies** the instrumentation according to the configuration.
         ///
@@ -1977,7 +1977,7 @@ crate::seccion_knobs! {
         voz_max_acciones_hora: u64 = 6, rango 0..=10000, por motor;
         /// Seconds that the lease of a task claimed by the voice lasts.
         voz_lease_s: u64 = 900, rango 60..=86400, por motor;
-        /// Segundos de vida de un peer para considerarlo "vivo".
+        /// Seconds of life of a peer to consider it "alive".
         voz_peer_ttl_s: u64 = 900, rango 30..=86400, por motor;
         /// MEASURED (2026-12-04): the probe of the local engine was a
         /// constant (250 ms); now the motor reads the knob and the
@@ -2359,9 +2359,9 @@ crate::seccion_knobs! {
         max_attempts: u64 = 2, rango 0..=1000000;
         /// Max priority of a task of the queue.
         prioridad_max: u64 = 255, rango 0..=1000000;
-        /// Escribe una entrada en el journal.
+        /// Write a journal entry.
         journal_max_entradas: u64 = 500, rango 0..=1000000;
-        /// Escribe una entrada en el journal.
+        /// Write a journal entry.
         journal_resumen_caracteres: u64 = 200, rango 0..=1000000;
         /// MEASURED (2026-12-04): the bus worker executed at most 8
         /// orders per cycle and doubled its period in the saving mode.
@@ -2523,9 +2523,9 @@ crate::seccion_knobs! {
         web_export_max_output_bytes: u64 = 4194304, rango 0..=1073741824;
         /// The pages and the page size of the pull of the APIs of the web.
         chatgpt_max_pages: u64 = 500, rango 0..=1000000;
-        /// Pull por API de un servicio. Devuelve (conversaciones, mensaje de error).
+        /// Pull by API of a service. Returns (conversations, error message).
         chatgpt_page_limit: u64 = 25, rango 0..=1000000;
-        /// Pull por API de un servicio. Devuelve (conversaciones, mensaje de error).
+        /// Pull by API of a service. Returns (conversations, error message).
         claude_page_limit: u64 = 100, rango 0..=1000000;
         /// The directory where the snapshots of the messaging are left.
         snapshot_dir: str = "/data/local/tmp/megadaemon/messaging_snap";
@@ -2673,15 +2673,15 @@ crate::seccion_knobs! {
         upload_chunk_multiplier: u64 = 64, rango 0..=1000000;
         /// The timeouts of the HTTP client of Drive.
         timeout_global_s: u64 = 900, rango 0..=86400;
-        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        /// SHA-256 of a file (streaming, without loading the entire file into memory).
         timeout_connect_s: u64 = 20, rango 0..=86400;
         /// The backoff between two attempts of a transient error.
         backoff_base_ms: u64 = 500, rango 0..=3600000;
-        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        /// SHA-256 of a file (streaming, without loading the entire file into memory).
         backoff_max_ms: u64 = 16000, rango 0..=3600000;
-        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        /// SHA-256 of a file (streaming, without loading the entire file into memory).
         backoff_jitter_ms: u64 = 450, rango 0..=3600000;
-        /// SHA-256 de un fichero (streaming, sin cargarlo entero en memoria).
+        /// SHA-256 of a file (streaming, without loading the entire file into memory).
         backoff_shift_max: u64 = 5, rango 0..=1000000;
         /// The backoff of the retry of an upload.
         retry_base_ms: u64 = 250, rango 0..=3600000;
@@ -2767,7 +2767,7 @@ crate::seccion_knobs! {
         /// MEASURED (2026-12-04): the ceiling was a constant (400000 nodes), so the
         /// operator could not tune how big a BDD the daemon is willing to build.
         bdd_max_nodes: u64 = 400000, rango 0..=1000000;
-        /// Interpreta un programa y devuelve su traza.
+        /// Interprets a program and returns its trace.
         cff_max_steps: u64 = 100000, rango 0..=1000000;
         /// Candidates tried for a big key (`re.crypto_candidates_large`).
         crypto_candidates_large: u64 = 1, rango 0..=1000000;
@@ -3166,7 +3166,7 @@ crate::seccion_knobs! {
     }
 }
 
-/// Fusiona dos objetos JSON (el de fábrica con el del usuario).
+/// Merges two JSON objects (the factory one with the user one).
 fn fusionar(base: &mut Value, encima: &Value) {
     match (base, encima) {
         (Value::Object(b), Value::Object(e)) => {
@@ -3187,7 +3187,7 @@ fn fusionar(base: &mut Value, encima: &Value) {
     }
 }
 
-/// Lee el fichero de configuración (sin fusionar).
+/// Read the configuration file (without merging).
 fn leer_fichero() -> Value {
     let ruta = ruta();
     let Ok(meta) = std::fs::metadata(&ruta) else {
@@ -3225,10 +3225,10 @@ fn mtime_de(meta: &std::fs::Metadata) -> u64 {
         .unwrap_or(0)
 }
 
-/// **Configuración efectiva**: fábrica + fichero + entorno.
+/// **Effective configuration**: factory + file + environment.
 ///
-/// El entorno gana sólo en las claves que tienen equivalente documentado
-/// (puerto, intervalo, umbrales...).  El resto sale del fichero.
+/// The environment wins only on keys that have a documented equivalent
+/// (port, interval, thresholds...).  The rest comes out of the file.
 pub fn leer() -> Value {
     (*efectiva()).clone()
 }
@@ -3265,7 +3265,7 @@ fn clave_fichero() -> (u64, u64) {
     }
 }
 
-/// Aplica las variables de entorno sobre la configuración (capa de arranque).
+/// Applies environment variables on top of the configuration (boot layer).
 fn aplicar_entorno(cfg: &mut Value) {
     let set = |cfg: &mut Value, ruta: &str, v: Value| {
         let partes: Vec<&str> = ruta.split('.').collect();
@@ -3407,11 +3407,11 @@ fn aplicar_entorno(cfg: &mut Value) {
     }
 }
 
-/// Guarda cambios (atómico, 0600: puede contener rutas y umbrales internos).
+/// Save changes (atomic, 0600: may contain internal routes and thresholds).
 pub fn escribir(cambios: &Value) -> Result<Value, String> {
     let ruta = ruta();
-    // Se parte de lo que hay en disco (no de la efectiva): así una variable
-    // de entorno NO se "congela" en el fichero por accidente.
+    // It is based on what is on disk (not the effective one): thus a variable
+    // environment DOES NOT "freeze" in the file by accident.
     let mut base = leer_fichero();
     if !base.is_object() {
         base = json!({});
@@ -3433,7 +3433,7 @@ pub fn escribir(cambios: &Value) -> Result<Value, String> {
     Ok(leer())
 }
 
-/// Lee un valor por ruta punteada (dividiendo los puntos).
+/// Reads a value by dotted path (dividing the dots).
 ///
 /// MEASURED (2026-12-03): this only read the TOP level, so a dotted path
 /// (`agente.voz_cooldown_s`) was NEVER read: every knob that is read through
@@ -3473,7 +3473,7 @@ pub fn string_de(ruta: &str, defecto: &str) -> String {
         .unwrap_or_else(|| defecto.to_string())
 }
 
-/// Lee un array de cadenas por ruta punteada.
+/// Reads an array of strings by dotted path.
 pub fn vector_de(ruta: &str) -> Option<Vec<String>> {
     valor(ruta).and_then(|v| {
         v.as_array().map(|a| {
@@ -3484,7 +3484,7 @@ pub fn vector_de(ruta: &str) -> Option<Vec<String>> {
     })
 }
 
-/// Lee un objeto clave→valor por ruta punteada.
+/// Reads a key→value object by dotted path.
 pub fn pares_de(ruta: &str) -> Option<std::collections::BTreeMap<String, String>> {
     valor(ruta).and_then(|v| {
         v.as_object().map(|o| {
@@ -3495,8 +3495,8 @@ pub fn pares_de(ruta: &str) -> Option<std::collections::BTreeMap<String, String>
     })
 }
 
-/// **Informe** para la UI: qué está configurado, qué se editó y qué viene del
-/// entorno.  Es lo que permite pintar "por defecto" vs "editado".
+/// **Report** for the UI: what is configured, what was edited and what comes from the
+/// around.  This is what allows you to paint "default" vs "edited".
 pub fn informe() -> Value {
     let fabrica = por_defecto();
     let fichero = leer_fichero();
@@ -3537,13 +3537,13 @@ pub fn informe() -> Value {
     })
 }
 
-/// Valida un cambio antes de guardarlo.
+/// Validate a change before saving it.
 ///
-/// Reglas **mínimas pero reales** (medidas contra los umbrales del móvil):
-/// * los puertos están en 1024..65535;
-/// * los umbrales térmicos van ordenados: aviso ≤ hard ≤ crítico;
+/// **Minimal but real** rules (measures against cell phone thresholds):
+/// * ports are at 1024..65535;
+/// * the thermal thresholds are ordered: warning ≤ hard ≤ critical;
 /// * `modo_so` es uno de los tres valores conocidos;
-/// * los porcentajes de cuota y carga están en 0..100.
+/// * quota and load percentages are at 0..100.
 pub fn validar(cambios: &Value) -> Result<(), String> {
     fn get<'a>(v: &'a Value, r: &str) -> Option<&'a Value> {
         let mut cur = v;

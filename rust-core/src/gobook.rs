@@ -7,26 +7,26 @@
 //! 0x4d06cb8  internal_abi.__RegArgs_.Dump  go: internal/abi.(*RegArgs).Dump | third_party/go/gc/src/internal/abi/abi.go:47
 //! ```
 //!
-//! 1. la **dirección** en el binario;
-//! 2. el **símbolo Go** (los nombres NO están ofuscados);
-//! 3. el **paquete** y el **fichero:línea ORIGINAL** del código Go del que
-//!    salió esa función.
+//! 1. the **address** in the binary;
+//! 2. the **Go symbol** (names are NOT obfuscated);
+//! 3. the **package** and the **file:ORIGINAL line** of the Go code from which
+//! that function came out.
 //!
-//! ⇒ Con las tres columnas se puede **reconstruir el esqueleto legible del
-//! programa**: qué paquetes tiene, qué ficheros, qué función está en qué
-//! línea.  No es una aproximación: es el índice que el propio binario lleva
+//! ⇒ With the three columns you can reconstruct the readable skeleton of the
+//! program**: what packages it has, what files, what function is in what
+//! line.  It is not an approximation: it is the index that the binary itself carries
 //! dentro (el `pclntab`), validado contra `unstrip` y `go.funcs.tsv`.
 //!
-//! Qué da este módulo:
+//! What does this module give:
 //! * `mapa()` ⇒ la **arquitectura**: paquetes (propios y de la stdlib) con
-//!   su número de funciones y rango de direcciones;
+//! its number of functions and range of addresses;
 //! * `esqueleto()` ⇒ el **código legible por fichero**, en orden de línea,
-//!   con cada función en su línea real (para entender el programa entero);
+//! with each function on its real line (to understand the entire program);
 //! * `buscar()` ⇒ localizar anchors por nombre (catálogo de modelos,
 //!   proxy, MCP, BYOM…);
 //! * `funciones_de()` ⇒ el desglose de un paquete.
 //!
-//! Es estático: sólo lee el TSV. No ejecuta nada del binario analizado.
+//! It is static: it only reads the TSV. It does not run any of the analyzed binary.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -53,13 +53,13 @@ pub struct Funcion {
 }
 
 impl Funcion {
-    /// ¿Es código propio de la aplicación (no de la stdlib ni de Go)?
+    /// Is it the application's own code (not stdlib or Go)?
     pub fn es_propia(&self) -> bool {
         !self.fichero.starts_with("third_party/go/") && !self.fichero.starts_with("GOROOT/")
     }
 }
 
-/// Divide una línea del TSV en sus tres campos.
+/// Divides a TSV line into its three fields.
 pub fn parsear_linea(linea: &str) -> Option<Funcion> {
     let mut it = linea.split('\t');
     let addr_hex = it.next()?.trim();
@@ -95,7 +95,7 @@ pub fn parsear_linea(linea: &str) -> Option<Funcion> {
     })
 }
 
-/// Lee todas las funciones del TSV.
+/// Read all the functions of the TSV.
 pub fn leer_tsv(ruta: &Path) -> Result<Vec<Funcion>, String> {
     let txt = std::fs::read_to_string(ruta).map_err(|e| format!("leer {}: {e}", ruta.display()))?;
     let mut out = Vec::new();
@@ -113,7 +113,7 @@ pub fn leer_tsv(ruta: &Path) -> Result<Vec<Funcion>, String> {
     Ok(out)
 }
 
-/// Un paquete y su resumen.
+/// A package and its summary.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResumenPaquete {
     pub paquete: String,
@@ -125,7 +125,7 @@ pub struct ResumenPaquete {
     pub propia: bool,
 }
 
-/// **La arquitectura del binario**, agrupada por paquete.
+/// **The architecture of the binary**, grouped by package.
 pub fn mapa(funciones: &[Funcion]) -> Vec<ResumenPaquete> {
     let mut acc: BTreeMap<String, (usize, BTreeMap<String, ()>, u64, u64, bool)> = BTreeMap::new();
     for f in funciones {
@@ -151,7 +151,7 @@ pub fn mapa(funciones: &[Funcion]) -> Vec<ResumenPaquete> {
             propia,
         })
         .collect();
-    // primero el código propio, luego por tamaño
+    // first the own code, then by size
     v.sort_by(|a, b| {
         b.propia
             .cmp(&a.propia)
@@ -161,7 +161,7 @@ pub fn mapa(funciones: &[Funcion]) -> Vec<ResumenPaquete> {
     v
 }
 
-/// El mapa como JSON (para la web y las tools).
+/// The map as JSON (for the web and tools).
 pub fn mapa_json(funciones: &[Funcion], top: usize) -> Value {
     let todos = mapa(funciones);
     let total = todos.len();
@@ -174,7 +174,7 @@ pub fn mapa_json(funciones: &[Funcion], top: usize) -> Value {
     })
 }
 
-/// Funciones que coinciden con un patrón (sin distinguir mayúsculas).
+/// Functions that match a pattern (case-insensitive).
 pub fn buscar(funciones: &[Funcion], patron: &str, limite: usize) -> Vec<Funcion> {
     let p = patron.to_ascii_lowercase();
     let mut out: Vec<Funcion> = funciones
@@ -186,17 +186,17 @@ pub fn buscar(funciones: &[Funcion], patron: &str, limite: usize) -> Vec<Funcion
         })
         .cloned()
         .collect();
-    // las más（小 dirección primero) y limitado
+    // the most (direction first) and limited
     out.sort_by_key(|f| f.addr);
     out.truncate(limite);
     out
 }
 
-/// **El código legible**: el esqueleto del programa por fichero y línea.
+/// **The readable code**: the skeleton of the program per file and line.
 ///
-/// Para cada fichero Go, las funciones en orden de línea original, con la
-/// línea real.  Esto es lo que permite *entender el programa entero* sin
-/// adivinar: los nombres, los paquetes, las líneas y las direcciones son los
+/// For each Go file, the functions in original line order, with the
+/// real line.  This is what allows you to *understand the entire program* without
+/// guess: names, packages, lines and addresses are the
 /// del binario.
 pub fn esqueleto(funciones: &[Funcion], filtro_fichero: &str, limite_funciones: usize) -> String {
     let mut por_fichero: BTreeMap<String, Vec<&Funcion>> = BTreeMap::new();
@@ -241,7 +241,7 @@ pub fn funciones_de(funciones: &[Funcion], paquete: &str) -> Vec<Funcion> {
     v
 }
 
-/// Informe listo para publicar (el "libro" en Markdown).
+/// Report ready to publish (the "book" in Markdown).
 pub fn informe_markdown(funciones: &[Funcion], ruta_tsv: &Path, top: usize) -> String {
     let mut s = String::new();
     s.push_str("# El binario de Antigravity, legible\n\n");
@@ -332,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn buscar_encuentra_por_nombre() {
+    fn search_find_by_name() {
         let fs = vec![
             parsear_linea("0x1\tmain.GetAvailableModels\tgo: main.GetAvailableModels | main.go:1")
                 .unwrap(),

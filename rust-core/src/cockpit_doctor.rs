@@ -4,7 +4,7 @@
 //!   El usuario abría http://localhost:3000 / :8090 / :8080 en el Samsung y
 //!   veía `ERR_CONNECTION_REFUSED`.  El daemon NO estaba escuchando, pero el
 //!   motivo era invisible: el supervisor (Magisk) lo relanzaba en bucle y el
-//!   log no decía por qué.  Este módulo convierte ese "no sé qué pasa" en un
+//! log didn't say why.  This module turns that "I don't know what's going on" into a
 //!   diagnóstico concreto y en español:
 //!
 //!     * binario presente y versión;
@@ -13,24 +13,24 @@
 //!     * plantilla web (embebida o en disco);
 //!     * token de sesión presente;
 //!     * API key presente;
-//!     * antigüedad de la última sincronización;
+//! * age of last sync;
 //!     * último error del log.
 //!
 //! DISEÑO (puro y testeable)
-//!   El módulo NO toca el disco: todo lo que necesita del sistema entra por
+//! The module does NOT touch the disk: everything it needs from the system enters through
 //!   `DoctorEnv` (parámetro) y por el trait `Probe` (inyectado).  Así el mismo
-//!   código que corre en el móvil se puede testear en un PC con una sonda
+//! code that runs on the mobile can be tested on a PC with a probe
 //!   falsa, y `cockpit_doctor` puede añadirse a `lib.rs` sin tocar el
 //!   servidor HTTP.
 //!
 //! ESTADO NUEVO: `not_operational`
-//!   El fallo que más confunde es "el proceso existe pero no sirve": el
-//!   supervisor lo ve vivo, no lo relanza, y el usuario recibe
+//! The most confusing error is "the process exists but is useless": the
+//! supervisor sees it alive, does not relaunch it, and the user receives
 //!   ERR_CONNECTION_REFUSED.  `DoctorReport::health` distingue tres estados:
 //!
 //!     * `Ok`             -> algún puerto responde /health con 200;
 //!     * `NotOperational` -> el proceso está vivo pero NADIE responde (el
-//!                           arranque se quedó atascado antes del bind);
+//! boot stuck before bind);
 //!     * `Down`           -> no hay proceso ni hay puerto que conteste.
 //!
 //! Autor: agente "MegaDaemon-Cockpit".  No toca `cockpit_server.rs`.
@@ -47,8 +47,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // Entorno
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Todo lo que el doctor necesita saber del sistema.  Se pasa por parámetro
-/// para que el módulo sea puro (y testeable sin dispositivo).
+/// Everything the doctor needs to know about the system.  Passed by parameter
+/// so that the module is pure (and testable without a device).
 #[derive(Debug, Clone)]
 pub struct DoctorEnv {
     /// Prefijo de instalación en el móvil (`/data/local/tmp/megadaemon`).
@@ -61,20 +61,20 @@ pub struct DoctorEnv {
     pub service_script: String,
     /// Candidatos a plantilla web, en orden de prioridad.
     pub template_candidates: Vec<String>,
-    /// Puertos en los que el cockpit DEBERÍA estar escuchando.
+    /// Ports that the cockpit SHOULD be listening on.
     pub expected_ports: Vec<u16>,
     /// Log del supervisor (rotativo en /sdcard).
     pub log_path: String,
-    /// Epoch actual (para calcular la antigüedad del sync).
+    /// Current epoch (to calculate sync age).
     pub now_epoch: u64,
-    /// Tamaño de la plantilla embebida en el binario (0 = no hay).
+    /// Size of the template embedded in the binary (0 = none).
     pub embedded_template_bytes: usize,
     /// Patron de `pgrep` para el proceso del cockpit.
     pub process_pattern: String,
 }
 
 impl DoctorEnv {
-    /// Entorno del móvil Android (Magisk, root).
+    /// Android mobile environment (Magisk, root).
     pub fn android() -> Self {
         let prefix = prefijo();
         let state_dir = format!("{}/state", prefix);
@@ -97,7 +97,7 @@ impl DoctorEnv {
         }
     }
 
-    /// Entorno de escritorio (PC): el binario y la plantilla están en el repo.
+    /// Desktop environment (PC): The binary and template are in the repo.
     pub fn desktop(prefix: &str, state_dir: &str) -> Self {
         Self {
             prefix: prefix.to_string(),
@@ -257,9 +257,9 @@ impl Probe for FsProbe {
 pub enum Health {
     /// Algún puerto responde /health con 200.
     Ok,
-    /// El proceso está vivo pero NADIE responde (fallo invisible clásico).
+    /// The process is alive but NO ONE responds (classic invisible bug).
     NotOperational,
-    /// No hay proceso ni puerto que conteste.
+    /// There is no process or port that answers.
     Down,
 }
 
@@ -329,7 +329,7 @@ impl DoctorReport {
         })
     }
 
-    /// Resumen legible en español (una línea por problema).
+    /// Readable summary in Spanish (one line per problem).
     pub fn summary_lines(&self) -> Vec<String> {
         let mut v = Vec::new();
         v.push(format!(
@@ -418,8 +418,8 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
 
     // ── binario ──
     let binary_present = probe.exists(&env.binary);
-    // La versión del binario desplegado: sibling "VERSION" si existe; si no,
-    // la versión del propio doctor (que es la del código que se está ejecutando).
+    // The version of the deployed binary: sibling "VERSION" if it exists; but,
+    // the doctor's own version (which is the version of the code being executed).
     let binary_version = if binary_present {
         probe
             .read(&format!("{}/VERSION", env.prefix))

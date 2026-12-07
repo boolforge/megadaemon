@@ -1,4 +1,4 @@
-# BACKUP NATIVO v2 — la prueba real en el móvil (y qué pasa con las copias de seguridad)
+# NATIVE BACKUP v2 — the real test on mobile (and what about backups)
 
 > **Todo lo de este documento es MEASURED**, con fecha y con la herramienta que lo midió.
 > Lo que no se ha podido medir está marcado como **PENDIENTE** o **BLOQUEADO** (y por qué).
@@ -7,7 +7,7 @@
 
 ---
 
-## 1. La respuesta corta: ¿cómo van las copias de seguridad?
+## 1. The short answer: how are backups going?
 
 **Mal, y esto es lo que hay que decir sin adornos:**
 
@@ -26,12 +26,12 @@ de Drive está **revocada** (ver §6) y el **túnel con el móvil está caído**
 
 ---
 
-## 2. La prueba real en el móvil (22/11, Samsung S21 Ultra, root)
+## 2. The real test on the mobile (11/22, Samsung S21 Ultra, root)
 
 Prueba end-to-end real, sin simulacros: **inventario → recogida + subida a la vez → verificación
 local → verificación en Drive → restore → limpieza**, midiendo el estado del móvil antes y después.
 
-### 2.1 Qué se respaldó (inventario real del móvil)
+### 2.1 What was backed up (actual mobile inventory)
 
 ```
 PAQUETE                                       DATOS  FICHEROS        APK
@@ -90,7 +90,7 @@ Era un bug real del motor (los bytes se hasheaban pero **no** se escribían) ⇒
 (commit `8e9fefc`+ este trabajo), **pero la prueba con el binario arreglado NO se ha podido
 repetir** (bloqueo de §7) ⇒ **PENDIENTE**.
 
-### 2.5 El móvil NO se congeló (lo que se buscaba)
+### 2.5 The mobile phone did NOT freeze (what was wanted)
 
 | | antes (21:46:36) | durante | después (21:55:30) |
 |---|---|---|---|
@@ -134,7 +134,7 @@ P3-raw).
 
 ---
 
-## 4. Qué hace el motor (y qué NO hace)
+## 4. What the motor does (and what it does NOT do)
 
 * **Contenedor en directorio** (sin *staging* local): `container.json` (cabecera, cifrado, KDF,
   key-check, lista de segmentos) + `manifest.json` (SHA-256 por fichero) + `journal.ndjson`
@@ -156,7 +156,7 @@ P3-raw).
 
 ---
 
-## 5. Los 8 bugs REALES que encontró la prueba (y que ningún test unitario veía)
+## 5. The 8 REAL bugs that the test found (and that no unit test saw)
 
 1. **PANIC** al cerrar el contenedor (`SegmentWriter::finish` soltaba el `File` sin guardarlo) ⇒
    tumbaba el backup entero y los segmentos ya subiéndose.
@@ -182,7 +182,7 @@ Además: el CLI no aceptaba el argumento posicional que anunciaba (`md-backup ve
 
 ---
 
-## 6. BLOQUEADO (1): la credencial de Drive está REVOCADA
+## 6. BLOCKED (1): Drive credential is REVOKED
 
 Medido el **30/11** desde el sandbox, con las dos credenciales que hay:
 
@@ -196,7 +196,7 @@ Medido el **30/11** desde el sandbox, con las dos credenciales que hay:
 `state_dir/gdrive_credentials.json` con **0600**. **El token de Drive nunca debe salir del
 móvil** (el `fetch` del móvil usa su copia local).
 
-## 7. BLOQUEADO (2): el móvil está inalcanzable
+## 7. LOCKED (2): the mobile is unreachable
 
 El acceso al móvil es por el MCP del túnel (`trycloudflare`), porque **no hay ADB** desde el
 sandbox. Medido el 30/11:
@@ -227,7 +227,7 @@ ficheros tienen **tamaño real** (no 580 kB), (4) `fetch` desde Drive y verifica
 
 ---
 
-## 9. Cómo repetir la prueba (todo está en el repo)
+## 9. How to repeat the test (everything is in the repo)
 
 ```bash
 # 1) En el móvil (el binario ARM64 está en tools/):

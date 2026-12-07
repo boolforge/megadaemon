@@ -12,13 +12,13 @@ const MAX_NAME_BYTES_TOTAL:u64=128*1024*1024;
 
 #[derive(Debug,Clone)]
 pub struct ParseOptions { pub module_index:u32, pub file_offset:u64, pub text_base:Option<u64>, pub max_functions:u64,
- /// De donde salio el text_base ("explicit", "estimated-from-container-sections", ...). MEASURED 2026-11-22.
+ /// Where did the text_base ("explicit", "estimated-from-container-sections", ...) come from. MEASURED 2026-11-22.
  pub text_base_source:Option<String> }
 impl Default for ParseOptions { fn default()->Self{Self{module_index:0,file_offset:0,text_base:None,max_functions:MAX_FUNCS,text_base_source:None}} }
 
 /// Paquete Go de un nombre de funcion.
 ///
-/// Regla: el paquete es la parte anterior al primer '.' que aparece DETRAS
+/// Rule: the packet is the part before the first '.' that appears BEHIND
 /// del ultimo '/'.  Asi `internal/abi.(*RegArgs).Dump` -> `internal/abi` y
 /// `google3/third_party/jetski/gateway/gateway.ParseAdminSettings` ->
 /// `google3/third_party/jetski/gateway/gateway`.
@@ -53,16 +53,16 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
  // funcname/cutab/filetab/pctab/pcln offsets.
  //
  // MEASURED 2026-11-22 (liblanguage_server.so de Antigravity, Go 1.28 RC,
- // layout 1.20, minLC=4): el primer campo NO es "reservado" como decia la
+ // layout 1.20, minLC=4): the first field is NOT "reserved" as the
  // version anterior de este parser => es `textStart` (pcHeader.textStart del
  // runtime Go), que es la VA de inicio del texto.  Con el, los `entryoff`
- // de la functab se convierten en VAs absolutas y los simbolos ya se pueden
- // aplicar en Ghidra/Rizin.  Antes este parser los dejaba como offsets
+ // of the functab are converted into absolute VAs and the symbols can now be
+ // apply in Ghidra/Rizin.  Before this parser left them as offsets
  // relativos ("text_base_status: unresolved").
  let field=base+8+2*(ptr as u64);
  let text_start=r.uint(field,ptr,true)?;
  let funcname_off=r.uint(field+ptr as u64,ptr,true)?;
- // Base de texto efectiva: la que da el llamante o, si no, la del pcHeader.
+ // Effective text base: the one given by the caller or, if not, that of the pcHeader.
  let effective_base=opt.text_base.or(if text_start>0 {Some(text_start)} else {None});
  let cutab_off=r.uint(field+2*(ptr as u64),ptr,true)?;
  let filetab_off=r.uint(field+3*(ptr as u64),ptr,true)?;
@@ -70,10 +70,10 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
  let pcln_off=r.uint(field+5*(ptr as u64),ptr,true)?;
  let pcln_base=base.checked_add(pcln_off).ok_or(Error::Overflow("pcln base"))?;
  let funcname_base=base.checked_add(funcname_off).ok_or(Error::Overflow("funcname base"))?;
- // Resolutor de fichero:linea (cutab/filetab/pctab del pcHeader).
- // MEASURED 2026-11-22: con este mecanismo se reproduce el fichero:linea de
- // la tabla de referencia en 161.680 de 161.682 funciones del binario real
- // (las 2 restantes no tienen fichero en la referencia tampoco).
+ // File resolver: line (cutab/filetab/pctab of the pcHeader).
+ // MEASURED 2026-11-22: with this mechanism the file is reproduced: line of
+ // the reference table in 161,680 of 161,682 functions of the real binary
+ // (the remaining 2 do not have a file in the reference either).
  let resolver=SourceResolver::new(
   base.checked_add(cutab_off).ok_or(Error::Overflow("cutab base"))?,
   base.checked_add(filetab_off).ok_or(Error::Overflow("filetab base"))?,
@@ -142,7 +142,7 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
    let start_va=effective_base.and_then(|b|b.checked_add(entry as u64)).map(|v|format!("0x{v:x}"));
    let end_va=effective_base.and_then(|b|b.checked_add(next as u64)).map(|v|format!("0x{v:x}"));
    let name_status=name_status.to_string();
-   // Fichero y linea: se resuelven con cutab/filetab/pctab (ver filetab.rs).
+   // File and line: resolved with cutab/filetab/pctab (see filetab.rs).
    // `entry_va` es la PC de entrada de la funcion (lo que el runtime usa
    // como `f.entry()`); si la base de texto no esta resuelta, no hay linea.
    let entry_va=effective_base.and_then(|b|b.checked_add(entry as u64));
@@ -160,7 +160,7 @@ pub fn parse_go118_plus(data:&[u8], opt:ParseOptions)->Result<Analysis>{
  Ok(Analysis{schema_version:"1.2".into(),parser:ParserInfo{name:"go-retool".into(),version:env!("CARGO_PKG_VERSION").into(),pclntab_layout:"go1.18+ modern functab; Go1.20 magic family; V5 semantic coverage not implied".into()},modules:vec![Module{module_index:opt.module_index,module_identity:"offline-pclntab-module".into(),pclntab_file_offset:format!("0x{base:x}"),go_version:None,text_base_va:effective_base.map(|v|format!("0x{v:x}")),text_base_status:match (opt.text_base,effective_base){
    (Some(_),_)=>match opt.text_base_source{Some(src)=>format!("{src}; caller attests the mapping"),None=>"explicitly-supplied; caller must attest mapping".into()},
    // MEASURED 2026-11-23: `moduledata.text` es la base REAL (verificada con
-   // los invariantes minpc/maxpc); la estimacion por secciones NO lo es.
+   // the invariants minpc/maxpc); the sectional estimate is NOT.
    (None,Some(v))=>format!("from pcHeader.textStart (0x{v:x}); Go runtime text base"),
    (None,None)=>"unresolved; relative offsets only".into(),
   },magic:format!("0x{magic:08x}"),pointer_size:ptr,min_instruction_size:min_lc,nfunc,functions,warnings:vec!["This parser does not locate pclntab in ELF/PE/Mach-O/Wasm.".into(),"textStart is read from pcHeader and used as the text base when the caller supplies none; for PIE/ET_DYN the value is a load-relative virtual address, not a runtime ASLR address".into(),"It does not parse moduledata/textsectmap, type descriptors, itabs, DWARF, or resolve pcdata/funcdata payloads; it exports only the raw _func offsets.".into(),"Go 1.27 V5 support must be validated against pinned official source and fixtures; magic acceptance is not full release compatibility.".into(),"A supplied text_base is valid only when the caller has resolved the applicable text mapping; secondary text sections/textsectmap are not handled here.".into()]}],warnings:vec!["Conservative parser; no container mapping or moduledata discovery.".into()]})

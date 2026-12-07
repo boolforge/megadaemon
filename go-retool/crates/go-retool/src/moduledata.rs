@@ -1,6 +1,6 @@
 //! Lectura del `moduledata` de Go en un ELF64 para obtener la base de texto REAL.
 //!
-//! POR QUE ESTE MODULO EXISTE
+//! WHY THIS MODULE EXISTS
 //! ---------------------------
 //! La base de texto de Go NO es la direccion de la seccion `.text` ni la
 //! minima direccion de una seccion ".text*": es `moduledata.text`, el valor
@@ -20,14 +20,14 @@
 //! `.go.module`.  En un ELF PIE los punteros no estan en el fichero: los pone
 //! una tabla de relocalizaciones (`.rela.dyn`) de tipo R_*_RELATIVE, cuyo
 //! `r_addend` es el valor de enlace (la VA antes de aplicar el sesgo de
-//! carga).  En un ELF no-PIE el valor ya esta escrito en el fichero.
+//! burden).  In a non-PIE ELF the value is already written to the file.
 //!
 //! El layout de `runtime.moduledata` (Go 1.18+, 64 bits) es:
 //!   +0x00 pcHeader *pcHeader | +0x08 funcnametab []byte | +0x20 cutab []uint32
 //!   +0x38 filetab []byte | +0x50 pctab []byte | +0x68 pclntable []byte
 //!   +0x80 ftab []functab | +0x98 findfunctab | +0xA0 minpc | +0xA8 maxpc
 //!   +0xB0 text | +0xB8 etext
-//! (los offsets se han CONFIRMADO contra las relocalizaciones reales del
+//! (the offsets have been CONFIRMED against the actual relocations of the
 //! binario de Antigravity: +0xA0=minpc, +0xA8=maxpc, +0xB0=text, +0xB8=etext).
 #![forbid(unsafe_code)]
 
@@ -46,7 +46,7 @@ const RELATIVE_TYPES: [u32; 4] = [
     3,    // R_RISCV_RELATIVE
 ];
 
-/// La base de texto y sus limites, tal y como los declara el propio binario.
+/// The text base and its limits, as declared by the binary itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Moduledata {
     /// `moduledata.text`: base de las VAs de las funciones Go.
@@ -57,7 +57,7 @@ pub struct Moduledata {
     pub minpc: u64,
     /// `moduledata.maxpc`: PC de fin de la ultima funcion.
     pub maxpc: u64,
-    /// De donde salio el valor (para el informe).
+    /// Where did the value come from (for the report).
     pub source: String,
 }
 
@@ -113,7 +113,7 @@ pub fn read_moduledata(data: &[u8]) -> Option<Moduledata> {
             None => String::new(),
         }
     };
-    // .go.module = el runtime.firstmoduledata escrito por el linker.
+    // .go.module = the runtime.firstmoduledata written by the linker.
     let mut md = None;
     let mut rela = None;
     for i in 0..e_shnum {
@@ -134,7 +134,7 @@ pub fn read_moduledata(data: &[u8]) -> Option<Moduledata> {
     if md_size < OFF_ETEXT + 8 {
         return None;
     }
-    // Valores por campo: primero las relocalizaciones, luego el fichero.
+    // Values ​​per field: first the relocations, then the file.
     let mut campos: Vec<(u64, u64)> = Vec::new();
     if let Some(r) = rela {
         let n = (r[4] / 24) as usize;
@@ -158,7 +158,7 @@ pub fn read_moduledata(data: &[u8]) -> Option<Moduledata> {
         if let Some((_, v)) = campos.iter().find(|(k, _)| *k == off) {
             return Some(*v);
         }
-        // ELF no-PIE: el valor ya esta en el fichero.
+        // ELF no-PIE: the value is already in the file.
         let o = md_off as usize + off as usize;
         let v = u64le(data, o)?;
         if v == 0 {
@@ -197,8 +197,8 @@ pub fn read_moduledata(data: &[u8]) -> Option<Moduledata> {
 ///   * `base + entryoff[0] == minpc`  (la primera funcion)
 ///   * `base + sentinel == maxpc`     (la ultima funcion, por su fin)
 ///
-/// MEASURED 2026-11-23: con la base heuristica 0x4d06cb8 estas dos
-/// comprobaciones FALLAN (daban 0x4d06cb8 y 0x71c89d9); con la base real
+/// MEASURED 2026-11-23: with the heuristic base 0x4d06cb8 these two
+/// checks FAIL (gave 0x4d06cb8 and 0x71c89d9); with real basis
 /// 0x4d0f0b0 pasan las dos.
 pub fn verify_text_base(
     md: &Moduledata,
@@ -232,7 +232,7 @@ mod tests {
     use super::*;
 
     /// Construye un ELF64 minimo con `.go.module` y `.rela.dyn`.
-    /// Devuelve (elf, valor_de_text_en_el_fichero).
+    /// Returns (elf, text_value_in_file).
     fn elf_sintetico(text: u64, con_reloc: bool) -> Vec<u8> {
         const MD_ADDR: u64 = 0x9000;
         const MD_OFF: u64 = 0x1000;

@@ -297,7 +297,7 @@ fn fallback_rclone_token() -> Option<GoogleToken> {
     None
 }
 
-/// Token válido: de la caché, o refrescado.
+/// Valid token: from cache, or refreshed.
 pub fn token(state_dir: Option<&str>) -> Result<GoogleToken, String> {
     let mut guard = CACHE
         .lock()

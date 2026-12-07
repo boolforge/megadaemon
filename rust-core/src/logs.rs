@@ -185,7 +185,7 @@ pub fn firma(id: &str) -> Option<(u64, u64)> {
 /// 8 MiB if it is bigger: the interesting part is at the end) and returns it
 /// with the name to save it as.
 pub fn descargar(id: &str) -> Result<(String, Vec<u8>), String> {
-    /// Tope: 8 MiB es de sobra para leerlo y no ahoga al móvil.
+    /// Limit: 8 MiB is plenty to read and does not drown the mobile.
     const TOPE: u64 = 8 * 1024 * 1024;
     let f = buscar(id).ok_or_else(|| format!("unknown log source: {id}"))?;
     // MEASURED (2026-12-05, the boss): a source without a file answered with

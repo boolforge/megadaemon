@@ -19,14 +19,14 @@
 //! `chunkSize=1048576`, `argon2MemoryKib=16384`, `campo14=1` (Argon2id),
 //! `keyLength=32` y los 8 B reservados a cero.
 //!
-//! # Qué NO se hace aquí
+//! # What is NOT done here
 //!
-//! * **No se descifra a ciegas**: sin la passphrase correcta el key-check
+//! * **It is not decrypted blindly**: without the correct passphrase the key-check
 //!   **no** puede cuadrar y el lector lo dice (`ok: false` + motivo), en vez
 //!   de devolver basura.
 //! * **No se imprime la passphrase** ni la clave derivada: la passphrase se
-//!   lee del entorno o de un fichero 0600 **fuera del repo**.
-//! * El **AEAD por trozos** (AEGIS-256) **no está replicado** en el repo (su
+//! reads from the environment or from a file 0600 **outside the repo**.
+//! * The **piecewise AEAD** (AEGIS-256) **is not replicated** in the repo (its
 //!   derivación de nonce/AAD es nativa) ⇒ el paso `descifrado` lo dice.
 
 use serde::{Deserialize, Serialize};
@@ -86,8 +86,8 @@ pub struct Cabecera {
 /// Lee la cabecera `SBA1`.
 ///
 /// Se apoya en [`swift_archive`] (la **fuente de verdad** del formato en el
-/// repo): si el parser del repo y este módulo no coinciden, es que el repo
-/// miente y hay que arreglarlo allí, no aquí.
+/// repo): if the repo parser and this module do not match, the repo
+/// It lies and it has to be fixed there, not here.
 pub fn leer_cabecera(bytes: &[u8]) -> Result<Cabecera, String> {
     let layout = swift_archive::sba1_detectar(bytes)
         .ok_or_else(|| "no es un contenedor Swift Backup (sin magic SBA1)".to_string())?;
@@ -128,9 +128,9 @@ pub fn leer_cabecera(bytes: &[u8]) -> Result<Cabecera, String> {
 pub struct Entrada {
     /// Nombre de la entrada (`data`, `app.apk`…).
     pub nombre: String,
-    /// Tamaño de la cabecera de la entrada (24 en los ficheros medidos).
+    /// Entry header size (24 in measured files).
     pub header_size: u32,
-    /// Offset del payload (cifrado) dentro del fichero.
+    /// Payload offset (encryption) within the file.
     pub payload_offset: u64,
 }
 
@@ -146,7 +146,7 @@ pub struct Metadatos {
 /// El pie (`SAF1`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pie {
-    /// Tamaño de la cabecera del pie (32 en los ficheros medidos).
+    /// Footer header size (32 in measured files).
     pub header_size: u32,
     /// Offset de la sección `SAI1` (el pie apunta al SAI1 real).
     pub offset_sai: u64,
@@ -161,13 +161,13 @@ pub struct Contenedor {
     pub metadatos: Option<Metadatos>,
     /// Pie (`SAF1`).
     pub pie: Option<Pie>,
-    /// Avisos: rarezas del fichero (un contenedor sano **no** avisa).
+    /// Warnings: file oddities (a healthy container **does not** warn).
     pub avisos: Vec<String>,
 }
 
 /// Abre el contenedor: entradas, metadatos y pie.
 ///
-/// No necesita la passphrase (todo esto está **en claro**); lo cifrado se
+/// You don't need the passphrase (this is all **clear**); what is encrypted
 /// comprueba aparte con [`round_trip`].
 pub fn abrir(bytes: &[u8]) -> Result<Contenedor, String> {
     let cab = leer_cabecera(bytes)?;
@@ -176,7 +176,7 @@ pub fn abrir(bytes: &[u8]) -> Result<Contenedor, String> {
     let mut metadatos: Option<Metadatos> = None;
     let mut pie: Option<Pie> = None;
 
-    // Las secciones se localizan por su magic: el índice **no** está medido.
+    // The sections are located by their magic: the index is **not** measured.
     for pos in markers(bytes, MAGIC_ENTRADA) {
         match leer_entrada(bytes, pos) {
             Ok(e) => entradas.push(e),
@@ -206,7 +206,7 @@ pub fn abrir(bytes: &[u8]) -> Result<Contenedor, String> {
         }
     }
 
-    // Invariante medida: el pie apunta al SAI1 real.
+    // Measured invariant: the foot points to the real SAI1.
     if let (Some(p), Some(m)) = (pie, metadatos.as_ref()) {
         if p.offset_sai != m.offset {
             avisos.push(format!(
@@ -232,7 +232,7 @@ pub fn abrir(bytes: &[u8]) -> Result<Contenedor, String> {
     })
 }
 
-/// Offsets en los que aparece un magic.
+/// Offsets in which a magic appears.
 fn markers(bytes: &[u8], magic: &[u8; 4]) -> Vec<usize> {
     let mut out = Vec::new();
     if bytes.len() < 4 {
@@ -264,23 +264,23 @@ fn markers(bytes: &[u8], magic: &[u8; 4]) -> Vec<usize> {
 /// +14  u32 ?
 /// +18  u32 ?      ┐
 /// +22  u16 ?      ┘ relleno
-/// +24  nombre (sin NUL) y, detrás, el payload
+/// +24 name (without NUL) and, behind it, the payload
 /// ```
 ///
 /// MEASURED 2026-11-23 (test `el_contenedor_real_tiene_sae1_sai1_y_saf1`): el
 /// `headerSize` de `SAE1` es un **u16 BE en +4**, igual que en `SAI1` y
 /// `SAF1`.  Leerlo como u32 BE daba `0x00180000` (1638400) => la entrada se
 /// descartaba => **TODO contenedor real salía con 0 entradas** (el aviso
-/// "el contenedor no tiene entradas (SAE1)").  La longitud del nombre está
+/// "the container has no entries (SAE1)").  The length of the name is
 /// en **+12** (no en +10).  Si el nombre no cuadra (bytes no imprimibles,
-/// longitud absurda) se cae al criterio alternativo (nombre hasta el primer
+/// absurd length) falls to the alternative criterion (name to first
 /// byte no imprimible).
 fn leer_entrada(bytes: &[u8], pos: usize) -> Result<Entrada, String> {
     if pos + 8 > bytes.len() {
         return Err("la cabecera de la entrada se sale del fichero".to_string());
     }
     // `headerSize`: **u16 BE en +4** (lo medido).  Se acepta también el u32 BE
-    // por si apareciera otra variante del formato.
+    // in case another variant of the format appears.
     let header16 = u16::from_be_bytes([bytes[pos + 4], bytes[pos + 5]]) as u32;
     let header32 = u32::from_be_bytes([
         bytes[pos + 4],
@@ -300,7 +300,7 @@ fn leer_entrada(bytes: &[u8], pos: usize) -> Result<Entrada, String> {
     if inicio > bytes.len() {
         return Err("el nombre de la entrada se sale del fichero".to_string());
     }
-    // Longitud del nombre declarada en la cabecera (offset 12, MEASURED).
+    // Name length declared in the header (offset 12, MEASURED).
     let declarada = if pos + 14 <= bytes.len() {
         Some(u16::from_be_bytes([bytes[pos + 12], bytes[pos + 13]]) as usize)
     } else {
@@ -324,7 +324,7 @@ fn leer_entrada(bytes: &[u8], pos: usize) -> Result<Entrada, String> {
     })
 }
 
-/// Nombre de la entrada por el criterio alternativo: bytes imprimibles.
+/// Entry name by alternative criteria: printable bytes.
 fn nombre_por_heuristica(bytes: &[u8], inicio: usize) -> Result<(String, usize), String> {
     let mut fin = inicio;
     while fin < bytes.len() && bytes[fin].is_ascii_graphic() {
@@ -394,56 +394,56 @@ fn leer_pie(bytes: &[u8], pos: usize) -> Result<Pie, String> {
 // Clave y round-trip
 // ---------------------------------------------------------------------------
 
-/// El resultado de **confirmar** una passphrase.
+/// The result of **confirming** a passphrase.
 ///
-/// ⚠️ **No lleva la clave derivada**: el verificador del repo
+/// ⚠️ **Does not have the derived key**: the repo verifier
 /// ([`swift_archive::verificar`]) la usa internamente y no la expone.  Aquí
-/// sólo queda lo comprobable (los parámetros del KDF, la disposición de los
-/// bloques que cuadró y el key-check esperado), que **no** es un secreto.
+/// only what remains verifiable (the KDF parameters, the arrangement of the
+/// blocks that squared and the expected key-check), which is **not** a secret.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clave {
-    /// Parámetros del KDF con los que se derivó.
+    /// KDF parameters with which it was derived.
     pub parametros: KdfParams,
     /// Disposición de bloques que cuadró (`key-check=.., salt=.., nonce2=..`).
     pub disposicion: String,
-    /// El key-check esperado (hex): **no** es un secreto (está en la
+    /// The expected key-check (hex): **not** a secret (it's in the
     /// cabecera).
     pub key_check_hex: String,
 }
 
-/// Un paso del round-trip.
+/// A round-trip step.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Paso {
     /// Nombre del paso (`cabecera`, `metadatos`, `key_check`, …).
     pub paso: String,
-    /// ¿El paso pasó?
+    /// Did the step pass?
     pub ok: bool,
-    /// El motivo (o lo que se hizo), en claro.
+    /// The reason (or what was done), clear.
     pub detalle: String,
 }
 
-/// El veredicto del round-trip.
+/// The round-trip verdict.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoundTrip {
-    /// ¿Pasaron **todos** los pasos?
+    /// Did **all** the steps pass?
     pub ok: bool,
     /// Los pasos, en orden.
     pub pasos: Vec<Paso>,
-    /// Los metadatos en claro (se leen **sin** la passphrase).
+    /// The metadata is clear (read **without** the passphrase).
     pub metadatos: Option<Value>,
 }
 
-/// Busca la clave que hace cuadrar el key-check.
+/// Look for the key that makes the key-check square.
 ///
-/// Se prueban las **disposiciones medidas** (los 3 bloques de la cabecera en
-/// todas las permutaciones, porque su orden real no está cerrado) × los
-/// parámetros de KDF que la app acepta.  La búsqueda es **acotada y
-/// determinista**: el mismo input da siempre el mismo resultado.
+/// The **measured layouts** are tested (the 3 blocks of the header in
+/// all permutations, because their real order is not closed) × the
+/// KDF parameters that the app accepts.  The search is **limited and
+/// deterministic**: the same input always gives the same result.
 pub fn buscar_clave(bytes: &[u8], passphrase: &str) -> Result<Clave, String> {
     let cab = leer_cabecera(bytes)?;
     let mut layout = swift_archive::sba1_detectar(bytes)
         .ok_or_else(|| "no es un contenedor Swift Backup (sin magic SBA1)".to_string())?;
-    // La etiqueta del key-check depende del método de cifrado.
+    // The key-check label depends on the encryption method.
     let metodo = match cab.encryption_method_id {
         4 => "aegis256",
         2 => "aes256_gcm",
@@ -462,7 +462,7 @@ pub fn buscar_clave(bytes: &[u8], passphrase: &str) -> Result<Clave, String> {
     ) {
         spec.tag = tag.to_string();
     }
-    // Disposiciones de los bloques: las 6 permutaciones (las prueba el repo).
+    // Block layouts: all 6 permutations (tested by the repo).
     let n_permutaciones = if layout
         .key_check
         .as_ref()
@@ -526,7 +526,7 @@ pub fn buscar_clave(bytes: &[u8], passphrase: &str) -> Result<Clave, String> {
     ))
 }
 
-/// Las combinaciones de KDF que se prueban (deterministas).
+/// The KDF combinations being tested (deterministic).
 ///
 /// * iteraciones: las de la cabecera (`campo5`, offset 28) y 1;
 /// * paralelismo: el de la cabecera (`campo15`, offset 98) y 4;
@@ -635,7 +635,7 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
         },
     });
 
-    // 3) Key-check: el oráculo de la passphrase.
+    // 3) Key-check: the passphrase oracle.
     let clave = match buscar_clave(bytes, passphrase) {
         Ok(c) => {
             pasos.push(Paso {
@@ -658,8 +658,8 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
         }
     };
 
-    // 4) Descifrado del payload: el AEAD por trozos **no está replicado**
-    //    (su derivación de nonce/AAD es nativa) ⇒ se dice, no se inventa.
+    // 4) Payload decryption: piecewise AEAD **is not replicated**
+    // (its nonce/AAD derivation is native) ⇒ it is said, not invented.
     if clave.is_some() {
         pasos.push(Paso {
             paso: "descifrado".into(),
@@ -689,7 +689,7 @@ pub fn round_trip(bytes: &[u8], passphrase: &str) -> Result<RoundTrip, String> {
 // Passphrase
 // ---------------------------------------------------------------------------
 
-/// Lee la passphrase **sin** imprimirla nunca.
+/// Read the passphrase **without** ever printing it.
 ///
 /// Fuentes (en este orden):
 /// 1. la variable de entorno `SWIFT_BACKUP_PASSPHRASE`;
@@ -710,7 +710,7 @@ pub fn leer_passphrase() -> Result<String, String> {
         .to_string())
 }
 
-/// Lee la passphrase de un fichero (0600, fuera del repo).
+/// Read the passphrase of a file (0600, outside the repo).
 pub fn leer_passphrase_de(ruta: &Path) -> Result<String, String> {
     let meta =
         std::fs::metadata(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
@@ -738,7 +738,7 @@ pub fn leer_passphrase_de(ruta: &Path) -> Result<String, String> {
 // Superficie MCP
 // ---------------------------------------------------------------------------
 
-/// Definiciones de las herramientas MCP de este bloque.
+/// Definitions of the MCP tools in this block.
 pub fn tool_definitions_mcp() -> Value {
     json!([
         {
@@ -757,7 +757,7 @@ pub fn tool_definitions_mcp() -> Value {
     ])
 }
 
-/// Despacha las herramientas MCP de este bloque.
+/// Dispatches the MCP tools from this block.
 pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
     if name != "swift_backup" {
         return None;

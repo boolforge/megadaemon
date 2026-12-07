@@ -8,7 +8,7 @@
 // ! external binary.
 //!
 //! MEASURED: el `tunnel.log` puede traer `api.trycloudflare.com`, que NO es
-//! un túnel (es la API de Cloudflare).  Aquí se filtra en código.
+//! a tunnel (it's the Cloudflare API).  Here it is filtered in code.
 
 extern crate alloc;
 

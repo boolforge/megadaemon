@@ -1,8 +1,8 @@
-//! **Diagnóstico del gasto de memoria y CPU** del móvil.
+//! **Diagnosis of memory and CPU consumption** of the mobile.
 //!
-//! MEASURED (2026-12-05, el jefe): el móvil se quedaba sin responder y nadie
-//! sabía quién gastaba.  Este informe lo dice en una llamada: los mayores
-//! consumidores de RAM y de CPU, los zombis, la presión y el propio daemon.
+//! MEASURED (2026-12-05, the boss): the cell phone remained unanswered and no one
+//! I knew who was spending.  This report says it in a call: the elderly
+//! RAM and CPU consumers, zombies, pressure and the daemon itself.
 
 use serde_json::{json, Value};
 use std::fs;
@@ -113,7 +113,7 @@ fn procesos() -> Vec<Proc> {
     out
 }
 
-/// El informe completo del gasto del móvil.
+/// The complete mobile spending report.
 pub fn informe() -> Value {
     let procs = procesos();
     let mut por_mem: Vec<&Proc> = procs.iter().collect();

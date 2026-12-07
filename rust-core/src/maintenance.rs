@@ -2,18 +2,18 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! El jefe pidió (2026-11-30) que por **web** se pueda **actualizar,
-//! recuperar, restaurar y reparar** el sistema.  Los shelling commands ya
-//! existen y son **nativos** (los deliveraron los frentes 1, 2 y 3), pero
-//! cada uno vive en su módulo y con su propio tipo de entrada.  Este módulo
-//! es el **único** dispatcher que:
+//! The boss asked (2026-11-30) that the **web** could be **updated,
+//! recover, restore and repair** the system.  The shelling commands already
+//! They exist and are **native** (they were delivered by fronts 1, 2 and 3), but
+//! each one lives in its module and with its own type of entry.  This module
+//! is the **only** dispatcher that:
 //!
 //! * traduce una **acción** (`"actualizar"`, `"reparar"`, …) a la llamada
 //!   nativa que corresponde;
-//! * devuelve **siempre JSON** (el cockpit y el MCP hablan JSON);
-//! * **no deja morir al daemon**: cada acción va dentro de un
+//! * returns **always JSON** (cockpit and MCP speak JSON);
+//! * **does not let the daemon die**: each action goes within a
 //!   `catch_unwind`, así que un pánico en un reparo no tumba el cockpit
-//!   (que es el proceso del que depende el túnel).
+//! (which is the process on which the tunnel depends).
 //!
 //! REGLA DE ORO
 //! ------------
@@ -23,7 +23,7 @@
 //!
 //! LAS ACCIONES
 //! ------------
-//! | acción       | qué hace                                    | nativo                |
+//! | action | what does it do | native |
 //! |--------------|---------------------------------------------|-----------------------|
 //! | `estado`     | el parte consolidado (no toca nada)        | varios                |
 //! | `comprobar`  | ¿hay versión nueva?                          | `auto_update::estado` |
@@ -42,11 +42,11 @@ use std::path::{Path, PathBuf};
 
 use crate::mobile::instalador::{auto_update, canal, fix, instalar};
 
-/// Las acciones que entiende el dispatcher.
+/// The actions that the dispatcher understands.
 ///
-/// MEASURED (2026-11-30): es la lista que el cockpit publica en
+/// MEASURED (2026-11-30): it is the list that the cockpit publishes in
 /// `/api/mantenimiento` para que el cliente (navegador o MCP) sepa qué
-/// puede pedir sin adivinar.
+/// You can order without guessing.
 pub const ACCIONES: &[&str] = &[
     "estado",
     "historial",
@@ -78,9 +78,9 @@ fn acciones() -> Vec<String> {
     }
 }
 
-/// El dispatcher: una acción + sus parámetros → un JSON.
+/// The dispatcher: an action + its parameters → a JSON.
 ///
-/// NUNCA entra en pánico: un fallo se devuelve como
+/// NEVER panic: a failure is returned as
 /// `{"ok": false, "error": "..."}`.
 pub fn dispatch(args: &Value) -> Value {
     let accion = args
@@ -95,8 +95,8 @@ pub fn dispatch(args: &Value) -> Value {
     match resultado {
         Ok(v) => v,
         Err(panico) => {
-            // El pánico se traga aquí SÍ (a diferencia del runtime del
-            // móvil): el proceso que sirve el cockpit no puede morir por
+            // Panic is swallowed here YES (unlike the runtime of the
+            // mobile): the process that serves the cockpit cannot die by
             // una operación de mantenimiento.
             let detalle = panico
                 .downcast_ref::<&str>()
@@ -116,11 +116,11 @@ pub fn dispatch(args: &Value) -> Value {
 fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config) -> Value {
     match accion {
         "estado" | "state" => estado(cfg),
-        // MEASURED (2026-12-04, el jefe): el panel dice «toca: reiniciar el
-        // daemon» y no habia forma de hacerlo sin pasar por «actualizar».
+        // MEASURED (2026-12-04, the boss): the panel says "play: restart the
+        // daemon" and there was no way to do it without going through "update".
         "reiniciar" | "restart" => con_accion("reiniciar", fix::reiniciar(cfg)),
         // MEASURED (2026-12-04, el jefe): "en update y demas, deberia aparecer
-        // historial de versiones".  El panel daba tres eslabones y nada mas.
+        // version history". The panel gave three links and nothing more.
         // MEASURED (2026-12-05, the boss): the panel "Version history" said
         // "No versions on disk" with dozens of updates installed: the old
         // `auto_update::historial` only looked at `<prefix>/versions/*`.  The
@@ -164,8 +164,8 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config)
             // MEASURED (2026-11-30): `instalar::Modo` sólo tiene
             // {Diagnostico, Instalar, Selftest}; "movil" y "pc" son
             // `instalar::Destino` (DÓNDE se instala), no el modo.  Se
-            // mantiene la intención del dispatcher: "instalar" (y sus dos
-            // variantes de destino) instalan de verdad; por defecto, sólo
+            // maintains the dispatcher's intent: "install" (and its two
+            // target variants) actually install; by default, only
             // diagnóstico.
             let modo = args.get("modo").and_then(|v| v.as_str());
             opts.modo = match modo {
@@ -212,7 +212,7 @@ fn con_accion(accion: &str, v: crate::repair_environment::Veredicto) -> Value {
     out
 }
 
-/// El parte consolidado: el estado de todo, sin tocar el disco.
+/// The consolidated part: the state of everything, without touching the disk.
 pub fn estado(cfg: &crate::mobile::instalador::Config) -> Value {
     let auto = auto_update::estado(cfg);
     let entorno = crate::mobile::repair_environment::eslabones(
@@ -231,7 +231,7 @@ pub fn estado(cfg: &crate::mobile::instalador::Config) -> Value {
     })
 }
 
-/// Un eslabón del entorno del móvil → JSON.
+/// A link in the mobile environment → JSON.
 fn eslabon_json(e: &crate::mobile::repair_environment::Eslabon) -> Value {
     json!({
         "nombre": e.nombre,
@@ -240,7 +240,7 @@ fn eslabon_json(e: &crate::mobile::repair_environment::Eslabon) -> Value {
     })
 }
 
-/// Verificar: el entorno (fix) **y** los ficheros del stack.
+/// Verify: the environment (fix) **and** the stack files.
 fn verificar(cfg: &crate::mobile::instalador::Config) -> Value {
     let fix_v = fix::verificar(cfg);
     let stack = crate::mobile::instalador::instalar::diagnostics(cfg);
@@ -251,11 +251,11 @@ fn verificar(cfg: &crate::mobile::instalador::Config) -> Value {
     out
 }
 
-/// Restaurar **un fichero** desde un backup.
+/// Restore **a file** from a backup.
 ///
 /// Parámetros: `origen`, `destino`, `sha` (opcional) y `modo` (opcional,
 /// 0644 por defecto).  Si se pasa `sha`, el origen **sólo** se restaura si
-/// su SHA-256 coincide ⇒ un backup corrupto no se propaga.
+/// its SHA-256 matches ⇒ a corrupt backup does not propagate.
 fn restaurar(args: &Value) -> Value {
     let Some(origen) = args.get("origen").and_then(|v| v.as_str()) else {
         return json!({"ok": false, "error": "missing `origen`"});
@@ -274,11 +274,11 @@ fn restaurar(args: &Value) -> Value {
     })
 }
 
-/// Restaurar un **árbol** desde un backup, guiado por un manifiesto.
+/// Restore a **tree** from a backup, guided by a manifest.
 ///
 /// Parámetros: `backup`, `destino` y `manifiesto` (opcional: si no se pasa,
-/// se calcula sobre el propio backup ⇒ se restaura lo que haya, y cada
-/// fichero se verifica contra **su** SHA, que es el único con sentido).
+/// is calculated on the backup itself ⇒ whatever is there is restored, and each
+/// file is verified against **your** SHA, which is the only one that makes sense).
 ///
 /// Las rutas inseguras (`..` o absolutas) se rechazan
 /// ([`crate::mobile::verificar::ruta_segura`]).
@@ -316,9 +316,9 @@ fn restaurar_arbol(args: &Value) -> Value {
     })
 }
 
-/// El manifiesto (ruta relativa → SHA-256) de un directorio.
+/// The manifest (relative path → SHA-256) of a directory.
 ///
-/// Se usa el SHA del **contenido** de cada fichero
+/// The SHA of the **content** of each file is used
 /// ([`crate::mobile::supervisor::sha256_hex`]).  Los enlaces simbólicos **no**
 /// se siguen (un backup con un symlink a `/data` podría escribir fuera).
 fn manifiesto_de_directorio(dir: &Path) -> BTreeMap<String, String> {
@@ -346,7 +346,7 @@ fn manifiesto_de_directorio(dir: &Path) -> BTreeMap<String, String> {
                 Err(_) => continue,
             };
             if meta.file_type().is_symlink() {
-                // NO se sigue: un symlink es una puerta fuera del backup.
+                // It is NOT followed: a symlink is a door out of the backup.
                 continue;
             }
             if meta.is_dir() {
@@ -403,7 +403,7 @@ mod tests {
         assert_eq!(m.len(), 2);
         assert!(m.contains_key("a.txt"));
         assert!(m.contains_key("b.txt"));
-        // El SHA es el del contenido, y los dos ficheros son distintos.
+        // The SHA is that of the content, and the two files are different.
         assert_ne!(m["a.txt"], m["b.txt"]);
         let _ = std::fs::remove_dir_all(&d);
     }

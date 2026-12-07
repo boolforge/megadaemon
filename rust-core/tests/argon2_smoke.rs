@@ -1,4 +1,4 @@
-//! Arnés de pruebas de Argon2 (RFC 9106) contra los vectores oficiales.
+//! Argon2 testing harness (RFC 9106) against official vectors.
 
 
 use megadaemon_core::argon2::*;
@@ -27,7 +27,7 @@ fn blake2b_coincide_con_el_vector_de_rfc7693() {
         got,
         "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"
     );
-    // el hash vacío también es conocido
+    // empty hash is also known
     assert_eq!(
         hex(&blake2b(b"", 64)),
         "786a02f742015903c6c6fd852552d272912f4740e15847618a86e217f71f5419d25e1031afee585313896444934eb04b903a685b1448b755d56f701afe9be2ce"
@@ -111,9 +111,9 @@ fn los_parametros_invalidos_se_rechazan() {
     assert!(argon2_hash(Argon2Type::Id, pwd, &corta, b"", b"", &params()).is_err());
 }
 
-/// Vectores congelados generados con la implementación C de referencia
+/// Frozen vectors generated with the reference C implementation
 /// (`phc-winner-argon2`, tag 20190702) para parámetros **fuera** de los de la
-/// RFC 9106: son los que usa Swift Backup (salt 16 B, iter 1..100,
+/// RFC 9106: are the ones used by Swift Backup (salt 16 B, iter 1..100,
 /// memKiB 16384..65536, par 1..8, salida 16..128 B).
 ///
 /// Sin esta tabla, un fallo en `index_alpha` o en el área de referencia sólo se
@@ -248,7 +248,7 @@ fn derive_key_rechaza_parametros_invalidos() {
 
 #[test]
 fn el_rango_de_memoria_de_swift_se_respeta() {
-    // Swift usa memKiB 16384..65536: ambos extremos deben derivar sin error.
+    // Swift uses memKiB 16384..65536: Both ends should branch without error.
     let salt = h("02020202020202020202020202020202");
     let bajo = derive_key("clave", &salt, 1, 16384, 1, 32).unwrap();
     let alto = derive_key("clave", &salt, 1, 65536, 1, 32).unwrap();

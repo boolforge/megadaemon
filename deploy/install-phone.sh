@@ -1,40 +1,40 @@
 #!/bin/sh
 # =============================================================================
-# install-phone.sh — despliegue y REPARACIÓN del cockpit en el móvil (Android)
+# install-phone.sh — deployment and REPAIR of the cockpit on the mobile (Android)
 #
 # POR QUÉ EXISTE
 #   El usuario abría http://localhost:3000 / :8090 / :8080 en el móvil y le
-#   salía ERR_CONNECTION_REFUSED: en el teléfono no había NINGÚN proceso
-#   escuchando.  Esto no es un bug de la UI: es que el daemon no estaba
-#   arrancado (o corría un binario viejo, o el arranque se quedaba atascado).
-#   Este script deja el cockpit sirviendo la UI real y TE DICE la URL exacta.
+# ERR_CONNECTION_REFUSED came out: there were NO processes on the phone
+# listening.  This is not a UI bug: it's that the daemon was not
+# booted (either it was running an old binary, or the boot was stuck).
+# This script leaves the cockpit serving the actual UI and TELLS you the exact URL.
 #
 # USO
-#   Desde un PC con adb (recomendado):
-#       ./deploy/install-phone.sh                # busca el móvil y despliega
-#       ./deploy/install-phone.sh --no-push     # sólo diagnóstico, no toca nada
+# From a PC with adb (recommended):
+# ./deploy/install-phone.sh # find the phone and deploy
+# ./deploy/install-phone.sh --no-push # diagnostic only, doesn't touch anything
 #       ./deploy/install-phone.sh --device SERIAL
 #
-#   Desde el propio móvil (Termux, con root):
+# From the mobile itself (Termux, with root):
 #       su -c sh install-phone.sh
 #
-# QUÉ HACE (idempotente, se puede repetir)
+# WHAT IT DOES (idempotent, can be repeated)
 #   1. Diagnóstico previo: proceso, puertos, plantilla, token, API key y log.
-#   2. Localiza el binario ARM64 y calcula su SHA-256.
-#   3. Copia el binario (guarda el anterior como .bak) y VERIFICA el SHA-256
-#      en el móvil: si no coincide, aborta y no toca nada.
+# 2. Locate the ARM64 binary and calculate its SHA-256.
+# 3. Copy the binary (save the previous one as .bak) and VERIFY the SHA-256
+# on the mobile: if it doesn't match, it aborts and doesn't touch anything.
 #   4. Copia la plantilla web a <prefix>/web/ y al directorio privado de la app.
 #   5. Instala el supervisor en /data/adb/service.d/99-megadaemon.sh (755).
-#   6. Reinicia el daemon y ESPERA a que /health dé 200 (timeout + reintentos).
-#   7. Si no arranca en el plazo: ROLLBACK al binario anterior, deja el motivo
-#      en el log y sale con código != 0.
-#   8. Imprime la URL exacta que hay que abrir y el token de sesión.
+# 6. Restart the daemon and WAIT for /health to return 200 (timeout + retries).
+# 7. If it does not boot within the deadline: ROLLBACK to the previous binary, leave the reason
+# in the log and exits with code != 0.
+# 8. Print the exact URL to open and the session token.
 #
 # NOTAS
 #   * NO toca $PREFIX/megadaemon.env (tus claves): sólo lo crea si falta,
 #     a partir del ejemplo.
-#   * No borra nada: el binario anterior se guarda como .bak.
-#   * El puerto principal es 9090 (el del supervisor) y el cockpit escucha
+# * Does not delete anything: the previous binary is saved as .bak.
+# * The main port is 9090 (the supervisor's) and the cockpit listens
 #     además en los alias 3000/3030/8090.
 # =============================================================================
 
@@ -69,7 +69,7 @@ done
 say() { echo "== $*"; }
 fail() { echo "!! $*" >&2; }
 
-# ── 0. ¿estamos en el móvil o en un PC? ──────────────────────────────────────
+# ── 0. Are we on mobile or on a PC? ──────────────────────────────────────
 ON_PHONE=0
 [ -d /system/app ] && ON_PHONE=1
 
@@ -124,7 +124,7 @@ sha256_of() {
     fi
 }
 
-# SHA-256 de un fichero YA DENTRO del móvil.
+# SHA-256 from a file ALREADY INSIDE the mobile.
 remote_sha256() {
     as_root "sha256sum '$1' 2>/dev/null | awk '{print \$1}' || shasum -a 256 '$1' 2>/dev/null | awk '{print \$1}'" 2>/dev/null | tr -d '\r\n'
 }
@@ -151,15 +151,15 @@ deploy_files() {
         chmod 755 "$BIN" 2>/dev/null
         [ -f "$REPO_ROOT/web/cockpit_template.html" ] && cp -f "$REPO_ROOT/web/cockpit_template.html" "$TEMPLATE"
         # La V2 (la que se sirve ahora) va tambien a $WEB_DIR: es el primer
-        # sitio donde mira el supervisor.  MEASURED (2026-11-23): sin esto, el
-        # movil se queda con la V1 en disco y sirve la UI vieja.
+        # place where the supervisor looks.  MEASURED (2026-11-23): without this, the
+        # mobile stays with V1 on disk and uses the old UI.
         [ -f "$REPO_ROOT/web/cockpit_v2.html" ] && cp -f "$REPO_ROOT/web/cockpit_v2.html" "$WEB_DIR/cockpit_v2.html" 2>/dev/null
         [ -f "$REPO_ROOT/web/webui_v2.css" ]  && cp -f "$REPO_ROOT/web/webui_v2.css"  "$WEB_DIR/webui_v2.css" 2>/dev/null
         mkdir -p "$APP_TEMPLATE_DIR" 2>/dev/null
         [ -f "$REPO_ROOT/web/cockpit_template.html" ] && cp -f "$REPO_ROOT/web/cockpit_template.html" "$APP_TEMPLATE_DIR/cockpit_template.html" 2>/dev/null
         # La UI v2 (/v2 y /webui_v2.css) se sirve de disco si existe (y si no,
         # el daemon sirve la copia embebida) => se puede actualizar en el
-        # movil SIN recompilar el binario (como la v1).
+        # mobile WITHOUT recompiling the binary (like v1).
         # OJO: van al MISMO directorio que la v1 ($APP_TEMPLATE_DIR = el
         # <base_dir>/web que busca el daemon), NO a $WEB_DIR.
         [ -f "$REPO_ROOT/web/cockpit_v2.html" ] && cp -f "$REPO_ROOT/web/cockpit_v2.html" "$APP_TEMPLATE_DIR/cockpit_v2.html" 2>/dev/null
@@ -180,7 +180,7 @@ deploy_files() {
             adb_ shell "mkdir -p $APP_TEMPLATE_DIR" >/dev/null 2>&1 || true
             adb_ push "$REPO_ROOT/web/cockpit_template.html" "$APP_TEMPLATE_DIR/cockpit_template.html" >/dev/null 2>&1 || true
         fi
-        # UI v2 desde disco (sin recompilar): si no estan, el daemon usa la
+        # UI v2 from disk (without recompiling): if they are not there, the daemon uses the
         # copia embebida => no se rompe nada.
         if [ -f "$REPO_ROOT/web/cockpit_v2.html" ]; then
             adb_ shell "mkdir -p $APP_TEMPLATE_DIR" >/dev/null 2>&1 || true
@@ -190,7 +190,7 @@ deploy_files() {
             adb_ shell "mkdir -p $APP_TEMPLATE_DIR" >/dev/null 2>&1 || true
             adb_ push "$REPO_ROOT/web/webui_v2.css" "$APP_TEMPLATE_DIR/webui_v2.css" >/dev/null 2>&1 || true
         fi
-        # UI v2 desde disco (sin recompilar): si no estan, el daemon usa la
+        # UI v2 from disk (without recompiling): if they are not there, the daemon uses the
         # copia embebida => no se rompe nada.
         if [ -f "$REPO_ROOT/deploy/99-megadaemon.sh" ]; then
             adb_ push "$REPO_ROOT/deploy/99-megadaemon.sh" "$SERVICE" >/dev/null || true
@@ -209,7 +209,7 @@ deploy_files() {
 install_extras() {
     src_dir=$(dirname "$SRC_BIN")
     # `md-clipboard` (portapapeles) y `md-dict` (diccionarios del teclado)
-    # son CLIs que se usan directamente en el movil.
+    # They are CLIs that are used directly on the mobile.
     for b in channel-publish duckdns-updater npu-probe md-lan-listen md-clipboard md-dict md-drive-oauth; do
         [ -f "$src_dir/$b" ] || continue
         if [ "$ON_PHONE" = "1" ]; then
@@ -218,8 +218,8 @@ install_extras() {
             adb push "$src_dir/$b" "$PREFIX/$b" >/dev/null 2>&1 && adb shell "chmod 755 $PREFIX/$b" >/dev/null 2>&1
         fi
     done
-    # El script de RECUPERACION: es lo que el usuario ejecuta en el movil
-    # cuando algo se rompe.  Con --auto-update se autorepara solo.
+    # The RECOVERY script: it is what the user executes on the mobile
+    # when something breaks.  With --auto-update it repairs itself.
     if [ -f "$REPO_ROOT/deploy/phone-recover.sh" ]; then
         if [ "$ON_PHONE" = "1" ]; then
             cp -f "$REPO_ROOT/deploy/phone-recover.sh" "$PREFIX/phone-recover.sh" 2>/dev/null \
@@ -267,12 +267,12 @@ health_on_port() {
     fi
 }
 
-# Sonda de UI (UI-16): el deploy NO se da por bueno si la UI no puede
-# autenticarse.  Con la v14 el servidor ya no incrusta el token en la pagina y
-# POST /api/session/exchange exige un token de sesion que el navegador todavia
+# UI probe (UI-16): the deploy is NOT successful if the UI cannot
+# authenticate.  With v14 the server no longer embeds the token in the page and
+# POST /api/session/exchange requires a session token that the browser still
 # no tiene => la pagina carga y TODAS las llamadas de datos devuelven 403.
-# Si la pagina trae token vacio Y el exchange no devuelve un token real, el
-# despliegue es un "cockpit vivo pero UI muerta": se hace rollback.
+# If the page has an empty token AND the exchange does not return a real token, the
+# deployment is a "live cockpit but dead UI": it is rolled back.
 ui_probe() {
     p=$1
     page=$(as_root "toybox wget -q -O - http://127.0.0.1:$p/ 2>/dev/null" 2>/dev/null | tr -d '\r\n')
@@ -288,7 +288,7 @@ ui_probe() {
             say "la pagina no inyecta token: se comprueba el canje API key -> token"
             ;;
     esac
-    # El canje solo vale si devuelve un token REAL (no un 200 generico).
+    # The exchange is only valid if it returns a REAL token (not a generic 200).
     body=$(as_root "toybox wget -q -O - --post-data='{}' http://127.0.0.1:$p/api/session/exchange 2>/dev/null" 2>/dev/null | tr -d '\r\n')
     case "$body" in
         *'"token"'*) say "el canje API key -> token funciona"; return 0 ;;

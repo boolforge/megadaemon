@@ -1,6 +1,6 @@
-# Agentes de codigo que NO estaban en los 59 ya medidos.
+# Code agents that were NOT in the 59 already measured.
 # Criterio: productos y repos reales de agentes de codigo (terminal, IDE, extension,
-# framework o SDK) que el benchmark del 2026-11-27 no cubria.
+# framework or SDK) that the 2026-11-27 benchmark did not cover.
 AIDC-AI/AutoGPT
 Aider-AI/aider
 Aider-AI/aider-ui

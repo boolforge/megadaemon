@@ -1,24 +1,24 @@
 #!/system/bin/sh
-# recuperar-en-movil.sh — RECUPERACIÓN DEL MÓVIL, EJECUTADA EN EL MÓVIL.
+# recover-en-movil.sh — MOBILE RECOVERY, EXECUTED ON THE MOBILE.
 #
-# POR QUÉ EXISTE (medido el 2026-11-25):
-#   El móvil estaba encendido (Antigravity abría, con un 404 del backend) pero
-#   el daemon NO corría: el tablón de Drive tenía UNA carta, del 2026-11-23
+# WHY IT EXISTS (measured on 2026-11-25):
+# The phone was on (Antigravity opened, with a 404 from the backend) but
+# the daemon did NOT run: the Drive board had ONE letter, dated 11-23-2026
 #   10:22 (latido del nodo `samsung`), y el túnel de Cloudflare había
-#   caducado (NXDOMAIN).  Es decir: el móvil no se autorrepara.
+# expired (NXDOMAIN).  That is to say: the cell phone does not repair itself.
 #
-#   Desde el sandbox no hay ADB ni túnel, así que la recuperación tiene que
-#   poder hacerse **desde el propio móvil**, sin PC.
+# From the sandbox there is no ADB or tunnel, so recovery has to
+# can be done **from your mobile phone**, without a PC.
 #
-# QUÉ HACE (todo idempotente, nada destructivo fuera del prefijo):
+# WHAT IT DOES (all idempotent, nothing destructive outside of the prefix):
 #   1. Diagnóstico: ¿daemon? ¿túnel? ¿binario? ¿estado?
 #   2. Relanza el daemon (cockpit 3000, gateway 9090).
-#   3. Relanza el túnel de Cloudflare y ESPERA a que la URL responda.
-#   4. Publica/verifica la URL y muestra el NDJSON del shim (para ver qué
+# 3. Relaunch the Cloudflare tunnel and WAIT for the URL to respond.
+# 4. Publish/verify the URL and display the NDJSON of the shim (to see what
 #      rutas pide Antigravity).
 #   5. Deja el estado en `$PREFIX/state/` para que la Web UI lo vea.
 #
-# USO (desde Termux o cualquier shell con root):
+# USAGE (from Termux or any rooted shell):
 #   su -mm -c 'sh /data/local/tmp/recuperar-en-movil.sh'
 #   su -mm -c 'sh /data/local/tmp/recuperar-en-movil.sh --diagnostico'
 #
@@ -33,7 +33,7 @@ LOG=/sdcard/megadaemon.log
 # MEASURED (2026-11-25, movil): el daemon NO sirve en el 3000.  El supervisor
 # (deploy/99-megadaemon.sh) lo arranca con "cockpit $PORT", y su PORT por
 # defecto es **9090** (configurable con MEGADAEMON_COCKPIT_PORT en
-# megadaemon.env).  Con 3000 el script arrancaba un daemon que nadie
+# megadaemon.env).  With 3000 the script started a daemon that no one
 # escuchaba y daba por muerto un cockpit que estaba vivo => falso negativo.
 PORT=9090
 if [ -f "$ENV_FILE" ]; then
@@ -57,14 +57,14 @@ daemon_vivo() {
 }
 
 health() {
-    # MEASURED: /health responde sin credencial; 401/403 también significa vivo.
+    # MEASURED: /health responds without credential; 401/403 also means alive.
     #
     # MEASURED (2026-11-25, 23:25, movil): esta comprobación usaba
     # `toybox wget`, que **NO EXISTE** en este movil ("toybox: Unknown
     # command wget").  Como `toybox` devolvía un error, `health()` SIEMPRE
     # fallaba ⇒ el script anunciaba "el daemon vivo no responde" y "AVISO:
-    # el cockpit no respondio tras 50 s" con el daemon SANO (medido:
-    # uptime 25439 s y /health status ok).  Por eso no se fiaba de nada.
+    # the cockpit did not respond after 50 s" with the SANO daemon (measured:
+    # uptime 25439 s and /health status ok).  That's why he didn't trust anything.
     # Ahora usa `descargar()`, que prueba curl y wget de verdad.
     descargar "http://127.0.0.1:$PORT/health" "$STATE/health-probe.bin" 6 >/dev/null 2>&1
 }
@@ -102,12 +102,12 @@ fi
 mkdir -p "$STATE" 2>/dev/null
 log "=== recuperacion manual"
 
-# 0) BINARIO: si falta, o si su SHA-256 no es el de la release, se
-#    descarga, se VERIFICA y se instala (con copia del anterior a .prev).
+# 0) BINARY: if it is missing, or if its SHA-256 is not the one in the release, it is
+# downloads, VERIFIES and installs (with a copy of the previous .prev).
 #
-#    MEASURED 2026-11-25: el binario del movil era del 2026-11-23 (d7d72f1)
+# MEASURED 2026-11-25: the mobile binary was from 2026-11-23 (d7d72f1)
 #    y su `update`_buscaba el binario en la ruta VOLATIL antigua => no se
-#    actualizaba nunca.  Por eso aqui se hace a mano, con verificacion.
+# never updated.  That's why here it is done by hand, with verification.
 #
 #    Descarga con las herramientas que haya: `curl` (Termux) o `wget`
 #    (toybox).  Con `toybox wget` el codigo de salida es 0.
@@ -171,18 +171,18 @@ instalar_nuevo
 #    MEASURED (2026-11-25, movil, log del supervisor):
 #      "ERROR: no existe /data/local/tmp/megadaemon/megadaemon-core (y no hay
 #       despliegue en curso)"
-#    El supervisor INSTALADO en el movil es una version ANTIGUA cuyo PREFIX
-#    era la ruta VOLATIL (/data/local/tmp/megadaemon); el binario canonico
+# The supervisor INSTALLED on the mobile is an OLD version whose PREFIX
+# was the VOLATILE path (/data/local/tmp/megadaemon); the canonical binary
 #    vive en /data/adb/megadaemon => el supervisor no lo encontraba y NO
 #    PODIA relanzar el daemon => el movil se quedaba sin daemon (UI y
 #    gateway caidos) y en bucle de reinicios.
-#    Ademas el supervisor arrancaba el daemon en el 9090 mientras este
+# Additionally, the supervisor started the daemon on the 9090 while it was
 #    script lo arrancaba en el 3000 => dos daemons compitiendo por puertos
-#    distintos y el supervisor matando al que estaba en el 3000 por "no
+# different and the supervisor killing the one who was in 3000 for "not
 #    responder /health".
 #
-#    Solucion: este script instala el supervisor ACTUAL (y el keeper) desde
-#    el repo, reinicia el stack y deja que el supervisor sea el UNICO que
+# Solution: this script installs the CURRENT supervisor (and keeper) from
+# the repo, reset the stack and let the supervisor be the ONLY one who
 #    levanta el daemon, en el puerto real.
 SERVICED=/data/adb/service.d
 SUPERVISOR_NUEVO="$STATE/99-megadaemon.sh"
@@ -197,7 +197,7 @@ actualizar_supervisor() {
         log "AVISO: no se pudo descargar el supervisor (sin red?): se deja el que hay"
         return 1
     fi
-    # El supervisor nuevo DEBE apuntar al prefijo persistente.
+    # The new supervisor MUST point to the persistent prefix.
     if ! grep -q '^PREFIX=/data/adb/megadaemon' "$SUPERVISOR_NUEVO"; then
         log "AVISO: el supervisor descargado no usa el prefijo persistente: no se instala"
         return 1
@@ -206,7 +206,7 @@ actualizar_supervisor() {
         echo "  el supervisor ya es el actual"
     else
         mkdir -p "$SERVICED" 2>/dev/null
-        # MEASURED (2026-11-28, movil): la copia de seguridad NO puede quedar
+        # MEASURED (2026-11-28, mobile): the backup CANNOT be left
         # dentro de `service.d/`: Magisk ejecuta TODO lo ejecutable de ese
         # directorio => el `.bak` era un SEGUNDO supervisor (medido:
         # `99-megadaemon.sh.bak-50k` junto al canónico) => dos supervisores
@@ -219,8 +219,8 @@ actualizar_supervisor() {
         log "supervisor actualizado en $SERVICED/99-megadaemon.sh (copia .bak en el estado)"
         echo "  supervisor actualizado"
     fi
-    # El keeper tambien (vigila al supervisor: sin el, el movil se queda sin
-    # supervisor tras un reinicio).
+    # The keeper too (keeps an eye on the supervisor: without him, the cell phone runs out of power).
+    # supervisor after a reboot).
     if descargar "$REPO_RAW/$REF/deploy/97-megadaemon-keeper.sh" "$KEEPER_NUEVO"; then
         mkdir -p "$SERVICED" 2>/dev/null
         cp -f "$KEEPER_NUEVO" "$SERVICED/97-megadaemon-keeper.sh" 2>/dev/null && \
@@ -231,8 +231,8 @@ actualizar_supervisor() {
 }
 actualizar_supervisor
 
-# 0.b) Reiniciar el stack: al supervisor viejo hay que matarlo para que
-#     cargue el nuevo (Magisk solo los lanza al arrancar el movil).
+# 0.b) Restart the stack: the old supervisor must be killed so that
+# load the new one (Magisk only launches them when starting the phone).
 supervisor_vivo() {
     for p in /proc/[0-9]*; do
         [ -r "$p/cmdline" ] || continue
@@ -246,7 +246,7 @@ supervisor_vivo() {
 #   4823 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
 # Con dos, uno reinicia el daemon mientras el otro lo mata => bucle de
 # reinicios ("el daemon no responde /health ni /api/power (fallo 3/3)").
-# Se matan TODOS (el patron pkill -f es substring: tambien se lleva el
+# ALL are killed (the pkill -f pattern is substring: it also takes the
 # .bak-50k) y el keeper relanza el canonico.
 pkill -9 -f 'service.d/99-megadaemo[n].sh' 2>/dev/null
 sleep 2
@@ -261,21 +261,21 @@ supervisores_vivos() {
 }
 log "supervisores tras la limpieza: $(supervisores_vivos) (0 = el keeper lo relanza)"
 
-# 1) Daemon: hay que matarlo DE VERD y esperar a que quede libre el puerto.
+# 1) Daemon: you have to REALLY kill him and wait for the port to be free.
 #
-#    MEASURED (2026-11-25, movil): con un simple "kill + 2 s" el daemon NUEVO
+# MEASURED (2026-11-25, mobile): with a simple "kill + 2 s" the NEW daemon
 #    arranco y fallo con "Failed to bind Rust Cockpit on 0.0.0.0:3000:
 #    Address already in use" => el daemon VIEJO seguia sirviendo la UI (la
-#    V1, sin la vista Antigravity) y el usuario creia que la UI habia
-#    "perdido cosas".  El supervisor ya lo hacia bien (SIGKILL + esperar a
-#    que /proc/net/tcp deje de mostrar el puerto en LISTEN); aqui se copia
+# V1, without the Antigravity view) and the user believed that the UI had
+# "lost things."  The supervisor already did it right (SIGKILL + wait for
+# make /proc/net/tcp stop showing the port in LISTEN); here it is copied
 #    esa tecnica.
 # MEASURED (2026-11-25, movil): el script MATABA el daemon sano y luego
 # arrancaba otro a mano => el nuevo fallaba con "Failed to bind Rust
 # Cockpit on 0.0.0.0:9090: Address already in use" (el supervisor habia
-# relanzado el suyo) y el movil se quedaba sin daemon en el 9090.
+# relaunched theirs) and the mobile was left without a daemon in 9090.
 #
-# Ahora: si el daemon que corre YA USA el binario nuevo, no se toca.  Se
+# Now: if the running daemon ALREADY USES the new binary, it is not touched.  HE
 # comprueba con /proc/<pid>/exe (si el fichero se sustituyo, el symlink
 # queda como "(deleted)" => ese proceso corre el binario VIEJO => hay que
 # reiniciarlo).
@@ -293,13 +293,13 @@ daemon_usa_binario_nuevo() {
 #
 # `starttime` de /proc/<pid>/stat (campo 22) son jiffies desde el boot;
 # con `btime` de /proc/stat y HZ=100 sale el epoch.  Es el MISMO criterio
-# que usa el daemon para saber si el language server tiene el binario
+# What does the daemon use to know if the language server has the binary?
 # viejo.
 arranque_epoch() {
     pid="$1"
     st=$(cat "/proc/$pid/stat" 2>/dev/null) || return 1
-    # El nombre del proceso va entre parentesis y puede contener espacios:
-    # se parte por el ULTIMO ") ".
+    # The process name is enclosed in parentheses and may contain spaces:
+    # It starts with the LAST ")".
     rest=${st##*) }
     # shellcheck disable=SC2086
     set -- $rest
@@ -309,18 +309,18 @@ arranque_epoch() {
     echo $(( btime + starttime / 100 ))
 }
 
-# ¿El daemon corre el binario que hay en disco?
+# Does the daemon run the binary that is on disk?
 #
 # MEASURED (2026-11-25, 23:19, movil): `readlink /proc/<pid>/exe` NO marca
-# "(deleted)" cuando el binario se SUSTITUYE sobrescribiendo el fichero
-# en el sitio (mismo inode): el proceso sigue ejecutando el codigo VIEJO
-# en memoria mientras el symlink apunta al binario nuevo.  El script
+# "(deleted)" when the binary is REPLACED overwriting the file
+# on site (same inode): process continues executing OLD code
+# in memory while the symlink points to the new binary.  The script
 # creia que el daemon estaba al dia y NO lo reinicio => el movil se quedo
-# 7 HORAS con el binario viejo (medido: uptime 25439 s, y el shim seguia
+# 7 HOURS with the old binary (measured: uptime 25439 s, and the shim was still
 # resolviendo en local `/v1internal/`, que es justo lo que rompia el
-# arranque del language server y el login).
+# language server startup and login).
 #
-# EL CRITERIO FIABLE: si el binario en disco es MAS NUEVO que el proceso,
+# THE RELIABLE CRITERION: if the binary on disk is NEWER than the process,
 # el proceso corre el codigo viejo => hay que reiniciarlo.
 daemon_usa_binario_nuevo() {
     d="$1"
@@ -372,9 +372,9 @@ if [ ! -x "$BIN" ]; then
     exit 1
 fi
 
-# MEASURED (2026-11-25): el daemon lo debe levantar EL SUPERVISOR (es el que
+# MEASURED (2026-11-25): the daemon must be raised BY THE SUPERVISOR (he is the one who
 # gestiona energia, tunel, auto-update y watchdog).  Este script solo lo
-# levanta si el supervisor no lo hace.
+# lift if the supervisor does not do so.
 arrancar_daemon_a_mano() {
     export MEGADAEMON_BIN="$BIN"
     export MEGADAEMON_STATE_DIR="$STATE"
@@ -392,8 +392,8 @@ while [ $i -lt 45 ]; do
 done
 if [ $i -ge 45 ]; then
     if [ "$REINICIAR_DAEMON" = "1" ]; then
-        # Solo si de verdad no hay nadie escuchando: si el puerto esta
-        # ocupado, hay un daemon vivo y arrancar otro es un error.
+        # Only if there is really no one listening: if the port is
+        # busy, there is a live daemon and starting another one is an error.
         if ! puerto_libre; then
             log "el puerto $PORT esta ocupado pero el cockpit no responde: hay un daemon atascado"
             log "lo mato por nombre y espero a que suelte el puerto"
@@ -417,8 +417,8 @@ if [ $i -ge 45 ]; then
     fi
 fi
 
-# 2) Espera a que responda y COMPRUEBA que es el daemon NUEVO.
-# MEASURED (2026-11-25, 23:25): con el movil a 66 C y clase "thermal" el
+# 2) Wait for it to respond and CHECK that it is the NEW daemon.
+# MEASURED (2026-11-25, 23:25): with the mobile at 66 C and "thermal" class the
 # arranque del daemon tarda mas de 50 s => el aviso era un falso positivo
 # (ademas de que `health` usaba toybox wget, que no existe).  Ahora se
 # esperan 90 s.
@@ -430,30 +430,30 @@ done
 if [ $i -ge 45 ]; then
     log "AVISO: el cockpit no respondio tras 90 s"
 else
-    # MEASURED (2026-11-25): hay que comprobar que el que responde es el NUEVO:
-    # si el viejo sobrevive, la UI que se ve es la VIEJA (y parece que "la UI
-    # ha perdido la vista Antigravity").
+    # MEASURED (2026-11-25): you must check that the person responding is the NEW one:
+    # if the old one survives, the UI you see is the OLD one (and it looks like "the UI
+    # has lost his sight Antigravity").
     d2=$(daemon_vivo)
     log "daemon en marcha: ${d2:-desconocido}"
     h=$(tr ',' '\n' < "$STATE/health-probe.bin" 2>/dev/null | head -c 500)
     log "health: $h"
-    # El build que DECLARA el daemon: si no es el binario de disco, el
-    # proceso sigue con otro codigo en memoria.
+    # The build that DECLARES the daemon: if it is not the disk binary, the
+    # process continues with another code in memory.
     log "build declarado por el daemon: $(tr ',' '\n' < "$STATE/health-probe.bin" 2>/dev/null \
         | sed -n 's/.*"short":"\([0-9a-f]*\)".*/\1/p' | head -1)"
 fi
 
-# 2.b) El LS instrumentado, DESPUES del parche.
+# 2.b) The instrumented LS, AFTER the patch.
 #
-#      MEASURED (2026-11-25, movil): la app RE-EXTRAE files/runtime/ en CADA
+# MEASURED (2026-11-25, mobile): the app RE-EXTRATES files/runtime/ in EVERY
 #      arranque => el .so parcheado se pierde.  Lo que funciona es MATAR el
-#      LS (libloader.so) DESPUES de que el daemon haya re-aplicado el
-#      parche: la app lo relanza en ~1 s y el LS nuevo carga el .so ya
+# LS (libloader.so) AFTER the daemon has re-applied the
+# patch: the app relaunches it in ~1 s and the new LS loads the .so now
 #      parcheado => el fix del passthrough (la ruta con dos puntos) llega al
-#      LS.  Si se mata ANTES, el LS se relanza con el .so sin parchear y el
+# LS.  If killed BEFORE, the LS is relaunched with the unpatched .so and the
 #      parche posterior no surte efecto.
 #
-#      El daemon aplica la instrumentacion en su ciclo automatico (60 s por
+# The daemon applies the instrumentation on its automatic cycle (60 s per
 #      defecto), asi que aqui se espera a que pase.
 ESPERA_INSTRUMENTACION="${ESPERA_INSTRUMENTACION:-75}"
 ls_vivo() {
@@ -483,7 +483,7 @@ else
 fi
 
 # 3) Tunel: lo relanza el watchdog (98) o el propio daemon; aqui se espera
-#    a que exista una URL valida.
+# until there is a valid URL.
 i=0
 while [ $i -lt 30 ]; do
     if [ -s "$PREFIX/tunnel.url" ]; then
@@ -495,12 +495,12 @@ done
 [ $i -ge 30 ] && log "AVISO: no hay URL de tunel (el watchdog deberia levantarlo)"
 
 # 3) Tunel: lo relanza el watchdog (98) o el propio daemon; aqui se espera
-#    a que exista una URL valida Y a que responda de verdad.
+# that there is a valid URL AND that it really responds.
 #
 #    MEASURED (2026-11-25): el tunel estaba MUERTO (DNS caido => 000) y el
 #    supervisor NO lo relanzaba (solo contaba 530/521/522).  El supervisor
-#    nuevo ya trata 000 como muerto; aqui, para no depender de el, se
-#    relanza el cloudflared si la URL guardada no responde.
+# new already treats 000 as dead; here, so as not to depend on him,
+# relaunch cloudflared if the saved URL is not responding.
 tunel_responde() {
     u=$(cat "$PREFIX/tunnel.url" 2>/dev/null)
     case "$u" in https://*) ;; *) return 1;; esac
@@ -524,11 +524,11 @@ if ! tunel_responde; then
     log "el tunel NO responde: relanzo cloudflared"
     pkill -f 'cloudflared tunnel .*9090' 2>/dev/null
     sleep 2
-    # MEASURED (2026-11-25, movil): el cloudflared NO esta en el prefijo
-    # persistente sino en la ruta legacy (/data/local/tmp/megadaemon) y el
+    # MEASURED (2026-11-25, mobile): cloudflared is NOT in the prefix
+    # persistent but in the legacy path (/data/local/tmp/megadaemon) and the
     # script solo miraba en el prefijo => "no hay cloudflared" y el movil
-    # se quedaba sin tunel.  Se buscan en las dos rutas y se copia al
-    # prefijo (que es donde el supervisor lo deja).
+    # he was left without a tunnel.  Both routes are searched and copied to the
+    # prefix (which is where the supervisor leaves it).
     CF=""
     for c in "$PREFIX/cloudflared" /data/local/tmp/megadaemon/cloudflared \
              /data/data/com.termux/files/usr/bin/cloudflared \
@@ -556,8 +556,8 @@ fi
 
 diagnostico
 
-# 4) Publicar el DIAGNOSTICO en Drive: el root lo lee desde el sandbox con
-#    tools/leer-diagnostico.py (sin ADB y sin pegar texto en el chat).
+# 4) Publish the DIAGNOSIS to Drive: root reads it from the sandbox with
+# tools/leer-diagnostico.py (without ADB and without pasting text into the chat).
 if [ -x "$BIN" ]; then
     echo "== publicando el diagnostico en Drive"
     if "$BIN" diagnostico --publicar >/dev/null 2>&1; then
@@ -566,8 +566,8 @@ if [ -x "$BIN" ]; then
     else
         log "AVISO: no se pudo publicar el diagnostico en Drive"
     fi
-    # 4.b) Los logs de la PROPIA app de Antigravity: es donde esta el error
-    #      del login ("Continue with Google"), que no sale ni del log del
+    # 4.b) The logs of the Antigravity app ITSELF: this is where the error is
+    # of the login ("Continue with Google"), which does not even leave the log of the
     #      supervisor ni del NDJSON del shim.
     echo "== publicando los logs de la app de Antigravity"
     if "$BIN" agy-logs --publicar >/dev/null 2>&1; then
@@ -579,15 +579,15 @@ if [ -x "$BIN" ]; then
 
     # 4.c) REACTIVAR la instrumentacion de Antigravity.
     #
-    # MEASURED (2026-11-25, movil): hubo que DESACTIVARLA a mano (por HTTP)
-    # para que el language server llegara a "core ready": con el shim, el
+    # MEASURED (2026-11-25, mobile): it had to be DISABLED manually (via HTTP)
+    # so that the language server reached "core ready": with the shim, the
     # LS pedia `/v1internal/` 32 veces y la app se quedaba sin core
-    # ("core did not become ready within 60000ms").  La causa era que el
-    # shim resolvia en local una ruta que NO existe en Google; ya está
-    # corregido (el shim es transparente).  Aqui se reactiva sola, para
-    # que el usuario no tenga que tocar nada.
+    # ("core did not become ready within 60000ms").  The cause was that the
+    # shim resolved locally a route that does NOT exist on Google; that's it
+    # corrected (shim is transparent).  Here it reactivates itself, to
+    # that the user does not have to touch anything.
     #
-    # MEASURED (2026-11-26, 01:45): sin exportar MEGADAEMON_STATE_DIR, el
+    # MEASURED (2026-11-26, 01:45): without exporting MEGADAEMON_STATE_DIR, the
     # binario escribe la config en `/data/user/0/com.agy/files/megadaemon/
     # state` (su STATE_DIR por defecto) y NO en `/data/adb/megadaemon/state`
     # (donde la lee el daemon) => el `config-set` decia "reactivada" y la

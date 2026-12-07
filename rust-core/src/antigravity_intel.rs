@@ -1,44 +1,44 @@
 //! W5 — Intel del cliente **Antigravity** (`com.agy`) y puente a MegaDaemon.
 //!
-//! QUÉ ES ESTE MÓDULO
+//! WHAT IS THIS MODULE
 //! -----------------
-//! Antigravity (el IDE/agente de Google que el usuario tiene instalado en su
+//! Antigravity (the Google IDE/agent that the user has installed on their
 //! propio móvil, paquete `com.agy`) es un **cliente MCP de pleno derecho**:
-//! su binario embuelve el SDK oficial de MCP en Go de Google
+//! its binary embeds the official MCP SDK into Google's Go
 //! (`google3/third_party/golang/github.com/modelcontextprotocol/go_sdk`).
 //! Su configuración (`~/.gemini/config/mcp_config.json`) tiene un mapa
 //! `mcpServers` con los **dos** transportes que documenta su propio SDK:
 //! `types.McpStdioServer(name, command, args)` y
 //! `types.McpStreamableHttpServer(name, url, headers)`.
 //!
-//! Este módulo:
+//! This module:
 //!
 //!   1. **Escanea** la instalación real (`.gemini/`) y devuelve un inventario
-//!      con tipos: servidores MCP, plugins, skills, conversaciones, hooks del
+//! with types: MCP servers, plugins, skills, conversations, hooks
 //!      daemon, credenciales (**sólo estructura**) y hashes.
-//!   2. **Detecta los servidores MCP rotos** (apuntan a un binario que no
+//! 2. **Detects broken MCP servers** (they point to a binary that does not
 //!      existe) — el caso real de `megadaemon-minimax`.
-//!   3. **Mapea** los modelos/proveedores de Antigravity a los proveedores que
+//! 3. **Maps** Antigravity models/vendors to the vendors that
 //!      MegaDaemon **ya tiene** (`minimax` → `minimax-m3.1-flash`, …) para no
 //!      duplicar nada.
 //!   4. **Genera** la entrada `mcpServers` que convierte a Antigravity en
 //!      cliente del `/mcp` de este móvil (Streamable HTTP directo, sin binario
 //!      duplicado) y la **receta** de cableado en texto.
-//!   5. **Proyecta** las tareas propias de Antigravity al formato del tablón
+//! 5. **Projects** Antigravity's own tasks to the board format
 //!      (`state/mesh_board.json`) y al catálogo `service_bus` de W6.
 //!
 //! REGLAS
 //! ------
-//! * **Ningún secreto sale del módulo**: de una credencial se guarda el
-//!   **nombre del campo**, su **longitud** y el **sha16**; nunca el valor.
+//! * **No secret leaves the module**: a credential is saved
+//! **field name**, its **length** and the **sha16**; never the value.
 //! * Todo es **puro y testeable**: `scan_gemini_root` recibe la raíz, no la
 //!   busca; nadie toca la red.
 //!
-//! MEDIDAS REALES (móvil Samsung del usuario, 2026-11-20)
+//! REAL MEASUREMENTS (user's Samsung mobile, 2026-11-20)
 //! -------------------------------------------------------
 //! * `POST http://127.0.0.1:9090/mcp` → **403** sin cabecera, **403** con
 //!   sólo `X-API-Key`, **200** con sólo `X-Seere-Auth-Token` ⇒ el token de
-//!   sesión es lo que abre el MCP; la API key no basta (queda documentado en
+//! session is what opens the MCP; the API key is not enough (it is documented in
 //!   `bridge_recommendation`).
 //! * La respuesta es **JSON plano** (`Content-Type: application/json`), **sin**
 //!   cabecera `Mcp-Session-Id` ⇒ el servidor es **sin estado**.
@@ -57,12 +57,12 @@ use std::path::{Path, PathBuf};
 pub const AGY_SANDBOX: &str = "/data/user/0/com.agy/files";
 /// Raíz de la configuración `.gemini` de Antigravity.
 pub const AGY_GEMINI: &str = "/data/user/0/com.agy/files/.gemini";
-/// Configuración de servidores MCP (la que lee el cliente).
+/// MCP server configuration (the one read by the client).
 pub const AGY_MCP_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/mcp_config.json";
-/// Modelos BYOK del cliente.
+/// Client BYOK models.
 pub const AGY_CUSTOM_MODELS: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity/custom_models.json";
-/// Plugins + permisos del cliente.
+/// Plugins + client permissions.
 pub const AGY_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/config.json";
 /// Tareas del daemon de Antigravity.
 pub const AGY_TASKS: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
@@ -89,30 +89,30 @@ pub struct McpServerInfo {
     pub transport: String,
     pub command: String,
     pub args: Vec<String>,
-    /// **Nombres** de las variables de entorno (nunca los valores).
+    /// **Names** of the environment variables (never the values).
     pub env_names: Vec<String>,
-    /// **Nombres** de las cabeceras (nunca los valores).
+    /// **Names** of the headers (never the values).
     pub header_names: Vec<String>,
     pub url: Option<String>,
     /// ¿Existe el binario del `command` en disco?  `false` ⇒ servidor roto.
     pub command_exists: bool,
 }
 
-/// Credencial de proveedor: **estructura**, nunca valor.
+/// Provider credential: **structure**, never value.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProviderCredential {
     pub provider: String,
-    /// Nombres de todos los campos de la entrada.
+    /// Names of all fields in the entry.
     pub fields: Vec<String>,
-    /// Longitud total del valor de credencial (no su contenido).
+    /// Total length of the credential value (not its content).
     pub value_len: usize,
     /// `(campo, sha16)` de cada campo sensible.
     pub value_sha16: Vec<(String, String)>,
-    /// ¿Hay alguna credencial en esta entrada?
+    /// Is there any credential in this entry?
     pub has_credential: bool,
 }
 
-/// Un hook/tarea del daemon de Antigravity.
+/// A hook/task of the Antigravity daemon.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct HookInfo {
     pub id: String,
@@ -137,11 +137,11 @@ pub struct AgyProvider {
     pub provider: String,
     pub model_id: String,
     pub display_name: String,
-    /// ¿El cliente tiene credencial para este proveedor? (nunca el valor)
+    /// Does the client have a credential for this provider? (never the value)
     pub has_api_key: bool,
 }
 
-/// Inventario completo de la instalación de Antigravity (DoD 1).
+/// Complete inventory of the Antigravity installation (DoD 1).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Inventory {
     pub root: String,
@@ -152,8 +152,8 @@ pub struct Inventory {
     pub config_sha256: Option<String>,
     pub tasks_sha256: Option<String>,
     pub servers: Vec<McpServerInfo>,
-    /// ¿Hay algún servidor stdio cuyo binario exista?  (si no, el cliente
-    /// intenta arrancar un MCP que no existe).
+    /// Is there any stdio server whose binary exists?  (if not, the client
+    /// tries to start an MCP that does not exist).
     pub stdio_binary_present: bool,
     pub providers: Vec<ProviderCredential>,
     pub hooks: Vec<HookInfo>,
@@ -167,7 +167,7 @@ pub struct Inventory {
 // Utilidades
 // ---------------------------------------------------------------------------
 
-/// Redacta un secreto dejando sólo prefijo y sufijo.
+/// Write a secret leaving only prefix and suffix.
 pub fn redact_secret(s: &str) -> String {
     let n = s.chars().count();
     if n == 0 {
@@ -188,7 +188,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     hex(&h.finalize())
 }
 
-/// Los 16 primeros caracteres de un sha256 (identificador, no reversible).
+/// The first 16 characters of a sha256 (identifier, not reversible).
 pub fn sha16(data: &[u8]) -> String {
     sha256_hex(data).chars().take(16).collect()
 }
@@ -213,7 +213,7 @@ fn as_u64(v: &Value) -> Option<u64> {
     v.as_u64().or_else(|| v.as_f64().map(|f| f as u64))
 }
 
-/// ¿El nombre del campo parece una credencial?
+/// Does the field name look like a credential?
 fn is_secret_field(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     n.contains("api_key")
@@ -486,7 +486,7 @@ pub fn scan_gemini_root(root: &Path) -> Result<Inventory, String> {
     let models_raw = fs::read_to_string(&models_path).unwrap_or_default();
 
     let mut servers = parse_mcp_config(&mcp_raw);
-    // ¿existe el binario de cada servidor stdio?
+    // Does the binary for each stdio server exist?
     for s in servers.iter_mut() {
         if s.transport == TRANSPORT_STDIO && !s.command.is_empty() {
             s.command_exists = Path::new(&s.command).is_file();
@@ -539,7 +539,7 @@ pub fn scan_gemini_root(root: &Path) -> Result<Inventory, String> {
 // Salida
 // ---------------------------------------------------------------------------
 
-/// Serializa el inventario.  **Nunca** contiene valores de credenciales.
+/// Serialize inventory.  **Never** contains credential values.
 pub fn inventory_to_json(inv: &Inventory) -> String {
     let servers: Vec<Value> = inv
         .servers
@@ -671,10 +671,10 @@ pub fn bridge_recommendation(inv: &Inventory, endpoint: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Mapeo de proveedores (DoD 3: NO duplicar lo que ya hay)
+// Supplier Mapping (DoD 3: DO NOT duplicate what's already there)
 // ---------------------------------------------------------------------------
 
-/// Traduce (proveedor, modelo) de Antigravity al **id de proveedor que ya
+/// Translates (vendor, model) from Antigravity to the **provider id that is already
 /// existe en `providers.rs`**.  `None` = no hay equivalente (no inventar).
 pub fn map_provider(provider: &str, model_id: &str) -> Option<&'static str> {
     let p = provider.to_ascii_lowercase();
@@ -709,7 +709,7 @@ pub fn map_provider(provider: &str, model_id: &str) -> Option<&'static str> {
     }
 }
 
-/// Modelo por defecto del proveedor de MegaDaemon.
+/// MegaDaemon provider default model.
 pub fn provider_model(id: &str) -> Option<&'static str> {
     Some(match id {
         "minimax-m3.1-flash" => "MiniMax-M3.1-Flash",
@@ -766,14 +766,14 @@ pub fn provider_map_table() -> Vec<(&'static str, &'static str, &'static str)> {
 }
 
 // ---------------------------------------------------------------------------
-// Puente: la entrada que se escribe en el cliente
+// Bridge: the input that is written to the client
 // ---------------------------------------------------------------------------
 
 /// Entrada `mcpServers` de **Streamable HTTP** (el transporte que el propio
 /// SDK de Antigravity documenta: `McpStreamableHttpServer(name, url, headers)`).
 ///
-/// El valor de la cabecera lo inyecta quien la escribe, leyendo el token del
-/// fichero 0600: este módulo **no** conoce ningún secreto.
+/// The value of the header is injected by whoever writes it, reading the token from the
+/// file 0600: This module **does not** know any secrets.
 pub fn build_http_mcp_entry(id: &str, endpoint: &str, header_value: &str) -> Value {
     json!({
         "mcpServers": {
@@ -808,7 +808,7 @@ pub fn merge_server_entry(existing_raw: &str, entry: &Value) -> Result<String, S
 }
 
 // ---------------------------------------------------------------------------
-// DoD 4: las tareas de Antigravity en el tablón y en el service_bus
+// DoD 4: Antigravity tasks on the board and on the service_bus
 // ---------------------------------------------------------------------------
 
 /// Proyecta los hooks/tareas de Antigravity al formato de

@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Cuántos navegadores hay (y por qué "tropecientos" es correcto)
+## 1. How many browsers are there (and why "zillions" is correct)
 
 Hay **tres cifras distintas**, y la confusion viene de no separarlas:
 
@@ -21,7 +21,7 @@ Los 515 no son navegadores: son apps de banca, compras, noticias y PDF que
 abren enlaces con Custom Tabs. **Respalden los ficheros del usuario, no el
 perfil WebView**: su masa es caché regenerable.
 
-### Los 13 navegadores reales, con su motor y su peso
+### The 13 real browsers, with their engine and weight
 
 | Navegador | Paquete | Motor | Datos | Sincronización nativa |
 |---|---|---|---|---|
@@ -82,7 +82,7 @@ contraseñas e historial **sí** son portables entre dispositivos.
 Thorium y Tor **no tienen sincronización**: su réplica es la copia root del
 perfil + exportación a HTML.
 
-### Lo que NO entra en el plan
+### What is NOT in the plan
 
 - `cache/`, `code_cache/`, `GPUCache/`, `DawnCache/`, `Service Worker/CacheStorage`,
   `blob_storage/` → regenerable.
@@ -91,7 +91,7 @@ perfil + exportación a HTML.
 
 ---
 
-## 3. RE de Swift Backup (v5.1.1, instalada en el móvil)
+## 3. Swift Backup RE (v5.1.1, installed on mobile)
 
 `org.swiftapps.swiftbackup` **está instalada** en este móvil (`pm path` →
 `/data/app/~~pbwhtiYXFh4xDN_dToeH5A==/org.swiftapps.swiftbackup-rmFvjZ4wVP1zY_fpVoXM3A==/base.apk`,
@@ -101,7 +101,7 @@ Se descomprimió el DEX en el propio móvil (`classes.dex` 9,27 MB +
 `classes2.dex` 2,84 MB) y se parseó la **tabla de strings del DEX** con un
 script propio (`dexstr.py`) para sacar las constantes y las clases.
 
-### Lo que se ha medido
+### What has been measured
 
 | Hecho | Evidencia |
 |---|---|
@@ -119,7 +119,7 @@ script propio (`dexstr.py`) para sacar las constantes y las clases.
 que cifra con *Facebook Conceal*; la versión instalada (5.1.1) usa **AEGIS-256
 propio** (Conceal era de versiones anteriores). Se ha medido, no supuesto.
 
-### El formato, al detalle (medido en la nativa)
+### The format, in detail (measured in the native)
 
 El APK trae `libsba_archive.so`, que exporta **el algoritmo exacto**:
 **AEGIS-256** (y AEGIS-128X2) por trozos, **Argon2id** para derivar la clave

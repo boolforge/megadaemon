@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# levantar_instancia.sh — deja la instancia local del usuario en pie.
+# raise_instance.sh — leaves the user's local instance standing.
 #
-# El runbook (docs/RUNBOOK_PRODUCCION.md) explica el PORQUÉ; este script es
-# el CÓMO en una orden.  Todo lo que hace es verificable: cada paso dice qué
-# comprobó y qué tiene que salir.
+# The runbook (docs/RUNBOOK_PRODUCCION.md) explains WHY; this script is
+# the HOW in an order.  Everything you do is verifiable: each step says what
+# checked and what has to come out.
 #
 # Uso:
-#   tools/levantar_instancia.sh diagnostico   # qué está bien y qué falta (no toca nada)
-#   tools/levantar_instancia.sh movil         # descarga el ARM64, lo verifica y lo sube
+# tools/lift_instancia.sh diagnosis # what is good and what is missing (does not touch anything)
+# tools/levantar_instancia.sh mobile # download the ARM64, verify it and upload it
 #   tools/levantar_instancia.sh movil --bin <ruta> --serial <serial-adb>
 #   tools/levantar_instancia.sh relay         # pasos del relay del PC (URL estable)
 #
 # MEASURED el 2026-11-21:
-#   * el 403 del enjambre NO es "key caducada": el daemon busca su key en
-#     /data/user/0/com.agy/files/megadaemon/state y el instalador la deja en
+# * the 403 of the swarm is NOT "expired key": the daemon looks for its key in
+# /data/user/0/com.agy/files/megadaemon/state and the installer leaves it at
 #     /data/local/tmp/megadaemon/state;
 #   * el quick tunnel del movil diede NXDOMAIN => no hay canal publico;
 #   * el sandbox del enjambre es SOLO egress => el relay va en el PC;

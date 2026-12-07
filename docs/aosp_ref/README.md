@@ -4,7 +4,7 @@ Fuentes **oficiales de AOSP** del módulo ADB, bajadas para verificar el
 comportamiento del campo de checksum de la cabecera de 24 bytes (la duda que
 planteó el agente de hardware/NPU: ¿AOSP rellena el CRC del *handshake*?).
 
-## Por qué estos ficheros están aquí
+## Why are these files here?
 
 `android.googlesource.com` y `raw.githubusercontent.com` **no son alcanzables
 desde el sandbox** (el proxy de salida devuelve un 404 sintético), y el móvil
@@ -24,7 +24,7 @@ Licencia: **Apache-2.0** (AOSP).  `packages/modules/adb` es el árbol actual
 Android 12); el S21 es Android 14 ⇒ `packages_modules_adb_17` es la referencia
 que corresponde al dispositivo.
 
-## Hallazgos (verificados sobre el código, no de memoria)
+## Findings (verified on code, not from memory)
 
 1. **El campo se llama `data_crc32`, no `data_check`.**  La cabecera de 24
    bytes es:

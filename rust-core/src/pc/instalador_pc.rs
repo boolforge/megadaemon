@@ -1,7 +1,7 @@
 //! FRENTE 5 · Tooling del PC → nativo.
 //!
-//! Este árbol contiene la **nativización** del tooling que el jefe ejecuta
-//! **en su PC (Linux)**, no en el móvil.  Todo lo que antes eran guiones
+//! This tree contains the **nativization** of the tooling that the boss executes
+//! **on your PC (Linux)**, not on your mobile.  Everything that used to be scripts
 //! `deploy/*.sh` talking con el móvil por ADB pasa a ser subcomandos nativos
 //! del crate `megadaemon-core`.
 //!
@@ -16,7 +16,7 @@
 //! | [`rom`]        | `deploy/rom_migrate.sh` + `deploy/migrate_to_un1ca.sh`|
 //! | [`backup`]     | `deploy/backup_phone.sh`                               |
 //!
-//! Las piezas que YA eran nativas y aquí **se reutilizan**, no se reimplementan:
+//! The pieces that were ALREADY native and here are **reused**, not reimplemented:
 //!
 //! * [`crate::adb_client`] — el cliente ADB en Rust puro (protocolo sobre
 //!   socket, sin el binario `adb` de platform-tools).
@@ -24,13 +24,13 @@
 //!   CSC, mundo seguro).
 //! * [`crate::backup_apps`] / [`crate::backup_inventory`] /
 //!   [`crate::backup_vault`] — la lógica de backup (inventario, contenedor,
-//!   subida por trozos a Drive con SHA-256 por trozo).
+//! chunk upload to Drive with SHA-256 per chunk).
 //! * [`crate::channel`] — el canal y su sondeo (`probe_url`).
 //! * [`crate::util_fs`] (`write_atomic`), [`crate::state_dir`],
 //!   [`crate::procs`], [`crate::sync`] (`shell_quote`).
 //! * [`crate::self_update`], [`crate::api_key`], [`crate::cert_android`].
 //!
-//! CONTRATO PARA EL CLI
+//! CONTRACT FOR THE CLI
 //! --------------------
 //! Lo que el root tiene que enchufar (una línea en `lib.rs` + un brazo en el
 //! `match` de `main.rs`):
@@ -70,7 +70,7 @@
 //! | `pc rom`       | [`rom::migrar_rom`] | `(&mut dyn Movil, &Opciones) -> Informe` |
 //! | `pc backup`    | [`backup::respaldar`] | `(&mut dyn Web, &Opciones) -> Informe` |
 //!
-//! Los transportes reales que el root instancia:
+//! The actual transports that root instantiates:
 //!
 //! * móvil por **servidor ADB**: [`adbio::AdbServidor::nuevo`].
 //! * móvil por **ADB TCP directo**: [`adbio::AdbDirecto::nuevo`].
@@ -98,7 +98,7 @@
 //!   [`crate::procs::procesos`], que no bifurca).
 //! * **Nunca** se llama al binario `adb` externo: el cliente ADB nativo de
 //!   [`crate::adb_client`] ya sabe hablar el protocolo.
-//! * Los errores dicen **qué pasó** y **qué hacer**.
+//! * Errors tell **what happened** and **what to do**.
 //!
 //! CÓMO SE ENCHUCHA EN EL CRATE
 //! -----------------------------
@@ -114,7 +114,7 @@
 //!
 //! Y las rutas públicas son `megadaemon_core::pc::instalador_pc::<módulo>`.
 //! Por dentro los submódulos usan rutas **relativas al padre** (`super::`),
-//! así que este fichero se puede renombrar sin tocar nada más.
+//! so this file can be renamed without touching anything else.
 
 // Los submódulos viven **planos** en `pc/` (junto a los del otro frente), así
 // que la ruta es explícita: sin esto Rust buscaría `pc/instalador_pc/adbio.rs`.
@@ -137,7 +137,7 @@ pub mod web;
 
 use serde::{Deserialize, Serialize};
 
-/// Prefijo canónico del despliegue en el móvil.
+/// Canonical prefix for mobile deployment.
 pub const PREFIX_MOVIL: &str = "/data/local/tmp/megadaemon";
 /// Subdirectorio de estado dentro del [`PREFIX_MOVIL`].
 pub const STATE_MOVIL: &str = "/data/local/tmp/megadaemon/state";
@@ -147,21 +147,21 @@ pub const SERVICE_D: &str = "/data/adb/service.d";
 pub const SUPERVISOR: &str = "/data/adb/service.d/99-megadaemon.sh";
 /// Guardián del supervisor (Magisk `service.d`).
 pub const KEEPER: &str = "/data/adb/service.d/97-megadaemon-keeper.sh";
-/// Lanzador del canal (Cloudflare) como servicio de Magisk.
+/// Channel Launcher (Cloudflare) as a Magisk Service.
 pub const CLOUDFLARED_SERVICE: &str = "/data/adb/service.d/98-cloudflared.sh";
-/// Fichero de entorno del daemon en el móvil.
+/// Daemon environment file on the mobile.
 pub const ENV_MOVIL: &str = "/data/local/tmp/megadaemon/megadaemon.env";
-/// Binario del daemon en el móvil.
+/// Daemon binary on mobile.
 pub const BIN_MOVIL: &str = "/data/local/tmp/megadaemon/megadaemon-core";
-/// Publicador del canal en el móvil (sondea el túnel: el móvil no tiene curl).
+/// Channel publisher on mobile (probes tunnel: mobile does not have curl).
 pub const PUBLICADOR_MOVIL: &str = "/data/local/tmp/megadaemon/channel-publish";
-/// Dominio canónico del canal (el que lee la flota).
+/// Canonical domain of the channel (the one read by the fleet).
 pub const DOMINIO_CANONICO: &str = "mdtmfnc.duckdns.org";
-/// Subdominio de DuckDNS que publica el relay del PC.
+/// DuckDNS subdomain that publishes the PC relay.
 pub const DDNS_NAME: &str = "mdtmfnc";
-/// Puerto principal del cockpit en el móvil.
+/// Main cockpit port on the mobile.
 pub const PUERTO_COCKPIT: u16 = 9090;
-/// Puertos alias donde también escucha el cockpit.
+/// Alias ​​ports where the cockpit also listens.
 pub const PUERTOS_ALIAS: &[u16] = &[3000, 3030, 8090, 8080];
 /// Puertos que el guion `phone-recover.sh` sondeaba para decidir si el daemon
 /// estaba sano (9090 + tres alias).
@@ -169,20 +169,20 @@ pub const PUERTOS_SONDEO: &[u16] = &[9090, 3030, 8090, 3000];
 
 /// Error del tooling del PC.
 ///
-/// Todos los mensajes dicen **qué pasó** y **qué hacer** (nunca "error" a secas).
+/// All messages say **what happened** and **what to do** (never just "mistakes").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ErrorPc {
     /// Fallo de E/S local (fichero, red...).
     Io(String),
     /// Fallo del protocolo ADB (reenviado de `adb_client::AdbError`).
     Adb(String),
-    /// El pre-flight ha bloqueado la operación (con la lista de bloqueos).
+    /// The pre-flight has blocked the operation (with the block list).
     Bloqueo(String),
-    /// Falta una dependencia del entorno (caddy, token, binario...).
+    /// A dependency on the environment (caddy, token, binary...) is missing.
     Falta(String),
-    /// El dispositivo no contesta o no está en el estado esperado.
+    /// The device is not responding or is not in the expected state.
     Dispositivo(String),
-    /// Entrada inválida del usuario.
+    /// Invalid user input.
     Entrada(String),
 }
 
@@ -208,43 +208,43 @@ impl From<crate::adb_client::AdbError> for ErrorPc {
 }
 
 /// Muchos módulos del crate devuelven `Result<_, String>` ⇒ se convierten
-/// tal cual (sin perder el mensaje, que es lo que el usuario lee).
+/// as is (without losing the message, which is what the user reads).
 impl From<String> for ErrorPc {
     fn from(s: String) -> Self {
         ErrorPc::Io(s)
     }
 }
 
-/// Resultado de una operación del tooling del PC.
+/// Result of a PC tooling operation.
 pub type Resultado<T> = std::result::Result<T, ErrorPc>;
 
-/// Estado de una línea del informe: lo que el usuario tiene que leer.
+/// Status of a report line: what the user has to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Estado {
     /// Todo bien.
     Ok,
-    /// Aviso: se pudo hacer, pero hay algo que mirar.
+    /// Warning: it could have been done, but there is something to look at.
     Aviso,
     /// Fallo: la operación NO se pudo completar.
     Error,
 }
 
-/// Una línea del informe (qué pasó y qué hacer).
+/// One line from the report (what happened and what to do).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Linea {
-    /// Estado de la línea.
+    /// Line status.
     pub estado: Estado,
     /// Qué se ha comprobado o hecho.
     pub paso: String,
     /// Detalle legible (sin secretos).
     pub detalle: String,
-    /// Qué hacer si la cosa va mal (vacío si no hace falta).
+    /// What to do if things go wrong (empty if not necessary).
     pub accion: Option<String>,
 }
 
 impl Linea {
-    /// Línea de éxito.
+    /// Success line.
     pub fn ok(paso: impl Into<String>, detalle: impl Into<String>) -> Linea {
         Linea {
             estado: Estado::Ok,
@@ -254,7 +254,7 @@ impl Linea {
         }
     }
 
-    /// Línea de aviso (con la acción a seguir).
+    /// Warning line (with the action to follow).
     pub fn aviso(
         paso: impl Into<String>,
         detalle: impl Into<String>,
@@ -268,7 +268,7 @@ impl Linea {
         }
     }
 
-    /// Línea de error (con la acción a seguir).
+    /// Error line (with the action to follow).
     pub fn error(
         paso: impl Into<String>,
         detalle: impl Into<String>,
@@ -283,17 +283,17 @@ impl Linea {
     }
 }
 
-/// Informe de una operación: las líneas + un veredicto.
+/// Report of an operation: the lines + a verdict.
 ///
-/// El informe es **JSON-serializable** para que el CLI pueda imprimirlo por
-/// pantalla o volcarlo a un fichero sin reimplementar nada.
+/// The report is **JSON-serializable** so that the CLI can print it by
+/// screen or dump it to a file without reimplementing anything.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Informe {
     /// Veredicto global.
     pub ok: bool,
-    /// Título de la operación (para el informe).
+    /// Title of the operation (for the report).
     pub operacion: String,
-    /// Líneas del informe, en orden.
+    /// Report lines, in order.
     pub lineas: Vec<Linea>,
     /// Datos estructurados del informe (JSON libre).
     #[serde(default)]
@@ -301,7 +301,7 @@ pub struct Informe {
 }
 
 impl Informe {
-    /// Informe nuevo, todavía vacío.
+    /// New report, still empty.
     pub fn nuevo(operacion: impl Into<String>) -> Informe {
         Informe {
             ok: true,
@@ -311,7 +311,7 @@ impl Informe {
         }
     }
 
-    /// Añade una línea y recalcula el veredicto.
+    /// Add a line and recalculate the verdict.
     pub fn push(&mut self, linea: Linea) {
         if linea.estado == Estado::Error {
             self.ok = false;
@@ -324,7 +324,7 @@ impl Informe {
         self.lineas.iter().any(|l| l.estado == Estado::Error)
     }
 
-    /// Renderizado legible (una línea por cosa).
+    /// Readable rendering (one line per thing).
     pub fn texto(&self) -> String {
         let mut s = String::new();
         s.push_str(&format!("── {} ──\n", self.operacion));
@@ -357,15 +357,15 @@ pub fn quitar_cr(s: &str) -> String {
     s.replace('\r', "")
 }
 
-/// Contador de temporales (para que dos llamadas del mismo proceso no se
+/// Temporary counter (so that two calls from the same process do not
 /// pisen).
 static TEMPORALES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Crea un **directorio temporal exclusivo** (nuevo de verdad).
 ///
 /// `create_dir` (y no `create_dir_all`) ⇒ si el nombre ya existe, **falla** en
-/// vez de reutilizar un directorio que otro pueda haber preparado.  El nombre
-/// lleva el PID y un contador, así que dos procesos distintos no chocan.
+/// instead of reusing a directory that someone else may have prepared.  The name
+/// It carries the PID and a counter, so two different processes do not collide.
 pub fn dir_temporal_exclusivo(prefijo: &str) -> Resultado<std::path::PathBuf> {
     let base = std::env::temp_dir();
     for _ in 0..64 {
@@ -390,7 +390,7 @@ pub fn dir_temporal_exclusivo(prefijo: &str) -> Resultado<std::path::PathBuf> {
 /// Escribe un fichero **exclusivo** (`O_EXCL`) con modo 0600.
 ///
 /// `create_new(true)` en Unix es `O_CREAT|O_EXCL`: si el fichero ya existe, o
-/// si la ruta es un **symlink**, la escritura **falla** en vez de seguir el
+/// if the path is a **symlink**, the write **fails** instead of following the
 /// enlace (que es el ataque clásico sobre `/tmp`).  `std` abre sus ficheros
 /// con `O_CLOEXEC` ⇒ no se heredan al ejecutar procesos hijos.
 pub fn escribir_exclusivo(
@@ -422,7 +422,7 @@ pub fn escribir_exclusivo(
     Ok(ruta)
 }
 
-/// Borra un temporal (fichero y directorio) sin que un fallo sea un problema.
+/// Delete a temporary (file and directory) without a failure being a problem.
 pub fn limpiar_temporal(dir: &std::path::Path) {
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -435,7 +435,7 @@ pub fn lineas_limpias(s: &str) -> Vec<String> {
         .collect();
     // MEASURED (2026-11-30): la salida de `adb` acaba con una línea VACÍA
     // (el "\n\n" del final) y esa cola se colaba en el recuento de líneas
-    // del informe.  Se quitan las líneas vacías **del final** (las del
+    // of the report.  Empty lines **at the end** are removed (those at the
     // medio se conservan: son datos).
     let mut fin = v.len();
     while fin > 0 && v[fin - 1].is_empty() {
@@ -478,7 +478,7 @@ mod tests {
         let dir = dir_temporal_exclusivo("md-f5-test").expect("dir");
         let ruta = escribir_exclusivo(&dir, "x.bin", b"hola").expect("escritura");
         assert!(ruta.exists());
-        // La SEGUNDA escritura del mismo nombre debe FALLAR (O_EXCL).
+        // The SECOND write of the same name must FAIL (O_EXCL).
         let e = escribir_exclusivo(&dir, "x.bin", b"otro");
         assert!(e.is_err(), "O_EXCL: no se puede sobrescribir");
         // El contenido es el primero.

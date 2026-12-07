@@ -3,19 +3,19 @@
 # migrate_to_un1ca.sh — migración automatizada y REVERSIBLE a UN1CA
 #
 # Garlic:  1 backup completo  2 inventario  3 verificación  4 (flash manual)
-#          5 post-flash (Magisk, módulos, Swift Backup)  6 verificación
+# 5 post-flash (Magisk, modules, Swift Backup) 6 verification
 #
 #GARANTÍAS
-#   * IDEMPOTENTE: se puede relanzar sin romper nada (todo se comprueba antes
+# * IDEMPOTENT: can be relaunched without breaking anything (everything is checked before
 #     de actuar).
-#   * NUNCA borra: los datos del sistema actual se quedan intactos; el
-#     "wipe" sólo ocurre si el operador lo pide explícitamente con --wipe.
+# * NEVER erases: current system data is left intact; he
+# "wipe" only occurs if the operator explicitly requests it with --wipe.
 #   * TRAZABLE: cada paso se registra en /sdcard/migracion_log.txt.
-#   * ABORTABLE: Ctrl-C en cualquier momento deja el sistema como estaba
-#     (salvo el flash, que es el punto de no retorno y va fuera del script).
+# * ABORTABLE: Ctrl-C at any time leaves the system as it was
+# (except the flash, which is the point of no return and goes outside the script).
 #
 # Uso:
-#   sh migrate_to_un1ca.sh --backup        # sólo backup (seguro, por defecto)
+# sh migrate_to_un1ca.sh --backup # backup only (safe, default)
 #   sh migrate_to_un1ca.sh --restore       # post-flash: restaura módulos y apps
 #   sh migrate_to_un1ca.sh --verify        # sólo verificación
 #   sh migrate_to_un1ca.sh --wipe          # AVISO: borra /data (confirmación)
@@ -78,7 +78,7 @@ inventory() {
         ver=$(grep -m1 '^version=' "$d/module.prop" 2>/dev/null | cut -d= -f2-)
         echo "$id|$ver|$dis"
     done > "$BK/inventory/magisk_modules.txt"
-    # módulos LSPosed (scope en la BD sqlite)
+    # LSPosed modules (scope in the sqlite database)
     cp -f /data/adb/lspd/config/modules_config.db "$BK/inventory/modules_config.db" 2>/dev/null || true
     # apps instaladas
     pm list packages > "$BK/inventory/packages.txt" 2>/dev/null
@@ -97,7 +97,7 @@ inventory() {
 }
 
 # ---------------------------------------------------------------------
-# Backup (particiones críticas + módulos + configuración)
+# Backup (critical partitions + modules + configuration)
 # ---------------------------------------------------------------------
 backup() {
     log "== BACKUP =="
@@ -109,7 +109,7 @@ backup() {
         dd if="$src" of="$BK/partitions/$part.img" bs=4M 2>>"$LOG" && \
             sha256sum "$BK/partitions/$part.img" >> "$BK/partitions/manifest.sha256"
     done
-    # efs/persist: NO se copian por defecto (contienen IMEI; se documenta la ruta)
+    # efs/persist: NOT copied by default (contains IMEI; path is documented)
     log "  NOTE: efs/persist NO se copian (contienen IMEI); su copia exige --efs"
     if [ "${1:-}" = "--efs" ]; then
         for part in efs persist; do
@@ -140,7 +140,7 @@ backup() {
 }
 
 # ---------------------------------------------------------------------
-# Restauración (tras el flash)
+# Restoration (after flash)
 # ---------------------------------------------------------------------
 restore() {
     log "== RESTAURACIÓN POST-FLASH =="

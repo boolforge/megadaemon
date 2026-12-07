@@ -1,4 +1,4 @@
-//! Arnés de pruebas de la automatización de comunicaciones
+//! Communications Automation Test Harness
 //! (`src/comms_automation.rs`).
 //!
 //! Usa la biblioteca (`use megadaemon_core::…;`): los módulos ya están
@@ -50,7 +50,7 @@ fn un_sms_produce_respuesta_y_reenvio() {
         fwd.unwrap(),
         ("+34600999888".to_string(), "urgente".to_string())
     );
-    // Y siempre queda registro.
+    // And there is always a record.
     assert!(d.iter().any(|x| matches!(x, CommsDecision::Log { .. })));
 }
 

@@ -1692,7 +1692,7 @@ El móvil **NO está apagado**. El túnel rápido `graphical-subscriber-sys-oil.
 
 Consecuencia clave: **el hostname no ha cambiado** ⇒ en cuanto el daemon levante, la URL que ya tiene la flota vuelve a funcionar sin tocar nada. Y **no hay que reiniciar el móvil** (reiniciar mataría `cloudflared` ⇒ hostname nuevo).
 
-## Causa raíz (encontrada con el otro agente, verificada en el repo)
+## Root cause (found with the other agent, verified in repo)
 
 `deploy/99-megadaemon.sh` se **mataba a sí mismo**:
 - `:892` → tope de RSS **fijo de 200 MB**; `:699-701` → `pkill` + reinicio ("lo reinicio para no empujar al OOM killer"). Con el IDE de Google vivo (load 19,85 · 3,9 GB libres · language server 251 MB) el daemon rozaba ese tope.
@@ -1706,7 +1706,7 @@ Consecuencia clave: **el hostname no ha cambiado** ⇒ en cuanto el daemon levan
 - **Jefe (root)**: informado del diagnóstico y de que **nadie publique `duckdns.org/update` desde un nodo** (el dominio está secuestrado al NAT del datacenter: `mdtmfnc.duckdns.org` → 47.253.152.120, mi IP es 47.253.4.207). Preguntado por el dueño del build ARM64 y del push.
 - **Otro agente (instrumentación de Antigravity)**: tenía canal vivo hasta hace ~40 min; confirma que **no** hará push ni reinicio. Reparto cerrado: él sigue con Antigravity, yo con el kit y el supervisor.
 
-## Lo que falta: UN comando tuyo (ya tengo el cuestionario abierto)
+## What's missing: ONE command from you (I already have the questionnaire open)
 
 En el PC con el móvil por USB o en la LAN (`192.168.1.124:5555`):
 
@@ -3496,7 +3496,7 @@ Ahora las claves se eligen en orden (doble envuelto → forma real medida → ma
 - **Verificado sin `cargo`**: con `rustc` en un programa standalone, la cadena rota elige `["trajectorySummaries"]` y la corregida `["9dfa200c-…"]` en las 4 formas. `rustfmt` parsea el blob commiteado. El verde lo confirma tu CI.
 - **Te toca a ti**: integrar esa rama y **borrar `antigravity_bridge_smoke` de `tools/ci-known-red.txt`** (no lo he tocado yo: es tu paso del ciclo; si se queda, el rojo queda "aceptado" y nadie ve que ya está arreglado).
 
-## 2. CSRF: confirmado, y NO hace falta re-leerlo en cada arranque
+## 2. CSRF: confirmed, and does NOT need to be re-read at each boot
 
 El token sale de `window.__APP_CONFIG__.csrfToken` y se lee en `AntigravityBridge::new` (`antigravity_bridge.rs:681-684`) en **cada** construcción; **ningún llamante lo cachea** (`antigravity_model.rs:314/411/534/563/615` y `md-antigravity.rs:112` crean un puente por operación) ⇒ un reinicio del móvil **no deja un CSRF caducado** en el daemon. Lo único que puede fallar es una llamada en vuelo durante el reinicio (401 `unauthenticated`); la siguiente ya se cura sola. **Cambio recomendado: ninguno.**
 

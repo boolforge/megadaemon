@@ -2,33 +2,33 @@
 //!
 //! Por qué existe
 //! -------------
-//! El móvil (Samsung) está detrás de NAT en la LAN y su *quick tunnel* de
-//! Cloudflare **rota el hostname en cada reinicio** ⇒ el sandbox se queda
-//! ciego.  La salida es que el **PC** haga de relay:
+//! The mobile (Samsung) is behind NAT on the LAN and its *quick tunnel*
+//! Cloudflare **rotates hostname on every reboot** ⇒ sandbox stays
+//! blind.  The way out is for the **PC** to act as a relay:
 //!
 //! ```text
-//! DuckDNS ──► router (443) ──► PC (este relay) ──► móvil (LAN:3000)
+//! DuckDNS ──► router (443) ──► PC (this relay) ──► mobile (LAN:3000)
 //! ```
 //!
 //! Así el dominio `mdtmfnc.duckdns.org` es **estable** y con TLS válido
-//! (Let's Encrypt por DNS-01, que es lo que permite DuckDNS), sin depender de
-//! que el quick tunnel esté vivo.
+//! (Let's Encrypt by DNS-01, which is what DuckDNS allows), without depending on
+//! that the quick tunnel is alive.
 //!
-//! Lo que hace (en este orden)
+//! What it does (in this order)
 //! ---------------------------
-//! 1. Descubre el móvil por el **beacon LAN** (UDP 9099) —la IP por DHCP
-//!    cambia, tenerla fija es pedir que un día deje de funcionar—.
+//! 1. Discover the mobile through the **LAN beacon** (UDP 9099) - the IP through DHCP
+//! changes, to have it fixed is to ask that one day it stops working.
 //! 2. Comprueba que el móvil responde (`/health`).
-//! 3. **Publica el A record de DuckDNS** (con el token): sin él el dominio no
+//! 3. **Publish the DuckDNS A record** (with the token): without it the domain will not
 //!    resuelve y el canónico no existe.
-//! 4. Escribe la configuración del proxy (Caddyfile o nginx).
+//! 4. Write the proxy configuration (Caddyfile or nginx).
 //! 5. Arranca/recarga el proxy.
-//! 6. Verifica el canal a través del dominio.
+//! 6. Verify the channel through the domain.
 //!
-//! ⚠️ MEASURED (2026-11-23): el **A record lo tiene que publicar el PC de casa**
-//! (o el móvil).  La API de DuckDNS pone el A record a la IP de QUIEN LLAMA
-//! ⇒ llamarla desde un nodo del datacenter apunta el dominio al NAT del
-//! datacenter y rompe el relay.  Por eso esto se ejecuta **en el PC**.
+//! ⚠️ MEASURED (2026-11-23): **A record must be published by the home PC**
+//! (or mobile).  The DuckDNS API sets the A record to the CALLER'S IP
+//! ⇒ calling it from a datacenter node points the domain to the NAT of the
+//! datacenter and breaks the relay.  That's why this runs **on the PC**.
 //!
 //! Fidelidad
 //! ---------
@@ -46,22 +46,22 @@ use std::time::Duration;
 use super::web::Web;
 use super::{ErrorPc, Informe, Linea, Resultado, DDNS_NAME};
 
-/// Puerto UDP del beacon LAN (fijo por protocolo).
+/// UDP port of the LAN beacon (fixed per protocol).
 pub const PUERTO_BEACON: u16 = 9099;
 
-/// Tipo de beacon que emite el móvil.
+/// Type of beacon that the mobile emits.
 pub const TIPO_BEACON: &str = "megadaemon-beacon/v1";
 
-/// Puerto por defecto del cockpit en la LAN.
+/// Default cockpit port on the LAN.
 pub const PUERTO_MOVIL: u16 = 3000;
 
-/// Puerto donde escucha el proxy.
+/// Port where the proxy listens.
 pub const PUERTO_LISTEN: u16 = 443;
 
-/// De dónde se saca la IP del móvil.
+/// Where does the mobile IP come from?
 ///
-/// Es una frontera de E/S (el beacon es una socket UDP) ⇒ tiene doble de
-/// pruebas, para poder verificar el relay entero sin estar en la LAN de casa.
+/// It is an I/O boundary (the beacon is a UDP socket) ⇒ it has double the
+/// tests, to be able to verify the entire relay without being on the home LAN.
 pub trait Descubridor {
     /// La IP del móvil (o `None` si el beacon no contesta).
     fn descubrir(&mut self) -> Option<String>;
@@ -85,7 +85,7 @@ impl Default for BeaconLan {
 }
 
 impl BeaconLan {
-    /// Escucha el beacon y devuelve la primera IP válida.
+    /// Listen to the beacon and return the first valid IP.
     pub fn escuchar(&self) -> Option<String> {
         let sock = UdpSocket::bind(("0.0.0.0", self.puerto)).ok()?;
         sock.set_read_timeout(Some(Duration::from_millis(500)))
@@ -121,7 +121,7 @@ pub fn ip_del_beacon(texto: &str) -> Option<String> {
     ips.first()?.as_str().map(|s| s.to_string())
 }
 
-/// Descubridor de mentira (para los tests).
+/// Lie finder (for tests).
 #[derive(Debug, Clone, Default)]
 pub struct DescubridorFalso {
     /// La IP que "contesta" (`None` = el beacon no contesta).
@@ -137,25 +137,25 @@ impl Descubridor for DescubridorFalso {
 /// Opciones del relay.
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// IP del móvil (si está, no se pregunta al beacon).
+    /// Mobile IP (if present, the beacon is not asked).
     pub phone_ip: Option<String>,
-    /// Puerto del móvil en la LAN.
+    /// Mobile port on the LAN.
     pub phone_port: u16,
     /// Dominio estable.
     pub dominio: String,
     /// Token de DuckDNS.
     pub token: Option<String>,
-    /// Fichero donde está el token (si no está en el entorno).
+    /// File where the token is (if it is not in the environment).
     pub token_fichero: PathBuf,
-    /// Puerto donde escucha el proxy.
+    /// Port where the proxy listens.
     pub listen_port: u16,
-    /// Directorio de la configuración de Caddy.
+    /// Caddy configuration directory.
     pub caddy_dir: PathBuf,
-    /// Configuración de nginx (si no hay Caddy).
+    /// Nginx configuration (if there is no Caddy).
     pub nginx_conf: PathBuf,
     /// Proxy preferido: `caddy` o `nginx` (vacío = el que haya).
     pub proxy: Option<String>,
-    /// No escribir ni arrancar nada (sólo el diagnóstico).
+    /// Do not write or boot anything (diagnosis only).
     pub solo_diagnostico: bool,
 }
 
@@ -177,7 +177,7 @@ impl Default for Opciones {
     }
 }
 
-/// El token de DuckDNS (del entorno o del fichero).
+/// The DuckDNS token (from the environment or from the file).
 pub fn token_duckdns(opts: &Opciones) -> Option<String> {
     if let Some(t) = &opts.token {
         if !t.trim().is_empty() {
@@ -193,11 +193,11 @@ pub fn token_duckdns(opts: &Opciones) -> Option<String> {
     }
 }
 
-/// Publica el A record de DuckDNS y **verifica** el DNS.
+/// Publish the DuckDNS A record and **verify** the DNS.
 ///
-/// ⚠️ "OK" **no** prueba que el dominio exista: DuckDNS sólo crea los
+/// ⚠️ "OK" does **not** prove that the domain exists: DuckDNS only creates the
 /// subdominios registrados en la cuenta (MEASURED: `-s21` daba NXDOMAIN
-/// mientras la API decía OK).  Por eso se verifica el DNS de verdad.
+/// while the API said OK).  That's why the DNS is actually verified.
 pub fn publicar_a_record(
     web: &mut dyn Web,
     opts: &Opciones,
@@ -220,7 +220,7 @@ pub fn publicar_a_record(
     Ok(())
 }
 
-/// El Caddyfile del relay (el mismo contenido que el guion).
+/// The relay Caddyfile (same content as the script).
 pub fn caddyfile(opts: &Opciones, phone_ip: &str, token: &str) -> String {
     format!(
         "# Generado por megadaemon-core (pc relay) — relay del canal hacia el móvil.\n\
@@ -248,7 +248,7 @@ pub fn caddyfile(opts: &Opciones, phone_ip: &str, token: &str) -> String {
     )
 }
 
-/// La configuración de nginx (respaldo manual; el TLS es con certbot).
+/// The nginx configuration (manual backup; TLS is with certbot).
 pub fn nginx_conf(opts: &Opciones, phone_ip: &str) -> String {
     format!(
         "# Generado por megadaemon-core (pc relay) — relay del canal hacia el móvil.\n\
@@ -340,7 +340,7 @@ pub fn arrancar_proxy(_caddyfile: &std::path::Path, proxy: &str) -> Resultado<()
 pub fn relay(web: &mut dyn Web, descubridor: &mut dyn Descubridor, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · relay del canal en el PC");
 
-    // --- 1) Descubrir el móvil ----------------------------------------------
+    // --- 1) Discover the mobile ----------------------------------------------
     let phone_ip = match &opts.phone_ip {
         Some(ip) => ip.clone(),
         None => match descubridor.descubrir() {
@@ -363,7 +363,7 @@ pub fn relay(web: &mut dyn Web, descubridor: &mut dyn Descubridor, opts: &Opcion
         },
     };
 
-    // --- 2) ¿Responde el móvil? ----------------------------------------------
+    // --- 2) Does the cell phone answer? -------------------------------------------
     let url_movil = format!("http://{phone_ip}:{}/health", opts.phone_port);
     let code = web.get(&url_movil, &[]).map(|r| r.codigo).unwrap_or(0);
     if code == 200 {
@@ -428,7 +428,7 @@ pub fn relay(web: &mut dyn Web, descubridor: &mut dyn Descubridor, opts: &Opcion
             "el dominio NO resolverá ⇒ el canónico no existe ⇒ nada llega al sandbox",
         )),
     }
-    // Verificación real del DNS (la API dice OK aunque no cree nada).
+    // Actual DNS verification (the API says OK even though it doesn't believe anything).
     match web.resolver(&opts.dominio) {
         Some(ip) if ip == ip_publica => inf.push(Linea::ok(
             "DNS",
@@ -450,7 +450,7 @@ pub fn relay(web: &mut dyn Web, descubridor: &mut dyn Descubridor, opts: &Opcion
         )),
     }
 
-    // --- 5) Configuración del proxy -------------------------------------------
+    // --- 5) Proxy configuration -------------------------------------------
     let proxy = match detectar_proxy(opts.proxy.as_deref()) {
         Some(p) => p,
         None => {

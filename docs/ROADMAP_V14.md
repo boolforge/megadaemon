@@ -63,7 +63,7 @@ Leyenda: ✅ hecho y verificado · 🟡 parcial (funciona con límites) · 🔄 
 | Cuentas de Google/Chrome/extensiones/correo/certificados | ⏳ | Ver la sección 5: el bloqueo real es la exportación oficial de cada proveedor |
 | Autofirma / firma de APK y certificados sin Java | ⏳ | Diseño cerrado: crates puras (`rsa`, `x509-cert`, `cms`) + implementación del esquema de firma v2/v3 de APK. Es un proyecto de 2 semanas; ya hay `sha2`, `zip` y `rusqlite` en el árbol |
 
-## 5. Lo que **no** se puede automatizar y por qué (honestidad técnica)
+## 5. What **can't** be automated and why (technical honesty)
 
 1. **Cookies de Chrome**: cifradas con una clave del AndroidKeyStore que vive
    en el TEE. Ni root ni ADB pueden exportarla. Dos salidas legítimas:

@@ -1,5 +1,5 @@
 //! `md-telecom` — CLI de telefonía del propio usuario: **OTP del buzón**,
-//! **filtro antispam** y **simulación de la política de reintento**.
+//! **anti-spam filter** and **retry policy simulation**.
 //!
 //! ```text
 //! md-telecom --help
@@ -8,12 +8,12 @@
 //! md-telecom call     --number <n> [--simulate busy|no_answer|answered] [--attempts 3]
 //! ```
 //!
-//! ⚠️ **Fuente de verdad única**: este binario **no reimplementa** nada;
+//! ⚠️ **Single source of truth**: This binary **does not reimplement** anything;
 //! delega en `crate::telecom`, `crate::otp` y `crate::antispam` (los mismos
-//! módulos que usan los tests del repo) ⇒ la CLI y la librería no pueden
+//! modules that use the repo tests) ⇒ the CLI and the library cannot
 //! divergir.
 //!
-//! ## Dónde sale el buzón (Termux, en el móvil)
+//! ## Where does the mailbox leave (Termux, on mobile)
 //!
 //! ```bash
 //! su -mm -c 'content query --uri content://sms/inbox --projection _id:address:body:date' > inbox.txt
@@ -23,9 +23,9 @@
 //!
 //! ## Privacidad
 //!
-//! Los códigos se imprimen **sólo en la stdout de esta CLI local**: no se
-//! mandan a ningún canal compartido, ni al tablón, ni a un chat. El usuario
-//! los ve en su pantalla y los usa.
+//! The codes are printed **only to the stdout of this local CLI**: no
+//! They send to no shared channel, neither to the board, nor to a chat. The user
+//! you see them on your screen and use them.
 //!
 //! Formato de entrada aceptado:
 //! * **dump de `content query`** (el de arriba), una fila por línea;
@@ -131,7 +131,7 @@ fn leer_entrada(opts: &HashMap<String, String>) -> Result<String, String> {
     }
 }
 
-/// Convierte la entrada en mensajes del buzón.
+/// Converts the input into mailbox messages.
 fn parse_mensajes(raw: &str) -> Result<Vec<OtpMessage>, String> {
     let trimmed = raw.trim_start();
     if trimmed.starts_with('[') || trimmed.starts_with('{') {
@@ -228,7 +228,7 @@ fn cmd_otp(opts: &HashMap<String, String>) -> i32 {
 /// Recorta a `n` **caracteres** sin partir un UTF-8 por la mitad.
 ///
 /// Un `&s[..n]` a pelo revienta (panic) si `n` cae dentro de un carácter
-/// multibyte: un remitente o un cuerpo con acentos o emoji lo harían.
+/// multibyte: a sender or a body with accents or emoji would do it.
 fn recortar(s: &str, n: usize) -> String {
     if s.chars().count() <= n {
         return s.to_string();
@@ -269,7 +269,7 @@ fn cmd_antispam(opts: &HashMap<String, String>) -> i32 {
             }
         }
     }
-    // Historial = los propios mensajes (para la regla de frecuencia).
+    // History = the messages themselves (for the frequency rule).
     let history: Vec<InboundSms> = msgs
         .iter()
         .map(|m| InboundSms::new(&m.sender, &m.body, m.timestamp))
@@ -350,7 +350,7 @@ fn cmd_call(opts: &HashMap<String, String>) -> i32 {
         backoff_factor: 2,
     };
 
-    // Proveedor simulado: el guion decide lo que devuelve cada intento.
+    // Mock Provider: The script decides what each attempt returns.
     let prov = SimTelecom::new();
     let guion = opts
         .get("simulate")

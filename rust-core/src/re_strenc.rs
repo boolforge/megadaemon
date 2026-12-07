@@ -1,10 +1,10 @@
-//! MegaDaemon v13.4 — Descifrado de strings ofuscados con PRUEBA de ida y vuelta.
+//! MegaDaemon v13.4 — Decryption of obfuscated strings with round trip TEST.
 //!
 //! ## Qué resuelve
 //!
-//! Mucha ofuscación (packers, protectores, malware móvil) esconde los strings
-//! cifrándolos en una rutina de descifrado en tiempo de ejecución.  Si se detecta
-//! **qué** transformación se aplica, se pueden recuperar los strings **sin**
+//! A lot of obfuscation (packers, protectors, mobile malware) hides the strings
+//! encrypting them in a runtime decryption routine.  If detected
+//! **what** transformation is applied, can the strings be retrieved **without**
 //! ejecutar el binario.
 //!
 //! ## Las transformaciones soportadas
@@ -16,23 +16,23 @@
 //! | `XorRolling(seed)` | `p[0] = c[0] ^ seed`, `p[i] = c[i] ^ p[i-1]` | rolling XOR |
 //! | `RolXor(rot,k)`  | `p[i] = ror(c[i] ^ k, rot)` | rotar + XOR |
 //!
-//! ## Cómo se detectan (sin ejecutar nada)
+//! ## How to detect them (without running anything)
 //!
-//! Truco clásico: en un texto ASCII cifrado con XOR de un byte, el byte **más
+//! Classic trick: In a one-byte XOR-encrypted ASCII text, the byte **more
 //! frecuente** del texto cifrado es `clave ^ 0x20` (el espacio) o `clave ^ 'e'`.
-//! Por eso el detector **no** prueba las 256 claves en cada posición (serían
-//! miles de millones de operaciones en un binario de 181 MB): cuenta las
-//! frecuencias del bloque, prueba unas pocas claves candidatas y busca las
+//! That's why the detector does **not** test all 256 keys at each position (they would be
+//! billion operations on a 181 MB binary): count the
+//! block frequencies, try a few candidate keys and look for the
 //! **tiradas** maximales que salen imprimibles.
 //!
-//! ## La prueba
+//! ## The test
 //!
-//! Un descifrado sólo se da por bueno si:
+//! A decryption is only considered successful if:
 //! 1. **ida y vuelta**: `cifrar(descifrar(cifrado)) == cifrado` (la transformación
 //!    tiene inversa conocida y verificada), y
-//! 2. **validez**: el texto plano es UTF-8 válido y casi todo imprimible.
+//! 2. **validity**: Plain text is valid UTF-8 and almost all printable.
 //!
-//! El informe dice cuál de los dos falló.  Un descifrado que no pase la prueba
+//! The report says which of the two failed.  A decryption that does not pass the test
 //! **no** se publica como texto plano.
 
 #![allow(dead_code)]
@@ -42,11 +42,11 @@ use serde::{Deserialize, Serialize};
 /// Transformación de cifrado reversible.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Transform {
-    /// XOR con un byte constante.
+    /// XOR with a constant byte.
     XorByte(u8),
     /// Suma (o resta) constante.
     AddByte(u8),
-    /// XOR encadenado con el byte plano anterior.
+    /// Chained XOR with the previous flat byte.
     XorRolling(u8),
     /// Rotación a la derecha seguida de XOR.
     RolXor { rot: u32, key: u8 },
@@ -64,7 +64,7 @@ impl Transform {
     }
 }
 
-/// Descifra un bloque con la transformación dada.
+/// Decipher a block with the given transformation.
 pub fn decrypt(data: &[u8], t: &Transform) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     match t {
@@ -81,7 +81,7 @@ pub fn decrypt(data: &[u8], t: &Transform) -> Vec<u8> {
         Transform::RolXor { rot, key } => {
             // Inversa de `rotate_left(r) ^ key`: primero se deshace el XOR y
             // despues se rota al reves.  (rotar despues de XOR no es lo mismo:
-            //  el XOR y la rotacion NO conmutan.)
+            // XOR and rotation DO NOT commute.)
             let r = *rot % 8;
             out.extend(data.iter().map(|b| (b ^ key).rotate_right(r)));
         }
@@ -89,7 +89,7 @@ pub fn decrypt(data: &[u8], t: &Transform) -> Vec<u8> {
     out
 }
 
-/// Cifra un bloque con la transformación dada (la inversa).
+/// Encrypt a block with the given transformation (the inverse).
 pub fn encrypt(data: &[u8], t: &Transform) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     match t {
@@ -114,7 +114,7 @@ pub fn encrypt(data: &[u8], t: &Transform) -> Vec<u8> {
 /// Un string descifrado.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DecryptedString {
-    /// Desplazamiento del blob en el fichero.
+    /// Movement of the blob in the file.
     pub offset: u64,
     /// Longitud del blob cifrado.
     pub length: usize,
@@ -123,26 +123,26 @@ pub struct DecryptedString {
     pub plaintext: String,
     /// Proporción de bytes imprimibles del texto plano (0..1).
     pub printable_ratio: f64,
-    /// ¿El texto plano es UTF-8 válido?
+    /// Is plain text valid UTF-8?
     pub utf8: bool,
 }
 
-/// Resultado de la prueba de un descifrado.
+/// Test result of a decryption.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DecryptProof {
     /// ¿Pasa las dos condiciones (ida y vuelta + validez)?
     pub passed: bool,
-    /// ¿La ida y vuelta devuelve el cifrado original?
+    /// Does the round trip return the original encryption?
     pub round_trip: bool,
-    /// ¿El texto plano es válido (UTF-8 + imprimible)?
+    /// Is plain text valid (UTF-8 + printable)?
     pub valid_text: bool,
     pub detail: String,
 }
 
-/// Prueba un descifrado: ida y vuelta + validez del texto.
+/// Try a decryption: round trip + validity of the text.
 ///
-/// La **ida y vuelta** comprueba que aplicar la inversa a un texto plano devuelve
-/// exactamente el bloque cifrado original: es lo que garantiza que el
+/// The **round trip** verifies that applying the inverse to plain text returns
+/// exactly the original cipher block: it is what guarantees that the
 /// descifrado no se ha inventado nada.
 pub fn prove(data: &[u8], t: &Transform) -> (DecryptProof, Vec<u8>) {
     let plain = decrypt(data, t);
@@ -150,8 +150,8 @@ pub fn prove(data: &[u8], t: &Transform) -> (DecryptProof, Vec<u8>) {
     let round_trip = round == data;
     let printable = printable_ratio(&plain);
     let utf8 = std::str::from_utf8(&plain).is_ok();
-    // Validez: casi todo imprimible, UTF-8 valido Y con **aspecto de texto**
-    // (minusculas y palabras).  Sin esta comprobacion, un XOR con clave
+    // Validity: almost everything printable, valid UTF-8 AND with **text appearance**
+    // (lowercase letters and words).  Without this check, a keyed
     // cercana (`'a'^1 == 'b'`) tambien daria "texto valido".
     let valid_text = printable >= strenc_min_printable() && utf8 && looks_like_text(&plain);
     let detail = if !round_trip {
@@ -174,10 +174,10 @@ pub fn prove(data: &[u8], t: &Transform) -> (DecryptProof, Vec<u8>) {
     )
 }
 
-/// ¿El bloque tiene **aspecto de texto**?
+/// Does the block have **text appearance**?
 ///
 /// Tresheurística: proportion de minusculas y al menos una palabra de 3 letras
-/// o mas.  Sin esto, un XOR con clave cercana tambien "pasa" la prueba.
+/// or more.  Without this, a close key XOR also "passes" the test.
 pub fn looks_like_text(data: &[u8]) -> bool {
     if data.is_empty() {
         return false;
@@ -201,16 +201,16 @@ pub fn looks_like_text(data: &[u8]) -> bool {
             }
         }
     }
-    // 1) Casi todo son letras (los simbolos de un path siguen siendo texto).
+    // 1) Almost everything is letters (path symbols are still text).
     if (letras as f64) < 0.5 * (total as f64) {
         return false;
     }
-    // 2) Diversidad lexica: el relleno (p.ej. 64 bytes iguales) tiene 1 sola
+    // 2) Lexical diversity: the padding (e.g. 64 equal bytes) has only 1
     //    letra distinta => se descarta.
     if distintas.len() < 6 {
         return false;
     }
-    // 3) Hay minUSCULAS o MAYUSCULAS (un texto normal tiene las dos; el
+    // 3) There are lowercase or uppercase letters (a normal text has both; the
     //    relleno repetido tendria una sola).
     let ratio_min = minusculas as f64 / letras as f64;
     let ratio_may = mayusculas as f64 / letras as f64;
@@ -233,19 +233,19 @@ pub fn looks_like_text(data: &[u8]) -> bool {
     mejor >= strenc_min_words()
 }
 
-/// Recorta un bloque descifrado al tramo mas largo con **aspecto de texto**.
+/// Cuts a decrypted block to the longest section with **text appearance**.
 ///
 /// Sin este recorte, una tirada puede "`Z` de relleno + texto real" y la
-/// proporcion de minusculas se diluye ⇒ el descifrado se rechaza aunque el
+/// lowercase ratio is diluted ⇒ the decryption is rejected even though the
 /// texto sea correcto.  Devuelve `(desplazamiento, longitud)` dentro del
 /// bloque, o `None` si no hay ningun tramo con aspecto de texto.
 pub fn trim_to_text(plain: &[u8], min_len: usize) -> Option<(usize, usize)> {
     // Se busca la ventana MAS LARGA cuya proporcion de minusculas sea >= 0.2.
     //
     // Condicion:  L/(L+N) >= 0.2  <=>  4L >= N  <=>  4L - N >= 0.
-    // Con el prefijo  P(i) = 4*minusculas(i) - no_minusculas(i),  la condicion
+    // With the prefix P(i) = 4*lowercase(i) - no_lowercase(i), the condition
     // de la ventana [i,j) es  P(j) - P(i) >= 0  <=>  P(i) <= P(j).
-    // La ventana maxima es el "maximum width ramp" clasico: pila monotona + barrido
+    // The maximum window is the classic "maximum width ramp": monotone stack + sweep
     // de derecha a izquierda.
     let n = plain.len();
     if n == 0 {
@@ -281,8 +281,8 @@ pub fn trim_to_text(plain: &[u8], min_len: usize) -> Option<(usize, usize)> {
     }
     let (ini, len) = mejor?;
     // Recorte ligero: se quitan los caracteres de control/rareza de los
-    // extremos (el relleno alfabetico del binario, p.ej. las 'Z' que salen de
-    // un relleno de ceros, **se queda**: quitarlo exigiria adivinar donde
+    // extremes (the alphabetic filling of the binary, e.g. the 'Z's coming out of
+    // a padding of zeros, **stays**: removing it would require guessing where
     // empieza el texto real, y el informe declara el ratio y el tamanho).
     let mut ini = ini;
     let mut fin = ini + len;
@@ -298,7 +298,7 @@ pub fn trim_to_text(plain: &[u8], min_len: usize) -> Option<(usize, usize)> {
     Some((ini, fin - ini))
 }
 
-/// Caracteres que pueden formar parte de un texto (letras, digitos y los
+/// Characters that can be part of a text (letters, digits and the
 /// separadores habituales de una ruta o de una frase).
 fn es_caracter_de_texto(b: u8) -> bool {
     b.is_ascii_alphanumeric()
@@ -353,9 +353,9 @@ pub struct DetectOptions {
     pub min_len: usize,
     /// Tope de candidatos de clave probados por bloque.
     pub max_keys: usize,
-    /// Proporción mínima imprimible para dar un descifrado por bueno.
+    /// Minimum printable ratio to give a good decryption.
     pub min_printable: f64,
-    /// Tope de bytes analizados (el resto del bloque se ignora y se declara).
+    /// Limit of bytes analyzed (the rest of the block is ignored and declared).
     pub max_bytes: usize,
 }
 
@@ -410,7 +410,7 @@ fn strenc_max_xor_keys() -> usize {
     crate::effective_config::u64_de("re.strenc_max_xor_keys", 4) as usize
 }
 
-/// Resultado del barrido de un bloque: los descifrados y lo que se escaneó.
+/// Result of scanning a block: the decryptions and what was scanned.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ScanResult {
     pub found: Vec<DecryptedString>,
@@ -422,7 +422,7 @@ pub struct ScanResult {
 
 /// Detecta strings cifrados en un bloque de datos.
 ///
-/// Devuelve sólo los descifrados que **pasan la prueba** (ida y vuelta + validez).
+/// Returns only the decryptions that **pass the test** (round trip + validity).
 pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
     let mut out: Vec<DecryptedString> = Vec::new();
     let truncado = data.len() > opts.max_bytes;
@@ -439,7 +439,7 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
         };
     }
 
-    // 1) Claves candidatas: por frecuencia del byte en el bloque.
+    // 1) Candidate keys: by byte frequency in the block.
     //
     //    El byte mas frecuente del texto cifrado es `clave ^ (caracter mas
     //    frecuente del texto plano)`.  Se prueban los caracteres typicalos.
@@ -464,9 +464,9 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
             }
         }
     }
-    // Etapa 2: en bloques cortos se prueban TODAS las claves (256 XOR + 256 ADD).
-    //    Es lo que garantiza no perder un cifrado cuyo byte mas frecuente no
-    //    este entre los candidatos de la heuristica.
+    // Stage 2: ALL keys are tested in short blocks (256 XOR + 256 ADD).
+    // This is what guarantees not losing an encryption whose most frequent byte does not
+    // is among the candidates for heuristics.
     if bloque.len() <= strenc_full_keys_block_bytes() {
         for k in 0u16..=255 {
             let kb = k as u8;
@@ -487,13 +487,13 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
     for &k in add_keys.iter() {
         recoge(&mut out, bloque, &Transform::AddByte(k), opts);
     }
-    // 4) XOR encadenado (rolling): el estado es global, asi que se descifra el
+    // 4) Chained XOR (rolling): the state is global, so the
     //    bloque entero y se buscan tiradas en el resultado.
     for seed in [0u8, 0x20, 0x65] {
         let t = Transform::XorRolling(seed);
         let plano = decrypt(bloque, &t);
-        // La ida y vuelta del rolling es a nivel de BLOQUE (el estado es
-        // global): se comprueba una vez sobre todo el bloque.
+        // The rolling round trip is at the BLOCK level (the state is
+        // global): it is checked once over the entire block.
         let ida_y_vuelta = encrypt(&plano, &t) == bloque;
         for (off, len) in runs_in(&plano, opts.min_len, opts.min_printable) {
             let (rel, l2) = match trim_to_text(&plano[off..off + len], opts.min_len) {
@@ -537,13 +537,13 @@ pub fn detect(data: &[u8], opts: &DetectOptions) -> ScanResult {
     }
 }
 
-/// Aplica una transformación byte a byte y recoge las tiradas que pasan la prueba.
+/// It applies a byte-by-byte transformation and collects the runs that pass the test.
 fn recoge(out: &mut Vec<DecryptedString>, bloque: &[u8], t: &Transform, opts: &DetectOptions) {
     for (off, len) in runs_bytewise(bloque, t, opts.min_len, opts.min_printable) {
         let blob = &bloque[off..off + len];
         let (_, plain) = prove(blob, t);
-        // Recorte: la tirada puede venir con relleno "imprimible" delante o
-        // detras (p.ej. bytes nulos que, bajo la clave, salen como 'Z').
+        // Trim: The print run may come with "printable" padding in front or
+        // behind (e.g. null bytes that, under the key, come out as 'Z').
         let (rel, l2) = match trim_to_text(&plain, opts.min_len) {
             Some(x) => x,
             None => continue,
@@ -568,7 +568,7 @@ fn recoge(out: &mut Vec<DecryptedString>, bloque: &[u8], t: &Transform, opts: &D
     }
 }
 
-/// Tiradas maximales imprimibles en un bloque **ya descifrado**.
+/// Maximum printable runs on an **already deciphered** block.
 fn runs_in(data: &[u8], min_len: usize, min_printable: f64) -> Vec<(usize, usize)> {
     let mut out: Vec<(usize, usize)> = Vec::new();
     let mut inicio: Option<usize> = None;
@@ -603,7 +603,7 @@ fn runs_in(data: &[u8], min_len: usize, min_printable: f64) -> Vec<(usize, usize
 
 /// Tiradas maximales imprimibles aplicando la transformación byte a byte.
 ///
-/// Sólo sirve para transformaciones **punto a punto** (XOR/ADD/Rol): el XOR
+/// It only works for **point to point** transformations (XOR/ADD/Rol): the XOR
 /// encadenado tiene estado global y se calcula aparte.
 fn runs_bytewise(
     data: &[u8],
@@ -643,9 +643,9 @@ fn runs_bytewise(
             out.push((s, cuenta));
         }
     }
-    // OJO: la proporcion se mide sobre los bytes **descifrados**, no sobre los
-    // originales (que son opacos).  Medir sobre los originales rechazaba
-    // TODAS las tiradas.
+    // NOTE: the ratio is measured on the **decrypted** bytes, not on the
+    // originals (which are opaque).  Measure on the originals rejected
+    // ALL throws.
     out.into_iter()
         .filter(|(s, l)| {
             let dec: Vec<u8> = data[*s..*s + *l]

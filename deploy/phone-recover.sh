@@ -1,31 +1,31 @@
 #!/system/bin/sh
 # =====================================================================
-# phone-recover.sh — deja el móvil MEGADAEMON recuperado y autocurable
+# phone-recover.sh — leaves the MEGADAEMON mobile recovered and self-healing
 #
-# Un comando, idempotente, pensado para ejecutarse EN el móvil:
+# A command, idempotent, designed to be executed ON the mobile:
 #
 #     su -mm -c 'sh /data/local/tmp/megadaemon/phone-recover.sh'
 #
-# Qué hace (y qué NO hace):
-#   * NO reinicia el móvil.
-#   * NO reinicia el daemon si está vivo y sano (sólo lo relanza si no
+# What it does (and what it does NOT do):
+# * DO NOT restart the mobile.
+# * DOES NOT restart the daemon if it is alive and healthy (only relaunches it if not
 #     responde) => re-executarlo nunca deja el móvil peor.
 #   * NO toca el binario salvo que se le pase --install <ruta>.
-#   * NO toca la API key ni el token: sólo crea lo que falta.
+# * DOES NOT touch the API key or the token: it only creates what is missing.
 #
-# Deja el móvil en este estado:
-#   1. /data/local/tmp/megadaemon/state existe (el estado REAL del daemon);
+# Leave the phone in this state:
+# 1. /data/local/tmp/megadaemon/state exists (the REAL state of the daemon);
 #   2. megadaemon.env declara MEGADAEMON_STATE_DIR y MEGADAEMON_LISTEN;
 #   3. supervisor + cloudflared + watchdog instalados en /data/adb/service.d
 #      (=> sobreviven a un reinicio del móvil);
-#   4. el daemon vivo y con /health respondiendo;
-#   5. un túnel VIVO con su URL en state/tunnel.url;
-#   6. el canal publicado (state/channel.json con el 'quick' correcto);
-#   7. el beacon LAN emitido (descubrimiento sin internet).
+# 4. the daemon is alive and with /health responding;
+# 5. a LIVE tunnel with its URL in state/tunnel.url;
+# 6. the published channel (state/channel.json with the correct 'quick');
+# 7. the LAN beacon issued (discovery without internet).
 #
 # Uso:
 #     phone-recover.sh                 # recuperar y verificar
-#     phone-recover.sh --diagnostico   # sólo informe, no cambia nada
+# phone-recover.sh --diagnosis # only report, nothing changes
 #     phone-recover.sh --install /sdcard/Download/megadaemon-core
 #     phone-recover.sh --auto-update   # baja la última release y verifica su SHA-256
 #     phone-recover.sh --no-tunnel     # recuperación sin internet
@@ -42,17 +42,17 @@ CF=/data/data/com.termux/files/usr/bin/cloudflared
 [ -x "$CF" ] || CF=$(command -v cloudflared 2>/dev/null)
 PUB="$PREFIX/channel-publish"
 
-# El móvil NO tiene curl (medido).  El sondeo fiable es el propio binario
+# The mobile does NOT have curl (measured).  The reliable probe is the binary itself
 # (`channel-publish --probe` imprime el código HTTP en stdout); como
 # respaldo, `toybox wget` (que sí trae Android) y `curl` si estuviera.
 # MEASURED el 2026-11-21 en el S21 (Android 14):
 #   * `toybox wget` -> "Unknown command" (rc=127).  El movil NO tiene wget.
 #   * `curl` tampoco esta (salvo en Termux, y no como root).
 #   * `channel-publish` NO se puede descargar (su descarga usaba wget).
-# Resultado: el sondeo daba SIEMPRE 0 y el script daba por muerto un daemon
+# Result: the probe ALWAYS gave 0 and the script declared a daemon dead
 # que estaba vivo -> "el daemon sigue sin responder" con el daemon sano.
 #
-# Ahora el sondeo lo hace el binario PRINCIPAL del daemon (siempre
+# Polling is now done by the MAIN binary of the daemon (always
 # instalado): `megadaemon-core probe <url>` imprime el codigo HTTP.
 http_code() {
     _u="$1"
@@ -83,7 +83,7 @@ INSTALL_BIN=""
 AUTO_UPDATE=0
 BINARY_CHANGED=0
 
-# El directorio de este script: aquí se buscan los ficheros a desplegar.
+# The directory of this script: the files to be deployed are searched here.
 SELF_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 [ -n "$SELF_DIR" ] || SELF_DIR="$PREFIX"
 
@@ -112,21 +112,21 @@ done
 mkdir -p "$PREFIX" "$STATE" 2>/dev/null
 [ -f "$LOG" ] || : > "$LOG"
 
-# ── Descarga (el móvil NO tiene curl; sí toybox wget) ──────────────────
+# ── Download (the mobile does NOT have curl; it does have toybox wget) ──────────────────
 REPO_RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
 REPO_API=https://api.github.com/repos/boolforge/megadaemon
-# OJO: la API y la descarga son hosts DISTINTOS.  La API sirve el JSON de la
+# NOTE: the API and the download are DIFFERENT hosts.  The API serves the JSON of the
 # release en api.github.com; los ficheros se descargan de
 # github.com/<owner>/<repo>/releases/download/<tag>/<asset>.  Usar
 # api.github.com/.../releases/download/... devuelve 404 (medido).
 REPO_DL=https://github.com/boolforge/megadaemon/releases/download
 
-# El movil tiene varias rutas de descarga y NO todas sirven para HTTPS:
+# The mobile has several download routes and NOT all of them work for HTTPS:
 #   * `curl` de Termux (si está) => el mejor;
 #   * `wget` de Termux;
 #   * `toybox wget` => puede ir sin TLS según la build;
 #   * `busybox wget`.
-# Se prueban EN ORDEN y se usa la primera que funcione.
+# They are tested IN ORDER and the first one that works is used.
 TERMUX_BIN=/data/data/com.termux/files/usr/bin
 
 fetch() {
@@ -182,9 +182,9 @@ if [ ! -d "$STATE" ]; then
 fi
 chmod 700 "$STATE" 2>/dev/null
 
-# El env tiene que declarar el state_dir: es lo que hace que daemon,
-# cloudflared, watchdog, peers, auditoría y tablero escriban EN EL MISMO
-# sitio (medido: sin esto el daemon caía en un directorio inexistente).
+# The env has to declare the state_dir: it is what makes the daemon,
+# cloudflared, watchdog, peers, audit and dashboard write TO THE SAME
+# site (measured: without this the daemon would fall into a non-existent directory).
 if [ ! -f "$ENV_FILE" ]; then
     {
         echo "MEGADAEMON_STATE_DIR=$STATE"
@@ -226,7 +226,7 @@ for pair in "99-megadaemon.sh:$SERVICE_D/99-megadaemon.sh" \
         log "desplegado $(basename "$dst") (local)"
         continue
     fi
-    # No está al lado: se descarga del repo (el móvil tiene toybox wget).
+    # It is not next to it: it is downloaded from the repo (the mobile has toybox wget).
     base="${pair%%:*}"
     if fetch "$REPO_RAW/deploy/$base" "$dst.tmp"; then
         if [ -s "$dst.tmp" ] && head -1 "$dst.tmp" | grep -q '#!'; then
@@ -243,7 +243,7 @@ for pair in "99-megadaemon.sh:$SERVICE_D/99-megadaemon.sh" \
         PAYLOAD_MISSING=1
     fi
 done
-# El watchdog se lanza desde 98-cloudflared.sh con esta ruta:
+# The watchdog is launched from 98-cloudflared.sh with this path:
 [ -f "$SERVICE_D/98-cloudflared.sh" ] && {
     sed -i "s#^WATCHDOG=.*#WATCHDOG=\"$PREFIX/tunnel-watchdog.sh\"#" "$SERVICE_D/98-cloudflared.sh" 2>/dev/null
     log "watchdog apuntando a $PREFIX/tunnel-watchdog.sh"
@@ -256,8 +256,8 @@ if [ "$AUTO_UPDATE" = "1" ] && [ "$MODE" != "diagnostico" ]; then
     step "Auto-actualización del binario"
     auto_update
 fi
-# Auto-actualización: baja la última release de GitHub, VERIFICA el SHA-256
-# y sólo entonces cambia el binario (guardando el anterior para rollback).
+# Self-update: download the latest release from GitHub, VERIFY SHA-256
+# and only then changes the binary (saving the previous one for rollback).
 auto_update() {
     log "buscando la última release..."
     _json="$PREFIX/.release.json"
@@ -288,7 +288,7 @@ auto_update() {
     else
         log "AVISO: no hay .sha256 en el release (se instala sin verificar)"
     fi
-    # Instalación con rollback: el binario actual se conserva como .prev.
+    # Rollback installation: The current binary is preserved as .prev.
     _sha_antes=$(sha256_de "$BIN" 2>/dev/null)
     if [ -f "$BIN" ]; then cp -f "$BIN" "$PREFIX/megadaemon-core.prev" 2>/dev/null; fi
     mv -f "$_asset" "$BIN" 2>/dev/null || { log "ERROR: no se pudo instalar el binario"; return 1; }
@@ -302,7 +302,7 @@ auto_update() {
     fi
 
     # Binarios AUXILIARES: `channel-publish` es imprescindible (es el que
-    # sondea el tunel —el movil no tiene curl— y el que publica el canal).
+    # probe the tunnel - the mobile phone does not have curl - and the one who publishes the channel).
     for aux in channel-publish duckdns-updater md-lan-listen npu-probe; do
         _a="$PREFIX/$aux"
         _tmp="$PREFIX/.$aux.new"
@@ -366,14 +366,14 @@ else
     else
         log "daemon muerto o mudo -> relanzando el supervisor"
         [ -f "$SERVICE_D/99-megadaemon.sh" ] && {
-            # MEASURED el 2026-11-21: el daemon tarda hasta ~90 s en responder
-            # cuando el movil va saturado (load 18-21) o hace el arranque
-            # completo.  Los 18 s fijos de antes daran un falso "sigue sin
-            # responder" con el daemon sano.
+            # MEASURED on 2026-11-21: daemon takes up to ~90s to respond
+            # when the phone is saturated (load 18-21) or starts up
+            # complete.  The fixed 18 seconds from before will give a false "still no"
+            # respond" with the healthy daemon.
             #
             # Se lanza bajo `su -mm` (Magisk) y NO como hijo de esta shell:
-            # si el supervisor cuelga de Termux, al cerrar Termux se lo lleva
-            # el sistema y el movil se queda sin daemon.
+            # If the supervisor hangs up on Termux, closing Termux takes him away
+            # the system and the mobile are left without a daemon.
             su -mm -c "setsid nohup sh '$SERVICE_D/99-megadaemon.sh' >/sdcard/megadaemon.log 2>&1 </dev/null &" 2>/dev/null \
                 || setsid nohup sh "$SERVICE_D/99-megadaemon.sh" >/sdcard/megadaemon.log 2>&1 </dev/null &
             _i=0
@@ -389,7 +389,7 @@ else
 fi
 
 # ─────────────────────────────────────────────────────────────────────
-# 5) Túnel: uno solo, vivo, con la URL en el state_dir
+# 5) Tunnel: only one, live, with the URL in the state_dir
 # ─────────────────────────────────────────────────────────────────────
 tunnel_url() {
     [ -f "$STATE/tunnel.url" ] && head -1 "$STATE/tunnel.url" 2>/dev/null
@@ -415,7 +415,7 @@ else
             log "túnel muerto (sólo informe: no se relanza)"
         else
             log "túnel muerto -> relanzando cloudflared (sin tocar el daemon)"
-            # Sólo se mata cloudflared: el daemon NO se toca.
+            # Only cloudflared is killed: the daemon is NOT touched.
             pkill -f cloudflared >/dev/null 2>&1
             sleep 3
             setsid nohup "$CF" tunnel --url "http://127.0.0.1:$PORT" --no-autoupdate \

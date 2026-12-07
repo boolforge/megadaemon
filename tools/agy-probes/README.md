@@ -1,4 +1,4 @@
-# Probes de Frida sobre el language server de Antigravity
+# Frida's probes on the Antigravity language server
 
 Genera el **plan de hooks** que consume el payload `frida-gum` que MegaDaemon
 ya instala en el móvil (`rust-core/src/antigravity_intercept.rs`).
@@ -49,7 +49,7 @@ hooks seleccionados: 180  tarea=observar
   ...
 ```
 
-## Por qué esto importa para el login
+## Why does this matter for login?
 
 El log del LS en el móvil muestra exactamente dónde decide:
 

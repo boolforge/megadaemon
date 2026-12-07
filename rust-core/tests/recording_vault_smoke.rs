@@ -1,4 +1,4 @@
-//! Arnés de pruebas del gestor de grabaciones (estilo BCR-GUI).
+//! Recording Manager Test Harness (BCR-GUI style).
 
 
 use megadaemon_core::recording_vault::*;
@@ -31,7 +31,7 @@ fn el_inventario_asocia_la_transcripcion_y_calcula_el_hash() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].size, 15);
     assert_eq!(items[0].transcript.as_deref(), Some("1\nhola\n"));
-    // el sha256 es el del contenido real
+    // sha256 is the one with the real content
     assert_eq!(items[0].sha256, sha256_file(&items[0].path).unwrap());
     assert_eq!(items[0].sha256.len(), 64);
     let _ = std::fs::remove_dir_all(&dir);
@@ -129,7 +129,7 @@ fn el_informe_del_vault_cuenta_y_fija_el_manifiesto() {
     assert_eq!(r.total_bytes, 30);
     assert_eq!(r.with_transcript, 1);
     assert_eq!(r.manifest_sha256.len(), 64);
-    // el manifiesto depende del orden (hash de los hashes)
+    // the manifest depends on the order (hash of hashes)
     let rotado: Vec<RecordingMeta> = items[1..]
         .iter()
         .chain(items[..1].iter())

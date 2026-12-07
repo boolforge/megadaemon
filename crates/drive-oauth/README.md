@@ -5,7 +5,7 @@ Binario nativo que sustituye a `tools/renovar-drive.sh` (429 líneas de shell, b
 (ADB está bloqueado: nadie puede empujar un fichero desde fuera), guiando al jefe por
 el flujo OAuth.
 
-## Por qué (el problema, verbatim del jefe)
+## Why (the problem, boss's verbatim)
 
 > «El Google Drive falla dentro de megadaemon, al menos en el movil, me pide hacer el
 > login puerco con 29 URLs que da que ninguna va»
@@ -49,7 +49,7 @@ cd crates/drive-oauth && CARGO_TARGET_DIR=../../target cargo test --manifest-pat
 - 28 pruebas unitarias (sin red: el transporte HTTP va inyectado).
 - 8 escenarios de banco (`tests/banco.rs`) contra un **Google falso** en localhost.
 
-## Dónde está en el repo
+## Where is it in the repo
 
 - El CI lo compila y lo prueba en el job `drive-oauth`, y publica el binario ARM64
   (`md-drive-oauth-arm64`) como asset de la release.

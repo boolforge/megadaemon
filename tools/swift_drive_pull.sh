@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Baja las copias de Swift Backup de Google Drive (carpeta 1L-XKLJKy68Jmjf0K8uIRXOklL4gUIdO1)
-# usando un token OAuth del usuario.
+# using an OAuth token from the user.
 #
-# El token NUNCA va en el repo: se lee de un fichero 0600 (o de la env).
+# The token NEVER goes in the repo: it is read from a 0600 file (or from the env).
 #
 # Uso:
 #   MEGADAEMON_DRIVE_TOKEN=/ruta/token tools/swift_drive_pull.sh [destino]
 #   tools/swift_drive_pull.sh --list
 #
 # Notas:
-#   * el sandbox SÍ tiene curl (el móvil no): por eso el script es de shell
+# * the sandbox DOES have curl (the mobile does not): that is why the script is a shell
 #     y no del binario Rust;
 #   * descarga reanudable con `curl -C -` (un fichero de 32 GB no se vuelve a
-#     bajar desde el principio);
+# go down from the beginning);
 #   * verifica el SHA-256 si el Drive lo expone (`md5Checksum`/`sha256`).
 
 set -uo pipefail
@@ -24,10 +24,10 @@ TOKEN=""
 # 1) token del entorno
 if [ -n "${MEGADAEMON_DRIVE_TOKEN:-}" ]; then
     TOKEN="$MEGADAEMON_DRIVE_TOKEN"
-# 2) de un fichero
+# 2) from a file
 elif [ -n "${MEGADAEMON_DRIVE_TOKEN_FILE:-}" ] && [ -r "${MEGADAEMON_DRIVE_TOKEN_FILE}" ]; then
     TOKEN=$(cat "${MEGADAEMON_DRIVE_TOKEN_FILE}")
-# 3) el que extrajo swift_extract.sh
+# 3) the one that extracted swift_extract.sh
 elif [ -r "$(pwd)/swift-dump/drive_token.txt" ]; then
     TOKEN=$(cat "$(pwd)/swift-dump/drive_token.txt")
 fi

@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# DIAGNÓSTICO del móvil vía el bus de Drive (sólo lectura).
-# Guard: si no es el móvil, no hace nada.
+# DIAGNOSIS of the mobile phone via the Drive bus (read only).
+# Guard: if it's not the cell phone, it doesn't do anything.
 [ -d /data/adb/megadaemon ] || { echo "NO_ES_MOVIL"; exit 0; }
 
 echo "=== loadavg ==="

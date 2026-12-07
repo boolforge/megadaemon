@@ -6,7 +6,7 @@ Fuente: `usr/share/cursor/resources/app/LICENSE.txt` (25 725 B),
 
 ---
 
-## 8.1 ⚠️ HALLAZGO CRÍTICO: la EULA prohíbe explícitamente la ingeniería inversa
+## 8.1 ⚠️ CRITICAL FINDING: EULA explicitly prohibits reverse engineering
 
 `LICENSE.txt`, cabecera literal:
 ```
@@ -40,7 +40,7 @@ Anysphere Inc. ("Cursor", "we", "our", or "us").
 > (e) use the Software in any manner that exceeds the scope of use expressly permitted in this
 > Agreement; or (f) permit any third party to do any of the foregoing."*
 
-### Qué significa esto para MegaDaemon (distinción importante)
+### What this means for MegaDaemon (important distinction)
 
 | Actividad | ¿ Permitido por la EULA de Cursor? | Razonamiento |
 |---|---|---|

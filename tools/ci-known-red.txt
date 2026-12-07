@@ -1,40 +1,40 @@
-# Tests con rojo INTENCIONAL: no bloquean el CI.
+# Tests with INTENTIONAL red: do not block the IC.
 #
-# Son auditorías adversariales: fallan MIENTRAS el defecto que vigilan siga
-# existiendo.  Cuando el defecto se corrija, hay que BORRAR la línea de aquí
-# (y el test seguirá verde, que es lo que se quiere).
+# They are adversarial audits: they fail AS LONG AS the defect they monitor continues.
+# existing.  When the defect is corrected, you have to DELETE the line here
+# (and the test will remain green, which is what you want).
 #
-# Formato: un binario de test por línea.  Todo lo que NO esté en esta lista
-# y falle, hace fallar el job.
+# Format: one test binary per line.  Anything NOT on this list
+# and fail, it causes the job to fail.
 
-# Auditoría adversarial v15: 3 auditorías vivas sobre la exención local y el
-# token root, y una sobre la colisión del conversor de señal.
+# Adversarial Audit v15: 3 live audits on local exemption and
+# root token, and one about the signal converter collision.
 audit_adversarial_v15
-# Auditorias adversariales AUDIT_SCOUT_UI: fallan mientras el defecto exista.
+# Adversarial audits AUDIT_SCOUT_UI: fail as long as the defect exists.
 audit_scout_ui
-# MEDIDO 2026-12-03: la suite audit_scout_voice VOLVIO A VERDE.  Los dos
-# rojos (voice03 y voice05) eran consecuencia de la decision del jefe
+# MEASURED 2026-12-03: audit_scout_voice suite RETURNED TO GREEN.  Both
+# reds (voice03 and voice05) were a consequence of the boss's decision
 # (todo menos reiniciar): voice03 auditaba la allow-list antigua y voice05
-# llevaba una COPIA a mano de la lista (que se quedo vieja: 11 tools
+# I had a COPY of the list on hand (which became old: 11 tools
 # inexistentes).  Ahora la lista real se lee del codigo (vr::allowed_tools)
 # y la politica es la del jefe => la suite vuelve a ser la puerta de la voz.
 # Auditoria adversarial AUDIT_SCOUT_HW (incluye hw02_memory_freeze):
-# falla a proposito mientras el defecto exista.
+# fails on purpose while the defect exists.
 audit_scout_hw
 
 # el test unitario `parsea_las_conversaciones` de la rama falla (el mapa de
-# conversaciones que devuelve el puente no coincide con lo que el test
-# espera).  PENDIENTE: lo arregla quien hizo la rama (el agente General);
-# aqui NO se toca su codigo.  En cuanto su test pase, se borra esta linea.
+# conversations returned by the bridge do not match what the test
+# wait).  PENDING: it is fixed by whoever made the branch (the General agent);
+# Your code is NOT touched here.  As soon as your test passes, this line is deleted.
 antigravity_bridge_smoke
-# comentarios que trajeron las ramas del MITM y de Antigravity.  PENDIENTE:
-# una pasada de limpieza sobre esos comentarios.  El lint EJECUTABLE
+# comments brought by the MITM and Antigravity branches.  EARRING:
+# a cleaning pass on those comments.  The EXECUTABLE lint
 # (`tools/word-fusion-lint`) pasa en verde sobre el repo.
 word_fusion_lint
-# MEASURED 2026-11-25 (tras el merge de las 7 ramas): rojos REALES que no son
-# del merge pero bloquean el gate.  Son de codigo de otros agentes (backups y
-# certificados), NO de la instrumentacion ni del merge.
-# MEASURED 2026-11-25: los tres rojos de backups se han ARREGLADO EN EL
+# MEASURED 2026-11-25 (after the merge of the 7 branches): REAL reds that are not
+# from the merge but they block the gate.  They are code from other agents (backups and
+# certificates), NOT the instrumentation or the merge.
+# MEASURED 2026-11-25: the three red backups have been FIXED IN THE
 # CODIGO (no se tapan):
 #   * `backup_profile`: el `TarPusher` empujaba piezas variables mientras
 #     la tuberia repartia por trozos de 256 KiB => "trozo 1 fuera del
@@ -47,11 +47,11 @@ word_fusion_lint
 #   * `backup_stream`: el test usaba trozos de 4 B (Drive exige 256 KiB) y
 #     un total que no cuadraba con el reparto; ademas `FileSink::finish()`
 #     devolvia SIEMPRE `bytes: 0` y `chunks: 0` (bug real de produccion).
-# MEASURED 2026-11-25: los dos rojos restantes se han ARREGLADO EN EL CODIGO:
+# MEASURED 2026-11-25: The remaining two reds have been FIXED IN THE CODE:
 #   * `cert_android_smoke`: el dedup de certificados era por `id` (que lleva
 #     la etiqueta de la fuente) => el MISMO cert en tres fuentes contaba como
-#     tres; ahora se deduplica por el SHA-256 del DER.  Ademas el fixture
-#     traia un typo ("MD Tess Persona Fisica" en el issuer) que hacia que el
+# three; now it is deduplicated by the SHA-256 of the DER.  Also the fixture
+# came with a typo ("MD Tess Natural Person" in the issuer) that made the
 #     cert de prueba NO fuese autofirmado.
 #   * `declared_modules`: los arneses copiaban 6 modulos de la libreria con
 #     `#[path]` (prohibido por ese mismo test) y el test duplicaba la

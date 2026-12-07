@@ -4,11 +4,11 @@ use std::io::Read;
 
 pub const SHM_PATH: &str = "/data/user/0/com.agy/files/snatcher_vla_shm.bin";
 pub const SHM_SIZE: usize = 1048576; // 1 MB
-/// Offset del payload del frame dentro del fichero SHM (cabecera + metadatos).
+/// Frame payload offset within the SHM file (header + metadata).
 pub const FRAME_OFFSET: usize = 32824;
-/// Límite de dimensiones del frame.  La cabecera la escribe la app Android y
-/// es un dato NO CONFIABLE: sin este tope, 65535x65535 pedía 12,9 GB de RAM
-/// y mataba el proceso (DoS trivial con 28 bytes).
+/// Frame dimension limit.  The header is written by the Android app and
+/// It is UNRELIABLE data: without this limit, 65535x65535 required 12.9 GB of RAM
+/// and killed the process (trivial DoS with 28 bytes).
 pub const MAX_FRAME_DIM: u32 = 4096;
 /// Límite de megapíxeles (8 MP) y de bytes de payload.
 pub const MAX_FRAME_PIXELS: u64 = 8 * 1024 * 1024;
@@ -73,19 +73,19 @@ pub fn read_shm_status() -> Result<ShmHeader, String> {
 ///
 /// v14 (UI-03 · CRÍTICA): con `width=65535, height=65535` el cálculo
 /// `row_size * height` desborda u32 y provocaba un panic en el camino de
-/// render (el movil se quedaba sin pintar y el cockpit respondia 500).
-/// Un header SHM hostil no puede tumbar el daemon, asi que aqui se satura y
-/// se acota la imagen en lugar de desbordar.  (El perfil release usa
+/// render (the phone was left unpainted and the cockpit responded 500).
+/// A hostile SHM header cannot take down the daemon, so here it saturates and
+/// the image is bounded instead of overflowing.  (The release profile uses
 /// `panic = "unwind"` desde v15: un panic aqui es 1 peticion fallida, no la
 /// caida del proceso.)
 pub fn encode_bmp_24(width: u32, height: u32, rgb_data: &[u8]) -> Vec<u8> {
-    // Acota las dimensiones para que ningún producto intermedio desborde.
+    // Limit the dimensions so that no intermediate product overflows.
     const MAX_DIM: u32 = 16_384;
     let w = width.clamp(1, MAX_DIM);
     let h = height.clamp(1, MAX_DIM);
     let row_size = (w as u64 * 3).div_ceil(4) * 4; // filas alineadas a 4 bytes
     let pixel_array_size = row_size.saturating_mul(h as u64);
-    // Tope duro del BMP: 64 MiB.  Por encima, la cabecera se recorta.
+    // BMP hard cap: 64 MiB.  Above, the header is cut out.
     let pixel_array_size = pixel_array_size.min(64 * 1024 * 1024) as u32;
     let file_size = 54u32.saturating_add(pixel_array_size);
     let width = w;
@@ -114,8 +114,8 @@ pub fn encode_bmp_24(width: u32, height: u32, rgb_data: &[u8]) -> Vec<u8> {
 
     // Pixel data (BGR bottom-up)
     let padding = (row_size - (width as u64 * 3)) as usize;
-    // Tope de píxeles realmente escritos: una imagen hostil no puede hacer
-    // que el daemon reserve/rellene gigabytes.
+    // Really written pixel cap: a hostile image cannot do
+    // let the daemon reserve/fill gigabytes.
     const MAX_PIXELS: u64 = 4_194_304; // 4 Mpx (~12 MiB de píxeles)
     let max_rows = (MAX_PIXELS / (width as u64).max(1))
         .max(1)
@@ -199,14 +199,14 @@ pub fn generate_tactical_hud_bmp(width: u32, height: u32) -> Vec<u8> {
     encode_bmp_24(width, height, &rgb)
 }
 
-/// Instantánea del frame leída de forma **coherente**.
+/// Snapshot of the frame read **consistently**.
 ///
-/// La v13.2 leía el fichero SHM dos veces por análisis (2 MB de E/S) y sin
-/// comprobar que el frame no hubiera cambiado a mitad de la copia: el
-/// productor (la app Android) escribe mientras nosotros leemos, así que
+/// v13.2 read the SHM file twice per scan (2 MB I/O) and without
+/// check that the frame had not changed in the middle of the copy: the
+/// producer (the Android app) writes while we read, so
 /// podíamos analizar un frame "a medio escribir".
 ///
-/// Ahora: una sola lectura del payload + lectura del contador antes y después.
+/// Now: a single read of the payload + read of the counter before and after.
 /// Si el contador cambió, el frame estaba cambiando: se marca `torn` y el
 /// análisis lo declara en vez de dar un resultado silenciosamente corrupto.
 #[derive(Debug, Clone)]
@@ -234,7 +234,7 @@ pub fn read_frame_snapshot() -> Result<FrameSnapshot, String> {
     if width == 0 || height == 0 {
         return Err("SHM header reports an empty frame".to_string());
     }
-    // La cabecera no es de fiar: validar ANTES de reservar memoria.
+    // The header is not trustworthy: validate BEFORE reserving memory.
     if width as u32 > MAX_FRAME_DIM || height as u32 > MAX_FRAME_DIM {
         return Err(format!(
             "dimensiones del frame fuera de rango: {}x{} (max {}x{})",
@@ -255,7 +255,7 @@ pub fn read_frame_snapshot() -> Result<FrameSnapshot, String> {
             frame_len, MAX_FRAME_BYTES
         ));
     }
-    // Y no puede exceder lo que realmente hay en el fichero.
+    // And it cannot exceed what is actually in the file.
     let file_len = file.metadata().map(|m| m.len()).unwrap_or(0);
     if (FRAME_OFFSET as u64) + frame_len as u64 > file_len {
         return Err(format!(
@@ -270,7 +270,7 @@ pub fn read_frame_snapshot() -> Result<FrameSnapshot, String> {
         .and_then(|_| file.read_exact(&mut rgb))
         .map_err(|e| format!("SHM frame read: {}", e))?;
 
-    // 3) Cabecera "después": si el contador cambió, el frame estaba en
+    // 3) "After" header: if the counter changed, the frame was in
     //    mitad de actualización.
     let mut head2 = [0u8; HEADER_SIZE];
     file.seek(SeekFrom::Start(0))

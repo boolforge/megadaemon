@@ -1,18 +1,18 @@
 //! `md-tasks` — la cola compartida de MegaDaemon.
 //!
-//! Una sola cola para TODA la flota: el móvil, el PC y los agentes.
-//! Cada agente **busca** trabajo, lo toma con un lease, lo ejecuta y lo
-//! devuelve con su evidencia.  Si el nodo se queda sin cuota o muere, la
-//! tarea NO se pierde: el lease caduca o se pausa y otro nodo la retoma.
+//! A single queue for the ENTIRE fleet: mobile, PC and agents.
+//! Each agent **looks** for work, takes it with a lease, executes it and
+//! returns with his evidence.  If the node runs out of quota or dies, the
+//! task is NOT lost: the lease expires or is paused and another node picks it up.
 //!
 //! ```text
 //! md-tasks list [--estado pending|running|paused|done]
 //! md-tasks submit --kind K --prioridad N [--json PAYLOAD]
 //! md-tasks claim --nodo NODO [--max N] [--lease S]
 //! md-tasks lease --nodo NODO [--s S]     # renueva el lease
-//! md-tasks migrate --desde A --hacia B   # handoff a otro nodo
+//! md-tasks migrate --from A --to B # handoff to another node
 //! md-tasks pause --nodo N --until EPOCH --motivo M
-//! md-tasks sync                           # sincroniza con Drive (todos los nodos)
+//! md-tasks sync # sync with Drive (all nodes)
 //! md-tasks export | md-tasks import <json>
 //! ```
 
@@ -91,8 +91,8 @@ fn main() {
             let lease = arg(&resto, "--lease")
                 .and_then(|p| p.parse::<u64>().ok())
                 .unwrap_or(900);
-            // Si la cuota esta en pausa, NO se toma trabajo nuevo: se
-            // avisa y se deja la cola intacta.
+            // If the quota is paused, NO new work is taken:
+            // warns and leaves the queue intact.
             if megadaemon_core::quota_guard::pausa_por_cuota() {
                 json!({
                     "ok": false,

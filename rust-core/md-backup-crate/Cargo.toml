@@ -5,8 +5,8 @@ edition = "2021"
 authors = ["MegaDaemon Engineering Team <megadaemon@agy.internal>"]
 description = "Binario `md-backup`: motor de backup nativo de apps. Compila SÓLO los módulos que necesita (los MISMOS ficheros fuente del crate principal), para que quepa en un contenedor de 3 GB."
 
-# Crate STANDALONE (no es miembro del workspace principal): así el CI del
-# repo no lo compila por sorpresa y este crate puede tener su propio perfil.
+# Crate STANDALONE (not a member of the main workspace): thus the CI of the
+# repo does not compile it by surprise and this crate can have its own profile.
 [workspace]
 
 [lib]
@@ -18,7 +18,7 @@ name = "md-backup"
 path = "src/main.rs"
 
 [dependencies]
-# Las MISMAS dependencias que usa el crate principal para estos módulos.
+# The SAME dependencies that the main crate uses for these modules.
 argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
 base64ct = { version = "1", features = ["alloc"] }
 flate2 = "1"
@@ -34,7 +34,7 @@ sha1 = { version = "0.10", features = ["oid"] }
 sha2 = "0.10"
 ureq = { version = "3.5.2", features = ["rustls", "json"] }
 # Mismo knob que el crate principal (`default-features = false` + `arrays`):
-# el binario C de zstd va embebido y no depende de libzstd del sistema
+# the zstd C binary is embedded and does not depend on the system's libzstd
 # (Android no trae ninguna).
 zstd = { version = "0.13", default-features = false, features = ["arrays"] }
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
@@ -43,7 +43,7 @@ zip = { version = "2.2", default-features = false, features = ["deflate"] }
 # Idéntico al que usa el CI para el ARM64 (`.github/workflows/build.yml`:
 # `CARGO_PROFILE_RELEASE_LTO=false`, `CODEGEN_UNITS=16`, `DEBUG=0`) ⇒ así los
 # artefactos de las dependencias ya compilados para `aarch64-linux-android`
-# se **reutilizan** y no hay que recompilarlos.
+# They are **reused** and do not have to be recompiled.
 opt-level = 3
 lto = false
 codegen-units = 16

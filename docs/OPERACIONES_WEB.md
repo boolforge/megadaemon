@@ -1,4 +1,4 @@
-# Operaciones desde la Web UI — credenciales, rescate, mantenimiento y salud
+# Operations from the Web UI — credentials, rescue, maintenance and health
 
 > **Estado**: implementado (2026-12-01).  Backend: `rust-core/src/credenciales.rs`
 > (credenciales), `rust-core/src/rescate.rs` (rescate) y
@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Por qué existe (lo que fallaba, medido)
+## 1. Why it exists (what was wrong, measured)
 
 El móvil del jefe quedó **medio arreglado** después del rescate del 2026-12-01:
 
@@ -31,7 +31,7 @@ daemon (no hay una segunda implementación).
 
 ---
 
-## 2. Las rutas del plano de control
+## 2. Control plane routes
 
 Autenticación: `X-API-Key` (obligatoria fuera de loopback) **y**
 `X-Seere-Auth-Token` para las escrituras.
@@ -59,7 +59,7 @@ Autenticación: `X-API-Key` (obligatoria fuera de loopback) **y**
 
 ---
 
-## 3. El flujo en la Web UI (vista «Móvil»)
+## 3. The flow in the Web UI (“Mobile” view)
 
 ### 3.1 Renovar Google Drive
 

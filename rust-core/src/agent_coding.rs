@@ -1806,13 +1806,13 @@ pub fn call_provider_messages(
 }
 
 /// Igual que [`call_provider_messages`] pero con el **transporte
-/// inyectado** (para la suite determinista y sin red) y con la política de
+/// injected** (for the deterministic and networkless suite) and with the policy
 /// reintentos del daemon.
 ///
-/// v16 (AUDIT-LLM-16-B): esta función tenía su **propia** implementación
+/// v16 (AUDIT-LLM-16-B): This feature had its **own** implementation
 /// del POST y su **propio** parseo, distintos de los de `providers.rs`:
-///   * no redactaba la API key ⇒ un cuerpo de error del proveedor que la
-///     ecoaba acababa en el informe de la sesión (que se publica en el
+/// * did not write the API key ⇒ an error body from the provider that wrote it
+/// ecoaba ended in the report of the session (which is published in the
 ///     tablón del bus);
 ///   * no reintentaba los 429/5xx;
 ///   * su parseo de `<think>` tenía el mismo defecto que el de
@@ -1833,7 +1833,7 @@ pub fn call_provider_messages_with(
         "model": provider.model,
         "messages": wire_messages,
         // v16: `max_tokens` acotado (igual que en `providers`), para que un
-        // 400 del proveedor no se confunda con un fallo del proveedor.
+        // 400 from the supplier should not be confused with a fault from the supplier.
         "max_tokens": max_tokens.min(crate::providers::MAX_TOKENS_CAP),
         "temperature": 0.2,
     });
@@ -1884,8 +1884,8 @@ pub fn call_provider_messages_with(
     let body_bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
     let resp = req
         .send(body_bytes.as_slice())
-        // v16 (DEFECTO-02): la clave del proveedor NUNCA viaja en un error
-        // (el cuerpo de error de un proveedor puede ecoarla).
+        // v16 (DEFAULT-02): Provider key NEVER travels on error
+        // (a provider's error body can echo it).
         .map_err(|e| {
             crate::providers::redact_secret(
                 &format!("HTTP transport error ({}): {}", provider.id, e),
@@ -1956,10 +1956,10 @@ pub fn call_provider_messages_with(
     // MEASURED (2026-11-27, CI 46073417966): este bloque usaba `parsed`,
     // `final_content` y `tool_calls` SIN DEFINIR ⇒ E0425 ×9.  La v16 movió
     // el parseo de la respuesta a `providers::parse_provider_reply` (función
-    // pura y testeada) y este módulo se quedó a medias.
+    // pure and tested) and this module was left half done.
     //
-    // Ahora se usa ESE parseo: es el mismo que usa el chat del daemon ⇒ la
-    // paridad que pedía el comentario v16 de abajo es el mismo código, no
+    // THAT parse is now used: it is the same one used by the daemon chat ⇒ the
+    // parity that the v16 comment below asked for is the same code, not
     // una promesa.
     let parsed = match crate::providers::parse_provider_reply(&provider.id, trimmed) {
         Ok(p) => p,
@@ -2222,16 +2222,16 @@ impl CodingBackend for LiveVaultBackend {
             return Ok(self.run_local_seere_turn(messages));
         }
 
-        // v16 (AUDIT-LLM-16-C): la cascada del motor de codificación era una
+        // v16 (AUDIT-LLM-16-C): The Encoding Engine Cascade was a
         // COPIA de la de `providers.rs` y con los MISMOS defectos:
-        //   * el proveedor pedido se usaba aunque estuviera DESHABILITADO;
-        //   * la reserva entraban los proveedores RETIRADOS;
-        //   * la reserva entraban los proveedores DE PAGO (gastar dinero);
-        //   * un proveedor pedido INEXISTENTE caía al primero de la lista
+        // * the requested provider was used even if it was DISABLED;
+        // * RETIRED suppliers entered the reservation;
+        // * PAYING providers (spend money) entered the reservation;
+        // * a supplier ordered NOT EXISTENT fell to the first of the list
         //     con `fallback_used = false` (mentira);
         //   * `resolve_provider_key(p).is_err()` se saltaba al proveedor
         //     SIN AVISAR.
-        // Ahora se usa la MISMA función de cascada que el chat del daemon
+        // Now using the SAME cascade function as the daemon chat
         // (`providers::build_candidates`): una sola fuente de verdad.
         let policy = providers::ChatPolicy::default();
         let (candidates, notes) = providers::build_candidates(&vault, target_id, &policy);
@@ -2342,11 +2342,11 @@ pub struct CodingSessionReport {
     pub turns_taken: usize,
     pub total_tokens: u64,
     pub tool_calls_executed: usize,
-    /// v16 (AUDIT-LLM-16-B): las tools que se EJECUTARON de verdad (por
+    /// v16 (AUDIT-LLM-16-B): the tools that were actually RUN (for
     /// nombre, en orden).  Antes sólo había un contador (`tool_calls_executed`)
-    /// y la traza por turno: no se podía decir "qué tools se usaron" sin
-    /// recorrer la traza, y nada impedía declarar tools que no se llegaron
-    /// a ejecutar.  Esta lista se llena **al despachar** cada tool.
+    /// and the trace in turn: you couldn't say "what tools were used" without
+    /// traverse the trace, and nothing prevented declaring tools that were not reached
+    /// to execute.  This list is populated **when shipping** each tool.
     pub tools_used: Vec<String>,
     pub files_modified: Vec<String>,
     pub model_id: String,

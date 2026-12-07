@@ -3,17 +3,17 @@
 //! QUÉ HACÍA EL SHELL
 //! ------------------
 //! `deploy/recover_channels.sh` (113 líneas) es el kit de recuperación que se
-//! lanza **en el móvil** cuando el OOM killer se lleva el daemon y los túneles.
-//! Sus reglas (pedidas por el bus de coordinación, para no pisar a otro
+//! launches **on mobile** when the OOM killer takes out the daemon and the tunnels.
+//! Their rules (requested by the coordination bus, so as not to step on another
 //! agente):
 //!
 //! * **NO** reinicia el daemon si `/health` ya responde ⇒ en ese caso sólo
-//!   relanza cloudflared.  Si el daemon está muerto, THEN sí relanza el
+//! relaunches cloudflared.  If the daemon is dead, THEN does relaunch the
 //!   supervisor completo.
 //! * **NO** toca ni borra `board.sqlite`.
 //! * La URL del túnel se **EXTRAE de `tunnel.log`** (cloudflared la imprime
 //!   ahí), nunca se inventa ni se reescribe a mano: `tunnel.url` se vacía al
-//!   principio para que nadie use una URL muerta.
+//! principle so that no one uses a dead URL.
 //!
 //! QUÉ CAMBIA AL PORTARLO
 //! ----------------------
@@ -22,8 +22,8 @@
 //! * La URL se extrae con el mismo criterio (`https://…trycloudflare.com`).
 //! * `tunnel.url` se **vacía** de forma **atómica** (el shell lo vaciaba con
 //!   `: > tunnel.url`, que puede dejar el fichero truncado a medias).
-//! * El túnel **legacy 8765** sigue la misma regla: por defecto **NO** se
-//!   relanza (nadie lo sirve ⇒ sólo consume RAM y calor) y las instancias
+//! * The **legacy 8765** tunnel follows the same rule: by default **NO** it is
+//! relaunch (no one uses it ⇒ it only consumes RAM and heat) and the instances
 //!   vivas se terminan.  Se puede forzar con `MD_MCP_LEGACY_TUNNEL=1`.
 //!
 //! Autor: sesión root de MegaDaemon (2026-11-30).
@@ -37,8 +37,8 @@ use super::{eslabon, veredicto};
 /// El puerto del cockpit (el que sirve el MCP y `/health`).
 pub const PUERTO_COCKPIT: u16 = 9090;
 
-/// El puerto del túnel legacy (8765).  MEASURED (2026-11-23): el MCP ya lo
-/// sirve el daemon en el **mismo** puerto que el cockpit ⇒ el 8765 no tiene
+/// The legacy tunnel port (8765).  MEASURED (2026-11-23): the MCP already
+/// The daemon serves on the **same** port as the cockpit ⇒ the 8765 does not have
 /// NADIE escuchando ⇒ ese túnel no puede funcionar.
 pub const PUERTO_LEGACY: u16 = 8765;
 
@@ -120,7 +120,7 @@ pub fn recuperar(cfg: &super::Config) -> Veredicto {
         false,
     ));
 
-    // --- 2) el supervisor (sólo si el daemon NO está) ---------------------
+    // --- 2) the supervisor (only if the daemon is NOT there) ---------------------
     if !daemon_vivo {
         let sup = Path::new(&cfg.service_d).join("99-megadaemon.sh");
         if sup.is_file() {
@@ -162,7 +162,7 @@ pub fn recuperar(cfg: &super::Config) -> Veredicto {
     veredicto(eslabones)
 }
 
-/// Los túneles: el del cockpit (9090) y el legacy (8765).
+/// The tunnels: the cockpit (9090) and the legacy (8765).
 fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     // MEASURED (2026-12-04): the knob `tunel.activado` was documented and
     // NOBODY read it: the recovery always launched `cloudflared` (and the
@@ -184,11 +184,11 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 
     if url.is_none() && Path::new(&cloudflared_bin()).is_file() {
         // MEASURED: `tunnel.url` se VACÍA ANTES de relanzar cloudflared ⇒
-        // nadie usa una URL muerta mientras el túnel nuevo no aparece.
+        // no one uses a dead url while the new tunnel doesn't appear.
         let _ = vaciar_tunnel_url(cfg);
         match lanzar_cloudflared(puerto_cockpit(), &log) {
             Ok(()) => {
-                // Se espera un poco a que cloudflared imprima su URL.
+                // Wait a bit for cloudflared to print your URL.
                 for _ in 0..espera_url_intentos() {
                     if let Some(u) = url_del_log(&log) {
                         url = Some(u);
@@ -209,12 +209,12 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
         }
     }
 
-    // El legacy 8765: por defecto NO se relanza (nadie lo sirve).
+    // The legacy 8765: by default it is NOT relaunched (no one uses it).
     let legacy_activo = tunnel_legacy_activo();
     if legacy_activo {
         //-forzado: se relanza el 8765.
         if !super::pids_con_aguja(&format!(":{}", puerto_legacy())).is_empty() {
-            // ya hay uno
+            // there is already one
         } else if Path::new(&cloudflared_bin()).is_file() {
             let log8765 = Path::new(&cfg.prefijo).join("tunnel8765.log");
             let _ = crate::util_fs::write_atomic(
@@ -225,7 +225,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
             let _ = lanzar_cloudflared(puerto_legacy(), &log8765);
         }
     } else {
-        // Por defecto: las instancias del legacy se TERMINAN (sólo consumen
+        // By default: legacy instances are TERMINATED (they only consume
         // RAM y calor; MEASURED: un túnel `mcp-legacy` relanzado en bucle).
         let muertos = terminar_legacy();
         if !muertos.is_empty() {
@@ -272,7 +272,7 @@ pub fn tunnel_legacy_activo() -> bool {
         .unwrap_or(false)
 }
 
-/// Termina las instancias del túnel legacy (8765).
+/// Terminates the legacy tunnel instances (8765).
 pub fn terminar_legacy() -> Vec<i32> {
     let aguja = format!(":{}", puerto_legacy());
     let nuestros = super::ancestros();
@@ -292,7 +292,7 @@ pub fn terminar_legacy() -> Vec<i32> {
     muertos
 }
 
-/// La URL del túnel **extraída del log** (nunca inventada).
+/// The tunnel URL **extracted from the log** (never invented).
 ///
 /// MEASURED (2026-11-23): el `tunnel.log` también contiene la URL de la API de
 /// Cloudflare (`https://api.trycloudflare.com`) ⇒ hay que EXCLUIRLA.
@@ -330,7 +330,7 @@ fn lanzar_supervisor(sup: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Lanza cloudflared contra un puerto local (desligado de este proceso).
+/// Launch cloudflared against a local port (unbound from this process).
 fn lanzar_cloudflared(puerto: u16, log: &Path) -> Result<(), String> {
     if let Some(dir) = log.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -367,7 +367,7 @@ fn paso_estado(cfg: &super::Config) -> crate::repair_environment::Eslabon {
         .map(|kb| kb / 1024);
     // Los procesos del móvil (sin forkear: un barrido de `/proc`).
     let n = crate::procs::procesos().len();
-    // Los puertos que escuchan.
+    // The ports that listen.
     let mut puertos = Vec::new();
     for p in puertos_vigilados() {
         if super::puerto_escuchando(p) {
@@ -389,7 +389,7 @@ fn paso_estado(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     )
 }
 
-/// La ruta del log del túnel legacy.
+/// The log path of the legacy tunnel.
 pub fn ruta_log_legacy(cfg: &super::Config) -> PathBuf {
     Path::new(&cfg.prefijo).join("tunnel8765.log")
 }
@@ -412,7 +412,7 @@ mod tests {
 
     /// MEASURED (2026-11-23): el `tunnel.log` de cloudflared también contiene
     /// la URL de la API (`https://api.trycloudflare.com`) ⇒ si se cogía a lo
-    /// bruto, el móvil publicaba la URL de la API en vez de la del túnel.
+    /// gross, the mobile published the API URL instead of the tunnel one.
     #[test]
     fn la_url_se_extrae_del_log_y_no_de_la_api() {
         let d = temporal("canal-log");
@@ -440,8 +440,8 @@ mod tests {
     // ------------------------------------------------------------------
 
     /// El shell: `: > "$LOG/tunnel.url"` **antes** de arrancar cloudflared ⇒
-    /// para que nadie use una URL muerta.  Aquí el vaciado es **atómico**
-    /// (el del shell podía dejar el fichero truncado).
+    /// so that no one uses a dead URL.  Here the emptying is **atomic**
+    /// (the shell one could leave the file truncated).
     #[test]
     fn el_tunnel_url_se_vacia_y_se_escribe_atomico() {
         let (raiz, cfg) = movil_falso("canal-vacio");
@@ -457,7 +457,7 @@ mod tests {
             "el tunnel.url tiene que quedar VACIO (nadie usa una URL muerta)"
         );
 
-        // Y al escribir la nueva, sigue siendo atómico (sin temporales).
+        // And when writing the new one, it is still atomic (without temporals).
         escribir_tunnel_url(&cfg, "https://nuevo.trycloudflare.com").unwrap();
         let texto = std::fs::read_to_string(cfg.ruta_tunnel_url()).unwrap();
         assert_eq!(texto.trim(), "https://nuevo.trycloudflare.com");
@@ -473,30 +473,30 @@ mod tests {
     // EL TÚNEL LEGACY (8765)
     // ------------------------------------------------------------------
 
-    /// MEASURED (2026-11-23): el MCP ya lo sirve el daemon en el **mismo**
-    /// puerto que el cockpit (9090) ⇒ el 8765 no tiene NADIE escuchando ⇒
-    /// ese túnel no puede funcionar y sólo consume RAM (y calor) en el móvil.
+    /// MEASURED (2026-11-23): the MCP is already served by the daemon in the **same**
+    /// port than the cockpit (9090) ⇒ 8765 has NO ONE listening ⇒
+    /// That tunnel cannot work and only consumes RAM (and heat) on the mobile.
     /// Por defecto **no** se relanza.
     #[test]
     fn el_tunel_legacy_no_se_relanza_por_defecto() {
-        // Sin la variable de entorno, el legacy está desactivado.
+        // Without the environment variable, legacy is disabled.
         assert!(
             !tunnel_legacy_activo(),
             "por defecto el legacy NO se relanza"
         );
-        // Y el puerto 8765 está en la lista de "nadie lo sirve".
+        // And port 8765 is on the "no one serves it" list.
         assert_eq!(PUERTO_LEGACY, 8765);
         assert_eq!(PUERTO_COCKPIT, 9090);
         assert_ne!(PUERTO_LEGACY, PUERTO_COCKPIT);
     }
 
     // ------------------------------------------------------------------
-    // EL RECUPERADOR NO TOCA EL DAEMON SI ESTÁ VIVO
+    // THE RECOVERY DOES NOT TOUCH THE DAEMON IF IT IS ALIVE
     // ------------------------------------------------------------------
 
     /// REGLA DEL BUS: "NO reinicia el daemon si `/health` ya responde".  En
-    /// el test no hay ningún daemon ⇒ se comprueba que el paso de decisión
-    /// es el correcto y que **no** se inventa ninguna URL.
+    /// the test there is no daemon ⇒ it is verified that the decision step
+    /// is the correct one and that **no** URL is invented.
     #[test]
     fn la_recuperacion_no_inventa_la_url_del_tunel() {
         let (raiz, cfg) = movil_falso("canal-recuperar");
@@ -514,7 +514,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
-    /// La comprobación de puertos es de sólo lectura (no forkea).
+    /// Port checking is read-only (does not fork).
     #[test]
     fn la_comprobacion_de_puertos_no_toca_el_disco() {
         let (raiz, cfg) = movil_falso("canal-puertos");

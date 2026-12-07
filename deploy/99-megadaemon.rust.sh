@@ -1,18 +1,18 @@
 #!/system/bin/sh
 # =============================================================================
-# 99-megadaemon.sh — el SUPERVISOR del móvil, ahora en RUST
+# 99-megadaemon.sh — the mobile SUPERVISOR, now in RUST
 # -----------------------------------------------------------------------------
-# MEASURED (2026-12-04, el jefe: «sustituye el shell por Rust e intégralo en
-# MegaDaemon»): este fichero eran 1.927 líneas de shell que reimplementaban,
+# MEASURED (2026-12-04, the boss: "replace the shell with Rust and integrate it into
+# MegaDaemon"): this file was 1,927 shell lines that reimplemented,
 # en shell, lo que `movil/supervisor.rs` ya hace en Rust (arrancar el daemon,
-# el auto-rollback, la política de energía, la rotación del log, la poda de
-# cachés, el túnel y la publicación del canal).
+# auto-rollback, power policy, log rotation, log pruning
+# caches, tunneling, and channel publishing).
 #
 # Ahora el supervisor es `megadaemon-core supervisor`: cero forks, cero
-# dependencias externas y el mismo binario que sirve el cockpit.
+# external dependencies and the same binary that serves the cockpit.
 #
-# REVERSIBLE: si el binario no está, o si se pide el shell con
-# MD_SUPERVISOR_SHELL=1, se usa el script completo, que sigue en el prefijo.
+# REVERSIBLE: if the binary is not there, or if the shell is requested with
+# MD_SUPERVISOR_SHELL=1, the full script is used, which follows in the prefix.
 # =============================================================================
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 BIN="$PREFIX/megadaemon-core"
@@ -22,7 +22,7 @@ if [ -x "$BIN" ] && [ "${MD_SUPERVISOR_SHELL:-0}" != "1" ]; then
 fi
 
 # Respaldo: el supervisor de shell completo (en el prefijo, no en service.d,
-# para que Magisk no lo ejecute por su cuenta).
+# so Magisk doesn't run it on its own).
 if [ -f "$PREFIX/99-megadaemon.sh.completo" ]; then
     exec /system/bin/sh "$PREFIX/99-megadaemon.sh.completo" "$@"
 fi

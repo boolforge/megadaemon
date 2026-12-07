@@ -7,24 +7,24 @@
 //!
 //! POR QUÉ EL `CARGO_TARGET_DIR` VA A DISCO LOCAL
 //! ----------------------------------------------
-//! MEASURED (en el script): en NFS los builds fallan con "failed to copy
+//! MEASURED (in the script): in NFS the builds fail with "failed to copy
 //! bitcode" / "cannot open .rcgu.o". Además, los overrides de perfil evitan
 //! que el `rustc` muera por OOM: con `lto = true` + `codegen-units = 1` el
 //! `rustc` acaba en SIGKILL.
 //!
-//! POR QUÉ EL DEPLOY PARE PUENTE Y SUPERVISOR
+//! WHY DEPLOY STOP BRIDGE AND SUPERVISOR
 //! -------------------------------------------
-//! MEASURED (en el script): si el daemon nuevo hace bind de esos puertos con
+//! MEASURED (in the script): if the new daemon binds those ports with
 //! el puente python vivo => EADDRINUSE y el daemon **MUERE**. Por eso el
 //! orden es: parar puente y supervisor -> instalar -> arrancar -> verificar.
 //!
-//! LO QUE NO SE PUEDE PORTAR (y por qué)
+//! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
 //! * El **build** en sí sigue siendo `cargo` (es el compilador): aquí se
 //!   calcula el plan (NDK, API, entorno, `CARGO_TARGET_DIR`, overrides de
 //!   perfil) y se **ejecuta** con `Command`, sin shell.
 //! * `file` (el `file(1)` del script) no aporta nada verificable ⇒ se
-//!   sustituye por el tamaño + SHA-256, que sí se pueden comprobar.
+//! It is replaced by the size + SHA-256, which can be verified.
 
 #![warn(missing_docs)]
 
@@ -32,16 +32,16 @@ use crate::pc::{Canal, Salida};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// NDK por defecto (MEASURED: el que estaba instalado).
+/// NDK by default (MEASURED: the one that was installed).
 pub const NDK_POR_DEFECTO: &str = "/opt/ndk/android-ndk-r27c";
 
-/// API por defecto del NDK.
+/// NDK default API.
 pub const API_POR_DEFECTO: u32 = 24;
 
 /// `CARGO_TARGET_DIR` por defecto (disco LOCAL, no NFS).
 pub const TARGET_DIR_POR_DEFECTO: &str = "/run/agent-runtime/md/target-arm64";
 
-/// Target de Rust para el móvil.
+/// Rust Target for mobile.
 pub const TARGET_ARM64: &str = "aarch64-linux-android";
 
 /// Plan de build del ARM64.
@@ -57,7 +57,7 @@ pub struct PlanBuild {
     pub target_dir: PathBuf,
     /// Jobs de cargo.
     pub jobs: u32,
-    /// Entorno que se exporta (sin valores secretos).
+    /// Environment that is exported (without secret values).
     pub env: Vec<(String, String)>,
     /// Argumentos de `cargo build`.
     pub cargo_args: Vec<String>,
@@ -69,9 +69,9 @@ pub fn clang_del_ndk(ndk: &Path, api: u32) -> PathBuf {
         .join(format!("bin/aarch64-linux-android{api}-clang"))
 }
 
-/// Comprueba que el NDK tiene el clang para la API pedida.
+/// Check that the NDK has the clang for the requested API.
 ///
-/// El script abortaba con un mensaje que listaba los NDKs instalados.
+/// The script aborted with a message listing the installed NDKs.
 pub fn comprobar_ndk(ndk: &Path, api: u32) -> Result<PathBuf, String> {
     let clang = clang_del_ndk(ndk, api);
     if clang.is_file() {
@@ -138,7 +138,7 @@ pub fn plan_build(
             "CARGO_TARGET_DIR".to_string(),
             target_dir.to_string_lossy().to_string(),
         ),
-        // Overrides de perfil: evitan que el rustc muera por OOM.
+        // Profile overrides: prevent rustc from dying from OOM.
         ("CARGO_PROFILE_RELEASE_DEBUG".to_string(), "0".to_string()),
         (
             "CARGO_PROFILE_RELEASE_CODEGEN_UNITS".to_string(),
@@ -165,7 +165,7 @@ pub fn plan_build(
     })
 }
 
-/// Ejecuta el build (sin shell) y devuelve la ruta del binario.
+/// Run the build (without shell) and return the binary path.
 pub fn ejecutar_build(plan: &PlanBuild, salida: &mut dyn Salida) -> Result<PathBuf, String> {
     let crate_dir = plan.root.join("rust-core");
     let mut cmd = Command::new("cargo");
@@ -211,23 +211,23 @@ pub fn publicar_dist(root: &Path, binario: &Path) -> Result<(PathBuf, String), S
 // `deploy/deploy-arm64.sh` — se ejecuta EN el móvil
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Prefijo del daemon en el móvil (el del script).
+/// Prefix of the daemon on the mobile (the one of the script).
 pub const PREFIJO: &str = "/data/local/tmp/megadaemon";
 
 /// Puerto del cockpit.
 pub const PUERTO_COCKPIT: u16 = 9090;
 
-/// Alias que el daemon nuevo sirve (en vez del puente python).
+/// Alias ​​that the new daemon serves (instead of the python bridge).
 pub const PUERTOS_ALIAS: &[u16] = &[3000, 3030, 8090, 8080];
 
 /// Tamaño mínimo (en bytes) que debe devolver `/` para que el alias cuente.
 ///
-/// MEASURED (en el script): con el binario nuevo el gate de API key devolvía
+/// MEASURED (in the script): with the new binary the API key gate returned
 /// un 401 JSON también en `/` ⇒ el navegador no veía la interfaz. El
 /// criterio del script era `200` **y** más de 10 000 bytes.
 pub const BYTES_MINIMOS_ALIAS: usize = 10_000;
 
-/// Verifica el material local: el binario existe y su SHA-256 cuadra.
+/// Check the local stuff: the binary exists and its SHA-256 matches.
 pub fn verificar_material(binario: &Path, sha_esperado: &str) -> Result<String, String> {
     if !binario.is_file() {
         return Err(format!("no existe el binario {}", binario.display()));
@@ -240,7 +240,7 @@ pub fn verificar_material(binario: &Path, sha_esperado: &str) -> Result<String, 
     Ok(sha)
 }
 
-/// Procesos que hay que PARAR antes de instalar (evitan EADDRINUSE).
+/// Processes that must be STOP before installing (avoid EADDRINUSE).
 ///
 /// MEASURED (en el script): el daemon viejo, el puente python
 /// (`web_bridge.py`) y el supervisor (`service.d/99-megadaemon.sh`).
@@ -294,7 +294,7 @@ pub fn instalar_supervisor_local(service_d: &Path, prefijo: &Path, uploads: &Pat
     true
 }
 
-/// El comando con el que se arranca el daemon (sin shell).
+/// The command with which the daemon is started (without a shell).
 pub fn comando_arrancar(prefijo: &Path, puerto: u16) -> String {
     format!(
         "cd \"{}\" && setsid nohup \"{}/megadaemon-core\" cockpit {puerto} >> /sdcard/megadaemon.log 2>&1 &",
@@ -303,7 +303,7 @@ pub fn comando_arrancar(prefijo: &Path, puerto: u16) -> String {
     )
 }
 
-/// Lo que se midió del servicio después de instalar.
+/// What was measured from the service after installing.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct InformeDeploy {
     /// Código de `/health` en el puerto del cockpit (0 = sin respuesta).
@@ -364,7 +364,7 @@ mod tests {
     #[test]
     fn el_plan_pone_el_target_dir_en_disco_local_y_evita_el_oom() {
         let raiz = temporal("plan");
-        // Un NDK falso con el clang de la API.
+        // A fake NDK with API clang.
         let ndk = raiz.join("android-ndk-r27c");
         let tc = ndk.join("toolchains/llvm/prebuilt/linux-x86_64/bin");
         std::fs::create_dir_all(&tc).unwrap();
@@ -472,7 +472,7 @@ mod tests {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SUBCOMANDO PARA EL ROOT
+// SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Subcomandos que el root enchufa en `main.rs`.

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# pipeline-final-go.sh — regenera el modulo Go con el corpus COMPLETO
-# (Ghidra + r2ghidra + r2dec), lo compila, lo pasa por vet y solo entonces lo
-# intercambia por el modulo entregado.
+# pipeline-final-go.sh — regenerates the Go module with the FULL corpus
+# (Ghidra + r2ghidra + r2dec), compile it, pass it through vet and only then
+# exchange for the delivered module.
 #
-# Espera a que termine el barrido de r2dec (decomp-r2dec.py).
+# Wait for the r2dec sweep to finish (decomp-r2dec.py).
 set -u
 export PATH=/workspace/md-resc/go/go/bin:$PATH
-# MEASURED: en el NFS el build de Go se cuelga; con la cache en local va bien.
+# MEASURED: on NFS the Go build hangs; With the local cache it works fine.
 export GOCACHE=/tmp/gocache-local
 export TMPDIR=/tmp
 

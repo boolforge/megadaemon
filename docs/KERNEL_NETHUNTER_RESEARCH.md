@@ -1,4 +1,4 @@
-# Investigación: kernels para el Exynos 2100 (SM-G998B) y NetHunter en 2026
+# Research: kernels for the Exynos 2100 (SM-G998B) and NetHunter in 2026
 
 > **Fecha de la investigación: 2026-11-22.** Todas las fuentes de abajo se
 > descargaron y comprobaron ese día. Lo que no se pudo abrir va marcado
@@ -12,7 +12,7 @@
 
 ---
 
-## 1. Veredicto en una línea
+## 1. Verdict in one line
 
 > **NO existe un kernel de Kali NetHunter para el Exynos 2100.** No existe en
 > la lista oficial de kernels (275 kernels / 126 modelos) ni en el
@@ -23,7 +23,7 @@
 
 ---
 
-## 2. NetHunter: qué hay y qué no hay (fuente oficial)
+## 2. NetHunter: what is there and what is not (official source)
 
 ### 2.1 Lista oficial de kernels
 
@@ -39,7 +39,7 @@ El último commit del repo oficial de kernels es de **2026-10-17** y el
 proyecto `kali-nethunter-kernels` se movía el **2026-11-22** (actividad en
 GitLab). Es decir: **la lista oficial está viva y el 2100 sigue sin estar**.
 
-### 2.2 El Exynos más cercano que sí tiene NetHunter
+### 2.2 The closest Exynos that does have NetHunter
 
 `Samsung Galaxy Note20 Ultra (Exynos)`, kernel-id **`c2s-oui-ksu`**:
 Android 13, **Linux 4.19**, "One UI 5.1", funciones `CDROM, HID-4, Injection,
@@ -47,7 +47,7 @@ ATH9K_HTC` (fuente: `nethunter.kali.org/kernels`, fila de `c2s-oui-ksu`).
 ⇒ Es el **único** NetHunter de un Exynos Samsung reciente, y es de otra
 generación (Note20 Ultra, no S21).
 
-### 2.3 Las tres ediciones de NetHunter y cuál aplica aquí
+### 2.3 The three editions of NetHunter and which one applies here
 
 Fuente: <https://www.kali.org/docs/nethunter/> y
 <https://www.kali.org/docs/nethunter/nethunter-rootless/> (verificados 2026-11-22).
@@ -105,7 +105,7 @@ SHA-256 publicados (2026-10-25):
 
 ---
 
-## 3. Kernels que sí existen para el Exynos 2100 (2026)
+## 3. Kernels that do exist for the Exynos 2100 (2026)
 
 Ninguno de estos es de NetHunter; todos son de la comunidad.
 
@@ -137,7 +137,7 @@ Ninguno de estos es de NetHunter; todos son de la comunidad.
   Samsung Pay/Wallet and Secure Folder stop working for good. Make a backup
   first."* ⇒ **desbloquear el bootloader no es opción** en este móvil.
 
-### 3.2 Por qué un kernel 5.10/6.x para el 2100 no es realista
+### 3.2 Why a 5.10/6.x kernel for the 2100 is not realistic
 
 El `vendor_boot` de este ROM trae los **módulos de vendor compilados contra
 el 5.4** con `CONFIG_MODVERSIONS=y` (medido). Un kernel 5.10+/6.x **no
@@ -155,7 +155,7 @@ officially EOL, therefore the kernel version will permanently remain at
 
 ---
 
-## 4. Hallazgo medido importante: el kernel de fábrica YA tiene el USB gadget de NetHunter
+## 4. Important measured finding: the factory kernel ALREADY has the NetHunter USB gadget
 
 Del `/proc/config.gz` del móvil (**medido**, no de la doc):
 
@@ -205,7 +205,7 @@ compilado contra las cabeceras 5.4, **sin tocar el kernel del móvil**.
 
 ---
 
-## 5. Qué se puede hacer SIN tocar el kernel (resumen)
+## 5. What can be done WITHOUT touching the kernel (summary)
 
 | objetivo | cómo | ¿kernel? |
 |---|---|---|
@@ -219,7 +219,7 @@ compilado contra las cabeceras 5.4, **sin tocar el kernel del móvil**.
 
 ---
 
-## 6. Fuentes consultadas (todas comprobadas el 2026-11-22 salvo lo marcado)
+## 6. Sources consulted (all verified on 2026-11-22 except what is marked)
 
 **Kali / NetHunter (oficial)**
 1. <https://nethunter.kali.org/kernels> — 275 kernels / 126 modelos; sin 2100.

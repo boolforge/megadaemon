@@ -911,7 +911,7 @@ pub fn passthrough(req: &Peticion) -> Result<Respuesta, String> {
         let resp = match resp {
             Ok(r) => r,
             Err(e) => {
-                // Si no hay red, no hay variantes que probar.
+                // If there is no network, there are no variants to try.
                 return Err(format!("passthrough a {}: {}", backend_real(), e));
             }
         };
@@ -1536,7 +1536,7 @@ mod tests {
     }
 
     #[test]
-    fn bloquear_devuelve_error_propio() {
+    fn block_returns_own_error() {
         let (st, c) = aplicar(
             &Accion::Bloquear {
                 status: 403,

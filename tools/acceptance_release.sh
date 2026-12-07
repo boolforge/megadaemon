@@ -2,25 +2,25 @@
 # ---------------------------------------------------------------------------
 # acceptance_release.sh — PUERTA DE ACEPTACIÓN de un binario publicado.
 #
-# Qué verifica (todo MECÁNICO, sin el móvil):
-#   1. que el fichero .sha256 que acompaña al release existe y COINCIDE;
-#   2. que el ELF tiene la arquitectura esperada (ARM64 / x86_64);
-#   3. que el binario NO está corrupto (se ejecuta: en x86_64 pide el uso y
-#      sale con código != 0, que es lo correcto; en ARM64 foreign se comprueba
-#      la cabecera y ya está);
-#   4. que NO lleva símbolos de depuración ni es un "stub" (tamaño mínimo);
-#   5. la huella sha256 (para pegarla en el tablón sin filtrar la key).
+# What does it check (all MECHANICAL, without the cell phone):
+# 1. that the .sha256 file that accompanies the release exists and MATCHES;
+# 2. that the ELF has the expected architecture (ARM64 / x86_64);
+# 3. that the binary is NOT corrupt (it runs: on x86_64 it asks for use and
+# it exits with code != 0, which is correct; in ARM64 foreign is checked
+# the header and that's it);
+# 4. that it does NOT carry debugging symbols nor is it a "stub" (minimum size);
+# 5. the sha256 fingerprint (to paste it on the board without leaking the key).
 #
 # Uso:
 #   tools/acceptance_release.sh <ruta-del-binario> [arm64|x86_64]
 #
-# Salida: 0 = todo correcto; 1 = el artefacto NO vale para desplegar.
+# Output: 0 = all correct; 1 = the artifact is NOT suitable for deployment.
 #
-# Por qué existe (medido el 2026-11-21): durante horas se desplegó un
-# binario que no estaba publicado, y en otro caso se reinició el móvil con
-# un binario sin permiso de ejecución (el daemon no arrancaba y el 403 que
-# veía el usuario era, en realidad, "no hay daemon").  Esta puerta lo
-# comprueba ANTES de tocar el móvil.
+# Why it exists (measured on 2026-11-21): For hours a
+# binary that was not published, and in another case the mobile was restarted with
+# a binary without execution permission (the daemon did not start and the 403 that
+# what the user saw was, in fact, "there is no daemon").  This door
+# check BEFORE touching the mobile.
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
@@ -70,7 +70,7 @@ else
 fi
 rm -f /tmp/acc_readelf.$$
 
-# --- 3. tipo de fichero y tamaño mínimo ------------------------------------
+# --- 3. file type and minimum size ------------------------------------
 FILETYPE="$(file -b "$BIN" 2>/dev/null | head -1)"
 echo "  file: $FILETYPE"
 echo "$FILETYPE" | grep -qi "ELF" || fallo "no es un ELF"
@@ -78,7 +78,7 @@ SIZE="$(stat -c %s "$BIN" 2>/dev/null || echo 0)"
 echo "  tamaño: $SIZE bytes"
 [ "$SIZE" -gt 200000 ] && ok "tamaño plausible (>200 KB)" || fallo "tamaño demasiado pequeño ($SIZE): parece un stub"
 
-# --- 4. se ejecuta (sólo si es de esta máquina) -----------------------------
+# --- 4. runs (only if it is from this machine) -----------------------------
 case "$ESPERADA" in
   x86_64)
     OUT="$(timeout 20 "$BIN" 2>&1)"; RC_BIN=$?

@@ -1,7 +1,7 @@
 //! `md-coord` — CLI del tablero de coordinación de MegaDaemon.
 //!
-//! Se usa desde el móvil y desde el PC para que la coordinación de los
-//! agentes pase por el demonio (y no por los chats):
+//! It is used from the mobile phone and from the PC so that the coordination of the
+//! agents go through the devil (and not through the chats):
 //!
 //! ```text
 //! md-coord register --state <dir> --device samsung-s21-ultra --platform android-arm64 [--role primary]
@@ -50,7 +50,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let cmd = args[1].clone();
-    // v14: el state_dir por defecto debe ser el MISMO que usa el daemon
+    // v14: the default state_dir must be the SAME one used by the daemon
     // (`MEGADAEMON_STATE_DIR` en megadaemon.env = <PREFIX>/state).  Antes el
     // CLI caía en <PREFIX> y abría OTRO tablero (board.sqlite vacío) mientras
     // el daemon escribía en <PREFIX>/state/board.sqlite ⇒ el CLI veía 0
@@ -143,11 +143,11 @@ fn main() -> ExitCode {
                 let task_id = args.get(2).cloned().unwrap_or_default();
                 let owner = arg("--owner").ok_or("falta --owner")?;
                 let ok = has("--ok");
-                // El informe de 3 líneas puede venir de varias formas:
+                // The 3 line report can come in several forms:
                 //   --text "..." | --report "..." | --ok "..." | --ok (bandera)
                 //   o posicional: report <id> "..." --owner x --ok
                 // OJO: `args.get(3)` NO vale (con banderas detrás, la
-                // posición 3 es "--owner" y el informe se perdía).
+                // position 3 is "--owner" and the report was lost).
                 let report = arg("--text")
                     .or_else(|| arg("--report"))
                     .or_else(|| arg("--ok-text"))

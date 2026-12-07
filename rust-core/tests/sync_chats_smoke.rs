@@ -1,13 +1,13 @@
 //! Arnés de pruebas del motor de chats (`sync_chats`), por la API **pública**.
 //!
-//! Qué comprueba (todo determinista, sin red y sin móvil):
+//! What it checks (all deterministic, without network and without mobile):
 //!
-//! * el catálogo: los cuatro chats + Grok + los servicios de IA que ya
+//! * the catalog: the four chats + Grok + the AI ​​services that already
 //!   existían (sin duplicarlos);
 //! * el modelo unificado: `origin` y `access` siempre presentes;
 //! * el merge idempotente por `servicio::conversation_id::message_id`;
 //! * el cursor incremental;
-//! * los cuatro adaptadores con su fixture: SQLite de Telegram, JSON de
+//! * the four adapters with their fixture: SQLite from Telegram, JSON from
 //!   Discord, `dumpsys` de notificaciones y el **caso cifrado** (que debe
 //!   devolver `cifrado_no_descifrado` y **ningún** mensaje inventado).
 //!
@@ -36,7 +36,7 @@ fn temp_path(tag: &str) -> PathBuf {
     p
 }
 
-/// Fixture de Telegram con el esquema real medido.
+/// Telegram fixture with the actual measured scheme.
 fn telegram_fixture(path: &PathBuf) {
     let conn = Connection::open(path).expect("debe abrir la BD de prueba");
     conn.execute_batch(
@@ -74,7 +74,7 @@ fn el_catalogo_tiene_los_cuatro_chats_grok_y_los_servicios_de_ia() {
     for s in ["whatsapp", "telegram", "signal", "discord", "grok"] {
         assert!(names.contains(&s), "falta {}", s);
     }
-    // Los servicios de IA que ya existían NO se duplican: están, una vez.
+    // AI services that already existed are NOT duplicated: they are there, once.
     for s in ["chatgpt", "claude", "gemini", "deepseek", "kimi", "mistral"] {
         assert_eq!(names.iter().filter(|n| **n == s).count(), 1, "{}", s);
     }
@@ -97,7 +97,7 @@ fn telegram_lee_el_fixture_y_el_cursor_es_incremental() {
     assert_eq!(rep.conversations[0].conversation_id, "chat_42");
     assert_eq!(rep.conversations[0].title, "Ana");
 
-    // Con cursor en el último mensaje no baja nada nuevo.
+    // With the cursor on the last message nothing new comes down.
     let cursor = Cursor {
         service: "telegram".into(),
         last_ts: 1700000120,

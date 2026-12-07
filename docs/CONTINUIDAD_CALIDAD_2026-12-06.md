@@ -54,7 +54,7 @@ necesitan compilador.
 
 ---
 
-## 2. LO QUE HAY QUE VERIFICAR PRIMERO
+## 2. WHAT YOU NEED TO CHECK FIRST
 
 1. El CI del PR #21 (commits `3e8a3b9` ... `4766839` + el fix del ratchet).
    Lo que hay que mirar es el veredicto de `md-calidad all`:
@@ -96,7 +96,7 @@ Con esta herramienta se corrigieron los 155 avisos del primer lote.
 
 ---
 
-## 3.bis EL FORENSE: LOS CUATRO TESTS ROJOS QUE SALIERON AL EJECUTAR EL ARNÉS
+## 3.bis THE FORENSIC: THE FOUR RED TESTS THAT CAME OUT WHEN EXECUTING THE HARNESS
 
 El módulo se entregó **sin compilar nunca**: el arnés (`chatgpt_forense_smoke`)
 no se había ejecutado jamás (lo dice su propio prompt de continuidad).  En el
@@ -112,7 +112,7 @@ CI de esta rama se ejecutó por primera vez y salieron **cuatro** tests rojos:
 **Los cuatro están arreglados** (commits `4766839` y siguientes) y el job
 `sintaxis` del CI vuelve a estar en VERDE.
 
-## 3.ter EL RATCHET DEL IDIOMA: EL ROJO QUE QUEDA (lang, 2026-12-06)
+## 3.ter THE LANGUAGE RATCHET: THE RED THAT REMAINS (lang, 2026-12-06)
 
 Con la suite ya en verde, el job `calidad` seguia en rojo por un paso que no
 es el codigo: el gate `lang`, por el **ratchet** de `tools/idioma-techo.txt`
@@ -147,7 +147,7 @@ MEDIDO (replica del gate `lang` ejecutada sobre el arbol, misma logica que
 `crates/gates/src/lang.rs`): antes 20.448 / 9, despues 20.429 / 8.  Los dos
 vuelven a estar en su techo (o por debajo) ⇒ el paso `lang` deja de bloquear.
 
-## 4. LO QUE SIGUE PENDIENTE (en este orden)
+## 4. WHAT IS STILL PENDING (in this order)
 
 1. **Mergear** el PR #21 cuando el CI este verde (falta que `lang` pase: ver
    la seccion 3.ter).
@@ -172,7 +172,7 @@ vuelven a estar en su techo (o por debajo) ⇒ el paso `lang` deja de bloquear.
 
 ---
 
-## 5. LAS REGLAS DEL REPO (que no se rompen)
+## 5. THE REPO RULES (that are not broken)
 
 - Codigo y comentarios en INGLES; la documentacion puede ir en espanol.
 - Los textos que la UI renderiza, en ingles (gate `ui-textos`).

@@ -31,7 +31,7 @@ MD_PAR=8 bash tools/test-oneliner.sh
 
 `$CODIGO` = código de salida del último `correr_instalador`.
 
-## 2. Los knobs (lo que falseas del entorno real)
+## 2. The knobs (what you fake from the real environment)
 
 Se fijan **antes** de `preparar_lab` (el runner ya llama a `preparar_lab` una
 vez; si cambias un knob, vuelve a llamarla).
@@ -106,7 +106,7 @@ caso_a_01_nombre_del_escenario() {
 }
 ```
 
-## 6. Si encuentras un bug real del instalador
+## 6. If you find a real installer bug
 
 NO tapes el aserto. Deja el escenario en rojo y ponlo al principio de tu
 fichero:

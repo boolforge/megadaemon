@@ -1,30 +1,30 @@
 //! Redacción de credenciales **por FORMA** (no por nombre de campo).
 //!
-//! MEASURED (2026-11-23): la política de redacción por **nombre** de campo
+//! MEASURED (2026-11-23): redaction policy by field **name**
 //! (`api_key`, `Authorization`, `x-api-key`, `token`, `cookie`…) la tiene
 //! el crate compartido `megadaemon-redact` (`crates/redact/`), que es la
-//! fuente única para el shim, el payload de hooks y el del inyector.
+//! single source for the shim, the hooks payload and the injector.
 //!
-//! Ese enfoque tapa la credencial **cuando viene con un nombre reconocible**.
-//! Se queda un hueco: una credencial que viaja **suelta**, sin nombre:
+//! That approach covers up the credential **when it comes with a recognizable name**.
+//! There is a gap left: a credential that travels **loose**, without a name:
 //!
 //! ```text
 //! {"session":"sk-cp-ABCDEFGHIJKLMNOP"}   <- "session" no es un patrón
 //! https://host/?key=sk-cp-ABCDEFGHIJKLMNOP
 //! ```
 //!
-//! ⇒ esta segunda pasada tapa los **prefijos típicos de token** (con su
-//! valor detrás), que es lo que delata una credencial aunque nadie la
+//! ⇒ this second pass covers the **typical token prefixes** (with their
+//! value behind), which is what a credential reveals even if no one
 //! etiquete.
 //!
 //! DÓNDE DEBERÍA VIVIR
 //! --------------------
 //! Lo ideal es que esta función fuera **dentro** de `crates/redact/`
 //! (la fuente única), pero esta rama está basada en `d57cae5`, **anterior**
-//! a la creación de ese crate ⇒ meterlo aquí crearía un conflicto
-//! *add/add* al fusionar.  Por eso vive en su propio módulo (que no
+//! to the creation of that crate ⇒ putting it here would create a conflict
+//! *add/add* when merging.  That's why it lives in its own module (which does not
 //! colisiona con nada) y el root lo puede mover a `crates/redact/src/lib.rs`
-//! copiando esta función (es pura, sin dependencias).
+//! copying this function (it is pure, without dependencies).
 //!
 //! REGLAS
 //! ------
@@ -38,10 +38,10 @@ const PREFIJOS: &[&str] = &[
     "sk-cp-", "sk-", "AIza", "gsk_", "xoxb-", "xapp-", "ghp_", "glpat-",
 ];
 
-/// Longitud mínima para que un fragmento con prefijo se considere token.
+/// Minimum length for a prefixed fragment to be considered a token.
 const MINIMO: usize = 12;
 
-/// Redacta los tokens que se cuelan **sin nombre de campo**.
+/// Compose the tokens that are sneaked in **without a field name**.
 pub fn redactar_por_forma(texto: &str) -> String {
     let mut out = texto.to_string();
     for pre in PREFIJOS {

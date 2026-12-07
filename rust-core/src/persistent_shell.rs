@@ -1,20 +1,20 @@
-//! Shell root **persistente** para el bucle agéntico (F3).
+//! **Persistent** root shell for agentic loop (F3).
 //!
-//! Por qué: en el móvil cada llamada a tool crea 2+ procesos
+//! Why: on mobile each call to tool creates 2+ processes
 //! (`su -mm -c sh -c …`) y el móvil está al límite (load 17,65 · 128 % de IRQ
-//! · 876 procesos).  Un bucle agéntico que llame tools en bucle cerrado es
-//! exactamente lo que tumba el móvil.  La solución: **un solo shell root
+//! · 876 processes).  An agentic loop that calls tools in a closed loop is
+//! exactly what knocks down the phone.  The solution: **a single root shell
 //! persistente** (un `sh` vivo) al que se le envían comandos por un socket
 //! unix ⇒ 0 procesos nuevos por llamada.
 //!
 //! Diseño:
 //! * el servidor crea **un** hijo persistente (`sh -s`, o `su -mm -c 'sh -s'`
-//!   en el móvil con root) y habla con él por stdin/stdout;
-//! * cada comando se delimita con un centinela para poder capturar su
-//!   salida y su código de salida sin cerrar el shell;
-//! * los clientes hablan JSON por línea sobre un socket unix;
-//! * un comando que se cuelga **mate al hijo** (el shell queda marcado como
-//!   roto y hay que rearmarlo) pero nunca deja procesos zombis.
+//! on the mobile with root) and talk to it through stdin/stdout;
+//! * each command is delimited with a sentinel to capture its
+//! exit and its exit code without closing the shell;
+//! * clients speak JSON per line over a unix socket;
+//! * a command that hangs **kill the child** (the shell is marked as
+//! broken and has to be rebuilt) but it never leaves zombie processes.
 //!
 //! Es un módulo de mi lane: **no toca** `providers.rs`, `cockpit_server.rs`
 //! ni `shm.rs`.
@@ -30,14 +30,14 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// Centinela que delimita la salida de un comando.
+/// Sentinel that delimits the output of a command.
 const SENTINEL: &str = "__MD_SHELL_END__";
 
-/// Una petición de ejecución por el socket.
+/// An execution request for the socket.
 #[derive(Clone, Debug)]
 pub struct ShellRequest {
     pub cmd: String,
-    /// Tiempo máximo de ejecución del comando (ms).
+    /// Maximum command execution time (ms).
     pub timeout_ms: u64,
 }
 
@@ -125,16 +125,16 @@ impl std::fmt::Display for ShellError {
     }
 }
 
-/// El hijo persistente + su io.
+/// The persistent son + his io.
 struct ShellProc {
     child: Child,
     stdin: std::process::ChildStdin,
-    /// Lineas que suelta el shell, leidas por UN hilo lector permanente
-    /// (una pipe no se puede clonar: el lector es el duenno del fd).
+    /// Lines released by the shell, read by a permanent reading thread
+    /// (a pipe cannot be cloned: the reader is the owner of the fd).
     lines: std::sync::mpsc::Receiver<String>,
 }
 
-/// Servidor de shell persistente sobre socket unix.
+/// Persistent shell server over unix socket.
 pub struct PersistentShell {
     path: PathBuf,
     inner: Arc<Mutex<Option<ShellProc>>>,
@@ -145,7 +145,7 @@ pub struct PersistentShell {
 }
 
 impl PersistentShell {
-    /// Crea el servidor y arranca el shell persistente.
+    /// Create the server and start the persistent shell.
     ///
     /// `spawn_command` es la línea con la que se lanza el shell:
     /// * en pruebas: `sh -s`
@@ -157,7 +157,7 @@ impl PersistentShell {
         let _ = std::fs::remove_file(socket_path);
         let listener =
             UnixListener::bind(socket_path).map_err(|e| ShellError::Io(e.to_string()))?;
-        // El socket es un acceso root: 0600 (solo el usuario del daemon).
+        // The socket is root access: 0600 (daemon user only).
         {
             use std::os::unix::fs::PermissionsExt;
             let _ = std::fs::set_permissions(socket_path, std::fs::Permissions::from_mode(0o600));
@@ -175,8 +175,8 @@ impl PersistentShell {
         let shutdown_s = shutdown.clone();
         let cmd = spawn_command.to_string();
         thread::spawn(move || {
-            // Bucle de aceptacion: cada conexion se atiende en su hilo, pero
-            // el shell (inner) es UNO solo y esta serializado por el mutex.
+            // Acceptance loop: each connection is served in its thread, but
+            // The shell (inner) is only ONE and is serialized by the mutex.
             while !shutdown_s.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((stream, _)) => {
@@ -194,7 +194,7 @@ impl PersistentShell {
             }
         });
 
-        // Rearma el shell inicial (si falla, el servidor sigue y el cliente
+        // Reset the initial shell (if it fails, the server continues and the client
         // recibe un error claro).
         let _ = rearm(&inner, &broken, &cmd);
 
@@ -215,12 +215,12 @@ impl PersistentShell {
         self.broken.load(Ordering::Relaxed)
     }
 
-    /// Reabre el shell (tras un timeout o una caída).
+    /// Reopen the shell (after a timeout or crash).
     pub fn rearm(&self) -> Result<(), ShellError> {
         rearm(&self.inner, &self.broken, &self.spawn_command)
     }
 
-    /// Ejecuta un comando **por el socket** (como haría cualquier cliente).
+    /// Run a command **through the socket** (as any client would do).
     pub fn run_via_socket(&self, req: &ShellRequest) -> Result<ShellResponse, ShellError> {
         let stream = UnixStream::connect(&self.path).map_err(|e| ShellError::Io(e.to_string()))?;
         stream
@@ -239,12 +239,12 @@ impl PersistentShell {
         ShellResponse::from_json(&v).ok_or_else(|| ShellError::Protocol("respuesta".into()))
     }
 
-    /// Ejecuta un comando **en línea** (atajo para el mismo proceso).
+    /// Run an **inline** command (shortcut for the same process).
     pub fn run_inline(&self, req: &ShellRequest) -> Result<ShellResponse, ShellError> {
         run_command(&self.inner, &self.broken, &self.spawn_command, req)
     }
 
-    /// Cierra el servidor y mata el shell.
+    /// Shut down the server and kill the shell.
     pub fn stop(&self) {
         self.shutdown.store(true, Ordering::Relaxed);
         if let Ok(mut guard) = self.inner.lock() {
@@ -283,8 +283,8 @@ fn rearm(
         .args(&args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        // El stderr del shell va al log del daemon (no a una pipe): una pipe
-        // sin leer puede BLOQUEAR el shell (deadlock clasico).
+        // The shell stderr goes to the daemon log (not a pipe): a pipe
+        // without reading it can LOCK the shell (classic deadlock).
         .stderr(Stdio::inherit())
         .spawn()
         .map_err(|e| ShellError::Io(format!("no se pudo arrancar el shell: {}", e)))?;
@@ -296,7 +296,7 @@ fn rearm(
         .stdout
         .take()
         .ok_or_else(|| ShellError::Io("sin stdout".into()))?;
-    // Hilo lector permanente: todas las lineas del shell van a un canal.
+    // Permanent reader thread: all shell lines go to a channel.
     let (tx, rx) = std::sync::mpsc::channel::<String>();
     thread::spawn(move || {
         let mut rdr = BufReader::new(stdout);
@@ -328,7 +328,7 @@ fn rearm(
     Ok(())
 }
 
-/// Atiende una conexion del socket: lee una peticion, la ejecuta y responde.
+/// Serves a socket connection: reads a request, executes it and responds.
 fn handle_conn(
     stream: UnixStream,
     inner: Arc<Mutex<Option<ShellProc>>>,
@@ -362,7 +362,7 @@ fn handle_conn(
     Ok(())
 }
 
-/// Ejecuta un comando en el shell persistente.
+/// Run a command in the persistent shell.
 fn run_command(
     inner: &Arc<Mutex<Option<ShellProc>>>,
     broken: &Arc<AtomicBool>,
@@ -378,11 +378,11 @@ fn run_command(
     let Some(proc) = guard.as_mut() else {
         return Err(ShellError::Broken);
     };
-    // El comando va delimitado por el centinela: asi capturamos salida y
+    // The command is delimited by the sentinel: this is how we capture output and
     // codigo de salida SIN cerrar el shell.  `2>&1` mete el stderr del
     // comando en la salida capturada.
-    // El centinela va PEGADO al codigo de salida (sin separador): asi el
-    // parser no tiene que quitar nada ("__MD_SHELL_END__0").
+    // The sentinel is STUCK to the exit code (without a separator): thus the
+    // parser doesn't have to remove anything ("__MD_SHELL_END__0").
     let cmd = format!("{{ {} ; }} 2>&1; echo \"{}{}\"\n", req.cmd, SENTINEL, "$?");
     if proc.stdin.write_all(cmd.as_bytes()).is_err() {
         broken.store(true, Ordering::Relaxed);
@@ -396,8 +396,8 @@ fn run_command(
         let line = match proc.lines.recv_timeout(remaining) {
             Ok(l) => l,
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                // Timeout: se mata el shell (nada de procesos zombis) y se
-                // marca roto para que el siguiente cliente lo rearme.
+                // Timeout: the shell is killed (no zombie processes) and
+                // brand broken for the next customer to put back together.
                 // OJO: el mutex YA esta tomado por este mismo hilo => no se
                 // vuelve a tomar aqui ( deadlock si se hiciera ).
                 broken.store(true, Ordering::Relaxed);
@@ -457,7 +457,7 @@ mod tests {
             .run_inline(&ShellRequest::new("export MD_VAR=42"))
             .expect("cmd 1");
         assert_eq!(r1.code, 0);
-        // La variable sigue viva: es el MISMO shell.
+        // The variable is still alive: it is the SAME shell.
         let r2 = sh
             .run_inline(&ShellRequest::new("echo valor=$MD_VAR"))
             .expect("cmd 2");
@@ -469,10 +469,10 @@ mod tests {
     fn captura_el_codigo_de_salida() {
         let path = sock("codigo");
         let sh = PersistentShell::start(&path, "sh -s").expect("arranca");
-        // Subshell: captura el codigo de salida SIN matar el shell vivo.
+        // Subshell: Capture the exit code WITHOUT killing the live shell.
         let r = sh.run_inline(&ShellRequest::new("(exit 7)")).expect("cmd");
         assert_eq!(r.code, 7);
-        // El shell sigue vivo.
+        // The shell is still alive.
         let r2 = sh
             .run_inline(&ShellRequest::new("echo sigue"))
             .expect("cmd 2");
@@ -509,7 +509,7 @@ mod tests {
         let err = sh.run_inline(&req).expect_err("debe fallar por timeout");
         assert!(matches!(err, ShellError::TimedOut));
         assert!(sh.is_broken(), "el shell debe quedar marcado como roto");
-        // Rearme: el siguiente comando vuelve a funcionar.
+        // Reset: The following command works again.
         sh.rearm().expect("rearme");
         let r = sh.run_inline(&ShellRequest::new("echo vivo")).expect("cmd");
         assert!(r.stdout.contains("vivo"));
@@ -520,8 +520,8 @@ mod tests {
 /// Adaptador del shell persistente al `ToolExecutor` del bucle agéntico.
 ///
 /// `spawns_per_call() == 0`: **no** se crea ningún proceso por llamada (todo
-/// va por el shell vivo) ⇒ el bucle puede llamarlo en bucle cerrado sin
-/// hundir el móvil (que es justo el requisito de la fase).
+/// goes for the live shell) ⇒ the loop can call it in closed loop without
+/// sink the mobile (which is just the requirement of the phase).
 pub struct ShellToolExecutor {
     shell: Arc<Mutex<PersistentShell>>,
 }
@@ -531,7 +531,7 @@ impl ShellToolExecutor {
         ShellToolExecutor { shell }
     }
 
-    /// Construye el comando a ejecutar desde la acción.
+    /// Build the command to execute from the action.
     pub fn command_of(action: &Action) -> String {
         match action {
             Action::Tool { args, .. } => {
@@ -547,7 +547,7 @@ impl ShellToolExecutor {
 }
 
 /// Comandos que exigen `confirm: true` explicito (misma politica que el
-/// veto de la voz: nada destructivo "para ir rapido").
+/// voice veto: nothing destructive "to go fast").
 pub const DESTRUCTIVE: &[&str] = &[
     "rm ",
     "rm -",
@@ -573,7 +573,7 @@ pub const DESTRUCTIVE: &[&str] = &[
     "truncate",
 ];
 
-/// ¿El comando toca algo destructivo?
+/// Does the command touch something destructive?
 pub fn is_destructive(cmd: &str) -> bool {
     let c = cmd.trim_start();
     DESTRUCTIVE
@@ -585,7 +585,7 @@ impl ToolExecutor for ShellToolExecutor {
     fn call(&mut self, action: &Action, _tick: u32) -> Result<String, String> {
         let cmd = ShellToolExecutor::command_of(action);
         if is_destructive(&cmd) {
-            // El veto se levanta SOLO con confirm:true explicito en los args.
+            // The veto is lifted ONLY with explicit confirm:true in the args.
             let confirmed = match action {
                 Action::Tool { args, .. } => {
                     let v: Value = serde_json::from_str(args.trim()).unwrap_or(Value::Null);

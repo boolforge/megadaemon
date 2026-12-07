@@ -1,20 +1,20 @@
-//! Pruebas del motor de RE contra **fragmentos reales** de los binarios de
+//! Testing the RE engine against **real fragments** of the RE binaries
 //! Antigravity.
 //!
-//! POR QUÉ FRAGMENTOS Y NO LOS BINARIOS ENTEROS
+//! WHY FRAGMENTS AND NOT WHOLE BINARIES
 //! -----------------------------------------------
 //! `liblanguage_server.so` pesa 181.358.800 B y `com.agy.app` 103.469.317 B:
-//! el repo es público y esos binarios no se suben.  Aquí van **trozos de
-//! 64 B a 8 KiB** extraídos de los binarios reales, con su desplazamiento
-//! original anotado, para que las pruebas del motor comprueben **hechos
+//! The repo is public and those binaries are not uploaded.  Here are **pieces of
+//! 64 B to 8 KiB** extracted from the real binaries, with their offset
+//! original annotated, so that the engine tests verify **facts
 //! medidos** y no inventados.
 //!
 //! QUÉ COMPRUEBAN
 //! --------------
 //! 1. La cabecera de la `pclntab` real ⇒ 161.682 funciones Go.
 //! 2. El `EnumDescriptorProto` real ⇒ `MODEL_PLACEHOLDER_M<n>` = 1000 + n.
-//! 3. Los ids reales del catálogo de modelos.
-//! 4. Que el código ARM64 real se desensambla y da un CFG.
+//! 3. The real ids of the model catalog.
+//! 4. That the actual ARM64 code is disassembled and gives a CFG.
 //!
 //! El desplazamiento original de cada fragmento está en `FIXTURES` para que
 //! quien lo revise pueda ir al binario y comprobarlo.
@@ -23,7 +23,7 @@ use megadaemon_core::re_engine::detectar_go_pclntab;
 use megadaemon_core::re_ir::Cfg;
 use std::path::PathBuf;
 
-/// Fixtures con su desplazamiento original en el binario real.
+/// Fixtures with their original offset in the real binary.
 const FIXTURES: &[(&str, &str, u64)] = &[
     (
         "pclntab_go1.18.bin",
@@ -69,7 +69,7 @@ fn fixture(nombre: &str) -> PathBuf {
         .join(nombre)
 }
 
-/// Lee un fixture (si no esta, el test se salta: el repo puede venir sin
+/// Read a fixture (if it is not there, the test is skipped: the repo can come without
 /// binarios de referencia).
 fn leer(nombre: &str) -> Option<Vec<u8>> {
     std::fs::read(fixture(nombre)).ok()
@@ -147,7 +147,7 @@ fn los_placeholders_del_enum_real_valen_mas_mil() {
         pares.iter().map(|(n, v)| (n.as_str(), *v)).collect();
 
     // MEASURED en el binario real: los nombres del enum `Model` son
-    // MODEL_PLACEHOLDER_M0..M1650 con los valores 1000..2650.
+    // MODEL_PLACEHOLDER_M0..M1650 with the values ​​1000..2650.
     for (nombre, valor) in [
         ("MODEL_PLACEHOLDER_M0", 1000i64),
         ("MODEL_PLACEHOLDER_M50", 1050),
@@ -170,7 +170,7 @@ fn los_nombres_reales_del_enum_valen_lo_que_dice() {
     let mapa: std::collections::BTreeMap<&str, i64> =
         pares.iter().map(|(n, v)| (n.as_str(), *v)).collect();
     // MEASURED en el binario real: los 40 nombres reales del enum `Model` y sus
-    // valores (el resto, 1651, son los placeholders M0..M1650 = 1000..2650).
+    // values ​​(the rest, 1651, are the placeholders M0..M1650 = 1000..2650).
     assert_eq!(mapa.get("MODEL_UNSPECIFIED"), Some(&0));
     assert_eq!(mapa.get("MODEL_CHAT_20706"), Some(&235));
     assert_eq!(mapa.get("MODEL_GOOGLE_GEMINI_2_5_PRO"), Some(&246));
@@ -202,14 +202,14 @@ fn los_placeholders_del_fragmento_son_consecutivos() {
         }
     }
     assert!(n > 100, "placeholders en el fragmento: {n}");
-    // El fragmento empieza en M1 (el nombre de M0 esta justo antes), asi que
-    // el ultimo valor depende del ultimo indice leido.
+    // The fragment starts at M1 (the name of M0 is right before it), so
+    // The last value depends on the last index read.
     assert_eq!(ultimo, 1000 + ultimo_idx);
 }
 
 #[test]
 fn los_placeholders_m319_y_m526_valen_lo_que_dice() {
-    // Fragmentos tomados de la entrada exacta de cada uno en el enum real.
+    // Snippets taken from each one's exact entry in the actual enum.
     for (fichero, nombre, valor) in [
         ("model_enum_m319.bin", "MODEL_PLACEHOLDER_M319", 1319i64),
         ("model_enum_m526.bin", "MODEL_PLACEHOLDER_M526", 1526),
@@ -232,7 +232,7 @@ fn los_ids_reales_del_catalogo_estan_en_la_rodata() {
         return;
     };
     let texto = String::from_utf8_lossy(&d);
-    // Los 18 ids del catalogo, con el desplazamiento real de cada uno en el
+    // The 18 ids of the catalog, with the real displacement of each one in the
     // binario (MEASURED 2026-11-22).
     for (id, off) in [
         ("gemini-4-argon-high", 0x4357ca9u64),
@@ -265,8 +265,8 @@ fn el_codigo_arm64_real_se_desensambla_y_da_un_cfg() {
     };
     let rep = megadaemon_core::re_disasm::disasm_capstone(&d, "arm64", 0x4d0f000, 5000)
         .expect("capstone debe desensamblar");
-    // Capstone se detiene en la primera instruccion no valida (en un binario
-    // real el .text tiene datos intercalados): basta con que decodifique el
+    // Capstone stops at the first invalid instruction (in a binary
+    // real the .text has interspersed data): just decode the
     // prologo de la funcion.
     assert!(
         rep.count >= 10,
@@ -283,7 +283,7 @@ fn el_codigo_arm64_real_se_desensambla_y_da_un_cfg() {
         .collect();
     let cfg = Cfg::desde_disasm(&instrs);
     assert!(!cfg.blocks.is_empty(), "el CFG no puede estar vacio");
-    // Todo bloque debe tener al menos una instruccion y un terminador.
+    // Every block must have at least one instruction and one terminator.
     for b in &cfg.blocks {
         assert!(!b.ins.is_empty());
     }
@@ -293,11 +293,11 @@ fn el_codigo_arm64_real_se_desensambla_y_da_un_cfg() {
 fn los_fixtures_son_pequenos_y_tienen_su_desplazamiento() {
     for (nombre, _, off) in FIXTURES {
         let ruta = fixture(nombre);
-        // Los fixtures son fragmentos BINARIOS del binario propietario y NO
-        // se commitean (.gitignore: *.bin).  Este test sólo puede ejecutarse
-        // en una copia que los tenga; sin ellos se salta, igual que el resto
+        // Fixtures are BINARY fragments of the proprietary binary and are NOT
+        // are committed (.gitignore: *.bin).  This test can only be run
+        // in a copy that has them; without them you jump, just like the rest
         // de tests de este fichero (que usan `leer()`).
-        // MEASURED (2026-11-23): el test fallaba siempre en el CI con "falta el
+        // MEASURED (2026-11-23): the test always failed in the IQ with "missing
         // fixture" y bloqueaba el job `calidad`.
         let meta = match std::fs::metadata(&ruta) {
             Ok(m) => m,

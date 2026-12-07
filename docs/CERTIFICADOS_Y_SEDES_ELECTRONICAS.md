@@ -1,4 +1,4 @@
-# Certificados y sedes electrónicas: qué se puede automatizar y qué no
+# Certificates and electronic offices: what can be automated and what cannot
 
 > **Ámbito**: investigación para el harness MegaDaemon (`rust-core`) sobre los
 > sistemas con los que el usuario quiere automatizar **sus propios** trámites:
@@ -15,7 +15,7 @@
 
 ---
 
-## 0. Cómo leer las fuentes (honestidad de la verificación)
+## 0. How to read sources (verification honesty)
 
 Cada fuente de este documento está etiquetada con **cómo** se obtuvo:
 
@@ -30,7 +30,7 @@ inventados. Si algo no estaba en la fuente, está marcado `NO VERIFICADO`.
 
 ---
 
-## 1. Resumen ejecutivo (la tabla que hay que leer primero)
+## 1. Executive summary (the table to read first)
 
 | Sistema | URL oficial | Acceso mínimo | ¿Permite mTLS? | Qué automatizar con seguridad | Qué NO automatizar | Fuente |
 |---|---|---|---|---|---|---|
@@ -52,7 +52,7 @@ inventados. Si algo no estaba en la fuente, está marcado `NO VERIFICADO`.
 
 ---
 
-## 2. SALUD Andalucía: historia clínica electrónica en el móvil
+## 2. HEALTH Andalusia: electronic medical record on your mobile
 
 ### 2.1 Qué es exactamente (el nombre real)
 
@@ -152,7 +152,7 @@ Esto es la parte que **no** se puede automatizar a la ligera:
   que he abierto: hay que leer el aviso de privacidad de la app y el RGPD del SAS
   para eso.
 
-### 2.5 Qué habilita el usuario (y qué hay que respetar)
+### 2.5 What the user enables (and what must be respected)
 
 | Acción del usuario | Efecto | Automatizable |
 |---|---|---|
@@ -199,7 +199,7 @@ Y sobre el módulo de dispensación (`ÍNDICE`):
 > realizado el médico y registrar las dispensaciones efectuadas a lo largo del
 > tratamiento.»
 
-### 3.2 La frontera (esto es lo importante)
+### 3.2 The border (this is what is important)
 
 | Acción | ¿Quién la hace? | Automatizable por el nodo |
 |---|---|---|
@@ -217,7 +217,7 @@ Y sobre el módulo de dispensación (`ÍNDICE`):
 
 ---
 
-## 4. Sede Electrónica de la Junta de Andalucía
+## 4. Electronic Headquarters of the Government of Andalusia
 
 ### 4.1 Niveles de acceso (lo que admiten)
 
@@ -260,7 +260,7 @@ niveles:
 | 2 · Cl@ve / biometría de la Carpeta Ciudadana | segundo factor / biometría | Igual que 1 + servicios con más datos |
 | 3 · Certificado cualificado o DNIe | certificado de cliente | **Firma avanzada**: presentar escritos, firmar, registrar |
 
-### 4.2 Qué se puede automatizar y qué no
+### 4.2 What can be automated and what cannot
 
 De la FAQ oficial (`ÍNDICE`, citas literales):
 
@@ -427,7 +427,7 @@ CATCert, ANCERT, Camerfirma, SIA, etc.
 
 ---
 
-## 7. Cl@ve: las tres vías y cuál puede reutilizar un nodo
+## 7. Cl@ve: the three ways and which one can reuse a node
 
 De `https://clave.gob.es/clave/que-es` (`ÍNDICE`, citas literales):
 
@@ -464,7 +464,7 @@ Y sobre el registro (`ÍNDICE`, cita literal):
 > carta de invitación o a través del registro mediante videoidentificación
 > desde la app Cl@ve.»
 
-### 7.1 Qué vía sirve en un nodo automatizado
+### 7.1 Which path serves an automated node
 
 | Vía | ¿Reutilizable desde un nodo sin guardar credenciales? | Por qué |
 |---|---|---|
@@ -557,7 +557,7 @@ sale del chip**. Es el ejemplo canónico de la clave **no exportable** del
 harness: en el nodo sólo se guarda la referencia (alias del almacén), nunca el
 material.
 
-### 8.4 El "certificado de persona física de la AGE"
+### 8.4 The "AGE natural person certificate"
 
 `NO VERIFICADO`. **No he encontrado ningún producto oficial con ese nombre
 exacto.** Lo que sí existe y he verificado:
@@ -590,7 +590,7 @@ ciudadanos.
 
 ---
 
-## 9. Tabla resumen de mTLS y del papel de cada credencial
+## 9. Summary table of mTLS and the role of each credential
 
 | Credencial | Dónde vive la clave privada | ¿Autenticación TLS de cliente (mTLS)? | ¿Reutilizable desde un nodo? | Notas |
 |---|---|---|---|---|
@@ -603,7 +603,7 @@ ciudadanos.
 
 ---
 
-## 10. Lo que este documento **no** permite decidir
+## 10. What this document **does not** allow you to decide
 
 1. **NO VERIFICADO**: qué trámites concretos de la Junta, la SJE o la Seguridad
    Social exigen **DNIe físico** (por ejemplo, los que piden "acreditación con

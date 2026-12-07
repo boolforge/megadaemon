@@ -24,7 +24,7 @@
 | [`tools/`](../tools/README.md) | El banco que produce las cifras del repo: `audit_v10.py` (24 defectos confirmados), `bench_fidelity.py`, `bench_models.py`, `token_budget.py`, `bench_e2e.py`. |
 | `rust-core/tests/` | Las suites de auditoría en Rust: 93 tests (`audit_v13`, `audit_scout_hw`, `audit_scout_seere`, `audit_scout_auth`, `npu_nnapi`). |
 
-## Cómo se verifica el repo
+## How to verify the repo
 
 ```bash
 cd rust-core

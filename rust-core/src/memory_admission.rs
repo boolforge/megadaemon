@@ -1,41 +1,41 @@
-//! La admision de memoria es un gate explicito con motivo, no un filtro silencioso.
+//! Memory admission is an explicit gate with reason, not a silent filter.
 //!
 //! ORIGEN (puerto directo): agentmemoir/clio,
 //! crates/clio-admission/src/decision.rs, simbolos Candidate,
 //! EXACT_DUPLICATE_REASON, is_exact_duplicate_reason y FactorBreakdown.
-//! Licencia del upstream: Apache-2.0 (fichero LICENSE en la raiz del repo).
+//! Upstream license: Apache-2.0 (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/agent_core.rs.
 //!
-//! La idea que se porta: cuando algo entra en la memoria hay que poder decir
-//! POR QUE se guardo y POR QUE se rechazo. El rechazo por duplicado exacto es
-//! incondicional (no lo apaga ningun ajuste), mientras que el rechazo por
-//! falta de novedad si se puede mover. Esa distincion es la que permite al
-//! host no confundir una cosa con la otra, y es justo el tipo de razon que el
+//! The idea that is carried: when something enters memory you have to be able to say
+//! WHY it was kept and WHY it was rejected. Exact duplicate rejection is
+//! unconditional (no setting turns it off), while rejection by
+//! lack of novelty if it can be moved. That distinction is what allows the
+//! host doesn't confuse one thing with the other, and that's just the kind of reason the
 //! board de MegaDaemon necesita guardar.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 use std::collections::BTreeSet;
 
-/// Motivo del rechazo por duplicado exacto (incondicional).
+/// Reason for rejection due to exact duplicate (unconditional).
 pub const MOTIVO_DUPLICADO_EXACTO: &str = "duplicado_exacto";
 
-/// Umbral de puntuacion para admitir una pieza.
+/// Score threshold to admit a piece.
 pub const UMBRAL_ADMISION: f64 = 0.5;
 
-/// Novedad minima: por debajo se considera que la pieza ya estaba guardada.
+/// Minimum novelty: below it is considered that the piece was already saved.
 pub const UMBRAL_NOVEDAD: f64 = 0.15;
 
 /// Ponderacion de los cuatro factores (utilidad, confianza, novedad, prior).
 pub const PESOS: [f64; 4] = [0.35, 0.3, 0.25, 0.1];
 
-/// Si el motivo es el rechazo incondicional por duplicado exacto.
+/// If the reason is unconditional rejection for exact duplicate.
 pub fn es_duplicado_exacto(motivo: &str) -> bool {
     motivo.starts_with(MOTIVO_DUPLICADO_EXACTO)
 }
 
-/// Clase de la pieza que se quiere guardar.
+/// Class of the piece that you want to save.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClasePieza {
     /// Hecho semantico (categoria permitida).
@@ -54,7 +54,7 @@ impl ClasePieza {
     }
 }
 
-/// Los cuatro factores puntuados de una admision.
+/// The four rated factors of an admission.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Factores {
     /// Utilidad futura.
@@ -67,20 +67,20 @@ pub struct Factores {
     pub prior_tipo: f64,
 }
 
-/// Decision de admision con su motivo.
+/// Admission decision with its reason.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decision {
     /// Si la pieza se admite.
     pub admitida: bool,
-    /// Motivo de la admision o del rechazo.
+    /// Reason for admission or rejection.
     pub motivo: String,
     /// Puntuacion ponderada.
     pub puntuacion: f64,
-    /// Factores que la componen.
+    /// Factors that compose it.
     pub factores: Factores,
 }
 
-/// Normaliza un valor al intervalo 0..1 (un NaN se queda en 0).
+/// Normalizes a value to the interval 0..1 (a NaN stays at 0).
 pub fn limita01(valor: f64) -> f64 {
     if valor.is_nan() {
         return 0.0;
@@ -111,7 +111,7 @@ pub fn jaccard(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
     }
 }
 
-/// Novedad de un texto frente a lo ya guardado (0 = repetido, 1 = nuevo).
+/// Newness of a text compared to what has already been saved (0 = repeated, 1 = new).
 pub fn novedad_contra(texto: &str, guardados: &[String]) -> f64 {
     if guardados.is_empty() {
         return 1.0;
@@ -124,11 +124,11 @@ pub fn novedad_contra(texto: &str, guardados: &[String]) -> f64 {
     limita01(1.0 - maximo)
 }
 
-/// Decide si una pieza entra en la memoria.
+/// Decide if a piece enters memory.
 ///
-/// El duplicado exacto (mismo texto normalizado que ya esta guardado) es un
+/// The exact duplicate (same normalized text that is already saved) is a
 /// rechazo INCONDICIONAL con el motivo `duplicado_exacto`; en caso contrario
-/// decide la puntuacion ponderada y el motivo dice si falto novedad o si la
+/// decides the weighted score and the reason says if there was a lack of novelty or if the
 /// puntuacion se quedo corta.
 pub fn decide(
     clase: ClasePieza,
@@ -238,7 +238,7 @@ mod tests {
     fn lo_que_no_es_nuevo_se_rechaza_por_noveldad() {
         let guardados =
             vec!["el motor de delegacion mide la divergencia entre los objetivos".to_string()];
-        // Casi el mismo texto: no es duplicado EXACTO, pero tampoco aporta nada.
+        // Almost the same text: it is not an EXACT duplicate, but it does not contribute anything either.
         let decision = decide(
             ClasePieza::Semantica,
             "el motor de delegacion mide la divergencia entre los objetivos finales",

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Cliente del MCP del móvil (JSON-RPC 2.0) con la auth de v13.4.0.
+# Mobile MCP Client (JSON-RPC 2.0) with v13.4.0 auth.
 #
 # MEASURED 2026-11-22:
 #  * /api/session/exchange devuelve {"ok":true,"token":...} (antes
-#    "auth_token") con la API key en el cuerpo;
-#  * las rutas protegidas exigen DOS cabeceras: X-Seere-Auth-Token (el
-#    token de sesión) y X-API-Key (la API key de la instancia).  Con una
+# "auth_token") with the API key in the body;
+# * protected routes require TWO headers: X-Seere-Auth-Token (the
+# session token) and X-API-Key (the API key of the instance).  With a
 #    sola el daemon responde {"error":"unauthorized"}.
 #
 # Uso:

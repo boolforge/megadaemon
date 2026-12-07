@@ -212,14 +212,14 @@ pub fn canonica_de(ruta: &str) -> Option<&'static str> {
 
 /// The canonical v2 route of ANY v1 route.
 ///
-/// MEASURED (2026-12-04, el jefe): "la api es un caos, unifica ambas apis
-/// de una vez y usa solo una".  Con la tabla de clases, 60 rutas de
-/// CAPACIDAD (el RE, el dispositivo, la sincronizacion, Antigravity) se
+/// MEASURED (2026-12-04, the boss): "the api is a chaos, unify both apis
+/// at once and use only one". With the class table, 60 routes of
+/// CAPACITY (the RE, the device, the synchronization, Antigravity) is
 /// quedaban fuera de `/api/v2/` y el cliente tenia que aprenderse 60 caminos
 /// distintos.  Ahora **todo** vive bajo `/api/v2/`: una capacidad se sirve
 /// por `/api/v2/<su nombre>` y la ruta vieja queda como alias que dice cual
-/// es la canonica.  Las de PROTOCOLO no se mueven: las hablan clientes
-/// externos (el probe, el cambio de sesion, el chat compatible con OpenAI).
+/// It is the canonical one.  The PROTOCOL ones do not move: they are spoken by clients
+/// external (the probe, the session change, the chat compatible with OpenAI).
 pub fn canonica_de_todas(ruta: &str) -> Option<String> {
     match clase_de(ruta)? {
         Clase::Superada(c) => Some(c.to_string()),
@@ -232,7 +232,7 @@ pub fn canonica_de_todas(ruta: &str) -> Option<String> {
 /// know: a capability (the tool API), which now answers under `/api/v2/`.
 ///
 /// Devuelve `None` si la ruta ya la sirve v2 (entonces no se toca) o si no
-/// es una capacidad (un protocolo se queda donde esta).
+/// It is a capability (a protocol stays where it is).
 pub fn v1_de_canonica(path: &str) -> Option<String> {
     if crate::webui::es_ruta_v2(path) {
         return None;
@@ -641,8 +641,8 @@ mod tests {
 
     #[test]
     fn ninguna_ruta_v1_fuera_del_registro() {
-        // MEASURED (2026-12-03): 99 rutas v1 en el servidor.  Si aparece una
-        // nueva, este test falla: hay que decir que clase tiene.
+        // MEASURED (2026-12-03): 99 v1 routes on the server.  If a
+        // new, this test fails: you have to say what class it has.
         // MEASURED (2026-12-05, CI run 47441694754): 106 now, the six routes
         // of the lanes (see the table).
         let src = include_str!("cockpit_server.rs");
@@ -684,14 +684,14 @@ mod tests {
 
     #[test]
     fn las_superadas_dicen_cual_es_la_canonica() {
-        // MEDIDO (2026-12-03): la cabecera X-MegaDaemon-Canonical sale de
-        // aqui.  Si esto se rompe, la respuesta de una ruta v1 superada
-        // deja de decir donde migrar.
+        // MEASURED (2026-12-03): X-MegaDaemon-Canonical header exits
+        // here.  If this breaks, the response of a route v1 exceeded
+        // stop telling where to migrate.
         assert_eq!(canonica_de("/api/status"), Some("/api/v2/dashboard"));
         assert_eq!(canonica_de("/api/tasks"), Some("/api/v2/tasks"));
         assert_eq!(canonica_de("/api/quota"), Some("/api/v2/quota"));
         assert_eq!(canonica_de("/api/voice"), Some("/api/v2/voice"));
-        // Una ruta que NO esta superada no dice nada.
+        // A route that is NOT surpassed says nothing.
         assert_eq!(canonica_de("/api/live"), None);
         assert_eq!(canonica_de("/api/uploads"), None);
     }

@@ -1,14 +1,14 @@
 //! Arnés de validación AISLADO del módulo `autorreparacion`.
 //!
-//! NUNCA se compila el crate real aquí (2 CPU, 3 GB sin swap ⇒ el OOM
-//! killer).  Este crate incluye los **MISMOS ficheros fuente** del repo
+//! The real crate is NEVER compiled here (2 CPU, 3 GB without swap ⇒ the OOM
+//! killer).  This crate includes the **SAME source files** of the repo
 //! con `#[path]` y ** stubs** para los módulos que el daemon sí tiene.
-//! Así se comprueba que el módulo nuevo TIPA y que sus tests PASSAN, sin
+//! This way it is verified that the new TIPA module and that its tests PASS, without
 //! tocar el crate real.
 
 #![allow(dead_code)]
 
-// --- Stubs: lo que el daemon tiene y aqui se simula -----------------------
+// --- Stubs: what the daemon has and is simulated here -----------------------
 pub mod util_fs {
     use std::path::Path;
     pub fn write_atomic(_ruta: &Path, _datos: &[u8], _modo: u32) -> Result<(), String> {
@@ -74,8 +74,8 @@ pub mod channel {
     pub fn es_canal_muerto(code: u16) -> bool {
         matches!(code, 0 | 502 | 503 | 504 | 530)
     }
-    // MEASURED (2026-11-28): el stub debe ser FIEL al crate real: leer del
-    // DISCO (no devolver un JSON de mentira).  Con el stub mentiroso el
+    // MEASURED (2026-11-28): the stub must be FAITHFUL to the real crate: read from
+    // DISK (do not return a fake JSON).  With the lying stub
     // modulo nunca veia el "canal roto" => el falso positivo no se
     // detectaba en el banco.
     pub fn read_channel_json(state_dir: Option<&str>) -> Option<Value> {
@@ -169,7 +169,7 @@ pub mod stack {
     }
 }
 
-// --- Los MISMOS ficheros fuente del repo ----------------------------------
+// --- The SAME repo source files ----------------------------------
 #[path = "../../../rust-core/src/repair_environment.rs"]
 pub mod reparar_entorno;
 

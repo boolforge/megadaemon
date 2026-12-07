@@ -1,17 +1,17 @@
-//! **Opciones de modelo**: el catálogo del daemon + el catálogo nativo que
-//! propone el cliente.
+//! **Model options**: the daemon catalog + the native catalog that
+//! the client proposes.
 //!
 //! ## Qué capacidad se implementa
 //!
-//! La lista de opciones de modelo que el cliente puede ofrecer al usuario
-//! (modelo, etiqueta, proveedor, API que habla, grupo y disponibilidad) y las
-//! cuatro operaciones sobre ella: **listar**, **enriquecer** con el catálogo
-//! del cliente, **filtrar por proveedor** y **elegir la opción por defecto**.
+//! The list of model options that the client can offer to the user
+//! (model, label, provider, speaking API, group and availability) and the
+//! four operations on it: **list**, **enrich** with the catalog
+//! of the client, **filter by supplier** and **choose the default option**.
 //!
 //! ## Fuente MEDIDA (se documenta, no se transcribe)
 //!
 //! * `docs/RE_ACP.md:339` — §6.1, fila 13: `cognition.ai/clientProvidedModels`
-//!   ⇒ "El cliente enriquece las opciones de modelo con su catálogo nativo".
+//! ⇒ "The client enriches the model options with its native catalog."
 //! * `docs/RE_ACP.md:340` — §6.1, fila 14: `cognition.ai/groupedSessionConfigOptions`
 //!   ⇒ "Opciones de modelo agrupadas en `SessionConfigSelectGroup`".
 //! * `docs/RE_ACP_COMPARADO.md:305` — §5: Devin y los demás productos tienen
@@ -20,32 +20,32 @@
 //!   **nuestras** van en el namespace `mdaemon`
 //!   (`rust-core/src/protocol_acp.rs:73`).
 //!
-//! ## La implementación es NUESTRA
+//! ## The implementation is OURS
 //!
 //! Procedimiento **AST → Rust** del repo (`docs/EXTENSIONES_PROPIETARIAS.md`
 //! §4, líneas 51-78): OUR Rust, OUR nombres, OUR estructura; la equivalencia
 //! que se busca es de **comportamiento observable** (mismas entradas
-//! aceptadas/rechazadas, misma salida, mismos efectos secundarios), NO el
-//! mismo texto ni los mismos nombres.
+//! accepted/rejected, same output, same side effects), NOT the
+//! same text nor the same names.
 //!
-//! ## De dónde sale lo técnico: el catálogo POR MODELO del repo
+//! ## Where does the technical come from: the catalog BY MODEL of the repo
 //!
 //! `rust-core/src/model_catalog.rs` es el catálogo por modelo (patrón 5 de
 //! `docs/PATRONES_CLI_RUST_DEFINICION.md:165`, regla de `:198`: "los umbrales
-//! por modelo se leen del catálogo, no están hardcodeados"): la **familia** (el
-//! grupo), el **formateador de tools** (la API que habla) y el **umbral de
-//! compactación** son **datos por modelo**, no constantes del llamador.  Este
+//! by model are read from the catalog, they are not hardcoded"): the **family** (the
+//! group), the **tools formatter** (the talking API) and the **threshold of
+//! compaction** is **per-model data**, not caller constants.  This
 //! módulo **consume** esa API pública (`familia`, `tool_formatter`,
 //! `umbral_compactacion`) y **no reimplementa** nada de ella: si mañana el
-//! catálogo cambia, las opciones de modelo cambian con él.
+//! catalog changes, model options change with it.
 //!
-//! ## Integración posterior (la hace el root, NO este fichero)
+//! ## Later integration (done by root, NOT this file)
 //!
 //! 1. `protocol_acp::extensiones_propias()` ⇒ registrar
 //!    `model_options::extensiones()` con el namespace `mdaemon`.
 //! 2. `initialize` ⇒ anadir `model_options::initialize_meta(opciones)` en el
 //!    `_meta` (bajo la clave del namespace propio).
-//! 3. La lista de opciones sale de la bóveda de proveedores: el root mapea
+//! 3. Options list exits vendor vault: root maps
 //!    cada entrada a [`DaemonProvider`] (id, nombre, vendor, endpoint, modelo,
 //!    habilitado) y llama a [`list_options`].
 
@@ -57,7 +57,7 @@
 // `deny` a propósito: así ni una línea de `unsafe` puede entrar aquí sin
 // romper la compilación.
 // `warn(missing_docs)`: todo lo público está documentado; si mañana se añade
-// algo sin documentar, el compilador avisa.
+// something undocumented, the compiler warns.
 // `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
 // `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
 // ni un `panic!` — los errores son TIPADOS (`ModelOptionError`).  Los tests sí
@@ -73,20 +73,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fmt;
 
-/// De dónde sale una opción de modelo.
+/// Where does a model option come from?
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OptionOrigin {
-    /// La opción la trae el daemon (su bóveda de proveedores): el daemon la
+    /// The option is brought by the daemon (your vendor vault): the daemon brings it
     /// puede servir de verdad.
     Daemon,
-    /// La opción la propuso el cliente (su catálogo nativo): la muestra el
-    /// cliente y el daemon no tiene credenciales para ella.
+    /// The option was proposed by the client (its native catalog): it is displayed on
+    /// client and the daemon has no credentials for it.
     Client,
 }
 
 impl OptionOrigin {
-    /// Identificador estable (para el JSON y los logs).
+    /// Stable identifier (for JSON and logs).
     pub fn id(&self) -> &'static str {
         match self {
             OptionOrigin::Daemon => "daemon",
@@ -98,52 +98,52 @@ impl OptionOrigin {
 /// Una opción de modelo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelOption {
-    /// El identificador del modelo (tal cual lo pide el cliente).
+    /// The model identifier (as requested by the client).
     pub model: String,
-    /// La etiqueta que se muestra.
+    /// The label shown.
     pub label: String,
-    /// El proveedor (vendor o id del proveedor de la bóveda).
+    /// The provider (vendor or vault provider id).
     pub provider: String,
-    /// La API que habla (lo decide el catálogo por modelo).
+    /// The API that speaks (it is decided by the catalog by model).
     pub api: ToolFormatter,
-    /// El grupo al que pertenece (las opciones se muestran agrupadas).
+    /// The group to which it belongs (options are shown grouped).
     pub group: String,
-    /// ¿Está disponible?
+    /// Is available?
     pub available: bool,
-    /// De dónde sale la opción.
+    /// Where does the option come from?
     pub origin: OptionOrigin,
-    /// Umbral de compactación del modelo (del catálogo).
+    /// Compaction threshold of the model (from the catalog).
     pub threshold_chars: usize,
 }
 
-/// Un proveedor del daemon con los datos **mínimos** que hacen falta para
+/// A daemon provider with the **minimum** data needed to
 /// construir una opción de modelo.
 ///
 /// No depende de `providers.rs` a propósito: así el módulo se compila y se
-/// testea aislado (sin bóveda, sin disco) y el root sólo tiene que mapear
+/// Test isolated (no vault, no disk) and root only has to map
 /// cuatro campos.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DaemonProvider {
-    /// Id del proveedor en la bóveda.
+    /// Provider ID in the vault.
     pub id: String,
     /// Nombre legible.
     pub name: String,
     /// Quien da el servicio (`openai`, `anthropic`, `google`…).
     pub vendor: String,
-    /// El endpoint (decide el dialecto con el que se hablan las tools).
+    /// The endpoint (decides the dialect with which the tools speak).
     pub endpoint: String,
-    /// El modelo que sirve este proveedor.
+    /// The model this provider serves.
     pub model: String,
-    /// ¿Está habilitado?
+    /// Is it enabled?
     pub enabled: bool,
 }
 
-/// Un modelo propuesto por el cliente (una entrada de su catálogo nativo).
+/// A model proposed by the client (an entry from their native catalog).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientModel {
-    /// El identificador del modelo (obligatorio).
+    /// The model identifier (required).
     pub model: String,
-    /// La etiqueta que muestra el cliente (opcional).
+    /// The label displayed by the client (optional).
     pub label: Option<String>,
     /// El proveedor (opcional).
     pub provider: Option<String>,
@@ -151,17 +151,17 @@ pub struct ClientModel {
     pub group: Option<String>,
 }
 
-/// Los errores TIPADOS de las opciones de modelo.
+/// TYPE errors of model options.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelOptionError {
-    /// Ese modelo no está en el catálogo.
+    /// That model is not in the catalog.
     UnknownModel {
         /// El modelo pedido.
         model: String,
     },
-    /// El catálogo que propuso el cliente está mal formado.
+    /// The catalog proposed by the client is poorly formed.
     MalformedClientCatalog {
-        /// Por qué (qué entrada y qué le pasa).
+        /// Why (what entry and what happens to it).
         reason: String,
     },
 }
@@ -181,10 +181,10 @@ impl fmt::Display for ModelOptionError {
 
 impl std::error::Error for ModelOptionError {}
 
-/// Las opciones del daemon: una por proveedor con modelo.
+/// The daemon options: one per provider with model.
 ///
 /// * la **API que habla** sale de `model_catalog::tool_formatter` (el endpoint
-///   manda sobre el nombre del modelo);
+/// commands the name of the model);
 /// * el **grupo** sale de `model_catalog::familia` (los modelos se agrupan por
 ///   prefijo: `gemini-*`, `claude-*`…);
 /// * el **umbral** sale de `model_catalog::umbral_compactacion`.
@@ -218,13 +218,13 @@ pub fn list_options(providers: &[DaemonProvider]) -> Vec<ModelOption> {
         .collect()
 }
 
-/// Valida y parsea el catálogo que propone el cliente.
+/// Validates and parses the catalog proposed by the client.
 ///
 /// Acepta una lista de objetos (`[{"model": "…"}]`) o un objeto con la clave
 /// `models`.  Cada entrada **debe** traer `model` con texto no vacío; el
-/// resto es opcional.  Un modelo repetido es un **error**: el cliente quiere
-/// decir algo y no lo está diciendo ⇒ se le dice, en vez de fusionar en
-/// silencio (un catálogo mal formado no se "arregla" por el camino).
+/// rest is optional.  A repeated model is a **mistake**: the client wants
+/// say something and you are not saying it ⇒ you are told, instead of merging into
+/// silence (a poorly formed catalog is not "fixed" along the way).
 pub fn parse_client_catalog(value: &Value) -> Result<Vec<ClientModel>, ModelOptionError> {
     let items: Vec<&Value> = match value {
         Value::Array(a) => a.iter().collect(),
@@ -286,21 +286,21 @@ pub fn parse_client_catalog(value: &Value) -> Result<Vec<ClientModel>, ModelOpti
     Ok(out)
 }
 
-/// Enriquece las opciones del daemon con el catálogo del cliente.
+/// Enrich the daemon options with the client catalog.
 ///
 /// **Regla de fusión (nuestra, documentada)**:
 ///
-/// * si el modelo **ya está** en el catálogo del daemon ⇒ el **daemon gana**
+/// * if the model **is already** in the daemon's catalog ⇒ the **daemon wins**
 ///   en `api`, `group`, `threshold_chars` y `available` (son datos técnicos
-///   medidos: el daemon es quien sabe qué API habla y cuándo compacta); el
+/// measured: the daemon is the one who knows what API it speaks and when it compacts); he
 ///   **cliente gana** sólo en `label`, y sólo si aporta alguna (la etiqueta
 ///   es de quien la muestra);
-/// * si el modelo es **nuevo** ⇒ se añade con el dialecto genérico del
+/// * if the model is **new** ⇒ it is added with the generic dialect of the
 ///   catálogo (`tool_formatter` sin endpoint) y el umbral del catálogo, con
 ///   `origin = Client` (el daemon no tiene credenciales para él: lo sirve el
 ///   cliente);
-/// * el orden es estable: primero las del daemon, luego las nuevas del
-///   cliente; un modelo **no** aparece dos veces.
+/// * the order is stable: first those from the daemon, then the new ones from the
+/// customer; a model **does not** appear twice.
 pub fn enrich(daemon: &[ModelOption], client: &[ClientModel]) -> Vec<ModelOption> {
     let mut out: Vec<ModelOption> = daemon.to_vec();
     for cm in client {
@@ -324,7 +324,7 @@ pub fn enrich(daemon: &[ModelOption], client: &[ClientModel]) -> Vec<ModelOption
     out
 }
 
-/// Filtra las opciones por proveedor (sin distinguir mayúsculas).
+/// Filter options by provider (case-insensitive).
 pub fn filter_by_provider(options: &[ModelOption], provider: &str) -> Vec<ModelOption> {
     let p = provider.trim().to_ascii_lowercase();
     options
@@ -334,7 +334,7 @@ pub fn filter_by_provider(options: &[ModelOption], provider: &str) -> Vec<ModelO
         .collect()
 }
 
-/// Busca una opción por nombre de modelo.
+/// Search for an option by model name.
 pub fn find<'a>(
     options: &'a [ModelOption],
     model: &str,
@@ -347,13 +347,13 @@ pub fn find<'a>(
         })
 }
 
-/// Elige la opción por defecto.
+/// Choose the default option.
 ///
-/// **Regla (nuestra)**: entre las opciones **disponibles**, primero las del
-/// **daemon** (las puede servir de verdad); entre ellas, las que hablan una
+/// **Rule (our)**: among the **available** options, first those of the
+/// **daemon** (you can really use them); among them, those who speak a
 /// API con **tools estructuradas** (`api != Texto`), porque mandar las tools
-/// como texto es gastarlas para que el motor las ignore; y a igualdad, la de
-/// **mayor umbral** (más ventana viva antes de compactar).  El orden de
+/// as text is to spend them so that the engine ignores them; and equally, that of
+/// **higher threshold** (more live window before compacting).  The order of
 /// entrada decide el último empate (determinista).
 pub fn default_option(options: &[ModelOption]) -> Option<ModelOption> {
     let mut best: Option<&ModelOption> = None;
@@ -393,7 +393,7 @@ pub fn peso_formatter_estructurado() -> u8 {
         as u8
 }
 
-/// La puntuación de la opción por defecto (mayor = mejor).
+/// The score of the default option (higher = better).
 fn score(option: &ModelOption) -> (u8, u8, usize) {
     let origen = match option.origin {
         OptionOrigin::Daemon => peso_origen_daemon(),
@@ -421,7 +421,7 @@ pub fn option_to_json(option: &ModelOption) -> Value {
 }
 
 /// Las opciones agrupadas (la forma `SessionConfigSelectGroup`: un grupo con
-/// sus opciones).  El orden de los grupos es el de aparición (estable).
+/// your options).  The order of the groups is that of appearance (stable).
 pub fn grouped_to_json(options: &[ModelOption]) -> Vec<Value> {
     let mut groups: Vec<(String, Vec<Value>)> = Vec::new();
     for option in options {
@@ -476,7 +476,7 @@ pub fn extensiones() -> Vec<(&'static str, &'static str)> {
 
 #[cfg(test)]
 mod tests {
-    // En los tests sí se puede afirmar (unwrap/expect/panic): lo que se
+    // In the tests you can affirm (unwrap/expect/panic): what is
     // prohíbe es el `unwrap()` en PRODUCCIÓN (ver los lints del módulo).
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -547,21 +547,21 @@ mod tests {
         assert_eq!(opciones[0].group, "gemini");
         assert!(opciones[0].available);
         assert_eq!(opciones[0].origin, OptionOrigin::Daemon);
-        // El proveedor apagado sale, pero no disponible.
+        // The off provider exits, but is not available.
         assert!(!opciones[2].available);
     }
 
     #[test]
     fn la_api_que_habla_la_sale_del_catalogo_por_modelo() {
         let opciones = list_options(&proveedores());
-        // Endpoint de Google ⇒ dialecto nativo, aunque el modelo no se llame
-        // "gemini" (el catálogo manda de la API).
+        // Google Endpoint ⇒ native dialect, even if the model is not called
+        // "gemini" (the catalog commands the API).
         assert_eq!(opciones[0].api, ToolFormatter::GeminiNativo);
         // Endpoint genérico + familia openai ⇒ JSON de OpenAI.
         assert_eq!(opciones[1].api, ToolFormatter::OpenAiJson);
-        // Motor local ⇒ las tools van como texto.
+        // Local engine ⇒ the tools are as text.
         assert_eq!(opciones[2].api, ToolFormatter::Texto);
-        // El umbral también sale del catálogo (no de una constante del módulo).
+        // The threshold also comes from the catalog (not from a module constant).
         assert_eq!(
             opciones[0].threshold_chars,
             umbral_compactacion("gemini-3.8-flash")
@@ -584,7 +584,7 @@ mod tests {
             1,
             "no se duplica"
         );
-        // El nuevo entra con los valores por defecto del catálogo.
+        // The new one comes in with the default values ​​from the catalog.
         let nuevo = fusion
             .iter()
             .find(|o| o.model == "modelo-del-cliente")
@@ -609,7 +609,7 @@ mod tests {
         assert_eq!(despues.provider, antes.provider);
         assert_eq!(despues.available, antes.available);
         assert_eq!(despues.origin, OptionOrigin::Daemon);
-        // Presentación: el cliente manda.
+        // Presentation: the client is in charge.
         assert_eq!(despues.label, "Gemini del cliente");
     }
 
@@ -627,7 +627,7 @@ mod tests {
     #[test]
     fn la_opcion_por_defecto_prefiere_el_daemon_con_tools_estructuradas() {
         let opciones = list_options(&proveedores());
-        // El local está apagado, así que no puede ganar.
+        // The venue is off, so they can't win.
         let por_defecto = default_option(&opciones).expect("hay opciones disponibles");
         assert_eq!(por_defecto.model, "gemini-3.8-flash");
         assert_eq!(por_defecto.origin, OptionOrigin::Daemon);
@@ -708,7 +708,7 @@ mod tests {
         assert_eq!(primera["origin"], json!("daemon"));
         assert_eq!(primera["thresholdChars"], json!(12_000));
         assert_eq!(meta["defaultModel"], json!("gemini-3.8-flash"));
-        // Agrupadas: un grupo por familia.
+        // Grouped: one group per family.
         let grupos = meta["groupedModelOptions"].as_array().unwrap();
         assert_eq!(grupos.len(), 3);
         assert_eq!(grupos[0]["group"], json!("gemini"));

@@ -1,22 +1,22 @@
 //! MegaDaemon v13.4 — Catálogo MCP extendido.
 //!
-//! Todas las capacidades nuevas (framework, APK, repos, perfil, mensajería,
+//! All new capabilities (framework, APK, repos, profile, messaging,
 //! marcadores, batería, git, identidad, SSH) se publican como herramientas
-//! MCP con el mismo contrato que el resto: JSON Schema tipado, errores
+//! MCP with the same contract as the rest: JSON Schema typed, errors
 //! estructurados y `structuredContent` para clientes que lo saben usar.
 //!
-//! Regla de seguridad aplicada en todo el fichero: **ninguna acción que
-//! modifique el dispositivo, publique en un remoto o mate procesos se ejecuta
+//! Security rule applied to the entire file: **no action that
+//! modify the device, publish to a remote or kill running processes
 //! sin `confirm: true`**.
 
 use serde_json::{json, Value};
 
 /// Definiciones de las herramientas nuevas.
 pub fn tool_definitions() -> Value {
-    // Las herramientas del bloque "backups Titanium / catalogo / plan de
-    // migracion" y del "contenedor Swift Backup" viven en su propio modulo
-    // (otro dueho de fichero): aqui solo se **extiende** el array (un hunk)
-    // para que la CLI, el MCP y el agente hablen del mismo codigo.
+    // The tools in the "Titanium backups / catalog / plan" block
+    // migration" and "Swift Backup container" live in their own module
+    // (another file owner): here only the array is **extended** (a hunk)
+    // so that the CLI, the MCP and the agent talk about the same code.
     let base = json!([
             {
                 "name": "instrumentacion_agy",
@@ -1340,7 +1340,7 @@ pub fn tool_definitions() -> Value {
     if let Some(extra) = crate::swift_container::tool_definitions_mcp().as_array() {
         out.extend(extra.clone());
     }
-    // La bóveda de los tokens (el respaldo cifrado de las credenciales).
+    // The token vault (the encrypted backup of the credentials).
     if let Some(extra) = crate::tokens_ops::tool_definitions_mcp().as_array() {
         out.extend(extra.clone());
     }
@@ -1348,8 +1348,8 @@ pub fn tool_definitions() -> Value {
     if let Some(extra) = crate::mcp_control::tool_definitions().as_array() {
         out.extend(extra.clone());
     }
-    // MEASURED (2026-12-06): los 73 módulos que el daemon declaraba y no
-    // usaba, ya resucitados y accesibles desde el agente.
+    // MEASURED (2026-12-06): the 73 modules that the daemon declared and did not
+    // used, already resurrected and accessible from the agent.
     if let Some(extra) = crate::modulos_vivos::tool_definitions_mcp().as_array() {
         out.extend(extra.clone());
     }
@@ -1380,23 +1380,23 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
 
     // Bloque "backups Titanium / catalogo / plan de migracion" y bloque
     // "contenedor Swift Backup": se resuelven antes del `match` porque sus
-    // nombres no chocan con los de aqui.
+    // names do not clash with those here.
     if let Some(r) = crate::titanium_backup::dispatch_mcp(name, args) {
         return Some(r);
     }
     if let Some(r) = crate::swift_container::dispatch_mcp(name, args) {
         return Some(r);
     }
-    // La bóveda de los tokens (estado, respaldo, verificación, recuperación).
+    // The token vault (state, backup, verification, recovery).
     if let Some(r) = crate::tokens_ops::dispatch_mcp(name, args) {
         return Some(r);
     }
     // El control MCP: el registro REAL (el `mcp_config.json` del móvil).
     //
-    // MEASURED (2026-11-28): el opt-in mutuo se cumple aquí de otra manera:
-    // en la superficie MCP **la llamada a la tool ES la declaración** (el
+    // MEASURED (2026-11-28): The mutual opt-in is fulfilled here in another way:
+    // on the MCP surface **the tool call IS the statement** (the
     // cliente elige llamar a `mcp_control`), así que se le pasan las tres
-    // capacidades declaradas.  En la vía ACP el opt-in sigue siendo estricto
+    // declared capabilities.  In the ACP route the opt-in remains strict
     // (el cliente declara en `initialize._meta`).
     if let Some(r) = crate::mcp_control::dispatch_mcp(
         name,
@@ -1408,8 +1408,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     }
 
     let r = match name {
-        // MEASURED (2026-12-06): los 73 módulos que el daemon declaraba y no
-        // usaba, ya resucitados: el agente los llama por su id y su operación.
+        // MEASURED (2026-12-06): the 73 modules that the daemon declared and did not
+        // used, already resurrected: the agent calls them by their id and their operation.
         "modulos_vivos" => {
             let modulo = s("modulo");
             let operacion = s("operacion");
@@ -1424,7 +1424,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             })
         }
         // Las capacidades propias (cola de mensajes, subagentes, opciones de
-        // modelo, contexto y revert por pasos): una sola fachada.
+        // model, context and revert by steps): a single facade.
         "capacidades" => {
             let r = crate::capacidades::despachar(args);
             let texto = serde_json::to_string_pretty(&r).unwrap_or_default();
@@ -1434,7 +1434,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "isError": !ok,
             }));
         }
-        // Puente contra Antigravity (el motor agéntico del móvil).
+        // Bridge against Antigravity (the mobile's agentic engine).
         // Mismas acciones que el CLI `md-antigravity`: paridad total.
         "instrumentacion_agy" => {
             let args = json!({
@@ -1594,7 +1594,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "drive_backup" => {
-            // Toda la ruta Drive del daemon (token OAuth + subida resumible)
+            // The entire Drive path of the daemon (OAuth token + resumeable upload)
             // vive en Rust: aqui no se shella a curl ni se invoca Python.
             let action = {
                 let a = s("action");
@@ -1718,8 +1718,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "channel_publish" => {
-            // Publicar la URL del dispositivo fuera del movil. NO es
-            // destructivo, pero SI expone una URL publica: por eso exige
+            // Publish the device URL outside of the mobile. It's not
+            // destructive, but it DOES expose a public URL: that is why it requires
             // `confirm: true` (misma politica que el resto de tools).
             if !b("confirm") {
                 json!({ "content": [{ "type": "text", "text": "channel_publish requires confirm=true (it publishes the device URL to a public paste)" }] })
@@ -1885,7 +1885,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             // El motor base (ficheros, binario, key) MAS el motor de
             // autorreparacion (procesos, tunel, sintomas).  La accion
             // "restaurar" es el proceso COMPLETO de
-            // tools/restaurar-movil.sh, hecho desde dentro y con
+            // tools/restorar-movil.sh, done from within and with
             // presupuesto para no entrar en bucle.
             let accion = args
                 .get("accion")
@@ -1897,8 +1897,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     crate::self_repair::tool_dispatch(args)
                 }
                 _ => {
-                    // El diagnostico COMPLETO: eslabones del motor base +
-                    // los 11 sintomas + el presupuesto + el registro.
+                    // The COMPLETE diagnosis: base engine links +
+                    // the 11 symptoms + the budget + the record.
                     crate::self_repair::tool_dispatch(&json!({"accion": "diagnostico"}))
                 }
             };
@@ -1909,18 +1909,18 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // PLANO DE CONTROL DEL MOVIL (actualizar/verificar/reparar/restaurar/
-        // recuperar) — el mismo dispatcher que sirve el cockpit en
+        // recover) — the same dispatcher that serves the cockpit in
         // `/api/mantenimiento` ⇒ una sola implementación, dos puertas.
         "mantenimiento" => {
             let v = crate::maintenance::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // Stack autocontenido: el daemon lleva dentro el supervisor, el
-        // keeper, los scripts de Antigravity y la Web UI, y los reconcilia.
-        // MEASURED (2026-11-25): sin esto, el movil se rompia al actualizar
+        // keeper, the Antigravity scripts and the Web UI, and reconciles them.
+        // MEASURED (2026-11-25): without this, the phone would break when updating
         // (el supervisor viejo no encontraba el binario nuevo).
-        // Diagnostico automatico: el nodo publica su estado en Drive y el
-        // root lo lee desde el sandbox (sin ADB, sin pegar texto).
+        // Automatic diagnosis: the node publishes its status in Drive and the
+        // root reads it from the sandbox (without ADB, without pasting text).
         "diagnostico" => {
             let accion = args
                 .get("accion")
@@ -1936,44 +1936,44 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // v17 — RE profunda de APK: xrefs, rutas REST, pins de certificado y
-        // descifradores de strings.  Es el módulo que sostiene la lectura del
-        // subsistema de datos de la app del operador.
+        // string decoders.  It is the module that supports the reading of the
+        // operator app data subsystem.
         "re_profunda" => {
             let v = crate::re_deep::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // v17 — Doctor: el diagnóstico forense en C (mddoctor) a través de
-        // la API de MegaDaemon.  Funciona CUANDO el daemon está roto, que
-        // es cuando hace falta.  Sin binario, degrada al diagnóstico nativo.
+        // v17 — Doctor: Forensic Diagnosis in C (mddoctor) via
+        // the MegaDaemon API.  It works WHEN the daemon is broken, which
+        // It's when it's needed.  Without binary, it downgrades to native diagnostics.
         "doctor" => {
             let v = crate::doctor::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // v17 — Telemetría a Drive: el móvil **empuja** su estado (red
-        // desglosada wifi/móvil, batería, instrumentación viva) y los datos
-        // de conexión.  Así el root no depende de que el túnel esté vivo:
+        // v17 — Telemetry to Drive: the mobile **pushes** its status (network
+        // broken down wifi/mobile, battery, live instrumentation) and data
+        // connection.  So root does not depend on the tunnel being alive:
         // lee el estado de Drive y sabe a dónde conectarse.
         "telemetria" => {
             let v = crate::telemetria::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
         // v17 — Gasto de datos de Jazztel: el desglose WiFi vs datos
-        // móviles y la comparación con la cifra que factura el operador.
+        // mobile phones and the comparison with the figure billed by the operator.
         "gasto_datos" => {
             let v = crate::data_spend::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // v19 — Brillo del móvil: shim de política sobre
+        // v19 — Mobile brightness: politics shim on
         // `screen_brightness_mode` (manual ⇒ el sensor de luz ambiente deja de
-        // mandar), brillo al máximo por defecto y respeto por los botones
-        // del sistema.  Cada escritura se verifica contra el brillo aplicado.
+        // send), brightness at maximum by default and respect for the buttons
+        // of the system.  Each writing is checked against the applied gloss.
         "brillo" => {
             let v = crate::brightness::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // v17 — Bus de órdenes PULL: el móvil TIRA del bus y ejecuta.  Es lo
-        // que permite controlar el móvil y sus apps (incluso en primer
-        // plano) SIN que nadie tenga que estar conectado.
+        // v17 — PULL command bus: the mobile PULLS the bus and executes.  It is what
+        // that allows you to control the mobile phone and its apps (even in the first
+        // plane) WITHOUT anyone having to be connected.
         "bus_ordenes" => {
             let o = crate::bus_ejecutor::Opciones {
                 nodo: s("nodo"),
@@ -2099,7 +2099,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             json!({ "content": [{ "type": "text", "text": txt }] })
         }
         "phone_backup" => {
-            // Motor de backup nativo de apps: la MISMA libreria que el
+            // Native app backup engine: the SAME library as the
             // binario `md-backup` (paridad CLI <-> MCP <-> agent_coding).
             let action = {
                 let a = s("action");
@@ -2264,7 +2264,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             // sí devuelve `Result`.
                             (|| -> Result<Value, String> {
                                 // Subcarpeta (p.ej. `P0-apps`): se busca o se crea
-                                // con el VFS nativo.
+                                // with the native VFS.
                                 let folder = match s("subfolder") {
                                     sub if sub.trim().is_empty() => folder.clone(),
                                     sub => crate::drive_native::ensure_folder(
@@ -2304,7 +2304,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                         continue;
                                     }
                                     // `submit` es un método del trait `SegmentSink`:
-                                    // se llama con la ruta completa para no
+                                    // it is called with the full path so as not to
                                     // depender del `use`.
                                     crate::backup_apps::SegmentSink::submit(
                                         &mut up,
@@ -2382,7 +2382,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     .map(|lines| json!({ "lines": lines })),
                 "tasks" => crate::antigravity_sessions::tareas_daemon_en(dir),
                 // v16 (2026-11-23): tokens, modelo en uso y correlacion con
-                // el NDJSON del shim.
+                // the NDJSON of the shim.
                 "tokens" => Ok(crate::antigravity_sessions::tokens_y_modelo_en(
                     dir, conv_id,
                 )),
@@ -2504,7 +2504,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 //                queda intacta).
                 // `desactivar`: DESMONTA y re-mergea (no se pierde nada).
                 // `estado`    : qué está montado, qué hay en disco, qué
-                //                capturó la réplica.
+                // captured the replica.
                 // `capturar`  : replica AHORA lo que la app ha escrito.
                 "activar" => {
                     let ocultar: Vec<String> = args
@@ -2516,8 +2516,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                 .collect()
                         })
                         .unwrap_or_default();
-                    // MEASURED (2026-11-30): el parseo de las reglas de
-                    // reescritura es el MISMO que usa la web UI
+                    // MEASURED (2026-11-30): the parsing of the rules of
+                    // rewrite is the SAME that uses the web UI
                     // (`sqlite_mitm::parsear_reescrituras`): una sola
                     // implementacion => las dos superficies no divergen.
                     let reescribir =
@@ -2630,7 +2630,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
                 "motor" => {
                     // MOTOR DE DEOFUSCACION (unico punto de entrada): MBA con
-                    // prueba BDD, control-flow flattening con prueba diferencial,
+                    // BDD test, control-flow flattening with differential test,
                     // strings cifrados, constantes ofuscadas y predicados opacos.
                     let mut o = crate::re_engine::OpcionesDeofuscacion::default();
                     if let Some(n) = args.get("max_cadenas").and_then(|v| v.as_u64()) {
@@ -2645,7 +2645,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     }
                 }
                 "mba" => {
-                    // Simplificacion MBA con PRUEBA de equivalencia (BDD).
+                    // MBA simplification with PROOF of equivalence (BDD).
                     let expr = args.get("expr").and_then(|v| v.as_str()).unwrap_or("");
                     crate::re_engine::mba(expr)
                 }
@@ -2692,7 +2692,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         "csc_verify" => {
             // `expect_value` exige un valor EXACTO de la feature: el verificador
-            // NO presupone cual de las dos variantes del CSC es la legal.
+            // It does NOT presuppose which of the two variants of the CSC is the legal one.
             let exp = s("expect_value");
             let rep = crate::csc_verify::verify_expecting(if exp.is_empty() {
                 None
@@ -3121,8 +3121,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "plugin_data" => {
-            // PLUGIN_DATA por identidad (patrón 9): persistencia que sobrevive
-            // a las actualizaciones + globs sin path-traversal.
+            // PLUGIN_DATA by identity (pattern 9): persistence that survives
+            // to updates + globs without path-traversal.
             let base = crate::plugin_data::raiz();
             let action = {
                 let a = s("action");
@@ -3203,8 +3203,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "cache_keepalive" => {
-            // Keepalive del caché de prompt (patrón 2): qué entradas forman el
-            // prefijo cacheable y si el caché sigue vivo.
+            // Prompt cache keepalive (pattern 2): which entries form the
+            // cacheable prefix and whether the cache is still alive.
             let action = {
                 let a = s("action");
                 if a.is_empty() {
@@ -3258,7 +3258,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "compaction_epoch" => {
-            // Compactación por época, sin borrar (patrón 4).
+            // Compaction by epoch, without erasing (pattern 4).
             let action = {
                 let a = s("action");
                 if a.is_empty() {
@@ -3285,12 +3285,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     }
                 }
                 // Si hay resumen y presupuesto, se compacta (o se compacta
-                // siempre si no hay presupuesto: 0 = sin limite).
+                // always if there is no budget: 0 = unlimited).
                 // Patrón 5(b) (MEASURED 2026-11-28): el umbral de
-                // compactación es POR MODELO y sale del CATÁLOGO, no de
-                // una constante hardcodeada en el llamador.  Si el
-                // llamador no pasa presupuesto y dice el modelo, se usa
-                // el suyo; si no, 0 = sin límite (se compacta siempre).
+                // compaction is BY MODEL and comes from the CATALOG, not from
+                // a constant hardcoded into the caller.  If he
+                // caller does not pass quote and says the model is used
+                // yours; if not, 0 = no limit (it is always compacted).
                 let modelo = args.get("modelo").and_then(|v| v.as_str()).unwrap_or("");
                 let presupuesto = match args.get("presupuesto_chars").and_then(|v| v.as_u64()) {
                     Some(v) => v as usize,
@@ -3427,11 +3427,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let res: Result<Value, String> = (|| -> Result<Value, String> {
                 // MEASURED: el registro es GLOBAL del proceso: `cancelar`,
                 // `reanudar` y `fork` son llamadas sueltas y tienen que ver
-                // la sesión que se creó antes.
+                // the session that was created before.
                 crate::protocol_acp::sesion::con_global(|r| {
-                    // MEASURED (2026-11-28): la sesion se creaba ANTES de
+                    // MEASURED (2026-11-28): the session was created BEFORE
                     // mirar la accion => CADA llamada (incluso "listar")
-                    // dejaba una sesion basura en el registro.  Ahora solo
+                    // It left a garbage session in the registry.  now alone
                     // se crea en la accion "nueva".
                     match action.as_str() {
                         "nueva" => {
@@ -3454,10 +3454,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         "bosque" => Ok(json!({ "ok": true, "bosque": r.bosque() })),
                         // MEASURED (2026-11-28, docs/DECISION_ACP.md §3.2): el
                         // dispatch de `session/update` no estaba cableado.
-                        // Aquí sí: se construye la notificación canónica,
-                        // se mete en el HISTORIAL de la sesión (lo que
+                        // Here it is: the canonical notification is built,
+                        // goes into the HISTORY of the session (which
                         // devuelve `session/load`) y se devuelve la línea
-                        // NDJSON lista para el cable.
+                        // NDJSON ready for cable.
                         "update" => {
                             let texto = s("texto");
                             let tipo = s("tipo");
@@ -3544,7 +3544,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "drive_tubo" => {
-            // EL TUBO (nativo en Rust): Drive como almacen externo.
+            // THE TUBE (native in Rust): Drive as external storage.
             let st = crate::cockpit_server::state_dir();
             let action = {
                 let a = s("action");
@@ -3700,10 +3700,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     )
                 }
                 "move" => {
-                    // El motor REAL de la organizacion de Drive (antes lo
-                    // hacia un script suelto en Python: dos implementaciones
+                    // The REAL engine of the Drive organization (previously
+                    // toward a loose script in Python: two implementations
                     // para lo mismo y, medido, el PATCH sin `Content-Type`
-                    // devolvia 200 SIN mover nada).
+                    // returned 200 WITHOUT moving anything).
                     //   path = elemento (ruta VFS o id);  to = carpeta destino.
                     let destino = s("to");
                     if destino.is_empty() {
@@ -3711,7 +3711,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     } else {
                         // MEASURED (2026-11-23): `?` sobre un Result NO vale
                         // aqui (el dispatch devuelve Option) => E0277.  Se
-                        // encapsula en una closure que SI devuelve Result.
+                        // encapsulates in a closure that DOES return Result.
                         (|| -> Result<Value, String> {
                             let (file_id, from_id) = if vpath.starts_with("drive:") {
                                 let e = crate::drive_vfs::stat_path(&vpath, Some(&st))?;
@@ -3878,9 +3878,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         },
         "agent" => match s("action").as_str() {
             "plan" => {
-                // MEASURED (2026-12-03): el modelo elegido por el jefe
-                // llegaba a la UI pero NO al planificador (el goal iba sin
-                // modelo y el planificador usaba siempre el motor local).
+                // MEASURED (2026-12-03): the model chosen by the boss
+                // reached the UI but NOT the planner (the goal went without
+                // model and the planner always used the local engine).
                 let modelo = s("model");
                 let p = crate::agent_core::plan_with_model(
                     &s("goal"),
@@ -3939,7 +3939,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         // ⇒ E0308 "match arms have incompatible types".  El `Some` sobra:
         // el `match` entero se envuelve en `Some(r)` al final.
         "re_masivo" => crate::mass_re::dispatch(args),
-        // v14: decompilador DEX.  El agente externo de Android lo usa para
+        // v14: DEX decompiler.  The Android external agent uses it to
         // analizar APKs crudas sin invertir en Ghidra-DEX ni en smali.
         "dex_decompile" => match s("action").as_str() {
             "strings" => {
@@ -4034,7 +4034,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 let pkgs = sa("packages");
                 // MEASURED: el entorno se sondea en el dispositivo real, no se
                 // simula. Antes usaba DeviceEnv::clean() y devolvia
-                // "clean (simulado)" con un 100 de score falso.
+                // "clean (simulated)" with a false score of 100.
                 let env = crate::root_intel::probe_env(&pkgs);
                 let audits = crate::root_hide::audit_all(&pkgs, &env);
                 json!({
@@ -4448,8 +4448,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         "rejected": sel.rejected.into_iter().map(|(id, why)| json!({"id": id, "why": why})).collect::<Vec<_>>(),
                     })
                 }
-                // Puente MCP de Antigravity: genera la config y, con
-                // confirm=true, la **fusiona** en el fichero real (merge +
+                // Antigravity MCP Bridge: generates the config and, with
+                // confirm=true, it **merges** it into the real file (merge +
                 // backup + rename atómico, idempotente).  Conserva las claves
                 // raíz que ya había (`providers`) y las cabeceras reales.
                 "bridge" => {
@@ -4485,7 +4485,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         // v15 (W6): conector de GitHub (repos, issues/PRs, publicar estado).
         // v15 (W6): delegación parasitaria (breaker por cuenta, presupuesto
-        // por hora y por modelo, coste medido, anuncio al bus sin credenciales).
+        // per hour and per model, measured cost, announcement to the bus without credentials).
         "delegate" => {
             let redacted = crate::providers::list_providers_redacted();
             let accounts = crate::delegate::accounts_from_redacted(
@@ -4673,17 +4673,17 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         // v15: gestor de tiendas/repos universal ("mega store manager").
-        // Sin SDK de terceros ni binarios externos: todo en Rust, con
-        // sha256 por entrada y firma RSA opcional del índice.
+        // No third-party SDKs or external binaries: everything in Rust, with
+        // sha256 per entry and optional RSA signing of the index.
         "store_manager" => {
             let action = s("action");
             let dir = std::path::PathBuf::from(crate::mesh::default_state_dir());
             crate::store_manager::handle_action(&action, args, &dir)
         }
-        // v16 (asimilación de Antigravity): las tools de los módulos de
+        // v16 (Antigravity assimilation): the tools of the modules
         // asimilación se enrutan AQUÍ también, para que `agent_coding`
         // (que usa `megadaemon_tool` -> `mcp_ext::dispatch`) llegue a ellas
-        // con la misma paridad que el MCP y la CLI.
+        // with the same parity as the MCP and the CLI.
         "antigravity_model" => {
             return crate::antigravity_model::dispatch(name, args);
         }
@@ -4694,10 +4694,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             return crate::antigravity_endpoint::dispatch(name, args);
         }
         // Reconstruccion multi-motor: Ghidra + Rizin + DiE + motor propio
-        // + pclntab.  Compara los metodos y fusiona lo mejor de cada uno.
-        // Watchdog (supervisor) de Android: el daemon se instala a si mismo
-        // en /data/adb/service.d para Magisk, de modo que la
-        // auto-actualizacion (el daemon sale con codigo 10) entra en servicio.
+        // + pclntab.  Compare the methods and merge the best of each one.
+        // Android watchdog: the daemon installs itself
+        // in /data/adb/service.d for Magisk, so the
+        // self-update (the daemon comes out with code 10) goes into service.
         "supervisor" => {
             let accion = args
                 .get("accion")
@@ -4824,7 +4824,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn todas_las_herramientas_nuevas_tienen_esquema() {
+    fn all_new_tools_have_outline() {
         for d in tool_definitions().as_array().unwrap() {
             assert!(d["name"].as_str().is_some());
             assert!(d["description"].as_str().is_some());

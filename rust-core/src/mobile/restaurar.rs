@@ -2,20 +2,20 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! MEASURED (2026-11-30, móvil SM-G998B): el daemon subía ficheros al móvil y
-//! el que subía **no comprobaba** que lo que había quedado en disco fuera lo
-//! que se quería subir (una subida interrumpida dejaba el fichero a medias y
+//! MEASURED (2026-11-30, mobile SM-G998B): the daemon uploaded files to the mobile and
+//! The uploader **did not check** that what had been left on the disk was what
+//! that you wanted to upload (an interrupted upload left the file halfway and
 //! nadie se enteraba).
 //!
 //! LAS TRES REGLAS
 //! ---------------
-//! 1. **NUNCA se restaura un backup que no cuadra**: si el SHA-256 del
+//! 1. **A backup that doesn't match is NEVER restored**: if the SHA-256 of the
 //!    origen no es el esperado, se devuelve [`Resultado::Fallo`] y **no se
-//!    toca** el destino (un backup corrupto no puede pisar lo bueno).
-//! 2. **IDEMPOTENTE**: si el destino ya tiene ese contenido, no se escribe
+//! touches** the destiny (a corrupt backup cannot step on the good).
+//! 2. **IDEMPOTENT**: if the destination already has that content, it is not written
 //!    nada ([`Resultado::SinCambio`]) ⇒ se puede llamar cada minuto.
 //! 3. **Escritura ATÓMICA**: el destino aparece completo o no aparece
-//!    nunca (nadie lee un fichero a medio escribir).
+//! never (no one reads a half-written file).
 
 use crate::mobile::local::sha256_de;
 use crate::mobile::verificar::ruta_segura;
@@ -23,24 +23,24 @@ use crate::self_update::sha256_hex;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// El resultado de restaurar un fichero.
+/// The result of restoring a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Resultado {
-    /// Ya estaba bien: no se ha tocado nada.
+    /// It was fine: nothing was touched.
     SinCambio,
-    /// Se ha restaurado (el contenido ya es el esperado).
+    /// It has been restored (the content is now as expected).
     Restaurado,
     /// No se ha podido restaurar (y por qué).
     Fallo(String),
 }
 
 impl Resultado {
-    /// ¿Ha quedado todo bien (restaurado o sin cambios)?
+    /// Has everything turned out well (restored or unchanged)?
     pub fn es_exito(&self) -> bool {
         matches!(self, Resultado::SinCambio | Resultado::Restaurado)
     }
 
-    /// La línea del informe.
+    /// The report line.
     pub fn linea(&self, ruta: &str) -> String {
         match self {
             Resultado::SinCambio => format!("ok        {ruta}"),
@@ -50,12 +50,12 @@ impl Resultado {
     }
 }
 
-/// Restaura **un** fichero desde el backup.
+/// Restore **a** file from backup.
 ///
 /// * `origen`: el fichero del backup.
 /// * `destino`: donde debe quedar.
 /// * `sha_esperado`: el SHA-256 que debe tener el fichero restaurado.  Si el
-///   origen no lo tiene, **no se restaura** (ver la regla 1 de arriba).
+/// origin does not have it, **it is not restored** (see rule 1 above).
 /// * `modo`: el modo del fichero restaurado (`0o755` para los binarios,
 ///   `0o644` para el resto).
 pub fn restaurar(
@@ -87,14 +87,14 @@ pub fn restaurar(
     }
 }
 
-/// Restaura un **árbol** entero desde el backup, guiado por un manifiesto.
+/// Restore an entire **tree** from backup, guided by a manifest.
 ///
 /// El manifiesto es ruta relativa → SHA-256 (el de
 /// [`crate::mobile::verificar::leer_manifiesto`]).  Devuelve **una línea por
-/// fichero** del manifiesto.
+/// manifest file**.
 ///
 /// Las rutas **inseguras** (`..` o absolutas) se rechazan: un manifiesto
-/// manipulado no puede escribir fuera del destino.
+/// manipulated cannot write outside the destination.
 pub fn restaurar_arbol(
     backup: &Path,
     destino: &Path,
@@ -181,7 +181,7 @@ mod tests {
         let r = restaurar(&origen, &destino, Some("0000"), 0o644);
         assert!(matches!(r, Resultado::Fallo(_)));
         assert!(!r.es_exito());
-        // Lo que había sigue ahí.
+        // What was there is still there.
         assert_eq!(std::fs::read_to_string(&destino).expect("leer"), "bueno");
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -205,8 +205,8 @@ mod tests {
         let lineas = restaurar_arbol(&backup, &destino, &manifiesto, 0o644);
         assert_eq!(lineas.len(), 2);
         // MEASURED (2026-12-01): el manifiesto es un `BTreeMap` => las líneas
-        // salen ORDENADAS por ruta ("../fuera.txt" ANTES que "a.txt"), no en
-        // el orden del manifiesto: el test pedía la posición equivocada.
+        // they come out ORDERED by path (../fuera.txt" BEFORE "a.txt"), not in
+        // the order of the manifesto: the test asked for the wrong position.
         assert!(
             lineas.iter().any(|l| l.starts_with("restaurado a.txt")),
             "{lineas:?}"

@@ -1,4 +1,4 @@
-//! El catalogo de proveedores: una sola fuente de verdad, con su clave y su
+//! The supplier catalog: a single source of truth, with its key and its
 //! resolucion por modelo.
 //!
 //! # ORIGEN (puerto directo, MIT OR Apache-2.0)
@@ -9,36 +9,36 @@
 //!
 //! La atribucion esta en `docs/PORTES-TANDA6-LICENCIAS.md`.
 //!
-//! # QUE SE TRASPLANTA (la idea, no el fichero)
+//! # THAT IS TRANSPLANT (the idea, not the file)
 //!
-//! 1. **Un enum es la fuente unica de verdad del catalogo.** El texto que se
-//!    muestra y la clave con la que se guarda salen de la MISMA tabla que las
+//! 1. **An enum is the single source of truth of the catalog.** The text that is
+//! sample and the key with which it is saved come from the SAME table as the
 //!    variantes, asi que no pueden desincronizarse: la vuelta (clave ->
 //!    proveedor) es exacta por construccion.
 //! 2. **El namespace MANDA sobre el nombre del modelo.** `proveedor::modelo`
-//!    fuerza el proveedor; sin namespace, el prefijo del nombre decide.
-//! 3. **El fallo es explicito y el respaldo es uno solo.** Un modelo que no se
-//!    reconoce no se guarda como "desconocido": cae en el proveedor local
+//! force the supplier; without namespace, the name prefix decides.
+//! 3. **The failure is explicit and the support is only one.** A model that is not
+//! recognizes is not saved as "unknown": it falls to the local provider
 //!    (`ollama`), que es el unico que siempre puede responder.
 //! 4. **Los endpoints propios se numeran** (`genai_1`, `genai_2`...) y no
-//!    ensucian el catalogo: el usuario registra el suyo sin tocar el enum.
+//! They dirty the catalog: the user registers theirs without touching the enum.
 //!
-//! # ADAPTACIONES (por que no es una copia)
+//! # ADAPTATIONS (because it is not a copy)
 //!
 //! * sin `derive_more` ni macro de enum: el mapa es una tabla `const`
 //!   escrita a mano (el daemon no depende de macros de terceros);
 //! * `ModelName::split_as_namespace_and_name` -> un `split_once` propio;
-//! * los 40 adaptadores del upstream se reducen a los que el daemon conoce;
-//! * los nombres van en espanol.
+//! * the 40 upstream adapters are reduced to the ones the daemon knows about;
+//! * names are in Spanish.
 
-/// Un proveedor del catalogo.
+/// A catalog supplier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KindProveedor {
-    /// OpenAI Chat Completions (y todo lo compatible con OpenAI).
+    /// OpenAI Chat Completions (and everything OpenAI compatible).
     OpenAI,
     /// La API de Responses de OpenAI.
     OpenAIRespuestas,
-    /// Gemini con su protocolo nativo.
+    /// Gemini with its native protocol.
     Gemini,
     /// La API de Interactions de Gemini.
     GeminiIx,
@@ -102,9 +102,9 @@ pub enum KindProveedor {
     Personalizado(u8),
 }
 
-/// El catalogo: cada proveedor con su texto y su clave.
+/// The catalog: each supplier with its text and its key.
 ///
-/// Es la fuente unica: el texto, la clave y la vuelta salen de aqui.
+/// It is the single font: the text, the key and the return come from here.
 const MAPA: &[(KindProveedor, &str, &str)] = &[
     (KindProveedor::OpenAI, "OpenAI", "openai"),
     (
@@ -152,19 +152,19 @@ const MAPA: &[(KindProveedor, &str, &str)] = &[
     (KindProveedor::Morse, "Morse", "morse"),
 ];
 
-/// El proveedor al que cae un modelo que no se reconoce.
+/// The provider to whom a model that is not recognized falls.
 ///
-/// Es el unico que siempre puede responder (esta en local), asi que un
-/// nombre desconocido no se guarda como "desconocido": se guarda como local.
+/// He is the only one who can always answer (he is local), so a
+/// unknown name is not saved as "unknown": it is saved as local.
 pub const RESPALDO: KindProveedor = KindProveedor::Ollama;
 
 impl KindProveedor {
-    /// Todos los proveedores del catalogo (los propios no: se numeran).
+    /// All suppliers in the catalog (not their own: are numbered).
     pub fn todos() -> impl Iterator<Item = KindProveedor> {
         MAPA.iter().map(|(k, _, _)| *k)
     }
 
-    /// El texto que se muestra.
+    /// The text that is displayed.
     #[must_use]
     pub fn como_texto(self) -> String {
         match self {
@@ -176,7 +176,7 @@ impl KindProveedor {
         }
     }
 
-    /// La clave con la que se guarda en configuracion.
+    /// The key with which it is saved in configuration.
     #[must_use]
     pub fn como_clave(self) -> String {
         match self {
@@ -213,15 +213,15 @@ impl KindProveedor {
         Some((namespace, nombre))
     }
 
-    /// El proveedor que pide un namespace concreto.
+    /// The provider requesting a specific namespace.
     #[must_use]
     pub fn desde_namespace(namespace: &str) -> Option<Self> {
         Self::desde_clave(namespace)
     }
 
-    /// El proveedor de un modelo.
+    /// The provider of a model.
     ///
-    /// Primero el namespace (si lo hay, MANDA), luego el prefijo del nombre y,
+    /// First the namespace (if there is one, SEND), then the name prefix and,
     /// si no se reconoce, el proveedor local.
     #[must_use]
     pub fn desde_modelo(modelo: &str) -> Self {
@@ -233,7 +233,7 @@ impl KindProveedor {
         Self::por_prefijo(modelo).unwrap_or(RESPALDO)
     }
 
-    /// El proveedor segun el prefijo del nombre del modelo.
+    /// The supplier according to the model name prefix.
     #[must_use]
     pub fn por_prefijo(modelo: &str) -> Option<Self> {
         let m = modelo.to_ascii_lowercase();

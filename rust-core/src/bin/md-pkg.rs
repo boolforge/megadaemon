@@ -1,6 +1,6 @@
 //! `md-pkg` — CLI de la gestión integrada de paquetes de MegaDaemon.
 //!
-//! Una sola herramienta para TODO lo que se actualiza: APKs, binarios, repos
+//! A single tool for EVERYTHING you update: APKs, binaries, repos
 //! git, fuentes y diccionarios. El esquema único vive en
 //! `megadaemon_core::pkgmgr` (ver `docs/PACKAGE_MANAGEMENT.md`).
 //!
@@ -13,23 +13,23 @@
 //! md-pkg manifest validate <fichero>
 //! ```
 //!
-//! ## Qué hace cada orden
+//! ## What each order does
 //!
 //! * `index` — la **tabla unificada**: qué hay instalado (APKs del
 //!   inventario, binarios del `state_dir`, repos de `git_ops`) × qué hay
-//!   disponible (los manifiestos ya conocidos) × **qué está desfasado y por
-//!   qué**. **No usa la red**: lee lo que hay en caché.
+//! available (the manifests already known) × **what is outdated and why
+//! that**. **Does not use the network**: reads what is cached.
 //! * `check` — refresca los proveedores (respetando el **cursor** de cada uno
-//!   y la **cuarentena** de los que fallan) y dice qué hay que actualizar.
+//! and the **quarantine** of those that fail) and tells what needs to be updated.
 //! * `update` — descarga (reanudable, por rango HTTP), verifica el SHA-256 e
 //!   instala **de forma atómica** con **rollback**.
 //! * `manifest validate` — valida un manifiesto contra el **esquema único**.
 //!
-//! ## El sandbox (sin móvil)
+//! ## The sandbox (without mobile)
 //!
-//! En un PC sin Android el inventario de APKs devuelve **cero** apps y el
+//! On a PC without Android the APK inventory returns **zero** apps and the
 //! `git_ops` no encuentra repo ⇒ la tabla sale vacía y la CLI lo dice
-//! honestamente ("no hay nada instalado"). **No inventa nada** ni falla.
+//! honestly ("nothing is installed"). **He doesn't invent anything** nor does he fail.
 
 use megadaemon_core::pkgmgr::{self, IndicePaquetes, Instalado, Manifest, TipoAsset};
 use serde_json::{json, Value};
@@ -54,7 +54,7 @@ fn arg(nombre: &str) -> Option<String> {
     None
 }
 
-/// ¿Está presente una bandera?
+/// Is a flag present?
 fn flag(nombre: &str) -> bool {
     std::env::args().any(|a| a == nombre)
 }
@@ -311,7 +311,7 @@ fn orden_update(state: &str) -> ExitCode {
         return ExitCode::from(2);
     };
 
-    // 1) Buscar el asset en las fuentes conocidas.
+    // 1) Search for the asset in known sources.
     let disponibles = manifiestos_locales(state);
     let (mut encontrado, mut version) = (None, String::new());
     for (_, m) in &disponibles {
@@ -334,7 +334,7 @@ fn orden_update(state: &str) -> ExitCode {
         _ => pkgmgr::destino_por_defecto(state, kind, &nombre),
     };
 
-    // 2) ¿Hace falta? (comparación por SHA-256: cero trabajo si es idéntico)
+    // 2) Is it necessary? (comparison by SHA-256: zero work if identical)
     let mut inst = Instalado::nuevo(kind, &nombre, &destino.to_string_lossy());
     inst.version = version.clone();
     if destino.exists() {
@@ -342,7 +342,7 @@ fn orden_update(state: &str) -> ExitCode {
             inst.sha256 = sha;
         }
     }
-    // Un repo se identifica por su **commit**, no por el hash de un fichero.
+    // A repo is identified by its **commit**, not by the hash of a file.
     if kind == TipoAsset::Repo {
         for r in pkgmgr::instalados_desde_git() {
             if r.name == nombre {
@@ -409,7 +409,7 @@ fn orden_update(state: &str) -> ExitCode {
 /// `md-pkg manifest validate <fichero>`: valida contra el esquema único.
 fn orden_manifest(args: &[String]) -> ExitCode {
     // Se admite: `manifest validate <fichero>` y `manifest <fichero>`.
-    // Los ficheros son los argumentos que no son opciones ni sub-órdenes.
+    // The files are the arguments that are not options or sub-commands.
     let rutas: Vec<&String> = args
         .iter()
         .skip(2)
@@ -456,7 +456,7 @@ fn orden_manifest(args: &[String]) -> ExitCode {
         }
     }
     if flag("--json") {
-        // La salida por fichero ya se imprimió: sólo el código de salida cuenta.
+        // The file output has already been printed: only the output code counts.
     } else if !todo_ok {
         return ExitCode::FAILURE;
     }

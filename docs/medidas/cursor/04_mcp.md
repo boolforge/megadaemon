@@ -55,7 +55,7 @@ const Ka=(Ha={caBundle:Pa().check(Sa.WN(),Sa.m9(1),Sa.Eb(131072))}, new Na({type
 
 ---
 
-## 4.2 Dónde vive el fichero y cómo se fusiona
+## 4.2 Where the file lives and how it is merged
 
 | Ámbito | Ruta | Evidencia |
 |---|---|---|
@@ -65,7 +65,7 @@ const Ka=(Ha={caBundle:Pa().check(Sa.WN(),Sa.m9(1),Sa.Eb(131072))}, new Na({type
 | Equipo (servidor) | API de equipo | idem, con `teamScope` |
 | Plugin | por plugin | `workbench.desktop.main.js:20266` — *"A plugin's entry for this URL decides where it runs."* |
 
-### Modelo deplacement (dónde corre el servidor MCP)
+### Placement model (where the MCP server runs)
 
 Es el rasgo más interesante y **el más copiable**:
 

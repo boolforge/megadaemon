@@ -15,7 +15,7 @@ Esta nota deja el razonamiento **medido** por escrito, porque otras notas ya lo 
    de ahí la duda, resuelta a favor de unwind porque el coste de abort (una caída total) es
    mucho mayor que el de unwind (un hilo muerto que el supervisor puede reponer).
 
-## Qué cambia en el diagnóstico (lo importante)
+## What changes in the diagnosis (what is important)
 
 - La auditoría v15 (`docs/AUDIT_ADVERSARIAL_V15.md`, líneas 97, 175, 176, 237, 323) razona sobre
   `Cargo.toml:44 panic="abort"` ⇒ **ese supuesto ya no se cumple** (el perfil desenrolla desde v15):
@@ -32,7 +32,7 @@ Esta nota deja el razonamiento **medido** por escrito, porque otras notas ya lo 
   backtrace **antes** de morir ⇒ no lo implemento aquí (`cockpit_server.rs`/`shm.rs` intocables
   por la regla vigente): lo propongo a su dueño.
 
-## Comentarios obsoletos que inducen a error (arreglo en su lane)
+## Outdated misleading comments (fix in their lane)
 
 Dicen "con `panic=\"abort\"` en release" cuando el perfil **ya desenrolla**:
 `rust-core/src/shm.rs:75`, `rust-core/src/util_text.rs:5`, `rust-core/src/magisk_module.rs:868`,

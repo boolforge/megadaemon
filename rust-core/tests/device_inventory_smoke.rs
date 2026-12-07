@@ -299,7 +299,7 @@ fn las_cuentas_solo_presencia_y_estado_nunca_tokens() {
     let c = &inv["cuentas"];
     assert_eq!(c["tokens_included"], false);
     assert_eq!(c["total_cuentas"], 3);
-    // El nombre en claro NO puede aparecer en el JSON.
+    // The clear name CANNOT appear in the JSON.
     let texto = serde_json::to_string(&inv).unwrap();
     assert!(
         !texto.contains("usuario@ejemplo.com"),

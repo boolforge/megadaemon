@@ -1,60 +1,60 @@
-//! Sesiones aparcadas: reutilizar la sesion de un subagente sin perder la
-//! llamada a la que se quedo esperando.
+//! Parked sessions: reuse a subagent's session without losing the
+//! call for which he was waiting.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `vstaln/gray-codex-sub`,
 //! `src/session.rs` — `Claim`, `take`, `give_back`, `ParkedCall`,
 //! `LiveSession`.
 //! DESTINO: `rust-core/src/subagentes.rs`.
 //!
-//! LA IDEA (lo que se trasplanta): una sesion viva se puede reclamar para un
+//! THE IDEA (what is transplanted): a live session can be claimed for a
 //! turno nuevo SOLO si encaja de forma ESTRICTA: misma cuenta, misma
-//! superficie, mismo modelo y mismo esfuerzo. Si el turno anterior quedo
-//! congelado esperando la respuesta de una herramienta, la sesion queda
-//! APARCADA: el turno nuevo solo puede tomarla si trae la respuesta PURA de
+//! surface, same model and same effort. If the previous turn was
+//! frozen waiting for a response from a tool, the session remains
+//! PARKED: the new turn can only take it if it brings the PURE response of
 //! esa llamada; si trae de mas, no encaja. Y al devolver la sesion al
-//! conjunto se acota el tamano evictando la menos usada recientemente.
+//! As a whole, the size is limited, avoiding the least recently used one.
 //!
-//! Por que importa en el daemon: el enjambre de subagentes (
+//! Why it matters in the daemon: the subagent swarm (
 //! `rust-core/src/subagentes.rs`) reutiliza sesiones de agente y de terminal.
-//! Sin este contrato, un turno puede heredar la sesion de OTRO (cuenta
-//! equivocada: fuga de credenciales) o puede tomar una sesion a medio camino
+//! Without this contract, one shift can inherit the session of ANOTHER (account
+//! wrong: credential leak) or you can take a session halfway
 //! y dejar la llamada huérfana.
 //!
 //! ESTE MODULO NO EDITA `subagentes.rs`: es pieza propia; el modulo
 //! compartido la llama.
 
-/// Una llamada a herramienta que dejo la sesion esperando respuesta.
+/// A tool call that left the session waiting for a response.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LlamadaAparcada {
-    /// Identificador de la llamada (el que el modelo espera en la respuesta).
+    /// Call ID (the one the model expects in the response).
     pub id_llamada: String,
-    /// Identificador de la peticion original, para trazar de donde salio.
+    /// Identifier of the original request, to trace where it came from.
     pub id_peticion: String,
 }
 
-/// Una sesion viva que se puede reutilizar.
+/// A live session that can be reused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sesion {
     /// Identificador de la sesion.
     pub id: String,
-    /// Cuenta bajo la que se arranco (una sesion NUNCA sirve a otra cuenta).
+    /// Account under which it was started (a session NEVER serves another account).
     pub cuenta: String,
-    /// Modelo con el que se arranco.
+    /// Model with which it started.
     pub modelo: String,
-    /// Esfuerzo pedido, si el arnes lo pide.
+    /// Requested effort, if the harness asks for it.
     pub esfuerzo: Option<String>,
-    /// Superficie (prompt de sistema + herramientas) con la que se arranco.
+    /// Surface (system prompt + tools) with which it was booted.
     pub superficie: String,
-    /// Llamada a la que se quedo esperando, si esta aparcada.
+    /// Call for which I was waiting, if it is parked.
     pub llamada_abierta: Option<LlamadaAparcada>,
-    /// Reloj monotonico del ultimo uso (para evictar la mas vieja).
+    /// Monotonic clock of the last use (to avoid the oldest one).
     pub ultimo_uso: u64,
 }
 
-/// El turno que pide una sesion.
+/// The turn that requests a session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turno {
-    /// Cuenta que va a servir este turno.
+    /// Tell him that he is going to serve this shift.
     pub cuenta: String,
     /// Modelo pedido.
     pub modelo: String,
@@ -66,35 +66,35 @@ pub struct Turno {
     pub respuestas: Vec<(String, String)>,
 }
 
-/// Por que NO se ha podido reclamar una sesion (o por que se ha ninguna).
+/// Because it has NOT been possible to claim a session (or because none has been claimed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Motivo {
-    /// No hay ninguna sesion: se arranca una nueva.
+    /// There is no session: a new one is started.
     Nueva,
-    /// La sesion es de otra cuenta.
+    /// The session is from another account.
     Cuenta,
-    /// La sesion se arranco con otra superficie (prompt o herramientas).
+    /// The session was started with another surface (prompt or tools).
     Superficie,
-    /// La sesion se arranco con otro modelo.
+    /// The session started with another model.
     Modelo,
-    /// La sesion se arranco con otro esfuerzo.
+    /// The session started with another effort.
     Esfuerzo,
     /// La sesion estaba ocupada (turno en curso, no aparcada).
     Ocupada,
-    /// La sesion esta aparcada y el turno no trae la respuesta de su llamada.
+    /// The session is parked and the shift does not bring a response to your call.
     AparcadaSinRespuesta,
-    /// La sesion esta aparcada y el turno trae mas de la respuesta: no encaja.
+    /// The session is parked and the turn brings more of the answer: it doesn't fit.
     AparcadaConCola,
 }
 
-/// Como se ha reclamado la sesion.
+/// How the session has been claimed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reclamo {
-    /// La sesion continua: el turno aporta contenido nuevo.
+    /// The session continues: the turn provides new content.
     Delta,
-    /// La sesion estaba aparcada y el turno trae la respuesta de su llamada.
+    /// The session was parked and the turn brings the response to your call.
     Reanudar {
-        /// Respuestas que el turno entrega para las llamadas aparcadas.
+        /// Responses that the shift delivers for parked calls.
         salidas: Vec<String>,
     },
 }
@@ -116,20 +116,20 @@ impl Conjunto {
         }
     }
 
-    /// Cuantas sesiones hay aparcadas ahora mismo.
+    /// How many sessions are parked right now?
     pub fn len(&self) -> usize {
         self.sesiones.len()
     }
 
-    /// Si el conjunto esta vacio.
+    /// If the set is empty.
     pub fn esta_vacio(&self) -> bool {
         self.sesiones.is_empty()
     }
 
-    /// Reclama una sesion para el turno, si alguna encaja.
+    /// Claim a session for the shift, if one fits.
     ///
-    /// Devuelve la sesion reclamada y COMO se ha reclamado, mas el motivo
-    /// por el que no se ha encontrado ninguna (para la traza).
+    /// Returns the session claimed and HOW it was claimed, plus the reason
+    /// for which none has been found (for the trace).
     pub fn tomar(&mut self, turno: &Turno) -> (Option<(Sesion, Reclamo)>, Motivo) {
         self.reloj = self.reloj.wrapping_add(1);
         let mut motivo = Motivo::Nueva;
@@ -189,7 +189,7 @@ impl Conjunto {
         }
     }
 
-    /// Devuelve la sesion al conjunto (acotado: si esta lleno, se expulsa
+    /// Returns the session to the set (bounded: if it is full, it is ejected
     /// la menos usada recientemente).
     pub fn devolver(&mut self, mut sesion: Sesion, maximo: usize) {
         self.reloj = self.reloj.wrapping_add(1);
@@ -208,7 +208,7 @@ impl Conjunto {
         self.sesiones.push(sesion);
     }
 
-    /// Sesiones que hay ahora mismo (para la traza).
+    /// Sessions that are there right now (for the trace).
     pub fn sesiones(&self) -> &[Sesion] {
         &self.sesiones
     }

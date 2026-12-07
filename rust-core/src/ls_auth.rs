@@ -1,25 +1,25 @@
 //! `ls_auth` — reimplementación en Rust de la semántica de autenticación del
 //! **Language Server de Antigravity** (`liblanguage_server.so`).
 //!
-//! QUÉ ES ESTE MÓDULO
+//! WHAT IS THIS MODULE
 //! ------------------
-//! El Language Server (LS) de Antigravity es un binario Go de Google
-//! (ELF64 aarch64 PIE, stripped) que expone un RPC Connect
+//! Antigravity's Language Server (LS) is a Go binary from Google
+//! (ELF64 aarch64 PIE, stripped) exposing an RPC Connect
 //! (`exa.language_server_pb.LanguageServerService`, 331 métodos) y que, entre
-//! otras cosas, mantiene el **estado de autenticación** que el IDE consume
+//! Other things, it maintains the **authentication state** that the IDE consumes
 //! mediante `GetAuthStatus`.
 //!
-//! Este módulo es la **reimplementación portable** de ese estado: los tipos,
-//! la regla de decisión y la clasificación de errores del backend. No
+//! This module is the **portable reimplementation** of that state: the types,
+//! the decision rule and backend error classification. No
 //! depende del `.so` original, no habla con la red y no tiene estado global:
-//! es una biblioteca pura, pensada para que el resto de MegaDaemon (motor,
-//! MCP, cockpit) pueda razonar sobre "¿está el usuario autenticado?" sin
+//! is a pure library, designed so that the rest of MegaDaemon (engine,
+//! MCP, cockpit) can reason about "is the user authenticated?" without
 //! adivinar.
 //!
-//! POR QUÉ EXISTE (y por qué está verificado así)
+//! WHY IT EXISTS (and why it is verified like this)
 //! ----------------------------------------------
-//! Cada regla de este módulo procede de una **verificación por desensamblado**
-//! sobre el binario real, no de una suposición ni de documentación:
+//! Each rule in this module comes from a **disassembly check**
+//! about the actual binary, not from an assumption or documentation:
 //!
 //! * El layout del `AuthResult` (168 B, `has_valid_auth` en el offset 8) sale
 //!   de tres fuentes independientes: el `runtime._type` (0x8ddad20), los
@@ -28,16 +28,16 @@
 //!   exhaustivo de `STRB [Xn,#8]` sobre todo `.text` (21 candidatos en el
 //!   área de auth: 12 reales, 9 falsos positivos documentados).
 //! * Las **7** variantes del `oneof` `failure_details` se identifican por su
-//!   *itab* (0x8f12448 … 0x8f12508) y por sus puntos de construcción.
-//! * La regla de **rechazo terminal** sale del desensamblado de
+//! *itab* (0x8f12448 … 0x8f12508) and by its build points.
+//! * The **terminal rejection** rule exits the disassembly of
 //!   `isTerminalCredentialRejection` (0x70e1c10).
-//! * La construcción de **URLs** sale del desensamblado de
+//! * The construction of **URLs** comes out of the disassembly of
 //!   `constructCodeAssistEndpoint` (0x66c6680).
 //!
 //! El informe completo con las citas `fichero:línea` está en
 //! `docs/LS_AUTH_ANALYSIS.md` (copia en `/workspace/out/`).
 //!
-//! LO QUE ESTÁ Y LO QUE NO ESTÁ VERIFICADO
+//! WHAT IS AND WHAT IS NOT VERIFIED
 //! ----------------------------------------
 //! * **Verificado**: layout, escritores, variantes, regla terminal vs
 //!   transitoria, formato de URL, valor del prefijo `v1internal`, enum
@@ -47,20 +47,20 @@
 //! * **Verificado en la v5**: las ramas `project_required` y
 //!   `license_required` **no** escriben `ui_message` (offset `0x10`): sólo
 //!   `failure_details` (`0x48`) y `granted_scopes` (`0x50`/`0x58`/`0x68`).
-//! * **NO VERIFICADO** (marcado como tal en el código): el texto exacto que
+//! * **UNVERIFIED** (marked as such in the code): the exact text that
 //!   el usuario vería en `project_required`/`license_required`, que **no
-//!   está en el binario** por lo anterior; y el punto de entrada de la app
+//! is in the binary** because of the above; and the entry point of the app
 //!   cliente que consume el `AuthResult` (fuera de este `.so`).
 //!
 //! REGLAS
 //! ------
 //! * **Cero dependencias**: el núcleo no usa nada fuera de `std` (+ `serde`
-//!   sólo para los tipos públicos, que así se serializan directo en las APIs
+//! only for public types, which are serialized directly in the APIs
 //!   JSON del daemon).
 //! * **Cero red, cero ficheros, cero estado global**: todo es puro y
 //!   testeable.
 //! * **Sin panics**: las funciones que pueden fallar devuelven `Result`; las
-//!   que no pueden fallar devuelven un valor por defecto explícito. No hay
+//! that cannot fail return an explicit default value. There is no
 //!   `unwrap()` ni `expect()` fuera de los tests.
 //!
 //! USO TYPICO

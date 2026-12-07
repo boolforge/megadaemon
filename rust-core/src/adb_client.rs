@@ -1,15 +1,15 @@
-//! Cliente ADB en Rust puro: habla el protocolo deADB directamente por
+//! ADB client in pure Rust: speaks the ADB protocol directly over
 //! socket, sin depender del binario `adb` ni de platform-tools.
 //!
 //! Por qué
 //! -------
 //! El binario `megadaemon-adb` (src/bin/megadaemon-adb.rs) envuelve el
 //! binario `adb` externo: en el móvil no existe (`which adb` -> vacío), así que
-//! el único camino que funciona ahí es hablar el protocolo a mano contra
+//! The only way that works there is to speak the protocol at hand against
 //! `adbd`, que ya expone el puerto TCP 5555 (`service.adb.tcp.port=5555`,
 //! `init.svc.adbd=running`).
 //!
-//! Protocolo (ADB, "ADB protocol v1"): cada mensaje es una cabecera de 24
+//! Protocol (ADB, "ADB protocol v1"): each message is a header of 24
 //! bytes en little-endian seguida del payload:
 //!
 //! ```text
@@ -25,10 +25,10 @@
 //!   * **Servidor ADB** (`127.0.0.1:5037`): `host:devices-l`,
 //!     `host:transport:<serial>:<cmd>`.
 //!   * **adbd directo** (`<ip>:5555`): handshake `CNXN` + `OPEN shell:<cmd>`.
-//!     Es el único modo utilizable desde el propio móvil.
+//! It is the only mode usable from the mobile itself.
 //!
 //! Todos los bloqueos tienen `timeout` y toda la salida tiene tope de bytes:
-//! un dispositivo colgado no puede comerse un hilo ni la memoria del daemon.
+//! a hung device cannot eat a thread or the daemon's memory.
 
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -49,13 +49,13 @@ pub const CMD_CLSE: u32 = u32::from_le_bytes(*b"CLSE");
 pub const CMD_WRTE: u32 = u32::from_le_bytes(*b"WRTE");
 pub const CMD_SYNC: u32 = u32::from_le_bytes(*b"SYNC");
 
-/// Versión del protocolo que anunciamos (1.0).
+/// Protocol version we announced (1.0).
 pub const ADB_VERSION: u32 = 0x0100_0000;
-/// Tamaño máximo de payload que declaramos (4096 es el valor de AOSP).
+/// Maximum payload size that we declare (4096 is the AOSP value).
 pub const MAX_PAYLOAD: u32 = 4096;
 /// Bytes de cabecera de cada mensaje.
 pub const HEADER_LEN: usize = 24;
-/// Tope por defecto de salida de un comando (1 MiB).
+/// Default limit for command output (1 MiB).
 pub const DEFAULT_MAX_BYTES: usize = 1024 * 1024;
 
 // ---------------------------------------------------------------------------
@@ -86,11 +86,11 @@ pub const HOST_BANNER: &str =
     "host::features=shell_v2,cmd,stat_v2,abb_exec,fixed_push_mkdir,sendrecv_v2,brotli_v2,openssl_v2";
 
 // --- Protocolo SYNC de ADB (servicio `sync:`): push/pull de ficheros ---
-/// Petición de envío de fichero al dispositivo.
+/// Request to send file to the device.
 pub const SYNC_SEND: u32 = u32::from_le_bytes(*b"SEND");
-/// Petición de recepción de fichero del dispositivo.
+/// Request to receive file from the device.
 pub const SYNC_RECV: u32 = u32::from_le_bytes(*b"RECV");
-/// Fin de una transferencia (lleva el mtime).
+/// End of a transfer (takes mtime).
 pub const SYNC_DONE: u32 = u32::from_le_bytes(*b"DONE");
 /// Bloque de datos.
 pub const SYNC_DATA: u32 = u32::from_le_bytes(*b"DATA");
@@ -98,10 +98,10 @@ pub const SYNC_DATA: u32 = u32::from_le_bytes(*b"DATA");
 pub const SYNC_OKAY: u32 = u32::from_le_bytes(*b"OKAY");
 /// Respuesta de error (lleva longitud + mensaje).
 pub const SYNC_FAIL: u32 = u32::from_le_bytes(*b"FAIL");
-/// Tamaño máximo de bloque en una transferencia.
+/// Maximum block size in a transfer.
 pub const SYNC_CHUNK: usize = 64 * 1024;
 
-/// Error del cliente ADB (con mensaje legible, sin secretos).
+/// ADB client error (with readable message, no secrets).
 #[derive(Debug)]
 pub enum AdbError {
     Io(io::Error),
@@ -136,25 +136,25 @@ pub type Result<T> = std::result::Result<T, AdbError>;
 /// AOSP genera el token con bytes aleatorios y lo NUL-termina, y tanto `adbd`
 /// (`EVP_DigestVerifyUpdate(ctx, token, strlen(token))`) como platform-tools
 /// (`EVP_DigestSignUpdate`) lo hashean con **semántica C**: hasta el primer
-/// NUL.  Hay implementaciones que hashean los 20 bytes completos, así que el
-/// cliente prueba las dos variantes: si el dispositivo rechaza la primera
-/// firma, reintenta el handshake con la segunda.
+/// NULL.  There are implementations that hash the entire 20 bytes, so the
+/// client tries both variants: if the device rejects the first
+/// sign, retry the handshake with the second one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TokenHash {
-    /// Semántica C: se hashea hasta el primer NUL (comportamiento de AOSP).
+    /// C Semantics: Hash to the first NUL (AOSP behavior).
     CStr,
-    /// Se hashean los bytes tal cual llegan.
+    /// The bytes are hashed as they arrive.
     Full,
 }
 
 /// Clave de host ADB (RSA-2048 en PEM).
 ///
 /// `adbd` con `ro.adb.secure=1` manda un token `AUTH` de 20 bytes y espera
-/// una firma RSASSA-PKCS1-v1_5 sobre SHA-1 de ese token.  Sin una clave
+/// an RSASSA-PKCS1-v1_5 signature over SHA-1 of that token.  Without a key
 /// registrada en `/data/misc/adb/adb_keys` el dispositivo se queda en
 /// `unauthorized` para siempre.  Por eso la clave **nunca** está en el repo:
 /// vive en `<state_dir>/adb_host_key.pem` (0600) o en el directorio privado de
-/// la app en el móvil; sólo su parte pública se registra en el dispositivo.
+/// the app on the mobile; only its public part is registered on the device.
 #[derive(Clone)]
 pub struct HostKey {
     key: RsaPrivateKey,
@@ -172,7 +172,7 @@ impl HostKey {
         Ok(HostKey { key })
     }
 
-    /// Carga la clave de host de un fichero PEM.
+    /// Load the host key from a PEM file.
     pub fn from_pem_file(path: &std::path::Path) -> Result<HostKey> {
         let text = std::fs::read_to_string(path).map_err(|e| {
             AdbError::Io(io::Error::new(e.kind(), format!("{}: {e}", path.display())))
@@ -187,8 +187,8 @@ impl HostKey {
             TokenHash::CStr => {
                 let end = token.iter().position(|&b| b == 0).unwrap_or(token.len());
                 if end == 0 {
-                    // Token con NUL al inicio: AOSP firmaría la cadena vacía,
-                    // pero un DigestInfo degenerado no sirve.  Se firma al
+                    // Token with NUL at start: AOSP would sign the empty string,
+                    // but a degenerated DigestInfo is useless.  It is signed at
                     // menos 1 byte.
                     &token[..token.len().min(1)]
                 } else {
@@ -218,14 +218,14 @@ impl HostKey {
         Ok(base64ct::Base64::encode_string(der.as_bytes()))
     }
 
-    /// Tamaño del módulo en bits (2048 de serie).
+    /// Module size in bits (2048 standard).
     pub fn bits(&self) -> usize {
         use rsa::traits::PublicKeyParts;
         self.key.n().bits()
     }
 }
 
-/// Rutas donde puede estar la clave de host ADB, en orden de prioridad.
+/// Paths where the ADB host key can be, in order of priority.
 pub fn host_key_candidates() -> Vec<PathBuf> {
     let mut v = Vec::new();
     if let Ok(p) = std::env::var("MEGADAEMON_ADB_KEY") {
@@ -242,7 +242,7 @@ pub fn host_key_candidates() -> Vec<PathBuf> {
     v
 }
 
-/// Ruta de la clave de host que se usaría (o se usaría si existiera).
+/// Path of the host key that would be used (or used if it existed).
 pub fn active_host_key_path() -> Option<PathBuf> {
     host_key_candidates().into_iter().find(|p| p.exists())
 }
@@ -283,15 +283,15 @@ fn crc32_table() -> &'static [u32; 256] {
     })
 }
 
-/// CRC-32 del payload de un mensaje ADB.
+/// CRC-32 of the payload of an ADB message.
 ///
 /// OJO: **no** es el `zlib.crc32`.  AOSP usa `adb_crc32()`, que empieza con
 /// `crc = 0` y **no hace el XOR final**: es el CRC-32 "JAMCRC".
-/// Usar el de zlib hace que adbd rechace el mensaje con
+/// Using the one from zlib causes adbd to reject the message with
 /// `protocolo: crc32 incorrecto` (fue el bug real que rompi�� la tool `adb`).
 /// CRC-32 IEEE con la convencion estandar (la de `zlib.crc32`): init
 /// 0xFFFF_FFFF y XOR final.  AOSP usa `adb_crc32` (JAMCRC) pero el campo CRC
-/// puede venir calculado con cualquiera de las dos, asi que aceptamos ambas.
+/// It can be calculated with either of the two, so we accept both.
 pub fn crc32_zlib(data: &[u8]) -> u32 {
     let table = crc32_table();
     let mut crc: u32 = 0xFFFF_FFFF;
@@ -357,7 +357,7 @@ impl Message {
         out
     }
 
-    /// Interpreta un buffer con cabecera + payload completos.
+    /// Interprets a buffer with complete header + payload.
     pub fn decode(buf: &[u8]) -> Result<Message> {
         if buf.len() < HEADER_LEN {
             return Err(AdbError::Protocol(format!(
@@ -385,13 +385,13 @@ impl Message {
         let payload = buf[HEADER_LEN..HEADER_LEN + len].to_vec();
         // El CRC se valida **salvo en el handshake** (CNXN/AUTH): ahi AOSP
         // puede no informar el campo (su `send_auth` deja el checksum sin
-        // calcular) y el cliente de referencia tampoco lo comprueba ahi.
-        // Cuando si se valida, aceptamos las DOS variantes de CRC-32: la de
+        // calculate) and the reference client does not check it there either.
+        // When it is validated, we accept the TWO variants of CRC-32: the
         // AOSP (`adb_crc32`, JAMCRC) y la IEEE/zlib.
         // AOSP **no rellena** `data_crc32` en el protocolo de socket: el
         // campo queda a cero (ver `docs/aosp_ref/README.md`, fuentes
         // oficiales) y tampoco lo verifica => solo se puede exigir cuando
-        // venga informado.  El "checksum" clasico de AOSP es una suma aditiva
+        // come informed.  The classic AOSP checksum is an additive sum
         // del protocolo *sync* heredado => hay que tolerar JAMCRC e IEEE/zlib.
         let crc_informado = crc != 0;
         let es_handshake = matches!(command, CMD_CNXN | CMD_AUTH);
@@ -426,7 +426,7 @@ impl Message {
     }
 }
 
-/// Cliente ADB sobre un socket TCP.
+/// ADB client over a TCP socket.
 pub struct AdbClient {
     stream: TcpStream,
     buf: Vec<u8>,
@@ -484,7 +484,7 @@ impl AdbClient {
     }
 }
 
-/// Dispositivo listado por el servidor ADB.
+/// Device listed by ADB server.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Device {
     pub serial: String,
@@ -496,7 +496,7 @@ pub struct Device {
 }
 
 impl Device {
-    /// ¿Está listo para aceptar comandos?
+    /// Are you ready to accept commands?
     pub fn is_ready(&self) -> bool {
         self.state == "device"
     }
@@ -594,7 +594,7 @@ impl AdbServer {
         res
     }
 
-    /// Ejecuta un comando en un dispositivo a través del servidor.
+    /// Run a command on a device through the server.
     pub fn shell(&self, serial: &str, cmd: &str, max_bytes: usize) -> Result<ShellOutput> {
         let t0 = Instant::now();
         let mut c = AdbClient::connect(&self.addr, self.timeout)?;
@@ -640,7 +640,7 @@ impl AdbServer {
 }
 
 /// Habla directamente con `adbd` (puerto TCP 5555): el único modo que
-/// funciona desde el propio móvil, donde no hay servidor ADB.
+/// It works from the mobile itself, where there is no ADB server.
 pub struct Adbd {
     addr: String,
     timeout: Duration,
@@ -662,7 +662,7 @@ impl Adbd {
     /// `AUTH`), se reintenta el mismo handshake con la otra variante de hash
     /// del token (semántica C frente a bytes completos).
     ///
-    /// Devuelve el cliente ya conectado y el banner del dispositivo.
+    /// Returns the already connected client and the device banner.
     pub fn connect_authenticated(&self, key: Option<&HostKey>) -> Result<(AdbClient, String)> {
         let mut c = AdbClient::connect(&self.addr, self.timeout)?;
         let mut banner = HOST_BANNER.as_bytes().to_vec();
@@ -736,7 +736,7 @@ impl Adbd {
                 format!("shell:{cmd}").into_bytes(),
             ))?;
             // adbd responde OKAY con arg0 = stream_id; a partir de ahí llegan
-            // paquetes WRTE con la salida y un CLSE al final.
+            // WRTE packets with the output and a CLSE at the end.
             let mut out: Vec<u8> = Vec::new();
             let mut truncated = false;
             let mut opened = false;
@@ -921,7 +921,7 @@ impl Adbd {
     }
 }
 
-/// Lee el siguiente paquete del protocolo SYNC (4 bytes de id + payload),
+/// Read the following SYNC protocol packet (4 bytes of id + payload),
 /// acumulando los mensajes `WRTE` del transporte ADB.
 fn read_sync_packet(c: &mut AdbClient, stream_id: u32) -> Result<(u32, Vec<u8>)> {
     let mut buf: Vec<u8> = Vec::new();
@@ -964,7 +964,7 @@ fn read_sync_packet(c: &mut AdbClient, stream_id: u32) -> Result<(u32, Vec<u8>)>
                     }
                 }
                 _ => {
-                    // Id desconocido: se descarta el resto del buffer.
+                    // Unknown id: the rest of the buffer is discarded.
                     buf.clear();
                     return Err(AdbError::Protocol(format!(
                         "paquete SYNC desconocido: id={:#x}",
@@ -987,12 +987,12 @@ fn read_sync_packet(c: &mut AdbClient, stream_id: u32) -> Result<(u32, Vec<u8>)>
     }
 }
 
-/// Estado resumido de ADB en el dispositivo (para /api/adb/status y doctor).
+/// ADB summary status on the device (for /api/adb/status and doctor).
 #[derive(Debug, Clone, Default)]
 pub struct AdbStatus {
-    /// ¿Hay un servidor ADB local (127.0.0.1:5037)?
+    /// Is there a local ADB server (127.0.0.1:5037)?
     pub server_ok: bool,
-    /// Dispositivos vistos por el servidor local.
+    /// Devices seen by the local server.
     pub devices: Vec<Device>,
     /// ¿Responde `adbd` por TCP?
     pub adbd_ok: bool,
@@ -1002,7 +1002,7 @@ pub struct AdbStatus {
     pub error: Option<String>,
 }
 
-/// Sonda completa: servidor ADB local + adbd por TCP.
+/// Complete probe: local ADB server + adbd over TCP.
 pub fn status(server_addr: &str, adbd_host: &str, adbd_port: u16, timeout: Duration) -> AdbStatus {
     let mut st = AdbStatus::default();
     match AdbServer::new(server_addr, timeout).devices() {
@@ -1052,7 +1052,7 @@ mod tests {
 
         #[test]
         fn el_handshake_no_exige_crc() {
-            // CNXN con el campo CRC sin informar (0) debe aceptarse: es lo que
+            // CNXN with the CRC field not reported (0) should be accepted: it is what
             // envia AOSP en el handshake y lo que rompia la tool `adb`.
             let mut m = Vec::new();
             m.extend_from_slice(&CMD_CNXN.to_le_bytes());
@@ -1093,7 +1093,7 @@ mod tests {
     }
 
     #[test]
-    fn magic_incorrecto_falla() {
+    fn incorrect_magic_fails() {
         let mut bytes = Message::new(CMD_OKAY, 1, 0, Vec::new()).encode();
         bytes[20] ^= 0xFF;
         assert!(Message::decode(&bytes).is_err());

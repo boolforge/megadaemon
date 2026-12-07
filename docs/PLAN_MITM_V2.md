@@ -57,7 +57,7 @@ WAL en la servida · estado 0600).
 
 **Recreado con defectos medidos** (§2).
 
-## §2. Los 9 defectos MEASURED (fichero:línea)
+## §2. The 9 MEASURED defects (file:line)
 
 | # | Ubicación | Defecto | Tipo |
 |---|---|---|---|
@@ -73,7 +73,7 @@ WAL en la servida · estado 0600).
 
 ## §3. El plan, fase a fase
 
-### Fase 1 — LA BASE DE DATOS (la que pide el jefe primero)
+### Phase 1 — THE DATABASE (the one the boss asks for first)
 
 **F1.1 · Una conexión, un `busy_timeout`, pragmas reales.**
 `abrir_db_propia` pasa a `busy_timeout(2000)` + `journal_mode=WAL` +
@@ -103,7 +103,7 @@ tabla); **BLOB→BLOB**; reescritura con `HashMap` (O(1) por celda);
 `remergear_servida_en_original` comparte el código de conversión (una sola
 implementación ⇒ la servida y el re-merge no pueden divergir).
 
-### Fase 2 — Robustez del MITM en el móvil
+### Phase 2 — Robustness of MITM on mobile
 
 `shm.rs` (295) · `antigravity_bridge.rs` (1.234) · `agy_instrumentation.rs`
 (1.059): idempotencia de `activar`/`desactivar`, recuperación si el móvil se
@@ -126,7 +126,7 @@ tamaño del WAL, nº de huérfanos, divergencia servida↔original).
 - **Fidelidad**: la DB servida tiene el **mismo** `PRAGMA table_info` que la
   original, tipo incluido (test que compara `typeof()` celda a celda).
 
-## §5. Lo que NO entra (y por qué)
+## §5. What DOES NOT fit (and why)
 
 - **El montaje (`mount --bind`)**: necesita root ⇒ módulo Magisk
   (`deploy/magisk-mitm-sqlite/`) ⇒ irreducible, ya está en la lista del gate

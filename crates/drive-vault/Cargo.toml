@@ -1,0 +1,54 @@
+[package]
+name = "megadaemon-drive-vault"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "El vault cifrado de credenciales (MDV1) y el guard de orden de Drive: los binarios nativos que sustituyen a tools/drive_vault.py y tools/drive_guard.py."
+license = "MIT"
+
+# ISOLATED CRATE (own workspace): it must build on its own, on a laptop and on
+# the phone, without touching the profile of the daemon crate (same reason as
+# crates/drive-oauth: the tool has to start in milliseconds, even when the
+# daemon is broken).
+#
+# It does NOT depend on rust-core: everything it needs (the crypto, the
+# container, the Drive client) is in this crate.
+[workspace]
+
+[lib]
+name = "megadaemon_drive_vault"
+path = "src/lib.rs"
+# This crate has no doctest examples (the documentation is prose).
+doctest = false
+
+# The vault itself (seal, open, inventory, upload, download).
+[[bin]]
+name = "md-drive-vault"
+path = "src/main.rs"
+
+# The guard of the order of Drive and of the freshness of the vault.
+[[bin]]
+name = "md-drive-guard"
+path = "src/bin/md-drive-guard.rs"
+
+[dependencies]
+# Only the crates that rust-core already locks (rust-core/Cargo.lock):
+# ureq 3.5, serde, serde_json, sha2, base64, rustls, ring.  Nothing new.
+base64 = "0.22"
+ring = "0.17"
+# The EXACT versions of rust-core/Cargo.lock, pinned on purpose:
+# * ureq 3.6 turns its "rustls" feature into aws-lc-rs, which builds the
+# whole BoringSSL in C (cmake, minutes, a big binary).  ureq 3.5.2 uses
+# the "ring" provider, like the rest of the project.
+# * rustls 0.23.46 is the version that rust-core locks.
+rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+ureq = { version = "=3.5.2", features = ["rustls"] }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true

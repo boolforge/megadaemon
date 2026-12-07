@@ -1,8 +1,8 @@
 //! Pruebas del desaplanado de control (`re_cff`).
 //!
-//! Lo que se prueba es que el motor (a) **detecta** el dispatcher, (b) **aplana**
-//! el CFG y (c) **demuestra** que el resultado se comporta igual que el original
-//! con las mismas entradas (mismos efectos, mismos valores finales, misma
+//! What is proven is that the motor (a) **detects** the dispatcher, (b) **flattens**
+//! the CFG and (c) **show** that the result behaves the same as the original
+//! with the same inputs (same effects, same final values, same
 //! terminación).
 
 use megadaemon_core::re_cff::{
@@ -116,9 +116,9 @@ fn el_aplanado_equivale_al_original() {
     let p = prog_aplanado();
     let det = detect_cff(&p).unwrap();
     let plano = deflatten(&p, &det);
-    // El dispatcher desaparece (ya nadie lo apunta).
+    // The dispatcher disappears (no one targets him anymore).
     assert!(plano.block(1).is_none());
-    // Los bloques van directo a su destino.
+    // The blocks go straight to their destination.
     let entradas = test_inputs(16, &["x".to_string()]);
     let prueba = prove_deflatten(&p, &plano, &entradas);
     assert!(prueba.passed, "{prueba:?}");
@@ -127,12 +127,12 @@ fn el_aplanado_equivale_al_original() {
 
 #[test]
 fn la_prueba_diferencial_detecta_una_equivalencia_falsa() {
-    // Se falsea el bloque final del programa **desaplanado**: el aplanado ya
-    // no es equivalente al original y la prueba tiene que decirlo.
+    // The final block of the **unflattened** program is falsified: the flattening is already
+    // It is not equivalent to the original and the test has to say so.
     //
-    // (OJO: falsear el ORIGINAL no serviría como prueba de nada: los dos
-    // programas cambiarían a la vez y seguirían siendo equivalentes entre sí.
-    // La prueba compara original contra aplanado, así que hay que tocar el
+    // (NOTE: falsifying the ORIGINAL would not serve as proof of anything: both
+    // programs would change at the same time and remain equivalent to each other.
+    // The test compares original versus flattened, so you have to touch the
     // aplanado.)
     let p = prog_aplanado();
     let det = detect_cff(&p).unwrap();

@@ -10,9 +10,9 @@
 //! -----------------------------
 //! 1. **No se recorre `/proc` con un hijo por PID**: se leen los ficheros
 //!    directamente (`std::fs`). Regla dura del frente.
-//! 2. El criterio de «¿el daemon corre el binario nuevo?» es el de la
+//! 2. The criterion of "does the daemon run the new binary?" is the one of the
 //!    versión **MEDIDA** (2026-11-25): `/proc/<pid>/exe` con `(deleted)` NO
-//!    basta, porque al **sobrescribir el fichero en el sitio** (mismo inode)
+//! enough, because by **overwriting the file on the site** (same inode)
 //!    el symlink NO queda `(deleted)` y el proceso sigue con el código viejo.
 //!    El criterio fiable es **mtime del binario > epoch de arranque**.
 //! 3. Las rutas son configurables ([`crate::pc::Entorno`]): los tests
@@ -20,52 +20,52 @@
 //! 4. Todo lo que habla con el móvil va por el trait [`Movil`]: el móvil
 //!    no es accesible desde el sandbox (ADB bloqueado a nivel de `adbd`).
 //!
-//! LO QUE NO SE PUEDE PORTAR (y por qué)
+//! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
 //! * La descarga de la release (`curl`/`wget` del móvil): el móvil no tiene
 //!   `wget` de `toybox` (MEASURED 2026-11-25: "toybox: Unknown command
-//!   wget") y el daemon nativo no trae un cliente HTTP de *descarga a
-//!   fichero* exportado. Aquí se deja el **hueco** como función de
+//! wget") and the native daemon does not come with an HTTP download client.
+//! exported file*. Here the **gap** is left as a function of
 //!   inyección ([`Descarga`]) para que el root la enchufe al `http_transfer`
-//!   que ya existe.
+//! that already exists.
 
 #![warn(missing_docs)]
 
 use crate::pc::{Canal, Entorno, Salida};
 use std::path::{Path, PathBuf};
 
-/// Puerto por defecto del cockpit.
+/// Default cockpit port.
 ///
-/// MEASURED (2026-11-25, móvil): el daemon **NO** sirve en el 3000. El
+/// MEASURED (2026-11-25, mobile): The daemon **NOT** serves the 3000. The
 /// supervisor (deploy/99-megadaemon.sh) lo arranca con `cockpit $PORT`, y su
-/// PORT por defecto es **9090**. Con 3000 el script arrancaba un daemon que
-/// nadie escuchaba y daba por muerto un cockpit que estaba vivo.
+/// PORT default is **9090**. With 3000 the script started a daemon that
+/// Nobody listened and a cockpit that was alive was considered dead.
 pub const PUERTO_COCKPIT_POR_DEFECTO: u16 = 9090;
 
 /// Prefijo persistente canónico.
 ///
-/// MEASURED (2026-11-25, móvil, log del supervisor): el supervisor instalado
-/// era una versión ANTIGUA cuyo PREFIX era la ruta VOLÁTIL
+/// MEASURED (2026-11-25, mobile, supervisor log): the installed supervisor
+/// It was an OLD version whose PREFIX was the VOLATILE route
 /// (`/data/local/tmp/megadaemon`); el binario canónico vive en
 /// `/data/adb/megadaemon` ⇒ el supervisor no lo encontraba y NO PODÍA
-/// relanzar el daemon ⇒ el móvil se quedaba sin daemon y en bucle de
+/// relaunch the daemon ⇒ the mobile was left without a daemon and in a loop
 /// reinicios.
 pub const PREFIJO_CANONICO: &str = "/data/adb/megadaemon";
 
-/// Asset de la release para el móvil.
+/// Mobile release asset.
 pub const ASSET_ARM64: &str = "megadaemon-core-android-arm64";
 
 /// Base de las releases de GitHub.
 pub const REPO_RELEASE: &str = "https://github.com/boolforge/megadaemon/releases/latest/download";
 
-/// Base del raw de GitHub (para el supervisor y el keeper).
+/// GitHub raw base (for supervisor and keeper).
 pub const REPO_RAW: &str = "https://raw.githubusercontent.com/boolforge/megadaemon";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PARTE A — la recuperación que se ejecuta EN el móvil
+// PART A — recovery that runs ON mobile
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Lee el puerto del cockpit del fichero de entorno del supervisor.
+/// Reads the cockpit port from the supervisor environment file.
 ///
 /// Réplica exacta de `recuperar-en-movil.sh`:
 ///
@@ -75,7 +75,7 @@ pub const REPO_RAW: &str = "https://raw.githubusercontent.com/boolforge/megadaem
 /// ```
 ///
 /// MEASURED: se coge **sólo la primera** línea que casa, se quitan los `\r` y
-/// las comillas, y si el valor **no** es puramente numérico se conserva el
+/// the quotes, and if the value is **not** purely numerical, the
 /// defecto (no se inventa un puerto).
 pub fn puerto_del_env(contenido: &str) -> u16 {
     for linea in contenido.lines() {
@@ -103,7 +103,7 @@ pub fn puerto_del_entorno(e: &Entorno) -> u16 {
 /// Lee los `cmdline` de todos los procesos de un `/proc` **sin forkejar**.
 ///
 /// Se leen los ficheros directamente (`std::fs::read_dir` + `read`), así que
-/// no hay ningún hijo por PID (regla dura del frente).
+/// there is no child due to PID (hard front rule).
 pub fn cmdlines_de(proc_root: &Path) -> Vec<(i32, String)> {
     let mut out = Vec::new();
     let Ok(entradas) = std::fs::read_dir(proc_root) else {
@@ -147,7 +147,7 @@ pub fn daemon_vivo(proc_root: &Path) -> Option<i32> {
 ///
 /// MEASURED (2026-11-25, móvil): la app RE-EXTRAE `files/runtime/` en CADA
 /// arranque ⇒ el `.so` parcheado se pierde. Lo que funciona es MATAR el LS
-/// **después** de que el daemon re-aplique el parche: la app lo relanza en
+/// **after** the daemon re-applies the patch: the app relaunches it in
 /// ~1 s y el LS nuevo carga el `.so` ya parcheado.
 pub fn ls_instrumentado_vivo(proc_root: &Path) -> Option<i32> {
     buscar_proceso(proc_root, "libloader.so")
@@ -170,7 +170,7 @@ pub fn btime(proc_root: &Path) -> Option<u64> {
 /// `/proc/<pid>/stat` (jiffies desde el boot) y se combina con `btime` de
 /// `/proc/stat` asumiendo **HZ=100**.
 ///
-/// OJO: el nombre del proceso va entre paréntesis y puede contener
+/// NOTE: the name of the process is in parentheses and may contain
 /// espacios ⇒ se parte por el **último** `") "`.
 pub fn arranque_epoch(stat: &str, btime: u64) -> Option<u64> {
     let rest = stat.rsplit_once(") ")?.1;
@@ -180,17 +180,17 @@ pub fn arranque_epoch(stat: &str, btime: u64) -> Option<u64> {
     Some(btime + starttime / 100)
 }
 
-/// ¿El daemon corre el binario que hay ahora en disco?
+/// Does the daemon run the binary that is now on disk?
 ///
 /// MEASURED (2026-11-25, 23:19, móvil): `readlink /proc/<pid>/exe` **NO**
 /// marca `(deleted)` cuando el binario se SUSTITUYE sobrescribiendo el
-/// fichero en el sitio (mismo inode): el proceso sigue ejecutando el código
-/// VIEJO en memoria mientras el symlink apunta al binario nuevo. El script
-/// creía que el daemon estaba al día y NO lo reinició ⇒ el móvil se quedó
-/// **7 horas** con el binario viejo (medido: uptime 25439 s).
+/// file in place (same inode): the process continues executing the code
+/// OLD in memory while the symlink points to the new binary. The script
+/// I thought the daemon was up to date and did NOT restart it ⇒ the mobile stayed
+/// **7 hours** with the old binary (measured: uptime 25439 s).
 ///
-/// EL CRITERIO FIABLE: si el binario en disco es **más nuevo** que el
-/// arranque del proceso, el proceso corre el código viejo ⇒ hay que
+/// THE RELIABLE CRITERION: if the binary on disk is **newer** than the
+/// start of the process, the process runs the old code ⇒ you have to
 /// reiniciarlo.
 ///
 /// `exe` vacío ⇒ no se puede saber ⇒ no se toca (el shell hacía lo mismo).
@@ -207,13 +207,13 @@ pub fn daemon_usa_binario_nuevo(exe: &str, mtime_bin: Option<u64>, arranque: Opt
     mtime <= arr
 }
 
-/// ¿Está el puerto libre (nadie escuchando)?
+/// Is the port free (no one listening)?
 ///
 /// Réplica del shell:
 /// `! grep -qiE ":$hp [0-9a-f]{8}:[0-9a-f]{4} 0A" /proc/net/tcp /proc/net/tcp6`
 /// con `hp = printf '%04X' $PORT`.
 ///
-/// Se implementa por campos (no por regex) porque el formato de
+/// It is implemented by fields (not by regex) because the format of
 /// `/proc/net/tcp` es fijo: `sl local_address rem_address st …`.
 pub fn puerto_libre(proc_net: &str, puerto: u16) -> bool {
     let hex = format!("{puerto:04X}");
@@ -248,7 +248,7 @@ pub fn urls_de_tunel(texto: &str) -> Vec<String> {
         let ini = pos + rel;
         let cola = &texto[ini + 8..];
         let Some(p) = cola.find(SUFIJO) else { break };
-        // El host es la tirada maximal de [a-z0-9-] justo ANTES del sufijo.
+        // The host is the maximal roll of [a-z0-9-] just BEFORE the suffix.
         let antes = &cola[..p];
         let host = antes
             .char_indices()
@@ -270,17 +270,17 @@ pub fn url_de_tunel(texto: &str) -> Option<String> {
     urls_de_tunel(texto).pop()
 }
 
-/// Verifica el SHA-256 de un fichero descargado.
+/// Verifies the SHA-256 of a downloaded file.
 ///
 /// El shell: `if [ "$got" != "$esperado" ]; then ... no se instala`.
 pub fn verificar_sha256(datos: &[u8], esperado: &str) -> bool {
     crate::pc::sha256_hex(datos).eq_ignore_ascii_case(esperado.trim())
 }
 
-/// Instala un binario **verificado** en el móvil, con copia del anterior.
+/// Install a **verified** binary on the mobile, with a copy of the previous one.
 ///
 /// Réplica de `instalar_nuevo()`:
-/// * se verifica el SHA-256 **antes** de tocar nada;
+/// * SHA-256 is checked **before** touching anything;
 /// * el binario anterior se copia a `<bin>.prev` (para rollback);
 /// * el nuevo se deja con modo 755 y se mueve de forma ATÓMICA (`mv -f`).
 ///
@@ -313,9 +313,9 @@ pub fn instalar_binario(ruta: &Path, datos: &[u8], esperado: &str) -> Result<Str
 /// Resultado de actualizar el supervisor.
 #[derive(Debug, PartialEq)]
 pub enum Supervisor {
-    /// Ya era el bueno: no se toca.
+    /// He was already the good one: he doesn't touch it.
     YaActual,
-    /// Se instaló (o se reinstaló) una versión nueva.
+    /// A new version was installed (or reinstalled).
     Instalado,
     /// La versión descargada NO apunta al prefijo persistente: no se instala.
     PrefijoIncorrecto,
@@ -323,10 +323,10 @@ pub enum Supervisor {
     SinDescarga,
 }
 
-/// Instala el supervisor de Magisk, con la copia de seguridad FUERA de
+/// Install the Magisk supervisor, with the backup OUTSIDE
 /// `service.d`.
 ///
-/// MEASURED (2026-11-28, móvil): la copia de seguridad **no** puede quedar
+/// MEASURED (2026-11-28, mobile): backup **cannot** remain
 /// dentro de `service.d/`: Magisk ejecuta TODO lo ejecutable de ese
 /// directorio ⇒ el `.bak` era un SEGUNDO supervisor (medido:
 /// `99-megadaemon.sh.bak-50k` junto al canónico) ⇒ dos supervisores
@@ -338,7 +338,7 @@ pub fn instalar_supervisor(
     nombre: &str,
     contenido: &str,
 ) -> Supervisor {
-    // El supervisor nuevo DEBE apuntar al prefijo persistente.
+    // The new supervisor MUST point to the persistent prefix.
     let apunta = contenido
         .lines()
         .any(|l| l.trim() == format!("PREFIX={PREFIJO_CANONICO}"));
@@ -383,14 +383,14 @@ pub fn limpiar_backups_en_service_d(service_d: &Path, nombre: &str) -> usize {
     n
 }
 
-/// Lo que dice el diagnóstico del móvil.
+/// What the mobile diagnosis says.
 #[derive(Debug, Default)]
 pub struct InformeMovil {
-    /// PID del daemon vivo (si lo hay).
+    /// PID of the live daemon (if any).
     pub daemon: Option<i32>,
     /// `cmdline` del daemon.
     pub cmdline: String,
-    /// Tamaño del binario en disco.
+    /// Binary size on disk.
     pub binario_bytes: u64,
     /// SHA-256 (16 primeros) del binario en disco.
     pub binario_sha16: String,
@@ -402,9 +402,9 @@ pub struct InformeMovil {
     pub tunnel_url: String,
     /// Contenido de `megadaemon.state`.
     pub estado: String,
-    /// Últimas líneas del log.
+    /// Last lines of the log.
     pub log: Vec<String>,
-    /// Últimas líneas del NDJSON del shim.
+    /// Last lines of the NDJSON of the shim.
     pub shim: Vec<String>,
     /// ¿El daemon corre el binario de disco?
     pub daemon_al_dia: bool,
@@ -483,7 +483,7 @@ pub fn diagnostics(e: &Entorno, proc_root: &Path) -> InformeMovil {
     inf
 }
 
-/// Decide si hay que reiniciar el daemon.
+/// Decide whether to restart the daemon.
 ///
 /// Devuelve `true` si hay que matarlo (corre el binario viejo).
 pub fn hay_que_reiniciar_daemon(e: &Entorno, proc_root: &Path) -> bool {
@@ -504,9 +504,9 @@ pub fn hay_que_reiniciar_daemon(e: &Entorno, proc_root: &Path) -> bool {
     !daemon_usa_binario_nuevo(&exe, mtime, arr)
 }
 
-/// La URL del túnel **responde**.
+/// The tunnel URL **responds**.
 ///
-/// MEASURED (2026-11-25, móvil): 200/401/403/502/503 significan «vivo» (el
+/// MEASURED (2026-11-25, mobile): 200/401/403/502/503 mean "alive" (the
 /// 401/403 es la credencial, no la muerte). `000` es DNS caído.
 pub fn codigo_sano(code: u16) -> bool {
     matches!(code, 200 | 401 | 403 | 502 | 503)
@@ -519,10 +519,10 @@ pub fn health(kanal: &mut dyn Canal, puerto: u16) -> Result<bool, String> {
     Ok(codigo_sano(code))
 }
 
-/// Decisión sobre el túnel: hay que relanzarlo o no.
+/// Decision on the tunnel: it should be relaunched or not.
 #[derive(Debug, PartialEq)]
 pub enum DecisionTunel {
-    /// Ya está y responde.
+    /// That's it and respond.
     Vivo(String),
     /// Hay URL pero no responde ⇒ relanzar `cloudflared`.
     Relanzar(String),
@@ -530,7 +530,7 @@ pub enum DecisionTunel {
     SinUrl,
 }
 
-/// Decide qué hacer con el túnel (sin tocar nada).
+/// Decide what to do with the tunnel (without touching anything).
 pub fn decision_tunel(url_guardada: &str, responde: bool) -> DecisionTunel {
     let u = url_guardada.trim();
     if !u.starts_with("https://") {
@@ -543,7 +543,7 @@ pub fn decision_tunel(url_guardada: &str, responde: bool) -> DecisionTunel {
     }
 }
 
-/// Comando para relanzar el túnel (el que ejecutaba el shell).
+/// Command to relaunch the tunnel (the one that was running the shell).
 pub fn comando_relanzar_tunel(prefijo: &Path, puerto: u16) -> String {
     format!(
         "setsid nohup \"{}/cloudflared\" tunnel --no-autoupdate --url http://127.0.0.1:{puerto} >> \"{}/tunnel.log\" 2>&1 < /dev/null &",
@@ -552,7 +552,7 @@ pub fn comando_relanzar_tunel(prefijo: &Path, puerto: u16) -> String {
     )
 }
 
-/// Comando para arrancar el daemon a mano (sólo si el supervisor no lo hizo).
+/// Command to start the daemon by hand (only if the supervisor did not do so).
 pub fn comando_arrancar_daemon(prefijo: &Path, bin: &Path, puerto: u16) -> String {
     format!(
         "cd \"{}\" && MEGADAEMON_BIN=\"{}\" MEGADAEMON_STATE_DIR=\"{}/state\" \
@@ -569,13 +569,13 @@ pub fn comando_arrancar_daemon(prefijo: &Path, bin: &Path, puerto: u16) -> Strin
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PARTE B — la recuperación DESDE el PC (v1 y v2)
+// PART B — recovery FROM PC (v1 and v2)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Puertos ADB que se prueban (los del shell v2).
+/// ADB ports that are tested (those of the v2 shell).
 pub const PUERTOS_ADB: &[u16] = &[5555, 37099, 37800, 41099];
 
-/// Candidatos a IP del móvil.
+/// Mobile IP candidates.
 ///
 /// Reproduce `candidatos_ip()` del shell v2: la IP forzada, las IP que
 /// aparecen en `tunnel.url` y en `instance.env`, la de `movil.ip` y la
@@ -627,14 +627,14 @@ pub fn extraer_ips(texto: &str) -> Vec<String> {
     out
 }
 
-/// Vector por el que se habla con el móvil.
+/// Vector through which you speak with your mobile phone.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Vector {
     /// ADB por socket propio (`ip:puerto`).
     Adb(String, u16),
-    /// El cockpit contesta por LAN.
+    /// The cockpit answers via LAN.
     Lan(String, u16),
-    /// El túnel público responde.
+    /// The public tunnel responds.
     Tunel(String),
 }
 
@@ -647,7 +647,7 @@ pub fn sondear_lan(kanal: &mut dyn Canal, ip: &str, puerto: u16) -> Option<Strin
     }
 }
 
-/// Estado del túnel público.
+/// State of the public tunnel.
 pub fn estado_tunel(kanal: &mut dyn Canal, url: &str) -> (u16, bool) {
     let h = format!("{}/health", url.trim_end_matches('/'));
     match kanal.get(&h, &[]) {
@@ -656,7 +656,7 @@ pub fn estado_tunel(kanal: &mut dyn Canal, url: &str) -> (u16, bool) {
     }
 }
 
-/// Comandos root para **reparar el entorno** en el móvil.
+/// Root commands to **repair the environment** on the mobile.
 ///
 /// Réplica de `reparar_entorno()` del shell v2. Todo dentro del prefijo
 /// persistente; las credenciales a **0600**.
@@ -683,9 +683,9 @@ pub fn comandos_reparar_entorno(
     ]
 }
 
-/// Comandos root para **arrancar el daemon** en el móvil.
+/// Root commands to **start the daemon** on the mobile.
 ///
-/// MEASURED (2026-11-22): la forma que SOBREVIVE en Android es
+/// MEASURED (2026-11-22): the way that SURVIVES on Android is
 /// `cd dir && nohup sh -c ... &` (no `setsid`, que no existe en el shell del
 /// móvil).
 pub fn comandos_arrancar_daemon(prefijo: &Path, bin: &Path, puerto: u16) -> Vec<String> {
@@ -699,7 +699,7 @@ pub fn comandos_arrancar_daemon(prefijo: &Path, bin: &Path, puerto: u16) -> Vec<
     ]
 }
 
-/// Comandos root para **levantar el túnel** en el móvil.
+/// Root commands to **lift the tunnel** on the mobile.
 pub fn comandos_levantar_tunel(prefijo: &Path, puerto: u16) -> Vec<String> {
     let prefijo = prefijo.display();
     vec![
@@ -713,7 +713,7 @@ pub fn comandos_levantar_tunel(prefijo: &Path, puerto: u16) -> Vec<String> {
 /// Descarga de ficheros al móvil (inyectable: el móvil no tiene `wget`).
 ///
 /// MEASURED (2026-11-25, móvil): `toybox wget` **NO EXISTE** en este móvil
-/// ("toybox: Unknown command wget"). El shell tenía que probar curl, wget y
+/// ("toybox: Unknown command wget"). The shell had to try curl, wget and
 /// `toybox wget`. Aquí la descarga se **inyecta**, para que el root la
 /// enchufe al `http_transfer` que ya existe en la lib.
 pub trait Descarga {
@@ -745,7 +745,7 @@ pub fn parsear_sha256(texto: &str) -> Option<String> {
     }
 }
 
-/// Diagnóstico completo desde el PC, sin tocar nada.
+/// Complete diagnosis from the PC, without touching anything.
 #[derive(Debug, Default)]
 pub struct DiagnosticoPc {
     /// Vectores que responden.
@@ -754,9 +754,9 @@ pub struct DiagnosticoPc {
     pub ips: Vec<String>,
     /// URL del túnel encontrada.
     pub tunnel_url: String,
-    /// Código HTTP del túnel.
+    /// Tunnel HTTP code.
     pub tunnel_code: u16,
-    /// ¿El túnel responde?
+    /// Does the tunnel respond?
     pub tunnel_vivo: bool,
 }
 
@@ -804,7 +804,7 @@ pub fn urls_release(asset: &str) -> (String, String) {
     )
 }
 
-/// La URL del supervisor y la del keeper en el raw de GitHub.
+/// The URL of the supervisor and the keeper in the GitHub raw.
 pub fn urls_supervisor(ref_git: &str) -> (String, String) {
     (
         format!("{REPO_RAW}/{ref_git}/deploy/99-megadaemon.sh"),
@@ -841,7 +841,7 @@ mod tests {
         assert_eq!(puerto_del_env("MEGADAEMON_COCKPIT_PORT=\n"), 9090);
         // Sin la variable => defecto.
         assert_eq!(puerto_del_env("OTRO=1\n"), 9090);
-        // Sólo la PRIMERA línea que casa.
+        // Only the FIRST line that matches.
         assert_eq!(
             puerto_del_env("MEGADAEMON_COCKPIT_PORT=7000\nMEGADAEMON_COCKPIT_PORT=8000\n"),
             7000
@@ -860,7 +860,7 @@ mod tests {
 
     #[test]
     fn el_arranque_epoch_aguanta_un_comm_con_espacios() {
-        // El nombre va entre paréntesis y puede contener ')': se parte por
+        // The name is enclosed in parentheses and may contain ')': it is divided by
         // el ÚLTIMO ') '.
         let stat = "42 (weird ) name) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 5000 0";
         assert_eq!(arranque_epoch(stat, 1_000_000), Some(1_000_050));
@@ -868,14 +868,14 @@ mod tests {
 
     #[test]
     fn el_daemon_que_usa_el_binario_viejo_se_detecta_por_el_mtime() {
-        // Caso MEASURED (2026-11-25): el binario en disco es más nuevo que el
+        // MEASURED case (2026-11-25): the binary on disk is newer than the
         // arranque => el proceso corre el código VIEJO.
         assert!(!daemon_usa_binario_nuevo(
             "/data/adb/megadaemon/megadaemon-core",
             Some(200),
             Some(100)
         ));
-        // Al revés: ya está al día.
+        // On the contrary: it is already up to date.
         assert!(daemon_usa_binario_nuevo(
             "/data/adb/megadaemon/megadaemon-core",
             Some(100),
@@ -899,7 +899,7 @@ mod tests {
    0: 0100007F:2382 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345 1 0000 100 0 0 10 0\n";
         assert!(!puerto_libre(ocupado, 9090));
         assert!(puerto_libre(ocupado, 3000));
-        // El estado tiene que ser 0A (LISTEN).
+        // The status must be 0A (LISTEN).
         let no_listen = "   0: 0100007F:2382 0100007F:C350 01 00000000:00000000 00:00000000 00000000  1000        0 0 1 0000 100 0 0 10 0\n";
         assert!(puerto_libre(no_listen, 9090));
     }
@@ -939,10 +939,10 @@ mod tests {
         let r = instalar_binario(&bin, nuevo, &sha);
         assert!(r.is_ok(), "{r:?}");
         assert_eq!(std::fs::read(&bin).unwrap(), nuevo);
-        // La copia del anterior existe y es la VIEJA.
+        // The copy of the previous one exists and is the OLD one.
         let prev = raiz.join("megadaemon-core.prev");
         assert_eq!(std::fs::read(&prev).unwrap(), b"viejo");
-        // Con un sha que no cuadra NO se toca nada.
+        // With a sha that doesn't fit, you don't touch anything.
         let bin2 = raiz.join("otro");
         std::fs::write(&bin2, b"intacto").unwrap();
         assert!(instalar_binario(&bin2, nuevo, "deadbeef").is_err());
@@ -957,7 +957,7 @@ mod tests {
         let estado = raiz.join("state");
         std::fs::create_dir_all(&service_d).unwrap();
         std::fs::create_dir_all(&estado).unwrap();
-        // El supervisor VOLÁTIL (el bug MEASURED del 2026-11-25) NO se instala.
+        // The VOLATILE supervisor (the MEASURED bug from 2026-11-25) is NOT installed.
         let malo = "#!/system/bin/sh\nPREFIX=/data/local/tmp/megadaemon\n";
         assert_eq!(
             instalar_supervisor(&service_d, &estado.join("bak.sh"), "99-megadaemon.sh", malo),
@@ -1018,7 +1018,7 @@ mod tests {
         std::fs::write(&e.log, "linea 1\nlinea 2\n").unwrap();
         std::fs::write(e.shim_ndjson(), "{\"ruta\":\"/v1internal/\"}\n").unwrap();
 
-        // Un /proc falso con el daemon vivo.
+        // A fake /proc with the daemon alive.
         let proc = raiz.join("proc");
         std::fs::create_dir_all(proc.join("77")).unwrap();
         std::fs::write(proc.join("77/cmdline"), "megadaemon-core\0cockpit\09090").unwrap();
@@ -1078,7 +1078,7 @@ mod tests {
             &["url https://x.com 192.168.1.7 y", "1.2.3.4 1.2.3.4"],
         );
         assert_eq!(ips, vec!["10.0.0.9", "192.168.1.7", "1.2.3.4"]);
-        // Un número de versión no es una IP.
+        // A version number is not an IP.
         let ips = candidatos_ip("", &["release 13.4.0"]);
         assert!(ips.is_empty());
     }
@@ -1111,7 +1111,7 @@ mod tests {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SUBCOMANDO PARA EL ROOT
+// SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Subcomandos que el root enchufa en `main.rs`.
@@ -1123,9 +1123,9 @@ mod tests {
 /// megadaemon-core recuperar-movil limpiar-supervisor [--entorno DIR]
 /// ```
 ///
-/// **Todos son locales y NO destructivos fuera del prefijo**: no matan
+/// **All are local and NOT destructive outside the prefix**: they do not kill
 /// procesos ni tocan la red. El subcomando `recuperar-movil` completo (con
-/// reinicio del daemon y relanzamiento del túnel) lo expone el root con el
+/// daemon restart and tunnel relaunch) is exposed by root with the
 /// `Movil` real, porque en el móvil **es el propio proceso**.
 pub fn ejecutar(args: &[String]) -> i32 {
     let entorno = match crate::pc::opcion(args, "entorno") {

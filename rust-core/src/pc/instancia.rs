@@ -7,22 +7,22 @@
 //! * `tools/reconstruir.sh` (160 líneas) — reconstrucción multi-motor.
 //! * `tools/estado.sh` (133 líneas) — el tablón del enjambre.
 //!
-//! LO QUE YA EXISTÍA EN RUST (NO SE REIMPLEMENTA)
+//! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
 //! * La **fusión multi-motor** ya es nativa: `re_fusion::ejecutar` (lo invoca
 //!   el binario `md-re fusion`). Este módulo porta la ORQUESTACIÓN que era
-//!   shell (detección de Ghidra/JDK, generación de anclas, el plan) y deja la
-//!   fusión al motor que ya es Rust.
+//! shell (Ghidra/JDK detection, anchor generation, the plan) and leave the
+//! fusion to the engine that is already Rust.
 //! * El **tablón** se porta entero: el shell lo hacía con `python3` en línea
-//!   (dos heredocs) para el CI y para el backlog.
+//! (two heredocs) for the CI and for the backlog.
 //!
-//! LO QUE NO SE PUEDE PORTAR (y por qué)
+//! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
 //! * `tools/acceptance_release.sh` (109 líneas) está en la lista blanca como
 //!   «infraestructura del CI» ⇒ se queda como paso externo (el `pub fn` lo
 //!   llama, no lo reimplementa).
 //! * `deploy/relay-pc.sh` (304) es de OTRO frente ⇒ aquí sólo se expone su
-//!   diagnóstico como texto (el root lo enchufa).
+//! diagnostic as text (root plugs it in).
 
 #![warn(missing_docs)]
 
@@ -35,7 +35,7 @@ use std::process::Command;
 /// API de releases de GitHub.
 pub const RELEASES_API: &str = "https://api.github.com/repos/boolforge/megadaemon/releases/latest";
 
-/// Asset ARM64 (el que vive en el móvil).
+/// Asset ARM64 (the one that lives in the mobile).
 pub const ASSET_ARM64: &str = "megadaemon-core-android-arm64";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -61,7 +61,7 @@ pub fn urls_del_artefacto(tag: &str, asset: &str) -> (String, String) {
     (format!("{base}/{asset}"), format!("{base}/{asset}.sha256"))
 }
 
-/// Lo que descubre el diagnóstico de la instancia.
+/// What the instance diagnosis discovers.
 #[derive(Debug, Default)]
 pub struct InformeInstancia {
     /// Último release publicado.
@@ -70,23 +70,23 @@ pub struct InformeInstancia {
     pub artefacto: String,
     /// SHA-256 del artefacto (si se pudo descargar).
     pub sha256: Option<String>,
-    /// URL del canal (túnel) del móvil.
+    /// Mobile channel (tunnel) URL.
     pub canal_url: Option<String>,
     /// Código HTTP del canal.
     pub canal_code: u16,
     /// ¿El canal responde?
     pub canal_vivo: bool,
-    /// Seriales ADB que ve el PC.
+    /// ADB serials that the PC sees.
     pub adb: Vec<String>,
-    /// Pasos que quedan (los que el shell imprimía al final).
+    /// Steps that remain (those that the shell printed at the end).
     pub pasos: Vec<String>,
 }
 
 /// Diagnóstico de la instancia (el `cmd_diagnostico` del shell).
 ///
-/// Las cuatro comprobaciones del shell, en el mismo orden:
-/// 1. release publicado; 2. artefacto ARM64 y su sha256; 3. canal desde el
-///  móvil; 4. ¿tienes adb y un móvil?
+/// The four shell checks, in the same order:
+/// 1. published release; 2. ARM64 artifact and its sha256; 3. channel from
+/// mobile; 4. do you have adb and a mobile?
 pub fn diagnostico_instancia(
     kanal: &mut dyn Canal,
     movil: Option<&mut dyn Movil>,
@@ -119,7 +119,7 @@ pub fn diagnostico_instancia(
         }
     }
 
-    // 3) canal desde el móvil
+    // 3) channel from mobile
     if !canal_url.trim().is_empty() {
         let url = canal_url.trim().to_string();
         let h = format!("{}/health", url.trim_end_matches('/'));
@@ -190,7 +190,7 @@ pub struct OpcionesReconstruir {
     pub ghidra_dir: Option<PathBuf>,
     /// `JAVA_HOME`.
     pub java_home: Option<PathBuf>,
-    /// Funciones por lote.
+    /// Batch functions.
     pub batch: usize,
     /// ¿Saltarse Ghidra?
     pub skip_ghidra: bool,
@@ -219,7 +219,7 @@ impl Default for OpcionesReconstruir {
 /// Parsea las opciones de `reconstruir.sh`.
 ///
 /// Réplica exacta del `while [ $# -gt 0 ]` del shell (incluido el error de
-/// opción desconocida, que sale con código 2).
+/// unknown option, which comes out with code 2).
 pub fn parsear_opciones_reconstruir(args: &[String]) -> Result<OpcionesReconstruir, String> {
     let mut o = OpcionesReconstruir::default();
     if args.is_empty() {
@@ -269,7 +269,7 @@ pub fn detectar_java(candidatos: &[PathBuf]) -> Option<PathBuf> {
         .cloned()
 }
 
-/// Genera el TSV de anclas a partir del TSV de símbolos.
+/// Generates the anchor TSV from the symbol TSV.
 ///
 /// Réplica del `awk` del shell:
 /// `awk -F'\t' '{ print $1 "\t" $2 "\t" $3 "\t" $3 "\tauto" }' | head -n 200000`
@@ -294,12 +294,12 @@ pub fn generar_anclas(tsv: &str) -> String {
     out
 }
 
-/// Un paso del plan de reconstrucción.
+/// A step in the reconstruction plan.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Paso {
     /// Crear el directorio de salida.
     Crear(String),
-    /// Aviso por pantalla.
+    /// Screen warning.
     Aviso(String),
     /// Generar las anclas.
     Anclas(PathBuf),
@@ -309,7 +309,7 @@ pub enum Paso {
     Fusion(Vec<String>),
 }
 
-/// Plan completo de la reconstrucción (lo que el shell encadenaba).
+/// Complete rebuild plan (what the shell chained).
 pub fn plan_reconstruir(
     o: &OpcionesReconstruir,
     ghidra: Option<&Path>,
@@ -503,7 +503,7 @@ pub fn backlog_desde_md(texto: &str) -> ResumenBacklog {
     r
 }
 
-/// Un run del CI.
+/// An IC run.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RunCi {
     /// Nº de run.
@@ -514,7 +514,7 @@ pub struct RunCi {
     pub sha: String,
 }
 
-/// Parsea la lista de runs del CI.
+/// Parse the list of CI runs.
 pub fn parsear_runs(cuerpo: &str) -> Vec<RunCi> {
     let Ok(v) = serde_json::from_str::<Value>(cuerpo) else {
         return Vec::new();
@@ -543,10 +543,10 @@ pub fn parsear_runs(cuerpo: &str) -> Vec<RunCi> {
         .collect()
 }
 
-/// Runner-minutos gastados por los jobs de un run (la cuota REAL del CI).
+/// Runner-minutes spent by the jobs of a run (the REAL quota of the CI).
 ///
-/// Es lo único que se puede MEDIR desde el repo: la cuota de LLM la lleva el
-/// runtime y no la expone a los agentes.
+/// It is the only thing that can be MEASURED from the repo: the LLM quota is carried by the
+/// runtime and does not expose it to agents.
 pub fn minutos_de_jobs(cuerpo: &str) -> (u64, usize) {
     let Ok(v) = serde_json::from_str::<Value>(cuerpo) else {
         return (0, 0);
@@ -581,7 +581,7 @@ pub fn parsear_iso8601(s: &str) -> Option<i64> {
     let n = |a: usize, z: usize| -> Option<i64> { s.get(a..z)?.parse().ok() };
     let (y, mo, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
     let (h, mi, se) = (n(11, 13)?, n(14, 16)?, n(17, 19)?);
-    // Días desde el epoch (algoritmo de Howard Hinnant).
+    // Days since epoch (Howard Hinnant algorithm).
     let y = if mo <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -594,7 +594,7 @@ pub fn parsear_iso8601(s: &str) -> Option<i64> {
 
 /// El tablón completo (el `estado.sh` en texto).
 ///
-/// MEASURED: el script existía para que cada sesión nueva **no** releyera el
+/// MEASURED: The script existed so that each new session would **not** reread the
 /// repo entero: menos de 30 líneas y menos de 15 segundos.
 pub fn tablon(
     _repo: &Path,
@@ -908,7 +908,7 @@ mod tests {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SUBCOMANDO PARA EL ROOT
+// SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Subcomandos que el root enchufa en `main.rs`.

@@ -4,27 +4,27 @@
 //! `megadaemon-connect.sh` es el cliente **MCP** (JSON-RPC sobre HTTP) que
 //! conecta un agente externo con la instancia principal: `list` (las tools),
 //! `call` (invocar una) y `doctor` (comprobar la conexión).  Las credenciales
-//! **no** están en el fichero: se leen del entorno o de ficheros del agente.
+//! They are **not** in the file: they are read from the environment or from agent files.
 //!
 //! `mdo.sh` es el **one-liner**: descarga el instalador completo (con tres
-//! URLs de respaldo), avisa si lo que se ejecutó no es lo último (el
+//! backup URLs), warns if what was executed is not the latest (the
 //! `raw.githubusercontent.com` cachea en CDN) y delega en él.
 //!
-//! Fidelidad (bugs del guion que aquí quedan corregidos)
+//! Fidelity (bugs in the script that are corrected here)
 //! -----------------------------------------------------------
 //! 1. `mdo.sh` calculaba `MODO_INV` (instalar/diagnostico/pc) y **nunca lo
 //!    usaba**: delegaba siempre con `--instalar`
 //!    (`sh "$INSTALADOR" --instalar "$@"`).  El `--diagnostico` **no llegaba
-//!    nunca** al instalador ⇒ el "diagnóstico" instalaba.  Aquí el modo se
-//!    pasa tal cual.
+//! never** to the installer ⇒ the "diagnosis" installed.  Here the mode is
+//! it happens as is.
 //! 2. `mdo.sh` interpolaba el nombre de la tool en el JSON a mano
 //!    (`"{\"name\":\"$2\"...}"`): un nombre con comillas rompía el JSON (y
-//!    era una inyección de JSON).  Aquí el JSON se construye con
+//! it was a JSON injection).  Here the JSON is constructed with
 //!    `serde_json`.
 //! 3. `mdo.sh` comparaba la **versión** por el `size` que devuelve la API de
-//!    Contents (que no cachea) contra el tamaño local ⇒ así se detecta el
-//!    "instalador viejo" del CDN.  Aquí se mantiene ese truco, pero se
-//!    avisa **con el motivo**.
+//! Contents (which does not cache) against the local size ⇒ this is how the
+//! "old installer" of the CDN.  That trick is maintained here, but
+//! notify **with the reason**.
 
 use std::path::{Path, PathBuf};
 
@@ -48,9 +48,9 @@ pub struct Opciones {
     pub api_key: Option<String>,
     /// Token de sesión (si se sabe).
     pub token: Option<String>,
-    /// Ficheros donde se busca la API key.
+    /// Files where the API key is searched.
     pub rutas_api_key: Vec<PathBuf>,
-    /// Ficheros donde se busca el token.
+    /// Files where the token is searched.
     pub rutas_token: Vec<PathBuf>,
     /// Timeout de las llamadas (s).
     pub timeout_s: u64,
@@ -79,7 +79,7 @@ impl Default for Opciones {
 }
 
 impl Opciones {
-    /// La URL del endpoint MCP.
+    /// The URL of the MCP endpoint.
     pub fn url_mcp(&self) -> String {
         match &self.mcp {
             Some(u) => u.clone(),
@@ -88,9 +88,9 @@ impl Opciones {
     }
 }
 
-/// Carga las credenciales desde el entorno o de los ficheros del agente.
+/// Load credentials from the environment or agent files.
 ///
-/// Nunca imprime el secreto: sólo dice si está o no.
+/// It never prints the secret: it only says whether it is there or not.
 pub fn cargar_credenciales(opts: &mut Opciones) {
     if opts.api_key.is_none() {
         for r in &opts.rutas_api_key {
@@ -110,7 +110,7 @@ pub fn cargar_credenciales(opts: &mut Opciones) {
     }
 }
 
-/// Lee un secreto de un fichero (sin espacios ni saltos de línea).
+/// Reads a secret from a file (without spaces or line breaks).
 fn leer_secreto(ruta: &Path) -> Option<String> {
     let texto = std::fs::read_to_string(ruta).ok()?;
     let t = texto.trim().to_string();
@@ -121,7 +121,7 @@ fn leer_secreto(ruta: &Path) -> Option<String> {
     }
 }
 
-/// Las cabeceras de autenticación (las que el guion ponía a mano).
+/// The authentication headers (the ones that the script put by hand).
 pub fn cabeceras_auth(opts: &Opciones) -> Vec<(String, String)> {
     let mut h = Vec::new();
     if let Some(k) = &opts.api_key {
@@ -161,7 +161,7 @@ pub fn llamar_mcp(
         .map_err(|e| ErrorPc::Io(format!("el endpoint MCP no devolvió JSON-RPC válido: {e}")))
 }
 
-/// Lista las tools que expone la instancia.
+/// List the tools that the instance exposes.
 pub fn listar_herramientas(web: &mut dyn Web, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · tools MCP");
     match llamar_mcp(web, opts, "tools/list", json!({})) {
@@ -198,7 +198,7 @@ pub fn llamar_herramienta(
 ) -> Informe {
     let mut inf = Informe::nuevo(format!("MEGADAEMON · tool {nombre}"));
     // El JSON se construye con `serde_json`: el guion interpolaba el nombre a
-    // mano y un nombre con comillas rompía (o inyectaba) el JSON.
+    // hand and a name with quotes broke (or injected) the JSON.
     let params = json!({ "name": nombre, "arguments": argumentos });
     match llamar_mcp(web, opts, "tools/call", params) {
         Ok(v) => {
@@ -215,7 +215,7 @@ pub fn llamar_herramienta(
     inf
 }
 
-/// Diagnóstico de la conexión.
+/// Connection diagnosis.
 pub fn doctor(web: &mut dyn Web, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · doctor de la conexión MCP");
     inf.push(Linea::ok("URL MCP", opts.url_mcp()));
@@ -263,19 +263,19 @@ pub fn doctor(web: &mut dyn Web, opts: &Opciones) -> Informe {
 // mdo.sh: resolver, descargar y delegar en el instalador
 // ========================================================================= //
 
-/// Modo de la instalación delegada.
+/// Delegated installation mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modo {
     /// Instalar.
     Instalar,
     /// Diagnóstico (no instala).
     Diagnostico,
-    /// Instalar en el móvil por ADB.
+    /// Install on mobile via ADB.
     Pc,
 }
 
 impl Modo {
-    /// El flag que se le pasa al instalador.
+    /// The flag that is passed to the installer.
     pub fn flag(self) -> &'static str {
         match self {
             Modo::Instalar => "--instalar",
@@ -285,21 +285,21 @@ impl Modo {
     }
 }
 
-/// Opciones de la resolución del instalador.
+/// Installer resolution options.
 #[derive(Debug, Clone)]
 pub struct OpcionesInstalador {
-    /// Modo que se le pide al instalador.
+    /// Mode that is requested from the installer.
     pub modo: Modo,
-    /// URLs donde se busca el instalador, **en orden** (el primero que
+    /// URLs where the installer is searched, **in order** (the first one
     /// responda gana).
     pub urls: Vec<String>,
     /// Ruta dentro del repo del instalador canónico.
     pub ruta_instalador: String,
-    /// Owner/repo (para la API de Contents, que NO cachea).
+    /// Owner/repo (for the Contents API, which does NOT cache).
     pub repo: String,
     /// Dónde se descarga.
     pub destino_dir: PathBuf,
-    /// Ejecutar el instalador descargado (si no, sólo se resuelve).
+    /// Run the downloaded installer (if not, it just resolves it).
     pub ejecutar: bool,
 }
 
@@ -323,19 +323,19 @@ impl Default for OpcionesInstalador {
 /// Resultado de resolver el instalador.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstaladorResuelto {
-    /// URL de la que se ha descargado.
+    /// URL from which it was downloaded.
     pub url: String,
-    /// Ruta local del fichero descargado.
+    /// Local path of the downloaded file.
     pub ruta: PathBuf,
     /// Tamaño en bytes.
     pub tamano: usize,
-    /// ¿El tamaño **coincide** con el que dice la API de Contents?
+    /// Does the size **match** what the Contents API says?
     pub fresco: Option<bool>,
 }
 
-/// Resuelve, descarga y (opcionalmente) ejecuta el instalador.
+/// Resolve, download and (optionally) run the installer.
 ///
-/// El guion probaba las URLs **en orden** y se quedaba con la primera que
+/// The script tried the URLs **in order** and kept the first one it found.
 /// descargaba algo; luego comparaba el `size` con la API de Contents (que no
 /// cachea) para avisar si lo ejecutado era viejo.
 pub fn resolver_instalador(
@@ -359,7 +359,7 @@ pub fn resolver_instalador(
     };
     std::fs::create_dir_all(&opts.destino_dir)
         .map_err(|e| ErrorPc::Io(format!("{}: {e}", opts.destino_dir.display())))?;
-    // El nombre viene de la URL (servidor remoto): se sanea para que no
+    // The name comes from the URL (remote server): it is sanitized so that it does not
     // pueda ser un `..` ni traer una ruta.
     let ruta = opts.destino_dir.join(nombre_seguro(&url));
     crate::util_fs::write_atomic(&ruta, cuerpo.as_bytes(), 0o755)
@@ -427,7 +427,7 @@ pub fn delegar_instalador(web: &mut dyn Web, opts: &OpcionesInstalador) -> Infor
             "si el comportamiento parece viejo, reintenta en unos minutos",
         )),
     }
-    // El modo se pasa **tal cual**: el guion original siempre mandaba
+    // The mode is passed **as is**: the original script always commanded
     // `--instalar` y el `--diagnostico` no llegaba nunca al instalador.
     inf.push(Linea::ok(
         "modo",
@@ -464,10 +464,10 @@ pub fn delegar_instalador(web: &mut dyn Web, opts: &OpcionesInstalador) -> Infor
     inf
 }
 
-/// Nombre de fichero **seguro** a partir de una URL.
+/// **safe** filename from a URL.
 ///
 /// La URL la manda el servidor: si el nombre fuese `..` (o trajera una ruta),
-/// la escritura se saldría del directorio de destino.
+/// the write would go outside the destination directory.
 pub fn nombre_seguro(url: &str) -> String {
     let bruto = url.rsplit('/').next().unwrap_or("instalador.sh");
     let limpio: String = bruto
@@ -482,7 +482,7 @@ pub fn nombre_seguro(url: &str) -> String {
     }
 }
 
-/// Ejecuta el instalador descargado con el modo pedido.
+/// Run the downloaded installer with the requested mode.
 pub fn ejecutar_instalador(ruta: &Path, modo: Modo) -> Resultado<i32> {
     let salida = std::process::Command::new("sh")
         .arg(ruta)
@@ -552,7 +552,7 @@ mod tests {
 
     #[test]
     fn el_nombre_de_la_tool_se_escapa_en_el_json() {
-        // Un nombre con comillas rompería el JSON del guion original.
+        // A name with quotes would break the JSON of the original script.
         let mut w = WebFalso::nuevo().responde("https://tunel/mcp", 200, "{\"result\":{}}");
         let o = Opciones {
             url: "https://tunel".to_string(),
@@ -610,16 +610,16 @@ mod tests {
 
     #[test]
     fn el_nombre_del_instalador_se_sanea() {
-        // El nombre viene del servidor: no puede ser un ".." ni traer ruta.
+        // The name comes from the server: it cannot be a ".." nor have a path.
         assert_eq!(
             nombre_seguro("https://x/y/megadaemon-oneliner.sh"),
             "megadaemon-oneliner.sh"
         );
         assert_eq!(nombre_seguro("https://x/y/.."), "instalador.sh");
         assert_eq!(nombre_seguro("https://x/y/"), "instalador.sh");
-        // MEASURED (2026-12-01): el test pedía "etcpasswd"; lo que hace el
-        // código (y lo que es SEGURO) es quedarse con el ÚLTIMO segmento
-        // ("passwd"), sin ruta y sin "..": el fichero nunca se sale del
+        // MEASURED (2026-12-01): the test asked for "etcpasswd"; what he does
+        // code (and what is SAFE) is to keep the LAST segment
+        // ("passwd"), without path and without "..": the file is never left
         // directorio de destino.
         assert_eq!(nombre_seguro("https://x/y/../../etc/passwd"), "passwd");
     }
@@ -627,7 +627,7 @@ mod tests {
     #[test]
     fn el_modo_diagnostico_llega_al_instalador() {
         // El guion original SIEMPRE mandaba `--instalar`: el diagnóstico no
-        // llegaba nunca.  Aquí sí.
+        // never came.  Here yes.
         let mut w = WebFalso::nuevo()
             .responde("https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/megadaemon-oneliner.sh", 200, "x")
             .responde("https://api.github.com/repos", 200, "{\"size\":1}");

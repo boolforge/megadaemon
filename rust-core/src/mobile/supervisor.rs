@@ -367,7 +367,7 @@ pub fn write_state(cfg: &Config, mensaje: &str) {
 }
 
 // ---------------------------------------------------------------------------
-// EL LOG (rotación) Y LA PODA DE CACHES
+// THE LOG (rotation) AND THE PRUNING OF CACHES
 // ---------------------------------------------------------------------------
 
 /// Main log byte limit (10 MB).
@@ -1850,7 +1850,7 @@ pub fn asegurar_plantilla_web(cfg: &Config) {
     // No template on disk: the binary serves the embedded (it is not a bug).
 }
 
-/// Sincroniza el token de sesión en la config MCP de Antigravity.
+/// Synchronize the session token in the Antigravity MCP config.
 ///
 /// MEASURED (2026-12-04, the boss: "replace the shell with Rust"): this
 /// hacía `sync_antigravity_bridge`, que lanzaba PYTHON cada minuto para
@@ -2012,9 +2012,9 @@ pub fn correr(cfg: &Config) -> ! {
         crate::sys::reaper::recolectar_zombis(2);
         std::thread::sleep(Duration::from_millis(200));
     });
-    // La firma del binario con el que arrancamos: si el fichero del disco
-    // cambia (auto-update), el proceso se re-ejecuta con el nuevo en vez de
-    // seguir 10 h con el viejo.
+    // The signature of the binary with which we start: if the file on the disk
+    // changes (auto-update), the process is re-executed with the new one instead of
+    // continue 10 hours with the old man.
     let firma_binario = firma_del_binario(&cfg.bin);
     let mio = std::process::id() as i32;
     let _ = procs::pid_escribe(&cfg.pid_supervisor, mio);
@@ -2039,8 +2039,8 @@ pub fn correr(cfg: &Config) -> ! {
     let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
 
     loop {
-        // El binario del disco puede haber cambiado (auto-update): si es así,
-        // este proceso se re-ejecuta con el nuevo (el PID y el cerrojo
+        // The disk binary may have changed (auto-update): if so,
+        // This process is re-executed with the new one (the PID and the lock
         // siguen siendo válidos).
         let _ = reejecutar_si_el_binario_cambio(&cfg, firma_binario);
         rotar_log(&cfg);
@@ -2200,7 +2200,7 @@ pub fn correr_tunel(cfg: &Config) -> ! {
         // MEASURED (2026-12-04): shell watchdog published channel
         // (channel.json + the paste + the repo) and the native loop didn't do it:
         // Without this, the fleet goes blind when the tunnel changes direction.
-        // hostname.  Aquí está, en Rust.
+        // hostname.  Here it is, in Rust.
         // MEASURED (2026-12-05): it used to publish on EVERY turn (every 5 s).
         let toca = ultimo_canal
             .map(|t| t.elapsed().as_secs() >= PUBLICAR_CANAL_CADA_S)
@@ -2219,7 +2219,7 @@ const PUBLICAR_CANAL_CADA_S: u64 = 60;
 /// How often is it checked that the repo still has the live URL.
 const VERIFICAR_CADA_S: u64 = 300;
 
-/// La última publicación en el repo (la URL y cuándo se verificó).
+/// The last release in the repo (the URL and when it was verified).
 static ULTIMA_PUBLICACION: std::sync::Mutex<Option<(String, std::time::Instant)>> =
     std::sync::Mutex::new(None);
 
@@ -2447,7 +2447,7 @@ pub fn desensillar_publica(cmd: &mut std::process::Command) {
     crate::mobile::sys::desensillar(cmd);
 }
 
-/// ¿El fichero es ejecutable?
+/// Is the file executable?
 pub fn es_ejecutable(ruta: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(ruta)
@@ -2614,7 +2614,7 @@ mod tests {
 
     #[test]
     fn el_tunel_muerto_solo_con_los_codigos_explicitos() {
-        // MEASURED (2026-11-25): 502/503/504 = el ORIGIN está caído, no el
+        // MEASURED (2026-11-25): 502/503/504 = the ORIGIN is down, not the
         // tunnel ⇒ DO NOT touch the tunnel (if not, change the public URL).
         assert!(tunel_muerto(0));
         assert!(tunel_muerto(530));

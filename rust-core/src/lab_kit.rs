@@ -1,10 +1,10 @@
 //! # `lab_kit` — el mega-binario de MegaDaemon
 //!
 //! Un único módulo (y un único CLI, `megadaemon-lab`) que sustituye a las
-//! 6-8 apps que el usuario tenía instaladas para hacer RE, parcheo,
+//! 6-8 apps that the user had installed to do RE, patching,
 //! grabaciones y backups:
 //!
-//! | Sección | Sustituye a | Qué hace |
+//! | Section | Replaces | What does it do |
 //! |---|---|---|
 //! | [`verdict`] | — | Veredicto `KEEP` / `REIMPLEMENTAR EN RUST` / `DESINSTALAR` por app (la lógica de `docs/SOFTWARE_INVENTORY_VERDICT.md`, ejecutable) |
 //! | [`lab`] | Apk Extractor, un editor de smali, un lector de DEX | Laboratorio de desofuscación: de un APK sale el **mapa** de ofuscación, las **constantes**, los **endpoints**, los **secretos** y los **hallazgos de riesgo** |
@@ -12,42 +12,42 @@
 //! | [`recordings`] | BCR, grabadores de audio | **Gestor** de grabaciones: listar, transcribir, cifrar con el vault, subir. **No** graba en silencio (ver la nota legal) |
 //! | [`backups`] | Swift Backup | Lector de backups (Android Backup AB/AB-v2) |
 //!
-//! ## Nota legal (corregida el 2026-11-21 con fuentes)
+//! ## Legal note (corrected on 2026-11-21 with sources)
 //!
-//! Este módulo **gestiona** grabaciones existentes: las lista, las transcribe,
-//! las cifra y las sube.  Lo que **no** hace es decidir por el usuario si se
+//! This module **manages** existing recordings: lists them, transcribes them,
+//! encrypts them and uploads them.  What it does **not** do is decide for the user whether to
 //! graba y a quién se le avisa.
 //!
-//! Lo que dice la norma (verificado; antes lo tenía mal escrito y lo corrijo):
-//! * **Grabar una llamada en la que participas es legal en España sin avisar**
-//!   al otro interlocutor: art. 18 CE y jurisprudencia del TS (STC 114/1984),
+//! What the standard says (verified; I had it written wrong before and I corrected it):
+//! * **Recording a call in which you participate is legal in Spain without warning**
+//! to the other interlocutor: art. 18 CE and jurisprudence of the TS (STC 114/1984),
 //!   principio del "consentimiento de una sola parte" ([recordinglaw.com](https://www.recordinglaw.com/es/world-laws/world-recording-laws/spain-recording-laws/),
 //!   [Xataka móvil](https://www.xatakamovil.com/tutoriales/como-grabar-llamadas-iphone-android-descargar-aplicaciones)).
-//! * Lo que sí es delito es **interceptar la comunicación de terceros**
+//! * What is a crime is **intercepting the communication of third parties**
 //!   (art. 197.1 CP) y **difundir** lo grabado o usarlo para humillar
 //!   (arts. 197.3 y 197.7 CP).
-//! * RGPD/LOPDGDD: la voz es dato personal; si se usa para identificación
+//! * RGPD/LOPDGDD: voice is personal data; if used for identification
 //!   biométrica es de categoría especial (art. 9) y necesita base jurídica
 //!   (consentimiento, contrato, obligación legal o interés legítimo) y
-//!   **informar** al interesado (art. 5 LOPD).  La AEPD alabó en su
-//!   resolución E/02223/2018 el procedimiento de Samsung, que **avisa por
+//! **inform** the interested party (art. 5 LOPD).  The AEPD praised in its
+//! resolution E/02223/2018 the Samsung procedure, which ** notifies by
 //!   locución** antes de grabar.
 //! * Por eso el CSC parcheado del móvil usa `RecordingAllowedByMenu,
 //!   disclaimer_latin` (menú + aviso), no `RecordingAllowed` a secas: la vía
-//!   nativa europea **avisa por voz** y ese diseño es el que hay que
+//! European native **warns by voice** and that design is the one to have
 //!   preservar.
 //!
 //! Traducción al producto: el mega-binario gestiona, transcribe, cifra y
-//! publica bajo demanda; **no** automatiza una grabación silenciosa sin
-//! dejar constancia.  Si el usuario quiere silencio, se registra como
-//! decisión suya, con su fecha y su aviso (o su no-aviso), no como un
+//! publishes on demand; **does not** automate a silent recording without
+//! leave a record.  If the user wants silence, he registers as
+//! your decision, with your date and your notice (or your non-notice), not as a
 //! «detalle de implementación».
 //!
-//! ## Qué es medido y qué no
+//! ## What is measured and what is not
 //!
-//! Todo lo que este módulo afirma procede de leer el fichero: bytes, hashes,
-//! pool de constantes, manifiesto AXML.  Lo que **no** puede medir (por
-//! ejemplo, si un servidor de terceros recibe datos) se marca como
+//! Everything this module claims comes from reading the file: bytes, hashes,
+//! constant pool, AXML manifest.  What you **cannot** measure (for
+//! example, if a third-party server receives data) it is marked as
 //! `desconocido` en vez de suponerse.
 
 use serde::{Deserialize, Serialize};
@@ -59,16 +59,16 @@ use std::path::Path;
 // 1. Veredicto
 // ========================================================================= //
 
-/// Veredicto sobre una app instalada.
+/// Verdict on an installed app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
     /// Se queda.
     #[default]
     Keep,
-    /// Su función la asume el mega-binario Rust.
+    /// Its function is assumed by the Rust mega-binary.
     Reimplement,
-    /// Se va: hay evidencia medida en contra.
+    /// It leaves: there is measured evidence against it.
     Remove,
 }
 
@@ -82,34 +82,34 @@ impl Verdict {
     }
 }
 
-/// Lo que se sabe de una app, **medido**.
+/// What is known about an app, **measured**.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AppFacts {
     pub package: String,
     /// ¿Es de terceros (no del sistema)?
     #[serde(default)]
     pub third_party: bool,
-    /// ¿Está habilitada?
+    /// Is it enabled?
     #[serde(default = "default_true")]
     pub enabled: bool,
     #[serde(default)]
     pub target_sdk: Option<u32>,
-    /// Permisos peligrosos que declara (medidos en el manifiesto).
+    /// Dangerous permits you declare (measured in the manifest).
     #[serde(default)]
     pub risky_permissions: Vec<String>,
-    /// **Medido**: la app sube datos del usuario a un servidor de terceros.
+    /// **Measured**: The app uploads user data to a third-party server.
     #[serde(default)]
     pub uploads_to_third_party: bool,
-    /// **Medido**: el APK está firmado con una clave de test de AOSP.
+    /// **Measured**: The APK is signed with an AOSP test key.
     #[serde(default)]
     pub signed_with_aosp_test_key: bool,
-    /// **Medido**: es una reempaquetada (artefactos de toolkits de parcheo).
+    /// **Measured**: This is a repack (patch toolkit artifacts).
     #[serde(default)]
     pub repacked_toolkit: bool,
     /// Función principal (`parcheador`, `grabador`, `backup`, `terminal`…).
     #[serde(default)]
     pub role: String,
-    /// ¿Su función cabe en el mega-binario?
+    /// Does your function fit in the mega-binary?
     #[serde(default)]
     pub reimplementable: bool,
 }
@@ -118,7 +118,7 @@ fn default_true() -> bool {
     true
 }
 
-/// Permisos que delatan una app que hace más de lo que dice.
+/// Permissions that reveal an app that does more than it says.
 const OVERREACH_PERMS: &[&str] = &[
     "ACCESS_SUPERUSER",
     "REQUEST_INSTALL_PACKAGES",
@@ -130,11 +130,11 @@ const OVERREACH_PERMS: &[&str] = &[
 ];
 
 impl AppFacts {
-    /// Veredicto según las reglas del doc (ejecutables).
+    /// Verdict according to the rules of the doc (executables).
     pub fn verdict(&self) -> Verdict {
         if self.uploads_to_third_party {
-            // Regla dura: quien sube datos del usuario a un servidor desconocido
-            // se va, salvo que el usuario lo diga expresamente.
+            // Hard rule: who uploads user data to an unknown server
+            // it leaves, unless the user expressly says so.
             return Verdict::Remove;
         }
         if self.repacked_toolkit {
@@ -203,7 +203,7 @@ impl AppFacts {
     }
 }
 
-/// Construye los hechos de una app a partir de una entrada del inventario W2
+/// Build the facts of an app from a W2 inventory entry
 /// (`inventory/inventory.json`) más los hallazgos medidos del APK.
 pub fn facts_from_inventory(entry: &Value, apk: Option<&LabReport>) -> AppFacts {
     let perms: Vec<String> = entry
@@ -251,7 +251,7 @@ pub fn facts_from_inventory(entry: &Value, apk: Option<&LabReport>) -> AppFacts 
 // 2. Laboratorio de desofuscación
 // ========================================================================= //
 
-/// Lo que se aprende de un APK.
+/// What you learn from an APK.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LabReport {
     pub apk_path: String,
@@ -274,28 +274,28 @@ pub struct LabReport {
     pub encrypted_strings: Vec<String>,
     /// Endpoints embebidos.
     pub endpoints: Vec<String>,
-    /// Secretos **redactados** (nunca el valor entero).
+    /// Secrets **redacted** (never the entire value).
     pub secrets: Vec<String>,
     /// Hallazgos de toolkit de parcheo (`app_intel::detect_patcher_toolkit_detail`).
     pub toolkit_findings: Vec<Value>,
     /// Hallazgos de módulo Xposed/Lucky Patcher (`dex_decompile::lp_module_findings`).
     pub module_findings: Vec<Value>,
-    /// Clave de AOSP con la que está firmado (si se pudo determinar).
+    /// AOSP key with which it is signed (if it could be determined).
     pub aosp_key: Option<String>,
-    /// ¿Está firmado con clave de test de AOSP?
+    /// Is it signed with AOSP test key?
     pub aosp_signed: bool,
-    /// **Medido**: hay un endpoint al que se le **sube** algo (POST/submit).
+    /// **Measured**: There is an endpoint that has something **uploaded** to it (POST/submit).
     pub uploads_to_third_party: bool,
     /// Permisos declarados en el manifiesto (riesgosos).
     pub risky_permissions: Vec<String>,
     pub verdict: Verdict,
-    /// ¿Se pudo parsear el DEX?  Si no, el informe sale de un barrido de
+    /// Could the DEX be parsed?  If not, the report comes out of a scan of
     /// strings en crudo ⇒ el veredicto es **provisional**.
     pub analysis_complete: bool,
     pub notes: Vec<String>,
 }
 
-/// Extrae cadenas imprimibles de un binario (respaldo cuando el parser de
+/// Extracts printable strings from a binary (backup when parser
 /// DEX no puede).  Equivalente a `strings(1)`, pero sin dependencias externas.
 pub fn raw_strings(bytes: &[u8], min_len: usize) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -316,7 +316,7 @@ pub fn raw_strings(bytes: &[u8], min_len: usize) -> Vec<String> {
     out
 }
 
-/// Analiza un APK (o un DEX suelto) y devuelve el informe de laboratorio.
+/// Analyzes an APK (or a loose DEX) and returns the lab report.
 pub fn analyze_apk(path: &str) -> Result<LabReport, String> {
     let p = Path::new(path);
     if !p.exists() {
@@ -410,9 +410,9 @@ pub fn analyze_apk(path: &str) -> Result<LabReport, String> {
     // --- strings: endpoints, secretos, toolkit ----------------------------
     if all_strings.is_empty() && !dexes.is_empty() {
         // El parser de DEX todavia no cubre todos los `encoded_value`
-        // (hueco abierto del carril DEX: 0x0d).  Para que el laboratorio
-        // sirva HOY con APKs reales, se cae a un barrido de strings en crudo
-        // (ASCII/UTF-8) y el informe se marca como **provisional**.
+        // (DEX lane open slot: 0x0d).  So that the laboratory
+        // serve TODAY with real APKs, it falls to a raw string sweep
+        // (ASCII/UTF-8) and the report is marked **provisional**.
         let mut raw: Vec<String> = Vec::new();
         for bytes in &dexes {
             raw.extend(raw_strings(bytes, 6));
@@ -559,13 +559,13 @@ pub struct HookSpec {
     pub replacement: String,
 }
 
-/// Un paso del plan de parcheo.
+/// One step of the patching plan.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum PatchStep {
     /// Extraer el APK.
     Extract { apk: String },
-    /// Inyectar el módulo (assets + classes).
+    /// Inject the module (assets + classes).
     InjectModule { module: String, entry: String },
     /// Parchear el manifiesto (permisos, `xposedmodule`…).
     PatchManifest { permissions: Vec<String> },
@@ -577,20 +577,20 @@ pub enum PatchStep {
     Install { cmd: String },
 }
 
-/// El plan completo para parchear un APK.
+/// The complete plan to patch an APK.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PatchPlan {
     pub apk: String,
     pub steps: Vec<PatchStep>,
-    /// ¿Hace falta root para el paso de instalación?
+    /// Is root required for the installation step?
     pub requires_root: bool,
-    /// Clave con la que está firmado hoy (si se sabe).
+    /// Key with which it is signed today (if known).
     pub signed_with: Option<String>,
-    /// Lo que **no** está implementado todavía (honesto).
+    /// Which is **not** implemented yet (honest).
     pub not_implemented: Vec<String>,
 }
 
-/// Construye el plan de parcheo para un APK.
+/// Build the patching plan for an APK.
 pub fn plan_patch(apk: &str, hooks: &[HookSpec], keystore: &str) -> PatchPlan {
     let mut steps = Vec::new();
     steps.push(PatchStep::Extract {
@@ -645,7 +645,7 @@ pub struct RecordingCatalog {
     pub total_bytes: u64,
 }
 
-/// Escanea un directorio y lista las grabaciones.
+/// Scans a directory and lists the recordings.
 pub fn scan_recordings(root: &str) -> RecordingCatalog {
     let mut cat = RecordingCatalog {
         root: root.to_string(),
@@ -713,12 +713,12 @@ pub fn scan_recordings(root: &str) -> RecordingCatalog {
 pub struct TranscribeJob {
     pub input: String,
     pub sha256: String,
-    /// Motor de transcripción (binario que se invocará).
+    /// Transcription engine (binary to be invoked).
     pub engine: String,
     pub output: String,
 }
 
-/// Plan de transcripción: una tarea por grabación de audio.
+/// Transcription plan: one task per audio recording.
 pub fn plan_transcription(cat: &RecordingCatalog, engine: &str) -> Vec<TranscribeJob> {
     cat.items
         .iter()
@@ -732,7 +732,7 @@ pub fn plan_transcription(cat: &RecordingCatalog, engine: &str) -> Vec<Transcrib
         .collect()
 }
 
-/// Un trabajo de cifrado con el vault.
+/// An encryption job with the vault.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EncryptJob {
     pub input: String,
@@ -795,7 +795,7 @@ pub struct BackupCatalog {
     pub entries: Vec<BackupEntry>,
 }
 
-/// Lee un backup Android (AB) o un tar y devuelve su catálogo.
+/// Reads an Android (AB) backup or tar and returns its catalog.
 pub fn catalog_backup(path: &str) -> Result<BackupCatalog, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("no se pudo leer {}: {}", path, e))?;
     let mut cat = BackupCatalog {
@@ -840,7 +840,7 @@ pub fn catalog_backup(path: &str) -> Result<BackupCatalog, String> {
 // Utilidades
 // ========================================================================= //
 
-/// Devuelve el inventario (W2) leído de un JSON como tabla de veredictos.
+/// Returns the inventory (W2) read from a JSON as a verdict table.
 pub fn verdict_table(inventory: &Value) -> Vec<(String, AppFacts, Verdict)> {
     let mut out: Vec<(String, AppFacts, Verdict)> = Vec::new();
     let apps = inventory
@@ -857,7 +857,7 @@ pub fn verdict_table(inventory: &Value) -> Vec<(String, AppFacts, Verdict)> {
     out
 }
 
-/// Recuento de veredictos (para el informe).
+/// Verdict count (for the report).
 pub fn verdict_counts(rows: &[(String, AppFacts, Verdict)]) -> BTreeMap<String, usize> {
     let mut m = BTreeMap::new();
     for (_, _, v) in rows {
@@ -866,7 +866,7 @@ pub fn verdict_counts(rows: &[(String, AppFacts, Verdict)]) -> BTreeMap<String, 
     m
 }
 
-/// JSON de un inventario con el veredicto añadido (para el tablón).
+/// JSON of an inventory with the verdict added (for the board).
 pub fn inventory_with_verdicts(inventory: &Value) -> Value {
     let mut d = inventory.clone();
     if let Some(apps) = d
@@ -970,11 +970,11 @@ mod tests {
         assert_eq!(cat.items.len(), 2);
         assert_eq!(cat.items.iter().filter(|i| i.kind == "audio").count(), 1);
         assert!(cat.total_bytes > 0);
-        // sólo se planifica transcripción del audio
+        // only audio transcription is planned
         let jobs = plan_transcription(&cat, "whisper");
         assert_eq!(jobs.len(), 1);
         assert!(jobs[0].output.ends_with(".txt"));
-        // el cifrado y la subida cubren todo
+        // encryption and uploading cover everything
         assert_eq!(plan_encryption(&cat, "/data/local/tmp/vault").len(), 2);
         assert_eq!(plan_upload(&cat, "drive").len(), 2);
         let _ = std::fs::remove_dir_all(&dir);

@@ -1,30 +1,30 @@
-//! Dialecto de proveedor: el gateway habla varios "idiomas" y el mismo
-//! mensaje tiene que viajar de uno a otro sin romperse por el camino.
+//! Provider dialect: the gateway speaks several "languages" and the same
+//! message has to travel from one to another without breaking along the way.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `roviix/nexus`,
 //! `crates/nexus-gateway/src/provider/wire.rs` — `dialect_of`,
 //! `is_passthrough` y `sanitize_anthropic_thinking_blocks`.
 //! DESTINO: `rust-core/src/llm_gateway.rs`.
 //!
-//! POR QUE IMPORTA:
+//! WHY IT MATTERS:
 //!
-//! 1. **Passthrough**: si la peticion que entra ya habla el dialecto del
-//!    proveedor de destino, se reenvia TAL CUAL. Traducirla es trabajo y
-//!    riesgo sin beneficio, y es la via que menos toca la peticion del jefe.
+//! 1. **Passthrough**: if the incoming request already speaks the dialect of the
+//! destination provider, is forwarded AS IS. Translating it is work and
+//! risk without benefit, and it is the way that the boss's request least touches.
 //! 2. **Firmas de `thinking`**: cuando el historial de la conversacion viene
-//!    de otro proveedor (un placeholder SHA-256 o la firma empaquetada de
+//! from another provider (a SHA-256 placeholder or the packaged signature of
 //!    Google), Anthropic contesta `400 Invalid signature in thinking block`.
-//!    Aqui se limpian: se retiran los bloques con firma invalida y, si no
-//!    queda ningun bloque mas, el pensamiento se conserva como texto plano
+//! Here they are cleaned: blocks with invalid signatures are removed and, if not
+//! no more blocks remain, the thought is preserved as plain text
 //!    (`<thinking>...</thinking>`) en vez de perderlo en silencio.
 //!
 //! ESTE MODULO NO EDITA `llm_gateway.rs`: es una pieza propia que el gateway
 //! llama (`provider_dialect::sanear_bloques_thinking(&mut cuerpo)`), tal y
-//! como manda el directive: los modulos compartidos no se editan a lo bruto.
+//! As the directive states: shared modules are not edited raw.
 
 use serde_json::{json, Value};
 
-/// Los dialectos que el gateway entiende.
+/// The dialects that the gateway understands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialecto {
     /// API de mensajes de Anthropic (`/v1/messages`).
@@ -35,7 +35,7 @@ pub enum Dialecto {
     OpenAiResponses,
 }
 
-/// Formato de la API del proveedor de destino.
+/// Target provider API format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Formato {
     /// Anthropic Messages.
@@ -46,7 +46,7 @@ pub enum Formato {
     OpenaiResponses,
 }
 
-/// El dialecto que habla un formato de proveedor.
+/// The dialect spoken by a provider format.
 pub fn dialecto_de(formato: Formato) -> Dialecto {
     match formato {
         Formato::Anthropic => Dialecto::AnthropicMessages,
@@ -55,10 +55,10 @@ pub fn dialecto_de(formato: Formato) -> Dialecto {
     }
 }
 
-/// ¿Se puede reenviar la peticion SIN traducirla?
+/// Can the request be forwarded WITHOUT translating it?
 ///
 /// Es `true` solo si la peticion entrante ya habla el dialecto del
-/// proveedor de destino y ademas trae el cuerpo que ese dialecto espera
+/// destination provider and also brings the body that that dialect expects
 /// (`messages` en Anthropic y OpenAI Chat, `input` en Responses).
 pub fn es_passthrough(entrada: Option<Dialecto>, destino: Formato, cuerpo: &Value) -> bool {
     let Some(entrada) = entrada else {
@@ -76,9 +76,9 @@ pub fn es_passthrough(entrada: Option<Dialecto>, destino: Formato, cuerpo: &Valu
 
 /// ¿La firma de un bloque `thinking` la aceptara el proveedor?
 ///
-/// Una firma de verdad es opaca y larga. Lo que llega de otro proveedor es
-/// o un placeholder de 64 hex (un SHA-256 del texto) o una firma corta:
-/// las dos se rechazan. El texto vacio tambien es firma invalida.
+/// A real signature is opaque and long. What comes from another supplier is
+/// or a 64 hex placeholder (a SHA-256 of the text) or a short signature:
+/// They both reject each other. Empty text is also an invalid signature.
 pub fn firma_thinking_valida(firma: &str) -> bool {
     let firma = firma.trim();
     if firma.is_empty() {
@@ -109,7 +109,7 @@ fn bloque_thinking_invalido(bloque: &Value) -> bool {
     !firma_thinking_valida(firma)
 }
 
-/// ¿El bloque aporta contenido de verdad (y no se puede perder)?
+/// Does the block provide real content (and cannot be lost)?
 fn bloque_sustantivo(bloque: &Value) -> bool {
     if bloque_thinking_invalido(bloque) {
         return false;

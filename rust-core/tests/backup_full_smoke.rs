@@ -6,9 +6,9 @@
 //! `pub mod backup_full;` a `src/lib.rs`, este arnés puede borrarse sin tocar
 //! los tests.
 //!
-//! Lo que se prueba aquí es la **línea roja** del reparto de firmas:
-//! la zona pública se replica a todas las instancias y la zona privada
-//! **nunca sale del dispositivo**.
+//! What is tested here is the **red line** of the distribution of signatures:
+//! The public zone is replicated to all instances and the private zone
+//! **never leaves the device**.
 
 
 use megadaemon_core::backup_full::{
@@ -45,11 +45,11 @@ fn item(rel: &str, bytes: u64) -> PackItem {
 
 #[test]
 fn la_zona_publica_y_la_privada_no_se_confunden() {
-    // Público: certificados, CMS, PDF firmados, el pack público de firma.
+    // Public: certificates, CMS, signed PDFs, the public signing pack.
     assert_eq!(classify_zone("public/cert-chain.pem"), Zone::Public);
     assert_eq!(classify_zone("public/firma-firmada.pdf"), Zone::Public);
     assert_eq!(classify_zone("public/signing.cms"), Zone::Public);
-    // Privado: material de clave, para donde vaya.
+    // Private: key material, wherever you go.
     assert_eq!(classify_zone("private/maestro.key"), Zone::Private);
     assert_eq!(classify_zone("public/privkey.pem"), Zone::Private);
     assert_eq!(classify_zone("tokens/pkcs11.tok"), Zone::Private);
@@ -99,9 +99,9 @@ fn el_nivel_de_rom_pide_las_siete_particiones_y_no_inventa_las_otras() {
     for p in EFS_SAFE_WORLD.iter() {
         assert!(txt.contains(p), "falta la partición {}", p);
     }
-    // Las particiones que NO existen tienen que estar **excluidas** (no
-    // listadas como particiones a respaldar). El plan L1 sí puede mencionar
-    // la *imagen* init_boot de fábrica del pack del nodo: eso es material
+    // Partitions that DO NOT exist must be **excluded** (not
+    // listed as partitions to backup). The L1 plan can mention
+    // the factory init_boot *image* of the node pack: that's stuff
     // real, no la partición inexistente.
     let exc = l1.excludes.join(" ");
     for p in EFS_NON_EXISTENT.iter() {
@@ -122,7 +122,7 @@ fn lo_que_no_se_puede_recuperar_se_declara() {
         assert!(!n.reason.is_empty());
         assert!(!n.salvage.is_empty());
     }
-    // Lo de AndroidKeyStore es el límite duro y tiene que estar dicho.
+    // The AndroidKeyStore thing is the hard limit and it has to be said.
     assert!(nr.iter().any(|n| n.reason.contains("Keystore")));
 }
 
@@ -146,7 +146,7 @@ fn el_plan_de_trozos_no_requiere_copia_local() {
     assert_eq!(chunks[0].len, 1000);
     assert_eq!(chunks[2].len, 500);
     assert_eq!(chunks[2].offset, 2000);
-    // El hash del último trozo sale de leer sólo ese rango.
+    // The hash of the last chunk comes out of reading only that range.
     assert_eq!(
         chunk_sha256(Path::new(&format!("{}/datos.bin", dir)), 2000, 500).unwrap(),
         chunks[2].sha256

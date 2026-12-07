@@ -432,7 +432,7 @@ fn cuerpo_a_texto(buf: &[u8]) -> String {
     String::from_utf8_lossy(&buf[..fin]).into_owned()
 }
 
-/// ¿Es ejecutable el fichero?
+/// Is the file executable?
 pub fn es_ejecutable(ruta: &str) -> bool {
     sys::acceso_x(ruta)
 }

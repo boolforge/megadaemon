@@ -1,24 +1,24 @@
 //! **Argon2** (RFC 9106) en Rust puro: BLAKE2b + Argon2d/i/id.
 //!
-//! Swift Backup deriva la clave de sus backups con **Argon2id** (medido en
+//! Swift Backup derives the key from its backups with **Argon2id** (measured in
 //! `libsba_archive.so`: `SbaNativeCrypto_deriveArgon2id`), así que sin esto
 //! no se puede abrir un `.dat` suyo.
 //!
-//! Implementación **exacta de la RFC 9106**, sin crates nuevos (crates.io no
-//! es accesible desde el build del repo):
-//! * BLAKE2b completo (IV, bloque de parámetros, 12 rondas con σ, flags).
+//! **Exact implementation of RFC 9106**, without new crates (crates.io does not
+//! is accessible from the repo build):
+//! * Complete BLAKE2b (IV, parameter block, 12 rounds with σ, flags).
 //! * `H'` (hash de longitud variable) tal y como la define §3.3.
 //! * `H_0` (§3.2), `m' = 4p·⌊m/4p⌋`, `q = m'/p`, bloques de 1024 B.
 //! * `G(X,Y)` = `R = X⊕Y` → `P` por filas → `P` por columnas → `Z⊕R` (§3.5/3.6).
 //! * Índice: `J_1`/`J_2` de Argon2d, de Argon2i (cadena de bloques) y la
 //!   regla de Argon2id (pase 0, rebanadas 0 y 1 ⇒ como Argon2i) (§3.4).
 //!
-//! **ESTADO (importante):** lo que **sí** está verificado contra los vectores
+//! **STATUS (important):** what **is** verified against vectors
 //! oficiales es `blake2b` (RFC 7693), `h_prime` (H') y `h0` (el *pre-hashing
-//! digest* de la RFC 9106 §5.3) ⇒ **el primer bloque de cada carril sale
-//! byte a byte como la RFC** (B[0][0] = 6b2e09f1…).
+//! digest* from RFC 9106 §5.3) ⇒ **the first block of each lane exits
+//! byte by byte like the RFC** (B[0][0] = 6b2e09f1…).
 //! El **llenado** (`argon2_hash`) todavía **no** reproduce la etiqueta de la
-//! RFC ⇒ la desviación está en el cálculo del bloque de referencia
+//! RFC ⇒ the deviation is in the reference block calculation
 //! (J1/J2 y el área de referencia) ⇒ **no uses `argon2_hash` todavía**: está
 //! marcado con `#[ignore]` en sus pruebas y no se registra en `lib.rs`
 //! mientras no cuadre. Se deja el módulo porque el 90 % (BLAKE2b, H', H0) ya
@@ -101,7 +101,7 @@ pub fn blake2b(data: &[u8], outlen: usize) -> Vec<u8> {
     let mut i = 0usize;
     loop {
         if i >= data.len() {
-            // BLAKE2b siempre comprime al menos un bloque (el vacío, con flag)
+            // BLAKE2b always compresses at least one block (the empty one, with flag)
             compress_blake(&mut h, &[0u64; 16], 0, true);
             break;
         }
@@ -239,11 +239,11 @@ pub fn h0(
     out
 }
 
-/// **API canónica del repo** (dueño único del KDF Argon2id).
+/// **Canonical repo API** (sole owner of KDF Argon2id).
 ///
 /// Deriva una clave con Argon2id a partir de una frase de paso. El `secret`
-/// es la propia frase de paso en UTF-8 y los datos asociados van vacíos, que
-/// es la convención que usa Swift Backup.
+/// is the passphrase itself in UTF-8 and the associated data is empty, which
+/// is the convention that Swift Backup uses.
 ///
 /// `iterations` son los pases (`t_cost`), `memory_kib` la memoria en KiB
 /// (`m_cost`, múltiplo de 8·`parallelism`), `parallelism` los carriles y
@@ -293,7 +293,7 @@ pub fn argon2_hash(
     argon2_hash_inner(ty, pwd, salt, secret, ad, params, None)
 }
 
-/// Implementación común (con traza opcional para depurar).
+/// Common implementation (with optional trace for debugging).
 pub fn argon2_hash_inner(
     ty: Argon2Type,
     pwd: &[u8],
@@ -354,7 +354,7 @@ pub fn argon2_hash_inner(
         for slice in 0..4u32 {
             for lane in 0..p {
                 // Direcciones independientes de datos: Argon2i siempre; en
-                // Argon2id sólo el pase 0 y las rebanadas 0 y 1.
+                // Argon2id only pass 0 and slices 0 and 1.
                 let data_ind =
                     ty == Argon2Type::I || (ty == Argon2Type::Id && pass == 0 && slice < 2);
 
@@ -376,8 +376,8 @@ pub fn argon2_hash_inner(
                 }
 
                 let mut curr_offset = lane * lane_length + slice * segment_length + starting_index;
-                // El bloque previo: si el actual es el primero del carril, se
-                // toma el ULTIMO del carril (envuelve dentro del carril).
+                // The previous block: if the current one is the first in the lane, it is
+                // takes the LAST one in the lane (wraps inside the lane).
                 let mut prev_offset = if curr_offset.is_multiple_of(lane_length) {
                     curr_offset + lane_length - 1
                 } else {
@@ -385,7 +385,7 @@ pub fn argon2_hash_inner(
                 };
 
                 for i in starting_index..segment_length {
-                    // 1.1 Rotar el previo si el actual es el segundo del carril.
+                    // 1.1 Rotate the previous one if the current one is the second one in the lane.
                     if curr_offset % lane_length == 1 {
                         prev_offset = curr_offset - 1;
                     }
@@ -404,7 +404,7 @@ pub fn argon2_hash_inner(
                     // 1.2.2 Carril de referencia.
                     let mut ref_lane = ((pseudo_rand >> 32) % p as u64) as usize;
                     if pass == 0 && slice == 0 {
-                        // En el primer pase y la primera rebanada no se puede
+                        // On the first pass and the first slice you cannot
                         // referenciar a otros carriles.
                         ref_lane = lane as usize;
                     }
@@ -417,7 +417,7 @@ pub fn argon2_hash_inner(
                         } else if same_lane {
                             slice * segment_length + i - 1
                         } else {
-                            // El -1 se hace con aritmética de u32 (envuelve).
+                            // The -1 is done with u32 arithmetic (wraps).
                             (slice * segment_length).wrapping_add(if i == 0 { u32::MAX } else { 0 })
                         }
                     } else if same_lane {
@@ -432,7 +432,7 @@ pub fn argon2_hash_inner(
                     let mut rel = (pseudo_rand & 0xFFFF_FFFF) as u64;
                     rel = (rel * rel) >> 32;
                     // `area - 1` envuelve en u32 (como en el C de referencia) y
-                    // la resta final también (aritmética de u64).
+                    // the final subtraction too (u64 arithmetic).
                     rel = ((area.wrapping_sub(1)) as u64)
                         .wrapping_sub((area as u64).wrapping_mul(rel) >> 32);
                     let start_position = if pass != 0 {
@@ -483,7 +483,7 @@ pub fn argon2_hash_inner(
     Ok(tag)
 }
 
-/// Genera el siguiente bloque de direcciones (RFC 9106 3.4.1.2).
+/// Generate the following address block (RFC 9106 3.4.1.2).
 fn next_addresses(
     address_block: &mut [u64; WORDS],
     input_block: &mut [u64; WORDS],
@@ -499,7 +499,7 @@ fn compress_g(x: &[u64; WORDS], y: &[u64; WORDS]) -> [u64; WORDS] {
     for i in 0..WORDS {
         r[i] = x[i] ^ y[i];
     }
-    // P por filas: cada fila son 16 palabras (8 registros de 16 bytes).
+    // P per rows: each row is 16 words (8 16-byte records).
     let mut q = r;
     for row in 0..8 {
         let mut v = [0u64; 16];
@@ -507,9 +507,9 @@ fn compress_g(x: &[u64; WORDS], y: &[u64; WORDS]) -> [u64; WORDS] {
         permute_p(&mut v);
         q[row * 16..row * 16 + 16].copy_from_slice(&v);
     }
-    // P por columnas: la matriz es de 8x8 registros de 16 bytes (2 u64 cada
+    // P by columns: the matrix is ​​8x8 records of 16 bytes (2 u64 each
     // uno); el registro (fila, col) es `fila*8 + col` => sus dos u64 están
-    // en 2*(fila*8+col), es decir NO son contiguos.
+    // in 2*(row*8+col), that is, they are NOT contiguous.
     let mut z = q;
     for col in 0..8 {
         let mut v = [0u64; 16];
@@ -578,8 +578,8 @@ fn gb(v: &mut [u64; 16], ia: usize, ib: usize, ic: usize, id: usize) {
     v[id] = d;
 }
 
-/// Traza de depuración: (u64[0] del bloque global 0, u64[127] del último
-/// bloque global) tras cada pase. Sólo para comparar con los vectores de la RFC.
+/// Debug trace: (u64[0] of global block 0, u64[127] of last
+/// global block) after each pass. Just to compare with the RFC vectors.
 pub fn argon2_trace(
     ty: Argon2Type,
     pwd: &[u8],

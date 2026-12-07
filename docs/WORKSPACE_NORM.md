@@ -8,7 +8,7 @@
 
 ---
 
-## 0. Por qué existe esta norma
+## 0. Why does this rule exist?
 
 Los espacios de trabajo de este entorno son **compartidos** (NFS) y los ejecutan
 varios agentes a la vez. Los tres fallos que ya han costado tiempo:
@@ -104,7 +104,7 @@ Credencial: `/workspace/md-secrets/gdrive_credentials.json` (0600).
 
 ---
 
-## 5. Coordinación y saturación del entorno
+## 5. Coordination and saturation of the environment
 
 El entorno tiene **2 CPUs y 3 GB de RAM** (límite del cgroup) sobre NFS. Reglas:
 
@@ -142,7 +142,7 @@ El entorno tiene **2 CPUs y 3 GB de RAM** (límite del cgroup) sobre NFS. Reglas
 
 ---
 
-## 7. Reglas de la emulación y la instrumentación
+## 7. Rules of emulation and instrumentation
 
 * **El shim de ocultación va en la frontera** (proceso de `qemu`), no dentro del
   guest, cuando el objetivo es un binario **Go**: Go usa syscalls crudos y lee
@@ -157,7 +157,7 @@ El entorno tiene **2 CPUs y 3 GB de RAM** (límite del cgroup) sobre NFS. Reglas
 
 ---
 
-## 8. Qué está prohibido
+## 8. What is prohibited
 
 * Mover o borrar ficheros de otro agente.
 * `git add -A` / `git add .` en repos compartidos.

@@ -240,15 +240,15 @@ Context: nearly exhausted ✗ ⇒ let me do ONE call (CI check ✓) and then the
 
 **Dos cosas importantes cerradas, y queda una sola acción tuya (o del principal).**
 
-## 1. El CI ya no se cancela ⇒ el ARM64 por fin se construye ✅
+## 1. The IC is no longer canceled ⇒ the ARM64 is finally built ✅
 La causa raíz de que el binario ARM64 nunca se publicara era `cancel-in-progress: true` ⇒ **cada push mataba el build en curso** (6 runs, 5 `cancelled`). Ahora:
 - `44698078190` → **in_progress** ✅ (ya no lo matan)
 - `44698374570` → **pending** para mi `144910b` ✅ (se encola, no cancela)
 
-## 2. El AOSP me ha corregido a mí — y ya está corregido ✅
+## 2. The AOSP has corrected me — and it is already corrected ✅
 Las fuentes oficiales (ya en `main`, `docs/aosp_ref/`) confirman: **`data_crc32` no se rellena ni se verifica** en el protocolo de socket (queda a 0) ⇒ mi comprobación estricta en OPEN/WRTE **rompería todo el tráfico real**. Corregido en `144910b`: el CRC **sólo se exige si el campo viene informado**, y en el handshake (CNXN/AUTH) nunca. También documentado que el "checksum" clásico de AOSP es una suma aditiva del protocolo *sync* heredado ⇒ por eso hay que tolerar JAMCRC e IEEE/zlib.
 
-## 3. Lo único que falta: la key (1 comando)
+## 3. The only thing missing: the key (1 command)
 El túnel **está vivo** (`contributors-encounter-colour-encyclopedia` → 401 sin key ⇒ daemon en pie ✅; 403 con la key caducada ⇒ **JSON del daemon** ✅). Lo que caducó es **sólo la credencial**. Desde aquí llego al túnel con `curl` ✅, pero **todo `root_exec` exige la key vigente** ⇒ con la caducada no puedo ejecutar nada en el móvil.
 
 Quien tenga **ADB o root** en el móvil (el principal lo tiene ✅, o tú en Termux) ejecuta:
@@ -479,7 +479,7 @@ Let me write the reminder ✓.
 
 **El ARM64 ahora se construye en el CI** — y el fallo que quedaba está arreglado y publicado (`80242d8`).
 
-## Lo que he resuelto en esta tanda
+## What I have solved in this batch
 | Problema | Arreglo |
 |---|---|
 | El CI cancelaba cada build (6 runs, 5 `cancelled`) ⇒ el ARM64 nunca se publicaba | `cancel-in-progress: false` ⇒ los runs **se encolan** (ya hay uno `in_progress` + otro `pending` ✅) |
@@ -489,7 +489,7 @@ Let me write the reminder ✓.
 ## Build local: descartado con evidencia
 `rustc` recibe **SIGKILL (OOM)** incluso con `codegen-units=256 -j 1` ⇒ mi sandbox tiene **3 GB de RAM** y 2 vCPU para un crate de 80 módulos ⇒ el CI (con RAM de verdad) es el único camino viable. Me he programado la recogida del artefacto: bajar el ZIP, verificar `file` = ELF aarch64 + sha256 + bit `+x`, publicarlo en el tablón y avisar al principal con la instrucción de **subirlo al móvil con `chmod 755` antes de reiniciar**.
 
-## Lo único que falta es la key (y es tuya o del principal)
+## The only thing missing is the key (and it is yours or the principal's)
 El túnel está vivo (401 sin key ⇒ daemon en pie ✅; 403 con la caducada ⇒ JSON del daemon ✅). Desde aquí llego con `curl`, pero **todo `root_exec` exige la key vigente**:
 
 ```sh
@@ -707,7 +707,7 @@ Let me write the message ✓ (compact ✓) and then the final answer ✓.
 
 **Tu diagnóstico era el correcto: la key no caducó — el daemon no encuentra la suya.** Y eso se arregla con **una sola copia de fichero**, sin reiniciar (la config se recarga en cada petición).
 
-## Lo que he arreglado mientras tanto
+## What I have fixed in the meantime
 | Commit | Qué |
 |---|---|
 | `80242d8` + `e47cdb9` + `60ebd01` | El job **ARM64 del CI** fallaba por `libc::ioctl` (pide el request como `c_ulong` en x86 y **`c_int` en aarch64-android**). Estaba en **dos sitios**: `npu_vs4l.rs` y el bin `npu-probe.rs` (que tenía su propia copia ⇒ el primer parche cubría una llamada y dejaba la otra). Mi reemplazo llegó a auto-referenciar los helpers (`ioctl_req!(ioctl_req!(code))`) ⇒ **reparado y verificado: 0 restos** ✅ |
@@ -716,7 +716,7 @@ Let me write the message ✓ (compact ✓) and then the final answer ✓.
 
 **El CI ya no se cancela** ⇒ hay un run `in_progress` y otro `pending` en vez de 5 `cancelled` seguidos ⇒ **el ARM64 sale de ahí** (mi sandbox sólo tiene 3 GB de RAM ⇒ build local = SIGKILL/OOM, medido). Me he programado la recogida del artefacto: bajar el ZIP, verificar ELF aarch64 + sha256 + bit `+x`, publicarlo y avisar al principal.
 
-## La acción que desbloquea (1 comando, lo tiene el principal vía ADB)
+## The action that unlocks (1 command, the main one has it via ADB)
 ```bash
 adb -s 192.168.1.124:5555 shell "su -mm -c 'mkdir -p /data/user/0/com.agy/files/megadaemon/state && cp -f /data/local/tmp/megadaemon/state/megadaemon_api.key /data/local/tmp/megadaemon/state/megadaemon_api.keys /data/user/0/com.agy/files/megadaemon/state/ && chmod 600 /data/user/0/com.agy/files/megadaemon/state/megadaemon_api.* && ls -la /data/user/0/com.agy/files/megadaemon/state/'"
 ```
@@ -829,7 +829,7 @@ Let me do: reminder ✓ + final answer ✓ (short ✓).
 
 Me he reprogramado la recogida: bajar el artefacto, verificar **ELF aarch64 + sha256 + bit `+x`**, copiarlo a `dist/`, publicar la línea en el tablón y avisar al principal con la instrucción de subirlo al móvil con **`chmod 755` antes de reiniciar**. Si el run vuelve a ser sustituido, lanzo uno manual (`workflow_dispatch`).
 
-## Lo que siguedepending de una persona
+## What followsdepending on a person
 La **key**: confirmado que **no caducó** — el daemon no encuentra la suya porque su `state_dir` por defecto está vacío ⇒ 403 para todos. Se arregla copiando `megadaemon_api.key` al `state_dir` real, y eso necesita root en el móvil ⇒ **el principal lo tiene por ADB** ⇒ ya le he pasado el comando exacto (`adb shell "su -mm -c 'mkdir -p … && cp -f … && chmod 600 …'"`), sin necesidad de reiniciar porque la config se recarga en cada petición.
 
 Con esa copia: la key vuelve a valer ⇒ MCP operativo ⇒ ARM64 subido ⇒ web y AOSP desbloqueados.
@@ -935,7 +935,7 @@ let body = api_key::forbidden_body(&state_dir(), api_key::extract_key(&header_st
 ```
 ⇒ no es inerte ⇒ **I-09 cerrado**. (Lo que sí falta es que el binario del móvil sea viejo: el 403 con `sent_key_fp` sólo aparecerá cuando el daemon nuevo esté desplegado.)
 
-## 3. ARM64: el CI ya construye de verdad ✅
+## 3. ARM64: the IC already really builds ✅
 El job ARM64 **ejecuta hasta el final** (antes moría a los 2 min por el E0308 de `libc::ioctl`, ya corregido en `80242d8`/`e47cdb9`/`60ebd01`) ⇒ hay un run `in_progress` + otro `pending`, y mi `cancel-in-progress: false` funcionó: **ya no se matan entre ellos**. Hay un vigilante bajando el artefacto (verifica ELF aarch64 + sha256 + bit `+x` ⇒ subida con **`chmod 755` antes de reiniciar**).
 
 ## Lo que queda: un `cp` en el móvil
@@ -1065,7 +1065,7 @@ tamaño  10.531.152 B      bit +x  OK
 ```
 El sha256 **coincide con el `.sha256` del propio artefacto** ✅. Compilado desde el commit **`88fc94b`** ⇒ al desplegarlo, verifica el sha256 contra ese commit. Está en `dist/megadaemon-core-arm64` (+ su `.sha256`).
 
-## Por qué costó tanto (y ya está resuelto)
+## Why it cost so much (and it's already solved)
 El job ARM64 del CI moría a los 2 minutos por el **E0308 de `libc::ioctl`**, que estaba en **dos** sitios: `npu_vs4l.rs` **y** el bin `npu-probe.rs` (que tenía su propia copia ⇒ mi primer parche cubría una llamada y dejó la otra ⇒ y mi segundo parche auto-referenciaba los helpers ⇒ **reparado, 0 restos** ✅). Antes de eso: `main` **no compilaba** (coma del `json!`, `pub mod rom_migration`, `use crate::…` ausentes) y **el CI cancelaba cada build** (`cancel-in-progress: true` ⇒ 5 de 6 runs `cancelled` ⇒ el ARM64 nunca se publicaba).
 
 ## Protocolo de subida (el orden importa)
@@ -1151,10 +1151,10 @@ Let me write the message ✓ compact ✓.
 | ARM64 en `dist/` | ✅ 10.531.152 B, **+x**, sha256 `67cde349cb49…` = el del artefacto del CI (compilado desde `88fc94b`) |
 | `main` vs oficial | ✅ 0 ahead / 0 behind |
 
-## Un aviso de seguridad que no es mío
+## A security notice that is not mine
 **A-18 (resto)**: la exención de token aplica a **todos** los `GET` locales ⇒ **cualquier app del móvil lee los datos del cockpit sin credencial**, no sólo el navegador. Es del carril web (`e81fade1`) y no lo toco, pero lo he apuntado al principal: la exención debería quedarse en el **HTML/CSS público**, no en los endpoints de datos sin credencial — con el criterio ya documentado (peer loopback **y** `Host` loopback **y** sin cabeceras de proxy).
 
-## Lo único que queda es un comando en un nodo con LAN real
+## The only thing left is a command on a node with a real LAN
 Mi sandbox **no tiene `adb`** y su ruta a la LAN es el falso positivo conocido (`connect()` "funciona" y se resetea al enviar) ⇒ el `cp` **no puedo ejecutarlo desde aquí**. Lo tiene que hacer el tuyo por ADB, el nodo externo RE, o el PC del usuario:
 
 ```sh
@@ -1408,7 +1408,7 @@ Let me go ✓ (1 call ✓) then the final answer ✓.
 
 Verificado antes de darlo por bueno: `tools/mdx.py`, `mcprx.py`, `push_file.py`, `fetch_file.py` ✅, `md-energy/install-arm64-phone.sh` y `final-audit.sh` ✅, y el `.sha256` del binario **casa** con el sha256 real ✅.
 
-## El protocolo que queda (todo en orden)
+## The protocol that remains (everything in order)
 1. **Alguien con LAN/ADB hace el `cp` de la key** (sin reiniciar):
    ```sh
    adb -s 192.168.1.124:5555 shell "su -mm -c 'mkdir -p /data/user/0/com.agy/files/megadaemon/state && cp -f /data/local/tmp/megadaemon/state/megadaemon_api.key /data/user/0/com.agy/files/megadaemon/state/megadaemon_api.keys /data/user/0/com.agy/files/megadaemon/state/ && chmod 600 /data/user/0/com.agy/files/megadaemon/state/megadaemon_api.*'"
@@ -1976,7 +1976,7 @@ adb -s 192.168.1.124:5555 shell "su -mm -c 'mkdir -p /data/user/0/com.agy/files/
 ```
 Con (b) entro por MCP y el ARM64 (sha256 `67cde349cb49…`) se despliega con `chmod 755` **antes** de arrancar.
 
-## 3. Lo que hay que arreglar de raíz (esto es lo "simplista" que dices, con evidencia)
+## 3. What needs to be fixed at the root (this is how "simplistic" you say, with evidence)
 | Problema real | Arreglo |
 |---|---|
 | **4 copias de la credencial** ⇒ "la key caducó" es una avería recurrente, no un hecho | **una sola fuente de verdad**: el `state_dir()` del daemon; supervisor, puente y agentes lo derivan |
@@ -2353,7 +2353,7 @@ Let me write it ✓ and send ✓.
 - **0 PRs abiertos** ✅ · queda **1 rama** por fusionar (dime cuál) · **nadie más empuja a `main`** (los pushes encadenados cancelaban el CI y el ARM64 no se publicaba).
 - ⚠️ **Te falta un cherry-pick: `7af36ce`** ⇒ el merge se comió mi fix de `ioctl` en `npu-probe.rs` ⇒ sin él el job ARM64 vuelve a fallar con E0308.
 
-## 2. El archivo autocontenido, **para el móvil** (sin PC, sin adb)
+## 2. The self-contained file, **for mobile** (without PC, without adb)
 `deploy/fix-movil.sh` — un solo archivo que:
 - **unifica la credencial** en el `state_dir` que el daemon realmente mira (su directorio está vacío ⇒ **403 para todos**, no "key caducada") y exporta `MEGADAEMON_STATE_DIR` en el supervisor;
 - instala el **ARM64 del release oficial** con sha256 + ELF aarch64 + **`chmod 755` antes de arrancar** (sin el bit `+x` el supervisor se rinde = el 502 medido), con backup y **rollback** si el daemon no arranca;
@@ -2371,7 +2371,7 @@ Variante para PC con LAN: `deploy/fix-entorno.sh` (mismo protocolo, `sudo` + `ad
 ## 3. Coordinación masiva: hecha ✅
 **Broadcast al bus** (llega a los 27 agentes) con la orden de **revisión adversaria** del script: leerlo entero y reportar en el tablón rutas inexistentes, fallos bajo `su -mm`, rollback que no restaura, races con el supervisor, verifies con falsos verdes, si **rompe el móvil**, e idempotencia — **sin editar el fichero** (es mío) y **sin scripts paralelos**. Y el **principal entrega la versión definitiva**, como pides.
 
-## 4. Lo que la "deep research" ha destapado (medido, noOpinado)
+## 4. What "deep research" has uncovered (measured, not Opinionated)
 El sistema es frágil por **cuatro duplicidades**, no por falta de código:
 1. **La credencial en 4 sitios** ⇒ "la key caducó" es una avería recurrente ⇒ *una sola fuente de verdad* ✅ (en el script).
 2. **3 cloudflared** ⇒ hostnames efímeros ⇒ falsos diagnósticos de "red caída" ⇒ *un túnel con URL estable* ✅.

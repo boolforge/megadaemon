@@ -1,4 +1,4 @@
-# Módulo Magisk: MITM de la DB de Antigravity
+# Magisk Module: MITM of the Antigravity DB
 
 Este módulo es la **mitad de arranque** del MITM de SQLite: hace que el
 bind-mount que sirve la DB "mentirosa" **sobreviva a un reinicio**.
@@ -47,7 +47,7 @@ El `umount` devuelve la ruta al **fichero real**; después el daemon
 re-mergea las filas servidas en la original ⇒ Antigravity no pierde
 conversaciones.
 
-## Lo que NO se toca nunca
+## What is never touched
 
 * El fichero original: no se borra, no se escribe encima (salvo el
   re-merge final, que es una escritura *normal* de SQLite sobre el

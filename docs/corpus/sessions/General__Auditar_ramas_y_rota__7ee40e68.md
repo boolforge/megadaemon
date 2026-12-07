@@ -2585,7 +2585,7 @@ Todo verificado. Aquí va el informe.
 
 **Rama:** `rama/ramas-auditoria-2026-11-23` · **SHA:** `77804b9` (3 commits pendientes de integrar; los 5 anteriores ya están en `origin/main`)
 
-## 1. Las 2 ramas bloqueadas (GH013) — historial limpio YA creado
+## 1. The 2 blocked branches (GH013) — clean history ALREADY created
 
 **Causa exacta medida:** la clave completa de 80 chars (`mdaemon_sk_live_396b96…3562cb`) está **sólo** en el commit `93e0503` (`docs/CONNECT_PRIMARY_SAMSUNG.md`, 3 ocurrencias). En `main` la misma clave sale **elipsizada** (`mdaemon_sk_live_396b96fc…`) en `docs/COORDINATION.md` (`61722ed`, `50ab675`) ⇒ no es el valor real, y por eso GH013 sólo bloquea esas dos ramas.
 

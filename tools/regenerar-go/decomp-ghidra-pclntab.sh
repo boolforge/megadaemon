@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# decomp-ghidra-pclntab.sh — 4.º motor: Ghidra headless con el CUERPO de la
-# funcion forzado desde el pclntab (ver docs/RE_FUNCIONES_IRRECONSTRUIBLES.md).
+# decomp-ghidra-pclntab.sh — 4th engine: Ghidra headless with BODY
+# forced function from the pclntab (see docs/RE_FUNCIONES_IRRECONSTRUIBLES.md).
 #
 # El camino de decompilacion de `ImportGoRetoolSymbols.java` usa `f.getBody()`
-# (la extension que ADIVINA Ghidra); para las 103 funciones que fallan esa
-# adivinacion es erronea (Ghidra se atribuia un cuerpo 6,54x mayor que el real)
-# y el decompilador muera con "Cannot properly adjust input varnodes".
+# (the extension that Ghidra GUESSES); for the 103 functions that fail that
+# divination is wrong (Ghidra claimed a body 6.54x larger than the real one)
+# and the decompiler dies with "Cannot properly adjust input varnodes".
 # Este script usa `DecompileCuerpoPclntab.java`, que fuerza el cuerpo a
-# [va, va+tam) con tam = siguiente VA - VA del pclntab.
+# [va, va+size) with size = next VA - VA of the pclntab.
 #
 # uso: decomp-ghidra-pclntab.sh <lista.tsv> <outDir> <report.tsv>
 set -u
@@ -25,7 +25,7 @@ SCRIPTS=/workspace/md-re-productos/tools/regenerar-go/ghidra
 mkdir -p "$OUT"
 echo "[ghidra-pclntab] $(date -u +%T) lista=$LISTA out=$OUT"
 
-# 1 solo hilo y heap acotado: NUNCA 2 JVMs en este sandbox de 2 CPU / 3 GB.
+# 1 single thread and bounded heap: NEVER 2 JVMs in this 2 CPU / 3 GB sandbox.
 timeout 5400 "$GH/support/analyzeHeadless" "$PROJ" Go \
   -process liblanguage_server.so \
   -noanalysis -max-cpu 1 -readOnly \

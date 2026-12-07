@@ -3,18 +3,18 @@
 //! El módulo vive en la libreria (`use megadaemon_core::...`) porque dentro
 //! de un arnés `crate::` es la raíz del ARNÉS: un módulo copiado con
 //! `#[path = ...]` no resolvería `crate::antigravity_intel` (E0433) y el
-//! target de test **no compilaría** ⇒ la suite entera moriría sin ejecutar
+//! test target **would not compile** ⇒ the entire suite would die without executing
 //! ni un test.
 //!
-//! Qué se prueba (todo **puro**, sin red):
+//! What is tested (all **pure**, without network):
 //!   * el parser del `__APP_CONFIG__` del SPA (y que **no** se trague un
 //!     `{` dentro de una cadena);
 //!   * el parser de errores Connect (`{"code","message"}`);
 //!   * el lector del modelo del `antigravity_state.pbtxt`;
 //!   * el catálogo de tools MCP en disco;
 //!   * el resumen de conversaciones y de pasos;
-//!   * la URL del método Connect (servicio + método);
-//!   * que **ningún** camino del módulo imprima el token CSRF.
+//! * the URL of the Connect method (service + method);
+//! * that **no** path in the module prints the CSRF token.
 
 use std::fs;
 use std::path::PathBuf;
@@ -35,7 +35,7 @@ fn tmp_dir(tag: &str) -> PathBuf {
     p
 }
 
-/// HTML real del SPA del móvil (MEASURED 2026-11-22).
+/// Real HTML of the mobile SPA (MEASURED 2026-11-22).
 const SPA: &str = r#"<!doctype html>
 <html lang="en"><head><title>Jetski Web</title></head><body>
 <script>window.__APP_CONFIG__ = {"productName":"antigravity-app","csrfToken":"f29b6cc2-d1c5-4627-bcb1-18c7537f2f5e","appVersion":"2.11.0","releaseChannel":"stable","devMode":false};</script>
@@ -115,7 +115,7 @@ fn tool_definition_invalida_no_revienta() {
 
 #[test]
 fn conversaciones_se_resumen_desde_el_mapa_real() {
-    // Forma REAL medida el 2026-11-22.
+    // REAL form measured on 2026-11-22.
     let v = json!({
         "trajectorySummaries": {
             "9dfa200c-b4cf-408f-9f67-d9bee2bd61a4": {
@@ -210,8 +210,8 @@ fn error_http_conserva_codigo_y_mensaje_literal() {
 
 #[test]
 fn el_texto_del_fuente_no_tiene_el_token_de_ejemplo() {
-    // Guarda: en el repo no puede aparecer un token real.  Este test
-    // comprueba que el módulo no lo ha incrustado en ningún sitio.
+    // Save: A real token cannot appear in the repo.  This test
+    // Check that the module has not embedded it anywhere.
     let src = include_str!("../src/antigravity_bridge.rs");
     assert!(!src.contains("f29b6cc2-d1c5-4627-bcb1-18c7537f2f5e"));
 }

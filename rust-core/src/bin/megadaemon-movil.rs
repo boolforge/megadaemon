@@ -1,18 +1,18 @@
 //! `megadaemon-movil` — el **runtime NATIVO** del móvil.
 //!
-//! POR QUÉ ESTE BINARIO EXISTE
+//! WHY THIS BINARY EXISTS
 //! ---------------------------
-//! MEASURED (2026-11-30, Samsung SM-G998B): el stack del móvil era **shell**
+//! MEASURED (2026-11-30, Samsung SM-G998B): the mobile stack was **shell**
 //! y el shell **for-keaba un `tr` POR CADA PID** al recorrer `/proc`
-//! (849 PIDs ⇒ ~850 forks por barrido, 4 scripts × cada 60 s) ⇒ la cola de
+//! (849 PIDs ⇒ ~850 forks per sweep, 4 scripts × every 60 s) ⇒ queue
 //! `tr` se acumuló (2 procesos con 3 h de CPU), el `load1` llegó a **26** y
-//! el daemon **murió**.  Este binario es el sustituto: el barrido de
+//! the daemon **died**.  This binary is the substitute: the sweep of
 //! procesos es [`megadaemon_core::procs::procesos`] (una lectura de `/proc`,
 //! **cero** procesos hijos).
 //!
 //! LA SUSTITUCIÓN
 //! --------------
-//! Decisión del jefe (2026-11-30): **sustitución directa**.  Cuando este
+//! Boss's decision (2026-11-30): **direct replacement**.  When this
 //! binario esté en el `service.d` y el CI esté verde, el shell **sale del
 //! `service.d`** pero **queda en disco** (en `…/legacy/`) y el shim
 //! `exec nativo || exec legacy` cae a él ⇒ robustez sin depender del móvil.
@@ -25,7 +25,7 @@
 //! megadaemon-movil tunnel        # el túnel    (sustituye a 98-cloudflared.sh)
 //! megadaemon-movil adb           # el ADB TCP  (sustituye a 91-adb-tcp.sh)
 //! megadaemon-movil antigravity   # Antigravity (sustituye a antigravity-task-runner.sh)
-//! megadaemon-movil estado        # un JSON con el estado del daemon
+//! megadaemon-mobile status # a JSON with the state of the daemon
 //! megadaemon-movil mantenimiento <accion> [json]   # el plano de control
 //! ```
 //!
@@ -34,7 +34,7 @@
 
 use serde_json::json;
 
-/// Los subcomandos que este binario entiende.
+/// The subcommands that this binary understands.
 const SUBCOMANDOS: &[&str] = &[
     "supervise",
     "keeper",
@@ -52,8 +52,8 @@ fn main() {
 
     let cfg = megadaemon_core::mobile::Config::desde_entorno();
 
-    // El pánico NO se traga: se deja rastro y se sale con el código 70
-    // (EX_SOFTWARE), que es el que el instalador reconoce como "el runtime
+    // Panic is NOT swallowed: it leaves a trace and exits with code 70
+    // (EX_SOFTWARE), which is what the installer recognizes as "the runtime
     // se cayó".  Es idempotente.
     megadaemon_core::mobile::instalar_panic_handler(&cfg);
 
@@ -69,7 +69,7 @@ fn main() {
             // El `Config` de Antigravity es OTRO tipo que el `Config` del
             // móvil (éste es el de `prefix`/`port`): el suyo es el que lee
             // `AGY_ROOT` y `ANTIGRAVITY_*` del entorno, con los MISMOS
-            // nombres y los MISMOS valores por defecto que el shell
+            // names and the SAME default values ​​as the shell
             // (`deploy/antigravity-task-supervisor.sh`).  Antes se le pasaba
             // `&cfg` (el del móvil) y el crate ya no compilaba (E0308).
             let acfg = megadaemon_core::mobile::antigravity::Config::desde_entorno();
@@ -78,7 +78,7 @@ fn main() {
         "estado" => {
             // `EstadoActor` es un enum plano (no `Serialize`), asi que se
             // imprime con su `Debug`: el JSON es para maquinas y para el
-            // diagnostico, no para un humano.
+            // diagnosis, not for a human.
             let v = megadaemon_core::mobile::supervisor::estado_daemon(&cfg);
             println!("{}", json!({ "estado": format!("{v:?}") }));
         }

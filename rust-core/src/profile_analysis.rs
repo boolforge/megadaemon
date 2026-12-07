@@ -1,9 +1,9 @@
-//! MegaDaemon v13.4 — Analizador de perfil del usuario (historial de IA).
+//! MegaDaemon v13.4 — User profile analyzer (AI history).
 //!
-//! MegaDaemon ya sincroniza **todo** el historial de conversaciones del
-//! usuario (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Perplexity…) en un
-//! almacén NDJSON dentro del *state dir*.  Este módulo convierte ese historial
-//! en un **perfil** legible por un profesional (psicólogo, coach, terapeuta):
+//! MegaDaemon now synchronizes **all** the conversation history of the
+//! user (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Perplexity…) in a
+//! NDJSON store inside *state dir*.  This module converts that history
+//! in a **profile** readable by a professional (psychologist, coach, therapist):
 //! intereses, fortalezas, bloqueos, pendientes, patrones de uso y deriva
 //! temática.
 //!
@@ -12,26 +12,26 @@
 //! * **100 % local**: sólo `std` + `serde_json`.  Sin red, sin servicios
 //!   externos, sin crates añadidos.
 //! * **Reproducible**: cada evidencia cita `conversation_id` y `ts`, de forma
-//!   que cualquier afirmación del informe se puede volver a localizar en el
+//! that any statement in the report can be found again in the
 //!   texto original.
-//! * **Explícito**: se declara qué es heurística y qué no.  Esto es
-//!   autoobservación, **no** un diagnóstico clínico.
+//! * **Explicit**: it is declared what is heuristic and what is not.  This is
+//! self-observation, **not** a clinical diagnosis.
 //! * **Testeable**: el núcleo (`analyze_conversations`) opera sobre un
 //!   `&[Value]` de conversaciones, así que la suite no depende del *state dir*
 //!   real del dispositivo.
 //!
 //! API pública:
 //!
-//! | función                    | para qué sirve                                    |
+//! | function | what is it for |
 //! |----------------------------|---------------------------------------------------|
 //! | `analyze()`                | perfil completo del usuario                       |
 //! | `briefing(markdown)`       | informe listo para un profesional                  |
 //! | `topic_drift(window_days)` | en qué está evolucionando el usuario              |
 //! | `daily_digest(days)`       | resumen por día de la actividad                   |
 //!
-//! Las fechas se calculan en **UTC** (no hay base de datos de zonas horarias
-//! disponible sin dependencias); el anclaje temporal es siempre el último
-//! mensaje del corpus, no el reloj del sistema, para que el análisis de un
+//! Dates are calculated in **UTC** (no time zone database
+//! available without dependencies); temporary anchor is always last
+//! corpus message, not the system clock, so that the analysis of a
 //! histórico congelado siga siendo coherente.
 
 use serde_json::{json, Value};
@@ -69,7 +69,7 @@ const STOPWORDS_ES: &[&str] = &[
 /// Palabras vacías en inglés: artículos, preposiciones, pronombres, auxiliares
 /// y verbos muy frecuentes.
 ///
-/// La lista es deliberadamente amplia: en un corpus técnico real hay mucho
+/// The list is deliberately broad: in a real technical corpus there is a lot
 /// texto en inglés (código, logs, documentación pegada) y, si se colaran
 /// "to", "is", "of", "in"… el ranking de intereses sería basura.
 const STOPWORDS_EN: &[&str] = &[
@@ -266,8 +266,8 @@ const STOPWORDS_EN: &[&str] = &[
     "yourself",
 ];
 
-/// Términos de interfaz y cortesía: ruido habitual del chat (saludos, roles,
-/// confirmaciones) que no debe contar como interés del usuario.
+/// Terms of interface and courtesy: usual chat noise (greetings, roles,
+/// confirmations) that should not count as user interest.
 const UI_TERMS: &[&str] = &[
     "hola",
     "buenas",
@@ -314,7 +314,7 @@ fn stopwords() -> &'static HashSet<&'static str> {
 // Utilidades de texto
 // --------------------------------------------------------------------------- //
 
-/// Sustituye un carácter acentuado por su equivalente ASCII.
+/// Replaces an accented character with its ASCII equivalent.
 fn fold_accent(c: char) -> char {
     match c {
         'á' | 'à' | 'ä' | 'â' | 'ã' | 'å' => 'a',
@@ -329,7 +329,7 @@ fn fold_accent(c: char) -> char {
     }
 }
 
-/// Normaliza texto: minúsculas, sin acentos y con separadores no alfanuméricos
+/// Normalizes text: lowercase, without accents and with non-alphanumeric separators
 /// convertidos en espacios.  Es la base de la extracción de temas.
 fn normalize_text(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -344,8 +344,8 @@ fn normalize_text(s: &str) -> String {
     out
 }
 
-/// Divide el texto en palabras en minúsculas **conservando los acentos**.
-/// Se usa para detectar marcadores ("mañana", "olvidé") sin perder información.
+/// Splits text into lowercase words **preserving accents**.
+/// Used to detect markers ("tomorrow", "forgot") without losing information.
 fn raw_words(s: &str) -> Vec<String> {
     s.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -354,20 +354,20 @@ fn raw_words(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// ¿El token es sólo un número (o un número con separadores)?
+/// Is the token just a number (or a number with separators)?
 fn is_numberish(t: &str) -> bool {
     !t.is_empty()
         && t.chars()
             .all(|c| c.is_ascii_digit() || c == '.' || c == ',' || c == '.')
 }
 
-/// Léxico genérico que NO describe un interés: verbos sin contenido ("hacer",
+/// Generic lexicon that does NOT describe an interest: verbs without content ("do",
 /// "revisar"), nouns de proceso ("error", "problema") y adverbios temporales.
 ///
-/// Se aplica **sólo** a la extracción de temas: los marcadores de pendiente,
-/// logro y bloqueo sí necesitan esas palabras para ser detectados.
+/// Applies **only** to topic extraction: slope markers,
+/// achievement and block do need those words to be detected.
 const GENERIC_TERMS: &[&str] = &[
-    // verbos y sustantivos genéricos en español (forma normalizada, sin acentos)
+    // verbs and generic nouns in Spanish (normalized form, without accents)
     "arreglar",
     "arreglado",
     "revisar",
@@ -479,7 +479,7 @@ const GENERIC_TERMS: &[&str] = &[
     "veces",
     "momento",
     "sitio",
-    // vocabulario de los marcadores: son señales, no intereses
+    // marker vocabulary: they are signals, not interests
     "conseguido",
     "logrado",
     "listo",
@@ -566,7 +566,7 @@ const GENERIC_TERMS: &[&str] = &[
     "kind",
 ];
 
-/// Palabras vacías para la extracción de temas (vacías + léxico genérico).
+/// Stop words for topic extraction (empty + generic lexicon).
 fn topic_stopwords() -> &'static HashSet<&'static str> {
     static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
     SET.get_or_init(|| {
@@ -576,23 +576,23 @@ fn topic_stopwords() -> &'static HashSet<&'static str> {
     })
 }
 
-/// Fragmentos de URL que no son temas: en un corpus técnico hay muchísimos
+/// URL fragments that are not topics: in a technical corpus there are many
 /// enlaces pegados y, sin filtrarlos, "https" o "com" dominan el ranking.
 const URL_FRAGMENTS: &[&str] = &[
     "http", "https", "www", "com", "org", "net", "html", "htm", "php", "aspx", "ftp", "cdn",
     "href", "src", "index",
 ];
 
-/// Longitud máxima (en caracteres) de un mensaje que se considera para la
+/// Maximum length (in characters) of a message that is considered for
 /// extracción de temas.
 ///
-/// Motivo: el usuario pega código, logs y documentos enteros.  Esos bloques
-/// (a menudo decenas de KB) no describen sus intereses y, contados tal cual,
-/// dominan el ranking.  Se corta por el principio del mensaje, que es donde
-/// está la petición propia del usuario.
+/// Reason: the user pastes code, logs and entire documents.  Those blocks
+/// (often tens of KB) do not describe your interests and, told as is,
+/// They dominate the ranking.  It cuts off at the beginning of the message, which is where
+/// is the user's own request.
 const TOPIC_UNIT_MAX_CHARS: usize = 600;
 
-/// Tokens significativos de un texto (sin palabras vacías ni números).
+/// Meaningful tokens of a text (without stop words or numbers).
 fn content_tokens(text: &str) -> Vec<String> {
     let sw = topic_stopwords();
     normalize_text(text)
@@ -606,7 +606,7 @@ fn content_tokens(text: &str) -> Vec<String> {
 /// Inserta `s` en el vector sólo si no estaba (orden de primera aparición).
 ///
 /// Caso rápido: si `s` ya es el último elemento (mensajes seguidos de la
-/// misma conversación) no hay nada que buscar.
+/// same conversation) there is nothing to look for.
 fn push_unique(v: &mut Vec<String>, s: &str) {
     if v.last().map(|x| x.as_str()) == Some(s) {
         return;
@@ -655,7 +655,7 @@ fn snippet_around(text: &str, marker: &str) -> String {
 // Utilidades de tiempo (sin chrono: aritmética civil propia)
 // --------------------------------------------------------------------------- //
 
-/// Fecha civil (año, mes 1-12, día) a partir de los días desde el epoch.
+/// Calendar date (year, month 1-12, day) from days since epoch.
 /// Algoritmo de Hinnant (`civil_from_days`), exacto para todo el rango i64.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -682,13 +682,13 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Índice de día de la semana con **lunes = 0**.
+/// Day of the week index with **Monday = 0**.
 fn weekday_index(days: i64) -> usize {
-    // 1970-01-01 fue jueves → con lunes=0, el desplazamiento es 3.
+    // 1970-01-01 was Thursday → with Monday=0, the offset is 3.
     (((days + 3) % 7 + 7) % 7) as usize
 }
 
-/// Etiquetas de los días de la semana (lunes = 0).
+/// Labels for the days of the week (Monday = 0).
 const WEEKDAY_LABELS: [&str; 7] = [
     "lunes",
     "martes",
@@ -745,8 +745,8 @@ fn now_epoch() -> f64 {
 
 /// Normaliza una marca de tiempo a epoch en segundos.
 ///
-/// Algunas fuentes guardan milisegundos y otras un *string* numérico: aquí se
-/// unifica todo a segundos para que los histogramas por hora sean correctos.
+/// Some sources save milliseconds and others a numeric *string*: here
+/// unify everything to seconds so that the hourly histograms are correct.
 fn ts_of(v: &Value) -> Option<f64> {
     let raw = match v {
         Value::Number(n) => n.as_f64(),
@@ -820,8 +820,8 @@ const STRENGTH_PHRASES: &[&str] = &[
 
 /// Señales de logro (palabras sueltas).
 ///
-/// Ojo: "funciona" **no** está aquí a propósito — sola es demasiado ambigua
-/// ("no funciona" es un bloqueo).  El logro se detecta por la frase
+/// Note: "works" is **not** here on purpose — alone it is too ambiguous
+/// ("doesn't work" is a crash).  The achievement is detected by the phrase
 /// "ya funciona" / "funciona bien" / "funciona correctamente".
 const STRENGTH_WORDS: &[&str] = &[
     "solucionado",
@@ -870,7 +870,7 @@ const DIFFICULTY_WORDS: &[&str] = &[
     "bloqueo",
 ];
 
-/// ¿Una palabra coincide con el marcador (con plural regular)?
+/// Does a word match the marker (with regular plural)?
 fn word_matches(word: &str, marker: &str) -> bool {
     if word == marker {
         return true;
@@ -882,13 +882,13 @@ fn word_matches(word: &str, marker: &str) -> bool {
     false
 }
 
-/// Palabras de negación: si anteceden al marcador, la señal se descarta
+/// Negation words: if they precede the marker, the signal is discarded
 /// ("no funciona" no es un logro).
 const NEGATIONS: &[&str] = &[
     "no", "nunca", "jamas", "sin", "todavia", "aun", "tampoco", "nada", "quedo",
 ];
 
-/// ¿La palabra está precedida (hasta dos posiciones antes) por una negación?
+/// Is the word preceded (up to two positions before) by a negation?
 fn negated_before(words: &[String], idx: usize) -> bool {
     let start = idx.saturating_sub(2);
     words[start..idx]
@@ -907,15 +907,15 @@ fn find_phrase(words: &[String], phrase: &str) -> Option<usize> {
 
 /// Busca marcadores en un texto.
 ///
-/// * Las frases se buscan como **secuencia de palabras** (no como subcadena):
-///   así "no funciona" se detecta aunque el usuario escriba "no funciona," o
+/// * Phrases are searched as **sequence of words** (not as substring):
+/// so "not working" is detected even if the user types "not working," or
 ///   "no  funciona".
-/// * Las palabras sueltas se casan por palabra completa (para no confundir
+/// * Single words are combined by complete word (so as not to confuse
 ///   "fix" con "prefijo") y admiten plural regular.
-/// * Todo marker va con **comprobación de negación**: "no está solucionado"
+/// * Every marker goes with **denial check**: "not fixed"
 ///   no es un logro, "no he conseguido" tampoco.
 ///
-/// Las frases se devuelven primero porque son más específicas que la palabra
+/// Phrases are returned first because they are more specific than the word
 /// suelta equivalente.
 fn match_markers(text: &str, phrases: &[&str], words: &[&str]) -> Vec<String> {
     let raw = raw_words(text);
@@ -969,7 +969,7 @@ fn difficulty_markers(text: &str) -> Vec<String> {
     match_markers(text, DIFFICULTY_PHRASES, DIFFICULTY_WORDS)
 }
 
-/// ¿El texto es una pregunta abierta del usuario?
+/// Is the text an open question from the user?
 fn is_question(text: &str) -> bool {
     let t = text.trim();
     if t.is_empty() {
@@ -1005,7 +1005,7 @@ fn is_question(text: &str) -> bool {
 // Almacén de conversaciones
 // --------------------------------------------------------------------------- //
 
-/// Directorio donde vive el almacén NDJSON de conversaciones.
+/// Directory where the NDJSON conversation store lives.
 fn sync_dir() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("sync")
 }
@@ -1014,12 +1014,12 @@ fn sync_dir() -> PathBuf {
 ///
 /// `crate::sync::load_store()` es privada, así que el analizador lee el mismo
 /// formato directamente.  Se deduplica por `service::id` (gana la última línea)
-/// igual que hace el motor de sincronización.
+/// just like the timing motor does.
 pub fn load_conversations() -> Vec<Value> {
     load_conversations_from(&sync_dir())
 }
 
-/// Lee las conversaciones de un directorio concreto (usado por los tests).
+/// Read conversations from a specific directory (used by tests).
 pub fn load_conversations_from(dir: &Path) -> Vec<Value> {
     let mut map: HashMap<String, Value> = HashMap::new();
     let Ok(entries) = fs::read_dir(dir) else {
@@ -1062,7 +1062,7 @@ pub fn load_conversations_from(dir: &Path) -> Vec<Value> {
 // Aplanado de conversaciones
 // --------------------------------------------------------------------------- //
 
-/// Un mensaje aplanado, con la procedencia necesaria para citarlo.
+/// A flattened message, with the necessary provenance to cite it.
 #[derive(Clone, Debug)]
 struct FlatMsg {
     service: String,
@@ -1074,7 +1074,7 @@ struct FlatMsg {
 }
 
 impl FlatMsg {
-    /// ¿Es un mensaje del usuario (no del asistente)?
+    /// Is it a message from the user (not the assistant)?
     fn is_user(&self) -> bool {
         matches!(
             self.role.to_lowercase().as_str(),
@@ -1083,7 +1083,7 @@ impl FlatMsg {
     }
 }
 
-/// Aplana las conversaciones a una lista de mensajes.
+/// Flatten conversations to a list of messages.
 fn flatten(convs: &[Value]) -> Vec<FlatMsg> {
     let mut out: Vec<FlatMsg> = Vec::new();
     for c in convs {
@@ -1136,10 +1136,10 @@ fn flatten(convs: &[Value]) -> Vec<FlatMsg> {
     out
 }
 
-/// Mensajes que cuentan como "voz del usuario".
+/// Messages that count as "user voice."
 ///
-/// Si el corpus no tiene ningún mensaje de usuario (raro, pero posible en
-/// exportaciones antiguas), se usan todos los mensajes.
+/// If the corpus does not have any user messages (rare, but possible in
+/// old exports), all messages are used.
 fn analysis_messages(flat: &[FlatMsg]) -> Vec<&FlatMsg> {
     let users: Vec<&FlatMsg> = flat.iter().filter(|m| m.is_user()).collect();
     if users.is_empty() {
@@ -1149,12 +1149,12 @@ fn analysis_messages(flat: &[FlatMsg]) -> Vec<&FlatMsg> {
     }
 }
 
-/// Unidades de texto para la extracción de temas: título de cada conversación
-/// + contenido de los mensajes del usuario.
+/// Text units for topic extraction: title of each conversation
+/// + content of user messages.
 ///
-/// Las unidades van **agrupadas por conversación**, lo que permite deduplicar
-/// las conversaciones de cada término de forma barata (el caso normal es que
-/// el término ya sea el último de la lista).
+/// The units are **grouped by conversation**, which allows deduplication
+/// conversations of each term cheaply (the normal case is that
+/// the term is either the last one in the list).
 fn topic_units(flat: &[FlatMsg]) -> Vec<(String, String)> {
     let use_users = flat.iter().any(|m| m.is_user());
     let mut order: Vec<String> = Vec::new();
@@ -1176,8 +1176,8 @@ fn topic_units(flat: &[FlatMsg]) -> Vec<(String, String)> {
             if use_users && !m.is_user() {
                 continue;
             }
-            // Se corta por el principio: lo que el usuario pega (código, logs)
-            // no es su interés, y sus mensajes llegan a medir decenas de KB.
+            // It is cut at the beginning: what the user pastes (code, logs)
+            // It is not their interest, and their messages measure tens of KB.
             let head: String = m.content.chars().take(TOPIC_UNIT_MAX_CHARS).collect();
             if !head.trim().is_empty() {
                 units.push((cid.clone(), head));
@@ -1191,7 +1191,7 @@ fn topic_units(flat: &[FlatMsg]) -> Vec<(String, String)> {
 // Temas (términos y bigramas)
 // --------------------------------------------------------------------------- //
 
-/// Un tema detectado en el corpus.
+/// A theme detected in the corpus.
 #[derive(Clone, Debug)]
 struct TopicEntry {
     term: String,
@@ -1206,10 +1206,10 @@ struct Topics {
     total_mentions: usize,
 }
 
-/// Extrae temas: unigramas (siempre) y bigramas (sólo si se repiten ≥ 2).
+/// Extracts themes: unigrams (always) and bigrams (only if they are repeated ≥ 2).
 ///
-/// Los bigramas sin repetición son ruido, así que se descartan; así el ranking
-/// mixes lo que de verdad se repite en el discurso del usuario.
+/// Bigrams without repetition are noise, so they are discarded; so the ranking
+/// mixes what is really repeated in the user's speech.
 fn extract_topics(units: &[(String, String)]) -> Topics {
     let mut uni: HashMap<String, (usize, Vec<String>)> = HashMap::new();
     let mut bi: HashMap<String, (usize, Vec<String>)> = HashMap::new();
@@ -1246,7 +1246,7 @@ fn extract_topics(units: &[(String, String)]) -> Topics {
             });
         }
     }
-    // Orden determinista: menciones ↓, luego término más corto, luego alfabético.
+    // Deterministic order: mentions ↓, then shorter term, then alphabetical.
     terms.sort_by(|a, b| {
         b.mentions
             .cmp(&a.mentions)
@@ -1260,7 +1260,7 @@ fn extract_topics(units: &[(String, String)]) -> Topics {
     }
 }
 
-/// Cuenta sólo unigramas (para ventanas temporales, donde los bigramas añaden
+/// Counts only unigrams (for time windows, where bigrams add
 /// demasiado ruido a la comparación de participaciones).
 fn extract_unigrams(units: &[(String, String)]) -> Topics {
     let mut uni: HashMap<String, (usize, Vec<String>)> = HashMap::new();
@@ -1294,7 +1294,7 @@ fn extract_unigrams(units: &[(String, String)]) -> Topics {
 }
 
 // --------------------------------------------------------------------------- //
-// Constructores de las secciones del perfil
+// Profile Section Builders
 // --------------------------------------------------------------------------- //
 
 /// Metadatos del corpus analizado.
@@ -1341,7 +1341,7 @@ fn build_corpus(convs: &[Value], flat: &[FlatMsg]) -> Value {
     })
 }
 
-/// Histograma de actividad: por hora, por día de la semana y por mes.
+/// Activity histogram: by hour, by day of the week and by month.
 fn build_activity(flat: &[FlatMsg]) -> Value {
     let mut hours = vec![0usize; 24];
     let mut weekdays = vec![0usize; 7];
@@ -1440,7 +1440,7 @@ fn build_activity(flat: &[FlatMsg]) -> Value {
     })
 }
 
-/// Agrupación temática por co-ocurrencia de términos.
+/// Thematic grouping by co-occurrence of terms.
 fn build_themes(flat: &[FlatMsg], units: &[(String, String)], topics: &Topics) -> Vec<Value> {
     let top: Vec<&TopicEntry> = topics
         .terms
@@ -1457,7 +1457,7 @@ fn build_themes(flat: &[FlatMsg], units: &[(String, String)], topics: &Topics) -
             .or_insert_with(|| m.title.clone());
     }
 
-    // Términos presentes en cada conversación.
+    // Terms present in each conversation.
     let mut per_conv: HashMap<String, HashSet<String>> = HashMap::new();
     for (cid, text) in units {
         let set = per_conv.entry(cid.clone()).or_default();
@@ -1517,7 +1517,7 @@ fn build_themes(flat: &[FlatMsg], units: &[(String, String)], topics: &Topics) -
         }
     }
 
-    // Sin co-ocurrencias claras: se usan los términos individuales más fuertes.
+    // No clear co-occurrences: the strongest individual terms are used.
     if themes.is_empty() {
         for t in topics.terms.iter().filter(|t| t.kind == "term").take(6) {
             let samples: Vec<String> = t
@@ -1695,16 +1695,16 @@ fn scan_markers(flat: &[FlatMsg]) -> (Vec<Value>, Vec<Value>, Vec<Value>, Vec<Va
 // API pública: análisis
 // --------------------------------------------------------------------------- //
 
-/// Analiza **todo** el almacén y devuelve el perfil del usuario.
+/// Scans **the entire** store and returns the user's profile.
 pub fn analyze() -> Value {
     let convs = load_conversations();
     analyze_conversations(&convs)
 }
 
-/// Analiza un conjunto de conversaciones y devuelve el perfil del usuario.
+/// Analyzes a set of conversations and returns the user's profile.
 ///
-/// Es el núcleo del módulo (todo lo demás lo envuelve), y está separado para
-/// que los tests puedan ejercitarlo sin tocar el *state dir* real.
+/// It is the core of the module (everything else wraps around it), and is separate for
+/// so that the tests can exercise it without touching the real *state dir*.
 pub fn analyze_conversations(convs: &[Value]) -> Value {
     let flat = flatten(convs);
     let corpus = build_corpus(convs, &flat);
@@ -1766,7 +1766,7 @@ pub fn analyze_conversations(convs: &[Value]) -> Value {
 // API pública: deriva temática
 // --------------------------------------------------------------------------- //
 
-/// Compara la ventana reciente con la anterior: ¿en qué está evolucionando el
+/// Compare the recent window with the previous one: how is the market evolving?
 /// usuario?
 pub fn topic_drift(window_days: u32) -> Value {
     let convs = load_conversations();
@@ -1858,7 +1858,7 @@ pub fn topic_drift_from(convs: &[Value], window_days: u32) -> Value {
         })
         .collect();
 
-    // Emergentes: participación que crece en la ventana reciente.
+    // Emerging: participation that grows in the recent window.
     let mut emerging: Vec<Value> = Vec::new();
     for t in later.terms.iter().take(40) {
         let l_share = if later.total_mentions > 0 {
@@ -1934,7 +1934,7 @@ pub fn topic_drift_from(convs: &[Value], window_days: u32) -> Value {
 // API pública: resumen diario
 // --------------------------------------------------------------------------- //
 
-/// Resumen por día de la actividad (conversaciones, mensajes, temas y
+/// Summary by day of the activity (conversations, messages, topics and
 /// pendientes de cada día).
 pub fn daily_digest(days: u32) -> Value {
     let convs = load_conversations();
@@ -2058,7 +2058,7 @@ pub fn daily_digest_from(convs: &[Value], days: u32) -> Value {
 // API pública: informe para profesionales
 // --------------------------------------------------------------------------- //
 
-/// Elemento de una sección del informe.
+/// Element of a report section.
 struct Item {
     text: String,
     citation: Option<String>,
@@ -2072,7 +2072,7 @@ struct Section {
     items: Vec<Item>,
 }
 
-/// Informe listo para un profesional (psicólogo, coach, terapeuta).
+/// Report ready for a professional (psychologist, coach, therapist).
 ///
 /// Con `markdown = true` devuelve `{ ok, markdown }` con un documento Markdown;
 /// con `markdown = false` devuelve el mismo contenido como secciones JSON.
@@ -2123,7 +2123,7 @@ pub fn briefing_from(convs: &[Value], markdown: bool) -> Value {
     }
 }
 
-/// Construye las secciones del informe a partir del perfil.
+/// Build the report sections from the profile.
 fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     let corpus = &profile["corpus"];
     let convs = corpus["conversations"].as_u64().unwrap_or(0);
@@ -2647,7 +2647,7 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
     sections
 }
 
-/// Genera las recomendaciones prácticas a partir de los datos.
+/// Generate practical recommendations from the data.
 fn build_recommendations(profile: &Value, drift: &Value) -> Vec<Item> {
     let mut out: Vec<Item> = Vec::new();
     let pending = profile["pending"].as_array().cloned().unwrap_or_default();
@@ -2824,7 +2824,7 @@ fn build_recommendations(profile: &Value, drift: &Value) -> Vec<Item> {
     out
 }
 
-/// Renderiza el informe como documento Markdown.
+/// Renders the report as a Markdown document.
 fn render_markdown(profile: &Value, sections: &[Section]) -> String {
     let corpus = &profile["corpus"];
     let mut md = String::new();
@@ -2898,7 +2898,7 @@ mod tests {
     use super::*;
     use std::io::Write;
 
-    /// Construye un almacén sintético (3-4 conversaciones falsas) en un
+    /// Build a synthetic warehouse (3-4 fake conversations) in a
     /// directorio temporal único.
     fn synthetic_conversations() -> Vec<Value> {
         let base = days_from_civil(2024, 5, 1) * 86_400; // 2024-05-01T00:00:00Z
@@ -2954,7 +2954,7 @@ mod tests {
         ]
     }
 
-    /// Escribe el almacén sintético en un directorio temporal y lo devuelve.
+    /// Writes the synthetic store to a temporary directory and returns it.
     fn write_synthetic_store(convs: &[Value]) -> PathBuf {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -3067,7 +3067,7 @@ mod tests {
         assert!(hit["quote"].as_str().unwrap_or("").contains("no funciona"));
         assert!(hit["evidence"].as_str().unwrap_or("").contains("bloqueo"));
         assert!(hit["ts"].as_f64().unwrap_or(0.0) > 0.0);
-        // El segundo bloqueo (kimi) también debe aparecer.
+        // The second lock (kimi) should also appear.
         assert!(diffs.iter().any(|s| s["conversation_id"] == "c4"));
     }
 
@@ -3082,7 +3082,7 @@ mod tests {
         let ev = interests[0]["evidence"].as_array().unwrap();
         assert!(ev.iter().any(|c| c == "c1"));
         assert!(ev.iter().any(|c| c == "c3"));
-        // La participación es una fracción coherente.
+        // Participation is a coherent fraction.
         let share = interests[0]["share"].as_f64().unwrap_or(0.0);
         assert!(share > 0.0 && share < 1.0);
     }
@@ -3107,12 +3107,12 @@ mod tests {
         assert_eq!(d["ok"], json!(true));
         let days = d["by_day"].as_array().unwrap();
         assert!(!days.is_empty());
-        // Cada día con actividad tiene fecha, mensajes y temas.
+        // Each day with activity has a date, messages and themes.
         for day in days {
             assert!(!day["date"].as_str().unwrap_or("").is_empty());
             assert!(day["messages"].as_u64().unwrap_or(0) > 0);
         }
-        // Los pendientes del día 1 deben aparecer en su día.
+        // The earrings from day 1 should appear on your day.
         let first = &days[0];
         assert!(!first["pending"].as_array().unwrap().is_empty());
     }
@@ -3164,7 +3164,7 @@ mod tests {
         assert_eq!(hours.len(), 24);
         assert_eq!(p["activity"]["by_weekday"].as_array().unwrap().len(), 7);
         assert!(p["activity"]["by_month"].as_array().unwrap().len() >= 1);
-        // Las 10:00 UTC deben ser la hora punta del corpus sintético.
+        // 10:00 UTC should be the peak time for the synthetic corpus.
         let peak = p["activity"]["peak_hour"]["hour"].as_u64().unwrap_or(99);
         assert_eq!(peak, 10);
     }
@@ -3242,7 +3242,7 @@ mod tests {
         for key in ["by_hour", "by_weekday", "by_month"] {
             assert!(p["activity"].get(key).is_some(), "falta activity.{}", key);
         }
-        // Cada bloque con items debe tener sus campos.
+        // Each block with items must have its fields.
         for i in p["interests"].as_array().unwrap() {
             for key in ["topic", "mentions", "share", "evidence"] {
                 assert!(i.get(key).is_some(), "falta interests.{}", key);
@@ -3278,7 +3278,7 @@ mod tests {
 
     #[test]
     fn la_negacion_no_convierte_un_bloqueo_en_logro() {
-        // "no funciona" es un bloqueo, nunca un logro.
+        // "it doesn't work" is a block, never an achievement.
         let texto = "El build no funciona y no está solucionado";
         assert!(
             strength_markers(texto).is_empty(),
@@ -3287,7 +3287,7 @@ mod tests {
         assert!(!difficulty_markers(texto).is_empty());
         // Esa frase tampoco expresa ninguna tarea pendiente.
         assert!(pending_markers(texto).is_empty());
-        // Pero aquí sí hay intención de tarea, y hay bloqueo.
+        // But here there is a task intention, and there is a block.
         let tarea = "no he podido arreglarlo, tengo que revisarlo";
         assert!(pending_markers(tarea).iter().any(|m| m == "tengo que"));
         assert!(!difficulty_markers(tarea).is_empty());

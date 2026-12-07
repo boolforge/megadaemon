@@ -3,7 +3,7 @@
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**, con su
 ruta y su hash. Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-## 1. Qué se descargó (con hashes)
+## 1. What was downloaded (with hashes)
 
 | pieza | bytes | sha256 | de dónde |
 |---|---:|---|---|
@@ -36,7 +36,7 @@ Reglas medidas del instalador:
 * Un **FIFO** en lugar de `package.json` no debe bloquear la lectura: lo abre con
   `O_NONBLOCK` (`MANIFEST_OPEN_FLAGS`).
 
-## 3. El runtime y dónde está la lógica
+## 3. The runtime and where is the logic
 
 | dato | valor | cómo se midió |
 |---|---|---|
@@ -53,7 +53,7 @@ del bundle** y análisis del código minificado. El bundle se ha extraído a
 `/workspace/agy-re/productos/claude-code/native/bundle.js` (**no** se versiona:
 es material de terceros).
 
-## 4. Las 44 tools (del SDK oficial del propio paquete)
+## 4. The 44 tools (from the official SDK of the package itself)
 
 El paquete incluye `sdk-tools.d.ts`, **generado por `json-schema-to-typescript`
 a partir del JSON Schema real**: las firmas son las que el binario aplica. 44
@@ -97,7 +97,7 @@ Semántica medida en los esquemas (ejemplos literales del `.d.ts`):
   sandbox se puede desactivar desde la propia tool**.
 * `ExitPlanMode.allowedPrompts`: marcado como **"Deprecated: no longer used"**.
 
-## 5. Los 11 eventos de hook (medidos en el binario)
+## 5. The 11 hook events (measured in the binary)
 
 `PreToolUse` · `PostToolUse` · `PostToolUseFailure` · `PermissionRequest` ·
 `UserPromptSubmit` · `Notification` · `Stop` · `SubagentStop` · `SessionStart` ·
@@ -110,7 +110,7 @@ PreCompact 48, SessionEnd 47, Notification 44, PostToolUseFailure 64.)
 El hook se configura en `hooks.json` y se combina con `settings.json` /
 `settings.local.json` / `managed-settings.json`.
 
-## 6. El modelo de permisos (medido)
+## 6. The permissions model (measured)
 
 **5 modos** de permiso, por su clave literal en el bundle:
 
@@ -135,7 +135,7 @@ Interruptores de política restrictiva medidos:
 Es el mismo modelo de tres niveles que usa MegaDaemon (`deny` > `ask` > `allow`),
 más los modos y los interruptores.
 
-## 7. Defensa contra inyección y *trojan source* (medido)
+## 7. Defense against injection and *trojan source* (measured)
 
 El bundle lleva el patrón literal
 
@@ -169,7 +169,7 @@ relevante:
 | `ANTHROPIC_CONFIG_DIR` | dónde está la configuración |
 | `ANTHROPIC_TELEMETRY_GROUP`, `ANTHROPIC_ENVIRONMENT_ID` | telemetría |
 
-## 9. Ficheros de configuración (medido)
+## 9. Configuration files (measured)
 
 `settings.json` (465), `settings.local.json` (257), `.mcp.json` (208),
 `hooks.json` (75), `managed-settings.json` (61), `managed-mcp.json` (42),

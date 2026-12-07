@@ -1,16 +1,16 @@
 #!/system/bin/sh
 # ===========================================================================
-# verificar-movil-dentro.sh — UNA pasada de comprobaciones DENTRO del móvil
+# verify-movil-dentro.sh — ONE pass of checks INSIDE the mobile
 # ===========================================================================
 # QUÉ HACE
 # --------
-# Comprueba, de una sentada, lo que el jefe tiene que mirar a mano después
-# de instalar: que no queden duplicados, que los puertos sean los que deben,
-# que la URL del túnel sea la buena, que la base tenga el esquema medido y
-# que el daemon que corre sea el nuevo.
+# Check, in one sitting, what the boss has to look at next
+# to install: that there are no duplicates, that the ports are the ones they should,
+# that the tunnel URL is the good one, that the base has the measured scheme and
+# that the daemon that runs is the new one.
 #
-# NO mata nada, NO reinicia nada, NO descarga nada, NO escribe nada: es
-# sólo lectura.  Para ARRANCAR/COMPARAR lo que hace falta es el restaurador
+# DOES NOT kill anything, DOES NOT restart anything, DOES NOT download anything, DOES NOT write anything: it is
+# read only.  To START/COMPARE what is needed is the restorer
 # (`tools/restaurar-movil.sh`).
 #
 # LAS DOS VERIFICACIONES (no se confunden)
@@ -18,15 +18,15 @@
 #   * `tools/verificar-movil.sh`       -> se ejecuta DESDE EL PC, contra la
 #                                         URL del túnel (curl + python3).
 #   * `tools/verificar-movil-dentro.sh`-> se ejecuta DENTRO del móvil, como
-#                                         root (este fichero).
+# root (this file).
 #
 # POR QUÉ EXISTE
 # --------------
-# La lista de comprobaciones estaba repartida en 4 sitios del doc de
-# verificación (los 7 del instalador, los 5 de §3.5, los 5 de Antigravity y
-# los 3 de §7) y el jefe tenía que ejecutarlas una a una en el shell de
+# The checklist was spread across 4 places in the document.
+# verification (the 7 of the installer, the 5 of §3.5, the 5 of Antigravity and
+# the 3 from §7) and the boss had to execute them one by one in the shell
 # Android, donde no hay `curl`, ni `wget`, ni `pgrep`, ni `sqlite3`.
-# Aquí está todo en un comando y sale un veredicto con contadores.
+# Here it is all in one command and a verdict comes out with counters.
 #
 # Uso (desde Termux):
 #   curl -fsSL https://raw.githubusercontent.com/boolforge/megadaemon/main/tools/verificar-movil-dentro.sh -o $HOME/verificar.sh
@@ -35,17 +35,17 @@
 # MEASURED (2026-11-28, móvil): el shell de Android NO trae `curl`/`wget`/
 # `pgrep`/`sha256sum`; este script no usa ninguno de los cuatro.  Los puertos
 # se leen de `/proc/net/tcp` con `awk` y los procesos de `/proc/<pid>/cmdline`
-# elemento a elemento (la ruta canónica como PREFIJO no basta: la copia
+# element by element (the canonical path as PREFIX is not enough: the copy
 # `.bak-50k` la tiene y por eso se compara el elemento ENTERO).
 #
 # MEASURED (2026-11-28, móvil, 2ª vuelta): los ENVOLTORIOS (`setsid nohup sh …`,
 # `sh -c …`) NO son el rol: son el lanzador.  Contarlos como el rol daba
-# "3 supervisores" fantasma (el supervisor real era 1).  Ahora se excluyen.
+# Phantom "3 supervisors" (real supervisor was 1).  Now they are excluded.
 #
 # MEASURED (2026-11-28, móvil, 2ª vuelta): `printf '%s' "$json"` con el
-# diagnóstico ENTERO reventaba con "Argument list too long" (el JSON lleva los
-# logs de la app: cientos de KB).  Ahora el diagnóstico circula por tubería y
-# nunca se guarda entero en una variable.
+# ENTIRE diagnosis was bursting with "Argument list too long" (the JSON carries the
+# app logs: hundreds of KB).  Now the diagnosis circulates through the pipeline and
+# Integer is never saved in a variable.
 # ===========================================================================
 set -u
 
@@ -77,17 +77,17 @@ res() {
   esac
 }
 
-# --- una sola pasada por /proc ----------------------------------------------
-# MEASURED (2026-11-28): la primera versión contaba un rol por pasada y con
+# --- a single pass through /proc ----------------------------------------------
+# MEASURED (2026-11-28): the first version had one role per pass and with
 # `cat|tr|grep` por proceso => 3 forks x N procesos x 5 roles.  En el móvil
-# (cientos de procesos) eso son miles de forks: lento.  Ahora se hace UNA
-# pasada y las comparaciones son del shell (sin fork).
+# (hundreds of processes) that's thousands of forks: slow.  Now it becomes ONE
+# passed and the comparisons are from the shell (without fork).
 C_SUP=0; C_KEE=0; C_WAT=0; C_CFL=0; C_DAE=0
 P_SUP=""; SUP_CANONICO=0
 
 # MEASURED (2026-11-30, movil): el `2>/dev/null` va ANTES de la redireccion de
-# entrada: si el fichero no se puede abrir, el error del SHELL sale por el
-# stderr ya redirigido (con el orden contrario se ve en pantalla).
+# input: if the file cannot be opened, the SHELL error is output
+# stderr already redirected (with the opposite order seen on the screen).
 argv_de() { tr '\000' '\n' 2>/dev/null < "$PROC/$1/cmdline"; }
 
 # El % de CPU REAL de un proceso: se calcula con utime+stime y el tiempo
@@ -98,7 +98,7 @@ cpu_de() {
   _st=$(cat "$PROC/$_cpid/stat" 2>/dev/null) || return 0
   [ -n "$_st" ] || return 0
   # "pid (comm) state ppid ..." => se quita hasta el ULTIMO ") " (el comm
-  # puede llevar parentesis dentro).  Lo que queda empieza por el estado.
+  # can have parentheses inside).  What remains begins with the state.
   _st=${_st##*) }
   set -- $_st
   # Tras quitar "pid (comm) ": state=$1 ... utime=$12 stime=$13 ... starttime=$20
@@ -106,7 +106,7 @@ cpu_de() {
   # MEASURED: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
   _u=${12}; _t=${13}; _ini=${20}
   # MEASURED (2026-11-29): se lee del $PROC (parametrizable => se puede probar
-  # en un laboratorio falso); si no está, se cae al del sistema.
+  # in a fake laboratory); If it is not there, it falls out of the system.
   _up=$(cut -d' ' -f1 "$PROC/uptime" 2>/dev/null)
   [ -n "$_up" ] || _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
   [ -n "$_up" ] || return 0
@@ -120,10 +120,10 @@ cpu_de() {
 }
 
 contar_roles() {
-  # MEASURED (2026-11-30, movil): esto leia el cmdline de LOS 849 procesos con
+  # MEASURED (2026-11-30, mobile): this read the cmdline of THE 849 processes with
   # un `tr` POR CADA UNO => ~1700 forks, un `tr` al 109% de CPU quemando un
   # nucleo del movil y la fase 5 tardaba 4 minutos.  Ahora: UN `grep -lsa`
-  # por patron (5 forks) da los CANDIDATOS, y el analisis detallado (con su
+  # by pattern (5 forks) gives the CANDIDATES, and the detailed analysis (with its
   # `tr`) solo se hace con los que de verdad pueden ser un rol (unos pocos).
   _cands=""
   for _pat in 99-megadaemon.sh 97-megadaemon-keeper.sh tunnel-watchdog.sh cloudflared megadaemon-core; do
@@ -146,7 +146,7 @@ contar_roles() {
     _primero=1
     for _e in $_argv; do
       # MEASURED (2026-11-28, movil): `setsid nohup sh /ruta` y `sh -c /ruta`
-      # llevan el rol en su argv pero NO son el rol: son el lanzador.
+      # They carry the role in their argv but they are NOT the role: they are the caster.
       if [ "$_primero" = "1" ]; then
         case "${_e##*/}" in
           setsid|nohup|su|env|timeout) _envoltorio=1 ;;
@@ -161,8 +161,8 @@ contar_roles() {
         cloudflared)             _es_cfl=1 ;;
         megadaemon-core)         _es_dae=1 ;;
       esac
-      # El supervisor CANÓNICO es el que tiene este elemento ENTERO (la copia
-      # .bak-50k tiene la ruta canónica como PREFIJO, no como elemento).
+      # The CANONICAL supervisor is the one that has this INTEGER element (the copy
+      # .bak-50k has the canonical path as a PREFIX, not an element).
       [ "$_e" = "$CANON" ] && _es_canon=1
       _cmd="$_cmd ${_e##*/}"
     done
@@ -201,7 +201,7 @@ puerto_escucha() {
 
 contar_roles
 
-# --- 1) service.d: sólo los canónicos --------------------------------------
+# --- 1) service.d: only the canonical ones --------------------------------------
 _sobras=""
 for _f in $(ls -1 "$SVC" 2>/dev/null); do
   case "$_f" in
@@ -219,7 +219,7 @@ else
   res FALLA "service.d: sobran ficheros:$_sobras"
 fi
 
-# --- 2..6) un proceso de cada rol ------------------------------------------
+# --- 2..6) a process for each role ------------------------------------------
 for _rol in sup keeper watchdog cloudflared daemon; do
   case "$_rol" in
     sup)      _n="$C_SUP"; _que="supervisor" ;;
@@ -237,10 +237,10 @@ for _rol in sup keeper watchdog cloudflared daemon; do
   fi
 done
 
-# --- 6a) los ficheros de PID del stack (¿dice el keeper la verdad?) --------
-# MEASURED (2026-11-28, movil): el keeper decide si el supervisor vive por el
+# --- 6a) the stack PID files (is the keeper telling the truth?) --------
+# MEASURED (2026-11-28, mobile): the keeper decides if the supervisor lives by the
 # FICHERO DE PID; si ese fichero apunta a un PID muerto, el keeper relanza =>
-# multiplicacion.  Aqui se ve si el fichero y la realidad coinciden.
+# multiplication.  Here you can see if the file and reality match.
 _pidfile_estado() {
   # $1 = etiqueta, $2 = fichero de PID
   _f="$2"
@@ -275,7 +275,7 @@ else
   res FALLA "el supervisor vivo NO es el canónico (pid $P_SUP)"
 fi
 
-# --- los procesos que hemos visto (para pegar y diagnosticar) --------------
+# --- the processes we have seen (to paste and diagnose) --------------
 if [ -n "$DETALLE" ]; then
   echo ""
   echo "  procesos del stack:"
@@ -299,7 +299,7 @@ else
   res FALLA "9090 SIN listener: la Web UI no carga"
 fi
 
-# --- 10) la URL del túnel --------------------------------------------------
+# --- 10) the tunnel URL --------------------------------------------------
 _url=$(cat "$PREFIX/tunnel.url" 2>/dev/null | tr -d '\r\n')
 case "$_url" in
   "") res FALLA "no hay tunnel.url: el túnel no está publicado" ;;
@@ -311,9 +311,9 @@ case "$_url" in
 esac
 
 # --- 11) el log no anuncia el túnel legacy --------------------------------
-# MEASURED (2026-11-28, móvil): el log ACUMULA (1325 avisos antiguos) ⇒ contar
-# todo el fichero no dice nada del AHORA.  Se mira sólo la cola (las 200
-# últimas líneas): lo que importa es si el túnel legacy sigue CAYENDO.
+# MEASURED (2026-11-28, mobile): the log ACCUMULATES (1325 old notices) ⇒ count
+# The entire file says nothing about NOW.  You only look at the tail (the 200
+# last lines): what matters is if the legacy tunnel keeps DOWN.
 if [ -r "$LOG" ]; then
   _legacy=$(tail -200 "$LOG" 2>/dev/null | grep -c 'mcp-legacy caido' | tr -d ' ')
   _legacy_total=$(grep -c 'mcp-legacy caido' "$LOG" 2>/dev/null | tr -d ' ')
@@ -327,10 +327,10 @@ else
 fi
 
 # --- 12/13) la base de la instancia ----------------------------------------
-# MEASURED (2026-11-28, móvil): el esquema se aplica AL ABRIR el store ACP o al
+# MEASURED (2026-11-28, mobile): the scheme is applied WHEN OPEN the ACP store or when
 # escribir en el tablón ⇒ en un móvil recién instalado el `board.sqlite` puede
-# existir VACÍO (sin tablas) y eso NO es un fallo: es que aún no se ha
-# creado ninguna sesión (doc §7.3).  FALLA sólo si hay ALGUNAS tablas pero no
+# exist EMPTY (without tables) and that is NOT a failure: it is that it has not yet been
+# created no session (doc §7.3).  FAILS only if there are SOME tables but no
 # todas (esquema a medias = problema de verdad).
 _db="$STATE/board.sqlite"
 if [ -s "$_db" ]; then
@@ -369,13 +369,13 @@ else
   res FALLA "no hay binario ejecutable en $PREFIX/megadaemon-core"
 fi
 
-# --- 15/16) lo que el daemon dice de sí mismo ------------------------------
-# MEASURED (2026-11-28, móvil): el diagnóstico entero lleva los logs de la app
+# --- 15/16) what the daemon says about itself ------------------------------
+# MEASURED (2026-11-28, mobile): the entire diagnosis contains the app logs
 # (cientos de KB) => `printf '%s' "$json"` revienta con "Argument list too
-# long".  Ahora circula por tubería: nunca se guarda entero.
+# long". Now it circulates through a pipe: it is never saved in its entirety.
 _diag_cmd="MEGADAEMON_PREFIX='$PREFIX' MEGADAEMON_STATE_DIR='$STATE' '$PREFIX/megadaemon-core' diagnostico --json 2>/dev/null"
-# El temporal: se busca un directorio de verdad (en el móvil, el de Termux
-# puede no existir para root) y si no hay ninguno, la comprobación se
+# The temporary one: a real directory is searched (on the mobile, the Termux one
+# may not exist for root) and if there are none, the check is
 # salta (SIN DATOS) en vez de reventar.
 _diag_tmp=""
 for _d in "${TMPDIR:-}" /data/local/tmp /tmp; do
@@ -390,7 +390,7 @@ if [ -z "$_diag_tmp" ]; then
 else
   # MEASURED (2026-11-30, movil): la orden va DIRECTA (sin `sh -c`): en el
   # telefono el hijo `sh -c` no respondia y el verificador daba un FALLA
-  # FALSO ("el daemon NO responde al diagnostico") con el daemon sano.
+  # FALSE ("the daemon does NOT respond to the diagnosis") with the healthy daemon.
   env MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
     "$PREFIX/megadaemon-core" diagnostico --json > "$_diag_tmp" 2>/dev/null
   if head -c 1 "$_diag_tmp" 2>/dev/null | grep -q '{'; then
@@ -409,7 +409,7 @@ else
   res FALLA "$_desf build(s) desfasado(s): el binario en servicio NO es el nuevo"
 fi
 
-# --- 17) /api/health (si hay un descargador) -------------------------------
+# --- 17) /api/health (if there is a downloader) -------------------------------
 _desc=""
 for _c in /data/data/com.termux/files/usr/bin/wget /system/bin/wget \
           /data/data/com.termux/files/usr/bin/curl /system/bin/curl; do
@@ -437,7 +437,7 @@ fi
 # consumidor era `com.sec.android.app.myfiles` (Samsung) al 133% y nuestro
 # daemon marcaba "106%" en `top` (artefacto de un SOLO instante: el % REAL
 # medido con utime+stime era ~13%).  Ahora la carga se ATRIBUYE: si NUESTRO
-# stack va tranquilo, la carga es de otro y NO es FALLA del stack.
+# The stack is going smoothly, the load belongs to someone else and it is NOT a FAILURE of the stack.
 _load=$(cut -d' ' -f1 "$PROC/loadavg" 2>/dev/null)
 [ -n "$_load" ] || _load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)
 # El % de CPU REAL de nuestro stack: la suma de las medias por proceso que
@@ -467,13 +467,13 @@ else
   res SINDATOS "no se puede leer la memoria"
 fi
 
-# --- 19) EL DISCO (medido 2026-11-28: 0 MB libres y el bundle NO installs) --
+# --- 19) THE DISK (measured 2026-11-28: 0 MB free and the bundle NO installs) --
 # MEASURED (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
 # el `tar` del bundle no extrajo nada y la instalación se quedó a medias.  Sin
-# saber QUÉ se come el disco no hay arreglo posible, así que aquí se dice.
-# MEASURED (2026-11-29, movil): se parsea df por la PRIMERA linea de DATOS (4+
+# knowing WHAT eats the disk there is no possible fix, so here it is said.
+# MEASURED (2026-11-29, mobile): df is parsed by the FIRST line of DATA (4+
 # campos y $4 numerico) y NUNCA por "la ultima linea": el shell de Android
-# (mksh) escribe "fc: history functions not available" al salir de cada
+# (mksh) writes "fc: history functions not available" when exiting each
 # subshell y ese RUIDO se colaba como ultima linea => "0 MB libres" con 32 GB
 # de verdad.
 _dfout=$(df -k "$PREFIX" 2>/dev/null)
@@ -493,17 +493,17 @@ ls -lS "$PREFIX" 2>/dev/null | head -9 | sed 's/^/    /'
 for _d in "$STATE" "$STATE/uploads" "$STATE/extracted" "$STATE/logs"; do
   [ -d "$_d" ] && echo "    $_d: $(du -sk "$_d" 2>/dev/null | awk '{print $1}') KB"
 done
-# Los mayores DENTRO del estado (MEASURED 2026-11-28: el state_dir del movil
-# pesaba 434 MB y hay que saber de quien es).
+# The oldest WITHIN the state (MEASURED 2026-11-28: the state_dir of the mobile
+# It weighed 434 MB and you have to know who it belongs to).
 if [ -d "$STATE" ]; then
   echo "  lo que ocupa el estado (los 8 mayores):"
   du -sk "$STATE"/* 2>/dev/null | sort -rn | head -8 | sed 's/^/    /'
 fi
 
-# --- 20) TOP DE CPU (para entender la carga) -------------------------------
+# --- 20) TOP OF CPU (to understand the load) -------------------------------
 # MEASURED (2026-11-28, movil): load1=32 con 5789 hilos => hay que saber QUIEN
 # carga el movil.  `top` existe en toybox (-b -n 1 -m N) y en procps (-b -n 1
-# -m N), asi que la misma llamada vale para los dos.
+# -m N), so the same call works for both.
 if command -v top >/dev/null 2>&1; then
   echo "  top de CPU (8 procesos):"
   top -b -n 1 -m 8 2>/dev/null | head -12 | sed 's/^/    /'

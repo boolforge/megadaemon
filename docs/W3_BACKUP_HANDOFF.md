@@ -1,10 +1,10 @@
-# W3 · Traspaso para el backup del S21 Ultra (entrada: el inventario W2)
+# W3 · Transfer for S21 Ultra backup (entry: W2 inventory)
 
 > No es un módulo: es la **entrada** que necesita el dueño de W3 (tablón: `6cb64e00`;
 > el principalExcuye: "W3 ya tiene dueño"). Todo lo que hay aquí sale **medido** del
 > `inventory.json` (W2, commit `a56b1c3`), no de suposiciones.
 
-## 0. La restricción que manda
+## 0. The restriction that commands
 
 - Disco: **225 GB al 98 %**, **5,9 GB libres** ⇒ **nada de copia local intermedia**:
   todo va **en trozos directamente a Drive**, con sha256 por trozo.
@@ -13,7 +13,7 @@
 - El móvil ya tuvo un OOM killer ⇒ **una sola pasada**, y el hash se verifica en
   destino (no se re-lee el fichero después).
 
-## 1. Qué respaldar (por nivel), con el tamaño medido
+## 1. What to back up (by level), with measured size
 
 ### L0 · Volátil (el estado de MegaDaemon) — `/data/local/tmp/megadaemon/state/`
 Contiene: `board.sqlite` (el tablón), `cockpit_token`, `megadaemon_api.key`,
@@ -40,7 +40,7 @@ libres en el móvil, la estrategia viable es **por trozos, sin materializar**.
 ### L3 · Credenciales — sólo cifradas
 **Nunca en claro**, ni en Drive ni en el repo. Ver §3.
 
-## 2. Particiones del mundo seguro (targets de L1 y de la pre-flight de W4)
+## 2. Safe world partitions (L1 and W4 pre-flight targets)
 
 Del inventario (`boot_y_particiones.by_name` y `tabla_particiones`):
 
@@ -83,7 +83,7 @@ secretos y se puede **re-derivar** en el dispositivo de destino.
 ⇒ En el informe de backup hay que listar explícitamente esto como
 **"no recuperable por diseño"**, no como un fallo.
 
-## 4. Protocolo de streaming (el que ya funciona en el repo)
+## 4. Streaming protocol (the one that already works in the repo)
 
 1. En el móvil: `tail -c +<offset> <fichero> | head -c <trozo> | base64 -w 0`
    (trozo = **256 KiB**, como en `md-device-inventory` y en el vault de blobs).
@@ -113,7 +113,7 @@ Un backup sin restore probado no es un backup. Procedimiento mínimo verificable
 > instalar una ROM. Eso lo debe hacer quien tenga el dispositivo de repuesto; el
 > pack y el manifiesto dejan el procedimiento listo.
 
-## 6. Entradas exactas que hay que leer del inventario
+## 6. Exact entries to read from the inventory
 
 - `boot_y_particiones.by_name` → mapa de particiones con su bloque.
 - `boot_y_particiones.tabla_particiones` → tamaños en KB.

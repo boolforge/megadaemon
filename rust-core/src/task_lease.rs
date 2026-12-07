@@ -1,20 +1,20 @@
 //! MegaDaemon v13.4 — Lease de tarea: una operacion en vuelo no es una tarea ociosa.
 //!
-//! Qué trae: un **lease** (reserva) por operacion en vuelo. Mientras hay una
-//! operacion dentro, la tarea NO esta ociosa: el planificador no la puede
-//! reciclar ni darla por perdida. Al soltar el lease (tambien si la operacion
-//! se cancela o entra en panic) el reloj de inactividad vuelve a correr.
+//! What it brings: a **lease** (reserve) per flight operation. While there is a
+//! operation inside, the task is NOT idle: the scheduler cannot
+//! recycle or give it up for lost. When releasing the lease (also if the operation
+//! cancels or panics) the idle clock starts running again.
 //!
 //! De donde sale (puerto): `CeraCharlesCC/chatgpt-exec-mcp`, `src/session.rs`
 //! (`Session`, `SessionLease`, `TerminalDelivery`, `lease()`). Alli el
 //! `Drop` de `SessionLease` es lo que devuelve la sesion al mapa: es el patron
-//! completo, no un contador manual que se pueda olvidar.
+//! complete, not a manual counter that can be forgotten.
 //!
 //! Donde se usa en el daemon: `crate::task_scheduler` (una tarea en vuelo
 //! bloqueada no se recoge por el barredor de ociosas) y `crate::agent_motor`.
 //!
 //! Convenciones: nada de `panic` ni de `unwrap` fuera de los tests; los
-//! identificadores van en ingles y los doc comments en espanol.
+//! Identifiers are in English and the doc comments are in Spanish.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -29,7 +29,7 @@ pub struct TaskState {
 }
 
 impl TaskState {
-    /// Crea el estado de una tarea con el identificador dado.
+    /// Creates the status of a task with the given identifier.
     #[must_use]
     pub fn new(id: impl Into<String>) -> Arc<Self> {
         Arc::new(Self {
@@ -45,20 +45,20 @@ impl TaskState {
         &self.id
     }
 
-    /// Marca la tarea como usada ahora: reinicia el reloj de inactividad.
+    /// Mark the task as used now: reset the inactivity clock.
     pub fn touch(&self) {
         if let Ok(mut last_used) = self.last_used.lock() {
             *last_used = Instant::now();
         }
     }
 
-    /// ¿Hay alguna operacion en vuelo? Si la hay, la tarea no es reciclable.
+    /// Are there any operations in flight? If there is, the task is not recyclable.
     #[must_use]
     pub fn has_active_operations(&self) -> bool {
         self.active_operations.load(Ordering::SeqCst) != 0
     }
 
-    /// Cuanto lleva la tarea sin tocarse. Un mutex envenenado cuenta como
+    /// How long does the task last without being touched? A poisoned mutex counts as
     /// "recien tocada": es mejor no reciclar de mas que reciclar de menos.
     #[must_use]
     pub fn idle_for(&self) -> Duration {
@@ -68,7 +68,7 @@ impl TaskState {
             .unwrap_or_default()
     }
 
-    /// Toma un lease: la tarea pasa a estar ocupada mientras el lease exista.
+    /// Take a lease: the task becomes busy as long as the lease exists.
     #[must_use]
     pub fn lease(self: &Arc<Self>) -> TaskLease {
         self.active_operations.fetch_add(1, Ordering::SeqCst);
@@ -79,7 +79,7 @@ impl TaskState {
     }
 }
 
-/// Reserva de una operacion en vuelo. Al soltarla, la tarea vuelve a estar
+/// Reservation of an in-flight operation. When you release it, the task returns to
 /// disponible (tambien si se cancela).
 #[derive(Debug)]
 pub struct TaskLease {
@@ -96,16 +96,16 @@ impl TaskLease {
 
 impl Drop for TaskLease {
     fn drop(&mut self) {
-        // El reloj de inactividad vuelve a correr aunque la operacion se haya
-        // cancelado: el Drop es la garantia, no una cuenta atras.
+        // The inactivity clock starts running again even if the operation has been completed.
+        // canceled: the Drop is the guarantee, not a countdown.
         self.state.touch();
-        // El contador nunca baja de cero: un lease se crea solo tras
-        // incrementarlo, asi que cada Drop tiene su incremento delante.
+        // The counter never drops below zero: a lease is created only after
+        // increase it, so each Drop has its increment in front of it.
         self.state.active_operations.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
-/// Entrega terminal de una sesion: lo que se entrega cuando ya no hay mas.
+/// Terminal delivery of a session: what is delivered when there is no more.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TerminalDelivery {
     /// Error de captura, si lo hubo.
@@ -114,10 +114,10 @@ pub struct TerminalDelivery {
     pub output_ref: Option<String>,
 }
 
-/// Hueco donde se guarda la entrega terminal de una sesion.
+/// Space where the terminal delivery of a session is saved.
 ///
-/// La entrega se registra **una vez**: una entrega ya registrada no se pisa
-/// (si no, un error posterior taparia el resultado bueno), y se **toma una
+/// The delivery is recorded **once**: a delivery already recorded is not stepped on
+/// (if not, a subsequent error would cover up the good result), and **a
 /// vez**: quien la toma se la lleva.
 #[derive(Debug, Default)]
 pub struct DeliverySlot {
@@ -132,7 +132,7 @@ impl DeliverySlot {
     }
 
     /// Registra la entrega terminal. Devuelve `true` si se ha registrado
-    /// (es decir, si el hueco estaba vacio).
+    /// (that is, if the hole was empty).
     pub fn record(&self, delivery: TerminalDelivery) -> bool {
         let Ok(mut slot) = self.slot.lock() else {
             return false;
@@ -144,14 +144,14 @@ impl DeliverySlot {
         true
     }
 
-    /// Toma la entrega y deja el hueco vacio: la entrega se gasta una vez.
+    /// Take the delivery and leave the slot empty: the delivery is spent once.
     #[must_use]
     pub fn take(&self) -> Option<TerminalDelivery> {
         let mut slot = self.slot.lock().ok()?;
         slot.take()
     }
 
-    /// Consulta la entrega sin tomarla.
+    /// Check the delivery without taking it.
     #[must_use]
     pub fn peek(&self) -> Option<TerminalDelivery> {
         self.slot.lock().ok().and_then(|slot| slot.clone())

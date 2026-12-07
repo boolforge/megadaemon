@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # =============================================================================
-# test-oneliner-casos-e.sh — ESCENARIOS E: el RESTAURADOR del móvil.
+# test-oneliner-casos-e.sh — SCENARIOS E: the mobile RESTORER.
 #
-# QUÉ CUBRE ESTE FICHERO
+# WHAT THIS FILE COVERS
 # ----------------------
 # `tools/restaurar-movil.sh` es lo que el jefe ejecuta para dejar el móvil
-# limpio SIN reiniciarlo.  Detecta los roles (supervisor, keeper, watchdog,
-# cloudflared, daemon) leyendo el argv de cada proceso, elemento a elemento.
+# clean WITHOUT restarting it.  Detects roles (supervisor, keeper, watchdog,
+# cloudflared, daemon) reading the argv of each process, element by element.
 #
 # MEASURED (2026-11-28, banco): esa detección estaba ROTA, y EN SILENCIO.
 # `grep -q "$2\$"` produce el patrón `99-megadaemon\.sh$$` (DOS anclas de
 # fin); GNU grep lo trata como un `$` LITERAL => no casa con NADA y no dice
-# error.  El restaurador era CIEGO: paraba 0 procesos, no dejaba uno de cada
-# y la verificación final reportaba "vivos: 0" para todos los roles.
+# mistake.  The restorer was BLIND: he stopped 0 processes, he did not leave one of each
+# and the final check reported "alive: 0" for all roles.
 #
 # Estos escenarios montan un `/proc` FALSO con el argv real de cada rol
 # (incluida la copia `.bak-50k`, que tiene la ruta canónica como PREFIJO) y
-# comprueban que la detección es la correcta: el canónico se ve, la copia no.
+# They verify that the detection is correct: the canonical is seen, the copy is not.
 #
-# NADA de red ni de root: el restaurador se carga en MODO BIBLIOTECA
+# NO network or root: the restorer loads in LIBRARY MODE
 # (MD_LIB_ONLY=1 => sólo define funciones, no ejecuta las fases) contra el
 # `/proc` falso (MD_PROC).  Los PID son de mentira y NUNCA se matan (aquí no
 # se llama a `matar_rol` ni a `dejar_un_supervisor`: eso mata de verdad).
@@ -34,21 +34,21 @@ argv_falso() {
   for a in "$@"; do printf '%s\000' "$a" >> "$dir/cmdline"; done
 }
 
-# Carga el restaurador en modo biblioteca y deja sus funciones visibles.
+# Load the restorer in library mode and leave its functions visible.
 cargar_restaurador() {
   local _svc="$SVC" _st="$ST" _pre="$PRE" _log="$LOG" _out="$OUT"
   export MD_LIB_ONLY=1 MD_PROC="$L/proc-falso"
   set --
   # shellcheck disable=SC1091
   . "$RAIZ/tools/restaurar-movil.sh"
-  # El restaurador define PREFIX/SVC/STATE: se restauran para no tocar el
+  # The restorer defines PREFIX/SVC/STATE: they are restored so as not to touch the
   # laboratorio del banco.
   SVC="$_svc"; ST="$_st"; PRE="$_pre"; LOG="$_log"; OUT="$_out"
 }
 
-# --- E1) cada rol se detecta por su argv, y la copia .bak NO --------------
+# --- E1) each role is detected by its argv, and the .bak copy is NOT --------------
 caso_e_01_el_restaurador_detecta_los_roles_por_el_argv() {
-  # MEASURED (2026-11-28): con el patrón roto (dos anclas) NO se encontraba
+  # MEASURED (2026-11-28): with the broken pattern (two anchors) it was NOT found
   # NINGÚN rol, ni siquiera el supervisor canónico.
   argv_falso 100 sh /data/adb/service.d/99-megadaemon.sh
   argv_falso 101 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
@@ -71,8 +71,8 @@ caso_e_01_el_restaurador_detecta_los_roles_por_el_argv() {
     [ "$(pids_del_rol '97-megadaemon-keeper\.sh$')" = "104" ]
   comprobar "el watchdog se detecta" \
     [ "$(pids_del_rol 'tunnel-watchdog\.sh$')" = "105" ]
-  # Los 5 roles tienen que cubrir EXACTAMENTE los 5 procesos del stack: ni
-  # el restaurador (106) ni la copia .bak (101) se cuelan en ningún rol.
+  # The 5 roles have to cover EXACTLY the 5 processes of the stack: neither
+  # the restorer (106) nor the .bak copy (101) sneak into any role.
   local todos
   todos=$(for _r in '99-megadaemon\.sh$' '97-megadaemon-keeper\.sh$' \
                 'tunnel-watchdog\.sh$' 'cloudflared$' 'megadaemon-core$'; do
@@ -84,11 +84,11 @@ caso_e_01_el_restaurador_detecta_los_roles_por_el_argv() {
     [ "$(argv_de 101 | head -2 | tail -1)" = "/data/adb/service.d/99-megadaemon.sh.bak-50k" ]
 }
 
-# --- E2) el "pastel" de procesos del móvil se cuenta COMPLETO --------------
+# --- E2) the "pie" of mobile processes is counted COMPLETE --------------
 caso_e_02_el_restaurador_cuenta_el_pastel_de_procesos() {
   # MEASURED (2026-11-28, móvil): 4 supervisores, 4 watchdogs, 5 cloudflared
-  # y 6 daemons.  El restaurador tiene que verlos TODOS (luego deja uno de
-  # cada).  Con la detección rota veía 0 de todo.
+  # and 6 daemons.  The restorer has to see ALL of them (then leaves one of them
+  # each).  With the detection broken I saw 0 of everything.
   local i
   for i in 1 2 3; do
     argv_falso "2$i"0 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
@@ -114,7 +114,7 @@ caso_e_02_el_restaurador_cuenta_el_pastel_de_procesos() {
     [ "$(pids_del_rol '97-megadaemon-keeper\.sh$' | wc -l | tr -d ' ')" = "3" ]
 }
 
-# --- E3) el verificador NO cuenta los ENVOLTORIOS como el rol --------------
+# --- E3) the verifier DOES NOT count the WRAPPERS as the role --------------
 # MEASURED (2026-11-28, movil): el restaurador decia "1 supervisor" y el
 # verificador "3" => no era multiplicacion: `setsid nohup sh <canonico>` y
 # `sh -c <canonico>` llevan el rol en su argv pero son el LANZADOR.
@@ -123,18 +123,18 @@ caso_e_03_el_verificador_no_cuenta_los_envoltorios() {
   local VS="$L/veri/svc"
   local VF="$L/veri/proc"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF"
-  # El supervisor REAL (argv = la ruta canonica del lab).
+  # The REAL supervisor (argv = the canonical path of the lab).
   mkdir -p "$VF/100"
   printf 'sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/100/cmdline"
-  # Dos ENVOLTORIOS del mismo supervisor: NO son el supervisor.
+  # Two WRAPPERS from the same supervisor: They are NOT the supervisor.
   mkdir -p "$VF/101"
   printf 'setsid\0nohup\0sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/101/cmdline"
   mkdir -p "$VF/102"
   printf 'sh\0-c\0sh %s\0' "$VS/99-megadaemon.sh" > "$VF/102/cmdline"
-  # La copia .bak-50k: tampoco es el canonico.
+  # The .bak-50k copy: it is not the canonical either.
   mkdir -p "$VF/103"
   printf 'sh\0%s\0' "$VS/99-megadaemon.sh.bak-50k" > "$VF/103/cmdline"
-  # El resto de roles, uno cada uno.
+  # The rest of the roles, one each.
   mkdir -p "$VF/104"
   printf 'sh\0%s\0' "$VS/97-megadaemon-keeper.sh" > "$VF/104/cmdline"
   mkdir -p "$VF/105"
@@ -169,7 +169,7 @@ caso_e_03_el_verificador_no_cuenta_los_envoltorios() {
   fi
 }
 
-# --- E4) el verificador LISTA los procesos (para pegar y diagnosticar) ------
+# --- E4) the verifier LISTS the processes (for pasting and diagnosing) ------
 caso_e_04_el_verificador_lista_los_procesos_del_stack() {
   local VP="$L/veri2"
   local VS="$L/veri2/svc"
@@ -198,7 +198,7 @@ caso_e_04_el_verificador_lista_los_procesos_del_stack() {
 }
 
 # --- E5) el fichero de PID es "<pid> <starttime>": el PID es el 1er campo ---
-# MEASURED (2026-11-28, movil): el verificador leia TODOS los digitos del
+# MEASURED (2026-11-28, mobile): the verifier read ALL the digits of the
 # fichero => pegaba "32365" + "853985" = "32365853985" y decia "pid MUERTO"
 # (mentira: el supervisor vivo era el 32365).
 caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
@@ -228,12 +228,12 @@ caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
   fi
 }
 
-# --- E6) la fase 1 NO puede fallar EN SILENCIO -------------------------------
+# --- E6) phase 1 CANNOT fail SILENTLY -------------------------------
 # MEASURED (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Si la
 # descarga fallaba, `sh -s` recibia la entrada VACIA y salia con rc=0 SIN
 # HACER NADA => el movil se quedaba con el binario viejo y el restaurador
-# contaba la fase 1 como "instalada".  Ahora: descarga a FICHERO, se comprueba
-# que no esta vacio ni es otra cosa, y se mira el rc del one-liner.
+# phase 1 was counted as "installed".  Now: download to FILE, check
+# which is not empty nor is it anything else, and you look at the rc of the one-liner.
 caso_e_06_el_restaurador_no_instala_en_silencio() {
   local D="$L/inst"
   rm -rf "$D"; mkdir -p "$D"
@@ -314,13 +314,13 @@ caso_e_06_el_restaurador_no_instala_en_silencio() {
 # ===========================================================================
 # SERIES G: EL SCRIPT ÚNICO (tools/megadaemon-movil.sh)
 # ===========================================================================
-# MEASURED (2026-11-29, movil, 3a pasada): el jefe ejecuto los scripts de
+# MEASURED (2026-11-29, mobile, 3rd pass): the boss executed the scripts
 # `407f494` (los de ANTES de los arreglos) => la instalacion fallo con un
-# "0 MB libres" FALSO y el verificador pegaba los PIDs.  Con todo en un
+# "0 MB free" FALSE and the verifier pasted the PIDs.  With everything in one
 # solo script (`--solo=verificar` no toca nada) estas comprobaciones son
-# las que blindan el camino que de verdad se usa en el movil.
+# those that shield the path that is really used on the mobile.
 #
-# --- G1) el script unico detecta los roles por el argv (y no los envoltorios)
+# --- G1) the single script detects the roles by the argv (and not the wrappers)
 caso_g_01_el_script_unico_detecta_los_roles() {
   local VP="$L/g1" VS="$L/g1/svc" VF="$L/g1/proc"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF"
@@ -369,7 +369,7 @@ caso_g_01_el_script_unico_detecta_los_roles() {
   fi
 }
 
-# --- G2) el PID se lee del PRIMER campo del fichero de PID ------------------
+# --- G2) the PID is read from the FIRST field of the PID file ------------------
 caso_g_02_el_script_unico_lee_el_pid_por_el_primer_campo() {
   local VP="$L/g2" VS="$L/g2/svc" VF="$L/g2/proc"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF" "$VF/300"
@@ -397,7 +397,7 @@ caso_g_02_el_script_unico_lee_el_pid_por_el_primer_campo() {
 # MEASURED (2026-11-29, movil, 3a pasada): el `df` se leia con `tail -1` => el
 # RUIDO del shell ("shell history functions 0 0 0") era la ultima linea => 0 KB
 # => "quedan 0 MB libres" con 26 GB de verdad => el instalador se negaba a
-# instalar.  Aqui se mete ese ruido DELANTE y se comprueba que el script unico
+# install.  Here you put that noise IN FRONT and check that the unique script
 # lee la LINEA correcta.
 caso_g_03_el_script_unico_no_dice_cero_mb() {
   local VP="$L/g3" VS="$L/g3/svc" VF="$L/g3/proc" BD="$L/g3/bin"
@@ -405,7 +405,7 @@ caso_g_03_el_script_unico_no_dice_cero_mb() {
   cat > "$BD/df" <<EOF
 #!/bin/sh
 echo "Filesystem 1K-blocks Used Available Use% Mounted on"
-# El ruido DELANTE y DETRAS: la linea de DATOS de df es la que tiene 6
+# The noise IN FRONT and BEHIND: the df DATA line is the one with 6
 # campos, el campo 5 con "%" y el 6 una ruta => el ruido no puede hacer de
 # ella.  OJO: heredoc SIN comillas => los $ hay que escaparlos.
 echo "shell history functions 0 0 0"
@@ -458,7 +458,7 @@ caso_g_04_el_solo_verificar_no_toca_nada() {
   fi
 }
 
-# --- G5) el veredicto: los numeros cuadran y el codigo de salida es 1 --------
+# --- G5) the verdict: the numbers add up and the exit code is 1 --------
 caso_g_05_el_script_unico_da_el_veredicto_y_el_codigo_de_salida() {
   local VP="$L/g5" VS="$L/g5/svc" VF="$L/g5/proc"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF"
@@ -491,7 +491,7 @@ caso_g_05_el_script_unico_da_el_veredicto_y_el_codigo_de_salida() {
   fi
 }
 
-# --- G6) la carga se ATRIBUYE: carga alta con el stack tranquilo NO es FALLA -
+# --- G6) the load is ATTRIBUTED: high load with the stack calm is NOT FAILURE -
 # MEASURED (2026-11-29, movil, 3a pasada): load1=23.38 y el verificador decia
 # "el stack se multiplica" => era FALSO (el mayor consumidor era el
 # explorador de Samsung al 133%; nuestro daemon iba al 13% real).
@@ -500,7 +500,7 @@ caso_g_06_la_carga_alta_no_es_falla_del_stack() {
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF" "$VF/100"
   printf 'sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/100/cmdline"
   echo "sh" > "$VS/99-megadaemon.sh"
-  # /proc de mentira: carga alta y un proceso que consume POCO.
+  # /proc lie: high load and a process that consumes LITTLE.
   echo "23.38 25.66 24.08 4/6482 5817" > "$VF/loadavg"
   echo "1000.00 2000.00" > "$VF/uptime"
   echo "MemAvailable: 3726000 kB" > "$VF/meminfo"
@@ -536,7 +536,7 @@ caso_g_07_la_carga_alta_con_el_stack_cargando_es_falla() {
   echo "100.00 200.00" > "$VF/uptime"
   echo "MemAvailable: 3726000 kB" > "$VF/meminfo"
   # utime=6000 (60 s de CPU) con 100 s de vida => 60% de un nucleo.
-  # OJO: tras "pid (comm) " el campo 12 es utime y el 20 es starttime.
+  # NOTE: after "pid (comm)" field 12 is utime and field 20 is starttime.
   printf '100 (sh) S 1 1 1 0 0 0 0 0 0 0 6000 0 0 0 0 0 1 0 0 0 0 0 0\n' \
     > "$VF/100/stat"
   : > "$L/g7.log"
@@ -551,11 +551,11 @@ caso_g_07_la_carga_alta_con_el_stack_cargando_es_falla() {
   fi
 }
 
-# --- G8) el script unico NO puede instalar en silencio ------------------------
+# --- G8) the single script CANNOT install silently ------------------------
 # MEASURED (2026-11-29): con el one-liner pasado por TUBERIA a `sh -s`, si la
 # descarga fallaba `sh -s` recibia la entrada VACIA y salia con rc=0 SIN
 # HACER NADA => el movil se quedaba con el binario viejo sin avisar.  El
-# script unico descarga a un FICHERO, lo valida y mira su rc.
+# single script downloads to a FILE, validates it and looks at its rc.
 caso_g_08_el_script_unico_no_instala_en_silencio() {
   local D="$L/g8"
   rm -rf "$D"; mkdir -p "$D"
@@ -612,10 +612,10 @@ caso_g_08_el_script_unico_no_instala_en_silencio() {
   fi
 }
 
-# --- G9) el script unico esta AL DIA con sus fuentes -------------------------
-# El script unico (tools/megadaemon-movil.sh) se ENSAMBLA con las piezas ya
+# --- G9) the unique script is UP TO DATE with its sources -------------------------
+# The unique script (tools/megadaemon-movil.sh) is ASSEMBLED with the pieces already
 # probadas de los otros dos (herramientas/generar-movil.py).  Si alguien edita
-# uno de los dos y no regenera, el script unico queda VIEJO: el banco lo
+# one of the two and does not regenerate, the single script becomes OLD: the bank
 # detecta aqui.
 caso_g_09_el_script_unico_esta_al_dia() {
   local T="$L/g9.sh"

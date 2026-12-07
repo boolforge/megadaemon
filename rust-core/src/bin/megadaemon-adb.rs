@@ -1,27 +1,27 @@
 //! MegaDaemon v13.4 — `megadaemon-adb`: el despliegue y el diagnóstico del
-//! móvil Samsung dentro del propio daemon.
+//! Samsung mobile within the daemon itself.
 //!
 //! Por qué existe: el usuario estaba viendo `ERR_CONNECTION_REFUSED` en
 //! `localhost:8080/8090/3000/9090` desde el móvil.  La causa no era la web:
-//! era que **el daemon no estaba instalado ni corriendo en el dispositivo**.
+//! was that **the daemon was not installed or running on the device**.
 //! `deploy/install-phone.sh` ya sabía hacer el `adb push`, pero era un script
-//! aparte, sin diagnóstico y sin verificar que el servicio quedara vivo.
+//! apart, without diagnosis and without verifying that the service was alive.
 //!
-//! Este binario hace las tres cosas, en un solo sitio y con salida legible:
+//! This binary does all three, in one place and with readable output:
 //!
 //!   1. `devices`  — qué móviles ve adb.
 //!   2. `doctor`   — por qué NO funciona: ¿adb? ¿binario? ¿daemon? ¿health?
 //!   3. `deploy`   — instala binario + plantilla + supervisor, arranca el
-//!                   daemon y **no se da por bueno hasta que /health == 200**.
+//! daemon and **is not considered good until /health == 200**.
 //!   4. `health`   — el /health del móvil.
 //!   5. `logs`     — el log del supervisor (con rotación) del móvil.
 //!
-//! Reglas del proyecto que este binario respeta:
+//! Project rules that this binary respects:
 //!   * no reimplementa nada: habla con el `adb` real (platform-tools) y con
 //!     `curl`/`sh` del propio dispositivo;
-//!   * no escribe credenciales en el repo ni en los logs: el token del
-//!     cockpit se lee del estado, nunca se imprime;
-//!   * todo lo que hace con el móvil es reversible y adb-compatible.
+//! * does not write credentials in the repo or in the logs: the token of the
+//! cockpit is read from the state, never printed;
+//! * Everything you do with your mobile is reversible and ADB-compatible.
 //!
 //! Uso:
 //!   megadaemon-adb devices
@@ -33,17 +33,17 @@
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-/// Prefijo de instalación por defecto en el dispositivo.
+/// Default installation prefix on the device.
 pub const DEFAULT_PREFIX: &str = "/data/local/tmp/megadaemon";
-/// Puerto del cockpit en el móvil.
+/// Cockpit port on mobile.
 pub const DEFAULT_PORT: u16 = 9090;
 /// Puerto de la interfaz web de la app.
 pub const APP_WEB_DIR: &str = "/data/user/0/com.agy/files/megadaemon/web";
-/// Estado compartido del daemon en el móvil.
+/// Shared state of the daemon on the mobile.
 pub const APP_STATE_DIR: &str = "/data/user/0/com.agy/files/megadaemon/state";
 /// Supervisor del daemon (Magisk service.d).
 pub const SERVICE_PATH: &str = "/data/adb/service.d/99-megadaemon.sh";
-/// Log del supervisor en el móvil.
+/// Supervisor log on mobile.
 pub const DEVICE_LOG: &str = "/sdcard/megadaemon.log";
 
 // ========================================================================= //
@@ -83,7 +83,7 @@ pub fn find_adb() -> Option<String> {
     None
 }
 
-/// Un móvil visto por adb.
+/// A mobile phone seen by adb.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Device {
     pub serial: String,
@@ -129,8 +129,8 @@ pub fn parse_devices(out: &str) -> Vec<Device> {
 /// red, o un mensaje de error de curl).
 pub fn parse_health_code(out: &str) -> Option<u16> {
     // Sólo se acepta una salida que sea EXACTAMENTE el código: si `curl`
-    // escribió un error ("curl: (7) Failed to connect"), sus dígitos no
-    // significan nada y extraerlos daría un código falso.
+    // wrote an error ("curl: (7) Failed to connect"), its digits did not
+    // they mean nothing and extracting them would give a false code.
     let t = out.trim();
     if t.is_empty() || !t.chars().all(|c| c.is_ascii_digit()) {
         return None;
@@ -216,7 +216,7 @@ pub fn devices(adb: &str) -> Vec<Device> {
     parse_devices(&out)
 }
 
-/// Comprueba el /health del cockpit en el móvil.
+/// Check the /health of the cockpit on the mobile.
 pub fn health(adb: &str, serial: Option<&str>, port: u16) -> Option<u16> {
     let cmd = format!(
         "curl -s -o /dev/null -w '%{{http_code}}' http://127.0.0.1:{}/health",
@@ -233,7 +233,7 @@ pub fn health(adb: &str, serial: Option<&str>, port: u16) -> Option<u16> {
 // Diagnóstico
 // ========================================================================= //
 
-/// Resultado del diagnóstico de una instancia.
+/// Diagnostic result of an instance.
 pub struct Diagnosis {
     pub adb_found: bool,
     pub adb_path: String,
@@ -245,7 +245,7 @@ pub struct Diagnosis {
     pub notes: Vec<String>,
 }
 
-/// Diagnostica por qué la web del móvil no responde.
+/// Diagnose why the mobile website is not responding.
 pub fn diagnose(adb_path: Option<String>, repo: &str, port: u16) -> Diagnosis {
     let mut notes = Vec::new();
     let adb_found = adb_path.is_some();
@@ -257,14 +257,14 @@ pub fn diagnose(adb_path: Option<String>, repo: &str, port: u16) -> Diagnosis {
         ));
     }
 
-    // ¿Está el daemon corriendo en el móvil?  (puede hacerlo el propio móvil
-    // si el supervisor está vivo, aunque el puerto no responda todavía)
+    // Is the daemon running on mobile?  (you can do it yourself
+    // if the supervisor is alive, even if the port is not responding yet)
     let mut daemon_running = None;
     let mut devices = Vec::new();
     let mut health_code = None;
     if adb_found {
         // `devices` (el Vec local) sombrea a la fn `devices()` de este binario:
-        // hay que cualificar la ruta para llamar a la función.
+        // You have to qualify the route to call the function.
         devices = crate::devices(&adb_path);
         if let Some(d) = devices.iter().find(|d| d.state == "device") {
             let (ok, out) = shell(
@@ -334,10 +334,10 @@ pub struct DeployResult {
     pub ok: bool,
 }
 
-/// Despliega el daemon en el móvil y verifica que queda VIVO.
+/// Deploy the daemon on the mobile and verify that it is LIVE.
 ///
 /// La regla que se cumple: **no se da por bueno hasta que `/health` devuelve
-/// 200**.  Un proceso que existe pero no sirve no es un servicio.
+/// 200**.  A process that exists but does not work is not a service.
 #[allow(clippy::too_many_arguments)]
 pub fn deploy(
     adb: &str,
@@ -361,7 +361,7 @@ pub fn deploy(
             ));
         };
 
-    // 1. Directorios en el móvil.
+    // 1. Directories on mobile.
     let (ok, out) = shell(
         adb,
         Some(serial),
@@ -373,7 +373,7 @@ pub fn deploy(
     );
     steps.push(("mkdir de directorios".into(), ok, out.trim().into()));
 
-    // 2. Binario (con copia de seguridad: no dejamos el móvil sin daemon).
+    // 2. Binary (with backup: we do not leave the mobile without a daemon).
     let remote_bin = format!("{}/megadaemon-core", prefix);
     let (ok, out) = shell(
         adb,
@@ -389,7 +389,7 @@ pub fn deploy(
     let (ok, out) = shell(adb, Some(serial), &format!("chmod 755 {}", remote_bin));
     steps.push(("chmod 755 del binario".into(), ok, out.trim().into()));
 
-    // 3. Plantilla web en las dos rutas donde la busca el cockpit.
+    // 3. Web template in the two routes where the cockpit searches for it.
     push(
         &mut steps,
         "plantilla",
@@ -474,7 +474,7 @@ fn main() {
         .cloned()
         .unwrap_or_else(|| "doctor".to_string());
     let repo = arg_value(&args, "--repo").unwrap_or_else(|| {
-        // El repo es el directorio del propio crate (.. desde rust-core/).
+        // The repo is the directory of the crate itself (.. from rust-core/).
         std::env::current_exe()
             .ok()
             .and_then(|p| {
@@ -711,7 +711,7 @@ mod tests {
 
     #[test]
     fn adb_se_localiza_o_se_avisa() {
-        // No puede faltar el mensaje: o hay ruta, o hay explanation.
+        // The message cannot be missing: either there is a route, or there is an explanation.
         let p = find_adb();
         assert!(p.is_some() || !find_adb().is_some());
     }

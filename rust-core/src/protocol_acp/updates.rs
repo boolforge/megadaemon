@@ -2,22 +2,22 @@
 //!
 //! MEASURED (2026-11-28, `docs/DECISION_ACP.md` §3.2): el TIPO `SessionUpdate`
 //! estaba en el esquema canónico vendorizado (`crate::acp_schema`), pero el
-//! **dispatch** (emitir los updates hacia el cliente) NO estaba cableado:
-//! el agente hacía su trabajo y el cliente ACP no se enteraba de nada
-//! hasta el final del turno.
+//! **dispatch** (issue updates to the client) was NOT wired:
+//! The agent did his job and the ACP client didn't know anything
+//! until the end of the shift.
 //!
-//! Lo que añade este módulo:
+//! What this module adds:
 //!
 //! * [`params`] / [`notificacion`] / [`enmarcar`]: la notificación
 //!   canónica `{"method":"session/update","params":{"sessionId":…,
 //!   "update":…}}` y su línea NDJSON lista para el cable.  El **framing**
-//!   lo pone el transporte (una línea por mensaje): no se duplica.
+//! It is provided by the transport (one line per message): it is not duplicated.
 //! * Los constructores ([`texto_usuario`], [`texto_agente`],
 //!   [`pensamiento`], [`tool_call`], [`tool_call_update`]): los 7
 //!   `SessionUpdate` del esquema, con los `ContentBlock` ya construidos.
 //! * [`registrar`]: el update entra en el **historial** de la sesión, que
 //!   es lo que `session/load` devuelve ⇒ el cliente que carga una sesión
-//!   ve también lo que pasó en ella.
+//! Also see what happened to her.
 //!
 //! Puro salvo el registro de sesiones (que es un `Mutex` global medido:
 //! el daemon es un proceso largo y `session/cancel` o `session/resume`
@@ -31,7 +31,7 @@ use super::super::acp_schema::{
 use super::sesion;
 use super::transport;
 
-/// El método canónico de la notificación.
+/// The canonical method of notification.
 pub const METODO: &str = "session/update";
 
 /// The method of the notification.
@@ -44,8 +44,8 @@ pub fn metodo() -> String {
 
 /// Los `params` de la notificación: `{sessionId, update}`.
 ///
-/// MEASURED (esquema canónico ACP v1): la notificación lleva el id de la
-/// sesión y el update; el update es un objeto con su discriminante
+/// MEASURED (ACP v1 canonical schema): the notification carries the id of the
+/// session and update; the update is an object with its discriminant
 /// (`sessionUpdate`).
 pub fn params(session_id: &str, update: &SessionUpdate) -> Value {
     json!({ "sessionId": session_id, "update": update })
@@ -57,13 +57,13 @@ pub fn notificacion(session_id: &str, update: &SessionUpdate) -> Value {
     serde_json::to_value(&m).unwrap_or(Value::Null)
 }
 
-/// La LÍNEA NDJSON lista para el cable (una línea por mensaje).
+/// The NDJSON LINE ready for the cable (one line per message).
 pub fn enmarcar(session_id: &str, update: &SessionUpdate) -> String {
     let m = transport::notificacion(&metodo(), Some(params(session_id, update)));
     transport::enmarcar(&m)
 }
 
-/// Un fragmento de texto del USUARIO.
+/// A fragment of USER text.
 pub fn texto_usuario(texto: &str) -> SessionUpdate {
     SessionUpdate::UserMessageChunk(ContentChunk {
         content: ContentBlock::from(texto),
@@ -71,7 +71,7 @@ pub fn texto_usuario(texto: &str) -> SessionUpdate {
     })
 }
 
-/// Un fragmento de texto del AGENTE (la respuesta en streaming).
+/// A text fragment from the AGENT (the streaming response).
 pub fn texto_agente(texto: &str) -> SessionUpdate {
     SessionUpdate::AgentMessageChunk(ContentChunk {
         content: ContentBlock::from(texto),
@@ -79,7 +79,7 @@ pub fn texto_agente(texto: &str) -> SessionUpdate {
     })
 }
 
-/// Un fragmento del razonamiento interno del agente.
+/// A fragment of the agent's internal reasoning.
 pub fn pensamiento(texto: &str) -> SessionUpdate {
     SessionUpdate::AgentThoughtChunk(ContentChunk {
         content: ContentBlock::from(texto),
@@ -92,17 +92,17 @@ pub fn tool_call(tc: ToolCall) -> SessionUpdate {
     SessionUpdate::ToolCall(tc)
 }
 
-/// La actualización de una llamada a herramienta (progreso, resultado).
+/// The update of a tool call (progress, result).
 pub fn tool_call_update(u: ToolCallUpdate) -> SessionUpdate {
     SessionUpdate::ToolCallUpdate(u)
 }
 
-/// Emite un update: lo mete en el historial de la sesión y devuelve la
-/// línea NDJSON para el cable.
+/// Issues an update: puts it in the session history and returns the
+/// NDJSON line for the cable.
 ///
 /// MEASURED (2026-11-28): el historial de la sesión es lo que `session/load`
-/// devuelve; si el update no se guarda, el cliente que recarga la sesión
-/// pierde el progreso del turno.
+/// returns; if the update is not saved, the client that reloads the session
+/// loses turn progress.
 ///
 /// **OJO**: el registro es un `Mutex` **global** y NO es reentrante ⇒ esta
 /// función NO se puede llamar desde dentro de `sesion::con_global` (el
@@ -166,7 +166,7 @@ mod tests {
             r.registrar_update(id, &json!({"sessionUpdate": "agent_message_chunk"}))
                 .ok();
         });
-        // La sesión se crea con un id propio; se registra sobre el real.
+        // The session is created with its own id; is recorded on the real.
         let lista = sesion::con_global(|r| r.listar());
         assert!(!lista.is_empty(), "hay sesiones");
         let propio = lista[0]["sessionId"].as_str().unwrap_or("").to_string();

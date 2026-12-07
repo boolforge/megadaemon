@@ -3,41 +3,41 @@
 # md-repair-entorno.sh — REPARADOR INTEGRAL DEL ENTORNO MEGADAEMON
 #
 # QUÉ ES
-#   Un único fichero que DIAGNOSTICA y REPARA, de punta a punta, el entorno
-#   completo de MegaDaemon: el móvil (Samsung), el relay del PC, el túnel
-#   público, la clave de API y el binario ARM64.  No deja nada a medias: cada
-#   reparación se verifica antes de pasar a la siguiente y al final imprime un
-#   veredicto por eslabón + un informe de 3 líneas (qué / toca / bloquea).
+# A single file that DIAGNOSES and REPAIRS, from end to end, the environment
+# complete MegaDaemon: the mobile (Samsung), the PC relay, the tunnel
+# public, the API key and the ARM64 binary.  Nothing is left halfway: each
+# repair is verified before moving on to the next and at the end prints a
+# verdict per link + a 3-line report (what/touches/blocks).
 #
-# POR QUÉ EN UN SOLO FICHERO
-#   El usuario tiene un solo botón que pulsar.  Aquí no hay "pide a tres
-#   agentes que cada uno arregle su parte": el script encadena las piezas que
-#   ya existen en el repo (NO las reimplementa):
+# WHY IN ONE FILE
+# The user has only one button to press.  There is no "ask for three" here
+# agents to each fix their part": the script chains the pieces that
+# they already exist in the repo (it DOES NOT redeploy them):
 #       deploy/relay-pc.sh          relay estable DuckDNS→PC→móvil
 #       deploy/tunnel-watchdog.sh   túnel Cloudflare con watchdog
 #       deploy/phone_push_arm64.sh  publicación del binario ARM64
-#       deploy/99-megadaemon.sh     supervisor del daemon en el móvil
+# deploy/99-megadaemon.sh daemon monitor on mobile
 #       deploy/web_bridge.py        puente de alias de puertos (3000/3030/…)
 #       crates/herramientas        el diagnóstico fino (md-doctor-local, binario nativo)
 #
 # PRINCIPIOS
-#   * IDEMPOTENTE: se puede repetir mil veces; sólo toca lo que está roto.
-#   * FAIL-CLOSED: si un paso no se puede verificar, se marca como FALLO y se
-#     dice POR QUÉ, no se da por bueno.
-#   * SIN CREDENCIALES EN EL REPO ni en la salida: sólo sha16.
-#   * SEGURO: nada destructivo sin --si (flags explícitos para lo delicado).
+# * IDEMPOTENT: can be repeated a thousand times; only touch what is broken.
+# * FAIL-CLOSED: If a step cannot be verified, it is marked as FAILURE and
+# says WHY, it is not considered good.
+# * NO CREDENTIALS IN THE REPO or at the exit: only sha16.
+# * SAFE: nothing destructive without --si (explicit flags for delicate).
 #   * SOLO LOCAL: datos y formatos abiertos; no depende de ninguna nube para
 #     funcionar (la URL pública es opcional).
 #
 # USO
 #   ./tools/md-repair-entorno.sh                 # diagnostica y repara
-#   ./tools/md-repair-entorno.sh --diagnostico   # sólo comprueba (no toca nada)
-#   ./tools/md-repair-entorno.sh --selftest       # pruebas deterministas, sin red
-#   ./tools/md-repair-entorno.sh --board          # además, deja las 3 líneas en
+# ./tools/md-repair-entorno.sh --diagnosis # only checks (does not touch anything)
+# ./tools/md-repair-entorno.sh --selftest # deterministic tests, without network
+# ./tools/md-repair-entorno.sh --board # also, leave the 3 lines in
 #                                                # docs/COORDINATION.md
 #   ./tools/md-repair-entorno.sh --help
 #
-# VARIABLES DE ENTORNO (todo tiene valor por defecto)
+# ENVIRONMENT VARIABLES (everything has a default value)
 #   MEGADAEMON_DOMAIN      mdtmfnc.duckdns.org
 #   MEGADAEMON_PHONE_IP    192.168.1.124
 #   MEGADAEMON_PHONE_PORT  3000
@@ -79,7 +79,7 @@ die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 # Timestamp legible (sin depender de GNU date).
 ts_human() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
 
-# sha16 de un secreto: nunca se imprime el secreto entero.
+# sha16 of a secret: the entire secret is never printed.
 sha16() {
   local s="$1"
   if command -v sha256sum >/dev/null 2>&1; then
@@ -91,14 +91,14 @@ sha16() {
   fi
 }
 
-# Lee una variable del fichero de secretos (sin exportarla al entorno).
+# Reads a variable from the secrets file (without exporting it to the environment).
 leer_secreto() {
   local clave="$1" fichero="${2:-$SECRETS}"
   [ -r "$fichero" ] || return 1
   sed -n "s/^${clave}=//p" "$fichero" | head -n1
 }
 
-# Código HTTP de una URL (-1 si no hay respuesta). NO imprime el cuerpo.
+# HTTP code of a URL (-1 if there is no response). DOES NOT print the body.
 http_code() {
   local url="$1"; shift
   local c
@@ -107,7 +107,7 @@ http_code() {
   printf '%s' "$c"
 }
 
-# Código HTTP con cabeceras de autenticación.
+# HTTP code with authentication headers.
 http_code_auth() {
   local url="$1" key="$2" token="$3"
   local -a h=()
@@ -129,7 +129,7 @@ tcp_open() {
   timeout "${TIMEOUT_S}" bash -c "cat < /dev/null > /dev/tcp/$host/$port" 2>/dev/null
 }
 
-# ¿Está adb disponible y con el móvil en línea?
+# Is adb available and online with mobile?
 adb_disponible() { command -v adb >/dev/null 2>&1; }
 
 adb_online() {
@@ -144,7 +144,7 @@ adb_conectar() {
   adb_online
 }
 
-# Ejecuta un comando root en el móvil (usa el daemon si adb no está).
+# Run a root command on the mobile (use the daemon if adb is not there).
 adb_shell_root() {
   local cmd="$1"
   adb_shell "su -mm -c '$cmd'" 2>/dev/null || adb_shell "$cmd" 2>/dev/null
@@ -193,7 +193,7 @@ paso_dependencias() {
   check "repo" "repo en $REPO_ROOT" "$([ -d "$REPO_ROOT/deploy" ] && echo 1 || echo 0)"
 }
 
-# 2. El móvil responde en la LAN.
+# 2. The mobile responds on the LAN.
 paso_movil() {
   say "2) Móvil (Samsung) en la LAN"
   if tcp_open "$PHONE_IP" "$PHONE_PORT"; then
@@ -220,7 +220,7 @@ paso_movil() {
   fi
 }
 
-# 3. La clave de API del móvil (el 403 de siempre).
+# 3. The mobile API key (the usual 403).
 paso_clave_movil() {
   say "3) Clave de API del móvil"
   local key; key="$(leer_secreto MEGADAEMON_API_KEY || true)"
@@ -231,7 +231,7 @@ paso_clave_movil() {
   fi
   check "clave-fuente" "clave leída (sha16=$(sha16 "$key"))" 1
 
-  # ¿Está ya en el state_dir del móvil?
+  # Is it already in the state_dir of the mobile?
   if adb_online; then
     local existe
     existe="$(adb_shell_root "ls -l $PHONE_STATE_DIR/megadaemon_api.key 2>/dev/null" | head -n1)"
@@ -239,7 +239,7 @@ paso_clave_movil() {
       check "clave-movil" "ya presente en $PHONE_STATE_DIR" 1
       return 0
     fi
-    # Copiamos: sin reiniciar el daemon.
+    # We copy: without restarting the daemon.
     local tmp="/data/local/tmp/megadaemon_api.key.tmp"
     if printf '%s' "$key" | adb_shell "cat > $tmp" 2>/dev/null; then
       adb_shell_root "chmod 600 $tmp && mv $tmp $PHONE_STATE_DIR/megadaemon_api.key" >/dev/null 2>&1
@@ -259,7 +259,7 @@ paso_clave_movil() {
   fi
 }
 
-# 4. El relay del PC (dominio estable).
+# 4. The PC relay (stable domain).
 paso_relay() {
   say "4) Relay del PC (dominio estable $DOMAIN)"
   if resuelve "$DOMAIN"; then
@@ -298,7 +298,7 @@ paso_relay() {
   fi
 }
 
-# 5. El túnel público (Cloudflare quick tunnel).
+# 5. The public tunnel (Cloudflare quick tunnel).
 paso_tunel() {
   say "5) Túnel público"
   local code
@@ -326,7 +326,7 @@ paso_tunel() {
   fi
 }
 
-# 6. El binario ARM64 en el móvil.
+# 6. The ARM64 binary on mobile.
 paso_binario() {
   say "6) Binario ARM64 en el móvil"
   if ! adb_online; then

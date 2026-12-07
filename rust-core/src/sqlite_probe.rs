@@ -1,12 +1,12 @@
-//! Consultas SQLite de solo lectura sobre bases de datos del dispositivo.
+//! Read-only SQLite queries against device databases.
 //!
-//! Se usa para leer la base de datos de la app Magisk (Kitsune guarda ahi
-//! la deny list y las politicas por paquete) sin depender de que exista un
+//! It is used to read the database of the Magisk app (Kitsune saves there
+//! the deny list and the policies per package) without depending on whether there is a
 //! `sqlite3` en el PATH del movil.
 
 use rusqlite::OpenFlags;
 
-/// Abre una base de datos en modo SOLO LECTURA. Nunca escribe.
+/// Opens a database in READ ONLY mode. He never writes.
 fn open_ro(db: &str) -> Result<rusqlite::Connection, String> {
     rusqlite::Connection::open_with_flags(
         db,
@@ -17,7 +17,7 @@ fn open_ro(db: &str) -> Result<rusqlite::Connection, String> {
     .map_err(|e| format!("no se pudo abrir {}: {}", db, e))
 }
 
-/// Devuelve la primera columna de cada fila como texto.
+/// Returns the first column of each row as text.
 pub fn query_column(db: &str, sql: &str) -> Result<Vec<String>, String> {
     let conn = open_ro(db)?;
     let mut stmt = conn.prepare(sql).map_err(|e| format!("prepare: {}", e))?;
@@ -33,7 +33,7 @@ pub fn query_column(db: &str, sql: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// Devuelve pares de las dos primeras columnas de cada fila.
+/// Returns pairs of the first two columns of each row.
 pub fn query_pairs(db: &str, sql: &str) -> Result<Vec<(String, String)>, String> {
     let conn = open_ro(db)?;
     let mut stmt = conn.prepare(sql).map_err(|e| format!("prepare: {}", e))?;
@@ -51,7 +51,7 @@ pub fn query_pairs(db: &str, sql: &str) -> Result<Vec<(String, String)>, String>
     Ok(out)
 }
 
-/// Lista las tablas de una base de datos (util para descubrir el esquema).
+/// Lists the tables of a database (useful for discovering the schema).
 pub fn tables(db: &str) -> Result<Vec<String>, String> {
     query_column(
         db,

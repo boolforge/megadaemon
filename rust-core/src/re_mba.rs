@@ -1,49 +1,49 @@
 //! MegaDaemon v13.4 — Motor de deofuscación MBA (Mixed Boolean-Arithmetic) PROBADO.
 //!
-//! ## Qué hay aquí y por qué no es lo de siempre
+//! ## What's here and why it's not business as usual
 //!
 //! El simplificador MBA que ya existía en el repo (`kaitai_imhex::simplify_mba_expression`)
 //! es un **reescritor de texto**: aplica una tabla de patrones `(x^y)+2*(x&y)` → `x+y`
 //! sobre la cadena, y su flag `equivalence_verified` valía `!steps.is_empty()`, es decir
-//! **no verificaba nada**: daba por buena una identidad sin comprobarla.
+//! **did not verify anything**: it accepted an identity without verifying it.
 //!
-//! Este módulo sustituye esa heurística por una **demostración**.  Cada expresión MBA
+//! This module replaces that heuristic with a **demonstration**.  Each MBA expression
 //! se convierte en el **ROBDD canónico** de la función de cada bit (`re_bdd`).  Como el
-//! BDD reducido y ordenado de una función booleana es **único**, dos expresiones son
-//! equivalentes **como vectores de bits** si y sólo si sus BDDs coinciden.  Eso no es
-//! una prueba por muestreo: es una decisión completa, y la equivalencia vale para
-//! **las 2^64 entradas**, no para las que se probaron.
+//! Reduced and ordered BDD of a Boolean function is **unique**, two expressions are
+//! equivalent **as bit vectors** if and only if their BDDs match.  That's not
+//! a sample test: it is a complete decision, and the equivalence applies to
+//! **all 2^64 entries**, not the ones tested.
 //!
-//! ## Un tropiezo que está documentado a propósito
+//! ## A stumble that is documented on purpose
 //!
-//! La primera versión de este motor usó **polinomios enteros** sobre variables
-//! booleanas (la representación clásica de MBA).  Funcionaba **a medias**: la
-//! aritmética con acarreo admite varias descomposiciones de la misma función, así que
+//! The first version of this engine used **integer polynomials** over variables
+//! booleans (the classic MBA representation).  It worked **halfway**:
+//! Carry arithmetic admits multiple decompositions of the same function, so
 //! la identidad de manual
 //!
 //! ```text
 //! (x ^ y) + 2*(x & y)  ==  x + y
 //! ```
 //!
-//! daba polinomios **distintos** a un lado y a otro (una cadena de acarreos contra
-//! otra) ⇒ el motor decía "no equivalentes" y la prueba total se perdía.  El BDD
-//! no tiene ese problema: el BDD de una función es único, y la cadena de acarreos
-//! queda **dentro** de la función en vez de repartirse en la representación.
+//! gave **different** polynomials on one side and the other (a chain of carries against
+//! another) ⇒ the engine said "not equivalent" and the total test was lost.  The B.D.D.
+//! does not have that problem: the BDD of a function is unique, and the chain of carries
+//! remains **within** the function instead of being distributed in the representation.
 //!
-//! ## Cómo se descompone una operación en bits
+//! ## How to decompose an operation into bits
 //!
 //! Cada operando de `w` bits aporta `w` variables booleanas (una por bit).  Las
 //! operaciones bitwise se traducen directo a BDD (`AND`, `OR`, `XOR`, `NOT`), los
-//! desplazamientos son permutaciones de bits, y la **suma aritmética** se modela con
+//! Shifts are permutations of bits, and the **arithmetic sum** is modeled with
 //! el sumador completo: `suma = a XOR b XOR acarreo` y
 //! `acarreo = (a AND b) OR (a AND acarreo) OR (b AND acarreo)`.
 //!
 //! `MUL` entre dos operandos **no constantes** no tiene descomposición por bits
-//! polinómica ⇒ la canonicalización falla y se cae a la verificación semántica
+//! polynomial ⇒ canonicalization fails and falls to semantic verification
 //! (muestreo/exhaustiva), que el informe marca como tal (`ProofKind::Sampled` /
 //! `ProofKind::Exhaustive`) para no vender una prueba parcial como total.
 //!
-//! ## La prueba
+//! ## The test
 //!
 //! `prove_equivalent(a, b)` devuelve `true` **sólo** si los BDDs canónicos coinciden.
 //! El informe (`MbaProof`) dice siempre **cómo** se probó:
@@ -64,9 +64,9 @@ fn max_width() -> u32 {
     crate::effective_config::u64_de("re.mba_max_width", 64) as u32
 }
 
-/// Límite de monomios por polinomio: si se supera, la canonicalización se rinde.
-/// (Un MBA recursivo puede generar polinomios enormes; el motor prefiere rendirse
-/// antes que colgarse, y lo declara en el informe.)
+/// Limit of monomials per polynomial: if exceeded, canonicalization surrenders.
+/// (A recursive MBA can generate huge polynomials; the engine prefers to give up
+/// rather than hang himself, and declares it in the report.)
 /// Maximum monomials of one polynomial (`re.mba_max_monomials`).
 ///
 /// The canonicalization gives up when the limit is crossed (a recursive MBA
@@ -119,7 +119,7 @@ pub enum MbaExpr {
 }
 
 impl MbaExpr {
-    /// Anchura del subárbol (bits).  Es la anchura con la que se evalúa.
+    /// Subtree width (bits).  It is the width with which it is evaluated.
     pub fn width(&self) -> u32 {
         match self {
             MbaExpr::Var { width, .. } | MbaExpr::Const { width, .. } => *width,
@@ -129,7 +129,7 @@ impl MbaExpr {
         }
     }
 
-    /// Variables que aparecen en la expresión (nombres, sin repetir).
+    /// Variables that appear in the expression (names, without repeating).
     pub fn vars(&self, out: &mut BTreeSet<String>) {
         match self {
             MbaExpr::Var { name, .. } => {
@@ -145,21 +145,21 @@ impl MbaExpr {
     }
 }
 
-/// Forma canónica de una expresión MBA.
+/// Canonical form of an MBA expression.
 ///
 /// El motor usa el **ROBDD** de la función de cada bit (`re_bdd`): como el BDD
-/// reducido de una función booleana es único, dos expresiones son equivalentes
-/// como vectores de bits **si y sólo si** sus hashes de bit coinciden ⇒ la
+/// reduced of a boolean function is unique, two expressions are equivalent
+/// as bit vectors **if and only if** their bit hashes match ⇒ the
 /// equivalencia queda **demostrada** (no muestreada).
 ///
-/// La versión histórica de este módulo usaba polinomios enteros; se descartó
-/// porque la aritmética con acarreo admitía varias descomposiciones de la misma
+/// The historical version of this module used integer polynomials; was discarded
+/// because carry arithmetic admitted several decompositions of the same
 /// función (la identidad `x+y == (x^y)+2*(x&y)` daba polinomios distintos) y la
 /// prueba total se perdía.
 pub use crate::re_bdd::Canonical;
 
 /// Canonicaliza una expresión.  `None` si la expresión usa una operación sin
-/// descomposición por bits (multiplicación entre dos operandos no constantes) o si
+/// bit decomposition (multiplication between two non-constant operands) or if
 /// el BDD revienta el tope de nodos.
 pub fn canonicalize(expr: &MbaExpr) -> Option<Canonical> {
     let mut names = BTreeSet::new();
@@ -168,19 +168,19 @@ pub fn canonicalize(expr: &MbaExpr) -> Option<Canonical> {
     crate::re_bdd::canonicalize_with(expr, &order)
 }
 
-/// Canonicaliza **las dos** expresiones con la **misma** ordenación de variables.
+/// Canonicalizes **the two** expressions with the **same** variable ordering.
 ///
-/// Esto es imprescindible: la ordenación decide la forma canónica, así que las
-/// dos expresiones deben compartirla para que sus BDDs sean comparables.
+/// This is essential: the ordering decides the canonical form, so the
+/// two expressions must share it for their BDDs to be comparable.
 pub fn canonicalize_pair(a: &MbaExpr, b: &MbaExpr) -> Option<(Canonical, Canonical)> {
     crate::re_bdd::canonicalize_pair(a, b)
 }
 
 // ---------------------------------------------------------------------------
-// 3. Evaluación semántica (para pruebas y para el fallback por muestreo)
+// 3. Semantic evaluation (for testing and sampling fallback)
 // ---------------------------------------------------------------------------
 
-/// Evalúa la expresión con un entorno de variables.
+/// Evaluates the expression with an environment of variables.
 pub fn eval(expr: &MbaExpr, env: &HashMap<String, u64>) -> u64 {
     let w = expr.width();
     let mask = if w >= 64 { u64::MAX } else { (1u64 << w) - 1 };
@@ -239,7 +239,7 @@ fn eval_inner(expr: &MbaExpr, env: &HashMap<String, u64>) -> u64 {
 /// Cómo se ha probado una equivalencia.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProofKind {
-    /// Igualdad de formas canónicas ⇒ válida para **todas** las entradas.
+    /// Equality of canonical forms ⇒ valid for **all** entries.
     CanonicalForm,
     /// Se evaluaron los 2^w vectores de entrada (w ≤ 16).
     Exhaustive,
@@ -250,7 +250,7 @@ pub enum ProofKind {
 }
 
 impl ProofKind {
-    /// Texto legible del método de prueba.
+    /// Legible text of the test method.
     pub fn label(&self) -> &'static str {
         match self {
             ProofKind::CanonicalForm => "canonical-form",
@@ -261,21 +261,21 @@ impl ProofKind {
     }
 }
 
-/// Resultado de una prueba de equivalencia.
+/// Result of an equivalence test.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MbaProof {
     pub kind: ProofKind,
     pub passed: bool,
     pub detail: String,
     pub width: u32,
-    /// Número de entradas evaluadas (0 si la prueba fue polinómica).
+    /// Number of entries evaluated (0 if the test was polynomial).
     pub inputs_tested: u64,
 }
 
 /// Comprueba si dos expresiones MBA son equivalentes.
 ///
-/// Preferencia: si ambas tienen forma canónica, la respuesta es **exacta** (polinómica).
-/// Si no, se cae a evaluación exhaustiva (w ≤ 16) o a muestreo con los valores límite.
+/// Preference: If both have canonical form, the answer is **exact** (polynomial).
+/// If not, it falls to exhaustive evaluation (w ≤ 16) or sampling with limit values.
 pub fn prove_equivalent(a: &MbaExpr, b: &MbaExpr) -> MbaProof {
     let width = a.width().max(b.width());
     if let Some((ca, cb)) = canonicalize_pair(a, b) {
@@ -290,8 +290,8 @@ pub fn prove_equivalent(a: &MbaExpr, b: &MbaExpr) -> MbaProof {
                 inputs_tested: 0,
             };
         }
-        // Formas canónicas distintas: NO son equivalentes salvo que el muestreo
-        // las desmienta (puede haber polinomios distintos con la misma función).
+        // Different canonical forms: They are NOT equivalent unless sampling
+        // disproves them (there may be different polynomials with the same function).
         if let Some(p) = disprove_by_sampling(a, b, width) {
             return p;
         }
@@ -307,7 +307,7 @@ pub fn prove_equivalent(a: &MbaExpr, b: &MbaExpr) -> MbaProof {
     if let Some(p) = disprove_by_sampling(a, b, width) {
         return p;
     }
-    // Sin forma canónica: verificación por evaluación.
+    // Without canonical form: verification by evaluation.
     if width <= 16 {
         let total = 1u64 << width;
         let names = all_vars(a, b);
@@ -360,7 +360,7 @@ pub fn prove_equivalent(a: &MbaExpr, b: &MbaExpr) -> MbaProof {
     }
 }
 
-/// Busca un contraejemplo por muestreo determinista (contador SplitMix).
+/// Find a counterexample to deterministic sampling (SplitMix counter).
 fn disprove_by_sampling(a: &MbaExpr, b: &MbaExpr, width: u32) -> Option<MbaProof> {
     let names = all_vars(a, b);
     if names.is_empty() {
@@ -670,8 +670,8 @@ impl<'a> Parser<'a> {
 // 6. Simplificación con certificado
 // ---------------------------------------------------------------------------
 
-/// Una regla de simplificación **certificada**: cada reescritura se acepta sólo si la
-/// forma canónica del resultado coincide con la del original.
+/// A **certified** simplification rule: each rewrite is accepted only if the
+/// canonical form of the result coincides with that of the original.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MbaRewrite {
     pub rule: String,
@@ -692,7 +692,7 @@ pub struct MbaSimplifyReport {
     pub canonical_digest: String,
 }
 
-/// Catálogo de formas "simples" que el motor busca para sustituir una expresión MBA.
+/// Catalog of "simple" forms that the engine looks for to replace an MBA expression.
 fn simple_candidates(vars: &[String], width: u32) -> Vec<MbaExpr> {
     let mut out = Vec::new();
     for v in vars {
@@ -792,7 +792,7 @@ pub fn simplify(expr: &MbaExpr) -> MbaSimplifyReport {
     }
 }
 
-/// Reescrituras locales, cada una **certificada** contra la forma canónica.
+/// Local rewrites, each **certified** against the canonical form.
 fn local_rewrites(expr: &MbaExpr) -> (MbaExpr, Vec<MbaRewrite>) {
     let mut rewrites = Vec::new();
     let mut cur = expr.clone();
@@ -899,9 +899,9 @@ pub enum OpaqueVerdict {
 
 /// Analiza un predicado `expresión == 0` (o `!= 0`) y decide si es opaco.
 ///
-/// La decisión se toma sobre la **forma canónica**: si el polinomio de cada bit es
-/// idénticamente cero, la expresión vale 0 para **toda** entrada ⇒ el predicado es opaco
-/// y la rama se puede plegar.
+/// The decision is made on the **canonical form**: if the polynomial of each bit is
+/// identically zero, the expression is 0 for **all** input ⇒ the predicate is opaque
+/// and the branch can be folded.
 pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
     let width = expr.width();
     match canonicalize(expr) {
@@ -944,7 +944,7 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
             }
         }
         None => {
-            // Sin forma canónica: se decide por evaluación exhaustiva si el ancho es pequeño.
+            // No canonical form: It is decided by exhaustive evaluation whether the width is small.
             let mut vars = BTreeSet::new();
             expr.vars(&mut vars);
             let vars: Vec<String> = vars.into_iter().collect();
@@ -1017,7 +1017,7 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
 // 8. Render (expresión -> texto)
 // ---------------------------------------------------------------------------
 
-/// Vuelca la expresión a texto con paréntesis explícitos.
+/// Returns the expression to text with explicit parentheses.
 pub fn render(e: &MbaExpr) -> String {
     match e {
         MbaExpr::Var { name, .. } => name.clone(),
@@ -1040,10 +1040,10 @@ pub fn render(e: &MbaExpr) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// 9. Catálogo de identidadesMBA conocidas (con prueba adjunta)
+// 9. Catalog of known MBA identities (with attached proof)
 // ---------------------------------------------------------------------------
 
-/// Identidad MBA con su texto y su demostración.
+/// MBA identity with its text and its demonstration.
 pub struct MbaIdentity {
     pub name: &'static str,
     pub statement: &'static str,
@@ -1052,7 +1052,7 @@ pub struct MbaIdentity {
     pub width: u32,
 }
 
-/// Catálogo de identidades MBA canónicas (la forma "de libro").
+/// Catalog of canonical MBA identities (the "book" form).
 pub fn identity_catalog() -> Vec<MbaIdentity> {
     vec![
         MbaIdentity {
@@ -1086,7 +1086,7 @@ pub fn identity_catalog() -> Vec<MbaIdentity> {
         MbaIdentity {
             name: "MBA-SUB-1",
             // OJO: la tabla original del repo decía `(x ^ ~y) + 2*(x | y) == x - y - 1`,
-            // que es **FALSA** (contraejemplo x=0, y=1).  La forma correcta lleva
+            // which is **FALSE** (counterexample x=0, y=1).  The correct way takes
             // `x & ~y`, no `x | y`.  Ver `identidades_falsas_detectadas()`.
             statement: "(x ^ ~y) + 2*(x & ~y) == x - y - 1",
             lhs: "((x ^ (~y)) + (2 * (x & (~y))))",
@@ -1138,7 +1138,7 @@ pub fn identity_catalog() -> Vec<MbaIdentity> {
     ]
 }
 
-/// Identidad **falsa** detectada por el motor (con su contraejemplo).
+/// **false** identity detected by the engine (with its counterexample).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FalseIdentity {
     pub name: &'static str,
@@ -1151,13 +1151,13 @@ pub struct FalseIdentity {
     pub rhs_value: u64,
 }
 
-/// Identidades **falsas** que el motor encontró en la tabla de reglas que ya tenía
+/// **false** identities that the engine found in the rules table it already had
 /// el repo (`kaitai_imhex::simplify_mba_expression`).
 ///
-/// MEASURED el 2026-11-22: aquella tabla aplicaba reglas **sin verificarlas**
+/// MEASURED on 2026-11-22: that table applied rules **without verifying them**
 /// (su flag `equivalence_verified` valía `!steps.is_empty()`), y dos de sus reglas
-/// eran **falsas** ⇒ el simplificador antigo podía devolver una expresión que no
-/// era equivalente a la original.  Estas dos son las reglas rotas:
+/// were **false** ⇒ the old simplifier could return an expression that was not
+/// It was equivalent to the original.  These two are the broken rules:
 ///
 /// * `MBA-SUB-1`: `(x ^ ~y) + 2*(x | y) == x - y - 1` → contraejemplo `x=0, y=1`.
 ///
@@ -1166,9 +1166,9 @@ pub struct FalseIdentity {
 ///
 ///   El correcto es `(x | ~y) + (x & ~y) + 1 == x - y`.
 ///
-/// El contraejemplo se **vuelve a calcular** con el motor cada vez que se llama a
-/// esta función, así que no es una constante escrita a mano: si algún día dejara de
-/// ser contraejemplo, el motor lo diría.
+/// The counterexample is **recalculated** by the engine every time
+/// this function, so it is not a handwritten constant: if one day it stopped
+/// be a counterexample, the engine would say so.
 pub fn identidades_falsas_detectadas() -> Vec<FalseIdentity> {
     let casos: Vec<(&'static str, &'static str, &'static str, &'static str)> = vec![
         (
@@ -1194,7 +1194,7 @@ pub fn identidades_falsas_detectadas() -> Vec<FalseIdentity> {
             Ok(e) => e,
             Err(_) => continue,
         };
-        // Contraejemplo mínimo por búsqueda exhaustiva en entradas pequeñas.
+        // Minimal counterexample for exhaustive search on small inputs.
         let mut found = None;
         'bucle: for x in 0u64..64 {
             for y in 0u64..64 {
@@ -1224,7 +1224,7 @@ pub fn identidades_falsas_detectadas() -> Vec<FalseIdentity> {
     out
 }
 
-/// Verifica una identidad del catálogo con la forma canónica.
+/// Verifies a catalog identity with the canonical form.
 pub fn verify_identity(id: &MbaIdentity) -> MbaProof {
     let lhs = parse(id.lhs).expect("identidad del catálogo debe parsear");
     let rhs = parse(id.rhs).expect("identidad del catálogo debe parsear");

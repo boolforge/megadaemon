@@ -1,6 +1,6 @@
 //! Servidor SSH nativo de MegaDaemon (v13.4).
 //!
-//! Objetivo: poder administrar el demonio desde cualquier sitio (el "harness"
+//! Objective: to be able to manage the daemon from anywhere (the "harness"
 //! remoto) sin depender de herramientas externas: **todo en Rust**, con `russh`
 //! como motor SSH y los módulos ya existentes (`android`, `sync`, `apk_inventory`,
 //! `repo_updates`, ...) como backend.
@@ -8,22 +8,22 @@
 //! ── Dos capas bien separadas ───────────────────────────────────────────────
 //!
 //! 1. **Intérprete de comandos** (`dispatch`) — Rust puro, siempre disponible,
-//!    sin red y testeable.  Es la gramática que se expone al cliente SSH y
-//!    también sirve como API interna para el resto del daemon.
+//! without network and testable.  It is the grammar that is exposed to the SSH client and
+//! it also serves as an internal API for the rest of the daemon.
 //! 2. **Servidor de red** (`run`) — sólo con la feature `ssh`.  Acepta
-//!    conexiones, autentica (publickey y/o password) y canaliza cada línea
+//! connections, authenticate (publickey and/or password) and channel each line
 //!    recibida hacia `dispatch`.
 //!
-//! El shell que se ejecuta NO es un shell del sistema: es este intérprete.
+//! The shell being executed is NOT a system shell: it is this interpreter.
 //! No se ejecuta nada que no esté en la gramática, salvo el comando `exec`,
-//! que es explícito, auditable y pasa por la política destructiva de
+//! that is explicit, auditable and goes through the destructive policy of
 //! `android::root_exec_tool`.
 //!
 //! ── Gramática de comandos (v1) ─────────────────────────────────────────────
 //!
 //! ```text
 //! help                                 esta ayuda
-//! status | health                      estado del demonio y del servidor SSH
+//! status | health daemon and SSH server status
 //! metrics                              contadores + almacén de sincronización
 //! sync [all|claude|deepseek|kimi|...]  sincroniza los extractores
 //! search <texto>                       búsqueda full-text en el almacén
@@ -34,7 +34,7 @@
 //! repos [status|plan]                  estado / plan de actualización
 //! tasks [list|stats]                   tareas programadas
 //! alerts [list|status]                 alertas
-//! quit                                 cierra la sesión
+//! quit logs out
 //! ```
 //!
 //! Ejemplos:
@@ -56,19 +56,19 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 // Constantes
 // ========================================================================= //
 
-/// Máximo de conexiones simultáneas al servidor SSH.
+/// Maximum simultaneous connections to the SSH server.
 pub const MAX_SESSIONS: usize = 8;
-/// Tiempo máximo de inactividad de una sesión (30 minutos).
+/// Maximum inactivity time for a session (30 minutes).
 pub const IDLE_TIMEOUT_SECS: u64 = 30 * 60;
-/// Puerto por defecto del servidor SSH.
+/// Default port of the SSH server.
 pub const DEFAULT_PORT: u16 = 2222;
-/// Nombre del fichero de clave de host (Ed25519).
+/// Host key file name (Ed25519).
 pub const HOST_KEY_FILE: &str = "ssh_host_ed25519";
-/// Nombre del fichero de claves autorizadas.
+/// Name of the authorized key file.
 pub const AUTHORIZED_KEYS_FILE: &str = "authorized_keys";
-/// Nombre del fichero de auditoría (JSON Lines).
+/// Name of the audit file (JSON Lines).
 pub const AUDIT_FILE: &str = "ssh_audit.ndjson";
-/// Variable de entorno con la contraseña de acceso (opcional).
+/// Environment variable with the access password (optional).
 pub const PASSWORD_ENV: &str = "MEGADAEMON_SSH_PASSWORD";
 /// Cuántas conexiones recientes recuerda `status()`.
 const LAST_CONNECTIONS: usize = 16;
@@ -78,22 +78,22 @@ const EXEC_TIMEOUT_MS: u64 = 30_000;
 const EXEC_MAX_CHARS: usize = 64 * 1024;
 
 // ========================================================================= //
-// Estado global del servidor
+// Global Server Status
 // ========================================================================= //
 
-/// Estado vivo del servidor SSH (contadores y conexiones recientes).
+/// SSH server live status (counters and recent connections).
 struct Runtime {
     /// Instante en el que arrancó el servidor (`None` si nunca arrancó).
     started_at: Mutex<Option<Instant>>,
     /// Puerto real de escucha.
     port: Mutex<u16>,
-    /// ¿Estamos escuchando ahora mismo?
+    /// Are we listening right now?
     listening: AtomicBool,
     /// Conexiones activas.
     sessions: AtomicU32,
-    /// Conexiones aceptadas desde el arranque.
+    /// Connections accepted from boot.
     connections_total: AtomicU64,
-    /// Comandos ejecutados desde el arranque.
+    /// Commands executed from boot.
     commands_total: AtomicU64,
     /// Últimas conexiones (para `status()`).
     last_connections: Mutex<VecDeque<Value>>,
@@ -129,17 +129,17 @@ fn state_dir() -> String {
     crate::cockpit_server::state_dir()
 }
 
-/// Ruta del fichero de clave de host.
+/// Host key file path.
 pub fn host_key_path() -> PathBuf {
     PathBuf::from(state_dir()).join(HOST_KEY_FILE)
 }
 
-/// Ruta del fichero de claves autorizadas.
+/// Path to the authorized key file.
 pub fn authorized_keys_path() -> PathBuf {
     PathBuf::from(state_dir()).join(AUTHORIZED_KEYS_FILE)
 }
 
-/// Ruta del fichero de auditoría.
+/// Audit file path.
 pub fn audit_path() -> PathBuf {
     PathBuf::from(state_dir()).join(AUDIT_FILE)
 }
@@ -207,9 +207,9 @@ fn b64_decode(s: &str) -> Option<Vec<u8>> {
 
 /// Huella SHA256 estilo OpenSSH (`SHA256:base64`) sobre el *blob* público.
 ///
-/// OpenSSH calcula el SHA256 sobre el blob completo de la clave pública tal y
+/// OpenSSH calculates the SHA256 on the entire public key blob as follows:
 /// como aparece en el fichero `authorized_keys` (tipo + datos, en base64), sin
-/// el prefijo de longitud que usa el protocolo en los mensajes.
+/// the prefix length that the protocol uses in messages.
 fn fingerprint_blob(blob: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(blob);
@@ -220,13 +220,13 @@ fn fingerprint_blob(blob: &[u8]) -> String {
 // Claves autorizadas
 // ========================================================================= //
 
-/// Una clave autorizada, ya analizada.
+/// An authorized key, already analyzed.
 struct AuthorizedKey {
     /// Tipo de clave (`ssh-ed25519`, `ssh-rsa`, ...).
     key_type: String,
     /// Huella SHA256 estilo OpenSSH.
     fingerprint: String,
-    /// Comentario de la línea (opcional).
+    /// Line comment (optional).
     comment: String,
 }
 
@@ -240,7 +240,7 @@ fn is_key_type(token: &str) -> bool {
         || token.starts_with("x509v3-")
 }
 
-/// Divide una línea en tokens respetando comillas simples y dobles.
+/// Splits a line into tokens respecting single and double quotes.
 fn split_quoted(line: &str) -> Vec<String> {
     let mut tokens: Vec<String> = Vec::new();
     let mut cur = String::new();
@@ -285,7 +285,7 @@ fn parse_authorized_keys(text: &str) -> Vec<AuthorizedKey> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        // Las directivas (@cert-authority, @revoked) no son claves de acceso.
+        // Directives (@cert-authority, @revoked) are not access keys.
         if line.starts_with('@') {
             continue;
         }
@@ -313,7 +313,7 @@ fn parse_authorized_keys(text: &str) -> Vec<AuthorizedKey> {
     out
 }
 
-/// Lee y analiza las claves autorizadas del estado de megadaemon.
+/// Read and analyze the authorized keys of the megadaemon state.
 fn load_authorized_keys() -> Vec<AuthorizedKey> {
     let path = authorized_keys_path();
     let Ok(text) = std::fs::read_to_string(&path) else {
@@ -328,7 +328,7 @@ fn load_authorized_keys() -> Vec<AuthorizedKey> {
 
 /// Registra un evento de auditoría en `<state_dir>/ssh_audit.ndjson`.
 ///
-/// Cada línea lleva marca de tiempo, peer y (cuando aplica) el comando.
+/// Each line is timestamped, peer and (when applicable) the command.
 pub fn audit_event(event: &str, peer: &str, extra: Value) {
     let dir = state_dir();
     let _ = std::fs::create_dir_all(&dir);
@@ -356,7 +356,7 @@ pub fn audit_event(event: &str, peer: &str, extra: Value) {
     }
 }
 
-/// Registra la ejecución de un comando (con su peer y su resultado).
+/// Records the execution of a command (with its peer and its result).
 pub fn audit_command(peer: &str, user: &str, command: &str, ok: bool) {
     runtime().commands_total.fetch_add(1, Ordering::Relaxed);
     audit_event(
@@ -378,10 +378,10 @@ fn remember_connection(record: Value) {
 }
 
 // ========================================================================= //
-// API pública: estado y preparación del acceso
+// Public API: Status and Access Preparation
 // ========================================================================= //
 
-/// Métodos de autenticación habilitados en este momento.
+/// Authentication methods currently enabled.
 pub fn enabled_methods() -> Vec<&'static str> {
     let mut methods = vec!["publickey"];
     if password_configured() {
@@ -390,7 +390,7 @@ pub fn enabled_methods() -> Vec<&'static str> {
     methods
 }
 
-/// ¿Hay contraseña configurada en el entorno?
+/// Is there a password configured in the environment?
 fn password_configured() -> bool {
     match std::env::var(PASSWORD_ENV) {
         Ok(p) => !p.trim().is_empty(),
@@ -398,7 +398,7 @@ fn password_configured() -> bool {
     }
 }
 
-/// Estado del servidor SSH y de la configuración de acceso.
+/// SSH server status and access configuration.
 ///
 /// Siempre disponible (con o sin feature `ssh`).
 pub fn status() -> Value {
@@ -427,11 +427,11 @@ pub fn status() -> Value {
     })
 }
 
-/// Instala (o regenera) la clave de host y devuelve su huella pública.
+/// Installs (or regenerates) the host key and returns its public fingerprint.
 ///
-/// La huella sirve para que el usuario la compare con la que muestra el
+/// The fingerprint is used for the user to compare it with the one shown on the
 /// cliente SSH (`ssh-keygen -lf`), de forma que detecte un hombre en medio.
-/// Nunca se imprime la clave privada.
+/// The private key is never printed.
 pub fn install_host_key() -> Value {
     let path = host_key_path();
     let existed = path.exists();
@@ -472,7 +472,7 @@ pub fn install_host_key() -> Value {
     }
 }
 
-/// Lista las claves autorizadas con su huella (para que el usuario verifique).
+/// Lists the authorized keys with their fingerprint (for the user to verify).
 pub fn authorized_keys_status() -> Value {
     let path = authorized_keys_path();
     let present = path.exists();
@@ -506,14 +506,14 @@ pub fn authorized_keys_status() -> Value {
 // Intérprete de comandos (Rust puro, sin red)
 // ========================================================================= //
 
-/// Tokeniza una línea de comandos respetando comillas simples y dobles.
+/// Tokenizes a command line respecting single and double quotes.
 ///
 /// Ejemplo: `search "palabra con espacio"` → `["search", "palabra con espacio"]`.
 pub fn tokenize(line: &str) -> Vec<String> {
     split_quoted(line)
 }
 
-/// ¿La línea pide cerrar la sesión?
+/// Does the line ask to log out?
 pub fn is_quit(line: &str) -> bool {
     let tokens = tokenize(line);
     match tokens.first() {
@@ -530,10 +530,10 @@ fn pretty(value: &Value) -> String {
     serde_json::to_string_pretty(value).unwrap_or_else(|_| value.to_string())
 }
 
-/// Ejecuta un comando de la gramática y devuelve la respuesta en texto plano.
+/// Executes a grammar command and returns the response in plain text.
 ///
-/// Es la **única** puerta de entrada del shell SSH: cualquier cosa que no
-/// esté en la gramática se responde con "desconocido" y no ejecuta nada.
+/// It is the **only** gateway to the SSH shell: anything that doesn't
+/// is in the grammar it responds with "unknown" and does not execute anything.
 pub fn dispatch(line: &str) -> String {
     let tokens = tokenize(line);
     if tokens.is_empty() {
@@ -808,7 +808,7 @@ fn cmd_alerts(args: &[String]) -> String {
     }
 }
 
-/// ¿La respuesta de un comando indica éxito?
+/// Does a command response indicate success?
 #[cfg_attr(not(feature = "ssh"), allow(dead_code))]
 fn response_ok(text: &str) -> bool {
     let t = text.trim();
@@ -872,7 +872,7 @@ mod ssh_impl {
             .map_err(|e| format!("no se pudo generar la clave de host: {}", e))
     }
 
-    /// Guarda la clave de host en formato OpenSSH con permisos 0600.
+    /// Save the host key in OpenSSH format with 0600 permissions.
     fn save_host_key(key: &PrivateKey) -> Result<(), String> {
         let path = host_key_path();
         if let Some(parent) = path.parent() {
@@ -894,7 +894,7 @@ mod ssh_impl {
         use std::io::Write;
         f.write_all(pem.as_bytes())
             .map_err(|e| format!("no se pudo escribir {:?}: {}", path, e))?;
-        // La clave pública se guarda aparte para que el usuario la verifique.
+        // The public key is saved separately for the user to verify.
         let pub_line = host_key_public_line(key);
         let _ = std::fs::write(path.with_extension("pub"), pub_line);
         Ok(())
@@ -909,7 +909,7 @@ mod ssh_impl {
 
     /// Huella OpenSSH de la clave de host.
     ///
-    /// Se calcula sobre el blob tal y como aparece en la línea
+    /// It is calculated on the blob as it appears on the line
     /// `authorized_keys`, que es exactamente lo que muestra `ssh-keygen -lf`.
     pub fn host_key_fingerprint(key: &PrivateKey) -> String {
         fingerprint_of_line(&host_key_public_line(key))
@@ -935,10 +935,10 @@ mod ssh_impl {
     }
 
     // ───────────────────────────────────────────────────────────────────── //
-    // Configuración del servidor
+    // Server configuration
     // ───────────────────────────────────────────────────────────────────── //
 
-    /// Construye la configuración de russh con los métodos habilitados.
+    /// Build the russh configuration with the methods enabled.
     fn build_config(host_key: PrivateKey) -> Config {
         let mut methods = russh::MethodSet::PUBLICKEY;
         if password_configured() {
@@ -966,20 +966,20 @@ mod ssh_impl {
     pub struct SshHandler {
         /// Dirección del_peer (ip:puerto).
         peer: String,
-        /// Usuario solicitado por el cliente.
+        /// User requested by the client.
         user: String,
         /// Método de autenticación usado.
         auth_method: String,
-        /// Buffer de entrada del shell (bytes sin procesar).
+        /// Shell input buffer (raw bytes).
         input: Vec<u8>,
-        /// Canal de envío de líneas completas al shell.
+        /// Channel to send complete lines to the shell.
         shell_tx: Option<UnboundedSender<String>>,
-        /// Comandos ejecutados en esta sesión.
+        /// Commands executed in this session.
         commands: u32,
     }
 
     impl SshHandler {
-        /// Crea un manejador para una conexión entrante.
+        /// Create a handler for an incoming connection.
         pub fn new(peer_addr: Option<SocketAddr>) -> Self {
             SshHandler {
                 peer: peer_addr
@@ -993,7 +993,7 @@ mod ssh_impl {
             }
         }
 
-        /// ¿La clave pública está en las claves autorizadas?
+        /// Is the public key in the authorized keys?
         fn key_authorized(key: &PublicKey) -> bool {
             let fp = public_fingerprint(key);
             if fp.is_empty() {
@@ -1020,7 +1020,7 @@ mod ssh_impl {
     ///
     /// **Nota**: `russh` usa `#[async_trait]`, pero este proyecto no puede
     /// añadir `async-trait` a `Cargo.toml` (dependencias fijadas), así que las
-    /// firmas se escriben ya "desazucaradas", tal y como las genera
+    /// signatures are already written "unsweetened", just as they are generated
     /// `async_trait` (`Pin<Box<dyn Future + Send + 'async_trait>>`).
     impl russh::server::Handler for SshHandler {
         type Error = russh::Error;
@@ -1273,7 +1273,7 @@ mod ssh_impl {
         }
     }
 
-    /// Servidor russh: crea un manejador por conexión.
+    /// Russh server: create one handle per connection.
     pub struct SshDaemon;
 
     impl russh::server::Server for SshDaemon {
@@ -1284,10 +1284,10 @@ mod ssh_impl {
         }
     }
 
-    /// Arranca el servidor SSH.
+    /// Start the SSH server.
     ///
     /// Escucha en `bind:port`, autentica con las claves autorizadas (y con la
-    /// contraseña del entorno si existe) y sirve el intérprete de comandos.
+    /// environment password if it exists) and serves the command interpreter.
     pub async fn run(port: u16, bind: &str) -> Result<(), String> {
         let host_key = load_or_create_host_key()?;
         let config = Arc::new(build_config(host_key));
@@ -1351,7 +1351,7 @@ mod ssh_impl {
 }
 
 // ========================================================================= //
-// API pública: arranque del servidor
+// Public API: Server Boot
 // ========================================================================= //
 
 /// Arranca el servidor SSH nativo (requiere la feature `ssh`).
@@ -1372,7 +1372,7 @@ pub async fn run(_port: u16, _bind: &str) -> Result<(), String> {
 /// Versión **síncrona** de [`run`], para el binario (`megadaemon-core sshd <puerto>`).
 ///
 /// `main.rs` la invoca desde un `main()` síncrono, así que aquí se levanta un
-/// runtime de tokio propio y se bloquea hasta que el servidor termina.
+/// own tokyo runtime and hangs until the server terminates.
 #[cfg(feature = "ssh")]
 pub fn run_sync(port: u16, bind: &str) -> Result<(), String> {
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -1446,7 +1446,7 @@ mod tests {
             "un comando desconocido debe avisar: {}",
             out
         );
-        // No debe parecer un JSON de ejecución real.
+        // It shouldn't look like actual running JSON.
         assert!(!out.contains("\"exit\""), "no debe ejecutar nada: {}", out);
     }
 
@@ -1478,9 +1478,9 @@ mod tests {
 
     #[test]
     fn lista_de_comandos_cubierta() {
-        // Cada comando de la gramática debe responder algo (nada de "desconocido").
+        // Each command in the grammar must answer something (nothing "unknown").
         // Nota: `overview` y `exec` no se prueban aquí porque lanzan procesos
-        // reales como root (el requisito de "exec ls" se cubre aparte).
+        // as root (the "exec ls" requirement is covered separately).
         for cmd in [
             "help",
             "status",
@@ -1530,7 +1530,7 @@ mod tests {
 
     #[test]
     fn huella_open_ssh_estable() {
-        // El vector de prueba de OpenSSH: la huella debe ser "SHA256:" + base64.
+        // The OpenSSH test vector: fingerprint must be "SHA256:" + base64.
         let fp = fingerprint_blob(&[1, 2, 3]);
         assert!(fp.starts_with("SHA256:"));
         assert!(!fp.contains('='));
@@ -1546,7 +1546,7 @@ mod tests {
 
     #[test]
     fn claves_autorizadas_se_parsean() {
-        // Clave pública ed25519 de ejemplo (sólo se usa la forma, no la validity).
+        // Example public key ed25519 (only the form is used, not the validity).
         let sample = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB2xJ8uY1m0Q9kZ1nJ5t0Yk3nJ5t0Yk3nJ5t0Yk3n user@host";
         let keys = parse_authorized_keys(sample);
         assert_eq!(keys.len(), 1);

@@ -1,8 +1,8 @@
-//! F3 — arnés de integración del shell root **persistente**.
+//! F3 — **persistent** root shell integration harness.
 //!
 //! El requisito de la fase: el bucle agéntico NO puede abrir un `su` por
-//! llamada (el móvil tiene load 17,65 y 876 procesos); necesita **un solo
-//! shell vivo** al que enviar comandos por un socket unix.
+//! call (the mobile has load 17.65 and 876 processes); you need **only one
+//! live shell** to which to send commands over a unix socket.
 
 use megadaemon_core::agent_loop::{Action, ToolExecutor};
 use megadaemon_core::persistent_shell::{PersistentShell, ShellRequest, ShellToolExecutor};

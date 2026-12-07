@@ -2,42 +2,42 @@
 //!
 //! POR QUÉ EXISTE
 //! ---------------
-//! Cuando el daemon del móvil va mal, la primera pregunta NO es "¿qué
-//! pasa?" sino **"¿qué hay instalado de verdad?"**.  Este módulo responde a
-//! eso sin lanzar **ningún** proceso: sólo lee el sistema de ficheros y
-//! calcula el SHA-256 de cada fichero ⇒ funciona aunque el daemon esté
-//! roto, que es justo cuando hace falta.
+//! When the mobile daemon goes bad, the first question is NOT "what
+//! happens?" but **"what is really installed?"**. This module responds to
+//! that without launching **any** process: it only reads the file system and
+//! calculates the SHA-256 of each file ⇒ works even if the daemon is
+//! broken, which is just when it's needed.
 //!
 //! LA REGLA DE ORO (la misma que en `mobile::supervisor`)
 //! ------------------------------------------------------
 //! **Cero `Command::new`**: este módulo sólo *mira*.  Escribir es cosa de
 //! [`crate::mobile::restaurar`] y [`crate::mobile::repair_environment`].
 //!
-//! POR QUÉ EL ORDEN ES PARTE DEL CONTRATO
+//! WHY THE ORDER IS PART OF THE CONTRACT
 //! --------------------------------------
 //! La foto es un [`BTreeMap`] (no un `HashMap`): dos fotos del mismo árbol
-//! tienen que ser **idénticas byte a byte** ⇒ así son comparables entre
-//! ejecuciones y entre móviles (el hash del inventario sirve de "huella de
-//! la instalación").
+//! They have to be **identical byte by byte** ⇒ so they are comparable between
+//! executions and between mobiles (the inventory hash serves as a "fingerprint"
+//! installation").
 
 use crate::self_update::sha256_hex;
 use crate::util_fs::walk_files;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// El prefijo **PERSISTENTE** de la instalación en Android.
+/// The **PERSISTENT** prefix of the installation on Android.
 ///
 /// MEASURED (2026-11-23): `/data/local/tmp` es **VOLÁTIL** (al reiniciar el
-/// móvil desaparece) ⇒ el supervisor se quedaba relanzando y fallando con
+/// mobile disappears) ⇒ the supervisor kept relaunching and failing with
 /// "no existe megadaemon-core".  Todo vive en `/data/adb/megadaemon`.
 pub const PREFIJO_MOVIL: &str = "/data/adb/megadaemon";
 
-/// Una entrada del inventario (un fichero regular).
+/// An inventory entry (a regular file).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entrada {
-    /// La ruta **RELATIVA** al raíz del inventario.
+    /// The **RELATIVE** path to the root of the inventory.
     pub ruta: String,
-    /// El tamaño en bytes.
+    /// The size in bytes.
     pub tamano: u64,
     /// El modo (`0o7777`).
     pub modo: u32,
@@ -48,11 +48,11 @@ pub struct Entrada {
 /// El inventario de un árbol: ruta relativa → [`Entrada`].
 pub type Foto = BTreeMap<String, Entrada>;
 
-/// Toma la foto de un árbol de ficheros.
+/// Take a photo of a file tree.
 ///
-/// Los ficheros que no se pueden leer se **saltan** (no tumban el
+/// Files that cannot be read are **skipped** (they do not drop the
 /// inventario): un `EACCES` en un fichero no significa que el resto esté mal.
-/// Los ficheros vacíos **sí** se listan (con su sha del vacío).
+/// Empty files **are** listed (with their empty sha).
 pub fn foto(raiz: &Path) -> Foto {
     let mut ficheros: Vec<PathBuf> = Vec::new();
     walk_files(raiz, &mut ficheros);
@@ -79,7 +79,7 @@ pub fn foto(raiz: &Path) -> Foto {
     out
 }
 
-/// Los SHA-256 de la foto, indexados por ruta (para comparar con un
+/// The SHA-256 in the photo, indexed by path (to compare with a
 /// manifiesto).
 pub fn shas(foto: &Foto) -> BTreeMap<String, String> {
     foto.iter()
@@ -115,8 +115,8 @@ pub fn existe(ruta: &Path) -> bool {
 
 /// Escribe un fichero de forma **ATÓMICA** (temporal + `rename`).
 ///
-/// El destino aparece **completo o no aparece nunca** ⇒ nadie lee un fichero
-/// a medio escribir (importante con el estado del canal y con las
+/// The destination appears **complete or never appears** ⇒ no one reads a file
+/// half written (important with the status of the channel and with the
 /// credenciales, que se escribe con `0600`).
 pub fn escribir_atomico(ruta: &Path, contenido: &[u8], modo: u32) -> Result<(), String> {
     crate::util_fs::write_atomic(ruta, contenido, modo)

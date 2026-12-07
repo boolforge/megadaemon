@@ -1,25 +1,25 @@
 //! MegaDaemon v13.3 — Capa de sincronización **servidor**.
 //!
 //! Lo que hace [`crate::sync`] es la copia *local* (cachés y bases de datos
-//! privadas de cada app).  Esta capa trae el resto: el historial que vive en
+//! private of each app).  This layer brings the rest: the history that lives in
 //! la nube.
 //!
 //! Tres mecanismos, complementarios y automáticos:
 //!
 //! 1. **Cosecha de sesión** (`harvest_sessions`): se leen las cookies en
-//!    claro de las WebView de las apps, el token de la app de DeepSeek y la
+//! clear of the apps' WebView, the DeepSeek app token, and the
 //!    `last_app_key` de Kimi.  Lo que esté en claro se usa; lo que esté
-//!    cifrado por el keystore se documenta como pendiente.
+//! encryption by the keystore is documented as pending.
 //! 2. **Pull por API** (`web_pull`): con esa sesión se consulta el endpoint
-//!    real que usa cada web (los mismos que consumen las apps) y se
+//! real that each website uses (the same ones that consume the apps) and is
 //!    normaliza al esquema común.
 //! 3. **Ingesta de exportación oficial** (`ingest_export`): los ficheros que
 //!    los propios servicios generan (ChatGPT, Anthropic, Google Takeout) se
-//!    parsean tal cual.  Es la vía con máxima fidelidad y la que cubre
+//! they parse as is.  It is the route with maximum fidelity and the one that covers
 //!    servicios sin API pública.
 //!
-//! Principio: **no se inventan datos**.  Si la sesión está caducada o el
-//! servicio responde 401/403, se reporta el error exacto y se sigue; nunca
+//! Principle: **data are not invented**.  If the session is expired or the
+//! service responds 401/403, the exact error is reported and continues; never
 //! se fabrican conversaciones vacías para "rellenar".
 
 use megadaemon_login::account::{AccountKind, AccountRef};
@@ -36,7 +36,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// Sesión cosechada de un servicio.
+/// Session harvested from a service.
 #[derive(Clone, Debug)]
 pub struct Session {
     pub service: String,
@@ -57,7 +57,7 @@ fn vault_path() -> std::path::PathBuf {
     sync_dir().join("sessions.json")
 }
 
-/// WebView de cada app: las cookies de sesión suelen estar en claro.
+/// WebView of each app: session cookies are usually clear.
 const COOKIE_SOURCES: &[(&str, &str)] = &[
     (
         "chatgpt",
@@ -81,7 +81,7 @@ const COOKIE_SOURCES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Cookies de analítica/ads que no aportan nada y sólo ruido.
+/// Analytics/ads cookies that provide nothing and only noise.
 const ANALYTICS_COOKIES: &[&str] = &[
     "_ga",
     "_gid",
@@ -114,13 +114,13 @@ const ANALYTICS_COOKIES: &[&str] = &[
     "tns_",
 ];
 
-/// ¿Esta cookie sirve para autenticar?
+/// Is this cookie used to authenticate?
 ///
-/// Criterio: se descarta **todo lo que sea analítica/ads** y se conserva el
-/// resto.  La regla de "lista blanca" era demasiado estricta: los servicios
+/// Criterion: **everything that is analytics/ads** is discarded and the
+/// rest.  The "white list" rule was too strict: the services
 /// anti-bot (Cloudflare) exigen cookies de estado (`__cf_bm`, `__cflb`) y de
 /// cliente (`oai-did`, `_dd_s`) que no contienen nada identificable por sí
-/// solas pero sin las cuales la API responde 401.
+/// alone but without which the API responds 401.
 fn is_interesting_cookie(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     if n.is_empty() {
@@ -135,7 +135,7 @@ fn is_interesting_cookie(name: &str) -> bool {
 ///
 /// `sqlite3` no está en el intérprete de Rust, así que se delega en el
 /// extractor Python embebido (`--cookies`): ya sabe abrir cookies cifradas
-/// con el esquema de Chromium y devuelve el JSON.
+/// with the Chromium schema and returns the JSON.
 fn cookies_via_extractor() -> Vec<(String, String, String, Vec<Value>)> {
     let mut out = vec![];
     let Some(cmd) = crate::sync::extractor_cmd(&["--cookies"]) else {
@@ -161,7 +161,7 @@ fn cookies_via_extractor() -> Vec<(String, String, String, Vec<Value>)> {
             if !is_interesting_cookie(&name) {
                 continue;
             }
-            // Las cifradas no se pueden usar sin descifrar el keystore.
+            // The encrypted ones cannot be used without decrypting the keystore.
             if c["encrypted"].as_bool().unwrap_or(false) {
                 continue;
             }
@@ -176,7 +176,7 @@ fn cookies_via_extractor() -> Vec<(String, String, String, Vec<Value>)> {
     out
 }
 
-/// Extrae un valor concreto de un fichero XML de SharedPreferences.
+/// Extracts a specific value from a SharedPreferences XML file.
 fn pref_value(path: &str, key: &str) -> Option<String> {
     let txt = fs::read_to_string(path).ok()?;
     let needle = format!("name=\"{}\"", key);
@@ -187,7 +187,7 @@ fn pref_value(path: &str, key: &str) -> Option<String> {
     Some(rest[gt..end].trim().to_string())
 }
 
-/// Tokens de sesión que las apps guardan en su almacenamiento privado.
+/// Session tokens that apps save in their private storage.
 fn app_tokens_via_extractor() -> Vec<(String, String, String)> {
     let mut out = vec![];
     let Some(cmd) = crate::sync::extractor_cmd(&["--harvest"]) else {
@@ -214,7 +214,7 @@ fn app_tokens_via_extractor() -> Vec<(String, String, String)> {
     out
 }
 
-/// Cosecha sesiones de todas las fuentes disponibles.
+/// Harvest sessions from all available sources.
 pub fn harvest_sessions() -> Value {
     harvest_sessions_for(None)
 }
@@ -262,8 +262,8 @@ pub fn harvest_sessions_for(cuenta: Option<&AccountRef>) -> Value {
         } else {
             continue;
         };
-        // Orden por relevancia: primero las cookies de sesión y de estado
-        // anti-bot, después el resto.  Se limitan a 40 para no exceder los
+        // Order by relevance: session and state cookies first
+        // anti-bot, then the rest.  They are limited to 40 so as not to exceed the
         // límites de cabecera.
         let mut scored: Vec<(u8, String)> = jar
             .iter()
@@ -326,8 +326,8 @@ pub fn harvest_sessions_for(cuenta: Option<&AccountRef>) -> Value {
         notes.push("no se ha encontrado ningún token de sesión legible".into());
     }
 
-    // 4) Chrome: las cookies están cifradas por el keystore → no son
-    //    utilizables sin descifrado en proceso (Frida).  Se deja constancia.
+    // 4) Chrome: cookies are encrypted by the keystore → they are not
+    // usable without decryption in process (Frida).  It is recorded.
     notes.push(
         "chrome: cookies cifradas por AndroidKeyStore (no exportables); \
          para las cuentas reales hay que inyectarse en el proceso (Frida) o \
@@ -335,7 +335,7 @@ pub fn harvest_sessions_for(cuenta: Option<&AccountRef>) -> Value {
             .into(),
     );
 
-    // Guarda la bóveda (0600).
+    // Save the vault (0600).
     let dir = sync_dir();
     let _ = fs::create_dir_all(&dir);
     let vault: Vec<Value> = sessions
@@ -393,7 +393,7 @@ fn json_de_cuenta(c: &AccountRef) -> Value {
     })
 }
 
-/// Una cuenta desde su JSON.
+/// An account from your JSON.
 fn cuenta_de_json(v: &Value) -> Option<AccountRef> {
     let service = v.get("service")?.as_str()?.to_string();
     if service.is_empty() {
@@ -421,7 +421,7 @@ fn cuenta_de_json(v: &Value) -> Option<AccountRef> {
     })
 }
 
-/// La cuenta registrada de un servicio.
+/// The registered account for a service.
 fn cuenta_de_servicio(cuentas: &[CuentaRegistrada], servicio: &str) -> Option<AccountRef> {
     cuentas
         .iter()
@@ -547,8 +547,8 @@ pub(crate) fn load_vault() -> Vec<Session> {
 /// Petición HTTP GET con el `curl` del dispositivo.
 ///
 /// Devuelve (status, cuerpo).  Se usa `curl` en vez de un cliente TLS de Rust
-/// porque Cloudflare rechaza (401/403) las peticiones con huella TLS distinta
-/// a la de un navegador, aunque la cookie sea válida.
+/// because Cloudflare rejects (401/403) requests with a different TLS fingerprint
+/// to that of a browser, even if the cookie is valid.
 fn http_get(url: &str, cookie: &str, bearer: &str, ua: &str) -> (u16, String) {
     let Some(curl) = crate::sync::curl_path() else {
         return (0, "no hay curl en el dispositivo".into());
@@ -902,7 +902,7 @@ fn http_post_sse(
     Ok((head.status, eventos))
 }
 
-/// Pull por API de un servicio. Devuelve (conversaciones, mensaje de error).
+/// Pull by API of a service. Returns (conversations, error message).
 fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>) {
     match service {
         "chatgpt" => {
@@ -1232,7 +1232,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
     }
 }
 
-/// Ejecuta el pull de todos los servicios con sesión disponible.
+/// Executes the pull of all services with an available session.
 pub fn web_pull(services: Option<Vec<String>>) -> Value {
     let vault = load_vault();
     let wanted = services.unwrap_or_else(|| {
@@ -1282,7 +1282,7 @@ pub fn web_pull(services: Option<Vec<String>>) -> Value {
 // Ingesta de exportaciones oficiales
 // --------------------------------------------------------------------------- //
 
-/// Detecta el formato de un fichero de exportación y lo normaliza.
+/// Detects the format of an export file and normalizes it.
 pub fn detect_export_format(name: &str, head: &str) -> Option<&'static str> {
     let n = name.to_ascii_lowercase();
     if n.contains("conversations.json") {
@@ -1569,7 +1569,7 @@ pub fn parse_signal_export(text: &str) -> Vec<Value> {
     out
 }
 
-/// Ingesta un fichero de exportación desde el dispositivo.
+/// Ingest an export file from the device.
 pub fn ingest_export(path: &str) -> Value {
     if !path.starts_with('/') || path.contains("..") {
         return json!({ "ok": false, "error": "bad_path", "hint": "absolute path without '..'" });
@@ -1669,7 +1669,7 @@ pub fn base64_decode_bytes(s: &str) -> Option<Vec<u8>> {
 }
 
 // --------------------------------------------------------------------------- //
-// Responder por el servicio
+// Respond for the service
 // --------------------------------------------------------------------------- //
 //
 // MEASURED (2026-12-04): the first answer that goes out through the own
@@ -2364,7 +2364,7 @@ mod tests {
 
     #[test]
     fn las_cookies_de_tracking_se_descartan_y_el_resto_se_conserva() {
-        // Se conserva todo lo que pueda autenticar…
+        // Everything that can authenticate is preserved...
         assert!(is_interesting_cookie("__Secure-next-auth.session-token"));
         assert!(is_interesting_cookie("cf_clearance"));
         assert!(is_interesting_cookie("__cf_bm"));

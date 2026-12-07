@@ -1,27 +1,27 @@
 //! Registro de instancias interconectadas de MegaDaemon.
 //!
-//! Este módulo implementa el descubrimiento de pares que el protocolo de
-//! despliegue declara: cada instancia debe poder saber qué otras
-//! instancias del enjambre existen, cómo localizarlas y qué pueden hacer.
+//! This module implements the peer discovery protocol
+//! deployment declares: each instance must be able to know what other
+//! instances of the swarm exist, how to locate them, and what they can do.
 //!
 //! Fuentes, en este orden de precedencia:
 //!   1. `MEGADAEMON_PEERS`: JSON en línea (`[{...}]`) o ruta a un fichero.
 //!   2. `<MEGADAEMON_STATE_DIR>/peers.json`: fichero con `{"peers":[...]}`
 //!      o un array pelado.
-//!   3. La propia instancia, siempre presente y siempre la primera.
+//! 3. The instance itself, always present and always the first.
 //!
-//! Formato de un par (contrato público, no se inventa nada más):
+//! Format of a pair (public contract, nothing else is invented):
 //!   { "id": "...", "url": "http://host:puerto",
 //!     "api_key_alias": "...", "capabilities": ["..."], "last_seen": "..." }
 //!
 //! `api_key_alias` es un ALIAS, nunca la clave: las claves no salen de la
-//! instancia que las posee. Para hablar con un par hace falta su clave,
+//! instance that owns them. To talk to a peer you need their password,
 //! que se resuelve en la instancia local (ver `peer_key`).
 //!
 //! `last_seen` es la marca de tiempo ISO-8601 UTC del último sondeo TCP
-//! con éxito contra el par. Un par que no contesta conserva la marca
+//! successfully against the pair. A pair that does not answer keeps the mark
 //! anterior y aparece como `reachable: false` en la instantánea, que es
-//! como se distingue "caído" de "nunca visto".
+//! How to distinguish "fallen" from "never seen."
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -45,13 +45,13 @@ pub struct Peer {
     pub last_seen: String,
     #[serde(default, skip_serializing)]
     pub role: String,
-    /// Clave local para hablar con este par. NUNCA se serializa.
+    /// Local code to talk to this pair. It is NEVER serialized.
     #[serde(default, skip_serializing)]
     pub api_key: String,
 }
 
-/// Capacidades que declara esta instancia. Es la lista de motores del
-/// núcleo Rust; un par que no la declare se annuncia sin ella.
+/// Capabilities declared by this instance. It is the list of engines of the
+/// Rust core; a pair that does not declare it is advertised without it.
 pub const LOCAL_CAPABILITIES: &[&str] = &[
     "cfg-lift",
     "cirx-ssa",
@@ -171,18 +171,18 @@ pub fn host_port(url: &str) -> Option<(String, u16)> {
 /// Sondeo real contra el par: `GET <url>/health` y exigir una respuesta
 /// HTTP válida con `"status":"ok"`.
 ///
-/// NO vale con un connect TCP: en sandboxes con proxy de salida el
-/// accept() se produce para cualquier puerto y un sondeo así declararía
-/// "alcanzable" a un host que no sirve nada. Con HTTP se distingue de
+/// It is NOT valid with a TCP connect: in sandboxes with exit proxy the
+/// accept() occurs for any port and such a probe would declare
+/// "reachable" to a host that is of no use. With HTTP it is distinguished from
 /// verdad "contesta" de "acepta y se queda colgado".
 pub fn probe_peer(url: &str, timeout_ms: u64) -> Option<String> {
     probe_peer_with_key(url, timeout_ms, None)
 }
 
-/// Sondeo con clave: si la instancia exige API key (modo forzado), un
-/// GET /health sin cabecera vuelve 401 y el par pareceria caido aunque
-/// este muerto de vida. La clave que se usa es la del propio par (la
-/// local, si el par es uno mismo).
+/// Key Polling: If the instance requires API key (forced mode), a
+/// GET /health without header returns 401 and the pair would appear to be down though
+/// is dead of life. The key used is that of the pair itself (the
+/// local, if the pair is self).
 pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Option<String> {
     let (host, port) = host_port(url)?;
     let scheme = if url.trim_start().starts_with("https://") {
@@ -206,8 +206,8 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
 
     match scheme {
         "https" => {
-            // HTTPS exige cliente TLS: el nucleo no arrastra uno para esto,
-            // asi que se delega en ureq con rustls.
+            // HTTPS requires TLS client: the kernel does not carry one for this,
+            // so it is delegated to ureq with rustls.
             let mut req = agent.get(&health);
             if let Some(k) = key {
                 req = req.header("X-API-Key", k);
@@ -219,8 +219,8 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
             }
         }
         _ => {
-            // HTTP a pelo: basta con una peticion minima, sin depender de
-            // ureq, para no gastar un TLS handshake en cada par.
+            // Bareback HTTP: a minimum request is enough, without depending on
+            // ureq, so as not to spend a TLS handshake on each pair.
             let addr = (host.as_str(), port).to_socket_addrs().ok()?.next()?;
             let mut s = TcpStream::connect_timeout(
                 &addr,
@@ -243,9 +243,9 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
             .ok()?;
             let mut buf = vec![0u8; buffer_probe()];
             let mut head = String::new();
-            // La respuesta puede llegar en varios paquetes: se lee hasta
+            // The response can arrive in several packets: it is read up to
             // agotar el tiempo o llenarse el buffer. El criterio de
-            // exito es una linea de estado HTTP 200 de verdad, no un
+            // success is a real HTTP 200 status line, not a
             // accept() del proxy de salida.
             let deadline = std::time::Instant::now()
                 + Duration::from_millis(timeout_ms.max(timeout_min_http_ms()));
@@ -270,7 +270,7 @@ pub fn probe_peer_with_key(url: &str, timeout_ms: u64, key: Option<&str>) -> Opt
     }
 }
 
-/// La instancia local, tal y como se ve desde el enjambre.
+/// The local instance, as seen from the swarm.
 pub fn self_instance() -> Peer {
     // MEASURED (2026-12-04): the knobs `general.nombre_instancia` and
     // `general.rol` were documented and NOBODY read them: only the
@@ -310,7 +310,7 @@ pub fn self_instance() -> Peer {
     }
 }
 
-/// Lee los pares declarados en la configuración (sin la instancia local).
+/// Reads the pairs declared in the configuration (without the local instance).
 pub fn configured_peers() -> Vec<Peer> {
     let mut out: Vec<Peer> = Vec::new();
 
@@ -330,7 +330,7 @@ pub fn configured_peers() -> Vec<Peer> {
         }
     }
 
-    // 2) fichero del directorio de estado.
+    // 2) state directory file.
     let f = state_dir().join("peers.json");
     if let Ok(txt) = fs::read_to_string(&f) {
         if let Ok(parsed) = serde_json::from_str::<Value>(&txt) {
@@ -361,7 +361,7 @@ fn peer_list_from_value(v: &Value) -> Vec<Peer> {
         .collect()
 }
 
-/// Instancias conocidas: la propia primero, luego las declaradas.
+/// Known instances: your own first, then those declared.
 pub fn discover_peers() -> Vec<Peer> {
     let mut out = vec![self_instance()];
     for p in configured_peers() {
@@ -372,8 +372,8 @@ pub fn discover_peers() -> Vec<Peer> {
     out
 }
 
-/// Instantánea pública: los pares con el contrato de cinco campos, el
-/// alcance de cada uno y si contesta ahora mismo.
+/// Public snapshot: the pairs with the five-field contract, the
+/// reach of each one and if you answer right now.
 pub fn peers_snapshot() -> Value {
     let peers = discover_peers();
     let mut reachable = serde_json::Map::new();
@@ -400,8 +400,8 @@ pub fn peers_snapshot() -> Value {
     })
 }
 
-/// Guarda un par en el fichero de estado (para que sobreviva a un
-/// reinicio sin depender de la variable de entorno).
+/// Save a pair in the state file (so it survives a
+/// restart without depending on the environment variable).
 pub fn persist_peer(peer: &Peer) -> std::io::Result<()> {
     let dir = state_dir();
     fs::create_dir_all(&dir)?;
@@ -412,7 +412,7 @@ pub fn persist_peer(peer: &Peer) -> std::io::Result<()> {
     fs::write(dir.join("peers.json"), serde_json::to_string_pretty(&doc)?)
 }
 
-/// Instancia local declarada, para el tablón de coordinación.
+/// Local instance declared, for the coordination board.
 pub fn instance_record() -> Value {
     let s = self_instance();
     json!({

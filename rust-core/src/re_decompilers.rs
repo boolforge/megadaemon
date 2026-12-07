@@ -1,7 +1,7 @@
 //! MegaDaemon — registro de motores de decompilación (multi-motor).
 //!
-//! Un **mismo contrato** de entrada y de salida para varios motores, de modo
-//! que se puedan lanzar por separado, comparar y luego fusionar:
+//! A **same input and output contract** for several engines, so
+//! that can be launched separately, compared and then merged:
 //!
 //! * **Entrada**: un TSV de anclas `0xADDR \t nombre \t simbolo_original \t loc \t tag`
 //!   (el mismo que consume el GhidraScript embebido en `crate::ghidra`).
@@ -12,8 +12,8 @@
 //! Motores:
 //! * [`Backend::Ghidra`] — el motor propio: Ghidra headless + `MdGhidra.java`.
 //! * [`Backend::RizinGhidra`] — radare2 + el plugin **r2ghidra**: el *mismo*
-//!   decompilador de Ghidra compilado a C++, sin JVM. Medido en este repo:
-//!   ~5,6 funciones/s frente a ~1,2 funciones/s de la JVM (misma máquina).
+//! Ghidra decompiler compiled to C++, without JVM. Measured in this repo:
+//! ~5.6 functions/s vs. ~1.2 functions/s of the JVM (same machine).
 //!
 //! Nada de esto sustituye a `crate::ghidra`: es el segundo motor para
 //! **contrastar** el resultado (doctrina de `docs/RECONSTRUCCION_MULTI_METODO.md`).
@@ -30,11 +30,11 @@ use std::time::Instant;
 /// Error del registro de motores.
 #[derive(Debug)]
 pub enum DeError {
-    /// Falta una herramienta o una ruta mal puesta.
+    /// A tool is missing or a path is incorrectly set.
     Config(String),
     /// Fallo de E/S.
     Io(String),
-    /// La herramienta se ejecutó pero terminó mal.
+    /// The tool ran but ended badly.
     Exec(String),
 }
 
@@ -66,15 +66,15 @@ fn decompiler_precision() -> f64 {
 pub enum Backend {
     /// Ghidra headless con el GhidraScript embebido (`crate::ghidra`).
     Ghidra,
-    /// radare2 con el plugin r2ghidra.
+    /// radare2 with the r2ghidra plugin.
     RizinGhidra,
 }
 
 impl Backend {
-    /// Todos los motores que el registro sabe lanzar.
+    /// All the engines that the registry knows how to launch.
     pub const ALL: [Backend; 2] = [Backend::Ghidra, Backend::RizinGhidra];
 
-    /// Nombre estable para CLI y para los informes.
+    /// Stable name for CLI and reports.
     pub fn as_str(self) -> &'static str {
         match self {
             Backend::Ghidra => "ghidra",
@@ -99,29 +99,29 @@ impl fmt::Display for Backend {
 }
 
 // ---------------------------------------------------------------------------
-// Configuración del motor r2ghidra
+// r2ghidra engine configuration
 // ---------------------------------------------------------------------------
 
-/// Dónde está radare2, el plugin r2ghidra y cómo hay que lanzarlo.
+/// Where is radare2, the r2ghidra plugin and how to launch it.
 ///
-/// Las rutas por defecto son **las medidas en este sandbox** (2026-11-27):
+/// The default routes are **the ones measured in this sandbox** (2026-11-27):
 /// el plugin exige `GLIBC_2.38` y `GLIBCXX_3.4.32`, así que hay que correr
-/// bajo una glibc más nueva mediante el cargador explícito.
+/// under a newer glibc using the explicit loader.
 #[derive(Debug, Clone)]
 pub struct RizinGhidraConfig {
-    /// Binario de radare2 (o el cargador que lo envuelve).
+    /// radare2 binary (or the loader that wraps it).
     pub r2_bin: PathBuf,
     /// Cargador ELF (`ld-linux-x86-64.so.2`) si hace falta otra glibc.
     pub loader: Option<PathBuf>,
-    /// Rutas de bibliotecas para el cargador.
+    /// Library paths for the loader.
     pub library_path: Option<String>,
     /// Directorio con los `.sla`/`.pspec` de r2ghidra (`SLEIGHHOME`).
     pub sleigh_home: Option<PathBuf>,
     /// Segundos máximos por lote.
     pub timeout_secs: u64,
-    /// Funciones por invocación de radare2 (amortiza el arranque).
+    /// Functions by invocation of radare2 (amortizes the startup).
     pub chunk: usize,
-    /// Tope del tamaño de una función cuando se estima por la siguiente VA.
+    /// Cap on the size of a function when estimated by the following VA.
     pub max_func_bytes: u64,
 }
 
@@ -150,7 +150,7 @@ impl Default for RizinGhidraConfig {
 }
 
 impl RizinGhidraConfig {
-    /// Configuración desde variables de entorno (para el móvil y para CI).
+    /// Configuration from environment variables (for mobile and for CI).
     pub fn from_env() -> Self {
         let mut cfg = Self::default();
         if let Ok(v) = std::env::var("MD_R2_BIN") {
@@ -189,7 +189,7 @@ impl RizinGhidraConfig {
     }
 }
 
-/// Comprueba que el motor está instalado y devuelve la ruta del ejecutable.
+/// Checks that the engine is installed and returns the path of the executable.
 pub fn detect_rizin_ghidra(cfg: &RizinGhidraConfig) -> DeResult<PathBuf> {
     if !cfg.r2_bin.exists() {
         return Err(DeError::Config(format!(
@@ -212,7 +212,7 @@ pub fn detect_rizin_ghidra(cfg: &RizinGhidraConfig) -> DeResult<PathBuf> {
 // Utilidades compartidas
 // ---------------------------------------------------------------------------
 
-/// Convierte un nombre de símbolo en un nombre de fichero seguro.
+/// Converts a symbol name to a secure file name.
 ///
 /// Misma regla que el GhidraScript embebido: `[A-Za-z0-9._-]` y 150 caracteres.
 pub fn sanitize_symbol(name: &str) -> String {
@@ -232,7 +232,7 @@ pub fn sanitize_symbol(name: &str) -> String {
     out
 }
 
-/// Estima el tamaño de cada función: la diferencia con la siguiente VA.
+/// Estimate the size of each function: the difference with the next VA.
 ///
 /// Las fronteras **no se adivinan**: salen de la tabla del `pclntab` de Go
 /// (`go.funcs.tsv`), donde las funciones van en orden de dirección. El tope
@@ -261,12 +261,12 @@ pub fn sizes_por_frontera(
     mapa
 }
 
-/// Construye el script de radare2 para un lote de anclas.
+/// Build the radare2 script for a batch of anchors.
 ///
 /// Receta **medida** (2026-11-27) contra `liblanguage_server.so`:
 /// `af+ addr nombre; afb+ addr addr tamano; pdg @ addr > fichero`
 ///
-/// * El nombre debe ser **único**: si se repite, radare2 dice "dupped function".
+/// * The name must be **unique**: if repeated, radare2 says "dupped function".
 /// * `afb+` toma `<fcn_at> <bbat> <bbsz>`: con el orden equivocado, radare2
 ///   avisa "Unaligned function" y el resultado es basura.
 pub fn build_r2_script(
@@ -283,9 +283,9 @@ pub fn build_r2_script(
             nombre = format!("{}_{:x}", nombre, a.addr);
         }
         // MEASURED 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
-        // "third_party/go"); el script de Ghidra lo usaba tal cual en el nombre
-        // de fichero y fallaba con FileNotFoundException en 351 de 400
-        // funciones. Aqui se sanea igual que en el motor propio.
+        // "third_party/go"); the Ghidra script used it as is in the name
+        // file and failed with FileNotFoundException at 351 of 400
+        // functions. Here it is cleaned the same as in the own engine.
         let safe_tag = sanitize_symbol(&a.tag);
         let destino = out_dir.join(format!("{}__{}.c", safe_tag, nombre));
         script.push_str(&format!(
@@ -314,7 +314,7 @@ fn cabecera_comentario(a: &Anchor, motor: &str) -> String {
 // El motor r2ghidra
 // ---------------------------------------------------------------------------
 
-/// Lanza radare2 con el plugin r2ghidra y decompila las anclas.
+/// Launch radare2 with the r2ghidra plugin and decompile the anchors.
 ///
 /// Devuelve el mismo `DecompileOutcome` que el motor de Ghidra ⇒ quien llama
 /// no distingue el motor salvo por `report.stage`.
@@ -364,7 +364,7 @@ pub fn decompile_anchors_rizin(
         }
     }
 
-    // Informe con las mismas columnas que el de Ghidra.
+    // Report with the same columns as Ghidra's.
     let informe = out_dir.join("_decompile_report.tsv");
     let mut w = fs::File::create(&informe)
         .map_err(|e| DeError::Io(format!("no se pudo escribir {}: {}", informe.display(), e)))?;
@@ -417,7 +417,7 @@ pub fn decompile_anchors_rizin(
     })
 }
 
-/// Decompila un lote en una única invocación de radare2.
+/// Decompiles a batch in a single invocation of radare2.
 fn decompile_lote(
     r2: &Path,
     cfg: &RizinGhidraConfig,
@@ -485,7 +485,7 @@ fn decompile_lote(
             Err(_) => ("false".to_string(), "sin-salida".to_string(), None),
         };
         if let Some(cuerpo) = cuerpo {
-            // Se antepone la cabecera de Ghidra para que la fusión sea homogénea.
+            // The Ghidra header is prefixed so that the fusion is homogeneous.
             let mut final_txt = cabecera_comentario(a, "r2ghidra (radare2 6.2.6 + r2ghidra 6.2.6)");
             final_txt.push_str(&cuerpo);
             let _ = fs::write(&ruta, final_txt);
@@ -513,9 +513,9 @@ fn decompile_lote(
 // Comparativa entre motores
 // ---------------------------------------------------------------------------
 
-/// Resultado de comparar el pseudocódigo de dos motores sobre las mismas
-/// funciones. Es la forma *medible* de la doctrina multi-motor: no se fía de
-/// "parece que el segundo es mejor", lo cuenta.
+/// Result of comparing the pseudocode of two engines on the same
+/// functions. It is the *measurable* form of the multi-engine doctrine: it does not trust
+/// "It seems that the second one is better," he says.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ComparacionFila {
     pub addr: String,
@@ -538,7 +538,7 @@ pub struct ComparacionResumen {
     pub motor_b: String,
 }
 
-/// Identificadores significativos de un texto (los que no son palabras clave).
+/// Significant identifiers of a text (those that are not keywords).
 pub fn identificadores(texto: &str) -> BTreeSet<String> {
     const COMUN: [&str; 40] = [
         "if",
@@ -608,7 +608,7 @@ pub fn llamadas(texto: &str) -> BTreeSet<String> {
             while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == '_') {
                 i += 1;
             }
-            // mirar el siguiente caracter no blanco
+            // look at the next non-white character
             let mut j = i;
             while j < bytes.len() && bytes[j].is_whitespace() {
                 j += 1;
@@ -616,8 +616,8 @@ pub fn llamadas(texto: &str) -> BTreeSet<String> {
             if j < bytes.len() && bytes[j] == '(' && j > inicio {
                 // MEASURED (2026-11-27): `nombre()` seguido de `{` es la
                 // DEFINICION de una funcion, no una llamada: si se contaba,
-                // cada funcion figuraba como si se llamara a si misma (y el
-                // nombre de la funcion no es informacion de similitud entre
+                // each function was listed as if it were calling itself (and the
+                // function name is not similarity information between
                 // dos ficheros).
                 let mut k = j + 1;
                 while k < bytes.len() && bytes[k].is_whitespace() {
@@ -738,9 +738,9 @@ pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
         if p.len() < 11 {
             continue;
         }
-        // MEASURED (2026-11-27): la primera linea del informe de Ghidra es la
+        // MEASURED (2026-11-27): the first line of Ghidra's report is the
         // CABECERA ("addr\tname\torig\tloc\t..."), no una fila: se leia
-        // como si fuera una función mas (y con 11 columnas, el filtro de
+        // as if it were just another function (and with 11 columns, the filter
         // "p.len() < 11" no la descartaba).
         if p[0] == "addr" {
             continue;
@@ -762,10 +762,10 @@ pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
     Ok(out)
 }
 
-/// Compara el pseudocódigo que dejaron **dos motores** en dos directorios.
+/// Compare the pseudocode left by **two engines** in two directories.
 ///
-/// Se empareja por nombre de función (no por posición) ⇒ el resultado no
-/// depende del orden en que cada motor wrote su informe.
+/// Matches by function name (not by position) ⇒ the result is not
+/// It depends on the order in which each engine wrote its report.
 pub fn comparar_con_pseudocodigo(
     dir_a: &Path,
     dir_b: &Path,
@@ -805,7 +805,7 @@ pub fn comparar_con_pseudocodigo(
 }
 
 // ---------------------------------------------------------------------------
-// Pruebas (sin herramientas externas: son sobre funciones puras)
+// Tests (without external tools: they are about pure functions)
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]

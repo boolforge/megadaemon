@@ -962,7 +962,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
 // GRANULARITY, MODES AND CONFIGURATION (2026-12-01)
 // ===========================================================================
 //
-// THE BOSS'S COMPLAINT: *"la gui web de Antigravity es inestable, las funciones no
+// THE BOSS'S COMPLAINT: *"Antigravity web gui is unstable, functions are not
 // se desactivan ni activan bien. mala granularidad, modos predeterminados,
 // eficacia al activar y desactivar, mayor configurabilidad y datos por
 // defecto"*.

@@ -1,12 +1,12 @@
 //! Arnés del pipeline de RE masivo por app (`re_masivo`).
 //!
-//! Fija lo que NO depende del dispositivo:
+//! Fix what is NOT device dependent:
 //! * la tool está en el catálogo MCP y su `action` es un enum;
 //! * el `dispatch` responde con un error estructurado (nunca un panic);
-//! * la puntuación (priorización) es **determinista** y explica el porqué;
-//! * el digest se construye aunque no haya ninguna app analizada.
+//! * the score (prioritization) is **deterministic** and explains why;
+//! * The digest is built even if there is no app analyzed.
 //!
-//! Lo que SÍ depende del móvil (el escaneo real de APKs instalados) se
+//! What DOES depend on the mobile (the actual scanning of installed APKs) is
 //! verifica con la tool en el dispositivo: ver `docs/RE-MASIVO.md`.
 
 use megadaemon_core::mass_re;
@@ -73,7 +73,7 @@ fn la_puntuacion_es_determinista_y_explica_el_porque() {
     assert_eq!(a.motivos, b.motivos);
     assert!(a.total >= 75, "puntos: {}", a.total);
     assert_eq!(a.nivel, "critico");
-    // Los motivos están ordenados de más a menos puntos y todos son texto.
+    // The motifs are ordered from most to least points and are all text.
     let puntos: Vec<u32> = a.motivos.iter().map(|(_, p)| *p).collect();
     let mut orden = puntos.clone();
     orden.sort_by(|x, y| y.cmp(x));
@@ -97,7 +97,7 @@ fn el_digest_se_construye_sin_apps() {
     let d = mass_re::digest();
     assert_eq!(d["ok"], json!(true));
     assert!(d["tabla"].as_str().unwrap_or("").contains("| app |"));
-    // El recuento de apps existe siempre (0 si no se ha analizado ninguna).
+    // The app count always exists (0 if none have been analyzed).
     assert!(d["apps"].as_u64().is_some());
     assert!(d["por_nivel"]
         .as_array()
@@ -112,7 +112,7 @@ fn el_presupuesto_nunca_es_infinito() {
     assert!(p.max_por_app_ms > 0);
     assert!(p.max_por_app_bytes > 0);
     assert!(p.max_senales_por_app > 0);
-    // Un 0 no desactiva el límite (sería un agujero).
+    // A 0 does not disable the limit (it would be a hole).
     let p2 = mass_re::Presupuesto::desde_json(&json!({"max_apps": 0, "max_por_app_ms": 0}));
     assert_eq!(p2.max_apps, mass_re::Presupuesto::default().max_apps);
     assert_eq!(

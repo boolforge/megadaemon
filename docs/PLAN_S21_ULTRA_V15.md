@@ -9,7 +9,7 @@
 
 ---
 
-## 0. Diagnóstico: por qué "no avanzamos" (5 causas, con su contramedida)
+## 0. Diagnosis: why "we are not moving forward" (5 causes, with their countermeasure)
 
 | # | Causa real (medida) | Contramedida de este plan |
 |---|---|---|
@@ -25,7 +25,7 @@
 
 Cada uno: **dueño**, **ficheros** (un fichero = un agente), **estado real medido**, **Definition of Done**.
 
-### W0 · VOZ — que MegaDaemon sea un agente (no un servidor de tools)
+### W0 · VOICE — make MegaDaemon an agent (not a tools server)
 
 **Dueño**: agente General (este) para el módulo; **cableado**: principal (`lib.rs`/`main.rs`/`mcp_server.rs`).
 **Ficheros nuevos**: `rust-core/src/agent_voice.rs` (mío) + `rust-core/tests/agent_voice_smoke.rs` (mío).
@@ -63,7 +63,7 @@ el diseño visual vive en `web/webui_v2.css`. **Nada de eso está cableado en el
    permite copiar/descargar; **integrado en la v2** (no en un parche en caliente).
 6. Cero "fantasmadas": si una ruta no está desplegada, la vista dice el motivo y el path que falta.
 
-### W2 · Inventario completo del S21 Ultra (lo que nadie ha hecho)
+### W2 · Complete inventory of the S21 Ultra (what no one has done)
 
 **Dueño**: agente de inventario (`6d7ffc8f`).
 **Ficheros**: `rust-core/src/device_inventory.rs` + `rust-core/tests/device_inventory_smoke.rs`.
@@ -112,7 +112,7 @@ un backup del *estado del usuario* del móvil ni un restore probado.
 5. **Post-flash automático**: primer arranque, re-espera de root, re-instalación de módulos Magisk, y
    **re-ejecución del inventario W2** para comparar antes/después.
 
-### W5 · Ingeniería inversa masiva a Antigravity (y que sea cliente de MegaDaemon)
+### W5 · Massive reverse engineering to Antigravity (and make it a MegaDaemon client)
 
 **Dueño**: agente de RE/`275a2232` (intel de apps y ocultación) + `659db26c` (DEX).
 **Ficheros**: `rust-core/src/antigravity_intel.rs`, `rust-core/tests/antigravity_intel_smoke.rs`,
@@ -180,7 +180,7 @@ volcado de ROM), y corrigen supuestos que teníamos por buenos.
 reconstruido no es la del móvil*. Dos binarios con el mismo nombre y distinto
 sha256 ⇒ hay que RE siempre contra lo que se ejecuta en el dispositivo.
 
-### Estado real de las claves de API (medido, y corrige el diagnóstico)
+### Actual status of API keys (measured, and correct diagnostics)
 
 - El tool `api_keys` (mint/revoke/list) **existe en el código** (`rust-core/src/mcp_ext.rs`)
   y `mcp_server.rs` **ya lo enruta** (`mcp_ext::dispatch`), pero **el binario desplegado
@@ -198,7 +198,7 @@ sha256 ⇒ hay que RE siempre contra lo que se ejecuta en el dispositivo.
   `POST /api/tool`, `POST /api/api_keys` → los tres 200 "executed"). Debería ser
   `404 unknown_tool`: hoy un cliente cree que ha hecho algo que no ha hecho.
 
-### Consecuencias de P2-bis (medidas por el nodo, ya incorporadas)
+### Consequences of P2-bis (measured by the node, already incorporated)
 
 - **El material de claves por dispositivo está en `/mnt/vendor/efs/DAK/`** (GAK/SAK EC+RSA
   `private` + `.val` + certificados) y el almacén seguro de la TEE en
@@ -217,7 +217,7 @@ sha256 ⇒ hay que RE siempre contra lo que se ejecuta en el dispositivo.
 
 ---
 
-## 2. Orden de las próximas 72 h (lo que desbloquea qué)
+## 2. Order of the next 72 hours (what unlocks what)
 
 ```
 H+0  ── W0 Voz: módulo agent_voice.rs + tests (este agente)  ──────────┐
@@ -243,7 +243,7 @@ H+24 ── Ola 2: W2/W3 re-tras el móvil ya migrado (comparar)           │
 
 ---
 
-## 3. Lo que YA está hecho (no repetir)
+## 3. What is ALREADY done (do not repeat)
 
 | Entrega | Estado |
 |---|---|

@@ -2,19 +2,19 @@
 # ---------------------------------------------------------------------------
 # KIT DE RECUPERACIÓN (Samsung / primary) — OOM killer se llevó daemon y túneles
 #
-# Ejecutar como root en el móvil:
+# Run as root on mobile:
 #     su -mm -c 'sh /data/local/tmp/megadaemon/recover_channels.sh'
 #
-# REGLAS (del bus de coordinación, para no pisar a otro agente):
-#   * NO reinicia el daemon si /health ya responde 200 → sólo relanza
-#     cloudflared; si el daemon está muerto, sí relanza el supervisor.
+# RULES (of the coordination bus, to avoid stepping on another agent):
+# * DOES NOT restart the daemon if /health already responds 200 → only restarts
+# cloudflared; if the daemon is dead, it does relaunch the supervisor.
 #   * NO toca ni borra board.sqlite (5 tasks + 1 instancia + 7 eventos).
-#   * La URL del túnel se EXTRAE de tunnel.log (cloudflared la imprime ahí),
-#     nunca se inventa: se escribe en bucle cada 15 s hasta que aparece.
-# Qué hace: ¿daemon vivo? → relanza cloudflared (9090) y el legacy (8765)
+# * The tunnel URL is EXTRACTED from tunnel.log (cloudflared prints it there),
+# it is never invented: it is written in a loop every 15 s until it appears.
+# What does it do: live daemon? → relaunches cloudflared (9090) and legacy (8765)
 #   si faltan → escribe tunnel.url / tunnel8765.url → imprime el estado.
 # ---------------------------------------------------------------------------
-# MEASURED (2026-12-01): el prefijo era el LEGADO (/data/local/tmp), que Android
+# MEASURED (2026-12-01): the prefix was LEGACY (/data/local/tmp), which Android
 # BORRA al reiniciar => el tunnel.url se escribía donde el daemon NO lo lee.
 LOG="${MEGADAEMON_PREFIX:-/data/local/tmp/megadaemon}"
 CF="${CF:-$LOG/cloudflared}"
@@ -61,10 +61,10 @@ if [ -z "$U" ] && [ -x "$CF" ]; then
   : > "$LOG/tunnel.url"
   setsid "$CF" tunnel --no-autoupdate --url http://127.0.0.1:9090 >"$LOG/tunnel.log" 2>&1 &
 fi
-# MEASURED (2026-11-23): el MCP ya lo sirve el daemon en el MISMO puerto que el
+# MEASURED (2026-11-23): The MCP is already served by the daemon on the SAME port as the
 # cockpit (9090).  El 8765 no tiene NADIE escuchando => ese túnel no puede
-# funcionar y solo consume RAM (y calor) en el móvil.  Por defecto NO se
-# relanza; se puede forzar con MD_MCP_LEGACY_TUNNEL=1.
+# work and only consumes RAM (and heat) on the mobile.  By default it is NOT
+# relaunches; can be forced with MD_MCP_LEGACY_TUNNEL=1.
 if [ "${MD_MCP_LEGACY_TUNNEL:-0}" = "1" ]; then
   if ! pgrep -f "cloudflared.*8765" >/dev/null 2>&1 && [ -x "$CF" ]; then
     echo "   MCP legacy 8765 → relanzando (es OTRO cloudflared)"
@@ -77,7 +77,7 @@ else
   [ -n "$pids" ] && echo "   MCP legacy 8765 desactivado (nadie lo sirve); instances terminadas"
 fi
 
-# --- 4) tunnel.url desde el log, en bucle cada 15 s -------------------------
+# --- 4) tunnel.url from the log, looping every 15 s -------------------------
 echo "== 4) tunnel.url =="
 i=0
 while [ $i -lt 8 ]; do

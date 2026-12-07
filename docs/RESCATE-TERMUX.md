@@ -1,4 +1,4 @@
-# Rescate de un móvil con el Termux averiado — dossier MEASURED
+# Rescue of a mobile phone with a damaged Termux — MEASURED dossier
 
 > Fecha: 2026-12-01 · Móvil: Samsung (Exynos 2100, Android, Magisk) · Nodo `samsung`
 > Fuentes: `megadaemon.log` (595.002 B), `megadaemon.state` (63 B), `megadaemon.url` (539 B)
@@ -34,7 +34,7 @@ móvil) y lo dice; lo demás queda pendiente.
 Magisk (`/data/adb/service.d`), **no en Termux**: un Termux averiado no tiene
 por qué ser un móvil averiado.
 
-### Qué hace, por fases
+### What it does, in phases
 
 | fase | qué | cómo (reutilización) |
 |---|---|---|
@@ -70,9 +70,9 @@ que corta lo que se cuelga en vez de dejar el rescate colgado para siempre.
 
 ---
 
-## 2. Los 8 defectos MEASURED del móvil
+## 2. The 8 MEASURED defects of the mobile
 
-### 2.1 El daemon se cuelga cada 10 minutos (no se cae)
+### 2.1 The daemon hangs every 10 minutes (does not crash)
 
 `megadaemon.log`: **146 reinicios en 49 h** (2026-11-29 11:52 → 2026-12-01 02:13).
 Intervalo mediano: **620 s** (mínimo 608 s, máximo 621 s — una reloj, no un azar).
@@ -105,7 +105,7 @@ candidatos (y por eso el proceso arranca), pero **el watchdog no**.
 ⇒ **Éste es el nudo**: con Termux averiado el watchdog no puede relanzar nada.
 Por eso "el Termux roto" y "el móvil caído" son el mismo problema.
 
-### 2.4 El túnel llevaba días muerto
+### 2.4 The tunnel had been dead for days
 
 `tunnel.log`: **2.194** veces `dial tcp 127.0.0.1:9090: connect: connection refused`
 — el origen del túnel (el cockpit) no contestaba. Una URL de quick-tunnel es
@@ -126,7 +126,7 @@ en `crate::salud::leer_tunel` pero no en el watchdog.
 La URL real sí estaba en `/data/adb/megadaemon/tunnel.url`
 (`https://computer-trivia-cnet-null.trycloudflare.com`).
 
-### 2.6 La credencial de Google Drive está REVOCADA
+### 2.6 Google Drive credential is REVOKED
 
 `state/gdrive_credentials.json` (386 B, pretty-printed) tiene `client_id`
 (72), `client_secret` (35) y `refresh_token` (127). Pero contra
@@ -160,7 +160,7 @@ marcador. Consecuencia medida: `instalacion.json` → paso `canal_repo`:
 **"sin token o fallo"**. El canal (`state/channel.json`) nunca se publica ⇒ la
 flota no ve el móvil.
 
-### 2.8 La instalación quedó a medias y las verificaciones mentían
+### 2.8 The installation was left half done and the verifications lied
 
 `state/instalacion.json`: `release: "local"`, `bundle_bytes: 0`,
 **6/8 verificaciones OK, resultado "ko"**. Fallan `health_check` ("el túnel no
@@ -176,7 +176,7 @@ Además, `state/auto_update.log` termina en `instalado d71bb5e` pero
 `reinicios.log` muestra tres sha16 posteriores (`3e16acae`, `87bb5086`,
 `9006dcf3`): el auto-update **no** es quien cambió el binario la última vez.
 
-### 2.9 El forense miraba en la ruta equivocada (falsos negativos)
+### 2.9 The coroner was looking in the wrong route (false negatives)
 
 MEASURED (2026-12-01, móvil del jefe, con `mddoctor` en el móvil): el forense
 resolvía sus rutas por defecto a sitios donde el daemon **no está**:
@@ -210,7 +210,7 @@ medido de 2.1: 68 veces en 49 h). Si responde, se dice y no se toca.
 
 ---
 
-## 3. Lo que SÍ estaba bien (para no tirar el móvil entero)
+## 3. What WAS good (so as not to throw away the entire phone)
 
 Del diagnóstico que el propio daemon publicó (`state/diagnostico/samsung-1796087630.md`):
 
@@ -230,7 +230,7 @@ Y el contexto físico: `com.agy` 151 MB + `llama-server` 99 MB, `load1` hasta
 
 ---
 
-## 4. Qué hace el script con cada defecto
+## 4. What the script does with each defect
 
 | defecto | lo que hace el script |
 |---|---|
@@ -248,7 +248,7 @@ sitio correcto para estos ajustes.
 
 ---
 
-## 5. Lo que tiene que hacer el jefe (2 gestos, no más)
+## 5. What the boss has to do (2 gestures, no more)
 
 1. **Drive**: el binario `md-drive-oauth` imprime **una** URL de autorización de
    Google; se approve en el navegador y se pega el `code`. El fichero bueno
@@ -276,7 +276,7 @@ sitio correcto para estos ajustes.
 
 ---
 
-## 7. Lo que se encontró de paso (y se arregló)
+## 7. What was found along the way (and fixed)
 
 Al construir el comando de rescate salieron **dos bugs que lo habrían hecho
 inútil**, ambos del lado del forense:
@@ -301,7 +301,7 @@ Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
    nada (ni token, ni publicación).
 4. La escalada a root podía meterse en **bucle** si `su` no daba root.
 
-## 8. Lo que NO hace (y por qué)
+## 8. What it does NOT do (and why)
 
 * **No reinicia el móvil.** Todo es en caliente: por eso `phone-recover.sh`
   evita relanzar el daemon si `/health` ya responde.
@@ -313,7 +313,7 @@ Y dos bugs del propio comando, cazados por el banco y la prueba end-to-end:
 
 ---
 
-## 9. Lo que se añadió después (petición del jefe, 2026-12-01)
+## 9. What was added later (chief request, 2026-12-01)
 
 > *"antigravity tiene un entorno y está instalado megadaemon. Hay que hacer
 > que el entorno de Antigravity y cualquier otro tengan presente y puedan
@@ -343,7 +343,7 @@ de todos los entornos que encuentra y, al ejecutarse:
 Además se enlazan en esos mismos directorios los binarios reales
 (`mddoctor`, `channel-publish`, `megadaemon-core`).
 
-### 9.2 "A saco": 30 estrategias y el volcado del sistema
+### 9.2 "Sack": 30 strategies and the system dump
 
 La fase 10 del comando prueba **30 estrategias** de recuperación (prefijo,
 estado, binario, daemon vivo, `/health`, RSS, puerto, cloudflared, URL del
@@ -381,7 +381,7 @@ guarda el token si Google lo rota) y publica el estado de las credenciales.
 El comando de rescate lo instala en `service.d` y lo ejecuta de inmediato, sin
 esperar al siguiente reinicio.
 
-### 9.5 Todo esto, también desde el navegador
+### 9.5 All this, also from the browser
 
 > *"Que todo esto se pueda hacer por web ui… poder configurar por web el
 > Google Drive, el GitHub etc."* (jefe, 2026-12-01)
@@ -416,7 +416,7 @@ un estado (`ok` / `revocada` / `no_sirve`). Los tokens se **verifican
 contra la API real antes de plantarse**: si no valen, no se escribe nada y
 el fichero bueno se conserva intacto.
 
-### 9.6 La Web UI deja de ser un caos
+### 9.6 The Web UI stops being chaos
 
 MEASURED (2026-12-01) sobre `web/cockpit_v2.html`:
 

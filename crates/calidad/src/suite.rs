@@ -280,7 +280,7 @@ mod tests {
     use super::*;
 
     # [test]
-    fn las_ultimas_lineas_son_las_del_final() {
+    fn last_lines_are_ones_at_end() {
         let v: Vec<String> = (1..=100).map(|i| i.to_string()).collect();
         let u = ultimas(&v, 3);
         assert_eq!(u, vec!["98", "99", "100"]);

@@ -1,8 +1,8 @@
-//! Smoke del **raw** de particiones: parseo, FS por superbloque, volcado por
+//! Partition **raw** smoke: parsing, FS by superblock, dump by
 //! bloques y verificación.
 //!
-//! **Determinista**: se usa un fichero que imita a un dispositivo de bloque
-//! (con su superbloque f2fs) en un directorio temporal. Ni red, ni móvil.
+//! **Deterministic**: a file that imitates a block device is used
+//! (with its f2fs superblock) in a temporary directory. No network, no mobile.
 
 use megadaemon_core::backup_raw as br;
 use megadaemon_core::backup_stream as bs;
@@ -18,14 +18,14 @@ fn tmp(tag: &str) -> PathBuf {
     d
 }
 
-/// Fichero que imita a una partición: superbloque f2fs + bloques de datos.
+/// File that imitates a partition: f2fs superblock + data blocks.
 fn fake_partition(path: &Path, size: usize) {
     let mut data = vec![0u8; size];
     for i in 0..size {
-        // Relleno determinista (depende del offset ⇒ los bloques se notan).
+        // Deterministic filling (depends on offset ⇒ blocks are noticeable).
         data[i] = ((i / 4096) % 251) as u8;
     }
-    // MEASURED (2026-11-25): el magic se escribía ANTES del relleno, que
+    // MEASURED (2026-11-25): the magic was written BEFORE the filler, which
     // lo pisaba ⇒ `probe_fs` devolvía `Unknown` en vez de `F2fs`.
     data[1024..1028].copy_from_slice(&[0xF2, 0xF5, 0x20, 0x10]);
     std::fs::write(path, data).unwrap();
@@ -47,7 +47,7 @@ fn el_fs_se_lee_del_superbloque_real() {
     let p = d.join("userdata.img");
     fake_partition(&p, 64 * 1024);
     assert_eq!(br::probe_fs(&p), br::FsKind::F2fs);
-    // Un fichero vacío no se puede identificar (y no se inventa).
+    // An empty file cannot be identified (and is not invented).
     let e = d.join("vacio.img");
     std::fs::write(&e, b"").unwrap();
     assert_eq!(br::probe_fs(&e), br::FsKind::Unknown);
@@ -78,25 +78,25 @@ fn el_volcado_por_bloques_sale_exacto_y_se_verifica() {
     let report = br::dump_to_stream(&img, &mut pipeline, &opts).unwrap();
     let summary = pipeline.finish().unwrap();
 
-    // Todo el contenido ha salido, bloque a bloque.
+    // All the content has come out, block by block.
     assert_eq!(report.bytes, size as u64);
     assert_eq!(summary.bytes, size as u64);
     assert_eq!(report.chunks.len(), 2); // 300 KiB en trozos de 256 KiB
     assert_eq!(report.fs.as_deref(), Some("f2fs"));
 
-    // El hash global es el del fichero original.
+    // The global hash is that of the original file.
     let original = std::fs::read(&img).unwrap();
     assert_eq!(
         report.sha256,
         megadaemon_core::backup_stream::hex(&sha2::Sha256::digest(&original))
     );
 
-    // La verificación relee el origen y cuadra.
+    // The verification rereads the origin and matches.
     let v = br::verify_raw(&img, &report).unwrap();
     assert!(v.ok, "{:?}", v.blocks_bad);
     assert_eq!(v.blocks_checked, 2);
 
-    // Si el origen cambia, la verificación lo detecta (bloque exacto).
+    // If the origin changes, the verification detects it (exact block).
     let mut changed = original.clone();
     changed[70 * 1024] ^= 0xFF; // dentro del segundo bloque
     std::fs::write(&img, &changed).unwrap();
@@ -111,7 +111,7 @@ fn el_plan_raw_avisa_del_tamano_antes_de_empezar() {
     let d = tmp("plan");
     fake_device(&d);
     let plan = br::plan_raw(d.to_str().unwrap(), &[], 1024);
-    // No hay /proc/partitions en el temporal ⇒ plan vacío con aviso.
+    // There are no /proc/partitions in the temporary ⇒ empty plan with warning.
     assert!(plan.partitions.is_empty());
     assert!(plan.warnings.iter().any(|w| w.contains("particiones")));
     let _ = std::fs::remove_dir_all(&d);
@@ -119,8 +119,8 @@ fn el_plan_raw_avisa_del_tamano_antes_de_empezar() {
 
 #[test]
 fn el_volcado_nunca_escribe_en_el_origen() {
-    // El módulo sólo abre en lectura: se comprueba que el origen conserva
-    // su contenido y su mtime después de volcarlo.
+    // The module only opens in reading: it is verified that the origin preserves
+    // its content and its mtime after dumping it.
     let d = tmp("ro");
     let img = d.join("part.img");
     fake_partition(&img, 128 * 1024);

@@ -1,32 +1,32 @@
-//! Catálogo **POR MODELO**: formateador de tools y umbral de compactación.
+//! Catalog **BY MODEL**: tools formatter and compaction threshold.
 //!
 //! MEASURED (2026-11-28, `docs/RE_DEVIN_CLI_RUST.md` §3): en el CLI de
 //! referencia los **umbrales de compactación** y el **`tool_formatter_type`**
-//! son **POR MODELO**, no globales: el formateador decide cómo se le
-//! mandan las tools a ese modelo y el umbral cuándo se compacta su
+//! are **BY MODEL**, not global: the formatter decides how they are
+//! send the tools to that model and the threshold when its compaction
 //! conversación.
 //!
 //! En MegaDaemon los dos estaban **hardcodeados**:
 //!
-//! * el presupuesto de la cascada era uno solo para todos los modelos
+//! * the waterfall budget was the same for all models
 //!   (`providers::PROMPT_MAX_CHARS`), y
 //! * la forma de las tools se decidía dentro de `providers.rs`, mirando el
-//!   endpoint (y el camino nativo de Gemini se escribió aparte, con su
+//! endpoint (and Gemini's native path was written separately, with its
 //!   propio `if`).
 //!
-//! Aquí los dos son **DATOS**: una tabla por familia de modelo, con la
-//! API que habla como fuente de verdad y el umbral por modelo.  Todo es
+//! Here they are both **DATA**: one table per model family, with the
+//! API that speaks as source of truth and the threshold per model.  everything is
 //! **puro** (sin red, sin estado global) ⇒ se testea offline.
 //!
 //! Patrón 5 del repo (`docs/PATRONES_CLI_RUST_DEFINICION.md`, §b y §c):
-//! "Los umbrales por modelo se leen del catálogo, no están hardcodeados".
+//! "The thresholds per model are read from the catalog, they are not hardcoded."
 
 use serde::{Deserialize, Serialize};
 
-/// Cómo se le mandan las **tools** a un modelo.
+/// How to send **tools** to a model.
 ///
-/// Cada familia de API habla un dialecto distinto: mandarle el JSON de
-/// OpenAI a Gemini es un 400, y no darle tools a un motor que no las
+/// Each API family speaks a different dialect: send it the JSON of
+/// OpenAI to Gemini is a 400, and not giving tools to an engine that does not
 /// entiende es gastar tokens explicándolas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ToolFormatter {
@@ -36,7 +36,7 @@ pub enum ToolFormatter {
     GeminiNativo,
     /// Anthropic: `tools: [{name, description, input_schema}]`.
     AnthropicTools,
-    /// El motor no entiende tools estructuradas: van como TEXTO en el prompt.
+    /// The engine does not understand structured tools: they go as TEXT in the prompt.
     Texto,
 }
 
@@ -52,17 +52,17 @@ impl ToolFormatter {
     }
 }
 
-/// Perfil de un modelo: los dos datos que el patrón 5 dice que son
+/// Profile of a model: the two pieces of information that pattern 5 says are
 /// **por modelo** y no globales.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PerfilModelo {
-    /// El modelo consultado (tal cual lo pidió el cliente).
+    /// The model consulted (as requested by the client).
     pub modelo: String,
     /// La familia a la que pertenece (`gemini`, `claude`, `qwen`…).
     pub familia: String,
     /// Cómo se le mandan las tools.
     pub formatter: ToolFormatter,
-    /// Cuándo se compacta su conversación (en caracteres de la vista viva).
+    /// When your conversation is compacted (in characters of living sight).
     pub umbral_compactacion_chars: usize,
 }
 
@@ -71,16 +71,16 @@ pub struct PerfilModelo {
 /// MEASURED (2026-11-27, móvil): `pollinations-free` (API clásica, sin key)
 /// acepta **16.000 caracteres** contando mensajes **y** tools, y el
 /// presupuesto de la cascada son 12.000 (`providers::PROMPT_MAX_CHARS`):
-/// es el número que cabe en el proveedor **más estricto** ⇒ es el umbral
-/// que sirve para todos mientras el catálogo no diga otra cosa.
+/// is the number that fits the **strictest** provider ⇒ is the threshold
+/// which works for everyone as long as the catalog does not say otherwise.
 pub const UMBRAL_POR_DEFECTO: usize = 12_000;
 
 /// Tabla de umbrales por familia de modelo.
 ///
-/// MEASURED: el valor por defecto es el de arriba (12.000).  Las familias
-/// **offline** usan la mitad porque el motor local (SEERE, GBNF) trabaja
-/// con una ventana mucho más pequeña que un modelo de nube: mandar 12.000
-/// caracteres al motor local es gastar contexto sin que lo entienda.
+/// MEASURED: The default value is the above (12,000).  The families
+/// **offline** they use half because the local engine (SEERE, GBNF) works
+/// with a much smaller window than a cloud model: send 12,000
+/// characters to the local engine is wasting context without it understanding it.
 const UMBRALES: &[(&str, usize)] = &[
     ("local", 6_000),
     ("qwen", 8_000),
@@ -91,9 +91,9 @@ const UMBRALES: &[(&str, usize)] = &[
     ("grok", 12_000),
 ];
 
-/// La familia de un modelo (por prefijo del nombre).
+/// The family of a model (by name prefix).
 ///
-/// MEASURED (catálogo de proveedores): los modelos que usa MegaDaemon se
+/// MEASURED (supplier catalog): the models used by MegaDaemon are
 /// agrupan por prefijo (`gemini-*`, `claude-*`, `qwen*`, `llama*`…).
 pub fn familia(modelo: &str) -> String {
     let m = modelo.trim().to_ascii_lowercase();
@@ -117,11 +117,11 @@ pub fn familia(modelo: &str) -> String {
     f.to_string()
 }
 
-/// El formateador que le corresponde a un **endpoint**.
+/// The formatter that corresponds to an **endpoint**.
 ///
-/// La API que habla es la fuente de verdad: aunque el modelo se llame
+/// The speaking API is the source of truth: even if the model is called
 /// `gemini`, si el endpoint es el de Google hay que usar el dialecto
-/// nativo, y si es un proxy OpenAI-compatible hay que usar el JSON de
+/// native, and if it is an OpenAI-compatible proxy you have to use the JSON of
 /// OpenAI.
 pub fn formatter_de_endpoint(endpoint: &str) -> ToolFormatter {
     let e = endpoint.to_ascii_lowercase();
@@ -134,9 +134,9 @@ pub fn formatter_de_endpoint(endpoint: &str) -> ToolFormatter {
     }
 }
 
-/// El formateador de tools de un modelo **en un endpoint**.
+/// The tool formatter of a model **on an endpoint**.
 ///
-/// 1. Si el endpoint es de una API con dialecto propio (Gemini, Anthropic),
+/// 1. If the endpoint is from an API with its own dialect (Gemini, Anthropic),
 ///    manda la API.
 /// 2. Si no, manda la familia del modelo: los motores **offline** (`local`,
 ///    `seere`) no entienden tools estructuradas ⇒ van como texto.
@@ -181,9 +181,9 @@ fn umbral_de_familia(familia: &str) -> Option<usize> {
     Some(valor)
 }
 
-/// El umbral de compactación de un modelo (en caracteres).
+/// The compaction threshold of a model (in characters).
 ///
-/// Sale del catálogo, no de una constante hardcodeada en el llamador.
+/// It comes from the catalog, not from a hardcoded constant in the caller.
 pub fn umbral_compactacion(modelo: &str) -> usize {
     let f = familia(modelo);
     if let Some(v) = umbral_de_familia(&f) {
@@ -196,7 +196,7 @@ pub fn umbral_compactacion(modelo: &str) -> usize {
         .unwrap_or_else(umbral_por_defecto)
 }
 
-/// El perfil completo de un modelo en un endpoint.
+/// The complete profile of a model on an endpoint.
 pub fn perfil(modelo: &str, endpoint: &str) -> PerfilModelo {
     PerfilModelo {
         modelo: modelo.to_string(),
@@ -224,7 +224,7 @@ mod tests {
 
     #[test]
     fn la_api_manda_en_el_formateador() {
-        // MEASURED (2026-11-28): con el endpoint OpenAI-compat, Google
+        // MEASURED (2026-11-28): with the OpenAI-compat endpoint, Google
         // devolvia HTTP 400 por la ESTRUCTURA => el dialecto nativo no es
         // negociable.
         assert_eq!(
@@ -257,7 +257,7 @@ mod tests {
             ),
             ToolFormatter::OpenAiJson
         );
-        // Pero si el endpoint es de Gemini, manda la API.
+        // But if the endpoint is from Gemini, the API sends.
         assert_eq!(
             tool_formatter(
                 "gpt-oss-120b",
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn el_umbral_de_compactacion_sale_del_catalogo() {
-        // MEASURED: el defecto es el presupuesto que cabe en el proveedor
+        // MEASURED: the defect is the budget that fits in the supplier
         // mas estricto (16.000 con margen => 12.000).
         assert_eq!(
             umbral_compactacion("gemini-3.8-flash"),
@@ -280,13 +280,13 @@ mod tests {
             umbral_de_familia("claude").unwrap()
         );
         assert_eq!(umbral_compactacion("modelo-raro"), umbral_por_defecto());
-        // Los motores offline/workshop tienen menos ventana.
+        // Offline/workshop engines have less window.
         assert!(umbral_compactacion("local-seere") < umbral_por_defecto());
     }
 
     #[test]
     fn el_umbral_por_defecto_cabe_en_el_proveedor_mas_estricto() {
-        // Si el umbral por defecto se pasara del limite del proveedor
+        // If the default threshold exceeds the provider's limit
         // estricto, la compactacion llegaria tarde.
         assert!(UMBRAL_POR_DEFECTO <= crate::providers::PROMPT_LIMITE_ESTRICTO);
     }
@@ -305,11 +305,11 @@ mod tests {
 
     #[test]
     fn el_proveedor_anthropic_del_catalogo_habla_el_dialecto_de_anthropic() {
-        // MEASURED (2026-11-28): el catálogo de proveedores tiene a Anthropic
+        // MEASURED (2026-11-28): the supplier catalog has Anthropic
         // como proveedor de primera clase (endpoint `api.anthropic.com`),
-        // así que el formateador del catálogo le tiene que asignar SU
-        // dialecto.  Si esto se rompe, el catálogo y el código dejan de
-        // hablar el mismo idioma (y el proveedor responde HTTP 400).
+        // so the catalog formatter has to assign SU
+        // dialect.  If this is broken, the catalog and code stop working.
+        // speak the same language (and the provider responds HTTP 400).
         let anthropic = crate::provider_catalog::catalog_v13_1()
             .into_iter()
             .find(|p| p.id == "anthropic")
@@ -327,8 +327,8 @@ mod tests {
 
     /// Quita los comentarios del código (mismo criterio que `contexto.rs`).
     ///
-    /// Sin esto, la propia documentación del módulo daría falsos positivos
-    /// al buscar una llamada en el código.
+    /// Without this, the module documentation itself would give false positives
+    /// when searching for a call in the code.
     fn sin_comentarios(src: &str) -> String {
         let c: Vec<char> = src.chars().collect();
         let mut out = String::with_capacity(src.len());
@@ -393,13 +393,13 @@ mod tests {
 
     #[test]
     fn la_tool_de_compactacion_toma_el_umbral_del_catalogo() {
-        // El umbral por modelo llega al llamador por la tool MCP
+        // The threshold per model reaches the caller through the MCP tool
         // `compaction_epoch` (`mcp_ext.rs`).  Ese módulo no se puede aislar
-        // (arrastra medio crate), así que el **cableado** se comprueba sobre
+        // (drags half a crate), so the **wiring** is checked on
         // el código, como hace `contexto.rs` con el suyo.
         //
-        // Las palabras se construyen en runtime para que este test no las
-        // lleve escritas en el fichero (si no, el grep se encontraría a sí
+        // The words are constructed in runtime so that this test does not
+        // have written in the file (otherwise, grep would find itself
         // mismo).
         let llamadas: Vec<String> = vec![["model_catalog::umbral_", "compactacion"].concat()];
         let codigo = sin_comentarios(include_str!("mcp_ext.rs"));

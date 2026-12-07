@@ -957,13 +957,13 @@ Worktree: `/workspace/md-cert` (detached HEAD sobre `origin/main` = `0d83963`). 
 
 Ficheros: `rust-core/src/cert_vault.rs` (nuevo, 1986 líneas), `rust-core/tests/cert_vault_smoke.rs` (nuevo, 14 tests), `docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md`, `docs/CERT_SYNC_EN_NODOS.md`, `docs/README.md` (índice), `rust-core/src/lib.rs` (`pub mod cert_vault;`).
 
-## (b) Las 3 decisiones más importantes
+## (b) The 3 most important decisions
 
 1. **Modelo de clave en tres estados, con `confirm` como frontera dura.** `non_exportable` (sólo el alias del Keystore/TPM/PKCS#11: **cero bytes de clave en disco**), `exportable` (cifrada en `keys/<id>.key`) y `remote_exportable` (el certificado está aquí, la clave vive en otro nodo → el manifiesto dice la verdad con `present: true/false`). Exportar material privado exige `confirm: true` **y** deja traza; pedir la réplica sin confirmar **falla** en vez de replicar a medias. La contraseña de Cl@ve Permanente se trata como un secreto más; **Cl@ve Móvil es la única vía reutilizable desde un nodo sin guardar credenciales**.
 2. **Cifrado: Argon2id canónico del repo + AEGIS-256, sin dependencias nuevas.** `crate::argon2::derive_key` (verifiqué que el repo **sí** cuadra con el vector RFC 9106: `argon2id_coincide_con_el_vector_de_la_rfc` pasa) con sal aleatoria de 16 B **por clave**, nonce aleatorio, AAD que ata el ciphertext al `id`. No hay `x509-parser` en `Cargo.toml` ⇒ **`notAfter` se parsea del DER con un lector DER propio** (sin `openssl` en runtime; `openssl` sólo generó el certificado congelado del test).
 3. **Manifiesto derivado del contenido ⇒ mismo contenido, mismo SHA-256.** Digest sobre el JSON canónico de las entradas ordenadas por `id`, sin marcas de tiempo. Sync en streaming, idempotente y **fail-closed por entrada** (SHA-256 verificado antes de escribir; un `id` existente con otro contenido se rechaza, no se pisa). Por defecto sólo viajan **certificados públicos + referencias de clave no exportable**.
 
-## (c) Qué queda sin verificar y qué URLs abrí de verdad
+## (c) What remains unverified and what URLs I actually opened
 
 **URLs abiertas directamente con `web_fetch` (citadas como `FETCH` en el doc):**
 `sedejudicial.justicia.es/firma-y-certificados-electronicos-admitidos` · `sede.fnmt.gob.es/certificados/persona-fisica` · `sede.fnmt.gob.es/certificados/persona-fisica/obtener-certificado-con-dnie/configuracion-previa` · `sede.agenciatributaria.gob.es/Sede/ayuda/.../certificados-electronicos.html` · `sede.seg-social.gob.es/wps/portal/sede/sede/Inicio/RequisitosTecnicos/requisitos%20por%20tipo%20de%20acceso/` (el servidor devolvió la versión inglesa; cito su literal).

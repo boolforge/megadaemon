@@ -1,7 +1,7 @@
-//! Secretos del agente: los proveedores (key, endpoint, modelo) viven en
-//! Google Drive y el daemon los instala en su vault local (0600).
+//! Agent secrets: providers (key, endpoint, model) live in
+//! Google Drive and the daemon installs them in your local vault (0600).
 //!
-//! POR QUE EXISTE
+//! WHY IT EXISTS
 //! --------------
 //! The boss (2026-12-03): "you can upload the secrets to Google Drive,
 //! document them well and explain everything clearly".  The device already

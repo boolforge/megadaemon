@@ -28,7 +28,7 @@
 * Herramientas: el lector DEX del repo (arreglado) y `tools/re/dexorigins.py`
   (también arreglado). Todo el RE es **en local**: el móvil no hace falta.
 
-## 2. La llamada nativa: el marshalling
+## 2. The native call: marshalling
 
 ```java
 // Lcom/swiftapps/sba/SbaArchiveNative; (método nativo JNI)
@@ -101,7 +101,7 @@ Argon2id RFC 9106, verificado contra el oráculo C): **secret vacío y AD vacío
 ⇒ ⇒ el lector Rust no necesita cambiar el KDF: sólo **validar los rangos**
 (hay un `KdfParams::validate()` nuevo, con los límites que impone la app).
 
-## 4. El key-check — composición exacta (¡ya no es una suposición!)
+## 4. The key-check — exact composition (no longer a guess!)
 
 `Ly87;.d(sc7;[B[B[B)[B`:
 
@@ -167,7 +167,7 @@ etiqueta** (`SBA1-payload-hmac-key-v1`) y **sin truncar**:
 calcular en Rust** (`PAYLOAD_HMAC_TAG` en `rust-core/src/swift_archive.rs`) ⇒
 sirve para **autenticar el contenido** cuando se replique el AEAD por trozos.
 
-## 4ter. La **cadena completa**, con la evidencia del call site
+## 4ter. The **complete chain**, with evidence from the call site
 
 `Ldy6;->f0` (M[27206], 64 regs), desensamblado con el lector ya arreglado:
 
@@ -196,7 +196,7 @@ update(nonce2) → update(clave)` ⇒ **keyCheck = SHA-256(tag || salt ||
 nonce2 || clave)[:16]** ⇒ ⇒ y `Lg87;` = (a=clave, b=keyCheck, c=salt,
 d=nonce2, e=clave HMAC del payload).
 
-## 5. Lo que sigue **NO** determinado (y por qué)
+## 5. What's next **NOT** determined (and why)
 
 | Pieza | Estado | Por qué |
 |---|---|---|
@@ -210,7 +210,7 @@ en `rust-core/src/swift_archive.rs`): 96 B (formato ≠ 2) o 144 B (formato = 2)
 con u16/u32/u64 big-endian donde toca. Lo que ya es exacto (KDF + key-check +
 offsets) está en el **código y en tests**, no en vectores con números inventados.
 
-## 6. Cómo se cierra lo que falta
+## 6. How to close what is missing
 
 1. **Un `.dat` real** del usuario (export de Swift Backup) ⇒ se contrasta el
    key-check de verdad y **el orden de los 3 bloques se descubre solo**
@@ -220,7 +220,7 @@ offsets) está en el **código y en tests**, no en vectores con números inventa
    `campo3..campo17` y el orden de los bloques ⇒ nada de eso impide
    **verificar la passphrase**.
 
-## 7. Los tres bugs del lector DEX (arreglados el 2026-11-21)
+## 7. The three DEX reader bugs (fixed on 2026-11-21)
 
 1. **Opcode**: en un DEX los *code units* se guardan **little-endian** y el
    primer **byte** de la instrucción es el opcode ⇒ con el *unit* leído como

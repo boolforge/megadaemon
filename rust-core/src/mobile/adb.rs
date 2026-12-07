@@ -3,7 +3,7 @@
 //!
 //! POR QUÉ
 //! -------
-//! El usuario quiere que varios equipos (PC, otro móvil) se conecten al
+//! The user wants several devices (PC, another mobile) to connect to the
 //! Samsung a la vez por ADB: `adb connect <IP_DEL_MOVIL>:5555`.
 //!
 //! El truco de `setprop service.adb.tcp.port 5555` + `stop adbd; start
@@ -11,7 +11,7 @@
 //! `adbd` (un `stop adbd`, un cambio de red o el propio sistema) el puerto
 //! se cae y `adbd` vuelve a escuchar sólo en el socket local de USB.
 //!
-//! Este módulo lo deja **permanente**:
+//! This module leaves it **permanent**:
 //!
 //! * el guardián comprueba cada 60 s que `adbd` sigue escuchando en el
 //!   puerto y lo vuelve a levantar si se ha caído;
@@ -28,7 +28,7 @@
 //!   (regla de `iptables`; sin la variable, se acepta la red local);
 //! * se puede apagar en cualquier momento: `megadaemon-movil adb off`.
 //!
-//! CONTRATO DE SALIDA (lo que el root enchufa en el CLI)
+//! OUTPUT CONTRACT (what root plugs into the CLI)
 //! -----------------------------------------------------
 //! * [`correr`] — el bucle del vigilante (`megadaemon-movil adb`).
 //!   **No returns**.
@@ -70,14 +70,14 @@ fn ruta_log() -> String {
     crate::effective_config::string_de("movil.adb_log", "/sdcard/megadaemon-adb.log")
 }
 
-/// Configuración del ADB por TCP.
+/// ADB configuration via TCP.
 #[derive(Debug, Clone)]
 pub struct ConfigAdb {
     /// El puerto TCP de `adbd`.
     pub puerto: u16,
     /// La IP o CIDR permitida (vacío = se acepta la red local).
     pub allow_from: String,
-    /// ¿El vigilante está activo?
+    /// Is the watchman active?
     pub watch: bool,
     /// Cada cuánto se comprueba (segundos).
     pub intervalo: u64,
@@ -98,7 +98,7 @@ impl Default for ConfigAdb {
 }
 
 impl ConfigAdb {
-    /// La configuración leída del entorno (los mismos nombres que el shell).
+    /// The configuration read from the environment (same names as the shell).
     pub fn desde_entorno() -> ConfigAdb {
         let mut cfg = ConfigAdb::default();
         if let Some(p) = super::puerto_de_entorno("MEGADAEMON_ADB_PORT") {
@@ -119,7 +119,7 @@ impl ConfigAdb {
         cfg
     }
 
-    /// Una línea en el log.
+    /// A line in the log.
     pub fn log_linea(&self, mensaje: &str) {
         let linea = format!("[{}] {}\n", super::ahora_iso(), mensaje);
         if let Some(p) = self.log.parent() {
@@ -136,7 +136,7 @@ impl ConfigAdb {
     }
 }
 
-/// ¿Hay alguien escuchando en el puerto de ADB?
+/// Is anyone listening on the ADB port?
 ///
 /// MEASURED (2026-11-30): el shell usaba
 /// `grep -qiE ":$(printf '%04X' "$PORT") " /proc/net/tcp /proc/net/tcp6`
@@ -146,12 +146,12 @@ pub fn escuchando(puerto: u16) -> bool {
     super::puerto_en_escucha(puerto)
 }
 
-/// Habilita el ADB por TCP.
+/// Enable ADB over TCP.
 ///
 /// MEASURED (2026-11-21): `setprop` + `stop adbd` + `start adbd` es lo que
 /// hace que `adbd` abra el socket TCP.  Son **cuatro** llamadas a programas
-/// (cuatro forks), pero sólo ocurren **al habilitar** (y cada 60 s como
-/// mucho, y sólo si el puerto se ha caído) ⇒ no es el barrido que tumbó el
+/// (four forks), but they only occur **on enable** (and every 60 s like
+/// a lot, and only if the port has fallen) ⇒ it is not the sweep that knocked down the
 /// móvil.
 pub fn enable(cfg: &ConfigAdb) -> bool {
     let _ = setprop("service.adb.tcp.port", &cfg.puerto.to_string());
@@ -206,7 +206,7 @@ pub fn enable(cfg: &ConfigAdb) -> bool {
     ok
 }
 
-/// Deshabilita el ADB por TCP.
+/// Disable ADB over TCP.
 pub fn disable(cfg: &ConfigAdb) {
     let _ = setprop("service.adb.tcp.port", "-1");
     let _ = iptables(&[
@@ -222,7 +222,7 @@ pub fn disable(cfg: &ConfigAdb) {
     cfg.log_linea("ADB TCP disabled");
 }
 
-/// El estado del ADB por TCP (JSON).
+/// The ADB status over TCP (JSON).
 pub fn status(cfg: &ConfigAdb) -> Value {
     let puerto = getprop("service.adb.tcp.port").unwrap_or_default();
     json!({
@@ -236,13 +236,13 @@ pub fn status(cfg: &ConfigAdb) -> Value {
     })
 }
 
-/// El bucle del vigilante.
+/// The watchman's loop.
 ///
 /// **No returns**: termina el proceso.
 ///
 /// MEASURED: el bucle del shell comprobaba con dos `grep` cada 60 s.  Aquí la
 /// comprobación es una lectura de `/proc/net/tcp` (cero procesos) ⇒ el
-/// vigilante no puede volver a ahogar el móvil.
+/// The watchman cannot drown out the cell phone again.
 pub fn correr(cfg: &ConfigAdb) -> ! {
     let cfg = cfg.clone();
     if !cfg.watch {
@@ -307,7 +307,7 @@ mod tests {
 
     #[test]
     fn la_comprobacion_del_puerto_no_lanza_procesos() {
-        // GUARD: el bucle del vigilante NO puede forkeear para COMPROBAR
+        // GUARD: guard loop CANNOT fork to CHECK
         // (el bug del 2026-11-30).  La lectura de `/proc/net/tcp` es una
         // lectura ⇒ cero procesos.
         let src = include_str!("adb.rs");
@@ -318,8 +318,8 @@ mod tests {
             !comprobar.contains("process::Command"),
             "checking the port must not spawn processes"
         );
-        // Pero el módulo SÍ puede lanzar procesos para HABILITAR (cuatro
-        // forks, y sólo cuando el puerto se ha caído).
+        // But the module CAN launch processes to ENABLE (four
+        // forks, and only when the port is down).
         assert!(codigo.contains("Command::new"));
     }
 

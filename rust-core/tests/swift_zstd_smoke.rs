@@ -1,14 +1,14 @@
-//! Arnés de pruebas de ZSTD (FFI por dlopen) y del contenedor SBA1 de Swift.
+//! Testing harness for ZSTD (FFI by dlopen) and the Swift SBA1 container.
 //!
 //! El frame ZSTD del test lo generó `libzstd` del sistema (nivel 3) ⇒ el
-//! productor del fixture es **independiente** del código que lo descomprime.
+//! producer of the fixture is **independent** of the code that decompresses it.
 
 use megadaemon_core::swift_sba1;
 use megadaemon_core::zstd;
 
 use std::path::Path;
 
-/// Frame ZSTD real (producido por libzstd 1.5.4, nivel 3) del texto plano
+/// Actual ZSTD frame (produced by libzstd 1.5.4, level 3) from plaintext
 /// "contenido de prueba para el frame zstd del contenedor SBA1\n" × 40.
 const FRAME_ZSTD_HEX: &str = "28b52ffd6038080d02005403636f6e74656e69646f20646520707275656261207061726120656c206672616d65207a7374642064656c2065646f7220534241310a0200faf0caa3394c9501";
 
@@ -44,7 +44,7 @@ fn el_tamano_de_contenido_se_conoce_sin_descomprimir() {
     if zstd::disponible() {
         assert_eq!(zstd::tamano_contenido(&frame), Some(2360));
     } else {
-        // Sin libzstd no se puede consultar; el test no debe fallar por ello.
+        // Without libzstd you cannot query; The test should not fail because of this.
         assert_eq!(zstd::tamano_contenido(&frame), None);
     }
 }
@@ -71,7 +71,7 @@ fn los_datos_invalidos_dan_error_y_no_panic() {
 #[test]
 fn el_maximo_de_salida_se_respeta() {
     let frame = h(FRAME_ZSTD_HEX);
-    // 100 bytes no bastan para 2360: el error debe ser explícito, no un
+    // 100 bytes are not enough for 2360: the error must be explicit, not a
     // desbordamiento silencioso.
     let r = zstd::descomprimir(&frame, 100);
     match r {
@@ -84,14 +84,14 @@ fn el_maximo_de_salida_se_respeta() {
 // SBA1
 // ---------------------------------------------------------------------------
 
-/// Construye un contenedor SBA1 sintético: cabecera de 96 bytes con el magic,
-/// seguida de un TAR comprimido con ZSTD.
+/// Build a synthetic SBA1 container: 96 byte header with magic,
+/// followed by ZSTD compressed ART.
 fn contenedor_sba1(entrada_tar: &[u8]) -> Vec<u8> {
     let mut cab = vec![0u8; 96];
     cab[0..4].copy_from_slice(b"SBA1");
     // Tamaño de cabecera declarado en big-endian (offset 4, u16).
     cab[4..6].copy_from_slice(&96u16.to_be_bytes());
-    // Bytes "mágicos" que no importan para el lector, pero que deben
+    // "Magic" bytes that don't matter to the reader, but should
     // sobrevivir intactos en el informe.
     cab[16..20].copy_from_slice(&4u32.to_be_bytes()); // kdfMethodId = Aegis256
     cab[20..24].copy_from_slice(&65536u32.to_be_bytes()); // payloadChunkSize
@@ -100,7 +100,7 @@ fn contenedor_sba1(entrada_tar: &[u8]) -> Vec<u8> {
     cab
 }
 
-/// TAR mínimo con un fichero.
+/// Minimum TAR with one file.
 fn tar_minimo() -> Vec<u8> {
     let mut t = Vec::new();
     let nombre = b"hola.txt";
@@ -179,8 +179,8 @@ fn el_informe_muestra_el_magic_y_las_candidatas() {
     let inf = swift_sba1::informe_contenedor(&c).unwrap();
     assert!(inf.contains("SBA1"));
     assert!(inf.contains("96"));
-    // Las candidatas deben incluir los valores que plantamos (kdfMethodId=4,
-    // payloadChunkSize=65536) para que sirvan de punto de partida.
+    // The candidates must include the values ​​we planted (kdfMethodId=4,
+    // payloadChunkSize=65536) to serve as a starting point.
     assert!(inf.contains("65536"), "informe:\n{inf}");
 }
 
@@ -199,7 +199,7 @@ fn las_etiquetas_de_dominio_son_las_medidas() {
 #[test]
 fn una_cabecera_truncada_da_error_claro() {
     let c = contenedor_sba1(&tar_minimo());
-    // Se recorta el payload: la cabecera se lee, el payload no.
+    // The payload is trimmed: the header is read, the payload is not.
     let solo_cabecera = &c[..96];
     let cab = swift_sba1::leer_cabecera(solo_cabecera).unwrap();
     assert_eq!(cab.tamano, 96);
@@ -240,7 +240,7 @@ fn el_lector_de_tar_rechaza_rutas_maliciosas() {
 #[test]
 fn el_lector_de_tar_propio_sigue_disponible() {
     // El módulo se apoya en `backup_formats`: si ese módulo desaparece, el
-    // guard-fuentes del repo lo detecta; aquí comprobamos que la API sigue.
+    // repo guard-sources detects it; here we check that the API follows.
     assert!(swift_sba1::sanear_ruta("a/b.txt").is_ok());
     assert!(Path::new("/tmp").exists());
 }

@@ -1,4 +1,4 @@
-# Autorreparación y actualización total del móvil
+# Self-repair and total mobile update
 
 *Medido y escrito el 2026-11-25, después de que el móvil quedara en un bucle
 (arriba, moría, el supervisor lo reiniciaba) y de que la Web UI perdiera la
@@ -75,7 +75,7 @@ NDJSON del shim) y **lo publica en Drive** en `MegaDaemon/diagnostico/<nodo>/`.
 - **Sin secretos**: no se cita ni la API key, ni el token de sesión, ni las
   credenciales de Drive.
 
-## Cómo se usa (desde el móvil, con root)
+## How to use it (from mobile, with root)
 
 ```sh
 cd ~/storage/downloads/MiniMax

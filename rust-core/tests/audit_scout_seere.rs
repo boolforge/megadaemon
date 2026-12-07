@@ -2,26 +2,26 @@
 //!
 //! Nace de la auditoría adversarial de `src/seere_v11.rs` y sus consumidores
 //! (`cockpit_server.rs`, `main.rs`, `mcp_server.rs`), que NO estaba cubierta
-//! por la auditoría previa (docs/AUDIT_V13_1.md, F01..F38) ni por
+//! by the previous audit (docs/AUDIT_V13_1.md, F01..F38) nor by
 //! `tests/audit_v13.rs`.
 //!
-//! Cada test AFIRMA el comportamiento CORRECTO: si el defecto vuelve, el
-//! test falla.  Historia de cada hallazgo (todos reproducidos antes del
+//! Each test AFFIRMS the CORRECT behavior: if the defect returns, the
+//! test fails.  History of each find (all reproduced before the
 //! arreglo con `cargo test --test audit_scout_seere -- --nocapture`):
 //!
 //!   S01  ALTA  normalize_action() panic por índice de byte no-char-boundary
-//!   S02  ALTA  la puerta de taint era inerte con allow_exec=true
+//! S02 HIGH the taint gate was inert with allow_exec=true
 //!   S03  ALTA  el atajo "$ " (0 tokens) ignoraba allow_exec
 //!   S04  ALTA  la fase final ejecutaba acciones (lectura de ficheros)
-//!   S05  MEDIA el verificador de fundamento no comprobaba los enteros
-//!   S06  MEDIA exec_root() sin fallback si el runner existe y falla
-//!   S06b MEDIA un comando que fallaba se reintentaba (efectos duplicados)
-//!   S07  MEDIA el guardián anti-echo no cubría la acción de última hora
-//!   S08  ALTA  RCE sin autenticación en el cockpit (+ CORS abierto)
-//!   S09  MEDIA la política de energía no se aplicaba al agente
+//! S05 MEDIUM the foundation checker did not check the integers
+//! S06 MEDIA exec_root() without fallback if runner exists and fails
+//! S06b MEDIA a failed command was retried (duplicate effects)
+//! S07 MEDIA the anti-echo watchdog did not cover the last minute action
+//! S08 HIGH RCE without authentication in the cockpit (+ open CORS)
+//! S09 MEDIA power policy was not applied to agent
 //!   S10  MEDIA DELEGATE_LLM cableado a un modelo RETIRADO
 //!   S11  MEDIA gramática y parser divergentes
-//!   S12  MEDIA el arreglo de F18 era cosmético (la observación se filtraba)
+//! S12 MEDIA the F18 fix was cosmetic (the observation was leaked)
 //!   S13  MEDIA truncado por bytes sobre &str -> panic
 //!   S14  MEDIA la tarea delegada se perdía en silencio
 //!
@@ -46,9 +46,9 @@ use std::time::Duration;
 // Utilidades
 // ========================================================================= //
 
-/// Serializa los tests que tocan estado de proceso (env vars, PATH).
+/// Serializes the tests that touch process status (env vars, PATH).
 /// `unwrap_or_else(|e| e.into_inner())` evita que un test que falle envenene
-/// el lock y cascade en los siguientes.
+/// the lock and cascade in the following.
 fn serial() -> std::sync::MutexGuard<'static, ()> {
     static M: OnceLock<Mutex<()>> = OnceLock::new();
     let m = M.get_or_init(|| Mutex::new(()));
@@ -71,8 +71,8 @@ fn esc_json(s: &str) -> String {
     o
 }
 
-/// Servidor HTTP falso que habla el protocolo de llama-server.
-/// Devuelve (puerto, nº de peticiones, max_tokens pedidos en cada una).
+/// Fake HTTP server that speaks the llama-server protocol.
+/// Returns (port, number of requests, max_tokens requested in each one).
 fn spawn_fake_llama(reply: &'static str) -> (u16, Arc<AtomicUsize>, Arc<Mutex<Vec<u32>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind fake llama");
     let port = listener.local_addr().unwrap().port();
@@ -149,7 +149,7 @@ fn free_port() -> u16 {
     p
 }
 
-/// POST HTTP crudo contra el cockpit y devuelve la respuesta completa.
+/// POST raw HTTP against the cockpit and return the full response.
 fn http_post(port: u16, path: &str, body: &str, extra_headers: &str) -> String {
     let mut s = TcpStream::connect(("127.0.0.1", port)).expect("connect cockpit");
     s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
@@ -168,7 +168,7 @@ fn http_post(port: u16, path: &str, body: &str, extra_headers: &str) -> String {
     out
 }
 
-/// Crea un directorio temporal con scripts falsos y lo devuelve.
+/// Creates a temporary directory with fake scripts and returns it.
 /// En Android `/storage` o algunos `TMPDIR` pueden estar en `noexec`, por lo
 /// que se prioriza el directorio interno ejecutable `/data/user/0/com.agy/files/tmp`.
 fn fake_bin_dir(tag: &str) -> std::path::PathBuf {
@@ -215,18 +215,18 @@ fn write_exec(dir: &std::path::Path, name: &str, body: &str) {
 }
 
 // ========================================================================= //
-// S1 (ALTA) — normalize_action() no debe entrar en PANIC con una salida de
-//             LLM legal.  Recortaba el argumento con un índice de BYTES
+// S1 (HIGH) — normalize_action() should not PANIC with an output of
+// Legal LLM.  Trimmed the argument with a BYTES index
 //             calculado sobre `to_uppercase()`, que puede cambiar el número
 //             de bytes (ſ U+017F -> 'S', ǰ U+01F0 -> "J"+U+030C) y caer
-//             dentro de un carácter.  En release (panic=abort) eso tumba el
+// within a character.  In release (panic=abort) that knocks down the
 //             daemon entero.
 // ========================================================================= //
 
 #[test]
 fn s01_normalize_action_no_panea_con_prefijo_unicode() {
     // "A: ISS Iſſ: hola"  ->  el prefijo "ISS:" en mayúsculas coincide, pero
-    // el índice cae dentro del segundo 'ſ' (bytes 3..5).
+    // the index falls within the second 'ſ' (bytes 3..5).
     let raw = "A: ISS I\u{17F}\u{17F}: hola";
     let r = std::panic::catch_unwind(|| S::normalize_action(raw));
     assert!(
@@ -270,8 +270,8 @@ fn s01c_normalize_action_no_panea_out_of_bounds() {
 }
 
 // ========================================================================= //
-// S2 (ALTA) — La puerta de taint bloquea la ejecución y la delegación cuando
-//             el contexto viene de contenido no fiable.  Antes la condición
+// S2 (HIGH) — The taint gate blocks execution and delegation when
+// the context comes from unreliable content.  Before the condition
 //             era `&& !self.allow_exec`, con lo que quedaba INERTE en la
 //             configuración real (CLI y cockpit: allow_exec=true).
 // ========================================================================= //
@@ -310,7 +310,7 @@ fn s02b_el_taint_bloquea_la_delegacion_externa() {
 #[test]
 fn s02c_el_escape_hatch_del_taint_es_explicito() {
     let _g = serial();
-    // Con allow_tainted el operador puede reabrirlo (por defecto NO).
+    // With allow_tainted the operator can reopen it (default NO).
     let a = S::Arsenal::new(false, true, true).allow_tainted(true);
     let out = a.dispatch("ROOT_EXEC", "echo TAINT_OK", true);
     println!("[S02c] allow_tainted=true -> {}", out);
@@ -320,7 +320,7 @@ fn s02c_el_escape_hatch_del_taint_es_explicito() {
         out
     );
 
-    // Y por defecto está cerrado.
+    // And by default it is closed.
     let b = S::Arsenal::new(false, true, true);
     let out2 = b.dispatch("ROOT_EXEC", "echo TAINT_BLOCKED", true);
     println!("[S02c] allow_tainted=false -> {}", out2);
@@ -378,9 +378,9 @@ fn s03b_el_atajo_de_shell_sigue_funcionando_con_la_politica_abierta() {
 }
 
 // ========================================================================= //
-// S4 (ALTA) — En la fase de respuesta NO se ejecuta ninguna acción: una
-//             línea suelta ("C: /fichero") junto a una respuesta "R: ..." no
-//             puede convertirse en una lectura de fichero cuyo contenido
+// S4 (HIGH) — In the response phase NO action is executed: a
+// single line ("C: /file") next to a response "R:..." does not
+// can become a file read whose content
 //             acabe en el campo "answer".
 // ========================================================================= //
 
@@ -433,10 +433,10 @@ fn s04b_una_linea_suelta_no_se_convierte_en_accion_si_hay_respuesta() {
 }
 
 // ========================================================================= //
-// S5 (MEDIA-ALTA) — El verificador de fundamento comprueba TAMBIÉN los
-//             enteros: "5 nucleos" y "4 GB" no pueden pasar sin respaldo.
-//             (La regla de F09 —sin OBS todo número es inventado— sólo se
-//             aplicaba cuando NO había ninguna observación.)
+// S5 (MEDIUM-HIGH) — The foundation checker ALSO checks the
+// integers: "5 cores" and "4 GB" cannot pass without backup.
+// (The F09 rule—without OBS every number is made up—is only
+// applied when there were NO observations.)
 // ========================================================================= //
 
 #[test]
@@ -481,7 +481,7 @@ fn s05b_control_un_entero_que_si_esta_en_el_observado_pasa() {
 }
 
 // ========================================================================= //
-// S6 (MEDIA) — exec_root() hace fallback cuando el runner EXISTE pero no
+// S6 (MEDIUM) — exec_root() falls back when the runner EXISTS but does not
 //             puede arrancar (Magisk denegando `su`, `rish` sin servidor).
 // ========================================================================= //
 
@@ -555,7 +555,7 @@ fn s06b_un_comando_que_falla_no_se_reintenta_con_otro_runner() {
 }
 
 // ========================================================================= //
-// S7 (MEDIA) — El guardián anti-echo cubre TAMBIÉN la acción de última hora
+// S7 (MEDIA) — The anti-echo watchdog ALSO covers breaking action
 //             ("R: $ ..."): el eco de la línea OPS no se ejecuta.
 // ========================================================================= //
 
@@ -609,7 +609,7 @@ fn s07b_control_el_detector_de_eco_reconoce_el_echo() {
 #[test]
 fn s07c_control_la_accion_de_ultima_hora_sigue_funcionando() {
     // F06: "R: $ free -m" es una orden, no una respuesta -> se ejecuta UNA
-    // vez.  El guardián anti-echo no puede tumbar esta vía.
+    // time.  The anti-echo guardian cannot knock down this road.
     let _g = serial();
     let (port, _hits, _mt) = spawn_fake_llama("R: $ echo LAST_CHANCE_OK");
     std::env::set_var("SEERE_LLM", format!("http://127.0.0.1:{}", port));
@@ -632,7 +632,7 @@ fn s07c_control_la_accion_de_ultima_hora_sigue_funcionando() {
 }
 
 // ========================================================================= //
-// S8 (ALTA) — El cockpit exige autenticación para todo endpoint que
+// S8 (HIGH) — The cockpit requires authentication for any endpoint that
 //             ejecute o mute estado, y el CORS no es `*`.
 // ========================================================================= //
 
@@ -706,7 +706,7 @@ fn s08c_el_cors_no_es_una_comodilla_para_todos_los_origenes() {
 }
 
 // ========================================================================= //
-// S9 (MEDIA) — La política de energía se aplica al agente: turnos y tokens.
+// S9 (MEDIUM) — Power policy is applied to the agent: turns and tokens.
 // ========================================================================= //
 
 #[test]
@@ -731,11 +731,11 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
 
     let src = std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
 
-    // MEASURED (2026-12-01): el guard del COCKPIT miraba UNA SOLA linea (la
+    // MEASURED (2026-12-01): the COCKPIT guard looked at ONE SINGLE line (the
     // que contiene "run_seere_v11") y exigia que en ESA linea estuviera
-    // "pol.max_turns".  Pero la llamada esta PARTIDA en varias lineas (el
+    // "pol.max_turns".  But the call is SPLIT on several lines (the
     // parametro va en la siguiente) => el guard fallaba SIN que hubiera
-    // defecto (el mismo falso positivo que ya se habia arreglado para
+    // defect (the same false positive that had already been fixed for
     // `providers.rs`).  Ahora se mira la LLAMA COMPLETA.
     let bloque_de_la_llamada = |lineas: &[&str], desde: usize| -> String {
         let mut out = String::new();
@@ -762,7 +762,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
         if !l.contains("run_seere_v11") {
             continue;
         }
-        // Los COMENTARIOS que mencionan la llamada NO son la llamada.
+        // COMMENTS that mention the call are NOT the call.
         if l.trim_start().starts_with("//") {
             continue;
         }
@@ -781,13 +781,13 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
     );
 
     let src2 = std::fs::read_to_string("src/providers.rs").expect("leer providers.rs");
-    // MEASURED (2026-11-28): el guard recorria el fichero LINEA A LINEA y
+    // MEASURED (2026-11-28): the guard went through the file LINE BY LINE and
     // exigia que cada linea con `run_seere_v11` trajera `pol.max_turns`.
     // En `providers.rs` la llamada esta PARTIDA en varias lineas y el
     // parametro se llama `max_turns` (es el del trait `LocalFallback`), y
     // la politica llega un nivel mas arriba (`deps.local.run(...)`) =>
-    // el guard fallaba SIN que hubiera defecto (falso positivo).  Ahora se
-    // mira la LLAMA COMPLETA: el bloque desde la linea hasta que se cierra
+    // The guard failed WITHOUT a defect (false positive).  Now I know
+    // look at the COMPLETE FLAME: the block from the line until it closes
     // el parentesis (el helper de arriba).
     let lineas: Vec<&str> = src2.lines().collect();
     let mut llamadas = 0usize;
@@ -795,10 +795,10 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
         if !l.contains("run_seere_v11") {
             continue;
         }
-        // MEASURED (2026-11-28): los COMENTARIOS que explican el v6
+        // MEASURED (2026-11-28): COMMENTS that explain v6
         // ("`execute_chat` llamaba a `seere_v11::run_seere_v11` in situ")
         // mencionan la llamada pero NO son la llamada => el guard fallaba
-        // sin que hubiera defecto (falso positivo).  Sólo cuentan las
+        // without there being a defect (false positive).  Only the
         // lineas de CODIGO: mismo criterio que `declared_modules.rs`.
         if l.trim_start().starts_with("//") {
             continue;
@@ -806,7 +806,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
         llamadas += 1;
         let bloque = bloque_de_la_llamada(&lineas, i);
         println!("[S09] providers: {}", bloque);
-        // El motor recibe el numero de turnos que le pasa el trait.
+        // The engine receives the number of turns that the trait passes to it.
         assert!(
             bloque.contains("max_turns"),
             "[S09] DEFECTO: el fallback local ignora el numero de turnos: {}",
@@ -818,7 +818,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
         "[S09] no se encontro ninguna llamada a run_seere_v11 en providers.rs"
     );
 
-    // Y el que llama al fallback local le pasa la POLITICA de energia.
+    // And whoever calls the local fallback passes the energy POLICY.
     let mut llamadas_local = 0usize;
     for (i, l) in lineas.iter().enumerate() {
         if !l.contains(".local.run(") {
@@ -841,7 +841,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
         "[S09] no se encontro la llamada al fallback local en providers.rs"
     );
 
-    // El presupuesto por turno del agente no puede superar el de la política
+    // The agent's budget per shift cannot exceed that of the policy
     // más restrictiva (critical = 256).
     assert!(
         S::FINAL_MAX_TOK <= 256,
@@ -881,7 +881,7 @@ fn s09b_el_presupuesto_por_turno_se_respeta_en_cada_peticion() {
 }
 
 // ========================================================================= //
-// S10 (MEDIA) — DELEGATE_LLM no puede cablearse a un modelo RETIRADO.
+// S10 (MEDIUM) — DELEGATE_LLM cannot be wired to a RETIRED model.
 // ========================================================================= //
 
 #[test]
@@ -972,8 +972,8 @@ fn s11b_control_las_acciones_validas_no_se_tocan() {
 }
 
 // ========================================================================= //
-// S12 (MEDIA) — El fallback NO filtra el contenido de la observación en el
-//              campo "answer" (que es lo que consume la UI).
+// S12 (MEDIUM) — The fallback does NOT filter the content of the observation in the
+// "answer" field (which is what the UI consumes).
 // ========================================================================= //
 
 #[test]
@@ -1048,15 +1048,15 @@ fn s13b_no_queda_truncado_por_bytes_sobre_str() {
 
 // ========================================================================= //
 // S14 (MEDIA) — La tarea delegada NO se pierde: o se delega, o se encola
-//              para ejecución offline.  Nunca se devuelve el aviso de
-//              "modelo retirado" como si fuera la respuesta del modelo.
+// for offline execution.  The notice is never returned.
+// "model retired" as if it were the model's response.
 // ========================================================================= //
 
 #[test]
 fn s14_la_tarea_delegada_no_se_pierde() {
     let _g = serial();
 
-    // La bóveda y la cola de tickets viven en el directorio de estado
+    // Vault and ticket queue live in the state directory
     // EFECTIVO (`MEGADAEMON_STATE_DIR`).  En el CI (y en un escritorio) la
     // ruta FIJA de la app en Android (`/data/user/0/com.agy/...`) no existe
     // y no se puede crear sin root => el test usa un directorio propio.
@@ -1067,10 +1067,10 @@ fn s14_la_tarea_delegada_no_se_pierde() {
 
     // Bóveda VACÍA => no hay a quién delegar => la tarea DEBE encolarse.
     // El que escribe la bóveda es `providers::save_vault`, que CREA el
-    // directorio padre ANTES de escribir.  MEASURED 2026-11-23: el test
+    // parent directory BEFORE writing.  MEASURED 2026-11-23: the test
     // escribía a pelo con `fs::write` y el directorio no existía =>
     // "escribir bóveda vacía: No such file or directory" y el test
-    // reventaba ANTES de comprobar nada.
+    // It burst BEFORE checking anything.
     let vault_path = megadaemon_core::providers::providers_path();
     let vault = megadaemon_core::providers::ProviderVault {
         default_model: "local-seere".to_string(),

@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Antigravity no es un producto: es una familia de release families
+## 1. Antigravity is not a product: it is a family of release families
 
 El mandato maestro (§7.1) exige tratar **cada producto como una familia de
 versiones separada**: **no** deducir la versión de un componente a partir de
@@ -107,7 +107,7 @@ pipelines de shell remoto).
 
 ---
 
-## 3. El Language Server: el corazón medido
+## 3. The Language Server: the measured heart
 
 `liblanguage_server.so` — **181 358 800 B**, sha256
 `f25135e4b4a2c4a8e4cb319dc36b13eb98fa4718fa80aaae5a7819935370ff27`,
@@ -134,7 +134,7 @@ crc32 `6207a1b8` (idéntico a la APK `antigravity-region-bypass.apk` v2.4.1).
   `battle_id`, `winning_conversation_id`, `nesting_depth`, `group_id` ⇒
   **combates entre agentes** y agrupación de conversaciones.
 
-### 3.1 El Language Server en macOS (medido)
+### 3.1 The Language Server on macOS (measured)
 
 El **Hub** de macOS **sí** lleva Language Server:
 - arm64: 197 343 440 B, sha256 `8b11ecde…`
@@ -190,7 +190,7 @@ Clonados o catalogados por el barrido:
 
 ---
 
-## 7. Lo que sigue sin determinarse
+## 7. What remains undetermined
 
 | pregunta | por qué no se cierra |
 |---|---|

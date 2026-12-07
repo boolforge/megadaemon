@@ -3,28 +3,28 @@
 //!
 //! # Por qué existe
 //!
-//! El encargo es "preparar un cambio de kernel sin dejar el móvil en
-//! bootloop". El punto de retorno de un cambio de kernel **no** es un
+//! The assignment is to "prepare a kernel change without leaving the mobile in
+//! bootloop". The return point from a kernel change is **not** a
 //! `adb backup` ni un `tar`: es la **imagen de la partición de arranque**
 //! (`boot`, `vendor_boot` y —en Samsung— `recovery`) con su SHA-256. Si el
-//! kernel nuevo no arranca, se restaura esa imagen y el móvil vuelve como
+//! new kernel does not start, that image is restored and the mobile returns as
 //! estaba.
 //!
-//! # Qué hace bien (y qué NO)
+//! # What it does well (and what it does NOT)
 //!
 //! * Todo lo de este módulo es **de sólo lectura** salvo el `dd` que escribe
 //!   el **volcado** en un fichero. **Nunca** escribe en `/dev/block/*`:
 //!   la restauración se **genera** como texto (`rollback_plan`) y la ejecuta
-//!   el usuario, a mano, con el móvil en recovery.
-//! * Cada volcado lleva **SHA-256 del origen** y **SHA-256 del fichero** y
-//!   los compara: si no cuadran, el volcado se marca como **INVÁLIDO** y no
+//! the user, at hand, with the mobile phone in recovery.
+//! * Each dump carries **SHA-256 of the source** and **SHA-256 of the file** and
+//! compares them: if they do not add up, the dump is marked **INVALID** and not
 //!   sirve como punto de retorno.
 //! * `fingerprint` **no** vuelca nada: sólo calcula el hash de la partición
-//!   (medido en el S21 Ultra: **262 ms** para 64 MiB). Es la forma de saber
-//!   "el kernel ha cambiado" sin escribir un solo byte.
-//! * La subida a Drive **nunca** deja el móvil: el token OAuth lo minte el
+//! (measured on S21 Ultra: **262 ms** for 64 MiB). It's the way to know
+//! "the kernel has changed" without writing a single byte.
+//! * The Drive upload **never** leaves the mobile: the OAuth token is lied by the
 //!   propio móvil con su `gdrive_credentials.json` (0600) y la subida se hace
-//!   por la red del móvil, no por este repo.
+//! through the mobile network, not through this repo.
 //!
 //! # Autocontenido a propósito
 //!
@@ -43,7 +43,7 @@
 //! | `vbmeta` | 65.536 B | `b1ef8b5108b1a333c13e6db5cf1e2c1446a4e017e81d0fe9b9392de70a1238c9` | 111 ms |
 //! | `vbmeta_system` | 65.536 B | `254732e930687a6d5a3c0c82965f84c9a4a36767f6aa39eeacabf53af6aba5c6` | 110 ms |
 //!
-//! ⇒ un respaldo completo son **201.457.664 B (192,06 MiB)** y **2.438 ms** de
+//! ⇒ a full backup is **201,457,664 B (192.06 MiB)** and **2,438 ms** of
 //! `dd`: el punto de retorno es barato. No hay excusa para tocar el kernel sin él.
 //!
 //! ### OJO: `init_boot` NO existe en este móvil
@@ -56,7 +56,7 @@
 //! reserved sda sdb sdc sdd sde sec_efs spu steady super uh uhcfg up_param
 //! userdata vbmeta vbmeta_system vendor_boot` ⇒ **ni `init_boot` ni
 //! `vendor_dlkm`**. El backup pide `init_boot` igualmente (por si otro
-//! dispositivo sí lo tiene) pero **marca las particiones ausentes como
+//! device does have it) but **marks the missing partitions as
 //! ausentes**, sin fallar.
 
 use serde_json::{json, Value};
@@ -69,11 +69,11 @@ use std::time::{Duration, Instant};
 /// Tope de una orden root.
 pub const MAX_TIMEOUT_MS: u64 = 300_000;
 
-/// Particiones que se respaldan por defecto: las de arranque.
+/// Partitions that are backed up by default: boot partitions.
 ///
 /// `init_boot` se pide también: en AOSP es la partición del ramdisk, pero en
 /// Samsung no existe (su equivalente es `recovery`). Si no está, el volcado
-/// se marca como **ausente** y se sigue con el resto.
+/// It is marked as **absent** and continues with the rest.
 pub const DEFAULT_BOOT_PARTITIONS: &[&str] = &["boot", "vendor_boot", "recovery", "init_boot"];
 
 /// Esquema del manifiesto de respaldo.
@@ -92,11 +92,11 @@ pub const DRIVE_UPLOAD_API: &str = "https://www.googleapis.com/upload/drive/v3/f
 /// Endpoint de OAuth2 de Google.
 pub const OAUTH_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 
-/// Tamaño del trozo de subida (8 MiB = múltiplo de 256 KiB, que es lo que
+/// Size of the upload chunk (8 MiB = multiple of 256 KiB, which is what
 /// exige Google en las subidas resumables).
 pub const DRIVE_CHUNK: u64 = 8 * 1024 * 1024;
 
-/// Carpeta de Drive por defecto del proyecto (privada).
+/// Project's default Drive folder (private).
 pub const DEFAULT_DRIVE_FOLDER: &str = "15FRlRwDQdAicoZcfKFOTzeWqJQMjXIC0";
 
 // ---------------------------------------------------------------------------
@@ -182,7 +182,7 @@ impl ExecResult {
     }
 }
 
-/// Cita una cadena para una shell POSIX.
+/// Quote a string for a POSIX shell.
 pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
@@ -194,7 +194,7 @@ fn is_root() -> bool {
 
 /// Ejecuta `command` como root real.
 ///
-/// * Si el proceso ya es root (euid 0) la orden se ejecuta **directamente**:
+/// * If the process is already root (euid 0) the command is executed **directly**:
 ///   es lo que pasa con el daemon y con `md-kernel` lanzado desde una shell
 ///   de root, y evita un `su` extra.
 /// * Si no, usa `su -mm -c` (Magisk/Kitsune Mask), que es el mecanismo que ya
@@ -312,12 +312,12 @@ pub fn validate_partition(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Valida la ruta de destino de un volcado.
+/// Validates the destination path of a dump.
 ///
-/// * debe ser **absoluta**;
+/// * must be **absolute**;
 /// * no puede contener `..`;
 /// * **no** puede estar dentro de `/dev/` (ahí viven los dispositivos de
-///   bloque: escribir en ellos es justo lo que este módulo evita hacer);
+/// block: writing to them is just what this module avoids doing);
 /// * debe estar en un sitio persistente (`/data`), porque el volcado tiene
 ///   que sobrevivir a un reinicio (y a un `magisk --remove-modules`).
 pub fn validate_dst(dst: &str) -> Result<(), String> {
@@ -342,12 +342,12 @@ pub fn validate_dst(dst: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Ruta del dispositivo de bloque de una partición.
+/// Block device path of a partition.
 pub fn partition_device(name: &str) -> String {
     format!("/dev/block/by-name/{}", name)
 }
 
-/// Ruta por defecto del volcado de una partición.
+/// Default path of a partition dump.
 pub fn default_dump_path(dir: &str, partition: &str) -> String {
     format!("{}/{}.img", dir.trim_end_matches('/'), partition)
 }
@@ -376,7 +376,7 @@ pub fn partition_size(name: &str) -> Option<u64> {
     r.stdout.trim().parse::<u64>().ok()
 }
 
-/// SHA-256 **del contenido de la partición** (lee el bloque; no escribe nada).
+/// SHA-256 **of the partition contents** (reads the block; writes nothing).
 pub fn partition_sha256(name: &str) -> Option<String> {
     let dev = partition_device(name);
     let r = root_exec(
@@ -464,7 +464,7 @@ pub fn partitions() -> Value {
     json!({ "ok": true, "partitions": r.combined() })
 }
 
-/// Huella de una partición: tamaño + SHA-256, **sin volcar nada**.
+/// Footprint of a partition: size + SHA-256, **without dumping anything**.
 pub fn fingerprint(partition: &str) -> Value {
     if let Err(e) = validate_partition(partition) {
         return json!({ "ok": false, "error": e });
@@ -496,13 +496,13 @@ pub fn fingerprint(partition: &str) -> Value {
 // Volcado (el punto de retorno)
 // ========================================================================= //
 
-/// Vuelca una partición a un fichero y verifica su integridad.
+/// Dumps a partition to a file and verifies its integrity.
 ///
-/// * No escribe **nunca** en un dispositivo de bloque.
-/// * Comprueba el SHA-256 del origen **y** del fichero volcado; si no
+/// * Does not **ever** write to a block device.
+/// * Checks the SHA-256 of the source **y** of the dumped file; but
 ///   coinciden, el volcado queda marcado como inválido (`ok: false`).
 /// * Si el destino ya existe, no se toca salvo que `overwrite` sea `true`
-///   (fail-closed: no se pisa un respaldo bueno por accidente).
+/// (fail-closed: a good backrest is not stepped on by accident).
 pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
     if let Err(e) = validate_partition(partition) {
         return json!({ "ok": false, "error": e });
@@ -522,7 +522,7 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
         });
     }
 
-    // ¿Existe ya el destino?
+    // Does destiny already exist?
     let exists = root_exec(
         &format!("test -e {} && echo yes || echo no", sh_quote(dst)),
         15_000,
@@ -541,7 +541,7 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
 
     let size = partition_size(partition).unwrap_or(0);
 
-    // Espacio: hace falta el tamaño de la partición (el volcado es crudo).
+    // Space: partition size required (dump is raw).
     let parent = Path::new(dst)
         .parent()
         .map(|p| p.to_string_lossy().to_string())
@@ -621,7 +621,7 @@ pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
 
 /// Time-stamp ISO-8601 en UTC (`2026-11-22T14:30:00Z`).
 ///
-/// Conversión **en días del calendario gregoriano proleptico**, sin
+/// Conversion **in days of the proleptic Gregorian calendar**, without
 /// dependencias externas (el crate no tiene `chrono`).
 pub fn iso_utc_from_unix(secs: i64) -> String {
     let days = secs.div_euclid(86_400);
@@ -643,7 +643,7 @@ pub fn iso_utc_from_unix(secs: i64) -> String {
     format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", y, m, d, h, mi, s)
 }
 
-/// Ahora mismo en ISO-8601 UTC.
+/// Right now in ISO-8601 UTC.
 pub fn now_iso() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -652,7 +652,7 @@ pub fn now_iso() -> String {
     iso_utc_from_unix(secs)
 }
 
-/// Identificación del dispositivo (para el manifiesto).
+/// Device ID (for the manifest).
 pub fn device_identity() -> Value {
     let r = root_exec(
         "getprop ro.product.model; getprop ro.soc.model; getprop ro.build.version.release; \
@@ -671,11 +671,11 @@ pub fn device_identity() -> Value {
     })
 }
 
-/// Volca un conjunto de particiones y escribe el manifiesto.
+/// Dump a set of partitions and write the manifest.
 ///
 /// Las particiones que **no existen** en el dispositivo (p. ej. `init_boot`
 /// en Samsung) se registran con `ausente: true` y **no** invalidan el
-/// respaldo: el respaldo es válido si todas las particiones **presentes**
+/// backup: backup is valid if all partitions **present**
 /// han cuadrado.
 pub fn backup_set(parts: &[String], dir: &str, overwrite: bool) -> Value {
     if parts.is_empty() {
@@ -766,7 +766,7 @@ pub fn read_manifest(path: &str) -> Result<Value, String> {
     Ok(v)
 }
 
-/// Verifica un manifiesto: re-hashea los ficheros volcados y (opcionalmente)
+/// Verify a manifest: re-hash dumped files and (optionally)
 /// las particiones vivas.
 pub fn verify_manifest(path: &str, check_live: bool) -> Value {
     let manifest = match read_manifest(path) {
@@ -845,11 +845,11 @@ pub fn verify_manifest(path: &str, check_live: bool) -> Value {
     })
 }
 
-/// Genera (sin ejecutar) el plan de rollback a partir de un manifiesto.
+/// Generates (without executing) the rollback plan from a manifest.
 ///
-/// Devuelve los órdenes exactos que hay que escribir **a mano** en un
+/// Returns the exact orders that must be written **by hand** in a
 /// recovery o en un `adb shell` con root, y los controles previos. **Este
-/// módulo no escribe jamás en una partición.**
+/// module never writes to a partition.**
 pub fn rollback_plan(path: &str) -> Value {
     let manifest = match read_manifest(path) {
         Ok(v) => v,
@@ -930,7 +930,7 @@ pub fn rollback_plan(path: &str) -> Value {
 // Drive (subida del punto de retorno)
 // ========================================================================= //
 
-/// Cuerpo JSON de la metadata de la subida (con el SHA-256 en
+/// JSON body of the upload metadata (with SHA-256 in
 /// `appProperties` para poder verificar el fichero subido sin volver a
 /// bajarlo entero).
 pub fn drive_metadata_body(name: &str, folder_id: &str, sha256: &str) -> String {
@@ -970,7 +970,7 @@ pub fn parse_oauth_token(body: &str) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-/// Metadatos de un fichero en Drive.
+/// Metadata of a file in Drive.
 #[derive(Debug, Clone, Default)]
 pub struct DriveFileMeta {
     pub id: String,
@@ -1027,7 +1027,7 @@ fn drive_agent() -> ureq::Agent {
 
 /// Mintea un token de acceso con el `refresh_token` del fichero de credenciales.
 ///
-/// El fichero tiene el formato del cliente OAuth de Google:
+/// The file has the format of the Google OAuth client:
 /// `{"client_id":…,"client_secret":…,"refresh_token":…}`.
 pub fn drive_access_token(creds_path: &str) -> Result<String, String> {
     let raw = std::fs::read_to_string(creds_path)
@@ -1076,11 +1076,11 @@ pub fn urlencode(s: &str) -> String {
     out
 }
 
-/// Sube un fichero a Drive con **subida resumible** y verifica el resultado.
+/// Upload a file to Drive with **summarizable upload** and check the result.
 ///
 /// * Abre la sesión con `uploadType=resumable` y manda `X-Upload-Content-Length`.
 /// * Sube en trozos de 8 MiB con `Content-Range`.
-/// * Al final consulta el fichero por su nombre y comprueba **tamaño** y
+/// * At the end consult the file by name and check **size** and
 ///   **SHA-256** (via `appProperties`), que es la verificación doble.
 pub fn drive_upload_file(
     path: &str,
@@ -1159,7 +1159,7 @@ pub fn drive_upload_file(
         offset += got as u64;
     }
 
-    // 3) Verificación por nombre (tamaño + SHA-256 en appProperties).
+    // 3) Verification by name (size + SHA-256 in appProperties).
     let q = format!(
         "{}?supportsAllDrives=true&fields=files(id,name,size,md5Checksum,appProperties)&q={}",
         DRIVE_API,
@@ -1191,10 +1191,10 @@ pub fn drive_upload_file(
     }))
 }
 
-/// Sube a Drive **todas** las imágenes de un manifiesto y actualiza el
-/// manifiesto con los ids de Drive.
+/// Upload **all** images in a manifest to Drive and update the
+/// manifest with Drive ids.
 ///
-/// No toca el móvil: sólo lee los ficheros ya volcados.
+/// It does not touch the mobile: it only reads the files already uploaded.
 pub fn upload_manifest_to_drive(
     manifest_path: &str,
     folder_id: &str,
@@ -1246,7 +1246,7 @@ pub fn upload_manifest_to_drive(
         }
     }
 
-    // Actualiza el manifiesto en disco con los ids de Drive (para el rollback).
+    // Update the manifest on disk with the Drive ids (for rollback).
     if let Some(obj) = manifest.as_object_mut() {
         obj.insert("drive_folder_id".to_string(), json!(folder_id));
         obj.insert("drive_uploaded_at".to_string(), json!(now_iso()));
@@ -1371,7 +1371,7 @@ pub fn tool_definition() -> Value {
 // Utilidades locales
 // ========================================================================= //
 
-/// SHA-256 de un fichero local (streaming).
+/// SHA-256 from a local file (streaming).
 pub fn sha256_file(path: &Path) -> Result<String, String> {
     let mut f =
         std::fs::File::open(path).map_err(|e| format!("abrir {}: {}", path.display(), e))?;
@@ -1389,7 +1389,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(format!("{:x}", h.finalize()))
 }
 
-/// Ruta por defecto del manifiesto en un directorio de respaldo.
+/// Default path of the manifest in a backup directory.
 pub fn manifest_path(dir: &str) -> PathBuf {
     PathBuf::from(format!("{}/manifest.json", dir.trim_end_matches('/')))
 }
@@ -1442,12 +1442,12 @@ mod tests {
     fn content_range_y_trozos() {
         assert_eq!(drive_content_range(0, 8, 16), "bytes 0-7/16");
         assert_eq!(drive_content_range(8, 8, 16), "bytes 8-15/16");
-        // el trozo nunca pasa del tamaño del fichero
+        // the chunk never exceeds the size of the file
         assert_eq!(drive_chunk_len(16, 0), 16);
         assert_eq!(drive_chunk_len(16, 8), 8);
         assert_eq!(drive_chunk_len(20, 16), 4);
         assert_eq!(drive_chunk_len(20, 20), 0);
-        // con un fichero grande el trozo es el de Drive (8 MiB)
+        // with a large file the chunk is the Drive chunk (8 MiB)
         let big = 20 * 1024 * 1024;
         assert_eq!(drive_chunk_len(big, 0), DRIVE_CHUNK);
         assert_eq!(drive_chunk_len(big, 16 * 1024 * 1024), 4 * 1024 * 1024);

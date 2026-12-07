@@ -1,11 +1,11 @@
 //! MegaDaemon v13.4 — **Gestión integrada de paquetes** (`pkgmgr`).
 //!
-//! # El problema que resuelve
+//! # The problem it solves
 //!
-//! El usuario se quejaba de que "el sistema integrado de package management /
-//! repo / store etc con todos los estándares que hay que es un caos" y de que
-//! las auto-actualizaciones no son eficientes. Y el razón es visible en el
-//! código: hoy hay **cuatro formatos de manifiesto** que no se hablan entre sí
+//! The user complained that "the integrated package management system/
+//! repo / store etc with all the standards that there are that it is chaos" and that
+//! self-updates are not efficient. And the reason is visible in the
+//! code: today there are **four manifest formats** that do not talk to each other
 //! y **tres caminos de actualización** distintos:
 //!
 //! | Dónde vive | Formato | Qué es | ¿Trae SHA-256? |
@@ -18,20 +18,20 @@
 //! Y el camino de instalación es **peligroso**: `install-phone.sh` y
 //! `repo_updates::deploy_binary()` hacen `cp -f` **sobre el binario en
 //! marcha** ⇒ `ETXTBSY` ("Text file busy") y, si el `cp` se corta a medias,
-//! el móvil se queda **sin daemon** (por eso el supervisor tiene que
+//! the mobile is left **without daemon** (that's why the supervisor has to
 //! resurrectar el binario a mano).
 //!
-//! # La solución: UN esquema, UN flujo
+//! # The solution: ONE scheme, ONE flow
 //!
-//! Este módulo define:
+//! This module defines:
 //!
 //! * [`Manifest`] — el **único** formato de manifiesto. Vale igual para una
-//!   release de GitHub, para el canal, para un repo git y para una URL
+//! GitHub release, for the channel, for a git repo, and for a URL
 //!   directa; y para APKs, binarios, repos, fuentes y diccionarios.
 //! * [`Fuente`] — las **cuatro** fuentes, con una API uniforme
 //!   (`listar_disponibles`) y una única forma de convertirlas a `Manifest`.
 //! * [`comprobar_actualizacion`] — decide si hay que actualizar **comparando
-//!   el SHA-256**, no la versión: si el contenido es idéntico, no se descarga
+//! the SHA-256**, not the version: if the content is identical, it is not downloaded
 //!   **ni un byte**.
 //! * [`descargar_resumible`] — descarga **reanudable por rango HTTP**
 //!   (`Range: bytes=N-`), verifica el SHA-256 **antes** de instalar y hace el
@@ -39,21 +39,21 @@
 //! * [`instalar_con_rollback`] — guarda el anterior como `.prev` y devuelve un
 //!   [`Rollback`] si algo falla.
 //! * [`IndicePaquetes`] — la **vista unificada**: qué hay instalado (APKs,
-//!   binarios, repos) × qué hay disponible × **qué está desfasado y por qué**.
+//! binaries, repos) × what is available × **what is outdated and why**.
 //!
-//! # Eficiencia (lo que el usuario pedía)
+//! # Efficiency (what the user asked for)
 //!
-//! * **Cero descargas** si el destino ya tiene ese SHA-256.
+//! * **Zero downloads** if the destination already has that SHA-256.
 //! * **Reanudable**: una descarga cortada continúa con `Range: bytes=N-`.
-//! * **Cursor por proveedor** (ETag / Last-Modified) ⇒ no se relee el
-//!   manifiesto entero cuando el proveedor dice "sin cambios".
-//! * **Cuarentena de fallos** ⇒ no se reintenta lo que ya se sabe que falla.
-//! * **Atómico** ⇒ nunca se rompe el binario en marcha.
+//! * **Cursor by supplier** (ETag / Last-Modified) ⇒ the
+//! entire manifest when the provider says "no changes".
+//! * **Fault Quarantine** ⇒ What is already known to fail is not retried.
+//! * **Atomic** ⇒ the running binary is never broken.
 //!
 //! Reglas: **Rust puro**, identificadores en inglés, comentarios en español,
 //! sin dependencias nuevas (`serde`, `serde_json`, `sha2`, `ureq` ya están en
 //! el `Cargo.toml`) y **sin secretos**: las credenciales, si las hubiera,
-//! entrarían por el almacén de secretos, nunca por el manifiesto.
+//! They would enter through the store of secrets, never through the manifest.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -68,25 +68,25 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 // Constantes
 // ========================================================================= //
 
-/// Versión del **esquema** de manifiesto. Cambiar el formato ⇒ subir esto.
+/// Version of the manifest **schema**. Change format ⇒ upload this.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Nombre canónico del fichero de manifiesto dentro de un repo git.
+/// Canonical name of the manifest file within a git repo.
 pub const MANIFEST_FILE: &str = "pkg-manifest.json";
 
-/// Nombre alternativo aceptado (por compatibilidad con repos antiguos).
+/// Accepted alternative name (for compatibility with old repos).
 pub const MANIFEST_FILE_ALT: &str = "manifest.json";
 
 /// Subdirectorio del `state_dir` donde vive el estado de `pkgmgr`.
 pub const ESTADO_DIR: &str = "pkgmgr";
 
-/// Fichero con los cursores (ETag / Last-Modified) por proveedor.
+/// File with cursors (ETag / Last-Modified) by supplier.
 pub const CURSORES_FILE: &str = "cursors.json";
 
-/// Fichero con el registro de fallos (cuarentena) por proveedor.
+/// File with the failure log (quarantine) by supplier.
 pub const FALLOS_FILE: &str = "fallos.json";
 
-/// Fichero con la configuración de fuentes.
+/// File with font configuration.
 pub const FUENTES_FILE: &str = "fuentes.json";
 
 /// Tope de bytes de un manifiesto descargado (32 MiB).
@@ -95,12 +95,12 @@ pub const MAX_MANIFEST_BYTES: u64 = 32 * 1024 * 1024;
 /// Tope de bytes de un artefacto descargado (2 GiB).
 pub const MAX_ARTIFACT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
-/// User-Agent del cliente.
+/// User-Agent of the client.
 pub const USER_AGENT: &str = "MegaDaemon-pkgmgr/13.4 (+https://github.com/boolforge/megadaemon)";
 
 /// Tiempoouts por defecto (segundos).
 pub const TIMEOUT_MANIFESTO_SECS: u64 = 20;
-/// Timeout de la descarga de un artefacto (segundos): son ficheros grandes.
+/// Artifact download timeout (seconds): these are large files.
 pub const TIMEOUT_DESCARGA_SECS: u64 = 600;
 
 /// Backoff base de la cuarentena de fallos (segundos).
@@ -121,7 +121,7 @@ pub const BACKOFF_MAX_SECS: u64 = 6 * 3600;
 pub enum TipoAsset {
     /// APK de Android.
     Apk,
-    /// Binario ejecutable (el daemon, los auxiliares, etc.).
+    /// Executable binary (the daemon, the auxiliaries, etc.).
     Binary,
     /// Snapshot de un repositorio git.
     Repo,
@@ -132,7 +132,7 @@ pub enum TipoAsset {
 }
 
 impl TipoAsset {
-    /// Nombre estable en minúsculas (el que va en el JSON y en la tabla).
+    /// Stable name in lowercase (the one that goes in the JSON and in the table).
     pub fn as_str(&self) -> &'static str {
         match self {
             TipoAsset::Apk => "apk",
@@ -164,11 +164,11 @@ impl std::fmt::Display for TipoAsset {
 
 /// Un artefacto dentro de un [`Manifest`].
 ///
-/// Es la **misma** estructura para un APK de F-Droid, para el binario del
-/// daemon publicado por el CI, para un repo git y para un diccionario.
+/// It is the **same** structure for an F-Droid APK, for the binary of the
+/// daemon published by the CI, for a git repo and for a dictionary.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Asset {
-    /// Nombre estable del artefacto. Para un APK es el *package id*.
+    /// Stable name of the artifact. For an APK it is the *package id*.
     ///
     /// Regla estricta: **sin separadores de ruta** (ni `/` ni `\`), sin `..`
     /// y sin caracteres de control.
@@ -187,16 +187,16 @@ pub struct Asset {
     pub size: u64,
     /// Firma o commit de referencia (opcional).
     ///
-    /// * APK: huella del certificado que firma el paquete.
-    /// * Repo: **commit** del repo (la identidad de un repo no es un
-    ///   SHA-256 del fichero, es el commit).
-    /// * Binario: firma de la release que lo produjo.
+    /// * APK: fingerprint of the certificate that signs the package.
+    /// * Repo: **commit** of the repo (the identity of a repo is not a
+    /// SHA-256 of the file, it is the commit).
+    /// * Binary: signature of the release that produced it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
 }
 
 impl Asset {
-    /// Constructor con los campos obligatorios.
+    /// Builder with required fields.
     pub fn nuevo(
         name: &str,
         kind: TipoAsset,
@@ -313,7 +313,7 @@ impl Asset {
     }
 }
 
-/// El **manifiesto único**: el mismo formato para todos los proveedores.
+/// The **single manifest**: the same format for all suppliers.
 ///
 /// ```json
 /// {
@@ -341,7 +341,7 @@ pub struct Manifest {
     pub version: String,
     /// Fecha de publicación (ISO-8601, `2026-11-21T00:00:00Z`).
     pub released_at: String,
-    /// Todos los artefactos publicados.
+    /// All artifacts published.
     pub assets: Vec<Asset>,
 }
 
@@ -362,8 +362,8 @@ impl Manifest {
     /// * `schema_version` tiene que ser exactamente [`SCHEMA_VERSION`].
     /// * `version` tiene que ser semver-ish.
     /// * `released_at` tiene que parecer una fecha ISO-8601.
-    /// * Tiene que haber **al menos un** asset (un manifiesto sin assets no
-    ///   sirve para nada y suele ser un fichero truncado).
+    /// * There must be **at least one** asset (a manifest without assets will not
+    /// It is useless and is usually a truncated file).
     /// * Cada asset cumple las reglas de [`Asset::validar`].
     pub fn validar(&self) -> Result<(), String> {
         if self.schema_version != SCHEMA_VERSION {
@@ -393,7 +393,7 @@ impl Manifest {
         Ok(())
     }
 
-    /// Parsea un manifiesto desde JSON **validándolo**.
+    /// Parse a manifest from JSON **validating it**.
     pub fn de_json(texto: &str) -> Result<Manifest, String> {
         let m: Manifest = serde_json::from_str(texto)
             .map_err(|e| format!("el manifiesto no es un JSON válido de este esquema: {e}"))?;
@@ -401,7 +401,7 @@ impl Manifest {
         Ok(m)
     }
 
-    /// Serializa el manifiesto a JSON (bonito, con salto de línea final).
+    /// Serializes the manifest to JSON (nice, with trailing newline).
     pub fn a_json_texto(&self) -> String {
         let mut t = serde_json::to_string_pretty(self).unwrap_or_default();
         t.push('\n');
@@ -413,11 +413,11 @@ impl Manifest {
         serde_json::to_value(self).unwrap_or(Value::Null)
     }
 
-    /// Busca el asset que corresponde a un artefacto instalado.
+    /// Find the asset that corresponds to an installed artifact.
     ///
     /// `os`/`arch` pueden ser `"any"` para no filtrar. Entre los candidatos
-    /// gana el que coincide exactamente con la plataforma; después, el
-    /// "any"; después, el primero.
+    /// the one who exactly matches the platform wins; later, the
+    /// "any"; then the first.
     pub fn asset_para(&self, kind: TipoAsset, name: &str, os: &str, arch: &str) -> Option<&Asset> {
         let candidatos: Vec<&Asset> = self
             .assets
@@ -438,13 +438,13 @@ impl Manifest {
         mejor.map(|(a, _)| a)
     }
 
-    /// Todos los assets de un tipo.
+    /// All assets of a type.
     pub fn assets_de(&self, kind: TipoAsset) -> Vec<&Asset> {
         self.assets.iter().filter(|a| a.kind == kind).collect()
     }
 }
 
-/// Prioridad de un asset respecto a la plataforma pedida (menor = mejor).
+/// Priority of an asset with respect to the requested platform (lower = better).
 fn prioridad_plataforma(a: &Asset, os: &str, arch: &str) -> u8 {
     let coincide_os = a.os == os;
     let coincide_arch = a.arch == arch;
@@ -459,7 +459,7 @@ fn prioridad_plataforma(a: &Asset, os: &str, arch: &str) -> u8 {
     }
 }
 
-/// ¿Es una versión estilo semver?
+/// Is it a semver style version?
 ///
 /// Acepta un `v` inicial, de 1 a 3 componentes numéricos, un sufijo
 /// `-pre` opcional y unos metadatos `+build` opcionales.
@@ -531,14 +531,14 @@ pub fn fecha_iso_valida(s: &str) -> bool {
 // Estado local: qué hay instalado
 // ========================================================================= //
 
-/// Un artefacto **instalado** en esta instancia.
+/// An artifact **installed** on this instance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Instalado {
     /// Qué es.
     pub kind: TipoAsset,
     /// Nombre estable (package id, nombre del binario, nombre del repo…).
     pub name: String,
-    /// Versión instalada (o la rama, para un repo).
+    /// Installed version (or the branch, for a repo).
     pub version: String,
     /// SHA-256 del contenido instalado (vacío si no se pudo calcular).
     pub sha256: String,
@@ -546,7 +546,7 @@ pub struct Instalado {
     pub size: u64,
     /// Ruta donde vive.
     pub path: String,
-    /// Firma o commit (para un repo: el commit).
+    /// Signature or commit (for a repo: the commit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
     /// De dónde salió el dato (`inventario`, `directorio`, `git`…).
@@ -555,7 +555,7 @@ pub struct Instalado {
 }
 
 impl Instalado {
-    /// Constructor con los campos obligatorios.
+    /// Builder with required fields.
     pub fn nuevo(kind: TipoAsset, name: &str, path: &str) -> Instalado {
         Instalado {
             kind,
@@ -570,22 +570,22 @@ impl Instalado {
     }
 }
 
-/// Qué hay que hacer con un artefacto.
+/// What to do with an artifact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accion {
-    /// Hay una versión nueva (el contenido **no** es el mismo).
+    /// There is a new version (the content is **not** the same).
     Actualizar,
-    /// Ya está al día: el SHA-256 coincide.
+    /// You're up to date: SHA-256 matches.
     YaAlDia,
-    /// Está disponible pero no está instalado.
+    /// It is available but not installed.
     NoInstalado,
-    /// No se puede saber (sin hash local o sin fuente).
+    /// Can't tell (no local hash or no source).
     Desconocido,
 }
 
 impl Accion {
-    /// Nombre estable (el que va en la tabla y en el JSON).
+    /// Stable name (the one that goes in the table and in the JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             Accion::Actualizar => "Actualizar",
@@ -596,22 +596,22 @@ impl Accion {
     }
 }
 
-/// Por qué se ha decidido esa acción.
+/// Why this action was decided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Motivo {
-    /// El SHA-256 instalado es el mismo que el disponible.
+    /// The installed SHA-256 is the same as the one available.
     MismoSha,
-    /// El SHA-256 instalado es distinto ⇒ hay que descargar.
+    /// The SHA-256 installed is different ⇒ you have to download it.
     ShaDistinto,
-    /// Sin hash local: la versión dice que hay algo nuevo.
+    /// No local hash: The version says there is something new.
     VersionDistinta,
-    /// Sin hash local y la versión coincide: no se puede **probar** que sea
-    /// lo mismo ⇒ no se descarga (pero tampoco se da por al día).
+    /// No local hash and version match: cannot be **proven** to be
+    /// the same ⇒ it is not downloaded (but it is not up to date either).
     SinHash,
-    /// No hay fuente disponible para ese artefacto.
+    /// There is no source available for that artifact.
     SinFuente,
-    /// Está disponible pero no instalado.
+    /// It is available but not installed.
     NoInstalado,
 }
 
@@ -629,10 +629,10 @@ impl Motivo {
     }
 }
 
-/// Una actualización pendiente (ya decidida: hay que actuar).
+/// A pending update (already decided: we must act).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Actualizacion {
-    /// El asset disponible que hay que instalar.
+    /// The available asset that must be installed.
     pub asset: Asset,
     /// Por qué.
     pub motivo: Motivo,
@@ -640,14 +640,14 @@ pub struct Actualizacion {
     pub accion: Accion,
     /// Explicación legible.
     pub detalle: String,
-    /// Cuántos bytes hay que descargar (0 si ya está en caché local).
+    /// How many bytes to download (0 if already in local cache).
     pub bytes_a_descargar: u64,
 }
 
-/// ¿Son el mismo commit?
+/// Are they the same commit?
 ///
 /// El repo local suele tener el **sha corto** (`git log --oneline`) y el
-/// manifiesto el **completo**: si uno es prefijo del otro, es el mismo
+/// manifest the **complete**: if one is a prefix of the other, it is the same
 /// commit.
 pub fn mismo_commit(a: &str, b: &str) -> bool {
     let a = a.trim().to_ascii_lowercase();
@@ -658,11 +658,11 @@ pub fn mismo_commit(a: &str, b: &str) -> bool {
     a == b || a.starts_with(&b) || b.starts_with(&a)
 }
 
-/// Evalúa un par (instalado, disponible) ⇒ (acción, motivo).
+/// Evaluate a pair (installed, available) ⇒ (action, reason).
 ///
 /// **El SHA-256 manda**: si el contenido instalado es idéntico al disponible,
-/// no hay nada que hacer aunque el número de versión sea distinto (un
-/// re-build con el mismo contenido no es una actualización).
+/// There is nothing to do even if the version number is different (a
+/// re-build with the same content is not an update).
 pub fn evaluar(
     instalado: Option<&Instalado>,
     asset: Option<&Asset>,
@@ -673,7 +673,7 @@ pub fn evaluar(
         (None, Some(_)) => (Accion::NoInstalado, Motivo::NoInstalado),
         (Some(_), None) => (Accion::Desconocido, Motivo::SinFuente),
         (Some(i), Some(a)) => {
-            // Un repo se identifica por su **commit**, no por el hash de un
+            // A repo is identified by its **commit**, not by the hash of a
             // fichero: el commit va en el campo `signature`.
             if a.kind == TipoAsset::Repo {
                 let ai = a.signature.clone().unwrap_or_default();
@@ -685,8 +685,8 @@ pub fn evaluar(
                         (Accion::Actualizar, Motivo::ShaDistinto)
                     };
                 }
-                // Sin commit no se puede comparar (la versión de un repo es
-                // una rama: no es comparable con la versión del manifiesto).
+                // Without commit you cannot compare (the version of a repo is
+                // a branch: not comparable to the manifest version).
                 return (Accion::Desconocido, Motivo::SinHash);
             }
             // Caso general: comparación por SHA-256.
@@ -697,7 +697,7 @@ pub fn evaluar(
                     (Accion::Actualizar, Motivo::ShaDistinto)
                 };
             }
-            // Sin hash: sólo podemos mirar la versión.
+            // No hash: we can only look at the version.
             if !i.version.is_empty()
                 && !version_manifiesto.is_empty()
                 && i.version != version_manifiesto
@@ -709,13 +709,13 @@ pub fn evaluar(
     }
 }
 
-/// Decide si hay que actualizar comparando el **SHA-256**.
+/// Decide whether to upgrade by comparing **SHA-256**.
 ///
 /// Devuelve `None` ⇒ **no hay nada que hacer** (o no hay nada que descargar):
 /// * el asset no existe en el manifiesto;
-/// * el SHA-256 instalado **es** el del asset (contenido idéntico ⇒ cero
-///   descarga, por muy distinto que sea el número de versión);
-/// * no se puede verificar nada y la versión coincide.
+/// * the installed SHA-256 **is** the one in the asset (identical content ⇒ zero
+/// download, no matter how different the version number may be);
+/// * nothing can be verified and the version matches.
 pub fn comprobar_actualizacion(
     instalado: &Instalado,
     disponible: &Manifest,
@@ -756,7 +756,7 @@ fn corto(hash: &str) -> String {
 }
 
 // ========================================================================= //
-// Transporte HTTP (inyectable para poder testear sin red)
+// HTTP transport (injectable to be able to test without a network)
 // ========================================================================= //
 
 /// Respuesta HTTP de una petición de **texto** (manifiestos).
@@ -775,7 +775,7 @@ pub struct RespuestaHttp {
 }
 
 impl RespuestaHttp {
-    /// El cuerpo como texto (UTF-8 tolerante).
+    /// Body as text (UTF-8 tolerant).
     pub fn texto(&self) -> String {
         String::from_utf8_lossy(&self.cuerpo).to_string()
     }
@@ -788,8 +788,8 @@ impl RespuestaHttp {
 
 /// Descarga **en streaming**: el cuerpo llega como `Read`.
 ///
-/// Es lo que permite bajar un binario de 200 MiB sin meterlo en memoria
-/// (el móvil tiene la RAM justa) y calcular el SHA-256 en la misma pasada.
+/// This is what allows you to download a 200 MiB binary without putting it in memory
+/// (the mobile phone has just enough RAM) and calculate the SHA-256 in the same pass.
 pub struct DescargaBinaria {
     /// Código de estado (`206` = resumed, `200` = desde cero).
     pub status: u16,
@@ -797,13 +797,13 @@ pub struct DescargaBinaria {
     pub etag: Option<String>,
     /// `Last-Modified` del recurso.
     pub last_modified: Option<String>,
-    /// Longitud total del recurso (si el servidor la dice).
+    /// Total length of the resource (if the server says so).
     pub content_length: Option<u64>,
     /// El cuerpo.
     pub reader: Box<dyn Read>,
 }
 
-/// Abstacción del transporte HTTP: permite **testear sin red**.
+/// HTTP transport abstraction: allows **testing without a network**.
 pub trait Transportador {
     /// Petición de texto (con tope de bytes).
     fn get_texto(&self, url: &str, cabeceras: &[(&str, &str)]) -> Result<RespuestaHttp, String>;
@@ -821,12 +821,12 @@ pub trait Transportador {
 pub struct TransporteUreq {
     /// Agente para textos (manifiestos): timeout corto.
     agente_texto: ureq::Agent,
-    /// Agente para binarios: timeout largo (los APK son grandes).
+    /// Agent for binaries: long timeout (APKs are large).
     agente_binario: ureq::Agent,
 }
 
 impl TransporteUreq {
-    /// Crea el transporte con los timeouts por defecto.
+    /// Create the transport with the default timeouts.
     pub fn nuevo() -> TransporteUreq {
         TransporteUreq::con_timeouts(
             Duration::from_secs(TIMEOUT_MANIFESTO_SECS),
@@ -834,16 +834,16 @@ impl TransporteUreq {
         )
     }
 
-    /// Crea el transporte con timeouts propios.
+    /// Create the transport with its own timeouts.
     pub fn con_timeouts(timeout_manifesto: Duration, timeout_descarga: Duration) -> TransporteUreq {
-        // Dos agentes: los manifiestos son pequeños y no pueden esperar
-        // minutos; los binarios son grandes y sí.
+        // Two Agents: Manifestos are small and can't wait
+        // minutes; binaries are big and yes.
         let agente_texto = ureq::Agent::new_with_config(
             ureq::Agent::config_builder()
                 .timeout_global(Some(timeout_manifesto))
                 .timeout_connect(Some(Duration::from_secs(6)))
-                // Los 4xx/5xx **no** son un error de ureq: los queremos ver
-                // para poder distinguir un 404 de un 500.
+                // The 4xx/5xx are **not** a ureq error: we want to see them
+                // to be able to distinguish a 404 from a 500.
                 .http_status_as_error(false)
                 .build(),
         );
@@ -946,7 +946,7 @@ impl Transportador for TransporteUreq {
 }
 
 // ========================================================================= //
-// Fuentes: los cuatro proveedores, una sola API
+// Sources: all four providers, one API
 // ========================================================================= //
 
 /// Release de GitHub (el CI publica una por commit, con tag `v<sha>`).
@@ -961,7 +961,7 @@ pub struct GitHubRelease {
 }
 
 impl GitHubRelease {
-    /// URL de la API que devuelve la release.
+    /// URL of the API that returns the release.
     pub fn url_api(&self) -> String {
         if self.tag.is_empty() || self.tag == "latest" {
             format!(
@@ -981,7 +981,7 @@ impl GitHubRelease {
     /// La API da `name`, `browser_download_url`, `size` y (en las releases
     /// nuevas) `digest` (`"sha256:abcd…"`). Si no hay `digest`, se puede
     /// rellenar con el mapa `digests` (por ejemplo, los ficheros `.sha256`
-    /// que publica el CI).
+    /// published by the CI).
     pub fn manifest_desde_json(
         doc: &Value,
         digests: &BTreeMap<String, String>,
@@ -1069,7 +1069,7 @@ pub fn normalizar_version_tag(tag: &str) -> String {
     if version_valida(t) {
         return t.to_string();
     }
-    // Un tag que no es semver (p. ej. el sha de un commit) se mete como
+    // A tag that is not semver (e.g. the sha of a commit) is entered as
     // metadatos de build: `0.0.0+g<sha>` ⇒ sigue siendo semver válido.
     let limpio: String = t
         .chars()
@@ -1092,7 +1092,7 @@ pub struct ChannelJson {
 }
 
 impl ChannelJson {
-    /// Extrae el manifiesto de un documento de canal.
+    /// Extracts the manifest of a channel document.
     ///
     /// Acepta dos formas:
     /// * `{"manifest": {…}}` — el manifiesto completo anidado (lo preferred);
@@ -1139,32 +1139,32 @@ impl ChannelJson {
     }
 }
 
-/// Una **fuente** de paquetes: los cuatro proveedores, una sola API.
+/// One **source** of packages: all four providers, one API.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tipo", rename_all = "snake_case")]
 pub enum Fuente {
-    /// Release de GitHub (lo que publica el CI).
+    /// GitHub Release (what the CI publishes).
     Release(GitHubRelease),
     /// `channel.json` del daemon.
     Canal(ChannelJson),
-    /// Repositorio git (el manifiesto se lee del repo, en la rama indicada).
+    /// Git repository (the manifest is read from the repo, in the indicated branch).
     RepoGit {
         /// URL del repo (`https://github.com/owner/repo`).
         url: String,
         /// Rama o ref.
         rama: String,
     },
-    /// Un manifiesto JSON en una URL directa.
+    /// A JSON manifest in a direct URL.
     Directo {
         /// URL del manifiesto.
         url: String,
     },
 }
 
-/// Listado de manifiestos **con los metadatos HTTP** de la respuesta.
+/// List of manifests **with the HTTP metadata** of the response.
 ///
 /// El `ETag` / `Last-Modified` son lo que permite el **cursor**: sin ellos,
-/// cada comprobación releería el manifiesto entero.
+/// each check would reread the entire manifest.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ListadoConMeta {
     /// Los manifiestos encontrados.
@@ -1178,7 +1178,7 @@ pub struct ListadoConMeta {
 }
 
 impl Fuente {
-    /// Identificador estable del proveedor (sirve de clave del cursor y de la
+    /// Stable supplier identifier (serves as cursor key and
     /// caché del manifiesto).
     pub fn id(&self) -> String {
         match self {
@@ -1189,7 +1189,7 @@ impl Fuente {
         }
     }
 
-    /// Descripción legible (para la UI).
+    /// Readable description (for the UI).
     pub fn descripcion(&self) -> String {
         match self {
             Fuente::Release(r) => format!("release {}@{}", r.repo, r.tag),
@@ -1199,22 +1199,22 @@ impl Fuente {
         }
     }
 
-    /// Lista los manifiestos disponibles en esta fuente (API uniforme).
+    /// Lists the manifests available in this source (Uniform API).
     ///
-    /// Es la **misma** función para los cuatro proveedores: quien llama no
+    /// It is the **same** function for all four providers: the caller does not
     /// necesita saber de dónde sale el manifiesto.
     pub fn listar_disponibles(&self) -> Result<Vec<Manifest>, String> {
         self.listar_disponibles_con(&TransporteUreq::nuevo())
     }
 
     /// Igual que [`Fuente::listar_disponibles`] pero con un transporte
-    /// inyectado (para testear sin red).
+    /// injected (to test without network).
     pub fn listar_disponibles_con<T: Transportador>(&self, t: &T) -> Result<Vec<Manifest>, String> {
         Ok(self.listar_con_meta(t, &[])?.manifiestos)
     }
 
     /// Igual que [`Fuente::listar_disponibles_con`] pero **con los metadatos
-    /// HTTP** (ETag / Last-Modified / 304) ⇒ es lo que alimenta el cursor.
+    /// HTTP** (ETag / Last-Modified / 304) ⇒ is what powers the cursor.
     pub fn listar_con_meta<T: Transportador>(
         &self,
         t: &T,
@@ -1348,7 +1348,7 @@ impl Fuente {
     }
 }
 
-/// Extrae los SHA-256 de una release de GitHub.
+/// Extract SHA-256 from a GitHub release.
 ///
 /// La API reciente trae `digest` por asset; las antiguas, no. En ese caso se
 /// busca el fichero `.sha256` hermano (que es lo que publica el CI) y se
@@ -1407,7 +1407,7 @@ fn manifiestos_de_doc(doc: &Value) -> Result<Vec<Manifest>, String> {
     Ok(vec![m])
 }
 
-/// Deriva la URL **cruda** de un repo git para una rama concreta.
+/// Derives the **raw** URL of a git repo for a particular branch.
 pub fn url_raw_de_repo(url: &str, rama: &str) -> Result<String, String> {
     let u = url.trim().trim_end_matches('/');
     let r = if rama.trim().is_empty() {
@@ -1440,7 +1440,7 @@ pub fn url_raw_de_repo(url: &str, rama: &str) -> Result<String, String> {
     ))
 }
 
-/// Nombre del asset a partir del nombre del fichero.
+/// Name of the asset from the name of the file.
 ///
 /// `megadaemon-core-android-arm64` → `megadaemon-core` (+ os/arch deduced).
 fn nombre_de_asset(fichero: &str) -> String {
@@ -1462,7 +1462,7 @@ fn nombre_de_asset(fichero: &str) -> String {
     }
 }
 
-/// Deduce el sistema operativo y la arquitectura del nombre del fichero.
+/// Deduces the operating system and architecture from the file name.
 fn adivinar_plataforma(nombre: &str) -> (String, String) {
     let n = nombre.to_ascii_lowercase();
     let os = if n.contains("android") {
@@ -1488,7 +1488,7 @@ fn adivinar_plataforma(nombre: &str) -> (String, String) {
     (os.to_string(), arch.to_string())
 }
 
-/// Deduce el tipo de asset del nombre del fichero.
+/// Deduces the type of asset from the file name.
 fn adivinar_tipo(nombre: &str) -> TipoAsset {
     let n = nombre.to_ascii_lowercase();
     if n.ends_with(".apk") {
@@ -1513,10 +1513,10 @@ fn adivinar_tipo(nombre: &str) -> TipoAsset {
 /// El formato viejo (`{"version","assets":{…},"assets_versioned":{…}}`) NO
 /// lleva SHA-256 ni tamaño: viven en ficheros `.sha256` sueltos. Este
 /// adaptador los acepta por parámetro (`digests` y `sizes`) para poder
-/// **migrar sin tocar el CI de golpe**; cuando el CI publique el formato
+/// **migrate without touching the CI at once**; when the IC publishes the format
 /// nuevo, este adaptador dejará de usarse.
 ///
-/// La versión del heredado es un sha de commit ⇒ se normaliza a
+/// The version of the legacy is a commit sha ⇒ it is normalized to
 /// `0.0.0+<sha>` (semver válido con metadatos de build).
 pub fn adaptar_latest_json(
     doc: &Value,
@@ -1603,42 +1603,42 @@ pub fn adaptar_latest_json(
 }
 
 // ========================================================================= //
-// Descarga reanudable + instalación atómica + rollback
+// Resumable download + atomic install + rollback
 // ========================================================================= //
 
-/// Sufijo del fichero de descarga parcial (el que se **reanuda**).
+/// Suffix of the partial download file (the one that is **resume**).
 pub const SUFIJO_PARCIAL: &str = ".new";
-/// Sufijo del fichero con la versión anterior (el que permite el rollback).
+/// Suffix of the file with the previous version (the one that allows rollback).
 pub const SUFIJO_PREVIO: &str = ".prev";
 
-/// Ruta del fichero parcial (descarga reanudable) de un destino.
+/// Partial file path (resumeable download) of a destination.
 pub fn ruta_parcial(destino: &Path) -> PathBuf {
     let mut s = destino.as_os_str().to_os_string();
     s.push(SUFIJO_PARCIAL);
     PathBuf::from(s)
 }
 
-/// Ruta del fichero con la versión anterior de un destino.
+/// Path of the file with the previous version of a destination.
 pub fn ruta_previa(destino: &Path) -> PathBuf {
     let mut s = destino.as_os_str().to_os_string();
     s.push(SUFIJO_PREVIO);
     PathBuf::from(s)
 }
 
-/// SHA-256 de un fichero (streaming, sin cargarlo en memoria).
+/// SHA-256 of a file (streaming, without loading it into memory).
 pub fn sha256_de_fichero(path: &Path) -> Result<(u64, String), String> {
     let f =
         fs::File::open(path).map_err(|e| format!("no se puede abrir {}: {e}", path.display()))?;
     crate::drive_client::sha256_reader(f)
 }
 
-/// Estado del hash **incremental** (para reanudar sin releer el fichero).
+/// **incremental** hash status (to resume without rereading the file).
 struct HasherParcial {
     hasher: Sha256,
     bytes: u64,
 }
 
-/// Prepara el hash de lo ya descargado (para continuar la suma al reanudar).
+/// Prepare the hash of what has already been downloaded (to continue the addition when resuming).
 fn hasher_de_fichero(path: &Path) -> Result<HasherParcial, String> {
     let mut f =
         fs::File::open(path).map_err(|e| format!("no se puede abrir {}: {e}", path.display()))?;
@@ -1658,18 +1658,18 @@ fn hasher_de_fichero(path: &Path) -> Result<HasherParcial, String> {
     Ok(HasherParcial { hasher, bytes })
 }
 
-/// Descarga **reanumable** por rango HTTP, verifica el SHA-256 e instala de
+/// Download **resumeable** by HTTP range, verify SHA-256 and install again
 /// forma **atómica**.
 ///
 /// * Si ya hay un parcial (`<destino>.new`), se pide `Range: bytes=N-` ⇒ la
-///   descarga continúa donde se quedó (móvil sin red a media descarga: no se
+/// download continues where it left off (mobile without network mid-download: no
 ///   tira el trabajo hecho).
-/// * El SHA-256 se calcula **en la misma pasada** (y el parcial ya descargado
-///   se mete en el hash antes de continuar) ⇒ ni una copia extra en disco.
-/// * El SHA-256 se verifica **antes** de instalar: si no cuadra, el parcial se
-///   borra y se devuelve el error (no se instala nada roto).
+/// * The SHA-256 is calculated **in the same pass** (and the partial already downloaded
+/// it gets into the hash before continuing) ⇒ not an extra copy on disk.
+/// * The SHA-256 is checked **before** installing: if it doesn't match, the partial is
+/// erases and returns the error (nothing broken is installed).
 /// * El cambio es **atómico**: `rename` (nunca `cp`) ⇒ no hay "Text file busy"
-///   al sustituir un binario en marcha, y no queda un fichero a medias.
+/// when replacing a running binary, and there is no half-finished file left.
 ///
 /// Devuelve la ficha de lo instalado.
 pub fn descargar_resumible(
@@ -1700,7 +1700,7 @@ pub fn descargar_resumible_con<T: Transportador>(
         }
     }
 
-    // 1) ¿Cuánto hay ya descargado?
+    // 1) How much is already downloaded?
     let mut hasher = match hasher_de_fichero(&parcial) {
         Ok(h) => h,
         Err(_) => HasherParcial {
@@ -1714,7 +1714,7 @@ pub fn descargar_resumible_con<T: Transportador>(
         return Err("el fichero parcial es demasiado grande; se descarta".to_string());
     }
 
-    // 2) Pedir (o continuar) la descarga.
+    // 2) Request (or continue) the download.
     let rango = format!("bytes={offset}-");
     let cabeceras: Vec<(&str, &str)> = if offset > 0 {
         vec![("Range", rango.as_str())]
@@ -1725,7 +1725,7 @@ pub fn descargar_resumible_con<T: Transportador>(
         .get_binario(url, offset, &cabeceras)
         .map_err(|e| format!("no se pudo descargar {url}: {e}"))?;
 
-    // 3) ¿El servidor respeta el rango?
+    // 3) Does the server respect the range?
     let (reanudado, a_continuar) = match d.status {
         206 => (true, offset),
         200 => {
@@ -1733,15 +1733,15 @@ pub fn descargar_resumible_con<T: Transportador>(
             (false, 0)
         }
         416 => {
-            // Rango no satisfacible: el parcial ya está completo (o es basura).
-            // Se comprueba el hash del parcial; si no cuadra, se descarta y se
+            // Unsatisfiable range: The partial is already complete (or is garbage).
+            // The hash of the partial is checked; If it does not fit, it is discarded and
             // empieza de cero (no se descarga a ciegas).
             let calculado = match hasher_de_fichero(&parcial) {
                 Ok(h) => hex(&h.hasher.finalize()),
                 Err(_) => String::new(),
             };
             if calculado.eq_ignore_ascii_case(sha256_esperado) {
-                // El parcial **es** el fichero: se instala directamente.
+                // The partial **is** the file: it is installed directly.
                 instalar_atomicamente(&parcial, destino)?;
                 let size = fs::metadata(destino).map(|m| m.len()).unwrap_or(0);
                 return Ok(Instalado {
@@ -1767,7 +1767,7 @@ pub fn descargar_resumible_con<T: Transportador>(
     };
 
     if !reanudado && offset > 0 {
-        // Se reinicia: el hash anterior ya no vale.
+        // It restarts: the previous hash is no longer valid.
         hasher = HasherParcial {
             hasher: Sha256::new(),
             bytes: 0,
@@ -1829,7 +1829,7 @@ pub fn descargar_resumible_con<T: Transportador>(
     })
 }
 
-/// Nombre de fichero de una ruta (sin directorios).
+/// File name of a path (without directories).
 fn nombre_de_fichero(destino: &Path) -> String {
     destino
         .file_name()
@@ -1843,12 +1843,12 @@ fn nombre_de_fichero(destino: &Path) -> String {
 /// ⚠️ **Por qué `rename` y no `cp`**: `cp` sobre un binario **en marcha** da
 /// `ETXTBSY` ("Text file busy") y, si se corta, deja el binario truncado
 /// (el móvil se queda sin daemon). `rename` es atómico dentro del mismo
-/// sistema de ficheros: o el binario viejo está o el nuevo, nunca un
+/// file system: either the old binary is there or the new one, never a
 /// mélange.
 ///
 /// Se intenta primero un **enlace duro** al anterior (`hard_link`): es gratis
 /// y deja el `.prev` apuntando al inode viejo **sin ventana** en la que el
-/// destino no existe. Si el enlace duro no es posible, se copia; y sólo si
+/// destiny does not exist. If hard linking is not possible, it is copied; and only if
 /// tampoco, se renombra (dejando una ventana mínima).
 pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String> {
     let previo = ruta_previa(destino);
@@ -1869,7 +1869,7 @@ pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String
     // `rename` sustituye el destino de forma atómica (mismo sistema de
     // ficheros ⇒ nunca "Text file busy").
     fs::rename(origen, destino).map_err(|e| {
-        // Si el rename falla, se intenta volver a poner el anterior.
+        // If the rename fails, an attempt is made to rename the previous one.
         if habia_destino && previo.exists() {
             let _ = fs::rename(&previo, destino);
         }
@@ -1881,7 +1881,7 @@ pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String
         if let Ok(md) = fs::metadata(destino) {
             if md.is_file() {
                 let mut p = md.permissions();
-                // Se conserva el modo anterior si había uno; si no, 0755.
+                // The previous mode is preserved if there was one; if not, 0755.
                 if p.mode() & 0o111 == 0 {
                     p.set_mode(0o755);
                     let _ = fs::set_permissions(destino, p);
@@ -1892,7 +1892,7 @@ pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String
     Ok(())
 }
 
-/// Lo que hay que hacer para **deshacer** una instalación.
+/// What to do to **undo** an installation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rollback {
     /// Ruta del destino instalado.
@@ -1910,7 +1910,7 @@ pub struct Rollback {
 pub struct ErrorInstalacion {
     /// Qué pasó.
     pub mensaje: String,
-    /// Qué hay que hacer para volver atrás (si procede).
+    /// What needs to be done to go back (if applicable).
     pub rollback: Option<Rollback>,
 }
 
@@ -1928,14 +1928,14 @@ impl std::fmt::Display for ErrorInstalacion {
     }
 }
 
-/// Instala un artefacto del manifiesto **con rollback**.
+/// Installs a manifest artifact **with rollback**.
 ///
-/// * Busca el asset en el manifiesto (por tipo y nombre).
-/// * **Eficiencia**: si el destino ya tiene ese SHA-256, no hace **nada**
+/// * Search the asset in the manifest (by type and name).
+/// * **Efficiency**: if the destination already has that SHA-256, it does **nothing**
 ///   (cero descargas, cero escrituras).
-/// * Descarga de forma reanudable y verifica el hash **antes** de instalar.
+/// * Download resumably and verify hash **before** installing.
 /// * Guarda el anterior como `<destino>.prev`.
-/// * Si algo falla **después** de tocar el destino, restaura el anterior y
+/// * If something fails **after** touching the destination, restore the previous one and
 ///   devuelve el [`Rollback`].
 ///
 /// La firma pedida es `Result<(), String>`; [`instalar_con_rollback_detallado`]
@@ -1977,8 +1977,8 @@ pub fn instalar_con_rollback_con<T: Transportador>(
         }
     };
 
-    // Eficiencia: si el destino YA tiene el contenido correcto, no hay nada
-    // que hacer (ni una descarga, ni una escritura).
+    // Efficiency: If the destination ALREADY has the correct content, there is nothing
+    // to do (neither a download nor a write).
     if ruta_destino.exists() {
         if let Ok((_, sha)) = sha256_de_fichero(ruta_destino) {
             if sha.eq_ignore_ascii_case(&asset.sha256) {
@@ -1987,7 +1987,7 @@ pub fn instalar_con_rollback_con<T: Transportador>(
         }
     }
 
-    // Descarga (reanudable) + verificación + cambio atómico.
+    // Download (resumeable) + verification + atomic change.
     let parcial = ruta_parcial(ruta_destino);
     if let Err(e) = descargar_resumible_con(&asset.url, &asset.sha256, ruta_destino, t) {
         return Err(ErrorInstalacion {
@@ -1996,7 +1996,7 @@ pub fn instalar_con_rollback_con<T: Transportador>(
         });
     }
 
-    // Comprobación posterior: el fichero instalado tiene que ser el correcto.
+    // Subsequent verification: the installed file must be correct.
     let verificacion = sha256_de_fichero(ruta_destino);
     match verificacion {
         Ok((_, sha)) if sha.eq_ignore_ascii_case(&asset.sha256) => Ok(()),
@@ -2030,7 +2030,7 @@ pub fn instalar_con_rollback_con<T: Transportador>(
         }
     }
     .map(|_| {
-        // El parcial ya no existe (se renombró); si se quedó, se limpia.
+        // The partial no longer exists (it was renamed); If it remains, it is cleaned.
         let _ = fs::remove_file(&parcial);
     })
 }
@@ -2045,10 +2045,10 @@ pub fn restaurar_previo(destino: &Path) -> bool {
 }
 
 // ========================================================================= //
-// El índice unificado: instalado × disponible × qué está desfasado
+// The unified index: installed × available × what is deprecated
 // ========================================================================= //
 
-/// Una fila de la tabla unificada.
+/// A row of the unified table.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FilaPaquete {
     /// Tipo (`apk`, `binary`, `repo`, `font`, `dict`).
@@ -2063,7 +2063,7 @@ pub struct FilaPaquete {
     pub disponible_version: String,
     /// SHA-256 disponible (o vacío).
     pub disponible_sha: String,
-    /// Qué hay que hacer.
+    /// What needs to be done.
     pub accion: Accion,
     /// Por qué.
     pub motivo: Motivo,
@@ -2075,7 +2075,7 @@ pub struct FilaPaquete {
     pub disponible_size: u64,
     /// Ruta local de lo instalado.
     pub ruta: String,
-    /// Proveedor del que sale lo disponible (vacío si no se sabe).
+    /// Supplier from which what is available comes (empty if not known).
     pub fuente: String,
 }
 
@@ -2100,11 +2100,11 @@ impl FilaPaquete {
     }
 }
 
-/// La **vista unificada** que pide el usuario: qué hay instalado, qué hay
-/// disponible y **qué está desfasado y por qué**.
+/// The **unified view** that the user requests: what is installed, what is
+/// available and **what is outdated and why**.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IndicePaquetes {
-    /// Las filas (una por artefacto).
+    /// The rows (one per artifact).
     pub filas: Vec<FilaPaquete>,
     /// Cuándo se generó (ISO-8601).
     pub generado_en: String,
@@ -2121,7 +2121,7 @@ impl IndicePaquetes {
     }
 
     /// Igual que [`IndicePaquetes::construir`] pero sabe de qué
-    /// proveedor viene cada manifiesto.
+    /// supplier comes every manifest.
     pub fn construir_con_fuentes(
         instalados: &[Instalado],
         fuentes: &[(String, Manifest)],
@@ -2143,7 +2143,7 @@ impl IndicePaquetes {
             }
         }
 
-        // 2) Una fila por artefacto instalado.
+        // 2) One row per installed device.
         let mut filas = Vec::new();
         let mut cubiertos: Vec<(String, String)> = Vec::new();
         for inst in instalados {
@@ -2176,7 +2176,7 @@ impl IndicePaquetes {
             cubiertos.push(clave);
         }
 
-        // 3) Lo que está disponible y **no** está instalado.
+        // 3) What is available and **not** installed.
         for ((kind, nombre), (asset, version, fuente)) in disponible.iter() {
             if cubiertos.iter().any(|(k, n)| k == kind && n == nombre) {
                 continue;
@@ -2198,7 +2198,7 @@ impl IndicePaquetes {
             });
         }
 
-        // Orden estable: primero lo que hay que actualizar.
+        // Stable order: first what needs to be updated.
         filas.sort_by(|a, b| {
             let pa = prioridad_accion(a.accion);
             let pb = prioridad_accion(b.accion);
@@ -2213,7 +2213,7 @@ impl IndicePaquetes {
         }
     }
 
-    /// Sólo las filas que piden una acción.
+    /// Only the rows that ask for an action.
     pub fn pendientes(&self) -> Vec<&FilaPaquete> {
         self.filas
             .iter()
@@ -2328,7 +2328,7 @@ impl IndicePaquetes {
     }
 }
 
-/// Prioridad de ordenación de las acciones (lo que hay que hacer, primero).
+/// Priority ordering of actions (what needs to be done first).
 fn prioridad_accion(a: Accion) -> u8 {
     match a {
         Accion::Actualizar => 0,
@@ -2378,7 +2378,7 @@ fn detalle_de(
     }
 }
 
-/// Compara dos versiones semver-ish (numérico cuando puede).
+/// Compare two semver-ish versions (numerical when possible).
 pub fn comparar_version(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     let pa = partes_version(a);
@@ -2394,7 +2394,7 @@ pub fn comparar_version(a: &str, b: &str) -> std::cmp::Ordering {
     a.cmp(b)
 }
 
-/// Partes numéricas de una versión.
+/// Numerical parts of a version.
 fn partes_version(v: &str) -> Vec<u64> {
     let s = v.trim();
     let s = s.strip_prefix('v').unwrap_or(s);
@@ -2408,7 +2408,7 @@ fn partes_version(v: &str) -> Vec<u64> {
 // Cursores por proveedor y cuarentena de fallos
 // ========================================================================= //
 
-/// Cursor de un proveedor: evita releer el manifiesto entero.
+/// Supplier cursor: avoid rereading the entire manifest.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CursorProveedor {
     /// Identificador del proveedor.
@@ -2417,9 +2417,9 @@ pub struct CursorProveedor {
     pub etag: Option<String>,
     /// `Last-Modified` de la última respuesta.
     pub last_modified: Option<String>,
-    /// SHA-256 del documento del manifiesto (para saber si cambió).
+    /// SHA-256 from the manifest document (to see if it changed).
     pub sha256_manifiesto: String,
-    /// Número de assets del último manifiesto.
+    /// Number of assets from the last manifest.
     pub assets: usize,
     /// Epoch del último refresco.
     pub actualizado_en: u64,
@@ -2434,12 +2434,12 @@ pub struct RegistroCursores {
     pub cursores: BTreeMap<String, CursorProveedor>,
 }
 
-/// Un fallo de un proveedor (para no reintentar lo que ya falló).
+/// A failure from a provider (so as not to retry what has already failed).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FalloProveedor {
     /// Identificador del proveedor.
     pub id: String,
-    /// URL a la que se intentó.
+    /// URL attempted.
     pub url: String,
     /// Número de intentos.
     pub intentos: u32,
@@ -2447,7 +2447,7 @@ pub struct FalloProveedor {
     pub ultimo_error: String,
     /// Epoch del último intento.
     pub ultimo_intento: u64,
-    /// Epoch hasta el que no se reintenta.
+    /// Epoch until which is not retried.
     pub reintentar_tras: u64,
 }
 
@@ -2459,7 +2459,7 @@ pub struct RegistroFallos {
 }
 
 impl RegistroFallos {
-    /// ¿Este proveedor está en cuarentena (no se reintenta)?
+    /// Is this provider quarantined (no retry)?
     pub fn en_cuarentena(&self, id: &str, ahora: u64) -> bool {
         match self.fallos.get(id) {
             Some(f) => ahora < f.reintentar_tras,
@@ -2467,7 +2467,7 @@ impl RegistroFallos {
         }
     }
 
-    /// Registra un fallo y calcula el siguiente backoff.
+    /// Log a fault and calculate the next backoff.
     pub fn registrar(&mut self, id: &str, url: &str, error: &str, ahora: u64) {
         let intentos = self.fallos.get(id).map(|f| f.intentos + 1).unwrap_or(1);
         let backoff = BACKOFF_BASE_SECS
@@ -2501,17 +2501,17 @@ pub fn dir_estado(state_dir: &str) -> PathBuf {
     PathBuf::from(state_dir).join(ESTADO_DIR)
 }
 
-/// Ruta del fichero de cursores.
+/// Cursor file path.
 pub fn ruta_cursores(state_dir: &str) -> PathBuf {
     dir_estado(state_dir).join(CURSORES_FILE)
 }
 
-/// Ruta del fichero de fallos.
+/// Error file path.
 pub fn ruta_fallos(state_dir: &str) -> PathBuf {
     dir_estado(state_dir).join(FALLOS_FILE)
 }
 
-/// Ruta de la caché de manifiestos de un proveedor.
+/// Path to a provider's manifest cache.
 pub fn ruta_manifiesto_cache(state_dir: &str, proveedor_id: &str) -> PathBuf {
     let seguro = sanitize_id(proveedor_id);
     dir_estado(state_dir)
@@ -2519,7 +2519,7 @@ pub fn ruta_manifiesto_cache(state_dir: &str, proveedor_id: &str) -> PathBuf {
         .join(format!("{seguro}.json"))
 }
 
-/// Convierte un identificador en algo que se pueda usar como nombre de fichero.
+/// Converts an identifier to something that can be used as a file name.
 pub fn sanitize_id(id: &str) -> String {
     let s: String = id
         .chars()
@@ -2538,12 +2538,12 @@ pub fn sanitize_id(id: &str) -> String {
     }
 }
 
-/// Lee el registro de cursores (tolerante: si no está o está roto, vacío).
+/// Reads the cursor register (tolerant: if missing or broken, empty).
 pub fn leer_cursores(state_dir: &str) -> RegistroCursores {
     leer_json(&ruta_cursores(state_dir)).unwrap_or_default()
 }
 
-/// Guarda el registro de cursores.
+/// Save the cursor log.
 pub fn guardar_cursores(state_dir: &str, reg: &RegistroCursores) -> Result<(), String> {
     escribir_json(&ruta_cursores(state_dir), reg)
 }
@@ -2553,7 +2553,7 @@ pub fn leer_fallos(state_dir: &str) -> RegistroFallos {
     leer_json(&ruta_fallos(state_dir)).unwrap_or_default()
 }
 
-/// Guarda el registro de fallos.
+/// Save the crash log.
 pub fn guardar_fallos(state_dir: &str, reg: &RegistroFallos) -> Result<(), String> {
     escribir_json(&ruta_fallos(state_dir), reg)
 }
@@ -2564,7 +2564,7 @@ fn leer_json<T: for<'de> Deserialize<'de>>(ruta: &Path) -> Option<T> {
     serde_json::from_str(&texto).ok()
 }
 
-/// Escribe un JSON de disco (creando el directorio).
+/// Write a disk JSON (creating the directory).
 fn escribir_json<T: Serialize>(ruta: &Path, valor: &T) -> Result<(), String> {
     if let Some(dir) = ruta.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("no se puede crear {}: {e}", dir.display()))?;
@@ -2574,20 +2574,20 @@ fn escribir_json<T: Serialize>(ruta: &Path, valor: &T) -> Result<(), String> {
     fs::write(ruta, texto).map_err(|e| format!("no se puede escribir {}: {e}", ruta.display()))
 }
 
-/// Resultado de refrescar un proveedor con cursor.
+/// Result of refreshing a provider with cursor.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ManifiestoCacheado {
-    /// Los manifiestos del proveedor.
+    /// The supplier's manifests.
     pub manifiestos: Vec<Manifest>,
     /// El cursor actualizado.
     pub cursor: CursorProveedor,
     /// `true` si el servidor dijo "sin cambios" (no se releyó nada).
     pub sin_cambios: bool,
-    /// Error del proveedor, si lo hubo (se sirve la copia de caché).
+    /// Provider error, if any (cache copy is served).
     pub error: Option<String>,
 }
 
-/// Guarda la copia local de los manifiestos de un proveedor.
+/// Saves the local copy of a supplier's manifests.
 pub fn guardar_manifiesto_cache(
     state_dir: &str,
     proveedor_id: &str,
@@ -2599,19 +2599,19 @@ pub fn guardar_manifiesto_cache(
     )
 }
 
-/// Lee el manifiesto cacheado de un proveedor (con todos sus manifiestos).
+/// Read a supplier's cached manifest (with all its manifests).
 pub fn leer_manifiesto_cache(state_dir: &str, proveedor_id: &str) -> Option<Vec<Manifest>> {
     let texto = fs::read_to_string(ruta_manifiesto_cache(state_dir, proveedor_id)).ok()?;
     serde_json::from_str(&texto).ok()
 }
 
-/// Refresca un proveedor **usando el cursor** (ETag / Last-Modified).
+/// Refresh a provider **using the cursor** (ETag / Last-Modified).
 ///
 /// * Si el cursor tiene ETag, se manda `If-None-Match`; si tiene
 ///   `Last-Modified`, `If-Modified-Since`.
 /// * Si el servidor responde `304 Not Modified`, se devuelve el manifiesto
-///   **de la caché** ⇒ no se relee (ni se reparsea) el manifiesto entero.
-/// * Si el proveedor está en **cuarentena** (falló hace poco), no se intenta.
+/// **from the cache** ⇒ the entire manifest is not reread (or reviewed).
+/// * If the provider is in **quarantine** (recently failed), this is not attempted.
 pub fn refrescar_proveedor<T: Transportador>(
     fuente: &Fuente,
     state_dir: &str,
@@ -2646,8 +2646,8 @@ pub fn refrescar_proveedor<T: Transportador>(
 
     match fuente.listar_con_meta(t, &cabeceras) {
         Ok(listado) => {
-            // 304: el proveedor dice "no ha cambiado" ⇒ se sirve la caché
-            // **sin releer nada**.
+            // 304: Provider says "not changed" ⇒ cache is served
+            // **without rereading anything**.
             if listado.not_modified {
                 let ms = leer_manifiesto_cache(state_dir, &id).unwrap_or_default();
                 let cursor = cursor_previo.unwrap_or(CursorProveedor {
@@ -2678,7 +2678,7 @@ pub fn refrescar_proveedor<T: Transportador>(
                 actualizado_en: ahora,
                 fuente: fuente.descripcion(),
             };
-            // Se guarda la copia local para poder servirla sin red.
+            // The local copy is saved so that it can be served without a network.
             let _ = guardar_manifiesto_cache(state_dir, &id, &mani);
             let mut reg = cursores;
             reg.cursores.insert(id.clone(), cursor.clone());
@@ -2691,8 +2691,8 @@ pub fn refrescar_proveedor<T: Transportador>(
             })
         }
         Err(e) => {
-            // Puede ser un fallo momentáneo: si el manifiesto está en caché,
-            // se sirve sin volver a pedirlo (pero se dice que hubo error).
+            // It may be a momentary failure: if the manifest is cached,
+            // It is served without asking again (but it is said that there was an error).
             if let Some(ms) = leer_manifiesto_cache(state_dir, &id) {
                 if !ms.is_empty() {
                     let cursor = cursor_previo.unwrap_or(CursorProveedor {
@@ -2719,7 +2719,7 @@ pub fn refrescar_proveedor<T: Transportador>(
     }
 }
 
-/// Hash conjunto de unos manifiestos (para el cursor).
+/// Hash set of some manifests (for the cursor).
 fn hash_manifiestos(ms: &[Manifest]) -> String {
     let mut h = Sha256::new();
     for m in ms {
@@ -2734,7 +2734,7 @@ fn hash_manifiestos(ms: &[Manifest]) -> String {
 
 /// APKs instalados (del inventario de `apk_inventory`).
 ///
-/// En un PC sin Android devuelve una lista vacía **honestamente** (no
+/// On a non-Android PC it returns an empty list **honestly** (not
 /// inventa nada).
 pub fn instalados_desde_inventario(limit: usize) -> Vec<Instalado> {
     let inv = crate::apk_inventory::inventory(limit);
@@ -2768,7 +2768,7 @@ pub fn instalados_desde_inventario(limit: usize) -> Vec<Instalado> {
     out
 }
 
-/// Binarios instalados en un directorio (con su SHA-256 calculado).
+/// Binaries installed in a directory (with their SHA-256 calculated).
 pub fn instalados_desde_directorio(dir: &Path) -> Vec<Instalado> {
     let Ok(rd) = fs::read_dir(dir) else {
         return Vec::new();
@@ -2833,7 +2833,7 @@ pub fn instalados_desde_git() -> Vec<Instalado> {
     vec![inst]
 }
 
-/// Todo lo instalado, de las tres fuentes.
+/// Everything installed, from the three sources.
 pub fn instalados_completos(state_dir: &str, limit_inventario: usize) -> Vec<Instalado> {
     let mut out = instalados_desde_inventario(limit_inventario);
     out.extend(instalados_desde_directorio(
@@ -2844,7 +2844,7 @@ pub fn instalados_completos(state_dir: &str, limit_inventario: usize) -> Vec<Ins
 }
 
 // ========================================================================= //
-// Fuentes: configuración y catálogo por defecto
+// Fonts: default configuration and catalog
 // ========================================================================= //
 
 /// Configuración de fuentes (fichero `fuentes.json`).
@@ -2859,7 +2859,7 @@ pub fn leer_fuentes(state_dir: &str) -> ConfigFuentes {
     leer_json(&dir_estado(state_dir).join(FUENTES_FILE)).unwrap_or_default()
 }
 
-/// Guarda la configuración de fuentes.
+/// Save the font settings.
 pub fn guardar_fuentes(state_dir: &str, cfg: &ConfigFuentes) -> Result<(), String> {
     escribir_json(&dir_estado(state_dir).join(FUENTES_FILE), cfg)
 }
@@ -2868,9 +2868,9 @@ pub fn guardar_fuentes(state_dir: &str, cfg: &ConfigFuentes) -> Result<(), Strin
 ///
 /// * La release del CI (`boolforge/megadaemon`), salvo que se diga otra cosa.
 /// * El canal del daemon (`state/channel.json` publicado).
-/// * El repo git del proyecto (el manifiesto puede vivir en el propio repo).
+/// * The project's git repo (the manifest can live in the repo itself).
 ///
-/// Todo es **configurable por entorno** y se puede ampliar con
+/// Everything is **configurable by environment** and can be expanded with
 /// `<state_dir>/pkgmgr/fuentes.json`.
 pub fn fuentes_por_defecto(state_dir: &str) -> Vec<Fuente> {
     let mut out = Vec::new();
@@ -2919,14 +2919,14 @@ pub fn fuentes_por_defecto(state_dir: &str) -> Vec<Fuente> {
         }
     }
 
-    // El canal local del propio daemon (si existe el fichero).
+    // The local channel of the daemon itself (if the file exists).
     let canal_local = PathBuf::from(state_dir).join("channel.json");
     if canal_local.exists() {
-        // El canal local no se descarga: se lee del disco.
+        // The local channel is not downloaded: it is read from disk.
     }
 
-    // Fuentes del usuario (tienen prioridad: sustituyen a las de por defecto
-    // con el mismo identificador).
+    // User fonts (have priority: they replace the default ones
+    // with the same identifier).
     let cfg = leer_fuentes(state_dir);
     for f in cfg.fuentes {
         if let Some(slot) = out.iter_mut().find(|x| x.id() == f.id()) {
@@ -2938,7 +2938,7 @@ pub fn fuentes_por_defecto(state_dir: &str) -> Vec<Fuente> {
     out
 }
 
-/// Destination por defecto de un artefacto según su tipo.
+/// Default destination of an artifact according to its type.
 pub fn destino_por_defecto(state_dir: &str, kind: TipoAsset, name: &str) -> PathBuf {
     let base = dir_estado(state_dir);
     match kind {
@@ -3005,7 +3005,7 @@ mod tests {
 
     // ── Utilidades de test ───────────────────────────────────────────────
 
-    /// SHA-256 de una cadena de prueba.
+    /// SHA-256 of a test string.
     fn sha_de(s: &str) -> String {
         let mut h = Sha256::new();
         h.update(s.as_bytes());
@@ -3266,7 +3266,7 @@ mod tests {
         let d = dir_tmp("reanuda");
         let destino = d.join("binario");
         let cuerpo = b"0123456789abcdef".to_vec();
-        // Se deja un parcial con la mitad.
+        // A partial is left with half.
         let parcial = ruta_parcial(&destino);
         fs::write(&parcial, &cuerpo[..8]).unwrap();
         let t = TransporteFalso::nuevo(&cuerpo);
@@ -3350,7 +3350,7 @@ mod tests {
             "megadaemon-core",
             &destino.to_string_lossy(),
         );
-        // El transporte falso devolvería error si se usara: no debe usarse.
+        // The false transport would return error if used: it should not be used.
         struct TransporteQueFalla;
         impl Transportador for TransporteQueFalla {
             fn get_texto(&self, _u: &str, _c: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
@@ -3398,7 +3398,7 @@ mod tests {
         apk.sha256 = sha_de("apk viejo");
         apk.size = 100;
 
-        // Binario ya al día (mismo sha).
+        // Binary already up to date (same sha).
         let mut bin = Instalado::nuevo(
             TipoAsset::Binary,
             "megadaemon-core",
@@ -3477,7 +3477,7 @@ mod tests {
         let repo_fila = idx.filas.iter().find(|f| f.nombre == "megadaemon").unwrap();
         assert_eq!(repo_fila.accion, Accion::Actualizar);
 
-        // La tabla tiene que ser legible y con las columnas pedidas.
+        // The table must be readable and with the requested columns.
         let tabla = idx.tabla();
         assert!(tabla.contains("KIND"));
         assert!(tabla.contains("org.ejemplo.app"));
@@ -3602,8 +3602,8 @@ mod tests {
         };
         let texto = serde_json::to_string(&manifiesto_ok()).unwrap();
 
-        /// Transporte que responde 200 la primera vez y 304 después, y
-        /// **apunta** las cabeceras que recibe.
+        /// Transport that responds 200 the first time and 304 later, and
+        /// **notes** the headers you receive.
         struct T {
             cuerpo: String,
             llamadas: std::cell::RefCell<Vec<Vec<(String, String)>>>,
@@ -3652,7 +3652,7 @@ mod tests {
         assert!(leer_cursores(&estado).cursores.contains_key(&fuente.id()));
         assert!(leer_manifiesto_cache(&estado, &fuente.id()).is_some());
 
-        // Segundo refresco: el servidor dice "sin cambios" ⇒ no se relee.
+        // Second refresh: server says "no changes" ⇒ no reread.
         let r2 = refrescar_proveedor(&fuente, &estado, &t).expect("segundo refresco");
         assert!(
             r2.sin_cambios,
@@ -3660,7 +3660,7 @@ mod tests {
         );
         assert_eq!(r2.manifiestos.len(), 1);
 
-        // Y la segunda petición **lleva** el cursor (If-None-Match).
+        // And the second request **takes** the cursor (If-None-Match).
         let llamadas = t.llamadas.borrow();
         assert_eq!(llamadas.len(), 2);
         assert!(
@@ -3699,7 +3699,7 @@ mod tests {
         assert!(e1.contains("se cayó la red"), "{e1}");
         let fallos = leer_fallos(&estado);
         assert_eq!(fallos.fallos.get(&fuente.id()).map(|f| f.intentos), Some(1));
-        // El segundo intento ya no sale a la red: está en cuarentena.
+        // The second attempt no longer goes online: it is in quarantine.
         let e2 = refrescar_proveedor(&fuente, &estado, &TFallo).unwrap_err();
         assert!(e2.contains("cuarentena"), "{e2}");
         let _ = fs::remove_dir_all(&d);

@@ -6,9 +6,9 @@
 //! `pub mod call_recorder;` a `src/lib.rs`, este arnés puede borrarse sin
 //! tocar los tests.
 //!
-//! Lo que se prueba aquí es el **comportamiento observable**: qué fuente se
+//! What is being tested here is **observable behavior**: what source is
 //! detecta, qué hace el plan de captura y qué se detecta de un `dumpsys`
-//! real. El módulo tiene 11 tests propios; este arnés añade la comprobación
+//! real. The module has 11 own tests; This harness adds checking
 //! de extremo a extremo con la forma exacta de la salida de `dumpsys audio`.
 
 
@@ -54,7 +54,7 @@ fn el_plan_de_captura_es_puro_y_distingue_la_fuente() {
     assert_ne!(sys.method, wa.method);
     assert!(!sys.commands.is_empty());
     assert!(!wa.commands.is_empty());
-    // El plan de vídeo tiene que ser distinto del de audio.
+    // The video plan has to be different from the audio plan.
     let vid = plan_video_capture(&cfg, CallSource::WhatsApp);
     assert_ne!(vid.method, wa.method);
     // Determinista: dos llamadas dan lo mismo.
@@ -87,7 +87,7 @@ fn un_dumpsys_sin_llamada_no_inventa_una() {
     let call = detect_active_call(dump).expect("dump válido");
     assert!(!call.active);
     assert_eq!(call.state, "IDLE");
-    // Y un texto que no es un dump devuelve None.
+    // And a text that is not a dump returns None.
     assert!(detect_active_call("hola").is_none());
     assert!(detect_active_call("").is_none());
 }

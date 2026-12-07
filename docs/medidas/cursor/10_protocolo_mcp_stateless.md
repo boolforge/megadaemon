@@ -84,7 +84,7 @@ usuario autorice algo (p. ej. una URL) antes de seguir". Valor copiable tal cual
 
 ## 10.4 Catálogo de métodos
 
-### Métodos MCP estándar (medidos como literales)
+### Standard MCP methods (measured as literals)
 
 | Método | Params | Resultado |
 |---|---|---|
@@ -230,7 +230,7 @@ fallo y "de quién es la culpa" explícito. Es de lo mejor que tiene el daemon.
 
 ---
 
-## 10.8 El modelo de permisos por modo (hallazgo lateral)
+## 10.8 The mode permissions model (lateral finding)
 
 `daemon.cjs:17976` — literales medidos:
 - `ASK_MODE_MODEL_ERROR` = `"You are in ask mode and cannot run non read-only tools. Ask the user to switch to agent mode if edits are required."`
@@ -244,7 +244,7 @@ fallo y "de quién es la culpa" explícito. Es de lo mejor que tiene el daemon.
 
 ---
 
-## 10.9 Qué tiene ya MegaDaemon y qué falta
+## 10.9 What MegaDaemon already has and what is missing
 
 `rust-core/src/mcp_server.rs` (460 líneas) **ya es** un servidor MCP sobre stdio con JSON-RPC 2.0.
 Hoy implementa: `initialize` (con `protocolVersion`, `capabilities`, `serverInfo`, `instructions`),

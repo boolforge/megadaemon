@@ -428,7 +428,7 @@ pub mod antispam;
 
 Los tres son **autocontenidos** (no dependen entre sí: `antispam` normaliza y compara números por su cuenta). Sólo dependen de `serde`/`serde_json`, ya en `Cargo.toml`. **No hace falta nada más en `Cargo.toml`**: `unicode-normalization` no está (verificado) y **no** he añadido dependencias.
 
-## (c) Qué queda sin verificar
+## (c) What remains unverified
 
 | Cosa | Estado |
 |---|---|

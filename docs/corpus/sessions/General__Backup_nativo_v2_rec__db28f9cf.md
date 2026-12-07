@@ -1751,7 +1751,7 @@ Let me send the message first.
 
 Entregado y con el jefeParseddole. Estado final:
 
-## Lo que encontré (lo que la flota ignoró)
+## What I found (what the fleet ignored)
 El "proyecto con proxy" es **`vahapogut/antigravity-add-model`** (Apache-2.0), estaba en el móvil en `/data/user/0/com.agy/files/antigravity-add-model`. Trae un proxy Node/TS propio. **Asimilé su mecanismo, no su proxy**: el proxy ahora es el gateway canónico del MegaDaemon (dialecto Gemini) ⇒ no hay tercer motor.
 
 Sus 3 palancas (medidas en el móvil, no de oídas):
@@ -1769,7 +1769,7 @@ Impersonamos el **protocolo**, no la identidad: no usamos credenciales de Google
 - El commit de merge **incluye `origin/main` con los 3 conflictos resueltos en unión** ⇒ el merge del jefe sale limpio.
 - De paso arreglé **dos roturas heredadas de main** (del agente de tests LLM): `ChatDeps` no tenía `budget_permite` (añadido, con veto real en la cascada) y `fn el_razonamiento_<think>_...` no era un identificador Rust válido.
 
-## Lo que el jefe dijo (y ya cumplí)
+## What the boss said (and I already fulfilled it)
 Main ya compila (`411f416`); **`cargo` me está prohibido** salvo `MD_COMPILE_OK=1` ⇒ he parado de compilar y he pasado su gate de sintaxis a los 12 ficheros: **12/12 OK** con `rustfmt`.
 
 ## NO VERIFICADO — y no es culpa del código

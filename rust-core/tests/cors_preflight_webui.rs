@@ -31,14 +31,14 @@ use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-/// La llave de la API del test: 64 caracteres (el gate exige una key "real",
+/// The test API key: 64 characters (the gate requires a "real" key,
 /// 'api_key_longitud_min()'), distinta de cualquier llave de verdad.
 const KEY_DE_TEST: &str = "test0000000000000000000000000000000000000000000000000000000000000key";
 /// IP de documentación (TEST-NET-3): emula a 'cloudflared' (que mete
-/// 'CF-Connecting-IP') sin tocar la red de verdad.
+/// 'CF-Connecting-IP') without touching the actual network.
 const IP_DEL_TUNEL: &str = "203.0.113.7";
 
-/// Un puerto libre en el bucle local.
+/// A free port in the local loop.
 fn puerto_libre() -> u16 {
     let l = TcpListener::bind("127.0.0.1:0").expect("puerto libre");
     let p = l.local_addr().expect("addr").port();
@@ -46,14 +46,14 @@ fn puerto_libre() -> u16 {
     p
 }
 
-/// El 'state_dir' del test: temporal y propio (nada de /data/adb).
+/// The 'state_dir' of the test: temporary and proper (nothing from /data/adb).
 fn state_dir_de_test() -> PathBuf {
     let d = std::env::temp_dir().join(format!("md-cors-test-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&d);
     d
 }
 
-/// Arranca el cockpit de verdad y espera a que acepte conexiones.
+/// Start the real cockpit and wait for it to accept connections.
 fn arrancar_cockpit(puerto: u16) {
     std::thread::spawn(move || {
         let _ = megadaemon_core::cockpit_server::run_server(puerto);
@@ -68,7 +68,7 @@ fn arrancar_cockpit(puerto: u16) {
     panic!("el cockpit no levantó en el puerto {puerto}");
 }
 
-/// Una petición HTTP cruda y su respuesta cruda.
+/// A raw HTTP request and its raw response.
 fn pedir(puerto: u16, peticion: &str) -> String {
     let mut s = TcpStream::connect(("127.0.0.1", puerto)).expect("conexión al cockpit");
     s.set_read_timeout(Some(Duration::from_secs(20))).ok();
@@ -79,7 +79,7 @@ fn pedir(puerto: u16, peticion: &str) -> String {
     String::from_utf8_lossy(&buf).to_string()
 }
 
-/// El código de estado de una respuesta HTTP cruda.
+/// The status code of a raw HTTP response.
 fn estado(respuesta: &str) -> u16 {
     respuesta
         .lines()
@@ -89,7 +89,7 @@ fn estado(respuesta: &str) -> u16 {
         .unwrap_or(0)
 }
 
-/// El valor de una cabecera (case-insensitive) de una respuesta HTTP cruda.
+/// The value of a header (case-insensitive) of a raw HTTP response.
 fn cabecera(respuesta: &str, nombre: &str) -> Option<String> {
     let cabeza = respuesta.split("\r\n\r\n").next().unwrap_or(respuesta);
     for linea in cabeza.split("\r\n") {
@@ -103,7 +103,7 @@ fn cabecera(respuesta: &str, nombre: &str) -> Option<String> {
     None
 }
 
-/// El cuerpo de una respuesta HTTP cruda.
+/// The body of a raw HTTP response.
 fn cuerpo(respuesta: &str) -> String {
     respuesta
         .split_once("\r\n\r\n")
@@ -111,7 +111,7 @@ fn cuerpo(respuesta: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Un preflight (OPTIONS) como lo manda un navegador.
+/// A preflight (OPTIONS) as commanded by a browser.
 fn preflight(puerto: u16, origin: &str) -> String {
     format!(
         "OPTIONS /api/v2/credenciales HTTP/1.1\r\n\
@@ -125,7 +125,7 @@ fn preflight(puerto: u16, origin: &str) -> String {
     )
 }
 
-/// Un GET con la API key (y, si se tiene, el token de sesión).
+/// A GET with the API key (and, if available, the session token).
 fn get_con_llave(puerto: u16, origin: &str, con_token: Option<&str>) -> String {
     let mut p = format!(
         "GET /api/v2/ui-config HTTP/1.1\r\n\
@@ -141,7 +141,7 @@ fn get_con_llave(puerto: u16, origin: &str, con_token: Option<&str>) -> String {
     p
 }
 
-/// El token de sesión que el daemon materializa al arrancar.
+/// The session token that the daemon materializes upon startup.
 fn token_de_sesion(state_dir: &PathBuf) -> Option<String> {
     let limite = Instant::now() + Duration::from_secs(10);
     while Instant::now() < limite {
@@ -157,7 +157,7 @@ fn token_de_sesion(state_dir: &PathBuf) -> Option<String> {
     None
 }
 
-/// Prepara el entorno del test: state_dir temporal y la llave de la API.
+/// Prepare the test environment: temporary state_dir and the API key.
 fn preparar_entorno() -> PathBuf {
     let sd = state_dir_de_test();
     std::env::set_var("MEGADAEMON_STATE_DIR", &sd);
@@ -179,7 +179,7 @@ fn preflight_con_origin_permitido_devuelve_200_y_refleja_el_origin() {
     let puerto = puerto_libre();
     arrancar_cockpit(puerto);
 
-    // El mismo origen que el Host: 'cors_allowed' lo permite (mismo origen).
+    // Same origin as Host: 'cors_allowed' allows this (same origin).
     let origin = format!("http://127.0.0.1:{puerto}");
     let r = pedir(puerto, &preflight(puerto, &origin));
 
@@ -241,7 +241,7 @@ fn un_get_con_api_key_llega_al_servidor() {
     let origin = format!("http://127.0.0.1:{puerto}");
 
     // (c1) SIN llave: el gate de la API key rechaza (401) => la llave es lo
-    //      que autoriza (y no un atajo del navegador local).
+    // that authorizes (and not a local browser shortcut).
     let con_llave = get_con_llave(puerto, &origin, None);
     let sin_llave = con_llave.replace(&format!("X-API-Key: {KEY_DE_TEST}\r\n"), "");
     let r_sin = pedir(puerto, &sin_llave);
@@ -251,7 +251,7 @@ fn un_get_con_api_key_llega_al_servidor() {
         "sin X-API-Key el servidor debe responder 401 (el túnel exige llave)\nrespuesta: {r_sin}"
     );
 
-    // (c2) CON llave: el gate la ACEPTA (no es 401 ni el 403 de llave inválida)
+    // (c2) WITH key: the gate ACCEPTS it (it is not 401 or 403 for an invalid key)
     //      => la petición ATRAVIESA el servidor.
     let r_con = pedir(puerto, &con_llave);
     assert_ne!(
@@ -269,7 +269,7 @@ fn un_get_con_api_key_llega_al_servidor() {
         "la respuesta real también debe llevar el CORS del origin permitido\nrespuesta: {r_con}"
     );
 
-    // (c3) CON llave Y el token de sesión que materializa el daemon:
+    // (c3) WITH key AND the session token that materializes the daemon:
     //      respuesta 200 con JSON => el plano de control responde de verdad.
     if let Some(token) = token_de_sesion(&sd) {
         let r_full = pedir(puerto, &get_con_llave(puerto, &origin, Some(&token)));

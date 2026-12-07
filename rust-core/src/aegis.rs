@@ -1,6 +1,6 @@
 //! **AEGIS-256** (RFC 10032) en Rust puro, sin crates nuevos.
 //!
-//! Swift Backup cifra sus backups con **AEGIS-256** (constantes medidas en la
+//! Swift Backup encrypts your backups with **AEGIS-256** (constant measurements in the
 //! app instalada: `AEGIS-256`, `Aegis256`, `SBA1-AEGIS256-key-check-v1`), así
 //! que sin esto no se puede leer un `.dat` de Swift Backup.
 //!
@@ -11,7 +11,7 @@
 //! * `Finalize`: `t = S3 ^ (LE64(ad_len_bits) || LE64(msg_len_bits))`,
 //!   7 `Update(t)`, y tag de 128 bits = `S0^S1^S2^S3^S4^S5`.
 //!
-//! Validado con los vectores oficiales de la RFC (A.3): Update, TV1, TV2, TV3.
+//! Validated with the official RFC vectors (A.3): Update, TV1, TV2, TV3.
 
 use crate::backup_vault::aes_round;
 
@@ -29,7 +29,7 @@ pub const C1: [u8; 16] = [
 pub const KEY_LEN: usize = 32;
 /// Longitud del nonce de AEGIS-256 (256 bits).
 pub const NONCE_LEN: usize = 32;
-/// Longitud de la etiqueta por defecto (128 bits).
+/// Default tag length (128 bits).
 pub const TAG_LEN: usize = 16;
 
 /// Estado AEGIS-256 (seis bloques de 128 bits).
@@ -39,7 +39,7 @@ pub struct Aegis256 {
 }
 
 impl Aegis256 {
-    /// Inicializa el estado con clave y nonce (RFC 10032, sec. 4.4).
+    /// Initializes the state with key and nonce (RFC 10032, sec. 4.4).
     pub fn new(key: &[u8], nonce: &[u8]) -> Result<Aegis256, String> {
         if key.len() != KEY_LEN {
             return Err(format!(
@@ -78,13 +78,13 @@ impl Aegis256 {
         Ok(st)
     }
 
-    /// Construye un estado a partir de bloques dados (para validar el
+    /// Constructs a state from given blocks (to validate the
     /// `Update` con el vector de la RFC).
     pub fn with_state(state: [[u8; 16]; 6]) -> Aegis256 {
         Aegis256 { s: state }
     }
 
-    /// Estado actual (para pruebas).
+    /// Current status (for testing).
     pub fn state(&self) -> &[[u8; 16]; 6] {
         &self.s
     }
@@ -203,7 +203,7 @@ pub fn encrypt(
     Ok((ct, tag))
 }
 
-/// Descifra y verifica la etiqueta (RFC 10032, sec. 4.2).
+/// Decrypts and verifies the tag (RFC 10032, sec. 4.2).
 ///
 /// La comparación de la etiqueta es **en tiempo constante**.
 pub fn decrypt(

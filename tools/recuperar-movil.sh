@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
 # =====================================================================
-# recuperar-movil.sh — RECUPERAR EL MÓVIL DE UN SOLO COMANDO
+# recover-movil.sh — RECOVER YOUR MOBILE WITH A SINGLE COMMAND
 #
-# QUÉ HACE (en este orden, y para en seco si no puede):
-#   1. Diagnóstico: ¿está el móvil en ADB? ¿responde el túnel? ¿qué build
+# WHAT YOU DO (in this order, and stop short if you can't):
+# 1. Diagnosis: is the mobile in ADB? Does the tunnel respond? what build
 #      está en servicio?
-#   2. Si el móvil es alcanzable por ADB:
-#        a) reinicia el móvil (el daemon y su supervisor están muertos),
-#        b) espera a que arranque,
-#        c) descarga la build MÁS RECIENTE del release (con su .sha256) y la
-#           instala ATÓMICAMENTE en el móvil (sha verificado en el móvil),
-#        d) se asegura de que el supervisor y el keeper estén instalados y
+# 2. If the mobile is reachable by ADB:
+# a) restart the mobile (the daemon and its supervisor are dead),
+# b) wait for it to start,
+# c) download the MOST RECENT build of the release (with its .sha256) and
+# install ATOMICLY on mobile (has verified on mobile),
+# d) ensures that the supervisor and keeper are installed and
 #           con permisos correctos (Magisk service.d),
-#        e) arranca el daemon y espera a que responda,
-#        f) imprime la URL del túnel (la que hay que usar para conectarse).
-#   3. Si el móvil NO es alcanzable por ADB (desde el sandbox el proxy
-#      atrapa el puerto), NO se rinde: se queda **esperando** a que el
-#      móvil vuelva (el usuario lo reinicia a mano) y continúa solo.
+# e) start the daemon and wait for it to respond,
+# f) print the tunnel URL (the one to use to connect).
+# 3. If the mobile is NOT reachable by ADB (from the sandbox the proxy
+# catches the port), does NOT give up: it remains **waiting** for the
+# phone comes back (user resets it by hand) and continues on its own.
 #
 # USO:
 #   tools/recuperar-movil.sh                 # diagnóstico + espera
-#   tools/recuperar-movil.sh --sin-adb       # sólo el diagnóstico
-#   tools/recuperar-movil.sh --reboot        # además, reinicia el móvil
+# tools/recuperar-movil.sh --without-adb # only the diagnosis
+# tools/recuperar-movil.sh --reboot # also restart the mobile
 #   tools/recuperar-movil.sh --espera 3600   # cuánto esperar (s)
 #
-# NO necesita nada del repo salvo el propio script: la build se descarga de
-# GitHub y el supervisor se genera aquí (es el MISMO que
+# You do NOT need anything from the repo except the script itself: the build is downloaded from
+# GitHub and the supervisor is generated here (it is the SAME as
 # `deploy/99-megadaemon.sh`, y el daemon lo reinstala si difiere).
 # =====================================================================
 # `set -u` (variables sin definir = error) PERO `pipefail` no es POSIX: con
@@ -126,14 +126,14 @@ descargar_build() {
     printf '%s' "$real"
 }
 
-# ── 4) instalar en el móvil ───────────────────────────────────────────
+# ── 4) install on mobile ───────────────────── ──────────────────────
 instalar_en_movil() {
     local dir="$1" sha="$2"
     log "subiendo la build al móvil (41 MB) ..."
     "$ADB" -s "$DEV" push "$dir/$ASSET" "/data/local/tmp/$ASSET" >/dev/null 2>&1 \
         || { warn "no se pudo subir"; return 1; }
-    # Verificación DENTRO del móvil (el sha del fichero local no vale: lo que
-    # importa es lo que queda en el móvil).
+    # Verification INSIDE the mobile (the sha of the local file is not valid: what
+    # What matters is what is left on the mobile).
     local remoto
     remoto=$(as_root "sha256sum /data/local/tmp/$ASSET 2>/dev/null | cut -d' ' -f1")
     if [ "$remoto" != "$sha" ]; then
@@ -141,7 +141,7 @@ instalar_en_movil() {
         return 1
     fi
     log "sha verificado en el móvil: $remoto"
-    # Instalación ATÓMICA con copia del anterior (.prev) para el rollback.
+    # ATOMIC installation with a copy of the previous one (.prev) for the rollback.
     as_root "mkdir -p $PREFIX && cp -f $BIN $BIN.prev 2>/dev/null; cp -f /data/local/tmp/$ASSET $BIN.new && chmod 755 $BIN.new && mv -f $BIN.new $BIN && sync" >/dev/null
     as_root "rm -f /data/local/tmp/$ASSET" >/dev/null
     local instalado
@@ -156,7 +156,7 @@ asegurar_supervisor() {
     log "asegurando el supervisor y el keeper (Magisk service.d) ..."
     as_root "mkdir -p $SERVICE_D $PREFIX $STATE" >/dev/null
     # El daemon reinstala su propio supervisor si difiere (`supervisor::instalar`),
-    # pero si el móvil no arranca el daemon, el supervisor debe estar AHÍ.
+    # but if the mobile does not start the daemon, the supervisor must be THERE.
     for f in 99-megadaemon.sh 97-megadaemon-keeper.sh; do
         if [ -f "$(dirname "$0")/../deploy/$f" ]; then
             "$ADB" -s "$DEV" push "$(dirname "$0")/../deploy/$f" "/data/local/tmp/$f" >/dev/null 2>&1
@@ -164,8 +164,8 @@ asegurar_supervisor() {
             log "  $f instalado ($(as_root "sha256sum $SERVICE_D/$f 2>/dev/null | cut -c1-16"))"
         fi
     done
-    # El entorno: el auto-update cada 30 min (para que traiga builds nuevas
-    # sin intervención) y el estado en un sitio que exista.
+    # The environment: auto-update every 30 min (to bring new builds
+    # without intervention) and the state at a site that exists.
     as_root "touch $ENVF && chmod 600 $ENVF && grep -q MD_AUTO_UPDATE_INTERVAL_MIN $ENVF || echo 'MD_AUTO_UPDATE_INTERVAL_MIN=30' >> $ENVF" >/dev/null
     as_root "grep -q MEGADAEMON_STATE_DIR $ENVF || echo 'MEGADAEMON_STATE_DIR=$STATE' >> $ENVF" >/dev/null
     log "  entorno: $(as_root "tr '\n' ' ' < $ENVF" | cut -c1-120)"
@@ -188,7 +188,7 @@ arrancar_y_url() {
     else
         log "el daemon responde: $(printf '%s' "$code" | tr -d '\r\n' | cut -c1-160)"
     fi
-    # El túnel: si el supervisor no lo levantó, se levanta.
+    # The tunnel: if the supervisor did not raise it, it is raised.
     as_root "pkill -x cloudflared" >/dev/null 2>&1
     as_root "cd $PREFIX && setsid nohup ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:9090 >> $PREFIX/tunnel.log 2>&1 < /dev/null &" >/dev/null 2>&1
     local j=0 url=""

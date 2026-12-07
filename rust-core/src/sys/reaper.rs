@@ -1,9 +1,9 @@
 //! **Recolector de zombis** del propio proceso.
 //!
-//! MEASURED (2026-12-05, el móvil del jefe): el daemon dejaba más de 20
+//! MEASURED (2026-12-05, boss's mobile): the daemon left more than 20
 //! procesos zombi `[megadaemon-core]`: tres `spawn()` soltaban el `Child` sin
-//! esperarle (ya corregidos), y los que quedaron colgando sólo los puede
-//! recoger su padre: este proceso.
+//! wait for you (already corrected), and those that were left hanging can only be
+//! collect your father: this process.
 //!
 //! POR QUÉ NO SE USA `waitpid(-1)` A CIEGAS
 //! ------------------------------------------
@@ -22,7 +22,7 @@ extern "C" {
 /// `WNOHANG`: no esperar si el hijo no ha terminado.
 const WNOHANG: i32 = 1;
 
-/// Los segundos de reloj del sistema.
+/// The system clock seconds.
 fn uptime_s() -> u64 {
     fs::read_to_string("/proc/uptime")
         .ok()
@@ -31,7 +31,7 @@ fn uptime_s() -> u64 {
         .unwrap_or(0)
 }
 
-/// Los zombis hijos de este proceso: (pid, edad en segundos).
+/// The zombie children of this process: (pid, age in seconds).
 pub fn zombis_propios() -> Vec<(i32, u64)> {
     let yo = std::process::id() as i32;
     let ahora = uptime_s();
@@ -76,7 +76,7 @@ pub fn recolectar_zombis(umbral_s: u64) -> usize {
             continue;
         }
         // Safety: `waitpid` con un pid concreto y `WNOHANG`; el puntero nulo
-        // es válido (no queremos el estado) y la llamada no bloquea.
+        // is valid (we don't want the state) and the call does not block.
         let r = unsafe { waitpid(pid, std::ptr::null_mut(), WNOHANG) };
         if r == pid {
             n += 1;

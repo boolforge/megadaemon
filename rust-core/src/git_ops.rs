@@ -1,23 +1,23 @@
 //! MegaDaemon v13.4 — Operaciones Git autonomousas.
 //!
-//! El usuario quiere que megadaemon "se identifique" y sepa usar git: para
-//! que los ciclos de auto-mejora sean continuos, megadaemon debe poder
-//! commitear y pushear sus propios cambios sin intervención manual.
+//! The user wants megadaemon to "identify" and know how to use git: to
+//! For self-improvement cycles to be continuous, Megadaemon must be able to
+//! commit and push your own changes without manual intervention.
 //!
 //! Diseño seguro por defecto:
 //!
-//! * **nunca** se escribe una credencial en el repo ni en la URL del remoto;
+//! * **a credential is never** written to the repo or the remote's URL;
 //! * se usa el *credential helper* del dispositivo (`gh auth git-credential`)
-//!   que ya está configurado;
+//! which is already configured;
 //! * **nunca** se hace `push --force`: sólo `push` normal;
-//! * todo commit lleva una firma identificativa del demonio;
-//! * el diff se **inspecciona antes** de commitear y se devuelve en el
-//!   resultado, de modo que la decisión final es visible.
+//! * every commit carries an identifying signature of the daemon;
+//! * the diff is **inspected** before committing and is returned in the
+//! result, so that the final decision is visible.
 
 use serde_json::{json, Value};
 use std::path::{Component, Path};
 
-/// Identidad con la que megadaemon firma sus commits.
+/// Identity with which megadaemon signs its commits.
 pub const AGENT_NAME: &str = "MegaDaemon";
 pub const AGENT_EMAIL: &str = "megadaemon@agy.internal";
 
@@ -67,7 +67,7 @@ pub fn status() -> Value {
     })
 }
 
-/// Identidad configurada de git en el dispositivo (sin credenciales).
+/// Configured git identity on the device (no credentials).
 pub fn identity() -> Value {
     let (_, name, _) = git("config user.name 2>&1", 10_000);
     let (_, email, _) = git("config user.email 2>&1", 10_000);
@@ -83,7 +83,7 @@ pub fn identity() -> Value {
     })
 }
 
-/// Diff de los cambios pendientes (para inspección previa).
+/// Diff of pending changes (for prior inspection).
 pub fn diff(max_bytes: usize) -> Value {
     let (_, out, err) = git("diff --stat 2>&1", 30_000);
     let (_, full, _) = git("diff 2>&1", 45_000);

@@ -3,7 +3,7 @@
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**.
 Lo que no se pudo medir va marcado **NOT MEASURED**.
 
-## 1. Qué se descargó (con hashes)
+## 1. What was downloaded (with hashes)
 
 Release `rust-v0.172.0` de `openai/codex` (GitHub):
 
@@ -29,7 +29,7 @@ Para un RE simbolado haría falta el asset `codex-symbols-x86_64-unknown-linux-m
 | `codex cloud` | 5 | tareas en la nube |
 | `codex logout` / `codex debug` | 1 / 1 | — |
 
-## 3. Configuración y estado (medido)
+## 3. Configuration and status (measured)
 
 | ruta | apariciones | qué |
 |---|---:|---|
@@ -45,7 +45,7 @@ Para un RE simbolado haría falta el asset `codex-symbols-x86_64-unknown-linux-m
 Y dentro de la config aparecen `features.multi_agent_v2.tool_namespace` y
 `requirements.toml`: es decir, **Codex tiene multi-agente con namespaced tools**.
 
-## 4. Hooks (medidos) — los MISMOS nombres que Claude Code
+## 4. Hooks (measured) — SAME names as Claude Code
 
 `PreToolUse` (4) · `PostToolUse` (4) · `UserPromptSubmit` (2) · `SessionStart` (2)
 · `SessionEnd` (2) · `Stop` (15) · `Notification` (48) · `ToolCallStarted` (1) ·
@@ -83,7 +83,7 @@ El contraste con Claude Code es el dato: **Codex expone `shell` + `apply_patch`
 esto importa: `apply_patch` y `exec_command` son **operaciones diferentes** y no
 deben compartir la misma decisión.
 
-## 7. Variables de entorno (medidas, con la salvedad del punto 8)
+## 7. Environment variables (measurements, with the exception of point 8)
 
 | variable | apariciones | para qué |
 |---|---:|---|
@@ -104,7 +104,7 @@ deben compartir la misma decisión.
 | `OPENAI_IDENTITY_TOKEN_SOURCE` | 2 | origen del token |
 | `OPENAI_FEDERATION_RULE_ID` | 1 | regla de federación |
 
-## 8. Salvedad honesta sobre las variables
+## 8. Honest caveat about variables
 
 El binario está compilado en Rust y **concatena literales**: en las strings
 aparecen secuencias como `CODEX_THH`, `CODEX_VEI`, `OPENAI_AH` que **no** son

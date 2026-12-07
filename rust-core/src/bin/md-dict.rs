@@ -5,7 +5,7 @@
 //!     md-dict correct --dict <fichero> --text "texto" [--apply] [--umbral 0.9]
 //!     md-dict merge --a <f1> --b <f2> [--json]
 //!
-//! El volcado del móvil se obtiene con (root):
+//! The mobile dump is obtained with (root):
 //!     su -mm -c 'content query --uri content://user_dictionary/words \
 //!         --projection word:shortcut:timestamp'
 

@@ -10,7 +10,7 @@ marcadas como tales.
 
 ---
 
-## 0. Auditoría del boceto: qué se sostiene y qué no
+## 0. Sketch Audit: What Holds and What Doesn't
 
 | Premisa del boceto | Verificación en este repo | Veredicto |
 |---|---|---|
@@ -26,7 +26,7 @@ marcadas como tales.
 
 ---
 
-## 1. Medición de partida (fichero real, no estimación)
+## 1. Starting measurement (real file, not estimate)
 
 ```
 megadaemon-core-android-arm64   42.988.440 B (41,00 MiB)
@@ -46,7 +46,7 @@ Además: **90.296 cadenas ASCII** (≥8 chars) = **6,07 MiB** de strings.
 
 ---
 
-## 2. Palancas aplicadas ya (riesgo nulo, verificadas con test)
+## 2. Levers already applied (zero risk, verified with test)
 
 ### 2.1 `strip` en el override de paquete — **−6,52 MiB (−15,9 %)**
 
@@ -81,7 +81,7 @@ Test: `el_payload_comprimido_descomprime_al_original` (round-trip + ELF magic).
 
 ---
 
-## 3. Palancas de siguiente paso (con su cifra y su riesgo)
+## 3. Next step levers (with their number and risk)
 
 | # | Palanca | Ahorro estimado | Riesgo | Cómo se verifica |
 |---|---|---|---|---|
@@ -96,7 +96,7 @@ Test: `el_payload_comprimido_descomprime_al_original` (round-trip + ELF magic).
 | 3.9 | **Publicar el asset una sola vez** (hoy se sube el normal **y** el versionado) | −41 MiB de release y de descarga | Bajo | `latest.json` + el auto-update |
 | 3.10 | **`-Z build-std`** (nightly, `optimize_for_size`, **sin** `panic_immediate_abort`) | −1 a −3 MiB | Nightly en el CI; +5 % de tiempo | tamaño + CI verde |
 
-### 3.11 Lo que NO se hace (y por qué)
+### 3.11 What is NOT done (and why)
 
 - **`panic = "abort"` / `panic_immediate_abort`**: rompería el aislamiento de
   peticiones (`catch_unwind` en 3 sitios medidos) y mataría al daemon que
@@ -131,7 +131,7 @@ el CI se pone rojo, se revierte ese cambio (nunca a ciegas).
 
 ---
 
-## 5. Verificación en el móvil (lo que falta y cómo)
+## 5. Verification on mobile (what is missing and how)
 
 El daemon es el proceso que sostiene el túnel: si el binario no arranca, el
 móvil "parece caído" aunque el hardware esté bien. Por eso:

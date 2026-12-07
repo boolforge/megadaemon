@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# MegaDaemon v14 — conectar un agente externo a la instancia PRINCIPAL
+# MegaDaemon v14 — connect an external agent to the MAIN instance
 # =============================================================================
 # Uso:
 #   source megadaemon-connect.sh          # carga las variables de entorno
@@ -8,8 +8,8 @@
 #   megadaemon-connect.sh call <tool> [json]
 #   megadaemon-connect.sh doctor           # comprueba la conexión
 #
-# Las credenciales NO están en este fichero: se leen del dispositivo (o del
-# gestor de secretos) en tiempo de ejecución.  Nada de claves en el repo.
+# The credentials are NOT in this file: they are read from the device (or from
+# secret manager) at runtime.  No keys in the repo.
 # =============================================================================
 set -u
 
@@ -21,7 +21,7 @@ MEGADAEMON_AGENT_ROLE="${MEGADAEMON_AGENT_ROLE:-worker}"
 # --- credenciales -----------------------------------------------------------
 # 1) Variables de entorno (preferido)
 # 2) Ficheros locales del agente
-# 3) Copia en el móvil (requiere acceso root al dispositivo)
+# 3) Copy to mobile (requires root access to the device)
 _load_creds() {
   if [ -z "${MEGADAEMON_API_KEY:-}" ]; then
     for f in "$HOME/.config/megadaemon/api.key" "$HOME/.md_key"; do

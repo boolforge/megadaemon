@@ -27,7 +27,7 @@ JDK y hay queiocluirlo bien para que **no cuelgue el agente**.
 
 ---
 
-## 2. Reglas duras del módulo (por qué es seguro cablearlo)
+## 2. Hard module rules (why it is safe to wire it)
 
 1. **Nunca cuelga el agente.** Todo proceso externo se lanza con
    `run_with_timeout()`: si se agota el plazo se mata el **grupo de procesos**
@@ -43,7 +43,7 @@ JDK y hay queiocluirlo bien para que **no cuelgue el agente**.
 4. **Cero dependencias nuevas.** `libc` ya estaba en `Cargo.toml`; sólo se usa
    para `killpg`. Nada de crates añadidos.
 
-### La trampa del JDK (medida)
+### The JDK trap (measurement)
 
 `openjdk-17-jre-headless` está instalado en el sandbox, pero:
 
@@ -86,7 +86,7 @@ que el operador copies ficheros sueltos al móvil.
 
 ---
 
-## 4. Lo que funciona (PROBADO en este sandbox)
+## 4. What works (TESTED in this sandbox)
 
 * **Detección**: encuentra `analyzeHeadless` y el JDK; distingue JRE/JDK.
 * **Import headless** de un ELF de 181 MB: `RC=0`, proyecto de 249 MB.
@@ -96,7 +96,7 @@ que el operador copies ficheros sueltos al móvil.
 * **Cola y timeout**: implementados y cubiertos por test (sin colgarse).
 * **Sin Java**: error con mensaje accionable (test `java_missing_message_names_the_fix`).
 
-### Detalles que Costó sangre (y que están resueltos)
+### Details that cost blood (and that are resolved)
 
 1. **El image base del PIE.** Ghidra carga este ELF en `0x100000`, no en 0.
    El export de `unstrip` da *offsets* del ELF, así que **todo va desplazado

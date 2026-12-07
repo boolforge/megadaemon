@@ -471,7 +471,7 @@ fn los_modulos_que_escriben_estan_cerrados_por_defecto() {
 
 #[test]
 fn la_escritura_atomica_pide_la_permiso_explicita() {
-    // data_db y escritura_atomica escriben: con el knob por defecto (false)
+    // data_db and atomic_write write: with the default knob (false)
     // the dispatcher has to REFUSE the operation, not run it.
     let r = despachar(
         "escritura_atomica",

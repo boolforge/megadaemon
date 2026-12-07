@@ -1,6 +1,6 @@
-//! testproj — lógica de ejemplo con un bug de lógica plantado en T-A.
+//! testproj — example logic with a logic bug planted in T-A.
 
-/// Normaliza una lista de pesos a una distribución que suma 1.0.
+/// Normalizes a list of weights to a distribution that sums to 1.0.
 ///
 /// Regla: los pesos negativos se truncan a 0. Si TODOS son <= 0 devuelve
 /// una distribución uniforme.

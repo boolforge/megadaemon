@@ -2,24 +2,24 @@
 //!
 //! ORIGEN (puerto directo): rainyflash/agent-room, fichero
 //! apps/control-plane/src/features/room_moderation_grants.rs, tipo GrantBody.
-//! Licencia del upstream: MIT (fichero LICENSE en la raiz del repo).
+//! Upstream license: MIT (LICENSE file in the root of the repo).
 //! Modulo destino declarado: rust-core/src/delegate.rs (motor de delegacion).
 //!
-//! La idea que se porta: un permiso booleano no es auditable. Un permiso con
-//! ambito, caducidad y presupuesto es revocable, medible y puede aparecer en el
-//! board como estado en vez de quedar escondido en una variable.
+//! The idea behind it: a boolean permission is not auditable. A permit with
+//! scope, expiration and budget is revocable, measurable and can appear in the
+//! board as a state instead of being hidden in a variable.
 //!
-//! Convenciones del daemon: nombres y documentacion en espanol, sin panics,
+//! Daemon conventions: names and documentation in Spanish, without panics,
 //! y con test unitario.
 
 use std::collections::BTreeSet;
 
-/// Accion que un permiso puede autorizar.
+/// Action that a permission can authorize.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AccionPermitida {
     /// Leer ficheros del ambito.
     Leer,
-    /// Buscar en el ambito.
+    /// Search the area.
     Buscar,
     /// Escribir en el ambito.
     Escribir,
@@ -30,7 +30,7 @@ pub enum AccionPermitida {
 }
 
 impl AccionPermitida {
-    /// Nombre estable de la accion (para logs y board).
+    /// Stable name of the action (for logs and board).
     pub fn as_str(&self) -> &'static str {
         match self {
             AccionPermitida::Leer => "leer",
@@ -42,10 +42,10 @@ impl AccionPermitida {
     }
 }
 
-/// Permiso acotado que se concede a un agente.
+/// Limited permission granted to an agent.
 ///
-/// El ambito dice QUE se puede tocar, la caducidad HASTA CUANDO y el
-/// presupuesto CUANTOS mensajes caben. Las tres cosas son necesarias para que
+/// The scope says WHAT can be touched, the expiration date UNTIL WHEN and the
+/// quote HOW MANY messages can fit. All three things are necessary for
 /// el permiso se pueda auditar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PermisoAgente {
@@ -53,7 +53,7 @@ pub struct PermisoAgente {
     pub id: String,
     /// Agente al que se concede.
     pub agente: String,
-    /// Ambito: que reglas o que objetivo delimita el permiso.
+    /// Scope: what rules or what objective the permission delimits.
     pub ambito: String,
     /// Acciones autorizadas dentro del ambito.
     pub acciones: BTreeSet<AccionPermitida>,
@@ -68,7 +68,7 @@ pub struct PermisoAgente {
 }
 
 impl PermisoAgente {
-    /// Crea un permiso nuevo con ambito, caducidad y presupuesto.
+    /// Create a new permit with scope, expiration and budget.
     pub fn nuevo(
         id: &str,
         agente: &str,
@@ -103,12 +103,12 @@ impl PermisoAgente {
         self.acciones.contains(&accion)
     }
 
-    /// Si el permiso puede gastar un mensaje mas.
+    /// If permission can spend one more message.
     pub fn puede_enviar(&self, ahora_unix: i64) -> bool {
         !self.ha_caducado(ahora_unix) && self.mensajes_enviados < self.presupuesto_mensajes
     }
 
-    /// Consume un mensaje del presupuesto. Devuelve false si no habia permiso.
+    /// Consume a budget message. Returns false if there was no permission.
     pub fn registra_envio(&mut self, ahora_unix: i64) -> bool {
         if !self.puede_enviar(ahora_unix) {
             return false;
@@ -117,7 +117,7 @@ impl PermisoAgente {
         true
     }
 
-    /// Estado legible para el board.
+    /// Readable state for the board.
     pub fn estado(&self, ahora_unix: i64) -> String {
         if self.ha_caducado(ahora_unix) {
             return "caducado".to_string();

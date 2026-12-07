@@ -2422,13 +2422,13 @@ mod tests {
 
     #[test]
     fn los_secretos_no_salen_en_el_log() {
-        // El token de acceso DETRAS de un nombre: la politica de la
+        // The access token BEHIND a name: the politics of
         // instancia lo tapa entero.
         let texto = "Authorization: Bearer ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV";
         let limpio = redact(texto);
         assert!(!limpio.contains("ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV"));
         assert!(limpio.contains("REDACTADO"));
-        // El token BARE: lo tapa la regla de Google de este modulo.
+        // The BARE token: is covered by the Google rule of this module.
         let bare = "the token is ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV here";
         let limpio_bare = redact(bare);
         assert!(!limpio_bare.contains("ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV"));

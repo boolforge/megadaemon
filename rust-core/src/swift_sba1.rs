@@ -1,6 +1,6 @@
 //! **Contenedor `SBA1` de Swift Backup** (`.dat` / `.med`).
 //!
-//! Lo que está **medido** (en el escritor nativo ARM64 de
+//! What is **measured** (on the native ARM64 writer of
 //! `libsba_archive.so`, y en los `.cls`/`.msg` del propio móvil):
 //! * magic `SBA1` (y `SBA_SWIFTTAR` para el payload);
 //! * **cabecera BIG-ENDIAN** de 96 o 144 bytes ⇒ mismo orden de campos en
@@ -8,31 +8,31 @@
 //! * 12 campos, entre ellos `kdfMethodId` (`Argon2id` = 1, `Aegis256` = 4),
 //!   `kdfIterations` y `payloadChunkSize`;
 //! * payload = **TAR + ZSTD**;
-//! * cifrado por trozos **AEGIS-256** (clave 32 B, nonce 32 B) con etiquetas
+//! * piecewise encryption **AEGIS-256** (key 32 B, nonce 32 B) with tags
 //!   de dominio `SBA1-AEGIS256-entry-chunk-aad-v1` / `…-nonce-v1`.
 //!
-//! Lo que **NO** está cerrado (y por eso este módulo es honesto): el ancho
-//! exacto de cada campo y su desplazamiento dentro de la cabecera, el mapeo a
-//! los nombres del modelo Kotlin y la derivación **nativa** de nonce/AAD por
+//! What is **NOT** closed (and that is why this module is honest): the width
+//! exact location of each field and its offset within the header, the mapping to
+//! Kotlin model names and **native** nonce/AAD derivation by
 //! trozo. Sin un `.dat` real, la cabecera se **inspecciona**, no se congela:
 //! `leer_cabecera` devuelve los bytes crudos y las candidatas de campo, para
-//! que al llegar un fichero real se pueda confirmar o refutar el layout.
+//! that when a real file arrives the layout can be confirmed or refuted.
 //!
-//! Lo que **sí** está resuelto y es usable hoy: el payload es TAR dentro de
+//! What **is** resolved and usable today: the payload is TAR within
 //! ZSTD, así que `leer_tar_zstd` extrae el inventario de ficheros de un
-//! backup de Swift sin depender del cifrado.
+//! Swift backup without relying on encryption.
 
 use super::zstd;
 use std::path::Path;
 
-/// Una entrada del TAR que hay dentro del contenedor de Swift.
+/// A TAR entry inside the Swift container.
 #[derive(Debug, Clone)]
 pub struct EntradaTar {
     /// Ruta dentro del archivo (ya saneada: sin `..` ni absolutas).
     pub nombre: String,
     /// Tipo: `b'0'` fichero regular, `b'5'` directorio, etc.
     pub tipo: u8,
-    /// Tamaño declarado en la cabecera.
+    /// Size declared in the header.
     pub tamano: usize,
     /// Contenido (vacío para directorios).
     pub datos: Vec<u8>,
@@ -83,7 +83,7 @@ pub fn leer_tar(bytes: &[u8]) -> Result<Vec<EntradaTar>, String> {
         let datos = bytes[off..fin].to_vec();
         off += tamano.div_ceil(512) * 512;
 
-        // EntradaGNU "L": el nombre real va en el siguiente bloque.
+        // GNU entry "L": the real name goes in the next block.
         if tipo == b'L' {
             nombre_largo = Some(
                 String::from_utf8_lossy(&datos)
@@ -147,23 +147,23 @@ pub const SBA1_MAGIC: &[u8; 4] = b"SBA1";
 pub const SBA_SWIFTTAR_MAGIC: &[u8; 12] = b"SBA_SWIFTTAR";
 /// Tamaños de cabecera medidos en el escritor nativo.
 pub const TAMANOS_CABECERA: &[usize] = &[96, 144];
-/// Etiquetas de dominio para el AAD y el nonce de cada trozo (medidas).
+/// Domain labels for the AAD and nonce of each chunk (measurements).
 pub const ETIQUETA_AAD: &str = "SBA1-AEGIS256-entry-chunk-aad-v1";
 pub const ETIQUETA_NONCE: &str = "SBA1-AEGIS256-entry-chunk-nonce-v1";
-/// Identificadores del método KDF medidos en el escritor.
+/// KDF method identifiers measured on the writer.
 pub const KDF_ARGON2ID: u32 = 1;
 pub const KDF_AEGIS256: u32 = 4;
 
 /// Cabecera de un contenedor `SBA1`, **sin interpretar los campos**.
 ///
 /// `campos` son las candidatas big-endian que el módulo extrae del bloque de
-/// cabecera (offset, valor). Están para poder casarlas con un fichero real,
+/// header (offset, value). They are there to be able to match them with a real file,
 /// no como formato congelado.
 #[derive(Debug, Clone)]
 pub struct CabeceraSba1 {
     /// Magic detectado: `SBA1` o `SBA_SWIFTTAR`.
     pub magic: String,
-    /// Tamaño de la cabecera deducido (96, 144 o el declarado).
+    /// Deducted header size (96, 144 or as declared).
     pub tamano: usize,
     /// Bytes crudos de la cabecera.
     pub crudo: Vec<u8>,
@@ -171,19 +171,19 @@ pub struct CabeceraSba1 {
     pub campos: Vec<(usize, u64)>,
 }
 
-/// ¿El fichero empieza por un magic de Swift Backup?
+/// Does the file start with a Swift Backup magic?
 pub fn es_sba1(bytes: &[u8]) -> bool {
     bytes.starts_with(SBA1_MAGIC) || bytes.starts_with(SBA_SWIFTTAR_MAGIC)
 }
 
 /// Lee la cabecera de un contenedor `SBA1`.
 ///
-/// No interpreta los campos: los **inspecciona**. El tamaño de cabecera se
-/// deduce del propio bloque (el valor 96 o 144 aparece como u16/u32
-/// big-endian justo tras el magic) y, si no aparece, se asume 96.
+/// It does not interpret the fields: it **inspects** them. The header size is
+/// deduced from the block itself (the value 96 or 144 appears as u16/u32
+/// big-endian right after the magic) and, if it does not appear, 96 is assumed.
 pub fn leer_cabecera(bytes: &[u8]) -> Result<CabeceraSba1, String> {
-    // El magic es el discriminante principal: se mira antes que la longitud
-    // para que el error diga *qué* no es, no sólo cuánto mide.
+    // Magic is the main discriminant: you look before length
+    // so that the error says *what* it is not, not just how much it measures.
     let magic = if bytes.starts_with(SBA1_MAGIC) {
         "SBA1".to_string()
     } else if bytes.starts_with(SBA_SWIFTTAR_MAGIC) {
@@ -203,8 +203,8 @@ pub fn leer_cabecera(bytes: &[u8]) -> Result<CabeceraSba1, String> {
         return Err(format!("cabecera truncada: sólo {} bytes", bytes.len()));
     }
 
-    // Tamaño de cabecera: se busca 96 o 144 como entero big-endian en los
-    // primeros 16 bytes (offsets 4, 6 y 8 son los candidatos del escritor).
+    // Header size: looking for 96 or 144 as a big-endian integer in the
+    // first 16 bytes (offsets 4, 6 and 8 are the writer's candidates).
     let mut tamano = TAMANOS_CABECERA[0];
     for off in [4usize, 6, 8] {
         if off + 2 <= bytes.len() {
@@ -229,7 +229,7 @@ pub fn leer_cabecera(bytes: &[u8]) -> Result<CabeceraSba1, String> {
     })
 }
 
-/// Busca un u32/u64 big-endian que valga 96 o 144 cerca del principio.
+/// Look for a u32/u64 big-endian worth 96 or 144 near the beginning.
 fn off_declara96_o_144(bytes: &[u8]) -> Option<usize> {
     for off in 0..bytes.len().min(16).saturating_sub(3) {
         let v = u32::from_be_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
@@ -241,7 +241,7 @@ fn off_declara96_o_144(bytes: &[u8]) -> Option<usize> {
 }
 
 /// Candidatas de campo big-endian: u32 en cada offset par y u64 en cada
-/// offset múltiplo de 8. Sirve para casar con un fichero real.
+/// offset multiple of 8. Used to match a real file.
 fn candidatas_big_endian(crudo: &[u8]) -> Vec<(usize, u64)> {
     let mut out = Vec::new();
     for off in (0..crudo.len().saturating_sub(3)).step_by(2) {
@@ -256,7 +256,7 @@ fn candidatas_big_endian(crudo: &[u8]) -> Vec<(usize, u64)> {
     out
 }
 
-/// Localiza el payload (TAR comprimido) a partir del tamaño de cabecera.
+/// Locates the payload (compressed TAR) from the header size.
 pub fn localizar_payload<'a>(bytes: &'a [u8], tamano_cabecera: usize) -> Option<&'a [u8]> {
     if bytes.len() <= tamano_cabecera {
         return None;
@@ -272,13 +272,13 @@ pub fn descomprimir_payload(bytes: &[u8], max_salida: usize) -> Result<Vec<u8>, 
     zstd::descomprimir(payload, max_salida)
 }
 
-/// Lee el inventario de ficheros de un backup de Swift: ZSTD → TAR → entradas.
+/// Read the file inventory of a Swift backup: ZSTD → TAR → entries.
 pub fn leer_tar_zstd(bytes: &[u8], max_salida: usize) -> Result<Vec<EntradaTar>, String> {
     let tar = descomprimir_payload(bytes, max_salida)?;
     leer_tar(&tar)
 }
 
-/// Extrae el contenido de un backup de Swift a disco (ZSTD → TAR → ficheros).
+/// Extracts the contents of a Swift backup to disk (ZSTD → TAR → files).
 pub fn extraer_tar_zstd(
     bytes: &[u8],
     dest: &Path,
@@ -301,8 +301,8 @@ pub fn extraer_tar_zstd(
     Ok(escritos)
 }
 
-/// Informe legible de un contenedor: qué magic, qué tamaño de cabecera y qué
-/// candidatas de campo. Pensado para pegar en un informe cuando aparezca un
+/// Readable report of a container: what magic, what header size and what
+/// field candidates. Intended to be pasted into a report when a
 /// `.dat` real.
 pub fn informe_contenedor(bytes: &[u8]) -> Result<String, String> {
     let cab = leer_cabecera(bytes)?;
@@ -312,7 +312,7 @@ pub fn informe_contenedor(bytes: &[u8]) -> Result<String, String> {
     s.push_str(&format!("bytes crudos: {}\n", hex(&cab.crudo)));
     s.push_str("candidatas big-endian (offset: valor):\n");
     for (off, v) in &cab.campos {
-        // Sólo las que "parecen" campos: no 0 ni valores absurdos.
+        // Only those that "look like" fields: no 0 or absurd values.
         if *v != 0 && *v < 1 << 32 {
             s.push_str(&format!("  {off:3}: {v}\n"));
         }

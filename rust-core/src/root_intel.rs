@@ -1,4 +1,4 @@
-//! Inteligencia de root **medida** en el dispositivo.
+//! Root intelligence **measured** on the device.
 //!
 //! `root_hide` decia "clean (simulado)" porque construia el entorno con
 //! `DeviceEnv::clean()` en vez de mirar el movil. Este modulo hace lo
@@ -9,8 +9,8 @@
 //! * `consumers()`  — que apps USAN root (permisos reales de Magisk,
 //!   gestores de root instalados, ejecuciones de `su` observadas).
 //!
-//! Todo lo que se devuelve lleva la evidencia que lo sustenta: la cadena
-//! exacta que se encontro, el fichero o el logcat del que salio. Nada de
+//! Everything that is returned has the evidence that supports it: the chain
+//! exactly what was found, the file or logcat from which it came. Nothing of
 //! puntuaciones inventadas.
 
 use serde_json::{json, Value};
@@ -18,9 +18,9 @@ use std::collections::BTreeMap;
 
 /// Firma de deteccion: (categoria, etiqueta, cadena buscada).
 ///
-/// La categoria decide a que herramienta pertenece el hallazgo:
+/// The category decides which tool the finding belongs to:
 /// `su_path`/`magisk_dir`/`props`/`hook`/`integrity`/`emulator`/`knox`
-/// son señales de que la app *mira* si hay root.
+/// They are signs that the app *checks* for root.
 const SIGNATURES: &[(&str, &str, &str)] = &[
     ("su_path", "su_binario", "/system/bin/su"),
     ("su_path", "su_binario", "/system/xbin/su"),
@@ -72,8 +72,8 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("samsungpass", "samsung_pass", "samsungpass"),
 ];
 
-/// Patrones de logcat que delatan a una app QUE BUSCA root en tiempo de
-/// ejecucion. Es la evidencia dinamica: el app ha pensado que hay root.
+/// Logcat patterns that give away an app THAT LOOKS for root at boot time
+/// execution. It is dynamic evidence: the app has thought that there is root.
 const RUNTIME_PATTERNS: &[&str] = &[
     "Found su at",
     "found su at",
@@ -116,7 +116,7 @@ const ROOT_MANAGERS: &[&str] = &[
 // Utilidades de shell
 // ---------------------------------------------------------------------------
 
-/// Ejecuta un comando como root en el dispositivo y devuelve la salida.
+/// Run a command as root on the device and return the output.
 fn sh(cmd: &str) -> String {
     crate::android::root_exec(cmd, 20_000, 400_000).combined()
 }
@@ -164,7 +164,7 @@ fn uid_of(pkg: &str) -> Option<String> {
 // DEX: tabla de cadenas (formato DEX real, no busqueda a ciegas)
 // ---------------------------------------------------------------------------
 
-/// Extrae la tabla de cadenas de un fichero DEX.
+/// Extracts the string table from a DEX file.
 ///
 /// Formato DEX: en la cabecera, `string_ids_size` (0x38) y `string_ids_off`
 /// (0x3C). Cada `string_id` es un offset de 4 bytes a un `string_data_item`:
@@ -220,7 +220,7 @@ fn dex_strings(data: &[u8]) -> Vec<String> {
     out
 }
 
-/// Cadenas imprimibles de un binario nativo (para las .so del APK).
+/// Printable strings from a native binary (for APK .so).
 fn ascii_strings(data: &[u8], min_len: usize) -> Vec<String> {
     let mut out = Vec::new();
     let mut start = 0usize;
@@ -240,7 +240,7 @@ fn ascii_strings(data: &[u8], min_len: usize) -> Vec<String> {
     out
 }
 
-/// Extrae las clases DEX de un APK (zip) y sus librerias nativas.
+/// Extract the DEX classes from an APK (zip) and their native libraries.
 fn apk_payloads(path: &str, max_dex: usize) -> (Vec<Vec<String>>, Vec<String>, Vec<String>) {
     let mut dex_strings_all: Vec<Vec<String>> = Vec::new();
     let mut native_hits: Vec<String> = Vec::new();
@@ -279,7 +279,7 @@ fn apk_payloads(path: &str, max_dex: usize) -> (Vec<Vec<String>>, Vec<String>, V
                 use std::io::Read;
                 let mut buf = Vec::new();
                 if f.read_to_end(&mut buf).is_ok() && !buf.is_empty() {
-                    // Solo las .so que pueden contener la senal que buscamos.
+                    // Only the .so that can contain the signal we are looking for.
                     for (_cat, _lbl, needle) in SIGNATURES {
                         if needle.len() > 6
                             && buf.windows(needle.len()).any(|w| w == needle.as_bytes())
@@ -346,7 +346,7 @@ const PROBE_PROPS: &[&str] = &[
 pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
     let mut env = crate::root_hide::DeviceEnv::default();
 
-    // Ficheros presentes: una sola invocacion para no hacer 20 forks.
+    // Files present: a single invocation to avoid making 20 forks.
     let list = PROBE_PATHS.join(" ");
     let out = sh(&format!(
         "for p in {}; do [ -e \"$p\" ] && echo \"$p\"; done",
@@ -359,7 +359,7 @@ pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
         .collect();
 
     // Props reales.
-    // Cada prop en su propia linea: getprop no imprime salto de linea final,
+    // Each prop on its own line: getprop does not print a final line break,
     // asi que con `echo -n` los valores se concatenarian y el parser leeria
     // una sola prop gigante.
     let mut props_cmd = String::new();
@@ -408,7 +408,7 @@ pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
     env.zygisk_next = m.contains("zygisk_next") || m.contains("zygisk-next");
     env.hide_my_applist = m.contains("hide_my_applist") || m.contains("hide-my-applist");
 
-    // DenyList de Magisk (Kitsune la guarda en la base de datos de la app).
+    // Magisk DenyList (Kitsune saves it in the app's database).
     env.denylist_apps = magisk_denylist();
 
     // Paquetes ocultos con `pm hide`.
@@ -418,7 +418,7 @@ pub fn probe_env(packages: &[String]) -> crate::root_hide::DeviceEnv {
         .filter_map(|l| l.strip_prefix("package:").map(|s| s.trim().to_string()))
         .collect();
 
-    // Por paquete: ruta del APK, appops y si esta en la deny list.
+    // By package: APK path, appops and if it is in the deny list.
     for pkg in packages {
         if let Some(p) = apk_path(pkg) {
             env.package_paths.push(p);
@@ -480,13 +480,13 @@ fn magisk_denylist() -> Vec<String> {
 
 /// Que apps DETECTAN root.
 ///
-/// Evidencia: (a) la cadena exacta esta en la tabla de cadenas de su DEX o
-/// en sus .so; (b) el logcat muestra que la app lo ha comprobado en vivo.
+/// Evidence: (a) the exact chain is in the chain table of your DEX or
+/// in your .so; (b) The logcat shows that the app has checked it live.
 pub fn detectors(limit: usize, third_party_only: bool) -> Value {
     let started = std::time::Instant::now();
     let mut pkgs = installed_packages(third_party_only);
 
-    // Prioridad: banca, seguridad, pagos, ROM apps (los que mas miran).
+    // Priority: banking, security, payments, ROM apps (those who watch the most).
     let priority = |p: &str| -> u32 {
         let p = p.to_lowercase();
         let mut score = 0u32;
@@ -596,7 +596,7 @@ pub fn detectors(limit: usize, third_party_only: bool) -> Value {
         }));
     }
 
-    // Evidencia dinamica: lo que el logcat ha witnessed en vivo.
+    // Dynamic evidence: what the logcat has witnessed live.
     let runtime = runtime_evidence();
 
     let mut cat_counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -619,7 +619,7 @@ pub fn detectors(limit: usize, third_party_only: bool) -> Value {
     })
 }
 
-/// Evidencia dinamica: apps que en esta sesion han comprobado el root.
+/// Dynamic evidence: apps that have verified root in this session.
 fn runtime_evidence() -> Value {
     let log = sh("logcat -d -t 3000 -v brief 2>/dev/null");
     // pid -> paquete
@@ -672,7 +672,7 @@ fn runtime_evidence() -> Value {
 
 /// Que apps USAN root.
 ///
-/// Evidencia dura: (a) la deny list de Magisk (politica real por uid),
+/// Hard evidence: (a) Magisk's deny list (real policy by uid),
 /// (b) gestores de root instalados, (c) `su` ejecutado observado.
 pub fn consumers() -> Value {
     let started = std::time::Instant::now();
@@ -697,7 +697,7 @@ pub fn consumers() -> Value {
     // (c) `su` observado en el logcat (con la app que lo pidio).
     let su_events = su_events(&pkgs);
 
-    // (d) Apps que llevan una senal de "ejecuto su" en su propio codigo.
+    // (d) Apps that carry a "execute su" signal in their own code.
     let exec_hints: Vec<Value> = Vec::new();
 
     json!({

@@ -1,25 +1,25 @@
-//! MegaDaemon v16 — PUENTE CON LAS AUTOMATIZACIONES YA INSTALADAS.
+//! MegaDaemon v16 — BRIDGE WITH THE AUTOMATIONS ALREADY INSTALLED.
 //!
-//! En el móvil hay tres automatizadores instalados (medido el 2026-11-22):
+//! There are three automators installed on the mobile (measured on 2026-11-22):
 //! `vadimerenkov.autasker` (AutoTasker 1.2.0), `com.termux.boot` (Termux:Boot)
 //! y `com.termux` (Termux). Este módulo:
 //!
-//! 1. **detecta** cuáles están y qué superficie de disparo tienen de verdad;
+//! 1. **detects** which ones they are and what firing surface they really have;
 //! 2. **construye** el comando `am`/`am broadcast` para lanzarles algo;
 //! 3. **acepta** eventos desde ellos por una bandeja de entrada (`inbox/`);
-//! 4. **documenta** por qué, con lo instalado hoy, el puente es marginal
+//! 4. **documents** why, with what is installed today, the bridge is marginal
 //!    (AutoTasker sólo escucha `BOOT_COMPLETED` y no tiene tareas; Termux:Boot
-//!    no tiene scripts de arranque) y por qué el motor de reglas propio de
-//!    MegaDaemon es la pieza que sustituye a todo eso.
+//! does not have startup scripts) and why the rules engine itself
+//! MegaDaemon is the piece that replaces all that.
 //!
-//! Todo lo que este módulo afirma sobre las apps instaladas está **medido**
+//! Everything this module claims about installed apps is **measured**
 //! con `dumpsys package` en este dispositivo; lo que no está instalado se
 //! marca como `measured: false` y hay que verificarlo al instalarlo.
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-/// Una acción de disparo que una app expone.
+/// A trigger action that an app exposes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BridgeAction {
     /// Nombre corto (`run_command`, `boot`, `task`…).
@@ -30,30 +30,30 @@ pub struct BridgeAction {
     pub component: Option<String>,
     /// Extras por defecto.
     pub extras: Vec<(String, String)>,
-    /// Permiso que exige el receptor (si lo exige).
+    /// Permission required by the recipient (if required).
     pub permission: Option<String>,
-    /// true si la acción está **medida** en este dispositivo.
+    /// true if the action is **measured** on this device.
     pub measured: bool,
     pub notes: String,
 }
 
-/// Un automatizador (app) que MegaDaemon puede lanzar.
+/// An automator (app) that MegaDaemon can launch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BridgeTarget {
     /// Nombre de la app.
     pub app: String,
     pub package: String,
     pub version: Option<String>,
-    /// Está instalada en el dispositivo.
+    /// It is installed on the device.
     pub installed: bool,
-    /// Tiene automatizaciones configuradas (tareas / scripts de arranque).
+    /// You have automations configured (startup tasks/scripts).
     pub configured: Option<bool>,
     pub actions: Vec<BridgeAction>,
     pub notes: String,
 }
 
 impl BridgeTarget {
-    /// Busca una acción por nombre.
+    /// Search for a stock by name.
     pub fn action(&self, name: &str) -> Option<&BridgeAction> {
         self.actions.iter().find(|a| a.name == name)
     }
@@ -61,9 +61,9 @@ impl BridgeTarget {
 
 /// Apps de automatización que MegaDaemon conoce.
 ///
-/// Los datos de las apps instaladas en ESTE dispositivo son medidos; las que
+/// Data from apps installed on THIS device is measured; the ones that
 /// no están instaladas se listan con `measured: false` y sus acciones
-/// públicas de fabricante, que hay que verificar al instalarlas.
+/// manufacturer public, which must be verified when installing them.
 pub fn known_apps() -> Vec<BridgeTarget> {
     vec![
         BridgeTarget {
@@ -190,7 +190,7 @@ pub fn known_apps() -> Vec<BridgeTarget> {
     ]
 }
 
-/// Cruza la lista de apps conocidas con lo que hay instalado.
+/// Cross the list of known apps with what is installed.
 ///
 /// `installed` = mapa `paquete -> versión`.
 pub fn detect(installed: &BTreeMap<String, String>) -> Vec<BridgeTarget> {
@@ -206,7 +206,7 @@ pub fn detect(installed: &BTreeMap<String, String>) -> Vec<BridgeTarget> {
         .collect()
 }
 
-/// Compara un comando de shell con una lista de ejecutables.
+/// Compares a shell command to a list of executables.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Command {
     pub program: String,
@@ -233,7 +233,7 @@ pub fn quote(s: &str) -> String {
     crate::android::sh_quote(s)
 }
 
-/// Caracteres que rompen un comando si se cuelan sin cotizar.
+/// Characters that break a command if they slip in unquoted.
 fn tiene_metacaracteres(s: &str) -> bool {
     s.chars().any(|c| {
         matches!(
@@ -259,10 +259,10 @@ fn tiene_metacaracteres(s: &str) -> bool {
     })
 }
 
-/// Construye el comando para lanzar una acción de un automatizador.
+/// Constructs the command to launch an automator action.
 ///
-/// Devuelve error si la acción no existe, si la app no está instalada o si
-/// algún dato viene con metacaracteres (inyección de shell).
+/// Returns error if the action does not exist, if the app is not installed, or if
+/// some data comes with metacharacters (shell injection).
 pub fn command_for(
     target: &BridgeTarget,
     action_name: &str,
@@ -308,7 +308,7 @@ pub fn command_for(
     Ok(cmd.to_shell())
 }
 
-/// Valida un comando de shell: sólo se admite un programa conocido y sin
+/// Validates a shell command: only a known program is supported and without
 /// metacaracteres fuera de las comillas.
 pub fn parse_command(s: &str) -> Result<Command, String> {
     let s = s.trim();
@@ -385,14 +385,14 @@ pub fn inbox_write(dir: &str, event: &Value) -> Result<String, String> {
     Ok(path)
 }
 
-/// Contador monotónico para no pisar dos eventos del mismo segundo.
+/// Monotonic counter to avoid stepping on two events of the same second.
 fn event_counter() -> u32 {
     use std::sync::atomic::{AtomicU32, Ordering};
     static N: AtomicU32 = AtomicU32::new(0);
     N.fetch_add(1, Ordering::SeqCst) % 1_000_000
 }
 
-/// Lee los eventos pendientes de la bandeja (y los marca como leídos).
+/// Reads pending events from the tray (and marks them as read).
 pub fn inbox_read(dir: &str) -> Vec<Value> {
     let inbox = format!("{}/inbox", dir);
     let Ok(rd) = std::fs::read_dir(&inbox) else {
@@ -421,7 +421,7 @@ pub fn inbox_read(dir: &str) -> Vec<Value> {
 // Informe
 // ========================================================================= //
 
-/// Informe del puente: qué hay instalado, qué superficie tiene y qué falta.
+/// Bridge report: what is installed, what surface it has and what is missing.
 pub fn report(installed: &BTreeMap<String, String>) -> Value {
     let targets = detect(installed);
     let installed_list: Vec<Value> = targets
@@ -500,7 +500,7 @@ mod tests {
         let t = detect(&instalado());
         let termux = t.iter().find(|x| x.package == "com.termux").unwrap();
         let cmd = command_for(termux, "run_command", &[]).unwrap();
-        // El comando se parsea con el MISMO parser que valida lo que llega de
+        // The command is parsed with the SAME parser that validates what comes from
         // fuera: si se acepta al parsear, es un comando valido.
         let parsed = parse_command(&cmd).expect("el comando debe ser valido");
         assert_eq!(parsed.program, "am");
@@ -547,7 +547,7 @@ mod tests {
         let leidos = inbox_read(dir);
         assert_eq!(leidos.len(), 1);
         assert_eq!(leidos[0]["kind"], json!("boot_completed"));
-        // Leído una vez: la bandeja queda vacía.
+        // Read once: the tray is empty.
         assert!(inbox_read(dir).is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }

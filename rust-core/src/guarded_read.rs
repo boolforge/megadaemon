@@ -1,5 +1,5 @@
-//! Guard de lectura: no leer un fichero entero por encima del umbral; se
-//! dice COMO entrar (por rango de lineas) en lugar de tragarselo.
+//! Read guard: do not read an entire file above the threshold; HE
+//! It says HOW to enter (by line range) instead of swallowing it.
 //!
 //! ORIGEN (campaña de ingeniería inversa, tanda 3): `Rubilax84/codeglance`,
 //! `src/hook/read_guard.rs` — `ReadGuard`, `refusal`, `refusal_output`,
@@ -7,9 +7,9 @@
 //! DESTINO: `rust-core/src/hooks_bridge.rs`.
 //!
 //! LA IDEA (lo que se trasplanta): el hook que intercepta `PreToolUse`
-//! puede NEGAR una lectura cuando el agente se va a tragar un fichero
-//! largo de una vez, y la negativa dice cual es el camino corto (un rango de
-//! lineas, o el indice del fichero). Solo se niega lo que se puede juzgar:
+//! can DENY a read when the agent is going to swallow a file
+//! long at once, and the negative tells what the short path is (a range of
+//! lines, or the file index). Only what can be judged is denied:
 //! una lectura por rango, un `sed`, un fichero que no existe o un lenguaje
 //! sin indice pasan sin tocar.
 //!
@@ -19,29 +19,29 @@
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Un fichero de este tamaño o mas se lee por partes.
+/// A file of this size or larger is read in parts.
 pub const LINEAS_MAXIMAS: usize = 150;
 
-/// Lo que una llamada de herramienta va a leer desde el principio.
+/// What a tool call will read from the beginning.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LecturaEntera {
-    /// Ruta (ya resuelta contra el directorio de trabajo).
+    /// Path (already resolved against working directory).
     pub ruta: PathBuf,
-    /// Limite de lineas que puso la llamada, si puso alguno.
+    /// Limit of lines that the call placed, if any.
     pub limite: Option<usize>,
 }
 
-/// Un segmento de una linea de shell, con su texto y si recibe de una
+/// A segment of a shell line, with its text and whether it receives from a
 /// tuberia.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segmento {
     /// Texto del segmento.
     pub texto: String,
-    /// Si el segmento recibe de una tuberia.
+    /// If the segment receives from a pipe.
     pub canalizado: bool,
 }
 
-/// ¿El texto es plano (sin expansiones que el daemon no pueda seguir)?
+/// Is the text flat (no expansions that the daemon can't follow)?
 pub fn es_plano(texto: &str) -> bool {
     !texto.chars().any(|c| {
         matches!(
@@ -51,7 +51,7 @@ pub fn es_plano(texto: &str) -> bool {
     })
 }
 
-/// Las palabras de un comando, respetando comillas simples y dobles.
+/// The words of a command, respecting single and double quotes.
 pub fn palabras(texto: &str) -> Vec<String> {
     let mut resultado: Vec<String> = Vec::new();
     let mut actual = String::new();
@@ -167,7 +167,7 @@ pub fn objetivos_cat(comando: &str) -> Vec<PathBuf> {
     objetivos
 }
 
-/// Las lecturas enteras de una llamada de herramienta.
+/// The entire reads of a tool call.
 ///
 /// `entrada` es el `tool_input`: `file_path`/`offset`/`limit` para `Read` y
 /// `command` para `Bash`.
@@ -202,12 +202,12 @@ pub fn lecturas_enteras(herramienta: &str, cwd: &Path, entrada: &Value) -> Vec<L
     }
 }
 
-/// ¿Este fichero es de los que hay que leer por partes?
+/// Is this file one that has to be read in parts?
 pub fn es_fichero_largo(lineas: usize, limite: Option<usize>) -> bool {
     lineas > LINEAS_MAXIMAS && limite.is_none_or(|limite| limite >= lineas)
 }
 
-/// El texto de la negativa: dice cual es el camino corto.
+/// The text of the negative: says which is the short path.
 pub fn motivo_de_negativa(archivos: &[(String, usize)]) -> String {
     let lista: Vec<String> = archivos
         .iter()
@@ -223,7 +223,7 @@ pub fn motivo_de_negativa(archivos: &[(String, usize)]) -> String {
     )
 }
 
-/// La salida del hook que denies la llamada, con su motivo.
+/// The output of the hook that gives the call, with its reason.
 pub fn negativa(motivo: &str) -> Value {
     json!({
         "hookSpecificOutput": {

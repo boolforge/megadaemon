@@ -1,4 +1,4 @@
-# Cómo MEJORAR PROGRESIVAMENTE el código de RE (Go, Rust y el que sea)
+# How to PROGRESSIVELY IMPROVE RE code (Go, Rust and whatever)
 
 > MEASURED (2026-11-30): todas las cifras de esta guía salen de los ficheros de
 > `docs/medidas/` que están en el repo.  No hay ni un número inventado.
@@ -26,7 +26,7 @@ Go que usa Antigravity) y sus **161.682 funciones**.
 | Funciones sin ninguna llamada saliente | **174** | `docs/medidas/wrappers-compilador.json` |
 | Gemelas byte a byte con pseudocódigo | **458** | `docs/medidas/gemelas-byte.json` |
 
-### Por motor (las vías)
+### By motor (the tracks)
 
 | Motor | Funciones | Qué es |
 |---|---|---|
@@ -39,7 +39,7 @@ Go que usa Antigravity) y sus **161.682 funciones**.
 
 ---
 
-## 2. DÓNDE ESTÁ CADA PIEZA
+## 2. WHERE IS EACH PIECE
 
 ### El índice (el punto de partida de cualquier tarea)
 
@@ -54,7 +54,7 @@ Go que usa Antigravity) y sus **161.682 funciones**.
 > del jefe, 2026-11-30): son lo que permite que un agente nuevo **busque** en
 > vez de re-ejecutar el pipeline entero (que son horas de Ghidra/r2dec).
 
-### El pipeline (lo que los regenera)
+### The pipeline (what regenerates them)
 
 `tools/regenerar-go/pipeline-final-go.sh` es el camino único:
 
@@ -70,7 +70,7 @@ MEASURED: el paso 4 está **condicionado**: si el módulo nuevo no compila, se
 aborta y **se deja el módulo entregado intacto**.  El pipeline nunca deja el
 módulo en peor estado del que estaba.
 
-### Las herramientas sueltas (para una tarea concreta, sin el pipeline entero)
+### Loose tools (for a specific task, without the entire pipeline)
 
 | Herramienta | Para qué | Argumentos clave |
 |---|---|---|
@@ -96,7 +96,7 @@ python3 tools/regenerar-go/<herramienta>.py --help
 
 ## 3. EL WORKLIST: QUÉ MEJORAR
 
-### 3.1 Las 9.077 sin pseudocódigo
+### 3.1 The 9,077 without pseudocode
 
 Están en el índice unificado con `motor = ninguno`.  Para saber **por qué**
 no se pudo decompilar, el camino es:
@@ -119,12 +119,12 @@ puede y `r2dec` sí:
 vía buena es `r2dec` (o el 4.º motor, Ghidra con el cuerpo forzado desde el
 `pclntab`, que existe justo para esto: `decomp-ghidra-pclntab.sh`).
 
-### 3.2 Los 5.232 wrappers del compilador
+### 3.2 The 5,232 compiler wrappers
 
 5.057 ya tienen su destino resuelto (96,66 %).  Los que faltan:
 `docs/medidas/wrappers-compilador.json` → `wrappers_sin_pseudocodigo`.
 
-### 3.3 Las 174 sin ninguna llamada
+### 3.3 The 174 without any call
 
 No se pueden resolver por análisis: hay que mirar el **cuerpo real** de la
 función (`decomp-ghidra-pclntab.sh` con la extensión
@@ -147,7 +147,7 @@ función (`decomp-ghidra-pclntab.sh` con la extensión
 
 ---
 
-## 5. EL SIGUIENTE PASO CONCRETO
+## 5. THE NEXT CONCRETE STEP
 
 Si vienes a mejorar el RE, este es el orden que menos tiempo desperdicia:
 
@@ -169,7 +169,7 @@ Si vienes a mejorar el RE, este es el orden que menos tiempo desperdicia:
 
 ---
 
-## 6. Y SI LO QUE QUIERES MEJORAR ES RUST (no Go)
+## 6. AND IF WHAT YOU WANT TO IMPROVE IS RUST (not Go)
 
 El mismo patrón vale para el código de Rust, con dos diferencias:
 

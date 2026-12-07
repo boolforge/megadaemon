@@ -22,7 +22,7 @@ pub const MAX_GRANDES: usize = 32;
 pub struct Grande {
     // / The route.
     pub ruta: String,
-    /// El tamaño en bytes.
+    /// The size in bytes.
     pub bytes: u64,
 }
 

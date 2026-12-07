@@ -1,9 +1,9 @@
-//! MegaDaemon — **subagentes**: el lead y los subagentes que dependen de él.
+//! MegaDaemon — **subagents**: the lead and the subagents that depend on it.
 //!
 //! ## Qué capacidad implementa
 //!
-//! Un **lead** (el agente principal) puede tener varios **subagentes**, cada
-//! uno con su tarea, su presupuesto y su resultado.  El cliente puede
+//! A **lead** (the main agent) can have several **sub-agents**, each
+//! one with its task, its budget and its result.  The client can
 //! listarlos, obtener uno y **controlarlos**: promover a primer plano
 //! (`foreground`), mandar a segundo plano (`background`) y cancelar
 //! (`cancel`).  Sólo se anuncia si el cliente lo ha pedido (**opt-in
@@ -20,10 +20,10 @@
 //!
 //! ## Implementación NUESTRA
 //!
-//! Esto es **OUR Rust**, con el procedimiento AST → Rust del repo
+//! This is **OUR Rust**, with the AST → Rust procedure from the repo
 //! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, líneas 51-78): los nombres, la
-//! estructura, la máquina de estados, los errores y el formato JSON son
-//! **nuestros**.  De la referencia sólo se ha medido el **comportamiento
+//! structure, state machine, errors and JSON format are
+//! **our**.  Of the reference, only **behavior has been measured
 //! observable** (mismas entradas aceptadas y rechazadas, misma salida, mismos
 //! efectos secundarios) y **no** se ha copiado ni transcrito código de ningún
 //! producto de terceros.
@@ -31,44 +31,44 @@
 //! ## Qué NO se duplica
 //!
 //! * `agent_core.rs` es el planificador del lead (objetivo → tareas → cola):
-//!   no sabe de subagentes, y este módulo no mete tareas en su cola.
+//! It does not know about subagents, and this module does not put tasks in its queue.
 //! * `meta_agent.rs` traduce una petición en lenguaje natural en un plan de
 //!   ejecución: tampoco sabe de subagentes.
 //! * `delegate.rs` delega en **cuentas** de otros proveedores (a qué cuenta,
-//!   en qué orden, a qué coste): no es lo mismo que un subagente, que es un
+//! in what order, at what cost): it is not the same as a subagent, which is a
 //!   turno de trabajo **dentro** de este daemon.
 //!
-//! Este módulo es, por tanto, la **única** implementación de subagentes: el
+//! This module is, therefore, the **only** implementation of subagents: the
 //! resto habla con él.
 //!
 //! ## Nombres
 //!
-//! * Las **acciones** van en castellano, como las de las tools del repo
+//! * **actions** are in Spanish, like those of the repo tools
 //!   (`acp_sesion`: `nueva`/`cancelar`/`reanudar`): `listar`, `obtener`,
 //!   `foreground`, `background`, `cancelar`.
-//! * Los **métodos de extensión** van en inglés con namespace, como los de
+//! * The **extension methods** are in English with namespace, like those in
 //!   `protocol_acp.rs` (`policy/evaluate`, `board/publish`):
 //!   `subagent/list`, `subagent/get`, `subagent/foreground`,
 //!   `subagent/background`, `subagent/cancel`.
 //!
 //! ## Reglas del turno
 //!
-//! * **Un subagente en primer plano ocupa el turno**: sólo puede haber uno,
-//!   y mientras lo hay el lead no corre.
-//! * **Cancelar (o terminar, o quedarse sin presupuesto) al subagente que
-//!   tiene el turno devuelve el control al lead**.
-//! * **Presupuesto agotado ⇒ el subagente se detiene solo** y queda dicho por
+//! * **A subagent in the foreground takes the turn**: there can only be one,
+//! and while there is, the lead does not run.
+//! * **Cancel (or terminate, or run out of budget) the subagent who
+//! has the turn returns control to the lead**.
+//! * **Budget exhausted ⇒ the subagent stops alone** and is told by
 //!   qué (motivo + parte).
 //!
-//! ## El enganche que le toca al root
+//! ## The hitch that the root has to deal with
 //!
 //! ```ignore
-//! // El router de ACP llama al despachador con las capacidades del cliente:
+//! // The ACP router calls the dispatcher with the client capabilities:
 //! let cliente = subagentes::CapacidadesCliente::desde_meta(&meta_inicial);
 //! "mdaemon/subagent/foreground" =>
 //!     subagentes::opera(&mut subagentes, &cliente, "foreground", &params, ahora_s()),
 //!
-//! // Y las extensiones que se anuncian son las que el cliente ha pedido:
+//! // And the extensions that are announced are those that the client has requested:
 //! let exts = subagentes::anuncios(&cliente); // vacío si no ha declarado nada
 //! ```
 //!
@@ -77,7 +77,7 @@
 //!
 //! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
 //!
-//! MEASURED en este fichero:
+//! MEASURED in this file:
 //!
 //! * **0 bloques `unsafe`**: no hay módulo frontera que confine porque no
 //!   hay nada que confinar.  La API pública es 100 % segura.
@@ -85,18 +85,18 @@
 //!   **tipados** ([`ErrorSubagente`], que implementa [`std::error::Error`] y
 //!   [`std::fmt::Display`]) y ni una indexación que pueda entrar en panic:
 //!   se usa `get()`/`get_mut()`.
-//! * Este módulo **no toca el disco**: todo el estado vive en memoria y lo
-//!   persiste quien lo use (el mismo patrón atómico y endurecido que el
+//! * This module **does not touch the disk**: the entire state lives in memory and
+//! persists whoever uses it (the same atomic and hardened pattern as the
 //!   módulo `cola_mensajes` aplica a la cola).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
-/// Capacidad que el cliente declara para poder **usar** subagentes.
+/// Capacity that the client declares to be able to **use** subagents.
 pub const CAPACIDAD_SOPORTE: &str = "mdaemon/subagent/support";
 
-/// Capacidad que el cliente declara para poder **controlarlos**.
+/// Capacity that the client declares to be able to **control them**.
 pub const CAPACIDAD_CONTROL: &str = "mdaemon/subagent/control";
 
 // ── Estados ───────────────────────────────────────────────────────────────
@@ -107,18 +107,18 @@ pub const CAPACIDAD_CONTROL: &str = "mdaemon/subagent/control";
 pub enum EstadoSubagente {
     /// Vivo, sin turno: espera trabajo.
     Vivo,
-    /// En segundo plano (trabaja, pero no tiene el turno).
+    /// In the background (works, but does not have a shift).
     Fondo,
     /// En primer plano: **ocupa el turno**.
     PrimerPlano,
     /// Cancelado.
     Cancelado,
-    /// Terminado (con resultado, o porque se quedó sin presupuesto).
+    /// Finished (with results, or because they ran out of budget).
     Terminado,
 }
 
 impl EstadoSubagente {
-    /// Nombre estable (el que va al disco y al JSON).
+    /// Stable name (the one that goes to the disk and the JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             EstadoSubagente::Vivo => "vivo",
@@ -129,7 +129,7 @@ impl EstadoSubagente {
         }
     }
 
-    /// ¿El estado ya no admite más cambios?
+    /// Does the state no longer support changes?
     pub fn es_terminal(&self) -> bool {
         matches!(
             self,
@@ -138,18 +138,18 @@ impl EstadoSubagente {
     }
 }
 
-/// Quién tiene el turno ahora mismo.
+/// Who's turn is right now.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Turno {
     /// El lead (nadie en primer plano).
     Lead,
-    /// Un subagente en primer plano (ocupa el turno).
+    /// A sub-agent in the foreground (takes the turn).
     Subagente(String),
 }
 
 impl Default for Turno {
-    /// Por defecto, el turno es del lead.
+    /// By default, the turn is the lead's.
     fn default() -> Self {
         Turno::Lead
     }
@@ -157,46 +157,46 @@ impl Default for Turno {
 
 // ── Errores ───────────────────────────────────────────────────────────────
 
-/// Los errores de los subagentes, **tipados** (cada uno con su código).
+/// The errors of the subagents, **typed** (each one with its code).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorSubagente {
-    /// No hay ningún subagente con ese id.
+    /// There is no subagent with that id.
     SubagenteDesconocido {
         /// Id que no existe.
         id: String,
     },
-    /// El padre indicado no es el lead de esta sesión.
+    /// The indicated parent is not the lead for this session.
     PadreDesconocido {
-        /// El padre que no es el lead.
+        /// The father who is not the lead.
         padre: String,
     },
-    /// El cliente no ha declarado la capacidad: la operación no se anuncia
+    /// The client has not declared the capacity: the operation is not announced
     /// ni se atiende (opt-in mutuo).
     CapacidadNoAnunciada {
-        /// El método que el cliente no pidió.
+        /// The method that the client did not ask for.
         metodo: String,
     },
-    /// El subagente está en un estado terminal: no admite este cambio.
+    /// The subagent is in a terminal state: it does not support this change.
     EstadoTerminal {
         /// Id del subagente.
         id: String,
-        /// Estado en el que está.
+        /// State in which it is.
         estado: EstadoSubagente,
     },
     /// La operación no existe.
     OperacionDesconocida {
-        /// La operación que no se reconoce.
+        /// The operation that is not recognized.
         operacion: String,
     },
-    /// Falta un campo obligatorio de la petición.
+    /// A required field is missing from the request.
     PeticionIncompleta {
-        /// El campo que falta.
+        /// The missing field.
         campo: String,
     },
 }
 
 impl ErrorSubagente {
-    /// Código estable del error (el que va en el JSON).
+    /// Stable error code (the one in the JSON).
     pub fn code(&self) -> &'static str {
         match self {
             ErrorSubagente::SubagenteDesconocido { .. } => "desconocido",
@@ -251,14 +251,14 @@ impl std::error::Error for ErrorSubagente {}
 
 // ── Modelo ────────────────────────────────────────────────────────────────
 
-/// Un subagente del lead.
+/// A lead subagent.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Subagente {
     /// Id estable del subagente.
     pub id: String,
-    /// El padre (el lead que lo creó).
+    /// The parent (the lead who created it).
     pub padre: String,
-    /// La tarea que tiene asignada.
+    /// The task assigned to you.
     pub tarea: String,
     /// Estado actual.
     pub estado: EstadoSubagente,
@@ -268,7 +268,7 @@ pub struct Subagente {
     pub gastado_tokens: u32,
     /// Resultado (si terminó).
     pub resultado: Option<Value>,
-    /// **Por qué** está en este estado (el motivo del último cambio).
+    /// **Why** it is in this state (the reason for the last change).
     pub motivo: Option<String>,
     /// Epoch de creación.
     pub creado_s: u64,
@@ -299,7 +299,7 @@ impl Subagente {
     }
 }
 
-/// Qué pasó con un subagente (lo que sale en el historial).
+/// What happened to a subagent (what appears in the history).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accion {
@@ -313,12 +313,12 @@ pub enum Accion {
     Cancelado,
     /// Terminó (con resultado).
     Terminado,
-    /// Terminó porque se agotó el presupuesto.
+    /// It ended because the budget ran out.
     PresupuestoAgotado,
 }
 
 impl Accion {
-    /// Nombre estable (el que va al disco y al JSON).
+    /// Stable name (the one that goes to the disk and the JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             Accion::Creado => "creado",
@@ -331,7 +331,7 @@ impl Accion {
     }
 }
 
-/// Un evento del historial de los subagentes.
+/// An event from the subagents' history.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EventoSubagente {
     /// Secuencia monótona.
@@ -362,7 +362,7 @@ impl EventoSubagente {
 /// Resultado de gastar presupuesto.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gasto {
-    /// Todavía queda presupuesto: el subagente sigue.
+    /// There is still a budget: the sub-agent remains.
     Continua,
     /// Se agotó el presupuesto: el subagente se detiene solo.
     Agotado,
@@ -371,7 +371,7 @@ pub enum Gasto {
 /// Filtro de listado de subagentes.
 #[derive(Clone, Debug, Default)]
 pub struct FiltroSubagentes {
-    /// Sólo los subagentes en este estado (si no se pone, todos).
+    /// Only subagents in this state (if not set, all).
     pub estado: Option<EstadoSubagente>,
     /// Tope de filas (0 = sin tope).
     pub limite: usize,
@@ -379,16 +379,16 @@ pub struct FiltroSubagentes {
 
 // ── El modelo (puro) ──────────────────────────────────────────────────────
 
-/// Los subagentes de un lead.
+/// The subagents of a lead.
 ///
-/// Modelo **puro**: no toca el disco ni la red.
+/// **pure** model: does not touch the puck or the net.
 #[derive(Clone, Debug, Default)]
 pub struct Subagentes {
-    /// El lead (el padre de todos).
+    /// The lead (the father of all).
     lead: String,
     /// Los subagentes.
     lista: Vec<Subagente>,
-    /// Quién tiene el turno.
+    /// Who has the turn?
     turno: Turno,
     /// Contador de subagentes (ids).
     contador: u64,
@@ -399,7 +399,7 @@ pub struct Subagentes {
 }
 
 impl Subagentes {
-    /// Subagentes de un lead (sin ninguno todavía).
+    /// Subagents for a lead (without any yet).
     pub fn nuevo(lead: &str) -> Self {
         Subagentes {
             lead: lead.to_string(),
@@ -416,12 +416,12 @@ impl Subagentes {
         &self.lead
     }
 
-    /// Quién tiene el turno.
+    /// Who has the turn?
     pub fn turno(&self) -> &Turno {
         &self.turno
     }
 
-    /// Todos los subagentes.
+    /// All subagents.
     pub fn subagentes(&self) -> &[Subagente] {
         &self.lista
     }
@@ -431,7 +431,7 @@ impl Subagentes {
         &self.eventos
     }
 
-    /// Un subagente por id.
+    /// One subagent per id.
     pub fn obtener(&self, id: &str) -> Result<&Subagente, ErrorSubagente> {
         self.lista
             .iter()
@@ -439,7 +439,7 @@ impl Subagentes {
             .ok_or_else(|| ErrorSubagente::SubagenteDesconocido { id: id.to_string() })
     }
 
-    /// Lista los subagentes (con filtro opcional).
+    /// List subagents (with optional filter).
     pub fn listar(&self, filtro: &FiltroSubagentes) -> Vec<Subagente> {
         let mut out: Vec<Subagente> = self
             .lista
@@ -458,9 +458,9 @@ impl Subagentes {
 
     // ── Crear ─────────────────────────────────────────────────────────────
 
-    /// Crea un subagente del lead.
+    /// Create a lead subagent.
     ///
-    /// El padre **tiene que ser el lead**: un subagente de otro subagente no
+    /// The parent **has to be the lead**: a subagent of another subagent does not
     /// existe en este modelo (ver [`ErrorSubagente::PadreDesconocido`]).
     pub fn crear(
         &mut self,
@@ -495,13 +495,13 @@ impl Subagentes {
 
     // ── Controlar ─────────────────────────────────────────────────────────
 
-    /// Promueve un subagente a **primer plano**: toma el turno.
+    /// Promote a subagent to **foreground**: take the turn.
     ///
     /// Sólo puede haber uno en primer plano: si lo había, ése baja a `vivo`
-    /// (con su motivo) y el nuevo pasa a primer plano.
+    /// (with its motif) and the new one comes to the fore.
     pub fn foreground(&mut self, id: &str, ahora_s: u64) -> Result<Subagente, ErrorSubagente> {
         self.comprueba_vivo(id)?;
-        // Sin indexación: si el subagente no está, es un error tipado (no un
+        // No indexing: If the subagent is not there, it is a typo (not a
         // panic).
         let ya_esta = self
             .lista
@@ -510,10 +510,10 @@ impl Subagentes {
             .map(|s| s.estado == EstadoSubagente::PrimerPlano)
             .unwrap_or(false);
         if ya_esta {
-            // Ya está en primer plano: no hay nada que cambiar.
+            // It is already in the foreground: there is nothing to change.
             return Ok(self.obtener(id)?.clone());
         }
-        // El que estaba en primer plano baja.
+        // The one in the foreground comes down.
         let indice_previo = self
             .lista
             .iter()
@@ -553,7 +553,7 @@ impl Subagentes {
 
     /// Manda un subagente a **segundo plano**.
     ///
-    /// Si tenía el turno, el control vuelve al lead.
+    /// If it was the turn, control returns to the lead.
     pub fn background(&mut self, id: &str, ahora_s: u64) -> Result<Subagente, ErrorSubagente> {
         self.comprueba_vivo(id)?;
         let ya_esta = self
@@ -617,9 +617,9 @@ impl Subagentes {
 
     /// Gasta presupuesto de un subagente.
     ///
-    /// Si el presupuesto se agota, el subagente **se detiene solo**: queda
+    /// If the budget is exhausted, the subagent **stops on its own**: it remains
     /// en `terminado` y el motivo dice por qué (`presupuesto agotado`).  Si
-    /// tenía el turno, el control vuelve al lead.
+    /// had the turn, control returns to the lead.
     pub fn consumir(
         &mut self,
         id: &str,
@@ -661,9 +661,9 @@ impl Subagentes {
         }
     }
 
-    /// Termina un subagente con su resultado.
+    /// A subagent finishes with its result.
     ///
-    /// Si tenía el turno, el control vuelve al lead.
+    /// If it was the turn, control returns to the lead.
     pub fn terminar(
         &mut self,
         id: &str,
@@ -693,7 +693,7 @@ impl Subagentes {
 
     // ── Internos ──────────────────────────────────────────────────────────
 
-    /// Comprueba que el subagente existe y no está en un estado terminal.
+    /// Checks that the subagent exists and is not in a terminal state.
     fn comprueba_vivo(&self, id: &str) -> Result<(), ErrorSubagente> {
         let subagente = self.obtener(id)?;
         if subagente.estado.es_terminal() {
@@ -705,7 +705,7 @@ impl Subagentes {
         Ok(())
     }
 
-    /// Anota un evento en el historial.
+    /// Record an event in history.
     fn registra(&mut self, subagente: &Subagente, accion: Accion, motivo: &str, ahora_s: u64) {
         self.secuencia += 1;
         self.eventos.push(EventoSubagente {
@@ -719,7 +719,7 @@ impl Subagentes {
 
     // ── Informe ───────────────────────────────────────────────────────────
 
-    /// El estado de los subagentes en JSON (la vista que ve el cliente).
+    /// The state of the subagents in JSON (the view the client sees).
     pub fn info(&self) -> Value {
         json!({
             "ok": true,
@@ -736,14 +736,14 @@ impl Subagentes {
 
 // ── Capacidades (opt-in mutuo) ───────────────────────────────────────────
 
-/// Lo que el cliente ha declarado que extiende.
+/// What the client has stated it extends.
 ///
 /// MEASURED: el opt-in es **mutuo** (`docs/RE_ACP.md:333`): el cliente declara
-/// la capacidad y el agente sólo anuncia la que se le ha pedido
+/// the capacity and the agent only announces the one that has been requested
 /// (`docs/RE_ACP.md:320`).  Si el cliente no declara nada, **no** se anuncia
 /// nada.
 ///
-/// Este módulo lleva **su propio** juego de capacidades para no depender de
+/// This module carries **its own** set of capabilities so as not to depend on
 /// `cola_mensajes.rs`: el root construye las dos desde el mismo `_meta` del
 /// `initialize`.
 #[derive(Clone, Debug, Default)]
@@ -752,7 +752,7 @@ pub struct CapacidadesCliente {
 }
 
 impl CapacidadesCliente {
-    /// Sin nada declarado (nada se anuncia).
+    /// Without anything declared (nothing is announced).
     pub fn nueva() -> Self {
         CapacidadesCliente::default()
     }
@@ -762,7 +762,7 @@ impl CapacidadesCliente {
         self.declaradas.insert(capacidad.to_string())
     }
 
-    /// ¿El cliente ha declarado esta capacidad?
+    /// Has the customer declared this capability?
     pub fn pide(&self, capacidad: &str) -> bool {
         self.declaradas.contains(capacidad)
     }
@@ -774,7 +774,7 @@ impl CapacidadesCliente {
 
     /// Lee las declaraciones de un `_meta` de ACP.
     ///
-    /// Acepta las dos formas: una clave por capacidad
+    /// Accept both ways: one key per capacity
     /// (`{"mdaemon/subagent/control": true}`) y una lista
     /// (`{"capacidades": ["mdaemon/subagent/control"]}`).
     pub fn desde_meta(meta: &Value) -> Self {
@@ -798,25 +798,25 @@ impl CapacidadesCliente {
     }
 }
 
-/// Las capacidades que **nuestro** agente sabe ofrecer.
+/// The capabilities that **our** agent knows how to offer.
 pub fn capacidades_agente() -> Vec<&'static str> {
     vec![CAPACIDAD_SOPORTE, CAPACIDAD_CONTROL]
 }
 
-// ── Extensiones (las registra el root) ────────────────────────────────────
+// ── Extensions (registered by root) ────────────────────────────────────
 
-/// Las extensiones **propias** que propone este módulo.
+/// The **own** extensions proposed by this module.
 ///
 /// Devuelve la lista `(método, para qué)`; el root la convierte en
 /// `protocol_acp::Extension { namespace: "mdaemon", metodo, para_que }` (ver
 /// `rust-core/src/protocol_acp.rs`).  Se devuelve una lista **propia** (sin
-/// tipos del crate) para que este módulo no dependa de nada.
+/// crate types) so that this module does not depend on anything.
 impl Subagentes {
-    /// El estado **COMPLETO** en JSON (lo que se persiste).
+    /// The **COMPLETE** status in JSON (what is persisted).
     ///
     /// MEASURED (2026-11-28): el `a_json` de cada subagente es el formato de
-    /// la API; para persistir hace falta el estado entero (incluido el
-    /// turno y los contadores), asi que se serializa con serde.
+    /// the API; To persist, the entire state is needed (including the
+    /// shift and counters), so it is serialized with serde.
     pub fn estado_json(&self) -> Value {
         json!({
             "version": 1,
@@ -832,7 +832,7 @@ impl Subagentes {
     /// Lee el estado completo.
     ///
     /// El error es un `String`: esto es la CAPA DE PERSISTENCIA (I/O), no la
-    /// logica de los subagentes, que si tiene errores tipados.
+    /// logic of the subagents, which does have typos.
     pub fn desde_json(v: &Value) -> Result<Subagentes, String> {
         let leer = |clave: &str| v.get(clave).cloned().unwrap_or(Value::Null);
         let lead: String = serde_json::from_value(leer("lead"))
@@ -873,9 +873,9 @@ pub fn extensiones() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
-/// Los métodos que se anuncian a un cliente, según lo que haya declarado.
+/// The methods that are advertised to a client, based on what they have declared.
 ///
-/// * Sin declaraciones: **nada** se anuncia (opt-in medido).
+/// * No declarations: **nothing** is advertised (metered opt-in).
 /// * Con [`CAPACIDAD_SOPORTE`]: se anuncian las consultas.
 /// * Con [`CAPACIDAD_CONTROL`]: se anuncian además las de control.
 pub fn anuncios(cliente: &CapacidadesCliente) -> Vec<(&'static str, &'static str)> {
@@ -901,17 +901,17 @@ pub fn anuncios(cliente: &CapacidadesCliente) -> Vec<(&'static str, &'static str
     out
 }
 
-/// ¿Se puede anunciar (y atender) este método a este cliente?
+/// Can this method be advertised (and served) to this customer?
 pub fn permitido(cliente: &CapacidadesCliente, metodo: &str) -> bool {
     anuncios(cliente).iter().any(|(m, _)| *m == metodo)
 }
 
-// ── El despachador (la capa fina que el root enchufa) ─────────────────────
+// ── The dispatcher (the thin layer that root plugs in) ─────────────────────
 
-/// Las operaciones que este módulo sabe hacer.
+/// The operations that this module knows how to do.
 pub const OPERACIONES: &[&str] = &["listar", "obtener", "foreground", "background", "cancelar"];
 
-/// El método de extensión que corresponde a cada operación.
+/// The extension method that corresponds to each operation.
 fn metodo_de(operacion: &str) -> &'static str {
     match operacion {
         "listar" => "subagent/list",
@@ -923,11 +923,11 @@ fn metodo_de(operacion: &str) -> &'static str {
     }
 }
 
-/// Ejecuta una operación sobre los subagentes **respetando el opt-in**.
+/// Execute an operation on the subagents **respecting the opt-in**.
 ///
-/// Si el cliente no ha declarado la capacidad, la operación **no se atiende**
+/// If the client has not declared the capacity, the operation is **not attended**
 /// y se devuelve el error tipado [`ErrorSubagente::CapacidadNoAnunciada`]:
-/// es el mismo comportamiento que no tener el método en el protocolo.
+/// It's the same behavior as not having the method in the protocol.
 pub fn opera(
     subagentes: &mut Subagentes,
     cliente: &CapacidadesCliente,
@@ -997,7 +997,7 @@ pub fn opera(
     }
 }
 
-/// El estado desde su nombre estable.
+/// The state from its stable name.
 fn estado_desde_str(s: &str) -> Option<EstadoSubagente> {
     match s {
         "vivo" => Some(EstadoSubagente::Vivo),
@@ -1020,7 +1020,7 @@ fn texto_obligatorio(params: &Value, campo: &str) -> Result<String, ErrorSubagen
         })
 }
 
-/// El epoch de ahora.
+/// The era of now.
 pub fn ahora_s() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1044,14 +1044,14 @@ mod tests {
         s
     }
 
-    /// Cliente que ha declarado sólo el soporte (consultas).
+    /// Client who has declared only support (consultations).
     fn cliente_soporte() -> CapacidadesCliente {
         let mut c = CapacidadesCliente::nueva();
         c.declara(CAPACIDAD_SOPORTE);
         c
     }
 
-    /// Cliente que ha declarado las dos capacidades.
+    /// Client who has declared both capacities.
     fn cliente_completo() -> CapacidadesCliente {
         let mut c = cliente_soporte();
         c.declara(CAPACIDAD_CONTROL);
@@ -1079,7 +1079,7 @@ mod tests {
         let promovido = s.foreground(&id, 30).unwrap();
         assert_eq!(promovido.estado, EstadoSubagente::PrimerPlano);
         assert_eq!(s.turno(), &Turno::Subagente(id.clone()));
-        // Y el lead ya no tiene el turno.
+        // And the lead no longer has the turn.
         assert_ne!(s.turno(), &Turno::Lead);
     }
 
@@ -1090,7 +1090,7 @@ mod tests {
         let segundo = s.subagentes()[1].id.clone();
         s.foreground(&primero, 40).unwrap();
         s.foreground(&segundo, 50).unwrap();
-        // Sólo puede haber uno en primer plano.
+        // There can only be one in the foreground.
         let en_primer_plano: Vec<&Subagente> = s
             .subagentes()
             .iter()
@@ -1098,7 +1098,7 @@ mod tests {
             .collect();
         assert_eq!(en_primer_plano.len(), 1);
         assert_eq!(en_primer_plano[0].id, segundo);
-        // El que bajó queda vivo y con su motivo.
+        // The one who came down remains alive and with his motive.
         let bajado = s.obtener(&primero).unwrap();
         assert_eq!(bajado.estado, EstadoSubagente::Vivo);
         assert!(bajado.motivo.as_ref().unwrap().contains("degradado"));
@@ -1129,7 +1129,7 @@ mod tests {
         );
         // El lead recupera el control.
         assert_eq!(s.turno(), &Turno::Lead);
-        // Y no se puede volver a tocar.
+        // And you can't touch it again.
         let err = s.foreground(&id, 100).unwrap_err();
         assert_eq!(err.code(), "estado_terminal");
     }
@@ -1140,11 +1140,11 @@ mod tests {
         s.crear("lead-1", "tarea corta", 100, 110).unwrap();
         let id = s.subagentes()[0].id.clone();
         s.foreground(&id, 120).unwrap();
-        // Todavía queda presupuesto.
+        // There is still a budget.
         assert_eq!(s.consumir(&id, 40, 130).unwrap(), Gasto::Continua);
         assert_eq!(s.obtener(&id).unwrap().gastado_tokens, 40);
         assert_eq!(s.obtener(&id).unwrap().estado, EstadoSubagente::PrimerPlano);
-        // Al agotarlo se detiene solo y dice por qué.
+        // After exhausting him, he stops on his own and says why.
         assert_eq!(s.consumir(&id, 60, 140).unwrap(), Gasto::Agotado);
         let parado = s.obtener(&id).unwrap();
         assert_eq!(parado.estado, EstadoSubagente::Terminado);
@@ -1177,7 +1177,7 @@ mod tests {
         assert!(metodos.contains(&"subagent/foreground"));
         assert!(metodos.contains(&"subagent/background"));
         assert!(metodos.contains(&"subagent/cancel"));
-        // Y cada uno lleva su "para qué".
+        // And each one carries his "why".
         for (_, para_que) in &anuncios {
             assert!(!para_que.is_empty());
         }
@@ -1231,7 +1231,7 @@ mod tests {
         });
         assert_eq!(solo.len(), 1);
         assert_eq!(solo[0].id, id);
-        // Un id que no existe: error tipado.
+        // An id that does not exist: type error.
         assert_eq!(s.obtener("no-existe").unwrap_err().code(), "desconocido");
     }
 
@@ -1286,7 +1286,7 @@ mod tests {
 
     #[test]
     fn las_capacidades_se_leen_del_meta_del_cliente() {
-        // Forma "una clave por capacidad".
+        // It forms "one key per capacity."
         let meta = json!({ "mdaemon/subagent/support": true, "otra": false });
         let cliente = CapacidadesCliente::desde_meta(&meta);
         assert!(cliente.pide(CAPACIDAD_SOPORTE));
@@ -1296,7 +1296,7 @@ mod tests {
         let cliente2 = CapacidadesCliente::desde_meta(&meta2);
         assert!(cliente2.pide(CAPACIDAD_CONTROL));
         assert!(!cliente2.pide(CAPACIDAD_SOPORTE));
-        // Sin meta: nada declarado.
+        // No goal: nothing declared.
         let cliente3 = CapacidadesCliente::desde_meta(&json!({}));
         assert!(cliente3.declaradas().is_empty());
         assert!(anuncios(&cliente3).is_empty());
@@ -1336,8 +1336,8 @@ mod tests {
 
     #[test]
     fn tocar_un_subagente_inexistente_es_error_y_no_panic() {
-        // Ninguna operación puede entrar en panic: o devuelve el error
-        // tipado o hace su trabajo.
+        // No operation can panic: or return error
+        // typed or does its job.
         let mut s = subagentes_de_prueba();
         assert_eq!(
             s.foreground("no-existe", 300).unwrap_err().code(),
@@ -1371,7 +1371,7 @@ mod tests {
         assert!(nombres.contains(&"subagent/foreground"));
         assert!(nombres.contains(&"subagent/background"));
         assert!(nombres.contains(&"subagent/cancel"));
-        // Con el cliente completo, los anuncios coinciden con la lista propia.
+        // With the complete client, the ads match the own list.
         let cliente = cliente_completo();
         let metodos: Vec<&str> = anuncios(&cliente).iter().map(|(m, _)| *m).collect();
         assert_eq!(metodos, nombres);

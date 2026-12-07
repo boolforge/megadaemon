@@ -1,10 +1,10 @@
 //! MegaDaemon v14 — prueba de humo del `cockpit_doctor`.
 //!
-//! POR QUÉ ESTE TEST
-//!   El fallo que el usuario veía ("ERR_CONNECTION_REFUSED" en todos los
+//! WHY THIS TEST
+//! The error that the user saw ("ERR_CONNECTION_REFUSED" in all
 //!   puertos) era INVISIBLE: el proceso `megadaemon-core cockpit` existía
-//!   (el supervisor lo veía vivo y no lo relanzaba) pero el cockpit no
-//!   escuchaba en ningún puerto.  Este test fija ese estado como
+//! (the supervisor saw it alive and did not relaunch it) but the cockpit did not
+//! I listened in no port.  This test sets that state as
 //!   `not_operational` y comprueba que el doctor lo dice en claro.
 //!
 //! El módulo se usa desde la libreria (`use megadaemon_core::...`).
@@ -17,7 +17,7 @@
 use megadaemon_core::cockpit_doctor::{diagnose, DoctorEnv, Health, Probe};
 use std::collections::BTreeMap;
 
-/// Sonda falsa: el doctor no toca el sistema, así que el test decide el mundo.
+/// False probe: the doctor does not touch the system, so the test decides the world.
 #[derive(Default)]
 struct FakeProbe {
     files: BTreeMap<String, String>,
@@ -115,10 +115,10 @@ fn instalacion_completa() -> Vec<(&'static str, &'static str)> {
 
 /// ESTADO NUEVO: el proceso vive pero NADIE responde ⇒ `not_operational`.
 ///
-/// Antes este caso se confundía con "está bien, sólo hay que recargar" y el
-/// usuario recibía ERR_CONNECTION_REFUSED sin explicación.
+/// Previously this case was confused with "it's okay, just recharge" and the
+/// user was receiving ERR_CONNECTION_REFUSED without explanation.
 #[test]
-fn doctor_detecta_proceso_vivo_pero_sin_servidor() {
+fn doctor_detects_live_process_but_no_server() {
     let probe = FakeProbe::default()
         .with_files(&instalacion_completa())
         .proc(true)
@@ -183,8 +183,8 @@ fn doctor_reporta_binario_ausente() {
     assert!(r.problems.iter().any(|p| p.contains("binario")));
 }
 
-/// La plantilla embebida salva al móvil aunque el fichero no esté en disco
-/// (AUDIT-WEB-01): el doctor debe decir "embebida", no "falta".
+/// The embedded template saves the mobile even if the file is not on disk
+/// (AUDIT-WEB-01): The doctor should say "embedded", not "missing".
 #[test]
 fn doctor_usa_la_plantilla_embebida_cuando_no_hay_fichero() {
     let probe = FakeProbe::default()
@@ -204,8 +204,8 @@ fn doctor_usa_la_plantilla_embebida_cuando_no_hay_fichero() {
     assert!(r.ok, "con /health 200 y plantilla embebida debe ser ok");
 }
 
-/// Un puerto que contesta pero NO con /health 200 (binario viejo) no es
-/// "operativo": el verificador del despliegue no debe dar un falso OK.
+/// A port that answers but NOT with /health 200 (old binary) is not
+/// "operational": the deployment verifier should not give a false OK.
 #[test]
 fn doctor_no_da_ok_con_un_puerto_que_no_es_health() {
     let probe = FakeProbe::default()
@@ -225,7 +225,7 @@ fn doctor_no_da_ok_con_un_puerto_que_no_es_health() {
         .any(|p| p.port == 3000 && p.answers && !p.healthy));
 }
 
-/// El log debe recoger el último error para que el diagnóstico sea accionable.
+/// The log must record the last error for the diagnosis to be actionable.
 #[test]
 fn doctor_extrae_el_ultimo_error_del_log() {
     let mut probe = FakeProbe::default()

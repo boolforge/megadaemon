@@ -1,17 +1,17 @@
-//! **Lector de backups «tar por paquete»**: Titanium Backup, Machiav3lli y los
+//! **"tar per packet" backup reader**: Titanium Backup, Machiav3lli and the
 //! `.dat` de Swift Backup.
 //!
-//! # Qué es un «tar por paquete»
+//! # What is a “tar per packet”
 //!
-//! Los backups de estas apps **no** son un ZIP con todo dentro: cada paquete
+//! The backups of these apps are **not** a ZIP with everything inside: each package
 //! (aplicación) es **un tar** con el árbol de datos de esa app.  Los `.dat`
-//! reales de Swift Backup en Drive son un **ZIP que envuelve ese tar**.
+//! actual Swift Backup files on Drive are a **ZIP that surrounds that tar**.
 //!
-//! # Reglas del repo que se respetan aquí
+//! # Repo rules respected here
 //!
-//! * **no se inventa**: lo que no se puede leer sale con el motivo exacto;
-//! * **sólo lectura**: este módulo nunca borra nada del origen;
-//! * **no se escribe fuera del destino**: toda ruta se sanea antes de
+//! * **is not invented**: what cannot be read comes out with the exact reason;
+//! * **read-only**: This module never deletes anything from the source;
+//! * **does not write outside the destination**: every route is sanitized before
 //!   escribir ([`sanear_ruta`]) ⇒ un tar con `../escapado.txt` no extrae nada;
 //! * **el checksum del TAR se verifica**: un tar corrupto **no** da `ok`.
 //!
@@ -28,22 +28,22 @@ use std::path::{Path, PathBuf};
 
 pub use crate::backup_crypto::sha256_hex;
 
-/// Magic **ustar**: va en el offset 257 de la cabecera de cada entrada TAR.
+/// Magic **ustar**: goes at offset 257 of the header of each TAR entry.
 pub const MAGIC_USTAR: &[u8] = b"ustar\0";
 /// Magic **GNU** de tar: "ustar  \0" (GNU tar escribe dos espacios y un NUL;
 /// sus 6 primeros bytes son "ustar ").  `tar` por defecto genera este
-/// formato, asi que un contenedor real de Titanium/Neo Backup puede venir
+/// format, so a real Titanium/Neo Backup container can come
 /// en POSIX o en GNU.
 pub const MAGIC_USTAR_GNU: &[u8] = b"ustar ";
 
-/// Tamaño de un bloque TAR (cabecera o datos).
+/// Size of a TAR block (header or data).
 const BLOQUE: usize = 512;
 
-/// Formato del contenedor de un backup.
+/// Backup container format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FormatoContenedor {
-    /// TAR puro (lo que produce la app de backup del móvil).
+    /// Pure TAR (what the mobile backup app produces).
     Tar,
     /// ZIP que envuelve un tar (el `.dat` real de Swift Backup).
     ZipConTar,
@@ -54,7 +54,7 @@ pub enum FormatoContenedor {
 }
 
 impl FormatoContenedor {
-    /// Nombre estable para el JSON del informe.
+    /// Stable name for the report JSON.
     pub fn as_str(self) -> &'static str {
         match self {
             FormatoContenedor::Tar => "tar",
@@ -65,7 +65,7 @@ impl FormatoContenedor {
     }
 }
 
-/// Una entrada del TAR.
+/// A TAR entry.
 ///
 /// `nombre` es el nombre **tal cual** va en el tar (con su `./` inicial si lo
 /// tiene); `offset` apunta al **contenido**, no a la cabecera.
@@ -75,25 +75,25 @@ pub struct EntradaTar {
     pub nombre: String,
     /// Tipo de entrada (`b'0'` fichero, `b'5'` directorio…).
     pub tipo: u8,
-    /// Tamaño del contenido en bytes.
+    /// Content size in bytes.
     pub tamano: u64,
     /// Offset del contenido dentro del tar.
     pub offset: usize,
 }
 
 impl EntradaTar {
-    /// ¿Es un fichero regular?
+    /// Is it a regular file?
     pub fn es_fichero(&self) -> bool {
         self.tipo == b'0' || self.tipo == 0
     }
 }
 
-/// Inventario de un paquete (un backup de una app).
+/// Inventory of a package (a backup of an app).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PaqueteInventario {
     /// Paquete de la app (`com.foo.bar`).
     pub paquete: String,
-    /// Tamaño del fichero de backup.
+    /// Backup file size.
     pub bytes: u64,
     /// Formato del contenedor.
     pub formato: FormatoContenedor,
@@ -101,20 +101,20 @@ pub struct PaqueteInventario {
     pub tiene_shared_prefs: bool,
     /// ¿El tar trae `databases/`?
     pub tiene_databases: bool,
-    /// sha256 del fichero completo.
+    /// sha256 of the complete file.
     pub sha256: String,
 }
 
 /// Informe de verificación de un backup.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Verificacion {
-    /// ¿El backup está íntegro?
+    /// Is the backup complete?
     pub ok: bool,
     /// Errores encontrados (vacío si `ok`).
     pub errores: Vec<String>,
     /// Formato detectado.
     pub formato: FormatoContenedor,
-    /// Tamaño del fichero.
+    /// File size.
     pub bytes: u64,
     /// Número de entradas del tar.
     pub entradas: usize,
@@ -150,7 +150,7 @@ pub struct FilaIndice {
 // Detección de formato
 // ---------------------------------------------------------------------------
 
-/// ¿Qué formato tiene este fichero?
+/// What format is this file?
 pub fn detectar_formato(bytes: &[u8]) -> FormatoContenedor {
     if bytes.len() >= 4 && &bytes[..4] == b"SBA1" {
         return FormatoContenedor::Sba1;
@@ -171,9 +171,9 @@ pub fn detectar_formato(bytes: &[u8]) -> FormatoContenedor {
         let magic = &bytes[257..263];
         // POSIX ("ustar\0") y GNU ("ustar  \0"): el tar de GNU es el que
         // genera 'tar' por defecto.
-        // MEASURED (2026-11-23): con el magic POSIX estricto, un tar GNU real
+        // MEASURED (2026-11-23): with strict POSIX magic, a real GNU tar
         // se clasificaba como 'Desconocido' => el contenedor de backup REAL
-        // no se reconocia (test rojo el_fixture_real_es_un_tar_ustar).
+        // It was not recognized (red test el_fixture_real_es_un_tar_ustar).
         if magic == MAGIC_USTAR || magic == MAGIC_USTAR_GNU {
             return FormatoContenedor::Tar;
         }
@@ -185,7 +185,7 @@ pub fn detectar_formato(bytes: &[u8]) -> FormatoContenedor {
 // Lector TAR (ustar) propio: offsets y nombres verbatim
 // ---------------------------------------------------------------------------
 
-/// Lee el directorio de un TAR **ustar**.
+/// Reads the directory of a **ustar** TAR.
 ///
 /// A diferencia de [`crate::backup_formats::read_tar`], esto **no** carga el
 /// contenido en memoria y **no** sanea los nombres: devuelve el `offset` y el
@@ -233,7 +233,7 @@ pub fn leer_tar(bytes: &[u8]) -> Result<Vec<EntradaTar>, String> {
             tamano,
             offset: inicio,
         });
-        // Los datos se rellenan hasta el siguiente bloque de 512.
+        // The data is padded to the next block of 512.
         let relleno = (BLOQUE - (tamano as usize % BLOQUE)) % BLOQUE;
         pos = fin + relleno;
     }
@@ -260,7 +260,7 @@ fn cadena(b: &[u8]) -> String {
     String::from_utf8_lossy(&b[..fin]).trim_end().to_string()
 }
 
-/// Entero octal ASCII (con el formato de base-256 como reserva).
+/// ASCII octal integer (with base-256 format as a fallback).
 fn leer_octal(b: &[u8]) -> Option<u64> {
     if b.is_empty() {
         return None;
@@ -285,7 +285,7 @@ fn leer_octal(b: &[u8]) -> Option<u64> {
     u64::from_str_radix(s, 8).ok()
 }
 
-/// Suma de los bytes de la cabecera con el campo de checksum como espacios.
+/// Sum of the header bytes with the checksum field as spaces.
 fn checksum_cabecera(cab: &[u8]) -> u64 {
     let mut suma: u64 = 0;
     for (i, b) in cab.iter().enumerate() {
@@ -299,7 +299,7 @@ fn checksum_cabecera(cab: &[u8]) -> u64 {
 }
 
 /// Saca el tar del contenedor: si es un ZIP, extrae su `.tar`; si ya es un
-/// tar, lo devuelve tal cual.
+/// tar, returns it as is.
 pub fn tar_del_contenedor(bytes: &[u8]) -> Result<Vec<u8>, String> {
     match detectar_formato(bytes) {
         FormatoContenedor::Tar => Ok(bytes.to_vec()),
@@ -318,7 +318,7 @@ pub fn tar_del_contenedor(bytes: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
-/// Convierte una ruta de tar en una ruta **segura** dentro del destino.
+/// Converts a tar path to a **safe** path within the destination.
 ///
 /// Rechaza rutas absolutas, `..` y rutas vacías.  Quita el `./` inicial.
 pub fn sanear_ruta(nombre: &str) -> Result<String, String> {
@@ -344,7 +344,7 @@ pub fn sanear_ruta(nombre: &str) -> Result<String, String> {
 // Inventario / verificación / extracción
 // ---------------------------------------------------------------------------
 
-/// Inventaria un fichero de backup.
+/// Inventory a backup file.
 pub fn inventariar_fichero(ruta: &Path) -> Result<PaqueteInventario, String> {
     let bytes =
         std::fs::read(ruta).map_err(|e| format!("no se pudo leer {}: {e}", ruta.display()))?;
@@ -367,7 +367,7 @@ pub fn inventariar_fichero(ruta: &Path) -> Result<PaqueteInventario, String> {
     })
 }
 
-/// Verifica un backup (checksum del TAR, formato, número de entradas).
+/// Verify a backup (TAR checksum, format, number of entries).
 ///
 /// **Nunca** falla por un backup corrupto: devuelve el informe con `ok:false`
 /// y el motivo en `errores`.
@@ -395,7 +395,7 @@ pub fn verificar_fichero(ruta: &Path) -> Result<Verificacion, String> {
 
 /// Extrae un paquete a `destino`.
 ///
-/// Las rutas que no son seguras se **rechazan** (no se escriben) y se
+/// Unsafe routes are **rejected** (not written) and
 /// apuntan en `errores`: un tar con `../escapado.txt` no extrae nada.
 pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String> {
     let bytes =
@@ -427,10 +427,10 @@ pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String
         }
         // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad):
         // `fs::write` TRUNCA el destino antes de escribir ⇒ al restaurar
-        // sobre una extracción anterior, un fallo a mitad dejaba un
-        // fichero PARCIAL y el bueno ya estaba destruido (pérdida de datos
-        // silenciosa).  Con tmp + rename, el destino final queda completo
-        // o no se toca.  Además el fichero nace con 0600: es dato privado
+        // On a previous extraction, a failure midway left a
+        // PARTIAL file and the good one was already destroyed (data loss
+        // silent).  With tmp + rename, the final destination is complete
+        // or not touched.  Furthermore, the file starts with 0600: it is private data
         // de la app (bases de datos, tokens).
         crate::util_fs::write_atomic(&destino_final, &tar[e.offset..fin], 0o600)
             .map_err(|x| format!("no se pudo escribir {}: {x}", destino_final.display()))?;
@@ -443,7 +443,7 @@ pub fn extraer_paquete(ruta: &Path, destino: &Path) -> Result<Extraccion, String
     })
 }
 
-/// Inventaria **todos** los ficheros de backup de un directorio.
+/// Inventory **all** backup files in a directory.
 pub fn inventariar_directorio(dir: &Path) -> Result<Vec<PaqueteInventario>, String> {
     let lectura =
         std::fs::read_dir(dir).map_err(|e| format!("no se pudo leer {}: {e}", dir.display()))?;
@@ -459,7 +459,7 @@ pub fn inventariar_directorio(dir: &Path) -> Result<Vec<PaqueteInventario>, Stri
         }
         match inventariar_fichero(&ruta) {
             Ok(p) => out.push(p),
-            // Un fichero que no es un backup no es un error del inventario.
+            // A file that is not a backup is not an inventory error.
             Err(_) => continue,
         }
     }
@@ -473,7 +473,7 @@ pub fn inventariar_directorio(dir: &Path) -> Result<Vec<PaqueteInventario>, Stri
 
 /// Lee el índice de backups (tabla `Backup` de un `main.db` de Titanium).
 ///
-/// Si la tabla no existe devuelve un vector **vacío** (no es un error: hay
+/// If the table does not exist, it returns an **empty** vector (it is not an error: there is
 /// bases de datos de backup que no llevan índice).
 pub fn leer_indice_sqlite(ruta: &Path) -> Result<Vec<FilaIndice>, String> {
     let conn = rusqlite::Connection::open_with_flags(
@@ -513,7 +513,7 @@ pub fn leer_indice_sqlite(ruta: &Path) -> Result<Vec<FilaIndice>, String> {
 // Superficie MCP
 // ---------------------------------------------------------------------------
 
-/// Definiciones de las herramientas MCP de este bloque.
+/// Definitions of the MCP tools in this block.
 pub fn tool_definitions_mcp() -> Value {
     json!([
         {
@@ -548,10 +548,10 @@ pub fn tool_definitions_mcp() -> Value {
     ])
 }
 
-/// Despacha las herramientas MCP de este bloque.
+/// Dispatches the MCP tools from this block.
 ///
 /// Devuelve `None` si el nombre no es de este bloque (para que el dispatcher
-/// siga con su catálogo normal).
+/// continue with your normal catalog).
 pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
     let s = |k: &str| -> String {
         args.get(k)
@@ -629,7 +629,7 @@ pub fn dispatch_mcp(name: &str, args: &Value) -> Option<Value> {
     r
 }
 
-/// Ruta de un fichero dentro de un paquete ya extraído (comodidad).
+/// Path of a file within an already extracted package (convenience).
 pub fn ruta_extraida(destino: &Path, relativo: &str) -> PathBuf {
     destino.join(relativo)
 }

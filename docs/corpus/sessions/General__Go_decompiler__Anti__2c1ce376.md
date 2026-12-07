@@ -741,7 +741,7 @@ Let me check the symbols task + list deliverables.
 
 Hecho. Resumen de lo que cambió respecto a mi respuesta anterior (y era un error real de partida, no un matiz).
 
-## Lo que faltaba y ya está
+## What was missing and that's it
 
 **El artefacto NO era "no encontrado": estaba en Drive y yo no miré.** El volcado del móvil (`tools/drive_ls.py`, carpeta pública `1L-XKLJKy68Jmjf0K8uIRXOklL4gUIdO1`) tiene `com.agy.app` = **103.469.317 B**, sha256 `c43b4adbc20050619dc441522385cd78500d3b8fd00a525b3d15f0ee258411b8` → **idéntico al que ya declaraba `docs/ANTIGRAVITY_INTEL.md` §1.1** ⇒ es el APK del móvil. De ahí: `liblanguage_server.so`, **181.358.800 B**, sha256 `f25135e4b4a2c4a8e4cb319dc36b13eb98fa4718fa80aaae5a7819935370ff27`.
 

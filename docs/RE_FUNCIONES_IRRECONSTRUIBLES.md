@@ -1,4 +1,4 @@
-# Las 103 funciones que NINGÚN motor puede decompilar
+# The 103 functions that NO engine can decompile
 
 **Fecha:** 2026-11-27 · **Binario:** `liblanguage_server.so` (Go 1.28.0-20260921,
 aarch64, stripped) · **Módulo de referencia:** `mdl.local/go-regenerado`
@@ -92,7 +92,7 @@ ninguna de estas 103. El barrido usa la extensión correcta
 (`afb+ <addr> <addr> <tam>`, con `tam` = tamaño real), o sea que **no** es un
 problema de extensión del cuerpo (ver §3.2).
 
-### 3.2 NO es un problema del arnés: es el decompilador
+### 3.2 It is NOT a harness problem: it is the decompiler
 
 Prueba directa con **r2ghidra** (el mismo decompilador de Ghidra compilado a
 C++, sin JVM), forzando la extensión **correcta** del cuerpo con `afb+`:
@@ -107,7 +107,7 @@ bash /workspace/re-tools/r2.sh -q -N -e scr.color=0 -i /tmp/one.r2 liblanguage_s
 El error es **idéntico** al de la JVM. Cambiar de arnés y darle el cuerpo
 correcto **no** lo arregla ⇒ el límite está en el núcleo del decompilador.
 
-### 3.3 El mecanismo: los límites de función de Ghidra son erróneos
+### 3.3 The mechanism: Ghidra's function limits are wrong
 
 | | 103 que fallan | control (`dec_ok=true`, mismo informe) |
 |---|---:|---:|
@@ -123,7 +123,7 @@ desensamblado a `f.getBody()`; si ese cuerpo ya está mal, la restricción
 arrastra código ajeno y el decompilador acaba con varnodes solapados — el error
 `Overlapping input varnodes` es literal.
 
-### 3.4 Hipótesis refutadas (también medido)
+### 3.4 Disproved hypotheses (also measured)
 
 Se probaron y **se descartaron**:
 
@@ -180,7 +180,7 @@ export SLEIGHHOME=/workspace/.home/.local/share/radare2/plugins/r2ghidra_sleigh
 
 ---
 
-## 4. Veredicto por función
+## 4. Verdict by function
 
 > **CORRECCIÓN (2026-11-27, 2.ª tanda).** La primera versión de este
 > informe decía *IRRECONSTRUIBLE* para 84 de las 103. **Era incorrecto**: con un
@@ -204,7 +204,7 @@ Su cuerpo es una sola rama a otra función, así que su semántica es la del
 destino; el destino (`0x66e4950`) **no** tiene entrada en el export del
 pclntab (§4.2), de modo que no se le puede poner nombre desde aquí.
 
-### 4.2 Las 18 reconstruibles con pista
+### 4.2 The 18 rebuildables with track
 
 - `net_http.__Transport_.http2NewClientConnFromContext.deferwrap1` (`0x527c958`) — net/http.(*Transport).http2NewClientConnFromContext.deferwrap1 · third_party/go/gc/src/net/http/http2.go:406
 - `net_http.NewRequestWithContext.func1` (`0x527ce48`) — net/http.NewRequestWithContext.func1 · third_party/go/gc/src/net/http/request.go:934
@@ -250,7 +250,7 @@ Las 5 sin fuente son de módulos que no están en la caché local
 (`github.com/pion/ice/v4`, `github.com/go-git/go-git/v5`); su call site sigue
 siendo real y basta con el módulo para reconstruir el wrapper.
 
-### 4.4 El relévo: barrido de r2dec sobre el hueco real
+### 4.4 The relay: r2dec sweep over the real gap
 
 Las 103 no eran el hueco de cobertura: lo eran las ~99.800 funciones de
 **protobuf generado y wrappers del compilador** (1,11 % y 0,15 %). Para ese
@@ -287,7 +287,7 @@ Dos detalles que hay que respetar (los dos dan errores silenciosos):
 
 ---
 
-## 5. Tabla completa (las 103, con su evidencia)
+## 5. Complete table (all 103, with their evidence)
 
 | # | dirección | función | categoría | bytes | error del motor | primera instr. | veredicto |
 |---:|---|---|---|---:|---|---|---|
@@ -397,7 +397,7 @@ Dos detalles que hay que respetar (los dos dan errores silenciosos):
 
 ---
 
-## 6. Qué haría falta para recuperarlas
+## 6. What would it take to recover them?
 
 1. **Un cuarto motor.** Los tres que hay son el mismo decompilador (Ghidra, en
    JVM y en C++). `tools-out/retdec/` tiene retdec compilado, pero **no se ha
@@ -412,7 +412,7 @@ Dos detalles que hay que respetar (los dos dan errores silenciosos):
 
 ---
 
-## 7. Lo que NO se ha medido
+## 7. What has NOT been measured
 
 * El nombre del destino de las llamadas `BL` de estas funciones (huecos del
   export del pclntab, §4.1).

@@ -8,7 +8,7 @@
 //! POST https://127.0.0.1:45157/exa.language_server_pb.LanguageServerService/<Metodo>
 //! ```
 //!
-//! Este binario es el cliente de la flota.  **No** imprime el token CSRF:
+//! This binary is the fleet client.  **Does not** print the CSRF token:
 //! sólo su `sha16` (medido: `0bde8f17043f1927` en el Samsung del usuario).
 //!
 //! USO
@@ -37,7 +37,7 @@
 //!
 //! NOTA DE RED
 //! -----------
-//! El language server **sólo** escucha en el loopback del móvil ⇒ este
+//! The language server **only** listens to the mobile loopback ⇒ this
 //! binario corre **en el móvil** (o tras un `adb forward`).
 
 use std::process::ExitCode;
@@ -47,7 +47,7 @@ use megadaemon_core::antigravity_bridge::{
 };
 use serde_json::{json, Value};
 
-/// Lee el valor de una opción.
+/// Read the value of an option.
 fn arg(name: &str) -> Option<String> {
     let args: Vec<String> = std::env::args().collect();
     let mut it = args.iter();
@@ -62,12 +62,12 @@ fn arg(name: &str) -> Option<String> {
     None
 }
 
-/// ¿La opción está presente?
+/// Is the option present?
 fn flag(name: &str) -> bool {
     std::env::args().any(|a| a == name)
 }
 
-/// Todos los valores de una opción repetible.
+/// All values ​​of a repeatable option.
 fn args_all(name: &str) -> Vec<String> {
     let argv: Vec<String> = std::env::args().collect();
     let mut out = Vec::new();
@@ -88,7 +88,7 @@ fn args_all(name: &str) -> Vec<String> {
     out
 }
 
-/// Configuración a partir de las opciones.
+/// Configuration from options.
 fn config() -> BridgeConfig {
     let mut cfg = BridgeConfig::default();
     if let Some(h) = arg("--host") {
@@ -107,7 +107,7 @@ fn config() -> BridgeConfig {
     cfg
 }
 
-/// Conecta con el language server (con errores claros).
+/// Connects to the language server (with clear errors).
 fn connect(cfg: &BridgeConfig) -> Result<AntigravityBridge, BridgeError> {
     AntigravityBridge::new(cfg)
 }
@@ -221,8 +221,8 @@ fn cmd_status(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
 
 fn cmd_catalog(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
     let b = connect(cfg).map_err(|e| e.to_string())?;
-    // Catalogo REAL de modelos (GetAvailableModels): es lo unico que dice que
-    // modelos existen y con que ids (los del estado van ofuscados).
+    // REAL catalog of models (GetAvailableModels): it is the only thing that says that
+    // models exist and with what ids (the state ones are obfuscated).
     let raw = b.model_catalog().map_err(|e| e.to_string())?;
     let models = antigravity_bridge::model_catalog_from(&raw);
     let default_model = antigravity_bridge::default_model_from(&raw);
@@ -267,7 +267,7 @@ fn cmd_catalog(cfg: &BridgeConfig, json_out: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// Un modelo del catalogo en JSON (para CLI y MCP).
+/// A catalog model in JSON (for CLI and MCP).
 fn model_json(m: &antigravity_bridge::ModelEntry) -> Value {
     json!({
         "id": m.id,
@@ -286,7 +286,7 @@ fn model_json(m: &antigravity_bridge::ModelEntry) -> Value {
     })
 }
 
-/// Imprime la parte de servidores/tools MCP del catalogo.
+/// Prints the MCP servers/tools part of the catalog.
 fn emit_mcp(v: &Value) {
     {
         let servers = v.get("servers").and_then(|s| s.as_array());
@@ -460,8 +460,8 @@ fn cmd_tasks(json_out: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// **Modelos personalizados (BYOM) de Antigravity**: el "modelo" de la IDE
-/// es SIEMPRE el gateway del MegaDaemon canónico.
+/// **Antigravity Custom Models (BYOM)** ​​- The IDE "model"
+/// is ALWAYS the gateway to the canonical MegaDaemon.
 ///
 /// * `model`             → lista lo que hay registrado ahora mismo.
 /// * `model set`         → registra `megadaemon` (etiqueta y URL opcionales).
@@ -618,7 +618,7 @@ fn cmd_enqueue(cfg: &BridgeConfig, text: &str, json_out: bool) -> Result<(), Str
         "queued": true,
     });
     if let Some(secs) = wait {
-        // Espera activa: el agente va dejando pasos en la trayectoria.
+        // Active waiting: the agent leaves steps in the trajectory.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(secs);
         let mut last: Option<Value> = None;
         while std::time::Instant::now() < deadline {
@@ -674,8 +674,8 @@ fn cmd_enqueue(cfg: &BridgeConfig, text: &str, json_out: bool) -> Result<(), Str
     Ok(())
 }
 
-/// **Endpoint del language server**: hace que Antigravity hable SIEMPRE con
-/// el gateway canónico del MegaDaemon (dialecto Gemini) y que el selector de
+/// **Language server endpoint**: makes Antigravity ALWAYS talk to
+/// the MegaDaemon's canonical gateway (Gemini dialect) and that the
 /// la GUI ofrezca el modelo `megadaemon`.
 ///
 /// * `endpoint`                 → estado de las dos palancas (sólo lectura).
@@ -686,8 +686,8 @@ fn cmd_enqueue(cfg: &BridgeConfig, text: &str, json_out: bool) -> Result<(), Str
 /// * `endpoint restore --confirm`    → vuelve a los respaldos.
 /// `md-antigravity integrar [--confirm]`
 ///
-/// FUSIONA el MegaDaemon con la GUI de Antigravity: parchea el gate que
-/// habilita los modelos personalizados en Android, parchea el endpoint del
+/// MERGE the MegaDaemon with the Antigravity GUI: patch the gate that
+/// enable custom models on Android, patch the endpoint of the
 /// language server, registra el modelo `megadaemon` y lo deja seleccionado.
 ///
 /// `md-antigravity integrar --estado` NO escribe nada: audita los 4 puntos.
@@ -712,9 +712,9 @@ fn cmd_integrar(json_out: bool) -> Result<(), String> {
 
 /// `md-antigravity fake [plan|activar|desactivar|estado] [--confirm] [--puerto=N]`
 ///
-/// El FICHERO FALSO del language server: el daemon se queda con el
-/// ORIGINAL (fuera del dir de la app) y pone en su lugar un falso con la
-/// URL del proveedor sustituida por la del gateway local.
+/// The FAKE FILE of the language server: the daemon keeps it
+/// ORIGINAL (outside the app dir) and puts a fake one in its place with the
+/// Provider URL replaced with that of the local gateway.
 fn cmd_fake(json_out: bool) -> Result<(), String> {
     use megadaemon_core::antigravity_fake_so as fs;
     let args: Vec<String> = std::env::args().collect();

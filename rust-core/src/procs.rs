@@ -1,8 +1,8 @@
 //! `procs` — la unidad **nativa** de gestión de procesos de MegaDaemon.
 //!
-//! POR QUÉ EXISTE ESTE MÓDULO
+//! WHY THIS MODULE EXISTS
 //! ---------------------------
-//! El stack del móvil tenía **cuatro** copias del mismo bloque de shell
+//! The mobile stack had **four** copies of the same shell block
 //! (`>>> BLOQUE PID-FILES`), una por script: `99-megadaemon.sh`,
 //! `97-megadaemon-keeper.sh`, `98-cloudflared.sh` y `tunnel-watchdog.sh`.
 //! Cada copia traía:
@@ -12,7 +12,7 @@
 //! * `lock_estado` / `lock_toma` / `lock_suelta` — cerrojos de exclusión;
 //! * `proc_pids_scan` / `proc_pids` — barrido de `/proc`.
 //!
-//! MEASURED (2026-11-30, móvil): **ese barrido era la causa del ahogo**. La
+//! MEASURED (2026-11-30, mobile): **that sweep was the cause of the drowning**. The
 //! versión antigua forkeaba **un `tr` por PID** (849 forks por barrido, 4
 //! scripts, cada 60 s) y dejó el móvil con `load1 = 26`, dos `tr` colgados al
 //! 97 % de CPU y **el daemon muerto**. La regla que queda escrita aquí:
@@ -23,9 +23,9 @@
 //! * Un barrido = **una** lectura de `/proc` y **cero** procesos hijos.
 //! * La lectura del `cmdline` está **acotada** a [`MAX_CMDLINE`] bytes, como
 //!   el `head -c 4096` del shell (un `cmdline` gigante no se lee entero).
-//! * El cerrojo conserva **el MISMO formato de fichero** que el shell
+//! * The lock retains **the SAME file format** as the shell
 //!   (`"<pid> <starttime>"`, creación atómica) ⇒ el runtime nativo y el
-//!   legacy se respetan **mutuamente** durante la transición.
+//! legacy are respected **mutually** during the transition.
 //! * Matar exige **firma verificada**: [`matar_con`] / [`matar_firmados`].
 //!   Nunca se toca un proceso ajeno (el patrón de `matar_tr_colgados`).
 //!
@@ -91,7 +91,7 @@ pub fn info_proceso(pid: i32) -> Option<(u64, char)> {
     let texto = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let (_, resto) = texto.rsplit_once(") ")?;
     let campos: Vec<&str> = resto.split_whitespace().collect();
-    // Tras quitar "pid (comm) " el primer campo es el ESTADO (campo 3 del
+    // After removing "pid (comm) " the first field is the STATUS (field 3 of the
     // stat) ⇒ el starttime (campo 22) es el índice 19.
     if campos.len() < 20 {
         return None;
@@ -131,9 +131,9 @@ pub fn senal(pid: i32, sig: i32) -> bool {
     crate::sys::enviar_senal(pid, sig)
 }
 
-/// ¿Está vivo el proceso?
+/// Is the process alive?
 ///
-/// MEASURED (2026-11-28): con SELinux puede no poder señalarse aunque exista
+/// MEASURED (2026-11-28): with SELinux it may not be possible to signal even if it exists
 /// ⇒ se combina la existencia de `/proc/<pid>` con la señal 0.
 pub fn vivo(pid: i32) -> bool {
     existe(pid) && senal(pid, 0)
@@ -182,9 +182,9 @@ pub fn escanear(patron: &str) -> Vec<Proceso> {
     escanear_con(|p| p.argv.iter().any(|a| a.contains(patron)))
 }
 
-/// Los procesos que cumplen un predicado.
+/// The processes that satisfy a predicate.
 ///
-/// Permite reusar los clasificadores que ya existen, por ejemplo
+/// Allows you to reuse classifiers that already exist, for example
 /// `stack::es_supervisor_canonico(&p.argv)`.
 pub fn escanear_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<Proceso> {
     procesos().into_iter().filter(|p| f(p)).collect()
@@ -194,18 +194,18 @@ pub fn escanear_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<Proceso> {
 // FICHEROS DE PID
 // ---------------------------------------------------------------------------
 
-/// Estado de un fichero de PID.
+/// Status of a PID file.
 ///
 /// Los mismos cuatro casos que el shell (`pid_estado`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstadoPid {
     /// El PID existe y es **nuestro** (mismo `starttime`).
     Vivo,
-    /// El PID ya no existe (o es un zombi, o se ha reciclado).
+    /// The PID no longer exists (or is a zombie, or has been recycled).
     Muerto,
-    /// El fichero existe pero no se puede interpretar.
+    /// The file exists but cannot be interpreted.
     Inconcluyente,
-    /// No hay fichero.
+    /// There is no file.
     SinRegistro,
 }
 
@@ -234,7 +234,7 @@ pub fn pid_lee(ruta: &Path) -> Option<(i32, u64)> {
     Some((pid, starttime))
 }
 
-/// El estado de lo que apunta el fichero de PID.
+/// The state of what the PID file points to.
 ///
 /// Réplica exacta de `pid_estado` del shell, incluidas sus decisiones:
 /// un zombi cuenta como muerto; un `starttime` ausente hace el veredicto
@@ -256,7 +256,7 @@ pub fn pid_estado(ruta: &Path) -> EstadoPid {
         .unwrap_or(0);
     if !senal(pid, 0) {
         // Si `/proc/<pid>` sigue ahí, el proceso existe pero no se puede
-        // señalar (permisos): NO se puede afirmar que esté muerto.
+        // point(permissions): CANNOT be claimed to be dead.
         return if existe(pid) {
             EstadoPid::Inconcluyente
         } else {
@@ -266,7 +266,7 @@ pub fn pid_estado(ruta: &Path) -> EstadoPid {
     let Some((ahora, estado)) = info_proceso(pid) else {
         return EstadoPid::Inconcluyente;
     };
-    // Un zombi ya no hace nada: cuenta como muerto.
+    // A zombie no longer does anything: it counts as dead.
     if estado == 'Z' || estado == 'z' {
         return EstadoPid::Muerto;
     }
@@ -276,7 +276,7 @@ pub fn pid_estado(ruta: &Path) -> EstadoPid {
     if ahora == starttime {
         EstadoPid::Vivo
     } else {
-        // El PID se ha reciclado: es otro proceso.
+        // The PID has been recycled: it is another process.
         EstadoPid::Muerto
     }
 }
@@ -285,14 +285,14 @@ pub fn pid_estado(ruta: &Path) -> EstadoPid {
 // CERROJOS DE EXCLUSIÓN
 // ---------------------------------------------------------------------------
 
-/// Estado de un cerrojo (los mismos tres casos que el shell).
+/// State of a lock (same three cases as the shell).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstadoCerrojo {
-    /// Lo tiene un proceso **vivo**.
+    /// It has a **live** process.
     Vivo,
-    /// Está libre (o el titular ha muerto).
+    /// It is free (or the owner has died).
     Libre,
-    /// **No se puede saber** ⇒ no se toca (regla de oro del shell).
+    /// **You can't tell** ⇒ don't touch it (golden rule of the shell).
     Desconocido,
 }
 
@@ -301,16 +301,16 @@ pub enum EstadoCerrojo {
 pub enum Toma {
     /// Tomado por nosotros.
     Tomado,
-    /// Lo tiene otro actor vivo.
+    /// Another living actor has it.
     Ocupado,
-    /// No se puede saber si lo tiene alguien ⇒ **no se toca**.
+    /// You cannot know if someone has it ⇒ **it is not touched**.
     Desconocido,
 }
 
 /// Estado del cerrojo de `ruta`.
 ///
 /// Réplica de `lock_estado` del shell. La regla de oro se conserva: si no se
-/// puede saber quién tiene el cerrojo, el veredicto es **Desconocido**, y un
+/// can tell who has the lock, the verdict is **Unknown**, and a
 /// cerrojo Desconocido **jamás** se roba.
 pub fn lock_estado(ruta: &Path) -> EstadoCerrojo {
     if !ruta.exists() {
@@ -340,7 +340,7 @@ pub fn lock_estado(ruta: &Path) -> EstadoCerrojo {
     }
     match info_proceso(pid) {
         Some((ahora, _)) if ahora == starttime => EstadoCerrojo::Vivo,
-        // El PID se ha reciclado: el cerrojo está libre de verdad.
+        // The PID has been recycled: the latch is truly free.
         _ => EstadoCerrojo::Libre,
     }
 }
@@ -348,17 +348,17 @@ pub fn lock_estado(ruta: &Path) -> EstadoCerrojo {
 /// Toma el cerrojo de `ruta`.
 ///
 /// La creación es **atómica** (`O_CREAT|O_EXCL`, equivalente al `set -C` del
-/// shell): dos actores no pueden tomar el mismo puesto.
+/// shell): two actors cannot take the same position.
 ///
-/// Sólo se roba un cerrojo que esté **libre** o que contenga **basura** (un
-/// fichero sin PID válido). Si el cerrojo tiene un PID válido y no se puede
+/// Only a lock that is **free** or contains **junk** is stolen (a
+/// file without valid PID). If the lock has a valid PID and cannot be
 /// comprobar quién lo tiene, se devuelve [`Toma::Desconocido`] y **no se
 /// toca**.
 pub fn lock_toma(ruta: &Path) -> Toma {
     match lock_estado(ruta) {
         EstadoCerrojo::Vivo => return Toma::Ocupado,
         EstadoCerrojo::Desconocido => {
-            // Sólo se roba si el fichero es BASURA (no tiene un PID válido).
+            // It is only stolen if the file is GARBAGE (does not have a valid PID).
             let Ok(texto) = std::fs::read_to_string(ruta) else {
                 return Toma::Desconocido;
             };
@@ -383,7 +383,7 @@ pub fn lock_toma(ruta: &Path) -> Toma {
             }
             Toma::Tomado
         }
-        // Otro actor lo tomó entre medias: decide su estado.
+        // Another actor took it in between: decides his status.
         Err(_) => match lock_estado(ruta) {
             EstadoCerrojo::Vivo => Toma::Ocupado,
             _ => Toma::Desconocido,
@@ -391,7 +391,7 @@ pub fn lock_toma(ruta: &Path) -> Toma {
     }
 }
 
-/// Suelta el cerrojo, **sólo si es nuestro**.
+/// Release the lock, **only if it's ours**.
 pub fn lock_suelta(ruta: &Path) -> bool {
     let Ok(texto) = std::fs::read_to_string(ruta) else {
         return false;
@@ -406,10 +406,10 @@ pub fn lock_suelta(ruta: &Path) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// MATAR (SIEMPRE CON FIRMA VERIFICADA)
+// KILL (ALWAYS WITH VERIFIED SIGNATURE)
 // ---------------------------------------------------------------------------
 
-/// Mata (SIGKILL) los procesos que cumplen el predicado y devuelve sus PIDs.
+/// Kills (SIGKILL) the processes that satisfy the predicate and returns their PIDs.
 ///
 /// MEASURED (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
 /// one-liner); aquí se replica ese comportamiento.
@@ -425,11 +425,11 @@ pub fn matar_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<i32> {
 
 /// Los procesos cuyo `argv` contiene **todos** los elementos de `firma`.
 ///
-/// Es la forma declarativa de "localizar sólo a los de mi familia": por
+/// It is the declarative form of "locate only those in my family": for
 /// ejemplo `seleccionados(&["tr", "\\0"])` encuentra los `tr \0 …` colgados y
 /// **no** un `tr` normal (que no lleva `\0`).
 ///
-/// Selección **pura**: no mata nada. Matar es un paso aparte y explícito
+/// **pure** selection: it doesn't kill anything. Killing is a separate and explicit step
 /// ([`matar_firmados`]).
 pub fn seleccionados(firma: &[&str]) -> Vec<Proceso> {
     escanear_con(|p| firma.iter().all(|f| p.argv.iter().any(|a| a == f)))
@@ -486,7 +486,7 @@ mod tests {
             !encontrado.argv.is_empty(),
             "el argv propio no puede estar vacío"
         );
-        // El argv[0] debe ser el ejecutable actual.
+        // The argv[0] must be the current executable.
         let exe = std::env::current_exe().expect("current_exe");
         let nombre = exe
             .file_name()
@@ -522,10 +522,10 @@ mod tests {
 
     #[test]
     fn el_barrido_no_lanza_procesos_hijos() {
-        // GUARD: el barrido NUNCA puede forkear. Fue el bug que tumbó el
+        // GUARD: Sweep can NEVER fork. It was the bug that brought down the
         // móvil el 2026-11-30 (un `tr` por PID, 849 forks por barrido).
-        // Sólo se mira el CÓDIGO: el módulo de tests sí lanza procesos a
-        // propósito, y no debe disparar el guard.
+        // You only look at the CODE: the testing module does launch processes to
+        // purpose, and should not trigger the guard.
         let src = include_str!("procs.rs");
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
         assert!(
@@ -607,7 +607,7 @@ mod tests {
     fn un_pid_fallecido_dice_muerto() {
         let dir = temporal("pidmuerto");
         let ruta = dir.join("muerto.pid");
-        // PID 999.999.999 no existe: está muerto y se puede afirmar.
+        // PID 999,999,999 does not exist: it is dead and can be asserted.
         std::fs::write(&ruta, "999999999 12345\n").unwrap();
         assert_eq!(pid_estado(&ruta), EstadoPid::Muerto);
         let _ = std::fs::remove_dir_all(&dir);
@@ -617,7 +617,7 @@ mod tests {
     fn un_pid_reciclado_dice_muerto() {
         let dir = temporal("pidreciclado");
         let ruta = dir.join("reciclado.pid");
-        // Nuestro PID, pero con un starttime que no es el nuestro.
+        // Our PID, but with a starttime that is not ours.
         let mio = std::process::id() as i32;
         std::fs::write(&ruta, format!("{mio} 1\n")).unwrap();
         assert_eq!(pid_estado(&ruta), EstadoPid::Muerto);
@@ -649,7 +649,7 @@ mod tests {
         assert_eq!(lock_estado(&ruta), EstadoCerrojo::Libre);
         assert_eq!(lock_toma(&ruta), Toma::Tomado);
         assert_eq!(lock_estado(&ruta), EstadoCerrojo::Vivo);
-        // Un segundo actor NO puede tomarlo.
+        // A second actor CANNOT take it.
         assert_eq!(lock_toma(&ruta), Toma::Ocupado);
         assert!(lock_suelta(&ruta), "soltar el nuestro debe funcionar");
         assert_eq!(lock_estado(&ruta), EstadoCerrojo::Libre);
@@ -671,14 +671,14 @@ mod tests {
     fn un_cerrojo_con_pid_valido_que_no_se_puede_comprobar_no_se_roba() {
         let dir = temporal("cerrojodesconocido");
         let ruta = dir.join("lock");
-        // Nuestro propio PID (existe y se puede señalar) pero con starttime 0
+        // Our own PID (exists and can be pointed) but with starttime 0
         // => no se puede confirmar quién lo tiene => Desconocido.
         let mio = std::process::id() as i32;
         let contenido = format!("{mio} 0\n");
         std::fs::write(&ruta, &contenido).unwrap();
         assert_eq!(lock_estado(&ruta), EstadoCerrojo::Desconocido);
         assert_eq!(lock_toma(&ruta), Toma::Desconocido);
-        // Y el fichero debe seguir intacto.
+        // And the file must remain intact.
         assert_eq!(
             std::fs::read_to_string(&ruta).unwrap(),
             contenido,
@@ -689,8 +689,8 @@ mod tests {
 
     #[test]
     fn un_cerrojo_de_un_titular_muerto_esta_libre() {
-        // El shell devuelve "libre" si el titular ya no existe: es el caso
-        // normal tras un reinicio del móvil (el cerrojo quedó en disco).
+        // The shell returns "free" if the holder no longer exists: is the case
+        // normal after a mobile restart (the lock remained on disk).
         let dir = temporal("cerrojomuerto");
         let ruta = dir.join("lock");
         std::fs::write(&ruta, "999999999 12345\n").unwrap();
@@ -732,7 +732,7 @@ mod tests {
     #[test]
     fn la_firma_selecciona_solo_a_sus_propios() {
         // Un `sleep` con una duración inconfundible: su argv es
-        // ["sleep", "987654"], y no hay otro igual en la máquina.
+        // ["sleep", "987654"], and there is no other like it on the machine.
         let mut hijo = std::process::Command::new("sleep")
             .arg("987654")
             .spawn()
@@ -740,12 +740,12 @@ mod tests {
         // Da tiempo a que aparezca en /proc.
         std::thread::sleep(std::time::Duration::from_millis(300));
 
-        // La firma exacta lo encuentra, y sólo a él.
+        // The exact signature finds him, and only him.
         let mios = seleccionados(&["sleep", "987654"]);
         assert_eq!(mios.len(), 1, "la firma debe ser única: {mios:?}");
         assert_eq!(mios[0].pid, hijo.id() as i32);
 
-        // Una firma que no existe NO encuentra nada (y no toca a nadie).
+        // A signature that does not exist does NOT find anything (and does not touch anyone).
         assert!(seleccionados(&["md-marca-que-no-existe"]).is_empty());
 
         // Y matar con esa firma SÍ lo mata.

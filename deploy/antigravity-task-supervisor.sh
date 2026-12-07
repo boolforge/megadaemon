@@ -2,29 +2,29 @@
 # ---------------------------------------------------------------------------
 # SUPERVISOR DEL BACKLOG DE ANTIGRAVITY  (S21 Ultra)
 #
-# Por qué este fichero existe (medido el 2026-11-22 en el móvil, por root):
+# Why does this file exist (measured on 2026-11-22 on mobile, by root):
 #
 #   * El micro-daemon de Antigravity vive DENTRO del proceso `com.agy`.
-#     Medido: su última línea de log es
+# Measured: your last log line is
 #     `[2026-11-19 10:21:33] Worker started for task [Snatcher-MegaDaemon-SuperLoop]`
 #     y el `daemon.pid` (6905) hoy pertenece a OTRO proceso
 #     (`io.github.mekhontsev.magicdesk`) ⇒ el planificador murió y las 2
 #     tareas de `tasks.json` quedaron `enabled=true` pero sin ejecutar 3 días.
-#   * Los reinicios tampoco lo salvan: el móvil reinició 4 veces después
+# * Reboots don't save it either: the mobile restarted 4 times later
 #     (dropbox `SYSTEM_BOOT` 20-Nov 07:23, 20-Nov 20:25, 21-Nov 02:55,
 #     21-Nov 05:18) y el backlog siguió muerto.
 #
-# Qué hace este supervisor:
+# What this supervisor does:
 #   1. Mantiene vivo el runner (`antigravity-task-runner.sh`) cada N segundos.
 #   2. **Catch-up**: ejecuta las tareas con disparo `delay` cuyo `run_at` ya
 #      pasó y que NUNCA corrieron. Medido: `task_553653` (`minimax_bootstrap`,
 #      `run_at` 2026-11-19 12:09:13) nunca corrió y su log
 #      (`agy_standalone/bootstrap.log`) no existe.
 #   3. No pisa al daemon de la app: si `daemon.log` se ha tocado hace poco,
-#      el daemon vivo es el dueño del ciclo y el supervisor se aparta.
+# the live daemon owns the loop and the supervisor steps aside.
 #   4. Arranca solo tras cada reinicio: se instala como script de `service.d`
 #      de Magisk (`/data/adb/service.d/97-antigravity-tasks.sh`), que es
-#      exactamente el mecanismo que ya usa este móvil
+# exactly the mechanism that this mobile already uses
 #      (`91-adb-tcp.sh`, `98-cloudflared.sh`, `99-megadaemon.sh`).
 #
 # Uso:
@@ -71,7 +71,7 @@ is_running() {
 }
 
 daemon_alive() {
-  # Si el log del daemon se ha tocado hace poco, el daemon VIVO es el dueño.
+  # If the daemon log has recently been touched, the LIVE daemon is the owner.
   [ -f "$DAEMON_LOG" ] || return 1
   _m="$(stat -c %Y "$DAEMON_LOG" 2>/dev/null)"
   [ -n "$_m" ] || return 1
@@ -91,13 +91,13 @@ catchup_pending() {
   # columnas  id, name, enabled, trigger_type, interval_sec, run_at_iso,
   # last_run_status, last_run_duration_s, last_run_iso, command_digest,
   # command  => el COMANDO es la columna 11, no la 2.  Leyendo `id cmd` se
-  # ejecutaba el NOMBRE de la tarea: medido en el movil,
+  # executed the NAME of the task: measured on the mobile,
   #   "sh: 1: minimax_bootstrap: not found"
-  # Por eso el catch-up lanzaba la tarea equivocada.  Aqui se toman la
+  # That's why the catch-up launched the wrong task.  Here they take the
   # primera y la ULTIMA columna.
   # `antigravity-tasks.py --pending` emite exactamente 2 columnas:
   # id<TAB>command (ver el comentario en el helper: antes emitia 11 y el
-  # catch-up ejecutaba el NOMBRE de la tarea en vez del comando).
+  # catch-up executed the task NAME instead of the command).
   echo "$_out" | while IFS="$(printf '\t')" read -r id cmd; do
     [ -n "$id" ] || continue
     [ -n "$cmd" ] || continue
@@ -118,20 +118,20 @@ run_cycle() {
   return $_rc
 }
 
-# Copia un fichero de SRC_DIR a STATE_DIR.
+# Copy a file from SRC_DIR to STATE_DIR.
 #
-# BUG REAL (medido 2026-11-22 en el móvil): el supervisor ya vive en
+# REAL BUG (measured 2026-11-22 on mobile): the supervisor already lives in
 # STATE_DIR (= /data/local/tmp/megadaemon/antigravity), asi que SRC_DIR y
 # STATE_DIR son el MISMO directorio => `cp` responde "are the same file",
 # devuelve 1 y el `--install` abortaba ANTES de crear el service.d => el
-# backlog de Antigravity se quedaba sin arranque automatico en cada
+# Antigravity backlog was left without autostart every time
 # reinicio (medido: /data/adb/service.d/97-antigravity-tasks.sh NO existia).
 copiar_si_distinto() {
   _src="$1"; _dst="$2"
   if [ "$_src" = "$_dst" ]; then
     return 0
   fi
-  # Mismo fichero por inode (bind mount / hard link): tampoco hay que copiar.
+  # Same file per inode (bind mount / hard link): no need to copy either.
   if [ -e "$_src" ] && [ -e "$_dst" ] && [ "$(ls -i "$_src" 2>/dev/null)" = "$(ls -i "$_dst" 2>/dev/null)" ]; then
     return 0
   fi
@@ -152,7 +152,7 @@ install() {
   if [ -d "$SERVICE_D" ]; then
     cat > "$SERVICE_SCRIPT" <<EOF
 #!/system/bin/sh
-# Magisk service.d: arranca el backlog de Antigravity tras cada reinicio.
+# Magisk service.d: Starts Antigravity backlog after every reboot.
 # Generado por antigravity-task-supervisor.sh --install
 STATE_DIR="$STATE_DIR"
 [ -x "\$STATE_DIR/antigravity-task-supervisor.sh" ] || exit 0

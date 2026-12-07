@@ -1,7 +1,7 @@
 //! MegaDaemon v13.1 — SUITE DE AUDITORÍA ADVERSARIA
 //!
-//! Cada test reproduce un defecto REAL encontrado en v13.0 con evidencia
-//! medible.  Si un defecto vuelve, el test falla.
+//! Each test reproduces a REAL defect found in v13.0 with evidence
+//! measurable.  If a defect returns, the test fails.
 //!
 //! Ejecutar:  cargo test --test audit_v13
 //!
@@ -9,18 +9,18 @@
 //!  * E1 (bench_fidelity.py): con la huella `<ENV ...>` en el turno de
 //!    usuario, Qwen2.5-0.5B cae de 8/12 a 3/12 enrutado y de 8/12 a 0/12 en
 //!    corrección semántica; SmolLM2-360M cae de 8/12 a 5/12.
-//!  * E2 (bench_models.py): el fallo dominante en los 4 modelos medidos no
-//!    era elegir mal la herramienta, sino COPIAR la línea "OPS" como orden
+//! * E2 (bench_models.py): the dominant fault in the 4 measured models does not
+//! was to choose the wrong tool, but to COPY the "OPS" line as an order
 //!    (2-7 de 19 respuestas) y escribir "| $ grep" dentro de un pipeline
 //!    (10-16 de 19).
 //!  * El bucle completo showed: "R: $ free -m" (una orden, no una respuesta),
-//!    respuestas truncadas que se ejecutaban como degeneración, y citas
-//!    [SRC:n] que no resolvían a ninguna observación.
+//! truncated responses that were executed as degeneration, and quotes
+//! [SRC:n] that did not resolve any observation.
 
 use megadaemon_core::seere_v11 as S;
 
 // ========================================================================= //
-// A. La huella del host NO puede volver al prompt por descuido
+// A. The host fingerprint CANNOT return to the prompt due to carelessness
 // ========================================================================= //
 
 #[test]
@@ -56,7 +56,7 @@ fn a2_huella_es_opcional_y_explicita() {
 
 #[test]
 fn a3_system_prompt_es_estatico() {
-    // El prefijo de KV sólo se reutiliza si el system prompt NO cambia.
+    // The KV prefix is ​​only reused if the system prompt does NOT change.
     let a = S::sys_prompt("REACT", "es");
     let b = S::sys_prompt("REACT", "es");
     assert_eq!(a, b);
@@ -68,7 +68,7 @@ fn a3_system_prompt_es_estatico() {
 }
 
 // ========================================================================= //
-// B. Guardián anti-eco: la lista de herramientas NO es una orden
+// B. Anti-Echo Guardian: Tool List is NOT an Order
 // ========================================================================= //
 
 #[test]
@@ -115,7 +115,7 @@ fn b3_acciones_legitimas_no_se_tocan() {
 
 #[test]
 fn b4_shm_info_conserva_argumento_vacio() {
-    // "S i" es SHM_INFO y NO tiene argumento: el guardián no debe descartarlo.
+    // "Yes" is SHM_INFO and has NO argument: the watchdog should not discard it.
     let p = S::parse_model_output("A: S i");
     assert_eq!(p.out_type, "action");
     assert_eq!(p.actions.len(), 1);
@@ -159,7 +159,7 @@ fn c3_respuesta_al_final_de_un_pipeline_se_separa() {
 }
 
 // ========================================================================= //
-// D. Fundamento: la cita tiene que RESOLVER
+// D. Rationale: the quote has to RESOLVE
 // ========================================================================= //
 
 #[test]
@@ -197,7 +197,7 @@ fn d3_sin_observaciones_un_numero_es_inventado() {
 
 #[test]
 fn d4_matching_por_limite_de_palabra() {
-    // "4" NO puede estar soportado por "pid=1414".
+    // "4" cannot be supported by "pid=1414".
     let ids: Vec<String> = vec![];
     let (ok, _) = S::verify_grounding(
         "La memoria es 4 GB",
@@ -223,13 +223,13 @@ fn d5_numero_con_unidad_es_dato() {
 
 #[test]
 fn d6_sin_falsos_positivos_para_fechas() {
-    // El número está en la PREGUNTA: no se exige soporte.
+    // The number is in the QUESTION: no support is required.
     let (ok, _) = S::verify_grounding("The release was in 2024", &[], "", "the 2024 release", None);
     assert!(ok);
 }
 
 // ========================================================================= //
-// E. Cliente HTTP: endpoint configurable, sin slot fijado
+// E. HTTP Client: configurable endpoint, without fixed slot
 // ========================================================================= //
 
 #[test]
@@ -257,7 +257,7 @@ fn e3_endpoint_https_se_marca() {
 }
 
 // ========================================================================= //
-// F. La respuesta que es una ORDEN
+// F. The response that is an ORDER
 // ========================================================================= //
 
 #[test]

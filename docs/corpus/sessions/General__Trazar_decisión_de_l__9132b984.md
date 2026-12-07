@@ -179,7 +179,7 @@ La inyección en el language server de Antigravity (`com.agy`) está **hecha y v
 
 Estado: `calidad` ✅, `tests del payload` ✅, `sintaxis` ✅, release **`va1d8e94`** publicada con `hooks-payload-linux-arm64` (9.382.024 B) y el bundle con el watchdog nuevo. Árbol de trabajo limpio.
 
-## ⚠️ Lo que queda bloqueado (y por qué)
+## ⚠️ What is blocked (and why)
 
 **El túnel del móvil murió** durante la sesión: el *quick tunnel* regenera el hostname al relanzarse y el suyo ya no resuelve (medido: `getent hosts` vacío). El sandbox no tiene ruta alternativa: contra `10.60.100.34:9090` el `connect()` se acepta pero la conexión muere con EOF (egress interceptado), y ADB por 5555 también.
 

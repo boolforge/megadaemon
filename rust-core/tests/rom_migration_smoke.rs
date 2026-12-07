@@ -7,8 +7,8 @@
 //! `pub mod rom_migration;` a `src/lib.rs`, este arnés puede borrarse sin
 //! tocar los tests.
 //!
-//! Aquí se prueba el **comportamiento completo** (decisiones y abortes), que es
-//! lo que importa en una migración de ROM: un plan que no aborta cuando debe
+//! Here the **complete behavior** (decisions and aborts) is tested, which is
+//! what matters in a ROM migration: a plan that doesn't abort when it should
 //! acaba en un ladrillo.
 
 use megadaemon_core::rom_migration;
@@ -107,8 +107,8 @@ fn efs_verified(device: &DeviceFacts) -> EfsBackupPlan {
 
 #[test]
 fn el_movil_medido_no_tiene_fichero_anti_rollback_y_eso_aborta() {
-    // Medido: /root/ no existe en este dispositivo y /efs/ no lo contiene.
-    // Sin copia verificada del anti-rollback, la migración no puede empezar.
+    // Measured: /root/ does not exist on this device and /efs/ does not contain it.
+    // Without a verified copy of the anti-rollback, the migration cannot begin.
     let mut dev = device_ready();
     dev.anti_rollback_path = None;
     dev.anti_rollback_sha256 = String::new();
@@ -124,7 +124,7 @@ fn el_movil_medido_no_tiene_fichero_anti_rollback_y_eso_aborta() {
 
 #[test]
 fn el_movil_medido_no_puede_migrar_y_se_explica_por_que() {
-    // Hechos reales del S21 Ultra: bootloader cerrado con FMM Lock, FRP
+    // S21 Ultra real facts: closed bootloader with FMM Lock, FRP
     // activa, batería al 62 % y boot.img no stock.
     let dev = DeviceFacts::default();
     assert_eq!(dev.unlock_state(), UnlockState::LockedFmm);
@@ -148,7 +148,7 @@ fn con_todo_en_verde_el_plan_de_flash_tiene_los_cuatro_pasos() {
     assert_eq!(plan.steps.len(), 4);
     assert_eq!(plan.steps[0].stage, FlashStage::WipeData);
     assert_eq!(plan.steps[3].stage, FlashStage::HomeCsc);
-    // El paso 3 escribe AP, CP y CSC; el 2 sólo el bootloader.
+    // Step 3 writes AP, CP and CSC; 2 only the bootloader.
     assert!(plan.steps[2].writes.iter().any(|w| w == "AP_MDPO"));
     assert!(plan.steps[2].writes.iter().any(|w| w == "CSC_MD1"));
     assert_eq!(plan.steps[1].writes, vec!["BOOTLOADER".to_string()]);
@@ -167,7 +167,7 @@ fn sin_efs_verificada_el_wipe_data_queda_bloqueado() {
         .as_ref()
         .unwrap()
         .contains("EFS"));
-    // Los otros tres pasos no dependen de EFS, pero el plan entero aborta.
+    // The other three steps do not depend on EFS, but the entire plan aborts.
     assert!(!plan.blockers.is_empty());
 }
 
@@ -204,7 +204,7 @@ fn el_plan_json_marca_el_dry_run_y_las_7_particiones() {
     for p in EFS_SAFE_WORLD.iter() {
         assert!(json.contains(p), "falta {} en el plan", p);
     }
-    // Las particiones que no existen en este firmware no deben aparecer.
+    // Partitions that do not exist in this firmware should not appear.
     assert!(!json.contains("vbmeta_vendor"));
     assert!(!json.contains("init_boot"));
 }
@@ -232,7 +232,7 @@ fn el_reinventario_compara_antes_y_despues() {
 
 /// **Fichero real** de `cscfeature.xml` del CSC AMO de este móvil
 /// (1.109 B, sha16 `ef110140f7bb95e1`), en base64, para probar el codec
-/// contra el fichero de verdad y no contra un fixture inventado.
+/// against the real file and not against an invented fixture.
 const AMO_OMC_B64: &str = "Lycpt9rBrDfkIgVFW77n6BY4XukjC85XuCpZ17dgpR0JGNN3zHAo/t00YJ6/kbdSU51r1DvsEj3ZEiGrQZztRMFe1dDEtSkMnBVjnkArCLp+XxAVyxSL4CgrR6EJqU1mcAGYiw4his+/z8p5X7hLrK48rnh/FbpwEUpA0oS7NhQoWarm4QXKM9BxSSJYlLeMMgiYyA2qMqmZwPBXFWZTROt2TgEvUOI8rf8sYxLC3+z4OMhaPLekZ4BSjGJcvVn8C4z4VIVWUr+LOCn+1dYBaB3RkdXvlKqmmj1Ux/fBHpXU/8PKLKxWorvCLfg8Ugbf4OYoUs06awlUBtszgckL0+DZ/7qj5yHQwOSKcL9gnyxY3kIG8jEmfy/AhMdt61sO4V/8wfnB/T+zExmvW7l5tYiQJPzBiQH+MQxD696nrm+xpAs2eBgia0+9Clin5aRLARpNsgTc2zPWGROml50L/JxuCOnI9pPELEad5LXZ64eVMJ0xnVa6xkWj6iDQ7QpjLZs6LCbedy/7EgCkd1C/fW7UbHmjBkhK30nFCfyrWG3mBMmQAhHz6NNAPqy4oVtp6FStkbzk3d4Ljfc9qYjArG1DlXaK66s+J3AZde/z03XyAB7XynHAvMFBD7Fc5hqdQDLZ6ymXPvSmhpHrcBE7xlu+zRSObamvmE9TNkLVFNFDUjTaqMdukemFmYrTh+wZyjj+IvMWVH7ilYj0xfTxPAHZeYUBb6DwHYvPjG9xXtbu990Duj3zsinC/XApsVCd4bfmvxe5kVYg0f6yYLQ+78X4l/h7w7y5NHlH1Dwj+rAlkEqEKKaPyyDHH7ZBhzsD9VTjZXCnokjw+L1YqUXFO3UdB+EuuqBqDK7InNWqvjU8SAw0NRci+LIIqwABoTv+sSZk6+mblbWbv+QyIuE+to6E765Kk/K+xi3Ol5Z2PJgebVrXmM6yxm9/1w6HGBhTTHbMzI3TuYO4jh9R0XSMZcXQE+xuh4fwG7So56y4yun1deyFIZlbF69OMcajxXjDU7yRTV4XSEzm9oi8UkDLVmy08m2fbvA/9PF8Wt3bi+b59c2HPI+W0iE+jkTiMR2+iPw2VZDz0/JHVVSn4IqQQRqN019KQSUm67rwi75xFwncj63dxUkTIrXeUQAMHtF5yT3O2eiCoa/YaFgbdQqTfZrtBblbkeG7EnAiU9LzPyclEpIr8sCqE/hWOkKBIKG1VyPV7gT/rmZJiJQfajM+PTrBnVbpHihG7mDwMUVyEkrlCMtXWtiHD+BBT8zR1ZTPrPg097yNGfACp2Vq8XJo1LXH1cmoI2h4eb1Y4Nyok6xdwPBD37lqve7gEr/9lBIkeslRGs3ro/h+pnCXfYFceM2pwTTKordEsQoet8gqIRcCbRVguO0SxpzY9Q1BkKkjnZ7VtA3rBcp5+rUExb+F7X+8QWHQMs/2BHp7B2XCrreXqxCWtSoCvYm3G9Ygfken+1yLZjA=";
 
 fn omc_amo_bytes() -> Vec<u8> {
@@ -264,7 +264,7 @@ fn el_codec_omc_descifra_el_fichero_real_de_amo() {
     assert!(xml.contains("<SalesCode>AMO</SalesCode>"), "{}", xml);
     assert!(xml.contains("<Country>SPAIN</Country>"));
     assert!(xml.contains("<CountryISO>ES</CountryISO>"));
-    // AMO NO tiene la bandera de grabacion (medido en el fichero real)
+    // AMO does NOT have the recording flag (measured in the real file)
     assert_eq!(csc_feature_get(&xml, RECORDING_FEATURE), None);
 }
 
@@ -295,7 +295,7 @@ fn insertar_la_bandera_de_grabacion_en_amo_y_verificarlo() {
         csc_feature_get(&leido, RECORDING_FEATURE),
         Some(RECORDING_VALUE_ALLOWED.to_string())
     );
-    // y el resto del XML intacto
+    // and the rest of the XML intact
     assert!(leido.contains("<SalesCode>AMO</SalesCode>"));
     assert!(leido.contains("<Country>SPAIN</Country>"));
 }
@@ -337,7 +337,7 @@ fn el_modulo_magisk_hace_bind_mount_del_cscfeature_parcheado() {
 #[test]
 fn el_valor_de_grabacion_recomendado_avisa_a_la_otra_parte() {
     // En Espana grabar en silencio a un tercero es delito (art. 197 CP):
-    // el valor por defecto tiene que llevar el disclaimer.
+    // The default value has to have the disclaimer.
     assert_eq!(
         recording_value_recommended(),
         "RecordingAllowedByMenu,disclaimer_latin"
@@ -347,7 +347,7 @@ fn el_valor_de_grabacion_recomendado_avisa_a_la_otra_parte() {
         RECORDING_VALUE_ALLOWED_WITH_DISCLAIMER_INDIA
     ));
     assert!(!recording_value_has_disclaimer(RECORDING_VALUE_ALLOWED));
-    // el modulo Magisk generado usa el valor con aviso
+    // The generated Magisk module uses the value with a warning
     let files = csc_recording_module_files("AMO");
     let desc = files
         .iter()

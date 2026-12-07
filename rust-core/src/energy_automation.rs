@@ -1,22 +1,22 @@
 //! MegaDaemon v16 — AUTOMATIZACIÓN DE ENERGÍA Y THERMAL.
 //!
-//! En el S21 Ultra hay **dos** sistemas de ahorro de energía coexistiendo:
+//! In the S21 Ultra there are **two** energy saving systems coexisting:
 //!
 //! * `XtremeBS` (módulo Magisk v2.1.4, "Xtreme Battery Saver" de DethByte64):
 //!   un daemon (`XtremeBSd`) + un controlador (`XBSctl` con `start/stop/
 //!   pause/resume/safe`) + una WebUI en `127.0.0.1:8081`;
-//! * el propio Android, con el *ciclo de vida de apps* y la *protección de
+//! * Android itself, with the *app lifecycle* and *protection of
 //!   batería* de Samsung (`mProtectionThreshold: 80` medido en el móvil).
 //!
-//! Este módulo **no sustituye** al XtremeBS: lo *integra*. Lee su estado real,
-//! lo usa como fuente de la política y decide por su cuenta lo que el módulo
+//! This module **does not replace** XtremeBS: it *integrates* it. Read your real status,
+//! uses it as the source of the policy and decides on its own what the module
 //! no cubre (límite de carga, Política térmica, veto de tareas pesadas).
 //!
 //! ## Pureza
 //!
 //! No toca el dispositivo: recibe un [`Snapshot`] ya medido y devuelve una
 //! [`Decision`]. El runtime (`crate::automation_runtime`) es quien mide y quien
-//! aplica. Así la política es testeable y auditable.
+//! applies. Thus the policy is testable and auditable.
 
 use serde_json::{json, Value};
 
@@ -27,7 +27,7 @@ pub struct ThermalZone {
     pub temp_c: f32,
 }
 
-/// Lo que se ha medido del módulo Xtreme Battery Saver.
+/// What has been measured from the Xtreme Battery Saver module.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct XtremeBsInfo {
     /// El módulo Magisk `XtremeBS` está instalado.
@@ -41,9 +41,9 @@ pub struct XtremeBsInfo {
     pub aggressive: Option<bool>,
     /// Lista blanca de apps que XtremeBS no mata.
     pub whitelist: Vec<String>,
-    /// Nº de apps que el módulo dice haber matado.
+    /// Number of apps that the module says it has killed.
     pub killed: usize,
-    /// La app Xtreme Battery Saver (XBS de ryangconrad) está instalada.
+    /// The Xtreme Battery Saver (XBS by ryangconrad) app is installed.
     pub app_installed: bool,
     pub app_version: Option<String>,
 }
@@ -57,7 +57,7 @@ pub struct Snapshot {
     pub usb: bool,
     /// Temperatura de la batería en °C.
     pub battery_temp_c: Option<f32>,
-    /// Temperatura de la CPU en °C (la zona "BIG" si no hay sensor de CPU).
+    /// CPU temperature in °C (the "BIG" zone if there is no CPU sensor).
     pub cpu_temp_c: Option<f32>,
     pub thermal_zones: Vec<ThermalZone>,
     /// Modo ahorro del sistema (`settings get global low_power`).
@@ -71,7 +71,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// Temperatura máxima de las zonas (la que manda para el veto térmico).
+    /// Maximum temperature of the zones (the one that governs the thermal veto).
     pub fn max_zone_temp(&self) -> Option<f32> {
         // `f32` no es `Ord`: se usa `f32::max` (que además trata los NaN).
         self.thermal_zones
@@ -80,7 +80,7 @@ impl Snapshot {
             .fold(None, |a, b| Some(a.map_or(b, |x| x.max(b))))
     }
 
-    /// ¿El móvil está demasiado caliente para el umbral dado?
+    /// Is the mobile too hot for the given threshold?
     pub fn is_hot(&self, limit_c: f32) -> bool {
         match self.max_zone_temp() {
             Some(t) => t >= limit_c,
@@ -92,11 +92,11 @@ impl Snapshot {
 /// De dónde sale un perfil.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProfileSource {
-    /// Viene con MegaDaemon.
+    /// Comes with MegaDaemon.
     Builtin,
     /// Importado del XtremeBS instalado.
     XtremeBs,
-    /// Definido por el usuario.
+    /// User defined.
     User,
 }
 
@@ -118,7 +118,7 @@ impl ProfileSource {
     }
 }
 
-/// Política de energía por perfil.
+/// Energy policy by profile.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Profile {
     pub name: String,
@@ -127,9 +127,9 @@ pub struct Profile {
     pub charge_limit_pct: Option<u8>,
     /// No empezar a cargar por debajo de este %.
     pub charge_start_pct: Option<u8>,
-    /// Umbral térmico en °C: por encima, se veta el trabajo pesado.
+    /// Thermal threshold in °C: above, heavy work is banned.
     pub thermal_limit_c: Option<f32>,
-    /// Permite tareas pesadas con este perfil.
+    /// Allows heavy tasks with this profile.
     pub heavy_allowed: bool,
     /// Tope de CPU (%) que se puede fijar.
     pub max_cpu_percent: Option<u8>,
@@ -151,7 +151,7 @@ impl Default for Profile {
     }
 }
 
-/// Acción de energía que hay que aplicar.
+/// Energy action that must be applied.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EnergyAction {
     SetChargeLimit(u8),
@@ -163,7 +163,7 @@ pub enum EnergyAction {
     Noop,
 }
 
-/// Decisión completa: qué hacer y por qué.
+/// Complete decision: what to do and why.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decision {
     pub profile: String,
@@ -313,7 +313,7 @@ fn conservacion_bateria_pct() -> u8 {
     crate::effective_config::u64_de("energia.conservacion_bateria_pct", 25) as u8
 }
 
-/// Elige el perfil activo según el estado y las reglas del usuario.
+/// Choose the active profile based on the user's status and rules.
 ///
 /// `explicit` es el perfil pedido a mano (si existe y está activo, gana).
 pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Profile {
@@ -332,7 +332,7 @@ pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> 
             return p.clone();
         }
     }
-    // Si el móvil está muy caliente, el perfil más restrictivo gana.
+    // If the mobile is very hot, the most restrictive profile wins.
     // `f32` no implementa `Ord`: el minimo se calcula con `f32::min`.
     let min_limit = profiles
         .iter()
@@ -359,7 +359,7 @@ pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> 
         .unwrap_or_else(Profile::default)
 }
 
-/// Decide qué hacer con la energía.
+/// Decide what to do with the energy.
 pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision {
     let profile = choose_profile(snap, profiles, explicit);
     let mut actions = Vec::new();
@@ -381,7 +381,7 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
         }
     }
 
-    // 2. Cargar / dejar de cargar según el rango del perfil.
+    // 2. Load/stop loading based on profile range.
     if let (Some(start), Some(cap)) = (profile.charge_start_pct, snap.capacity_pct) {
         if snap.charging && cap < start {
             actions.push(EnergyAction::StopCharging);
@@ -430,7 +430,7 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
                 ),
             });
         } else if !hot && !profile.heavy_allowed {
-            // El perfil restrictivo libera el trabajo pesado cuando ya no hace falta.
+            // The restrictive profile frees up heavy lifting when it's no longer needed.
             actions.push(EnergyAction::RestrictHeavy(false));
             reasons.push("temperatura dentro de límites".into());
         }
@@ -450,7 +450,7 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
         }
     }
 
-    // 4. El XtremeBS manda sobre el estado real: si está en "safe mode",
+    // 4. The XtremeBS controls the real state: if it is in "safe mode",
     //    no se toca nada heavy.
     if snap.xbs.module_present {
         reasons.push(format!(
@@ -485,7 +485,7 @@ fn f(v: &str) -> Option<f32> {
 
 /// Parsea la medición en formato `clave=valor` que produce el runtime.
 ///
-/// Formato pensado para ser estable y fácil de testear:
+/// Format designed to be stable and easy to test:
 /// ```text
 /// capacity=51
 /// charging=0
@@ -550,7 +550,7 @@ pub fn parse_snapshot(text: &str) -> Snapshot {
 // JSON / persistencia
 // ========================================================================= //
 
-/// Snapshot → JSON (para la herramienta MCP y el CLI).
+/// Snapshot → JSON (for the MCP tool and the CLI).
 pub fn snapshot_to_json(s: &Snapshot) -> Value {
     json!({
         "capacity_pct": s.capacity_pct,
@@ -629,7 +629,7 @@ pub fn profile_from_json(v: &Value) -> Result<Profile, String> {
     })
 }
 
-/// Carga los perfiles (los de usuario si existen; si no, los de serie).
+/// Load the profiles (user profiles if they exist; if not, serial profiles).
 pub fn load_profiles(path: &str) -> Vec<Profile> {
     let Ok(txt) = std::fs::read_to_string(path) else {
         return builtin_profiles();

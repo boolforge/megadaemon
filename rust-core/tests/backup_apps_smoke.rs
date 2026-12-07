@@ -1,6 +1,6 @@
 //! Tests del motor de **backup nativo de apps** (`md-backup`).
 //!
-//! Todos son deterministas, **sin red** y **sin dispositivo**: se usa un doble
+//! They are all deterministic, **networkless** and **deviceless**: a double is used
 //! de móvil (un directorio + un `pm` falso en el `PATH`).
 
 use megadaemon_core::backup_apps::{
@@ -23,9 +23,9 @@ fn phone() -> &'static FakePhone {
         let base = std::env::temp_dir().join(format!("md-backup-smoke-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         let root = base.join("root");
-        // El 'pm' del doble va DENTRO de la raiz (como /system/bin en el
+        // The 'pm' of the double goes INSIDE the root (like /system/bin in the
         // dispositivo): el motor lo busca en `<root>/bin/<cmd>` cuando la
-        // raiz no es "/" (medido el 2026-11-23: con el 'pm' fuera de la raiz
+        // root is not "/" (measured on 2026-11-23: with the 'pm' outside the root
         // el inventario salia vacio y el contenedor se creaba vacio).
         let bin = root.join("bin");
         fs::create_dir_all(&root).unwrap();
@@ -35,8 +35,8 @@ fn phone() -> &'static FakePhone {
         // `package:<apk>=<pkg> uid:<uid>`).
         // El `pm` real imprime la RUTA DE DISPOSITIVO (medido en el S21:
         // 'package:/data/app/~~abc==/com.x-y==/base.apk=com.x uid:10342') y
-        // es el motor quien le antepone la raiz.  Este doble hacia lo mismo.
-        // MEASURED (2026-11-23): imprimia la ruta ya prefijada con la raiz del
+        // It is the engine that puts the root before it.  This double did the same thing.
+        // MEASURED (2026-11-23): printed the route already prefixed with the root of the
         // doble => el motor la prefijaba otra vez y no encontraba nada
         // (contenedor vacio).
         let pm = r#"#!/bin/sh
@@ -98,8 +98,8 @@ exit 1
             b"contenido-other",
         );
         // Un fichero grande (> 256 KiB = el minimo de segmento de Drive)
-        // para que el doble produzca VARIOS segmentos: sin el, el
-        // pipelining y el "corte" no se pueden observar (medido 2026-11-23).
+        // so that the double produces SEVERAL segments: without it, the
+        // pipelining and "cutting" cannot be observed (measured 2026-11-23).
         write(
             "/data/user/0/com.test.app/files/big.bin",
             &vec![7u8; 700 * 1024],
@@ -108,7 +108,7 @@ exit 1
         write("/data/app/com.test.other/base.apk", b"APK-FALSO-2");
 
         // El `PATH` apunta al `pm` falso (proceso entero: todos los tests
-        // comparten el mismo doble).
+        // they share the same double).
         let old = std::env::var("PATH").unwrap_or_default();
         std::env::set_var("PATH", format!("{}:{}", bin.display(), old));
 
@@ -116,7 +116,7 @@ exit 1
     })
 }
 
-/// Cuenta los ficheros de un árbol (para probar que el inventario no escribe).
+/// Count the files in a tree (to test that the inventory does not write).
 fn count_files(dir: &Path) -> usize {
     let mut n = 0usize;
     let mut stack = vec![dir.to_path_buf()];
@@ -135,7 +135,7 @@ fn count_files(dir: &Path) -> usize {
     n
 }
 
-/// Un directorio de trabajo limpio por test.
+/// A clean working directory per test.
 fn work_dir(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!(
         "md-backup-out-{}-{}-{}",
@@ -177,10 +177,10 @@ fn base_options(out: &Path) -> CreateOptions {
 
 #[test]
 fn el_ultimo_segmento_que_rota_no_panea() {
-    // BUG REAL (medido el 2026-11-22 en el móvil): si el ÚLTIMO fichero hace
-    // rotar el segmento (o sea: el tar queda sin fichero en curso), el
+    // REAL BUG (measured on 2026-11-22 on mobile): if the LAST file does
+    // rotate the segment (that is: the tar is left without a file in progress), the
     // `finish()`aba con `unwrap()` sobre un `None` ⇒ **panic** ⇒ el backup
-    // entero se perdía (con los segmentos ya subir a Drive por el
+    // entire thing was lost (with the segments already going up to Drive for the
     // pipelining). Aquí se fuerza ese caso: segmento de 1 KiB y ficheros
     // que lo rebasan.
     let out = work_dir("rota");
@@ -206,10 +206,10 @@ fn el_ultimo_segmento_que_rota_no_panea() {
         },
     };
     let mut sink = backup_apps::NullSink;
-    // Antes del fix esto entraba en panic.
+    // Before the fix this was causing panic.
     let rep = backup_apps::create(&opts, &mut sink).expect("create no debe panear");
     assert!(rep.files >= 3);
-    // Y el contenedor tiene que ser verificable.
+    // And the container has to be verifiable.
     let key = backup_apps::read_key_file(&out.with_extension("keys.json")).unwrap();
     let v = backup_apps::verify(&out, Some(&key)).unwrap();
     assert!(v.ok, "verify falló: {:?}", v);
@@ -236,7 +236,7 @@ fn el_inventario_no_escribe_nada_en_disco() {
     let app = apps.iter().find(|a| a.package == "com.test.app").unwrap();
     // La medición excluye lo regenerable (cache, code_cache, no_backup).
     let measured = app.data_bytes.unwrap();
-    // El doble incluye un fichero grande (700 KiB) para que el motor
+    // The double includes a large file (700 KiB) so that the engine
     // produzca varios segmentos (pipelining y reanudar) => también cuenta.
     let solo_datos = "contenido-db-1".len() + "<prefs/>".len() + 700 * 1024;
     assert_eq!(
@@ -310,9 +310,9 @@ fn el_manifiesto_lleva_el_sha256_de_cada_fichero() {
         .find(|e| e.path.ends_with("databases/app.db"))
         .expect("no está el fichero de datos");
     assert_eq!(e.sha256, sha256_hex(b"contenido-db-1"));
-    // MEASURED (2026-11-23): el test afirmaba 13 y el contenido son 14 B.
+    // MEASURED (2026-11-23): the test stated 13 and the content is 14 B.
     assert_eq!(e.size, 14);
-    // La cabecera guarda el hash del manifiesto.
+    // The header stores the hash of the manifest.
     let h = backup_apps::read_header(&out).unwrap();
     assert_eq!(h.manifest_sha256, manifest.hash());
     let _ = fs::remove_dir_all(&out);
@@ -345,7 +345,7 @@ fn una_corrupcion_de_un_byte_se_detecta() {
     backup_apps::create(&opts, &mut sink).unwrap();
     let key = backup_apps::read_key_file(&out.with_extension("keys.json")).unwrap();
 
-    // Se corrompe un byte del primer segmento.
+    // One byte of the first segment is corrupted.
     let segs = fs::read_dir(out.join("segments")).unwrap();
     let seg = segs
         .filter_map(|e| e.ok())
@@ -450,9 +450,9 @@ fn el_restore_con_confirm_escribe_y_el_sha256_cuadra() {
 }
 
 /// REGRESIÓN del bug REAL del 22/11 (medido en el móvil): el `restore`
-/// informaba "968 escritos, 0 desajustes" pero los ficheros quedaban
-/// **VACÍOS** (580 kB en disco) porque los bytes se hasheaban y **no** se
-/// escribían. Este test falla con ese bug.
+/// reported "968 written, 0 mismatches" but the files were
+/// **EMPTY** (580 kB on disk) because the bytes were hashed and **not**
+/// they wrote. This test fails with that bug.
 #[test]
 fn el_restore_no_deja_ficheros_vacios_ni_contenido_distinto() {
     let out = work_dir("restaura-vacios");
@@ -473,7 +473,7 @@ fn el_restore_no_deja_ficheros_vacios_ni_contenido_distinto() {
     assert!(r.written >= 3, "escritos: {}", r.written);
     assert!(r.mismatches.is_empty(), "desajustes: {:?}", r.mismatches);
 
-    // Todos los ficheros restaurados tienen contenido real.
+    // All restored files have real content.
     let mut n = 0usize;
     let mut stack = vec![dest.clone()];
     while let Some(d) = stack.pop() {
@@ -500,9 +500,9 @@ fn el_restore_no_deja_ficheros_vacios_ni_contenido_distinto() {
     let _ = fs::remove_dir_all(&dest);
 }
 
-/// REGRESIÓN del bug REAL del 22/11: el APK **no** se respaldaba cuando el
+/// REGRESSION from the REAL bug of 11/22: the APK was **not** backed up when the
 /// `root` no era `/` (la ruta se componía dos veces) ⇒ el motor respaldaba
-/// los datos pero no el APK. Este test falla con ese bug.
+/// the data but not the APK. This test fails with that bug.
 #[test]
 fn el_apk_tambien_se_respalda_y_se_restaura() {
     let out = work_dir("apk");
@@ -511,7 +511,7 @@ fn el_apk_tambien_se_respalda_y_se_restaura() {
     let rep = backup_apps::create(&opts, &mut sink).unwrap();
     assert!(rep.files >= 3, "ficheros respaldados: {}", rep.files);
 
-    // El APK está en el manifiesto, con su ruta relativa estilo dispositivo.
+    // The APK is in the manifest, with its device-style relative path.
     let man = backup_apps::read_manifest(&out).unwrap();
     let apk = man
         .entries
@@ -573,12 +573,12 @@ fn el_restore_no_sobrescribe_sin_overwrite() {
 // Pipelining
 // ---------------------------------------------------------------------------
 
-/// Un consumidor que **apunta** lo que recibe y en qué momento.
+/// A consumer who **notes** what he receives and at what time.
 #[derive(Clone)]
 struct RecordingSink {
     received: Arc<Mutex<Vec<(u32, u64)>>>,
-    /// En el momento de la entrega, ¿existía ya el manifiesto? (false ⇒ la
-    /// entrega es durante la recogida, no al final).
+    /// At the time of delivery, did the manifest already exist? (false ⇒ the
+    /// delivery is during pickup, not at the end).
     manifest_present_at_handoff: Arc<Mutex<Vec<bool>>>,
 }
 
@@ -614,7 +614,7 @@ fn el_pipelining_entrega_cada_segmento_antes_de_terminar() {
     backup_apps::create(&opts, &mut sink).unwrap();
     let r = received.lock().unwrap();
     assert!(r.len() >= 2, "segmentos entregados: {}", r.len());
-    // Los índices van en orden y cada entrega corresponde a un segmento real.
+    // The indexes are in order and each delivery corresponds to a real segment.
     for (i, (idx, _len)) in r.iter().enumerate() {
         assert_eq!(*idx as usize, i, "los segmentos no se entregaron en orden");
     }
@@ -623,7 +623,7 @@ fn el_pipelining_entrega_cada_segmento_antes_de_terminar() {
 
 #[test]
 fn el_manifiesto_se_escribe_al_final() {
-    // El manifiesto es el índice: no puede existir mientras se recoge.
+    // The manifest is the index: it cannot exist while it is collected.
     let out = work_dir("final");
     let mut opts = base_options(&out);
     opts.segment_bytes = 1024;
@@ -667,7 +667,7 @@ fn el_manifiesto_se_escribe_al_final() {
 // Reanudación
 // ---------------------------------------------------------------------------
 
-/// Consumidor que falla en el segundo segmento (simula un corte).
+/// Consumer that fails in the second segment (simulates an outage).
 struct FailingSink {
     fail_at: u32,
 }
@@ -727,7 +727,7 @@ fn el_gobierno_descansa_cuando_la_carga_se_dispara() {
         sleep_ms: 0,
         ..Governor::default()
     };
-    // Fuente de carga falsa: siempre alta ⇒ el gobierno tiene que esperar.
+    // Fake load source: always high ⇒ the government has to wait.
     let t0 = std::time::Instant::now();
     let info = gov.tick_with("20.00 19.00 19.00 1/100 1", || {
         "20.00 19.00 19.00 1/100 1".to_string()
@@ -754,7 +754,7 @@ fn el_gobierno_no_descansa_si_la_carga_es_normal() {
 
 #[test]
 fn el_gobierno_nunca_compite_con_el_daemon() {
-    // El daemon va a nice 0: el backup debe quedar SIEMPRE por debajo.
+    // The daemon goes to nice 0: the backup must ALWAYS be below it.
     let gov = Governor {
         enabled: true,
         nice: 0,
@@ -796,7 +796,7 @@ fn list_los_contenedores() {
 // (`md-backup-crate`, el que compila para ARM64 con 400 MB de pico) NO los
 // incluye ⇒ ahí se saltan (`paridad_mcp` no está en su `default`).
 //
-// MEASURED 2026-11-22: el crate delgado compilaba el test pero **fallaba** con
+// MEASURED 2026-11-22: the thin crate compiled the test but **failed** with
 // `E0432: unresolved import megadaemon_core::mcp_ext` ⇒ el error era
 // real, no del código del backup.
 // ---------------------------------------------------------------------------

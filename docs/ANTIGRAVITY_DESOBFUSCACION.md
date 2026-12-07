@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Qué es el binario (medido)
+## 1. What is binary (measured)
 
 | Magnitud | Valor |
 |---|---|
@@ -28,7 +28,7 @@ el `pclntab` es la herramienta (ya es dependencia del daemon:
 
 ---
 
-## 2. LA VERDAD DE LAS DIRECCIONES (y el error que casi nos come)
+## 2. THE TRUTH OF ADDRESSES (and the mistake that almost made us)
 
 El corpus de Ghidra (`tools-out/todo/s{0,1,2}/`) **NO** comparte espacio de
 direcciones con el `pclntab`:
@@ -51,7 +51,7 @@ equivocado** (y a la función de al lado, que es peor que no hookear nada).
 
 ---
 
-## 3. El mapa del código: qué es lógica y qué es generado
+## 3. The code map: what is logic and what is generated
 
 Clasificación por el fichero de origen (columna 3 del TSV de símbolos):
 
@@ -70,7 +70,7 @@ del binario. Pero **ninguno de los dos es lógica de Antigravity**, así que
 la afirmación correcta es: *el 59 % del binario es código generado, y el 7 %
 que es jetski es lo que hay que dominar*.
 
-### Cobertura de pseudocódigo por categoría (medido)
+### Pseudocode coverage by category (measured)
 
 Cruce por **(fichero, línea)**: 58.516 de 58.518 entradas del índice
 emparejan (**99 %**).
@@ -89,7 +89,7 @@ emparejan (**99 %**).
 
 ---
 
-## 4. El protobuf: recuperado, no decompilado (medido, y verificado)
+## 4. The protobuf: recovered, not decompiled (measured, and verified)
 
 DeCOMPILAR 65.603 funciones de `protoc-gen-go` es tirar tiempo: su fuente
 de verdad va **embebida en el binario** (el `FileDescriptorProto` de cada
@@ -112,7 +112,7 @@ Detalle completo: `docs/PROTO-REGENERADO.md` (rama
 
 ---
 
-## 5. Lo que queda sin descompilar (y por qué NO importa)
+## 5. What remains undecompiled (and why it does NOT matter)
 
 **blaze-out: 5.098 funciones, 0 con pseudocódigo.** Al mirarlas una a una
 por fichero, **casi todas son código generado por el build de Google**:
@@ -138,7 +138,7 @@ regenerable (proto) o trivial.
 
 ---
 
-## 6. Dónde está la lógica (jetski por sub-paquete, medido)
+## 6. Where is the logic (jetski per sub-package, measured)
 
 | Funciones | Sub-paquete | Qué hace |
 |---:|---|---|
@@ -160,7 +160,7 @@ regenerable (proto) o trivial.
 
 ---
 
-## 7. Los puntos de intercepción (medidos sobre el mapa de símbolos)
+## 7. Intercept points (measured on the symbol map)
 
 Con el `pclntab` se localizan las funciones exactas. Estas seis son las que
 importan para "megadaemon en medio":
@@ -192,7 +192,7 @@ importan para "megadaemon en medio":
 
 ---
 
-## 8. Lo que NO está verificado
+## 8. What is NOT verified
 
 * Que el payload de frida-gum pueda **cambiar el valor de retorno** de una
   función Go (la `string` de `getAICodeURL`): **NO VERIFICADO** (el móvil

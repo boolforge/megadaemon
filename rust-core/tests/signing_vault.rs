@@ -6,9 +6,9 @@
 //! `pub mod signing_vault;` a `src/lib.rs`, este arnés puede borrarse sin
 //! tocar los tests.
 //!
-//! Lo que se prueba aquí es el REPLICA DE LA ZONA PÚBLICA entre dos
-//! instancias, que es la parte que el bus necesita para poder replicar el
-//! vault a toda la flota.
+//! What is tested here is the REPLICA OF THE PUBLIC AREA between two
+//! instances, which is the part that the bus needs to be able to replicate the
+//! vault to the entire fleet.
 
 
 use base64ct::Encoding;
@@ -34,7 +34,7 @@ fn temp_dir(tag: &str) -> PathBuf {
 
 /// Replicación completa: una instancia "principal" publica material firmado
 /// (certificados, CMS/CAdES, PDF PAdES-B-B) y una "secundaria" lo recibe,
-/// verifica el sha-256 en destino y lo indexa.
+/// verifies the sha-256 on destination and indexes it.
 #[test]
 fn replica_public_zone_between_instances() {
     let primary_dir = temp_dir("primary");
@@ -107,7 +107,7 @@ fn replica_public_zone_between_instances() {
     let _ = fs::remove_dir_all(&replica_dir);
 }
 
-/// Un material corrupto en el paquete se rechaza en destino y NO se escribe.
+/// Corrupt material in the package is rejected at the destination and NOT written.
 #[test]
 fn corrupt_bundle_is_rejected_at_destination() {
     let primary_dir = temp_dir("corrupt_src");
@@ -119,8 +119,8 @@ fn corrupt_bundle_is_rejected_at_destination() {
 
     let replica_dir = temp_dir("corrupt_dst");
     let replica = SigningVault::new(&replica_dir).unwrap();
-    // Se falsea el sha-256 declarado del paquete (el paquete es base64:
-    // hay que decodificar, tocar el NDJSON de dentro y recodificar).
+    // The declared sha-256 of the package is spoofed (the package is base64:
+    // you have to decode, touch the NDJSON inside and re-encode).
     let decoded = base64ct::Base64::decode_vec(&bundle).unwrap();
     let text = String::from_utf8(decoded).unwrap();
     let tampered_text = text.replace("\"sha256\":\"", "\"sha256\":\"0");

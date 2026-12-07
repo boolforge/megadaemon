@@ -10,7 +10,7 @@ fichero: **22/22 ficheros tocados parsean**), `git log/diff/show` y lectura
 directa del código.
 **Los 4 bugs de `backup_apps.rs` que ya arreglaste NO se han tocado.**
 
-## 0. Base de la rama (desviación consciente del enunciado)
+## 0. Base of the branch (conscious deviation from the statement)
 
 El enunciado pedía `rama/audit-calidad-2026-11-23` **desde `main`**. La rama
 se ha creado desde el **HEAD real del trunk** (`rama/fix-ci-2026-11-23` @
@@ -121,7 +121,7 @@ descartados con motivo (E-2, E-7)**. La rama tiene **39 commits en total**
 
 ---
 
-## 2. Los 32 commits de código (uno por bug)
+## 2. The 32 code commits (one per bug)
 
 ```
 9839c76 fix(util_fs): escritura atómica CANÓNICA (antes: fs::write trunca el destino)
@@ -298,7 +298,7 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
 
 ---
 
-## 5. Lo que tiene que hacer el root
+## 5. What root has to do
 
 1. **Compilar y testear** (aquí no se pudo):
    `cd rust-core && cargo test --release --all-targets`.
@@ -324,7 +324,7 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
    `providers.rs`, `antispam.rs`, `agyshim.rs`, `webui.rs`, `coordination.rs`
    y `quota_guard.rs`.
 
-## 6. Patrón que queda para el resto de la flota
+## 6. Pattern left for the rest of the fleet
 
 1. **Escribir en `<destino>.tmp` y renombrar** (`util_fs::write_atomic`): un
    `fs::write` sobre un fichero de estado **trunca** el destino; si el
@@ -345,7 +345,7 @@ antigravity_*, re_*, …). Queda para la siguiente ronda.
 
 ---
 
-## 7. Entrega (para el root)
+## 7. Delivery (for root)
 
 * **Rama:** `rama/audit-calidad-2026-11-23` · **base:** `0ba46cb`
   (`rama/fix-ci-2026-11-23`, el HEAD real del trunk) · **sin push**.

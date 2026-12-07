@@ -1,4 +1,4 @@
-# Métodos y herramientas de RE: lo que hay, lo que se ha medido y lo que falta
+# RE methods and tools: what there is, what has been measured and what is missing
 
 > Regla del proyecto: **MegaDaemon siempre**. El motor propio es
 > `rust-core/src/ghidra.rs` (script Ghidra embebido), `rust-core/src/re_*.rs`,
@@ -18,7 +18,7 @@ tenía **59.151** decompiladas por Ghidra (96,90 % de las 61.896 "reales"; las
 allá**: ninguna función sin pseudocódigo, más tipos Go, más strings, más el
 módulo que compile.
 
-### 1.1 Dato que costó sangre: el image base de Ghidra
+### 1.1 Fact that cost blood: Ghidra's base image
 
 Ghidra carga este ELF con **image base 0x100000**, así que sus direcciones son
 `vaddr + 0x100000`. **Medido en 12/12 muestras** (comparando el `_index.tsv` de
@@ -57,7 +57,7 @@ y tres modos:
 * El informe `_decompile_report.tsv` se escribe **con flush por fila** ⇒ el
   barrido es **reanudable** quitando del anchors lo ya reportado.
 
-### 2.2 El resto del motor (ya en el repo)
+### 2.2 The rest of the engine (already in repo)
 
 | módulo | qué aporta |
 |---|---|
@@ -111,7 +111,7 @@ DiE/Binwalk, Kaitai, CFG, diff y MBA.
 | RetDec | `/workspace/agy-re/tools-out/retdec.tar.xz` | descargado, **NOT MEASURED** en este binario |
 | proyectos Ghidra de los workers | `tools-out/proj-w0`, `proj-w1`, `proj-w2` | los 3 workers |
 
-### 3.1 El import de Ghidra que antes moría por OOM
+### 3.1 The Ghidra import that previously died due to OOM
 
 El import anterior murió con `Killed` (OOM) a los 8 m 41 s. **Clave medida**:
 `MAXMEM=1600M` + `-max-cpu 1` ⇒ import **OK** en 85 s, **pico de RSS 1.636 MB**,
@@ -153,7 +153,7 @@ export SLEIGHHOME=/workspace/.home/.local/share/radare2/plugins/r2ghidra_sleigh
    - `afb+ <fcn_at> <bbat> <bbsz>`: el orden importa; con el tamaño equivocado
      r2 avisa "Unaligned function".
 
-### 4.1 Comparativa medida (200 funciones, mismas, binario Go de Antigravity)
+### 4.1 Measured comparison (200 functions, same, Antigravity Go binary)
 
 Herramienta: `tools/regenerar-go/comparar-decompiladores.py` → datos en
 `docs/medidas/comparativa_decompiladores.json`.
@@ -189,7 +189,7 @@ completa quedó pendiente de corregir el emparejamiento por el desfase
 Búsqueda con la API de GitHub (sin `web_search`): 107 repos únicos medidos en
 `docs/medidas/busqueda_decompiladores.json`.
 
-### 6.1 Alternativas al decompilador (las que de verdad importan)
+### 6.1 Alternatives to the decompiler (the ones that really matter)
 
 | proyecto | ★ | lenguaje | qué es | para MegaDaemon |
 |---|---:|---|---|---|
@@ -206,7 +206,7 @@ Búsqueda con la API de GitHub (sin `web_search`): 107 repos únicos medidos en
 | `TheAutomatic/antigravity-context-autofix` | 44 | Python | localizador/parcheador de pclntab **multi-versión** | relevante: el binario es Go 1.28-RC |
 | RetDec | — | C++ | ya en `tools-out/retdec.tar.xz` | **NOT MEASURED** en este binario; soporte de Go flojo |
 
-### 6.2 Agentes de RE (patrones que se pueden copiar a MegaDaemon)
+### 6.2 RE Agents (patterns that can be copied to MegaDaemon)
 
 | proyecto | ★ | qué aporta |
 |---|---:|---|

@@ -1,16 +1,16 @@
-//! MegaDaemon v13.4 — Reparto del credito por lotes: que se consume primero.
+//! MegaDaemon v13.4 — Credit distribution in batches: which is consumed first.
 //!
-//! Qué trae: la regla de gasto de un credito que caduca. El credito no es un
-//! numero suelto sino un conjunto de LOTES, cada uno con su caducidad (o sin
-//! ella). Cada gasto consume **primero el lote que caduca antes**; los lotes sin
-//! caducidad se gastan los ultimos, y lo que no alcanza se convierte en DEUDA
-//! de la cuenta, que se saldara con el credito siguiente.
+//! What it brings: the spending rule for a credit that expires. Credit is not a
+//! single number but a set of LOTS, each with its expiration date (or without
+//! she). Each expense consumes **first the batch that expires first**; the lots without
+//! expiration the last ones are spent, and what is not enough becomes DEBT
+//! of the account, which will be settled with the following credit.
 //!
 //! De donde sale (puerto): `reseller-rs/reseller`, `src/billing.rs`
 //! (`Lot`, `credit_lot`, `debit`). El upstream lo hace en SQL (`ORDER BY
 //! expires_at IS NULL, expires_at, created_at, id`); aqui se porta **la parte
-//! pura**: el plan de reparto, sin base de datos, para que el modulo de
-//! delegacion pueda decidir de donde saca el presupuesto antes de gastarlo.
+//! pure**: the distribution plan, without database, so that the distribution module
+//! delegation can decide where it gets the budget from before spending it.
 //!
 //! Donde se usa en el daemon: `crate::delegate` (el motor de delegacion
 //! reparte el presupuesto por lotes) y `crate::quota_guard` (la deuda se
@@ -26,11 +26,11 @@ use serde_json::{json, Value};
 pub struct Lot {
     /// Identificador del lote.
     pub id: String,
-    /// Micro-unidades que quedan en el lote.
+    /// Micro-units left in the lot.
     pub remaining_micro: i64,
     /// Instante de caducidad (`None` = el lote no caduca).
     pub expires_at: Option<i64>,
-    /// Instante de creacion; desempata los lotes con la misma caducidad.
+    /// Moment of creation; unties the lots with the same expiration date.
     pub created_at: i64,
 }
 
@@ -41,32 +41,32 @@ pub struct Allocation {
     pub micro: i64,
 }
 
-/// Plan de gasto: que lotes se tocan y que deuda queda.
+/// Spending plan: what lots are touched and what debt remains.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DebitPlan {
-    /// Reparto por lote, en el orden en que se consume.
+    /// Distribution per batch, in the order in which it is consumed.
     pub allocations: Vec<Allocation>,
     /// Micro-unidades efectivamente consumidas.
     pub consumed_micro: i64,
-    /// Micro-unidades que no se pudieron cubrir: deuda de la cuenta.
+    /// Micro-units that could not be covered: account debt.
     pub debt_micro: i64,
 }
 
-/// Plan de ingreso: primero se salda la deuda, lo que sobra es gastable.
+/// Income plan: first the debt is paid off, what is left over is spendable.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CreditPlan {
-    /// Micro-unidades que se han usado para saldar deuda.
+    /// Micro-units that have been used to pay off debt.
     pub debt_repaid_micro: i64,
     /// Micro-unidades que quedan gastables.
     pub spendable_micro: i64,
 }
 
-/// Motivo por el que no se puede calcular un plan.
+/// Reason why a plan cannot be calculated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlanError {
     /// La cantidad es cero o negativa.
     NonPositiveAmount,
-    /// Los lotes no se pueden leer desde el JSON.
+    /// Batches cannot be read from JSON.
     MalformedLots,
 }
 
@@ -86,12 +86,12 @@ fn is_usable(lot: &Lot, now: i64) -> bool {
     lot.remaining_micro > 0 && lot.expires_at.is_none_or(|expires| expires > now)
 }
 
-/// Calcula como se reparte un gasto entre los lotes.
+/// Calculate how an expense is distributed between the lots.
 ///
-/// Orden de consumo (el del upstream): primero los lotes **que caducan**, por
-/// caducidad mas proxima; despues los lotes sin caducidad; a igualdad,
-/// por creacion y luego por identificador. Asi el credito que se va a perder es
-/// el primero que se gasta.
+/// Order of consumption (that of the upstream): first the batches **that expire**, for
+/// earliest expiration; then the batches without expiration; equal,
+/// by creation and then by identifier. So the credit that is going to be lost is
+/// the first to be spent.
 pub fn plan_debit(lots: &[Lot], amount_micro: i64, now: i64) -> Result<DebitPlan, PlanError> {
     if amount_micro <= 0 {
         return Err(PlanError::NonPositiveAmount);
@@ -129,10 +129,10 @@ pub fn plan_debit(lots: &[Lot], amount_micro: i64, now: i64) -> Result<DebitPlan
     })
 }
 
-/// Calcula como se reparte un ingreso.
+/// Calculate how income is distributed.
 ///
-/// La deuda se salda **primero**: de la cantidad ingressada, la parte que cubre
-/// la deuda pendiente no queda gastable.
+/// The debt is settled **first**: of the amount deposited, the part that covers
+/// The outstanding debt is not spendable.
 pub fn plan_credit(
     amount_micro: i64,
     outstanding_debt_micro: i64,
@@ -151,7 +151,7 @@ pub fn plan_credit(
 /// Lee los lotes desde un JSON: `[{"id","remaining_micro","expires_at","created_at"}]`.
 ///
 /// Tolera `expires_at` ausente (lote sin caducidad) y campos que no son
-/// numero (se consideran 0). Si la lista no es una lista de objetos, devuelve
+/// number (0 are considered). If the list is not a list of objects, returns
 /// error en vez de una lista vacia.
 pub fn lots_from_value(value: &Value) -> Result<Vec<Lot>, PlanError> {
     let items = value.as_array().ok_or(PlanError::MalformedLots)?;
@@ -178,8 +178,8 @@ pub fn lots_from_value(value: &Value) -> Result<Vec<Lot>, PlanError> {
     Ok(lots)
 }
 
-/// API publica en JSON: calcula el plan de gasto y devuelve el motivo del fallo
-/// si no se puede. Nunca lanza excepcion.
+/// API publishes in JSON: calculates spending plan and returns failure reason
+/// if you can't. It never throws an exception.
 #[must_use]
 pub fn debit_plan_json(lots: &Value, amount_micro: i64, now: i64) -> Value {
     let lots = match lots_from_value(lots) {

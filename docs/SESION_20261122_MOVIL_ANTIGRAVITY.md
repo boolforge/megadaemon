@@ -1,11 +1,11 @@
-# Sesión 2026-11-22 — Móvil actualizado, Antigravity unificado, backlog desbloqueado
+# Session 2026-11-22 — Mobile updated, Unified Antigravity, backlog unlocked
 
 Todo lo que sigue está **medido en el Samsung S21 Ultra** (Exynos 2100, Magisk)
 con el comando exacto o el fichero exacto. Nada es una suposición.
 
 ---
 
-## 1. El móvil: de v13.1 a v13.4.0, con verificación en el dispositivo
+## 1. Mobile: v13.1 to v13.4.0, with on-device verification
 
 | | Antes | Ahora |
 |---|---|---|
@@ -36,7 +36,7 @@ megadaemon-core chat minimax-m3.1-flash "Responde exactamente: MINIMAX_OK"
 
 ---
 
-## 2. Unificación de runtimes (la "pelea" entre Antigravity y MegaDaemon)
+## 2. Unification of runtimes (the "fight" between Antigravity and MegaDaemon)
 
 **Medido antes**: Antigravity mantenía **su propio clon** del repo
 (`/data/user/0/com.agy/files/megadaemon/`) y **su propio runtime**
@@ -65,7 +65,7 @@ sesión **no** rompa las 52 tools del plugin.
 
 ---
 
-## 3. El backlog de Antigravity estaba muerto (y ya no)
+## 3. The Antigravity backlog was dead (and not anymore)
 
 **Medido**: el último ciclo del runner era del **2026-11-22 01:14** (14 h
 antes) ⇒ el planificador llevaba 14 h parado. La tarea `task_553653`
@@ -114,7 +114,7 @@ mano ⇒ con la sincronización automática (§2) deja de ser un punto de rotura
 
 ---
 
-## 5. Cómo se sube un binario al móvil (mecanismo medido)
+## 5. How to upload a binary to the mobile (measured mechanism)
 
 Restricciones reales del dispositivo:
 

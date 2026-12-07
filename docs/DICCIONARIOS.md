@@ -1,4 +1,4 @@
-# Diccionarios del usuario y corrección de erratas
+# User dictionaries and correction of errata
 
 > Módulo: `rust-core/src/dict_sync.rs` · CLI: `rust-core/src/bin/md-dict.rs`
 > Estado: **20/20 tests del módulo verdes**, suite completa **719 passed / 0 failed**.
@@ -14,7 +14,7 @@ Dos cosas que el usuario pidió y que hasta ahora nadie tenía:
    mismo diccionario: si escribes "qeu" y tu diccionario tiene "que", se
    corrige; si escribes "habia" y tienes "había", se propone.
 
-## 2. Medición en el móvil (comandos exactos)
+## 2. Measurement on mobile (exact commands)
 
 ```sh
 # Volcado del diccionario personal (root):
@@ -107,7 +107,7 @@ Salida real medida:
   sugerida  habia -> habla  (0.75, un_caracter)
 ```
 
-## 6. Lo que falta (y es lo siguiente)
+## 6. What is missing (and it is the following)
 
 * **Aplicar las correcciones al vuelo**: hoy es una API y un CLI. Para
   corregir mientras se teclea hace falta un IME propio o usar la

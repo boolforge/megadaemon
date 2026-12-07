@@ -75,7 +75,7 @@ modo script sin reimplementar el agente.
 
 ---
 
-## 3. Qué tiene MegaDaemon hoy (medido en el repo)
+## 3. What MegaDaemon has today (measured in the repo)
 
 | capacidad | dónde está | equivalente en Codex |
 |---|---|---|
@@ -100,7 +100,7 @@ conectado a un GUI») es aquí más fácil de lo que sería al revés.
 
 ---
 
-## 4. Los seis huecos (con evidencia)
+## 4. The six gaps (with evidence)
 
 | # | hueco | evidencia en el repo | referencia Codex |
 |---|---|---|---|
@@ -150,7 +150,7 @@ por el mismo camino que cualquier otro error de herramienta.
 
 ---
 
-## 6. Lo que YA está implementado en este commit
+## 6. What is ALREADY implemented in this commit
 
 `rust-core/src/protocol.rs` (nuevo) + `pub mod protocol;` en `lib.rs`:
 
@@ -208,7 +208,7 @@ a hablar con un esquema versionado en vez de adivinar JSON.
 copiar de cada uno** mapeado a los ficheros reales de MegaDaemon, con el plan
 de refactor P0..P5. Las medidas crudas están en `docs/medidas/`.
 
-## 9. Claude Code (medido) — la segunda referencia
+## 9. Claude Code (measured) — the second reference
 
 Del árbol real de `src/` en el código recuperado de `@anthropic-ai/claude-code@2.1.88`:
 
@@ -243,7 +243,7 @@ diseño: `AgentTool`, `AskUserQuestionTool`, `BashTool`, `PowerShellTool`,
 | H11 | `McpAuthTool`, `ListMcpResourcesTool`, `ReadMcpResourceTool` | cliente MCP **con autenticación y recursos** (Codex: `rmcp-client`) | ❌ el daemon es servidor MCP, no cliente |
 | H12 | `memdir/` | un directorio de memoria por proyecto, legible y editable por el agente | ⚠️ hay tablón y conversaciones, no una memoria por proyecto |
 
-### Lo que las DOS referencias coinciden (esto es la señal fuerte)
+### What the TWO references match (this is the strong signal)
 
 Codex (132 crates) y Claude Code (fuente recuperada) **coinciden** en siete
 puntos. Cuando dos implementaciones independientes hacen lo mismo, es el
@@ -272,7 +272,7 @@ Claude Code (H7 plan mode, H9 búsqueda de herramientas, H10 preguntar a la
 persona) encajan justo en el sitio donde el agente de MegaDaemon más falta:
 trabaja sobre un móvil compartido, con root, sin la persona al lado.
 
-### ¿Cuál es la fuente recuperada MÁS NUEVA?
+### What is the NEWEST recovered font?
 
 Medido el 2026-11-24: la versión más nueva publicada de
 `@anthropic-ai/claude-code` es la **2.1.331**, pero su paquete en npm son

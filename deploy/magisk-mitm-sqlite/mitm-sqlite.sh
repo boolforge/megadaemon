@@ -2,38 +2,38 @@
 # =====================================================================
 # mitm-sqlite.sh — MITM REAL de la base de datos de Antigravity.
 #
-# Qué hace (y por qué cada paso):
+# What it does (and why each step):
 #
 #   1. ¿QUÉ FICHERO SE SUSTITUYE?
 #      La DB de Antigravity:
 #        /data/user/0/com.agy/files/.gemini/antigravity-app/conversation_summaries.db
-#      o, en la variante con subcarpeta:
+# or, in the variant with subfolder:
 #        .../antigravity-app/conversations/conversation_summaries.db
-#      El script AUTO-DETECTA cuál de las dos existe (MEASURED 2026-11-22: el
-#      índice de conversaciones está en el nivel superior del dir de la app;
+# The script AUTO-DETECTS which of the two exists (MEASURED 2026-11-22: the
+# conversation index is at the top level of the app dir;
 #      `sqlite_mitm.rs` asumía la subcarpeta `conversations/` ⇒ el MITM
-#      habría montado un fichero inexistente).
+# would have mounted a non-existent file).
 #
-#      Se sustituye con un BIND-MOUNT de FICHERO:
+# It is replaced with a FILE BIND-MOUNT:
 #          mount -o bind <served.db> <original.db>
 #      ⇒ la app escribe en <served.db> y el fichero ORIGINAL queda intacto
 #      en su partición (intacto = recuperable).
 #
 #   2. ¿CÓMO SE CAPTURAN LAS ESCRITURAS?
-#      El bind-mount hace que la RUTA original apunte a la DB servida.  El
+# The bind-mount makes the original PATH point to the served DB.  He
 #      motor de réplica ya existente (`sqlite_mitm::replicar`, lectura
 #      SOLO LECTURA + busy_timeout 2000 ms) lee por ESA ruta ⇒ captura
-#      automáticamente lo que la app escribe, sin tocar la original.
-#      Para que el lector NO bloquee al escritor, la DB servida se prepara
-#      en modo WAL (el mismo modo que usa la app): en WAL el lector y el
+# automatically what the app writes, without touching the original.
+# So that the reader does NOT block the writer, the served DB is prepared
+# in WAL mode (the same mode used by the app): in WAL the reader and the
 #      escritor conviven.
 #
 #   3. ¿CÓMO SE RESTAURA?
 #      `umount <original.db>` ⇒ la ruta vuelve a ser el FICHERO REAL.
 #      Los ficheros `-wal`/`-shm` de la original se apartan ANTES de montar
-#      (si no, la app intentaría reproducir un WAL viejo sobre la DB
+# (if not, the app would try to reproduce an old WAL over the DB
 #      servida => "database disk image is malformed") y se dejan COPIADOS
-#      en el directorio de respaldo (nunca se destruyen).
+# in the backup directory (they are never destroyed).
 #      Tras el `umount`, el daemon re-mergea las filas servidas en la
 #      original ⇒ Antigravity no pierde ninguna conversación.
 #
@@ -42,8 +42,8 @@
 #   mitm-sqlite.sh desactivar [--original RUTA] [--served RUTA] [--estado RUTA]
 #   mitm-sqlite.sh estado     [--original RUTA] [--served RUTA] [--estado RUTA]
 #
-# Imprime UN objeto JSON por stdout.  Sale con 0 si la acción se completó,
-# con 1 si falló (el motivo va en el JSON).
+# Prints ONE JSON object per stdout.  Outputs 0 if the action completed,
+# with 1 if it failed (the reason is in the JSON).
 # =====================================================================
 set -u
 
@@ -73,7 +73,7 @@ done
 [ -n "$SERVED" ] || SERVED="$STATE_DIR/mitm/antigravity_servida.db"
 
 json_esc() {
-  # Escapa lo mínimo para un valor JSON (comillas, barras, control).
+  # Escape the minimum for a JSON value (quotes, slashes, control).
   printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' | tr -d '\r\n'
 }
 
@@ -85,7 +85,7 @@ json_str() {
   printf '"%s"' "$(json_esc "$1")"
 }
 
-# ¿Existe ya un punto de montaje en ESTA ruta?
+# Is there already a mount point on THIS route?
 es_montado() {
   awk -v p="$1" '$5==p {f=1} END{exit !f}' /proc/self/mountinfo 2>/dev/null
 }
@@ -143,8 +143,8 @@ do_activar() {
   perm="$(stat -c '%a' "$orig" 2>/dev/null)"
   [ -n "$perm" ] && chmod "$perm" "$SERVED" 2>/dev/null
 
-  # 2) Apartar el -wal/-shm de la ORIGINAL (COPIADOS, nunca borrados):
-  #    si la app los encontrara, intentaria reproducir transactions de la
+  # 2) Remove the -wal/-shm from the ORIGINAL (COPIED, never deleted):
+  # If the app found them, it would try to reproduce transactions from the
   #    DB original sobre la DB servida => corrupcion.
   wal="$orig-wal"; shm="$orig-shm"
   bwal="$BACKUP_DIR/$(basename "$orig").wal.bak"
@@ -159,9 +159,9 @@ do_activar() {
 
   # 3) El bind-mount.
   if ! mount -o bind "$SERVED" "$orig" 2>/dev/null; then
-    # Reintentamos con la forma larga (util-linux/busybox).
+    # We retry with the long form (util-linux/busybox).
     if ! mount --bind "$SERVED" "$orig" 2>/dev/null; then
-      # Se restauran los -wal/-shm que apartamos (el MITM no ha empezado).
+      # The -wal/-shm that we set aside are restored (the MITM has not started).
       [ "$had_wal" = "1" ] && cp -f "$bwal" "$wal" 2>/dev/null
       [ "$had_shm" = "1" ] && cp -f "$bshm" "$shm" 2>/dev/null
       printf '{"ok":false,"accion":"activar","error":"mount -o bind fallo: no se puede montar %s sobre %s","original":"%s","served":"%s"}\n' \
@@ -207,9 +207,9 @@ do_desactivar() {
     fi
   fi
 
-  # El -wal/-shm apartados NO se restauran: la DB servida ya se ha
-  # re-mergeado en la original y reproducir un WAL viejo sobre ella seria
-  # corromperla.  Las copias de respaldo se conservan para forense.
+  # The -wal/-shm sections are NOT restored: the served DB has already been
+  # re-merged into the original and playing an old WAL over it would be
+  # corrupt it.  Backup copies are kept for forensics.
   ts="$(date +%s 2>/dev/null)"
   cat > "$ESTADO" <<EOF
 {

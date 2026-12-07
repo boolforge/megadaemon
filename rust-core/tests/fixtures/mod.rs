@@ -2,11 +2,11 @@
 //!
 //! QUÉ ES ESTO
 //! -----------
-//! Un conjunto de **cuerpos de respuesta congelados** tal y como los
-//! devuelve cada proveedor (o similar), para poder ejercitar el parseo y
-//! la cascada **sin red** y **sin secretos**.
+//! A set of **frozen response bodies** just like the ones
+//! returns each supplier (or similar), to be able to exercise the parsing and
+//! the waterfall **without network** and **without secrets**.
 //!
-//! Cada fichero tiene esta forma:
+//! Each file has this form:
 //!
 //! ```json
 //! {
@@ -15,13 +15,13 @@
 //!     "provider": "minimax-m3.1-flash",
 //!     "status": 200,
 //!     "origen": "SINTETICO",
-//!     "nota": "de donde sale y que caso raro cubre"
+//! "note": "where does it come from and what rare case does it cover"
 //!   },
 //!   "body": { ... }        // cuerpo JSON del proveedor
 //! }
 //! ```
 //!
-//! ...o, cuando el proveedor devuelve algo que NO es JSON:
+//! ...or, when the provider returns something that is NOT JSON:
 //!
 //! ```json
 //! {
@@ -33,11 +33,11 @@
 //! PROCEDENCIA (OBLIGATORIA)
 //! -------------------------
 //! * `SINTETICO`: la FORMA es la documentada por el proveedor, pero el
-//!   cuerpo se compuso aquí a mano.  Es lo honesto: en esta sesión no se
+//! body was composed here by hand.  It's the honest thing: in this session I don't know
 //!   capturó ninguna traza HTTP cruda de un proveedor real.
 //! * `REAL`: el cuerpo se copió literal de una captura real.  En este banco
-//!   **no hay ninguno**: la única medición real del 2026-11-22 fue la
-//!   salida del daemon en el móvil del usuario
+//! **there are none**: the only real measurement on 2026-11-22 was the
+//! daemon output on the user's mobile
 //!   (`{"reply":"MINIMAX_OK","vendor":"MiniMax","latency_ms":1232.0,
 //!   "fallback_used":false}`), que es la salida del daemon, no el cuerpo
 //!   HTTP del proveedor; por eso la nota del fixture `minimax-m3.1-flash__ok`
@@ -45,20 +45,20 @@
 //!
 //! SEGURIDAD
 //! ---------
-//! **Ninguna credencial real.**  Las claves que aparecen en los cuerpos de
+//! **No actual credentials.** The keys that appear on the bodies of
 //! error son FICTICIAS (`sk-EXAMPLE-NO-ES-UNA-KEY-0000`): están para
-//! comprobar que la redaction las tapa antes de que lleguen al cliente.
+//! Check that the editorial staff covers them before they reach the client.
 
 use serde_json::Value;
 
-/// Una respuesta de proveedor congelada, con su procedencia.
+/// A frozen supplier response, with its origin.
 #[derive(Debug, Clone, Copy)]
 pub struct Fixture {
     /// Nombre del fichero dentro de `tests/fixtures/providers/`.
     pub file: &'static str,
-    /// Id del proveedor del que "viene" la respuesta.
+    /// Id of the provider from which the response "comes".
     pub provider: &'static str,
-    /// Status HTTP con el que respondió.
+    /// HTTP status with which you responded.
     pub status: u16,
     /// Procedencia: `REAL` o `SINTETICO`.
     pub origen: &'static str,
@@ -66,7 +66,7 @@ pub struct Fixture {
     pub caso: &'static str,
 }
 
-/// Índice del banco (fuente de verdad para los tests).
+/// Bank index (source of truth for tests).
 pub const FIXTURES: &[Fixture] = &[
     Fixture {
         file: "minimax-m3.1-flash__ok.json",
@@ -210,7 +210,7 @@ pub const FIXTURES: &[Fixture] = &[
     },
 ];
 
-/// Ruta absoluta del fichero de un fixture.
+/// Absolute path of a fixture file.
 pub fn ruta(file: &str) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -227,7 +227,7 @@ pub fn fichero(file: &str) -> Value {
         .unwrap_or_else(|e| panic!("el fixture {} no es JSON valido: {}", file, e))
 }
 
-/// El cuerpo CRUDO tal y como lo devolvio el proveedor.
+/// The RAW body as returned by the supplier.
 pub fn cuerpo(file: &str) -> String {
     let v = fichero(file);
     if let Some(s) = v.get("raw").and_then(|x| x.as_str()) {
@@ -239,7 +239,7 @@ pub fn cuerpo(file: &str) -> String {
     }
 }
 
-/// El fixture del banco con ese nombre de fichero.
+/// The bank fixture with that file name.
 pub fn por_fichero(file: &str) -> Option<&'static Fixture> {
     FIXTURES.iter().find(|f| f.file == file)
 }

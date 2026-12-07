@@ -7,12 +7,12 @@
 //!
 //! ⇒ El **núcleo** es `session/new` + `session/prompt` + `session/cancel`;
 //! `load`/`list`/`resume` son de uso mayoritario y `fork` es una de las
-//! cuatro extensions que sí se implementan (por eso el "bosque": un fork es
-//! un hijo que conserva el historial del padre, como el patrón 3 del doc de
+//! four extensions that are implemented (that's why the "forest": a fork is
+//! a child that retains the parent's history, such as pattern 3 of the parent's doc
 //! patrones).
 //!
 //! MEASURED (2026-11-27): `sessionStop` lo usan **0/41** ⇒ NO es mínimo común
-//! y no se implementa como método del núcleo; el estado "terminada" se
+//! and is not implemented as a kernel method; the "finished" status
 //! alcanza por `cancel` o por el `stopReason` de `session/prompt`.
 
 use serde_json::{json, Value};
@@ -22,12 +22,12 @@ use std::sync::{Mutex, OnceLock};
 
 use super::super::acp_schema::{ContentBlock, SessionId, StopReason};
 
-// El almacén de sesiones SQLite **por hilo**.
+// The SQLite session store **per thread**.
 //
 // MEASURED (2026-11-28): en los TESTS `state_dir()` es un temporal **por
-// hilo** ⇒ el almacén tiene que ser por hilo también: si fuese global, el
-// primer hilo que lo abriera fijaría el camino y los demás tests
-// escribirían en el estado de otro (el mismo bug que ya corrigió
+// thread** ⇒ the store has to be per thread as well: if it were global, the
+// first thread that opened it would set the path and the other tests
+// would write in the state of another (the same bug that already fixed
 // `state_dir.rs`).  En producción hay un único estado y SQLite abre la misma
 // base desde varios hilos sin problema (WAL + `busy_timeout`).
 thread_local! {
@@ -37,8 +37,8 @@ thread_local! {
 
 /// Abre (o reutiliza) el almacén de sesiones y ejecuta `f` con él.
 ///
-/// La persistencia es un **efecto secundario, nunca un bloqueo**: si el
-/// almacén no se puede abrir, se avisa por stderr y el ACP sigue **en
+/// Persistence is a **side effect, never a crash**: if the
+/// warehouse cannot be opened, it is notified by stderr and the ACP is still **in
 /// memoria** (devuelve `None`).
 fn con_store<R>(f: impl FnOnce(&crate::acp_session_store::AcpSesionStore) -> R) -> Option<R> {
     STORE.with(|celda| {
@@ -56,22 +56,22 @@ fn con_store<R>(f: impl FnOnce(&crate::acp_session_store::AcpSesionStore) -> R) 
     })
 }
 
-/// El registro **global** del proceso.
+/// The **global** record of the process.
 ///
 /// MEASURED (2026-11-27): el daemon es un proceso largo y `session/cancel`,
 /// `session/resume` y `session/fork` son llamadas SUELTAS ⇒ el registro
-/// tiene que sobrevivir entre llamadas; si no, cada una vería un registro
+/// has to survive between calls; If not, each one would see a record
 /// vacío.
 pub fn global() -> &'static Mutex<Registro> {
     static G: OnceLock<Mutex<Registro>> = OnceLock::new();
-    // MEASURED (2026-11-28): el registro se RESTAURA del almacen SQLite
+    // MEASURED (2026-11-28): record is RESTORED from SQLite store
     // (`acp_sesion_store`): las sesiones y su historial sobreviven a un
     // reinicio del daemon.
     G.get_or_init(|| Mutex::new(Registro::restaurar()))
 }
 
-/// Coge el registro global tolerando un mutex envenenado (un panic previo
-/// no puede dejar el daemon sin ACP).
+/// Grab the global register by tolerating a poisoned mutex (a prior panic
+/// cannot leave the daemon without ACP).
 pub fn con_global<R>(f: impl FnOnce(&mut Registro) -> R) -> R {
     let mut g = match global().lock() {
         Ok(g) => g,
@@ -80,7 +80,7 @@ pub fn con_global<R>(f: impl FnOnce(&mut Registro) -> R) -> R {
     f(&mut g)
 }
 
-/// Estado de una sesión.
+/// State of a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
     /// Activa: admite `session/prompt`.
@@ -92,7 +92,7 @@ pub enum Estado {
 }
 
 impl Estado {
-    /// El nombre estable (para el JSON).
+    /// The stable name (for the JSON).
     pub fn nombre(self) -> &'static str {
         match self {
             Estado::Activa => "activa",
@@ -107,20 +107,20 @@ impl Estado {
     }
 }
 
-/// Una sesión ACP.
+/// An ACP session.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sesion {
-    /// Identificador (opaco para el cliente).
+    /// Identifier (opaque to the client).
     pub id: String,
-    /// Directorio de trabajo de la sesión.
+    /// Session working directory.
     pub cwd: String,
-    /// Modo actual (ACP v1 tiene modos; el registro los prueba poco).
+    /// Current mode (ACP v1 has modes; the log tests them little).
     pub modo: Option<String>,
-    /// La sesión de la que forked (el BOSQUE).
+    /// The session you forked (the FOREST).
     pub padre: Option<String>,
     /// Estado.
     pub estado: Estado,
-    /// Los prompts y las respuestas (historial conservado).
+    /// Prompts and responses (history preserved).
     pub mensajes: Vec<Value>,
     /// Turnos completados.
     pub turnos: u32,
@@ -132,7 +132,7 @@ impl Sesion {
         SessionId(self.id.clone())
     }
 
-    /// El resumen JSON (lo que ve el cliente).
+    /// The JSON summary (what the client sees).
     pub fn resumen(&self) -> Value {
         json!({
             "sessionId": self.id,
@@ -148,23 +148,23 @@ impl Sesion {
 
 /// El registro de sesiones (en memoria).
 ///
-/// MEASURED: ACP no dice dónde se guardan las sesiones (el cliente trae el
+/// MEASURED: ACP does not say where the sessions are saved (the client brings the
 /// historial con `session/load`).  Aquí viven en memoria del proceso; la
 /// persistencia (SQLite, `board.rs`) es otro módulo.
 #[derive(Debug, Default)]
 pub struct Registro {
-    /// Las sesiones, por id.
+    /// The sessions, by id.
     sesiones: Vec<Sesion>,
-    /// Contador para los ids.
+    /// Counter for ids.
     siguiente: u64,
-    /// El **BOSQUE** de cada sesión (patrón 3): los nodos de mensajes.
+    /// The **FOREST** of each session (pattern 3): the message nodes.
     ///
-    /// MEASURED (2026-11-28): el bosque se **persiste** en la tabla medida
+    /// MEASURED (2026-11-28): forest is **persisted** in the measured table
     /// `message_nodes` (`acp_sesion_store::guardar_bosque`) y se
     /// **restaura** al arrancar ([`Registro::restaurar`]).  Antes el bosque
-    /// sólo existía en memoria del proceso y cada llamada lo reconstruía
+    /// it only existed in process memory and each call rebuilt it
     /// desde los mensajes que le pasaban (`capacidades.rs::revert`): al
-    /// reiniciar el daemon se perdían las ramas.
+    /// restarting the daemon the branches were lost.
     bosques: BTreeMap<String, crate::message_tree::Estado>,
 }
 
@@ -174,15 +174,15 @@ impl Registro {
         Registro::default()
     }
 
-    /// **Restaura** las sesiones del almacén SQLite.
+    /// **Restores** sessions from the SQLite store.
     ///
-    /// MEASURED (2026-11-28): la persistencia de sesiones (el store
+    /// MEASURED (2026-11-28): session persistence (the store
     /// `acp_sesion_store`) era un módulo sin usar; ahora las sesiones
-    /// sobreviven a un reinicio del daemon: al arrancar se recuperan del
-    /// almacén con su historial completo.
+    /// survive a daemon restart: upon boot they recover from the
+    /// warehouse with its complete history.
     ///
-    /// Si el almacén no está (o no se puede leer) se devuelve un registro
-    /// vacío: el ACP tiene que funcionar aunque no haya persistencia.
+    /// If the store is not there (or cannot be read) a record is returned
+    /// empty: the ACP has to work even if there is no persistence.
     pub fn restaurar() -> Registro {
         let mut r = Registro::nuevo();
         con_store(|store| {
@@ -193,7 +193,7 @@ impl Registro {
                 let historial =
                     crate::acp_session_store::cargar_historial(store.conexion(), &res.id).ok();
                 // Los mensajes **detallados** (con su época y su `seq`): son
-                // los que permiten **reconstruir** el bosque si no estuviera
+                // those that allow **reconstructing** the forest if it were not
                 // guardado.
                 let detallados = historial
                     .as_ref()
@@ -234,8 +234,8 @@ impl Registro {
                     res.id.clone(),
                     Self::restaurar_bosque(store, &res.id, &detallados),
                 );
-                // El contador de ids sigue DESPUES de las ids restauradas,
-                // para que una sesion nueva no repita una id.
+                // The id counter continues AFTER the restored ids,
+                // so that a new session does not repeat an id.
                 if let Some(n) = res
                     .id
                     .strip_prefix("ses-")
@@ -255,12 +255,12 @@ impl Registro {
         format!("ses-{:06}", self.siguiente)
     }
 
-    /// La sesión en el formato del STORE (lo que se persiste).
+    /// The session in the STORE format (what is persisted).
     ///
-    /// MEASURED (2026-11-28): el modelo en memoria y el modelo persistido son
-    /// casi el mismo; el store añade la época actual y las marcas de
-    /// tiempo.  La conversión vive aquí para que el store no dependa del
-    /// ACP y el ACP no dependa del store.
+    /// MEASURED (2026-11-28): In-memory model and persisted model are
+    /// almost the same; the store adds the current era and brands of
+    /// time.  The conversion lives here so that the store does not depend on the
+    /// ACP and the ACP does not depend on the store.
     fn a_sesion_store(&self, s: &Sesion) -> crate::acp_session_store::SesionAcp {
         let ahora = crate::acp_session_store::ahora();
         crate::acp_session_store::SesionAcp {
@@ -269,8 +269,8 @@ impl Registro {
             modo: s.modo.clone(),
             padre: s.padre.clone(),
             estado: crate::acp_session_store::EstadoSesion::desde_nombre(s.estado.nombre()),
-            // La época la usa el store para la compactacion; el ACP no
-            // compacta (el historial se conserva entero) ⇒ siempre 0.
+            // The epoch is used by the store for compaction; the ACP does not
+            // compact (history is kept in its entirety) ⇒ always 0.
             current_epoch: 0,
             turnos: s.turnos,
             mensajes: s.mensajes.clone(),
@@ -279,17 +279,17 @@ impl Registro {
         }
     }
 
-    /// **Persiste** la sesión en SQLite (patrón: la persistencia es otro
+    /// **Persists** the session in SQLite (pattern: persistence is another
     /// módulo, `acp_sesion_store`).
     ///
-    /// MEASURED (2026-11-28): si el almacén no se puede abrir o escribir, la
-    /// sesión ACP **sigue funcionando** (está en memoria): la persistencia
-    /// es un efecto secundario, nunca un bloqueo.  El fallo se avisa por
-    /// stderr para que se pueda ver.
+    /// MEASURED (2026-11-28): If the store cannot be opened or written, the
+    /// ACP session **still running** (is in memory): persistence
+    /// It is a side effect, never a blockage.  The failure is reported by
+    /// stderr so it can be seen.
     ///
     /// MEASURED (`acp_sesion_store::guardar_sesion`): el guardado es un
-    /// **upsert** que anexa **sólo el sufijo** del historial que faltaba
-    /// (prefijo común) ⇒ guardar dos veces la misma sesión **no** duplica
+    /// **upsert** which appends **just the suffix** of the missing history
+    /// (common prefix) ⇒ saving the same session twice **does not** duplicate
     /// mensajes.
     fn persistir(&mut self, id: &str) {
         let Some(s) = self.obtener(id) else {
@@ -298,7 +298,7 @@ impl Registro {
         let cwd = s.cwd.clone();
         let modo = s.modo.clone();
         let mut sesion = self.a_sesion_store(s);
-        // El bosque conoce los datos de su sesión (los que guarda la tabla
+        // The forest knows your session data (what is stored in the table
         // medida `sessions`): se sincronizan aquí ⇒ el bosque **restaurado**
         // es igual al que había en memoria.
         if let Some(b) = self.bosques.get_mut(id) {
@@ -308,8 +308,8 @@ impl Registro {
             b.sesion.permission_mode = String::new();
             b.sesion.total_tokens = 0;
         }
-        // La época viva es la del BOSQUE (patrón 3): una bifurcación (un
-        // revert por pasos) abre una época nueva y la fila medida
+        // The living epoch is that of the FOREST (pattern 3): a bifurcation (a
+        // revert by steps) opens a new epoch and the measured row
         // `sessions.current_epoch` la guarda.
         let bosque = self.bosques.get(id);
         if let Some(b) = bosque {
@@ -323,8 +323,8 @@ impl Registro {
                 );
             }
             // El BOSQUE en la tabla medida `message_nodes`.  Si falla, la
-            // sesión sigue **en memoria** (la persistencia es un efecto
-            // secundario, nunca un bloqueo) y el fallo se avisa por stderr.
+            // session is still **in memory** (persistence is an effect
+            // secondary, never a lock) and the failure is reported by stderr.
             if let Some(b) = bosque {
                 if let Err(e) = crate::acp_session_store::guardar_bosque(store.conexion(), b) {
                     eprintln!(
@@ -336,24 +336,24 @@ impl Registro {
         });
     }
 
-    /// El **bosque de mensajes** de una sesión (si lo hay): la topología de
+    /// The **message forest** of a session (if any): the topology of
     /// sus nodos (patrón 3, tabla medida `message_nodes`).
     ///
     /// No confundir con [`Registro::bosque`]: aquel es el árbol de
-    /// **sesiones** (padre → hijos) y éste el de **mensajes** de una sesión.
+    /// **sessions** (father → children) and this is the **messages** of a session.
     pub fn bosque_mensajes(&self, id: &str) -> Option<&crate::message_tree::Estado> {
         self.bosques.get(id)
     }
 
-    /// El bosque de una sesión, **creándolo** si no está (para que siempre
-    /// haya uno donde colgar los mensajes).
+    /// The forest of a session, **creating it** if it is not there (so that it always
+    /// there is one where you can post your messages).
     fn bosque_mut(&mut self, id: &str) -> &mut crate::message_tree::Estado {
         self.bosques
             .entry(id.to_string())
             .or_insert_with(|| crate::message_tree::Estado::nuevo(id.to_string()))
     }
 
-    /// **Añade un nodo** al bosque de la sesión.
+    /// **Adds a node** to the session forest.
     ///
     /// El rol y el contenido salen del **mismo** `Value` ACP que se persiste
     /// en `messages` ⇒ el nodo del bosque y la fila del mensaje dicen
@@ -370,13 +370,13 @@ impl Registro {
         }
     }
 
-    /// **Restaura** el bosque de una sesión del almacén.
+    /// **Restores** the forest of a vault session.
     ///
     /// * Si el bosque está guardado (`message_nodes`) ⇒ se carga **tal cual**
-    ///   (con sus ramas).
-    /// * Si **no** está (la sesión se guardó antes de que existiera la
+    /// (with its branches).
+    /// * If **not** present (the session was saved before the session existed
     ///   persistencia del bosque) ⇒ se **reconstruye** del historial
-    ///   persistido ⇒ no se pierde nada y el bosque queda completo desde el
+    /// persisted ⇒ nothing is lost and the forest is complete from the
     ///   primer arranque.
     fn restaurar_bosque(
         store: &crate::acp_session_store::AcpSesionStore,
@@ -397,19 +397,19 @@ impl Registro {
             }
             Err(e) => {
                 eprintln!("acp-sesion: no se pudo leer el bosque de {}: {}", id, e);
-                // Sin bosque en el almacén: se reconstruye igual (en memoria)
-                // ⇒ la sesión sigue funcionando.
+                // No forest in store: rebuilds the same (in memory)
+                // ⇒ the session continues to work.
                 Self::bosque_desde_historial(id, historial)
             }
         }
     }
 
-    /// Reconstruye el bosque de una sesión a partir de su historial
+    /// Rebuilds a session's forest from its history
     /// **persistido** (los mensajes con su época y su `seq`).
     ///
     /// El `seq` y la época son los **medidos** de `messages`
     /// (`sequence_number` y `compaction_epoch`) ⇒ el bosque reconstruido
-    /// tiene las mismas claves que las filas del historial.
+    /// has the same keys as the history rows.
     fn bosque_desde_historial(
         id: &str,
         historial: &[crate::acp_session_store::MensajeAcp],
@@ -446,14 +446,14 @@ impl Registro {
             turnos: 0,
         };
         self.sesiones.push(s.clone());
-        // El bosque empieza vacío: la sesión todavía no tiene mensajes.
+        // The forest starts empty: the session has no messages yet.
         self.bosques
             .insert(id.clone(), crate::message_tree::Estado::nuevo(id.clone()));
         self.persistir(&s.id);
         s
     }
 
-    /// Busca una sesión por id.
+    /// Search for a session by id.
     pub fn obtener(&self, id: &str) -> Option<&Sesion> {
         self.sesiones.iter().find(|s| s.id == id)
     }
@@ -470,7 +470,7 @@ impl Registro {
     /// `session/cancel`: cancela una sesión activa.
     ///
     /// MEASURED: `sessionStop` no existe en el registro (0/41) ⇒ la
-    /// cancelación es el estado terminal que sí existe.
+    /// Cancellation is the terminal state that does exist.
     pub fn cancelar(&mut self, id: &str) -> Result<Estado, String> {
         let estado = match self.obtener_mut(id) {
             None => return Err(format!("no existe la sesión {}", id)),
@@ -504,9 +504,9 @@ impl Registro {
 
     /// `session/fork`: una sesión HIJA que conserva el historial del padre.
     ///
-    /// MEASURED: el registro oficial lo prueba en 18/41 ⇒ es una extensión
-    /// real, no una invención.  Y es la convergencia con el patrón 3 del
-    /// doc de patrones (la conversación como bosque: el revert es un fork).
+    /// MEASURED: the official record proves it at 18/41 ⇒ it is an extension
+    /// real, not an invention.  And it is the convergence with pattern 3 of the
+    /// patterns doc (the conversation as a forest: the revert is a fork).
     pub fn fork(&mut self, id_padre: &str, cwd: Option<&str>) -> Result<Sesion, String> {
         let padre = self
             .obtener(id_padre)
@@ -519,14 +519,14 @@ impl Registro {
             modo: padre.modo.clone(),
             padre: Some(padre.id.clone()),
             estado: Estado::Activa,
-            // El historial se COPIA: el padre no se toca (deshacer sin
+            // The history is COPIED: the parent is not touched (undo without
             // borrar).
             mensajes: padre.mensajes.clone(),
             turnos: padre.turnos,
         };
         self.sesiones.push(hija.clone());
-        // El BOSQUE del hijo: una **COPIA** del del padre (patrón 3: el
-        // fork copia el historial y el padre **no** cambia, ni un mensaje).
+        // The son's FOREST: a **COPY** of the father's (pattern 3: the
+        // fork copies the history and the parent **does not** change, not a message).
         let bosque = match self.bosques.get(id_padre) {
             Some(b) => b.copiar_para(id.clone()),
             None => crate::message_tree::Estado::nuevo(id.clone()),
@@ -536,7 +536,7 @@ impl Registro {
         Ok(hija)
     }
 
-    /// Registra un prompt en la sesión (para el historial).
+    /// Log a prompt in the session (for history).
     pub fn registrar_prompt(&mut self, id: &str, bloques: &[ContentBlock]) -> Result<(), String> {
         let v = json!({
             "role": "user",
@@ -555,7 +555,7 @@ impl Registro {
             }
             s.mensajes.push(v.clone());
         }
-        // El BOSQUE: un nodo **hijo** de la cabeza viva.
+        // The FOREST: a **child** node of the living head.
         self.anadir_nodo(id, &v);
         self.persistir(id);
         Ok(())
@@ -564,9 +564,9 @@ impl Registro {
     /// Registra un **update** de la sesión (notificación `session/update`).
     ///
     /// MEASURED (2026-11-28, `docs/DECISION_ACP.md` §3.2): el dispatch de los
-    /// updates no estaba cableado.  El update se guarda en el **historial**
+    /// updates was not wired.  The update is saved in **history**
     /// de la sesión (que es lo que `session/load` devuelve) ⇒ el cliente que
-    /// recarga la sesión ve también lo que pasó en ella.
+    /// Reload the session and also see what happened in it.
     pub fn registrar_update(&mut self, id: &str, update: &Value) -> Result<(), String> {
         {
             let s = self
@@ -574,13 +574,13 @@ impl Registro {
                 .ok_or_else(|| format!("no existe la sesión {}", id))?;
             s.mensajes.push(update.clone());
         }
-        // El BOSQUE: un nodo **hijo** de la cabeza viva.
+        // The FOREST: a **child** node of the living head.
         self.anadir_nodo(id, update);
         self.persistir(id);
         Ok(())
     }
 
-    /// El historial de una sesión (los mensajes y los updates).
+    /// The history of a session (messages and updates).
     pub fn historial(&self, id: &str) -> Vec<Value> {
         match self.obtener(id) {
             Some(s) => s.mensajes.clone(),
@@ -588,7 +588,7 @@ impl Registro {
         }
     }
 
-    /// Registra la respuesta de un turno y cierra el turno.
+    /// Record the response of a turn and close the turn.
     pub fn cerrar_turno(&mut self, id: &str, razon: StopReason) -> Result<(), String> {
         let v = json!({
             "role": "assistant",
@@ -606,13 +606,13 @@ impl Registro {
                 s.estado = Estado::Terminada;
             }
         }
-        // El BOSQUE: un nodo **hijo** de la cabeza viva.
+        // The FOREST: a **child** node of the living head.
         self.anadir_nodo(id, &v);
         self.persistir(id);
         Ok(())
     }
 
-    /// Los **pasos de revert** de una sesión: los puntos a los que se puede
+    /// The **revert steps** of a session: the points that can be
     /// volver (patrón 3, `message_tree::pasos_revert`).
     ///
     /// MEASURED: la referencia expone `cognition.ai/revert/listSteps` ⇒ los
@@ -624,15 +624,15 @@ impl Registro {
         }
     }
 
-    /// **Revierte** a un punto del bosque **sin borrar nada** y **bifurca**
-    /// (patrón 3): la rama nueva es la que sigue viva y la rama anterior
+    /// **Reverts** to a point in the forest **without deleting anything** and **forks**
+    /// (pattern 3): the new branch is the one that is still alive and the old branch
     /// sigue consultable.
     ///
-    /// MEASURED: el revert de la referencia es un **fork** del bosque
+    /// MEASURED: the reference revert is a **fork** of the forest
     /// (`cognition.ai/revert/forkFromStep`) ⇒ el punto elegido se convierte
-    /// en un punto de retorno nuevo y **nada se borra**.
+    /// at a new return point and **nothing is deleted**.
     ///
-    /// Devuelve cuántos mensajes ve ahora el agente (la vista viva de la
+    /// Returns how many messages the agent now sees (the live view of the
     /// rama nueva).
     pub fn revertir_a_paso(
         &mut self,
@@ -650,7 +650,7 @@ impl Registro {
         let nuevo = crate::message_tree::aplicar_paso(&preparado, indice)?;
         let vista = nuevo.vista_viva().len();
         self.bosques.insert(id.to_string(), nuevo);
-        // El BOSQUE cambia ⇒ se persiste (la rama nueva queda en
+        // The FOREST changes ⇒ it is persisted (the new branch remains in
         // `message_nodes`).
         self.persistir(id);
         Ok(vista)
@@ -708,7 +708,7 @@ fn run_cli_res(args: &[String]) -> Result<Value, String> {
         "listar" => Ok(json!({ "ok": true, "sesiones": r.listar() })),
         "cancelar" | "reanudar" | "fork" => {
             let id = args.get(1).map(|s| s.as_str()).unwrap_or("");
-            // Para que el CLI tenga algo que operar se crea la sesión.
+            // So that the CLI has something to operate on, the session is created.
             let s = r.nueva("/tmp", None);
             let _ = s;
             match sub {
@@ -830,13 +830,13 @@ mod tests {
         let estado = r.obtener(&s.id).unwrap().estado;
         assert_eq!(turnos, 1);
         assert_eq!(estado, Estado::Terminada);
-        // Y una sesión terminada NO se puede reanudar.
+        // And a terminated session CANNOT be resumed.
         assert!(r.reanudar(&s.id).is_err());
     }
 
     #[test]
     fn la_sesion_se_persiste_y_vuelve_del_almacen() {
-        // MEASURED (2026-11-28): la persistencia de sesiones (el store
+        // MEASURED (2026-11-28): session persistence (the store
         // `acp_sesion_store`) ya no es un modulo sin usar: lo que se crea
         // queda en el almacen y `restaurar()` lo devuelve.
         let mut r = Registro::nuevo();
@@ -851,7 +851,7 @@ mod tests {
         assert_eq!(cargada.cwd, "/tmp/mi-proyecto");
         assert_eq!(cargada.modo.as_deref(), Some("code"));
 
-        // 2) Y al restaurar el registro vuelve con su historial.
+        // 2) And when you restore the registry it returns with its history.
         let r2 = Registro::restaurar();
         let s2 = r2.obtener(&s.id).expect("la sesion restaurada");
         assert_eq!(s2.cwd, "/tmp/mi-proyecto");
@@ -867,7 +867,7 @@ mod tests {
     #[test]
     fn guardar_dos_veces_no_duplica_el_historial() {
         // MEASURED (2026-11-28): `guardar_sesion` anexa SOLO el sufijo que
-        // faltaba (prefijo comun) ⇒ persistir la misma sesion varias
+        // was missing (common prefix) ⇒ persist the same session for several
         // veces no duplica mensajes.
         let mut r = Registro::nuevo();
         let s = r.nueva("/tmp/mi-proyecto", None);
@@ -895,9 +895,9 @@ mod tests {
 
     #[test]
     fn el_bosque_se_persiste_y_vuelve_al_arrancar() {
-        // MEASURED (2026-11-28): el bosque (patrón 3) se **persiste** en la
+        // MEASURED (2026-11-28): the forest (pattern 3) **persists** in the
         // tabla medida `message_nodes` y se **restaura** al arrancar: al
-        // reiniciar el daemon el árbol sigue ahí (antes sólo vivía en
+        // restart the daemon the tree is still there (previously it only lived in
         // memoria y se reconstruía en cada llamada).
         let mut r = Registro::nuevo();
         let s = r.nueva("/tmp/mi-proyecto", None);
@@ -911,7 +911,7 @@ mod tests {
         )
         .unwrap();
 
-        // 1) En el almacén, en la tabla MEDIDA.
+        // 1) In the warehouse, in the MEASURE table.
         let store = crate::acp_session_store::AcpSesionStore::abrir_en_state_dir()
             .expect("el almacen tiene que abrir");
         let filas: i64 = store
@@ -924,7 +924,7 @@ mod tests {
             .expect("cuenta los nodos");
         assert_eq!(filas, 2, "un nodo por mensaje");
 
-        // 2) Al arrancar de nuevo, el bosque vuelve con su topología.
+        // 2) When starting again, the forest returns to its topology.
         let r2 = Registro::restaurar();
         let b = r2.bosque_mensajes(&s.id).expect("el bosque restaurado");
         assert_eq!(b.nodos.len(), 2, "los dos nodos vuelven");
@@ -940,14 +940,14 @@ mod tests {
             2,
             "la vista viva son los dos mensajes"
         );
-        // Y el bosque restaurado es IGUAL al que había en memoria.
+        // And the restored forest is EQUAL to the one in memory.
         assert_eq!(b, r.bosque_mensajes(&s.id).expect("el bosque vivo"));
     }
 
     #[test]
     fn el_revert_por_pasos_bifurca_el_bosque_y_la_rama_se_persiste() {
-        // MEASURED (patrón 3): el revert es un **fork** del bosque: la rama
-        // original **no** se toca y la nueva es la que sigue viva.
+        // MEASURED (pattern 3): the revert is a **fork** of the forest: the branch
+        // original **is not** touched and the new one is the one that is still alive.
         let mut r = Registro::nuevo();
         let s = r.nueva("/tmp", None);
         r.registrar_prompt(&s.id, &[bloque("uno")]).unwrap();
@@ -955,7 +955,7 @@ mod tests {
         r.registrar_prompt(&s.id, &[bloque("tres")]).unwrap();
         assert_eq!(r.bosque_mensajes(&s.id).unwrap().nodos.len(), 3);
 
-        // Los puntos de retorno, del más cercano al más lejano.
+        // The return points, from closest to furthest.
         let pasos = r.pasos_de_revert(&s.id, 1);
         assert_eq!(pasos.len(), 2, "dos puntos de retorno");
         assert_eq!(pasos[0].nodo_id, 2, "el más cercano primero");
@@ -969,7 +969,7 @@ mod tests {
         assert_eq!(b.raices().len(), 1, "sigue siendo un árbol con una raíz");
         assert_eq!(b.historial_de(3).len(), 3, "la rama original sigue intacta");
 
-        // Al arrancar de nuevo, la bifurcación sigue ahí.
+        // When booting again, the fork is still there.
         let r2 = Registro::restaurar();
         let b2 = r2.bosque_mensajes(&s.id).expect("el bosque restaurado");
         assert_eq!(b2.nodos, b.nodos, "la rama vuelve igual");
@@ -979,8 +979,8 @@ mod tests {
 
     #[test]
     fn el_fork_copia_el_bosque_y_el_padre_no_cambia() {
-        // MEASURED (patrón 3, criterio 1): tras un fork el padre **no**
-        // cambia (ni un mensaje) y el hijo tiene el historial copiado.
+        // MEASURED (pattern 3, criterion 1): after a fork the parent **does not**
+        // changes (not a message) and the child has the history copied.
         let mut r = Registro::nuevo();
         let p = r.nueva("/tmp", None);
         r.registrar_prompt(&p.id, &[bloque("hola")]).unwrap();
@@ -1004,9 +1004,9 @@ mod tests {
 
     #[test]
     fn una_sesion_sin_bosque_se_reconstruye_al_arrancar() {
-        // Si la sesión se guardó **antes** de que existiera la persistencia
+        // If the session was saved **before** persistence existed
         // del bosque, al arrancar se **reconstruye** del historial
-        // persistido ⇒ no se pierde nada (y queda guardado para la
+        // persisted ⇒ nothing is lost (and is saved for
         // siguiente vez).
         let mut r = Registro::nuevo();
         let s = r.nueva("/tmp", None);
@@ -1020,7 +1020,7 @@ mod tests {
         )
         .unwrap();
 
-        // Se borra el bosque (como si la sesión se hubiera guardado antes).
+        // The forest is deleted (as if the session had been saved before).
         let store = crate::acp_session_store::AcpSesionStore::abrir_en_state_dir()
             .expect("el almacen tiene que abrir");
         store
@@ -1033,7 +1033,7 @@ mod tests {
                 .is_none()
         );
 
-        // Al arrancar, el bosque vuelve (reconstruido del historial).
+        // On boot, the forest returns (reconstructed from history).
         let r2 = Registro::restaurar();
         let b = r2.bosque_mensajes(&s.id).expect("el bosque reconstruido");
         assert_eq!(b.nodos.len(), 2, "los dos mensajes vuelven al bosque");
@@ -1049,10 +1049,10 @@ mod tests {
 
     #[test]
     fn si_el_almacen_no_abre_la_sesion_sigue_en_memoria() {
-        // MEASURED (2026-11-28): la persistencia es un efecto secundario: si
-        // el almacén no se puede abrir, el ACP sigue **en memoria** y el
-        // fallo se avisa por stderr (no se pierde nada).
-        // Se rompe el almacén poniendo un DIRECTORIO donde debería estar la
+        // MEASURED (2026-11-28): persistence is a side effect: yes
+        // the magazine cannot be opened, the ACP is still **in memory** and the
+        // Failure is reported by stderr (nothing is lost).
+        // The warehouse is broken by putting a DIRECTORY where the
         // base (`board.sqlite`): SQLite no puede abrirlo.
         let dir = crate::state_dir::state_dir();
         std::fs::create_dir_all(&dir).expect("crea el estado");
@@ -1076,7 +1076,7 @@ mod tests {
         )
         .unwrap();
 
-        // La sesión sigue en memoria, con su historial...
+        // The session is still in memory, with its history...
         let sesion = r.obtener(&s.id).expect("la sesion sigue en memoria");
         assert_eq!(sesion.mensajes.len(), 2, "el historial no se pierde");
         // ...y su bosque.

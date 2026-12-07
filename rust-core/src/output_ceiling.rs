@@ -1,10 +1,10 @@
 //! MegaDaemon v13.4 — Techo de salida con procedencia.
 //!
-//! Qué trae: cuando el daemon pide una respuesta a un LLM y tiene que decidir
+//! What it brings: when the daemon asks an LLM for a response and has to decide
 //! `max_tokens`, ese numero **siempre lleva consigo de donde sale**. La
-//! ausencia de un dato en el catalogo **no es permiso**: si el catalogo no
-//! describe el modelo se aplica un tope conservador y se etiqueta como tal; si
-//! la ruta declara de verdad que no publica techo, entonces no hay tope, pero
+//! absence of a data in the catalog **is not permission**: if the catalog does not
+//! describes the model a conservative cap is applied and labeled as such; Yeah
+//! the route actually states that it does not publish a ceiling, so there is no ceiling, but
 //! tambien se dice.
 //!
 //! De donde sale (puerto): `codewhale-hq/Codewhale`,
@@ -12,7 +12,7 @@
 //! `output_ceiling_source`, `effective_max_output_tokens_for_route`). Alli el
 //! enum lleva el valor **y** su procedencia (`Documented`, `Uncatalogued`,
 //! `Unverified`, `RouteDeclaredUnknown`), y el tope efectivo es la
-//! interseccion de lo pedido, lo de la ruta y lo del catalogo.
+//! intersection of the order, the route and the catalog.
 //!
 //! Donde se usa en el daemon: `crate::delegate` (cada delegacion deja en el
 //! recibo de donde salio el tope) y `crate::llm_gateway` (el recorte se
@@ -26,20 +26,20 @@ use serde_json::{json, Value};
 /// Procedencia de un techo de salida.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CeilingSource {
-    /// El catalogo publica un techo exacto o conservador.
+    /// The catalog publishes an exact or conservative ceiling.
     Documented(u32),
-    /// El catalogo no tiene fila para este modelo: se recorta a un tope
+    /// The catalog has no row for this model: it is cut to a limit
     /// conservador. La ausencia no es permiso.
     Uncatalogued(u32),
-    /// La ruta no publica un tope en el que apoyarse, pero hay un suelo
+    /// The route does not publish a limit on which to lean, but there is a floor
     /// defendible: se recorta y se declara como supuesto.
     Unverified(u32),
-    /// La ruta declara de verdad que no publica techo: no se recorta.
+    /// The route truly states that it does not publish a ceiling: it is not trimmed.
     RouteDeclaredUnknown,
 }
 
 impl CeilingSource {
-    /// El tope con el que hay que intersectar lo pedido, si hay alguno.
+    /// The limit with which the request must be intersected, if there is one.
     #[must_use]
     pub const fn clamp_tokens(self) -> Option<u32> {
         match self {
@@ -50,7 +50,7 @@ impl CeilingSource {
         }
     }
 
-    /// Etiqueta estable de procedencia, para el recibo.
+    /// Stable label of origin, for receipt.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -62,11 +62,11 @@ impl CeilingSource {
     }
 }
 
-/// El techo de salida que se aplica, con su procedencia y con la restriccion
+/// The departure ceiling that applies, with its origin and with the restriction
 /// que lo limito.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ceiling {
-    /// Tokens de salida que se piden como mucho.
+    /// Output tokens that are requested at most.
     pub max_output_tokens: u32,
     /// De donde sale ese numero.
     pub source: CeilingSource,
@@ -75,11 +75,11 @@ pub struct Ceiling {
     pub limited_by: &'static str,
 }
 
-/// Calcula la procedencia del techo.
+/// Calculate the origin of the roof.
 ///
 /// - Si el catalogo tiene fila (`catalog`), el techo esta **documentado**.
-/// - Si no la tiene y la ruta declara que no publica techo, **no hay tope**.
-/// - Si no la tiene y la ruta no lo declara, se aplica un tope **conservador**
+/// - If it does not have it and the route declares that it does not publish a ceiling, **there is no ceiling**.
+/// - If it does not have it and the route does not declare it, a **conservative** cap is applied
 ///   (`conservative_default`): la ausencia de dato no es permiso.
 /// - Si hay un suelo explicito (`explicit_floor`, por politica de la familia
 ///   del modelo), se aplica como **supuesto** (`Unverified`).
@@ -102,8 +102,8 @@ pub fn ceiling_source(
     CeilingSource::Uncatalogued(conservative_default)
 }
 
-/// Calcula el tope efectivo: la interseccion de lo pedido, lo que permite la
-/// ruta, lo que dice la procedencia y el tope automatico del daemon.
+/// Calculates the effective limit: the intersection of the order, which allows the
+/// route, what the origin says and the automatic stop of the daemon.
 #[must_use]
 pub fn effective_ceiling(
     requested: Option<u32>,
@@ -112,7 +112,7 @@ pub fn effective_ceiling(
     automatic_cap: u32,
 ) -> Ceiling {
     let mut value = requested.unwrap_or(automatic_cap);
-    // Sin peticiones explicita manda el tope automatico del daemon.
+    // Without explicit requests, the daemon's automatic stop is commanded.
     let mut limited_by = if requested.is_some() {
         "requested"
     } else {
@@ -143,7 +143,7 @@ pub fn effective_ceiling(
     }
 }
 
-/// API publica en JSON: el techo efectivo con su procedencia, o el motivo del
+/// API publishes in JSON: the effective ceiling with its origin, or the reason for the
 /// fallo. Nunca lanza excepcion.
 #[must_use]
 pub fn ceiling_json(

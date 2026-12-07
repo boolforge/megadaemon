@@ -40,7 +40,7 @@ docs/MITM-SQLITE-Y-PROXY.md                 <- este documento
 
 ## 1. MITM de SQLite con bind-mount REAL
 
-### 1.1 Qué fichero se sustituye y cómo
+### 1.1 Which file is replaced and how
 
 **La DB**: el índice de conversaciones de Antigravity.  Hay **dos**
 ubicaciones en circulación y el repo se contradecía:
@@ -66,7 +66,7 @@ Ahora `sqlite_mitm::candidatas_db_antigravity()` **detecta** cuál existe y
 | `service.sh` | late start | Si el estado dice que el MITM estaba activo y la DB servida existe, **vuelve a aplicar el bind-mount** (el montaje no sobrevive al reinicio). Idempotente |
 | `uninstall.sh` | desinstalación | Desmonta el bind-mount (aunque no haya estado: puede haber un montaje huérfano) y deja el móvil como estaba |
 
-### 1.2 Cómo se capturan las escrituras SIN bloquear la original
+### 1.2 How to capture writes WITHOUT blocking the original
 
 El **hook** es el propio bind-mount: tras el montaje, la ruta original
 apunta a la DB **servida**, así que el motor de réplica **ya existente**
@@ -121,7 +121,7 @@ Acciones de la tool MCP `sqlite_mitm`:
    viejo sobre la DB ya re-mergeada la corrompería); las copias se
    conservan en `$STATE_DIR/mitm/backup/`.
 
-### 1.4 Por qué un helper en shell y no todo en Rust
+### 1.4 Why a helper in shell and not everything in Rust
 
 El montaje necesita el **namespace de montaje de Magisk** (`su -mm`), y ese
 namespace es *por invocación*: si el daemon hiciera el `mount` en una
@@ -137,7 +137,7 @@ propia copia (`customize.sh` la instala).
 
 ## 2. `agyshim` como PROXY REAL
 
-### 2.1 El antes y el después
+### 2.1 The before and after
 
 **Antes**: el shim leía la petición, la anotaba en el NDJSON y devolvía lo
 que ya venía.  Peor: el "upstream" se reenviaba con `http_transfer::get_texto`
@@ -170,7 +170,7 @@ proveedor real (Gemini / Claude / OpenAI-compatible)
   API key que hay antes del `match` de rutas ⇒ el túnel público sigue
   exigiendo credencial.
 
-### 2.2 La trazabilidad del modelo
+### 2.2 The traceability of the model
 
 La respuesta lleva, dentro del bloque `megadaemon`:
 
@@ -188,7 +188,7 @@ cascada y `substituted` dice si acabó respondiendo otro.
 
 El bloque SSE (streaming) **también** lleva la trazabilidad (antes no).
 
-### 2.3 Credenciales: nunca en el NDJSON
+### 2.3 Credentials: never in NDJSON
 
 * El NDJSON se escribe con modo **0600**.
 * Los cuerpos van redactados por `agyshim::redactar`, que ahora tiene
@@ -249,7 +249,7 @@ partir de él (nunca del fichero actual, que podría estar ya parcheado).
   (`confirm=true`) · `desactivar` (`confirm=true`) · `estado`.
 * CLI: `md-antigravity fake [plan|activar|desactivar|estado] [--confirm]`.
 
-### Lo que NO está verificado
+### What is NOT verified
 
 El parche en sí **ya estaba medido** (2026-11-22, el SHA del manifiesto
 cambia y el LS sigue arrancando).  Lo **nuevo** —la propiedad del original
@@ -270,7 +270,7 @@ md-antigravity fake desactivar --confirm
 
 ---
 
-## 4. Qué queda **NO VERIFICADO** (móvil caído)
+## 4. What's left **NOT VERIFIED** (mobile phone down)
 
 | # | Afirmación | Por qué no está verificada | **Comando exacto** de verificación |
 |---|---|---|---|
@@ -284,7 +284,7 @@ md-antigravity fake desactivar --confirm
 | V8 | El esquema real de `conversations/<id>.db` | no se ha podido leer | `sqlite3 /data/user/0/com.agy/files/.gemini/antigravity-app/conversations/<id>.db '.schema'` |
 | V9 | El **fichero falso** del `.so` arranca y el LS usa el gateway | el móvil está caído (el parche en sí ya estaba medido) | `md-antigravity fake activar --confirm` + `sha256sum` de los tres ficheros (ver §3-bis) |
 
-### Lo que **sí** está verificado en este entorno
+### What **is** verified in this environment
 
 * Los **8 ficheros Rust** tocados **parsean** (`rustfmt --edition 2021
   --emit stdout`, sin RAM, sin compilar).

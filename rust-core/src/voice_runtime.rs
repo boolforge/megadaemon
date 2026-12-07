@@ -1,7 +1,7 @@
-//! Cableado de la VOZ (W0) y del catálogo unificado (W6).
+//! Wiring of the VOICE (W0) and the unified catalog (W6).
 //!
 //! `agent_voice.rs` (núcleo puro del agente de voz) decide QUÉ hacer;
-//! este módulo lo enchufa con el MUNDO real:
+//! This module connects you with the real WORLD:
 //!
 //! * **Contexto**: tareas del tablón de coordinación (`coordination.rs`) +
 //!   peers del bus (`mesh.rs`).
@@ -11,21 +11,21 @@
 //!   `swarm_chat` → `providers::execute_chat`.
 //! * **Difusión**: los 4 canales — journal del bus, `sync/re_*.ndjson`,
 //!   tablón y `swarm_chat`.
-//! * **Catálogo unificado (W6)**: MODELOS + AGENTES/SERVICIOS con los campos
+//! * **Unified catalog (W6)**: MODELS + AGENTS/SERVICES with fields
 //!   `id, kind, endpoint, auth_kind, health, latency, cost_estimate,
 //!   capabilities, enabled`.
 //! * **Bucle autónomo opt-in** (`MEGADAEMON_VOICE=1`).
 //!
-//! Reglas duras (el móvil va con 3 GB de RAM y el usuario puede estar
+//! Hard rules (the mobile comes with 3 GB of RAM and the user can be
 //! usándolo):
 //!
-//! * **1 acción por tick**, con cooldown y presupuesto por hora.
-//! * **Nunca** reinicios, despliegues ni procesos nuevos: el ejecutor veta
-//!   las tools destructivas y jamás toca el supervisor.
-//! * El prompt del LLM **no lleva** ni la API key ni el token; lo que se
+//! * **1 action per tick**, with cooldown and budget per hour.
+//! * **Never** restarts, deployments or new processes: the executor bans
+//! destructive tools and never touches the supervisor.
+//! * The LLM prompt **does not contain** either the API key or the token; what i know
 //!   difunde son textos/ids/hashes (`redact()` limpia cualquier secreto que
-//!   un modelo pueda haber colado en su respuesta).
-//! * Nada inventado: si no se puede medir (latencia, coste, health) se
+//! a model may have slipped into your answer).
+//! * Nothing invented: if it cannot be measured (latency, cost, health) it
 //!   devuelve `null` + el motivo, nunca un número de mentira.
 
 use crate::agent_voice::{
@@ -38,10 +38,10 @@ use std::fs;
 use std::path::Path;
 
 // ------------------------------------------------------------------------ //
-// Configuración (todo por entorno, con valores prudentes por defecto)
+// Configuration (all per environment, with prudent default values)
 // ------------------------------------------------------------------------ //
 
-/// ¿El bucle autónomo está activado? Opt-in explícito.
+/// Is the autonomous loop activated? Explicit opt-in.
 ///
 /// MEASURED (2026-12-03): the voice read ONLY the environment, so the knobs
 /// that the configuration engine documents (`agente.voz`, `agente.voz_*`)
@@ -52,7 +52,7 @@ pub fn voice_enabled() -> bool {
     crate::effective_config::bool_de("agente.voz", false)
 }
 
-/// Segundos entre ticks del bucle autónomo.
+/// Seconds between ticks of the autonomous loop.
 pub fn voice_interval_secs() -> i64 {
     crate::effective_config::u64_de("agente.voz_intervalo_s", 180).clamp(30, 86_400) as i64
 }
@@ -62,17 +62,17 @@ pub fn voice_cooldown_secs() -> i64 {
     crate::effective_config::u64_de("agente.voz_cooldown_s", 60).min(86_400) as i64
 }
 
-/// Máx. acciones por hora (presupuesto duro: el móvil no es una granja).
+/// Max. actions per hour (hard budget: mobile is not a farm).
 pub fn voice_budget_per_hour() -> i64 {
     crate::effective_config::u64_de("agente.voz_max_acciones_hora", 6).min(10_000) as i64
 }
 
-/// Segundos de vida de un peer para considerarlo "vivo".
+/// Seconds of life of a peer to consider it "alive".
 pub fn voice_peer_ttl_secs() -> i64 {
     crate::effective_config::u64_de("agente.voz_peer_ttl_s", 900).clamp(30, 86_400) as i64
 }
 
-/// Lease con el que la voz reclama una tarea.
+/// Read with which the voice demands a task.
 pub fn voice_lease_secs() -> i64 {
     crate::effective_config::u64_de("agente.voz_lease_s", 900).clamp(60, 86_400) as i64
 }
@@ -81,7 +81,7 @@ pub fn voice_lease_secs() -> i64 {
 // Rutas
 // ------------------------------------------------------------------------ //
 
-/// Directorio de estado de la instancia (el mismo que usa el cockpit).
+/// Instance state directory (the same one used by the cockpit).
 pub fn state_dir() -> String {
     crate::cockpit_server::state_dir()
 }
@@ -91,12 +91,12 @@ pub fn board_path() -> String {
     format!("{}/board.sqlite", state_dir())
 }
 
-/// Estado persistente de la voz (última acción, presupuesto, tick).
+/// Persistent voice status (last action, budget, tick).
 pub fn voice_state_path() -> String {
     format!("{}/voice_state.json", state_dir())
 }
 
-/// Journal del bus (canal 1 de la difusión).
+/// Bus Journal (broadcast channel 1).
 pub fn journal_path() -> String {
     mesh::journal_path(&state_dir())
         .to_string_lossy()
@@ -112,7 +112,7 @@ pub fn sync_dir() -> String {
 // Estado persistente
 // ------------------------------------------------------------------------ //
 
-/// Estado de la voz (JSON). Nunca contiene secretos.
+/// Voice status (JSON). It never contains secrets.
 pub fn load_voice_state() -> Value {
     fs::read_to_string(voice_state_path())
         .ok()
@@ -120,7 +120,7 @@ pub fn load_voice_state() -> Value {
         .unwrap_or_else(|| json!({}))
 }
 
-/// Guarda el estado de la voz (escritura atómica: un corte no lo deja a medias).
+/// Saves the state of the voice (atomic writing: a cut does not leave it halfway).
 pub fn save_voice_state(v: &Value) -> Result<(), String> {
     let path = voice_state_path();
     let tmp = format!("{}.tmp", path);
@@ -132,7 +132,7 @@ pub fn save_voice_state(v: &Value) -> Result<(), String> {
     fs::rename(&tmp, &path).map_err(|e| format!("rename: {}", e))
 }
 
-/// Marca una acción ejecutada (para el presupuesto y el anti-bucle).
+/// Marks an action executed (for budget and anti-loop).
 fn record_action(action_key: &str, ok: bool) -> Result<(), String> {
     let mut st = load_voice_state();
     let now = now_epoch();
@@ -155,7 +155,7 @@ fn record_action(action_key: &str, ok: bool) -> Result<(), String> {
     save_voice_state(&st)
 }
 
-/// ¿Queda presupuesto en esta hora?
+/// Is there any budget left at this time?
 pub fn budget_available() -> bool {
     let now = now_epoch();
     let n = load_voice_state()
@@ -175,7 +175,7 @@ pub fn budget_available() -> bool {
     (n as i64) < voice_budget_per_hour()
 }
 
-/// Ahora en epoch segundos (sin depender de chrono).
+/// Now in epoch seconds (without depending on chrono).
 pub fn now_epoch() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -187,7 +187,7 @@ pub fn now_epoch() -> i64 {
 // Identidad
 // ------------------------------------------------------------------------ //
 
-/// Identidad del daemon como agente del enjambre.
+/// Identity of the daemon as an agent of the swarm.
 pub fn profile() -> VoiceProfile {
     let inst = coordination::Instance::load(&state_dir());
     let node_id = inst
@@ -221,7 +221,7 @@ pub fn profile() -> VoiceProfile {
     p
 }
 
-/// Id con el que la voz reclama tareas (el mismo que aparece en el tablón).
+/// ID with which the voice demands tasks (the same one that appears on the board).
 pub fn owner_id() -> String {
     profile().node_id
 }
@@ -230,7 +230,7 @@ pub fn owner_id() -> String {
 // Contexto
 // ------------------------------------------------------------------------ //
 
-/// Construye el contexto de la voz desde el estado REAL (tablón + bus).
+/// Build the voice context from the REAL state (board + bus).
 pub fn build_context() -> VoiceContext {
     let mut ctx = VoiceContext::default();
     ctx.profile = profile();
@@ -278,7 +278,7 @@ pub fn build_context() -> VoiceContext {
 // Cerebro LLM (adaptador) con degradación segura
 // ------------------------------------------------------------------------ //
 
-/// Cerebro que pregunta a un modelo y **cae al criterio fijo** si el modelo
+/// Brain that asks a model and **falls to the fixed criterion** if the model
 /// devuelve basura, no responde o no hay presupuesto.
 pub struct LlmVoiceBrain {
     inner: LlmBrain,
@@ -288,10 +288,10 @@ pub struct LlmVoiceBrain {
 impl LlmVoiceBrain {
     pub fn new(provider_id: &str) -> Self {
         LlmVoiceBrain {
-            // MEASURED (2026-12-03): el modelo recibia el prompt SIN la
-            // lista de tools: pedia una vetada, el ejecutor la negaba con un
-            // error generico y el modelo volvia a intentarlo.  Ahora sabe
-            // que puede y que no, y el motivo.
+            // MEASURED (2026-12-03): the model received the prompt WITHOUT the
+            // list of tools: asked for a vetoed one, the executor denied it with a
+            // generic error and the model tried again.  now you know
+            // What can and cannot, and the reason.
             inner: LlmBrain::new(provider_id).with_tools(ALLOWED, VETOED),
             provider_id: provider_id.to_string(),
         }
@@ -315,7 +315,7 @@ impl Brain for LlmVoiceBrain {
     }
 }
 
-/// Cerebro que se usa por defecto: LLM si hay proveedor y presupuesto,
+/// Brain used by default: LLM if there is a supplier and budget,
 /// criterio fijo si no.
 pub fn default_brain() -> Box<dyn Brain> {
     let provider = std::env::var("MEGADAEMON_VOICE_PROVIDER")
@@ -332,37 +332,37 @@ pub fn default_brain() -> Box<dyn Brain> {
 // Ejecutor
 // ------------------------------------------------------------------------ //
 
-/// Tools que la voz NO puede ejecutar (ni el bucle autónomo): REINICIAR.
+/// Tools that the voice CANNOT execute (nor the autonomous loop): RESET.
 ///
-/// Decisión del jefe (2026-12-03): *"dale allowed todo menos reiniciar, que
-/// se hace si no hay más remedio"* ⇒ lo único que queda fuera es reiniciar
-/// (el daemon, el supervisor o el móvil).  Todo lo demás está permitido.
+/// Boss's decision (2026-12-03): *"dale allowed everything except restart, which
+/// It is done if there is no other option"* ⇒ the only thing left out is restarting
+/// (the daemon, the supervisor or the mobile).  Everything else is allowed.
 ///
-/// La voz es un agente: puede actuar sobre el dispositivo y el repo; lo que
-/// se reserva para el último recurso (y para el humano) es reiniciar.
+/// The voice is an agent: it can act on the device and the repo; which
+/// It is reserved for the last resort (and for the human) is to restart.
 const VETOED: &[&str] = &["restart", "restart_daemon", "reboot"];
 
-/// Tools que la voz **sí** puede ejecutar.
+/// Tools that the voice **can** execute.
 ///
-/// AUDIT-VOICE-01 (P0): la voz es un agente, no un deployer.  La lista es
+/// AUDIT-VOICE-01 (P0): The voice is an agent, not a deployer.  The list is
 /// una **allow-list**, no una deny-list: una deny-list sobre los nombres de
-/// las tools siempre se queda corta (basta con que aparezca una tool nueva
-/// para que la voz pueda escribir ficheros, hacer push o firmar).  Con la
-/// allow-list, lo que no está aquí está fuera por defecto.
+/// the tools always fall short (it is enough for a new tool to appear
+/// so that the voice can write files, push or sign).  With the
+/// allow-list, what is not here is out by default.
 ///
-/// MEDIDO (2026-12-03, CI 47176411925): la versión anterior de esta lista
+/// MEASURED (2026-12-03, CI 47176411925): The previous version of this list
 /// declaraba **11 tools que NO existen** (deploy, install, kill, pkill, rm,
-/// mv, cp, push, git_push, shell, adb_shell): la voz las anunciaba como
-/// permitidas y el ejecutor respondía luego tool desconocida ⇒ la decisión
-/// del jefe (todo menos reiniciar) NO estaba implementada de hecho.  Ahora
-/// la lista nombra **tools reales** del registro MCP y el ejecutor sabe
+/// mv, cp, push, git_push, shell, adb_shell): the voice announced them as
+/// allowed and the executor then responded unknown tool ⇒ the decision
+/// of the boss (everything except restart) was NOT actually implemented.  Now
+/// the list names **real tools** from the MCP registry and the executor knows
 /// llegar a cada módulo (ver DaemonExecutor::call).
 const ALLOWED: &[&str] = &[
-    // Deliberadas por la voz (ramas propias del ejecutor).
+    // Deliberate by the voice (own branches of the executor).
     "mesh_claim",
     "mesh_ask",
     "swarm_chat",
-    // Inspección de sólo lectura.
+    // Read-only inspection.
     "system_overview",
     "capabilities",
     "task_queue",
@@ -370,8 +370,8 @@ const ALLOWED: &[&str] = &[
     "agent",
     "apk_inventory",
     "dex_decompile",
-    // Con la decisión del jefe (2026-12-03): dale allowed todo menos
-    // reiniciar.  La voz ya puede actuar sobre el dispositivo y el repo.
+    // With the boss's decision (2026-12-03): dale allowed everything except
+    // reboot.  The voice can now act on the device and the repo.
     "root_exec",   // shell: kill, pkill, rm, mv, cp, scripts de despliegue
     "fs_write",    // escribir ficheros
     "app_control", // instalar / desinstalar / deshabilitar apps
@@ -379,36 +379,36 @@ const ALLOWED: &[&str] = &[
     "adb",         // shell y push/pull contra el dispositivo
 ];
 
-/// Tools que el ejecutor de la voz atiende con una rama PROPIA (no van al
-/// registro MCP): son las que hablan con el bus y con los peers.
+/// Tools that the voice executor serves with its OWN branch (they do not go to the
+/// MCP register): they are the ones that talk to the bus and to the peers.
 pub const SPECIAL: &[&str] = &["mesh_claim", "mesh_ask"];
 
-/// La allow-list de la voz (una sola fuente de verdad: el test la lee de
-/// aquí y no la copia a mano).
+/// The allow-list of the voice (a single source of truth: the test reads it from
+/// here and not the copy by hand).
 pub fn allowed_tools() -> &'static [&'static str] {
     ALLOWED
 }
 
-/// Lo que queda vetado para la voz (lo último: reiniciar).
+/// What is banned for the voice (the last thing: restart).
 pub fn vetoed_tools() -> &'static [&'static str] {
     VETOED
 }
 
-/// Las tools con rama propia en el ejecutor.
+/// Tools with their own branch in the executor.
 pub fn special_tools() -> &'static [&'static str] {
     SPECIAL
 }
 
-/// ¿La tool está vetada para la voz?
+/// Is the tool prohibited for voice?
 pub fn is_vetoed(tool: &str) -> bool {
     let t = tool.trim().to_ascii_lowercase();
     VETOED.iter().any(|v| t == *v || t.contains(v))
 }
 
-/// ¿La voz tiene permiso para ejecutar esta tool?
+/// Does the voice have permission to run this tool?
 ///
 /// AUDIT-VOICE-01 (P0): allow-list.  Todo lo que no esté en `ALLOWED` queda
-/// fuera,Included la lista de veto (que pasa a ser sólo informative).
+/// out,Included the veto list (which becomes informational only).
 pub fn is_allowed(tool: &str) -> bool {
     let t = tool.trim().to_ascii_lowercase();
     if t.is_empty() {
@@ -417,13 +417,13 @@ pub fn is_allowed(tool: &str) -> bool {
     ALLOWED.iter().any(|a| t == *a)
 }
 
-/// Prefijos de credencial que se redactan SIEMPRE, en cualquier posición.
+/// Credential prefixes that are ALWAYS written, in any position.
 ///
-/// AUDIT-VOICE-02 (P0): el redactor anterior sólo miraba "mdaemon_sk_live",
+/// AUDIT-VOICE-02 (P0): previous writer only looked at "mdaemon_sk_live",
 /// "seere_auth_token" y "hex de 32+".  Eso dejaba pasar los tokens de GitHub
 /// (`ghp_`, `gho_`, `github_pat_`), los de OpenAI/Anthropic (`sk-`), los de
 /// Google (`AIza`) y cualquier JWT; y además se comía los sha256, que son
-/// justo el formato de broadcast del enjambre ("ruta + sha256").
+/// just the swarm broadcast format ("path + sha256").
 const SECRET_PREFIXES: &[&str] = &[
     "mdaemon_sk_live",
     "ghp_",
@@ -443,46 +443,46 @@ const SECRET_PREFIXES: &[&str] = &[
     "eyj", // cabecera JWT (base64 de {"")
 ];
 
-/// Campos cuyo valor es un hash y **no** debe redactarse.
+/// Fields whose value is a hash and should **not** be redacted.
 const HASH_FIELDS: &[&str] = &["sha256", "sha-256", "hash", "digest", "checksum", "md5"];
 
-/// ¿Este token parece una credencial?
+/// Does this token look like a credential?
 fn looks_like_secret(token: &str) -> bool {
     let low = token.to_ascii_lowercase();
     // 1) prefijo conocido de credencial
     if SECRET_PREFIXES.iter().any(|p| low.starts_with(p)) {
         return true;
     }
-    // 2) "bearer"/"authorization" pegado al valor (el token puede venir con
-    //    el esquema dentro de la misma cadena)
+    // 2) "bearer"/"authorization" attached to the value (the token may come with
+    // the scheme within the same chain)
     if low.contains("bearer ") || low.contains("authorization:") {
         return true;
     }
-    // 3) JWT: tres grupos separados por puntos, con cabecera "eyJ"
+    // 3) JWT: three groups separated by periods, with header "eyJ"
     if low.starts_with("eyj") && token.matches('.').count() >= 2 {
         return true;
     }
-    // 4) token de sesión de la instancia: 64 hex.  Un sha256 tiene la misma
-    //    forma, así que sólo se redacta en texto libre (en JSON, el campo
+    // 4) instance session token: 64 hex.  A sha256 has the same
+    // form, so it is only written in free text (in JSON, the field
     //    `sha256` se preserva por nombre: ver `redact_value`).
     token.len() >= 64 && token.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// Quita cualquier cosa que parezca un secreto de un texto de modelo.
+/// Remove anything that looks like a secret from a model text.
 ///
-/// AUDIT-VOICE-02 (P0): por prefijo de credencial, no por "hex largo".
+/// AUDIT-VOICE-02 (P0): By credential prefix, not by "long hex".
 pub fn redact(text: &str) -> String {
-    // AUDIT-VOICE-02 (P0): el redactor viejo partia por ESPACIOS y exigia
+    // AUDIT-VOICE-02 (P0): the old editor started with SPACES and demanded
     // que el prefijo de credencial estuviera al INICIO del token =>
     // `token=ghp_...`, `"ghp_..."` o `?api_key=ghp_...` (un solo token que
-    // no empieza por el prefijo) salian INTACTOS al journal, al sync y al
+    // does not begin with the prefix) they came out INTACT to the journal, to the sync and to the
     // tablon (=> repo publico).
     //
-    // Ahora el prefijo se busca como SUBSTRING, exigiendo que este en un
+    // Now the prefix is ​​searched as SUBSTRING, requiring it to be in a
     // LIMITE DE TOKEN (el caracter anterior no es alfanumerico ni `_-.`):
-    // "task-manager" no se falsea con el prefijo "sk-", pero "key=ghp_..."
-    // si se redacta.  Se redacta el TRAMO COMPLETO de la credencial.
-    // Ademas se CONSERVA el texto: el viejo reconunia todo con espacios
+    // "task-manager" is not spoofed with the "sk-" prefix, but "key=ghp_..."
+    // if it is written.  The COMPLETE SECTION of the credential is drawn up.
+    // Furthermore, the text is CONSERVED: the old man reunited everything with spaces
     // (se comia los saltos de linea y un secreto partido por un \n quedaba
     // a medias redactado).
     let chars: Vec<char> = text.chars().collect();
@@ -543,7 +543,7 @@ pub fn redact(text: &str) -> String {
     out
 }
 
-/// ¿El caracter es parte de una credencial (para saber donde acaba)?
+/// Is the character part of a credential (so you know where it ends)?
 fn is_cred_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.'
 }
@@ -556,7 +556,7 @@ fn at_token_boundary(chars: &[char], i: usize) -> bool {
     !is_cred_char(chars[i - 1])
 }
 
-/// Redacta un valor JSON recursivamente, **preservando** los campos de hash
+/// Composes a JSON value recursively, **preserving** the hash fields
 /// (`sha256`, `hash`, `digest`...): el broadcast del enjambre los necesita.
 pub fn redact_value(v: &Value) -> Value {
     match v {
@@ -569,8 +569,8 @@ pub fn redact_value(v: &Value) -> Value {
                 if HASH_FIELDS.iter().any(|h| low == *h || low.ends_with(h)) {
                     out.insert(k.clone(), val.clone());
                 } else {
-                    // AUDIT-VOICE-02 (P2): la CLAVE tambien se redacta: una
-                    // credencial usada como nombre de campo sobrevivia.
+                    // AUDIT-VOICE-02 (P2): the KEY is also written: a
+                    // credential used as field name survived.
                     out.insert(redact(k), redact_value(val));
                 }
             }
@@ -580,13 +580,13 @@ pub fn redact_value(v: &Value) -> Value {
     }
 }
 
-/// Despacha una tool por el registro REAL del daemon.
+/// Dispatch a tool through the daemon's REAL registry.
 ///
-/// MEDIDO (2026-12-03, CI 47176411925): la voz solo llegaba a
+/// MEASURED (2026-12-03, CI 47176411925): the voice only reached
 /// mcp_ext::dispatch => las tools de android (root_exec, fs_write,
 /// app_control, system_overview) y la de adb (adb) NO se podian
-/// ejecutar aunque la allow-list las admitiera.  Ahora se prueban los tres
-/// modulos, en el mismo orden que el dispatcher de la API.
+/// execute even if the allow-list allowed them.  Now all three are tested
+/// modules, in the same order as the API dispatcher.
 pub fn despachar_tool(tool: &str, args: &Value) -> Option<Value> {
     if let Some(v) = crate::mcp_ext::dispatch(tool, args) {
         return Some(v);
@@ -698,11 +698,11 @@ impl Executor for DaemonExecutor {
             }
             other => {
                 // AUDIT-VOICE-01 (P0): allow-list, no deny-list.  Antes, una
-                // deny-list sobre el NOMBRE de la tool dejaba pasar
+                // deny-list on the NAME of the tool passed
                 // `fs_write`, `git_ops` (push) y `battery_saver` (apply).
                 if !is_allowed(other) {
-                    // El motivo viaja: la voz EXPLICA por que no puede, no
-                    // dice "no" y se queda callada.
+                    // The reason travels: the voice EXPLAINS why it cannot, no
+                    // She says "no" and remains silent.
                     let porque = if is_vetoed(other) {
                         format!(
                             "the tool {} is reserved for the last resort: restarting the daemon or the device needs an explicit human decision",
@@ -728,9 +728,9 @@ impl Executor for DaemonExecutor {
 
 /// Escribe una línea NDJSON en un fichero compartido **bajo `flock`**.
 ///
-/// AUDIT-VOICE-04 (P0): el contrato del enjambre es "bajo lock, no editor".
-/// Con tres o más nodos escribiendo a la vez, sin lock las líneas se
-/// entrelazan y el NDJSON deja de ser parseable.
+/// AUDIT-VOICE-04 (P0): The swarm contract is "under lock, not editor".
+/// With three or more nodes writing at the same time, without lock the lines are
+/// they intertwine and the NDJSON is no longer parseable.
 ///
 /// `flock` no tiene envoltorio seguro en la std, de ahí el `unsafe`
 /// acotado a la llamada al sistema.
@@ -756,14 +756,14 @@ fn append_locked(path: &str, line: &str) -> Result<(), String> {
         .write_all(line.as_bytes())
         .and_then(|_| f.write_all(b"\n"))
         .map_err(|e| format!("write {}: {}", path, e));
-    // Se suelta el lock del mismo descriptor.
+    // The lock of the same descriptor is released.
     crate::sys::desbloquear(&f);
     r
 }
 
-/// Difunde líneas NDJSON por los 4 canales: journal, sync, tablón y swarm_chat.
+/// Spreads NDJSON lines over all 4 channels: journal, sync, bulletin board and swarm_chat.
 ///
-/// Devuelve qué se hizo y qué se saltó **con el motivo** (nada inventado).
+/// Returns what was done and what was skipped **with the reason** (nothing made up).
 pub fn broadcast(lines: &[String]) -> Value {
     let mut journal_ok = 0usize;
     let mut sync_ok = 0usize;
@@ -774,10 +774,10 @@ pub fn broadcast(lines: &[String]) -> Value {
     let sync_file = format!("{}/re_{}.ndjson", sync_dir(), sanitize(&owner_id()));
 
     for line in lines {
-        // AUDIT-VOICE-03 (P0): la línea se redacta ANTES de tocar los tres
+        // AUDIT-VOICE-03 (P0): The line is drafted BEFORE playing all three
         // canales compartidos.  Antes, `detail` (texto del modelo o mensaje
-        // de error) viajaba al journal, al sync y al tablón sin pasar por el
-        // redactor: un token en la respuesta de un provider acababa en el
+        // error) traveled to the journal, to the sync and to the board without going through the
+        // editor: a token in a provider response ended in the
         // estado compartido.
         let safe_line = match serde_json::from_str::<Value>(line) {
             Ok(v) => redact_value(&v).to_string(),
@@ -808,11 +808,11 @@ pub fn broadcast(lines: &[String]) -> Value {
         }
     }
 
-    // Canal 4: el enjambre (swarm_chat). Sólo si hay presupuesto: cada
-    // llamada es un modelo (dinero/tiempo) y el móvil va justo.
-    // AUDIT-VOICE-02 (P0): los canales 1-3 usan la linea YA redactada; el
+    // Channel 4: the swarm (swarm_chat). Only if there is a budget: each
+    // Call is a model (money/time) and the cell phone is just right.
+    // AUDIT-VOICE-02 (P0): channels 1-3 use the worded YA line; he
     // canal 4 (el proveedor) mandaba el texto ORIGINAL => la credencial
-    // salia de la maquina sin redactar.
+    // It came out of the machine without writing.
     let spoken = lines
         .iter()
         .filter_map(|l| serde_json::from_str::<Value>(l).ok())
@@ -850,7 +850,7 @@ pub fn broadcast(lines: &[String]) -> Value {
     })
 }
 
-/// Nombre de fichero seguro para un id de nodo.
+/// Safe file name for a node id.
 fn sanitize(id: &str) -> String {
     id.chars()
         .map(|c| {
@@ -870,8 +870,8 @@ fn sanitize(id: &str) -> String {
 /// Catálogo unificado: MODELOS + AGENTES/SERVICIOS.
 ///
 /// **Delega en `service_bus` (W6)**: el módulo del bus de servicios es la
-/// fuente canónica del catálogo; aquí sólo se serializa al esquema que la UI
-/// v2 pinta y que la voz consume para elegir proveedor.
+/// canonical catalog source; here it is only serialized to the schema that the UI
+/// v2 paints and that the voice consumes to choose provider.
 ///
 /// Campos por entrada: `id, kind, endpoint, auth_kind, health, latency,
 /// cost_estimate, capabilities, enabled`.  Lo que no se puede medir va
@@ -885,7 +885,7 @@ pub fn catalog_entries() -> Vec<crate::service_bus::ServiceEntry> {
         "md-secrets/instance.env",
     ));
 
-    // AGENTES: los peers vivos del bus (snapshot del mesh).
+    // AGENTS: the live peers of the bus (mesh snapshot).
     if let Some(snap) = mesh_snapshot() {
         entries.extend(crate::service_bus::catalog_from_mesh_snapshot(
             &snap,
@@ -893,7 +893,7 @@ pub fn catalog_entries() -> Vec<crate::service_bus::ServiceEntry> {
         ));
     }
 
-    // SERVICIOS: este daemon (MCP), el bus y la propia voz.
+    // SERVICES: this daemon (MCP), the bus and the voice itself.
     let prof = profile();
     entries.push(crate::service_bus::seed_mcp_server(
         "megadaemon-mcp",
@@ -914,7 +914,7 @@ pub fn catalog_entries() -> Vec<crate::service_bus::ServiceEntry> {
     entries
 }
 
-/// Snapshot del mesh (para el catálogo de agentes).
+/// Snapshot of the mesh (for the agent catalog).
 pub fn mesh_snapshot() -> Option<Value> {
     let dir = state_dir();
     crate::mesh::Mesh::open(&dir).ok().map(|m| m.snapshot())
@@ -1026,7 +1026,7 @@ pub fn tick(brain: &dyn Brain) -> Value {
     })
 }
 
-/// Acción a JSON (para la tool y el journal).
+/// Action to JSON (for the tool and the journal).
 pub fn action_json(a: &Action) -> Value {
     match a {
         Action::Claim {
@@ -1044,7 +1044,7 @@ pub fn action_json(a: &Action) -> Value {
     }
 }
 
-/// Ejecuta una acción concreta (sin decidirla).
+/// Perform a specific action (without deciding it).
 pub fn run_action(action: &Action, spread: bool) -> Value {
     let ctx = build_context();
     let outcome = act(&ctx, action, &DaemonExecutor);
@@ -1092,13 +1092,13 @@ pub fn whoami_json() -> Value {
     v
 }
 
-/// Habla con un nodo por el bus (deja la pregunta en su buzón).
+/// Talk to a node on the bus (leave the question in their mailbox).
 pub fn speak(peer: &str, text: &str) -> Value {
     let ctx = build_context();
     let msg = speak_to_peer(&ctx, peer, text);
-    // AUDIT-VOICE-02 (P0): lo que se ESCRIBE en el buzon del peer
+    // AUDIT-VOICE-02 (P0): what is WRITTEN in the peer's mailbox
     // (`<state>/inbox/<peer>.ndjson` => tablon => repo PUBLICO) tiene que
-    // pasar por el redactor; antes solo se redactaba la COPIA devuelta.
+    // go through the editor; Previously, only the returned COPY was redacted.
     let r = webui::node_message(peer, &redact(&msg), "");
     let mut out = r.clone();
     if let Some(obj) = out.as_object_mut() {
@@ -1128,7 +1128,7 @@ pub fn handle(action: &str, args: &Value) -> Value {
         }
         "act" => {
             // AUDIT-VOICE-05 (P0): `do` es una puerta trasera a la política
-            // destructiva del daemon (todo lo destructivo exige
+            // destructive power of the daemon (everything destructive requires
             // `confirm: true`).  Si la voz puede llamar tools sin confirmar,
             // la política no existe.  => `do` exige confirmación explícita.
             let wants_tool = args.get("action").and_then(|v| v.as_str()) == Some("do");
@@ -1145,7 +1145,7 @@ pub fn handle(action: &str, args: &Value) -> Value {
                     "tool": args.get("tool").and_then(|v| v.as_str()).unwrap_or(""),
                 });
             }
-            // Acción explícita o, si no viene, la que decide el cerebro.
+            // Explicit action or, if it does not come, the one decided by the brain.
             let action = match args.get("action").and_then(|v| v.as_str()) {
                 Some("claim") => Action::Claim {
                     task_id: args
@@ -1199,9 +1199,9 @@ pub fn handle(action: &str, args: &Value) -> Value {
                     plan_next(&ctx, brain.as_ref())
                 }
             };
-            // AUDIT-VOICE-05 (P1): gate FINAL sobre la ACCION RESUELTA.  El
-            // gate anterior miraba la CADENA pedida ("action" == "do"); en la
-            // rama "_" la decide el cerebro y el LlmBrain sabe emitir "do"
+            // AUDIT-VOICE-05 (P1): FINAL gate on the RESOLVED ACTION.  He
+            // previous gate looked at the requested STRING ("action" == "do"); in the
+            // "_" branch is decided by the brain and the LlmBrain knows how to emit "do"
             // (agent_voice.rs) => esa via esquivaba la confirmacion.
             if let Action::Do { tool, .. } = &action {
                 if !args
@@ -1299,8 +1299,8 @@ pub fn delegate_coding_goal(goal: &str, workspace: Option<&str>, max_turns: usiz
 
 /// Arranca el bucle autónomo si `MEGADAEMON_VOICE=1`.
 ///
-/// Un hilo, un tick cada N s, 1 acción por tick, cooldown y presupuesto.
-/// **Nunca** lanza procesos ni reinicia nada.
+/// One thread, one tick every N seconds, 1 action per tick, cooldown and budget.
+/// **Never** launches processes or restarts anything.
 pub fn spawn_autonomous_loop() {
     if !voice_enabled() {
         return;
@@ -1309,7 +1309,7 @@ pub fn spawn_autonomous_loop() {
     let _ = std::thread::Builder::new()
         .name("voice".into())
         .spawn(move || {
-            // Espera un poco: el arranque del cockpit debe stabilisation.
+            // Wait a bit: the cockpit boot must stabilisation.
             std::thread::sleep(std::time::Duration::from_secs(20));
             loop {
                 let brain = default_brain();
@@ -1351,7 +1351,7 @@ mod tests {
 
     #[test]
     fn tools_destructivas_estan_vetadas() {
-        // Decisión del jefe (2026-12-03): "dale allowed todo menos
+        // Boss's decision (2026-12-03): "dale allowed everything but
         // reiniciar".  Lo único vetado es reiniciar.
         assert!(is_vetoed("restart"));
         assert!(is_vetoed("restart_daemon"));
@@ -1360,20 +1360,20 @@ mod tests {
         assert!(!is_vetoed("dex_decompile"));
     }
 
-    /// Todo menos reiniciar está permitido, y lo que no está en la lista
+    /// Everything but reboot is allowed, and what is not is listed
     /// sigue fuera por defecto (allow-list, no deny-list).
     #[test]
-    fn todo_menos_reiniciar_esta_permitido() {
-        // MEDIDO (2026-12-03, CI 47180052720): esta lista declaraba tools
+    fn everything_except_restart_is_allowed() {
+        // MEASURED (2026-12-03, CI 47180052720): This list declared tools
         // que NO existen (deploy, install, kill, rm, push, shell...).  La
-        // decision del jefe se implementa con las tools REALES del
+        // The boss's decision is implemented with the REAL tools of the boss.
         // registro: root_exec (shell), fs_write, app_control, git_ops y
         // adb.
         for t in ["root_exec", "fs_write", "app_control", "git_ops", "adb"] {
             assert!(is_allowed(t), "el jefe permitio {t}");
             assert!(!is_vetoed(t), "{t} ya no esta vetada");
         }
-        // Y lo que NO son tools reales no se anuncia como permitido.
+        // And what are NOT real tools are not advertised as allowed.
         for t in ["deploy", "install", "kill", "shell", "adb_shell"] {
             assert!(!is_allowed(t), "{t} no es una tool del registro");
         }
@@ -1391,9 +1391,9 @@ mod tests {
         ] {
             assert!(is_allowed(t), "{t} sigue permitida");
         }
-        // Lo que no esta en la lista sigue fuera (allow-list).
-        // MEDIDO (2026-12-03): antes se comprobaba con fs_write, que ya
-        // esta permitida (decision del jefe: todo menos reiniciar).
+        // What is not on the list remains outside (allow-list).
+        // MEASURED (2026-12-03): previously it was checked with fs_write, which is already
+        // is allowed (boss decision: everything except restart).
         assert!(!is_allowed("fs_read"));
         assert!(!is_allowed("screen_and_ui"));
         assert!(!is_allowed(""));
@@ -1410,11 +1410,11 @@ mod tests {
     #[test]
     fn redacta_hex_largo() {
         // El umbral documentado de `looks_like_secret` es "64 hex" (la
-        // forma del token de sesion de la instancia).  Un sha256 de 64 hex
+        // form of the instance session token).  A 64 hex sha256
         // se preserva en JSON por NOMBRE de campo (`sha256`, `hash`,
         // `digest`...) y no se redacta como texto libre.  Este test usa
         // 48 hex => por debajo del umbral => NO es una credencial y no se
-        // redacta (si se redactara, el broadcast del enjambre perderia
+        // redact (if redacted, the swarm broadcast would lose
         // los hashes).
         let r = redact("hash 0123456789abcdef0123456789abcdef ok");
         assert!(!r.contains("[redactado]"));
@@ -1462,10 +1462,10 @@ mod tests {
     }
 
     #[test]
-    // Depende del ENTORNO: la clase "agent" del catalogo sale del snapshot
+    // It depends on the ENVIRONMENT: the "agent" class of the catalog leaves the snapshot
     // del mesh (`catalog_from_mesh_snapshot`), y en CI / en un nodo sin
-    // peers vivos no hay ningun agente que listar.  Se marca como ignorado
-    // CON SU MOTIVO (no se hace pasar en falso: si el mesh tiene peers, el
+    // live peers there are no agents to list.  Marked as ignored
+    // WITH ITS REASON (it is not misrepresented: if the mesh has peers, the
     // test corre y verifica).
     #[ignore = "necesita un mesh con al menos un peer vivo (estado real del movil)"]
     fn el_catalogo_tiene_los_tres_tipos() {
@@ -1478,7 +1478,7 @@ mod tests {
         assert!(items.iter().any(|i| i["kind"] == "model"));
         assert!(items.iter().any(|i| i["kind"] == "agent"));
         assert!(items.iter().any(|i| i["kind"] == "service"));
-        // Nada inventado: latency sin medir es null
+        // Nothing invented: unmeasured latency is null
         for i in items.iter() {
             assert!(i.get("latency").is_some());
             assert!(i

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Build/test de MegaDaemon con LOCK y GUARDIÁN: un solo actor compila a la vez.
 #
-# POR QUE (2026-11-22/23): el sandbox tiene ~3 GB de RAM.  El crate tiene
-# ~700 lineas propias y ~200 dependencias; el ENLAZADO de la lib o de los
+# WHY (2026-11-22/23): The sandbox has ~3 GB of RAM.  The crate has
+# ~700 own lines and ~200 dependencies; the LINKED lib or the
 # tests se come >1,5 GB y muere por SIGKILL (OOM).  Con 3 actores compilando
-# a la vez, los tres mueren, compiten por el mismo codigo y DEJAN MUERTOS a
-# los workers de Ghidra (medido: 3 OOM en dmesg, los 3 matando un rustc de
+# At the same time, all three die, compete for the same code and LEAVE DEAD
+# Ghidra's workers (measured: 3 OOM in dmesg, all 3 killing a rustc of
 # 2,8 GB).
 #
-# REGLA: SOLO el root (la sesion principal) compila, testea y pushea.
-# Los agentes entregan CODIGO (rama + commit + nota en el bus) y NO compilan:
+# RULE: ONLY root (the main session) compiles, tests and pushes.
+# Agents deliver CODE (branch + commit + note on the bus) and DO NOT compile:
 # para comprobar sintaxis usan `md-gates sintaxis` (instantaneo, sin
 # RAM) y `tools/guardia-compilacion.sh` les dice si pueden.
 #
@@ -25,9 +25,9 @@ LOCK="${MD_BUILD_LOCK:-/workspace/.build-lock}"
 LOG="${MD_BUILD_LOG:-/workspace/.build.log}"
 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/workspace/md-target-rescate}"
 export CARGO_TARGET_DIR
-# Perfil LIGERO: sin debug info, un solo unit de codegen, optimizacion baja.
-# El link es la parte que se come la RAM.
-# Perfil LIGERO y de POCA MEMORIA (medido el 2026-11-23: con
+# LIGHT profile: no debug info, a single codegen unit, low optimization.
+# The link is the part that eats up the RAM.
+# LIGHTWEIGHT and LOW MEMORY profile (measured on 2026-11-23: with
 # CODEGEN_UNITS=1 y el paralelismo por defecto, un `rustc` de este crate llega
 # a 2,0 GB de RSS y el OOM killer lo mata en un sandbox de 3 GB => 4 OOM
 # medidos).  Con 16 unidades y `-j 1` cada `rustc` se queda en ~800 MB.
@@ -40,10 +40,10 @@ export CARGO_BUILD_JOBS=1
 if [ "${1:-}" = "--libre" ]; then rmdir "$LOCK" 2>/dev/null && echo "lock liberado"; exit 0; fi
 if [ "${1:-}" = "--estado" ]; then exec "$GUARDIA"; fi
 
-# --- guardian (RAM + actores) ANTES de coger el candado ----------------------
+# --- guardian (RAM + actors) BEFORE taking the padlock ----------------------
 # OJO: se consulta con MD_BUILD_IGNORE_LOCK=1 porque todavia no hemos cogido
-# el candado; si se consultase despues, el guardian veria SU PROPIO lock y se
-# vetaria siempre (bug medido el 2026-11-23).
+# the padlock; If consulted later, the guardian would see HIS OWN lock and
+# I would always veto (bug measured on 2026-11-23).
 if ! MD_BUILD_IGNORE_LOCK=1 "$GUARDIA"; then
   echo "[build] NO se compila: el guardian lo veta (ver arriba)."
   exit 1
@@ -58,7 +58,7 @@ while ! mkdir "$LOCK" 2>/dev/null; do
 done
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
-# --- segundo control: otro actor puede haber arrancado mientras esperabamos --
+# --- second check: another actor may have started while we were waiting --
 if ! MD_BUILD_IGNORE_LOCK=1 "$GUARDIA"; then
   echo "[build] NO se compila: aparecio otro actor mientras esperaba el candado."
   exit 1

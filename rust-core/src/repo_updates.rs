@@ -1,35 +1,35 @@
 //! MegaDaemon v13.4 — Índice de repositorios y actualización automática de apps.
 //!
-//! MegaDaemon mantiene las apps al día sin que el usuario tenga que abrir
-//! F-Droid, Obtainium o la Play Store.  Este módulo es el "cerebro" de esa
-//! cadena y está pensado para vivir en un MÓVIL con root (Android) y también
+//! MegaDaemon keeps apps up to date without the user having to open them
+//! F-Droid, Obtainium or the Play Store.  This module is the "brain" of that
+//! chain and is designed to live on a MOBILE with root (Android) and also
 //! en un PC Linux:
 //!
 //! ```text
 //!   repos()       → catálogo de fuentes (F-Droid, Obtainium, Play, genéricos)
 //!   fetch_index() → baja el índice JSON (ureq), lo NORMALIZA y lo cachea
-//!   plan()        → cruza índices + inventario local → qué se actualiza y con
-//!                   qué riesgo (low/medium/high); qué queda BLOQUEADO y por qué
-//!   download()    → baja el APK y VERIFICA el SHA-256 (si no cuadra, borra)
+//! plan() → crosses indexes + local inventory → what is updated and with
+//! what risk (low/medium/high); what is BLOCKED and why
+//! download() → download the APK and VERIFY the SHA-256 (if it doesn't match, delete)
 //!   apply()       → `pm install -r -g` como root — EXIGE confirm == true
 //!   watch_once()  → ciclo NO destructivo: fetch + plan (nada de descargas)
-//!   status()      → repos, edad del último índice, caché, apps vigiladas
+//! status() → repos, last index age, cache, watched apps
 //! ```
 //!
 //! ── REGLAS DE ORO (v13.4) ───────────────────────────────────────────────────
 //!
-//!   * **Nunca entra en panic.**  Todo el parseo es tolerante: si falta un
+//! * **Never panics.** All parsing is tolerant: if a
 //!     campo se ignora, si el JSON está roto se devuelve `ok:false` con el
 //!     motivo, y una entrada sin `package` se descarta en silencio.
-//!   * **Nunca se queda colgado.**  Los timeouts HTTP son cortos (8 s global,
-//!     4 s de conexión) y, si la red falla, el sistema **cae a la caché** en
+//! * **Never hangs.** HTTP timeouts are short (8 s overall,
+//! 4 s of connection) and, if the network fails, the system **falls to the cache** in
 //!     disco y marca la respuesta con `stale:true`.
 //!   * **Nunca instala nada sin `confirm == true`.**  `apply()` sin
-//!     confirmación es un no-op explícito.
+//! confirmation is an explicit no-op.
 //!
 //! ── FORMATO NORMALIZADO DE UNA ENTRADA ──────────────────────────────────────
 //!
-//! Todos los repos se reducen al mismo esquema, para que el cruce con el
+//! All repos are reduced to the same scheme, so that the crossing with the
 //! inventario local sea trivial:
 //!
 //! ```json
@@ -40,16 +40,16 @@
 //!
 //! ── SOBRE GOOGLE PLAY ───────────────────────────────────────────────────────
 //!
-//! Play **no** tiene API pública: el catálogo de versiones y la descarga de
-//! APK sólo existen dentro de la app oficial y para la cuenta del usuario.
-//! No hay ningún endpoint honesto que consultar, así que aquí NO se inventa
+//! Play does **not** have public API: version catalog and download
+//! APKs only exist within the official app and for the user's account.
+//! There is no honest endpoint to query, so NO inventing here
 //! ninguno: el repo `play` se declara explícitamente como "requiere
-//! cuenta / instalador externo" y el plan nunca lo usa como fuente de
+//! account/external installer" and the plan never uses it as a source of
 //! actualizaciones.
 //!
 //! ── CONFIGURACIÓN ───────────────────────────────────────────────────────────
 //!
-//! El usuario puede añadir sus propios repositorios en
+//! The user can add their own repositories in
 //! `<state_dir>/repos.json` (mismo formato que el catálogo):
 //!
 //! ```json
@@ -59,7 +59,7 @@
 //! ```
 //!
 //! Además, `MEGADAEMON_OBTAINIUM_INDEX_URL` apunta al índice Obtainium local
-//! sin necesidad de tocar ningún fichero.
+//! without having to touch any file.
 
 use crate::util_text::civil_from_days;
 use serde_json::{json, Value};
@@ -78,19 +78,19 @@ pub const USER_AGENT: &str = "MegaDaemon/13.4 (+https://github.com/boolforge/meg
 pub const INDEX_TIMEOUT_SECS: u64 = 8;
 /// Timeout de conexión (segundos).
 pub const CONNECT_TIMEOUT_SECS: u64 = 4;
-/// Timeout de la descarga de un APK (segundos): son ficheros grandes.
+/// APK download timeout (seconds): these are large files.
 pub const APK_TIMEOUT_SECS: u64 = 300;
 
-/// Tope de bytes de un índice descargado (64 MiB): los índices de F-Droid
-/// pesan varios MiB, pero no hay razón para bajar cientos.
+/// Byte limit of a downloaded index (64 MiB): F-Droid indexes
+/// They weigh several MiB, but there is no reason to go down hundreds.
 pub const MAX_INDEX_BYTES: u64 = 64 * 1024 * 1024;
 /// Tope de bytes de un APK (512 MiB).
 pub const MAX_APK_BYTES: u64 = 512 * 1024 * 1024;
 
-/// Antigüedad máxima de una caché para considerarse "fresca" (6 horas).
+/// Maximum age of a cache to be considered "fresh" (6 hours).
 pub const CACHE_TTL_SECS: u64 = 6 * 3600;
 
-/// Número máximo de apps inventariadas de una tacada.
+/// Maximum number of apps inventoried at one time.
 pub const DEFAULT_APP_LIMIT: usize = 5000;
 
 /// Timeout de los comandos `pm`/`dumpsys` del inventario (ms).
@@ -104,16 +104,16 @@ const PM_MAX_CHARS: usize = 512 * 1024;
 /// Descripción de una fuente de apps.
 ///
 /// `index_urls` son URLs *candidatas*: se prueban en orden hasta que una
-/// responde, de modo que un mirror caído no deja al daemon sin índice.
+/// responds, so a downed mirror doesn't leave the daemon without an index.
 #[derive(Clone, Debug)]
 pub struct RepoSpec {
-    /// Identificador estable (se usa como nombre de fichero de la caché).
+    /// Stable identifier (used as cache file name).
     pub id: String,
-    /// Nombre legible para la UI.
+    /// Readable name for the UI.
     pub name: String,
     /// Tipo de repositorio: `fdroid`, `obtainium`, `play` o `generic`.
     pub kind: String,
-    /// URLs candidatas del índice (vacío = fuente no utilizable todavía).
+    /// Index candidate URLs (empty = source not usable yet).
     pub index_urls: Vec<String>,
     /// Autenticación: `none`, `cookie` o `token`.
     pub auth: String,
@@ -121,16 +121,16 @@ pub struct RepoSpec {
     pub token: String,
     /// Credencial para `auth: "cookie"` (cabecera `Cookie: …`).
     pub cookie: String,
-    /// ¿Se puede descargar el APK directamente desde la URL del índice?
+    /// Can the APK be downloaded directly from the index URL?
     pub direct_download: bool,
-    /// ¿La fuente está lista para usarse (tiene URL de índice)?
+    /// Is the source ready to use (does it have an index URL)?
     pub configured: bool,
-    /// Explicación para la UI: por qué no se puede usar, o de dónde sale.
+    /// Explanation for the UI: why it can't be used, or where it comes from.
     pub note: String,
 }
 
 impl RepoSpec {
-    /// Ficha JSON de la fuente (tal y como la ve la UI).
+    /// Source JSON tab (as seen by the UI).
     pub fn to_json(&self) -> Value {
         json!({
             "id": self.id,
@@ -149,9 +149,9 @@ impl RepoSpec {
 
 /// Catálogo de fuentes por defecto de MegaDaemon.
 ///
-/// F-Droid va primero porque es el único con hash SHA-256 por APK (permite
-/// verificar la integridad antes de instalar).  Obtainium entra con la URL
-/// que el usuario configure.  Play se declara, pero SIN endpoint inventado.
+/// F-Droid goes first because it is the only one with SHA-256 hashing per APK (allows
+/// verify integrity before installing).  Obtainium enters with the URL
+/// that the user configures.  Play is declared, but WITHOUT invented endpoint.
 fn builtin_repos() -> Vec<RepoSpec> {
     let obtainium_url = std::env::var("MEGADAEMON_OBTAINIUM_INDEX_URL")
         .ok()
@@ -239,7 +239,7 @@ fn builtin_repos() -> Vec<RepoSpec> {
 /// Repositorios que el usuario ha añadido en `<state_dir>/repos.json`.
 ///
 /// Parseo totalmente tolerante: una entrada rota se ignora en lugar de
-/// romper el arranque del daemon.
+/// break the daemon boot.
 fn user_repos() -> Vec<RepoSpec> {
     let path = PathBuf::from(crate::cockpit_server::state_dir()).join("repos.json");
     let text = match fs::read_to_string(&path) {
@@ -283,7 +283,7 @@ fn user_repos() -> Vec<RepoSpec> {
         let index_urls: Vec<String> = if index_url.is_empty() {
             Vec::new()
         } else {
-            // Se admiten varias URLs separadas por coma (con mirrors).
+            // Multiple URLs separated by commas are supported (with mirrors).
             index_url
                 .split(',')
                 .map(|s| s.trim().to_string())
@@ -306,7 +306,7 @@ fn user_repos() -> Vec<RepoSpec> {
     out
 }
 
-/// Catálogo completo: los repos por defecto + los del usuario (el usuario
+/// Complete catalog: the default repos + those of the user (the user
 /// puede sobrescribir uno por defecto usando su mismo `id`).
 fn all_repos() -> Vec<RepoSpec> {
     let mut out = builtin_repos();
@@ -319,7 +319,7 @@ fn all_repos() -> Vec<RepoSpec> {
     out
 }
 
-/// Busca una fuente por su identificador.
+/// Search for a font by its identifier.
 pub fn find_repo(repo_id: &str) -> Option<RepoSpec> {
     let id = repo_id.trim();
     if id.is_empty() {
@@ -329,7 +329,7 @@ pub fn find_repo(repo_id: &str) -> Option<RepoSpec> {
 }
 
 /// Fuentes que se usan por defecto en `plan()` / `watch_once()`: todas menos
-/// las que no están configuradas (Play, genérico sin URL, Obtainium sin host).
+/// those that are not configured (Play, generic without URL, Obtainium without host).
 fn default_sources() -> Vec<String> {
     all_repos()
         .into_iter()
@@ -415,8 +415,8 @@ fn base_url_from_index(index_url: &str) -> String {
 /// Hash válido (64 hexadecimales) o `None`.
 ///
 /// Importante: algunos repos publishes SHA-1 en el campo `hash`; aceptar un
-/// hash que no es SHA-256 haría que la verificación fallara SIEMPRE y el
-/// daemon borraría APK legítimos.  Mejor no verificar que verificar mal.
+/// non-SHA-256 hash would cause the verification to ALWAYS fail and the
+/// daemon would delete legitimate APKs.  Better not to verify than to verify poorly.
 fn valid_sha256(raw: Option<String>) -> Option<String> {
     let h = raw?.trim().to_lowercase();
     if h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -429,8 +429,8 @@ fn valid_sha256(raw: Option<String>) -> Option<String> {
 /// Normaliza UNA entrada cruda de cualquier repositorio.
 ///
 /// Devuelve `None` si no se puede saber el paquete (sin `package` no hay
-/// nada que cruzar).  El resto de campos ausentes se rellenan con valores
-/// neutros: nunca se falla por un campo de menos.
+/// nothing to cross).  The rest of the missing fields are filled with values
+/// neutrals: there is never a fault due to one less field.
 fn normalize_entry(raw: &Value, base_url: &str) -> Option<Value> {
     if !raw.is_object() {
         return None;
@@ -470,8 +470,8 @@ fn normalize_entry(raw: &Value, base_url: &str) -> Option<Value> {
         _ => added_raw.unwrap_or_default(),
     };
 
-    // La URL del APK: explícita si el repo la da; si no, se deduce del
-    // nombre de fichero y de la base del índice (así funciona F-Droid).
+    // The APK URL: explicit if the repo gives it; If not, it is deduced from
+    // filename and index base (this is how F-Droid works).
     let apk_url = match explicit_url {
         Some(u) => u,
         None => match apk_name {
@@ -512,7 +512,7 @@ fn fdroid_entries(body: &Value) -> Vec<Value> {
     out
 }
 
-/// Extrae la lista de entradas crudas de un índice Obtainium / genérico.
+/// Extracts the list of raw entries from an Obtainium/generic index.
 fn generic_entries(body: &Value) -> Vec<Value> {
     if let Some(arr) = body.as_array() {
         return arr.clone();
@@ -555,7 +555,7 @@ fn repos_dir() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("repos")
 }
 
-/// Ruta del fichero de caché de un repo.
+/// Path to the cache file of a repo.
 fn cache_path(repo_id: &str) -> PathBuf {
     let safe: String = repo_id
         .chars()
@@ -575,7 +575,7 @@ fn last_plan_path() -> PathBuf {
     repos_dir().join("last_plan.json")
 }
 
-/// Ahora mismo, en segundos epoch.
+/// Right now, in seconds epoch.
 fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -594,13 +594,13 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     fs::rename(&tmp, path).map_err(|e| format!("could not rename {}: {}", path.display(), e))
 }
 
-/// Guarda el índice normalizado de un repo en la caché.
+/// Stores the normalized index of a repo in the cache.
 fn write_cache(repo_id: &str, payload: &Value) -> Result<(), String> {
     let text = serde_json::to_string(payload).map_err(|e| e.to_string())?;
     write_atomic(&cache_path(repo_id), &text)
 }
 
-/// Lee la caché de un repo (si existe).
+/// Read the cache of a repo (if it exists).
 fn read_cache(repo_id: &str) -> Option<Value> {
     let text = fs::read_to_string(cache_path(repo_id)).ok()?;
     serde_json::from_str::<Value>(&text).ok()
@@ -628,7 +628,7 @@ fn read_last_plan() -> Option<Value> {
 
 // ── Capa HTTP ───────────────────────────────────────────────────────────────
 
-/// Agente HTTP con timeouts cortos (nunca se queda colgado).
+/// HTTP agent with short timeouts (never hangs).
 fn http_agent(timeout: Duration, connect: Duration) -> ureq::Agent {
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(timeout))
@@ -638,7 +638,7 @@ fn http_agent(timeout: Duration, connect: Duration) -> ureq::Agent {
     ureq::Agent::new_with_config(config)
 }
 
-/// Aplica la autenticación de la fuente (token o cookie) a la petición.
+/// Applies source authentication (token or cookie) to the request.
 fn apply_auth<B>(req: ureq::RequestBuilder<B>, spec: &RepoSpec) -> ureq::RequestBuilder<B> {
     match spec.auth.as_str() {
         "token" if !spec.token.trim().is_empty() => {
@@ -649,7 +649,7 @@ fn apply_auth<B>(req: ureq::RequestBuilder<B>, spec: &RepoSpec) -> ureq::Request
     }
 }
 
-/// Descarga un recurso a memoria, con tope de tamaño.
+/// Downloads a resource to memory, with a size limit.
 ///
 /// Devuelve `(status, bytes)`.  Un 4xx/5xx NO es un error de ureq (viene
 /// como `Err(StatusCode)`), se traduce a `Ok((status, vacío))` para poder
@@ -678,9 +678,9 @@ fn http_get_bytes(
     }
 }
 
-/// Descarga un APK a disco (streaming, con tope de tamaño).
+/// Download an APK to disk (streaming, with size limit).
 ///
-/// Devuelve el número de bytes escritos.  Si algo falla, el fichero parcial
+/// Returns the number of bytes written.  If something fails, the partial file
 /// se borra: nunca dejamos un `.apk` a medias.
 fn http_download_to_file(
     url: &str,
@@ -728,18 +728,18 @@ fn http_download_to_file(
 
 /// Inventario de apps instaladas (delegado en `apk_inventory`).
 ///
-/// Se encapsula aquí para tener UN solo punto de contacto con el módulo de
-/// inventario: si su API cambia, sólo hay que tocar esta función.
+/// It is encapsulated here to have ONE point of contact with the module.
+/// Inventory: If your API changes, just tap this function.
 fn inventory_json(limit: usize) -> Value {
     crate::apk_inventory::inventory(limit)
 }
 
-/// Apps instaladas en el formato interno del plan.
+/// Apps installed in the plan's internal format.
 ///
 /// Preferencia: el inventario de `apk_inventory`.  Si ese módulo todavía no
 /// está implementado (o no devuelve apps), se cae a `dumpsys package
 /// packages`, que siempre está en un Android con root.  Si tampoco funciona
-/// (PC Linux sin Android), se devuelve una lista vacía y un aviso: el daemon
+/// (Linux PC without Android), an empty list and a warning are returned: the daemon
 /// degrada, no rompe.
 fn installed_apps() -> Vec<Value> {
     let raw = inventory_json(DEFAULT_APP_LIMIT);
@@ -764,7 +764,7 @@ fn installed_apps() -> Vec<Value> {
     }
 }
 
-/// Normaliza una entrada del inventario local.
+/// Normalizes a local inventory entry.
 fn normalize_installed(item: &Value) -> Option<Value> {
     if !item.is_object() {
         return None;
@@ -803,7 +803,7 @@ fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
     for line in text.lines() {
         let t = line.trim();
         if t.starts_with("Package [") {
-            // Flush del bloque anterior.
+            // Flush from the previous block.
             if !pkg.is_empty() {
                 out.push(json!({
                     "package": pkg,
@@ -851,13 +851,13 @@ fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
     out
 }
 
-// ── Lógica de cruce (función pura) ──────────────────────────────────────────
+// ── Crossover logic (pure function) ───────────────────── ─────────────────────
 
-/// Cruza el inventario local con los índices de los repositorios y devuelve
+/// Crosses the local inventory with the repository indexes and returns
 /// el plan de actualización.
 ///
-/// **Función pura**: no toca disco ni red, sólo recibe datos y devuelve el
-/// plan.  Eso la hace trivialmente testeable.
+/// **Pure function**: it does not touch disk or network, it only receives data and returns the
+/// plan.  That makes it trivially testable.
 ///
 /// `installed`: apps instaladas (`package`, `version_name`, `version_code`…).
 /// `indexes`:   índices ya normalizados.  Cada elemento puede ser
@@ -865,7 +865,7 @@ fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
 ///              una entrada normalizada (con `source` dentro).
 pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
     // 1) Aplanar los índices: paquete → (entrada, fuente).
-    //    Si dos repos tienen la misma app, gana el de mayor versionCode.
+    // If two repos have the same app, the one with the highest versionCode wins.
     let mut available: std::collections::HashMap<String, (Value, String)> =
         std::collections::HashMap::new();
     for idx in indexes {
@@ -919,7 +919,7 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
             .to_string();
         let size = entry.get("size").and_then(|v| v.as_i64()).unwrap_or(0);
 
-        // Versión no comparable (falta versionCode): no se inventa nada.
+        // Non-comparable version (missing versionCode): nothing is invented.
         if installed_code < 0 || available_code < 0 {
             let reason = "the versions cannot be compared (versionCode is missing)".to_string();
             blocked_items.push(json!({
@@ -933,8 +933,8 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
             continue;
         }
 
-        // Downgrade: el repo ofrece una versión MÁS VIEJA.  Riesgo alto y,
-        // por defecto, bloqueado (instalar un downgrade rompe la app).
+        // Downgrade: The repo offers an OLDER version.  High risk and
+        // By default, blocked (installing a downgrade breaks the app).
         if available_code < installed_code {
             let reason = format!(
                 "downgrade: the repo offers versionCode {} and the installed one is {}",
@@ -960,12 +960,12 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
             continue;
         }
 
-        // Misma versión: la app NO aparece en el plan.
+        // Same version: the app does NOT appear in the plan.
         if available_code == installed_code {
             continue;
         }
 
-        // Hay versión nueva: se calcula el riesgo.
+        // There is a new version: the risk is calculated.
         let is_system = app
             .get("apk_path")
             .and_then(|v| v.as_str())
@@ -974,10 +974,10 @@ pub fn build_plan(installed: &[Value], indexes: &[Value]) -> Value {
             })
             .unwrap_or(false);
         let risk = if sha256.is_empty() {
-            // Sin hash no se puede verificar la integridad antes de instalar.
+            // Without hashing you cannot verify integrity before installing.
             "medium"
         } else if is_system {
-            // Actualizar una app del sistema puede dejar el móvil inconsistente.
+            // Updating a system app can leave your phone inconsistent.
             "medium"
         } else {
             "low"
@@ -1063,9 +1063,9 @@ fn version_name_of(v: &Value) -> String {
 
 /// Catálogo de fuentes de apps.
 ///
-/// Cada entrada lleva: id, nombre, tipo, URL del índice, autenticación y si
-/// soporta descarga directa.  Play aparece, pero marcado como NO utilizable
-/// (sin API pública) en lugar de inventarse un endpoint.
+/// Each entry carries: id, name, type, index URL, authentication and if
+/// supports direct download.  Play appears, but marked as NOT usable
+/// (without public API) instead of inventing an endpoint.
 pub fn index() -> Value {
     repos()
 }
@@ -1105,7 +1105,7 @@ pub fn repos() -> Value {
     })
 }
 
-/// Descarga (o sirve de caché) el índice de un repositorio.
+/// Downloads (or caches) the index of a repository.
 ///
 /// Devuelve `{ ok, repo, count, packages:[…] }` con las entradas ya
 /// normalizadas.  Si la red falla pero hay caché, responde `ok:true` con
@@ -1183,7 +1183,7 @@ pub fn fetch_index(repo_id: &str) -> Value {
         }
     }
 
-    // Sin red: caché (si la hay).
+    // No network: cache (if any).
     if let Some(cached) = read_cache(&spec.id) {
         let packages = cached
             .get("packages")
@@ -1213,7 +1213,7 @@ pub fn fetch_index(repo_id: &str) -> Value {
     })
 }
 
-/// Índice de un repo, usando la caché si es fresca y bajándolo si hace falta.
+/// Index of a repo, using the cache if it is fresh and downloading it if necessary.
 ///
 /// Devuelve `(entradas, stale)`.
 fn load_index(repo_id: &str) -> Result<(Vec<Value>, bool), String> {
@@ -1230,7 +1230,7 @@ fn load_index(repo_id: &str) -> Result<(Vec<Value>, bool), String> {
             }
         }
     }
-    // 2) Red (con caída a caché si falla).
+    // 2) Network (with drop to cache if it fails).
     let res = fetch_index(repo_id);
     if res.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
         let list = res
@@ -1248,7 +1248,7 @@ fn load_index(repo_id: &str) -> Result<(Vec<Value>, bool), String> {
         .to_string())
 }
 
-/// Plan de actualización: cruza los índices con las apps instaladas.
+/// Update plan: cross indexes with installed apps.
 ///
 /// `sources`: `None` = todas las fuentes configuradas; `Some(vec)` = sólo
 /// esas (las desconocidas se reportan en `errors`).
@@ -1297,9 +1297,9 @@ pub fn plan(sources: Option<Vec<String>>) -> Value {
     plan
 }
 
-/// Descarga el APK de un paquete desde un repositorio.
+/// Download the APK of a package from a repository.
 ///
-/// Verifica el SHA-256 contra el hash del índice.  **Si no cuadra, borra el
+/// Check the SHA-256 against the index hash.  **If it doesn't fit, delete the
 /// fichero y devuelve error**: un APK manipulado no llega nunca a `pm`.
 pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
     let pkg = package.trim();
@@ -1318,7 +1318,7 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
         }
     };
 
-    // Entrada del paquete en el índice (caché primero, red si hace falta).
+    // Packet entry in the index (cache first, network if necessary).
     let (entries, stale) = match load_index(&spec.id) {
         Ok(v) => v,
         Err(e) => {
@@ -1401,10 +1401,10 @@ pub fn download(package: &str, repo_id: &str, dest_dir: &str) -> Value {
     finalize_download(&tmp_path, &final_path, &expected, downloaded)
 }
 
-/// Verifica el SHA-256 de un APK descargado y lo deja en su sitio final.
+/// Checks the SHA-256 of a downloaded APK and leaves it in its final location.
 ///
-/// Función aparte (y sin red) para poder testearla: si el hash NO cuadra, el
-/// fichero se BORRA y se devuelve el error.
+/// Separate function (and without network) to be able to test it: if the hash DOES NOT match, the
+/// file is DELETED and the error is returned.
 fn finalize_download(
     tmp_path: &Path,
     final_path: &Path,
@@ -1428,7 +1428,7 @@ fn finalize_download(
 
     let expected = expected_sha256.trim().to_lowercase();
     if !expected.is_empty() && expected != digest {
-        // Hash incorrecto: el fichero se borra.  No se instala nada dudoso.
+        // Incorrect hash: the file is deleted.  Nothing dubious is installed.
         let _ = fs::remove_file(tmp_path);
         return json!({
             "ok": false,
@@ -1468,7 +1468,7 @@ fn finalize_download(
     })
 }
 
-/// SHA-256 de un fichero (en streaming) + tamaño en bytes.
+/// SHA-256 of a file (streaming) + size in bytes.
 fn sha256_file(path: &Path) -> Result<(String, u64), String> {
     use std::io::Read;
     let mut file = fs::File::open(path).map_err(|e| e.to_string())?;
@@ -1487,7 +1487,7 @@ fn sha256_file(path: &Path) -> Result<(String, u64), String> {
     Ok((format!("{:x}", out), total))
 }
 
-/// Nombre de fichero seguro a partir de un paquete.
+/// Secure file name from a package.
 fn safe_file_name(pkg: &str) -> String {
     pkg.chars()
         .map(|c| {
@@ -1503,7 +1503,7 @@ fn safe_file_name(pkg: &str) -> String {
 /// Instala un APK con `pm install -r -g` (como root).
 ///
 /// **Exige `confirm == true`**: sin confirmación no se ejecuta NADA (ni
-/// siquiera se comprueba el fichero), que es lo que evita que un agente se
+/// the file is not even checked), which is what prevents an agent from
 /// instale solo una app.
 pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
     if !confirm {
@@ -1529,7 +1529,7 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
     }
 
     // `-r` reemplaza la versión instalada, `-g` concede todos los permisos en
-    // tiempo de instalación.  La ruta va entrecomillada (sh_quote) para que
+    // installation time.  The route is enclosed in quotes (sh_quote) so that
     // ningún nombre de fichero pueda inyectar comandos.
     let cmd = format!(
         "pm install -r -g {}",
@@ -1557,7 +1557,7 @@ pub fn apply(package: &str, apk_path: &str, confirm: bool) -> Value {
     })
 }
 
-/// Estado global: fuentes, edad de los índices, caché, apps vigiladas,
+/// Global status: sources, age of indexes, cache, monitored apps,
 /// actualizaciones pendientes y último plan.
 pub fn status() -> Value {
     let catalog = repos();
@@ -1567,7 +1567,7 @@ pub fn status() -> Value {
         .cloned()
         .unwrap_or_default();
 
-    // Edad del último índice (el más reciente entre todas las fuentes).
+    // Age of last index (the most recent among all sources).
     let mut ages: Vec<u64> = repos_list
         .iter()
         .filter_map(|r| r.get("cache_age_secs").and_then(|v| v.as_u64()))
@@ -1627,10 +1627,10 @@ pub fn status() -> Value {
     })
 }
 
-/// Ciclo NO destructivo: actualiza los índices y recalcula el plan.
+/// NON-destructive cycle: updates the indexes and recalculates the plan.
 ///
-/// No descarga ni instala NADA: sólo lee.  Es el ciclo que el daemon puede
-/// repetir cada hora sin riesgo.
+/// It doesn't download or install ANYTHING: it just reads.  It is the cycle that the daemon can
+/// Repeat every hour without risk.
 pub fn watch_once() -> Value {
     let mut fetched: Vec<Value> = Vec::new();
     let mut indexes: Vec<Value> = Vec::new();
@@ -1687,21 +1687,21 @@ pub fn watch_once() -> Value {
     })
 }
 
-// ── Despliegue del daemon en el dispositivo (sin adb) ──────────────────────
+// ── Deploy the daemon to the device (without adb) ──────────────────────
 
 /// Ruta habitual del binario del daemon en Android.
 pub const DEFAULT_BIN_PATH: &str = "/data/local/tmp/megadaemon/megadaemon-core";
 /// Ruta habitual del supervisor Magisk.
 pub const DEFAULT_SERVICE_PATH: &str = "/data/adb/service.d/99-megadaemon.sh";
-/// Puerto del cockpit en el móvil.
+/// Cockpit port on mobile.
 pub const COCKPIT_PORT: u16 = 9090;
 /// Puerto de ADB sobre TCP.
 pub const ADB_TCP_PORT: u16 = 5555;
 
-/// Comprobación de salud del cockpit: devuelve si responde y el código HTTP.
+/// Cockpit health check: Returns whether it responds and the HTTP code.
 ///
-/// El sondeo se hace DENTRO del dispositivo (una sola llamada a root) para
-/// no gastar 45 viajes de red: espera hasta 90 s a que el daemon levante.
+/// The probe is done INSIDE the device (a single call to root) to
+/// do not spend 45 network trips: wait up to 90 seconds for the daemon to wake up.
 fn health_probe_cmd(port: u16) -> String {
     format!(
         "i=0; code=000; while [ $i -lt 45 ]; do \
@@ -1715,9 +1715,9 @@ fn health_probe_cmd(port: u16) -> String {
     )
 }
 
-/// Interpreta la salida del sondeo de salud.
+/// Interpret the output of the health survey.
 ///
-/// Función pura (para testearla sin dispositivo): "HEALTH:200" → sana.
+/// Pure function (to test it without a device): "HEALTH:200" → healthy.
 fn parse_health_output(out: &str) -> (bool, String) {
     for line in out.lines() {
         let l = line.trim();
@@ -1730,7 +1730,7 @@ fn parse_health_output(out: &str) -> (bool, String) {
     (false, "000".to_string())
 }
 
-/// Estado de salud del cockpit en el dispositivo.
+/// Health status of the cockpit on the device.
 pub fn health(port: u16) -> Value {
     let res = crate::android::root_exec(&health_probe_cmd(port), 120_000, 4096);
     let (ok, code) = parse_health_output(&res.combined());
@@ -1751,8 +1751,8 @@ fn process_alive(name: &str) -> bool {
     res.stdout.contains("YES")
 }
 
-/// Reinicia el daemon: mata el proceso y se asegura de que el supervisor
-/// Magisk está vivo (si ya lo está, él solo lo relanza).
+/// Restarts the daemon: kills the process and ensures that the supervisor
+/// Magisk is alive (if he already is, he just relaunches it).
 fn restart_daemon() -> String {
     let cmd = format!(
         "killall megadaemon-core 2>/dev/null; sleep 1; \
@@ -1764,12 +1764,12 @@ fn restart_daemon() -> String {
     res.combined()
 }
 
-/// Despliega un binario nuevo del daemon en el dispositivo.
+/// Deploys a new daemon binary to the device.
 ///
-/// Camino completo, **sin adb**: el fichero ya descargado y verificado
+/// Complete path, **without adb**: the file already downloaded and verified
 /// (`download()`) se copia sobre el binario en uso (guardando el anterior),
 /// se reinicia el daemon y se comprueba `/health`.  Si el daemon no levanta,
-/// se **revierte** al binario anterior y se informa del rollback.
+/// it is **reverted** to the previous binary and the rollback is reported.
 ///
 /// `confirm == true` es obligatorio: esto sustituye el daemon en marcha.
 pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: bool) -> Value {
@@ -1809,7 +1809,7 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
         }
     };
 
-    // 1) Copia del binario actual (para poder revertir).
+    // 1) Copy of the current binary (to be able to revert).
     let backup = format!("{}.bak", target);
     let _ = crate::android::root_exec(
         &format!(
@@ -1821,7 +1821,7 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
         4096,
     );
 
-    // 2) Instalación del binario nuevo.
+    // 2) Installation of the new binary.
     let install = crate::android::root_exec(
         &format!(
             "cp -f {} {} && chmod 755 {}",
@@ -1885,9 +1885,9 @@ pub fn deploy_binary(package: &str, src_path: &str, target_path: &str, confirm: 
     })
 }
 
-// ── ADB remoto (TCP) para todos los conectados ──────────────────────────────
+// ── Remote ADB (TCP) for all connected ──────────────────────────────
 
-/// Estado de ADB sobre TCP en el dispositivo.
+/// ADB over TCP status on the device.
 pub fn adb_status() -> Value {
     let cmd = "port=$(getprop service.adb.tcp.port 2>/dev/null); \
                adbd=$(pgrep -f adbd >/dev/null 2>&1 && echo yes || echo no); \
@@ -1923,7 +1923,7 @@ pub fn adb_status() -> Value {
     })
 }
 
-/// Activa o desactiva **ADB sobre TCP** para que varios equipos a la vez
+/// Enable or disable **ADB over TCP** so that multiple computers can operate at the same time
 /// (PC, otro móvil, la red de casa) puedan conectar con `adb connect`.
 ///
 /// AVISO DE SEGURIDAD: `adbd` por TCP da control del dispositivo a quien se
@@ -2091,7 +2091,7 @@ mod tests {
             entries[0]["apk_url"],
             "https://obtainium.example/apk/org.fdroid.fdroid_10900.apk"
         );
-        // Obtainium no publica hash: el campo queda vacío (no se inventa).
+        // Obtainium does not publish hash: the field is left empty (not invented).
         assert_eq!(entries[0]["sha256"], "");
     }
 
@@ -2207,7 +2207,7 @@ mod tests {
         assert_eq!(plan["updates"].as_array().unwrap().len(), 0);
         assert_eq!(plan["blocked_items"].as_array().unwrap().len(), 0);
 
-        // Inventario con basura tampoco debe romper nada.
+        // Inventory with garbage should not break anything either.
         let basura = vec![
             json!({}),
             json!("i am not an object"),
@@ -2299,12 +2299,12 @@ mod tests {
 
     #[test]
     fn el_catalogo_declara_los_fuentes_de_play_sin_api() {
-        // El repo "play" debe explicar el porqué, no inventar un endpoint.
+        // The "play" repo should explain why, not invent an endpoint.
         let lista = all_repos();
         let play = lista.iter().find(|r| r.id == "play").unwrap();
         assert!(play.index_urls.is_empty());
         assert!(play.note.to_lowercase().contains("public api"));
-        // Y no debe aparecer entre las fuentes por defecto.
+        // And it should not appear among the default fonts.
         assert!(!default_sources().contains(&"play".to_string()));
     }
 
@@ -2409,7 +2409,7 @@ mod tests {
         assert!(!ok);
         assert_eq!(code, "000");
 
-        // Si el sondeo no llegó a Prints (p.ej. sin root), es "no responde".
+        // If the probe did not reach Prints (e.g. without root), it is "not responding".
         let (ok, code) = parse_health_output("sin salida de salud");
         assert!(!ok);
         assert_eq!(code, "000");

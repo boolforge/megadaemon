@@ -269,7 +269,7 @@ Esfuerzo: **S** = 1-2 días · **M** = ~1 semana · **L** = 2-4 semanas · **XL*
 
 ---
 
-## 3. Qué NO se implementa y por qué
+## 3. What is NOT implemented and why
 
 Esta sección es una **decisión de alcance del proyecto**, no un juicio sobre el manual. El manual
 describe un ecosistema de herramientas de penetration testing comercial y ofensiva. MegaDaemon
@@ -285,7 +285,7 @@ sobre el software.
 * **No**: alterar la lógica de negocio de terceros, no descifrar material protegido por DRM, no
   suplantar compras verificadas ni saltar controles de licencia.
 
-### 3.2 Lista explícita de "no" (con el motivo de ingeniería)
+### 3.2 Explicit list of "no" (with engineering reason)
 
 | No se implementa | Motivo |
 |---|---|
@@ -299,7 +299,7 @@ sobre el software.
 | Distribución de exploits públicos (el propio drozer publica "public Android exploits") | MegaDaemon produce **informes**, no exploits. El formato de salida es JSON/NDJSON con severidad y remediación. |
 | Emulador de Android propio para análisis de malware | El dispositivo del usuario **es** el entorno de análisis. Multiplicar emuladores no aporta al objetivo. |
 
-### 3.3 Qué se hace en su lugar
+### 3.3 What is done instead
 
 | Capacidad del manual | Equivalente en MegaDaemon (dentro de la frontera) |
 |---|---|
@@ -317,7 +317,7 @@ sobre el software.
 `rust-core/src/qa_engine.rs` — un solo módulo, sin dependencias nuevas (todo con `serde` /
 `serde_json`, ya presentes en `Cargo.toml`).
 
-### 4.2 Por qué este diseño y no otro
+### 4.2 Why this design and not another
 
 1. **Caja negra, no caja blanca.** Espresso/Kaspresso/Detox/Patrol exigen instrumentación dentro
    de la app ⇒ exigen el código fuente ⇒ no aplican al modelo de MegaDaemon (agente externo
@@ -1002,7 +1002,7 @@ diseño las separa en dos fases: `ipc_audit::components_from_manifest` +
 sólo contra apps propias o dentro de un laboratorio). La función que **construye** el comando
 (`probe_*_command`) es pura y testeable; la que lo **ejecuta** recibe un `exec` inyectado.
 
-### 5.3 Integración de los dos módulos con lo existente
+### 5.3 Integration of the two modules with the existing
 
 | Consumidor | Punto de integración |
 |---|---|
@@ -1016,7 +1016,7 @@ sólo contra apps propias o dentro de un laboratorio). La función que **constru
 
 ## 6. Intercepción de tráfico
 
-### 6.1 Qué hay ya y qué falta
+### 6.1 What is already there and what is missing
 
 | Pieza | Estado | Dónde |
 |---|---|---|
@@ -1031,7 +1031,7 @@ sólo contra apps propias o dentro de un laboratorio). La función que **constru
 | **Relé entre el agente y una herramienta de proxy** | **AUSENTE** | — |
 | **Proxy / MITM propio** | **AUSENTE** | — |
 
-### 6.2 El problema que resuelve Brida y por qué el diseño proposed lo replica sin Pyro4
+### 6.2 The problem that Brida solves and why the proposed design replicates it without Pyro4
 
 Brida (MIT, `federicodotta/Brida`) es una **extensión de Burp Suite en Java** que:
 
@@ -1124,7 +1124,7 @@ respuesta descifrada) se puede anexar como un registro NDJSON en el almacén de 
 (`sync::ingest_conversations` sirve de patrón), de modo que el tráfico capturado queda
 **buscable** con `sync::search` sin escribir un almacén nuevo.
 
-### 6.4 Alternativa más simple (sin Burp)
+### 6.4 Simpler alternative (without Burp)
 
 Si el objetivo es **auditar** y no **fuzzear**, el proxy puede ser `mitmproxy` (MIT) corriendo en
 el PC del usuario con su API Python, y MegaDaemon habla con él por HTTP:
@@ -1136,7 +1136,7 @@ el PC del usuario con su API Python, y MegaDaemon habla con él por HTTP:
 Es menos potente que Brida (no hay Intruder) pero es **más barato** y cubre el caso
 "auditar el tráfico de mi cuenta".
 
-### 6.5 Qué NO hace este diseño
+### 6.5 What this design does NOT do
 
 * No descifra material protegido por la app: sólo llama a las funciones **de la propia app**, que
   es exactamente el truco de Brida (y funciona porque la app debe poder descifrar).

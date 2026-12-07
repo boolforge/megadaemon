@@ -42,7 +42,7 @@ Artefactos mecánicos asociados:
 
 ---
 
-## 2. Los productos y dónde vive el LS
+## 2. The products and where the LS lives
 
 | Producto | Canal | Versión | Plataformas | ¿Lleva el LS? | Forma |
 |---|---|---|---|---|---|
@@ -131,7 +131,7 @@ por HTTP Range, sin descargar el APK) + tamaño + `sha256` cuando se descargó e
 
 ---
 
-## 4. Cronología real (las etiquetas NO son cronológicas)
+## 4. Actual chronology (tags are NOT chronological)
 
 El orden de publicación real (API de GitHub, campo `published_at`) es:
 
@@ -160,7 +160,7 @@ disminuir el número de etiqueta.
 
 ## 5. Diferencias al extremo detalle entre versiones
 
-### 5.1 El LS cambia aunque el tamaño no cambie
+### 5.1 The LS changes even if the size does not change
 
 Parejas con **tamaño idéntico pero contenido distinto** (esto es lo que hace que «el mismo
 tamaño» no sirva como huella):
@@ -176,7 +176,7 @@ tamaño» no sirva como huella):
 ⇒ **El CRC-32 del `.so` dentro del APK es la única huella fiable y barata** (se obtiene con
 una petición `Range` de pocos KB sobre el directorio central del ZIP).
 
-### 5.2 La línea «core» y la línea «APK» son **builds distintos** del mismo LS
+### 5.2 The "core" line and the "APK" line are **different builds** of the same LS
 
 Los tres core tarballs (`v2.14.0`, `v2.15.0`, `v2.15.1`) contienen un `language_server`
 **idéntico entre sí** (`sha256=88be1976…`, CRC-32 `22eed086`), pero **distinto** del
@@ -246,7 +246,7 @@ líneas de origen (`validator.go:39/79/113/122/176` en v2.11.0 → `:39/79/122/1
 
 ---
 
-## 6. Las versiones más primigenias
+## 6. The earliest versions
 
 ### 6.1 CLI: 102 versiones, desde 1.0.0
 
@@ -263,7 +263,7 @@ El subcomando `agy changelog` del propio CLI oficial entrega el historial comple
   una publicación con ese número.
 * Fichero íntegro: `/workspace/scratch/cli_changelog.txt`.
 
-### 6.2 Qué se puede y qué no se puede obtener del pasado
+### 6.2 What can and cannot be obtained from the past
 
 | Obtenido | Cómo |
 |---|---|
@@ -341,7 +341,7 @@ Verificado contra el descriptor de tipos real (`runtime._type = 0x8ddad20`,
 backend marcó con `has_valid_auth = false`.** Ése es el bypass: en regiones no soportadas el
 backend responde sin auth válida y el parche la maquilla como válida.
 
-### 7.3 Los otros dos puntos son colaterales del mismo patrón
+### 7.3 The other two points are collaterals of the same pattern
 
 | VA | Función | `fichero:línea` | Efecto del parche |
 |---|---|---|---|
@@ -353,7 +353,7 @@ El criterio del parcheador **no** es puramente de bytes: en el vanilla hay **625
 `LDRB wN,[x0,#8]` y **70** de ellas van seguidas de un `TBZ`/`TBNZ` sobre el mismo registro;
 sólo **3** se parchean ⇒ la selección fue **semántica** (el campo `has_valid_auth`).
 
-### 7.4 Confirmación cruzada en otra versión
+### 7.4 Cross commit to another version
 
 El tarball «core» v2.11.0 trae el par vanilla y el parcheado del **mismo** LS
 (`libserver-vanilla.so` / `libserver-patched.so`, 166 940 904 B cada uno). Su parche es:

@@ -3,23 +3,23 @@
 # Formato:  clase|techo
 #
 # MEASURED (2026-12-04, el jefe: "convert ALL to American English ... improve
-# massively the gate"): el gate solo CONTABA, asi que la migracion podia
-# retroceder sin que nadie se enterase.  Ahora el numero es un RATCHET: solo
-# puede BAJAR.  Si una clase supera su techo, el gate es un ERROR (la
-# migracion no puede volver atras); si lo baja, el gate avisa para que se
+# massively the gate"): the gate only COUNTED, so migration could
+# go back without anyone knowing.  Now the number is a RATCHET: just
+# can GO DOWN.  If a class exceeds its ceiling, the gate is a BUG (the
+# immigration cannot go back); If you lower it, the gate warns you to
 # baje el techo aqui.
 #
 # Clases:
-#   idioma    = comentarios en espanol (el proyecto esta en ingles)
-#   britanico = ortografia britanica (el proyecto esta en ingles americano)
-# MEASURED (2026-12-04, 04:20): la flota ha anadido modulos nuevos con
+# language = comments in Spanish (the project is in English)
+# British = British spelling (the project is in American English)
+# MEASURED (2026-12-04, 04:20): the fleet has added new modules with
 # comentarios en espanol y el techo se ha quedado corto.  Se ajusta al valor
-# REAL medido sobre el arbol publicado (22.101) para que el CI no se caiga por
-# trabajo ajeno, y sigue siendo un ratchet: a partir de aqui solo puede bajar.
+# REAL measured on the published tree (22.101) so that the CI does not fall due to
+# someone else's work, and it's still a ratchet: from here it can only go down.
 # MEASURED (2026-12-04, 13:00): lote de 8 ficheros traducido (brightness,
 # backup_apps, agyshim, self_update, acp_session_store, message_tree,
 # battery_advanced, mesh) y 2 con grafias britanicas corregidas (rrf_fusion,
-# schema_drift).  El techo baja al valor REAL medido por el gate.
+# schema_drift).  The ceiling goes down to the REAL value measured by the gate.
 #
 # MEASURED (2026-12-04, 15:00): the ceiling was set from an UNDERCOUNT.  The
 # comment extractor of the gate did not see most of the comments of
@@ -48,7 +48,7 @@
 # measured value (20.444), as this very file says: it is still a ratchet and
 # from here it can only go DOWN.
 # MEASURED (2026-12-07, the integrator): google_auth.rs traducido (solo
-# comentarios: 76 lineas, 0 lineas de codigo cambiadas) y el porton de rescate
-# reescrito: el techo baja al valor REAL medido por el gate (18.429).
+# comments: 76 lines, 0 lines of code changed) and the rescue gate
+# rewritten: the ceiling goes down to the REAL value measured by the gate (18.429).
 idioma|18429
 britanico|0

@@ -1,19 +1,19 @@
 //! `pc/web` — LA FRONTERA DE E/S DE RED (HTTP + DNS) DEL TOOLING DEL PC.
 //!
-//! El tooling del PC habla con internet de dos maneras:
+//! The PC tooling talks to the Internet in two ways:
 //!
-//! * el **relay** publica el A record de DuckDNS y verifica el canal por el
+//! * **relay** publishes the A record of DuckDNS and verifies the channel by the
 //!   dominio estable;
-//! * el **conector** habla el MCP (JSON-RPC) con la instancia del móvil;
+//! * **connector** talks MCP (JSON-RPC) to the mobile instance;
 //! * la **recuperación** verifica el A record por DoH y `/health` por el
 //!   dominio.
 //!
-//! En el sandbox la red de salida está filtrada ⇒ todo eso tiene que poder
-//! verificarse con un doble.  Por eso la red también está detrás de un trait.
+//! In the sandbox the output network is filtered ⇒ all of this has to be able
+//! be verified with a double.  That's why the network is also behind a trait.
 //!
-//! MEASURED (2026-11-23): desde el sandbox **no** se puede publicar el A record
-//! de DuckDNS (la API pone la IP de QUIEN LLAMA ⇒ apuntaría al NAT del
-//! datacenter).  El relay se ejecuta **en el PC de casa**, que sí tiene la IP
+//! MEASURED (2026-11-23): from the sandbox you can **not** publish the A record
+//! from DuckDNS (the API puts the IP of the CALLER ⇒ it would point to the NAT of the
+//! datacenter).  The relay runs **on the home PC**, which does have the IP
 //! pública buena.
 
 use std::collections::BTreeMap;
@@ -26,9 +26,9 @@ use super::{ErrorPc, Resultado};
 pub struct Respuesta {
     /// Código HTTP (0 = no hubo respuesta).
     pub codigo: u16,
-    /// Cuerpo de la respuesta (texto, UTF-8 con pérdida).
+    /// Response body (text, lossy UTF-8).
     pub cuerpo: String,
-    /// Cuerpo **exacto** (bytes): lo que se verifica por hash.
+    /// **exact** body (bytes): What is verified by hash.
     pub bytes: Vec<u8>,
 }
 
@@ -51,7 +51,7 @@ impl Respuesta {
         }
     }
 
-    /// ¿Fue un 2xx?
+    /// Was it a 2xx?
     pub fn ok(&self) -> bool {
         (200..300).contains(&self.codigo)
     }
@@ -72,7 +72,7 @@ pub trait Web {
 
     /// `PUT` con cuerpo **binario** y cabeceras extra.
     ///
-    /// Lo necesita la subida por trozos a Drive (sesión reanudable): el
+    /// It is needed by the piecemeal upload to Drive (resumable session): the
     /// cuerpo son bytes, no texto.
     fn put(
         &mut self,
@@ -81,10 +81,10 @@ pub trait Web {
         cabeceras: &[(String, String)],
     ) -> Resultado<Respuesta>;
 
-    /// Resuelve un nombre de host a una IP (la primera que exista).
+    /// Resolves a hostname to an IP (whichever exists first).
     ///
     /// MEASURED: el guion `relay-pc.sh` usaba `getent hosts`; aquí es la
-    /// resolución nativa de la biblioteca estándar (mismo resultado, sin
+    /// native resolution of the standard library (same result, without
     /// depender de `getent`, que no está en todos los sistemas).
     fn resolver(&mut self, host: &str) -> Option<String> {
         use std::net::ToSocketAddrs;
@@ -105,12 +105,12 @@ pub struct WebUreq {
 }
 
 impl WebUreq {
-    /// Cliente con el timeout por defecto (15 s).
+    /// Client with the default timeout (15 s).
     pub fn nuevo() -> WebUreq {
         WebUreq { timeout_s: 15 }
     }
 
-    /// Cliente con timeout propio.
+    /// Client with own timeout.
     pub fn con_timeout(timeout_s: u64) -> WebUreq {
         WebUreq { timeout_s }
     }
@@ -192,12 +192,12 @@ impl Web for WebUreq {
 }
 
 // ========================================================================= //
-// El DOBLE DE PRUEBAS
+// DOUBLE THE TESTS
 // ========================================================================= //
 
-/// Red de mentira: responde por URL y **graba** las peticiones.
+/// Fake network: responds by URL and **records** requests.
 ///
-/// Se responde por **prefijo** de URL, que es como se escriben las URLs de
+/// It is answered by **URL prefix**, which is how URLs are written.
 /// estos guiones (`https://mdtmfnc.duckdns.org/channel.json` empieza por
 /// `https://mdtmfnc.duckdns.org`).
 #[derive(Debug, Clone, Default)]

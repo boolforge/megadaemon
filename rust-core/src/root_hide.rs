@@ -1,7 +1,7 @@
 //! MegaDaemon v13.4 — Motor de ocultación de root REAL y verificable.
 //!
-//! Este módulo **no** se limita a decir "usa Shamiko": detecta, app por app y
-//! señal por señal, qué delata al root en el dispositivo y devuelve un plan de
+//! This module does **not** just say "use Shamiko": it detects, app by app, and
+//! signal by signal, which gives away the root on the device and returns a plan of
 //! remediación **accionable** (comando exacto + si es reversible + si pide
 //! confirmación).
 //!
@@ -9,8 +9,8 @@
 //!
 //! 1. [`DeviceEnv`] es una **instantánea serializable** del estado del
 //!    dispositivo (ficheros presentes, props, procesos, módulos Xposed, appops…)
-//!    que se puede construir a mano en un test, sin need de un Galaxy en la
-//!    mesa. Es el único punto de contacto con la realidad.
+//! that can be built by hand in a test, without needing a Galaxy in the
+//! table. It is the only point of contact with reality.
 //! 2. [`detect_leaks`] es una función ** pura**: entra `DeviceEnv`, sale
 //!    [`HideAudit`]. Nada de efectos, nada de `su`, nada de red.
 //! 3. [`plan_remediation`] traduce las fugas encontradas en [`Remediation`]s
@@ -19,19 +19,19 @@
 //!    [`Executor::Shell`] presente (entonces ejecuta de verdad y, además,
 //!    refleja el resultado en el entorno en memoria).
 //!
-//! Lo que este módulo **NO** hace (y conviene decir con todas sus letras):
+//! What this module **NOT** does (and it should be stated in all its letters):
 //!
 //! * No falsifica la attestation criptográfica de hardware. Play Integrity
 //!   en nivel `STRONG` con bootloader desbloqueado es, en la práctica,
 //!   inalcanzable sin hardware firmado. `DEVICE_INTEGRITY` sí es alcanzable
 //!   con PlayIntegrityFix + TrickyStore, y eso es *spoofing* de attestation,
 //!   no criptografía rota.
-//! * No modifica el hardware ni toca OTA. Todo lo que propone es reversible.
+//! *Does not modify hardware or touch OTA. Everything he proposes is reversible.
 //! * No aplica nada sin `requires_confirm = true`.
 //!
 //! API pública:
 //!
-//! | Función | Qué hace |
+//! | Function | What does it do |
 //! |---|---|
 //! | `default_profile()` | Perfil de ocultación de referencia (apps bancarias españolas) |
 //! | `detect_leaks(pkg, env)` | Auditoría pura: qué delata al root ante `pkg` |
@@ -49,10 +49,10 @@ use std::process::Command;
 // Catálogos de referencia
 // ========================================================================= //
 
-/// Apps bancarias y de la administración española.
+/// Banking and Spanish administration apps.
 ///
-/// Paquetes **verificados** contra el Play Store a fecha de la escritura del
-/// módulo salvo los marcados como dudosos en el comentario.
+/// Packages **verified** against the Play Store as of writing
+/// module except those marked as doubtful in the comment.
 pub const SPANISH_TARGET_APPS: &[(&str, &str)] = &[
     ("com.bbva.bbvacontigo", "BBVA España"),
     ("es.cm.android", "CaixaBank"),
@@ -90,11 +90,11 @@ pub const SPANISH_TARGET_APPS: &[(&str, &str)] = &[
     ("com.mcdonalds.mobileapp", "McDonald's España"),
 ];
 
-/// Paquetes de herramientas root que conviene esconder del listado de apps.
+/// Root tool packages that should be hidden from the list of apps.
 ///
 /// `com.tsng.hidemyapplist` (Hide My Applist) **no** se incluye por defecto:
 /// `pm hide` lo saca también del lanzador, y su UI es precisamente la que
-/// sirve para diagnosticar qué se está viendo. Lo que se hace es configurarlo
+/// It is used to diagnose what is being seen. What you do is configure it
 /// para que *él* oculte los paquetes anteriores (ver `LSPOSED_DENY_MODULES`).
 pub const ROOT_TOOL_PACKAGES: &[&str] = &[
     "com.topjohnwu.magisk",
@@ -103,22 +103,22 @@ pub const ROOT_TOOL_PACKAGES: &[&str] = &[
     "org.lsposed.manager",
 ];
 
-/// Módulos Xposed/LSPosed que se niegan a las apps sensibles.
+/// Xposed/LSPosed modules refusing sensitive apps.
 ///
-/// Se niegan los *gestores* (Magisk y LSPosed Manager): si la app ve que el
-/// framework Xposed carga el módulo del gestor, deduce que hay root aunque
+/// The *managers* (Magisk and LSPosed Manager) are denied: if the app sees that the
+/// Xposed framework loads the manager module, deduces that there is root even though
 /// el resto esté oculto. Hide My Applist **no** se niega: es precisamente lo
-/// que protege a la app.
+/// that protects the app.
 pub const LSPOSED_DENY_MODULES: &[&str] = &[
     "com.topjohnwu.magisk",
     "io.github.huskydg.magisk",
     "org.lsposed.manager",
 ];
 
-/// Apps para las que Zygisk Detach debe quedar **desactivado**.
+/// Apps for which Zygisk Detach should be **disabled**.
 ///
 /// Detach desmonta `/data/adb` del espacio de montaje de la app: perfecto para
-/// las apps bancarias, pero rompe cualquier app que necesite acceso a
+/// banking apps, but break any app that needs access to
 /// `/data/adb` (terminales, gestores de root, el propio Magisk).
 pub const DETACH_MUST_BE_OFF: &[&str] = &[
     "com.termux",
@@ -127,10 +127,10 @@ pub const DETACH_MUST_BE_OFF: &[&str] = &[
     "io.github.huskydg.magisk",
 ];
 
-/// Propiedades del sistema y su valor "de fábrica" (sin root).
+/// System properties and their "factory" value (without root).
 ///
 /// Éste es el contrato de `detect_leaks` y de `plan_remediation`: si una prop
-/// no está en su valor limpio, es una fuga y el remediador sabe qué
+/// is not at its clean value, it is a leak and the remediator knows what
 /// `resetprop` la arregla.
 pub const PROP_EXPECTATIONS: &[(&str, &str)] = &[
     ("ro.debuggable", "0"),
@@ -145,7 +145,7 @@ pub const PROP_EXPECTATIONS: &[(&str, &str)] = &[
     ("ro.kernel.qemu", "0"),
 ];
 
-/// Marcadores de fichero/directorio que delatan al root.
+/// File/directory markers that give away root.
 ///
 /// `(marcador, severidad, descripción)`.
 pub const ROOT_PATH_MARKERS: &[(&str, &str, &str)] = &[
@@ -221,7 +221,7 @@ pub const ROOT_PATH_MARKERS: &[(&str, &str, &str)] = &[
 /// Nombres de procesos que delatan al root.
 pub const ROOT_PROCESS_NAMES: &[&str] = &["magisk", "magiskd", "magiskpolicy", "ksud"];
 
-/// Paquetes de herramientas root que, si se ven en el listado, delatan.
+/// Root tool packages that, if seen in the list, give away.
 pub const DETECTION_PACKAGE_NAMES: &[&str] = &[
     "com.topjohnwu.magisk",
     "io.github.huskydg.magisk",
@@ -235,7 +235,7 @@ pub const DETECTION_PACKAGE_NAMES: &[&str] = &[
 ];
 
 /// AppOps sensibles: si la app los tiene en `allow`, puede escanear el
-/// sistema con una facilidad que las apps bancarias consideran sospechosa.
+/// system with an ease that banking apps consider suspicious.
 pub const SENSITIVE_APPOPS: &[(&str, &str)] = &[
     ("MANAGE_EXTERNAL_STORAGE", "medium"),
     ("GET_USAGE_STATS", "medium"),
@@ -248,7 +248,7 @@ pub const SENSITIVE_APPOPS: &[(&str, &str)] = &[
 // Tipos públicos
 // ========================================================================= //
 
-/// Perfil de ocultación: el conjunto de cambios que se quieren aplicar.
+/// Hiding profile: the set of changes you want to apply.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct HideProfile {
     /// Paquetes que se meten en la DenyList de Magisk (`magisk --denylist add`).
@@ -257,9 +257,9 @@ pub struct HideProfile {
     pub hide_packages: Vec<String>,
     /// Propiedades del sistema que se falsean con `resetprop`.
     pub prop_overrides: Vec<(String, String)>,
-    /// Módulos Xposed/LSPosed que se niegan a las apps de la denylist.
+    /// Xposed/LSPosed modules refusing denylist apps.
     pub deny_lsposed_modules: Vec<String>,
-    /// Apps para las que Zygisk Detach debe quedar desactivado.
+    /// Apps for which Zygisk Detach should be disabled.
     pub disable_zygisk_detach_apps: Vec<String>,
 }
 
@@ -270,7 +270,7 @@ impl Default for HideProfile {
 }
 
 /// Perfil de referencia: apps bancarias españolas + ocultación deMagisk +
-/// props limpias + negación de los gestores Xposed a las apps sensibles.
+/// clean props + denial of Xposed managers to sensitive apps.
 pub fn default_profile() -> HideProfile {
     HideProfile {
         denylist_apps: SPANISH_TARGET_APPS
@@ -300,15 +300,15 @@ pub struct LeakSignal {
     pub remedied_by: String,
 }
 
-/// Resultado de auditar una app contra el entorno del dispositivo.
+/// Result of auditing an app against the device's environment.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct HideAudit {
     /// Paquete auditado.
     pub package: String,
     /// Fugas encontradas (puede estar vacío).
     pub leaks: Vec<LeakSignal>,
-    /// **Puntuación de ocultación**: 100 = no se detecta nada; 0 = delatado
-    /// de pies a cabeza. No es una nota de calidad: es "cuánto le queda por
+    /// **Hide score**: 100 = nothing detected; 0 = betrayed
+    /// from head to toe. It is not a quality grade: it is "how much is left for
     /// tapar a esta app".
     pub score: u8,
     /// `hidden` | `partially_visible` | `detectable` | `exposed`.
@@ -321,21 +321,21 @@ pub struct Remediation {
     /// Identificador de la acción (`resetprop`, `magisk_denylist_add`, …).
     pub action: String,
     /// Comando exacto, si existe. `None` cuando la acción es manual
-    /// (instalar un módulo, tocar un ajuste de la app LSPosed…).
+    /// (install a module, touch a setting in the LSPosed app...).
     pub command: Option<String>,
-    /// ¿Se puede deshacer sin dejar rastro?
+    /// Can it be undone without leaving a trace?
     pub reversible: bool,
-    /// ¿Hace falta root para aplicarla?
+    /// Do you need root to apply it?
     pub requires_root: bool,
-    /// ¿Hace falta confirmación explícita del usuario?
+    /// Is explicit user confirmation required?
     pub requires_confirm: bool,
     /// Objetivo de la acción (paquete, clave de prop, op de appops…).
     pub target: String,
-    /// Instrucciones en lenguaje llano para lo que no se puede automatizar.
+    /// Instructions in plain language for what cannot be automated.
     pub notes: String,
 }
 
-/// Cómo se ejecuta una remediación.
+/// How remediation is carried out.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum Executor {
@@ -350,8 +350,8 @@ pub enum Executor {
 
 /// Instantánea serializable del estado del dispositivo.
 ///
-/// Es la única "entrada real" del módulo: los tests la construyen a mano y
-/// no hace falta ningún Galaxy para probar el motor de detección.
+/// It is the only "real input" of the module: the tests build it by hand and
+/// You don't need a Galaxy to test the detection engine.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct DeviceEnv {
     /// Rutas de ficheros/directorios presentes en el dispositivo.
@@ -362,11 +362,11 @@ pub struct DeviceEnv {
     pub processes: Vec<String>,
     /// Módulos Xposed/LSPosed cargados.
     pub xposed_modules: Vec<String>,
-    /// ¿Está Zygisk activo?
+    /// Is Zygisk active?
     pub zygisk: bool,
     /// Versión de Magisk instalada, si se conoce.
     pub magisk_version: Option<String>,
-    /// ¿La app auditada está en la DenyList de Magisk?
+    /// Is the audited app on Magisk's DenyList?
     pub denylisted: bool,
     /// Rutas de los APK instalados (paquete → ruta).
     pub package_paths: Vec<String>,
@@ -380,19 +380,19 @@ pub struct DeviceEnv {
     /// Paquetes ocultos con `pm hide`.
     #[serde(default)]
     pub hidden_packages: Vec<String>,
-    /// ¿Está Shamiko instalado y activo?
+    /// Is Shamiko installed and active?
     #[serde(default)]
     pub shamiko: bool,
-    /// ¿Está Zygisk Next (o ReZygisk) instalado?
+    /// Is Zygisk Next (or ReZygisk) installed?
     #[serde(default)]
     pub zygisk_next: bool,
-    /// ¿Está TrickyStore instalado?
+    /// Is TrickyStore installed?
     #[serde(default)]
     pub trickystore: bool,
-    /// ¿Está PlayIntegrityFix instalado?
+    /// Is PlayIntegrityFix installed?
     #[serde(default)]
     pub play_integrity_fix: bool,
-    /// ¿Está Hide My Applist instalado?
+    /// Is Hide My Applist installed?
     #[serde(default)]
     pub hide_my_applist: bool,
     /// Cómo aplicar remediaciones. `None` = simular (nunca ejecutar).
@@ -425,8 +425,8 @@ impl Default for DeviceEnv {
 }
 
 impl DeviceEnv {
-    /// Entorno "sano": dispositivo de usuario sin root, sin Magisk y con las
-    /// props limpias. Sirve de línea base para los tests.
+    /// "Healthy" environment: user device without root, without Magisk and with the
+    /// clean props. It serves as a baseline for tests.
     pub fn clean() -> DeviceEnv {
         let mut env = DeviceEnv::default();
         env.props = PROP_EXPECTATIONS
@@ -436,7 +436,7 @@ impl DeviceEnv {
         env
     }
 
-    /// Entorno "delatado": Magisk con todo visible (el peor caso típico).
+    /// "Given away" environment: Magisk with everything visible (typical worst case).
     pub fn fully_exposed() -> DeviceEnv {
         let mut env = DeviceEnv::default();
         env.files_present = vec![
@@ -480,7 +480,7 @@ impl DeviceEnv {
             .map(|(_, v)| v.as_str())
     }
 
-    /// ¿Está el paquete en la DenyList de Magisk?
+    /// Is the package in Magisk's DenyList?
     pub fn is_denylisted(&self, package: &str) -> bool {
         self.denylisted || self.denylist_apps.iter().any(|p| p == package)
     }
@@ -521,7 +521,7 @@ fn prop_severity(key: &str) -> &'static str {
     }
 }
 
-/// Peso en puntos de cada severidad (sobre 100).
+/// Weight in points of each severity (out of 100).
 fn severity_weight(sev: &str) -> u16 {
     match sev {
         "critical" => 25,
@@ -532,7 +532,7 @@ fn severity_weight(sev: &str) -> u16 {
     }
 }
 
-/// Severidad de una fuga de proceso o fichero.
+/// Severity of a process or file leak.
 fn severity_rank(sev: &str) -> u8 {
     match sev {
         "critical" => 4,
@@ -543,20 +543,20 @@ fn severity_rank(sev: &str) -> u8 {
     }
 }
 
-/// ¿La prop está en su valor limpio?
+/// Is the prop at its clean value?
 fn prop_is_clean(key: &str, value: &str, expected: &str) -> bool {
     match key {
         // `release-keys` es lo normal; `test-keys`/`dev-keys` delatan.
         "ro.build.tags" => !value.contains("test-keys") && !value.contains("dev-keys"),
-        // El emulador es delator aunque el resto esté limpio.
+        // The emulator is revealing even if the rest is clean.
         "ro.kernel.qemu" => value != "1",
         _ => value == expected,
     }
 }
 
-/// ¿Hay root en el dispositivo según la instantánea?
+/// Is there root on the device according to the snapshot?
 ///
-/// Sin root no tiene sentido auditar la DenyList ni Shamiko: se audita el
+/// Without root there is no point auditing the DenyList or Shamiko: the
 /// entorno real, no una lista de deseos.
 fn has_root(env: &DeviceEnv) -> bool {
     if env.magisk_version.is_some() || env.zygisk {
@@ -578,9 +578,9 @@ fn has_root(env: &DeviceEnv) -> bool {
 
 /// Audita `package` contra el estado del dispositivo.
 ///
-/// Función ** pura: no toca el sistema, no lee el disco, no hace red. Sólo
+/// Pure ** function: does not touch the system, does not read the disk, does not network. Only
 /// razona sobre el [`DeviceEnv`] que le pases. Eso la hace testeable sin
-/// dispositivo y reutilizable desde un daemon remoto que ya tenga el
+/// device and reusable from a remote daemon that already has the
 /// snapshot.
 pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
     let mut leaks: Vec<LeakSignal> = Vec::new();
@@ -805,7 +805,7 @@ pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
         });
     }
 
-    // --- 11. App inyectada por un módulo ------------------------------- //
+    // --- 11. App injected by a module ---------------------------- //
     for p in &env.package_paths {
         if p.contains("/data/adb/") || p.contains("magisk") {
             leaks.push(LeakSignal {
@@ -834,7 +834,7 @@ pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
         "exposed"
     };
 
-    // Orden estable: primero lo más grave, luego por orden de aparición.
+    // Stable order: first the most serious, then in order of appearance.
     leaks.sort_by(|a, b| {
         severity_rank(&b.severity)
             .cmp(&severity_rank(&a.severity))
@@ -849,7 +849,7 @@ pub fn detect_leaks(package: &str, env: &DeviceEnv) -> HideAudit {
     }
 }
 
-/// Audita un lote de paquetes contra el mismo entorno.
+/// Audit a batch of packages against the same environment.
 pub fn audit_all(packages: &[String], env: &DeviceEnv) -> Vec<HideAudit> {
     packages.iter().map(|p| detect_leaks(p, env)).collect()
 }
@@ -858,10 +858,10 @@ pub fn audit_all(packages: &[String], env: &DeviceEnv) -> Vec<HideAudit> {
 // Remediación
 // ========================================================================= //
 
-/// Traduce las fugas de una auditoría en un plan de remediación.
+/// Translate leaks from an audit into a remediation plan.
 ///
-/// Cada remediación es **suficiente** por sí misma (no hace falta combinarla
-/// con otras para tapar su fuga) y lleva el comando exacto cuando existe uno
+/// Each remediation is **sufficient** on its own (there is no need to combine it
+/// with others to cover its leak) and carries the exact command when there is one
 /// (`command`) y las instrucciones manuales cuando no (`notes`).
 pub fn plan_remediation(audit: &HideAudit) -> Vec<Remediation> {
     let pkg = audit.package.clone();
@@ -1118,7 +1118,7 @@ pub fn plan_remediation(audit: &HideAudit) -> Vec<Remediation> {
 ///
 /// Devuelve `Err` con el motivo cuando la ejecución real falla.
 pub fn apply_remediation(r: &Remediation, env: &mut DeviceEnv) -> Result<(), String> {
-    // --- 1. Ejecución real (sólo si hay executor) ---------------------- //
+    // --- 1. Actual execution (only if there is an executor) ---------------------- //
     if let Some(Executor::Shell { shell }) = env.executor.clone() {
         if let Some(cmd) = &r.command {
             let output = Command::new(&shell)
@@ -1137,7 +1137,7 @@ pub fn apply_remediation(r: &Remediation, env: &mut DeviceEnv) -> Result<(), Str
         }
     }
 
-    // --- 2. Efecto sobre el entorno (simulado o ya ejecutado) ---------- //
+    // --- 2. Effect on the environment (simulated or already executed) ---------- //
     match r.action.as_str() {
         "magisk_denylist_add" => {
             let pkg = if r.target.is_empty() {
@@ -1223,18 +1223,18 @@ pub fn apply_remediation(r: &Remediation, env: &mut DeviceEnv) -> Result<(), Str
 // Módulo Magisk propio
 // ========================================================================= //
 
-/// Layout de un módulo Magisk de ocultación listo para empaquetar en un ZIP.
+/// Layout of a Magisk hiding module ready to package in a ZIP.
 ///
 /// Devuelve pares `(ruta relativa dentro del módulo, contenido)`. Los
-/// *placeholders* están documentados en la cabecera de cada script y se
+/// *placeholders* are documented in the header of each script and are
 /// resuelven con valores por defecto en `${VAR:-valor}`.
 ///
-/// El orden de ejecución de Magisk es el que importa:
+/// Magisk's execution order is what matters:
 ///
 /// ```text
 /// install.sh  →  customize.sh  →  post-fs-data.sh  →  (arranque)  →  service.sh
 ///                             ▲                          ▲
-///                    se ejecuta al instalar      ANTES de que arranque zygote
+/// runs on install BEFORE zygote boots
 /// ```
 ///
 /// `post-fs-data.sh` es el único sitio donde las props se pueden falsear
@@ -1471,8 +1471,8 @@ mod tests {
     use super::*;
     // MEASURED (2026-12-06, CI): el macro `json!` se usa en los tests de
     // este modulo y el hijo NO hereda el `use` del padre => el import va
-    // aqui (en el padre solo salia como 'import sin usar' en la build de la
-    // libreria, pero el target de test se quedaba sin el macro).
+    // here (in the parent it only came out as 'import unused' in the build of the
+    // library, but the test target was left without the macro).
     use serde_json::json;
 
     fn banco_pkg() -> String {
@@ -1498,7 +1498,7 @@ mod tests {
         assert!(p
             .deny_lsposed_modules
             .contains(&"org.lsposed.manager".to_string()));
-        // Las props del perfil deben ser exactamente las limpias esperadas.
+        // The profile props should be exactly as clean as expected.
         assert_eq!(p.prop_overrides.len(), PROP_EXPECTATIONS.len());
         for (k, v) in &p.prop_overrides {
             assert!(!k.is_empty() && !v.is_empty());
@@ -1559,7 +1559,7 @@ mod tests {
             "{:?}",
             prop_details
         );
-        // Toda fuga debe apuntar a una remediación.
+        // Every leak should lead to remediation.
         for leak in &audit.leaks {
             assert!(!leak.remedied_by.is_empty());
         }
@@ -1614,7 +1614,7 @@ mod tests {
             assert!(r.requires_confirm, "{} debe pedir confirmacion", r.action);
             assert!(!r.target.is_empty() || r.action == "resetprop");
         }
-        // El denylist se añade con el paquete correcto.
+        // The denylist is added with the correct package.
         let denylist = plan
             .iter()
             .find(|r| r.action == "magisk_denylist_add")
@@ -1657,12 +1657,12 @@ mod tests {
             .find(|r| r.action == "magisk_denylist_add")
             .cloned()
             .unwrap();
-        // Sin executor no se ejecuta nada, pero el entorno refleja el efecto.
+        // Without an executor nothing is executed, but the environment reflects the effect.
         assert!(env.executor.is_none());
         apply_remediation(&denylist, &mut env).expect("debe aplicar");
         assert!(env.is_denylisted("com.bbva.bbvacontigo"));
 
-        // Re-auditar ya no reporta la fuga de denylist.
+        // Re-audit no longer reports the denylist leak.
         let audit2 = detect_leaks(&banco_pkg(), &env);
         assert!(!audit2.leaks.iter().any(|l| l.kind == "not_denylisted"));
         assert!(
@@ -1742,16 +1742,16 @@ mod tests {
                 .map(|(_, c)| c.clone())
                 .unwrap()
         };
-        // post-fs-data.sh debe aplicar las props ANTES de zygote.
+        // post-fs-data.sh should apply the props BEFORE zygote.
         let post = get("post-fs-data.sh");
         assert!(post.contains("resetprop ro.debuggable"));
         assert!(post.contains("ANTES de arrancar"));
         assert!(post.contains("PLACEHOLDERS DOCUMENTADOS"));
-        // service.sh no debe ser el sitio de las props.
+        // service.sh should not be the site of props.
         let service = get("service.sh");
         assert!(!service.contains("resetprop ro.debuggable"));
         assert!(service.contains("verificacion"));
-        // module.prop debe ser válido para Magisk.
+        // module.prop must be valid for Magisk.
         let prop = get("module.prop");
         assert!(prop.contains("id=megadaemon_hide"));
         assert!(prop.contains("version="));
@@ -1772,7 +1772,7 @@ mod tests {
 
     #[test]
     fn un_env_minimo_serializa_sin_los_campos_extendidos() {
-        // Los campos extra tienen valor por defecto: un snapshot viejo (o
+        // The extra fields have a default value: an old snapshot (or
         // construido a mano) sigue siendo deserializable.
         let raw = json!({
             "files_present": ["/system/bin/su"],

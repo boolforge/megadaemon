@@ -1,31 +1,31 @@
-//! Solape de ficheros entre agentes: quien toca el mismo fichero que otro se
-//! avisa **antes** de que los diffs se mezclen.
+//! File overlap between agents: whoever touches the same file as another will
+//! warns **before** the diffs are mixed.
 //!
-//! PROBLEMA REAL: con varios agentes en paralelo, la colision de ficheros es
-//! la causa numero uno de trabajo perdido. Git no puede fusionar cambios que
-//! tocan lineas adyacentes, y cuando dos agentes han reescrito el mismo
-//! fichero, el resultado no es "un conflicto": son dos versiones
-//! incompatibles y hay que descartar una a mano.
+//! REAL PROBLEM: with several agents in parallel, the collision of files is
+//! the number one cause of lost work. Git cannot merge changes that
+//! touch adjacent lines, and when two agents have rewritten the same
+//! file, the result is not "a conflict": there are two versions
+//! incompatible and one must be discarded by hand.
 //!
 //! LA IDEA QUE SE TRASPLANTA (de `feoren/hangar`, `src-tauri/src/claims.rs`):
 //!
-//! 1. Cada agente **reclama** lo que ha tocado: fichero, tipo de cambio y las
-//!    **lineas** (rangos sobre la base), no solo el fichero entero.
+//! 1. Each agent **claims** what they have touched: file, exchange rate and the
+//! **lines** (ranges on the base), not just the entire file.
 //! 2. Dos reclamaciones se comparan y sale un **nivel de solape**, ordenado
-//!    de menos a mas grave: ninguna, misma area, mismo fichero, lineas
+//! from least to most serious: none, same area, same file, lines
 //!    solapadas.
-//! 3. Dos rangos **cercanos** cuentan como solapados: git tampoco puede
+//! 3. Two **close** ranges count as overlapping: git can't either
 //!    fusionar cambios en lineas adyacentes, y unas lineas de contexto de
-//!    mas siempre andan por medio.
-//! 4. Un cambio que afecta al **fichero entero** (nuevo, borrado, binario,
-//!    sin base) cuenta como solape de lineas: no se puede afinar.
+//! but they are always in the middle.
+//! 4. A change that affects the **entire file** (new, deleted, binary,
+//! without base) counts as overlapping lines: it cannot be refined.
 //!
 //! QUE SE TRASPLANTA Y QUE NO
 //!
 //! - Se trasplantan los **tipos** (`ChangeKind`, `LineRange`, `Claim`,
 //!   `OverlapLevel`, `Overlap`, `ScanResult`) y la comparacion.
 //! - NO se trasplanta el escaner de `git status` ni el servicio de claims:
-//!   en el daemon el origen de las reclamaciones lo produce el motor de
+//! in the daemon the origin of the complaints is produced by the
 //!   delegacion (`delegate.rs`) y el tablero (`board.rs`).
 //! - Sin dependencias externas: solo `std`.
 //!
@@ -33,13 +33,13 @@
 //! `LineRange`, `LineRange::near`, `Claim`, `OverlapLevel`, `Overlap`)
 //! — MIT — 2026-12-04.
 
-/// Maximo de fragmentos por fichero en una reclamacion.
+/// Maximum fragments per file in a claim.
 pub const MAX_FRAGMENTOS_POR_FICHERO: usize = 64;
 
-/// Lineas de contexto que hacen que dos rangos se consideren cercanos.
+/// Context lines that make two ranges considered close.
 pub const RELLENO_LINEAS: u32 = 3;
 
-/// Que le paso a un fichero respecto a la base de la sesion.
+/// What happened to a file with respect to the basis of the session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TipoCambio {
     /// Fichero nuevo.
@@ -48,7 +48,7 @@ pub enum TipoCambio {
     Modificado,
     /// Fichero borrado.
     Borrado,
-    /// Fichero sin versionar.
+    /// Unversioned file.
     SinVersionar,
     /// Fichero en conflicto.
     EnConflicto,
@@ -76,23 +76,23 @@ impl RangoLineas {
     }
 }
 
-/// Lo que un agente ha tocado.
+/// What an agent has touched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reclamacion {
-    /// Ruta relativa a la raiz del worktree.
+    /// Path relative to the root of the worktree.
     pub ruta: String,
     /// Tipo de cambio.
     pub tipo: TipoCambio,
-    /// El fichero entero cuenta (nuevo, borrado, binario, sin base).
+    /// The entire file counts (new, deleted, binary, no base).
     pub fichero_completo: bool,
-    /// Rangos tocados sobre la base; vacio si el fichero entero cuenta.
+    /// Ranks played on the base; empty if the entire file counts.
     pub rangos: Vec<RangoLineas>,
     /// Primera carpeta de la ruta (`None` si esta en la raiz).
     pub area: Option<String>,
 }
 
 impl Reclamacion {
-    /// Reclamacion de un fichero entero.
+    /// Claiming an entire file.
     pub fn completa(ruta: &str, tipo: TipoCambio) -> Self {
         Self {
             ruta: ruta.to_string(),
@@ -121,20 +121,20 @@ pub enum NivelSolape {
     /// No se tocan.
     #[default]
     Ninguno,
-    /// Tocados ficheros de la misma carpeta.
+    /// Touched files from the same folder.
     MismaArea,
-    /// Tocado el mismo fichero, en lineas distintas.
+    /// Played the same file, on different lines.
     MismoArchivo,
-    /// Tocado el mismo fichero, en las mismas lineas.
+    /// Played the same file, on the same lines.
     LineasSolapadas,
 }
 
-/// Un choque, visto desde una sesion.
+/// A crash, seen from a session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Solape {
-    /// Sesion de la que se ve el choque.
+    /// Session from which the crash is seen.
     pub sesion: String,
-    /// La otra sesion.
+    /// The other session.
     pub otra_sesion: String,
     /// Gravedad.
     pub nivel: NivelSolape,
@@ -151,16 +151,16 @@ pub struct Solape {
 pub struct Barrido {
     /// Base (HEAD) del worktree.
     pub base: Option<String>,
-    /// Lo que ha tocado la sesion.
+    /// What the session touched on.
     pub reclamaciones: Vec<Reclamacion>,
-    /// El escaneo se quedo corto: puede faltar trabajo.
+    /// The scan fell short: work may be missing.
     pub truncado: bool,
 }
 
-/// Choques entre el trabajo de dos sesiones.
+/// Clashes between the work of two sessions.
 ///
-/// Devuelve un solape por cada par de ficheros en conflicto, y el peor
-/// primero: el agente necesita saber **cual** de los dos cambios va a perder.
+/// Returns one overlap for each conflicting pair of files, and the worst
+/// First: the agent needs to know **which** of the two changes he is going to lose.
 pub fn solapes(
     sesion: &str,
     otra: &str,
@@ -192,7 +192,7 @@ pub fn solapes(
     salida
 }
 
-/// Compara dos reclamaciones del mismo fichero.
+/// Compare two claims from the same file.
 fn comparar(a: &Reclamacion, b: &Reclamacion) -> (NivelSolape, Vec<RangoLineas>) {
     if a.ruta != b.ruta {
         return match (&a.area, &b.area) {
@@ -235,7 +235,7 @@ mod tests {
         RangoLineas { inicio, fin }
     }
 
-    /// Dos agentes que tocan el mismo fichero se ven.
+    /// Two agents touching the same file see each other.
     #[test]
     fn dos_agentes_que_tocan_el_mismo_fichero_se_ven() {
         let mias = vec![Reclamacion::con_rangos(
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(s[0].ruta.as_deref(), Some("src/main.rs"));
     }
 
-    /// Si las lineas se pisan (o casi), el solape es de lineas: ahi se pierde
+    /// If the lines are crossed (or almost), the overlap is of lines: there it is lost
     /// el trabajo de verdad.
     #[test]
     fn las_lineas_cercanas_cuentan_como_solape() {
@@ -273,7 +273,7 @@ mod tests {
         assert_eq!(s[0].lineas.len(), 1);
     }
 
-    /// Dos ficheros distintos de la misma carpeta: solape menor.
+    /// Two different files from the same folder: minor overlap.
     #[test]
     fn la_misma_area_es_un_solape_menor() {
         let mias = vec![Reclamacion::con_rangos(
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(s[0].area.as_deref(), Some("src"));
     }
 
-    /// Ficheros sin relacion: no hay choque.
+    /// Unrelated files: no clash.
     #[test]
     fn ficheros_distintos_no_se_solapan() {
         let mias = vec![Reclamacion::con_rangos(
@@ -308,7 +308,7 @@ mod tests {
         assert!(solapes("a1", "b2", &mias, &suyas).is_empty());
     }
 
-    /// Un fichero entero cuenta como solape de lineas: no se puede afinar.
+    /// An entire file counts as line overlap: it cannot be refined.
     #[test]
     fn el_archivo_completo_cuenta_para_todo_el_fichero() {
         let mias = vec![Reclamacion::completa("src/nuevo.rs", TipoCambio::Anadido)];
@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(s[0].nivel, NivelSolape::LineasSolapadas);
     }
 
-    /// El peor choque va primero: el agente necesita saber cual pierde.
+    /// The worst crash goes first: the agent needs to know which one loses.
     #[test]
     fn el_peor_solape_va_primero() {
         let mias = vec![

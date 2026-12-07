@@ -1,4 +1,4 @@
-# Prompt de conexión para un AGENTE EXTERNO a la instancia MAESTRA de MegaDaemon
+# Connection prompt for an EXTERNAL AGENT to the MASTER MegaDaemon instance
 
 > Documento vivo. Todo lo de aquí está **verificado en vivo** contra el Samsung
 > (20:5x del 19/11/2026): `GET /health` → `200 {"status":"ok","version":"13.3.0"}`,
@@ -10,7 +10,7 @@
 
 ---
 
-## 0. TL;DR — los 6 datos que necesitas
+## 0. TL;DR — the 6 facts you need
 
 | Qué | Valor |
 |---|---|
@@ -377,7 +377,7 @@ BASE="https://TUNEL.trycloudflare.com"
 KEY="${MEGADAEMON_API_KEY}"
 TOK="${MEGADAEMON_COCKPIT_TOKEN}"
 
-# 1) ¿está viva la instancia?
+# 1) is the instance alive?
 curl -s -H "X-API-Key: $KEY" "$BASE/health"      # -> {"requests":N,"status":"ok","uptime":S,"version":"13.3.0"}
 
 # 2) catálogo real de herramientas (NUNCA asumas firmas)
@@ -385,7 +385,7 @@ curl -s -X POST "$BASE/mcp" -H "X-API-Key: $KEY" -H "X-Seere-Auth-Token: $TOK" \
      -H "Content-Type: application/json" \
      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 
-# 3) una llamada de sólo lectura
+# 3) a read-only call
 curl -s -X POST "$BASE/mcp" -H "X-API-Key: $KEY" -H "X-Seere-Auth-Token: $TOK" \
      -H "Content-Type: application/json" \
      -d '{"jsonrpc":"2.0","id":2,"method":"tools/call",
@@ -566,7 +566,7 @@ línea para cada agente; se revocan quitando su línea. La clave principal no se
 que **nadie se queda fuera** al acuñar una clave nueva.
 
 ```sh
-# acuñar una clave para un agente (en el móvil)
+# mint a key for an agent (on mobile)
 su -c 'printf "%s\n" "mdaemon_sk_live_…" >> /data/local/tmp/megadaemon/state/megadaemon_api.keys'
 ```
 

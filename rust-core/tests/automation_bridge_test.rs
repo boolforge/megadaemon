@@ -1,4 +1,4 @@
-//! Arnés de pruebas del puente con los automatizadores instalados
+//! Bridge Test Harness with Automators Installed
 //! (`src/automation_bridge.rs`).
 //!
 //! Usa la biblioteca (`use megadaemon_core::…;`): los módulos ya están
@@ -9,7 +9,7 @@ use megadaemon_core::automation_bridge::{
 };
 use std::collections::BTreeMap;
 
-/// Estado real medido en el S21 Ultra el 2026-11-22.
+/// Actual status measured on the S21 Ultra on 2026-11-22.
 fn instalado() -> BTreeMap<String, String> {
     let mut m = BTreeMap::new();
     m.insert("com.termux".to_string(), "0.118.0".to_string());
@@ -38,7 +38,7 @@ fn el_comando_de_termux_usa_el_servicio_medido() {
     let cmd = command_for(termux, "run_command", &[]).unwrap();
     // OJO: el comando se arma con `to_shell()`, que COTIZA cada argumento
     // (`am 'startservice' -a 'com.termux.RUN_COMMAND' ...`): no se puede
-    // comparar con una cadena plana.  Se parsea con el parser del crate.
+    // Compare with a flat chain.  It is parsed with the crate parser.
     let parsed = megadaemon_core::automation_bridge::parse_command(&cmd).unwrap();
     assert_eq!(parsed.program, "am");
     assert_eq!(parsed.args[0], "startservice");

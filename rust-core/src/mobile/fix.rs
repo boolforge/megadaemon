@@ -6,31 +6,31 @@
 //! (instancia MAESTRA) en un estado conocido, verificado, actualizado y
 //! vigilado:
 //!
-//! 1. **Credencial en un solo sitio**: la key se busca en TODOS los sitios
+//! 1. **Credential in a single site**: the key is searched in ALL sites
 //!    conocidos y se copia al `state_dir` que el daemon usa de verdad.
-//! 2. **Build nueva, automática**: se consulta el release, se compara su
-//!    sha256 con el del binario instalado y, si es DISTINTA, se descarga, se
-//!    **verifica** (sha256 + ELF aarch64 de verdad) y se instala con backup y
-//!    **rollback** automático.  Si es la misma no se toca nada.
+//! 2. **Build new, automatic**: the release is consulted, its
+//! sha256 with the installed binary and, if it is DIFFERENT, it is downloaded,
+//! **verifies** (truly sha256 + ELF aarch64) and installs with backup and
+//! **automatic rollback**.  If it is the same, nothing is touched.
 //! 3. **Supervisor** con el `STATE_DIR` exportado ANTES de arrancar.
-//! 4. **Un solo cloudflared** y la URL vigente en el fichero canónico.
-//! 5. **Watchdog**: cada N segundos comprueba que el daemon vive y que
+//! 4. **A single cloudflared** and the current URL in the canonical file.
+//! 5. **Watchdog**: every N seconds checks that the daemon is alive and that
 //!    `/health` responde (si no, lo relanza) y si hay build nueva (si la hay,
 //!    la instala).  Todo queda en `fix-movil.log` y `estado.txt`.
 //!
 //! QUÉ CAMBIA AL PORTARLO
 //! ----------------------
-//! * La reparación del entorno **ya existe** en native
+//! * Environment repair **already exists** in native
 //!   ([`crate::repair_environment::reparar`]): el supervisor, el keeper, la key,
-//!   los modos y el binario se reparan con el motor de siempre (escribe de
-//!   forma atómica) ⇒ aquí no se reimplementa.
+//! The modes and the binary are repaired with the usual engine (writes
+//! atomic form) ⇒ not reimplemented here.
 //! * La build nueva la instala [`crate::self_update::aplicar`], que ya
 //!   descarga, verifica el sha256, **ejecuta `self-test` antes de instalar**,
 //!   deja el `.prev` y anota `binario_malo.sha256` (para no entrar en bucle).
 //! * El cerrojo es el del shell pero **con el PID y su `starttime`**
 //!   ([`crate::procs::lock_toma`]): un cerrojo de un PID reciclado se
 //!   reconoce como libre y uno ilegible **jamás** se roba.
-//! * El inventario de procesos **no forkea por PID**.
+//! * Process inventory **does not fork by PID**.
 //! * `estado.txt` se escribe **de forma atómica**: nunca queda a medias.
 //!
 //! Autor: sesión root de MegaDaemon (2026-11-30).
@@ -92,7 +92,7 @@ fn puertos_salud() -> Vec<u16> {
     }
 }
 
-/// Opciones del arreglador (los flags del shell).
+/// Arranger options (shell flags).
 #[derive(Debug, Clone)]
 pub struct Opciones {
     /// `--watch`: el watchdog en primer plano (bucle).
@@ -101,15 +101,15 @@ pub struct Opciones {
     pub intervalo: Duration,
     /// Nº de ciclos del watchdog.
     ///
-    /// MEASURED (2026-11-30, directiva del jefe): **sin esperas infinitas**.
-    /// El bucle sin fin del shell lo hace el proceso de servicio; aquí el
-    /// número de ciclos es explícito y el llamante decide.
+    /// MEASURED (2026-11-30, boss directive): **no infinite waits**.
+    /// The shell's endless loop is done by the service process; here the
+    /// number of cycles is explicit and the caller decides.
     pub ciclos: usize,
     /// `--instalar-watchdog`: instala el watchdog como servicio y sale.
     pub instalar_watchdog: bool,
-    /// ¿Se toca el binario?  (false = sólo verificar)
+    /// Is the binary touched?  (false = verify only)
     pub actualizar_binario: bool,
-    /// ¿Se reinicia el daemon?  (false = pruebas)
+    /// Is the daemon restarted?  (false = tests)
     pub reiniciar: bool,
 }
 
@@ -132,7 +132,7 @@ pub fn ruta_lock(cfg: &super::Config) -> std::path::PathBuf {
     Path::new(&cfg.prefijo).join(".fix-movil.lock")
 }
 
-/// **VERIFICAR**: sólo diagnóstico, **no toca nada**.
+/// **VERIFY**: diagnosis only, **does not touch anything**.
 pub fn verificar(cfg: &super::Config) -> Veredicto {
     let mut eslabones = Vec::new();
 
@@ -154,7 +154,7 @@ pub fn verificar(cfg: &super::Config) -> Veredicto {
         )),
     }
 
-    // 2) el binario (su sha256, que no es un secreto)
+    // 2) the binary (its sha256, which is not a secret)
     let bin = cfg.binario();
     let sha = crate::stack::hash_de(&bin);
     eslabones.push(eslabon(
@@ -172,7 +172,7 @@ pub fn verificar(cfg: &super::Config) -> Veredicto {
         false,
     ));
 
-    // 3) la credencial (sólo la huella)
+    // 3) the credential (only the fingerprint)
     let key = cfg.ruta_api_key();
     let huella = if key.is_file() {
         Some(super::sha16(
@@ -196,7 +196,7 @@ pub fn verificar(cfg: &super::Config) -> Veredicto {
         false,
     ));
 
-    // 4) la salud (los puertos conocidos)
+    // 4) health (known ports)
     match puerto_de_salud() {
         Some(p) => eslabones.push(eslabon(
             "salud",
@@ -249,7 +249,7 @@ pub fn verificar(cfg: &super::Config) -> Veredicto {
     veredicto(eslabones)
 }
 
-/// **ARREGLAR**: una pasada completa.  Devuelve el veredicto.
+/// **FIX**: A complete pass.  Return the verdict.
 ///
 /// Es **idempotente**: repetirla no cambia el estado.
 pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
@@ -279,7 +279,7 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         }
     };
 
-    // --- 1) la credencial en un solo sitio ---------------------------------
+    // --- 1) the credential in one place ---------------------------------
     eslabones.push(match super::instalar::unificar_credencial(cfg) {
         Ok((origen, huella)) => eslabon(
             "credencial",
@@ -297,9 +297,9 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         ),
     });
 
-    // --- 2) la reparación del entorno (motor que YA existe) ----------------
-    // El módulo de autorreparación repone el supervisor, el keeper, los
-    // modos, la key y el binario: **atómicamente** y sólo si hace falta.
+    // --- 2) repairing the environment (engine that ALREADY exists) ----------------
+    // The self-healing module resets the supervisor, keeper,
+    // modes, the key and the binary: **atomically** and only if necessary.
     let v = crate::repair_environment::reparar(
         &crate::repair_environment::FsEntorno,
         &config_de_reparar(cfg),
@@ -374,8 +374,8 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 /// falta.
 ///
 /// El número de ciclos es **explícito** ([`Opciones::ciclos`]): no hay
-/// esperas infinitas dentro de la librería (MEASURED 2026-11-30, directiva del
-/// jefe); el proceso de servicio es el que hace de bucle.
+/// infinite waits inside the bookstore (MEASURED 2026-11-30, directive of the
+/// boss); The service process is what acts as a loop.
 pub fn vigilar(cfg: &super::Config, opts: &Opciones) -> Vec<Veredicto> {
     let mut informes = Vec::new();
     for _ in 0..opts.ciclos.max(1) {
@@ -389,7 +389,7 @@ pub fn vigilar(cfg: &super::Config, opts: &Opciones) -> Vec<Veredicto> {
     informes
 }
 
-/// Instala el watchdog como servicio de Magisk (y lo arranca).
+/// Installs the watchdog as a Magisk service (and starts it).
 pub fn instalar_watchdog(cfg: &super::Config, intervalo: Duration) -> Veredicto {
     let destino = Path::new(&cfg.service_d).join("99-megadaemon-watchdog.sh");
     let cuerpo = format!(
@@ -417,11 +417,11 @@ pub fn instalar_watchdog(cfg: &super::Config, intervalo: Duration) -> Veredicto 
     }
 }
 
-/// La configuración del motor de autorreparación, a partir de la nuestra.
+/// The self-healing engine configuration, starting from ours.
 ///
 /// MEASURED: las rutas del supervisor y del keeper se derivan del `service_d`
-/// de **nuestra** configuración (y no de las constantes absolutas) ⇒ en las
-/// pruebas y en una instalación alternativa el motor toca **sólo** lo suyo.
+/// of **our** configuration (and not of the absolute constants) ⇒ in the
+/// tests and in an alternative installation the engine plays **only** its own thing.
 pub fn config_de_reparar(cfg: &super::Config) -> crate::repair_environment::Config {
     crate::repair_environment::Config {
         prefijo: cfg.prefijo.clone(),
@@ -466,7 +466,7 @@ pub fn puerto_de_salud() -> Option<u16> {
     None
 }
 
-/// La build nueva (si la hay): la instala el motor que ya existe.
+/// The new build (if there is one): it is installed by the engine that already exists.
 fn paso_build(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     match crate::self_update::aplicar(&bin) {
@@ -485,14 +485,14 @@ fn paso_build(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     }
 }
 
-/// Relanza el daemon (el supervisor lo hace; si no, se relanza a pelo).
-/// **Reiniciar el daemon** (sin descargar nada).
+/// Relaunch the daemon (the supervisor does this; if not, it is relaunched bareback).
+/// **Restart the daemon** (without downloading anything).
 ///
 /// MEASURED (2026-12-04, el jefe): el panel decia «toca: reiniciar el
-/// daemon» (el binario en disco no era el que corria) pero la UI solo podia
-/// reiniciar pasando por «Update», que ademas descarga.  Esta es la accion
-/// que faltaba: mata el daemon por nombre exacto y relanza el supervisor, que
-/// es quien arranca el binario del prefijo.
+/// daemon" (the binary on disk was not the one that ran) but the UI could only
+/// restart by going to "Update", which also downloads.  This is the action
+/// that was missing: kill the daemon by exact name and relaunch the supervisor, which
+/// He is the one who starts the binary from the prefix.
 pub fn reiniciar(cfg: &super::Config) -> crate::repair_environment::Veredicto {
     let e = paso_reiniciar(cfg);
     veredicto(vec![e])
@@ -500,8 +500,8 @@ pub fn reiniciar(cfg: &super::Config) -> crate::repair_environment::Veredicto {
 
 fn paso_reiniciar(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let supervisor = Path::new(&cfg.service_d).join("99-megadaemon.sh");
-    // 1) matar el daemon por NOMBRE EXACTO (nunca por subcadena: el comando
-    //    que busca se contaría a sí mismo).
+    // 1) kill the daemon by EXACT NAME (never by substring: the command
+    // what he seeks would tell himself).
     for pid in super::pids_del_daemon() {
         let _ = crate::procs::senal(pid, crate::procs::SIGTERM);
     }
@@ -537,7 +537,7 @@ fn paso_reiniciar(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 
 /// Escribe `estado.txt` (el estado legible del móvil).
 ///
-/// **ATÓMICO**: el fichero aparece completo o no aparece nunca (el shell lo
+/// **ATOMIC**: the file appears complete or never appears (the shell
 /// escribía con `>` y podía dejarlo a medias).
 pub fn escribir_estado(cfg: &super::Config, notas: &str) -> Result<(), String> {
     let destino = Path::new(&cfg.prefijo).join(NOMBRE_ESTADO);
@@ -578,7 +578,7 @@ pub fn escribir_estado(cfg: &super::Config, notas: &str) -> Result<(), String> {
     crate::util_fs::write_atomic(&destino, contenido.as_bytes(), 0o644)
 }
 
-/// La hora en ISO-8601 (UTC), sin dependencias externas.
+/// The time in ISO-8601 (UTC), without external dependencies.
 pub fn ahora_iso() -> String {
     let d = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -599,7 +599,7 @@ pub fn ahora_iso() -> String {
     )
 }
 
-/// La fecha civil a partir de los días desde el epoch (algoritmo de Howard
+/// The calendar date from days since epoch (Howard algorithm
 /// Hinnant, sin dependencias).
 fn civil_desde_dias(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -614,7 +614,7 @@ fn civil_desde_dias(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// Añade una línea al log del arreglador (append-only: un log no es estado).
+/// Add a line to the fixer log (append-only: a log is not state).
 pub fn log(cfg: &super::Config, linea: &str) {
     use std::io::Write;
     let ruta = Path::new(&cfg.prefijo).join(NOMBRE_LOG);
@@ -656,7 +656,7 @@ mod tests {
         let lock = ruta_lock(&cfg);
 
         assert_eq!(crate::procs::lock_toma(&lock), crate::procs::Toma::Tomado);
-        // El segundo no puede tomarlo (estamos vivos).
+        // The second cannot take it (we are alive).
         assert_eq!(crate::procs::lock_toma(&lock), crate::procs::Toma::Ocupado);
         // Y se suelta.
         assert!(crate::procs::lock_suelta(&lock));
@@ -675,8 +675,8 @@ mod tests {
 
         let antes = foto(&raiz);
         let v = arreglar(&cfg, &Opciones::default());
-        // El veredicto tiene que SÍ o SÍ: es el paso del cerrojo, y dice
-        // que no se toca nada.
+        // The verdict has to be YES or YES: it is the passage of the bolt, and it says
+        // that nothing is touched.
         assert_eq!(v.eslabones.len(), 1, "{:?}", v.eslabones);
         assert_eq!(v.eslabones[0].nombre, "cerrojo");
         assert_eq!(v.eslabones[0].estado, Estado::Aviso);
@@ -686,7 +686,7 @@ mod tests {
             v.eslabones[0].que
         );
         let despues = foto(&raiz);
-        // Lo único que puede cambiar es el propio fichero del cerrojo (lo
+        // The only thing that can change is the lock file itself (what
         // escribe `lock_toma` al morir el otro); el resto, igual.
         let sin_cerr = |f: &std::collections::BTreeMap<String, (String, u32)>| {
             let mut c = f.clone();
@@ -702,9 +702,9 @@ mod tests {
     // EL ESTADO LEGIBLE
     // ------------------------------------------------------------------
 
-    /// MEASURED (2026-11-30): un estado a medias deja el móvil sin daemon.  El
+    /// MEASURED (2026-11-30): a half-state leaves the mobile without a daemon.  He
     /// `estado.txt` se escribe **de forma atómica** ⇒ aparece completo o no
-    /// aparece nunca, y no queda ningún temporal por el camino.
+    /// It never appears, and there is no storm left along the way.
     #[test]
     fn el_estado_se_escribe_atomico_y_completo() {
         let (raiz, cfg) = movil_falso("fix-estado");
@@ -786,7 +786,7 @@ mod tests {
         let foto2 = foto(&raiz);
 
         assert_eq!(foto1, foto2, "arreglar dos veces tiene que dejar lo mismo");
-        // La segunda pasada no ha "reparado" nada (ya estaba bien).
+        // The second pass has not "repaired" anything (it was already fine).
         assert!(
             !v2.reparado,
             "la segunda pasada no tiene que reparar nada: {:?}",

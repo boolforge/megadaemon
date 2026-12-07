@@ -1,25 +1,25 @@
-//! MegaDaemon v13.4 — IR mínimo de instrucciones para el análisis de flujo.
+//! MegaDaemon v13.4 — Minimum IR instructions for flow analysis.
 //!
-//! ## POR QUÉ UN IR PROPIO
+//! ## WHY A GO OF YOUR OWN
 //!
 //! Los módulos de desensamblado del repo (`re_disasm`) devuelven texto con
 //! direcciones; para detectar *control-flow flattening* o *predicados opacos*
-//! hace falta saber **qué bloque termina en qué** y **qué valor tiene cada
-//! registro**.  En vez de atar el motor a Capstone (cuyo texto cambia entre
-//! versiones) se define aquí un IR mínimo y estable:
+//! you need to know **which block ends in what** and **what value each has
+//! record**.  Instead of tying the engine to Capstone (whose text changes between
+//! versions) a minimum and stable IR is defined here:
 //!
 //! * [`Ins`]: una instrucción (dirección, mnemónico, operandos en texto).
 //! * [`Flow`]: cómo termina un bloque (salto directo, condicional, indirecto…).
 //! * [`Block`]: bloque básico con su terminador.
 //! * [`Cfg`]: el grafo de control completo, con los sucesores ya calculados.
 //!
-//! El IR es **agnóstico delISA**: el texto de los operandos se normaliza
-//! (minúsculas, sin espacios) para que las heurísticas funcionen igual con
+//! The IR is **ISA agnostic**: the text of the operands is normalized
+//! (lowercase, without spaces) so that the heuristics work the same with
 //! `JMP 0x401000` (x86) que con `b 0x401000` (ARM64).
 //!
-//! ## POR QUÉ NO SE EJECUTA NADA
+//! ## WHY NOTHING IS EXECUTED
 //!
-//! Todo el análisis es estático: se leen bytes e instrucciones, nunca se
+//! All analysis is static: bytes and instructions are read, never
 //! ejecuta el binario analizado.
 
 #![allow(dead_code)]
@@ -29,16 +29,16 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Una instrucción desensamblada.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ins {
-    /// Dirección de la instrucción.
+    /// Direction of instruction.
     pub addr: u64,
     /// Mnemónico en minúsculas (`mov`, `jmp`, `cmp`…).
     pub mnem: String,
-    /// Operandos en texto, ya normalizados (minúsculas, sin espacios sobrantes).
+    /// Operands in text, already normalized (lower case, without extra spaces).
     pub ops: String,
 }
 
 impl Ins {
-    /// Crea una instrucción (normaliza el texto).
+    /// Create a statement (normalize the text).
     pub fn new(addr: u64, mnem: &str, ops: &str) -> Self {
         Ins {
             addr,
@@ -63,7 +63,7 @@ impl Ins {
         self.ops.split(',').nth(1).unwrap_or("").trim()
     }
 
-    /// Tercer operando (sin espacios) — para las formas de tres operandos.
+    /// Third operand (no spaces) — for three-operand forms.
     pub fn op2(&self) -> &str {
         self.ops.split(',').nth(2).unwrap_or("").trim()
     }
@@ -141,7 +141,7 @@ impl Ins {
     }
 }
 
-/// Normaliza una lista de operandos: minúsculas, sin espaciosAround de más.
+/// Normalizes a list of operands: lowercase, no extra spacesAround.
 /// Items of the diff that are reported (`re.ir_diff_items`).
 ///
 /// MEASURED (2026-12-04): the diff was cut to 3 items, so the operator
@@ -195,7 +195,7 @@ pub fn parse_int(s: &str) -> Option<i64> {
     t.parse::<i64>().ok()
 }
 
-/// Cómo termina un bloque básico.
+/// How a basic block ends.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Flow {
     /// Cae al siguiente bloque.
@@ -204,7 +204,7 @@ pub enum Flow {
     Jump(u64),
     /// Salto condicional: si se cumple, va a `target`; si no, cae al siguiente.
     Cond {
-        /// Dirección del destino de la rama verdadera.
+        /// True branch destination address.
         target: u64,
         /// Mnemónico de la condición (`je`, `jne`, `cbz`…).
         cc: String,
@@ -214,7 +214,7 @@ pub enum Flow {
         /// Destino si se conoce estáticamente (p. ej. `jmp [rip+tabla]`).
         target: Option<u64>,
     },
-    /// Llamada: el flujo sigue en la instrucción siguiente.
+    /// Call: The flow continues to the next statement.
     Call(u64),
     /// Retorno.
     Ret,
@@ -227,7 +227,7 @@ pub enum Flow {
 pub struct Block {
     /// Dirección del bloque.
     pub addr: u64,
-    /// Instrucciones del bloque (la última es la que termina el bloque).
+    /// Block instructions (the last one is the one that ends the block).
     pub ins: Vec<Ins>,
     /// Terminador del bloque.
     pub flow: Flow,
@@ -239,7 +239,7 @@ impl Block {
         self.ins.last()
     }
 
-    /// Texto del bloque en una línea por instrucción.
+    /// Block text on one line per statement.
     pub fn render(&self) -> String {
         self.ins
             .iter()
@@ -257,8 +257,8 @@ pub struct Cfg {
 }
 
 impl Cfg {
-    /// Construye el CFG a partir de una lista lineal de instrucciones,
-    /// partiendo en bloques donde hay un terminador.
+    /// Build the CFG from a linear list of instructions,
+    /// starting in blocks where there is a terminator.
     pub fn from_ins(ins: &[Ins]) -> Cfg {
         let mut blocks: Vec<Block> = Vec::new();
         let mut cur: Vec<Ins> = Vec::new();
@@ -348,7 +348,7 @@ impl Cfg {
         out
     }
 
-    /// Dirección del bloque siguiente en el orden lineal.
+    /// Address of the next block in linear order.
     pub fn next_addr(&self, addr: u64) -> Option<u64> {
         let mut addrs: Vec<u64> = self.blocks.iter().map(|b| b.addr).collect();
         addrs.sort_unstable();
@@ -377,7 +377,7 @@ impl Cfg {
         m
     }
 
-    /// Direcciones de todos los bloques.
+    /// Addresses of all blocks.
     pub fn addrs(&self) -> Vec<u64> {
         let mut v: Vec<u64> = self.blocks.iter().map(|b| b.addr).collect();
         v.sort_unstable();
@@ -404,7 +404,7 @@ impl Cfg {
     }
 }
 
-/// Dispatcher detectado en un CFG real (a partir del desensamblado).
+/// Dispatcher detected on a real CFG (from disassembly).
 #[derive(Clone, Debug)]
 pub struct DispatcherCfg {
     /// Dirección del bloque dispatcher.
@@ -413,15 +413,15 @@ pub struct DispatcherCfg {
     pub destino_indirecto: String,
     /// Grado de entrada: cuántos bloques saltan al dispatcher.
     pub grado_entrada: usize,
-    /// Variable de estado (registro) que se asigna antes de saltar.
+    /// State variable (register) that is assigned before jumping.
     pub variable_estado: String,
     /// Casos: (valor del estado -> bloque destino).
     pub casos: Vec<(i64, u64)>,
 }
 
-/// Detecta el dispatcher de un CFG **real** (desensamblado).
+/// Detects the dispatcher of a **real** (disassembled) CFG.
 ///
-/// Heurística: el dispatcher es el bloque con mayor grado de entrada; los
+/// Heuristic: the dispatcher is the block with the highest degree of input; the
 /// "setters" son los bloques que le asignan un estado (un `mov reg, inm`
 /// justo antes del salto) y los casos se emparejan estado -> bloque.
 pub fn detectar_dispatcher_cfg(cfg: &Cfg) -> Option<DispatcherCfg> {
@@ -438,7 +438,7 @@ pub fn detectar_dispatcher_cfg(cfg: &Cfg) -> Option<DispatcherCfg> {
         }
     }
     let (addr, grado) = mejor?;
-    // Variable de estado: el registro asignado en los bloques que van al
+    // State variable: the record assigned in the blocks that go to the
     // dispatcher (deben coincidir).
     let mut variable = String::new();
     let mut casos: Vec<(i64, u64)> = Vec::new();
@@ -489,7 +489,7 @@ pub fn estado_antes_del_salto(b: &Block) -> Option<(String, i64)> {
     None
 }
 
-/// Calcula el terminador de una instrucción.
+/// Calculates the terminator of an instruction.
 fn flow_of(i: &Ins, _block: &[Ins]) -> Flow {
     if i.is_ret() {
         return Flow::Ret;

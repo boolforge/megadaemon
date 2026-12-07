@@ -1,12 +1,12 @@
-//! MegaDaemon — **cola de mensajes**: la cola de envío de una sesión.
+//! MegaDaemon — **message queue**: The sending queue for a session.
 //!
 //! ## Qué capacidad implementa
 //!
-//! La cola de mensajes **encolados** de una sesión: encolar un mensaje,
-//! listar la cola, actualizar un mensaje encolado, borrarlo y **redirigir**
-//! ("steer") uno que ya está encolado para que tome el turno.  Cada cambio
-//! deja su razón (el "por qué") en el historial y se puede publicar por el
-//! bus, de modo que el cliente recibe la **actualización de información** de
+//! The **queued** message queue of a session: queue a message,
+//! list the queue, update a queued message, delete it and **redirect**
+//! ("steer") one that is already queued to take the turn.  Every change
+//! leaves your reason (the "why") in the history and can be published by the
+//! bus, so the client receives the **information update** from
 //! la cola (`messages_in_queued`).
 //!
 //! ## Fuentes MEDIDAS (documentadas; NO transcritas)
@@ -20,21 +20,21 @@
 //!
 //! ## Implementación NUESTRA
 //!
-//! Esto es **OUR Rust**, con el procedimiento AST → Rust del repo
+//! This is **OUR Rust**, with the AST → Rust procedure from the repo
 //! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, líneas 51-78): los nombres, la
-//! estructura, la máquina de estados, los errores y el formato JSON son
-//! **nuestros**.  De la referencia sólo se ha medido el **comportamiento
+//! structure, state machine, errors and JSON format are
+//! **our**.  Of the reference, only **behavior has been measured
 //! observable** (mismas entradas aceptadas y rechazadas, misma salida, mismos
 //! efectos secundarios) y **no** se ha copiado ni transcrito código de ningún
 //! producto de terceros.
 //!
 //! ## Nombres
 //!
-//! * Las **acciones** van en castellano, como las de las tools del repo
+//! * **actions** are in Spanish, like those of the repo tools
 //!   (`plugin_data`: `listar`/`escribir`/`purgar`; `acp_sesion`:
 //!   `nueva`/`cancelar`/`reanudar`): `listar`, `encolar`, `actualizar`,
 //!   `borrar`, `redirigir`.
-//! * Los **métodos de extensión** van en inglés con namespace, como los de
+//! * The **extension methods** are in English with namespace, like those in
 //!   `protocol_acp.rs` (`policy/evaluate`, `board/publish`): `queue/list`,
 //!   `queue/enqueue`, `queue/update`, `queue/delete`, `queue/steer`.
 //!
@@ -42,20 +42,20 @@
 //!
 //! El catálogo del repo asigna esta capacidad a `service_bus.rs`
 //! (`docs/EXTENSIONES_PROPIETARIAS.md:39`), y ese fichero no se toca aquí.
-//! Por eso este módulo deja el **enchufe** preparado y no una copia del bus:
+//! That's why this module leaves the **plug** ready and not a copy of the bus:
 //!
-//! * la cola es un modelo **puro** (sin disco, sin red): todo lo decidible
-//!   se decide aquí y se puede testear sin E/S;
+//! * the queue is a **pure** model (no disk, no network): everything decidable
+//! It is decided here and can be tested without I/O;
 //! * la E/S es **fina**: [`Cola::guarda`]/[`Cola::carga`] (un fichero JSON)
 //!   y [`BusEventos`], un *trait* de un solo método que el root implementa
 //!   sobre el bus que ya hay (el `service_bus` o los eventos del tablón
 //!   `board.rs`).  Trae dos implementaciones de serie: [`BusEnMemoria`] (para
 //!   tests) y [`BusNdjson`] (un journal por línea, como los del repo);
 //! * [`opera`] es el **despachador** fino: recibe la acción y sus parámetros
-//!   en JSON y devuelve el mismo JSON.  El root lo engancha tal cual a la
+//! in JSON and returns the same JSON.  The root hooks it as is to the
 //!   extensión `mdaemon/queue/*` o a la tool MCP.
 //!
-//! ### El enganche que le toca al root
+//! ### The hitch that the root has to deal with
 //!
 //! ```ignore
 //! // 1) El bus real se suscribe a los eventos de la cola (en `service_bus.rs`):
@@ -74,18 +74,18 @@
 //! Las extensiones a registrar salen de [`extensiones`] (o de [`anuncios`],
 //! si el cliente ha declarado [`CAPACIDAD_COLA`]).
 //!
-//! ## Lo que NO está medido
+//! ## What is NOT measured
 //!
-//! * La referencia publica el estado de la cola, pero **no** publica un
-//!   historial de cambios: el **historial** de este módulo es una decisión
-//!   NUESTRA (para que borrar un mensaje no borre su traza) y por eso el
-//!   módulo lo dice en vez de fingir que está medido.
-//! * La persistencia en fichero JSON es NUESTRA: la referencia lleva la
-//!   cola en el protocolo, no en un fichero.
+//! * The reference publishes the status of the queue, but does **not** publish a
+//! change history: the **history** of this module is a decision
+//! OURS (so that deleting a message does not erase its trace) and that is why the
+//! module says it instead of pretending that it is measured.
+//! * Persistence in a JSON file is OURS: the reference carries the
+//! queue in the protocol, not in a file.
 //!
 //! ## Robustez (directiva del jefe: mínimo `unsafe`, calidad máxima)
 //!
-//! MEASURED en este fichero:
+//! MEASURED in this file:
 //!
 //! * **0 bloques `unsafe`**: no hay módulo frontera que confine porque no
 //!   hay nada que confinar.  Todo es Rust seguro y la API pública es 100 %
@@ -108,16 +108,16 @@
 //!   (POSIX lo exige): <https://doc.rust-lang.org/std/fs/struct.OpenOptions.html>
 //!   y <https://www.man7.org/linux/man-pages/man3/open.3p.html>.
 //! * `rename(2)` es atómico y reemplaza el destino; a través de un `rename`
-//!   el enlace simbólico se **reemplaza**, no se sigue
+//! symbolic link is **replaced**, not followed
 //!   (<https://doc.rust-lang.org/std/fs/fn.rename.html>).
 //! * El patrón correcto es *staging en el MISMO directorio* → `fsync` →
 //!   `rename` → `fsync` del directorio; sin el último paso, un corte de luz
-//!   puede perder la sustitución
+//! you can lose the replacement
 //!   (<https://docs.rs/craft-atomic/latest/craft_atomic/>,
 //!   <https://docs.rs/nanofts/latest/nanofts/persist/index.html>).
 //! * `O_CLOEXEC` **ya lo pone la std** en todos los ficheros que abre
 //!   (<https://doc.rust-lang.org/src/std/sys/fs/unix.rs.html>): por eso este
-//!   módulo no lo añade a mano.
+//! module does not add it by hand.
 //! * `ErrorKind::FilesystemLoop` **sigue inestable**
 //!   (<https://github.com/rust-lang/rust/issues/130188>) ⇒ el `ELOOP` se
 //!   detecta con el error crudo del sistema (`libc::ELOOP`).
@@ -131,35 +131,35 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 
-/// Capacidad que el cliente declara para poder usar la cola.
+/// Capacity that the client declares to be able to use the queue.
 ///
-/// MEASURED: las capacidades del dialecto propietario son **opt-in** (el agente
+/// MEASURED: Proprietary dialect capabilities are **opt-in** (the agent
 /// sólo anuncia la que el cliente pide) — `docs/RE_ACP.md:320`.
 pub const CAPACIDAD_COLA: &str = "mdaemon/queue";
 
 // ── Estados ───────────────────────────────────────────────────────────────
 
-/// Estado de un mensaje dentro de la cola.
+/// Status of a message within the queue.
 ///
 /// La cola tiene **un** estado "en línea" (`Encolado`) y tres estados
-/// terminales.  Los terminales **no** salen de la estructura: el registro se
-/// conserva para poder preguntar por él (el mensaje ya consumido, el que
-/// falló, el que se canceló), pero dejan de estar *en línea*.
+/// terminals.  Terminals **do not** leave the structure: the record is
+/// kept so you can ask about it (the message already consumed, the one
+/// failed, the one that was canceled), but they are no longer *online*.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EstadoMensaje {
-    /// En la cola, esperando su turno.
+    /// In line, waiting for your turn.
     Encolado,
-    /// Ya se entregó: salió de la cola, pero el registro se conserva.
+    /// It has already been delivered: it left the queue, but the record is preserved.
     Consumido,
-    /// La entrega falló (queda el motivo).
+    /// The delivery failed (the reason remains).
     Fallido,
-    /// Retirado de la cola a petición (el registro se conserva).
+    /// Dequeued on request (record is preserved).
     Cancelado,
 }
 
 impl EstadoMensaje {
-    /// Nombre estable (el que va al disco y al JSON).
+    /// Stable name (the one that goes to the disk and the JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             EstadoMensaje::Encolado => "encolado",
@@ -169,13 +169,13 @@ impl EstadoMensaje {
         }
     }
 
-    /// ¿El estado ya no admite más cambios?
+    /// Does the state no longer support changes?
     pub fn es_terminal(&self) -> bool {
         !matches!(self, EstadoMensaje::Encolado)
     }
 }
 
-/// Qué pasó con un mensaje (lo que sale en el historial).
+/// What happened to a message (what appears in the history).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accion {
@@ -183,20 +183,20 @@ pub enum Accion {
     Encolado,
     /// Cambió su texto o su prioridad.
     Actualizado,
-    /// Tomó el turno (redirección).
+    /// Took the turn (redirection).
     Redirigido,
     /// Se entregó.
     Consumido,
     /// La entrega falló.
     Fallido,
-    /// Se retiró de la cola sin entregarse.
+    /// He left the line without surrendering.
     Cancelado,
-    /// Se borró de la cola (sólo queda la traza).
+    /// It was deleted from the queue (only the trace remains).
     Eliminado,
 }
 
 impl Accion {
-    /// Nombre estable (el que va al disco y al JSON).
+    /// Stable name (the one that goes to the disk and the JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             Accion::Encolado => "encolado",
@@ -212,58 +212,58 @@ impl Accion {
 
 // ── Errores ───────────────────────────────────────────────────────────────
 
-/// Los errores de la cola, **tipados** (cada uno con su código).
+/// The errors in the queue, **typed** (each one with its code).
 ///
 /// Los cuatro que exige el contrato medido son [`ErrorCola::MensajeDuplicado`],
 /// [`ErrorCola::SesionDesconocida`], [`ErrorCola::ColaVacia`] y
 /// [`ErrorCola::MensajeYaConsumido`]; los demás cubren los huecos que deja
-/// una API con estados (mensaje que no existe, mensaje que ya no se puede
+/// an API with states (message that does not exist, message that can no longer be
 /// tocar, acción desconocida, petición incompleta).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorCola {
-    /// Ya hay un mensaje encolado con ese id.
+    /// There is already a queued message with that id.
     MensajeDuplicado {
-        /// Id del mensaje que se repite.
+        /// Id of the message that is repeated.
         id: String,
     },
-    /// La sesión no está registrada en la cola.
+    /// The session is not registered in the queue.
     SesionDesconocida {
-        /// La sesión que no existe.
+        /// The session that does not exist.
         sesion: String,
     },
-    /// No hay ningún mensaje que listar o que tomar.
+    /// There is no message to list or take.
     ColaVacia,
-    /// El mensaje ya se entregó: no admite más cambios.
+    /// The message has already been delivered: no further changes are allowed.
     MensajeYaConsumido {
-        /// Id del mensaje ya consumido.
+        /// Id of the message already consumed.
         id: String,
     },
-    /// Ese id no está en la cola.
+    /// That id is not in the queue.
     MensajeDesconocido {
         /// Id que no existe.
         id: String,
     },
-    /// El mensaje está en un estado terminal que no admite este cambio.
+    /// The message is in a terminal state that does not support this change.
     MensajeNoEditable {
         /// Id del mensaje.
         id: String,
-        /// Estado en el que está.
+        /// State in which it is.
         estado: EstadoMensaje,
     },
     /// La acción no existe.
     AccionDesconocida {
-        /// La acción que no se reconoce.
+        /// The action that is not recognized.
         accion: String,
     },
-    /// Falta un campo obligatorio de la petición.
+    /// A required field is missing from the request.
     PeticionIncompleta {
-        /// El campo que falta.
+        /// The missing field.
         campo: String,
     },
 }
 
 impl ErrorCola {
-    /// Código estable del error (el que va en el JSON).
+    /// Stable error code (the one in the JSON).
     pub fn code(&self) -> &'static str {
         match self {
             ErrorCola::MensajeDuplicado { .. } => "duplicado",
@@ -323,22 +323,22 @@ impl std::error::Error for ErrorCola {}
 
 // ── Errores de E/S (tipados) ──────────────────────────────────────────────
 
-/// Los errores de **E/S** de la cola, tipados (C-GOOD-ERR de las Rust API
+/// Queue **I/O** errors, typed (C-GOOD-ERR from the Rust APIs
 /// Guidelines: un tipo de error debe implementar [`std::error::Error`]).
 ///
 /// Antes esto devolvía `String`, que no distingue "no se pudo crear" de "no
-/// se pudo escribir" ni deja subir la causa original.  Ahora cada fallo lleva
+/// "could be written" nor does it allow the original cause to be uploaded. Now each failure takes
 /// su variante, su código estable y la [`std::io::Error`] que lo provocó.
 #[derive(Debug)]
 pub enum ErrorEcs {
-    /// No se pudo preparar el directorio donde vive el fichero.
+    /// The directory where the file lives could not be prepared.
     Directorio {
         /// Ruta del directorio.
         ruta: String,
         /// Causa original.
         causa: std::io::Error,
     },
-    /// No se pudo crear el fichero de staging.
+    /// The staging file could not be created.
     Creacion {
         /// Ruta del staging.
         ruta: String,
@@ -347,42 +347,42 @@ pub enum ErrorEcs {
     },
     /// No se pudo escribir el contenido.
     Escritura {
-        /// Ruta del fichero.
+        /// File path.
         ruta: String,
         /// Causa original.
         causa: std::io::Error,
     },
     /// No se pudo volcar a disco (`fsync`).
     Sincronizacion {
-        /// Ruta del fichero.
+        /// File path.
         ruta: String,
         /// Causa original.
         causa: std::io::Error,
     },
-    /// No se pudo renombrar el staging sobre el destino.
+    /// Failed to rename staging on destination.
     Renombrado {
         /// Ruta del destino.
         ruta: String,
         /// Causa original.
         causa: std::io::Error,
     },
-    /// No se pudo leer el fichero.
+    /// The file could not be read.
     Lectura {
-        /// Ruta del fichero.
+        /// File path.
         ruta: String,
         /// Causa original.
         causa: std::io::Error,
     },
-    /// El fichero no se pudo interpretar como cola.
+    /// The file could not be interpreted as a queue.
     Formato {
-        /// Ruta del fichero.
+        /// File path.
         ruta: String,
         /// Detalle del error de formato.
         detalle: String,
     },
-    /// La ruta es un enlace simbólico: **no se sigue** (endurecimiento).
+    /// The path is a symbolic link: **not followed** (hardening).
     Simbolo {
-        /// Ruta que es un enlace.
+        /// Route that is a link.
         ruta: String,
     },
     /// El bus de eventos no pudo registrar el cambio.
@@ -390,7 +390,7 @@ pub enum ErrorEcs {
 }
 
 impl ErrorEcs {
-    /// Código estable del error (el que va en el JSON).
+    /// Stable error code (the one in the JSON).
     pub fn code(&self) -> &'static str {
         match self {
             ErrorEcs::Directorio { .. } => "directorio",
@@ -405,7 +405,7 @@ impl ErrorEcs {
         }
     }
 
-    /// Envoltura para los errores del bus que el root ya tiene tipados.
+    /// Wrapper for bus errors that root already has typed.
     pub fn bus(detalle: impl Into<String>) -> Self {
         ErrorEcs::Bus(detalle.into())
     }
@@ -466,36 +466,36 @@ impl std::error::Error for ErrorEcs {
 
 // ── Modelo ────────────────────────────────────────────────────────────────
 
-/// Un mensaje de la cola.
+/// A message from the queue.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mensaje {
-    /// Id estable del mensaje dentro de la cola.
+    /// Stable id of the message within the queue.
     pub id: String,
-    /// Sesión a la que pertenece (la cola es multi-sesión).
+    /// Session to which it belongs (the queue is multi-session).
     pub sesion: String,
     /// Cuerpo del mensaje.
     pub texto: String,
     /// Estado actual.
     pub estado: EstadoMensaje,
-    /// Prioridad (mayor = antes, dentro de la misma banda).
+    /// Priority (higher = earlier, within the same band).
     pub prioridad: i32,
-    /// ¿Tomó el turno (redirección)?  Los redirigidos van delante.
+    /// Did you take the turn (redirection)?  The redirected go ahead.
     pub dirigido: bool,
-    /// Posición **en línea** (1 = el primero de la cola).  0 si ya no está
+    /// **inline** position (1 = first in line).  0 if it is no longer there
     /// en línea (consumido, fallido o cancelado).
     pub posicion: usize,
-    /// Orden de llegada (desempate estable dentro de la misma prioridad).
+    /// Order of arrival (stable tiebreaker within the same priority).
     pub llegada: u64,
     /// Momento de encolado (epoch).
     pub creado_s: u64,
     /// Momento del último cambio (epoch).
     pub actualizado_s: u64,
-    /// **Por qué** cambió de estado por última vez.
+    /// **Why** changed status last time.
     pub motivo: Option<String>,
 }
 
 impl Mensaje {
-    /// El mensaje en el formato JSON de la cola.
+    /// The message in JSON format from the queue.
     pub fn a_json(&self) -> Value {
         json!({
             "id": self.id,
@@ -511,14 +511,14 @@ impl Mensaje {
     }
 }
 
-/// Un evento del historial: el "por qué" de cada cambio de la cola.
+/// A history event: the "why" of each queue change.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Evento {
-    /// Secuencia monótona (permite publicar sólo lo nuevo).
+    /// Monotonous sequence (allows publishing only what is new).
     pub seq: u64,
     /// Mensaje afectado.
     pub mensaje_id: String,
-    /// Sesión del mensaje.
+    /// Message session.
     pub sesion: String,
     /// Qué pasó.
     pub accion: Accion,
@@ -545,7 +545,7 @@ impl Evento {
 /// Petición de encolado.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeticionEncolar {
-    /// Sesión destino (debe existir).
+    /// Destination session (must exist).
     pub sesion: String,
     /// Cuerpo del mensaje.
     pub texto: String,
@@ -556,7 +556,7 @@ pub struct PeticionEncolar {
 }
 
 impl PeticionEncolar {
-    /// Petición mínima: sesión y texto.
+    /// Minimum request: session and text.
     pub fn nueva(sesion: &str, texto: &str) -> Self {
         PeticionEncolar {
             sesion: sesion.to_string(),
@@ -579,7 +579,7 @@ impl PeticionEncolar {
     }
 }
 
-/// Petición de actualización de un mensaje encolado.
+/// Request to update a queued message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeticionActualizar {
     /// Id del mensaje.
@@ -591,7 +591,7 @@ pub struct PeticionActualizar {
 }
 
 impl PeticionActualizar {
-    /// Actualización mínima: sólo el id.
+    /// Minimum update: only the id.
     pub fn nueva(id: &str) -> Self {
         PeticionActualizar {
             id: id.to_string(),
@@ -616,7 +616,7 @@ impl PeticionActualizar {
 /// Filtro de listado de la cola.
 #[derive(Clone, Debug, Default)]
 pub struct FiltroCola {
-    /// Sólo los mensajes de esta sesión (si no se pone, todas).
+    /// Only messages from this session (if not set, all).
     pub sesion: Option<String>,
     /// Tope de filas (0 = sin tope).
     pub limite: usize,
@@ -624,17 +624,17 @@ pub struct FiltroCola {
 
 // ── La cola ───────────────────────────────────────────────────────────────
 
-/// La cola de mensajes de una o varias sesiones.
+/// The message queue for one or more sessions.
 ///
-/// Es un modelo **puro**: no toca el disco ni la red.  Toda la E/S vive en
+/// It is a **pure** model: it does not touch the puck or the net.  All I/O lives in
 /// [`Cola::guarda`]/[`Cola::carga`] y en [`BusEventos`].
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Cola {
-    /// Los mensajes, **en orden de cola** (el primero es el que sale).
+    /// The messages, **in queue order** (the first one is the one that comes out).
     mensajes: Vec<Mensaje>,
-    /// Las sesiones conocidas: una sesión que no está aquí no existe.
+    /// Known sessions: a session that is not here does not exist.
     sesiones: Vec<String>,
-    /// Historial de cambios (auditoría; decisión NUESTRA, ver la cabecera).
+    /// History of changes (audit; OUR decision, see header).
     historial: Vec<Evento>,
     /// Contador de mensajes (ids y orden de llegada).
     contador: u64,
@@ -642,7 +642,7 @@ pub struct Cola {
     secuencia: u64,
 }
 
-/// Orden de la cola: primero los **redirigidos** (toman el turno), luego por
+/// Queue order: first the **redirected** (take the turn), then
 /// prioridad (mayor primero) y, a igualdad, por orden de llegada.
 fn cmp_mensajes(a: &Mensaje, b: &Mensaje) -> Ordering {
     b.dirigido
@@ -657,7 +657,7 @@ impl Cola {
         Cola::default()
     }
 
-    /// Cola con las sesiones que ya existen.
+    /// Queue with sessions that already exist.
     pub fn con_sesiones(sesiones: &[&str]) -> Self {
         let mut c = Cola::nueva();
         for s in sesiones {
@@ -675,7 +675,7 @@ impl Cola {
         true
     }
 
-    /// ¿Existe esa sesión?
+    /// Does that session exist?
     pub fn sesion_existe(&self, sesion: &str) -> bool {
         self.sesiones.iter().any(|s| s == sesion)
     }
@@ -685,7 +685,7 @@ impl Cola {
         &self.sesiones
     }
 
-    /// Todos los mensajes (encolados y no).
+    /// All messages (queued and not).
     pub fn mensajes(&self) -> &[Mensaje] {
         &self.mensajes
     }
@@ -695,7 +695,7 @@ impl Cola {
         &self.historial
     }
 
-    /// Cuántos mensajes hay **en línea**.
+    /// How many messages are **online**.
     pub fn total(&self) -> usize {
         self.mensajes
             .iter()
@@ -703,7 +703,7 @@ impl Cola {
             .count()
     }
 
-    /// Un mensaje por id (encolado o no).
+    /// One message per id (queued or not).
     pub fn buscar(&self, id: &str) -> Option<&Mensaje> {
         self.mensajes.iter().find(|m| m.id == id)
     }
@@ -712,9 +712,9 @@ impl Cola {
 
     /// Encola un mensaje.
     ///
-    /// El mensaje entra **al final de su banda de prioridad**: si hay
-    /// mensajes con más prioridad delante, el nuevo se coloca detrás de
-    /// ellos; a igual prioridad, detrás de los que ya estaban (FIFO).
+    /// The message enters **at the end of its priority band**: if there is
+    /// messages with higher priority in front, the new one is placed behind
+    /// they; at equal priority, behind those that were already there (FIFO).
     ///
     /// Errores: [`ErrorCola::SesionDesconocida`] si la sesión no existe y
     /// [`ErrorCola::MensajeDuplicado`] si el id ya está encolado.
@@ -766,10 +766,10 @@ impl Cola {
 
     // ── Listar ────────────────────────────────────────────────────────────
 
-    /// Lista los mensajes **en línea**, en orden de cola.
+    /// Lists messages **inline**, in queue order.
     ///
     /// Devuelve [`ErrorCola::ColaVacia`] si no hay nada que listar (ni
-    /// messages que coincidan con ese filtro).
+    /// messages that match that filter).
     pub fn listar(&self, filtro: &FiltroCola) -> Result<Vec<Mensaje>, ErrorCola> {
         if let Some(s) = &filtro.sesion {
             if !self.sesion_existe(s) {
@@ -795,7 +795,7 @@ impl Cola {
         Ok(out)
     }
 
-    /// El siguiente mensaje de una sesión, **sin** consumirlo.
+    /// The next message in a session, **without** consuming it.
     pub fn siguiente(&self, sesion: &str) -> Result<Mensaje, ErrorCola> {
         if !self.sesion_existe(sesion) {
             return Err(ErrorCola::SesionDesconocida {
@@ -811,10 +811,10 @@ impl Cola {
 
     // ── Actualizar ────────────────────────────────────────────────────────
 
-    /// Actualiza un mensaje encolado (su texto y/o su prioridad).
+    /// Updates a queued message (its text and/or its priority).
     ///
-    /// El mensaje **no se pierde**: conserva su id, su sesión, su momento de
-    /// creación y su texto si no se cambia.  Lo que sí puede cambiar es su
+    /// The message is **not lost**: it preserves its id, its session, its moment of
+    /// creation and its text if not changed.  What can change is your
     /// posición en la cola (si cambia la prioridad).
     ///
     /// Errores: [`ErrorCola::MensajeDesconocido`],
@@ -877,10 +877,10 @@ impl Cola {
 
     /// Borra un mensaje encolado.
     ///
-    /// El mensaje **no deja rastro en la cola** (desaparece de ella), pero
+    /// The message **does not leave a trace in the queue** (disappears from it), but
     /// **sí** en el historial: queda el evento `eliminado` con su motivo.
-    /// Esa traza es una decisión NUESTRA (ver la cabecera): el historial no
-    /// está medido en la referencia.
+    /// That trace is OUR decision (see the header): the history does not
+    /// It is measured at the reference.
     ///
     /// Errores: [`ErrorCola::MensajeDesconocido`],
     /// [`ErrorCola::MensajeYaConsumido`] y [`ErrorCola::MensajeNoEditable`].
@@ -890,8 +890,8 @@ impl Cola {
             .iter()
             .position(|m| m.id == id)
             .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        // Sin indexación: si el mensaje no está (o ya no está), es un error
-        // tipado, nunca un panic.
+        // No indexing: if the message is not there (or is no longer there), it is an error
+        // typed, never a panic.
         let estado = match self.mensajes.get(indice) {
             Some(m) => m.estado,
             None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
@@ -921,11 +921,11 @@ impl Cola {
 
     // ── Redirigir ("steer") ──────────────────────────────────────────────
 
-    /// Redirige un mensaje encolado: le cambia la prioridad y lo pone
+    /// Redirects a queued message: changes its priority and puts it
     /// **delante** (toma el turno).
     ///
-    /// El mensaje **no se pierde**: conserva su id, su sesión, su texto y su
-    /// momento de creación; sólo cambian su prioridad, su posición y el
+    /// The message is **not lost**: it retains its id, its session, its text and its
+    /// moment of creation; they only change their priority, their position and the
     /// motivo.
     ///
     /// Errores: [`ErrorCola::MensajeDesconocido`],
@@ -955,7 +955,7 @@ impl Cola {
             });
         }
         {
-            // Sin indexación: si no está, es un error tipado (no un panic).
+            // No indexing: if it is not there, it is a typo (not a panic).
             let mensaje = self
                 .mensajes
                 .iter_mut()
@@ -980,10 +980,10 @@ impl Cola {
 
     // ── Consumir / fallar / cancelar ──────────────────────────────────────
 
-    /// Consume (entrega) el primer mensaje encolado de una sesión.
+    /// Consumes (delivers) the first queued message of a session.
     ///
     /// El mensaje pasa a `consumido` (deja de estar en línea) pero su
-    /// registro se conserva: por eso volver a tocarlo da el error tipado
+    /// record is preserved: that's why touching it again gives the typed error
     /// [`ErrorCola::MensajeYaConsumido`] y no "no existe".
     ///
     /// Errores: [`ErrorCola::SesionDesconocida`] y [`ErrorCola::ColaVacia`].
@@ -1015,12 +1015,12 @@ impl Cola {
         Ok(mensaje)
     }
 
-    /// Marca la entrega de un mensaje como fallida (el motivo se guarda).
+    /// Mark message delivery as failed (reason is saved).
     pub fn fallar(&mut self, id: &str, motivo: &str, ahora_s: u64) -> Result<Mensaje, ErrorCola> {
         self.cambia_estado(id, EstadoMensaje::Fallido, motivo, Accion::Fallido, ahora_s)
     }
 
-    /// Retira un mensaje de la cola sin consumirlo (el registro se conserva).
+    /// Removes a message from the queue without consuming it (the record is preserved).
     pub fn cancelar(&mut self, id: &str, motivo: &str, ahora_s: u64) -> Result<Mensaje, ErrorCola> {
         self.cambia_estado(
             id,
@@ -1076,13 +1076,13 @@ impl Cola {
 
     // ── Internos ──────────────────────────────────────────────────────────
 
-    /// Ordena la cola y renumera las posiciones.
+    /// Sort the queue and renumber the positions.
     fn ordena(&mut self) {
         self.mensajes.sort_by(cmp_mensajes);
         self.renumera();
     }
 
-    /// Renumera las posiciones **en línea** (1 = el primero).
+    /// Renumbers positions **inline** (1 = first).
     fn renumera(&mut self) {
         let mut posicion = 0usize;
         for mensaje in self.mensajes.iter_mut() {
@@ -1095,7 +1095,7 @@ impl Cola {
         }
     }
 
-    /// Anota un evento en el historial.
+    /// Record an event in history.
     fn registra(&mut self, mensaje: &Mensaje, accion: Accion, motivo: &str, ahora_s: u64) {
         self.secuencia += 1;
         self.historial.push(Evento {
@@ -1110,7 +1110,7 @@ impl Cola {
 
     // ── E/S (fina) ────────────────────────────────────────────────────────
 
-    /// La **actualización de información** de la cola.
+    /// The **information update** of the queue.
     ///
     /// MEASURED: la cola de envío se lee de `messages_in_queued`
     /// (`docs/RE_ACP.md:331`), así que ese es el campo que lleva la lista.
@@ -1129,16 +1129,16 @@ impl Cola {
         })
     }
 
-    /// Guarda la cola en un fichero JSON, de forma **atómica** y endurecida.
+    /// Saves the queue in a JSON file, **atomically** and hardened.
     ///
-    /// Decisión NUESTRA: la referencia lleva la cola en el protocolo, no en un
-    /// fichero (ver la cabecera).
+    /// OUR decision: the reference carries the tail in the protocol, not in a
+    /// file (see header).
     ///
-    /// El patrón es el correcto para un fichero de estado: se escribe un
+    /// The pattern is correct for a state file: you write a
     /// **staging** en el MISMO directorio, se volca a disco (`fsync`) y se
     /// renombra sobre el destino.  El `rename` es atómico (POSIX) ⇒ un
-    /// lector ve el fichero viejo o el nuevo, nunca uno a medias; y si algo
-    /// falla antes del renombrado, el destino conserva su contenido
+    /// The reader sees the old file or the new one, never one halfway; and if something
+    /// fails before renaming, destination retains its contents
     /// anterior.
     ///
     /// # Errors
@@ -1153,12 +1153,12 @@ impl Cola {
         escribe_atomico(ruta, texto.as_bytes())
     }
 
-    /// Carga la cola de un fichero JSON.  Si el fichero no existe, cola
-    /// vacía (no es un error: la cola empieza vacía).
+    /// Load the queue of a JSON file.  If the file does not exist, queue
+    /// empty (not an error: the queue starts empty).
     ///
     /// Endurecimiento: en Unix el fichero se abre con `O_NOFOLLOW`, así que
     /// un enlace simbólico en la ruta da [`ErrorEcs::Simbolo`] en vez de
-    /// leer el fichero al que apunta.
+    /// read the file it points to.
     ///
     /// # Errors
     ///
@@ -1223,26 +1223,26 @@ impl Cola {
 
 // ── E/S a disco (endurecida, sin `unsafe`) ────────────────────────────────
 
-/// Permisos del fichero de la cola: sólo lo lee y lo escribe su dueño
+/// Queue file permissions: only its owner reads and writes it
 /// (`0600`).  La cola puede llevar texto de mensajes.
 ///
 /// Fuera de Unix no se usan (los permisos los pone el `umask`), así que
-/// allí el constante no se usa.
+/// there the constant is not used.
 #[cfg_attr(not(unix), allow(dead_code))]
 const PERMISOS_COLA: u32 = 0o600;
 
-/// Contador para que cada staging tenga un nombre distinto.
+/// Counter so that each staging has a different name.
 static CONTADOR_STAGING: AtomicU64 = AtomicU64::new(0);
 
-/// ¿Este error de E/S quiere decir "la ruta es un enlace simbólico"?
+/// Does this I/O error mean "the path is a symbolic link"?
 ///
 /// MEASURED: con `O_NOFOLLOW`, `open(2)` falla con `ELOOP` cuando el último
-/// componente de la ruta es un enlace simbólico
+/// path component is a symbolic link
 /// (<https://www.man7.org/linux/man-pages/man2/open.2.html>).
 ///
 /// `ErrorKind::FilesystemLoop` **no** sirve aquí: sigue siendo una API
 /// inestable (`io_error_more`, <https://github.com/rust-lang/rust/issues/130188>),
-/// así que se compara el error crudo del sistema.
+/// so the raw system error is compared.
 #[cfg(unix)]
 fn es_enlace_simbolico(causa: &std::io::Error) -> bool {
     causa.raw_os_error() == Some(libc::ELOOP)
@@ -1254,7 +1254,7 @@ fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
     false
 }
 
-/// El nombre del fichero de staging, en el **mismo directorio** que el
+/// The name of the staging file, in the **same directory** as the
 /// destino (obligatorio: un `rename` entre sistemas de ficheros distintos no
 /// es atómico, falla).
 fn staging_para(ruta: &Path) -> PathBuf {
@@ -1277,17 +1277,17 @@ fn directorio_de(ruta: &Path) -> &Path {
 
 /// Escribe `contenido` en `ruta` de forma **atómica** y endurecida.
 ///
-/// El patrón (el correcto para un fichero de estado): *staging en el mismo
+/// The pattern (the correct one for a state file): staging in the same
 /// directorio* → `fsync` → `rename` sobre el destino → (Unix) `fsync` del
 /// directorio.  El `rename` es atómico (POSIX) ⇒ nunca hay un fichero a
-/// medias; y si algo falla antes, el destino conserva su contenido.
+/// socks; and if something fails before, the destination preserves its content.
 ///
 /// Endurecimiento, **todo sin `unsafe`**:
 ///
 /// * el staging se crea con `create_new` (`O_CREAT|O_EXCL`): es atómico y no
 ///   sigue enlaces simbólicos (POSIX lo exige para `O_CREAT|O_EXCL`);
 /// * en Unix, además `O_NOFOLLOW` y permisos `0600`;
-/// * si algo falla, el staging se borra y el destino no se toca.
+/// * if something fails, the staging is deleted and the destination is not touched.
 ///
 /// # Errors
 ///
@@ -1328,12 +1328,12 @@ fn escribe_atomico(ruta: &Path, contenido: &[u8]) -> Result<(), ErrorEcs> {
         })
     })();
     if resultado.is_err() {
-        // El staging no debe quedar tirado por ahí.
+        // Staging should not be left lying around.
         let _ = fs::remove_file(&staging);
         return resultado;
     }
     // Durabilidad: el `rename` es una actualización del *directorio*; sin
-    // volcarlo, un corte de luz puede perder la sustitución (el fichero
+    // overturn it, a power outage can lose the replacement (the file
     // viejo reaparece).  Es mejor esfuerzo: el `rename` ya está hecho y no
     // se puede deshacer.
     #[cfg(unix)]
@@ -1345,15 +1345,15 @@ fn escribe_atomico(ruta: &Path, contenido: &[u8]) -> Result<(), ErrorEcs> {
     resultado
 }
 
-// ── El bus (el enchufe para el bus real) ─────────────────────────────────
+// ── The bus (the socket for the actual bus) ─────────────────────────────────
 
-/// Puerto de eventos: por dónde salen los cambios de la cola.
+/// Event port: where changes come out of the queue.
 ///
-/// Es **un solo método** a propósito: el root lo implementa sobre el bus que
+/// It is **a single method** on purpose: root implements it on the bus that
 /// ya hay (`service_bus.rs` o los eventos del tablón `board.rs`) sin tocar
-/// este módulo.
+/// this module.
 pub trait BusEventos {
-    /// Registra un evento de la cola.
+    /// Registers an event from the queue.
     ///
     /// # Errors
     ///
@@ -1362,7 +1362,7 @@ pub trait BusEventos {
     fn registra(&mut self, evento: &Evento) -> Result<(), ErrorEcs>;
 }
 
-/// Bus de memoria: guarda los eventos (para tests y para inspeccionar).
+/// Memory bus: saves events (for tests and inspection).
 #[derive(Clone, Debug, Default)]
 pub struct BusEnMemoria {
     /// Los eventos registrados, en orden.
@@ -1376,15 +1376,15 @@ impl BusEventos for BusEnMemoria {
     }
 }
 
-/// Bus de fichero: un journal NDJSON (una línea por evento), como los del
+/// File bus: an NDJSON journal (one line per event), like those in
 /// repo.
 ///
 /// Endurecimiento: en Unix el journal se abre con `O_NOFOLLOW` (un enlace
 /// simbólico da [`ErrorEcs::Simbolo`]) y se crea con permisos `0600` (el
-/// journal lleva el texto de los mensajes).
+/// journal carries the text of the messages).
 #[derive(Clone, Debug)]
 pub struct BusNdjson {
-    /// Fichero del journal.
+    /// Journal file.
     pub ruta: PathBuf,
 }
 
@@ -1439,9 +1439,9 @@ impl BusEventos for BusNdjson {
 
 // ── Capacidades (opt-in) ──────────────────────────────────────────────────
 
-/// Lo que el cliente ha declarado que extiende.
+/// What the client has stated it extends.
 ///
-/// MEASURED: las capacidades son **opt-in**; el agente sólo anuncia la que el
+/// MEASURED: capabilities are **opt-in**; the agent only announces what the
 /// cliente pide (`docs/RE_ACP.md:320`).  Este módulo lleva **su propio** juego
 /// de capacidades para no depender de `subagentes.rs`: el root construye las
 /// dos desde el mismo `_meta` del `initialize`.
@@ -1451,7 +1451,7 @@ pub struct Capacidades {
 }
 
 impl Capacidades {
-    /// Sin nada declarado (nada se anuncia).
+    /// Without anything declared (nothing is announced).
     pub fn nueva() -> Self {
         Capacidades::default()
     }
@@ -1461,7 +1461,7 @@ impl Capacidades {
         self.declaradas.insert(capacidad.to_string())
     }
 
-    /// ¿El cliente ha declarado esta capacidad?
+    /// Has the customer declared this capability?
     pub fn pide(&self, capacidad: &str) -> bool {
         self.declaradas.contains(capacidad)
     }
@@ -1496,21 +1496,21 @@ impl Capacidades {
     }
 }
 
-// ── Extensiones (las registra el root) ────────────────────────────────────
+// ── Extensions (registered by root) ────────────────────────────────────
 
-/// Las extensiones **propias** que propone este módulo.
+/// The **own** extensions proposed by this module.
 ///
 /// Devuelve la lista `(método, para qué)`; el root la convierte en
 /// `protocol_acp::Extension { namespace: "mdaemon", metodo, para_que }` (ver
 /// `rust-core/src/protocol_acp.rs`).  Se devuelve una lista **propia** (sin
-/// tipos del crate) para que este módulo no dependa de nada.
+/// crate types) so that this module does not depend on anything.
 impl Cola {
-    /// El estado **COMPLETO** de la cola en JSON (lo que se persiste).
+    /// The **COMPLETE** status of the queue in JSON (what is persisted).
     ///
     /// MEASURED (2026-11-28): el `a_json` de cada mensaje es el formato de la
     /// API (no lleva `dirigido` ni `llegada`, que son internos), asi que
-    /// para persistir se serializa el estado entero con serde, que si los
-    /// lleva.  Sin esto, recargar la cola perderia el redireccionamiento y
+    /// To persist, the entire state is serialized with serde, which if the
+    /// carry.  Without this, reloading the queue would lose the redirection and
     /// el orden estable.
     pub fn estado_json(&self) -> Value {
         json!({
@@ -1523,10 +1523,10 @@ impl Cola {
         })
     }
 
-    /// Lee el estado completo de la cola.
+    /// Read the full status of the queue.
     ///
     /// El error es un `String` (no un `ErrorCola`): esto es la CAPA DE
-    /// PERSISTENCIA (I/O), no la logica de la cola, que si tiene errores
+    /// PERSISTENCE (I/O), not the queue logic, which does have errors
     /// tipados.
     pub fn desde_json(v: &Value) -> Result<Cola, String> {
         let leer = |clave: &str| v.get(clave).cloned().unwrap_or(Value::Null);
@@ -1568,7 +1568,7 @@ pub fn extensiones() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
-/// Los métodos que se anuncian a un cliente que ha declarado
+/// Methods that are advertised to a client that has declared
 /// [`CAPACIDAD_COLA`].  Sin declaración, **no** se anuncia nada.
 pub fn anuncios(capacidades: &Capacidades) -> Vec<(&'static str, &'static str)> {
     if capacidades.pide(CAPACIDAD_COLA) {
@@ -1578,14 +1578,14 @@ pub fn anuncios(capacidades: &Capacidades) -> Vec<(&'static str, &'static str)> 
     }
 }
 
-// ── El despachador (la capa fina que el root enchufa) ─────────────────────
+// ── The dispatcher (the thin layer that root plugs in) ─────────────────────
 
-/// Las acciones que este módulo sabe hacer.
+/// The actions that this module knows how to do.
 pub const ACCIONES: &[&str] = &["listar", "encolar", "actualizar", "borrar", "redirigir"];
 
-/// Ejecuta una acción sobre la cola.
+/// Execute an action on the queue.
 ///
-/// Es la capa fina: recibe la acción y sus parámetros en JSON y devuelve el
+/// It is the thin layer: it receives the action and its parameters in JSON and returns the
 /// mismo JSON (`{"ok": true, ...}` o el error tipado).  El root la engancha
 /// tal cual a `mdaemon/queue/*` o a la tool MCP.
 pub fn opera(
@@ -1632,7 +1632,7 @@ pub fn opera(
     }
 }
 
-/// El mensaje en JSON (ayudante del despachador).
+/// The message in JSON (dispatcher's helper).
 fn message_json(mensaje: &Mensaje) -> Value {
     mensaje.a_json()
 }
@@ -1648,7 +1648,7 @@ fn texto_obligatorio(params: &Value, campo: &str) -> Result<String, ErrorCola> {
         })
 }
 
-/// El filtro de listado, desde JSON.
+/// The listing filter, from JSON.
 fn filtro_desde_json(params: &Value) -> FiltroCola {
     FiltroCola {
         sesion: params
@@ -1659,7 +1659,7 @@ fn filtro_desde_json(params: &Value) -> FiltroCola {
     }
 }
 
-/// La petición de encolado, desde JSON.
+/// The queuing request, from JSON.
 fn peticion_desde_json(params: &Value) -> Result<PeticionEncolar, ErrorCola> {
     let sesion = texto_obligatorio(params, "session_id")?;
     let texto = texto_obligatorio(params, "text")?;
@@ -1676,7 +1676,7 @@ fn peticion_desde_json(params: &Value) -> Result<PeticionEncolar, ErrorCola> {
     })
 }
 
-/// La petición de actualización, desde JSON.
+/// The update request, from JSON.
 fn peticion_actualizar_desde_json(params: &Value) -> Result<PeticionActualizar, ErrorCola> {
     let id = texto_obligatorio(params, "id")?;
     let texto = params
@@ -1694,7 +1694,7 @@ fn peticion_actualizar_desde_json(params: &Value) -> Result<PeticionActualizar, 
     })
 }
 
-/// El epoch de ahora (para el despachador).
+/// The current epoch (for the dispatcher).
 pub fn ahora_s() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1710,7 +1710,7 @@ pub fn ahora_s() -> u64 {
 mod tests {
     use super::*;
 
-    /// Cola de una sola sesión con tres mensajes.
+    /// Single session queue with three messages.
     fn cola_de_prueba() -> Cola {
         let mut cola = Cola::con_sesiones(&["s1"]);
         cola.encolar(PeticionEncolar::nueva("s1", "hola"), 10)
@@ -1730,7 +1730,7 @@ mod tests {
         assert_eq!(lista[0].texto, "hola");
         assert_eq!(lista[1].texto, "qué tal");
         assert_eq!(lista[2].texto, "adios");
-        // Las posiciones son 1, 2, 3 (en línea, en orden de cola).
+        // The positions are 1, 2, 3 (in line, in queue order).
         assert_eq!(lista[0].posicion, 1);
         assert_eq!(lista[2].posicion, 3);
         assert_eq!(cola.total(), 3);
@@ -1758,7 +1758,7 @@ mod tests {
                 50,
             )
             .unwrap();
-        // El mensaje sigue en la cola, con su id y su sesión.
+        // The message is still in the queue, with its id and session.
         assert_eq!(actualizado.id, id);
         assert_eq!(actualizado.sesion, "s1");
         assert_eq!(actualizado.texto, "hola de nuevo");
@@ -1779,12 +1779,12 @@ mod tests {
         let id = cola.listar(&FiltroCola::default()).unwrap()[0].id.clone();
         let borrado = cola.borrar(&id, 40).unwrap();
         assert_eq!(borrado.id, id);
-        // 1) En la cola ya no está.
+        // 1) It is no longer in the queue.
         assert!(cola.buscar(&id).is_none());
         let lista = cola.listar(&FiltroCola::default()).unwrap();
         assert_eq!(lista.len(), 2);
         assert!(!lista.iter().any(|m| m.id == id));
-        // 2) En el historial sí está, con su motivo.
+        // 2) It is in the history, with its reason.
         let evento = cola
             .historial()
             .iter()
@@ -1799,12 +1799,12 @@ mod tests {
         let id = cola.listar(&FiltroCola::default()).unwrap()[2].id.clone();
         let antes = cola.buscar(&id).cloned().unwrap();
         let redirigido = cola.redirigir(&id, 5, 60).unwrap();
-        // El mensaje NO se pierde: conserva id, sesión, texto y creación.
+        // The message is NOT lost: it preserves id, session, text and creation.
         assert_eq!(redirigido.id, antes.id);
         assert_eq!(redirigido.sesion, antes.sesion);
         assert_eq!(redirigido.texto, antes.texto);
         assert_eq!(redirigido.creado_s, antes.creado_s);
-        // Pero cambia la prioridad y pasa al frente.
+        // But change the priority and come to the front.
         assert_eq!(redirigido.prioridad, 5);
         assert!(redirigido.dirigido);
         assert_eq!(redirigido.posicion, 1);
@@ -1837,7 +1837,7 @@ mod tests {
             }
         );
         assert_eq!(err.code(), "sesion_inexistente");
-        // Y al listar por una sesión que no existe, también.
+        // And when listing for a session that doesn't exist, too.
         let filtro = FiltroCola {
             sesion: Some("s9".to_string()),
             limite: 0,
@@ -1854,7 +1854,7 @@ mod tests {
         let err = cola.listar(&FiltroCola::default()).unwrap_err();
         assert_eq!(err, ErrorCola::ColaVacia);
         assert_eq!(err.code(), "cola_vacia");
-        // Y al pedir el siguiente mensaje.
+        // And when requesting the following message.
         assert_eq!(cola.siguiente("s1").unwrap_err(), ErrorCola::ColaVacia);
     }
 
@@ -1865,7 +1865,7 @@ mod tests {
         let consumido = cola.consumir("s1", 90).unwrap();
         assert_eq!(consumido.id, id);
         assert_eq!(consumido.estado, EstadoMensaje::Consumido);
-        // Tocarlo después de consumirlo da el error tipado.
+        // Touching it after consuming it gives the type error.
         let err = cola
             .actualizar(PeticionActualizar::nueva(&id), 91)
             .unwrap_err();
@@ -1914,7 +1914,7 @@ mod tests {
         assert_eq!(lista.len(), 3);
         assert_eq!(lista[0].texto, "hola");
         assert_eq!(cargada.sesiones(), &["s1".to_string()]);
-        // Un fichero que no existe = cola vacía (no es un error).
+        // A file that does not exist = empty queue (not an error).
         let ruta_ausente = std::env::temp_dir().join("md-cola-no-existe-este-fichero.json");
         let _ = fs::remove_file(&ruta_ausente);
         assert_eq!(Cola::carga(&ruta_ausente).unwrap().total(), 0);
@@ -1924,7 +1924,7 @@ mod tests {
     #[test]
     fn el_guardado_es_atomico_y_no_deja_ficheros_tirados() {
         // MEASURED: staging (create_new) + fsync + rename => nunca hay un
-        // fichero a medias, y el staging no se queda por ahí.
+        // file halfway, and the staging does not stop there.
         let dir = std::env::temp_dir().join(format!("md-cola-atomic-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -1942,7 +1942,7 @@ mod tests {
             .filter(|n| n != "cola.json")
             .collect();
         assert!(sobrantes.is_empty(), "ficheros tirados: {:?}", sobrantes);
-        // 3) Guardar otra vez REEMPLAZA (no falla, no duplica).
+        // 3) Save again REPLACES (does not fail, does not duplicate).
         cola.guarda(&ruta).unwrap();
         assert_eq!(Cola::carga(&ruta).unwrap().total(), 3);
         let _ = fs::remove_dir_all(&dir);
@@ -1952,7 +1952,7 @@ mod tests {
     #[test]
     fn un_enlace_simbolico_no_se_sigue_al_guardar_ni_al_cargar() {
         // MEASURED: con O_NOFOLLOW, `open(2)` falla con ELOOP si el último
-        // componente de la ruta es un enlace simbólico.
+        // path component is a symbolic link.
         use std::os::unix::fs::symlink;
         let dir = std::env::temp_dir().join(format!("md-cola-link-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -1967,12 +1967,12 @@ mod tests {
         let _ = fs::remove_file(&enlace);
         symlink(&victima, &enlace).unwrap();
 
-        // 1) Cargar por el enlace: error tipado, no se lee la víctima.
+        // 1) Load via link: typo, victim not read.
         let err = Cola::carga(&enlace).unwrap_err();
         assert_eq!(err.code(), "simbolo");
 
         // 2) Guardar sobre el enlace: el `rename` REEMPLAZA el enlace (no
-        // escribe a través de él) ⇒ la víctima queda intacta.
+        // write through it) ⇒ the victim remains intact.
         let cola = cola_de_prueba();
         cola.guarda(&enlace).unwrap();
         let victima_tras = fs::read_to_string(&victima).unwrap();
@@ -2010,7 +2010,7 @@ mod tests {
         assert!(!err.to_string().is_empty());
         let como_error: &dyn std::error::Error = &err;
         assert!(!como_error.to_string().is_empty());
-        // Y el error de E/S también, con su causa original.
+        // And the I/O error too, with its original cause.
         let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "sin permiso");
         let ecs = ErrorEcs::Lectura {
             ruta: "/x".to_string(),
@@ -2047,7 +2047,7 @@ mod tests {
         assert_eq!(info["ok"], json!(true));
         let encolados = info["messages_in_queued"].as_array().unwrap();
         assert_eq!(encolados.len(), 2);
-        // El consumido ya no está en la cola (pero su registro sigue ahí).
+        // The consumed is no longer in the queue (but its record is still there).
         assert!(!encolados.iter().any(|m| m["id"] == json!(id)));
         assert!(cola.buscar(&id).is_some());
     }

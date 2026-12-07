@@ -25,7 +25,7 @@ bash tools/agy_harness/launch_ls.sh --port 8085 --timeout 90
 TOKEN_FILE=/ruta/token.json bash tools/agy_harness/launch_ls.sh --port 8085
 ```
 
-## Tres requisitos MEASURED (sin ellos el LS muere con rc=1 y sin mensaje)
+## Three MEASURED requirements (without them the LS dies with rc=1 and no message)
 
 1. **PTY.** El LS hace `ioctl(1, TCGETS)` al arrancar; si stdout no es una
    terminal devuelve `ENOTTY` y sale con código 1. Sin PTY el `--help` no
@@ -53,7 +53,7 @@ Además, `qemu-aarch64-static` **no imprime ningún error** (ni siquiera con
   paquetes salen a Internet.
 - No se usa ninguna credencial de Google.
 
-## Lo que el LS hace realmente (medido en ejecución)
+## What the LS Really Does (Measured in Running)
 
 Arranca y se inicializa:
 
@@ -81,7 +81,7 @@ Otros mensajes: `[RemoteControl] RemoteControlEnabled value: false`,
 `[RemoteControl] No signed-in account, staying disconnected`,
 `[Summaries] reconcile checked 0 conversations …`.
 
-### Ficheros de estado que escribe (rutas MEDIDAS con strace)
+### State files that write (MEASUREMENT routes with strace)
 
 ```
 $HOME/.gemini/jetski-standalone-oauth-token      <- token OAuth (JSON)
@@ -94,7 +94,7 @@ $HOME/.gemini/antigravity-ide/installation_id
 $HOME/.gemini/antigravity/agyhub_summaries.pb      (gyhub_summaries_proto.pb, Intentados)
 ```
 
-### Esquema real de la base SQLite (medido)
+### Actual SQLite base schema (measured)
 
 `conversation_summaries` (PRIMARY KEY `conversation_id`), 21 columnas:
 
@@ -137,7 +137,7 @@ contra las claves públicas de Google, o refresco contra `accounts.google.com`
 `127.0.0.1:1` un refresco real no puede completarse, de modo que el arnés
 necesita el token ya renovado.
 
-## Recomendación para el resto de la instrumentación
+## Recommendation for the rest of the instrumentation
 
 | objetivo | cómo |
 |---|---|

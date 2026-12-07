@@ -1,45 +1,45 @@
 #!/usr/bin/env bash
 # =====================================================================
-# recuperar-movil-v2.sh — RECUPERACIÓN DEL MÓVIL, ROBUSTA Y SIN DEPENDER
+# recover-movil-v2.sh — MOBILE RECOVERY, ROBUST AND WITHOUT DEPENDENCE
 #                          DE UN SOLO CAMINO
 #
-# POR QUÉ ESTE SCRIPT (MEASURED 2026-11-24/25)
+# WHY THIS SCRIPT (MEASURED 2026-11-24/25)
 # ---------------------------------------------
 # El `tools/recuperar-movil.sh` original (v1) tenía TRES fallos que lo
-# dejaron inservible el día que hizo falta:
+# They left it unusable the day it was needed:
 #
 #   1) INSTALABA EN `/data/local/tmp/megadaemon` ⇒ ruta VOLÁTIL: al
-#      reiniciar el móvil, el daemon y su estado desaparecían (la ruta
+# restart the mobile, the daemon and its state disappeared (the path
 #      persistente real es `/data/adb/megadaemon`).
-#   2) Arrancaba el daemon en el puerto **9090** como si fuera el cockpit.
+# 2) I started the daemon in port **9090** as if it were the cockpit.
 #      El cockpit real escucha en **3000** y el gateway en 9090 ⇒ el
 #      script arrancaba un daemon mal configurado.
 #   3) Sólo sabía hablar con el móvil por el cliente `adb` de Google ⇒
 #      si ADB resetea (proxy del sandbox, `adbd` colgado), el script se
-#      quedaba esperando sin hacer NADA.  Con el túnel caído tampoco
+# I was left waiting without doing ANYTHING.  With the tunnel down neither
 #      había salida.
 #
-# QUÉ HACE ESTE (en orden, y para en seco si no puede):
-#   1. Diagnóstico completo: qué vectores funcionan AHORA (ADB por socket
-#      propio, ADB por el cliente, LAN, túnel, tablero de Drive).
-#   2. Recuperación por el PRIMER vector que responda:
-#        a) reinicia el daemon (no el móvil entero, salvo --reboot),
+# WHAT THIS DOES (in order, and stops dead if you can't):
+# 1. Full diagnostics: which vectors work NOW (ADB per socket
+# own, ADB by client, LAN, tunnel, Drive board).
+# 2. Recovery by the FIRST vector that responds:
+# a) restart the daemon (not the entire mobile, except --reboot),
 #        b) repara el entorno (binario, estado, permisos, supervisor,
-#           keeper de Magisk) con la ruta PERSISTENTE,
-#        c) levanta el túnel y espera a que responda /health,
-#        d) verifica el build en servicio y publica la URL.
+# Magisk keeper) with the PERSISTENT route,
+# c) raise the tunnel and wait for /health to respond,
+# d) verify the build in service and publish the URL.
 #   3) Si NADIE responde: NO se rinde.  Espera (con sondeo periódico) y
-#      continúa solo en cuanto el móvil vuelva.
+# It continues only as soon as the mobile phone comes back.
 #
 # USO
 #   tools/recuperar-movil-v2.sh                  # diagnóstico + recuperación
-#   tools/recuperar-movil-v2.sh --diagnostico    # sólo informa, no toca nada
-#   tools/recuperar-movil-v2.sh --reboot         # además reinicia el móvil
+# tools/recuperar-movil-v2.sh --diagnosis # only informs, does not touch anything
+# tools/recuperar-movil-v2.sh --reboot # also restarts the mobile
 #   tools/recuperar-movil-v2.sh --espera 3600    # segundos de espera
-#   tools/recuperar-movil-v2.sh --ip 192.168.1.60 # forzar la IP del móvil
+# tools/recuperar-movil-v2.sh --ip 192.168.1.60 # force the mobile IP
 #
-# DEPENDENCIAS: bash, curl y (opcional) python3 para el cliente ADB.
-# No necesita el repo: todo lo que instala se genera aquí.
+# DEPENDENCIES: bash, curl and (optional) python3 for the ADB client.
+# You don't need the repo: everything you install is generated here.
 # =====================================================================
 set -u
 
@@ -79,7 +79,7 @@ warn() { printf '[%s] AVISO: %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
 err()  { printf '[%s] ERROR: %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
 ok()   { printf '[%s] OK: %s\n' "$(date +%H:%M:%S)" "$*"; }
 
-# ── ADB: cliente propio (sin depender del de Google) ────────────────────
+# ── ADB: own client (without depending on Google) ────────────────────
 ADB_PY="$(dirname "$0")/adb_shell.py"
 adb_try() {   # adb_try <host> <puerto> <comando>
   local h="$1" p="$2" c="$3"
@@ -98,7 +98,7 @@ print(Adb().shell('''$c'''))
   return 1
 }
 
-# ── candidatos a IP del móvil ───────────────────────────────────────────
+# ── mobile IP candidates ───────────────────── ──────────────────────
 candidatos_ip() {
   { [ -n "$FORZAR_IP" ] && echo "$FORZAR_IP"
     grep -hoE '([0-9]{1,3}\.){3}[0-9]{1,3}' "$PREFIX/tunnel.url" /workspace/md-secrets/instance.env 2>/dev/null | head -5
@@ -107,8 +107,8 @@ candidatos_ip() {
   } | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | sort -u
 }
 
-# ── estado del móvil por un vector que funcione ─────────────────────────
-# Variables globales tras un ÉXITO: VECTOR, MOVER_IP
+# ── mobile status by a working vector ─────────────────────────
+# Global variables after a SUCCESS: VECTOR, MOVE_IP
 VECTOR=""
 MOVER_IP=""
 sondear() {
@@ -153,7 +153,7 @@ diagnostico() {
   fi
 }
 
-# ── acciones sobre el móvil (por ADB) ───────────────────────────────────
+# ── actions on mobile (by ADB) ───────────────────────────────────
 as_root() {   # as_root <comando>
   local c="$1"
   adb_try "${ADB_IP:-}" "${ADB_P:-}" "su -mm -c '$c'" 2>/dev/null
@@ -162,7 +162,7 @@ as_root() {   # as_root <comando>
 reparar_entorno() {
   log "reparando el entorno en $PREFIX (ruta persistente) ..."
   as_root "mkdir -p $PREFIX $STATE $PREFIX/bin"
-  # Estado y permisos del daemon (root:root 0755) y su estado.
+  # Status and permissions of the daemon (root:root 0755) and its status.
   as_root "chmod 755 $BIN 2>/dev/null; chmod 700 $STATE 2>/dev/null"
   # Credenciales 0600 (nunca 0644).
   for f in "$STATE/config.json" "$STATE/agy_proxy.secret" "$PREFIX/gdrive_credentials.json"; do
@@ -172,8 +172,8 @@ reparar_entorno() {
   as_root "touch $ENVF"
   as_root "grep -q MEGADAEMON_STATE_DIR $ENVF || echo 'MEGADAEMON_STATE_DIR=$STATE' >> $ENVF"
   as_root "grep -q MEGADAEMON_PREFIX $ENVF || echo 'MEGADAEMON_PREFIX=$PREFIX' >> $ENVF"
-  # Supervisor y keeper de Magisk: sin ellos, al reiniciar el móvil no
-  # vuelve solo (MEASURED: el bucle de 1644 reinicios venía de aquí).
+  # Magisk supervisor and keeper: without them, when you restart the mobile you will not
+  # it comes back on its own (MEASURED: the 1644 reboot loop came from here).
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh; do
     if [ -f "deploy/$f" ]; then
       as_root "cp -f /data/local/tmp/megadaemon/deploy/$f $SERVICE_D/$f 2>/dev/null || true"
@@ -224,8 +224,8 @@ verificar_y_publicar() {
   build=$(adb_try "${ADB_IP:-}" "${ADB_P:-}" "cat $STATE/build_short 2>/dev/null" 2>/dev/null | tr -d '\r\n')
   [ -n "$build" ] && ok "build en servicio: $build" || warn "no se pudo leer el build"
   if [ -n "${TUNEL_URL:-}" ]; then
-    # La URL cambia con cada quick tunnel: se publica para que el sandbox
-    # la redescubra (el tablón y el paste).
+    # The URL changes with each quick tunnel: it is published so that the sandbox
+    # I rediscovered it (the plank and the paste).
     local code
     code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$TUNEL_URL/health" 2>/dev/null || echo 000)
     [ "$code" = "200" ] && ok "el túnel responde 200 (/health)" || warn "el túnel responde $code"

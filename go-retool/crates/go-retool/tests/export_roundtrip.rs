@@ -1,20 +1,20 @@
-//! Prueba de ronda (round-trip) del export de simbolos de go-retool.
+//! Round-trip test of the go-retool symbol export.
 //!
 //! QUE COMPRUEBA
-//! 1. El export (JSON y TSV) se puede **releer** con los parsers del propio
+//! 1. The export (JSON and TSV) can be **reread** with its own parsers
 //!    crate y la tabla releida es IDENTICA a la exportada (mismos VA, nombres,
 //!    fichero y linea).
-//! 2. La **corrupcion** se detecta: TSV con campos de menos, direccion no
+//! 2. **corruption** is detected: TSV with missing fields, no address
 //!    hexadecimal, JSON truncado, JSON con `count` incorrecto y JSON con el
 //!    checksum de filas manipulado.
 //!
-//! CONTEXTO MEASURED (2026-11-22): con el binario real de Antigravity
+//! MEASURED CONTEXT (2026-11-22): with the real Antigravity binary
 //! (`/workspace/agy-re/liblanguage_server.so`, 181.358.800 B, Go 1.28 RC02,
 //! pclntab en `.lrodata` @ 0x1449ff0, base de texto 0x4d06cb8) el export
-//! produce 161.682 funciones, 161.680 con fichero y linea, y coincide
-//! EXACTAMENTE con la tabla de referencia del agente de RE (161.682
+//! produces 161,682 functions, 161,680 with file and line, and matches
+//! EXACTLY with RE agent reference table (161.682
 //! direcciones, 0 diferencias de nombre, 0 diferencias de fichero:linea).
-//! El test usa ese binario si esta presente; si no, se salta.
+//! The test uses that binary if it is present; If not, it is skipped.
 
 use go_retool::pclntab::ParseOptions;
 use go_retool::sha256::sha256_hex;
@@ -23,11 +23,11 @@ use go_retool::symbols::{
 };
 use go_retool::{parse_go118_plus, Result};
 
-/// Offset de la pclntab del binario real (MEASURED).
+/// Offset of the pclntab of the real binary (MEASURED).
 const PCLNTAB_OFFSET: u64 = 0x1449ff0;
 /// Base de texto real (MEASURED: `.text.hot`, seccion de tamano 0).
 const TEXT_BASE: u64 = 0x4d06cb8;
-/// Numero de funciones del binario real (MEASURED).
+/// Number of functions of the real binary (MEASURED).
 const NFUNC: u64 = 161_682;
 
 fn ruta_binario_real() -> Option<std::path::PathBuf> {
@@ -39,7 +39,7 @@ fn ruta_binario_real() -> Option<std::path::PathBuf> {
     }
 }
 
-/// Exporta el binario real (si esta) y devuelve la tabla de simbolos.
+/// Exports the actual binary (if present) and returns the symbol table.
 fn exportar_binario_real() -> Option<SymbolExport> {
     let ruta = ruta_binario_real()?;
     let bytes = std::fs::read(&ruta).expect("leer el binario real");
@@ -92,7 +92,7 @@ fn el_export_detecta_corrupcion() {
     let tsv = to_tsv(&exp);
     let json = serde_json::to_string(&exp).expect("serializar el JSON");
 
-    // 1. TSV truncado (una linea con menos campos).
+    // 1. Truncated TSV (one line with fewer fields).
     let primera = tsv.lines().next().unwrap();
     let cortada = primera.split('\t').take(2).collect::<Vec<_>>().join("\t");
     assert!(parse_tsv(&cortada).is_err(), "TSV con 2 campos debe fallar");
@@ -105,7 +105,7 @@ fn el_export_detecta_corrupcion() {
     // 3. JSON truncado.
     assert!(parse_json(&json[..json.len() / 3]).is_err(), "JSON truncado debe fallar");
 
-    // 4. JSON con el checksum de filas manipulado.
+    // 4. JSON with the manipulated row checksum.
     let mut roto: serde_json::Value = serde_json::from_str(&json).expect("JSON valido");
     roto["rows_fnv1a64"] = serde_json::Value::String("0000000000000000".to_string());
     assert!(parse_json(&roto.to_string()).is_err(), "checksum manipulado debe fallar");
@@ -115,7 +115,7 @@ fn el_export_detecta_corrupcion() {
     roto["count"] = serde_json::Value::from(1u64);
     assert!(parse_json(&roto.to_string()).is_err(), "count incorrecto debe fallar");
 
-    // 6. JSON con una fila cambiada (nombre) pero checksum intacto.
+    // 6. JSON with a changed row (name) but checksum intact.
     let mut roto: serde_json::Value = serde_json::from_str(&json).expect("JSON valido");
     roto["functions"][0]["name"] = serde_json::Value::String("main.hack".to_string());
     assert!(parse_json(&roto.to_string()).is_err(), "nombre alterado debe fallar");
@@ -130,7 +130,7 @@ fn el_script_de_rizin_cubre_todas_las_funciones() {
     let script = to_rizin_script(&exp);
     let flags = script.lines().filter(|l| l.starts_with("f ")).count();
     assert_eq!(flags as u64, NFUNC, "un flag de Rizin por funcion");
-    // Los nombres de flag no pueden llevar '/' ni parentesis.
+    // Flag names cannot take '/' or parentheses.
     for linea in script.lines().filter(|l| l.starts_with("f ")) {
         let nombre = linea.split_whitespace().nth(1).unwrap();
         assert!(!nombre.contains('/'), "nombre de flag con '/': {nombre}");
@@ -145,14 +145,14 @@ fn el_sha256_del_export_es_estable() {
         return;
     };
     let tsv = to_tsv(&exp);
-    // El hash se recalcula igual cada vez (determinista).
+    // The hash is recalculated the same every time (deterministic).
     assert_eq!(sha256_hex(tsv.as_bytes()), sha256_hex(to_tsv(&exp).as_bytes()));
     assert_eq!(tsv.lines().count() as u64, NFUNC, "una linea TSV por funcion");
 }
 
 /// Variante con errores de tipos: el crate no debe compilar con `?` sobre un
 /// `Result` con error dinamico.  Este test existe para dejar constancia de
-/// que el error de corrupcion es *mensaje*, no panico.
+/// that the corruption error is *message*, not panic.
 #[test]
 fn los_errores_de_parseo_no_panican() {
     let caso: Result<()> = Err(go_retool::Error::InvalidMsg("prueba".to_string()));

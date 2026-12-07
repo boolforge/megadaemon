@@ -1,12 +1,12 @@
 //! MegaDaemon v13.4 — SUITE DE POLÍTICA DEL HARNESS
 //!
-//! Cada test reproduce un defecto REAL de la capa MCP/dispositivo.
-//! Si el defecto vuelve, el test falla.
+//! Each test reproduces a REAL defect of the MCP/device layer.
+//! If the defect returns, the test fails.
 //!
 //! Ejecutar:  cargo test --test harness_policy
 //!
 //! Contexto de la evidencia:
-//!  * H-01 (precedencia de operadores): la condición de confirmación de
+//! * H-01 (operator precedence): the confirmation condition
 //!    `fs_write` era
 //!        path.starts_with("/dev/block") || path.starts_with("/system/") && chmod.is_empty()
 //!    En Rust `&&` liga más fuerte que `||`, así que eso se leía como
@@ -16,15 +16,15 @@
 //!    `confirm` que la propia política declaraba obligatorio.
 //!  * H-02 (contrato muerto): el error `needs_confirm` de `fs_write`
 //!    decía "repítelo con confirm_destructive=true", pero `fs_write` ni
-//!    siquiera tenía ese parámetro, ni lo declaraba su esquema MCP, ni lo
-//!    leía el despacho.  La instrucción era IMPOSIBLE de satisfacer: el
-//!    cliente se quedaba atrapado en un bucle de error sin salida.
+//! did not even have that parameter, nor did its MCP schema declare it, nor did it
+//! I read the office.  The instruction was IMPOSSIBLE to satisfy: the
+//! client was stuck in a dead-end error loop.
 //!  * H-03 (ruta sin barra final): `starts_with("/system/")` no casa con
 //!    `/system` exactamente, que también es una escritura de sistema.
 //!
 //! Todos los tests hablan con `android::dispatch` (firma estable) y con el
-//! catálogo MCP publicado, nunca con funciones internas: así la suite
-//! compila y falla en rojo ANTES del arreglo, y pasa en verde DESPUÉS.
+//! published MCP catalog, never with internal functions: this is how the suite
+//! compiles and fails red BEFORE the fix, and passes green AFTER.
 
 use megadaemon_core::android;
 use megadaemon_core::mcp_server;
@@ -33,8 +33,8 @@ use std::sync::Once;
 
 static ESTADO: Once = Once::new();
 
-/// Redirige el directorio de estado a una ruta temporal propia del proceso
-/// de test, para que ni la auditoría ni los ficheros transitorios de
+/// Redirect the state directory to a temporary path of the process itself
+/// of test, so that neither the audit nor the temporary files of
 /// `fs_write` toquen el estado real del daemon.
 fn estado_de_prueba() {
     ESTADO.call_once(|| {
@@ -83,10 +83,10 @@ fn h03_escribir_en_system_sin_barra_final_exige_confirmacion() {
         "content": "x",
         "confirm_destructive": false
     }));
-    // Limpieza defensiva: si el test falla (es decir, si la política NO
-    // bloquea), el intento de escritura puede haber dejado un fichero
+    // Defensive cleaning: if the test fails (that is, if the policy does NOT
+    // blocks), the writing attempt may have left a file
     // llamado `/system` en la raíz.  En un Android real `/system` es un
-    // directorio de sólo lectura y esto no hace nada.
+    // read-only directory and this does nothing.
     let _ = std::fs::remove_file("/system");
     assert!(
         error_es(&r, "needs_confirm"),
@@ -130,7 +130,7 @@ fn confirmar_habilita_la_escritura_en_system() {
     estado_de_prueba();
     // Con `confirm_destructive: true` la política debe abrirse.  La ruta
     // elegida (`/system`) es un directorio, así que la escritura falla
-    // aunque se autorice: el test NO toca nada en un dispositivo real.
+    // even if it is authorized: the test DOES NOT touch anything on a real device.
     let r = fs_write(json!({
         "path": "/system",
         "content": "x",
@@ -144,7 +144,7 @@ fn confirmar_habilita_la_escritura_en_system() {
 }
 
 // ========================================================================= //
-// B. El contrato del esquema MCP y el despacho no puede divergir
+// B. The contract of the MCP scheme and the dispatch cannot diverge
 // ========================================================================= //
 
 #[test]
@@ -173,7 +173,7 @@ fn h02_el_esquema_de_fs_write_declara_confirm_destructive() {
 
 #[test]
 fn toda_herramienta_que_pide_confirmacion_la_declara_en_su_esquema() {
-    // Invariante genérico: si la descripción de una herramienta menciona
+    // Generic invariant: if a tool description mentions
     // `confirm_destructive`, el parámetro tiene que existir en su esquema.
     // Sin esta comprobación, un `needs_confirm` puede volver a ser un
     // contrato muerto (H-02) en cualquier herramienta futura.
@@ -198,7 +198,7 @@ fn toda_herramienta_que_pide_confirmacion_la_declara_en_su_esquema() {
 }
 
 // ========================================================================= //
-// C. El catálogo MCP anuncia exactamente lo que existe
+// C. The MCP catalog announces exactly what exists
 // ========================================================================= //
 
 #[test]
@@ -220,20 +220,20 @@ fn el_catalogo_mcp_no_tiene_nombres_duplicados() {
 fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
     // El MCP fusiona CINCO grupos (`mcp_server::tool_definitions`):
     //   core (10) + android + sync + adb_tool + mcp_ext.
-    // Este test enumera los cinco: la invariante que protege es que el
-    // catálogo publicado es EXACTAMENTE la unión de sus grupos (una tool
-    // que se pierde al fusionar, o una tool inventada fuera de un grupo,
-    // hacen fallar el test).  Antes sólo se enumeraban tres grupos
-    // (core parcial + android + sync) y el conteo fijo "26": al añadir
-    // la voz (megadaemon_voice/catalog), el catálogo unificado (R-47) y
-    // los módulos de v14 (adb_tool, mcp_ext) el test quedó obsoleto y
-    // bloqueaba el gate del CI con un fallo que no era de ningún defecto.
+    // This test lists the five: the invariant that protects is that the
+    // published catalog is EXACTLY the union of its groups (a tool
+    // that is lost when merging, or a tool invented outside of a group,
+    // they fail the test).  Previously only three groups were listed
+    // (partial core + android + sync) and fixed count "26": when adding
+    // the voice (megadaemon_voice/catalog), the unified catalog (R-47) and
+    // v14 modules (adb_tool, mcp_ext) the test was obsolete and
+    // It blocked the IC gate with a fault that was not due to any defect.
     let nucleo = [
         "minimax_chat",
         // MEASURED (2026-11-28): `megadaemon_chat` esta en el catalogo core
         // (`mcp_server.rs`) desde hace tiempo, pero la lista del test se
         // quedo obsoleta => el gate del CI fallaba sin que hubiera ningun
-        // defecto (el mismo caso que el comentario de arriba).
+        // default (same case as the comment above).
         "megadaemon_chat",
         "megadaemon_voice",
         "megadaemon_catalog",
@@ -256,10 +256,10 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
         megadaemon_core::mcp_ext::tool_definitions(),
         megadaemon_core::antigravity_model::tool_definitions(),
         megadaemon_core::antigravity_env::tool_definitions(),
-        // v16 (2026-11-23, rama del MITM): el FICHERO FALSO del language
-        // server tambien aporta su tool al catalogo fusionado.  El test
+        // v16 (2026-11-23, MITM branch): the FAKE language FILE
+        // server also contributes its tool to the merged catalog.  The test
         // enumeraba seis grupos y se quedaba UNO por detras => el gate
-        // del CI fallaba sin que hubiera ningun defecto.
+        // of the IC failed without there being any defect.
         megadaemon_core::antigravity_fake_so::tool_definitions(),
     ] {
         for d in sub.as_array().unwrap() {
@@ -278,9 +278,9 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
         real, esperado,
         "el catálogo fusionado debe ser exactamente la unión de sus subcatálogos"
     );
-    // Suelo (no un número exacto): el conteo exacto se rompía con cada
-    // tool nueva; lo que no puede pasar es que el catálogo pierda
-    // herramientas por el camino.
+    // Floor (not an exact number): the exact count was broken with each
+    // new tool; What cannot happen is that the catalog loses
+    // tools along the way.
     assert!(
         real.len() >= 45,
         "el catálogo MCP ha perdido herramientas: {} (esperado >= 45)",
@@ -290,7 +290,7 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
 
 #[test]
 fn toda_herramienta_anunciada_tiene_su_brazo_en_el_despacho() {
-    // Se comprueba contra el código fuente: cada herramienta que el
+    // It is checked against the source code: every tool that the
     // catálogo anuncia tiene que tener su brazo en `android::dispatch`.
     // Es la guarda que habría detectado que `repo_updates` se anunciaba
     // sin estar cableado, o al revés.

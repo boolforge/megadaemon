@@ -1,11 +1,11 @@
-//! Utilidades **de prueba** compartidas por los frontalitos del frente 3.
+//! **Test** utilities shared by the frontalitos of front 3.
 //!
 //! No forman parte del binario: sólo se compilan con `cfg(test)`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// Un temporal **único por hilo** (los tests corren en paralelo dentro del
+/// A temporary **unique per thread** (the tests run in parallel within the
 /// mismo proceso ⇒ si compartieran directorio se pisarían).
 pub fn temporal(nombre: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!(
@@ -19,10 +19,10 @@ pub fn temporal(nombre: &str) -> PathBuf {
     d
 }
 
-/// La **foto** de un árbol: ruta relativa → (sha256, modo).
+/// The **photo** of a tree: relative path → (sha256, mode).
 ///
-/// Es la herramienta de la idempotencia: instalar dos veces tiene que dejar
-/// EXACTAMENTE la misma foto.
+/// It is the tool of idempotence: installing twice has to leave
+/// EXACTLY the same photo.
 pub fn foto(raiz: &Path) -> BTreeMap<String, (String, u32)> {
     let mut out = BTreeMap::new();
     let mut ficheros = Vec::new();
@@ -43,7 +43,7 @@ pub fn foto(raiz: &Path) -> BTreeMap<String, (String, u32)> {
     out
 }
 
-/// Los nombres de fichero de un directorio (ordenados).
+/// The file names of a directory (sorted).
 pub fn nombres(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir)
         .map(|e| {

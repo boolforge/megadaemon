@@ -1,9 +1,9 @@
-//! MegaDaemon v13.4 — Strings cifrados y constantes ofuscadas, **con prueba**.
+//! MegaDaemon v13.4 — Encrypted strings and obfuscated constants, **with test**.
 //!
 //! ## LAS DOS TÉCNICAS
 //!
-//! 1. **Constante ofuscada** (nivel instrucción): el ofuscador carga la
-//!    constante cifrada y la descifra en tiempo de ejecución con un XOR:
+//! 1. **Obfuscated constant** (instruction level): the obfuscator loads the
+//! encrypted constant and decrypts it at runtime with an XOR:
 //!
 //!    ```text
 //!    mov  w0, #0x1234abcd     ; constante cifrada
@@ -11,29 +11,29 @@
 //!    eor  w0, w1, w0          ; w0 = 0x1234abcd ^ 0x5a5a5a5a = 0x486ef767
 //!    ```
 //!
-//!    La **detección** es el patrón (cargar + XOR); la **prueba** es que la
-//!    constante *descifrada* aparece **en claro** en el mismo binario (o que la
+//! The **detection** is the pattern (load + XOR); the **proof** is that the
+//! *decrypted* constant appears **in clear** in the same binary (or that the
 //!    re-cifrado devuelve exactamente los bytes originales).
 //!
-//! 2. **Cadena cifrada** (nivel dato): bloques de bytes cifrados con una clave
-//!    periódica (XOR/ADD/SUB/ROL/ROR).  La detección es estadística: se busca
+//! 2. **Encrypted string** (data level): blocks of bytes encrypted with a key
+//! periodic (XOR/ADD/SUB/ROL/ROR).  Detection is statistical: it is sought
 //!    la clave de periodo `k` que más bytes imprimibles produce; la prueba es
-//!    que el texto resultante es imprimible **y** que re-cifrarlo devuelve los
+//! that the resulting text is printable **and** that re-encrypting it returns the
 //!    bytes originales byte a byte.
 //!
-//! ## POR QUÉ HAY QUE "PROBAR" Y NO SÓLO "DECLARAR"
+//! ## WHY YOU NEED TO "PROVE" AND NOT JUST "DECLARE"
 //!
-//! Un motor que dice "esto está cifrado" sin más se equivoca con la misma
-//! frecuencia que acierta.  Aquí cada hallazgo lleva su **prueba**:
+//! An engine that says "this is encrypted" without further ado is wrong about the same thing.
+//! frequency that is right.  Here each finding has its **proof**:
 //!
 //! * [`PruebaCifrado::RondaCompleta`]: re-cifrar el texto descifrado devuelve
-//!   exactamente los bytes originales (y el texto es imprimible).
+//! exactly the original bytes (and the text is printable).
 //! * [`PruebaCifrado::ApareceEnClaro`]: el mismo texto aparece **en claro**
-//!   en otro punto del fichero ⇒ la clave está *probada* por el propio binario.
+//! at another point in the file ⇒ the key is *proven* by the binary itself.
 //!
 //! ## NADA SE EJECUTA
 //!
-//! Todo es estático: se leen bytes e instrucciones; nunca se ejecuta el
+//! Everything is static: bytes and instructions are read; it is never executed
 //! binario analizado.
 
 #![allow(dead_code)]
@@ -44,7 +44,7 @@ use std::collections::BTreeMap;
 /// Operación de cifrado de una cadena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpCifrado {
-    /// XOR byte a byte con la clave (periódica).
+    /// XOR byte by byte with the key (periodic).
     Xor,
     /// Suma byte a byte (mod 256).
     Add,
@@ -89,7 +89,7 @@ impl OpCifrado {
 
 /// Cifra (o descifra) `datos` con `clave` (periódica).
 ///
-/// XOR, ADD y SUB son involutivos con la misma clave; ROL y ROR son inversos
+/// XOR, ADD and SUB are involutional with the same key; ROL and ROR are inverses
 /// entre sí, así que para descifrar con `Rol` hay que aplicar `Ror`.
 pub fn cifrar(datos: &[u8], clave: &[u8], op: OpCifrado) -> Vec<u8> {
     if clave.is_empty() {
@@ -119,19 +119,19 @@ pub fn descifrar(datos: &[u8], clave: &[u8], op: OpCifrado) -> Vec<u8> {
     }
 }
 
-/// Evidencia que demuestra que un cifrado es real.
+/// Evidence proving that a cipher is real.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PruebaCifrado {
-    /// El texto descifrado es imprimible y re-cifrarlo devuelve los bytes
+    /// The decrypted text is printable and re-encrypting it returns the bytes
     /// originales (prueba de ida y vuelta).
     RondaCompleta {
         /// Bytes comprobados en la ida y vuelta.
         bytes: usize,
     },
-    /// El texto descifrado aparece **en claro** en otro punto del fichero:
-    /// la clave la demuestra el propio binario.
+    /// The decrypted text appears **in clear** at another point in the file:
+    /// The key is demonstrated by the binary itself.
     ApareceEnClaro {
-        /// Desplazamiento donde aparece el texto en claro.
+        /// Offset where the clear text appears.
         offset: u64,
     },
 }
@@ -139,7 +139,7 @@ pub enum PruebaCifrado {
 /// Una cadena cifrada detectada.
 #[derive(Clone, Debug)]
 pub struct CadenaCifrada {
-    /// Desplazamiento del bloque cifrado en el fichero.
+    /// Movement of the encrypted block in the file.
     pub offset: u64,
     /// Longitud del bloque descifrado.
     pub len: usize,
@@ -149,42 +149,42 @@ pub struct CadenaCifrada {
     pub op: OpCifrado,
     /// Texto descifrado.
     pub texto: String,
-    /// Evidencia que demuestra el hallazgo.
+    /// Evidence that demonstrates the finding.
     pub prueba: PruebaCifrado,
 }
 
-/// Una constante ofuscada detectada en el código.
+/// An obfuscated constant detected in the code.
 #[derive(Clone, Debug)]
 pub struct ConstanteObfuscada {
-    /// Dirección de la instrucción que carga la constante.
+    /// Address of the instruction that loads the constant.
     pub addr: u64,
-    /// Constante tal y como está en el binario (cifrada).
+    /// Constant as it is in the binary (encrypted).
     pub cifrada: u64,
     /// Clave del XOR.
     pub clave: u64,
     /// Constante real (descifrada).
     pub real: u64,
-    /// Texto del bloque donde aparece.
+    /// Text of the block where it appears.
     pub bloque: String,
     /// Evidencia: si la constante real aparece en claro en `datos`.
     pub prueba: Option<PruebaCifrado>,
 }
 
-/// ¿Es ASCII imprimible (con tabulador y salto de línea)?
+/// Is ASCII printable (with tab and line break)?
 pub fn es_imprimible(b: u8) -> bool {
     (0x20..0x7f).contains(&b) || b == b'\t' || b == b'\n' || b == b'\r'
 }
 
-/// ¿La cadena es imprimible en su totalidad (y no vacía)?
+/// Is the string entirely printable (and not empty)?
 pub fn texto_imprimible(s: &[u8]) -> bool {
     !s.is_empty() && s.iter().all(|b| es_imprimible(*b))
 }
 
-/// Detecta una **constante ofuscada** en un bloque de instrucciones.
+/// Detects an **obfuscated constant** in a statement block.
 ///
-/// Se reconoce el patrón "cargar constante + XOR con clave":
+/// The "load constant + XOR with key" pattern is recognized:
 /// `mov <reg>, <inm>` seguido de `xor <reg>, <inm>` (o `eor <reg>, <reg>, <reg>`
-/// de ARM64 con la clave en otro registro).
+/// of ARM64 with the key in another registry).
 pub fn detectar_constante_ofuscada(b: &crate::re_ir::Block) -> Option<ConstanteObfuscada> {
     let ins = &b.ins;
     for i in 0..ins.len() {
@@ -239,7 +239,7 @@ pub fn detectar_constante_ofuscada(b: &crate::re_ir::Block) -> Option<ConstanteO
     None
 }
 
-/// Valor inmediato cargado en un registro (busca hacia atrás).
+/// Immediate value loaded into a register (search backwards).
 fn valor_de_registro(ins: &[crate::re_ir::Ins], upto: usize, reg: &str) -> Option<u64> {
     for k in (0..upto).rev() {
         let i = &ins[k];
@@ -254,13 +254,13 @@ fn valor_de_registro(ins: &[crate::re_ir::Ins], upto: usize, reg: &str) -> Optio
     None
 }
 
-/// Detecta las constantes ofuscadas de todo un CFG y **las prueba** contra los
-/// datos del binario (la constante real debe aparecer en claro).
+/// Detects obfuscated constants of an entire CFG and **tests** them against
+/// binary data (the actual constant should appear clear).
 pub fn detectar_constantes_ofuscadas(cfg: &Cfg, datos: &[u8]) -> Vec<ConstanteObfuscada> {
     let mut out = Vec::new();
     for b in &cfg.blocks {
         if let Some(mut c) = detectar_constante_ofuscada(b) {
-            // Prueba: la constante real (4 bytes) aparece en claro en el binario.
+            // Test: The actual constant (4 bytes) appears clear in the binary.
             let bytes = (c.real as u32).to_le_bytes();
             if let Some(pos) = buscar_patron(datos, &bytes) {
                 c.prueba = Some(PruebaCifrado::ApareceEnClaro { offset: pos as u64 });
@@ -271,7 +271,7 @@ pub fn detectar_constantes_ofuscadas(cfg: &Cfg, datos: &[u8]) -> Vec<ConstanteOb
     out
 }
 
-/// Busca un patrón de bytes en los datos (devuelve el primer desplazamiento).
+/// Looks for a byte pattern in the data (returns the first offset).
 pub fn buscar_patron(datos: &[u8], patron: &[u8]) -> Option<usize> {
     if patron.is_empty() || patron.len() > datos.len() {
         return None;
@@ -330,21 +330,21 @@ fn crypto_score_separators() -> f64 {
 /// Detecta **cadenas cifradas** en un bloque de datos.
 ///
 /// Heurística: para cada periodo `k` (1..=8) y cada operación, se busca la
-/// clave que produce la mayor proporción de bytes imprimibles; se exige una
-/// tirada mínima de bytes imprimibles y que la re-cifrado devuelva
+/// key that produces the largest proportion of printable bytes; a required
+/// minimum run of printable bytes and that the re-encryption returns
 /// exactamente los bytes originales.
 pub fn detectar_cifrado(datos: &[u8], min_len: usize, limite: usize) -> Vec<CadenaCifrada> {
     let mut out: Vec<CadenaCifrada> = Vec::new();
     if datos.is_empty() || min_len < 4 {
         return out;
     }
-    // La clave se busca sobre una MUESTRA (8 KiB): el binario real son 181 MB
-    // y no se puede recorrer entero por cada clave candidata.
+    // The key is searched on a SAMPLE (8 KiB): the real binary is 181 MB
+    // and you cannot go through each candidate key integer.
     let muestra_len = datos.len().min(crypto_sample_bytes());
     let muestra = &datos[..muestra_len];
     // Se prueban todas las claves de 1 y 2 bytes (65.792).  Con `min_len` >= 8
-    // una clave cualquiera NO produce tiradas imprimibles largas, asi que el
-    // filtro es muy selectivo: solo quedan las claves que de verdad descifran
+    // Any key does NOT produce long print runs, so the
+    // filter is very selective: only the keys that truly decipher remain.
     // algo.
     let mut candidatas: Vec<(f64, Vec<u8>)> = Vec::new();
     for b in 0u16..256 {
@@ -408,7 +408,7 @@ pub fn detectar_cifrado(datos: &[u8], min_len: usize, limite: usize) -> Vec<Cade
     out
 }
 
-/// Calidad total de las tiradas imprimibles de un texto.
+/// Total quality of the printable runs of a text.
 fn calidad_de_tiradas(plano: &[u8], min_len: usize) -> f64 {
     let mut i = 0usize;
     let mut mejor = 0.0f64;
@@ -430,11 +430,11 @@ fn calidad_de_tiradas(plano: &[u8], min_len: usize) -> f64 {
 
 /// Claves candidatas de periodo `k`, de mejor a peor.
 ///
-/// El problema de fondo: un XOR con una constante **conserva la forma del
-/// histograma**, asi que "es imprimible" no basta para distinguir la clave
-/// buena de una clave que solo desplaza los caracteres.  Por eso se Calviene
-/// el candidato por bytes (los mas alphanumericos) y despues se puntua el
-/// texto COMPLETO con un diccionario de palabras tecnicas.
+/// The underlying problem: an XOR with a constant ** preserves the shape of the
+/// histogram**, so "it is printable" is not enough to distinguish the key
+/// good of a key that only scrolls the characters.  That's why Calvine
+/// the candidate by bytes (the most alphanumeric ones) and then the
+/// COMPLETE text with a dictionary of technical words.
 fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
     if k == 0 || datos.len() < k * 2 {
         return None;
@@ -473,7 +473,7 @@ fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
     let mut out: Vec<Vec<u8>> = Vec::new();
     let total: usize = por_pos.iter().map(|v| v.len()).product();
     if total > 4096 {
-        // Demasiadas combinaciones: se queda solo la mejor de cada posicion.
+        // Too many combinations: only the best of each position remains.
         let clave: Vec<u8> = por_pos.iter().map(|v| v[0].1).collect();
         return Some(vec![clave]);
     }
@@ -508,7 +508,7 @@ fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
     Some(out)
 }
 
-/// Palabras tecnicas que delatan una cadena real (no un gibberish imprimible).
+/// Technical words that give away a real string (not a printable gibberish).
 pub const DICCIONARIO: &[&str] = &[
     "api",
     "key",
@@ -552,7 +552,7 @@ pub const DICCIONARIO: &[&str] = &[
     "id",
 ];
 
-/// Calidad de un texto como cadena: imprimible + palabras del diccionario +
+/// Quality of a text as a string: printable + dictionary words +
 /// separadores (espacios, guiones bajos...).
 pub fn calidad_texto(b: &[u8]) -> f64 {
     if b.is_empty() {
@@ -575,7 +575,7 @@ pub fn calidad_texto(b: &[u8]) -> f64 {
         + (separadores as f64 / b.len() as f64) * crypto_score_separators()
 }
 
-/// ¿El byte parece parte de un texto (letra, digito o signo habitual)?
+/// Does the byte look like part of a text (letter, digit or usual sign)?
 pub fn es_caracter_de_texto(b: u8) -> bool {
     b.is_ascii_alphanumeric()
         || matches!(
@@ -616,7 +616,7 @@ pub struct InformeCifrado {
     pub constantes: Vec<ConstanteObfuscada>,
 }
 
-/// Analiza un binario: busca constantes ofuscadas en el código y cadenas
+/// Analyze a binary: look for obfuscated constants in the code and strings
 /// cifradas en los datos.
 pub fn analizar(datos: &[u8], cfg: Option<&Cfg>, min_len: usize, limite: usize) -> InformeCifrado {
     let mut inf = InformeCifrado::default();
@@ -636,7 +636,7 @@ pub fn frecuencias(datos: &[u8]) -> BTreeMap<u8, usize> {
     m
 }
 
-/// ¿El bloque termina en un salto indirecto (posible dispatcher)?
+/// Does the block end in an indirect jump (possible dispatcher)?
 pub fn termina_indirecto(b: &crate::re_ir::Block) -> bool {
     matches!(b.flow, Flow::Indirect { .. })
 }
@@ -693,7 +693,7 @@ mod tests {
             flow: Flow::Fallthrough,
         };
         let cfg = Cfg { blocks: vec![b] };
-        // El binario "real" contiene la constante descifrada en claro.
+        // The "real" binary contains the constant decrypted in the clear.
         let real = (0xdeadbeefu32 ^ 0x0f0f0f0fu32).to_le_bytes();
         let mut datos = vec![0u8; 16];
         datos.extend_from_slice(&real);
@@ -714,7 +714,7 @@ mod tests {
         datos.extend_from_slice(&cifrado);
         let found = detectar_cifrado(&datos, 16, 10);
         assert!(!found.is_empty(), "debe encontrar la cadena cifrada");
-        // El relleno inicial tambien se descifra (a "7[7[7[7["), asi que el
+        // The initial padding is also decrypted (to "7[7[7[7["), so the
         // texto bueno va dentro de la tirada.
         assert!(
             found[0].texto.contains("API_KEY_SUPER_SECRETA_1234567890"),

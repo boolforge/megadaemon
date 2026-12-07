@@ -2,23 +2,23 @@
 # =====================================================================
 # tools/build-queue.sh — COLA DE BUILDS de MegaDaemon (v14)
 # =====================================================================
-# POR QUÉ EXISTE (medido, no opiniones):
+# WHY IT EXISTS (measured, not opinions):
 #   En una sesión con 24 agentes se llegaron a contar 52 procesos `cargo`
-#   simultáneos sobre un NAS compartido. Resultado: fallos FALSOS
+# on a shared NAS. Result: FALSE errors
 #   ("failed to copy bitcode to object file", "rust-lld: cannot open
-#   ...rcgu.o", "database is locked") que NO eran bugs del código, y
-#   builds de minutos que se quedaban esperando el lock.
+# ...rcgu.o", "database is locked") which were NOT bugs in the code, and
+# builds of minutes that were waiting for the lock.
 #
 # QUÉ HACE:
 #   1. SERIALIZA los builds con `flock`: como máximo N slots a la vez
-#      (3 por defecto). Nadie más compila en paralelo → el FS no se
+# (3 by default). No one else compiles in parallel → the FS is not
 #      satura y desaparecen los errores falsos.
 #   2. CACHE COMPARTIDA: todos usan el MISMO `CARGO_TARGET_DIR`
-#      (/workspace/md-build). Como el árbol de trabajo es el mismo, cargo
-#      reutiliza los artefactos: el segundo build es incremental de
+# (/workspace/md-build). Since the working tree is the same, load
+# reuses the artifacts: the second build is incremental
 #      verdad (segundos, no minutos).
 #   3. `CARGO_INCREMENTAL=0` y `-j 2`: el incremental sobre NAS es la
-#      causa del "failed to copy bitcode"; con 2 jobs no saturas la I/O.
+# cause of "failed to copy bitcode"; With 2 jobs you do not saturate the I/O.
 #
 # USO:
 #   tools/build-queue.sh build --release
@@ -26,16 +26,16 @@
 #   tools/build-queue.sh check
 #   CARGO_TARGET_DIR_PER_AGENT=1 tools/build-queue.sh build --release
 #
-# EXIT: el de cargo. Bloquea (no falla) si no hay slot: eso es correcto.
+# EXIT: the charge one. Blocks (does not fail) if there is no slot: that is correct.
 # =====================================================================
 set -uo pipefail
 
 SLOTS="${MD_BUILD_SLOTS:-2}"
-# v14-bis (AUDIT-OPS-02): /workspace está montado por NFS (nolock, hard, TCP).
-# Medido: un build con CARGO_HOME/CARGO_TARGET_DIR en el NFS tarda 8+ MINUTOS
+# v14-bis (AUDIT-OPS-02): /workspace is mounted by NFS (nolock, hard, TCP).
+# Measured: a build with CARGO_HOME/CARGO_TARGET_DIR on NFS takes 8+ MINUTES
 # (o falla con "failed to open object file ...rcgu.o" y "database is locked",
-# que NO son bugs de código); el MISMO build con las rutas en disco local tarda
-# 33 SEGUNDOS.  Por defecto la cola usa disco LOCAL.
+# which are NOT code bugs); the SAME build with the paths on local disk takes
+# 33 SECONDS.  By default the queue uses LOCAL disk.
 SHARED_TARGET="${MD_BUILD_TARGET:-/run/agent-runtime/md/build}"
 LOCKDIR="${MD_BUILD_LOCKDIR:-/run/agent-runtime/md/slots}"
 PER_AGENT="${CARGO_TARGET_DIR_PER_AGENT:-0}"
@@ -67,7 +67,7 @@ acquire_slot() {
     fi
     exec {fd}>&-
   done
-  # Todos ocupados: esperar (esto es lo correcto, no un fallo).
+  # All busy: wait (this is the correct thing to do, not a bug).
   echo "⏳ cola de builds: esperando slot (SLOTS=$SLOTS)" >&2
   exec {fd}>"${LOCKDIR}/slot.1"
   flock "$fd"
@@ -75,12 +75,12 @@ acquire_slot() {
 }
 
 SLOT_FD="$(acquire_slot)"
-# El fd queda abierto durante la vida del script → mantiene el lock.
+# The fd remains open during the life of the script → it maintains the lock.
 
 # --- Guardia de memoria ----------------------------------------------------
-# El entorno tiene 3 GB de RAM: con 15+ builds concurrentes hubo OOM
-# (load 31). Si la memoria libre cae por debajo del umbral, este build
-# espera a que la liberen en lugar de empujar la máquina al limite.
+# The environment has 3 GB of RAM: with 15+ concurrent builds there was OOM
+# (load 31). If the free memory drops below the threshold, this build
+# wait to be released instead of pushing the machine to the limit.
 MIN_FREE_MB="${MD_BUILD_MIN_FREE_MB:-512}"
 free_mb() {
   local kb
@@ -97,7 +97,7 @@ done
 cd "$CRATE_DIR" || exit 1
 
 export CARGO_TARGET_DIR="$TARGET_DIR"
-# v14-bis: el índice de crates de cargo también es un SQLite: en NFS da
+# v14-bis: the cargo crate index is also a SQLite: in NFS it gives
 # "database is locked".  Se mueve a disco local por defecto.
 export CARGO_HOME="${MD_BUILD_CARGO_HOME:-/run/agent-runtime/md/cargo}"
 mkdir -p "$CARGO_HOME" 2>/dev/null || true

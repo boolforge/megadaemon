@@ -1,4 +1,4 @@
-# Telecom, SMS, OTP y antispam — qué funciona de verdad y qué queda por medir
+# Telecom, SMS, OTP and antispam — what really works and what remains to be measured
 
 > Módulos: `rust-core/src/telecom.rs`, `rust-core/src/otp.rs`,
 > `rust-core/src/antispam.rs`.
@@ -37,12 +37,12 @@
 
 ---
 
-## 2. Cómo se mide cada cosa en el móvil
+## 2. How each thing is measured on the mobile
 
 Todos los comandos de abajo se ejecutan **desde el móvil** (Termux con root o
 `adb shell`), con `su -mm -c` cuando hace falta root.
 
-### 2.1 Leer el buzón (la vía que sí funciona como root)
+### 2.1 Read the mailbox (the way that does work as root)
 
 ```bash
 su -mm -c 'content query --uri content://sms/inbox --projection _id:address:body:date'
@@ -95,7 +95,7 @@ Si el paso 3 falla, probar con otras transacciones (`1`, `2`, `3`, `5`…) y
 anotar cuál funciona: se cambia en `IsmsTelecom::transaction` (o en
 `IsmsTelecom::send_command`, que es pública y devuelve la orden exacta).
 
-### 2.4 Llamada de prueba a un número propio
+### 2.4 Test call to your own number
 
 ```bash
 # A) Como root (el daemon vive como root: su -mm -c)
@@ -126,7 +126,7 @@ su -mm -c 'dumpsys package com.android.shell | grep -i -E "CALL_PHONE|granted"'
 curso. Con eso se puede pasar `CallStatus::Unknown` a un estado real y poner
 `verified = true`.
 
-### 2.5 Contactos del usuario (para el detector de números confundibles)
+### 2.5 User contacts (for garbled number detector)
 
 ```bash
 # Candidatos (NO VERIFICADO: el URI exacto hay que medirlo)
@@ -139,7 +139,7 @@ De aquí sale la lista de contactos que se pasa a `antispam::ScanContext::contac
 
 ---
 
-## 3. Los tres módulos
+## 3. The three modules
 
 > **Nombres**: el proyecto pide identificadores en inglés y comentarios en
 > español, así que los campos que en el enunciado estaban en español tienen
@@ -238,7 +238,7 @@ Infraestructura de soporte:
 
 ---
 
-## 4. Cómo se integra con el resto (tool MCP)
+## 4. How it integrates with the rest (MCP tool)
 
 `lib.rs` tiene que declarar los tres módulos (**NO lo he tocado**: lo cablea
 el dueño del repo):

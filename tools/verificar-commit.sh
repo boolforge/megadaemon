@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# Gate RÁPIDO y DIRIGIDO: comprueba SÓLO los ficheros de un commit.
+# Gate FAST and DIRECTED: checks ONLY the files of a commit.
 #
 # POR QUÉ EXISTE (MEASURED 2026-11-30)
 # ---------------------------------
 # `tools/check-sintaxis.sh` barre TODO el repo con `find` + un `rustfmt` por
-# fichero.  Con el NFS saturado eso son **minutos** de I/O y una carga de
-# decenas de formateadores ⇒ mata la caja (load 47-72 en 2 CPUs).  Como
-# integrador necesito un gate que Sea rápido y que cubra exactamente lo que
+# file.  With NFS saturated that is **minutes** of I/O and a load of
+# dozens of formatters ⇒ kill the box (load 47-72 on 2 CPUs).  As
+# integrator I need a gate that is fast and covers exactly what I need
 # voy a commitear.
 #
 # QUÉ COMPRUEBA (y qué NO)
 # -------------------------
 #  * `rustfmt --edition 2021 --check` sobre los `.rs` dados: detecta que NO
-#    PARSEAN (que es lo que el gate de sintaxis busca de verdad) y, de paso,
-#    que están formateados.
+# PARSEAN (which is what the syntax gate is really looking for) and, incidentally,
+# that are formatted.
 #  * `md-gates modulos` (Rust) si el commit toca `lib.rs` o cualquier padre
-#    de módulos: TODA declaración debe resolver a un fichero (es lo que
+# of modules: EVERY declaration must resolve to a file (this is what
 #    `rustfmt` NO ve: veredicto FALSO y E0583 en el crate).
 #  * `tools/check-nativo.sh` si el commit toca shell de producto (el ratchet
 #    de nativización).
 #
 # Uso:
 #   bash tools/verificar-commit.sh <ruta> [<ruta>...]
-#   bash tools/verificar-commit.sh --staged     (lo que hay en el índice)
+# bash tools/verify-commit.sh --staged (what's in the index)
 set -uo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RAIZ" || exit 1
@@ -39,7 +39,7 @@ if [ "${1:-}" = "--staged" ]; then
 else
   for f in "$@"; do
     if [ -d "$f" ]; then
-      # Un directorio: se expanden sus ficheros (el gate mira lo que se
+      # A directory: its files are expanded (the gate looks at what is
       # commitea, no el directorio entero).
       while IFS= read -r g; do
         ARCHIVOS+=("$g")
@@ -56,7 +56,7 @@ for f in "${ARCHIVOS[@]}"; do
   case "$f" in
     *.rs)
       RUSTFMT=1
-      # Un padre de módulos cambia la geometría del crate.
+      # A module parent changes the geometry of the crate.
       case "$f" in
         rust-core/src/lib.rs|rust-core/src/main.rs) MODULOS=1 ;;
       esac
@@ -76,7 +76,7 @@ if [ "$RUSTFMT" -eq 1 ]; then
   for f in "${ARCHIVOS[@]}"; do
     case "$f" in
       *.rs)
-        # BLOQUEANTE (igual que el gate global): si el fichero NO PARSEA.
+        # BLOCKING (same as global gate): if the file DOES NOT PARSE.
         if ! out="$(rustfmt --edition 2021 --emit stdout --quiet "$f" 2>&1 >/dev/null)"; then
           echo "::error file=$f::no parsea (sintaxis):"
           printf '%s\n' "$out" | head -8
@@ -84,7 +84,7 @@ if [ "$RUSTFMT" -eq 1 ]; then
           continue
         fi
         # AVISO (NO bloqueante): el formato es estilo, no sintaxis.  El gate
-        # global tampoco lo bloquea; aqui se avisa para que quede visible.
+        # global doesn't block it either; Here it is notified so that it remains visible.
         if ! rustfmt --edition 2021 --check "$f" >/dev/null 2>&1; then
           echo "AVISO: $f no esta formateado (no bloquea)"
         fi

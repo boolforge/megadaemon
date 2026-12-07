@@ -1,11 +1,11 @@
-# GO RE + Antigravity + el CI rojo: lo medido el 2026-11-22
+# GO RE + Antigravity + the red IQ: what was measured on 2026-11-22
 
 Todo lo de aquí está **medido**, con el comando o la línea de código que lo
 sustenta. Lo que no se pudo medir está marcado **NO VERIFICADO**.
 
 ---
 
-## 1. El CI estaba rojo por 5 bugs REALES del motor de backup (ya arreglados)
+## 1. The IC was red due to 5 REAL backup engine bugs (already fixed)
 
 El job `calidad` llevaba varios pushes en rojo. Con el log del job
 (`137034337821`, run `44965490063`) se identificaron 9 dianas fallidas; 5 eran
@@ -45,7 +45,7 @@ de texto.
 | `//go:embed` | El registro es `{nameData[2]uintptr, dataData[2]uintptr, hash [sha256.Size]byte}` ⇒ **64 B**, no 48. El código asumía un hash de 16 B ⇒ truncaba el SHA-256. |
 | `stackmap` | El test esperaba que el bit 8 fuese 1 con un byte `0b0000_0010`, pero `runtime.bitvector.ptrbit` ordena **LSB-first** ⇒ ese byte pone a 1 el bit 9. **El test estaba mal; el decoder era correcto.** |
 
-### 2.2 La base de texto (lo que faltaba de verdad)
+### 2.2 The text base (what was really missing)
 
 * `pcHeader.textStart` vale **0** en una **biblioteca compartida**: el linker
   no puede conocer la VA final del texto.
@@ -57,7 +57,7 @@ de texto.
   llamante no pasa `--text-base`, y el JSON lo dice explícitamente
   (`estimated-from-container-sections (runtime.text NOT verified)`).
 
-### 2.3 Medición contra el binario real
+### 2.3 Measurement against real binary
 
 `liblanguage_server.so` (181.358.800 B, ELF64 AArch64 PIE **stripped**, Go
 **1.28-20260921-RC02**, layout de pclntab **1.20**, `minLC=4`, pclntab **en
@@ -83,7 +83,7 @@ parser propio):
 
 ---
 
-## 3. Antigravity: la API real (medida en el binario Go)
+## 3. Antigravity: the actual API (measured in the Go binary)
 
 ### 3.1 Endpoints
 
@@ -112,7 +112,7 @@ parser propio):
 /exa.api_server_pb.ApiServerService/ApplyTrajectoryHeuristics
 ```
 
-### 3.3 El catálogo de modelos: 4 tiers (cadenas del binario)
+### 3.3 The model catalog: 4 tiers (binary chains)
 
 ```
 [ModelConfig] Resolving models from Tier 1 (Inline admin_settings models.list)
@@ -135,7 +135,7 @@ models.list[%d] has an empty modelId
 * El binario **NO contiene la cadena "minimax"** ⇒ MiniMax sólo puede entrar
   por el BYOK del sandbox.
 
-### 3.4 El BYOK ya está en el móvil (MEASURED)
+### 3.4 The BYOK is already on the mobile (MEASURED)
 
 `/data/user/0/com.agy/files/.gemini/antigravity/custom_models.json` (0600,
 289 B, 2026-11-19 10:27):
@@ -167,7 +167,7 @@ models.list[%d] has an empty modelId
 
 ---
 
-## 4. El "congelamiento" del móvil NO era del backup
+## 4. The "freezing" of the mobile phone was NOT from the backup
 
 Medido en el S21 Ultra (load 24-27, 844 procesos, 12 ejecutables, 15 en I/O,
 0 zombies):

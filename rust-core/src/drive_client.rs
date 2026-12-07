@@ -1,24 +1,24 @@
-//! Cliente de Google Drive **en streaming** para el backup absoluto.
+//! Google Drive client **streaming** for absolute backup.
 //!
 //! El móvil tiene 225 GB con un 98 % usado y **5,7 GB libres**: un volcado
 //! local es imposible (79 GB de `/data/media` + 84 GB de `/data/app` con fotos
-//! y vídeos del usuario). Por tanto **todo el backup va a Drive por trozos**,
-//! leyendo el fichero del disco en bloques y subiéndolo sin copiarlo entero
+//! and user videos). Therefore **the entire backup goes to Drive in pieces**,
+//! reading the file from disk in blocks and uploading it without copying the entire file
 //! al móvil ni al sandbox.
 //!
 //! Diseño (coherente con `backup_vault::drive_chunk_command`):
-//! * El módulo **no** habla HTTP: produce la *petición* exacta (método, URL,
+//! * The module does **not** speak HTTP: it produces the exact *request* (method, URL,
 //!   cabeceras y cuerpo) y el comando `curl` que la ejecuta. Así el mismo
 //!   código sirve desde el daemon (que tiene `root_exec`) y desde un script,
 //!   y **es comprobable sin red**.
-//! * **Subida resumible**: un POST abre la sesión y devuelve un
+//! * **Summable upload**: a POST opens the session and returns a
 //!   `Location:`; después cada trozo va en un PUT con `Content-Range`.
-//!   Google exige que el tamaño de trozo sea múltiplo de 256 KiB (menos el
+//! Google requires that the chunk size be a multiple of 256 KiB (minus the
 //!   último) ⇒ `chunk_plan()` lo garantiza.
-//! * **Descarga con hash en el mismo paso**: se escribe el fichero mientras se
-//!   calcula el SHA-256, sin Keeping el contenido en memoria.
+//! * **Download with hash in the same step**: the file is written while
+//! calculates the SHA-256, without keeping the content in memory.
 //!
-//! La credencial **nunca** está en el repo: la recibe el llamante desde el
+//! The credential is **never** in the repo: it is received by the caller from the
 //! almacén de secretos.
 
 use serde::{Deserialize, Serialize};
@@ -28,10 +28,10 @@ use sha2::{Digest, Sha256};
 pub const DRIVE_API: &str = "https://www.googleapis.com/drive/v3/files";
 /// Endpoint de subida resumible.
 pub const DRIVE_UPLOAD_API: &str = "https://www.googleapis.com/upload/drive/v3/files";
-/// Tamaño mínimo de trozo (Google exige múltiplos de 256 KiB).
+/// Minimum chunk size (Google requires multiples of 256 KiB).
 pub const DRIVE_CHUNK_GRANULARITY: u64 = 256 * 1024;
 
-/// Credenciales de Drive (el token llega del almacén de secretos).
+/// Drive credentials (the token comes from the secret store).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveCredentials {
     /// Token OAuth de acceso (`yayy`).
@@ -109,7 +109,7 @@ impl DriveRequest {
     /// El comando `curl` que ejecuta esta petición.
     ///
     /// `read_from` permite_pipear el cuerpo desde un fichero con `dd`
-    /// (subida en streaming) sin escribir nunca el fichero entero en otro sitio.
+    /// (streaming upload) without ever writing the entire file somewhere else.
     pub fn curl_command(&self, read_from: Option<&str>) -> String {
         let mut parts: Vec<String> = vec![
             "curl".to_string(),
@@ -140,13 +140,13 @@ impl DriveRequest {
     }
 }
 
-/// Divide un fichero en trozos válidos para la subida resumible.
+/// Divides a file into valid chunks for summarizable upload.
 ///
-/// - El tamaño de trozo se **ajusta** al múltiplo de 256 KiB que exige Google
+/// - The chunk size **adjusts** to the multiple of 256 KiB required by Google
 ///   (salvo el último).
-/// - No deja huecos ni solapes: los trozos son contiguos y cubren el fichero
+/// - Does not leave gaps or overlaps: the pieces are contiguous and cover the file
 ///   entero.
-/// - Un fichero vacío ⇒ **ningún** trozo (no se abre sesión).
+/// - An empty file ⇒ **no** chunk (no session is opened).
 pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     if file_size == 0 {
         return Vec::new();
@@ -171,8 +171,8 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     out
 }
 
-/// Metadatos JSON para crear el fichero en Drive.
-/// Metadatos del fichero para la sesión de subida resumible.
+/// JSON metadata to create the file in Drive.
+/// File metadata for the summarizable upload session.
 ///
 /// BUG REAL (medido el 2026-11-22 en el móvil): el JSON llevaba `"size"` ⇒
 /// Google Drive respondía **HTTP 403 "The resource body includes fields
@@ -187,7 +187,7 @@ pub fn file_metadata(name: &str, size: u64, target: &DriveTarget) -> String {
         parents = format!(",\"parents\":[\"{}\"]", target.folder_id);
     }
     // `size` se acepta en la firma por compatibilidad con las llamadas
-    // existentes, pero **no** se escribe en el cuerpo (Drive lo rechaza).
+    // exist, but **not** written to the body (Drive rejects it).
     let _ = size;
     format!(
         "{{\"name\":\"{}\",\"mimeType\":\"application/octet-stream\"{}}}",
@@ -196,10 +196,10 @@ pub fn file_metadata(name: &str, size: u64, target: &DriveTarget) -> String {
     )
 }
 
-/// Petición que abre una **sesión de subida resumible**.
+/// Request that opens a **summarizable upload session**.
 ///
 /// Devuelve la URL a la que hacer POST; la respuesta trae el `Location` de
-/// la sesión, que es donde van los trozos.
+/// the session, which is where the pieces go.
 pub fn open_upload_session(
     creds: &DriveCredentials,
     name: &str,
@@ -222,7 +222,7 @@ pub fn open_upload_session(
     }
 }
 
-/// Petición que sube **un** trozo (PUT a la URL de la sesión).
+/// Request that uploads **a** chunk (PUT to the session URL).
 pub fn upload_chunk_request(
     creds: &DriveCredentials,
     session_uri: &str,
@@ -285,10 +285,10 @@ pub fn create_folder_request(
     }
 }
 
-/// Verifica el SHA-256 de un fichero contra el MANIFEST.
+/// Verifies the SHA-256 of a file against the MANIFEST.
 ///
-/// Devuelve el hash calculado y el error si no cuadra: es la comprobación de
-/// que la subida o la descarga no corrompió nada.
+/// Returns the calculated hash and the error if it doesn't match: it is the verification of
+/// that the upload or download did not corrupt anything.
 pub fn verify_file_sha256(path: &str, expected: &str) -> Result<String, String> {
     let data = std::fs::read(path).map_err(|e| format!("no se puede leer {path}: {e}"))?;
     let mut h = Sha256::new();
@@ -302,7 +302,7 @@ pub fn verify_file_sha256(path: &str, expected: &str) -> Result<String, String> 
     Ok(got)
 }
 
-/// SHA-256 de un bloque de datos (para los trozos en streaming).
+/// SHA-256 of a block of data (for streaming chunks).
 pub fn sha256_chunk(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -317,27 +317,27 @@ fn hex(bytes: &[u8]) -> String {
     s
 }
 
-/// Resultado de una descarga en streaming.
+/// Result of a streaming download.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DownloadResult {
     /// Bytes escritos en disco.
     pub bytes: u64,
-    /// SHA-256 calculado **durante** la descarga.
+    /// SHA-256 calculated **during** the download.
     pub sha256: String,
 }
 
-/// Descarga en streaming: escribe a disco **y** calcula el SHA-256 en la
+/// Streaming download: writes to disk **and** calculates SHA-256 on the
 /// misma pasada.
 ///
-/// No se guarda el contenido en memoria (se va en bloques de 1 MiB) ⇒ sirve
-/// para ficheros de cualquier tamaño con la RAM justa del móvil.
+/// The content is not saved in memory (it is stored in blocks of 1 MiB) ⇒ it works
+/// for files of any size with just the right amount of RAM on your phone.
 ///
-/// MEASURED (2026-11-23, auditoría de calidad): escribía DIRECTAMENTE en el
+/// MEASURED (2026-11-23, quality audit): wrote DIRECTLY in the
 /// destino (`File::create` trunca) ⇒ una descarga interrumpida dejaba un
-/// fichero a medias en la ruta final y destruía el que hubiera ahí.  Ahora
+/// file halfway in the final path and destroyed the one that was there.  Now
 /// escribe en `<dest>.part` y **publica** con un rename al terminar (el
 /// mismo patrón que usa `repo_updates` para los APK): el destino final
-/// contiene siempre un fichero completo.
+/// always contains a complete file.
 pub fn download_to_file<R: std::io::Read>(
     mut reader: R,
     dest: &std::path::Path,
@@ -370,7 +370,7 @@ pub fn download_to_file<R: std::io::Read>(
     f.sync_all()
         .map_err(|e| format!("no se pudo sincronizar {}: {e}", parcial.display()))?;
     drop(f);
-    // Publicación atómica: el destino final aparece sólo con el fichero
+    // Atomic publishing: the final destination appears only with the file
     // completo.
     std::fs::rename(&parcial, dest).map_err(|e| {
         format!(
@@ -385,8 +385,8 @@ pub fn download_to_file<R: std::io::Read>(
     })
 }
 
-/// Calcula el SHA-256 de un flujo sin escribir nada (para verificar sobre
-/// la marcha lo que baja de Drive).
+/// Calculates the SHA-256 of a stream without writing anything (to verify
+/// the gear which comes down from Drive).
 pub fn sha256_reader<R: std::io::Read>(mut reader: R) -> Result<(u64, String), String> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1024 * 1024];
@@ -404,15 +404,15 @@ pub fn sha256_reader<R: std::io::Read>(mut reader: R) -> Result<(u64, String), S
     Ok((total, hex(&h.finalize())))
 }
 
-/// Petición que **consulta el estado** de una sesión de subida.
+/// Request that **queries the status** of an upload session.
 ///
 /// Es la llamada oficial para reanudar: `PUT <session-uri>` con
 /// `Content-Range: bytes */<total>` ⇒ Drive responde con el rango que ya
 /// tiene guardado (`206` + `Range: bytes=0-<n>`).
 ///
 /// **Regla**: la URL de sesión (`Location:`) hay que **persistirla** (junto
-/// al MANIFEST) en cuanto se abre; sin ella no se puede reanudar y hay que
-/// volver a subir el fichero entero.
+/// to the MANIFEST) as soon as it opens; Without it you cannot resume and you have to
+/// re-upload the entire file.
 pub fn query_session_status(
     creds: &DriveCredentials,
     session_uri: &str,
@@ -431,7 +431,7 @@ pub fn query_session_status(
     }
 }
 
-/// Rango ya almacenado en Drive a partir de la respuesta a
+/// Range already stored in Drive from the response to
 /// `query_session_status()`.
 ///
 /// La cabecera `Range: bytes=0-<n>` ⇒ ya están `<n>+1` bytes ⇒ el siguiente

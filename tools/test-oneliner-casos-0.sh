@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-# test-oneliner-casos-0.sh — ESCENARIOS BASE del instalador del móvil.
+# test-oneliner-casos-0.sh — BASE SCENARIOS of the mobile installer.
 #
 # Los 10 escenarios originales, PORTADOS al harness v2 y REFUERZADOS:
-# antes se miraba el TEXTO del script (grep) para "probar" cosas que sólo
-# se pueden probar ejecutándolo; ahora se EJECUTA el instalador en un
+# Before, the TEXT of the script (grep) was looked at to "test" things that only
+# they can be tested by running it; now RUN the installer on a
 # laboratorio falso y se comprueba el EFECTO real.
 #
-# Estos 10 son el mínimo histórico (no se quitan: son la regresión de los
-# bugs que se vieron en el SM-G998B, MEASURED 2026-11-27).
+# These 10 are the historical minimum (they are not removed: they are the regression of the
+# bugs seen in the SM-G998B, MEASURED 2026-11-27).
 # =============================================================================
 
 # --- 1) instalación limpia --------------------------------------------------
@@ -26,7 +26,7 @@ caso_base_01_instalacion_limpia() {
   comprobar "el publicador del canal quedó instalado" ejecutable "$PRE/channel-publish"
 }
 
-# --- 2) el daemon se lanzó CON su entorno -----------------------------------
+# --- 2) the daemon was launched WITH its environment -----------------------------------
 caso_base_02_entorno_del_daemon() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -34,7 +34,7 @@ caso_base_02_entorno_del_daemon() {
   log_mensaje "el daemon recibe MEGADAEMON_STATE_DIR" 'MEGADAEMON_STATE_DIR=.+'
   log_mensaje "el daemon recibe MEGADAEMON_PREFIX" 'MEGADAEMON_PREFIX=.+'
   log_mensaje "el daemon recibe MEGADAEMON_BIN" 'MEGADAEMON_BIN=.+'
-  # Y que apunten AL PREFIXIO de este laboratorio, no a otro sitio.
+  # And let them point AT THE PREFIX of this laboratory, not somewhere else.
   if grep -A 5 'invocacion: cockpit' "$LOG" 2>/dev/null | grep -q "MEGADAEMON_STATE_DIR=$ST"; then
     ok "el estado del daemon apunta al prefijo del laboratorio"
   else
@@ -43,7 +43,7 @@ caso_base_02_entorno_del_daemon() {
 }
 
 
-# --- 4) el stack de arranque está en service.d ------------------------------
+# --- 4) the boot stack is in service.d ------------------------------
 caso_base_04_stack_en_service_d() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -56,7 +56,7 @@ caso_base_04_stack_en_service_d() {
   done
 }
 
-# --- 5) el health-check usó la sonda con la URL -----------------------------
+# --- 5) health-check used probe with URL -----------------------------
 caso_base_05_health_check() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -66,7 +66,7 @@ caso_base_05_health_check() {
     python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if any(p['nombre']=='health_check' and p['ok'] for p in d.get('pasos',[])) else 1)" "$ST/instalacion.json"
 }
 
-# --- 6) idempotencia: la 2ª ejecución NO toca nada --------------------------
+# --- 6) idempotence: the 2nd run does NOT touch anything --------------------------
 caso_base_06_idempotencia() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -79,7 +79,7 @@ caso_base_06_idempotencia() {
   salida_mensaje "detectó que ya estaba sano" 'no toco nada'
   comprobar "la URL del túnel NO cambió" [ "$URL1" = "$URL2" ]
   comprobar "el binario NO se reinstaló" [ "$BIN1" = "$BIN2" ]
-  # Y no debe haber dejado un .prev (sería señal de que reinstaló).
+  # And you must not have left a .prev (it would be a sign that you reinstalled).
   if [ -f "$PRE/megadaemon-core.prev" ]; then
     mal "la 2ª ejecución dejó un .prev: reinstaló el binario"
   else
@@ -87,14 +87,14 @@ caso_base_06_idempotencia() {
   fi
 }
 
-# --- 7) un bundle CORRUPTO aborta y no rompe el móvil ------------------------
+# --- 7) a CORRUPT bundle aborts and does not break the mobile ------------------------
 caso_base_07_bundle_corrupto() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
   BINOK=$(wc -c < "$PRE/megadaemon-core" 2>/dev/null)
   BUNDLE=corrupto
   preparar_lab
-  # Se reinstala el binario sano a mano para simular el móvil ya instalado.
+  # The healthy binary is reinstalled by hand to simulate the already installed mobile.
   cp "$SB/megadaemon-core" "$PRE/megadaemon-core"; chmod 755 "$PRE/megadaemon-core"
   correr_instalador --instalar --sin-telemetria --force
   comprobar "aborta con código != 0" [ "$CODIGO" != "0" ]
@@ -103,7 +103,7 @@ caso_base_07_bundle_corrupto() {
   comprobar "el binario vivo NO se truncó" [ "$(wc -c < "$PRE/megadaemon-core" 2>/dev/null)" = "$BINOK" ]
 }
 
-# --- 8) un sha256 que NO cuadra aborta --------------------------------------
+# --- 8) a sha256 that does NOT match aborts --------------------------------------
 caso_base_08_sha_distinto() {
   SHA=distinto
   preparar_lab
@@ -121,7 +121,7 @@ caso_base_09_modo_pc() {
   salida_mensaje "dice que falta adb" 'no hay adb en el PC'
 }
 
-# --- 10) prefijo 0700 de ROOT + instalador como usuario NORMAL --------------
+# --- 10) ROOT prefix 0700 + installer as NORMAL user --------------
 caso_base_10_prefijo_0700_root() {
   PREFIX_0700=1
   preparar_lab
@@ -141,12 +141,12 @@ caso_base_10_prefijo_0700_root() {
   salida_mensaje "la 2ª ejecución usó el atajo de idempotencia" 'no toco nada'
 }
 
-# --- 11) LOS 4 BUGS DEL INSTALADOR QUE VIERON EN EL MÓVIL ------------------
-# MEASURED 2026-11-27 (SM-G998B).  Aquí se comprueban por EFECTO, no por texto.
+# --- 11) THE 4 INSTALLER BUGS THAT YOU SAW ON THE MOBILE ------------------
+# MEASURED 2026-11-27 (SM-G998B).  Here they are checked by EFFECT, not by text.
 caso_base_11_los_4_bugs_del_movil() {
-  # (a) "sh: 1226: autoreparar: not found": la función se llamaba sin paréntesis.
-  #     Se provoca el camino que la invoca (túnel caído) y se comprueba que
-  #     la autoreparación se EJECUTA y no se busca como binario externo.
+  # (a) "sh:1226:autorepair:not found": The function was called without parentheses.
+  # The path that invokes it is provoked (fallen tunnel) and it is verified that
+  # self-repair RUNS and is not searched as an external binary.
   TUNEL=caido; HEALTH=ko
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -154,8 +154,8 @@ caso_base_11_los_4_bugs_del_movil() {
   no_salida_mensaje "autoreparar no se busca como comando externo" 'autoreparar: not found'
   contiene "la autoreparación se ejecutó" "$L/fase_a.salida" 'autorreparaci'
 
-  # (b) "daemon NO CORRE" con el daemon SANO: se leía /proc/*/cmdline como
-  #     usuario normal.  Con UN daemon fictorio vivo, el diagnóstico NO puede
+  # (b) "daemon DOES NOT RUN" with the SANO daemon: /proc/*/cmdline was read as
+  # normal user.  With ONE living fictional daemon, the diagnosis CANNOT
   #     decir "NO CORRE".
   DAEMONS=1; HEALTH=ok; TUNEL=ok
   preparar_lab
@@ -182,7 +182,7 @@ caso_base_11_los_4_bugs_del_movil() {
   # (e) "cannot open /proc/cmdline/cmdline": `grep -l` devuelve la RUTA del
   #     fichero que casa ("/proc/1234/cmdline"); con `sed 's#.*/##'` salía
   #     "cmdline" (no el PID) => el diagnóstico no podía NI leer el cmdline
-  #     NI comprobar que el binario en servicio sea el nuevo.
+  # Nor check that the binary in service is the new one.
   DAEMONS=1
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -194,50 +194,50 @@ caso_base_11_los_4_bugs_del_movil() {
     mal "el diagnóstico NO muestra un PID numérico"
   fi
 
-  # (d) el túnel sin log ni URL: cloudflared y el watchdog escribían en el
+  # (d) the tunnel without log or URL: cloudflared and the watchdog wrote to the
   #     prefijo VOLÁTIL y el instalador buscaba en el PERSISTENTE.
   contiene "cloudflared usa el prefijo persistente" "$RAIZ/deploy/98-cloudflared.sh" 'MEGADAEMON_PREFIX=/data/adb/megadaemon'
 }
 
 # =============================================================================
-# ESCENARIOS DEL BLOQUE PID-FILES (MEASURED 2026-11-28, móvil Samsung+Magisk)
+# PID-FILES BLOCK SCENARIOS (MEASURED 2026-11-28, Samsung+Magisk mobile)
 #
-# El "pastel" del móvil (vivos: supervisor=4 watchdog=4 cloudflared=5,
+# The mobile "pie" (live: supervisor=4 watchdog=4 cloudflared=5,
 # daemons=6, load1=58) lo causaba el GUARDIÁN: decidía si el supervisor
 # vivía LEYENDO /proc/<pid>/cmdline y, con SELinux, ese cmdline NO se puede
 # leer => el proceso se descartaba en silencio => el guardián creía que el
-# supervisor estaba MUERTO y lo relanzaba DETRÁS del que ya estaba vivo.
+# supervisor was DEAD and was relaunched BEHIND the one who was already alive.
 #
-# Aquí se prueba POR EFECTO (el guardian tiene PROC_DIR como knob):
+# Here we test BY EFFECT (the guardian has PROC_DIR as a knob):
 #   * cmdline ILEGIBLE            => NO se relanza (regla de oro)
 #   * fichero de PID del supervisor=> el supervisor VIVO se respeta
 #   * supervisor MUERTO            => se relanza (el guardián sigue valiendo)
 #   * dos keepers a la vez         => sólo uno queda con el puesto
 #   * dos supervisores a la vez   => sólo uno arranca
-#   * las 4 copias del bloque      => son idénticas (que no divergan)
+#   * las 3 copias del bloque      => son idénticas (que no divergan)
 # =============================================================================
 
-# --- un /proc de mentira con el cmdline ILEGIBLE ---------------------------
+# --- a fake /proc with the ILLEGIBLE cmdline ---------------------------
 # El cmdline es un DIRECTORIO: `tr` no lo puede leer => el mismo camino de
 # código que cuando SELinux lo prohíbe (lectura fallida => "no se pudo leer",
-# que NO es lo mismo que "no existe").
+# which is NOT the same as "does not exist").
 proc_falso_ilegible() {
     rm -rf "$1"
     mkdir -p "$1/424242/cmdline"
 }
 
-# --- un /proc de mentira VACÍO (barrido concluyente: no hay nadie) --------
+# --- an EMPTY lie /proc (conclusive sweep: no one there) --------
 proc_falso_vacio() {
     rm -rf "$1"
     mkdir -p "$1"
 }
 
-# --- el supervisor de mentira: deja constancia de que le lanzan -----------
+# --- the lying supervisor: he records that they throw him -----------
 supervisor_falso() {
     cat > "$1" <<'EOF'
 #!/bin/sh
-# Supervisor de mentira: anota el lanzamiento y se queda vivo un rato (si no,
-# el guardian lo relanzaría en bucle y el test no distinguiría los casos).
+# Lie supervisor: scores the throw and stays alive for a while (if not,
+# the guardian would relaunch it in a loop and the test would not distinguish the cases).
 echo "lanzado $$" >> "${MD_LANZAMIENTOS:-/dev/null}"
 if [ -n "${MD_PREFIX:-}" ]; then
     echo "$$ 100" > "$MD_PREFIX/supervisor.pid"
@@ -273,9 +273,9 @@ caso_pf_01_cmdline_ilegible_no_relanza() {
     no_contiene "el guardian no dice que lo relanzó" "$L/keeper.log" 'lo relanzo'
 }
 
-# --- 2) el supervisor VIVO (por su fichero de PID) no se relanza ----------
-# Éste es el caso MEASURED en el móvil: el supervisor estaba vivo, pero su
-# cmdline no se podía leer, y el guardian lo relanzaba por detrás.
+# --- 2) LIVE supervisor (by its PID file) is not relaunched ----------
+# This is the MEASURED case on mobile: the supervisor was alive, but his
+# cmdline could not be read, and the guardian relaunched it from behind.
 caso_pf_02_pid_vivo_no_relanza() {
     preparar_lab
     proc_falso_ilegible "$L/proc-real"
@@ -303,7 +303,7 @@ caso_pf_02_pid_vivo_no_relanza() {
     fi
 }
 
-# --- 3) el supervisor MUERTO sí se relanza (el guardian sigue valiendo) ----
+# --- 3) the DEAD supervisor is relaunched (the guardian is still valid) ----
 caso_pf_03_supervisor_muerto_si_relanza() {
     preparar_lab
     proc_falso_vacio "$L/proc-real"
@@ -355,7 +355,7 @@ caso_pf_04_dos_keepers_uno_solo() {
     contiene "el segundo guardian dice que ya hay uno vivo" "$L/keeper.log" 'ya hay un keeper vivo'
 }
 
-# --- 5) las 4 copias del bloque PID-FILES son idénticas -------------------
+# --- 5) all 3 copies of the PID-FILES block are identical -------------------
 caso_pf_05_bloques_identicos() {
     preparar_lab
     for f in 97-megadaemon-keeper.sh 98-cloudflared.sh 99-megadaemon.sh; do
@@ -387,7 +387,7 @@ caso_pf_05_bloques_identicos() {
 # Este caso FALLA con el codigo viejo (300 `tr` por barrido).
 caso_pf_07_barrido_sin_forks() {
     preparar_lab
-    # /proc de mentira con 300 procesos que NO son del stack.
+    # fake /proc with 300 processes that are NOT on the stack.
     rm -rf "$L/proc-real"
     mkdir -p "$L/proc-real"
     _i=0
@@ -432,7 +432,7 @@ caso_pf_06_dos_supervisores_uno_solo() {
     chmod 755 "$PRE/megadaemon-core"
     : > "$LOG"
     # /proc de mentira vacío: el barrido es CONCLUYENTE y no encuentra a
-    # nadie (así el supervisor cree que el daemon está muerto y lo arranca).
+    # no one (so the supervisor thinks the daemon is dead and starts it).
     proc_falso_vacio "$L/proc-real"
     MEGADAEMON_LOG="$L/sup.log" MEGADAEMON_PREFIX="$PRE" \
     MEGADAEMON_STATE_FILE="$L/sup.state" MEGADAEMON_URL_FILE="$L/sup.url" \
@@ -463,7 +463,7 @@ caso_pf_06_dos_supervisores_uno_solo() {
     kill -9 "$SA" 2>/dev/null
     wait "$SA" 2>/dev/null
     contiene "el segundo supervisor dice que ya hay uno vivo" "$L/sup.log" 'ya hay un supervisor vivo'
-    # Y el daemon se lanzó UNA sola vez: el segundo supervisor no lo tocó.
+    # And the daemon was launched only ONE time: the second supervisor did not touch it.
     N=$(grep -c 'invocacion: cockpit' "$LOG" 2>/dev/null || true)
     case "$N" in ''|*[!0-9]*) N=0 ;; esac
     if [ "$N" -le 1 ]; then

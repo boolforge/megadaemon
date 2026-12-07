@@ -622,7 +622,7 @@ pub struct ActionResult {
 
 /// Ejecutor de acciones: permite simular o ejecutar de verdad.
 pub trait Executor {
-    /// Ejecuta un comando de shell y devuelve su salida.
+    /// Executes a shell command and returns its output.
     fn run(&mut self, cmd: &str) -> Result<String, String>;
 
     /// true if the executor **must not** touch the system (simulation).
@@ -1444,7 +1444,7 @@ mod tests {
     }
 
     #[test]
-    fn estima_los_ciclos_restantes_con_dos_modelos() {
+    fn estimate_remaining_cycles_with_two_models() {
         let s = snapshot("Charging", "450000", "31.5");
         let est = estimate_cycles_left(&s).expect("debe estimar");
         // Nominal model: (88-80)/((100-80)/500) = 200; the observed one gives ~275.
@@ -1910,23 +1910,23 @@ impl PolicyClass {
     }
 }
 
-/// Clasifica el estado con los umbrales dados.
+/// Classifies the state with the given thresholds.
 ///
-/// Orden de decisión (y por qué):
+/// Decision order (and why):
 /// 1. `Seal` si la batería está por debajo del umbral (20 % por defecto) o la
 ///    temperatura pasa del techo duro (80 °C): el encargo pide "batería < 20 %
-///    ⇒ sellar" y un sellado nunca daña nada (sólo quita trabajo discrecional).
+/// ⇒ seal" and a seal never damages anything (it only takes away discretionary work).
 /// 2. `Thermal` si la temperatura pasa del umbral de aviso (45 °C) o del
 ///    crítico (55 °C).
 /// 3. `Conserve` si la batería baja del 35 % sin cargador, o si la RAM
-///    disponible cae por debajo del suelo.
+/// available falls below the ground.
 /// 4. `Normal` en caso contrario.
-///  ¿Está el móvil en modo de AHORRO (batería baja o temperatura alta)?
+/// Is the mobile in SAVING mode (low battery or high temperature)?
 ///
 /// MEASURED (2026-11-25, móvil): la batería bajó al 14 % con el móvil
-/// descargando mientras el daemon hacía un ciclo de instrumentación cada
-/// 60 s.  El trabajo discrecional es lo primero que debe caer, así que el
-/// daemon consulta esto para alargar sus ciclos.
+/// downloading while the daemon did an instrumentation cycle every
+/// 60s.  Discretionary work is the first thing to go, so the
+/// daemon consults this to lengthen its cycles.
 ///
 /// Lectura mínima: sysfs (2 ficheros) — sin `dumpsys`, sin root.
 pub fn modo_ahorro_activo() -> bool {
@@ -1944,7 +1944,7 @@ pub fn modo_ahorro_activo() -> bool {
         })
         .unwrap_or(false);
     // Baja y sin cargador => ahorro.  Con cargador no se recorta: el
-    // trabajo discrecional se paga con la carga.
+    // Discretionary work is paid with the load.
     pct < 20 && !cargando
 }
 
@@ -1976,17 +1976,17 @@ pub fn classify(st: &DeviceState, th: &Thresholds) -> PolicyClass {
     PolicyClass::Normal
 }
 
-/// Una acción de política con su COMPROBACIÓN: cada acción dice cómo se
-/// verifica que surtió efecto.  Sin verificación, una política es una promesa.
+/// A policy action with its VERIFICATION: each action says how it is
+/// Verify that it worked.  Without verification, a policy is a promise.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceAction {
     /// Etiqueta corta (para logs).
     pub label: String,
     /// Comando a ejecutar (sh).
     pub cmd: String,
-    /// Comando de verificación (se ejecuta después; su salida es el número).
+    /// Check command (executed later; output is number).
     pub verify: String,
-    /// ¿Se puede deshacer con un comando conocido?
+    /// Can it be undone with a known command?
     pub reversible: bool,
 }
 
@@ -2001,23 +2001,23 @@ impl DeviceAction {
     }
 }
 
-/// Paquetes que se pueden restringir en segundo plano (los que se comen la
-/// RAM del móvil).  Medido el 2026-11-20: Chrome 557 MB RSS, YouTube 412 MB.
+/// Packages that can be restricted in the background (those that eat up the
+/// mobile RAM).  Measured 2026-11-20: Chrome 557 MB RSS, YouTube 412 MB.
 const HEAVY_PACKAGES: [&str; 2] = ["com.google.android.youtube", "com.android.chrome"];
 
-/// Paquetes que NUNCA hay que tocar: los nuestros.
+/// Packages that should NEVER be touched: ours.
 const PROTECTED_PACKAGES: [&str; 3] = ["com.termux", "com.termux.api", "com.agy"];
 
-/// Construye el plan de acciones para el estado dado.
+/// Build the action plan for the given state.
 ///
-/// Todas las acciones son REVERSIBLES y llevan su verificación.  Ninguna toca
-/// los paquetes protegidos (Termux = nuestro canal) ni borra datos del
+/// All actions are REVERSIBLE and have verification.  None touches
+/// protected packets (Termux = our channel) nor delete data from the
 /// usuario: `appops` sólo recorta ejecución en segundo plano.
 pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
     let mut out = Vec::new();
     let class = classify(st, th);
 
-    // 1) Límite de carga: sólo si el kernel lo expone.
+    // 1) Load limit: only if the kernel exposes it.
     out.push(DeviceAction::new(
         "charge_limit",
         &format!(
@@ -2029,7 +2029,7 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
         true,
     ));
 
-    // 2) Fondo de las apps que se comen la RAM (sólo en conserve/thermal/seal).
+    // 2) Background of apps that eat up RAM (only in conserve/thermal/seal).
     if class != PolicyClass::Normal {
         let pesados = paquetes_pesados();
         let protegidos = paquetes_protegidos();
@@ -2053,10 +2053,10 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
     //
     // MEASURED (2026-11-27, SM-G998B): recortar a 60 y luego restaurar producia
     // el serrucho 247 -> 60 -> 247 cada ~75 s, que es exactamente el "el
-    // brillo se me cambia a random" que reporto el usuario.  El brillo es una
+    // brightness is changed to random" as reported by the user. Brightness is a
     // decision de USABILIDAD, no de energia: lo gobierna el modulo de brillo
     // (`rust-core/src/brightness.rs`), que lo deja 100% manual y respeta al
-    // usuario.  Aqui solo se INFORMA del techo, sin escribir nada.
+    // user.  Here we only INFORM about the roof, without writing anything.
     if class != PolicyClass::Normal {
         let max = match class {
             PolicyClass::Seal => th.brightness_max - 20,
@@ -2073,7 +2073,7 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
         ));
     }
 
-    // 4) Governor: sólo cuando aprieta (thermal/seal).
+    // 4) Governor: only when you press (thermal/seal).
     if class == PolicyClass::Thermal || class == PolicyClass::Seal {
         out.push(DeviceAction::new(
             "governor",
@@ -2093,8 +2093,8 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
         ));
     }
 
-    // 6) Doze profundo: sólo si la pantalla está apagada (si no, se deja al
-    //    usuario: no se le apaga la pantalla bajo los pies).
+    // 6) Deep Doze: only if the screen is off (if not, it is left on
+    // user: the screen does not turn off under his feet).
     if (class == PolicyClass::Thermal || class == PolicyClass::Seal) && !st.screen_on {
         out.push(DeviceAction::new(
             "doze_deep",
@@ -2104,7 +2104,7 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
         ));
     }
 
-    // 7) Disco: si el disco está por debajo del suelo, podar el estado.
+    // 7) Disc: If the disc is below the ground, prune the state.
     if st.disk_free_kb > 0 && st.disk_free_kb < th.disk_floor_kb {
         out.push(DeviceAction::new(
             "prune_state",
@@ -2139,7 +2139,7 @@ pub fn read_device_state(root: &str) -> DeviceState {
         //   * >= 10000 -> milikelvin  (38100 = 38.1 C)
         //   * >= 100   -> decigrados  (381   = 38.1 C)  <-- el de este S21
         //   * <  100   -> centigrados (38    = 38 C)
-        // MEASURED en este SM-G998B: battery/temp = 381 con la bateria a 38.1 C.
+        // MEASURED on this SM-G998B: battery/temp = 381 with the battery at 38.1 C.
         st.battery_temp_c = Some(if v >= 10_000.0 {
             (v / 1000.0) as f32
         } else if v >= 100.0 {
@@ -2187,7 +2187,7 @@ pub struct ProbeOutcome {
     pub elapsed_ms: u64,
     /// ¿El daemon se considera sano?
     pub healthy: bool,
-    /// Motivo (para el log).
+    /// Reason (for the log).
     pub reason: &'static str,
 }
 

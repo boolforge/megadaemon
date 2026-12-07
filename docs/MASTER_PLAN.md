@@ -28,7 +28,7 @@
 
 ---
 
-## 1. Las 5 causas del "no avanza" (y su contramedida)
+## 1. The 5 causes of "no progress" (and its countermeasure)
 
 | # | Causa raíz | Contramedida (implementada) |
 |---|---|---|
@@ -79,7 +79,7 @@
 | P0.4 | **Instancia maestra marcada**: el Samsung queda como `primary` en `<state_dir>/instance.json` | `src/coordination.rs` (+ `deploy/99-megadaemon.sh`) | esta sesión / repo_updates | implementado | `cat instance.json` → `"role":"primary"` |
 | P0.5 | **Tablón único + este plan** | `docs/COORDINATION.md`, `docs/MASTER_PLAN.md` | principal / esta sesión | hecho | lectura |
 
-### P1 — Lo que el usuario pidió explícitamente (días 1-5)
+### P1 — What the user explicitly requested (days 1-5)
 
 | # | Tarea | Fichero(s) | Dueño | Estado |
 |---|---|---|---|---|
@@ -123,7 +123,7 @@
 
 ## 4. Olas de ejecución
 
-### Ola 0 — "Que no haya otra complaint" (hoy)
+### Wave 0 — "Let there be no other complaint" (today)
 
 - **Gate de cableado**: los 9 módulos v14 (`delegate`, `signing`,
   `dex_decompile`, `root_hide`, `app_intel`, `magisk_module`,
@@ -142,17 +142,17 @@
 - Dependencias: ninguna. Bloqueo conocido: acceso al dispositivo (adb /
   túnel MCP) para arrancar el daemon en el móvil.
 
-### Ola 1 — "Que el sistema se sostenga solo" (días 1-5)
+### Wave 1 — “Let the system stand on its own” (days 1-5)
 - Firma sin Java, DEX, delegación gratuita, ocultación root, Drive,
   batería/Magisk, backups.
 - Salida: cada P1 con test + evidencia en el dispositivo + línea en el
   tablón.
 
-### Ola 2 — "Que nada se pierda" (semana 2)
+### Wave 2 — "Let nothing be lost" (week 2)
 - Backups completos, migraciones de instancias, motor de navegador,
   migración de tareas de las cuentas de IA al demonio.
 
-### Ola 3 — "Que el móvil sea una herramienta de trabajo" (semana 3)
+### Wave 3 — "Let the mobile phone be a work tool" (week 3)
 - Conector de banco, adjuntos, updates, firma en trámites reales.
 
 ### Ola 4 — Pulido (continuo)
@@ -176,7 +176,7 @@
 - **worker** — ejecuta (PC Linux, otros nodos).
 - **observer** — sólo lee (auditorías, métricas).
 
-### 5.2 Tablero de tareas (por instancia, SQLite)
+### 5.2 Task Dashboard (per instance, SQLite)
 
 `add → claim (lease atómico) → report (3 líneas) → done/failed`.
 
@@ -221,7 +221,7 @@ md-coord migrate --target 14.0.0
 md-coord snapshot
 ```
 
-### 5.6 Respuesta a la pregunta sobre Tauri/web
+### 5.6 Answer to the question about Tauri/web
 
 El usuario no quiere una app web disguised. **Coincidimos**: el núcleo de
 firma será **Rust nativo sin JVM y sin web** (PKCS#11, CMS, PDF); la
@@ -274,7 +274,7 @@ Una tarea está terminada cuando **todo** esto es cierto:
    la marca explícita `pendiente`/`bloqueado`.
 6. Informe de 3 líneas al principal.
 
-## 8. Decisiones pendientes de la próxima reunión
+## 8. Decisions pending for the next meeting
 
 1. **`coordination.rs` vs `mesh.rs`**: ¿fusión, o estado vs transporte?
 2. **Puerto del cockpit**: ¿se queda el multi-alias (9090/3000/3030/8090)

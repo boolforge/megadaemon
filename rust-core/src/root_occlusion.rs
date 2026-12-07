@@ -3,31 +3,31 @@
 //!
 //! # Por qué existe
 //!
-//! "Ocultamos root" es una afirmación, no un hecho. Este módulo la convierte en
+//! "We hide root" is a statement, not a fact. This module converts it into
 //! **medidas repetibles**:
 //!
-//! 1. **Estático** — qué comprueba de verdad cada APK: se lee la *tabla de
+//! 1. **Static** — what each APK actually checks: the *table is read
 //!    cadenas* de cada `classes*.dex` (no un `grep` a pelo) y se escanean las
 //!    `.so` nativas en bruto. De ahí sale la lista de *señales* que la app
 //!    busca (`/system/xbin/su`, `ro.build.tags`, `getprop`, `busybox`, ...).
-//! 2. **Runtime** — qué ve **la app** de verdad: se lanza la app, se saca su
+//! 2. **Runtime** — what does **the app** really see: the app is launched, its
 //!    PID y se lee `/proc/<pid>/mounts` (que es el espacio de montajes **de la
 //!    app**, no el de root) y `/proc/<pid>/root/...` (su raíz). Un `su` que se
-//!    ejecuta desde root no sirve como prueba: hay que mirar desde dentro.
-//! 3. **Ejecución** — se limpia el logcat, se arranca la app y se captura su
-//!    log filtrado buscando el mensaje del detector.
+//! running from root does not serve as proof: you have to look from within.
+//! 3. **Execution** — the logcat is cleaned, the app is started and its content is captured
+//! filtered log looking for the detector message.
 //!
 //! # El veredicto
 //!
-//! Para cada app se cruzan las dos mitades:
+//! For each app the two halves intersect:
 //!
-//! * *señales que la app mira* (estático), y
-//! * *señales que ahora mismo quedan a la vista* (runtime).
+//! * *signals that the app looks at* (static), and
+//! * *signals that are visible right now* (runtime).
 //!
 //! `PASS` = todas las señales que la app mira están ocultas.
 //! `FAIL` = queda alguna a la vista. `PARCIAL` = hay señales sin medir.
 //!
-//! **Nada de esto se presupone**: si una señal no se puede medir, sale
+//! **None of this is assumed**: if a signal cannot be measured, it exits
 //! `no-medido` y el veredicto lo dice. Un `PASS` sin cobertura no vale.
 //!
 //! ---------------------------------------------------------------------------
@@ -35,13 +35,13 @@
 //! ---------------------------------------------------------------------------
 //!
 //! * `ro.debuggable=0`, `ro.build.tags=release-keys`, `ro.build.type=user`
-//!   ⇒ las *props* sí están saneadas.
+//! ⇒ the *props* are sanitized.
 //! * `/system/bin/su` → symlink a `./magisk` **visible** desde la app.
 //! * `/system/bin/magisk` y `/system/bin/magiskpolicy` **visibles**.
 //! * `/proc/<pid>/mounts` de la app: **16** entradas con "magisk".
 //! * `/data/adb` y `/debug_ramdisk` presentes en la raíz de la app.
 //!
-//! ⇒ Hoy la ocultación es de *props*, **no** de sistema de ficheros: por eso
+//! ⇒ Today the hiding is *props*, **not** filesystem: that's why
 //! los detectores que miran `su`, los binarios o los montajes fallan.
 
 use serde_json::{json, Value};
@@ -49,13 +49,13 @@ use sha2::{Digest, Sha256};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-/// Tope de entradas DEX leídas por APK (los APK de 65 MB tienen 7+ DEX).
+/// Cap on DEX entries read per APK (65 MB APKs have 7+ DEX).
 pub const MAX_DEX_ANALYZED: usize = 8;
 
 /// Tope de `.so` leídas por APK.
 pub const MAX_SO_ANALYZED: usize = 24;
 
-/// Tope de cadenas DEX guardadas por APK (el banco de pruebas no necesita más).
+/// Cap on DEX chains saved per APK (the testbed does not need more).
 pub const MAX_STRINGS_KEPT: usize = 120_000;
 
 /// Tope de caracteres leídos de una `.so`.
@@ -67,7 +67,7 @@ pub const MAX_HITS_PER_SIGNAL: usize = 6;
 /// Tiempo máximo de una sonda runtime.
 pub const PROBE_TIMEOUT_MS: u64 = 30_000;
 
-/// Tiempo de espera (s) tras lanzar la app en la prueba de ejecución.
+/// Waiting time (s) after launching the app in the execution test.
 pub const EXEC_SETTLE_SECS: u32 = 5;
 
 // ---------------------------------------------------------------------------
@@ -118,7 +118,7 @@ fn chunk_bytes() -> usize {
 // Catálogo de señales
 // ========================================================================= //
 
-/// Familia de la señal (a qué mecanismo de ocultación pertenece).
+/// Signal family (which cloaking mechanism it belongs to).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SignalFamily {
     /// Binario `su` en el PATH del sistema.
@@ -164,7 +164,7 @@ impl SignalFamily {
     }
 }
 
-/// Definición de una señal vigilada.
+/// Definition of a monitored signal.
 #[derive(Clone, Copy, Debug)]
 pub struct SignalDef {
     /// Identificador estable (`su_binary`, `build_props`...).
@@ -316,18 +316,18 @@ pub const SIGNALS: &[SignalDef] = &[
     },
 ];
 
-/// Busca la definición de una señal por su id.
+/// Search the definition of a signal by its id.
 pub fn signal_by_id(id: &str) -> Option<&'static SignalDef> {
     SIGNALS.iter().find(|s| s.id == id)
 }
 
 // ========================================================================= //
-// Lectura de ficheros del dispositivo (local si se puede, remoto si no)
+// Reading files from the device (local if possible, remote if not)
 // ========================================================================= //
 
 /// Lector con `Read + Seek` sobre un fichero del dispositivo.
 ///
-/// Si el binario corre **en el móvil**, se usa la E/S local (rápido). Si corre
+/// If the binary runs **on mobile**, local (fast) I/O is used. If you run
 /// en el PC, se pide por bloques con `root_exec` + base64. En ambos casos
 /// `zip::ZipArchive` puede leer el APK sin bajar el fichero entero.
 pub struct DeviceReader {
@@ -339,7 +339,7 @@ pub struct DeviceReader {
 }
 
 impl DeviceReader {
-    /// Abre un fichero del dispositivo.
+    /// Open a file on the device.
     pub fn open(path: &str) -> Option<DeviceReader> {
         if path.is_empty() {
             return None;
@@ -375,12 +375,12 @@ impl DeviceReader {
         })
     }
 
-    /// Tamaño del fichero.
+    /// File size.
     pub fn size(&self) -> u64 {
         self.size
     }
 
-    /// Pide un bloque al dispositivo en base64.
+    /// Request a block from the device in base64.
     fn fetch(&mut self, offset: u64, len: usize) -> Option<Vec<u8>> {
         if len == 0 {
             return None;
@@ -396,7 +396,7 @@ impl DeviceReader {
         crate::apk_inventory::decode_b64(&r.stdout)
     }
 
-    /// Asegura que la caché cubre la posición actual.
+    /// Ensures that the cache covers the current position.
     fn ensure_cache(&mut self) -> Option<()> {
         if let Some((start, data)) = self.cache.as_ref() {
             if *start <= self.pos && (self.pos - start) < data.len() as u64 {
@@ -466,7 +466,7 @@ impl Seek for DeviceReader {
     }
 }
 
-/// Lee un fichero del dispositivo entero (local primero, remoto si hace falta).
+/// Read a file from the entire device (local first, remote if necessary).
 pub fn read_device_file(path: &str, max_bytes: usize) -> Option<Vec<u8>> {
     if let Ok(b) = std::fs::read(path) {
         if b.len() <= max_bytes {
@@ -489,7 +489,7 @@ pub fn read_device_file(path: &str, max_bytes: usize) -> Option<Vec<u8>> {
 }
 
 // ========================================================================= //
-// Lectura de la tabla de cadenas de un DEX
+// Reading the chain table of a DEX
 // ========================================================================= //
 
 /// Lee un `uleb128` (longitud variable) desde `buf` en `pos`.
@@ -514,7 +514,7 @@ fn read_uleb128(buf: &[u8], pos: &mut usize) -> Option<u32> {
 
 /// Extrae **todas** las cadenas de la tabla `string_ids` de un DEX.
 ///
-/// Es la forma correcta de mirar un DEX: las constantes de cadena están en una
+/// It's the correct way to look at a DEX: the string constants are in a
 /// tabla propia, no dispersas por el código. Un `grep` sobre el binario da
 /// falsos positivos; esto no.
 pub fn dex_strings(dex: &[u8]) -> Vec<String> {
@@ -543,7 +543,7 @@ pub fn dex_strings(dex: &[u8]) -> Vec<String> {
             continue;
         }
         let mut p = data_off;
-        // Longitud en UTF-16: no hace falta, pero hay que saltarla (uleb128).
+        // Length in UTF-16: not necessary, but must be skipped (uleb128).
         if read_uleb128(dex, &mut p).is_none() {
             continue;
         }
@@ -563,23 +563,23 @@ pub fn dex_strings(dex: &[u8]) -> Vec<String> {
 // Escaneo estático de un APK
 // ========================================================================= //
 
-/// Una señal detectada en el APK, con su evidencia.
+/// A signal detected in the APK, with its evidence.
 #[derive(Clone, Debug)]
 pub struct Hit {
     /// Id de la señal ([`SIGNALS`]).
     pub signal: &'static str,
     /// Dónde se encontró (DEX o `.so`).
     pub source: String,
-    /// Evidencia textual (la cadena que casa con el patrón).
+    /// Textual evidence (the string that matches the pattern).
     pub evidence: String,
 }
 
-/// Resultado del escaneo estático de un APK.
+/// Static scan result of an APK.
 #[derive(Clone, Debug, Default)]
 pub struct StaticScan {
     /// APK analizado.
     pub apk_path: String,
-    /// Tamaño del APK en bytes.
+    /// APK size in bytes.
     pub apk_size: u64,
     /// Número de DEX leídos.
     pub dex_count: usize,
@@ -591,7 +591,7 @@ pub struct StaticScan {
     pub warnings: Vec<String>,
 }
 
-/// Escanea un APK en busca de señales de detección de root.
+/// Scans an APK for signs of root detection.
 pub fn scan_apk(apk_path: &str) -> StaticScan {
     let mut scan = StaticScan {
         apk_path: apk_path.to_string(),
@@ -654,7 +654,7 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
         }
         scan.so_count += 1;
         // En una `.so` las señales son cadenas ASCII embebidas: se buscan
-        // sobre los bytes crudos (el código compilado no las tiene en claro).
+        // about the raw bytes (the compiled code is not clear about them).
         for sig in SIGNALS {
             for pat in sig.patterns {
                 if let Some(pos) = find_bytes(&buf, pat.as_bytes()) {
@@ -673,7 +673,7 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
     scan
 }
 
-/// Busca una subcadena de bytes y devuelve la posición.
+/// Searches for a byte substring and returns the position.
 fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || hay.len() < needle.len() {
         return None;
@@ -681,7 +681,7 @@ fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-/// Excerpto legible alrededor de una posición (para la evidencia).
+/// Readable excerpt around a position (for evidence).
 fn excerpt(buf: &[u8], pos: usize, len: usize) -> String {
     let start = pos.saturating_sub(24);
     let end = (pos + len + 24).min(buf.len());
@@ -703,7 +703,7 @@ fn excerpt(buf: &[u8], pos: usize, len: usize) -> String {
 // Runtime: qué ve la app de verdad
 // ========================================================================= //
 
-/// Sonda de un paquete: lo que su proceso ve del sistema.
+/// Probe a packet: What your process sees of the system.
 #[derive(Clone, Debug, Default)]
 pub struct RuntimeView {
     /// Paquete sondeado.
@@ -716,11 +716,11 @@ pub struct RuntimeView {
     pub context: Option<String>,
     /// Entradas de `/proc/<pid>/mounts` que mencionan "magisk".
     pub magisk_mounts: Option<usize>,
-    /// Montajes totales vistos por la app.
+    /// Total montages seen by the app.
     pub mounts_total: Option<usize>,
-    /// Rutas de root visibles desde la raíz de la app.
+    /// Root paths visible from the root of the app.
     pub visible_paths: Vec<String>,
-    /// Props tal y como las vería la app.
+    /// Props as the app would see them.
     pub props: Vec<(String, String)>,
     /// UID de la app (para `su <uid>`).
     pub app_uid: Option<u32>,
@@ -728,7 +728,7 @@ pub struct RuntimeView {
     pub warnings: Vec<String>,
 }
 
-/// Rutas de root que se comprueban en la raíz de la app.
+/// Root paths that are checked at the root of the app.
 pub const ROOT_PATHS: &[&str] = &[
     "/system/bin/su",
     "/system/xbin/su",
@@ -745,7 +745,7 @@ pub const ROOT_PATHS: &[&str] = &[
     "/debug_ramdisk",
 ];
 
-/// Props que un detector suele mirar.
+/// Props that a detector usually looks at.
 pub const WATCHED_PROPS: &[&str] = &[
     "ro.debuggable",
     "ro.build.tags",
@@ -754,7 +754,7 @@ pub const WATCHED_PROPS: &[&str] = &[
     "ro.build.version.release",
 ];
 
-/// Lanza la app (o la reutiliza si ya corre) y devuelve su PID.
+/// Launch the app (or reuse it if it already runs) and return its PID.
 pub fn launch_and_pid(pkg: &str) -> Option<u32> {
     let cmd = format!(
         "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {pkg} >/dev/null 2>&1; \
@@ -769,7 +769,7 @@ pub fn launch_and_pid(pkg: &str) -> Option<u32> {
         .and_then(|s| s.parse().ok())
 }
 
-/// Sondea lo que ve la app: montajes, ficheros visibles y props.
+/// Poll what the app sees: montages, visible files and props.
 pub fn runtime_view(pkg: &str) -> RuntimeView {
     let mut v = RuntimeView {
         package: pkg.to_string(),
@@ -806,7 +806,7 @@ pub fn runtime_view(pkg: &str) -> RuntimeView {
         }
     }
 
-    // Rutas visibles desde la raíz de la app (su espacio de nombres).
+    // Paths visible from the root of the app (its namespace).
     let mut checks = String::new();
     for path in ROOT_PATHS {
         checks.push_str(&format!(
@@ -850,10 +850,10 @@ pub fn app_uid(pkg: &str) -> Option<u32> {
 }
 
 // ========================================================================= //
-// Prueba de ejecución: logcat de la app en marcha
+// Execution test: logcat of the app running
 // ========================================================================= //
 
-/// Palabras que delatan un veredicto de detección de root en el log.
+/// Words that reveal a root detection verdict in the log.
 pub const EXEC_KEYWORDS: &[&str] = &[
     "root",
     "magisk",
@@ -871,7 +871,7 @@ pub const EXEC_KEYWORDS: &[&str] = &[
     "isrooted",
 ];
 
-/// Arranca la app con el logcat limpio y captura su log filtrado.
+/// Start the app with a clean logcat and capture its filtered log.
 pub fn execution_test(pkg: &str) -> Value {
     let mut steps: Vec<String> = Vec::new();
     let clear = crate::android::root_exec("logcat -c 2>/dev/null", 15_000, 1024);
@@ -901,7 +901,7 @@ pub fn execution_test(pkg: &str) -> Value {
     } else {
         steps.push("sin PID: la app no arranco".to_string());
     }
-    // Volcado del log completo por si el detector no escribe en logcat.
+    // Complete log dump in case the detector does not write to logcat.
     let dump_cmd = format!(
         "logcat -d 2>/dev/null | grep -iE '{}' | tail -60",
         EXEC_KEYWORDS.join("|")
@@ -931,14 +931,14 @@ pub fn execution_test(pkg: &str) -> Value {
 // Estado de ocultación actual (medido, no supuesto)
 // ========================================================================= //
 
-/// Estado de una señal en el móvil AHORA MISMO.
+/// Status of a mobile signal RIGHT NOW.
 #[derive(Clone, Debug)]
 pub struct SignalState {
     /// Id de la señal.
     pub signal: &'static str,
-    /// ¿Está visible para una app normal?
+    /// Is it visible to a normal app?
     pub visible: bool,
-    /// Qué mecanismo la ocultaría.
+    /// What mechanism would hide it.
     pub hidden_by: String,
     /// Evidencia medida.
     pub evidence: String,
@@ -946,10 +946,10 @@ pub struct SignalState {
     pub status: &'static str,
 }
 
-/// Mide el estado real de cada señal frente a una app normal.
+/// Measures the real state of each signal compared to a normal app.
 ///
 /// `pkg` es una app de referencia (cualquiera): se lanza, se lee su namespace
-/// y se responde con el estado de cada señal.
+/// and responds with the status of each signal.
 pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
     let v = runtime_view(pkg);
     let mut out = Vec::new();
@@ -1101,7 +1101,7 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
 // Auditoría completa por paquete
 // ========================================================================= //
 
-/// Auditoría de un paquete: estático + runtime + veredicto.
+/// Auditing a package: static + runtime + verdict.
 pub fn audit_package(pkg: &str) -> Value {
     let started = std::time::Instant::now();
     // 1) Ruta del APK.
@@ -1126,7 +1126,7 @@ pub fn audit_package(pkg: &str) -> Value {
     let view = runtime_view(pkg);
     let states = occlusion_state(pkg);
 
-    // 4) Cruce: señales que la app mira × estado medido.
+    // 4) Crossover: signals that the app looks at × measured state.
     let mut signals: Vec<Value> = Vec::new();
     let mut seen: Vec<&str> = Vec::new();
     for hit in &static_scan.hits {
@@ -1219,7 +1219,7 @@ pub fn audit_package(pkg: &str) -> Value {
     })
 }
 
-/// Auditoría de varios paquetes: la tabla app → señal → veredicto.
+/// Auditing multiple packets: the app → signal → verdict table.
 pub fn audit(packages: &[String]) -> Value {
     let started = std::time::Instant::now();
     let mut rows = Vec::new();
@@ -1267,7 +1267,7 @@ pub fn sha256_hex(data: &[u8]) -> String {
     s
 }
 
-/// Comprueba que un APK existe y devuelve su SHA-256 (usado por el banco).
+/// Checks that an APK exists and returns its SHA-256 (used by the bank).
 pub fn apk_sha256(apk_path: &str) -> Option<String> {
     let mut r = DeviceReader::open(apk_path)?;
     let mut h = Sha256::new();
@@ -1302,7 +1302,7 @@ pub fn package_apk_path(pkg: &str) -> Option<String> {
     }
 }
 
-/// ¿Existe este path en el dispositivo?
+/// Does this path exist on the device?
 pub fn device_path_exists(path: &str) -> bool {
     let cmd = format!(
         "[ -e {} ] && echo 1 || echo 0",
@@ -1312,7 +1312,7 @@ pub fn device_path_exists(path: &str) -> bool {
     r.stdout.trim() == "1"
 }
 
-/// Raíz del CSC activo (para la documentación del CSC).
+/// Root of the active CSC (for CSC documentation).
 pub const CSC_ACTIVE_PATH: &str = "/optics/configs/carriers/single/AMO/conf/system/cscfeature.xml";
 
 /// Lee el `cscfeature.xml` activo y devuelve `(sha256, valor_de_la_feature)`.
@@ -1325,18 +1325,18 @@ pub fn csc_feature_live() -> Option<(String, Option<String>)> {
     Some((sha, val))
 }
 
-/// Devuelve la ruta del fichero de un paquete en el móvil (helper de tests).
+/// Returns the file path of a package on the mobile (test helper).
 pub fn apk_path_of(pkg: &str) -> String {
     package_apk_path(pkg).unwrap_or_default()
 }
 
-/// Lee un APK del disco local (helper de tests).
+/// Read an APK from the local disk (test helper).
 pub fn read_local(path: &str) -> Option<Vec<u8>> {
     std::fs::read(Path::new(path)).ok()
 }
 
 // ========================================================================= //
-// Tests deterministas (sin móvil)
+// Deterministic tests (without mobile phone)
 // ========================================================================= //
 
 #[cfg(test)]
@@ -1394,7 +1394,7 @@ mod tests {
     fn encuentra_bytes() {
         // "mundo" empieza en el índice 5 de "hola mundo" (h=0 o=1 l=2 a=3
         // espacio=4 m=5).  La expectativa decía 6: el off-by-one estaba en el
-        // test, la función devolvía bien (el CI: left=Some(5), right=Some(6)).
+        // test, the function returned fine (the CI: left=Some(5), right=Some(6)).
         assert_eq!(find_bytes(b"hola mundo", b"mundo"), Some(5));
         assert_eq!(find_bytes(b"hola", b"xyz"), None);
     }

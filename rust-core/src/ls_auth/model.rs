@@ -3,7 +3,7 @@
 //! VERIFICACIÓN DEL LAYOUT
 //! -----------------------
 //! El `AuthResult` real del binario mide **168 bytes** (`0xA8`) y sus campos
-//! están en offsets fijos. No es una suposición: sale de tres fuentes
+//! They are at fixed offsets. It's not a guess: it comes from three sources
 //! independientes que se cruzaron (informe `LS_AUTH_ANALYSIS.md` §11):
 //!
 //! 1. El `runtime._type` de `*AuthResult` (**0x8ddad20**): `Size_ = 0xA8` y su
@@ -34,12 +34,12 @@
 //! primeros 8 B y `sizeCache`/`unknownFields` van **al final**. (La hipótesis
 //! de una cabecera de 40 B era falsa.)
 //!
-//! EL PARCHE «REGION-BYPASS» TOCA ESTE CAMPO
+//! THE “REGION-BYPASS” PATCH TOUCH THIS FIELD
 //! -----------------------------------------
-//! El binario analizado es el LS **parcheado** del APK region-bypass de la
+//! The analyzed binary is the **patched** LS of the region-bypass APK of the
 //! etiqueta v2.4.1 (`sha256 = f25135e4…0ff27`, idéntico al `.so` de ese APK).
-//! Frente al vanilla de la misma versión, difiere en **15 bytes** en 4 tramos,
-//! y los 3 puntos reescriben la misma instrucción:
+//! Compared to vanilla of the same version, it differs by **15 bytes** in 4 sections,
+//! and the 3 points rewrite the same instruction:
 //!
 //! ```text
 //! LDRB wN, [x0, #8]   ->   MOV wN, #1
@@ -58,13 +58,13 @@
 //!
 //! ⇒ El parche hace que el LS acepte como autenticado un `AuthResult` que el
 //! backend marcó con `has_valid_auth = false`. Esta reimplementación
-//! reproduce el **comportamiento del vanilla** (no maquilla la autenticación);
-//! el modo "bypass" es una decisión explícita de quien la use.
+//! reproduces **behavior of vanilla** (does not disguise authentication);
+//! "bypass" mode is an explicit decision of the user.
 //!
 //! Los otros dos puntos (0x05353a7c, `grpc/internal/buffer.(*Unbounded[…]).Load`;
 //! 0x06ce96f4, `completion_provider.(*DocumentCacheState).CheckAndUpdateRefreshStateForStart`)
-//! son colaterales del mismo patrón genérico. En el LS v2.11.0 el parche
-//! equivalente son 7 bytes en un único punto, 0x0656dfbc, en la MISMA función
+//! They are collaterals of the same generic pattern. In LS v2.11.0 the patch
+//! equivalent is 7 bytes at a single point, 0x0656dfbc, in the SAME function
 //! `(*PersonalAuthValidator).Validate`: el objetivo es estable entre versiones.
 //!
 //! TAGS PROTO
@@ -89,10 +89,10 @@ pub const HAS_VALID_AUTH_OFFSET: usize = 0x08;
 /// Layout verificado del `AuthResult`: (nombre, offset, tamaño) de los 12
 /// campos, en el orden real en memoria.
 ///
-/// Es la misma tabla que el informe documenta (§11) y que
+/// It is the same table that the report documents (§11) and that
 /// `reference/ls_auth_contract.json` fija como contrato. Se declara aquí
-/// para que el módulo Rust sea **autocontenido**: la procedencia vive junto
-/// al código, no en un documento que se puede desincronizar.
+/// to make the Rust module **self-contained** - the provenance lives together
+/// to code, not in a document that can be desynchronized.
 pub const AUTH_RESULT_LAYOUT: [(&str, u16, u16); 12] = [
     ("state", 0x00, 8),
     ("has_valid_auth", 0x08, 1),
@@ -112,7 +112,7 @@ pub const AUTH_RESULT_LAYOUT: [(&str, u16, u16); 12] = [
 ///
 /// Verificado por un barrido exhaustivo de las instrucciones `STRB [Xn,#8]`
 /// de todo `.text` (645 546 `ADRP` revisados): 21 candidatos en el área de
-/// auth, de los cuales 12 son escritores reales y 9 falsos positivos
+/// auth, of which 12 are real writers and 9 false positives
 /// (longitud de `string` de 16 B, stores a la pila, otro mensaje).
 ///
 /// `buildErrorResp` **no** está: su `AuthResult` nace a cero y por tanto
@@ -134,21 +134,21 @@ pub const HAS_VALID_AUTH_WRITERS: [u64; 12] = [
 
 /// Modo de autenticación que el LS publica en `auth_mode` (campo 16).
 ///
-/// VERIFICADO contra el descriptor proto embebido en el binario, no contra
+/// VERIFIED against the proto descriptor embedded in the binary, not against
 /// nombres de símbolos: el enum vive como bytes en el `FileDescriptorProto`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum AuthMode {
-    /// 0 — el LS no sabe (o no quiere decir) en qué modo está.
+    /// 0 — the LS doesn't know (or won't tell) what mode it is in.
     #[default]
     Unspecified = 0,
-    /// 1 — cuenta personal del usuario final.
+    /// 1 — personal account of the end user.
     PersonalConsumer = 1,
     /// 2 — organización con licencia de empresa.
     BusinessLicensedEnterprise = 2,
-    /// 3 — "Agent Platform" con pago por uso.
+    /// 3 — "Agent Platform" with pay per use.
     ///
-    /// Una versión anterior del informe asignaba el 5 a este modo: es un
+    /// An earlier version of the report assigned a 5 to this mode: it is a
     /// error, el 5 es `EnterpriseGateway` (lo que escriben los stubs de
     /// `(*GatewayAuthClient)`).
     BusinessAgentPlatformPayGo = 3,
@@ -159,7 +159,7 @@ pub enum AuthMode {
 }
 
 impl AuthMode {
-    /// Devuelve el nombre del enum tal como aparece en el descriptor proto.
+    /// Returns the name of the enum as it appears in the proto descriptor.
     pub fn as_str(self) -> &'static str {
         match self {
             AuthMode::Unspecified => "AUTH_MODE_UNSPECIFIED",
@@ -174,7 +174,7 @@ impl AuthMode {
     /// Convierte un entero (el valor que llega por protobuf) en `AuthMode`.
     ///
     /// Los valores desconocidos se mapean a `Unspecified` en vez de fallar:
-    /// un LS más nuevo que añada un valor no debe tumbar al daemon.
+    /// a newer LS that adds a value should not bring down the daemon.
     pub fn from_i32(v: i32) -> Self {
         match v {
             1 => AuthMode::PersonalConsumer,
@@ -187,7 +187,7 @@ impl AuthMode {
     }
 }
 
-/// Estado de autenticación que el LS devuelve a la aplicación.
+/// Authentication state that the LS returns to the application.
 ///
 /// Es el tipo que el IDE consume por el RPC `GetAuthStatus`
 /// (`rpcs_auth.go:15`, VA real **0x70f93c0**).
@@ -197,7 +197,7 @@ pub struct AuthResult {
     /// login.
     ///
     /// VERIFICADO: lo escriben **12** sitios del propio LS (no se decodifica:
-    /// se *construye*). En el camino de error no se escribe nunca: queda en
+    /// is *built*). On the error path you never write: it remains in
     /// `false` porque el struct acaba de salir de `runtime.newobject`.
     #[serde(default)]
     pub has_valid_auth: bool,
@@ -264,14 +264,14 @@ pub struct Tier {
 /// rellenar el `AuthResult`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UserTierResponse {
-    /// El tier del usuario.
+    /// The user's tier.
     #[serde(default)]
     pub current_tier: Option<Tier>,
     /// Tiers que NO dan acceso.
     ///
     /// CRUCE SEMÁNTICO VERIFICADO: `AuthResult.ineligible` ↔
     /// `LoadCodeAssistResponse.ineligible_tiers` ⇒ el backend es el que
-    /// produce el motivo "ineligible" del estado de auth.
+    /// produces the auth status "ineligible" reason.
     #[serde(default)]
     pub ineligible_tiers: Vec<Tier>,
     /// Tiers que SÍ dan acceso.
@@ -280,7 +280,7 @@ pub struct UserTierResponse {
     /// El proyecto (`cloudaicompanion_project`).
     #[serde(default)]
     pub project_id: String,
-    /// La región del proyecto.
+    /// The project region.
     #[serde(default)]
     pub location: String,
     /// `google.rpc.Status` de validación del proyecto: si tiene error, el
@@ -311,7 +311,7 @@ mod tests {
         let end = AUTH_RESULT_LAYOUT[11].1 as usize + AUTH_RESULT_LAYOUT[11].2 as usize;
         assert_eq!(end, 0xA4);
         assert_eq!(end + 4, AUTH_RESULT_SIZE);
-        // Los campos no se solapan y van en orden creciente.
+        // The fields do not overlap and are in increasing order.
         for w in AUTH_RESULT_LAYOUT.windows(2) {
             assert!(
                 (w[0].1 as usize + w[0].2 as usize) <= w[1].1 as usize,
@@ -357,7 +357,7 @@ mod tests {
 
     #[test]
     fn auth_mode_values_are_stable() {
-        // El valor 5 es ENTERPRISE_GATEWAY (lo que escriben los stubs del
+        // The value 5 is ENTERPRISE_GATEWAY (what the stubs of the
         // gateway), NO pay-go: es una corrección documentada.
         assert_eq!(AuthMode::EnterpriseGateway as i32, 5);
         assert_eq!(AuthMode::BusinessAgentPlatformPayGo as i32, 3);

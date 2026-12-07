@@ -1,6 +1,6 @@
 //! **FRONTERA DE SISTEMA**: aquí vive **todo** el `unsafe` del crate.
 //!
-//! POR QUÉ UN MÓDULO FRONTERA
+//! WHY A BORDER MODULE
 //! ---------------------------
 //! El `unsafe` eschecked por el ojo humano, no por el compilador: un
 //! `unsafe` perdido en un módulo de lógica es imposible de auditar.  Por eso
@@ -8,7 +8,7 @@
 //! encima, `unsafe` **mínimo y justificado** debajo, y cada bloque con su
 //! `# Safety` al lado.
 //!
-//! REGLAS DE ESTE MÓDULO
+//! RULES OF THIS MODULE
 //! ----------------------
 //! * Cada `unsafe` va dentro de un bloque explícito `unsafe { }`.
 //! * Cada bloque lleva su comentario `// Safety:` con la invariante.
@@ -19,7 +19,7 @@
 //! * **Ninguna espera infinita**: `poll` con tiempo límite siempre.
 //! * Errores **tipados** (`Error`), nunca `unwrap()`.
 //!
-//! QUÉ HAY AQUÍ (lo que el resto del crate necesita)
+//! WHAT'S HERE (what the rest of the crate needs)
 //! ---------------------------------------------------
 //! * [`Inotify`]: vigilancia por eventos de ficheros (0 sondeos).
 //! * [`crear_fifo`] / [`abrir_fifo_rdwr`]: el puente del shim.
@@ -45,9 +45,9 @@ use std::path::Path;
 //
 // MEASURED (2026-11-30): la crate `libc` 0.2.191 (la fijada en `Cargo.lock`)
 // **no** expone `inet_pton` en ninguna plataforma, así que aquí se declara
-// su firma exacta de POSIX.  No es una reimplementación artesanal: la
+// your exact POSIX signature.  It is not an artisanal reimplementation:
 // referencia sigue siendo el `inet_pton` **del sistema**, que es lo que
-// garantiza el criterio de "no parseo artesanal" del módulo.
+// guarantees the "non-artisanal parsing" criterion of the module.
 //
 // MEASURED (2026-11-30, 2a vuelta): esto es un comentario normal (`//`) y no
 // de documentación (`///`) porque rustdoc no genera nada para un bloque
@@ -58,7 +58,7 @@ extern "C" {
     ///
     /// MEASURED (2026-11-30): se llama `inet_pton_c` (y no `inet_pton`) porque
     /// este módulo ya tiene una función PÚBLICA `inet_pton` (la de arriba) y
-    /// en Rust los dos nombres no pueden coexistir en el mismo ámbito.
+    /// in Rust the two names cannot coexist in the same scope.
     fn inet_pton_c(
         af: libc::c_int,
         src: *const libc::c_char,
@@ -69,17 +69,17 @@ extern "C" {
 /// FFI del NPU de Samsung (NNAPI).
 ///
 /// Vive aquí porque es `unsafe` puro (punteros a la biblioteca del
-/// fabricante): fuera de la frontera, el resto del crate habla con estas
-/// funciones por su API segura.
+/// manufacturer): outside the border, the rest of the crate speaks with these
+/// functions through its secure API.
 pub mod nnapi;
 
-// MEASURED (2026-11-30, unificacion del root): la carga de librerias
+// MEASURED (2026-11-30, root unification): loading libraries
 // dinamicas (`dlopen`/`dlsym`) con `libloading` y la afinidad de CPU.  El
 // `transmute` de puntero a funcion desaparece del crate: lo encapsula
 // `libloading` con su invariante.
 pub mod ffi;
 
-/// La libreria dinamica y la afinidad de CPU, reexportadas para que se
+/// The dynamic library and CPU affinity, re-exported so that it can be
 /// usen como `crate::sys::DynLib` (las usaba `npu_bridge.rs`).
 pub use ffi::{set_affinity_cores, DynLib};
 
@@ -95,14 +95,14 @@ pub mod proc;
 pub mod reaper;
 
 /// **Reserva de memoria** del daemon (`mlock`): N MB reales y no
-/// intercambiables para que la API y la publicación del canal nunca se queden
+/// interchangeable so that the API and channel post are never left behind
 /// sin memoria.
 pub mod memoria;
 
 /// **Semántica de ficheros del crate**: `O_EXCL`/`O_NOFOLLOW`/`O_CLOEXEC`,
 /// modo 0600, escritura atómica y errores tipados.
 ///
-/// Una sola fuente de verdad para todo el crate: nadie abre un fichero
+/// A single source of truth for the entire crate: no one opens a file
 /// "a su manera".
 pub mod ficheros;
 
@@ -117,7 +117,7 @@ pub use proc::{
     escribir_registros, esperar_parado, leer_registros, Memoria, Registros, ViaMemoria,
 };
 
-// MEASURED (2026-11-30, unificacion del root): aqui ya NO vive el envoltorio
+// MEASURED (2026-11-30, root unification): the wrapper NO longer lives here
 // de zstd.  La FFI (`dlopen`/`dlsym` de `libzstd`, 10 bloques `unsafe`) se
 // elimino: el crate `zstd` (0.13) ya es dependencia normal de
 // `megadaemon-core`, su `zstd-sys` compila el C de zstd EMBEBIDO y lo
@@ -131,47 +131,47 @@ pub use proc::{
 pub enum Error {
     /// Falló una llamada al sistema.
     Sys {
-        /// La llamada que falló (para el mensaje).
+        /// The call that failed (for the message).
         operacion: &'static str,
-        /// El error del sistema.
+        /// The system error.
         causa: io::Error,
     },
     /// La ruta no se pudo convertir a CString (NUL dentro).
     Ruta {
-        /// La ruta (o su nombre) que no se pudo convertir.
+        /// The path (or its name) that could not be converted.
         texto: String,
         /// El error concreto.
         causa: std::ffi::NulError,
     },
-    /// El texto no tenía el NUL final que exige C.
+    /// The text did not have the final NUL required by C.
     SinNul {
-        /// El texto que se pasó.
+        /// The text that was passed.
         texto: String,
     },
     /// La IP no se pudo convertir.
     Ip {
-        /// La IP que se pasó.
+        /// The IP that was passed.
         texto: String,
     },
-    /// La ruta es un enlace simbólico: **no** se sigue nunca.
+    /// The path is a symbolic link: it is **never** followed.
     ///
-    /// MEASURED (2026-11-30): el kernel reporta este caso de dos formas
+    /// MEASURED (2026-11-30): the kernel reports this case in two ways
     /// distintas según la llamada (`EEXIST` al crear con `O_EXCL`, `ELOOP` al
     /// abrir con `O_NOFOLLOW`).  Aquí se **unifica**: quien llama recibe
-    /// siempre el mismo diagnóstico, sea cual sea la syscall.
+    /// always the same diagnosis, whatever the syscall.
     Inseguro {
-        /// Por qué se considera insegura la ruta.
+        /// Why is the route considered unsafe.
         motivo: String,
     },
-    /// El contenido leído no es UTF-8 válido.
+    /// The read content is not valid UTF-8.
     NoUtf8 {
-        /// La ruta del fichero leído.
+        /// The path of the read file.
         ruta: String,
     },
 }
 
 impl Error {
-    /// Construye el error de una llamada al sistema.
+    /// Constructs the error from a system call.
     fn sys(operacion: &'static str) -> Error {
         Error::Sys {
             operacion,
@@ -179,10 +179,10 @@ impl Error {
         }
     }
 
-    /// La causa del sistema, si el error vino de una llamada al sistema.
+    /// The system cause, if the error came from a system call.
     ///
-    /// Sirve para que el llamante componga su propio mensaje sin duplicar
-    /// el nombre de la operación.
+    /// Allows the caller to compose their own message without duplicating
+    /// the name of the operation.
     pub fn causa(&self) -> Option<&io::Error> {
         match self {
             Error::Sys { causa, .. } => Some(causa),
@@ -231,7 +231,7 @@ fn c_string(texto: &str) -> Result<CString> {
 
 /// Convierte bytes a `&CStr` exigiendo el NUL final (`None` si no lo hay).
 ///
-/// Sustituye a los punteros crudos: el que llama no puede leer fuera del
+/// Replaces raw pointers: the caller cannot read outside the
 /// buffer ni olvidar el NUL.
 pub fn c_str(bytes: &[u8]) -> Option<&std::ffi::CStr> {
     std::ffi::CStr::from_bytes_with_nul(bytes).ok()
@@ -245,7 +245,7 @@ pub fn inet_pton(ip: &str) -> Result<[u8; 4]> {
     let c = c_string(ip)?;
     let mut out = [0u8; 4];
     // Safety: `c` es un CString válido (NUL final garantizado) y `out` son 4
-    // bytes escribibles, que es exactamente lo que inet_pton(AF_INET) pide.
+    // writable bytes, which is exactly what inet_pton(AF_INET) asks for.
     let rc = unsafe {
         inet_pton_c(
             libc::AF_INET,
@@ -272,7 +272,7 @@ pub fn esperar_legible(fd: RawFd, timeout_ms: i32) -> Result<bool> {
         revents: 0,
     };
     // Safety: `pfd` es una entrada válida y `poll` sólo la lee; el fd es del
-    // llamante y sigue abierto durante la llamada.
+    // caller and remains open during the call.
     let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
     if rc < 0 {
         return Err(Error::sys("poll"));
@@ -280,7 +280,7 @@ pub fn esperar_legible(fd: RawFd, timeout_ms: i32) -> Result<bool> {
     Ok(rc > 0 && (pfd.revents & libc::POLLIN) != 0)
 }
 
-/// Crea un FIFO (cola con nombre) en la ruta dada.
+/// Creates a FIFO (named queue) on the given path.
 ///
 /// `O_EXCL` no aplica aquí (mkfifo falla si ya existe ⇒ el llamante decide).
 pub fn crear_fifo(ruta: &Path) -> Result<()> {
@@ -296,13 +296,13 @@ pub fn crear_fifo(ruta: &Path) -> Result<()> {
 
 /// Abre el FIFO en lectura **y** escritura.
 ///
-/// Abrirlo en los dos lados evita el bloqueo clásico de abrir un FIFO sólo
+/// Opening it on both sides avoids the classic blocking of opening a FIFO only
 /// para leer cuando no hay escritor, y hace que `read` no devuelva EOF cuando
-/// el escritor cierra ⇒ el lector puede seguir bloqueado a la espera del
+/// the writer closes ⇒ the reader may remain blocked waiting for the
 /// siguiente evento.
 ///
 /// `O_CLOEXEC` (heredado por defecto de `std`) y `O_NOFOLLOW` (lo pone el
-/// módulo): el FIFO no puede ser un enlace simbólico.
+/// module): the FIFO cannot be a symbolic link.
 pub fn abrir_fifo_rdwr(ruta: &Path) -> Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     let fichero = std::fs::OpenOptions::new()
@@ -317,7 +317,7 @@ pub fn abrir_fifo_rdwr(ruta: &Path) -> Result<std::fs::File> {
     Ok(fichero)
 }
 
-/// Máscara de eventos de inotify que usa el vigilante de ficheros.
+/// inotify event mask used by the file watcher.
 ///
 /// `IN_MOVED_TO` (el fichero renombrado dentro del directorio: es el evento
 /// real de `AtomicFile`), `IN_CREATE`, `IN_CLOSE_WRITE` e `IN_MODIFY`.
@@ -325,14 +325,14 @@ pub fn mascara_inotify() -> u32 {
     libc::IN_MOVED_TO | libc::IN_CREATE | libc::IN_CLOSE_WRITE | libc::IN_MODIFY
 }
 
-/// Un evento de inotify (leído del buffer **sin** reinterpretar memoria).
+/// An inotify event (read from buffer **without** reinterpreting memory).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Evento {
-    /// El descriptor del watch.
+    /// The watch descriptor.
     pub watch: i32,
-    /// La máscara del evento.
+    /// The mask of the event.
     pub mask: u32,
-    /// El nombre del fichero (vacío si el evento no trae nombre).
+    /// The name of the file (empty if the event does not have a name).
     pub nombre: String,
 }
 
@@ -349,7 +349,7 @@ impl Inotify {
     /// Abre un descriptor de inotify (`IN_CLOEXEC`).
     pub fn new() -> Result<Self> {
         // Safety: `inotify_init1` no recibe punteros ni memoria del proceso:
-        // sólo crea un fd (o devuelve -1).
+        // it just creates a fd (or returns -1).
         let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC) };
         if fd < 0 {
             return Err(Error::sys("inotify_init1"));
@@ -358,7 +358,7 @@ impl Inotify {
     }
 
     /// Vigila un **directorio** (los eventos de `AtomicFile` llegan ahí: el
-    /// fichero se renombra dentro del directorio).
+    /// file is renamed within the directory).
     pub fn add_watch(&self, directorio: &Path, mask: u32) -> Result<i32> {
         let c = c_string(&directorio.to_string_lossy())?;
         // Safety: `c` es un CString (NUL final) y `mask` son banderas de
@@ -370,10 +370,10 @@ impl Inotify {
         Ok(wd)
     }
 
-    /// Espera (con **tiempo límite**) y devuelve los eventos pendientes.
+    /// Waits (with **timeout**) and returns pending events.
     ///
     /// Con `timeout_ms <= 0` devuelve enseguida: el bucle del vigilante
-    /// llama con 500 ms para poder parar rápido.
+    /// calls with 500 ms to be able to stop quickly.
     pub fn read_events(&self, timeout_ms: i32) -> Result<Vec<Evento>> {
         if !esperar_legible(self.fd, timeout_ms)? {
             return Ok(Vec::new());
@@ -405,7 +405,7 @@ impl Drop for Inotify {
 
 /// Lee un `u32` nativo en el offset dado.
 ///
-/// MEASURED (2026-11-30): el código anterior hacía
+/// MEASURED (2026-11-30): the previous code did
 /// `u32::from_ne_bytes(buf[off..off + 4].try_into())`, que **no compila**:
 /// `try_into()` devuelve un `Result<[u8; 4], _>` y `from_ne_bytes` quiere un
 /// `[u8; 4]`.  Aquí se desenvuelve el `Result` explícitamente.
@@ -449,7 +449,7 @@ fn parse_eventos(buf: &[u8]) -> Vec<Evento> {
         });
         off = ini_nombre + len;
         if len == 0 {
-            // Evento sin nombre: el siguiente empieza justo aquí.
+            // Unnamed Event: The next one starts right here.
             off = off.max(off);
         }
     }
@@ -460,24 +460,24 @@ fn parse_eventos(buf: &[u8]) -> Vec<Evento> {
 // PROCESOS Y SEÑALES
 // ========================================================================= //
 
-/// Envía una señal a un proceso.
+/// Send a signal to a process.
 ///
 /// Mismo contrato que el `kill` crudo: `false` si el proceso no existe o si
-/// el sistema rechaza la señal.  El llamante sólo necesita saber si llegó.
+/// The system rejects the signal.  The caller only needs to know if it arrived.
 pub fn enviar_senal(pid: i32, senal: i32) -> bool {
     // Safety: `kill` no recibe punteros ni memoria del proceso: sólo un pid
-    // y un número de señal.  Un pid inválido hace que el sistema devuelva un
-    // error; no puede tocar la memoria de este proceso.
+    // and a signal number.  An invalid pid causes the system to return a
+    // mistake; You cannot touch the memory of this process.
     unsafe { libc::kill(pid, senal) == 0 }
 }
 
 /// `true` si el proceso existe.
 ///
 /// Fail-closed: si el kernel responde `EPERM` (existe pero pertenece a otro
-/// usuario) se cuenta como **vivo**; sólo se da por muerto cuando el kernel
-/// dice que no existe.
+/// user) is counted as **alive**; It is only considered dead when the kernel
+/// It says it doesn't exist.
 pub fn proceso_vivo(pid: i32) -> bool {
-    // Safety: la señal 0 sólo consulta: no entrega ninguna señal al proceso.
+    // Safety: signal 0 only consults: it does not deliver any signal to the process.
     let rc = unsafe { libc::kill(pid, 0) };
     if rc == 0 {
         return true;
@@ -490,7 +490,7 @@ pub fn proceso_vivo(pid: i32) -> bool {
 /// Matar al grupo evita dejar procesos huérfanos (javas, etc.).
 pub fn matar_grupo(pid: i32) -> bool {
     // Safety: `kill` no recibe punteros: con pid negativo señal al grupo de
-    // procesos.  Si el grupo no existe, el sistema devuelve un error y no
+    // processes.  If the group does not exist, the system returns an error and does not
     // ocurre nada.
     unsafe {
         libc::kill(-pid, libc::SIGKILL);
@@ -520,10 +520,10 @@ pub fn es_root() -> bool {
 // FICHEROS, BLOQUEOS Y ESPACIO
 // ========================================================================= //
 
-/// Bloqueo exclusivo (bloqueante) sobre el descriptor.
+/// Exclusive lock (blocker) on the descriptor.
 pub fn bloquear_exclusivo(f: &std::fs::File) -> Result<()> {
     // Safety: `flock` sólo cambia el estado del lock del descriptor; el
-    // descriptor sigue abierto y vivo durante la llamada (lo garantiza el
+    // descriptor remains open and alive during the call (guaranteed by the
     // `&File`) y es único.
     let rc = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) };
     if rc != 0 {
@@ -535,11 +535,11 @@ pub fn bloquear_exclusivo(f: &std::fs::File) -> Result<()> {
 /// Bloqueo exclusivo **sin** bloquear: `Ok(false)` si otro proceso lo tiene.
 pub fn bloquear_exclusivo_no_bloqueante(f: &std::fs::File) -> Result<bool> {
     // Safety: igual que `bloquear_exclusivo`: `flock` sólo toca el lock del
-    // descriptor, que sigue vivo durante la llamada.
+    // descriptor, which remains alive during the call.
     let rc = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
     if rc != 0 {
         let err = io::Error::last_os_error();
-        // EWOULDBLOCK: el lock lo tiene otro proceso ⇒ no es un fallo.
+        // EWOULDBLOCK: the lock is held by another process ⇒ it is not a failure.
         if err.raw_os_error() == Some(libc::EWOULDBLOCK) {
             return Ok(false);
         }
@@ -554,10 +554,10 @@ pub fn bloquear_exclusivo_no_bloqueante(f: &std::fs::File) -> Result<bool> {
 /// Libera el bloqueo.
 ///
 /// Los errores se ignoran a propósito: se llama desde `Drop`, donde no hay
-/// sitio para devolverlos y el cierre del descriptor los resuelve igual.
+/// site to return them and the closure of the descriptor resolves them the same.
 pub fn desbloquear(f: &std::fs::File) {
     // Safety: `flock` sólo cambia el estado del lock del descriptor, que
-    // sigue vivo durante la llamada.
+    // remains alive during the call.
     unsafe {
         libc::flock(f.as_raw_fd(), libc::LOCK_UN);
     }
@@ -634,7 +634,7 @@ pub fn hora_local(epoch: i64) -> Result<HoraLocal> {
     })
 }
 
-/// Resultado de bajar la prioridad del proceso.
+/// Result of lowering the priority of the process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Prioridad {
     /// La prioridad de CPU (`nice`) se aplicó.
@@ -648,8 +648,8 @@ pub struct Prioridad {
 /// Baja la prioridad del proceso actual: CPU (`nice`) e I/O (`ioprio_set`).
 ///
 /// MEASURED (2026-11-22, en el móvil): el número de syscall de `ioprio_set`
-/// cambia con la arquitectura (AArch64: 28; x86_64: 251).  Con el número
-/// equivocado la syscall fallaba y la prioridad de I/O **nunca** se bajaba.
+/// changes with architecture (AArch64:28; x86_64:251).  with the number
+/// wrong the syscall failed and the I/O priority was **never** lowered.
 pub fn bajar_prioridad(nice: i32, clase_ionice: u8) -> Result<Prioridad> {
     // Safety: `setpriority` no recibe punteros: sólo una prioridad y un id.
     let nice_ok = unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, nice) } == 0;
@@ -682,7 +682,7 @@ pub fn bajar_prioridad(nice: i32, clase_ionice: u8) -> Result<Prioridad> {
 /// Se abre con `O_NONBLOCK` y se quita después (como hacía el código
 /// original): sin ese modo, `open` de un FIFO sólo-lectura se queda
 /// esperando al escritor.  `O_CLOEXEC` y `O_NOFOLLOW` evitan que el fd
-/// herede a los hijos y que la ruta sea un enlace simbólico.
+/// inherit to children and the path is a symbolic link.
 pub fn abrir_fifo_bloqueante(ruta: &Path) -> Result<std::fs::File> {
     let c = c_string(&ruta.to_string_lossy())?;
     // Safety: `c` es un CString (NUL final garantizado) y los flags son los
@@ -697,13 +697,13 @@ pub fn abrir_fifo_bloqueante(ruta: &Path) -> Result<std::fs::File> {
         return Err(Error::sys("open"));
     }
     // Se quita el O_NONBLOCK: a partir de aquí el `read` bloquea (igual que
-    // antes de este refactor).
+    // before this refactor).
     // Safety: `fcntl` sólo cambia los flags del descriptor, que sigue vivo.
     unsafe {
         libc::fcntl(fd, libc::F_SETFL, 0);
     }
     // Safety: `fd` es un descriptor válido, recién abierto y único; `File`
-    // pasa a ser su dueño (no hay doble cierre).
+    // becomes its owner (there is no double closure).
     Ok(unsafe { std::fs::File::from_raw_fd(fd) })
 }
 
@@ -711,11 +711,11 @@ pub fn abrir_fifo_bloqueante(ruta: &Path) -> Result<std::fs::File> {
 // RED
 // ========================================================================= //
 
-/// Direcciones IPv4 de las interfaces locales (sin internet).
+/// IPv4 addresses of local interfaces (without internet).
 ///
 /// Se usa `getifaddrs` para no depender de la red: el móvil puede tener
 /// `wlan0` (red de casa), `rmnet_data0` (datos móviles) y `ap0` (hotspot) a
-/// la vez, y cada uno es una ruta de entrada distinta.
+/// at the same time, and each one is a different entry route.
 pub fn ipv4_locales() -> Result<Vec<String>> {
     let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
     // Safety: `getifaddrs` rellena una lista que hay que liberar con
@@ -728,12 +728,12 @@ pub fn ipv4_locales() -> Result<Vec<String>> {
     let mut cur = ifap;
     while !cur.is_null() {
         // Safety: `cur` apunta a un `ifaddrs` válido de la lista (la
-        // biblioteca garantiza que la lista termina en un nodo nulo) y sus
+        // library guarantees that the list ends in a null node) and its
         // punteros `ifa_addr`/`ifa_next` son válidos mientras la lista viva.
         let ifa = unsafe { &*cur };
         if !ifa.ifa_addr.is_null() {
             // Safety: `ifa_addr` apunta a un `sockaddr` válido; sólo se leen
-            // los primeros bytes para saber la familia.
+            // the first bytes to know the family.
             let sa = unsafe { &*ifa.ifa_addr };
             if sa.sa_family as i32 == libc::AF_INET {
                 let flags = ifa.ifa_flags as i32;
@@ -778,7 +778,7 @@ pub fn ioctl(fd: RawFd, codigo: u32, datos: Option<&mut [u8]>) -> Result<i32> {
 
 /// `ioctl` en bruto: `Ok(valor)` o `Err(errno)`.
 ///
-/// Para los sondeos que necesitan distinguir "el driver no existe" de "el
+/// For probes that need to distinguish "the driver does not exist" from "the
 /// driver vive pero no responde".
 pub fn ioctl_errno(
     fd: RawFd,
@@ -796,8 +796,8 @@ pub fn ioctl_errno(
     // found `u64`").  `libc::Ioctl` es el alias que vale en todas.
     let codigo_ioctl = codigo as libc::Ioctl;
     // Safety: el búfer (si lo hay) es un slice vivo con `len()` bytes y el
-    // kernel escribe como mucho ese tamaño; el fd es del llamante y sigue
-    // abierto durante la llamada.
+    // kernel writes at most that size; the fd is from the caller and continues
+    // open during the call.
     let rc = unsafe { libc::ioctl(fd, codigo_ioctl, puntero) };
     if rc < 0 {
         return Err(io::Error::last_os_error().raw_os_error().unwrap_or(0));
@@ -822,7 +822,7 @@ pub fn abrir_nodo(ruta: &Path, escritura: bool) -> Result<std::fs::File> {
         return Err(Error::sys("open"));
     }
     // Safety: `fd` es un descriptor válido, recién abierto y único; `File`
-    // pasa a ser su dueño (no hay doble cierre).
+    // becomes its owner (there is no double closure).
     Ok(unsafe { std::fs::File::from_raw_fd(fd) })
 }
 
@@ -830,9 +830,9 @@ pub fn abrir_nodo(ruta: &Path, escritura: bool) -> Result<std::fs::File> {
 pub fn ptrace(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<i64> {
     // MEASURED (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
     // `c_uint` en **glibc** y `c_int` en **musl/Android** ⇒ con el tipo
-    // equivocado el crate NO COMPILA ni en el CI (x86_64-glibc) ni en el móvil
-    // (bionic).  La llamada es variádica: los argumentos siguientes viajan
-    // como punteros, que es lo que espera la ABI.
+    // wrong, the crate DOES NOT COMPILE neither on the CI (x86_64-glibc) nor on the mobile
+    // (bionic).  The call is variadic: the following arguments travel
+    // as pointers, which is what the ABI expects.
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     let rc = unsafe {
         libc::ptrace(
@@ -861,12 +861,12 @@ pub fn ptrace(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<i64
 ///
 /// MEASURED (2026-11-30): Android (bionic) expone `__errno`; glibc y musl,
 /// `__errno_location`.  Usar el equivocado rompe la compilación en el móvil
-/// (el CI compila para glibc, el móvil corre con bionic).
+/// (the CI compiles for glibc, the mobile runs with bionic).
 fn errno_del_hilo() -> *mut libc::c_int {
     #[cfg(target_os = "android")]
     {
         // Safety: `__errno` devuelve el puntero válido y alineado al `errno`
-        // del hilo (siempre lo es en Linux/Android).
+        // of the thread (it always is on Linux/Android).
         unsafe { libc::__errno() }
     }
     #[cfg(not(target_os = "android"))]
@@ -882,7 +882,7 @@ fn errno_del_hilo() -> *mut libc::c_int {
 /// MEASURED (2026-11-30): el puntero al `errno` es **por hilo**, y Android
 /// (bionic) lo llama `__errno` mientras que glibc y musl lo llaman
 /// `__errno_location` ⇒ la diferencia vive AQUÍ, en la frontera, y no en cada
-/// módulo que necesite mirar el error.
+/// module that needs to look at the error.
 pub fn errno_actual() -> i32 {
     // Safety: lee el `errno` del hilo (mismo puntero que `errno_del_hilo`).
     unsafe { *errno_del_hilo() }
@@ -892,7 +892,7 @@ pub fn errno_actual() -> i32 {
 /// `RTLD_DEFAULT`).
 ///
 /// MEASURED (2026-11-30, libc 0.2.191): `RTLD_DEFAULT` existe en glibc, en
-/// musl y en Android (b32 y b64) ⇒ el mismo código compila en el CI y en el
+/// musl and on Android (b32 and b64) ⇒ the same code compiles in the CI and in the
 /// móvil.  Devuelve `None` si el símbolo no está.
 pub fn dlsym_por_defecto(nombre: &str) -> Option<u64> {
     let c = CString::new(nombre).ok()?;
@@ -910,7 +910,7 @@ pub fn dlsym_por_defecto(nombre: &str) -> Option<u64> {
 ///
 /// `PTRACE_PEEKDATA` devuelve el valor leído, y ese valor **puede ser `-1`**
 /// ⇒ el único indicador de error real es `errno`.  Esta función pone `errno`
-/// a 0 antes de la llamada y lo devuelve después.
+/// to 0 before the call and returns it afterward.
 ///
 /// Devuelve `(valor, errno)`: `errno == 0` ⇒ la llamada fue buena.
 pub fn ptrace_con_errno(peticion: i32, pid: i32, direccion: u64, datos: u64) -> Result<(i64, i32)> {
@@ -919,9 +919,9 @@ pub fn ptrace_con_errno(peticion: i32, pid: i32, direccion: u64, datos: u64) -> 
     unsafe { *errno_del_hilo() = 0 };
     // MEASURED (2026-11-30, libc 0.2.191): el primer parámetro de `ptrace` es
     // `c_uint` en **glibc** y `c_int` en **musl/Android** ⇒ con el tipo
-    // equivocado el crate NO COMPILA ni en el CI (x86_64-glibc) ni en el móvil
-    // (bionic).  La llamada es variádica: los argumentos siguientes viajan
-    // como punteros, que es lo que espera la ABI.
+    // wrong, the crate DOES NOT COMPILE neither on the CI (x86_64-glibc) nor on the mobile
+    // (bionic).  The call is variadic: the following arguments travel
+    // as pointers, which is what the ABI expects.
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     let rc = unsafe {
         libc::ptrace(
@@ -973,8 +973,8 @@ pub fn esperar_hijo(pid: i32, no_bloqueante: bool) -> Result<Option<(i32, i32)>>
 ///
 /// MEASURED (2026-11-23, CI Android): `__errno_location` es de **glibc**; en
 /// Android (bionic) la función es `__errno` y el crate `libc` no expone la
-/// primera ⇒ E0425 y el build ARM64 (el binario del móvil) no compilaba.
-/// Aquí se usa la variante que existe en cada plataforma.
+/// first ⇒ E0425 and the ARM64 build (the mobile binary) did not compile.
+/// Here the variant that exists on each platform is used.
 ///
 /// Antes vivía en `inject.rs` con dos bloques `unsafe` (uno por plataforma);
 /// ahora es de la frontera y el módulo que la usa no toca `unsafe`.
@@ -995,15 +995,15 @@ pub fn limpiar_errno() {
 
 /// Dirección de un símbolo en el espacio global (`RTLD_DEFAULT`).
 ///
-/// Sirve para **comprobar** que lo que dice el parser de ELF de este crate
-/// coincide con lo que dice el cargador real: un test compara ambas
+/// It serves to **check** that what the ELF parser of this crate says
+/// matches what the real charger says: a test compares both
 /// direcciones.  `None` si el símbolo no existe.
 pub fn simbolo_global(nombre: &str) -> Option<u64> {
     let mut n = nombre.as_bytes().to_vec();
     n.push(0);
     // SAFETY: `n` es un `[u8]` válido terminado en NUL (NUL final garantizado);
     // `dlsym` con `RTLD_DEFAULT` busca en el espacio de nombres global y no
-    // escribe en la memoria del proceso.
+    // Writes to the process memory.
     let p = unsafe { libc::dlsym(libc::RTLD_DEFAULT, n.as_ptr() as *const libc::c_char) };
     if p.is_null() {
         None

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # =====================================================================
-# estado-movil.sh — DIAGNÓSTICO DEL MÓVIL, en un solo comando.
+# estado-movil.sh — MOBILE DIAGNOSIS, in a single command.
 #
 # Se ejecuta EN EL MÓVIL (Termux, sin root: usa `su -mm` sólo para leer
-# ficheros de root) y devuelve TODO lo que necesito para reconectar:
-#   * la URL REAL del túnel público (con el fallo del grep corregido:
+# root files) and returns EVERYTHING I need to reconnect:
+# * the REAL URL of the public tunnel (with grep bug fixed:
 #     `api.trycloudflare.com` NO es un túnel);
-#   * si el daemon responde y con QUÉ build está en servicio;
-#   * si el supervisor y el keeper están instalados y vivos;
-#   * el estado del auto-actualizador (qué versión tiene y cuál es la nueva).
+# * whether the daemon is responsive and with WHAT build it is in service;
+# * whether the supervisor and keeper are installed and alive;
+# * the status of the auto-updater (what version it has and what is the new one).
 #
-# USO (en Termux, en el móvil):
+# USE (in Termux, on mobile):
 #     bash estado-movil.sh
 # y pegar la salida.
 # =====================================================================

@@ -1,61 +1,61 @@
-//! Veredicto de permisos: la decision del gate es un **valor**, y un hook que
-//! reescribe una orden solo puede reescribir si ese valor **no cambia**.
+//! Permissions verdict: the gate decision is a **value**, and a hook that
+//! rewrite a command can only rewrite if that value **does not change**.
 //!
-//! PROBLEMA REAL: un hook que "optimiza" la orden que el agente va a ejecutar
-//! puede **degradar** la decision que el propio agente tenia. Si el agente
+//! REAL PROBLEM: a hook that "optimizes" the order that the agent is going to execute
+//! It can **degrade** the decision that the agent himself had. If the agent
 //! deniega `git push` pero la regla de denegar no encaja con la orden
 //! reescrita (`distill run -- 'git push'`), el hook convierte un **no** en un
-//! "pregunta" o, en modo automatico, en un **si**. La orden sale con menos
-//! permisos de los que tenia, y nadie se entero: el gate no fallo, el gate
+//! "question" or, in automatic mode, in a **yes**. The order comes out with less
+//! permissions that it had, and no one found out: the gate did not fail, the gate
 //! **no llego a verse**.
 //!
 //! LA IDEA QUE SE TRASPLANTA (de `sahme209/distill`, `src/permissions.rs`):
 //!
 //! 1. El veredicto (`Denegar` / `Preguntar` / `Permitir` / `PorDefecto`) se
-//!    calcula sobre la orden ORIGINAL y sobre la REESCRITA.
-//! 2. Si los dos veredictos son iguales, reescribir es seguro.
-//! 3. Si cambian, **no** se reescribe: el hook nunca degrada una decision.
-//! 4. El hook **nunca aprueba** por su cuenta: como mucho propaga un
-//!    "permitido" que el usuario ya habia dado, y solo cuando el veredicto
+//! calculates on the ORIGINAL order and on the REWRITTEN.
+//! 2. If the two verdicts are the same, rewriting is safe.
+//! 3. If they change, it is **not** rewritten: the hook never downgrades a decision.
+//! 4. The hook **never passes** on its own: at most it propagates a
+//! "allowed" that the user had already given, and only when the verdict
 //!    pasa de `Permitir` a `PorDefecto` (nunca de `Preguntar` a `Permitir`).
 //!
 //! QUE SE TRASPLANTA Y QUE NO
 //!
 //! - Se trasplanta el **nucleo de decision**: veredicto, reglas, glob,
 //!   `mismo_veredicto` y `decidir`.
-//! - NO se trasplanta la carga de las reglas por agente (Claude, Codex,
+//! - The rules load is NOT transplanted per agent (Claude, Codex,
 //!   Cursor, Gemini, Droid): eso vive en el `tool_policy.rs` del daemon, que
-//!   ya tiene su propio almacen de politicas.
+//! It already has its own policy store.
 //! - Sin dependencias externas: solo `std`.
 //!
 //! PUERTO: sahme209/distill `src/permissions.rs` (`Verdict`,
 //! `Rules::verdict`, `same_verdict`, `decide`, `glob`) — MIT — 2026-12-04.
 
-/// Decision del gate sobre una orden.
+/// Gate decision on an order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Veredicto {
-    /// Ninguna regla encaja: decide el agente por su cuenta (suele ser "preguntar").
+    /// No rule fits: the agent decides on his own (usually "ask").
     PorDefecto,
     /// Una regla lo permite explicitamente.
     Permitir,
-    /// Una regla pide confirmacion.
+    /// A rule asks for confirmation.
     Preguntar,
     /// Una regla lo prohibe.
     Denegar,
 }
 
-/// Que puede hacer un hook con una reescritura.
+/// What a hook can do with a rewrite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
     /// No reescribir: el veredicto cambiaria.
     Omitir,
-    /// Reescribir: el agente decide igual que sin el hook.
+    /// Rewrite: the agent decides the same as without the hook.
     Reescribir,
-    /// Reescribir y propagar el "permitido" del propio usuario.
+    /// Rewrite and propagate the user's own "allowed".
     ReescribirPermitido,
 }
 
-/// Reglas de permiso del agente, en el orden de decision que usan los agentes:
+/// Agent permission rules, in the decision order used by agents:
 /// primero lo que se prohibe, despues lo que se pregunta, y solo al final lo
 /// que se permite.
 #[derive(Debug, Clone, Default)]
@@ -91,9 +91,9 @@ impl Reglas {
 
     /// Veredicto de una orden.
     ///
-    /// Los agentes evaluan cada parte de una orden compuesta por separado: si
+    /// Agents evaluate each part of a compound order separately: whether
     /// alguna parte esta denegada o se pregunta, manda eso; "permitido" solo
-    /// cuando **todas** las partes lo estan.
+    /// when **all** parties are.
     pub fn veredicto(&self, orden: &str) -> Veredicto {
         let partes: Vec<String> = orden
             .split("&&")
@@ -123,8 +123,8 @@ impl Reglas {
 
 /// True cuando reescribir `original` deja la decision del agente intacta.
 ///
-/// Si las reglas no se pueden leer, la respuesta es **false**: el hook no
-/// reescribe nunca cuando no sabe (cierre por defecto).
+/// If the rules cannot be read, the response is **false**: the hook does not
+/// never rewrites when it doesn't know (default shutdown).
 pub fn mismo_veredicto(reglas: &Reglas, original: &str, reescrito: &str) -> bool {
     reglas.veredicto(original) == reglas.veredicto(reescrito)
 }
@@ -150,11 +150,11 @@ pub fn decidir(
     }
 }
 
-/// Coincidencia de un patron de tipo glob contra una orden.
+/// Matching a glob pattern against an order.
 ///
 /// Sintaxis al estilo de los agentes: `git push:*` es "git push" seguido de
 /// cualquier cosa, un `*` suelto es cualquier cosa, y sin comodin el patron
-/// tiene que ser la orden exacta o su prefijo seguido de espacio.
+/// It has to be the exact command or its prefix followed by a space.
 pub fn coincide_glob(patron: &str, orden: &str) -> bool {
     let p = normaliza(&patron.replace(":*", " *"));
     if p.is_empty() || p.chars().all(|c| c == '*' || c == ' ') {
@@ -199,7 +199,7 @@ fn coincide_patron(p: &str, s: &str) -> bool {
 
 /// Colapsa los espacios y quita las asignaciones `VAR=valor` del principio.
 ///
-/// El agente evalua el comando que va a ejecutar, no el envoltorio: un
+/// The agent evaluates the command to be executed, not the wrapper: a
 /// `GIT_TRACE=1 git push` es un `git push` con una variable de entorno.
 fn normaliza(orden: &str) -> String {
     let palabras: Vec<&str> = orden.split_whitespace().collect();
@@ -231,8 +231,8 @@ mod tests {
         Reglas::nueva().denegar("git push:*")
     }
 
-    /// El caso que motivo el modulo: la regla de denegar NO encaja con la
-    /// orden reescrita, asi que reescribir la convertiria en "pregunta".
+    /// The case that motivated the module: the deny rule does NOT fit the
+    /// rewritten order, so rewriting it would make it "question".
     #[test]
     fn la_reescritura_que_cambia_el_veredicto_no_se_hace() {
         let r = reglas();
@@ -251,7 +251,7 @@ mod tests {
         );
     }
 
-    /// Una reescritura que no cambia el veredicto se puede hacer.
+    /// A rewrite that does not change the verdict can be done.
     #[test]
     fn la_reescritura_que_no_cambia_el_veredicto_si_se_hace() {
         let r = reglas();
@@ -262,7 +262,7 @@ mod tests {
         assert!(mismo_veredicto(&r, "cargo test", "cargo test --offline"));
     }
 
-    /// Una regla de "permitir" que deja de encajar convertiria un si en una
+    /// An "allow" rule that fails to fit would turn a yes into a
     /// pregunta: tambien se omite.
     #[test]
     fn la_regla_que_dejaria_de_encajar_tambien_omite() {
@@ -280,7 +280,7 @@ mod tests {
         );
     }
 
-    /// Propagar el permiso del usuario solo vale de Permitir a PorDefecto.
+    /// Propagating the user's permission only goes from Allow to Default.
     #[test]
     fn relevar_el_permiso_solo_cuando_el_original_permite() {
         let r = Reglas::nueva().permitir("git push:*");
@@ -316,7 +316,7 @@ mod tests {
         assert_eq!(r.veredicto("FOO=1 BAR=2 git push"), Veredicto::Denegar);
     }
 
-    /// Las ordenes compuestas se evaluan por partes.
+    /// Composite orders are evaluated in parts.
     #[test]
     fn las_ordenes_compuestas_se_evaluan_por_partes() {
         let r = reglas();
@@ -328,7 +328,7 @@ mod tests {
 
     /// "preguntar" manda sobre "permitir".
     #[test]
-    fn preguntar_manda_sobre_permitir() {
+    fn ask_commands_over_allow() {
         let r = Reglas::nueva().permitir("*").preguntar("git push:*");
         assert_eq!(r.veredicto("git push origin main"), Veredicto::Preguntar);
         assert_eq!(r.veredicto("git status"), Veredicto::Permitir);

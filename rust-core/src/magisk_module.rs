@@ -1,7 +1,7 @@
 //! MegaDaemon v13.4 — Empaquetado como MÓDULO MAGISK (`magisk_module`).
 //!
-//! Este módulo genera, byte a byte, los ficheros de un **módulo Magisk
-//! instalable** que deja el daemon funcionando en el móvil sin Termux ni
+//! This module generates, byte by byte, the files of a Magisk module
+//! installable** that leaves the daemon running on the mobile without Termux or
 //! sesiones abiertas:
 //!
 //! * `module.prop`     — metadatos del módulo (id, nombre, versión...);
@@ -18,45 +18,45 @@
 //! Android 14, **Magisk Kitsune**, root `su -mm -c`.
 //!
 //! ---------------------------------------------------------------------------
-//! "QUE CORRA EN EL NÚCLEO" — RESPUESTA HONESTA
+//! "LET IT RUN IN THE CORE" — HONEST ANSWER
 //! ---------------------------------------------------------------------------
 //!
-//! Un demonio **userspace no puede ejecutarse dentro del kernel**: el kernel
-//! es un único anillo de ejecución privilegiado, y un proceso normal (por muy
-//! root que sea) vive en el anillo 3 y llama al kernel mediante syscalls.  No
-//! hay "daemon dentro del kernel" en Linux/Android fuera de tres vías reales:
+//! A **userspace daemon cannot run inside the kernel**: the kernel
+//! is a single privileged execution ring, and a normal process (however
+//! root whatever) lives in ring 3 and calls the kernel using syscalls.  No
+//! There are "in-kernel daemon" in Linux/Android outside of three real ways:
 //!
 //! 1. **Módulo Magisk con `post-fs-data.sh`** — se ejecuta en el arranque
-//!    **antes de zygote**, que es justo lo que importa para la ocultación de
-//!    root (props leídas por las apps) y para dejar el entorno preparado antes
-//!    de que arranque cualquier app.  Coste: bajo.  Riesgo: que Magisk se
+//! **before zygote**, which is just what matters for concealment
+//! root (props read by the apps) and to leave the environment prepared before
+//! for any app to start.  Cost: low.  Risk: Magisk
 //!    desactualice o se desinstale.
 //! 2. **Servicio `init.rc` del ROM (system)** — lo más temprano y limpio de
-//!    todo, pero exige **modificar el /system** (o recompilar el ROM), lo que
-//!    en un Samsung con bootloader bloqueado significa perder la garantía y
+//! everything, but it requires **modifying the /system** (or recompiling the ROM), which
+//! on a Samsung with a locked bootloader means losing the warranty and
 //!    el flash original.  Coste: medio/alto.  Riesgo: alto (brick, warranty).
-//! 3. **Módulo de kernel (LKM)** — aquí sí hay código dentro del kernel:
+//! 3. **Kernel Module (LKM)** — there is code inside the kernel here:
 //!    hooks de syscalls (`sys_call_table`), `kprobes`/`ftrace`, o un módulo
-//!    que implemente sus propios hooks.  Permite cosas que **nadie** puede
+//! that implements its own hooks.  Allows things that **no one** can
 //!    hacer en userspace (interceptar `openat`, `ptrace`, `mount`, ocultar
-//!    procesos...).  Coste: **muy alto**: hay que tener el kernel del
+//! processes...).  Cost: **very high**: you must have the kernel of the
 //!    dispositivo (SM-G998B / Exynos 2100), recompilarlo, firmarlo y flashearlo;
-//!    un fallo puede deixar el móvil sin arrancar.  Riesgo: muy alto.
+//! A failure can leave the phone without booting.  Risk: very high.
 //!
 //! **Punto medio honesto**: **eBPF** permite enganchar kprobes/tracepoints
 //! sin recompilar el kernel *si* el kernel lo soporta (`CONFIG_BPF_SYSCALL`).
-//! En el SM-G998B con kernel de Samsung **no está verificado** que esté
-//! disponible ni que se permita a userspace; por eso no se recomienda como
-//! base, aunque es la vía correcta si algún día se confirma.
+//! On the SM-G998B with Samsung kernel **it is not verified** that it is
+//! available or allowed to userspace; therefore it is not recommended as
+//! base, although it is the correct way if one day it is confirmed.
 //!
-//! **Recomendación**: **(a) + (b)** — es decir, el módulo Magisk con
+//! **Recommendation**: **(a) + (b)** — i.e. the Magisk module with
 //! `post-fs-data.sh` (que es lo que se genera aquí) **más** un `init.rc`
-//! del ROM **sólo si** el usuario tiene el /system modificable y acepta el
-//! riesgo.  El LKM queda descartado: el beneficio (ocultación profunda de
-//! root) es marginal frente a un LKM como Shamiko/DenyListMagisk, y el coste
-//! (recompilar y flashear el kernel del Samsung) es desproporcionado.
+//! from the ROM **only if** the user has the modifiable /system and accepts the
+//! risk.  The LKM is ruled out: the benefit (deep concealment of
+//! root) is marginal compared to an LKM like Shamiko/DenyListMagisk, and the cost
+//! (recompiling and flashing the Samsung kernel) is disproportionate.
 //!
-//! Todo lo anterior está también disponible como JSON estructurado en
+//! All of the above is also available as structured JSON in
 //! [`kernel_integration_report`], que es la fuente de verdad de este módulo.
 
 use serde_json::{json, Value};
@@ -66,19 +66,19 @@ use std::path::Path;
 /// Identificador del módulo Magisk (carpeta en `/data/adb/modules`).
 pub const MODULE_ID: &str = "megadaemon_energy";
 
-/// Nombre visible del módulo.
+/// Visible name of the module.
 pub const MODULE_NAME: &str = "MegaDaemon Energy Core";
 
-/// Autor del módulo.
+/// Author of the module.
 pub const MODULE_AUTHOR: &str = "MegaDaemon Engineering Team";
 
-/// Versión del módulo que se empaqueta por defecto.
+/// Version of the module that is packaged by default.
 pub const MODULE_VERSION: &str = "13.4.0";
 
 /// Descripción de una línea (el formato de `module.prop` no admite saltos).
 pub const MODULE_DESCRIPTION: &str = "Gestor de energia avanzado para Android con root: Doze + GMS Doze, limites de carga por salud real de la celda, politica termica por evento y auditoria de wakelocks/alarmas. Requiere Magisk (Kitsune).";
 
-/// Directorio de estado por defecto del daemon en el móvil.
+/// Default state directory of the daemon on mobile.
 pub const DEFAULT_STATE_DIR: &str = "/data/local/tmp/megadaemon/state";
 
 /// Convierte una versión `13.4.0` (o `v13.4.0`) en `versionCode` numérico.
@@ -130,7 +130,7 @@ pub fn module_manifest(version: &str) -> String {
 /// `post-fs-data.sh`: se ejecuta **antes de zygote**.
 ///
 /// Hace el `mount --bind` del tmpfs de Magisk y fija (con `resetprop`) las
-/// propiedades que delatan root o un build de desarrollo, y borra las
+/// properties that give away root or a development build, and delete the
 /// `ro.magisk.*`.
 pub fn post_fs_data_script() -> String {
     r#"#!/system/bin/sh
@@ -476,8 +476,8 @@ ui_print " "
 
 /// `uninstall.sh`: revierte lo que el módulo hizo.
 ///
-/// Borra las propiedades fijadas y para el daemon; **no** borra los datos del
-/// usuario (logs, estado, conversaciones), que están en el directorio de
+/// Clears the set properties and stops the daemon; **does not** delete data from
+/// user (logs, status, conversations), which are in the directory of
 /// estado y se conservan a propósito.
 pub fn uninstall_script() -> String {
     r#"#!/system/bin/sh
@@ -524,10 +524,10 @@ echo "[megadaemon] desinstalado (datos conservados en $STATE)" > /dev/kmsg 2>/de
     .to_string()
 }
 
-/// Informe honesto sobre "correr en el núcleo".
+/// Honest report on "running in the core".
 ///
 /// Devuelve las tres vías reales (módulo Magisk, `init.rc` del ROM y módulo
-/// de kernel LKM), su coste/beneficio/riesgo y la recomendación.
+/// of LKM kernel), its cost/benefit/risk and the recommendation.
 pub fn kernel_integration_report() -> Value {
     json!({
         "ok": true,
@@ -668,8 +668,8 @@ pub fn write_module(dir: &str) -> Result<Vec<String>, String> {
     let root = Path::new(dir);
     fs::create_dir_all(root).map_err(|e| format!("no se pudo crear {}: {}", dir, e))?;
 
-    // v15: el módulo que se instala es el NUEVO (install/uninstall con
-    // manifiesto y chmod 755 después del mv).  El heredado se conserva como
+    // v15: the module that is installed is the NEW one (install/uninstall with
+    // manifest and chmod 755 after the mv).  The inherited is preserved as
     // `uninstall_script()` para no romper a quien lo use.
     let files: Vec<(&str, String, u32)> = vec![
         ("module.prop", module_prop(), 0o644),
@@ -691,7 +691,7 @@ pub fn write_module(dir: &str) -> Result<Vec<String>, String> {
     Ok(written)
 }
 
-/// Fija los permisos POSIX de un fichero (best effort: no es critico).
+/// Set the POSIX permissions of a file (best effort: not critical).
 fn set_mode(path: &Path, mode: u32) {
     #[cfg(unix)]
     {
@@ -744,9 +744,9 @@ mod tests {
         assert!(m.contains("id=megadaemon_energy"));
         assert!(m.contains("version=v13.4.0"));
         assert!(m.contains("versionCode=13400"));
-        // Una línea por campo: module.prop no admite multilínea.
+        // One line per field: module.prop does not support multiline.
         assert_eq!(m.lines().count(), 6);
-        // El nombre no debe llevar saltos de línea.
+        // The name must not contain line breaks.
         assert!(!m.lines().any(|l| l.trim().is_empty()));
     }
 
@@ -779,7 +779,7 @@ mod tests {
         assert!(s.contains("resetprop"));
         assert!(s.contains("mount -o bind"));
         assert!(s.contains("zygote"));
-        // Debe ser ejecutable por sh.
+        // It must be executable by sh.
         assert!(s.contains("set_prop()") || s.contains("set_prop "));
     }
 
@@ -815,7 +815,7 @@ mod tests {
         assert!(ids.contains(&"magisk_post_fs_data"));
         assert!(ids.contains(&"init_rc_rom"));
         assert!(ids.contains(&"lkm_kernel"));
-        // Sólo el LKM es código dentro del kernel.
+        // Only the LKM is code within the kernel.
         assert_eq!(vias[0]["dentro_del_kernel"], json!(false));
         assert_eq!(vias[1]["dentro_del_kernel"], json!(false));
         assert_eq!(vias[2]["dentro_del_kernel"], json!(true));
@@ -826,7 +826,7 @@ mod tests {
             .as_array()
             .unwrap()
             .contains(&json!("lkm_kernel")));
-        // Y que diga claramente que userspace no corre en el kernel.
+        // And it should clearly say that userspace does not run in the kernel.
         let corta = r["respuesta_corta"].as_str().unwrap();
         assert!(corta.contains("userspace"));
         assert!(corta.contains("kernel"));
@@ -855,7 +855,7 @@ mod tests {
                 name
             );
         }
-        // El manifest escrito debe ser el bueno.
+        // The written manifesto must be the good one.
         let manifest = fs::read_to_string(d.join("module.prop")).unwrap();
         assert!(manifest.contains("id=megadaemon_energy"));
         fs::remove_dir_all(&d).ok();
@@ -863,7 +863,7 @@ mod tests {
 
     #[test]
     fn write_module_falla_si_la_ruta_no_es_valida() {
-        // Un fichero (no un directorio) no puede actuar como destino.
+        // A file (not a directory) cannot act as a destination.
         let d = temp_dir("bad");
         let file = d.join("archivo");
         fs::write(&file, "x").unwrap();
@@ -874,37 +874,37 @@ mod tests {
 }
 
 // ===========================================================================
-// v15 — MÓDULO MAGISK QUE SE INSTALA Y SE DESINSTALA LIMPIO
+// v15 — MAGISK MODULE THAT INSTALLS AND UNINSTALLS CLEAN
 // ===========================================================================
 //
-// REGLAS DEL ENCARGO (y cómo se cumplen en el código):
+// ASSIGNMENT RULES (and how they are followed in the code):
 //
-//  1. "sin panic=abort": el daemon que instala este módulo se compila SIN
+// 1. "without panic=abort": the daemon that installs this module is compiled WITHOUT
 //     `panic = "abort"` (ver `rust-core/Cargo.toml`, perfil release).  Con
-//     abort, CUALQUIER panic (por ejemplo un mutex envenenado) mata el
+// abort, ANY panic (for example a poisoned mutex) kills the
 //     proceso entero => el origen del túnel cae => 502/530.  Sin abort, el
-//     panic se queda en la conexión y el daemon sigue sirviendo.
+// panic stays on the connection and the daemon continues serving.
 //
-//  2. "sin dejar el móvil sin root": este módulo NUNCA toca el Magisk de la
+// 2. "without leaving the mobile without root": this module NEVER touches the Magisk of the
 //     máquina: ni `magisk --remove-modules`, ni `/data/adb/magisk`, ni los
-//     módulos de otros.  Sólo escribe dentro de SU PROPIO directorio de
+// modules from others.  Only writes within YOUR OWN directory
 //     módulo y en `/data/local/tmp/megadaemon`.  El lint de abajo lo verifica.
 //
-//  3. "el supervisor tiene que poder relanzar el daemon aunque el módulo
+// 3. "the supervisor must be able to relaunch the daemon even if the module
 //     falle": el lanzador real es `/data/adb/service.d/99-megadaemon.sh`, que
-//     Magisk ejecuta en cada arranque aunque no haya NINGÚN módulo instalado.
+// Magisk runs on every boot even if there are NO modules installed.
 //     El `service.sh` del módulo sólo comprueba que el supervisor existe y
-//     está sano; si el módulo falla, el service.d sigue relanzando el daemon.
+// is healthy; If the module fails, service.d continues to relaunch the daemon.
 //
 //  4. "el `mv` de un binario deja el fichero SIN bit +x => chmod 755 DESPUÉS
 //     del `mv`": todas las instalaciones pasan por `install_exec()`, que hace
 //     `mv` y LUEGO `chmod 755`.  El lint comprueba el ORDEN en el texto
-//     generado, no sólo que aparezca un chmod.
+// generated, not just that a chmod appears.
 
-/// Versión del módulo (código numérico para Magisk).
+/// Module version (numeric code for Magisk).
 pub const MODULE_VERSION_CODE: i64 = 15_00;
 
-/// Manifiesto de lo instalado: sin esto no se puede desinstalar limpio.
+/// Manifest of what was installed: without this you cannot uninstall clean.
 pub const INSTALL_MANIFEST: &str = "/data/adb/modules/megadaemon_energy/installed.manifest";
 
 /// Ruta del supervisor (el lanzador real, de Magisk `service.d`).
@@ -913,9 +913,9 @@ pub const SUPERVISOR_PATH: &str = "/data/adb/service.d/99-megadaemon.sh";
 /// Prefijo de trabajo del daemon.
 pub const PREFIX_DIR: &str = "/data/local/tmp/megadaemon";
 
-/// Genera el script de instalación EN MARCHA del payload del módulo.
+/// Generates the ON-GO installation script of the module payload.
 ///
-/// Instala (si existen) el binario del daemon y el supervisor, valida el
+/// Install (if they exist) the daemon and supervisor binary, validate the
 /// supervisor con `sh -n` ANTES de moverlo, deja copia del anterior para
 /// rollback y escribe el manifiesto de lo instalado.
 pub fn install_script() -> String {
@@ -1005,9 +1005,9 @@ log "instalación terminada; manifiesto en $MANIFEST"
 
 /// Genera el script de desinstalación (v15).
 ///
-/// Desinstala SÓLO lo que está en el manifiesto, restaura el daemon anterior
-/// (no lo borra: si lo borrara, el móvil se quedaría sin binario para
-/// reiniciar) y NO toca el Magisk de la máquina ni otros módulos.
+/// Uninstall ONLY what is in the manifest, restore the previous daemon
+/// (it does not delete it: if it were deleted, the mobile would be left without a binary to
+/// reboot) and does NOT touch the machine's Magisk or other modules.
 pub fn uninstall_script_v15() -> String {
     r#"#!/system/bin/sh
 # =====================================================================
@@ -1071,8 +1071,8 @@ log "desinstalación terminada. Magisk y el root NO se han tocado."
 /// Genera el `service.sh` del módulo.
 ///
 /// NO es el lanzador del daemon: el lanzador es `service.d` (que corre
-/// aunque no haya módulos).  Este script sólo comprueba que el supervisor
-/// está y es sano, y lo relanza si falta.
+/// even if there are no modules).  This script only checks that the supervisor
+/// It is there and it is healthy, and it relaunches it if it is missing.
 pub fn module_service_script() -> String {
     r#"#!/system/bin/sh
 # =====================================================================
@@ -1113,9 +1113,9 @@ exit 0
 
 /// Genera el `post-fs-data.sh` del módulo.
 ///
-/// Corre antes de que /data esté descifrado por completo: aquí SÓLO se
-/// preparan directorios y se registra la versión.  Ninguna acción que
-/// pueda fallar y dejar el móvil sin root.
+/// Run before /data is completely decrypted: here ONLY
+/// directories are prepared and the version is recorded.  No action that
+/// can fail and leave the phone without root.
 pub fn module_post_fs_data_script() -> String {
     r#"#!/system/bin/sh
 # =====================================================================
@@ -1148,10 +1148,10 @@ pub fn module_prop() -> String {
     )
 }
 
-/// Comprueba que los scripts generados NO violan las reglas del encargo.
+/// Check that the generated scripts DO NOT violate the rules of the assignment.
 ///
-/// Devuelve la lista de violaciones (vacía = todo correcto).  Es la forma de
-/// que las reglas sean verificables y no una promesa.
+/// Returns the list of violations (empty = all correct).  It is the way of
+/// that the rules are verifiable and not a promise.
 pub fn lint_scripts() -> Vec<String> {
     let mut bad = Vec::new();
     let scripts: Vec<(&str, String)> = vec![
@@ -1169,7 +1169,7 @@ pub fn lint_scripts() -> Vec<String> {
         if body.contains("panic=abort") || body.contains("panic = \"abort\"") {
             bad.push(format!("{}: menciona panic=abort", name));
         }
-        // 2) nunca tocar el Magisk de la máquina
+        // 2) never touch the Magisk machine
         for pat in [
             "magisk --remove-modules",
             "rm -rf /data/adb",
@@ -1180,8 +1180,8 @@ pub fn lint_scripts() -> Vec<String> {
                 bad.push(format!("{}: toca el Magisk de la máquina ({})", name, pat));
             }
         }
-        // 3) chmod 755 SIEMPRE después del mv, y sólo para los mv de
-        // BINARIOS/SCRIPTS: un .log que rota no necesita el bit +x.
+        // 3) chmod 755 ALWAYS after the mv, and only for the mv of
+        // BINARIES/SCRIPTS: A rotating .log does not need the +x bit.
         let mut rest = body.as_str();
         while let Some(m) = rest.find("mv -f") {
             let linea = rest[m..].lines().next().unwrap_or("");
@@ -1200,15 +1200,15 @@ pub fn lint_scripts() -> Vec<String> {
             }
             rest = &rest[m + 5..];
         }
-        // 4) el instalador tiene que comprobar el bit +x después de mover
+        // 4) the installer has to check the +x bit after moving
         if *name == "install" && !body.contains("[ -x \"$dst\" ]") {
             bad.push("install: no comprueba que el destino sea ejecutable".to_string());
         }
-        // 5) el desinstalador tiene que usar el manifiesto
+        // 5) the uninstaller has to use the manifest
         if *name == "uninstall" && !body.contains("installed.manifest") {
             bad.push("uninstall: no usa el manifiesto".to_string());
         }
-        // 6) el servicio del módulo no puede ser el único lanzador
+        // 6) the module service cannot be the only launcher
         if *name == "service" && !body.contains("service.d/99-megadaemon.sh") {
             bad.push("service: no comprueba el supervisor de service.d".to_string());
         }
@@ -1230,7 +1230,7 @@ mod v15_tests {
     fn el_chmod_755_viene_despues_del_mv() {
         let s = install_script();
         let mv = s.find("mv -f").expect("debe haber un mv");
-        // el chmod que importa es el que va DESPUÉS del mv (offset absoluto)
+        // the chmod that matters is the one that comes AFTER the mv (absolute offset)
         let chmod = mv
             + s[mv..]
                 .find("chmod 755")
@@ -1262,7 +1262,7 @@ mod v15_tests {
         let s = uninstall_script_v15();
         assert!(s.contains("megadaemon-core.prev"));
         assert!(s.contains("daemon restaurado"));
-        // y el chmod va DESPUÉS del mv del daemon
+        // and the chmod goes AFTER the daemon mv
         let mv = s
             .find("mv -f \"$PREFIX/megadaemon-core.prev\"")
             .expect("mv del .prev");
@@ -1277,9 +1277,9 @@ mod v15_tests {
     fn el_desinstalador_no_toca_magisk_ni_fuera_del_ambito() {
         let s = uninstall_script_v15();
         assert!(!s.contains("magisk --remove"));
-        // lo MENCIONA en un comentario para decir que no lo toca, pero no
-        // ejecuta NADA contra el Magisk de la máquina: se comprueba línea a
-        // línea, ignorando los comentarios.
+        // HE MENTIONS it in a comment to say that he doesn't touch it, but no
+        // runs NADA against the Magisk of the machine: it checks line by
+        // line, ignoring the comments.
         for linea in s.lines() {
             let l = linea.trim();
             if l.starts_with('#') {
@@ -1333,33 +1333,33 @@ mod v15_tests {
 // GESTIÓN REAL DE MÓDULOS MAGISK (instalar, validar, Shamiko)
 // ========================================================================= //
 //
-// A partir de aquí el módulo deja de ser "generador de un módulo" y pasa a
-// ser **el gestor de los módulos del móvil**: lista, habilita, deshabilita,
+// From here on, the module stops being a "module generator" and becomes
+// be **the manager of the mobile modules**: list, enable, disable,
 // valida un ZIP y lo instala.
 //
-// Reglas que este código respeta (y que se pueden comprobar leyendo el
+// Rules that this code respects (and that can be verified by reading the
 // fuente, no creyendo un README):
 //
-// 1. **Nada se activa a ciegas.** Instalar un módulo Magisk exige reiniciar.
+// 1. **Nothing activates blindly.** Installing a Magisk module requires a reboot.
 //    Por eso `install` tiene un modo `dry_run` (por defecto) que devuelve
-//    exactamente lo que haría, y un modo real que **deja el módulo
+// exactly what it would do, and an actual way that **leaves the module
 //    deshabilitado** (fichero `disable`) para que el reinicio sea una decisión
-//    de la persona, no del agente.
-// 2. **Un ZIP no es un módulo.** Antes de instalar se valida: tiene
+// of the person, not the agent.
+// 2. **A ZIP is not a module.** Before installing it is validated: it has
 //    `module.prop` con `id=`, y se anota si trae `zygisk/`, `service.sh`,
 //    `post-fs-data.sh` o `customize.sh`.
-// 3. **Nada se borra.** Como el resto del gestor, los módulos se apartan, no
+// 3. **Nothing is deleted.** Like the rest of the manager, the modules are set aside, not
 //    se borran.
-// 4. **Todo se mide.** El resultado incluye el SHA-256 del ZIP, el SHA-256 del
+// 4. **Everything is measured.** The result includes the SHA-256 of the ZIP, the SHA-256 of the
 //    `module.prop` instalado y la salida real del comando.
 
-/// Repo oficial de Shamiko (módulo Zygisk que oculta la raíz).
+/// Shamiko official repo (Zygisk module hiding root).
 pub const SHAMIKO_REPO: &str = "https://github.com/LSPosed/Shamiko";
 
-/// Fichero donde se dejan los ZIPs de módulos descargados.
+/// File where the ZIPs of downloaded modules are left.
 pub const MODULE_STAGE_DIR: &str = "/data/local/tmp/megadaemon/modules";
 
-/// Dónde deja Magisk los módulos que esperan el próximo reinicio.
+/// Where Magisk leaves the modules waiting for the next reboot.
 pub const MODULES_UPDATE_DIR: &str = "/data/adb/modules_update";
 
 // ---------------------------------------------------------------------------
@@ -1391,12 +1391,12 @@ fn shamiko_repo() -> String {
     crate::effective_config::string_de("energia.magisk_shamiko_repo", SHAMIKO_REPO)
 }
 
-/// Resultado de validar un ZIP de módulo Magisk.
+/// Result of validating a Magisk module ZIP.
 #[derive(Clone, Debug, Default)]
 pub struct ModuleZipInfo {
     /// Ruta del ZIP.
     pub path: String,
-    /// Tamaño del ZIP en bytes.
+    /// ZIP size in bytes.
     pub size: u64,
     /// SHA-256 del ZIP.
     pub sha256: String,
@@ -1412,7 +1412,7 @@ pub struct ModuleZipInfo {
     pub version_code: Option<String>,
     /// `author` del `module.prop`.
     pub author: Option<String>,
-    /// ¿Trae la librería Zygisk?
+    /// Does it come with the Zygisk library?
     pub has_zygisk: bool,
     /// ABIs de la librería Zygisk encontradas.
     pub zygisk_abis: Vec<String>,
@@ -1424,7 +1424,7 @@ pub struct ModuleZipInfo {
     pub has_customize: bool,
     /// ¿Trae `uninstall.sh`?
     pub has_uninstall: bool,
-    /// ¿Es un ZIP válido de módulo Magisk?
+    /// Is it a valid Magisk module ZIP?
     pub valid: bool,
     /// Motivo de la invalidez.
     pub error: Option<String>,
@@ -1469,9 +1469,9 @@ fn prop_of(module_prop: &str, key: &str) -> Option<String> {
     None
 }
 
-/// Valida un ZIP de módulo Magisk (sin instalar nada).
+/// Validate a Magisk module ZIP (without installing anything).
 ///
-/// Lee el ZIP **en el dispositivo** (o en local si el binario corre allí) y
+/// Read the ZIP **on the device** (or locally if the binary runs there) and
 /// comprueba la estructura mínima que exige Magisk: `module.prop` con `id=`.
 pub fn validate_module_zip(zip_path: &str) -> ModuleZipInfo {
     let mut info = ModuleZipInfo {
@@ -1539,12 +1539,12 @@ pub fn validate_module_zip(zip_path: &str) -> ModuleZipInfo {
     info
 }
 
-/// Instala (o simula la instalación de) un ZIP de módulo Magisk.
+/// Install (or simulate the installation of) a Magisk module ZIP.
 ///
 /// * `dry_run = true` → no toca el móvil: devuelve el plan y la validación.
 /// * `dry_run = false` → instala de verdad, pero **deja el módulo
 ///   deshabilitado** (`disable`) salvo que `enable = true`. Un módulo
-///   deshabilitado no se carga en el próximo arranque: la activación es una
+/// disabled does not load on next boot: activation is a
 ///   decisión explícita de quien reinicia.
 pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value {
     let info = validate_module_zip(zip_path);
@@ -1633,7 +1633,7 @@ pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value 
 
 /// Datos de Shamiko: repo oficial, última release y assets de Zygisk.
 ///
-/// No descarga nada: el **PC** es quien tiene red. El dispositivo recibe el
+/// It does not download anything: the **PC** is the one that has the network. The device receives the
 /// ZIP ya verificado por `install_module_zip`.
 pub fn shamiko_release_info() -> Value {
     json!({
@@ -1664,7 +1664,7 @@ pub fn shamiko_release_info() -> Value {
     })
 }
 
-/// Estado real de Shamiko en el móvil (¿instalado? ¿habilitado?).
+/// Real status of Shamiko on mobile (installed? enabled?).
 pub fn shamiko_status() -> Value {
     let script = format!(
         "M=/data/adb/modules/shamiko; U={}/shamiko; \
@@ -1731,15 +1731,15 @@ pub fn shamiko_status() -> Value {
     })
 }
 
-/// Instala Shamiko desde un ZIP **ya descargado y verificado en el PC**.
+/// Install Shamiko from a ZIP **already downloaded and verified on the PC**.
 ///
-/// La descarga la hace el PC (que tiene red); aquí se valida y se deja
-/// preparado (deshabilitado) para que la activación sea del usuario.
+/// The download is done by the PC (which has a network); here it is validated and left
+/// prepared (disabled) for activation by the user.
 pub fn shamiko_prepare(zip_path: &str, enable: bool, dry_run: bool) -> Value {
     let mut v = install_module_zip(zip_path, enable, dry_run);
     if let Some(o) = v.get_mut("zip") {
         let id = o.get("module_id").and_then(|x| x.as_str()).unwrap_or("");
-        // MEASURED 2026-11-22: el module.prop de Shamiko dice id=zygisk_shamiko
+        // MEASURED 2026-11-22: Shamiko's module.prop says id=zygisk_shamiko
         // (no 'shamiko'). Se aceptan las dos formas.
         let valid_id = id == "shamiko" || id == "zygisk_shamiko";
         let o2 = o.clone();

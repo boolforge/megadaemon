@@ -2,19 +2,19 @@
 //!
 //! El módulo `rust-core/src/kernel_and_blocks.rs` es **autocontenido**
 //! (no usa `crate::`), así que se puede compilar **aislado** y probar sus
-//! funciones puras sin que el resto del crate compile. Eso es lo que hace
-//! este test: incluye el fichero por ruta y ejercita lo que NO necesita
+//! pure functions without the rest of the crate compiling. That's what it does
+//! this test: includes the file by path and exercises what it does NOT need
 //! root ni red.
 //!
-//! Lo que se comprueba aquí:
+//! What is checked here:
 //!   * el contrato de la tool MCP (`kernel_backup`) y sus acciones;
-//!   * el plan de rollback: **nunca** se ejecuta y filtra las particiones
+//! * rollback plan: **never** runs and filters partitions
 //!     ausentes;
-//!   * la validación fail-closed (nombres de partición y rutas de destino);
-//!   * el formato de los metadatos y de las cabeceras de la subida a Drive;
-//!   * el hash de un fichero real y la lectura de un manifiesto real.
+//! * fail-closed validation (partition names and destination paths);
+//! * the format of the metadata and headers of the upload to Drive;
+//! * the hash of a real file and the reading of a real manifest.
 //!
-//! Lo que NO se comprueba aquí (necesita el móvil): el volcado real, el
+//! What is NOT checked here (you need the mobile): the real dump, the
 //! `dd`, el hash de una partición viva y la subida de verdad a Drive.
 //! Eso se mide en el dispositivo, con la tool `kernel_backup`.
 
@@ -175,7 +175,7 @@ fn el_manifiesto_se_lee_y_se_verifica() {
     assert_eq!(checks.len(), 1);
     assert_eq!(checks[0]["file_ok"], json!(true));
 
-    // Si el fichero se corrompe, la verificación falla (fail-closed).
+    // If the file is corrupted, the verification fails (fail-closed).
     std::fs::write(&img, b"otro contenido").unwrap();
     let v2 = kb::verify_manifest(manifest.to_str().unwrap(), false);
     assert_eq!(v2["ok"], json!(false));

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# integrar-frente.sh — integra el trabajo de UN frente de nativización.
+# integrate-front.sh — integrates the work of ONE nativization front.
 #
-# El root (el agente principal) es el ÚNICO integrador: los agentes entregan
-# una rama y este script hace la parte MECÁNICA, que siempre es la misma:
+# The root (the main agent) is the ONLY integrator: the agents deliver
+# a branch and this script does the MECHANICAL part, which is always the same:
 #
 #   1. cherry-pick del commit del frente;
 #   2. regenerar `rust-core/src/mobile/mod.rs` y `rust-core/src/pc/mod.rs`
-#      con los módulos que haya (FUENTE ÚNICA: nadie los declara a mano);
+# with the modules there are (SINGLE SOURCE: no one declares them by hand);
 #   3. declarar `pub mod movil;` / `pub mod pc;` en `rust-core/src/lib.rs`
 #      (gate `declared_modules.rs`: un módulo sin declarar rompe el CI);
-#   4. FORZAR los gates: sintaxis + YAML + el gate de nativización.
+# 4. FORCE the gates: syntax + YAML + the nativization gate.
 #
-# Lo que NO hace (y es del root, a mano): el recableado semántico
+# What it does NOT do (and it is from the root, by hand): semantic rewiring
 # (`stack.rs`, `supervisor.rs`, `bundle.rs`, el CLI) y el borrado de los
 # scripts de shell ya sustituidos.
 #
@@ -86,8 +86,8 @@ for m in movil pc; do
 done
 
 echo "== 4) shell ya nativizado: se retira del allowlist =="
-# Cada script nativizado se BORRA del repo y sale de la lista blanca: asi el
-# medidor sube en el mismo paso y el shell no puede volver (el ratchet).
+# Each nativized script is DELETED from the repo and leaves the whitelist: thus the
+# meter goes up in the same step and the shell cannot return (the ratchet).
 for s in "${BORRAR[@]:-}"; do
   [ -n "$s" ] || continue
   if [ -f "$s" ]; then

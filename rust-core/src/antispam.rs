@@ -1,7 +1,7 @@
 //! MegaDaemon v13.4 — Filtro antispam **entrante** (SMS y llamadas).
 //!
-//! Esto es **defensivo**: clasifica y bloquea **lo que entra** en el buzón y
-//! en el registro de llamadas del propio usuario. No envía nada a terceros.
+//! This is **defensive**: it classifies and blocks **what comes** into the mailbox and
+//! in the user's own call log. Does not send anything to third parties.
 //!
 //! ## Lo que decide
 //!
@@ -11,11 +11,11 @@
 //! | `Quarantine`| dudoso: se aparta (carpeta de cuarentena) pero no se tira  |
 //! | `Block`     | fraude/spam: se bloquea                                    |
 //!
-//! ## La puntuación NO es una caja negra
+//! ## Scoring is NOT a black box
 //!
 //! [`SpamScore`] lleva el **desglose**: cada [`Signal`] dice **qué regla
-//! saltó**, **cuánto pesó** y **por qué** (con el detalle: qué palabra clave,
-//! qué URL, qué contacto se parecía). El total es la suma de los pesos.
+//! jumped**, **how much it weighed** and **why** (with the detail: what keyword,
+//! what URL, what contact it looked like). The total is the sum of the weights.
 //!
 //! ## Reglas
 //!
@@ -25,22 +25,22 @@
 //!   cuenta", "WhatsApp"…) y **urgencia con amenazas** ("urgente",
 //!   "suspender", "última hora");
 //! * **enlaces acortados** (bit.ly, tinyurl…);
-//! * **frecuencia anómala**: muchos mensajes del mismo remitente en poco
+//! * **abnormal frequency**: many messages from the same sender in a short time
 //!   tiempo;
-//! * **número confundible**: Levenshtein contra los contactos del usuario
+//! * **confusing number**: Levenshtein against the user's contacts
 //!   (0/O, 1/l, 5/S, rn/m…);
-//! * **coherencia baja**: mensaje o transcripción de voz con muy poca
+//! * **low coherence**: message or voice transcription with very little
 //!   variedad de palabras.
 //!
 //! ## Listas persistentes
 //!
 //! Viven en `<state_dir>/antispam_lists.json` con permisos **0600**, y cada
-//! entrada guarda **el motivo** de la decisión (para poder revisarla después).
+//! entry saves **the reason** for the decision (so you can review it later).
 //!
 //! ## Dependencias
 //!
 //! Este módulo es **autocontenido** (no depende de `telecom` ni de `otp`):
-//! normaliza y compara números por su cuenta para poder cablearlo y
+//! normalize and compare numbers on your own so you can wire it up and
 //! probarlo solo.
 
 use serde::{Deserialize, Serialize};
@@ -50,14 +50,14 @@ use std::fs;
 // Puntuación
 // ---------------------------------------------------------------------------
 
-/// Una señal que ha saltado en el análisis.
+/// A signal that has jumped out in the analysis.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Signal {
-    /// Nombre de la regla (estable, para logs y para filtros).
+    /// Name of the rule (stable, for logs and for filters).
     pub rule: String,
-    /// Peso que aporta al total (puede ser negativo: la lista blanca resta).
+    /// Weight that contributes to the total (can be negative: the white list subtracts).
     pub weight: f32,
-    /// Detalle de **por qué** saltó.
+    /// Detail of **why** he jumped.
     pub detail: String,
 }
 
@@ -72,10 +72,10 @@ impl Signal {
     }
 }
 
-/// Puntuación de spam con su **desglose**.
+/// Spam score with its **breakdown**.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpamScore {
-    /// Total: la suma de los pesos de las señales.
+    /// Total: the sum of the signal weights.
     pub total: f32,
     /// Señales que han saltado.
     pub signals: Vec<Signal>,
@@ -90,13 +90,13 @@ impl SpamScore {
         }
     }
 
-    /// Añade una señal y suma su peso al total.
+    /// Add a sign and add its weight to the total.
     pub fn push(&mut self, signal: Signal) {
         self.total += signal.weight;
         self.signals.push(signal);
     }
 
-    /// ¿Ha saltado alguna señal con este nombre de regla?
+    /// Have any signals with this rule name been triggered?
     pub fn has_rule(&self, rule: &str) -> bool {
         self.signals.iter().any(|s| s.rule == rule)
     }
@@ -110,7 +110,7 @@ impl SpamScore {
             .sum()
     }
 
-    /// Texto con el desglose, línea a línea.
+    /// Text with the breakdown, line by line.
     pub fn explain(&self) -> String {
         let mut out = format!("total {:.2}\n", self.total);
         for s in &self.signals {
@@ -123,7 +123,7 @@ impl SpamScore {
     }
 }
 
-/// Decisión sobre un mensaje o una llamada entrante.
+/// Decision on an incoming message or call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Decision {
     /// Se deja pasar.
@@ -135,7 +135,7 @@ pub enum Decision {
 }
 
 impl Decision {
-    /// Etiqueta estable (para logs y para el MCP).
+    /// Stable label (for logs and for the MCP).
     pub fn label(&self) -> &'static str {
         match self {
             Decision::Accept => "accept",
@@ -144,7 +144,7 @@ impl Decision {
         }
     }
 
-    /// ¿Se permite que pase al usuario?
+    /// Is it allowed to pass to the user?
     pub fn allowed(&self) -> bool {
         matches!(self, Decision::Accept)
     }
@@ -190,7 +190,7 @@ pub struct SignalWeights {
     pub url_cap: f32,
     /// Frecuencia anómala.
     pub frequency: f32,
-    /// Número confundible con un contacto.
+    /// Number confusing with a contact.
     pub confusable: f32,
     /// Coherencia baja (voz o mensaje).
     pub low_coherence: f32,
@@ -217,7 +217,7 @@ impl Default for SignalWeights {
     }
 }
 
-/// Umbrales y parámetros del filtro.
+/// Thresholds and filter parameters.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpamConfig {
     /// A partir de este total: cuarentena.
@@ -226,7 +226,7 @@ pub struct SpamConfig {
     pub block_threshold: f32,
     /// Ventana de la frecuencia anómala (ms).
     pub frequency_window_ms: i64,
-    /// Mensajes del mismo remitente en la ventana para considerarlo anómalo.
+    /// Messages from the same sender in the window to consider it abnormal.
     pub frequency_threshold: usize,
     /// Distancia máxima de Levenshtein para considerarlo "confundible".
     pub confusable_max_distance: usize,
@@ -265,7 +265,7 @@ pub struct InboundSms {
 }
 
 impl InboundSms {
-    /// Constructor con los campos esenciales.
+    /// Constructor with essential fields.
     pub fn new(sender: &str, body: &str, timestamp: i64) -> Self {
         InboundSms {
             sender: sender.to_string(),
@@ -276,12 +276,12 @@ impl InboundSms {
     }
 }
 
-/// Una llamada entrante (con transcripción opcional).
+/// An incoming call (with optional transcription).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InboundCall {
     /// Número que llama.
     pub number: String,
-    /// Transcripción de la voz, si la hay.
+    /// Voice transcription, if available.
     pub transcript: Option<String>,
     /// Marca de tiempo (ms epoch).
     pub timestamp: i64,
@@ -290,7 +290,7 @@ pub struct InboundCall {
 }
 
 impl InboundCall {
-    /// Constructor con los campos esenciales.
+    /// Constructor with essential fields.
     pub fn new(number: &str, transcript: Option<&str>, timestamp: i64) -> Self {
         InboundCall {
             number: number.to_string(),
@@ -305,18 +305,18 @@ impl InboundCall {
 // Listas persistentes
 // ---------------------------------------------------------------------------
 
-/// Una entrada de lista, con su motivo.
+/// A list entry, with its reason.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ListEntry {
-    /// Número (tal como se guardó).
+    /// Number (as saved).
     pub number: String,
-    /// Motivo de la entrada (obligatorio: para poder revisarla).
+    /// Reason for entry (mandatory: to be able to review it).
     pub reason: String,
     /// Cuándo se añadió (ms epoch).
     pub added_at: i64,
 }
 
-/// Listas negra y blanca del usuario.
+/// User black and white lists.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SpamLists {
     /// Lista negra.
@@ -329,15 +329,15 @@ pub struct SpamLists {
 pub const SPAM_LISTS_FILE: &str = "antispam_lists.json";
 
 impl SpamLists {
-    /// Ruta del fichero de listas.
+    /// List file path.
     pub fn path(state_dir: &str) -> String {
         format!("{state_dir}/{SPAM_LISTS_FILE}")
     }
 
     /// Carga las listas del `state_dir` (si no hay fichero, listas vacías).
     ///
-    /// Si el fichero está corrupto, se devuelven listas vacías (mejor un
-    /// filtro sin listas que un daemon que no arranca).
+    /// If the file is corrupt, empty lists are returned (preferably a
+    /// filter without lists than a daemon that does not start).
     pub fn load(state_dir: &str) -> SpamLists {
         let path = SpamLists::path(state_dir);
         match fs::read_to_string(&path) {
@@ -350,10 +350,10 @@ impl SpamLists {
     ///
     /// MEASURED (2026-11-23, auditoría de calidad): antes usaba
     /// `fs::write` + `set_mode_600` (que además ignoraba el error del
-    /// chmod) ⇒ el fichero se creaba con el modo del umask (0644) y sólo
-    /// después se restrictivo: hay una ventana en la que las listas (números
-    /// bloqueados, reglas del filtro) están legibles por cualquiera.  Ahora
-    /// el temporal se crea CON el modo 0600 y se renombra.
+    /// chmod) ⇒ the file was created with umask mode (0644) and only
+    /// then it becomes restrictive: there is a window in which the lists (numbers
+    /// blocked, filter rules) are readable by anyone.  Now
+    /// the temporary is created WITH mode 0600 and renamed.
     pub fn save(&self, state_dir: &str) -> Result<(), String> {
         fs::create_dir_all(state_dir).map_err(|e| format!("mkdir {state_dir}: {e}"))?;
         let path = SpamLists::path(state_dir);
@@ -363,7 +363,7 @@ impl SpamLists {
             .map_err(|e| format!("escribiendo {path}: {e}"))
     }
 
-    /// Añade un número a la lista negra (sólo en memoria).
+    /// Add a number to the blacklist (memory only).
     ///
     /// Para que además se guarde, usa [`SpamLists::add_blacklist_in`].
     pub fn add_blacklist(&mut self, number: &str, reason: &str) {
@@ -376,7 +376,7 @@ impl SpamLists {
         });
     }
 
-    /// Quita un número de la lista negra (sólo en memoria).
+    /// Removes a number from the blacklist (memory only).
     pub fn remove_blacklist(&mut self, number: &str) -> bool {
         let key = national_key(number);
         let before = self.blacklist.len();
@@ -384,7 +384,7 @@ impl SpamLists {
         self.blacklist.len() != before
     }
 
-    /// Añade un número a la lista blanca (sólo en memoria).
+    /// Add a number to the whitelist (memory only).
     ///
     /// Para que además se guarde, usa [`SpamLists::add_whitelist_in`].
     pub fn add_whitelist(&mut self, number: &str, reason: &str) {
@@ -397,7 +397,7 @@ impl SpamLists {
         });
     }
 
-    /// Quita un número de la lista blanca (sólo en memoria).
+    /// Removes a number from the whitelist (memory only).
     pub fn remove_whitelist(&mut self, number: &str) -> bool {
         let key = national_key(number);
         let before = self.whitelist.len();
@@ -405,7 +405,7 @@ impl SpamLists {
         self.whitelist.len() != before
     }
 
-    /// ¿Está este número en la lista negra?
+    /// Is this number blacklisted?
     pub fn is_blacklisted(&self, number: &str) -> bool {
         let key = national_key(number);
         self.blacklist
@@ -413,7 +413,7 @@ impl SpamLists {
             .any(|e| national_key(&e.number) == key)
     }
 
-    /// ¿Está este número en la lista blanca?
+    /// Is this number whitelisted?
     pub fn is_whitelisted(&self, number: &str) -> bool {
         let key = national_key(number);
         self.whitelist
@@ -421,7 +421,7 @@ impl SpamLists {
             .any(|e| national_key(&e.number) == key)
     }
 
-    /// Motivo de la entrada (si está en alguna lista).
+    /// Reason for entry (if it is on a list).
     pub fn reason_for(&self, number: &str) -> Option<String> {
         let key = national_key(number);
         self.blacklist
@@ -453,7 +453,7 @@ impl SpamLists {
         self.save(state_dir)
     }
 
-    /// Quita de la lista negra y guarda.
+    /// Remove from blacklist and save.
     pub fn remove_blacklist_in(&mut self, state_dir: &str, number: &str) -> bool {
         let removed = self.remove_blacklist(number);
         if removed {
@@ -462,7 +462,7 @@ impl SpamLists {
         removed
     }
 
-    /// Quita de la lista blanca y guarda.
+    /// Remove from whitelist and save.
     pub fn remove_whitelist_in(&mut self, state_dir: &str, number: &str) -> bool {
         let removed = self.remove_whitelist(number);
         if removed {
@@ -474,8 +474,8 @@ impl SpamLists {
 
 /// Nota: el guardado usa `util_fs::write_atomic` (tmp + 0600 + rename), así
 /// que ya no hace falta un `set_mode_600` aparte: el fichero nace con el
-/// modo correcto y no hay ventana en la que el contenido esté legible.
-/// Ahora mismo, en ms epoch.
+/// correct mode and there is no window in which the content is readable.
+/// Right now, in more time.
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -487,12 +487,12 @@ fn now_ms() -> i64 {
 // Contexto de análisis
 // ---------------------------------------------------------------------------
 
-/// Todo lo que el escáner necesita saber aparte del mensaje.
+/// Everything the scanner needs to know apart from the message.
 #[derive(Debug, Clone, Default)]
 pub struct ScanContext {
     /// Listas negra/blanca.
     pub lists: SpamLists,
-    /// Contactos del usuario (para detectar números confundibles).
+    /// User contacts (to detect confusing numbers).
     pub contacts: Vec<String>,
     /// Mensajes recientes (para detectar frecuencia anómala).
     pub history: Vec<InboundSms>,
@@ -501,12 +501,12 @@ pub struct ScanContext {
 }
 
 impl ScanContext {
-    /// Contexto vacío con la configuración por defecto.
+    /// Empty context with default configuration.
     pub fn new() -> Self {
         ScanContext::default()
     }
 
-    /// Contexto con unas listas dadas.
+    /// Context with some given lists.
     pub fn with_lists(lists: SpamLists) -> Self {
         ScanContext {
             lists,
@@ -514,12 +514,12 @@ impl ScanContext {
         }
     }
 
-    /// Añade un contacto del usuario.
+    /// Add a contact for the user.
     pub fn add_contact(&mut self, number: &str) {
         self.contacts.push(number.to_string());
     }
 
-    /// Añade un mensaje al historial de frecuencia.
+    /// Add a message to the frequency history.
     pub fn add_history(&mut self, sms: InboundSms) {
         self.history.push(sms);
     }
@@ -635,7 +635,7 @@ pub fn normalize_text(text: &str) -> String {
     out
 }
 
-/// Busca una lista de palabras en un texto normalizado.
+/// Find a list of words in a standardized text.
 ///
 /// Devuelve las palabras encontradas (en orden de aparición). Las palabras
 /// cortas no se enganchan dentro de otras (`code` no casa con `barcode`).
@@ -733,7 +733,7 @@ pub fn is_shortened_host(host: &str) -> bool {
         .any(|s| h == *s || h.ends_with(&format!(".{s}")))
 }
 
-/// Clave nacional de un número (para comparar listas y contactos).
+/// National code of a number (to compare lists and contacts).
 ///
 /// `+34600112233` → `600112233`; los números cortos se quedan como están.
 pub fn national_key(number: &str) -> String {
@@ -745,7 +745,7 @@ pub fn national_key(number: &str) -> String {
     }
 }
 
-/// Longitud de la parte nacional de un número (para detectar números cortos).
+/// Length of the national part of a number (to detect short numbers).
 pub fn national_length(number: &str) -> usize {
     national_key(number).len()
 }
@@ -773,7 +773,7 @@ pub fn levenshtein(a: &str, b: &str) -> usize {
     prev[bc.len()]
 }
 
-/// Canoniza los caracteres confundibles a una clase común.
+/// Canonizes confusing characters to a common class.
 ///
 /// `0/O`→`0`, `1/l/I`→`1`, `5/S`→`5`, `2/Z`→`2`, `8/B`→`8`, `6/G`→`6` y
 /// `rn/m`→`m` (el "rn" tecleado en lugar de "m").
@@ -810,23 +810,23 @@ pub fn canonicalize_confusables(text: &str) -> String {
     out
 }
 
-/// Resultado de comparar un número con los contactos del usuario.
+/// Result of comparing a number with the user's contacts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConfusableMatch {
-    /// Contacto con el que se parece.
+    /// Contact with the one who resembles.
     pub contact: String,
     /// Distancia mínima encontrada.
     pub distance: usize,
-    /// ¿La coincidencia usó la canonización de confundibles?
+    /// Coincidence used canonization of confusing?
     pub canonical: bool,
 }
 
-/// Dígitos de un número (descarta todo lo que no sea dígito).
+/// Digits of a number (discard everything that is not a digit).
 fn digits_only(text: &str) -> String {
     text.chars().filter(|c| c.is_ascii_digit()).collect()
 }
 
-/// Parte nacional de una cadena **sólo de dígitos** (los 9 últimos).
+/// National part of a string **digit only** (the last 9).
 fn national_from_digits(digits: &str) -> String {
     if digits.len() > 9 {
         digits[digits.len() - 9..].to_string()
@@ -835,14 +835,14 @@ fn national_from_digits(digits: &str) -> String {
     }
 }
 
-/// Busca el contacto más parecido a un número.
+/// Find the contact closest to a number.
 ///
-/// Se comparan los números **crudos** (distancia normal) y los **canónicos**
-/// (confundibles), y se queda la mejor.
+/// The **raw** numbers (normal distance) and the **canonical** numbers are compared.
+/// (confusing), and the best remains.
 ///
-/// Importante: la canonización se hace **antes** de recortar la parte
-/// nacional, porque un número con una letra confundible ("+3460011122O") tiene
-/// menos dígitos y se alinearía mal con el contacto real.
+/// Important: the canonization is done **before** cutting the part
+/// national, because a number with a confusing letter ("+3460011122O") has
+/// fewer digits and it would align poorly with the actual contact.
 pub fn confusable_match(
     number: &str,
     contacts: &[String],
@@ -882,7 +882,7 @@ pub fn confusable_match(
 
 /// Coherencia de un texto:CCN palabras distintas / palabras totales.
 ///
-/// 1.0 = todas distintas; 0.0 = se repite la misma palabra.
+/// 1.0 = all different; 0.0 = the same word is repeated.
 pub fn coherence(text: &str) -> f32 {
     let words: Vec<String> = text
         .split_whitespace()
@@ -906,7 +906,7 @@ pub fn coherence(text: &str) -> f32 {
     unicas.len() as f32 / words.len() as f32
 }
 
-/// Cuenta cuántas palabras distintas tiene un texto.
+/// Count how many different words a text has.
 pub fn word_count(text: &str) -> usize {
     text.split_whitespace()
         .filter(|w| w.chars().any(|c| c.is_alphanumeric()))
@@ -917,14 +917,14 @@ pub fn word_count(text: &str) -> usize {
 // Escaneo
 // ---------------------------------------------------------------------------
 
-/// Analiza un SMS entrante y devuelve la puntuación con su desglose.
+/// Analyzes an incoming SMS and returns the score with its breakdown.
 pub fn scan_sms(sms: &InboundSms, ctx: &ScanContext) -> SpamScore {
     let mut score = SpamScore::empty();
     scan_into(&mut score, &sms.sender, &sms.body, sms.timestamp, ctx);
     score
 }
 
-/// Analiza una llamada entrante y devuelve la puntuación con su desglose.
+/// Analyzes an incoming call and returns the score with its breakdown.
 pub fn scan_call(call: &InboundCall, ctx: &ScanContext) -> SpamScore {
     let mut score = SpamScore::empty();
     let body = call.transcript.clone().unwrap_or_default();
@@ -932,36 +932,36 @@ pub fn scan_call(call: &InboundCall, ctx: &ScanContext) -> SpamScore {
     score
 }
 
-/// Decide qué hacer con un SMS ya puntuado.
+/// Decide what to do with an already scored SMS.
 pub fn decide_sms(sms: &InboundSms, score: &SpamScore, ctx: &ScanContext) -> Decision {
     decide(&sms.sender, score, ctx)
 }
 
-/// Decide qué hacer con una llamada ya puntuada.
+/// Decide what to do with an already scored call.
 pub fn decide_call(call: &InboundCall, score: &SpamScore, ctx: &ScanContext) -> Decision {
     decide(&call.number, score, ctx)
 }
 
-/// Puntuación + decisión para un SMS.
+/// Score + decision for an SMS.
 pub fn classify_sms(sms: &InboundSms, ctx: &ScanContext) -> SpamVerdict {
     let score = scan_sms(sms, ctx);
     let decision = decide_sms(sms, &score, ctx);
     SpamVerdict { score, decision }
 }
 
-/// Puntuación + decisión para una llamada.
+/// Score + decision for a call.
 pub fn classify_call(call: &InboundCall, ctx: &ScanContext) -> SpamVerdict {
     let score = scan_call(call, ctx);
     let decision = decide_call(call, &score, ctx);
     SpamVerdict { score, decision }
 }
 
-/// Aplica todas las reglas a un remitente y un texto.
+/// Applies all rules to a sender and a text.
 fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ctx: &ScanContext) {
     let w = &ctx.config.weights;
 
-    // 1. Listas (la blanca tiene prioridad: se decide al final, pero se
-    //    puntúa aquí para que el desglose lo muestre).
+    // 1. Lists (white has priority: it is decided at the end, but
+    // rate here so the breakdown shows it).
     if ctx.lists.is_whitelisted(sender) {
         let reason = ctx
             .lists
@@ -1076,7 +1076,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
         }
     }
 
-    // 6. Frecuencia anómala del mismo remitente.
+    // 6. Abnormal frequency of the same sender.
     let key = national_key(sender);
     let window = ctx.config.frequency_window_ms;
     let count = ctx
@@ -1099,8 +1099,8 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
         ));
     }
 
-    // 7. Número confundible con un contacto del usuario.
-    //    (distancia 0 = es un contacto conocido: no es una señal de spam).
+    // 7. Number confusing with a user contact.
+    // (distance 0 = this is a known contact: not a spam signal).
     if !ctx.contacts.is_empty() {
         if let Some(m) = confusable_match(sender, &ctx.contacts, ctx.config.confusable_max_distance)
         {
@@ -1121,7 +1121,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
         }
     }
 
-    // 8. Coherencia baja (mensaje o transcripción con muy poca variedad).
+    // 8. Low coherence (message or transcript with very little variety).
     let wc = word_count(&norm);
     if wc >= 4 {
         let coh = coherence(&norm);
@@ -1135,7 +1135,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
     }
 }
 
-/// Decide según la puntuación y las listas.
+/// Decide based on score and lists.
 ///
 /// * Lista blanca → `Accept` **siempre** (tiene prioridad).
 /// * Lista negra → `Block` **siempre**.

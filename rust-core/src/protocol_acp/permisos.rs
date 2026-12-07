@@ -2,14 +2,14 @@
 //! módulo `permissions.rs` del plan de `protocol.rs`
 //! (`docs/DECISION_ACP.md` §3).
 //!
-//! La idea del producto de referencia (medida): el **permiso lógico y el
-//! aislamiento son el mismo objeto**.  En MegaDaemon eso ya existe:
+//! The idea of ​​the reference product (measurement): the **logical permission and the
+//! isolation are the same object**.  In MegaDaemon that already exists:
 //! `tool_policy.rs` decide (allow/ask/deny) y `sandbox_linux.rs` (patrón 8)
 //! **compila esa decisión a una regla de aislamiento**.
 //!
-//! Esta capa NO reimplementa la política: la **pregunta** a
+//! This layer does NOT reimplement the policy: the **question** to
 //! `tool_policy::evaluate_policy` y devuelve su veredicto en el formato que
-//! espera un cliente ACP, con el estado del aislamiento al lado.
+//! expects an ACP client, with the isolation status next to it.
 //!
 //! El orden de las reglas es **deny > ask > allow** (lo que dice el propio
 //! `tool_policy.rs`): si algo está denegado, ninguna otra regla lo revive.
@@ -24,21 +24,21 @@ use crate::tool_policy::{evaluate_policy, PolicyDecision, ToolContext};
 pub struct Veredicto {
     /// `allow`, `ask` o `deny`.
     pub decision: &'static str,
-    /// Por qué (vacío si se permite).
+    /// Why (empty if allowed).
     pub motivo: String,
     /// La clase de capacidad de la herramienta (`read_only`, `network`...).
     pub capacidad: String,
-    /// Si el aislamiento está disponible en esta máquina.
+    /// Whether insulation is available on this machine.
     pub aislamiento: Option<&'static str>,
 }
 
 impl Veredicto {
-    /// ¿Se puede ejecutar sin preguntar?
+    /// Can it be executed without asking?
     pub fn permitido(&self) -> bool {
         self.decision == "allow"
     }
 
-    /// El JSON que ve el cliente.
+    /// The JSON that the client sees.
     pub fn a_json(&self) -> Value {
         json!({
             "decision": self.decision,
@@ -52,7 +52,7 @@ impl Veredicto {
 /// Evalúa una herramienta con la política del repo (`deny > ask > allow`).
 ///
 /// `aislamiento` se puede forzar a `None` para no mirar el sistema (los
-/// tests); por defecto se usa el aislamiento REAL de la máquina.
+/// tests); By default, the machine's REAL isolation is used.
 pub fn evaluar(
     ctx: &ToolContext,
     tool_name: &str,
@@ -86,7 +86,7 @@ pub fn describir_sandbox() -> Value {
         "seatbelt": sandbox_linux::seatbelt_disponible(),
         "aislamiento": sandbox_linux::aislamiento_disponible(),
         // MEASURED: el sandbox FALLA CERRADO: sin `bwrap` (ni `sandbox-exec`)
-        // no hay aislamiento real ⇒ el permiso lógico solo, y se dice.
+        // there is no real isolation ⇒ the logical permission alone, and it is said.
         "nota": "without bwrap or sandbox-exec there is no real isolation: the logical permission is all there is",
     })
 }
@@ -138,13 +138,13 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    /// El contexto de la prueba: el que **NO** auto-aprueba escrituras ni
+    /// The context of the test: the one that **DOES NOT** self-approve scriptures or
     /// ejecuciones.
     ///
     /// MEASURED (2026-11-28): `ToolContext::for_agent` auto-aprueba las dos
     /// cosas (`auto_approve_writes: true`, `auto_approve_exec: true`) ⇒
-    /// con el contexto de antes, una escritura daba "allow" y la prueba no
-    /// comprobaba NADA (además el nombre de tool "write_file" no existe en
+    /// With the context from before, a write gave "allow" and the test did not
+    /// checked NOTHING (also the tool name "write_file" does not exist in
     /// el repo: las de escritura son `write_to_file`/`replace_file_content`).
     fn ctx() -> ToolContext {
         ToolContext {
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn el_denegar_gana_a_todo() {
         // MEASURED: la regla es deny > ask > allow: un comando destructivo
-        // se deniega aunque la política de la sesión permita escrituras.
+        // is denied even if the session policy allows writes.
         let v = evaluar(
             &ctx(),
             "run_command",

@@ -14,7 +14,7 @@
 
 ---
 
-## 1. Por qué ACP y no otra cosa
+## 1. Why ACP and not something else
 
 Tres implementaciones independientes measured, con el mismo cable:
 
@@ -127,7 +127,7 @@ AgentAuthCapabilities { logout: bool }
 
 ## 3. Métodos ACP
 
-### 3.1 Cliente → agente (11 del núcleo + 9 auxiliares)
+### 3.1 Client → agent (11 core + 9 auxiliary)
 
 | Método | Request | Response |
 |---|---|---|
@@ -372,7 +372,7 @@ pide. Fuente: `extensions/windsurf/dist/acp/AGENTS.md`, párrafo por párrafo.
 
 ---
 
-## 7. Del lado del cliente: transport y tipos
+## 7. On the client side: transport and types
 
 `chisel-acp-client` (4 ficheros) + `chisel-acp-relay` (5):
 

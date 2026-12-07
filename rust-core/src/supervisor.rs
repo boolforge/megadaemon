@@ -4,64 +4,64 @@
 //! -------------
 //! `self_update` descarga el binario nuevo, verifica su SHA-256, lo instala
 //! de forma atómica (dejando el anterior en `.prev`) y **sale con código 10**
-//! esperando que un supervisor lo relance con el binario nuevo.  Si ese
-//! supervisor no existe, el móvil se queda con el binario viejo en memoria
-//! hasta el siguiente reinicio: la actualización "no se ve".
+//! waiting for a supervisor to relaunch it with the new binary.  If that
+//! supervisor does not exist, the mobile remains with the old binary in memory
+//! until the next reboot - the update is "not seen".
 //!
-//! Qué hace este módulo:
+//! What this module does:
 //!
-//! 1. **Se instala solo** al arrancar (si corre como root, que es el caso en
+//! 1. **Installs itself** at boot (if you run as root, which is the case in
 //!    `/data/local/tmp/megadaemon`), escribiendo su watchdog en
 //!    `/data/adb/service.d/99-megadaemon.sh` — que Magisk ejecuta en cada
-//!    boot, **antes** de que arranque la app.
-//! 2. Publica el watchdog como **fuente única**: el texto vive en este
+//! boot, **before** the app starts.
+//! 2. Publish the watchdog as **single source**: the text lives in this
 //!    módulo (`WATCHDOG_SH`) y `tools/megadaemon-watchdog.sh` se genera a
-//!    partir de él, así que nunca se desincronizan.
+//! from it, so they never get out of sync.
 //!
 //! Qué garantiza el watchdog (`WATCHDOG_SH`):
 //!
 //! * el daemon **vive**: si muere, lo relanza;
-//! * si el daemon sale con **código 10** (auto-actualización instalada), lo
+//! * if the daemon exits with **code 10** (auto-update installed), it
 //!   relanza ⇒ el binario nuevo entra en servicio;
-//! * **re-aplica el parche del endpoint** si el hash del binario del
+//! * **re-applies the endpoint patch** if the endpoint binary hash
 //!   language server cambia (Antigravity se actualizó y lo restauró);
-//! * **verifica los montajes** (bind/overlay del MITM) y los rehace;
+//! * **verifies the mounts** (MITM bind/overlay) and redoes them;
 //! * deja rastro en `state/watchdog.log`.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Ruta del servicio Magisk (se ejecuta en cada boot, antes de la app).
+/// Magisk service path (runs on each boot, before the app).
 pub const RUTA_SERVICE_D: &str = "/data/adb/service.d/99-megadaemon.sh";
 
-/// El watchdog, en shell. **Fuente unica**: el fichero real del repo
+/// The watchdog, in shell. **Single source**: the actual repo file
 /// `deploy/99-megadaemon.sh` se incrusta tal cual con `include_str!`.
 ///
-/// MEASURED (2026-11-23): antes el modulo llevaba una copia ENLINEA de 1,6 KB
-/// que **no era** el supervisor que ya corria en el movil (50 KB, con
+/// MEASURED (2026-11-23): previously the module had an ONLINE copy of 1.6 KB
+/// which **was not** the supervisor that was already running on the mobile (50 KB, with
 /// auto-rollback, politica de energia, sondeo de `/health` y gestion del
-/// tunel). Al arrancar, el daemon instalaba su copia ENLINEA y **sobrescribia
+/// tunnel). Upon startup, the daemon installed its ONLINE copy and **overwrote
 /// el supervisor bueno**, ademas de arrancar el daemon sin `cockpit 9090` y
 /// sin leer `megadaemon.env` (el bug medido el 2026-11-21: el estado y la
-/// key se dispersaban y todo el enjambre recibia 403).
+/// key were dispersed and the entire swarm received 403).
 ///
 /// Con `include_str!` es imposible que vuelvan a divergir: lo que instala el
-/// daemon es **exactamente** lo que se despliega desde el repo.
+/// daemon is **exactly** what is deployed from the repo.
 pub const WATCHDOG_SH: &str = include_str!("../../deploy/99-megadaemon.sh");
 
 /// Guardián del supervisor (`service.d/97-megadaemon-keeper.sh`).
 ///
-/// MEASURED (2026-11-23, móvil): el supervisor es lo único que relanza el
-/// daemon, y si el supervisor ALSO muere el móvil se queda sin daemon Y sin
-/// supervisor (el túnel sigue vivo pero responde 502 para siempre, sin que
+/// MEASURED (2026-11-23, mobile): the supervisor is the only thing that relaunches the
+/// daemon, and if the ALSO supervisor dies the mobile is left without a daemon AND without
+/// supervisor (the tunnel is still alive but responds 502 forever, without
 /// nadie reinstale nada).  Este script, hermano de `service.d`, comprueba
-/// cada 60 s que el supervisor siga vivo y lo relanza si no.
+/// every 60 seconds that the supervisor is still alive and relaunches it if not.
 pub const KEEPER_SH: &str = include_str!("../../deploy/97-megadaemon-keeper.sh");
 
-/// Ruta del guardián en el móvil.
+/// Guardian route on mobile.
 pub const RUTA_KEEPER: &str = "/data/adb/service.d/97-megadaemon-keeper.sh";
 
-/// ¿Estamos en Android (y por tanto el watchdog tiene sentido)?
+/// Are we on Android (and therefore the watchdog makes sense)?
 pub fn es_android() -> bool {
     cfg!(target_os = "android")
 }
@@ -72,7 +72,7 @@ fn puede_instalar() -> bool {
         return false;
     }
     // en Android, escribir en /data/adb requiere root: se comprueba de forma
-    // indirecta (si ya existe el directorio y es escribible, o si el uid es 0)
+    // indirect (if the directory already exists and is writable, or if the uid is 0)
     let dir = Path::new("/data/adb");
     if !dir.exists() {
         return false;
@@ -107,10 +107,10 @@ pub fn instalar() -> Value {
             return json!({"ok": false, "motivo": format!("crear {}: {e}", p.display())});
         }
     }
-    // el script se escribe tal cual (shebang de Magisk / toybox, no bash)
+    // the script is written as is (Magisk/toybox shebang, not bash)
     let cuerpo = WATCHDOG_SH.to_string();
-    // Si ya es identico NO se reescribe: se evita tocar el fichero que Magisk
-    // puede estar ejecutando en este mismo instante.
+    // If it is already identical, it is NOT rewritten: you avoid touching the file that Magisk
+    // may be running at this very moment.
     if let Ok(actual) = std::fs::read(&ruta) {
         if actual == cuerpo.as_bytes() {
             let copia = crate::cockpit_server::state_dir() + "/watchdog.sh";
@@ -125,9 +125,9 @@ pub fn instalar() -> Value {
         }
     }
     // Instalacion ATOMICA: se escribe a un temporal, se marca ejecutable y
-    // se renombra.  Si el daemon muere a mitad de la escritura, Magisk no se
-    // encuentra un watchdog TRUNCADO en el siguiente boot (un supervisor a
-    // medias deja el movil sin daemon y sin supervisor).
+    // is renamed.  If the daemon dies mid-write, Magisk will not
+    // finds a TRUNCATED watchdog on the next boot (a supervisor at
+    // medias leaves the mobile without daemon and without supervisor).
     let tmp = ruta.with_extension("sh.tmp");
     if let Err(e) = std::fs::write(&tmp, cuerpo.as_bytes()) {
         return json!({"ok": false, "motivo": format!("escribir {}: {e}", tmp.display())});
@@ -137,10 +137,10 @@ pub fn instalar() -> Value {
         let _ = std::fs::remove_file(&tmp);
         return json!({"ok": false, "motivo": format!("renombrar {}: {e}", ruta.display())});
     }
-    // copia legible en el state dir (para poder inspeccionarla sin root)
+    // readable copy in state dir (so you can inspect it without root)
     let copia = crate::cockpit_server::state_dir() + "/watchdog.sh";
     let _ = std::fs::write(&copia, cuerpo.as_bytes());
-    // El guardian del supervisor se instala junto a el (misma fuente unica).
+    // The supervisor's guardian is installed next to it (same single source).
     let keeper = instalar_keeper();
     json!({
         "ok": true,
@@ -151,9 +151,9 @@ pub fn instalar() -> Value {
     })
 }
 
-/// Instala (de forma ATOMICA) el guardian del supervisor.
+/// Install (ATOMICALLY) the supervisor's guardian.
 ///
-/// Es idempotente: si el fichero ya es identico, no se toca (Magisk puede
+/// It is idempotent: if the file is already identical, it is not touched (Magisk can
 /// estar ejecutandolo en ese mismo instante).
 pub fn instalar_keeper() -> Value {
     let ruta = PathBuf::from(RUTA_KEEPER);
@@ -188,11 +188,11 @@ pub fn instalar_keeper() -> Value {
         let _ = std::fs::remove_file(&tmp);
         return json!({"ok": false, "motivo": format!("renombrar {}: {e}", ruta.display())});
     }
-    // MEASURED (2026-11-23, movil): el guardian se INSTALABA pero no se
+    // MEASURED (2026-11-23, mobile): the guardian was INSTALLED but not installed
     // ARRANCABA hasta el siguiente boot (Magisk `service.d` solo corre al
     // arrancar) => entre medias, si el supervisor se caia, NADIE lo
-    // relanzaba: el movil se quedaba sin daemon y sin supervisor.
-    // Ahora, al instalarlo, se arranca YA (desligado del daemon).
+    // relaunched: the mobile was left without a daemon and without a supervisor.
+    // Now, when you install it, it starts NOW (detached from the daemon).
     let arrancado = arrancar_keeper();
     json!({
         "ok": true,
@@ -202,11 +202,11 @@ pub fn instalar_keeper() -> Value {
     })
 }
 
-/// Arranca el guardian del supervisor si no está corriendo.
+/// Starts the supervisor's guardian if it is not running.
 ///
 /// Se hace con `setsid nohup` para que sobreviva a la salida del daemon.
 fn arrancar_keeper() -> bool {
-    // MEASURED (2026-11-23): el patrón del keeper en la línea de comandos.
+    // MEASURED (2026-11-23): The keeper pattern on the command line.
     if ya_corre_keeper() {
         return true;
     }
@@ -224,8 +224,8 @@ fn arrancar_keeper() -> bool {
     if salida.is_err() {
         return false;
     }
-    // Se comprueba: el guardian duerme 90 s al arrancar, pero el proceso
-    // existe desde el primer momento.
+    // It is verified: the guardian sleeps for 90 s when starting up, but the process
+    // It exists from the first moment.
     for _ in 0..10 {
         if ya_corre_keeper() {
             return true;
@@ -235,7 +235,7 @@ fn arrancar_keeper() -> bool {
     false
 }
 
-/// ¿Está corriendo el guardian del supervisor?
+/// Is the supervisor's guardian running?
 fn ya_corre_keeper() -> bool {
     let salida = std::process::Command::new("pgrep")
         .arg("-f")
@@ -247,7 +247,7 @@ fn ya_corre_keeper() -> bool {
     }
 }
 
-/// Marca el fichero como ejecutable.
+/// Mark the file as executable.
 fn set_exec(p: &Path) {
     use std::os::unix::fs::PermissionsExt;
     if let Ok(meta) = std::fs::metadata(p) {
@@ -262,12 +262,12 @@ pub fn estado() -> Value {
     let ruta = PathBuf::from(RUTA_SERVICE_D);
     let existe = ruta.exists();
     let contenido = std::fs::read(&ruta).ok();
-    // MEASURED (2026-11-23): 'vigente' era "el fichero contiene 99-megadaemon.sh"
+    // MEASURED (2026-11-23): 'current' was "the file contains 99-megadaemon.sh"
     // => un watchdog de una version ANTERIOR contaba como vigente y el daemon
-    // NUNCA lo actualizaba: el movil se quedaba con un supervisor viejo para
-    // siempre (por eso seguia el de 44 KB con el repo ya en 50 KB).
-    // Ahora 'vigente' significa IDENTICO al watchdog embebido en este build;
-    // si no, el daemon lo reinstala (y 'desfasado' lo deja explicito).
+    // I NEVER updated it: the phone was left with an old supervisor to
+    // always (that's why the 44 KB was still with the repo already at 50 KB).
+    // Now 'current' means IDENTICAL to the watchdog embedded in this build;
+    // if not, the daemon reinstalls it (and makes 'deprecated' explicit).
     let identico = contenido.as_deref() == Some(WATCHDOG_SH.as_bytes());
     let parece_watchdog = contenido
         .as_deref()
@@ -295,7 +295,7 @@ pub fn desinstalar() -> Value {
     }
 }
 
-/// Se llama al arrancar: instala el watchdog si puede y no está.
+/// Called at boot: install the watchdog if it can and it's not there.
 pub fn asegurar_supervisor() {
     if !es_android() {
         return;
@@ -339,8 +339,8 @@ mod tests {
         assert!(WATCHDOG_SH.contains("while true"));
         assert!(WATCHDOG_SH.contains("megadaemon-core"));
         assert!(WATCHDOG_SH.contains("/data/adb/service.d") || WATCHDOG_SH.contains("PREFIX"));
-        // el watchdog tiene que relanzar el daemon tras una autoactualizacion
-        // (el daemon sale con codigo 10) y mantener vivo el daemon
+        // the watchdog has to relaunch the daemon after a self-update
+        // (the daemon exits with code 10) and keep the daemon alive
         assert!(WATCHDOG_SH.contains("arrancar"));
     }
 
@@ -349,7 +349,7 @@ mod tests {
         assert!(KEEPER_SH.starts_with("#!/system/bin/sh"));
         assert!(KEEPER_SH.contains("while true"));
         assert!(KEEPER_SH.contains("99-megadaemon.sh"));
-        // NO debe reiniciar el daemon: de eso se encarga el supervisor.
+        // You should NOT restart the daemon: the supervisor takes care of that.
         assert!(!KEEPER_SH.contains("megadaemon-core cockpit"));
     }
 
@@ -367,7 +367,7 @@ mod tests {
         assert!(v.get("ruta").is_some());
         assert!(v.get("vigente").is_some());
         assert!(v.get("desfasado").is_some());
-        // 'vigente' = IDENTICO al embebido; 'desfasado' = instalado pero otro.
+        // 'current' = IDENTICAL to the embedded one; 'deprecated' = installed but other.
         let instalado = v
             .get("instalado")
             .and_then(|x| x.as_bool())
@@ -384,15 +384,15 @@ mod tests {
 
     #[test]
     fn el_watchdog_embebido_es_exactamente_el_del_repo() {
-        // Una sola fuente de verdad: si esto falla, alguien ha vuelto a copiar
+        // Single source of truth: if this fails, someone has copied again
         // el script a mano y el daemon volveria a sobrescribir el supervisor
-        // bueno del movil con una version mas pobre.
+        // good mobile with a poorer version.
         assert_eq!(WATCHDOG_SH, include_str!("../../deploy/99-megadaemon.sh"));
     }
 
     #[test]
     fn el_watchdog_arranca_el_daemon_con_el_cockpit_y_el_env() {
-        // Regresion medida el 2026-11-23: la copia en linea arrancaba el
+        // Regression measured on 11-23-2026: the online copy started on
         // daemon SIN argumentos (cockpit mudo) y SIN leer megadaemon.env
         // (estado y key dispersados => 403 global al enjambre).
         assert!(WATCHDOG_SH.contains("cockpit"));

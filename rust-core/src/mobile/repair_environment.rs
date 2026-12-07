@@ -4,7 +4,7 @@
 //! ---------------
 //! El daemon del móvil vive en `/data/adb/megadaemon` (prefijo **persistente**;
 //! `/data/local/tmp` es VOLÁTIL y desaparece al reiniciar).  Para que el
-//! stack levante hacen falta **cuatro cosas**, y cada una se rompe por su
+//! stack lift requires **four things**, and each one breaks on its own
 //! cuenta:
 //!
 //! | eslabón    | qué es                                        |
@@ -16,47 +16,47 @@
 //!
 //! QUÉ ES Y QUÉ NO ES
 //! ------------------
-//! Este módulo **comprueba** (leer) y **repara lo que se puede reparar sin
+//! This module **checks** (read) and **repairs what can be repaired without
 //! riesgo** (crear el prefijo, poner el bit de ejecución).  NO sube ficheros
-//! ni descarga nada: eso es cosa del instalador.
+//! It doesn't even download anything: that's up to the installer.
 //!
 //! LA REGLA DE ORO
 //! ---------------
 //! **Cero `Command::new`**: todo es sistema de ficheros.  Un diagnóstico que
-//! lanza procesos es un diagnóstico que falla cuando el móvil va justo mal.
+//! launches processes is a diagnosis that fails when the mobile phone goes wrong.
 
 use std::path::{Path, PathBuf};
 
-/// El estado de un eslabón.
+/// The state of a link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
     /// Está bien.
     Ok,
-    /// Falta algo, pero el daemon puede seguir trabajando.
+    /// Something is missing, but the daemon can continue working.
     Aviso,
-    /// Falta algo imprescindible (y aquí no se puede arreglar).
+    /// Something essential is missing (and it cannot be fixed here).
     Roto,
 }
 
-/// Un eslabón del entorno del móvil.
+/// A link in the mobile environment.
 #[derive(Debug, Clone)]
 pub struct Eslabon {
-    /// El nombre del eslabón.
+    /// The name of the link.
     pub nombre: &'static str,
     /// Su estado.
     pub estado: Estado,
-    /// El detalle: qué pasa y dónde.
+    /// The detail: what happens and where.
     pub detalle: String,
 }
 
-/// La configuración de las comprobaciones del entorno del móvil.
+/// The configuration of mobile environment checks.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// El prefijo persistente de la instalación.
+    /// The persistent prefix of the installation.
     pub prefijo: PathBuf,
     /// El binario en servicio.
     pub binario: PathBuf,
-    /// Los linkers de Android (basta con que exista uno).
+    /// Android linkers (it is enough that one exists).
     pub linkers: Vec<PathBuf>,
     /// El script del supervisor (`service.d`).
     pub supervisor: PathBuf,
@@ -65,7 +65,7 @@ pub struct Config {
 }
 
 impl Config {
-    /// La configuración autodetectada.
+    /// The autodetected configuration.
     ///
     /// El prefijo sale de `MEGADAEMON_PREFIJO` y, si no está, del
     /// [`crate::mobile::local::PREFIJO_MOVIL`].
@@ -77,16 +77,16 @@ impl Config {
         Config::con_prefijo(&prefijo)
     }
 
-    /// La configuración con un prefijo concreto (para los tests y para una
-    /// instalación que viva en otro sitio).
+    /// The configuration with a specific prefix (for tests and for a
+    /// installation that lives elsewhere).
     pub fn con_prefijo(prefijo: &Path) -> Config {
         Config {
             prefijo: prefijo.to_path_buf(),
-            // MEASURED (2026-12-04, móvil): el binario vive en el PREFIJO
+            // MEASURED (2026-12-04, mobile): Binary lives in the PREFIX
             // (`<prefijo>/megadaemon-core`), que es la ruta que usan el
             // instalador y el supervisor; este check miraba `<prefijo>/bin/`
-            // ⇒ el panel decía «NO está instalado» con el binario ahí
-            // delante.  Se comprueban las dos y se informa de la que hay.
+            // ⇒ the panel said “NOT installed” with the binary there
+            // in front of.  Both are checked and the one that exists is reported.
             binario: if prefijo.join("megadaemon-core").is_file() {
                 prefijo.join("megadaemon-core")
             } else {
@@ -103,7 +103,7 @@ impl Config {
     }
 }
 
-/// Comprueba los eslabones del entorno del móvil.
+/// Check the links in the mobile environment.
 pub fn eslabones(cfg: &Config) -> Vec<Eslabon> {
     let mut out = Vec::new();
 
@@ -156,11 +156,11 @@ pub fn eslabones(cfg: &Config) -> Vec<Eslabon> {
     out
 }
 
-/// Repara lo que se puede reparar **sin riesgo**: crear el prefijo y poner
+/// Repair what can be repaired **without risk**: create the prefix and put
 /// el bit de ejecución al binario.
 ///
-/// Devuelve las líneas de lo que ha hecho (o de por qué no ha hecho nada).
-/// Es **idempotente**: la segunda vez dice "nada que reparar".
+/// Return the lines of what you have done (or why you have not done anything).
+/// It's **idempotent**: the second time it says "nothing to repair".
 pub fn reparar(cfg: &Config) -> Vec<String> {
     let mut out = Vec::new();
     if !cfg.prefijo.is_dir() {
@@ -179,7 +179,7 @@ pub fn reparar(cfg: &Config) -> Vec<String> {
     out
 }
 
-/// El informe de los eslabones (una línea por eslabón).
+/// The link report (one line per link).
 pub fn informe(cfg: &Config) -> Vec<String> {
     eslabones(cfg)
         .iter()
@@ -187,7 +187,7 @@ pub fn informe(cfg: &Config) -> Vec<String> {
         .collect()
 }
 
-/// La marca de un estado (para el informe).
+/// The mark of a state (for the report).
 fn marca(e: Estado) -> &'static str {
     match e {
         Estado::Ok => "ok",
@@ -196,7 +196,7 @@ fn marca(e: Estado) -> &'static str {
     }
 }
 
-/// ¿El fichero tiene el bit de ejecución?
+/// Does the file have the execute bit?
 fn ejecutable(ruta: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -211,7 +211,7 @@ fn ejecutable(ruta: &Path) -> bool {
     }
 }
 
-/// Pone el bit de ejecución (Unix).  En otras plataformas no hace nada.
+/// Sets the run bit (Unix).  On other platforms it doesn't do anything.
 #[cfg(unix)]
 fn chmod_ejecutable(ruta: &Path) {
     use std::os::unix::fs::PermissionsExt;
@@ -223,7 +223,7 @@ fn chmod_ejecutable(ruta: &Path) {
     }
 }
 
-/// Pone el bit de ejecución (Unix).  En otras plataformas no hace nada.
+/// Sets the run bit (Unix).  On other platforms it doesn't do anything.
 #[cfg(not(unix))]
 fn chmod_ejecutable(_ruta: &Path) {}
 
@@ -246,7 +246,7 @@ mod tests {
         let es = eslabones(&cfg);
         let prefijo = es.iter().find(|e| e.nombre == "prefijo").expect("prefijo");
         assert_eq!(prefijo.estado, Estado::Roto);
-        // Los 4 eslabones están siempre.
+        // The 4 links are always there.
         assert_eq!(es.len(), 5);
         let _ = std::fs::remove_dir_all(&d);
     }

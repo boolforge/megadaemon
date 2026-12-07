@@ -311,7 +311,7 @@ Módulos destino ya existentes en el repo: `recording_vault.rs`, `backup_formats
 `signing_vault.rs`, `root_stealth.rs`, `csc_verify.rs`, `messaging.rs`, `npu_cv.rs`,
 `lab_kit.rs`.  Los marcados **(nuevo)** (`backup_engine.rs`) son la pieza que falta.
 
-## 13. Presupuesto de carga en el móvil
+## 13. Mobile charging budget
 
 El móvil va cargado (load 17,6) ⇒ el escáner es **acotado por diseño**:
 
@@ -357,7 +357,7 @@ CARGO_PROFILE_DEV_LTO=false CARGO_PROFILE_DEV_CODEGEN_UNITS=16 \
 cargo test --lib -j 1 --offline apk_inventory app_intel
 ```
 
-## 15. Lo que queda fuera (y a quién hay que pedirlo)
+## 15. What is left out (and who should you ask for it)
 
 | Necesidad | Estado | Dónde va |
 |---|---|---|
@@ -366,7 +366,7 @@ cargo test --lib -j 1 --offline apk_inventory app_intel
 | Tamaño exacto por APK | El escáner lo tiene (`size` de la entrada del ZIP) pero el volcado W2 no lo guardaba | `scan_installed` lo rellena cuando vuelva el canal |
 | Telemetría por app (quién llama a quién) | `endpoints` da los candidatos; falta correlación con el tráfico real | Requeriría captura de red en vivo |
 
-### 15.1 Parche exacto para el dispatcher MCP (lo hace cockpit/web)
+### 15.1 Exact patch for the MCP dispatcher (cockpit/web does it)
 
 Hoy `rust-core/src/mcp_ext.rs:435` despacha las acciones `analyze`, `dump` y `drift`, y el
 `default` cae en `inventory`.  Para añadir las tres acciones nuevas basta con **tres brazos**

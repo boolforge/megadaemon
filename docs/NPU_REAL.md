@@ -8,7 +8,7 @@
 
 ---
 
-## 0. Resumen ejecutivo (el veredicto, sin adornos)
+## 0. Executive summary (the verdict, without embellishments)
 
 **Pregunta:** ¿se puede usar de verdad el NPU del Exynos 2100 en MegaDaemon?
 
@@ -32,7 +32,7 @@ La frase que resume el cambio de fondo:
 
 ---
 
-## 1. Investigación: qué es realmente el NPU del Exynos 2100
+## 1. Research: what the Exynos 2100 NPU really is
 
 ### 1.1 El NPU es INT8-only
 
@@ -51,7 +51,7 @@ ejecutaría en la GPU Mali o en la CPU. Por eso **todo** el módulo
 "bonito" en float32 habría sido exactamente la misma fantasmada que la v13.0,
 sólo que con más código.
 
-### 1.2 Qué es NNAPI y por qué es la única vía
+### 1.2 What is NNAPI and why is it the only way
 
 NNAPI (Android Neural Networks API) es la API **pública de Android** (NDK, API
 27+) que multiplexa los dispositivos de aceleración del sistema: CPU, GPU y
@@ -67,7 +67,7 @@ NNAPI (Android Neural Networks API) es la API **pública de Android** (NDK, API
 
 No hay "SDK del NPU de Samsung" público: la vía soportada es NNAPI.
 
-### 1.3 Por qué llama.cpp no puede usar el NPU
+### 1.3 Why llama.cpp cannot use the NPU
 
 * Los backends de ggml/llama.cpp son: **CANN, CUDA, HIP, Hexagon, MUSA, Metal,
   OpenCL, OpenVINO, RPC, SYCL, Vulkan, WebGPU, ZenDNN, CPU (KleidiAI/NVNPT)**.
@@ -78,7 +78,7 @@ No hay "SDK del NPU de Samsung" público: la vía soportada es NNAPI.
   (el KV-cache de un LLM cambia de longitud en cada token) → aunque existiera
   un backend, el modelo no se podría expressesar en NNAPI.
 
-### 1.4 El precedente más cercano: RK3588
+### 1.4 The closest precedent: RK3588
 
 El único caso real de "NPU ejecutando un LLM" documentado es el RK3588
 (Rockchip) con un fork de llama.cpp (`rk-llama.cpp`). Sus propias mediciones:
@@ -131,7 +131,7 @@ Fuentes:
   prefill speeds"* y *"GPUs do not exhibit a clear advantage in practice"*.
 * <https://github.com/ggml-org/llama.cpp/issues/22682>
 
-### 1.6 Qué sí acelera de verdad el LLM en este SoC
+### 1.6 What really accelerates the LLM in this SoC
 
 1. **dotprod + i8mm**: el Cortex-X1 y los A78 son Armv8.2 → `asimddp` ✓.
    llama.cpp detecta el feature y compila `armv8.2-a+dotprod` automáticamente,
@@ -202,7 +202,7 @@ cuantizada.
 midiendo: el frame plano daba energía ≠ 0. Con VALID, un frame plano da
 energía **exactamente 0** (hay una prueba para ello).
 
-### 2.3 La ABI (verificada contra AOSP)
+### 2.3 The ABI (verified against AOSP)
 
 Verificada contra `nnapi-sys` 0.1.1 (bindings generados del header AOSP
 `neural_networks.h`), crate: <https://crates.io/crates/nnapi-sys>
@@ -254,7 +254,7 @@ Decisiones de ingeniería:
   little-endian): sin ellos el driver no conoce el padding ni el stride.
   *(Bug encontrado por la prueba FFI: en la primera versión no se enviaban.)*
 
-### 2.4 La prueba que valida el camino FFI de verdad
+### 2.4 The test that validates the true FFI path
 
 No basta con "compila": se construyó **una implementación independiente de la
 ABI NNAPI en C** (`rust-core/tests/fake_nnapi.c`, ~330 líneas) que:
@@ -274,7 +274,7 @@ El test compila esa `.so` en runtime con `cc` y la carga con el **mismo
 * los índices del grafo,
 * y que **la ruta NNAPI y la referencia CPU dan el mismo resultado bit a bit**.
 
-### 2.5 Los 4 bugs reales que encontró esa prueba
+### 2.5 The 4 real bugs that this test found
 
 | # | Bug | Síntoma | Gravedad |
 |---|---|---|---|

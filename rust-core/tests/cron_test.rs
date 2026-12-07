@@ -10,13 +10,13 @@ use megadaemon_core::cron::{
 
 #[test]
 fn una_expresion_cron_encuentra_su_siguiente_ejecucion() {
-    // 2026-11-22 12:00:00 UTC = dia 20779 desde el epoch.
+    // 2026-11-22 12:00:00 UTC = day 20779 from epoch.
     let base = 20_779 * 86_400 + 12 * 3600;
     let e = CronExpr::parse("30 13 * * *").unwrap();
     let n = e.next_after(base, 0).unwrap();
     assert_eq!(cron::civil_from_epoch(n, 0), (2026, 11, 22, 13, 30));
 
-    // Cada 15 minutos, el siguiente múltiplo de 15.
+    // Every 15 minutes, the next multiple of 15.
     let e2 = CronExpr::parse("*/15 * * * *").unwrap();
     let n2 = e2.next_after(base, 0).unwrap();
     assert_eq!(cron::civil_from_epoch(n2, 0).4, 15);
@@ -66,8 +66,8 @@ fn el_planificador_genera_y_recupera_ejecuciones() {
     let now = 20_779 * 86_400 + 3600 * 5;
     let plan = cron::plan(&st, now);
     assert_eq!(plan.len(), 3); // con tope de catch-up
-                               // Las 6 perdidas (T, T+1h ... T+5h) y el tope de 3 se queda con las
-                               // MAS RECIENTES: T+3h, T+4h y T+5h (esta ultima es la de AHORA MISMO,
+                               // The 6 losses (T, T+1h ... T+5h) and the limit of 3 remains with the
+                               // MOST RECENT: T+3h, T+4h and T+5h (this last one is the one from RIGHT NOW,
                                // que no es una perdida =&gt; no lleva catch_up).
     assert!(plan[..2].iter().all(|p| p.catch_up));
     assert!(

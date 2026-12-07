@@ -242,7 +242,7 @@ subconjunto estable de `src/v1/` del crate anterior:
    limitations under the License.
 
 
-## Atrebutos de los puertos de la campana de ingenieria inversa (2026-12-04)
+## Attributes of the reverse engineering bell ports (2026-12-04)
 
 Las piezas de abajo son implementaciones **adaptadas** de ideas de repos de terceros: el
 algoritmo viene de alla, pero el codigo esta reescrito a las convenciones del daemon

@@ -8,7 +8,7 @@
 //! de las dependencias externas, y en este sandbox sólo hay el de `libc`:
 //! `libloading` no está compilado en ninguna parte.
 //!
-//! Este fichero es un **stub** con la MISMA API que usa
+//! This file is a **stub** with the SAME API that it uses
 //! `rust-core/src/sys/ffi.rs`:
 //!
 //!   * `libloading::os::unix::Library` (el tipo)
@@ -17,9 +17,9 @@
 //!   * `Library::into_raw(self) -> *mut c_void`
 //!   * `Symbol<T>: Deref<Target = T>`
 //!
-//! El stub NO dlopen-ea nada: sólo comprueba que los TIPOS encajan.  Por eso
+//! The stub DOES NOT do anything: it just checks that the TYPES fit.  That's why
 //! `open` devuelve SIEMPRE error y `get` también: al compilar sólo se
-//! comprueban las firmas, no se ejecuta nada.
+//! They check the signatures, nothing is executed.
 //!
 //! ⚠️ Si algún día `libloading` cambia de API, este stub se queda obsoleto
 //! en silencio: por eso el banco comprueba además que el `Cargo.lock` del
@@ -48,7 +48,7 @@ pub struct Symbol<T> {
 impl<T> std::ops::Deref for Symbol<T> {
     type Target = T;
     fn deref(&self) -> &T {
-        // SAFETY: en el stub el puntero nunca se desreferencia de verdad
+        // SAFETY: in stub the pointer is never truly dereferenced
         // (`get` siempre falla), pero la firma debe ser la real.
         unsafe { &*self.puntero }
     }
@@ -67,10 +67,10 @@ pub mod os {
         }
 
         impl Library {
-            /// Abre una librería (stub: siempre falla).
+            /// Open a library (stub: always fails).
             ///
             /// # Safety
-            /// Igual que en la librería real: el llamante garantiza la ruta.
+            /// Same as in the real bookstore: the caller guarantees the route.
             pub unsafe fn open<P: AsRef<OsStr>>(
                 _path: Option<P>,
                 _flags: i32,
@@ -78,7 +78,7 @@ pub mod os {
                 Err(Error)
             }
 
-            /// Resuelve un símbolo (stub: siempre falla).
+            /// Resolves a symbol (stub: always fails).
             ///
             /// # Safety
             /// El nombre debe terminar en NUL y `T` debe medir lo mismo que
@@ -87,7 +87,7 @@ pub mod os {
                 Err(Error)
             }
 
-            /// Devuelve el handle sin cerrar la librería (stub).
+            /// Returns the handle without closing the library (stub).
             pub fn into_raw(self) -> *mut c_void {
                 std::ptr::null_mut()
             }
@@ -95,5 +95,5 @@ pub mod os {
     }
 }
 
-/// Reexportaciones que la API real tiene en la raiz (por si acaso).
+/// Re-exports that the real API has in the root (just in case).
 pub type Library = os::unix::Library;

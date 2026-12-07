@@ -1,9 +1,9 @@
-//! Tests del lector de backups «tar por paquete» **sobre fixtures reales**.
+//! Tests of the “tar per package” backup reader **on real fixtures**.
 //!
 //! # De dónde salen los fixtures
 //!
 //! * `tests/data/titanium/com.megadaemon.testfixture.tar` — **bytes reales**
-//!   producidos **en el Samsung S21 Ultra del usuario** con el **script real
+//! produced **on the user's Samsung S21 Ultra** with the **real script
 //!   de la app de backup instalada** (`com.machiav3lli.backup`,
 //!   `files/plugin/tar.sh`), verbatim:
 //!   `tar -c -f <archive> -C <datadir> -X <tar_BACKUP_EXCLUDE> .`
@@ -15,14 +15,14 @@
 //! * `tests/data/titanium/com.megadaemon.testfixture.dat` — el **mismo** TAR
 //!   dentro de un ZIP con el layout **medido** de Swift Backup (los `.dat`
 //!   reales de Drive son un ZIP que envuelve un `<pkg>.tar`).
-//!   * **sintético**: este ZIP **no** venía de Drive, se generó aquí a
-//!     propósito (mismo TAR dentro, una sola entrada
+//! * **synthetic**: this ZIP **did not** come from Drive, it was generated here
+//! purpose (same TAR inside, single entry
 //!     `com.megadaemon.testfixture.tar`, deflate nivel 9, fecha fija
 //!     1980-01-01) ⇒ es **reproducible byte a byte**.
 //!   * sha256: `ef31ba76100aff824f377254232a354debb5bea066771be7614d4a6fa61ff816`
 //!   * 4 845 B
 //!
-//! Los hashes están **congelados** aquí: si el fixture cambia, el test falla
+//! The hashes are **frozen** here: if the fixture changes, the test fails
 //! (no se reescribe el hash en silencio).
 
 use megadaemon_core::titanium_backup as tb;
@@ -49,12 +49,12 @@ fn el_fixture_real_es_un_tar_ustar() {
         "c420010470898e28c1a754393ddfea2a8dd771efe19bd05fd47680f846947911"
     );
     assert_eq!(tb::detectar_formato(&bytes), tb::FormatoContenedor::Tar);
-    // El magic ustar va en el offset 257 de la cabecera de la 1ª entrada.
-    // MEASURED 2026-11-23 (CI): el fixture REAL (el script de la app en el S21
+    // The magic ustar goes at offset 257 of the header of the 1st entry.
+    // MEASURED 2026-11-23 (CI): the REAL fixture (the app script in the S21
     // Ultra) escribe el magic **GNU** ("ustar  \0"), no el POSIX ("ustar\0"):
     // el `tar` de Android es el de toybox/BSD.  El codigo de produccion lo
     // acepta ambos (`MAGIC_USTAR` | `MAGIC_USTAR_GNU`); aqui se afirma el que
-    // trae el fixture de verdad (su sha256 esta congelado justo encima).
+    // Bring the real fixture (your sha256 is frozen right above it).
     assert_eq!(&bytes[257..263], tb::MAGIC_USTAR_GNU);
 }
 
@@ -134,7 +134,7 @@ fn extrae_el_fixture_real_y_su_contenido_cuadra() {
         .ficheros
         .iter()
         .any(|f| f == "shared_prefs/com.megadaemon.testfixture_preferences.xml"));
-    // El contenido extraído es exactamente el del fixture.
+    // The extracted content is exactly that of the fixture.
     let original = std::fs::read(fixture_tar()).unwrap();
     let tar = tb::tar_del_contenedor(&original).unwrap();
     let entradas = tb::leer_tar(&tar).unwrap();
@@ -242,7 +242,7 @@ fn no_escribe_fuera_del_destino() {
     let dir = std::env::temp_dir().join("megadaemon_titanium_traversal_test");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    // Un TAR con una entrada que intenta salir del destino.
+    // A TAR with an entry that attempts to exit the destination.
     let mut t = vec![0u8; 512];
     let nombre = b"../escapado.txt";
     t[0..nombre.len()].copy_from_slice(nombre);

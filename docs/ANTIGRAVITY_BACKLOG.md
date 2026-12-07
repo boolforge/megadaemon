@@ -179,9 +179,9 @@ ciclo #38.
 
 ---
 
-## 3. Diagnóstico del corte (con evidencia)
+## 3. Diagnosis of the cut (with evidence)
 
-### 3.1 VERIFICADO — el micro-daemon murió en silencio, con un "Worker started" como último rastro
+### 3.1 VERIFIED — the micro-daemon died silently, with a "Worker started" as the last trace
 
 `daemon.log` termina **exactamente** en el arranque del ciclo #38:
 
@@ -198,7 +198,7 @@ ciclo #38.
   sobre las 860 líneas ⇒ **0**. El daemon murió **sin registrar un error**.
   (Cada línea sale duplicada en el log: el logger escribe dos veces.)
 
-### 3.2 VERIFICADO — no fue un crash de la app (no hay volcado)
+### 3.2 VERIFIED — it was not an app crash (no crash)
 
 * `crashes/` sólo contiene **2 ficheros de 0 bytes**:
   `crash_4221_…log` (2026-11-20 02:18) y `crash_3492_…log` (2026-11-21 19:23).
@@ -211,7 +211,7 @@ ciclo #38.
 
 ⇒ **No hay crash dump ⇒ fue un KILL (SIGKILL), no una excepción.**
 
-### 3.3 VERIFICADO — el proceso ya no existe y su PID se recicló
+### 3.3 VERIFIED — the process no longer exists and its PID was recycled
 
 * `daemon/daemon.pid` contiene **`6905`** (4 B, escrito 2026-11-19 10:16).
 * El PID **6905** hoy es **`io.github.mekhontsev.magicdesk`** (otra app) ⇒ el
@@ -222,7 +222,7 @@ ciclo #38.
 ⇒ **El planificador de tareas vive DENTRO del proceso de la app.** Cuando ese
 proceso muere, el backlog se queda colgado para siempre.
 
-### 3.4 VERIFICADO — los reinicios tampoco lo salvan (y el reboot fue manual)
+### 3.4 VERIFIED — reboots don't save it either (and the reboot was manual)
 
 * `dropbox` registra **4 reinicios** posteriores:
   `SYSTEM_BOOT@1795156980589` (20-Nov 07:23), `@1795202713076` (20-Nov 20:25),
@@ -243,7 +243,7 @@ proceso muere, el backlog se queda colgado para siempre.
   una** de las dos tareas, con el móvil **reiniciado 4 veces** y la app
   **viva** desde el 21-Nov 19:23.
 
-### 3.5 VERIFICADO — el corte del log: dos ventanas y un hueco de 27 h
+### 3.5 VERIFIED — the log cut: two windows and a 27-hour gap
 
 Histograma de marcas de tiempo en `daemon.log` (860 líneas):
 
@@ -300,7 +300,7 @@ swap usada: 3.341 MB de 4.095 MB        load average: 22.41 23.04 21.14
 
 ---
 
-## 4. Defectos medidos del diseño (el backlog técnico)
+## 4. Measured design defects (the technical backlog)
 
 | # | defecto | evidencia | arreglado en esta rama |
 |---|---|---|---|
@@ -314,7 +314,7 @@ swap usada: 3.341 MB de 4.095 MB        load average: 22.41 23.04 21.14
 
 ---
 
-## 5. Arranque propuesto y aplicado en esta rama
+## 5. Startup proposed and applied in this branch
 
 Tres ficheros nuevos (nada existente tocado):
 
@@ -324,7 +324,7 @@ Tres ficheros nuevos (nada existente tocado):
 | `deploy/antigravity-tasks.py` | vuelca `tasks.json` en TSV/JSON **sin credenciales** y en modo `--pending` saca las tareas `delay` con `run_at` pasado que **nunca corrieron** (detecta `task_553653`) |
 | `deploy/antigravity-task-supervisor.sh` | bucle que (a) hace **catch-up** de las pendientes, (b) lanza el runner cada N s, (c) **no pisa** al daemon de la app si está vivo (`daemon.log` tocado hace poco ⇒ el daemon es el dueño), y (d) `--install` deja un `service.d` de Magisk (`/data/adb/service.d/97-antigravity-tasks.sh`) ⇒ **arranca solo tras cada reinicio**, que es el mecanismo que ya usa este móvil (`91-adb-tcp.sh`, `98-cloudflared.sh`, `99-megadaemon.sh`) |
 
-### 5.1 Verificado en el móvil (por root, 2026-11-22)
+### 5.1 Verified on mobile (by root, 2026-11-22)
 
 | prueba | resultado |
 |---|---|
@@ -356,7 +356,7 @@ ls -t /data/local/tmp/megadaemon/antigravity/logs/ | head
   /data/local/tmp/megadaemon/antigravity/antigravity-tasks.py
 ```
 
-### 5.3 Cómo se activa (decisión del dueño)
+### 5.3 How it is activated (owner's decision)
 
 ```bash
 # 1) instalar (copia + service.d + arranca el bucle)
@@ -376,7 +376,7 @@ sh /data/local/tmp/megadaemon/antigravity/antigravity-task-supervisor.sh --statu
 
 ---
 
-## 6. Pendientes que dejo señalados (no los hago yo)
+## 6. Earrings that I leave marked (I don't make them)
 
 1. **`task_553653` (`minimax_bootstrap`)** sigue sin correr: su `run_at`
    (2026-11-19 12:09:13) ya pasó, así que el catch-up la Coggerá en cuanto se

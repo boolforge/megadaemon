@@ -134,7 +134,7 @@ Las cifras del `RESUMEN.md` **se generan al ejecutar la herramienta**: salen
 de contar lo que realmente se ha escrito, nunca de una constante en el
 código.
 
-### 3.1 La ejecución completa (medida el 2026-11-23)
+### 3.1 The complete execution (measured on 2026-11-23)
 
 ```bash
 tools/regenerar-go/regenerar.py --out /workspace/agy-re/tools-out/regenerado
@@ -172,7 +172,7 @@ Las 101.702 funciones "sin pseudocódigo" son, en su mayoría, las **generadas
 y autogeneradas**, que no se decompilan a propósito: el 100 % de las
 funciones *no generadas* está covered salvo 1.916.
 
-### 3.3 Desglose por categoría del código de origen
+### 3.3 Breakdown by source code category
 
 | categoría | funciones | % | ficheros `.c` |
 |---|---:|---:|---:|
@@ -248,7 +248,7 @@ El `.tar.gz` contiene el árbol entero (16.337 entradas: los 5.383 `.c`, los
 
 ---
 
-## 6. Qué NO se puede recuperar (y por qué)
+## 6. What CANNOT be recovered (and why)
 
 * El **cuerpo original del código Go** no está en el binario: Go no guarda el
   código fuente, sólo nombres, ficheros y líneas. Lo que sí se puede es el
@@ -262,7 +262,7 @@ El `.tar.gz` contiene el árbol entero (16.337 entradas: los 5.383 `.c`, los
 
 ---
 
-## 7. Relación con el resto del repo
+## 7. Relationship with the rest of the repo
 
 El motor RE **no se duplica**: esta herramienta es la capa *de salida* del
 pipeline que ya existe.
@@ -281,7 +281,7 @@ pipeline que ya existe.
 
 ## 8. Notas para quien siga
 
-### 8.1 Estado medido del corpus (2026-11-23)
+### 8.1 Measured state of the corpus (2026-11-23)
 
 * Los **3 workers de Ghidra están MUERTOS** (procesos zombie; su última
   escritura fue a las 04:36). El corpus **ya no crece** ⇒ las cifras de §3 son
@@ -305,7 +305,7 @@ pipeline que ya existe.
 * El repo es **público**: el artefacto se publica en la Drive **privada**
   (§5), nunca en el repo.
 
-### 8.3 Lo que NO está verificado
+### 8.3 What is NOT verified
 
 * El módulo Go **no se ha compilado**: en este sandbox no hay toolchain de Go
   (`go`, `gofmt` y `/usr/local/go` no existen) y compilar está prohibido. La

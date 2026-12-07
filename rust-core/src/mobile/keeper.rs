@@ -56,7 +56,7 @@ pub type EstadoActor = procs::EstadoPid;
 /// `cloudflared`, 4 watchdogs, 6 daemons y `load1=58`.
 pub fn supervisor_state(cfg: &Config) -> EstadoActor {
     // The signals WITHOUT cmdline command: the bolt (who has the position) and
-    // el fichero de PID (pid + starttime).
+    // the PID file (pid + starttime).
     let cerrojo = procs::lock_estado(&cfg.lock_supervisor);
     let pid = procs::pid_estado(&cfg.pid_supervisor);
     if cerrojo == procs::EstadoCerrojo::Vivo {
@@ -258,16 +258,16 @@ pub fn relanzar_tunel(cfg: &Config) -> Vec<String> {
 fn vigila_tunel(cfg: &Config) {
     let decision = megadaemon_tunnel_watchdog::run_once_real(megadaemon_tunnel_watchdog::Config {
         // None => la URL se lee de <state-dir>/tunnel.url (la ruta del
-        // propio daemon: el guardian y el daemon coinciden en la URL).
+        // daemon itself: the guardian and the daemon match the URL).
         url: None,
         state_dir: cfg.state_dir().to_path_buf(),
         failures: keeper_fallos_tunel(),
         timeout: std::time::Duration::from_secs(keeper_timeout_tunel_s()),
-        // El cloudflared del PREFIJO (medido en el movil: 29.138.256 B en
+        // The cloudflared of the PREFIX (measured on the mobile: 29,138,256 B in
         // /data/adb/megadaemon), NO el de Termux.
         cloudflared_bin: cfg.prefix.join("cloudflared"),
         tunnel_target: format!("http://127.0.0.1:{}", cfg.port),
-        // El MISMO cerrojo que usan el supervisor y el shell: dos actores
+        // The SAME lock used by the supervisor and the shell - two actors
         // relanzando a la vez dejarian DOS cloudflareds peleando.
         lock_path: Some(cfg.lock_cloudflared.clone()),
         ..Default::default()
@@ -308,9 +308,9 @@ pub fn correr(cfg: &Config) -> ! {
     // burnt).  The keeper is a separate process, so it survives the daemon
     // and it is the one that can bring the tunnel back.
     let intervalo_tunel = keeper_intervalo_tunel_s();
-    // El tunel va en un HILO APARTE: el sondeo tarda hasta 10 s y el
-    // relanzado espera a la URL nueva hasta 30 s; el bucle principal NO
-    // puede dejar de vigilar al supervisor mientras tanto.
+    // The tunnel runs on a SEPARATE THREAD: the probe takes up to 10 s and the
+    // relaunched waits for new URL up to 30 s; the main loop NOT
+    // You can stop monitoring the supervisor in the meantime.
     {
         let cfg_tunel = cfg.clone();
         std::thread::spawn(move || {

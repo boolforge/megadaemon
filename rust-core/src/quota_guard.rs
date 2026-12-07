@@ -1,22 +1,22 @@
-//! Guard de cuotas: saber cuánto queda, avisar ANTES de que se corte y
-//! **parar de forma elegante** (nunca cortar el flujo a mitad).
+//! Quota guard: know how much is left, notify BEFORE it is cut and
+//! **stop gracefully** (never cut the flow halfway).
 //!
-//! PROBLEMA REAL (2026-11-22): los agentes de la flota se quedaron **sin
-//! cuota a mitad de un bloque de trabajo** y perdieron todo lo que no
-//! estaba commiteado (varios cientos de líneas).  Este módulo evita que
+//! REAL PROBLEM (2026-11-22): Fleet agents left **without
+//! quota in the middle of a block of work** and they lost everything they didn't
+//! was committed (several hundred lines).  This module prevents
 //! vuelva a pasar:
 //!
-//! 1. **Observa**: registra el uso real (tokens) y parsea los errores de
-//!    cuota que devuelve el proveedor (429, "quota exceeded", "resets at",
+//! 1. **Observe**: records actual usage (tokens) and parses usage errors
+//! quota returned by the supplier (429, "quota exceeded", "resets at",
 //!    "retry after", 402 sin créditos).
-//! 2. **Avisa**: cuando el consumo pasa del umbral de aviso, el estado
+//! 2. **Warns**: when consumption exceeds the warning threshold, the status
 //!    viaja **dentro de la respuesta del chat** (campo `quota`) ⇒ el
-//!    agente lo sabe **sin gastar un solo token extra** en una llamada
-//!    aparte.  Hay además un snapshot muy compacto para quien lo pida.
+//! agent knows this **without spending a single extra token** on a call
+//! apart.  There is also a very compact snapshot for anyone who requests it.
 //! 3. **Ahorra**: en modo "ahorro" el daemon prioriza lo local (SEERE) y
 //!    deja de gastar cuota en tareas nuevas.
-//! 4. **Pausa con elegantía**: en modo "pausa" **no** se corta el trabajo
-//!    en curso: se deja terminar el paso actual, la tarea se marca
+//! 4. **Pause elegantly**: in "pause" mode **no** work is interrupted
+//! in progress: the current step is allowed to finish, the task is marked
 //!    `resume_after = reset_at` y se reanuda sola cuando la cuota vuelve.
 //!
 //! Umbrales (configurables por entorno):
@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 
-/// Nivel de la cuota de un proveedor.
+/// Level of a supplier's quota.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Nivel {
@@ -67,7 +67,7 @@ pub struct Ventana {
     pub nombre: String,
     /// Porcentaje consumido (0..=100).
     pub pct_usado: f64,
-    /// Epoch del reset (si el proveedor lo dice).
+    /// Reset epoch (if the provider says so).
     #[serde(default)]
     pub reset_at: Option<u64>,
     /// De dónde sale el dato: "error429", "probe", "estimado", "config".
@@ -79,27 +79,27 @@ fn fuente_por_defecto() -> String {
     "config".to_string()
 }
 
-/// Estado de la cuota de un proveedor.
+/// Status of a supplier's quota.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Estado {
     pub provider: String,
     pub nivel: Nivel,
     pub ventanas: Vec<Ventana>,
-    /// Detalle legible (por qué se pause, cuándo vuelve...).
+    /// Legible detail (why it paused, when it comes back...).
     #[serde(default)]
     pub detalle: Option<String>,
     #[serde(default)]
     pub actualizado_at: u64,
 }
 
-/// Error de cuota detectado en la respuesta del proveedor.
+/// Quota error detected in the provider response.
 #[derive(Debug, Clone)]
 pub struct ErrorCuota {
-    /// Texto normalizado para el agente.
+    /// Normalized text for the agent.
     pub motivo: String,
-    /// Epoch del reset, si lo dice el proveedor.
+    /// Reset epoch, if the provider says so.
     pub reset_at: Option<u64>,
-    /// Segundos que dice esperar el proveedor.
+    /// Seconds that the supplier says to wait.
     pub retry_after: Option<u64>,
     /// MEASURED (2026-12-03, mobile): this is a RATE LIMIT, not an
     /// exhausted quota.  A 429 of "API rate limit exceeded" does not mean
@@ -232,7 +232,7 @@ fn restaurar_en(m: &mut Mapa) -> Result<(), String> {
     Ok(())
 }
 
-/// Guarda el estado en disco (para que sobreviva a un reinicio).
+/// Save the state to disk (so it survives a reboot).
 pub fn persistir() {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     let v = serde_json::to_value(&*m).unwrap_or_else(|_| json!({}));
@@ -241,7 +241,7 @@ pub fn persistir() {
     // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de calidad): con
     // `fs::write` el fichero de cuota se TRUNCABA antes de escribir ⇒ un
     // corte a mitad dejaba un JSON corrupto y `restaurar_en` lo descartaba
-    // en silencio (el daemon se olvidaba de la cuota del proveedor y
+    // silently (the daemon forgot about the supplier's fee and
     // gastaba como si no tuviera límite).
     let ruta = ruta_estado();
     let datos = serde_json::to_string_pretty(&v).unwrap_or_default();
@@ -252,11 +252,11 @@ pub fn persistir() {
     }
 }
 
-/// Extrae el código HTTP de un mensaje de error del proveedor.
+/// Extracts the HTTP code from a provider error message.
 ///
 /// El error de `call_openai_http` tiene la forma "HTTP 429: ...".
 ///
-/// v16: busca en TODAS las posiciones (antes se quedaba con la primera
+/// v16: searches in ALL positions (previously it stayed with the first
 /// "HTTP " y, si detrás no había un número, devolvía `None` ⇒ un
 /// "HTTP transport error: http status: 429" se tragaba el status).
 pub fn status_de_error(msg: &str) -> Option<u16> {
@@ -278,9 +278,9 @@ pub fn status_de_error(msg: &str) -> Option<u16> {
     None
 }
 
-/// Detecta un error de cuota en el cuerpo de la respuesta de un proveedor.
+/// Detects a quota error in the body of a provider response.
 ///
-/// Reconoce los mensajes reales que devuelven los proveedores:
+/// Recognize the actual messages returned by providers:
 /// * HTTP 429 con "rate limit" o "quota exceeded";
 /// * "You have exceeded your quota" / "insufficient credits" / 402;
 /// * "resets at 5pm" / "resets at 1795130605";
@@ -309,9 +309,9 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
                 .unwrap_or(resto.len());
             let frag = resto[..fin].trim();
             // v16 (DEFECTO-12): "resets at 1795130605." (CON punto final,
-            // que es como lo escribe casi todo el mundo) NO se detectaba:
+            // which is how almost everyone writes it) was NOT detected:
             // el '.' se colaba en el número, el parseo fallaba y el
-            // proveedor no se pausaba con su hora de reset.
+            // provider did not pause with its reset time.
             let frag = frag.trim_end_matches('.').trim();
             if let Ok(epoch) = frag.parse::<u64>() {
                 if epoch > 1_000_000_000 {
@@ -330,7 +330,7 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
     }
     // MEASURED (2026-11-28): el parseo del `retry_after` **no** es una copia:
     // vive en `provider_retry` (fuente única) y lo usan tanto la pausa por
-    // cuota como el error que viaja por la cascada (patrón 5).
+    // fee as the error that travels down the waterfall (pattern 5).
     let retry_after = crate::provider_retry::parse_retry_after_text(cuerpo);
     let motivo = cuerpo
         .lines()
@@ -367,7 +367,7 @@ pub fn parsear_error_cuota(cuerpo: &str) -> Option<ErrorCuota> {
     })
 }
 
-/// Registra un error de cuota y pone al proveedor en pausa hasta el reset.
+/// Logs a quota error and puts the provider on pause until reset.
 ///
 /// `status` es el código HTTP (429, 402, 403...).
 pub fn registrar_error_cuota(provider: &str, status: u16, cuerpo: &str) -> Option<ErrorCuota> {
@@ -378,9 +378,9 @@ pub fn registrar_error_cuota(provider: &str, status: u16, cuerpo: &str) -> Optio
 /// (el que dice el proveedor en la cabecera `Retry-After`).
 ///
 /// MEASURED (2026-11-28): el `retry_after` de la **cabecera** es más fiable
-/// que el del texto del cuerpo (el cuerpo es texto libre y muchas veces no
-/// lo trae) ⇒ si viene estructurado, MANDA.  Antes se perdía: la pausa se
-/// caía al cooldown a ciegas en vez de esperar lo que pidió el proveedor.
+/// than that of the body text (the body is free text and many times not
+/// brings it) ⇒ if it comes structured, SEND.  Before it was lost: the pause
+/// I fell into cooldown blindly instead of waiting for what the supplier asked for.
 pub fn registrar_error_cuota_con_retry_after(
     provider: &str,
     status: u16,
@@ -388,7 +388,7 @@ pub fn registrar_error_cuota_con_retry_after(
     retry_after: Option<u64>,
 ) -> Option<ErrorCuota> {
     let e = parsear_error_cuota(cuerpo)?;
-    // La cabecera manda sobre el texto del cuerpo.
+    // The header rules over the body text.
     let retry_after = retry_after.or(e.retry_after);
     // A RATE LIMIT is a short cooldown with its OWN window ("tasa"): the
     // quota window ("cupo") is not touched => the account is not burned and
@@ -437,8 +437,8 @@ pub fn registrar_error_cuota_con_retry_after(
     e2.ventanas.retain(|v| v.nombre != nombre_ventana);
     e2.ventanas.push(ventana);
     e2.nivel = peor_nivel(&e2.ventanas);
-    // MEASURED (2026-11-28, móvil): el detalle decía "vuelve 1795820506" (un
-    // epoch crudo, ilegible).  Ahora dice "vuelve en 15 min" y el estado
+    // MEASURED (2026-11-28, mobile): The detail said "1795820506 returns" (a
+    // epoch raw, illegible).  Now it says "come back in 15 min" and the status
     // guardado conserva el `reset_at` exacto (en `ventanas`).
     e2.detalle = Some(format!(
         "{} (HTTP {status}){}",
@@ -465,10 +465,10 @@ fn peor_nivel(ventanas: &[Ventana]) -> Nivel {
     n
 }
 
-/// Registra el uso real (tokens) como porcentaje de un límite conocido.
+/// Records actual usage (tokens) as a percentage of a known limit.
 ///
-/// Si el límite no se conoce, el dato se guarda igualmente como
-/// "estimado" y no cambia el nivel (no se inventa un porcentaje).
+/// If the limit is not known, the data is also saved as
+/// "estimated" and the level does not change (a percentage is not invented).
 pub fn registrar_uso(provider: &str, tokens: u64, limite: Option<u64>) {
     let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     let e = m.entry(provider.to_string()).or_insert_with(|| Estado {
@@ -502,13 +502,13 @@ pub fn registrar_uso(provider: &str, tokens: u64, limite: Option<u64>) {
     }
     e.nivel = peor_nivel(&e.ventanas);
     e.actualizado_at = ahora();
-    // MEASURED (2026-11-23, auditoría de calidad): esta función NO persistía
-    // ⇒ el uso real que se observa (tokens gastados) se quedaba en
-    // memoria y se perdía en cada reinicio del daemon.  Como el resto de
+    // MEASURED (2026-11-23, quality audit): this function did NOT persist
+    // ⇒ the actual usage observed (tokens spent) remained in
+    // memory and was lost on each restart of the daemon.  Like the rest of
     // las funciones del módulo (`registrar_error_cuota`,
     // `establecer_ventanas`), ahora guarda el estado en disco: el guard de
-    // cuota está para AVISAR ANTES de que se corte, y sin persistir no
-    // sabe cuánto se ha gastado tras un reinicio.
+    // quota is to NOTIFY BEFORE it is cut, and without persisting it will not
+    // knows how much has been spent after a restart.
     //
     // OJO: hay que soltar el lock ANTES de persistir (`persistir` vuelve a
     // cogerlo: un `std::sync::Mutex` no es reentrante).
@@ -516,7 +516,7 @@ pub fn registrar_uso(provider: &str, tokens: u64, limite: Option<u64>) {
     persistir();
 }
 
-/// Fija las ventanas de cuota de un proveedor (sonda explícita o config).
+/// Sets a provider's quota windows (explicit probe or config).
 pub fn establecer_ventanas(provider: &str, ventanas: Vec<Ventana>) {
     let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     let nivel = peor_nivel(&ventanas);
@@ -543,7 +543,7 @@ pub fn estado(provider: Option<&str>) -> Vec<Estado> {
     }
 }
 
-/// El peor nivel entre todos los proveedores.
+/// The worst level among all providers.
 pub fn nivel_global() -> Nivel {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     m.values().map(|e| e.nivel).max().unwrap_or(Nivel::Normal)
@@ -564,9 +564,9 @@ pub fn pausa_por_cuota() -> bool {
     nivel >= Nivel::Ahorro && crate::effective_config::bool_de("cuota.pausar_en_ahorro", true)
 }
 
-/// Espera por defecto cuando el proveedor dice 429 pero **no** dice cuándo
-/// vuelve (típico en los proveedores gratis: la cuota diaria se agota y
-/// sólo se reinicia al día siguiente, pero la API no lo dice).
+/// Default waits when the provider says 429 but does **not** say when
+/// returns (typical in free providers: the daily quota is exhausted and
+/// it only restarts the next day, but the API doesn't say that).
 pub const COOLDOWN_POR_DEFECTO_S: u64 = 900; // 15 minutos
 
 /// The EFFECTIVE wait when the provider does not say when it comes back.
@@ -579,23 +579,23 @@ pub fn cooldown_por_defecto_s() -> u64 {
     crate::effective_config::u64_de("cuota.cooldown_s", COOLDOWN_POR_DEFECTO_S)
 }
 
-/// ¿Este proveedor está en pausa (cuota agotada)?
+/// Is this provider on pause (quota exhausted)?
 ///
-/// MEASURED (2026-11-27, captura del móvil): la pausa era **ETERNA**.
+/// MEASURED (2026-11-27, mobile capture): the pause was **ETERNAL**.
 ///
 /// * [`registrar_error_cuota`] guarda el `reset_at` que dice el proveedor.
 /// * [`en_pausa`] **nunca lo miraba**: un solo 429 (perfectamente normal en
-///   un proveedor gratis) dejaba al proveedor pausado **para siempre**.
+/// a free supplier) left the supplier paused **forever**.
 /// * La cascada de [`crate::providers`] se saltaba al proveedor con
-///   "cuota en pausa" ⇒ con TODOS los proveedores gratuitos quemados por un
-///   429, el chat se quedaba **sin nube ninguna** y moría con
+/// "quota paused" ⇒ with ALL free providers burned for a
+/// 429, the chat was left **without any cloud** and died with
 ///   `ERR_LLM_UNREACHABLE`.
 ///
-/// Ahora la pausa **expira** (media abierta): si la ventana de cuota ya pasó
+/// Now the pause **expires** (half open): if the quota window has already passed
 /// (o se pasó el [`COOLDOWN_POR_DEFECTO_S`] cuando el proveedor no dice
-/// cuándo), el proveedor **vuelve a la cascada**.  Si vuelve a fallar, se
-/// pausa otra vez.  Además se limpia el estado caducado para que la UI no
-/// siga enseñando "pausa" cuando ya no lo está.
+/// when), the provider **returns to the waterfall**.  If it fails again,
+/// pause again.  Additionally, the expired state is cleaned so that the UI does not
+/// continue teaching "pause" when it is no longer paused.
 pub fn en_pausa(provider: &str) -> bool {
     let (en_pausa, caducada) = {
         let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
@@ -604,20 +604,20 @@ pub fn en_pausa(provider: &str) -> bool {
             Some(e) => evaluar_pausa(e, ahora(), cooldown_por_defecto_s()),
         }
     };
-    // Si la pausa caducó, el estado guardado dice "pausa" y la UI lo
-    // pintaría como si el proveedor siguiera quemado: se limpia.
+    // If the pause expired, the saved state says "pause" and the UI
+    // It would paint as if the supplier was still burned: it is cleaned.
     if caducada {
         limpiar_pausa(provider);
     }
     en_pausa
 }
 
-/// Decisión de pausa para un estado concreto. **Puro** (sin estado global):
+/// Pause decision for a specific state. **Pure** (no global state):
 /// devuelve `(en_pausa, caducada)`.
 ///
 /// * `en_pausa`: el proveedor está quemado y la pausa sigue viva.
 /// * `caducada`: la pausa ya no aplica (el reset pasó, o se agotó el
-///   cooldown) ⇒ el proveedor vuelve a la cascada y hay que limpiar el
+/// cooldown) ⇒ the provider returns to the cascade and you have to clean the
 ///   estado guardado.
 pub fn evaluar_pausa(e: &Estado, now: u64, cooldown_s: u64) -> (bool, bool) {
     if e.nivel != Nivel::Pausa {
@@ -628,16 +628,16 @@ pub fn evaluar_pausa(e: &Estado, now: u64, cooldown_s: u64) -> (bool, bool) {
         .ventanas
         .iter()
         .any(|v| v.nombre == "cupo" && v.reset_at.map(|r| r <= now).unwrap_or(false));
-    // El proveedor NO dijo cuándo ⇒ cooldown acotado desde el último error.
+    // The supplier did NOT say when ⇒ limited cooldown since the last error.
     let con_reset = e
         .ventanas
         .iter()
         .any(|v| v.nombre == "cupo" && v.reset_at.is_some());
     let expirada_por_cooldown = !con_reset && now >= e.actualizado_at.saturating_add(cooldown_s);
     let caducada = expirada_por_reset || expirada_por_cooldown;
-    // Si caducó, el proveedor **vuelve a la cascada** (media abierta): la
-    // pausa ya no aplica, aunque el nivel guardado siga siendo "Pausa"
-    // (por eso hay que limpiar el estado).
+    // If it expired, the provider **returns to the waterfall** (half-open): the
+    // pause no longer applies, although the saved level is still "Pause"
+    // (that's why you have to clean the state).
     (!caducada, caducada)
 }
 
@@ -653,12 +653,12 @@ pub fn texto_restante(seg: u64) -> String {
     }
 }
 
-/// Detalle legible de por qué un proveedor está en pausa **y cuánto falta**.
+/// Readable detail of why a provider is on pause **and how much is left**.
 ///
-/// MEASURED (2026-11-28, móvil): el jefe veía 5 proveedores "en pausa" sin
-/// saber por qué ni hasta cuándo.  El motivo ya se guardaba en
+/// MEASURED (2026-11-28, mobile): the boss saw 5 suppliers "on pause" without
+/// know why or until when.  The reason was already saved in
 /// [`Estado::detalle`], pero no se exponía: aquí se devuelve junto con el
-/// tiempo que queda (recalculado al leer, no el que quedó escrito).
+/// time left (recalculated when reading, not what was written).
 pub fn detalle_pausa(provider: &str) -> Option<String> {
     let (detalle, restante) = {
         let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
@@ -672,8 +672,8 @@ pub fn detalle_pausa(provider: &str) -> Option<String> {
         (e.detalle.clone(), restante)
     };
     let motivo = detalle.unwrap_or_else(|| "cuota agotada".to_string());
-    // Se quita el "vuelve ..." que traía el detalle guardado (el tiempo se
-    // recalcula aquí: el que se guardó puede ser viejo).
+    // The "come back..." that came with the saved detail is removed (time is
+    // recalculate here: the one that was saved may be old).
     let motivo = match motivo.find("; vuelve") {
         Some(i) => motivo[..i].trim().to_string(),
         None => motivo.trim().to_string(),
@@ -689,8 +689,8 @@ pub fn detalle_pausa(provider: &str) -> Option<String> {
 
 /// Quita la ventana de cuota caducada y baja el nivel a `Normal`.
 ///
-/// Se llama cuando la pausa ya expiró: el estado guardado en disco decía
-/// "pausa" y la UI lo pintaba como si el proveedor siguiera quemado.
+/// Called when the pause has already expired: the state saved to disk said
+/// "pause" and the UI painted it as if the provider was still burned.
 fn limpiar_pausa(provider: &str) {
     {
         let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
@@ -714,7 +714,7 @@ pub fn en_ahorro(provider: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Segundos que faltan para el próximo reset conocido.
+/// Seconds left until the next known reset.
 pub fn segundos_hasta_reset(provider: &str) -> Option<i64> {
     let m = mapa().lock().unwrap_or_else(|p| p.into_inner());
     let e = m.get(provider)?;
@@ -730,12 +730,12 @@ pub fn segundos_hasta_reset(provider: &str) -> Option<i64> {
     mejor.map(|r| r as i64 - ahora() as i64)
 }
 
-/// El proveedor ha contestado BIEN: su cuota ya no está agotada.
+/// The supplier has answered OK: his quota is no longer exhausted.
 ///
 /// MEDIDO (2026-12-03, móvil): `minimax-m3` SÍ funciona (reply "OK", 367
-/// tokens, sin fallback) y su estado de cuota seguía en "pausa" ("Token Plan
-/// usage limit reached") ⇒ el agente recibía "cuota AGOTADA: ... guarda
-/// checkpoint y espera" para siempre.  Una respuesta buena deja al
+/// tokens, no fallback) and its quota status was still on "pause" ("Token Plan
+/// usage limit reached") ⇒ the agent received "quota SOLD OUT: ... save
+/// checkpoint and wait" forever. A good answer leaves the
 /// proveedor en Normal (la cuota volvió).
 pub fn marcar_operativo(provider: &str) {
     let mut m = mapa().lock().unwrap_or_else(|p| p.into_inner());
@@ -743,14 +743,14 @@ pub fn marcar_operativo(provider: &str) {
     if e.nivel == Nivel::Normal && e.ventanas.is_empty() {
         return;
     }
-    // MEDIDO (2026-12-03, CI 47176411925): esta función hacía
+    // MEASURED (2026-12-03, CI 47176411925): This function did
     // `ventanas.clear()` ⇒ borraba TAMBIÉN la ventana "tokens" que
     // `registrar_uso` acababa de registrar (el consumo real se perdía y el
     // test de routing veía `ventanas: []`).
     //
-    // Ahora se van SÓLO las ventanas que AFIRMAN que la cuota está
+    // Now ONLY the windows that CLAIM that the quota is
     // agotada: la del error 429 ("cupo") y las que ya están al 100 %.
-    // El consumo medido ("uso" y "tokens") se CONSERVA: es un dato, no
+    // Measured consumption ("usage" and "tokens") is KEPT: it is data, not
     // una señal de parada.
     e.ventanas
         .retain(|v| v.nombre != "cupo" && v.nombre != "tasa" && v.pct_usado < 100.0);
@@ -761,18 +761,18 @@ pub fn marcar_operativo(provider: &str) {
     persistir();
 }
 
-/// Los estados de cuota que **importan**: los de los proveedores que se
-/// pueden pedir (con key y habilitados), no los de un proveedor retirado.
+/// The quota statuses that **matter**: those of the suppliers that are
+/// they can order (with key and enabled), not those from a retired supplier.
 ///
-/// MEDIDO (2026-12-03, móvil): el aviso y el snapshot tomaban el PEOR de
+/// MEASURED (2026-12-03, mobile): the warning and the snapshot took the WORST of
 /// TODOS los proveedores del mapa.  Con un `minimax-m3` viejo en pausa
 /// ("Token Plan usage limit reached") eso le decía al agente "cuota
-/// AGOTADA: termina el paso actual, guarda checkpoint y espera" y le
-/// paraba, cuando su modelo (openrouter) iba perfecto: el chat funcionó
-/// (202 tokens, 1,7 s, sin fallback) mientras el aviso mandaba parar.
+/// EXHAUSTED: finishes the current step, saves checkpoint and waits" and
+/// stopped, when their model (openrouter) was working perfectly: the chat worked
+/// (202 tokens, 1.7 s, no fallback) while the warning ordered to stop.
 ///
 /// El jefe (2026-12-03): "no solo de openrouter, también de minimax" ⇒ se
-/// vigilan TODOS los proveedores que se pueden pedir.
+/// They monitor ALL the suppliers that can be requested.
 pub fn estados_utiles() -> Vec<Estado> {
     let ids = crate::providers::proveedores_vigentes();
     if ids.is_empty() {
@@ -784,10 +784,10 @@ pub fn estados_utiles() -> Vec<Estado> {
         .collect()
 }
 
-/// Texto corto para el agente (≤ 240 caracteres ⇒ ~60 tokens).
+/// Short text for the agent (≤ 240 characters ⇒ ~60 tokens).
 ///
-/// Se inyecta en la respuesta del chat para que el agente sepa lo que
-/// queda **sin pedirlo**.
+/// It is injected into the chat response so the agent knows what
+/// remains **without asking for it**.
 pub fn aviso_para_agente() -> Option<String> {
     let todos = estados_utiles();
     let default_id = crate::providers::proveedor_por_defecto();
@@ -805,20 +805,20 @@ pub fn aviso_para_agente() -> Option<String> {
             peor_otro = Some(e);
         }
     }
-    // El modelo por DEFECTO manda: si está agotado, el agente para.
+    // The DEFAULT model rules: if it is out of stock, the agent stops.
     if let Some(e) = peor_defecto {
         return Some(texto_cuota(e, true));
     }
-    // Si no, los demás son INFORMACIÓN: se vigilan (el jefe: "no solo de
+    // If not, the others are INFORMATION: they are monitored (the boss: "not only
     // openrouter, también de minimax") pero no mandan parar al agente.
     peor_otro.map(|e| texto_cuota(e, false))
 }
 
-/// El texto de cuota de un proveedor.
+/// A supplier's quota text.
 ///
 /// `es_defecto` = es el modelo por defecto (el que el agente va a usar):
-/// entonces el aviso lleva la directiva.  Si no, es sólo información: el
-/// agente sigue con su modelo.
+/// then the notice carries the directive.  If not, it's just information: the
+/// agent continues with his model.
 fn texto_cuota(e: &Estado, es_defecto: bool) -> String {
     let pct = e
         .ventanas
@@ -861,7 +861,7 @@ fn texto_cuota(e: &Estado, es_defecto: bool) -> String {
 /// Snapshot **muy compacto** (mínimo gasto de tokens) para consultas.
 ///
 /// Formato: `{"p":"minimax","n":"aviso","w":{"5h":82},"r":1.3,"m":"..."}`
-/// ≈ 60-80 tokens, frente a los ~400 del snapshot completo.
+/// ≈ 60-80 tokens, compared to ~400 for the full snapshot.
 pub fn snapshot_compacto() -> Value {
     snapshot_compacto_de(None)
 }
@@ -870,8 +870,8 @@ pub fn snapshot_compacto() -> Value {
 pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
     let todos = match provider {
         Some(p) => estado(Some(p)),
-        // Sin proveedor concreto: sólo los que el router puede usar
-        // (MEDIDO 2026-12-03: el "peor de todos" envenenaba /health con
+        // No specific provider: only those that the router can use
+        // (MEASURED 2026-12-03: "worst ever" poisoned /health with
         // un proveedor viejo en pausa).
         None => estados_utiles(),
     };
@@ -926,10 +926,10 @@ pub fn snapshot_compacto_de(provider: Option<&str>) -> Value {
 mod tests {
     use super::*;
 
-    /// MEASURED (2026-12-03, móvil): la pausa de un proveedor que NO es el
-    /// modelo por defecto no puede mandar a parar al agente (era lo que
+    /// MEASURED (2026-12-03, mobile): the pause of a provider that is NOT the
+    /// default model cannot stop the agent (it was what
     /// pasaba con `minimax-m3` mientras el modelo elegido, openrouter, iba
-    /// perfecto) y una respuesta buena deja al proveedor en Normal.
+    /// perfect) and a good answer leaves the provider in Normal.
     #[test]
     fn la_pausa_de_otro_proveedor_no_manda_parar_al_agente() {
         let e = Estado {
@@ -960,7 +960,7 @@ mod tests {
         );
     }
 
-    /// Una respuesta buena deja al proveedor en Normal (su cuota volvió).
+    /// A good response leaves the provider on Normal (their quota returned).
     #[test]
     fn una_respuesta_buena_deja_al_proveedor_en_normal() {
         let id = "proveedor-de-prueba".to_string();
@@ -999,7 +999,7 @@ mod tests {
     /// MEASURED (2026-12-03, CI 47176411925): `marcar_operativo` hacia
     /// `ventanas.clear()` ⇒ se llevaba por delante la ventana "tokens" que
     /// `registrar_uso` acababa de registrar (el consumo real se perdía).
-    /// Ahora limpia la SEÑAL de agotamiento y conserva el dato de uso.
+    /// Now clear the exhaust SIGNAL and preserve the usage data.
     #[test]
     fn una_respuesta_buena_no_borra_el_consumo_medido() {
         let id = "proveedor-consumo".to_string();
@@ -1056,12 +1056,12 @@ mod tests {
     }
 
     // Patrón 5: el `retry_after` ESTRUCTURADO (cabecera `Retry-After`) tiene
-    // que llegar a la pausa: antes sólo se pasaba el TEXTO del error.
+    // to reach the pause: before only the TEXT of the error was passed.
 
     #[test]
     fn el_retry_after_estructurado_llega_a_la_pausa() {
         // El cuerpo NO trae el `retry_after` (sólo la cabecera): sin el dato
-        // estructurado la pausa se caía a un cooldown a ciegas.
+        // structured the pause fell into a blind cooldown.
         registrar_error_cuota_con_retry_after(
             "qg-cabecera",
             429,
@@ -1120,7 +1120,7 @@ mod tests {
     // MEASURED (2026-12-03, movil): el 429 de OVHcloud ("API rate limit
     // exceeded") traia la fecha de reset MENSUAL ("resets at 2027-01-01")
     // => la ventana "cupo" al 100 % dejo al unico proveedor gratis en pausa
-    // 693 h (28 dias).  Un limite POR MINUTO es un cooldown, no una cuota.
+    // 693 hours (28 days).  A PER MINUTE limit is a cooldown, not a quota.
 
     #[test]
     fn un_429_de_rate_limit_no_quema_la_cuota() {
@@ -1148,7 +1148,7 @@ mod tests {
 
     #[test]
     fn el_rate_limit_no_espera_al_reset_mensual() {
-        // El bug medido: 693 h de pausa hasta 2027-01-01.
+        // The measured bug: 693 h of pause until 01-01-2027.
         registrar_error_cuota(
             "qg-tasa-mensual",
             429,
@@ -1200,8 +1200,8 @@ mod tests {
     }
 
     // --- MEASURED 2026-11-27: la pausa era ETERNA -------------------------
-    // Un solo 429 dejaba al proveedor quemado para siempre y la cascada se
-    // quedaba sin nube.  Ahora la pausa EXPIRA.
+    // A single 429 left the supplier burned forever and the cascade
+    // was left without a cloud.  Now the pause EXPIRES.
 
     fn estado_de_prueba(nivel: Nivel, reset_at: Option<u64>, t: u64) -> Estado {
         Estado {
@@ -1228,7 +1228,7 @@ mod tests {
 
     #[test]
     fn la_pausa_expira_cuando_pasa_el_reset() {
-        // reset_at = 1.000, ahora = 2.000 ⇒ la cuota ya volvió.
+        // reset_at = 1,000, now = 2,000 ⇒ the quota is back.
         let e = estado_de_prueba(Nivel::Pausa, Some(1_000), 500);
         let (en_pausa, caducada) = evaluar_pausa(&e, 2_000, 900);
         assert!(caducada, "el reset pasado caduca la pausa");

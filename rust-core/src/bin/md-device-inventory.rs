@@ -33,10 +33,10 @@ use megadaemon_core::device_inventory::{
     capture_plan, copy_plan, manifest_ndjson, sha256_hex, FileDigest, Options, Source,
 };
 
-/// Tamaño del trozo (en bytes crudos) que se pide al móvil cada vez.
+/// Size of the chunk (in raw bytes) that is requested from the mobile each time.
 const CHUNK: u64 = 256 * 1024;
 
-/// Cliente MCP mínimo (JSON-RPC 2.0 sobre HTTP) — sin dependencias extra.
+/// Minimal MCP client (JSON-RPC 2.0 over HTTP) — no extra dependencies.
 struct Mcp {
     url: String,
     key: String,
@@ -60,9 +60,9 @@ impl Mcp {
                 }
             }
         }
-        // PRECEDENCIA: el fichero de secretos manda sobre el entorno. Una key
-        // obsoleta exportada en la shell hace que el cliente mande una key
-        // revocada → 403 → "el móvil está caído" cuando está perfecto.
+        // PRECEDENCE: the secrets file rules the environment. a key
+        // obsolete exported in the shell causes the client to send a key
+        // revoked → 403 → "the mobile is down" when it is perfect.
         let get = |name: &str| -> String {
             if let Some((_, v)) = kv.iter().find(|(k, _)| k == name) {
                 if !v.is_empty() {
@@ -72,8 +72,8 @@ impl Mcp {
             std::env::var(name).unwrap_or_default()
         };
         // El endpoint MCP NO es la raíz del cockpit: es `<url>/mcp`. Si se
-        // postea a la raíz, el daemon responde otra cosa y parece un fallo
-        // del móvil cuando lo que falla es la ruta.
+        // post to the root, the daemon responds something else and it seems like a bug
+        // of the mobile when what fails is the route.
         let mut url = get("MEGADAEMON_MCP");
         if url.is_empty() {
             url = get("MEGADAEMON_URL");
@@ -86,7 +86,7 @@ impl Mcp {
         }
         let key = get("MEGADAEMON_API_KEY");
         let token = get("MEGADAEMON_COCKPIT_TOKEN");
-        // Diagnóstico sin imprimir secretos: sólo el sha16 de cada valor.
+        // Diagnostics without printing secrets: only the sha16 of each value.
         eprintln!(
             "[inv] credenciales: key sha16 {} · token sha16 {}",
             &sha256_hex(key.as_bytes())[..16],
@@ -126,7 +126,7 @@ impl Mcp {
             return Err(format!("error RPC: {err}"));
         }
         let result = v.get("result").cloned().unwrap_or(Value::Null);
-        // El daemon responde MCP "estándar": el payload de la tool va en
+        // The daemon responds "standard" MCP: the tool payload goes in
         // `structuredContent` (o en `content[0].text` como JSON en texto).
         if let Some(sc) = result.get("structuredContent") {
             if sc.is_object() {
@@ -160,12 +160,12 @@ impl Mcp {
         .map(|_| ())
     }
 
-    /// Ejecuta un comando como root en el móvil y devuelve su salida.
+    /// Run a command as root on the mobile and return its output.
     fn root_exec(&mut self, cmd: &str) -> Result<String, String> {
         self.root_exec_with(cmd, 180_000, 512 * 1024)
     }
 
-    /// Igual, pero con timeout y tope de salida explícitos.
+    /// Same, but with explicit timeout and output limit.
     fn root_exec_with(
         &mut self,
         cmd: &str,
@@ -180,8 +180,8 @@ impl Mcp {
                 "max_chars": max_chars
             }}),
         )?;
-        // El daemon anida el resultado de la tool en "result" (o lo deja en
-        // la raíz según la ruta): se aceptan las dos formas.
+        // The daemon nests the tool's result in "result" (or leaves it in
+        // the root according to the path): both forms are accepted.
         let inner = res.get("result").unwrap_or(&res);
         let stdout = inner
             .get("stdout")
@@ -204,7 +204,7 @@ impl Mcp {
     }
 }
 
-/// Fuente real: los ficheros de referencia ya capturados en el móvil.
+/// Real source: the reference files already captured on the mobile.
 struct DeviceSource {
     files: Vec<(String, String)>,
     digests: Vec<(String, FileDigest)>,
@@ -256,8 +256,8 @@ fn decode_b64(s: &str) -> Vec<u8> {
     out
 }
 
-/// Genera el comando de captura: escribe cada referencia en un fichero y
-/// calcula su SHA-256 en el propio móvil.
+/// Generate the capture command: write each reference to a file and
+/// calculates its SHA-256 on the mobile itself.
 fn build_capture_cmd(dir: &str, batch: &[&str]) -> String {
     let mut cmd = format!("D={dir}; mkdir -p $D; ");
     for id in batch {
@@ -308,7 +308,7 @@ fn run() -> Result<(), String> {
     let dir = format!("/data/local/tmp/megadaemon/state/inventory/{stamp}");
     eprintln!("[inv] directorio de captura en el móvil: {dir}");
 
-    // --- 1. captura (por lotes: cada lote = una llamada root_exec) ---
+    // --- 1. capture (batch: each batch = one root_exec call) ---
     let mut ids: Vec<&str> = capture_plan().iter().map(|c| c.id).collect();
     ids.extend(copy_plan().iter().map(|c| c.id));
     // Los `du` son los caros (225 GB): van en lote propio y con más timeout.

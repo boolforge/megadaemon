@@ -1,20 +1,20 @@
-//! Imprime el plan de subida de un fichero a Drive (trozos + comandos curl).
+//! Print the upload plan for a file to Drive (chunks + curl commands).
 //!
-//! Uso (en el móvil o en el sandbox):
+//! Usage (on mobile or sandbox):
 //!   cargo run --example drive_plan -- <ruta> <folder_id> [chunk_bytes]
 //!
-//! La credencial **no** se imprime ni se guarda: el ejemplo genera las
-//! peticiones con un token de relleno para enseñar la forma exacta.
+//! The credential is **not** printed or saved: the example generates the
+//! requests with a filler token to teach the exact form.
 
 #[path = "../src/drive_client.rs"]
 mod drive_client;
 
-// MEASURED (2026-12-06): el ejemplo se compila FUERA del crate (con
+// MEASURED (2026-12-06): the example is compiled OUTSIDE the crate (with
 // `#[path]`), asi que `crate::` es la raiz del EJEMPLO y no la libreria:
 // `drive_client.rs` pedia `crate::effective_config` y el ejemplo no la
 // tenia => `cargo check --all-targets` (y `cargo test`, que compila los
-// ejemplos) fallaban con E0433.  El ejemplo no tiene capa de configuracion,
-// asi que aqui va el stub con el MISMO firma y el MISMO valor por defecto:
+// examples) failed with E0433.  The example does not have a configuration layer,
+// so here goes the stub with the SAME signature and the SAME default value:
 // una sola politica (la de `effective_config.rs`) y el ejemplo la replica.
 mod effective_config {
     /// The knob of the chunk granularity: the example has no configuration

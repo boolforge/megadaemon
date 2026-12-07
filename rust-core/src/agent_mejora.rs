@@ -1,22 +1,22 @@
-//! La AUTO-MEJORA del agente: aprende de lo que ha hecho y lo CONSERVA.
+//! The SELF-IMPROVEMENT of the agent: he learns from what he has done and KEEPS it.
 //!
-//! MEDIDO (2026-12-03, el jefe): "hace tareas agénticas de codigo y
+//! MEASURED (2026-12-03, the boss): "does agentic code tasks and
 //! auto-mejora".
 //!
-//! El agente deja rastro de TODO lo que hace (el journal del planificador
-//! y el estado de la cola), pero nadie lo LEIA: se escribia y se olvidaba.
+//! The agent leaves a trace of EVERYTHING he does (the planner's journal
+//! and the status of the queue), but no one READ it: it was written and forgotten.
 //! Este modulo convierte ese rastro en APRENDIZAJE:
 //!
-//!   1. LEE: el journal (que se ejecuto, con que resultado) y la cola
-//!      (que fallo y por que).
+//! 1. READ: the journal (what was executed, with what result) and the queue
+//! (what failed and why).
 //!   2. APRENDE: agrupa por `kind`, mide cuantos exitieron y cuantos
-//!      fallaron, y busca el error que se REPITE.
+//! failed, and look for the REPEATING error.
 //!   3. CONSERVA: escribe la nota de aprendizaje en disco (markdown 0600 +
-//!      indice NDJSON + puntero al ultimo) con una propuesta concreta por
+//! NDJSON index + pointer to the last one) with a specific proposal for
 //!      cada problema detectado.
 //!
-//! La nota es un hecho medido, no una opinion: si no hay fallos, la nota
-//! lo dice ("no failed tasks"), y si no hay nada que aprender, no inventa
+//! The grade is a measured fact, not an opinion: if there are no errors, the grade
+//! says it ("no failed tasks"), and if there is nothing to learn, it does not invent
 //! nada.
 
 use serde_json::{json, Value};
@@ -38,7 +38,7 @@ fn fecha(epoch: i64) -> String {
     crate::agent_digest::fecha(epoch)
 }
 
-/// Lo que el agente aprende de su propio rastro.
+/// What the agent learns from his own trail.
 #[derive(Clone, Debug, Default)]
 pub struct Aprendizaje {
     /// Numero de ejecuciones vistas.
@@ -49,9 +49,9 @@ pub struct Aprendizaje {
     pub fallos: usize,
     /// Por kind: (ejecuciones, fallos).
     pub por_kind: BTreeMap<String, (usize, usize)>,
-    /// El error que mas se repite (si hay).
+    /// The most repeated error (if there is one).
     pub error_mayor: Option<(String, usize)>,
-    /// Los kinds que fallan mas veces.
+    /// The kinds that fail the most times.
     pub kinds_con_fallo: Vec<(String, usize)>,
 }
 
@@ -63,7 +63,7 @@ fn directorio() -> String {
     crate::effective_config::string_de("auto_mejora.directorio", "agent/learning")
 }
 
-/// Analiza el journal y la cola: que se ejecuto, que fallo y por que.
+/// Analyze the journal and queue: what was executed, what failed and why.
 pub fn analizar() -> Aprendizaje {
     let mut a = Aprendizaje::default();
     // MEASURED (2026-12-04): the number of entries of the journal that
@@ -88,7 +88,7 @@ pub fn analizar() -> Aprendizaje {
             }
         }
     }
-    // La cola tiene el MOTIVO del fallo (el journal solo tiene el resumen).
+    // The queue has the REASON for the failure (the journal only has the summary).
     let cola = crate::task_scheduler::list_json();
     let tareas = cola["tasks"].as_array().cloned().unwrap_or_default();
     let mut errores: BTreeMap<String, usize> = BTreeMap::new();
@@ -114,9 +114,9 @@ pub fn analizar() -> Aprendizaje {
     a
 }
 
-/// La propuesta de mejora para un kind que falla.
+/// The improvement proposal for a kind that fails.
 ///
-/// No es adivinar: el patron del error decide la propuesta.
+/// It is not guessing: the error pattern decides the proposal.
 fn propuesta(kind: &str, error: &str) -> String {
     let e = error.to_lowercase();
     if e.contains("timeout") || e.contains("timed out") {
@@ -152,7 +152,7 @@ fn propuesta(kind: &str, error: &str) -> String {
     }
 }
 
-/// El markdown de la nota de aprendizaje (lo que se CONSERVA).
+/// The markdown of the learning grade (what is KEPT).
 fn markdown(a: &Aprendizaje) -> String {
     let mut out = String::new();
     out.push_str("# Learning note\n\n");
@@ -312,7 +312,7 @@ pub fn ultima_nota() -> Value {
     }
 }
 
-/// El indice de las notas de aprendizaje.
+/// The index of learning notes.
 pub fn indice() -> Value {
     let ruta = format!(
         "{}/{}/index.ndjson",

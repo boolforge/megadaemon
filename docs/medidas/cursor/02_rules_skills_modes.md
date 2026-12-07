@@ -63,7 +63,7 @@ Campos completos del objeto regla (`workbench.desktop.main.js:18381`, `kxm` los 
 
 ---
 
-## 2.3 Formato exacto del fichero de regla (frontmatter + cuerpo)
+## 2.3 Exact format of the rule file (frontmatter + body)
 
 ### Escritura (lo que genera Cursor)
 

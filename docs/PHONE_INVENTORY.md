@@ -107,7 +107,7 @@ Concentración medida en `/data/user/0`:
 | top 50 | 43.814.918 | 41.79 | 85.9 % |
 | top 100 | 47.349.263 | 45.16 | 92.9 % |
 
-### 1.4 Apps del sistema (preinstaladas): ruta y tamaño reales
+### 1.4 System apps (pre-installed): actual path and size
 
 Las **457** apps del sistema suman **6,27 GiB de APK**. De ellas, **80 tienen el APK en `/data/app`**
 (apps del sistema *actualizadas*: el factory reset las devuelve a la versión de fábrica, no a la nueva)
@@ -144,7 +144,7 @@ y **377 están en particiones de sólo-lectura** (se recuperan con el firmware).
 > La tabla completa de las 457 (paquete · bytes de APK · ruta) está en el TSV medido en el móvil:
 > `/data/local/tmp/inv/sys_pkgs.tsv` (457 líneas).
 
-### 1.5 Apps del sistema con más DATOS
+### 1.5 System apps with more DATA
 
 | Paquete | Datos | KB |
 |---|---|---|
@@ -171,7 +171,7 @@ y **377 están en particiones de sólo-lectura** (se recuperan con el firmware).
 
 **Total datos de apps de sistema = 4.149.418 KB (3,96 GiB)**, repartidos en 456 paquetes.
 
-### 1.6 Apps de usuario con más DATOS
+### 1.6 User apps with more DATA
 
 | # | Paquete | Datos | KB |
 |---|---|---|---|
@@ -341,7 +341,7 @@ directorio entre los 40 hijos. `du -sk /data/media` da 75.185.668 KB.
 
 **`/sdcard/Android/obb` = 25 KB.** Los OBB se movieron a `Android/media` (Android 11+).
 
-### 2.5 Apps de mensajería: dónde están DE verdad
+### 2.5 Messaging apps: where they REALLY are
 
 Comprobado con `test -e` (no por suposición):
 
@@ -426,7 +426,7 @@ Barrido con `find /data/user/0 -maxdepth 6 -type d \( -name cache -o -name Cache
 * **TOTAL EXCLUIBLE = 9.139.120 KB = 8.72 GiB**
   (más 272.047 KB de `/data/dalvik-cache` ya contados, y lo que cuelgue de `oat`/`dm`).
 
-### 3.4 Descargas «repetidas» — lo que YA está resuelto
+### 3.4 “Repeated” downloads — what is ALREADY resolved
 
 En `/sdcard/Download/Ordenado` (18,09 GiB) ya hay una pasada de deduplicación hecha por el usuario:
 
@@ -446,7 +446,7 @@ y `scummvm-snatcher-android-debug-apk (1).zip` vs `(2).zip` también **difieren*
 
 ## 4. EL «SUPERLOOP» DE ANTIGRAVITY
 
-### 4.1 Qué es (leído del propio dispositivo)
+### 4.1 What it is (read from the device itself)
 
 Fichero de tareas del daemon de Antigravity:
 `/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json`
@@ -484,7 +484,7 @@ De `grep -oE 'Finished in [0-9]+s' daemon.log`:
 Es decir, cuando el planificador está vivo, la tarea **se relanza en cuanto termina**
 (factor de ocupación 365,3/300 = **121,8 %** del intervalo: el bucle es prácticamente continuo).
 
-### 4.3 ¿Se está ejecutando AHORA? — medición en vivo
+### 4.3 Is it running NOW? — live measurement
 
 Muestreo de **66 muestras cada 5 s (5,5 min)** con `ps` + `top` (`/data/local/tmp/inv/sl_samples.txt`):
 
@@ -581,7 +581,7 @@ del superloop **no está activo** (o se revierte al terminar el ciclo).
 | Cómo se midió | `rclone cat gdrive:Backup_Android/ | head -c 209715200` → 209.715.200 bytes en 37 s |
 | Aviso de rclone | *«This remote uses rclone's shared Google Drive client_id, which is being retired and will stop working during 2026»* |
 
-### 5.1 El pipeline de offload que YA existe (leído del proceso vivo)
+### 5.1 The offload pipeline that ALREADY exists (read from the live process)
 
 Proceso `rish` (PID 18952) → `sh -c` (19042) → `rclone copy` (19350). Texto literal del comando:
 

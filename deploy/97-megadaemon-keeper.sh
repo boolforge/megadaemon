@@ -3,54 +3,54 @@
 #
 # Se instala en: /data/adb/service.d/97-megadaemon-keeper.sh (chmod 755)
 #
-# POR QUÉ EXISTE (medido el 2026-11-23 en el Samsung del usuario):
-#   El supervisor (99-megadaemon.sh) es lo único que relanza el daemon si
-#   este muere.  Si el supervisor ALSO muere, el móvil se queda sin daemon
-#   Y sin supervisor: el túnel de Cloudflare sigue vivo (lo sostiene otro
-#   script de service.d) pero responde 502 para siempre, y no hay quien
-#   reinstale nada.  MEASURED: 1644 reinicios del daemon por un falso positivo
-#   del watchdog, y después el supervisor murió sin dejar NADIE que lo
+# WHY IT EXISTS (measured on 2026-11-23 on the user's Samsung):
+# The supervisor (99-megadaemon.sh) is the only thing that relaunches the daemon if
+# this one dies.  If the ALSO supervisor dies, the mobile is left without a daemon
+# And without a supervisor: the Cloudflare tunnel is still alive (held by another
+# service.d script) but it responds 502 forever, and there is no one
+# reinstall anything.  MEASURED: 1644 daemon restarts due to false positive
+# of the watchdog, and then the supervisor died without leaving ANYONE to
 #   resucitara => móvil inalcanzable hasta un reinicio manual.
 #
-#   Este script es el guardián del guardián: cada 60 s comprueba que el
+# This script is the watchdog's watchdog: every 60s it checks that the
 #   supervisor siga vivo y, si no, lo relanza.  Es un script hermano de
-#   service.d (no un hijo del supervisor), así que no hereda su entorno ni
+# service.d (not a child of the supervisor), so it does not inherit its environment or
 #   muere con él.
 #
-# MEASURED (2026-11-28, móvil Samsung+Magisk): ESTE GUARDIÁN ERA EL QUE
-# MULTIPLICABA EL MÓVIL.  Decidía si el supervisor vivía LEYENDO el cmdline:
+# MEASURED (2026-11-28, Samsung+Magisk mobile): THIS GUARDIAN WAS THE ONE WHO
+# I MULTIPLIED THE MOBILE.  I decided if the supervisor lived by READING the cmdline:
 #       [ -r "$_pp/cmdline" ] || continue        <-- FALSO NEGATIVO
-#   Con SELinux el cmdline de un proceso de otro dominio/UID NO se puede
+# With SELinux the cmdline of a process from another domain/UID CANNOT be
 #   leer => el proceso se descartaba en silencio => el guardián creía que el
-#   supervisor estaba MUERTO y lo relanzaba DETRÁS del que ya estaba vivo.
+# supervisor was DEAD and was relaunched BEHIND the one who was already alive.
 #   Cascada: N supervisores => N cloudflared + N daemons + N watchdogs =>
 #   load1=58 => "movil SATURADO (load1=58 >= 8): no relanzo" y "tunel MUERTO
-#   (HTTP 0)".  MEASURED en las DOS ejecuciones del one-liner: supervisor=4
+# (HTTP 0)". MEASURED in BOTH executions of the one-liner: supervisor=4
 #   watchdog=4 cloudflared=5, daemons=6 y load1=58 (idéntico en las dos).
 #
-#   AHORA la comprobación NO depende del cmdline: usa el FICHERO DE PID del
-#   supervisor y su CERROJO (BLOQUE PID-FILES más abajo) y, cuando hay que
+# NOW the check does NOT depend on the cmdline: it uses the PID FILE of the
+# supervisor and his LOCK (PID-FILES BLOCK below) and, when necessary
 #   mirar /proc, el barrido es TRIVIAL ("no se pudo leer" NO es "no existe").
 #
 # REGLAS:
 #   * NO reinicia el daemon directamente: de eso se encarga el supervisor.
-#   * Espera a que el sistema se asiente (arranque) antes de actuar.
-#   * Es idempotente: si ya hay un supervisor, no hace nada.
-#   * Si la comprobación es INCONCLUYENTE, NO relanza NADA (regla de oro:
+# * Wait for the system to settle (boot) before acting.
+# * It is idempotent: if there is already a supervisor, it does nothing.
+# * If the check is INCONCLUSIVE, DO NOT repeat ANYTHING (golden rule:
 #     es preferible quedarse sin supervisor a tener seis).
-#   * Escribe en /sdcard/megadaemon.log (mismo log que el supervisor).
+# * Writes to /sdcard/megadaemon.log (same log as the supervisor).
 #
-# SI HAY QUE FORZAR UN REINICIO (a mano): el puesto del supervisor se
+# IF A FORCE RESTART NEEDS TO BE FORCED (by hand): the supervisor's position is
 # guarda en $PREFIX/.lock-supervisor y su PID en $PREFIX/supervisor.pid.
-# Con el supervisor vivo pero ATASCADO, uno nuevo no arranca (no puede haber
-# dos): se borran los dos ficheros y se lanza el supervisor a mano.
+# With the supervisor alive but STUCK, a new one does not start (there can be no
+# two): the two files are deleted and the supervisor is launched by hand.
 
 LOG="${MEGADAEMON_LOG:-/sdcard/megadaemon.log}"
 SUPERVISOR="${MEGADAEMON_SUPERVISOR:-/data/adb/service.d/99-megadaemon.sh}"
 # MEASURED (2026-11-23): ruta PERSISTENTE (la vieja, /data/local/tmp, es
-# volatil y el reinicio del movil se llevaba el binario).
+# volatile and restarting the phone took away the binary).
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
-# Tiempos configurables (para poder PROBAR el script sin esperar minutos).
+# Configurable times (to be able to TEST the script without waiting minutes).
 START_WAIT="${KEEPER_START_WAIT:-90}"
 INTERVAL="${KEEPER_INTERVAL:-60}"
 RETRY_WAIT="${KEEPER_RETRY_WAIT:-20}"
@@ -306,21 +306,21 @@ matar_pid_barrido() {
 # <<< BLOQUE PID-FILES (fin de la copia) <<<
 
 
-# --- ¿está vivo el supervisor? (TRES estados) ------------------------------
+# --- is the supervisor alive? (THREE states) ---------------------------
 #   0 = VIVO   1 = MUERTO   2 = INCONCLUYENTE
 supervisor_estado() {
-    # Las señales SIN cmdline mandan: el cerrojo (quién tiene el puesto) y
-    # el fichero de PID (pid + starttime).
+    # The signals WITHOUT cmdline command: the lock (who has the position) and
+    # the PID file (pid + starttime).
     lock_estado "$LOCK_SUPERVISOR"; _se_l=$?
     pid_estado "$PID_SUPERVISOR"; _se_p=$?
     [ "$_se_l" = "0" ] && return 0
     [ "$_se_p" = "0" ] && return 0
     # El cerrojo libre Y el PID registrado ya no existe => muerto (prueba
-    # sin cmdline: todo supervisor toma el cerrojo al arrancar).
+    # without cmdline: every supervisor takes the lock on boot).
     if [ "$_se_l" = "1" ] && [ "$_se_p" = "1" ]; then
         return 1
     fi
-    # Sin pruebas claras: decide el barrido, y SÓLO si es CONCLUYENTE.
+    # Without clear evidence: decide the sweep, and ONLY if it is CONCLUSIVE.
     proc_pids_scan "service.d/99-megadaemon.sh"
     if [ -n "$_PIDS" ]; then
         set -- $_PIDS
@@ -331,17 +331,17 @@ supervisor_estado() {
     return 2
 }
 
-# --- los supervisores que SOBRAN (nunca al revés) --------------------------
-# Si el barrido es CONCLUYENTE y hay más de un supervisor, se queda el
-# canónico (el del fichero de PID; si no, el más antiguo) y se matan los
-# demás.  Antes de cada kill se relee el cmdline: si ya no se puede leer, NO
-# se mata (el PID podría ser ya otro proceso).
+# --- the LEFTOVER supervisors (never the other way around) --------------------------
+# If the sweep is CONCLUSIVE and there is more than one supervisor, the
+# canonical (the one in the PID file; if not, the oldest) and the
+# others.  Before each kill the cmdline is reread: if it can no longer be read, NO
+# is killed (the PID could already be another process).
 matar_duplicados() {
     proc_pids_scan "service.d/99-megadaemon.sh"
     [ "$_LECTURA" = "ok" ] || return 0
     [ -n "$_PIDS" ] || return 0
-    # Quién se queda: el que tiene el PUESTO (el cerrojo), si no el del
-    # fichero de PID, si no el más antiguo.  NUNCA se matan todos.
+    # Who stays: the one who has the POSITION (the lock), if not the one in charge.
+    # PID file, if not the oldest.  They NEVER all kill each other.
     _md_lk=$(cat "$LOCK_SUPERVISOR" 2>/dev/null)
     _md_keep=${_md_lk%% *}
     _md_found=0
@@ -368,7 +368,7 @@ matar_duplicados() {
     return 0
 }
 
-# --- el puesto del keeper (UNO solo) --------------------------------------
+# --- the position of the keeper (ONE only) --------------------------------------
 mkdir -p "$PREFIX" 2>/dev/null
 lock_toma "$LOCK_KEEPER"
 case $? in
@@ -378,8 +378,8 @@ case $? in
 esac
 pid_escribe "$PID_KEEPER" "$$"
 
-# Al arrancar, Magisk lanza TODOS los scripts de service.d a la vez: dar
-# margen para que el supervisor se instale y el sistema se asiente.
+# On boot, Magisk launches ALL service.d scripts at once: give
+# room for the supervisor to settle in and the system to settle.
 sleep "$START_WAIT"
 
 while true; do
@@ -388,8 +388,8 @@ while true; do
     _ke=$?
     case "$_ke" in
         0)
-            # El supervisor vive: no se relanza NADA.  Si el barrido es
-            # concluyente y hay más de uno, se matan los sobrantes.
+            # The supervisor lives: NOTHING is relaunched.  If the sweep is
+            # conclusive and there is more than one, the leftovers are killed.
             matar_duplicados
             ;;
         1)
@@ -413,7 +413,7 @@ while true; do
         2)
             # REGLA DE ORO: comprobación INCONCLUYENTE (no se pudo leer el
             # cmdline de un proceso que podría ser el supervisor) => NO se
-            # relanza NADA.  Preferimos quedarnos sin supervisor a tener
+            # relaunches NOTHING.  We prefer to be left without a supervisor than to have
             # seis: un falso positivo se cura solo, un falso negativo
             # multiplica.
             log "no se puede comprobar si el supervisor vive (cmdline ilegible): NO relanzo"

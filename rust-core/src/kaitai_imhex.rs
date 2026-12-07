@@ -419,11 +419,11 @@ pub fn simplify_mba_expression(expr: &str) -> MbaSimplifyReport {
 
 // ---------------------------------------------------------------- tests
 //
-// MEASURED (2026-11-28): este módulo tenía 326 líneas y **CERO** tests (uno de
+// MEASURED (2026-11-28): this module had 326 lines and **ZERO** tests (one of
 // los 48 módulos sin cobertura que enumera `docs/VERIFICACION_AGENTES.md`).
 // Es `SOLO_STD` (sólo serde) ⇒ se testea **offline**.
 //
-// Los valores esperados salen del propio motor: el esquema DSL, el formato
+// The expected values ​​come from the engine itself: the DSL scheme, the format
 // `0xAB (171)` de la vista de campos y las identidades MBA canónicas.
 
 #[cfg(test)]
@@ -442,8 +442,8 @@ mod tests {
 
     #[test]
     fn una_plantilla_desconocida_cae_en_la_por_defecto() {
-        // El llamante muestra las plantillas disponibles: una desconocida
-        // NO puede devolver una lista vacia.
+        // The caller shows the available templates: an unknown one
+        // You CANNOT return an empty list.
         let t = builtin_template("no-existe-esta-plantilla");
         assert!(!t.is_empty());
     }

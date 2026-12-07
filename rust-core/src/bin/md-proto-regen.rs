@@ -5,14 +5,14 @@
 //! md-proto-regen <binario> [manifiesto.tsv]
 //! ```
 //!
-//! El binario se lee entero en memoria y se recorren sus segmentos
+//! The entire binary is read into memory and its segments are traversed.
 //! `PT_LOAD` de sólo lectura buscando los `FileDescriptorProto` que
 //! `protoc-gen-go` guarda como constantes de cadena en `.rodata`.
 //!
 //! Ver `rust-core/src/proto_regen.rs` para el algoritmo y las medidas.
 //!
-//! ⚠️ Este binario **no se ha compilado** en el sandbox donde se escribió
-//! (el crate pesa +200 módulos y enlazarlo en 3 GB es un OOM). Lo compila
+//! ⚠️ This binary **has not been compiled** in the sandbox where it was written
+//! (the crate weighs +200 modules and linking it in 3 GB is an OOM). compiles it
 //! y testea el root.
 
 use megadaemon_core::proto_regen;
