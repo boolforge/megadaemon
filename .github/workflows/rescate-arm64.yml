@@ -294,10 +294,15 @@ jobs:
           printf 'el binario que estaba en servicio\n' > "$install/megadaemon-core"
           chmod 755 "$install/megadaemon-core"
           antes=$(sha256sum "$install/megadaemon-core" | awk '{print $1}')
+          # MEASURED (2026-12-07, run 47783378852): el runner ejecuta los
+          # `run:` con "bash -e", asi que la llamada que TIENE que fallar
+          # (el binario de ANDROID no arranca en Linux) se comia el paso
+          # entero con su codigo 2, sin llegar a mirar "codigo".  Con "||"
+          # el comando deja de ser un fallo del shell y su codigo se guarda.
+          codigo=0
           "$bin" --state-dir "$state" --install-dir "$install" \
                  --repo boolforge/megadaemon --asset megadaemon-core-android-arm64 \
-                 --port 18101 --timeout 180
-          codigo=$?
+                 --port 18101 --timeout 180 || codigo=$?
           if [ "$codigo" -eq 0 ]; then
             echo "::error::el rescate deberia haber fallado con el binario de ANDROID"
             exit 1
