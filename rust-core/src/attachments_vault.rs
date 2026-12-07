@@ -465,7 +465,7 @@ fn contiene(dueños: &[Dueño], dueño: &Dueño) -> bool {
 }
 
 /// The metadata of a file of the vault (what the sidecar holds).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ficha {
     /// The SHA-256 of the content (the name of the file).
     pub sha256: String,
