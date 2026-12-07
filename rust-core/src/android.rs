@@ -499,7 +499,7 @@ fn sin_secretos(detail: &Value) -> Value {
                             [..16]
                             .to_string(),
                     };
-                    out.insert(k.clone(), json!("[redactado:{}]", huella));
+                    out.insert(k.clone(), json!(format!("[redactado:{}]", huella)));
                 } else {
                     out.insert(k.clone(), sin_secretos(v));
                 }
