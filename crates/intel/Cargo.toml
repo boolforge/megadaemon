@@ -1,0 +1,20 @@
+[package]
+name = "megadaemon-intel"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "The shared intelligence of MegaDaemon: the chain of providers, the retries, the redaction and the prompts. NO dependencies, so the gates can use it too."
+license = "MIT"
+
+[workspace]
+
+[lib]
+name = "megadaemon_intel"
+path = "src/lib.rs"
+# No doctests: the documentation is prose (same as crates/drive-oauth).
+doctest = false
+
+[dependencies]
+# NONE on purpose: the gates crate has none either and has to build in
+# seconds.  The HTTP transport is injected by the caller (ureq in the
+# one-liner and in the daemon, a subprocess in the gates).
