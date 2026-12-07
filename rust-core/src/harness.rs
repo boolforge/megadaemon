@@ -94,6 +94,29 @@ pub fn bancos() -> Vec<(&'static str, Vec<Paso>)> {
                     args: &["knobs"],
                     timeout_s: 300,
                 },
+                // The linters of the workflows in Rust, ADVISORY inside the
+                // daemon: they report and never make the bank red, because a
+                // tool that is not installed must not stop the harness.  They
+                // become blockers after the first green runs (MEASURED
+                // 2026-12-07: an untested blocking step stops every release).
+                Paso {
+                    nombre: "the linter of the workflows (workflint, Rust, actionlint-compatible) [advisory]",
+                    programa: "sh",
+                    args: &[
+                        "-c",
+                        "command -v workflint >/dev/null 2>&1 && workflint .github/workflows/ || echo 'workflint is not installed (advisory)'",
+                    ],
+                    timeout_s: 300,
+                },
+                Paso {
+                    nombre: "the security audit of the workflows (zizmor, Rust) [advisory]",
+                    programa: "sh",
+                    args: &[
+                        "-c",
+                        "command -v zizmor >/dev/null 2>&1 && zizmor .github/workflows/ || echo 'zizmor is not installed (advisory)'",
+                    ],
+                    timeout_s: 300,
+                },
             ],
         ),
     ]
