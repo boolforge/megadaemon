@@ -106,6 +106,7 @@ build would only show 15–20 minutes later (`.github/workflows/build.yml:41-48`
 | Step | Line | What it runs |
 |---|---|---|
 | build the gates | `:46-48` | `cargo build --release --offline --manifest-path crates/gates/Cargo.toml` |
+| the linter of the workflows (megalint) | `:113-116` | `cargo build --release --manifest-path crates/megalint/Cargo.toml` (it needs the network: truss-core comes from crates.io) and `md-megalint .github/workflows/` — **it blocks** |
 | parse every `.rs` | `:49-50` | `md-gates sintaxis` |
 | the ratchets | `:56-81` | `md-gates` `tipos`, `unsafe`, `nativo`, `python`, `modulos rust-core/src`, `knobs`, `self-test` |
 | the test banks | `:81-96` | `python3 tools/test_bus_orden.py`, `python3 tests/test_bootstrap_canal.py`, `md-gates propietario` |
@@ -148,10 +149,12 @@ What `md-calidad all` runs, in this order:
 | 3 | the tests of `crates/redact` | `cargo test --manifest-path crates/redact/Cargo.toml --lib` | yes |
 | 4 | the tests of `crates/webcdp` | `cargo test --manifest-path crates/webcdp/Cargo.toml --lib --tests` | yes |
 | 5 | the tests of `crates/herramientas` (the native tools of the flow) | `cargo test --manifest-path crates/herramientas/Cargo.toml` | yes |
-| 6 | the whole suite | `cargo test --release --lib --tests --no-fail-fast` (in `rust-core/`) | yes (the known reds do not) |
-| 7 | the auth gate | `cargo test --release --lib api_key::` and `--test harness_policy` (clean environment) | yes |
-| 8 | the hygiene gate | `md-gates` `higiene`, `yaml`, `lang --catalogo` | yes |
-| 9 | the inventory | `md-gates` `estado state` and `estado reference` | yes |
+| 6 | the bank of the emergency tool of the phone (`crates/oneliner`) | `cargo test --manifest-path crates/oneliner/Cargo.toml --test banco` | yes |
+| 7 | the bank of the linter of the workflows (`crates/megalint`) | `cargo test --manifest-path crates/megalint/Cargo.toml --test banco` | yes |
+| 8 | the whole suite | `cargo test --release --lib --tests --no-fail-fast` (in `rust-core/`) | yes (the known reds do not) |
+| 9 | the auth gate | `cargo test --release --lib api_key::` and `--test harness_policy` (clean environment) | yes |
+| 10 | the hygiene gate | `md-gates` `higiene`, `yaml`, `lang --catalogo` | yes |
+| 11 | the inventory | `md-gates` `estado state` and `estado reference` | yes |
 
 The binary STOPS at the first blocking failure (the shell stopped too,
 because every check was a step of the job) and it publishes the red test

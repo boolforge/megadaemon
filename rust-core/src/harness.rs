@@ -94,6 +94,18 @@ pub fn bancos() -> Vec<(&'static str, Vec<Paso>)> {
                     args: &["knobs"],
                     timeout_s: 300,
                 },
+                // The linter of the workflows of the repository (the Truss
+                // engine, 41 rules, plus the semantics of the repository:
+                // the graph of the jobs, the triggers and the runners).  It
+                // is OURS and it is green on the tree, so it BLOCKS: the two
+                // linters below are third-party and advisory, this one is
+                // ours (the bank of crates/megalint proves it).
+                Paso {
+                    nombre: "the linter of the workflows (megalint, Truss + the semantics)",
+                    programa: "crates/megalint/target/release/md-megalint",
+                    args: &[".github/workflows/"],
+                    timeout_s: 300,
+                },
                 // The linters of the workflows in Rust, ADVISORY inside the
                 // daemon: they report and never make the bank red, because a
                 // tool that is not installed must not stop the harness.  They
