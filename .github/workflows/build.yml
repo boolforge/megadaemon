@@ -680,6 +680,16 @@ jobs:
         # binary is an extra, not a part of the release.
         continue-on-error: true
         working-directory: crates/tunnel-watchdog
+        env:
+          # MEASURED (2026-12-07): this step had NO env: block, so it died on
+          # line 3 with "CC_aarch64_linux_android: unbound variable" and
+          # continue-on-error hid it: md-watchdog-tunel-arm64 was missing from
+          # every release.
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
+          CC_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
+          AR_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
+          RANLIB_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+          DIST: ${{ github.workspace }}/rust-core/dist
         run: |
           set -eu
           mkdir -p "$HOME/alias-ndk"
@@ -713,6 +723,11 @@ jobs:
           CC_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           AR_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
           RANLIB_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+          # MEASURED (2026-12-07): this step compiled md-oneliner and then died
+          # on line 6 with "DIST: unbound variable"; continue-on-error hid it,
+          # so NO release ever had md-oneliner-arm64 (the Rust one-liner of the
+          # phone).
+          DIST: ${{ github.workspace }}/rust-core/dist
         run: |
           set -eu
           mkdir -p "$HOME/alias-ndk"
