@@ -39,14 +39,15 @@ on:
         required: false
         default: 'crates/coronel'
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   agente:
     name: "el agente traduce los comentarios (y el gate juzga)"
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     timeout-minutes: 60
     # The gate is the judge: if the agent leaves the ratchet in red, the job
     # fails and the PR does not merge.

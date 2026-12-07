@@ -53,6 +53,7 @@ jobs:
   # name of a test) and does NOT eat the runner's RAM.
   # It is a SYNTAX gate, not a format gate.
   sintaxis:
+    timeout-minutes: 30
     name: sintaxis (rustfmt, sin compilar)
     runs-on: ubuntu-latest
     steps:
@@ -148,6 +149,7 @@ jobs:
       # that the Python regex could not see (not DOTALL).
       - name: "language gate (the UI texts, in English) - RUST"
         run: |
+          set -euo pipefail
           BIN=crates/gates/target/release/md-gates
           "$BIN" ui-textos --self-test
           "$BIN" ui-textos
@@ -270,6 +272,7 @@ jobs:
   forense:
     name: forense nativo (crates/forense)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -302,6 +305,7 @@ jobs:
   drive-oauth:
     name: renovacion nativa de Drive (crates/drive-oauth)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -326,6 +330,7 @@ jobs:
     # `MEGADAEMON_BUILDER = ["self-hosted","linux","x64"]` they run on
     # the runner of the owner and cost ZERO billed minutes.
     runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     # MEASURED on 2026-11-22: this job was the ONLY one without the release overrides
     # => compilaba la suite con LTO + codegen-units=1 => el rustc lo MATABAN
     # por OOM en el runner (señal 9) => "la suite falló pero no se pudo
@@ -389,6 +394,7 @@ jobs:
     # the job `quality`: the heavy jobs can move to a self-hosted runner
     # (zero billed minutes) with `MEGADAEMON_BUILDER`.
     runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     # Sin `needs: quality`: un test rojo de otro módulo NO debe bloquear el
     # ARM64 artifact that uses the master instance. The quality is reported separately.
     steps:
@@ -696,6 +702,7 @@ jobs:
     # the job `quality`: the heavy jobs can move to a self-hosted runner
     # (zero billed minutes) with `MEGADAEMON_BUILDER`.
     runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
+    timeout-minutes: 45
     # Same as build-android: worker binaries do not depend on green
     # of the branch tests.
     strategy:
@@ -804,6 +811,7 @@ jobs:
   ui-chromium:
     name: "UI (Chromium contra el daemon real)"
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: [build-linux]
     # MEASURED 2026-12-01: the job only runs when the build was fully green.
     # If the build failed there is no binary to validate, and that must not
@@ -916,6 +924,7 @@ jobs:
   openrouter:
     name: "OpenRouter (la key funciona en el build)"
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: [build-linux]
     if: always() && needs.build-linux.result == 'success'
     steps:
@@ -956,7 +965,7 @@ jobs:
         env:
           MEGADAEMON_OPENROUTER_KEY_FILE: /tmp/or.key
         run: |
-          set -eu
+          set -euo pipefail
           BIN=dist/megadaemon-core-linux-x86_64
           export MEGADAEMON_STATE_DIR=/tmp/mdstate
           # MEASURED (2026-12-03): "/api/providers/test" is a path that
@@ -1019,6 +1028,7 @@ jobs:
   hooks-payload-test:
     name: tests del payload (host)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -1049,6 +1059,7 @@ jobs:
   build-hooks-payload-glibc:
     name: payload de hooks para GLIBC (aarch64)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -1100,6 +1111,8 @@ jobs:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS: >-
             -C link-arg=-Wl,-rpath,$ORIGIN
         run: |
+          set -euo pipefail
+          set -euo pipefail
           cargo build --release --target aarch64-unknown-linux-gnu
           mkdir -p "$DIST"
           cp target/aarch64-unknown-linux-gnu/release/libhooks_payload.so "$DIST/hooks-payload-linux-arm64"
@@ -1137,6 +1150,7 @@ jobs:
   release:
     name: release (auto-actualización de las instancias)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     # (if not, the payload asset sometimes does not arrive on time for the release), but
     # el `if: always()` de abajo hace que su fallo NO tumbe la release: el
     # mobile cannot be left without a daemon because the payload does not compile.
@@ -1168,7 +1182,7 @@ jobs:
         # instance was left unable to update.  Here: if the ARM64 is missing
         # => NO hay release y NO hay manifiesto.
         run: |
-          set -u
+          set -u -o pipefail
           falta=0
           for a in megadaemon-core-android-arm64 \
                    megadaemon-core-android-arm64.sha256 \
@@ -1233,7 +1247,7 @@ jobs:
           fi
       - name: "Las herramientas NATIVAS del flujo (sin dependencias, offline)"
         # MEASURED (2026-12-04): el bundle meta y el instalador autocontenido
-        # They are crate/tool ​​binaries (not shell): the CI compiles them
+        # They are crate/tool binaries (not shell): the CI compiles them
         # once and use them.
         run: cargo build --release --offline --manifest-path crates/herramientas/Cargo.toml
       - name: "Build META: bundle con TODO dentro (binario + stack + manifiesto)"
@@ -1245,7 +1259,7 @@ jobs:
         # La autorreparacion offline la hace el modulo `stack` (el binario
         # lleva el stack dentro).
         run: |
-          set -u
+          set -u -o pipefail
           # The 4th argument is the ALREADY COMPILED mddoctor for ARM64: without it,
           # The bundle took the host binary (x86-64) and the mobile
           # It downloaded an executable that cannot run.
@@ -1367,7 +1381,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: v${{ github.sha }}
         run: |
-          set -eu
+          set -euo pipefail
           # MEASURED (2026-12-07, zizmor): the runner already provides
           # "gh release", so the action is superfluous.  The same semantics:
           # every file of dist, the notes generated, the tag of the commit.
@@ -1378,7 +1392,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: v${{ github.sha }}
         run: |
-          set -eu
+          set -euo pipefail
           ASSETS=$(find dist -type f | sort)
           COUNT=$(printf '%s\n' "$ASSETS" | wc -l | tr -d ' ')
           echo "assets: $COUNT"

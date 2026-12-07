@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          set -eu
+          set -euo pipefail
           SINCE=$(date -u -d '15 days ago' +%Y-%m-%dT%H:%M:%SZ)
           VIS=$(gh api "repos/$GH_REPO" --jq .visibility)
           # The runs of the last 15 days.

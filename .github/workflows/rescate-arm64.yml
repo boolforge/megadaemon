@@ -57,6 +57,7 @@ concurrency:
 
 jobs:
   rescate-arm64:
+    timeout-minutes: 60
     name: rescate con un binario ARM64 real (qemu-user)
     # MEASURED (2026-12-07): the ARM64 asset of the release requests GLIBC_2.39
     # (it is compiled by ubuntu-24.04).  With an older runner the binary NO
@@ -153,7 +154,7 @@ jobs:
             fi
           done
           if [ -n "$qemu" ]; then
-            # The prefix is ​​saved in a FILE (and not in GITHUB_ENV)
+            # The prefix is saved in a FILE (and not in GITHUB_ENV)
             # to be used ONLY by the ARM64 binary steps: the tests
             # of the fake daemon are x86_64 and with the prefix no
             # arrancarian (medido).

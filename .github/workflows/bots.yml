@@ -29,7 +29,7 @@ name: bots
 # yamllint (the YAML style)
 # code: typos, markdownlint, ruff, shellcheck, gitleaks, cppcheck
 # rust: cargo-deny (licenses and notices), cargo-audit (RustSec)
-# general: super-linter (all languages ​​at once), trivy, scorecard
+# general: super-linter (all languages at once), trivy, scorecard
 
 on:
   pull_request:
@@ -234,6 +234,11 @@ jobs:
           set -eu
           SHFMT=3.8.0
           curl -sSL -o shfmt             "https://github.com/mvdan/sh/releases/download/v${SHFMT}/shfmt_v${SHFMT}_linux_amd64"
+          # MEASURED (2026-12-07, jactionlint): a download that is made executable
+          # without a checksum trusts whatever the server sends.  The release
+          # publishes the checksums: they are verified before it runs.
+          curl -sSL -o shfmt.sha256 "https://github.com/mvdan/sh/releases/download/v${SHFMT}/sha256sum.txt"
+          grep " shfmt_v${SHFMT}_linux_amd64" shfmt.sha256 | sha256sum -c -
           chmod 755 shfmt
           ./shfmt -d -s -i 0 deploy tools 2>&1 | tee shfmt.txt | head -80 || true
 
