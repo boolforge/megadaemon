@@ -316,7 +316,7 @@ impl Config {
             .unwrap_or_else(|| "/data/adb/service.d".to_string());
         let ruta_cloudflared = format!("{service_d}/98-cloudflared.sh");
         let ruta_adb_tcp = format!("{service_d}/91-adb-tcp.sh");
-        let ruta_watchdog = format!("{prefijo}/tunnel-watchdog.sh");
+        let ruta_watchdog = format!("{prefijo}/md-watchdog-tunel");
         let puerto = std::env::var("MEGADAEMON_COCKPIT_PORT")
             .ok()
             .and_then(|s| s.trim().parse::<u16>().ok())
@@ -1076,7 +1076,7 @@ mod tests {
             ruta_keeper: "/data/adb/service.d/97-megadaemon-keeper.sh".to_string(),
             service_d: "/data/adb/service.d".to_string(),
             ruta_cloudflared: "/data/adb/service.d/98-cloudflared.sh".to_string(),
-            ruta_watchdog: "/data/adb/megadaemon/tunnel-watchdog.sh".to_string(),
+            ruta_watchdog: "/data/adb/megadaemon/md-watchdog-tunel".to_string(),
             ruta_adb_tcp: "/data/adb/service.d/91-adb-tcp.sh".to_string(),
             puerto: 9090,
             android: true,

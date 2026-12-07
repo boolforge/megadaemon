@@ -1151,7 +1151,7 @@ crate::seccion_knobs! {
         /// The name of the script of the tunnel.
         self_repair_nombre_cloudflared: str = "98-cloudflared.sh";
         /// The name of the script of the watchdog of the tunnel.
-        self_repair_nombre_watchdog: str = "tunnel-watchdog.sh";
+        self_repair_nombre_watchdog: str = "md-watchdog-tunel";
         /// The legacy port of the MCP (if something listens there, it is one too many).
         self_repair_puerto_legacy: u64 = 8765, rango 0..=1000000;
         /// How old the last publication of the telemetry may be (seconds).

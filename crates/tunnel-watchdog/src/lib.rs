@@ -92,6 +92,10 @@ pub const GRACE_S: u64 = 5;
 pub const WAIT_FOR_URL_S: u64 = 30;
 /// How many bytes of a cmdline are read (the same cap as the shell head -c).
 pub const MAX_CMDLINE: usize = 4096;
+/// The argv of the LEGACY watchdog of the shell (the one that gave up:
+/// "el cloudflared registrado sigue vivo: no lo relanzo").
+pub const LEGACY_WATCHDOG_ARGV: &str = "tunnel-watchdog.sh";
+
 /// The suffix of the host of a quick tunnel of Cloudflare.
 pub const TUNNEL_HOST_SUFFIX: &str = ".trycloudflare.com";
 
@@ -340,7 +344,10 @@ impl ProcFs {
     /// None when it cannot be read (SELinux, or the process is gone): that
     /// does NOT mean the process is dead.
     pub fn read_cmdline(&self, pid: i32) -> Option<Vec<String>> {
-        let bytes = leer_acotado(&self.root.join(pid.to_string()).join("cmdline"), MAX_CMDLINE)?;
+        let bytes = leer_acotado(
+            &self.root.join(pid.to_string()).join("cmdline"),
+            MAX_CMDLINE,
+        )?;
         Some(
             bytes
                 .split(|c| *c == 0)
@@ -405,6 +412,28 @@ impl ProcFs {
     /// The processes whose cmdline cannot be read are skipped: not being
     /// able to read them does not mean they are not there, and the watchdog
     /// only stops what it can identify.
+    /// The processes whose argv contains the given string.
+    ///
+    /// It is the generic scan of /proc: the legacy watchdog of the shell is
+    /// found by the name of its script.
+    pub fn con_en_argv(&self, needle: &str) -> Vec<ProcessInfo> {
+        let mut salida = Vec::new();
+        for pid in self.pids() {
+            let Some(info) = self.info(pid) else {
+                continue;
+            };
+            if !info.argv.iter().any(|a| a.contains(needle)) {
+                continue;
+            }
+            // A zombie does nothing: it is not running anything.
+            if info.state == 'Z' || info.state == 'z' {
+                continue;
+            }
+            salida.push(info);
+        }
+        salida
+    }
+
     pub fn cloudflared(&self) -> Vec<ProcessInfo> {
         let mut salida = Vec::new();
         for pid in self.pids() {
@@ -455,6 +484,8 @@ pub fn is_cloudflared_tunnel(argv: &[String]) -> bool {
 pub trait System {
     /// The cloudflared processes that are alive right now.
     fn cloudflared_processes(&self) -> Vec<ProcessInfo>;
+    /// The processes whose argv contains the given string.
+    fn procesos_con(&self, needle: &str) -> Vec<ProcessInfo>;
     /// The argv of a PID, re-read right before killing it.
     fn argv(&self, pid: i32) -> Option<Vec<String>>;
     /// Is the process still doing something (not a zombie)?
@@ -478,6 +509,10 @@ pub trait System {
 impl<T: System + ?Sized> System for &T {
     fn process_starttime(&self, pid: i32) -> Option<u64> {
         (**self).process_starttime(pid)
+    }
+
+    fn procesos_con(&self, needle: &str) -> Vec<ProcessInfo> {
+        (**self).procesos_con(needle)
     }
 
     fn process_state(&self, pid: i32) -> Option<char> {
@@ -514,6 +549,10 @@ impl<T: System + ?Sized> System for &T {
 impl<T: System + ?Sized> System for Arc<T> {
     fn process_starttime(&self, pid: i32) -> Option<u64> {
         (**self).process_starttime(pid)
+    }
+
+    fn procesos_con(&self, needle: &str) -> Vec<ProcessInfo> {
+        (**self).procesos_con(needle)
     }
 
     fn process_state(&self, pid: i32) -> Option<char> {
@@ -570,6 +609,10 @@ impl System for RealSystem {
         self.procfs.cloudflared()
     }
 
+    fn procesos_con(&self, needle: &str) -> Vec<ProcessInfo> {
+        self.procfs.con_en_argv(needle)
+    }
+
     fn argv(&self, pid: i32) -> Option<Vec<String>> {
         self.procfs.read_cmdline(pid)
     }
@@ -617,9 +660,7 @@ impl System for RealSystem {
             .stderr(Stdio::from(errores));
         // The tunnel must NOT die with the watchdog: it gets its own session.
         sys::detach_session(&mut cmd);
-        let hijo = cmd
-            .spawn()
-            .map_err(|e| format!("{}: {e}", bin.display()))?;
+        let hijo = cmd.spawn().map_err(|e| format!("{}: {e}", bin.display()))?;
         Ok(hijo.id() as i32)
     }
 
@@ -857,6 +898,9 @@ impl Watchdog {
 
     /// One round: probe, count, and relaunch if the tunnel is really dead.
     pub fn run_once(&self) -> Decision {
+        // MEASURED (2026-12-07): primero se retira el watchdog LEGACY de
+        // shell: si corre, hay DOS vigilantes peleandose por el tunel.
+        let _retirados = self.retire_legacy_watchdog();
         let url = self.resolve_url();
         let Some(url) = url else {
             // A URL that is not known yet is not a dead tunnel: nothing is
@@ -887,7 +931,8 @@ impl Watchdog {
                 // INCONCLUSIVE: nothing is touched, and the counter is left
                 // as it was (an unknown check is not a failure, but it is not
                 // a success either).
-                let mut decision = self.base_decision(state.clone(), Some(url), Action::Inconclusive);
+                let mut decision =
+                    self.base_decision(state.clone(), Some(url), Action::Inconclusive);
                 decision.consecutive_failures = self.read_counter();
                 decision.detail = format!("inconclusive: {reason}: nothing is touched");
                 self.finish(decision)
@@ -970,8 +1015,7 @@ impl Watchdog {
         if let Some(ruta) = self.config.lock_path.as_ref() {
             match lock_toma(ruta, self.system.as_ref()) {
                 Toma::Ocupado => {
-                    decision.detail =
-                        "otro actor esta relanzando el tunel: no lo hago".to_string();
+                    decision.detail = "otro actor esta relanzando el tunel: no lo hago".to_string();
                     return;
                 }
                 Toma::Desconocido => {
@@ -1008,10 +1052,11 @@ impl Watchdog {
             );
             return;
         }
-        match self
-            .system
-            .spawn_tunnel(&bin, &self.config.tunnel_target, &self.config.tunnel_log_path())
-        {
+        match self.system.spawn_tunnel(
+            &bin,
+            &self.config.tunnel_target,
+            &self.config.tunnel_log_path(),
+        ) {
             Ok(pid) => {
                 decision.new_pid = Some(pid);
                 decision.binary_sha16 = self.system.fingerprint(&bin);
@@ -1036,6 +1081,38 @@ impl Watchdog {
         }
         // The tunnel was relaunched: the counter starts again from zero.
         self.write_counter(0);
+    }
+
+    /// MEASURED (2026-12-07): el vigilante NATIVO y el de SHELL no pueden
+    /// correr a la vez: si corre el legacy, los dos relanzan el tunel y el
+    /// hostname cambia cada 60 s (la flota se queda ciega).  El nativo
+    /// RETIRA al legacy: el puesto lo ocupa el nativo.
+    fn retire_legacy_watchdog(&self) -> Vec<i32> {
+        let mut parados = Vec::new();
+        for proceso in self.system.procesos_con(LEGACY_WATCHDOG_ARGV) {
+            if !self.system.is_alive(proceso.pid) {
+                continue;
+            }
+            // The identity is confirmed right before the kill (a recycled PID
+            // is NOT touched).
+            let Some(argv) = self.system.argv(proceso.pid) else {
+                continue;
+            };
+            if !argv.iter().any(|a| a.ends_with(LEGACY_WATCHDOG_ARGV)) {
+                continue;
+            }
+            self.system.signal(proceso.pid, SIGTERM);
+            if self.wait_gone(proceso.pid, self.config.grace_s) {
+                parados.push(proceso.pid);
+                continue;
+            }
+            // It did not go away politely: now the hard stop.
+            self.system.signal(proceso.pid, SIGKILL);
+            if self.wait_gone(proceso.pid, 2) {
+                parados.push(proceso.pid);
+            }
+        }
+        parados
     }
 
     /// Stops the cloudflared processes that are alive.
@@ -1094,7 +1171,12 @@ impl Watchdog {
             if let Ok(texto) = fs::read_to_string(self.config.tunnel_log_path()) {
                 if let Some(url) = extract_tunnel_url(&texto) {
                     if Some(url.as_str()) != old {
-                        return Some(url);
+                        // MEASURED (2026-12-07): el log del tunel puede
+                        // traer una URL VIEJA (la ultima que escribio otro
+                        // actor) => SOLO se publica una URL que RESPONDE.
+                        if self.prober.probe(&url).is_alive() {
+                            return Some(url);
+                        }
                     }
                 }
             }
@@ -1235,7 +1317,10 @@ pub fn lock_suelta(ruta: &Path) -> bool {
     let Ok(texto) = fs::read_to_string(ruta) else {
         return false;
     };
-    let pid = texto.split_whitespace().next().and_then(|p| p.parse::<i32>().ok());
+    let pid = texto
+        .split_whitespace()
+        .next()
+        .and_then(|p| p.parse::<i32>().ok());
     if pid == Some(std::process::id() as i32) {
         let _ = fs::remove_file(ruta);
         true
@@ -1427,6 +1512,27 @@ mod tests {
         }
     }
 
+    /// A prober that answers DEAD to some URLs and ALIVE to the others.
+    ///
+    /// It is what the test of the stale URL needs: the URL that the log of
+    /// the tunnel brings is OLD, and it does not answer.
+    struct ProberMuertoEn {
+        muertas: Vec<String>,
+    }
+
+    impl Prober for ProberMuertoEn {
+        fn probe(&self, url: &str) -> TunnelState {
+            if self.muertas.iter().any(|m| m == url) {
+                TunnelState::Dead {
+                    code: Some(502),
+                    detail: "HTTP 502".to_string(),
+                }
+            } else {
+                TunnelState::Alive { code: 200 }
+            }
+        }
+    }
+
     impl Prober for FakeProber {
         fn probe(&self, _url: &str) -> TunnelState {
             self.state.clone()
@@ -1475,6 +1581,16 @@ mod tests {
             self.procesos.lock().unwrap().clone()
         }
 
+        fn procesos_con(&self, needle: &str) -> Vec<ProcessInfo> {
+            self.procesos
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|p| p.argv.iter().any(|a| a.contains(needle)))
+                .cloned()
+                .collect()
+        }
+
         fn argv(&self, pid: i32) -> Option<Vec<String>> {
             self.procesos
                 .lock()
@@ -1509,9 +1625,9 @@ mod tests {
             }
             drop(procesos);
             let senales = self.senales.lock().unwrap();
-            let parado = senales
-                .iter()
-                .any(|(p, s)| *p == pid && (*s == SIGKILL || (*s == SIGTERM && !self.ignora_sigterm)));
+            let parado = senales.iter().any(|(p, s)| {
+                *p == pid && (*s == SIGKILL || (*s == SIGTERM && !self.ignora_sigterm))
+            });
             !parado
         }
 
@@ -1619,8 +1735,7 @@ mod tests {
 
     #[test]
     fn a_refused_connection_is_dead_and_a_timeout_is_inconclusive() {
-        let refused =
-            ureq::Error::Io(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
+        let refused = ureq::Error::Io(std::io::Error::from(std::io::ErrorKind::ConnectionRefused));
         let estado = classify_error(&refused);
         assert!(estado.is_dead(), "a refused connection is conclusive");
         assert_eq!(estado.http_code(), None);
@@ -1634,9 +1749,7 @@ mod tests {
         let dns = ureq::Error::HostNotFound;
         assert!(classify_error(&dns).is_inconclusive());
 
-        let caida = ureq::Error::Io(std::io::Error::from(
-            std::io::ErrorKind::NetworkUnreachable,
-        ));
+        let caida = ureq::Error::Io(std::io::Error::from(std::io::ErrorKind::NetworkUnreachable));
         assert!(classify_error(&caida).is_inconclusive());
     }
 
@@ -1872,7 +1985,11 @@ mod tests {
 
         let procfs = ProcFs::new(&proc);
         let encontrados = procfs.cloudflared();
-        assert_eq!(encontrados.len(), 1, "the tunnel must be found: {encontrados:?}");
+        assert_eq!(
+            encontrados.len(),
+            1,
+            "the tunnel must be found: {encontrados:?}"
+        );
         assert_eq!(encontrados[0].pid, 4242);
         assert_eq!(encontrados[0].starttime, 98765);
         assert_eq!(encontrados[0].state, 'S');
@@ -1886,12 +2003,7 @@ mod tests {
         let dir = temporal("zombi");
         let proc = dir.join("proc");
         let stat = "4243 (cloudflared) Z 1234 4243 4243 34816 4243 4194304 500 0 0 0 10 20 0 0 20 0 3 0 98766 12345678 900 18446744073709551615 1 2 3 4 5 6 7 8\n";
-        escribir_proc(
-            &proc,
-            4243,
-            b"cloudflared\0tunnel\0--no-autoupdate\0",
-            stat,
-        );
+        escribir_proc(&proc, 4243, b"cloudflared\0tunnel\0--no-autoupdate\0", stat);
         let procfs = ProcFs::new(&proc);
         assert!(
             procfs.cloudflared().is_empty(),
@@ -2028,13 +2140,22 @@ mod tests {
         .unwrap();
         let watchdog = Watchdog::new(
             config2,
-            Box::new(FakeProber::new(muerto())),
+            // The NEW url answers (the old one does not): only a url that
+            // RESPONDS is published.
+            Box::new(ProberMuertoEn {
+                muertas: vec!["https://quemao.trycloudflare.com".to_string()],
+            }),
             Box::new(FakeSystem::new(Vec::new())),
         );
         let decision = watchdog.run_once();
-        assert_eq!(decision.new_url.as_deref(), Some("https://nuevo.trycloudflare.com"));
         assert_eq!(
-            fs::read_to_string(dir.join(TUNNEL_URL_NAME)).unwrap().trim(),
+            decision.new_url.as_deref(),
+            Some("https://nuevo.trycloudflare.com")
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join(TUNNEL_URL_NAME))
+                .unwrap()
+                .trim(),
             "https://nuevo.trycloudflare.com",
             "the new URL must be published: otherwise the fleet stays blind"
         );
@@ -2118,11 +2239,7 @@ mod tests {
         .unwrap();
         // The counter says that two failures were already seen: the dry run
         // You reach the threshold and decide what it WOULD do.
-        fs::write(
-            dir.join(COUNTER_NAME),
-            "{\"consecutive_failures\":2}\n",
-        )
-        .unwrap();
+        fs::write(dir.join(COUNTER_NAME), "{\"consecutive_failures\":2}\n").unwrap();
 
         let mut config = config_en(&dir);
         config.dry_run = true;
@@ -2151,7 +2268,9 @@ mod tests {
             "the dry run does not change the counter"
         );
         assert_eq!(
-            fs::read_to_string(dir.join(TUNNEL_URL_NAME)).unwrap().trim(),
+            fs::read_to_string(dir.join(TUNNEL_URL_NAME))
+                .unwrap()
+                .trim(),
             "https://abc-def.trycloudflare.com",
             "the dry run does not publish anything"
         );
@@ -2288,6 +2407,36 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// MEDIDO (2026-12-07): si el watchdog LEGACY de shell sigue vivo, el
+    /// nativo lo RETIRA: si no, los dos relanzan el tunel y el hostname
+    /// cambia cada 60 s (la flota se queda ciega).
+    #[test]
+    fn el_nativo_retira_al_watchdog_legacy_de_shell() {
+        let dir = temporal("legacy");
+        let legacy = ProcessInfo {
+            pid: 4321,
+            starttime: 5432,
+            state: 'S',
+            argv: vec![
+                "sh".to_string(),
+                "/data/adb/megadaemon/tunnel-watchdog.sh".to_string(),
+            ],
+        };
+        let system = Arc::new(FakeSystem::new(vec![legacy]));
+        let watchdog = Watchdog::new(
+            config_en(&dir),
+            Box::new(FakeProber::new(TunnelState::Alive { code: 200 })),
+            Box::new(system.clone()),
+        );
+        watchdog.run_once();
+        assert_eq!(
+            system.senales(),
+            vec![(4321, SIGTERM)],
+            "el legacy se para POR PID (SIGTERM primero, luego SIGKILL)"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_latch_of_the_tunnel_is_taken_and_released() {
         let dir = temporal("cerrojo");
@@ -2345,7 +2494,9 @@ mod tests {
         let cuerpo = &codigo[inicio..];
         let fin = cuerpo.find("\n}").unwrap();
         let cuerpo = &cuerpo[..fin];
-        assert!(!cuerpo.contains("Command"), "the probe must not run anything");
+        assert!(
+            !cuerpo.contains("Command"),
+            "the probe must not run anything"
+        );
     }
 }
-

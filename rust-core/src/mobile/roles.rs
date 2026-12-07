@@ -233,7 +233,7 @@ pub fn clasificar_legado(argv: &[String], ruta_supervisor: &str) -> Option<RolMo
     if argv.iter().any(|a| a.ends_with("97-megadaemon-keeper.sh")) {
         return Some(RolMovil::Keeper);
     }
-    if argv.iter().any(|a| a.ends_with("tunnel-watchdog.sh")) {
+    if argv.iter().any(|a| a.ends_with("md-watchdog-tunel")) {
         return Some(RolMovil::Watchdog);
     }
     // El `cloudflared` del **quick tunnel** (el shell pedía los DOS
@@ -258,7 +258,7 @@ pub fn firma(rol: RolMovil) -> &'static [&'static str] {
     match rol {
         RolMovil::Supervisor => &["99-megadaemon.sh"],
         RolMovil::Keeper => &["97-megadaemon-keeper.sh"],
-        RolMovil::Watchdog => &["tunnel-watchdog.sh"],
+        RolMovil::Watchdog => &["md-watchdog-tunel"],
         RolMovil::Cloudflared => &["cloudflared", "tunnel"],
         RolMovil::Daemon => &["megadaemon-core", "cockpit"],
         RolMovil::Adb => &["91-adb-tcp.sh"],
@@ -451,7 +451,7 @@ mod tests {
             Some(RolMovil::Keeper)
         );
         assert_eq!(
-            clasificar(&argv(&["sh", "/data/adb/megadaemon/tunnel-watchdog.sh"])),
+            clasificar(&argv(&["/data/adb/megadaemon/md-watchdog-tunel"])),
             Some(RolMovil::Watchdog)
         );
     }

@@ -335,7 +335,7 @@ fn nivel_con_histeresis(nivel: Nivel) -> Nivel {
 pub const INMUNES: &[&str] = &[
     "megadaemon-core",
     "cloudflared",
-    "tunnel-watchdog",
+    "md-watchdog-tunel",
     "megadaemon-keeper",
 ];
 
@@ -442,7 +442,7 @@ pub fn aliviar() -> Value {
 
 /// The watchdog of the tunnel: it is the one that relaunches `cloudflared`
 /// and publishes the new URL in `state/channel.json` of the repository.
-pub const WATCHDOG_DEL_TUNEL: &str = "/data/adb/megadaemon/tunnel-watchdog.sh";
+pub const WATCHDOG_DEL_TUNEL: &str = "/data/adb/megadaemon/md-watchdog-tunel";
 
 /// The cycles the tunnel has been dead (the guardian forces the relaunch
 /// after `movil.presion_tunel_forzar_ciclos`).
@@ -603,7 +603,7 @@ fn publicar_url_del_tunel() -> Value {
 /// starting `cloudflared` itself) and that its URL is published.
 pub fn tunel() -> Value {
     let cloudflared = pids_de("cloudflared");
-    let watchdog = pids_de("tunnel-watchdog");
+    let watchdog = pids_de("md-watchdog-tunel");
     let directo = crate::effective_config::bool_de("movil.tunel_arrancar_directo", true);
     let (_, _, log) = datos_del_tunel();
     if !cloudflared.is_empty() {

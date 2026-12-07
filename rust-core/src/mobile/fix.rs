@@ -441,7 +441,7 @@ pub fn config_de_reparar(cfg: &super::Config) -> crate::repair_environment::Conf
             .display()
             .to_string(),
         ruta_watchdog: Path::new(&cfg.prefijo)
-            .join("tunnel-watchdog.sh")
+            .join("md-watchdog-tunel")
             .display()
             .to_string(),
         ruta_adb_tcp: Path::new(&cfg.service_d)

@@ -626,7 +626,7 @@ install_service() {
 }
 install_service "deploy/99-megadaemon.sh" "$SUP"
 install_service "deploy/98-cloudflared.sh" "/data/adb/service.d/98-cloudflared.sh"
-install_service "deploy/tunnel-watchdog.sh" "$MD_DIR/tunnel-watchdog.sh"
+# MEASURED (2026-12-07): el watchdog de SHELL ya no se instala: el vigilante
 say "arranque automatico: supervisor + tunel + watchdog (Magisk service.d)"
 
 say "=== 4) túnel y canal ==="
