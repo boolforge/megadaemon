@@ -615,3 +615,7 @@ pub mod zstd;
 // Drive credential, the API key of the daemon, the certificates).
 pub mod tokens_ops;
 pub mod tokens_vault;
+// The harness of MegaDaemon itself: the daemon runs the banks (the one of the
+// emergency tool of the phone, the shell banks and the gates) with its OWN
+// command line, with a deadline per step, and returns the report in JSON.
+pub mod harness;

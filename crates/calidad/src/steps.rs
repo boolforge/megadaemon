@@ -137,6 +137,26 @@ pub fn pasos(raiz: &Path) -> Vec<Paso> {
                 limpio: false,
             },
         },
+        // The bank of the emergency tool of the phone: it runs the REAL
+        // binary against a simulated phone (a fake release server, a fake
+        // /health, planted keys, stale locks, broken downloads and checksums)
+        // and covers the best and the worst case of every use.
+        Paso {
+            id: "oneliner".to_string(),
+            titulo: "the bank of the emergency tool of the phone (crates/oneliner)".to_string(),
+            bloquea: true,
+            accion: Accion::Cargo {
+                dir: raiz.to_path_buf(),
+                args: vec![
+                    "test".to_string(),
+                    "--manifest-path".to_string(),
+                    "crates/oneliner/Cargo.toml".to_string(),
+                    "--test".to_string(),
+                    "banco".to_string(),
+                ],
+                limpio: false,
+            },
+        },
         Paso {
             id: "suite".to_string(),
             titulo: "the whole test suite (rust-core)".to_string(),

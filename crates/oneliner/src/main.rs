@@ -207,6 +207,7 @@ fn sitios_de(proveedor: &str) -> (Vec<String>, Vec<String>) {
 /// Harvests the keys of the providers: the environment first, then the files.
 fn cosechar() -> Vec<Clave> {
     let mut out = Vec::new();
+    let _ = &out;
     for proveedor in ["google", "openrouter", "openai", "minimax", "anthropic"] {
         let (envs, archivos) = sitios_de(proveedor);
         let mut encontrado: Option<(String, String)> = None;
@@ -333,10 +334,16 @@ fn recoger_json(valor: &serde_json::Value, camino: &str, salida: &mut Vec<Clave>
 ///
 /// It finds what the fixed list does not: the store of the daemon, the config
 /// of an installed app, a key dropped in /sdcard/Download.
-fn escanear() -> Vec<Clave> {
+fn escanear(o: &Opts) -> Vec<Clave> {
     let mut salida = Vec::new();
     let mut vistos = 0usize;
-    let mut pila: Vec<(PathBuf, usize)> = RAICES.iter().map(|r| (PathBuf::from(r), 0)).collect();
+    let mut raices: Vec<PathBuf> = RAICES.iter().map(PathBuf::from).collect();
+    // The directories of THIS run always go first: the bank (and a phone with
+    // another prefix) must be scanned too (MEASURED by the bank: with a
+    // custom --state-dir the harvest found nothing).
+    raices.insert(0, o.state_dir.clone());
+    raices.insert(1, o.install_dir.clone());
+    let mut pila: Vec<(PathBuf, usize)> = raices.into_iter().map(|r| (r, 0)).collect();
     while let Some((dir, nivel)) = pila.pop() {
         if nivel > PROFUNDIDAD || vistos > MAX_FICHEROS {
             continue;
@@ -397,9 +404,9 @@ fn escanear() -> Vec<Clave> {
 }
 
 /// Everything it knows: the environment, the fixed files and the scan.
-fn cosechar_todo() -> Vec<Clave> {
+fn cosechar_todo(o: &Opts) -> Vec<Clave> {
     let mut todo = cosechar();
-    for c in escanear() {
+    for c in escanear(o) {
         if !todo.iter().any(|x| x.proveedor == c.proveedor && x.huella == c.huella) {
             todo.push(c);
         }
@@ -482,8 +489,8 @@ fn preguntar_openai(base: &str, clave: &str, modelo: &str, texto: &str) -> Resul
 }
 
 /// Asks the SaaS providers that have a harvested key, in order of preference.
-fn preguntar_saas(texto: &str) -> Option<(String, String, Result<String, String>)> {
-    for c in cosechar_todo() {
+fn preguntar_saas(o: &Opts, texto: &str) -> Option<(String, String, Result<String, String>)> {
+    for c in cosechar_todo(o) {
         match c.proveedor.as_str() {
             "google" => {
                 let r = preguntar_google(&c.valor, "gemini-2.0-flash", texto);
@@ -571,7 +578,7 @@ fn parse_args() -> Opts {
 }
 
 /// The report of the deep diagnosis: every line is measured on this phone.
-fn informe(o: &Opts) -> String {
+fn report(o: &Opts) -> String {
     let mut s = String::new();
     let mut linea = |t: &str| {
         s.push_str(t);
@@ -584,7 +591,7 @@ fn informe(o: &Opts) -> String {
         o.state_dir.display()
     ));
     linea("");
-    linea("## maquina");
+    linea("## machine");
     linea(&format!("loadavg: {}", leer(Path::new("/proc/loadavg")).trim()));
     linea(&format!("uptime: {}", leer(Path::new("/proc/uptime")).trim()));
     for clave in ["MemTotal", "MemAvailable", "SwapFree"] {
@@ -595,11 +602,11 @@ fn informe(o: &Opts) -> String {
         }
     }
     match espacio(&o.install_dir) {
-        Some(k) => linea(&format!("espacio libre: {} MiB", k / 1024)),
-        None => linea("espacio libre: NO MEDIDO (df no responde)"),
+        Some(k) => linea(&format!("free space: {} MiB", k / 1024)),
+        None => linea("free space: NOT MEASURED (df does not answer)"),
     }
     linea("");
-    linea("## procesos (por PID, leidos de /proc)");
+    linea("## processes (by PID, read from /proc)");
     for (nombre, aguja) in [
         ("supervisor", "99-megadaemon.sh"),
         ("keeper", "97-megadaemon-keeper.sh"),
@@ -620,7 +627,7 @@ fn informe(o: &Opts) -> String {
         Err(e) => linea(&format!("/health NO responde: {e}")),
     }
     linea("");
-    linea("## tunel");
+    linea("## tunnel");
     let url = leer(&o.state_dir.join("tunnel.url"));
     linea(&format!("tunnel.url: {}", url.trim()));
     if !url.trim().is_empty() {
@@ -631,8 +638,8 @@ fn informe(o: &Opts) -> String {
             Duration::from_secs(10),
             0,
         ) {
-            Ok(b) => linea(&format!("el tunel publico responde ({} bytes)", b.len())),
-            Err(e) => linea(&format!("el tunel publico NO responde: {e}")),
+            Ok(b) => linea(&format!("the public tunnel answers ({} bytes)", b.len())),
+            Err(e) => linea(&format!("the public tunnel does NOT answer: {e}")),
         }
     }
     linea("");
@@ -645,25 +652,25 @@ fn informe(o: &Opts) -> String {
     ] {
         linea(&format!(
             "{f}: {}",
-            if Path::new(f).is_file() { "esta" } else { "FALTA" }
+            if Path::new(f).is_file() { "esta" } else { "MISSING" }
         ));
     }
     let bin = o.install_dir.join("megadaemon-core");
     linea(&format!(
         "binario: {} ({})",
         bin.display(),
-        if bin.is_file() { "esta" } else { "FALTA" }
+        if bin.is_file() { "esta" } else { "MISSING" }
     ));
     linea(&format!(
         ".prev: {}",
         if o.install_dir.join("megadaemon-core.prev").is_file() {
             "esta"
         } else {
-            "no hay"
+            "there is none"
         }
     ));
     linea("");
-    linea("## logs (las ultimas lineas)");
+    linea("## logs (the last lines)");
     for (nombre, ruta) in [
         ("megadaemon.log", PathBuf::from("/sdcard/megadaemon.log")),
         ("reinicios.log", o.state_dir.join("reinicios.log")),
@@ -672,7 +679,7 @@ fn informe(o: &Opts) -> String {
     ] {
         let c = cola(&ruta, 12);
         linea(&format!("--- {nombre} ({}) ---", ruta.display()));
-        linea(if c.trim().is_empty() { "(vacio o no existe)" } else { c.trim() });
+        linea(if c.trim().is_empty() { "(empty or missing)" } else { c.trim() });
     }
     s
 }
@@ -680,15 +687,15 @@ fn informe(o: &Opts) -> String {
 /// The prompt to send to an agent (me, or any model) with the report.
 fn prompt(o: &Opts, rep: &str) -> String {
     format!(
-        "Eres el agente de MegaDaemon. Este es el informe que el telefono escribio solo \
-         (md-oneliner {VERSION}, {fecha}). El daemon esta en el telefono y la puerta publica \
-         puede estar caida. NO tienes acceso al telefono: razona solo con el informe y da \
-         comandos exactos para ejecutar como root en el telefono.\n\n\
-         PREGUNTAS:\n\
-         1) Cual es la causa raiz de lo que se ve en el informe?\n\
-         2) Que comandos exactos (root, sin pkill -f, matando por PID) reparan el telefono?\n\
-         3) Que hay que verificar despues para saber que quedo bien?\n\n\
-         INFORME:\n{rep}\n",
+        "You are the MegaDaemon agent. This is the report that the phone wrote by itself \
+         (md-oneliner {VERSION}, {fecha}). The daemon is on the phone and the public door \
+         may be down. You do NOT have access to the phone: reason only with the report and give \
+         exact commands to run as root on the phone.\n\n\
+         QUESTIONS:\n\
+         1) What is the root cause of what the report shows?\n\
+         2) Which exact commands (root, without pkill -f, killing by PID) repair the phone?\n\
+         3) What has to be verified afterwards to know it is right?\n\n\
+         REPORT:\n{rep}\n",
         VERSION = VERSION,
         fecha = fecha(),
         rep = rep
@@ -733,10 +740,29 @@ struct Release {
     oneliner: Option<release::Chosen>,
 }
 
+/// The base of the API (the bank points it at a fake server).
+fn api_base() -> String {
+    std::env::var("MD_ONELINER_API_BASE").unwrap_or_else(|_| "https://api.github.com".to_string())
+}
+
+/// The deadline of /health (the bank shortens it).
+fn deadline_s() -> u64 {
+    std::env::var("MD_ONELINER_DEADLINE_S")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(START_DEADLINE_S)
+}
+
 fn resolver(o: &Opts) -> Result<Release, String> {
     let token = std::env::var("GITHUB_TOKEN").ok();
     let token = token.as_deref();
-    let json = net::get_latest_release(&o.repo, token, Duration::from_secs(60), 3)?;
+    let json = net::get_text(
+        &format!("{}/repos/{}/releases/latest", api_base(), o.repo),
+        token,
+        "application/vnd.github+json",
+        Duration::from_secs(60),
+        3,
+    )?;
     let rel = release::parse_release(&json)?;
     let daemon = release::choose_assets(&rel, asset_daemon())?;
     let oneliner = release::choose_assets(&rel, ASSET_ONELINER).ok();
@@ -776,7 +802,7 @@ fn instalar_daemon(o: &Opts, rel: &Release) -> Result<String, String> {
     let _ = std::fs::remove_file(&destino);
     say(
         "install",
-        &format!("instalado sha256 {} (el anterior esta en .prev)", rep.sha256),
+        &format!("installed sha256 {} (the previous one is in .prev)", rep.sha256),
     );
     record(&o.state_dir, "install", true, &rep.sha256);
     Ok(rep.sha256)
@@ -788,7 +814,7 @@ fn lanzar(o: &Opts, motivo: &str) {
     if supervisor.is_file() {
         say(
             "start",
-            &format!("{motivo}: arranca el supervisor del stack (99-megadaemon.sh)"),
+            &format!("{motivo}: starting the supervisor of the stack (99-megadaemon.sh)"),
         );
         let _ = std::process::Command::new("/system/bin/sh")
             .arg(SUPERVISOR)
@@ -797,7 +823,7 @@ fn lanzar(o: &Opts, motivo: &str) {
     } else {
         say(
             "start",
-            &format!("{motivo}: no hay supervisor, arranca el daemon directamente"),
+            &format!("{motivo}: no supervisor: starting the daemon directly"),
         );
         let _ = std::process::Command::new(o.install_dir.join("megadaemon-core"))
             .arg("supervisor")
@@ -807,7 +833,7 @@ fn lanzar(o: &Opts, motivo: &str) {
 
 /// Waits for /health; returns Ok(body) or the last error.
 fn esperar_salud(o: &Opts) -> Result<String, String> {
-    let limite = Instant::now() + Duration::from_secs(START_DEADLINE_S);
+    let limite = Instant::now() + Duration::from_secs(deadline_s());
     let mut ultimo = String::new();
     while Instant::now() < limite {
         match health(o.port, Duration::from_secs(5)) {
@@ -825,33 +851,33 @@ fn esperar_salud(o: &Opts) -> Result<String, String> {
 /// the stuck stack down by PID (what a reboot does, without the reboot).
 fn recover(o: &Opts, reinstalar: bool) -> i32 {
     if reinstalar {
-        say("reinstall", "quitando los binarios (el estado se queda)");
+        say("reinstall", "removing the binaries (the state stays)");
         let _ = std::fs::remove_file(o.install_dir.join("megadaemon-core"));
         let _ = std::fs::remove_file(o.install_dir.join("megadaemon-core.prev"));
     }
     let rel = match resolver(o) {
         Ok(r) => r,
         Err(e) => {
-            say("download", &format!("FALLO: {e}"));
+            say("download", &format!("FAILED: {e}"));
             record(&o.state_dir, "download", false, &e);
             return 2;
         }
     };
     say("download", &format!("release {}: {}", rel.tag, rel.daemon.binary.name));
     if let Err(e) = instalar_daemon(o, &rel) {
-        say("install", &format!("FALLO: {e}"));
+        say("install", &format!("FAILED: {e}"));
         record(&o.state_dir, "install", false, &e);
         return 2;
     }
-    lanzar(o, "primer intento");
+    lanzar(o, "first attempt");
     record(&o.state_dir, "start", true, "arrancado");
     let mut ultimo = String::new();
     for intento in 1..=2 {
         match esperar_salud(o) {
             Ok(b) => {
-                say("verify", "el daemon responde /health");
+                say("verify", "the daemon answers /health");
                 record(&o.state_dir, "verify", true, &b);
-                say("done", "el telefono esta de vuelta: instalado, arrancado y respondiendo");
+                say("done", "the phone is back: installed, started and answering");
                 return 0;
             }
             Err(e) => {
@@ -859,7 +885,7 @@ fn recover(o: &Opts, reinstalar: bool) -> i32 {
                 if intento == 1 {
                     say(
                         "restart",
-                        &format!("el daemon no responde en {START_DEADLINE_S} s: tumbo el stack atascado"),
+                        &format!("the daemon does not answer in {} s: taking the stuck stack down", deadline_s()),
                     );
                     let sup = pids_de("99-megadaemon.sh");
                     let dae = pids_de("megadaemon-core");
@@ -867,14 +893,14 @@ fn recover(o: &Opts, reinstalar: bool) -> i32 {
                     say(
                         "restart",
                         &format!(
-                            "{n} proceso(s) tumbados por PID (supervisor: {}, daemon: {})",
+                            "{n} process(es) taken down by PID (supervisor: {}, daemon: {})",
                             sup.len(),
                             dae.len()
                         ),
                     );
-                    record(&o.state_dir, "restart", true, &format!("{n} procesos tumbados"));
+                    record(&o.state_dir, "restart", true, &format!("{n} processes taken down"));
                     std::thread::sleep(Duration::from_secs(3));
-                    lanzar(o, "segundo intento");
+                    lanzar(o, "second attempt");
                 }
             }
         }
@@ -883,7 +909,7 @@ fn recover(o: &Opts, reinstalar: bool) -> i32 {
     record(&o.state_dir, "verify", false, &ultimo);
     say(
         "done",
-        "instalado pero el daemon no responde: el binario anterior esta en megadaemon-core.prev",
+        "installed but the daemon does not answer: the previous binary is in megadaemon-core.prev",
     );
     1
 }
@@ -894,7 +920,7 @@ fn repair(o: &Opts) -> i32 {
     let cf = pids_de("cloudflared");
     if !cf.is_empty() {
         let n = matar(&cf);
-        say("repair", &format!("cloudflared huerfano: {n} proceso(s) tumbados por PID"));
+        say("repair", &format!("orphan cloudflared: {n} proceso(s) tumbados por PID"));
         hechos += n;
     }
     for (nombre, aguja) in [
@@ -905,7 +931,7 @@ fn repair(o: &Opts) -> i32 {
         let ruta = o.install_dir.join(nombre);
         if ruta.exists() && pids_de(aguja).is_empty() {
             let _ = std::fs::remove_file(&ruta);
-            say("repair", &format!("cerrojo obsoleto borrado: {nombre} (nadie lo tiene)"));
+            say("repair", &format!("stale lock deleted: {nombre} (nadie lo tiene)"));
             hechos += 1;
         }
     }
@@ -916,7 +942,7 @@ fn repair(o: &Opts) -> i32 {
                 .arg("600")
                 .arg(&ruta)
                 .status();
-            say("repair", &format!("permisos 0600: {}", ruta.display()));
+            say("repair", &format!("permissions 0600: {}", ruta.display()));
             hechos += 1;
         }
     }
@@ -925,10 +951,10 @@ fn repair(o: &Opts) -> i32 {
         let dae = pids_de("megadaemon-core");
         if !sup.is_empty() || !dae.is_empty() {
             let n = matar(&sup) + matar(&dae);
-            say("repair", &format!("stack atascado: {n} proceso(s) tumbados por PID"));
+            say("repair", &format!("stuck stack: {n} proceso(s) tumbados por PID"));
             hechos += n;
             std::thread::sleep(Duration::from_secs(2));
-            lanzar(o, "tras la reparacion");
+            lanzar(o, "after the repair");
         }
     }
     say("done", &format!("reparacion: {hechos} accion(es)"));
@@ -949,11 +975,11 @@ fn provide(o: &Opts) -> i32 {
                         .status();
                     say(
                         "provide",
-                        &format!("este tool en el prefijo persistente: {}", destino.display()),
+                        &format!("this tool in the persistent prefix: {}", destino.display()),
                     );
                     puestos += 1;
                 }
-                Err(e) => say("provide", &format!("no se pudo copiar a {}: {e}", destino.display())),
+                Err(e) => say("provide", &format!("could not copy to {}: {e}", destino.display())),
             }
         }
     }
@@ -968,15 +994,15 @@ fn provide(o: &Opts) -> i32 {
                             .arg("755")
                             .arg(&destino)
                             .status();
-                        say("provide", &format!("vigilante nativo instalado: {}", destino.display()));
+                        say("provide", &format!("native watchdog installed: {}", destino.display()));
                         puestos += 1;
                     }
                 }
             }
         }
-        Err(e) => say("provide", &format!("no se pudo resolver la release: {e}")),
+        Err(e) => say("provide", &format!("the release could not be resolved: {e}")),
     }
-    say("done", &format!("provide: {puestos} cosa(s) puesta(s)"));
+    say("done", &format!("provide: {puestos} thing(s) put in place"));
     0
 }
 
@@ -988,7 +1014,7 @@ fn enable(o: &Opts, que: &str) -> i32 {
             let _ = sh("/system/bin/stop", &["adbd"]);
             std::thread::sleep(Duration::from_secs(2));
             let _ = sh("/system/bin/start", &["adbd"]);
-            say("enable", "adb escucha en TCP 5555 (conecta con: adb connect <ip>:5555)");
+            say("enable", "adb listens on TCP 5555 (conecta con: adb connect <ip>:5555)");
             record(&o.state_dir, "enable", true, "adb 5555");
             0
         }
@@ -1011,19 +1037,19 @@ fn enable(o: &Opts, que: &str) -> i32 {
                             "/data/adb/megadaemon/state/sshd_config",
                         ])
                         .spawn();
-                    say("enable", &format!("sshd arrancado en 8022 con {ruta}"));
+                    say("enable", &format!("sshd started on 8022 with {ruta}"));
                     record(&o.state_dir, "enable", true, "sshd 8022");
                     0
                 }
                 None => {
-                    say("enable", "NO hay binario de sshd en el telefono (ni Termux ni el prefijo): deja un sshd estatico en /data/adb/megadaemon/bin/sshd y repite");
-                    record(&o.state_dir, "enable", false, "no hay sshd");
+                    say("enable", "there is NO sshd binary on the phone (ni Termux ni el prefijo): drop a static sshd in /data/adb/megadaemon/bin/sshd y repite");
+                    record(&o.state_dir, "enable", false, "there is none sshd");
                     1
                 }
             }
         }
         otro => {
-            say("enable", &format!("no se que es '{otro}': usa adb o ssh"));
+            say("enable", &format!("I do not know what '{otro}': use adb or ssh"));
             2
         }
     }
@@ -1044,18 +1070,18 @@ fn analyze(o: &Opts) -> i32 {
     say(
         "analyze",
         &format!(
-            "reinicios del daemon: {}",
+            "daemon restarts: {}",
             leer(&o.state_dir.join("reinicios.log")).lines().count()
         ),
     );
     say(
         "analyze",
         &format!(
-            "decisiones del vigilante: {}",
+            "watchdog decisions: {}",
             leer(&o.state_dir.join("watchdog-tunel.log")).lines().count()
         ),
     );
-    say("analyze", "las ultimas 5 lineas del journal:");
+    say("analyze", "the last 5 lines of the journal:");
     for l in cola(&o.state_dir.join("oneliner.log"), 5).lines() {
         say("analyze", l);
     }
@@ -1082,7 +1108,7 @@ fn clean(o: &Opts) -> i32 {
             bytes += m.len();
         }
         let _ = std::fs::remove_file(&prev);
-        say("clean", "el .prev se borra: el binario en servicio responde");
+        say("clean", "the .prev is deleted: the binary in service answers");
         n += 1;
     }
     if let Ok(entradas) = std::fs::read_dir("/data/local/tmp") {
@@ -1097,53 +1123,55 @@ fn clean(o: &Opts) -> i32 {
             }
         }
     }
-    say("done", &format!("clean: {n} fichero(s), {} MiB liberados", bytes / 1024 / 1024));
+    say("done", &format!("clean: {n} file(s), {} MiB freed", bytes / 1024 / 1024));
     0
 }
 
 /// Writes the report and the prompt (both ways: the file and the text).
 fn prompt_cmd(o: &Opts) -> i32 {
-    let rep = informe(o);
+    let rep = report(o);
     let texto = prompt(o, &rep);
-    let nombre = format!("md-oneliner-informe-{}-v{}.txt", fecha(), VERSION);
+    let nombre = format!("md-oneliner-report-{}-v{}.txt", fecha(), VERSION);
     let destino = o.state_dir.join(&nombre);
     let _ = std::fs::create_dir_all(&o.state_dir);
     match std::fs::write(&destino, &texto) {
         Ok(_) => {
-            say("prompt", &format!("informe + prompt escritos en {}", destino.display()));
+            say("prompt", &format!("report + prompt written to {}", destino.display()));
             let _ = std::fs::write(format!("/sdcard/{nombre}"), &texto);
-            say("prompt", &format!("copia en /sdcard/{nombre} (para sacarlo del telefono)"));
+            say("prompt", &format!("copy in /sdcard/{nombre} (para sacarlo dthe phone)"));
         }
-        Err(e) => say("prompt", &format!("no se pudo escribir {}: {e}", destino.display())),
+        Err(e) => say("prompt", &format!("could not write {}: {e}", destino.display())),
     }
-    println!("\n===== PROMPT (copialo y enviamelo) =====\n{texto}\n===== FIN =====");
+    println!("\n===== PROMPT (copy it and send it to me) =====\n{texto}\n===== END =====");
+    let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
+    enviar(o, &titulo, &nombre, &texto);
     if let Some(url) = &o.llm_url {
-        say("llm", &format!("preguntando al endpoint keyless {url} (modelo {})", o.llm_model));
+        say("llm", &format!("asking the keyless endpoint {url} (modelo {})", o.llm_model));
         match preguntar_llm(url, &o.llm_model, &texto) {
-            Ok(r) => println!("\n===== RESPUESTA DEL MODELO =====\n{r}\n===== FIN ====="),
-            Err(e) => say("llm", &format!("el modelo no respondio: {e}")),
+            Ok(r) => println!("\n===== MODEL ANSWER =====\n{r}\n===== END ====="),
+            Err(e) => say("llm", &format!("the model did not answer: {e}")),
         }
     } else {
         let mut respondio = false;
-        match preguntar_saas(&texto) {
+        match preguntar_saas(o, &texto) {
             Some((proveedor, modelo, Ok(r))) => {
                 say("llm", &format!("respondio {proveedor} con {modelo}"));
                 record(&o.state_dir, "llm", true, &format!("{proveedor} {modelo}"));
-                println!("\n===== RESPUESTA DEL MODELO ({proveedor}) =====\n{r}\n===== FIN =====");
+                println!("\n===== MODEL ANSWER ({proveedor}) =====\n{r}\n===== END =====");
                 respondio = true;
             }
             Some((proveedor, modelo, Err(e))) => {
                 say("llm", &format!("{proveedor} con {modelo} no respondio: {e}"));
                 record(&o.state_dir, "llm", false, &format!("{proveedor}: {e}"));
             }
-            None => say("llm", "ningun proveedor con clave cosechada"),
+            None => say("llm", "no provider with a harvested key"),
         }
         if !respondio {
             // The last resort is not a flag: it is a keyless endpoint that is
             // ALREADY there (Ollama or llama.cpp on the phone or on the LAN).
             match detectar_keyless() {
                 Some((url, clase)) => {
-                    say("llm", &format!("uso el endpoint keyless detectado: {url} ({clase})"));
+                    say("llm", &format!("using the detected keyless endpoint: {url} ({clase})"));
                     let r = if clase == "ollama" {
                         preguntar_llm(&url, &o.llm_model, &texto)
                     } else {
@@ -1152,16 +1180,190 @@ fn prompt_cmd(o: &Opts) -> i32 {
                     match r {
                         Ok(r) => {
                             record(&o.state_dir, "llm", true, &url);
-                            println!("\n===== RESPUESTA DEL MODELO (keyless) =====\n{r}\n===== FIN =====");
+                            println!("\n===== MODEL ANSWER (keyless) =====\n{r}\n===== END =====");
                         }
-                        Err(e) => say("llm", &format!("el endpoint keyless no respondio: {e}")),
+                        Err(e) => say("llm", &format!("the keyless endpoint did not answer: {e}")),
                     }
                 }
-                None => say("llm", "no hay clave de proveedor ni endpoint keyless: el prompt de arriba es para ti"),
+                None => say("llm", "there is none clave de proveedor ni endpoint keyless: el prompt de arriba es para ti"),
             }
         }
     }
     0
+}
+
+/// The version of a text that is SAFE to send: every line that smells like a
+/// secret is replaced.  The report is written on the phone in full; what
+/// travels is this version.
+fn redactar(texto: &str) -> String {
+    let mut out = String::new();
+    for l in texto.lines() {
+        let baja = l.to_lowercase();
+        let patron = ["sk-", "aiza", "ghp_", "gho_", "github_pat_", "xoxb-", "xoxp-", "-----begin", "bearer ", "client_secret", "refresh_token", "password", "passwd"]
+            .iter()
+            .any(|p| baja.contains(p));
+        let asignacion = ["key=", "token=", "secret=", "password=", "apikey="]
+            .iter()
+            .any(|p| baja.contains(p));
+        // A long blob (40+ chars of base64-ish) is a secret even if it does not
+        // start with a known prefix.  The fingerprints this tool prints are 16
+        // characters, so they are never touched.
+        let blob = l
+            .split_whitespace()
+            .any(|t| t.len() >= 40 && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.'));
+        if patron || asignacion || blob {
+            out.push_str("[redacted]
+");
+        } else {
+            out.push_str(l);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// The Google credential of the phone (never printed).
+struct Credencial {
+    client_id: String,
+    client_secret: String,
+    refresh_token: String,
+}
+
+fn credencial(o: &Opts) -> Option<Credencial> {
+    for ruta in [
+        o.state_dir.join("drive_credential.json"),
+        PathBuf::from("/data/adb/megadaemon/md-secrets/drive_credential.json"),
+        PathBuf::from("/data/adb/megadaemon/.secrets/drive_credential.json"),
+        o.state_dir.join("credential.json"),
+    ] {
+        let Ok(txt) = std::fs::read_to_string(&ruta) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { continue };
+        let campo = |nombres: &[&str]| -> Option<String> {
+            for n in nombres {
+                if let Some(s) = v.get(n).and_then(|x| x.as_str()) {
+                    if !s.trim().is_empty() {
+                        return Some(s.trim().to_string());
+                    }
+                }
+            }
+            None
+        };
+        let client_id = campo(&["client_id", "clientId"])?;
+        let client_secret = campo(&["client_secret", "clientSecret"])?;
+        let refresh_token = campo(&["refresh_token", "refreshToken"])?;
+        return Some(Credencial {
+            client_id,
+            client_secret,
+            refresh_token,
+        });
+    }
+    None
+}
+
+/// A POST with a form body (the token endpoint of Google).
+fn post_form(url: &str, cuerpo: &str) -> Result<String, String> {
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(60)))
+        .http_status_as_error(false)
+        .build();
+    let agente = ureq::Agent::new_with_config(config);
+    let resp = agente
+        .post(url)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .send(cuerpo.as_bytes())
+        .map_err(|e| format!("{e}"))?;
+    let estado = resp.status().as_u16();
+    let mut cuerpo = resp.into_body();
+    let texto = cuerpo.read_to_string().map_err(|e| format!("{e}"))?;
+    if estado >= 300 {
+        return Err(format!("HTTP {estado}: {}", texto.chars().take(200).collect::<String>()));
+    }
+    Ok(texto)
+}
+
+/// The access token of Google (it never leaves this process).
+fn token_google(c: &Credencial) -> Result<String, String> {
+    let cuerpo = format!(
+        "grant_type=refresh_token&client_id={}&client_secret={}&refresh_token={}",
+        c.client_id, c.client_secret, c.refresh_token
+    );
+    let texto = post_form("https://oauth2.googleapis.com/token", &cuerpo)?;
+    let v: serde_json::Value = serde_json::from_str(&texto).map_err(|e| format!("{e}"))?;
+    v.get("access_token")
+        .and_then(|t| t.as_str())
+        .map(String::from)
+        .ok_or_else(|| "la respuesta no trae access_token".to_string())
+}
+
+/// Uploads the report to Drive: the PRIVATE channel of the project.
+fn enviar_drive(o: &Opts, nombre: &str, contenido: &str) -> Result<String, String> {
+    let c = credencial(o).ok_or_else(|| "there is none credencial de Drive en the phone".to_string())?;
+    let token = token_google(&c)?;
+    let metadatos = serde_json::json!({
+        "name": nombre,
+        "description": "md-oneliner: report dthe phone (redacted)",
+    })
+    .to_string();
+    let cuerpo = format!(
+        "--mdoneliner
+Content-Type: application/json; charset=UTF-8
+
+{metadatos}
+         --mdoneliner
+Content-Type: text/plain; charset=UTF-8
+
+{contenido}
+         --mdoneliner--
+"
+    );
+    let auth = format!("Bearer {token}");
+    let url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name";
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(120)))
+        .http_status_as_error(false)
+        .build();
+    let agente = ureq::Agent::new_with_config(config);
+    let resp = agente
+        .post(url)
+        .header("Authorization", auth.as_str())
+        .header("Content-Type", "multipart/related; boundary=mdoneliner")
+        .send(cuerpo.as_bytes())
+        .map_err(|e| format!("{e}"))?;
+    let estado = resp.status().as_u16();
+    let mut cuerpo = resp.into_body();
+    let texto = cuerpo.read_to_string().map_err(|e| format!("{e}"))?;
+    if estado >= 300 {
+        return Err(format!("HTTP {estado}: {}", texto.chars().take(200).collect::<String>()));
+    }
+    let v: serde_json::Value = serde_json::from_str(&texto).map_err(|e| format!("{e}"))?;
+    Ok(v.get("id")
+        .and_then(|i| i.as_str())
+        .unwrap_or("sin-id")
+        .to_string())
+}
+
+/// The chain of delivery: Drive (private) first, the issue of the repository
+/// (public, REDACTED) as the last resort.  The file always stays on the phone.
+fn enviar(o: &Opts, titulo: &str, nombre: &str, contenido: &str) {
+    let seguro = redactar(contenido);
+    match enviar_drive(o, nombre, &seguro) {
+        Ok(id) => {
+            say("send", &format!("el report se ha ENVIADO a Drive (id {id}, redacted)"));
+            record(&o.state_dir, "send", true, &format!("drive {id}"));
+            return;
+        }
+        Err(e) => say("send", &format!("Drive could not: {e}")),
+    }
+    match publicar_issue(o, titulo, &seguro) {
+        Ok(url) => {
+            say("send", &format!("el report se ha ENVIADO (issue, redacted): {url}"));
+            record(&o.state_dir, "send", true, &url);
+        }
+        Err(e) => {
+            say("send", &format!("it could NOT be sent: {e}"));
+            record(&o.state_dir, "send", false, &e);
+        }
+    }
 }
 
 /// The GitHub token of the phone (the one the channel uses), when there is one.
@@ -1192,9 +1394,9 @@ fn token_github(o: &Opts) -> Option<String> {
 /// only channel that the other side can read without the phone's door.
 fn publicar_issue(o: &Opts, titulo: &str, cuerpo: &str) -> Result<String, String> {
     let token = token_github(o).ok_or_else(|| {
-        "no hay token de GitHub en el telefono (env GITHUB_TOKEN o state/github_token)".to_string()
+        "there is none token de GitHub en the phone (env GITHUB_TOKEN o state/github_token)".to_string()
     })?;
-    let url = format!("https://api.github.com/repos/{}/issues", o.repo);
+    let url = format!("{}/repos/{}/issues", api_base(), o.repo);
     let json = serde_json::json!({ "title": titulo, "body": cuerpo }).to_string();
     let auth = format!("Bearer {token}");
     let resp = post_json(
@@ -1216,7 +1418,7 @@ fn publicar_issue(o: &Opts, titulo: &str, cuerpo: &str) -> Result<String, String
 /// The chain of intelligence, with NOTHING asked of the user: a SaaS provider
 /// with a harvested key, then a keyless endpoint that is already there.
 fn consultar(o: &Opts, texto: &str) -> Option<(String, String)> {
-    if let Some((proveedor, modelo, Ok(r))) = preguntar_saas(texto) {
+    if let Some((proveedor, modelo, Ok(r))) = preguntar_saas(o, texto) {
         return Some((format!("{proveedor} {modelo}"), r));
     }
     if let Some((url, clase)) = detectar_keyless() {
@@ -1237,14 +1439,14 @@ fn consultar(o: &Opts, texto: &str) -> Option<(String, String)> {
 /// versioned and date-coded report and SENDS it (an issue of the repository).
 fn emergencia(o: &Opts) -> i32 {
     let codigo = recover(o, false);
-    let rep = informe(o);
+    let rep = report(o);
     let texto = prompt(o, &rep);
-    let nombre = format!("md-oneliner-informe-{}-v{}.txt", fecha(), VERSION);
+    let nombre = format!("md-oneliner-report-{}-v{}.txt", fecha(), VERSION);
     let destino = o.state_dir.join(&nombre);
     let _ = std::fs::create_dir_all(&o.state_dir);
     let _ = std::fs::write(&destino, &texto);
     let _ = std::fs::write(format!("/sdcard/{nombre}"), &texto);
-    say("report", &format!("informe escrito: {} y /sdcard/{nombre}", destino.display()));
+    say("report", &format!("report escrito: {} y /sdcard/{nombre}", destino.display()));
     let mut cuerpo = texto.clone();
     match consultar(o, &texto) {
         Some((quien, r)) => {
@@ -1257,39 +1459,30 @@ fn emergencia(o: &Opts) -> i32 {
 {r}
 "));
             println!("
-===== RESPUESTA DEL MODELO ({quien}) =====
+===== MODEL ANSWER ({quien}) =====
 {r}
-===== FIN =====");
+===== END =====");
         }
         None => say("llm", "ningun proveedor ni endpoint keyless: el prompt va sin respuesta del modelo"),
     }
-    let titulo = format!("md-oneliner: informe {} v{}", fecha(), VERSION);
-    match publicar_issue(o, &titulo, &cuerpo) {
-        Ok(url) => {
-            say("send", &format!("el informe se ha ENVIADO: {url}"));
-            record(&o.state_dir, "send", true, &url);
-        }
-        Err(e) => {
-            say("send", &format!("NO se pudo enviar: {e}"));
-            say("send", &format!("el informe esta en {} y en /sdcard/{nombre}: copialo y enviamelo", destino.display()));
-            record(&o.state_dir, "send", false, &e);
-        }
-    }
+    let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
+    enviar(o, &titulo, &nombre, &cuerpo);
+    say("send", &format!("the full report is in {} y en /sdcard/{nombre}", destino.display()));
     codigo
 }
 
 /// What the harvest found: the provider, the fingerprint and where it came from.
-fn harvest_cmd() -> i32 {
-    let claves = cosechar_todo();
+fn harvest_cmd(o: &Opts) -> i32 {
+    let claves = cosechar_todo(o);
     if claves.is_empty() {
-        say("harvest", "no se encontro ninguna clave de proveedor");
-        say("harvest", "se buscan en el entorno (GEMINI_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY, MINIMAX_API_KEY, ANTHROPIC_API_KEY) y en /data/adb/megadaemon/{state,md-secrets,.secrets}/<proveedor>.key y /sdcard/megadaemon/<proveedor>.key");
+        say("harvest", "no provider key was found");
+        say("harvest", "they are looked for in the environment (GEMINI_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY, MINIMAX_API_KEY, ANTHROPIC_API_KEY) y en /data/adb/megadaemon/{state,md-secrets,.secrets}/<proveedor>.key y /sdcard/megadaemon/<proveedor>.key");
         return 1;
     }
     for c in &claves {
         say("harvest", &format!("{} huella {} de {}", c.proveedor, c.huella, c.origen));
     }
-    say("harvest", "las claves NUNCA se imprimen: solo su huella sha16");
+    say("harvest", "the keys are NEVER printed: only their sha16 fingerprint");
     0
 }
 
@@ -1298,60 +1491,60 @@ fn self_update(o: &Opts) -> i32 {
     let rel = match resolver(o) {
         Ok(r) => r,
         Err(e) => {
-            say("self-update", &format!("no se pudo resolver la release: {e}"));
+            say("self-update", &format!("the release could not be resolved: {e}"));
             return 1;
         }
     };
     let Some(ch) = rel.oneliner else {
-        say("self-update", "la release todavia no publica md-oneliner-arm64");
+        say("self-update", "the release does not publish md-oneliner-arm64 yet");
         return 1;
     };
     let yo = match std::env::current_exe() {
         Ok(p) => p,
         Err(e) => {
-            say("self-update", &format!("no se donde estoy: {e}"));
+            say("self-update", &format!("I do not know where I am: {e}"));
             return 1;
         }
     };
     let mio = match checksum::sha256_file(&yo) {
         Ok(s) => s,
         Err(e) => {
-            say("self-update", &format!("no puedo leer mi propio sha256: {e}"));
+            say("self-update", &format!("I cannot read my own sha256: {e}"));
             return 1;
         }
     };
     let sha_texto = match net::get_text(&ch.checksum.url, None, "*/*", Duration::from_secs(60), 3) {
         Ok(t) => t,
         Err(e) => {
-            say("self-update", &format!("no se pudo bajar el checksum: {e}"));
+            say("self-update", &format!("the checksum could not be downloaded: {e}"));
             return 1;
         }
     };
     let esperado = match checksum::parse_checksum(&sha_texto) {
         Ok(c) => c.sha256,
         Err(e) => {
-            say("self-update", &format!("el checksum no parsea: {e}"));
+            say("self-update", &format!("the checksum does not parse: {e}"));
             return 1;
         }
     };
     if mio.eq_ignore_ascii_case(&esperado) {
-        say("self-update", &format!("ya soy el mas nuevo ({})", &mio[..12.min(mio.len())]));
+        say("self-update", &format!("I am already the newest ({})", &mio[..12.min(mio.len())]));
         return 0;
     }
     let nuevo = yo.with_extension("new");
     if let Err(e) = net::download_asset(&o.repo, &ch.binary, &nuevo, None, Duration::from_secs(120), 3) {
-        say("self-update", &format!("no se pudo bajar el nuevo: {e}"));
+        say("self-update", &format!("the new one could not be downloaded: {e}"));
         return 1;
     }
     let real = match checksum::sha256_file(&nuevo) {
         Ok(s) => s,
         Err(e) => {
-            say("self-update", &format!("no se pudo verificar el nuevo: {e}"));
+            say("self-update", &format!("the new one could not be verified: {e}"));
             return 1;
         }
     };
     if !real.eq_ignore_ascii_case(&esperado) {
-        say("self-update", "el binario bajado no tiene el sha256 publicado: NO se instala");
+        say("self-update", "the downloaded binary does not have the published sha256: NOT installed");
         let _ = std::fs::remove_file(&nuevo);
         return 2;
     }
@@ -1361,10 +1554,10 @@ fn self_update(o: &Opts) -> i32 {
         .status();
     let _ = std::fs::rename(&yo, yo.with_extension("prev"));
     if let Err(e) = std::fs::rename(&nuevo, &yo) {
-        say("self-update", &format!("no se pudo reemplazar: {e}"));
+        say("self-update", &format!("it could not be replaced: {e}"));
         return 2;
     }
-    say("self-update", &format!("actualizado a {}; me relanzo", &esperado[..12.min(esperado.len())]));
+    say("self-update", &format!("updated to {}; relaunching", &esperado[..12.min(esperado.len())]));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let _ = std::process::Command::new(&yo)
         .args(&args)
@@ -1377,7 +1570,7 @@ fn main() {
     let o = parse_args();
     if o.cmd == "help" {
         println!("md-oneliner {VERSION}");
-        println!("sin argumentos = emergencia: recupera, diagnostica, busca inteligencia y ENVIA el informe");
+        println!("no arguments = emergency: it recovers, diagnoses, finds intelligence and SENDS the report");
         println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | harvest | diagnose | deep | prompt | clean | self-update");
         println!("opciones: --install-dir D --state-dir S --repo R --port P --llm-url URL --llm-model M --no-self-update");
         std::process::exit(0);
@@ -1399,16 +1592,16 @@ fn main() {
             c
         }
         "analyze" => analyze(&o),
-        "harvest" => harvest_cmd(),
+        "harvest" => harvest_cmd(&o),
         "diagnose" | "deep" => {
-            println!("{}", informe(&o));
+            println!("{}", report(&o));
             0
         }
         "prompt" => prompt_cmd(&o),
         "clean" => clean(&o),
         "self-update" => self_update(&o),
         otro => {
-            say("error", &format!("uso desconocido: {otro} (md-oneliner help)"));
+            say("error", &format!("unknown use: {otro} (md-oneliner help)"));
             2
         }
     };

@@ -1195,6 +1195,25 @@ fn main() {
             std::process::exit(if ok { 0 } else { 1 });
         }
 
+        // v18 — El harness de MegaDaemon: el daemon corre los bancos con su
+        // propia linea de comandos (con plazo por paso) y devuelve el informe.
+        //   megadaemon-core harness <oneliner|shell|gates> [--json]
+        // Codigo de salida: 0 = todo verde, 1 = algo rojo.
+        "harness" => {
+            let banco = args.get(2).cloned().unwrap_or_else(|| "oneliner".to_string());
+            let json = args.iter().any(|a| a == "--json");
+            let raiz = std::env::current_dir()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let reporte = megadaemon_core::harness::ejecutar(&banco, &raiz);
+            if json {
+                println!("{reporte}");
+            } else {
+                println!("{}", megadaemon_core::harness::prompt(&reporte));
+            }
+            std::process::exit(if reporte["ok"].as_bool().unwrap_or(false) { 0 } else { 1 });
+        }
+
         // v17 — Diagnóstico y recuperación.  Si esta el binario `mddoctor`
         // (the forensic core in C, 26 KB, without dependencies) the: is the
         // que sabe de bateria, termica, PSI, zombies, locks rancios y disco.
