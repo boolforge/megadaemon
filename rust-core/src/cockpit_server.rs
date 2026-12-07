@@ -788,6 +788,11 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
         // MEASURED del movil).  POST {"accion": "diagnostico" |
         // "restaurar" | "estado", "fuerza": bool}.
         "/api/autorreparar" => crate::self_repair::tool_dispatch(&cuerpo),
+        // The history of the versions (the boss, 2026-12-07: "MegaDaemon is
+        // totally stupid at the history of the versions"): the ledger of the
+        // installs, which binary runs, which one is on disk and when the last
+        // install was.  The Web UI panel #movil-historial reads this.
+        "/api/versions" => crate::versions::history(),
         // MOBILE CONTROL PLAN via web (chief directive,
         // 2026-11-30): update, verify, repair, restore and
         // recover the system **from the browser**.

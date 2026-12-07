@@ -1714,6 +1714,48 @@
         </div>
         <span class="small muted">every version on disk, which one is active, which one is running, and the trace of the updater</span>
         <div class="mt-3" id="movil-historial"></div>
+        <script>
+        // The history of the versions (the boss, 2026-12-07): the panel existed
+        // and NOTHING fed it.  It reads /api/versions: the ledger of the
+        // installs, which binary runs, which one is on disk, when the last
+        // install was and the trace of the updater.
+        async function cargarHistorialVersiones() {
+          const caja = document.getElementById("movil-historial");
+          if (!caja) return;
+          caja.textContent = "loading...";
+          try {
+            const r = await fetch("/api/versions", { headers: { "X-API-Key": window.__apiKey || "" } });
+            const d = await r.json();
+            const cuando = d.installed_at ? new Date(d.installed_at * 1000).toISOString() : "never";
+            const filas = (d.installs || []).map(function (x) {
+              const t = x.ts ? new Date(x.ts * 1000).toISOString() : "?";
+              return "<tr><td>" + t + "</td><td>" + (x.source || "") + "</td><td>" +
+                     (x.version || "") + "</td><td class=\"mono\">" +
+                     String(x.sha256 || "").slice(0, 16) + "</td></tr>";
+            }).join("");
+            const disco = (d.on_disk || []).map(function (x) {
+              return "<li>" + x.file + " <span class=\"mono\">" +
+                     String(x.sha256 || "").slice(0, 16) + "</span></li>";
+            }).join("");
+            caja.innerHTML =
+              "<p><b>version:</b> " + (d.version || "?") + " · <b>installed at:</b> " + cuando +
+              " · <b>running is the one on disk:</b> " + (d.running_is_disk ? "yes" : "NO") + "</p>" +
+              "<p class=\"mono\">running " + String(d.running_sha256 || "").slice(0, 16) +
+              " · disk " + String(d.disk_sha256 || "").slice(0, 16) + "</p>" +
+              "<table class=\"table\"><thead><tr><th>when</th><th>source</th><th>version</th><th>sha256</th></tr></thead><tbody>" +
+              (filas || "<tr><td colspan=\"4\">no install recorded yet</td></tr>") + "</tbody></table>" +
+              "<ul>" + disco + "</ul>" +
+              "<pre class=\"mono\">" + (d.updater_trace || "") + "</pre>";
+          } catch (e) {
+            caja.textContent = "could not read /api/versions: " + e;
+          }
+        }
+        document.addEventListener("DOMContentLoaded", function () {
+          cargarHistorialVersiones();
+          const b = document.getElementById("btn-historial-refrescar");
+          if (b) b.addEventListener("click", cargarHistorialVersiones);
+        });
+        </script>
       </div>
     </section>
 

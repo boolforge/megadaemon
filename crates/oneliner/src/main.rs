@@ -620,11 +620,11 @@ fn report(o: &Opts) -> String {
     linea("## daemon");
     match health(o.port, Duration::from_secs(5)) {
         Ok(b) => linea(&format!(
-            "/health responde ({} bytes): {}",
+            "/health answers ({} bytes): {}",
             b.len(),
             b.chars().take(300).collect::<String>()
         )),
-        Err(e) => linea(&format!("/health NO responde: {e}")),
+        Err(e) => linea(&format!("/health NO answers: {e}")),
     }
     linea("");
     linea("## tunnel");
@@ -919,7 +919,7 @@ fn recover(o: &Opts, reinstalar: bool) -> i32 {
             }
         }
     }
-    say("verify", &format!("el daemon NO responde tras dos intentos: {ultimo}"));
+    say("verify", &format!("the daemon does NOT answer after two attempts: {ultimo}"));
     record(&o.state_dir, "verify", false, &ultimo);
     say(
         "done",

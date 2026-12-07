@@ -796,11 +796,15 @@ pub fn lanzar_auto_actualizador(ruta_bin: std::path::PathBuf, minutos: u64) {
                     // drift).  Now it restarts in that case too.
                     Ok(r) if r.reiniciar => {
                         registrar(&format!("{}: {}", r.short, r.detalle));
+                        // The ledger of the versions: when, what and by what.
+                        crate::versions::record("auto-update", &r.short, &sha_en_disco());
                         if supervisor_presente() && reiniciar_despues() {
                             std::process::exit(10);
                         }
                     }
-                    Ok(_) => {}
+                    Ok(r) => {
+                        crate::versions::record("auto-update", &r.short, &sha_en_disco());
+                    }
                     Err(e) => registrar(&format!("fallo al actualizar: {e}")),
                 },
                 Accion::Reiniciar => {
