@@ -55,17 +55,22 @@ fn ui_fetch_paths(html: &str) -> Vec<String> {
 #[test]
 fn el_codigo_se_extrae_del_codigo_pelado_y_de_la_url() {
     // 1) el código pelado
-    let (code, redirect) = extraer_codigo("  4/0Ab_c-d  ");
+    let (code, redirect, state) = extraer_codigo("  4/0Ab_c-d  ");
     assert_eq!(code, "4/0Ab_c-d");
     assert_eq!(redirect, "", "un código pelado no deduce redirect_uri");
+    assert_eq!(state, "", "a bare code carries no state");
 
     // 2) la URL entera a la que redirigió Google.
     //    MEASURED (2026-12-01): el navegador CODIFICA la barra del código
     //    (`%2F`) ⇒ sin decodificar, el canje falla con `invalid_grant`
     //    aunque el código sea bueno.
-    let (code, redirect) =
+    let (code, redirect, state) =
         extraer_codigo("http://localhost:8080/?code=4%2F0Ab_c-d&scope=drive&state=x");
     assert_eq!(code, "4/0Ab_c-d", "el %2F del código debe decodificarse");
+    // MEASURED (2026-12-07): the OAuth flow returns the `state` with the
+    // code (it is the anti-CSRF token of the exchange), so the extraction
+    // returns it as the third value.
+    assert_eq!(state, "x", "the OAuth state comes back with the code");
     // La base es la URL tal cual la mostró el navegador (con la barra final):
     // por eso el canje prueba las variantes con y sin ella.
     assert_eq!(redirect, "http://localhost:8080/");
@@ -75,7 +80,10 @@ fn el_codigo_se_extrae_del_codigo_pelado_y_de_la_url() {
     );
 
     // 3) vacío
-    assert_eq!(extraer_codigo("   "), (String::new(), String::new()));
+    assert_eq!(
+        extraer_codigo("   "),
+        (String::new(), String::new(), String::new())
+    );
 }
 
 #[test]
