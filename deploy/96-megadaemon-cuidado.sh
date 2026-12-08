@@ -42,15 +42,13 @@ LOG="${MEGADAEMON_CUIDADO_LOG:-$PREFIXO/cuidado.log}"
 STATUS_FILE="$PREFIXO/cuidado.status"
 SHIM_NOMBRE="megadaemon"
 
-# The PATHs of the environments where the shim has to be.  Each one
-# comprueba de verdad (que exista y se pueda escribir).
+# Writable PATH directories for the MegaDaemon shim.
+# v15 rule: NEVER inject shims or touch files inside /data/user/0/com.agy/
+# (Antigravity's private sandbox must remain 100% untouched and fail-open).
 SHIM_DIRS=""
 for d in \
   "/data/adb/megadaemon/bin" \
   "/data/local/bin" \
-  "/data/user/0/com.agy/files/runtime/bin" \
-  "/data/user/0/com.agy/files/usr/bin" \
-  "/data/user/0/com.agy/files/home/.local/bin" \
   "/data/data/com.termux/files/usr/bin"; do
   [ -d "$d" ] && [ -w "$d" ] && SHIM_DIRS="$SHIM_DIRS $d"
 done
