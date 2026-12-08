@@ -787,7 +787,9 @@ fn extract_lemma_set(text: &str) -> Vec<String> {
         let abs = from + pos;
         let after = &text[abs + "\\texttt{".len()..];
         if let Some(close) = after.find('}') {
-            let word = after[..close].trim();
+            // The LaTeX of the specification escapes the underscores
+            // (formal\_control\_flow): they are removed before the check.
+            let word = after[..close].trim().replace('\\', "");
             if !word.is_empty() && word.chars().all(|c| c.is_alphanumeric() || c == '_') {
                 if !out.contains(&word.to_string()) {
                     out.push(word.to_string());
