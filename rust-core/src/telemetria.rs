@@ -771,15 +771,52 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
             }
             loop {
                 let ahorro = crate::battery_advanced::modo_ahorro_activo();
-                match publicar(None) {
-                    Ok(_) => eprintln!("telemetria: publicada en Drive"),
-                    Err(e) => eprintln!("telemetria: no se pudo publicar: {e}"),
+                let wait = if ahorro { base * 2 } else { base };
+                let prefix = crate::ctl::default_prefix();
+                if !crate::ctl::has_min_free_disk_mib(&prefix, crate::ctl::DEFAULT_MIN_FREE_DISK_MIB) {
+                    eprintln!("telemetry: skipping Drive publish (free disk < {} MiB)", crate::ctl::DEFAULT_MIN_FREE_DISK_MIB);
+                    std::thread::sleep(wait);
+                    continue;
                 }
-                match publicar_conexion(None) {
-                    Ok(_) => eprintln!("telemetria: conexion publicada"),
-                    Err(e) => eprintln!("telemetria: conexion no publicada: {e}"),
+                let stamp = std::path::PathBuf::from(crate::cockpit_server::state_dir())
+                    .join(".last_telemetria_upload_ts");
+                let now_s = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let last_s: u64 = std::fs::read_to_string(&stamp)
+                    .ok()
+                    .and_then(|s| s.trim().parse().ok())
+                    .unwrap_or(0);
+                if now_s.saturating_sub(last_s) < wait.as_secs() {
+                    let rem = wait.as_secs().saturating_sub(now_s.saturating_sub(last_s));
+                    std::thread::sleep(std::time::Duration::from_secs(rem.max(5)));
+                    continue;
                 }
-                std::thread::sleep(if ahorro { base * 2 } else { base });
+                let ok1 = match publicar(None) {
+                    Ok(_) => {
+                        eprintln!("telemetry: published to Drive");
+                        true
+                    }
+                    Err(e) => {
+                        eprintln!("telemetry: publish failed: {e}");
+                        false
+                    }
+                };
+                let ok2 = match publicar_conexion(None) {
+                    Ok(_) => {
+                        eprintln!("telemetry: connection published");
+                        true
+                    }
+                    Err(e) => {
+                        eprintln!("telemetry: connection publish failed: {e}");
+                        false
+                    }
+                };
+                if ok1 || ok2 {
+                    let _ = std::fs::write(&stamp, format!("{now_s}\n"));
+                }
+                std::thread::sleep(wait);
             }
         })
         .expect("hilo de telemetria")

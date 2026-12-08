@@ -747,20 +747,41 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
                 std::thread::sleep(std::time::Duration::from_secs(delay_s));
             }
             loop {
-                // MEASURED (2026-11-25, movil): bateria al 14 % descargando.
-                // The diagnostic publication uses network (Drive) => with the
-                // bateria en "seal" se multiplica el periodo x3.
+                // MEASURED (2026-11-25, mobile): battery at 14% discharging.
+                // Diagnostic publishing uses network (Drive) => multiply period x3 in power-saving mode.
                 if crate::battery_advanced::modo_ahorro_activo() {
                     std::thread::sleep(periodo * 2);
                 }
+                let prefix = crate::ctl::default_prefix();
+                if !crate::ctl::has_min_free_disk_mib(&prefix, crate::ctl::DEFAULT_MIN_FREE_DISK_MIB) {
+                    eprintln!("diagnostics: skipping Drive publish (free disk < {} MiB)", crate::ctl::DEFAULT_MIN_FREE_DISK_MIB);
+                    std::thread::sleep(periodo);
+                    continue;
+                }
+                let stamp = std::path::PathBuf::from(crate::cockpit_server::state_dir())
+                    .join(".last_diag_upload_ts");
+                let now_s = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let last_s: u64 = std::fs::read_to_string(&stamp)
+                    .ok()
+                    .and_then(|s| s.trim().parse().ok())
+                    .unwrap_or(0);
+                if now_s.saturating_sub(last_s) < periodo.as_secs() {
+                    let rem = periodo.as_secs().saturating_sub(now_s.saturating_sub(last_s));
+                    std::thread::sleep(std::time::Duration::from_secs(rem.max(5)));
+                    continue;
+                }
                 match publicar() {
                     Ok(v) => {
+                        let _ = std::fs::write(&stamp, format!("{now_s}\n"));
                         eprintln!(
-                            "diagnostico: publicado en Drive ({} ficheros)",
+                            "diagnostics: published to Drive ({} files)",
                             if v["json"].is_object() { 2 } else { 0 }
                         );
                     }
-                    Err(e) => eprintln!("diagnostico: no se pudo publicar: {e}"),
+                    Err(e) => eprintln!("diagnostics: publish failed: {e}"),
                 }
                 std::thread::sleep(periodo);
             }
