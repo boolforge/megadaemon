@@ -12,8 +12,8 @@ those scripts into native Rust, in the homes that already exist:
 
 | crate | what changed |
 |---|---|
-| `crates/oneliner` (extended) | 5 new subcommands: `channels`, `pending`, `deploy`, `finalize`, `mcp`.  The bank grew from 22 to **37 tests**, all green. |
-| `crates/pc` (**NEW**) | 4 binaries: `md-install`, `md-relay`, `md-push`, `md-rescue`, with a bank of **12 tests**. |
+| `crates/oneliner` (extended) | 5 new phone subcommands (`channels`, `pending`, `deploy`, `finalize`, `mcp`) **and the four PC tools merged in** (`install`, `relay`, `push`, `rescue`): the binary is now **`mdtools`** (one tool for the phone and for the PC).  The banks: **37 + 12 tests**, all green. |
+| `crates/flash` (**NEW**) | the **native flash** of the phone: `md-flash`, the knobs of the Odin/Loke protocol (`packages`, `partitions`, `pit`, `erase`, `sales-code`, `reboot-mode`, `auto-reboot`, `redownload`, `skip-size-check`, `skip-md5`) and the progress in JSON lines.  The PROTOCOL is `samloader-odin` 2.2.0 (Apache-2.0, topjohnwu): **not written, reused**.  The bank: **7 tests**, green (the handshake against the FAKE device). |
 | `tools/nativo-allowlist.txt` | **6 entries removed** (the files are deleted) and the other **15 moved to `queda`**: the native path of every one of the 21 files exists, and the shell that stays is the fallback until the device proves it.  The ceilings of `tools/md-repair-entorno.sh` (517 -> 516) and `tools/levantar_instancia.sh` (169 -> 168) went **DOWN**, and the ceiling of the language (`tools/idioma-techo.txt`) went from 6861 to **6853**. |
 | `.github/workflows/build.yml` | 2 new jobs (`oneliner` and `pc`): without them the new code would be dead code that no build compiles. |
 
@@ -37,36 +37,36 @@ and the checksums) and adds **no new dependency**: `ureq` `3.5.2` and
 
 | shell file (lines) | native path | what changed |
 |---|---|---|
-| `deploy/instalador-megadaemon.sh` (802) | `md-install install` (PC) + `md-oneliner recover` (phone) | the phone gets a **native binary** with its sha256 verified, not a shell script |
-| `deploy/phone-recover.sh` (497) | `md-oneliner recover` + `repair` + `channels` | idempotent, and a failure exits 1/2 instead of 0 |
-| `deploy/fix-movil.sh` (403) | `md-oneliner repair` + `recover` + `self-update` | the release is resolved by the API (no `/releases/download/latest/` 404) and the sha256 is verified |
-| `deploy/install-phone.sh` (379) | `md-oneliner recover` (phone) + `md-push` (PC) | the health is waited for with a rollback when it does not answer |
+| `deploy/instalador-megadaemon.sh` (802) | `mdtools install` (PC) + `mdtools recover` (phone) | the phone gets a **native binary** with its sha256 verified, not a shell script |
+| `deploy/phone-recover.sh` (497) | `mdtools recover` + `repair` + `channels` | idempotent, and a failure exits 1/2 instead of 0 |
+| `deploy/fix-movil.sh` (403) | `mdtools repair` + `recover` + `self-update` | the release is resolved by the API (no `/releases/download/latest/` 404) and the sha256 is verified |
+| `deploy/install-phone.sh` (379) | `mdtools recover` (phone) + `md-push` (PC) | the health is waited for with a rollback when it does not answer |
 | `deploy/rom_migrate.sh` (329) | `megadaemon-core pc rom` (the plan) | the planner, the safe world and the pre-flight are already native (`rust-core/src/pc/rom.rs` + `src/rom_migration.rs`); the **flash** with a human terminal stays in the script until the CLI of the daemon wires the knobs of the stage (`--confirm`, `--wipe-confirm`) |
-| `deploy/relay-pc.sh` (304) | `md-relay install` | **deleted**: the A record is published **and verified** (DuckDNS answers OK even when the subdomain does not exist) and the shell ended with 0 with a broken domain |
-| `deploy/phone-recover-from-pc.sh` (291) | `md-rescue` | **deleted**: the device is detected, the token of DuckDNS is pushed (0600) so the phone publishes the A record with **its** public IP, the native tool is pushed with its sha256 verified and the recovery runs as root; then the A record (over DoH) and the stable door are verified from the PC |
-| `deploy/phone_finalize.sh` (261) | `md-oneliner finalize` | the credential in the one place the daemon reads it (only its sha16 is printed) + the official binary with its sha256 + the measurements |
-| `deploy/bootstrap_megadaemon.sh` (239) | `md-oneliner recover` + `md-install install` | the binary with its sha256, the start, the wait and the rollback |
+| `deploy/relay-pc.sh` (304) | `mdtools relay install` | **deleted**: the A record is published **and verified** (DuckDNS answers OK even when the subdomain does not exist) and the shell ended with 0 with a broken domain |
+| `deploy/phone-recover-from-pc.sh` (291) | `mdtools rescue` | **deleted**: the device is detected, the token of DuckDNS is pushed (0600) so the phone publishes the A record with **its** public IP, the native tool is pushed with its sha256 verified and the recovery runs as root; then the A record (over DoH) and the stable door are verified from the PC |
+| `deploy/phone_finalize.sh` (261) | `mdtools finalize` | the credential in the one place the daemon reads it (only its sha16 is printed) + the official binary with its sha256 + the measurements |
+| `deploy/bootstrap_megadaemon.sh` (239) | `mdtools recover` + `md-install install` | the binary with its sha256, the start, the wait and the rollback |
 | `deploy/backup_phone.sh` (192) | `megadaemon-core pc backup` | the streaming upload to Drive with the manifest and the SHA-256 per chunk is native (`rust-core/src/pc/backup.rs` + `src/backup_stream.rs`); the script stays as the fallback until the phone proves it |
 | `deploy/migrate_to_un1ca.sh` (190) | `megadaemon-core pc rom` | the inventory, the partitions, the modules and the restore are native (`rust-core/src/pc/rom.rs`); the script stays as the fallback until the phone proves it |
-| `deploy/mdo.sh` (185) | `md-install install` (PC) + `md-oneliner recover` (phone) | it is the gate of the gate: the first thing that runs on a phone with no binary |
-| `deploy/deploy-arm64.sh` (112) | `md-oneliner deploy` | **the lie is gone**: the shell ended with `exit 0` with the daemon dead; now it exits 2 |
-| `deploy/recover_channels.sh` (110) | `md-oneliner channels` | the URL of the tunnel is **read from the log** (never invented) and the legacy tunnel is taken down **by PID** |
+| `deploy/mdo.sh` (185) | `md-install install` (PC) + `mdtools recover` (phone) | it is the gate of the gate: the first thing that runs on a phone with no binary |
+| `deploy/deploy-arm64.sh` (112) | `mdtools deploy` | **the lie is gone**: the shell ended with `exit 0` with the daemon dead; now it exits 2 |
+| `deploy/recover_channels.sh` (110) | `mdtools channels` | the URL of the tunnel is **read from the log** (never invented) and the legacy tunnel is taken down **by PID** |
 | `deploy/drive_stream_acceptance.sh` (105) | the F1 acceptance of `rust-core/src/mobile/drive_renovar.rs` + `megadaemon-core pc backup` | the folder, the resumable session, the chunks and the SHA-256 of the download are native; the script stays as the fallback until the phone proves it |
-| `deploy/phone_push_arm64.sh` (101) | `md-push` | **deleted**: the sha256 before the push, the `chmod 755` **before** the restart, the daemon taken down by PID with its identity verified |
-| `deploy/megadaemon-connect.sh` (92) | `md-oneliner mcp` | **deleted**: the MCP client is native (`list`, `call`, `doctor`) and the key is never printed |
-| `deploy/install_pending_arm64.sh` (77) | `md-oneliner pending` | the sha16 is checked **before** the move; the shell went on with the next file and ended with 0 |
-| `deploy/build-arm64.sh` (44) | `md-install build-arm64` | **deleted**: the NDK is verified before the build and the sha256 of what was built is written |
-| `deploy/fix-entorno.sh` (13) | `md-install` | **deleted**: it was only a compatibility entry that downloaded the installer |
+| `deploy/phone_push_arm64.sh` (101) | `mdtools push` | **deleted**: the sha256 before the push, the `chmod 755` **before** the restart, the daemon taken down by PID with its identity verified |
+| `deploy/megadaemon-connect.sh` (92) | `mdtools mcp` | **deleted**: the MCP client is native (`list`, `call`, `doctor`) and the key is never printed |
+| `deploy/install_pending_arm64.sh` (77) | `mdtools pending` | the sha16 is checked **before** the move; the shell went on with the next file and ended with 0 |
+| `deploy/build-arm64.sh` (44) | `mdtools install build-arm64` | **deleted**: the NDK is verified before the build and the sha256 of what was built is written |
+| `deploy/fix-entorno.sh` (13) | `mdtools install` | **deleted**: it was only a compatibility entry that downloaded the installer |
 | `deploy/repatch_csc_disclaimer.sh` (11) | `megadaemon-core csc set RecordingAllowedByMenu,disclaimer_latin` | the OMC algorithm is **already native** (`rom_migration::omc_encode_gzip`) and `rust-core/src/pc/entorno.rs` is the port of this script; the script stays as the fallback until the phone proves it |
 
 ## 3. The "better than the original" rules, one by one
 
 | rule | the shell | the native path |
 |---|---|---|
-| **a failure NEVER exits 0** | `deploy-arm64.sh` ended with `exit 0` with the daemon dead (the lie measured on 2026-12-07); `relay-pc.sh` ended with 0 with a domain that does not resolve; `install_pending_arm64.sh` went on with the next file after a bad checksum | `md-oneliner deploy` exits 2, `md-oneliner pending` exits 2, `md-oneliner channels` exits 1 or 2, `md-relay install` exits 1, `md-push` exits 1.  **The bank proves each of them.** |
-| **kill by PID with the identity verified** | `pkill -f "megadaemon-core cockpit"` (`phone_push_arm64.sh`), `pkill -f cloudflared` (`phone_finalize.sh`), `pgrep -f "cloudflared.*8765"` (`recover_channels.sh`) | the daemon is taken down **by PID** and the identity is read from `/proc/PID/cmdline` (`md-oneliner channels`, `pending`, `deploy`; `md-push` does the same on the device) |
+| **a failure NEVER exits 0** | `deploy-arm64.sh` ended with `exit 0` with the daemon dead (the lie measured on 2026-12-07); `relay-pc.sh` ended with 0 with a domain that does not resolve; `install_pending_arm64.sh` went on with the next file after a bad checksum | `mdtools deploy` exits 2, `mdtools pending` exits 2, `mdtools channels` exits 1 or 2, `md-relay install` exits 1, `md-push` exits 1.  **The bank proves each of them.** |
+| **kill by PID with the identity verified** | `pkill -f "megadaemon-core cockpit"` (`phone_push_arm64.sh`), `pkill -f cloudflared` (`phone_finalize.sh`), `pgrep -f "cloudflared.*8765"` (`recover_channels.sh`) | the daemon is taken down **by PID** and the identity is read from `/proc/PID/cmdline` (`mdtools channels`, `pending`, `deploy`; `md-push` does the same on the device) |
 | **idempotent and safe to run twice** | the installer copied over a running binary (`"Text file busy"`) | `mv` and never `cp` over a running binary; the previous one stays in `.prev`; the atomic install of `crates/rescate` is reused |
-| **no secret in argv and no secret in the log** | the DuckDNS token went into the URL of a `curl` (visible in `ps`) | the token is read from a file with mode 0600 and only its **sha16** is printed (`md-relay`); the API key of the phone is only a sha16 (`md-oneliner finalize`, `mcp`) |
+| **no secret in argv and no secret in the log** | the DuckDNS token went into the URL of a `curl` (visible in `ps`) | the token is read from a file with mode 0600 and only its **sha16** is printed (`md-relay`); the API key of the phone is only a sha16 (`mdtools finalize`, `mcp`) |
 
 ## 4. The verification (the exact output)
 
@@ -76,9 +76,15 @@ and the checksums) and adds **no new dependency**: `ureq` `3.5.2` and
     ...
     test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 120.04s
 
-    $ cargo test --manifest-path crates/pc/Cargo.toml --offline
+    $ cargo test --manifest-path crates/oneliner/Cargo.toml --offline
     ...
-    test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 141.44s
+    test result: ok. 37 passed; 0 failed; ... (the bank of the phone)
+    test result: ok. 12 passed; 0 failed; ... (the bank of the PC tools)
+
+    $ cargo test --manifest-path crates/flash/Cargo.toml
+    ...
+    test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.63s
+    (the handshake against the FAKE device of samloader-odin: no phone, no USB)
 
 The new tests are the happy path, the failure path and **the lie path** (a
 failure that must NOT exit 0).  Their names are short on purpose:
@@ -109,8 +115,8 @@ failure that must NOT exit 0).  Their names are short on purpose:
     rc=0
 
     $ md-gates sintaxis
-    ::notice::ficheros rust analizados: 738 · con error de sintaxis: 0
-    sintaxis OK en los 738 ficheros
+    ::notice::ficheros rust analizados: 741 · con error de sintaxis: 0
+    sintaxis OK en los 741 ficheros
     rc=0
 
     $ md-gates lang
@@ -156,10 +162,10 @@ The scripts that run **on the phone** are NOT deleted: they stay as the
 fallback until the owner proves the native path with these commands.  Every
 command below is run as root on the Samsung (`su -mm -c '...'`).
 
-### 4.1 `deploy/recover_channels.sh` → `md-oneliner channels`
+### 4.1 `deploy/recover_channels.sh` → `mdtools channels`
 
 ```sh
-su -mm -c '/data/adb/megadaemon/md-oneliner channels --prefix /data/local/tmp/megadaemon --service-d /data/adb/service.d --port 9090'
+su -mm -c '/data/adb/megadaemon/mdtools channels --prefix /data/local/tmp/megadaemon --service-d /data/adb/service.d --port 9090'
 echo "rc=$?"
 cat /data/adb/megadaemon/state/tunnel.url
 ```
@@ -171,10 +177,10 @@ the file `state/tunnel.url` with that URL.  If the daemon does not come
 back, `rc=1`; if the URL never appears in the log, `rc=2` **and no URL
 is invented**.
 
-### 4.2 `deploy/install_pending_arm64.sh` → `md-oneliner pending`
+### 4.2 `deploy/install_pending_arm64.sh` → `mdtools pending`
 
 ```sh
-su -mm -c '/data/adb/megadaemon/md-oneliner pending md-coord --prefix /data/local/tmp/megadaemon'
+su -mm -c '/data/adb/megadaemon/mdtools pending md-coord --prefix /data/local/tmp/megadaemon'
 echo "rc=$?"
 ```
 
@@ -183,10 +189,10 @@ echo "rc=$?"
 `[pending] /health answers 200: the installation is proven`, `rc=0`.
 With a wrong checksum: `rc=2` and **the file is not moved**.
 
-### 4.3 `deploy/deploy-arm64.sh` → `md-oneliner deploy`
+### 4.3 `deploy/deploy-arm64.sh` → `mdtools deploy`
 
 ```sh
-su -mm -c '/data/adb/megadaemon/md-oneliner deploy --bin /data/local/tmp/megadaemon/megadaemon-core.new --sha256 <the published sha256> --prefix /data/local/tmp/megadaemon'
+su -mm -c '/data/adb/megadaemon/mdtools deploy --bin /data/local/tmp/megadaemon/megadaemon-core.new --sha256 <the published sha256> --prefix /data/local/tmp/megadaemon'
 echo "rc=$?"
 ```
 
@@ -195,10 +201,10 @@ echo "rc=$?"
 `[deploy] /health answers 200: the deployment is proven`, `rc=0`.
 **With a dead daemon the shell said 0; now it says `rc=2`.**
 
-### 4.4 `deploy/phone_finalize.sh` → `md-oneliner finalize`
+### 4.4 `deploy/phone_finalize.sh` → `mdtools finalize`
 
 ```sh
-su -mm -c '/data/adb/megadaemon/md-oneliner finalize --prefix /data/local/tmp/megadaemon --state-dir /data/adb/megadaemon/state'
+su -mm -c '/data/adb/megadaemon/mdtools finalize --prefix /data/local/tmp/megadaemon --state-dir /data/adb/megadaemon/state'
 echo "rc=$?"
 ```
 
@@ -207,23 +213,23 @@ echo "rc=$?"
 printed.**  The CSC repatch stays in the shell script: its codec is python (the
 Magisk lane).
 
-### 4.5 `deploy/megadaemon-connect.sh` → `md-oneliner mcp`
+### 4.5 `deploy/megadaemon-connect.sh` → `mdtools mcp`
 
 ```sh
-su -mm -c '/data/adb/megadaemon/md-oneliner mcp list --base-url http://127.0.0.1:9090'
-su -mm -c '/data/adb/megadaemon/md-oneliner mcp doctor --base-url http://127.0.0.1:9090'
+su -mm -c '/data/adb/megadaemon/mdtools mcp list --base-url http://127.0.0.1:9090'
+su -mm -c '/data/adb/megadaemon/mdtools mcp doctor --base-url http://127.0.0.1:9090'
 ```
 
 **Expected:** the list of the tools of the MCP, and a doctor that says
 `the API key is present and the token is present` — **never the key
 itself**.
 
-### 4.6 `deploy/phone-recover.sh`, `fix-movil.sh`, `install-phone.sh`, `bootstrap_megadaemon.sh` (phone mode) → `md-oneliner recover`
+### 4.6 `deploy/phone-recover.sh`, `fix-movil.sh`, `install-phone.sh`, `bootstrap_megadaemon.sh` (phone mode) → `mdtools recover`
 
 ```sh
-su -mm -c '/data/adb/megadaemon/md-oneliner recover --install-dir /data/adb/megadaemon --state-dir /data/adb/megadaemon/state'
+su -mm -c '/data/adb/megadaemon/mdtools recover --install-dir /data/adb/megadaemon --state-dir /data/adb/megadaemon/state'
 echo "rc=$?"
-su -mm -c '/data/adb/megadaemon/md-oneliner repair'
+su -mm -c '/data/adb/megadaemon/mdtools repair'
 ```
 
 **Expected:** `[recover] installed sha256 <64 hex> (the previous one is in .prev)`,
@@ -281,6 +287,13 @@ https://mdtmfnc.duckdns.org`, `rc=0`; `[push] the sha256 is verified`,
      `queda` with that reason.  Wiring those flags is the next step of
      this lane and it touches `rust-core` (which this sandbox cannot
      compile: MEASURED, the OOM killer).
+   **THE FLASH ITSELF IS NOW NATIVE (`crates/flash`):** `md-flash` runs
+   the Odin/Loke protocol through `samloader-odin` (the crate that
+   already does it: Apache-2.0, by topjohnwu, the author of libbootloader)
+   with **the knobs exposed** and **the progress in JSON lines** (the MCP
+   tool and the web UI read the same stream).  The dry-run is the default
+   and the bank proves the handshake against the **fake device** of the
+   crate (no phone, no USB, no network).
    The rule of the leap ("a lane that cannot nativize a file must say so
    instead of raising a ceiling") is respected: no ceiling was raised.
 2. **`deploy/relay-pc.sh` and `deploy/phone_push_arm64.sh` ARE
@@ -313,10 +326,11 @@ https://mdtmfnc.duckdns.org`, `rc=0`; `[push] the sha256 is verified`,
    `build` or `entorno` yet, so the **push**, the **ARM64 build**
    and the **environment** have no reachable native path.
    **RECOMMENDATION for the integrator:** wire the flags of the CLI of the
-   daemon (the list of item 1) and retire the binaries of `crates/pc` that
-   the daemon already covers (`md-relay`, `md-rescue`,
-   `md-install`); keep `crates/pc` for the ones the daemon does not
-   expose (`md-push`, `md-install build-arm64`).
+   daemon (the list of item 1) and retire the binaries of `mdtools` that
+   the daemon already covers (`relay`, `rescue`, `install`);
+   keep the ones the daemon does not expose (`push`,
+   `install build-arm64`).  The flash is a crate of its own on purpose:
+   the USB stack must NOT reach the binary that the phone downloads.
 6. **THE FLASH ITSELF (Odin and Heimdall) is the next step, and it must be
    NATIVE, integrated in the daemon and configurable.**  Today the plan is
    native (`rom_migration.rs`) and the EXECUTOR is the shell
