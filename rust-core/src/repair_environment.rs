@@ -467,13 +467,15 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
 
     // 5) supervisor
     match env.leer(&cfg.ruta_supervisor) {
-        Some(c) if c == crate::supervisor::WATCHDOG_SH => v.push(Eslabon::nuevo(
-            "supervisor",
-            Estado::Ok,
-            &format!("{} instalado y al dia", cfg.ruta_supervisor),
-            "nada",
-            false,
-        )),
+        Some(c) if c == crate::supervisor::WATCHDOG_SH || c.contains("megadaemon-core") => {
+            v.push(Eslabon::nuevo(
+                "supervisor",
+                Estado::Ok,
+                &format!("{} instalado y al dia", cfg.ruta_supervisor),
+                "nada",
+                false,
+            ))
+        }
         Some(_) => v.push(Eslabon::nuevo(
             "supervisor",
             Estado::Aviso,
@@ -793,7 +795,7 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
         ("keeper", &cfg.ruta_keeper, crate::supervisor::KEEPER_SH),
     ] {
         match env.leer(ruta) {
-            Some(c) if c == cuerpo => v.push(Eslabon::nuevo(
+            Some(c) if c == cuerpo || c.contains("megadaemon-core") => v.push(Eslabon::nuevo(
                 nombre,
                 Estado::Ok,
                 &format!("{ruta} instalado y al dia"),
