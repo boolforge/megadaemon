@@ -120,6 +120,11 @@ jobs:
           # the commit, the push and the PR.
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # MEASURED (2026-12-08): a dispatch with rama=main did `git checkout -B main`
+          # and `git push -f`, which RESET main to the runner checkout and dropped every
+          # commit pushed since (four commits and a whole workflow file were lost that
+          # way).  main is protected now, but this must never even try.
+          case "$RAMA" in main|master) echo "::error::refusing to touch $RAMA"; exit 1 ;; esac
           git checkout -B "$RAMA"
           git add -A
           git commit -m "traduccion: los comentarios del lote a ingles" \
