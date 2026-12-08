@@ -933,7 +933,7 @@ verificar_movil() {
   rm -f "$_dfile" 2>/dev/null
 
   # 1) clean service.d (POSIX: no process replacement).
-  _sobras=0
+  _sobras=0; _sobra_n=""
   if [ "$SOBRA_ROOT" = "1" ]; then
     _files=$(ls -1 "$SERVICE_D" 2>/dev/null | tr -d '\r')
   else
@@ -946,7 +946,7 @@ verificar_movil() {
     done
     [ "$_es_canonico" = "1" ] && continue
     case "$_f" in
-      *megadaemon*|*cloudflared*) _sobras=$((_sobras + 1)) ;;
+      *megadaemon*|*cloudflared*) _sobras=$((_sobras + 1)); _sobra_n="$_sobra_n $_f" ;;
     esac
   done
   if [ "$_sobras" = "0" ]; then
@@ -954,7 +954,7 @@ verificar_movil() {
     informe_paso "verif_service_d" true "solo los canonicos"
     VERIFICACIONES_OK=$((VERIFICACIONES_OK + 1))
   else
-    warn "  service.d: $_sobras fichero(s) nuestro(s) de mas"
+    warn "  service.d: $_sobras fichero(s) nuestro(s) de mas:$_sobra_n"
     informe_paso "verif_service_d" false "$_sobras fichero(s) de mas"
     VERIFICACIONES_FALLO=$((VERIFICACIONES_FALLO + 1))
   fi
@@ -1719,10 +1719,10 @@ publicar_telemetria() {
       _sal=$(r "'$DAEMON' telemetria artefacto '$INFORME'" 2>&1)
     fi
     _rc=$?
-    printf '%s\n' "$_sal" | head -4 | sed 's/^/    /'
+    printf '%s\n' "$_sal" | tail -12 | sed 's/^/    /'
     case "$_sal" in
-      *'"ok":true'*) say "    informe de instalación subido a Drive ($INFORME)" ;;
-      *) warn "    el informe NO se pudo subir a Drive (rc=$_rc): mira el error de arriba" ;;
+      *'"ok":true'*|*'"file_id"'*) say "    subido a Drive ($(printf '%s' "$_sal" | grep -o '"nombre":"[^"]*"' | head -1))" ;;
+      *) warn "    el informe NO se pudo subir a Drive (rc=$_rc): $(printf '%s' "$_sal" | tail -1)" ;;
     esac
   fi
   if [ "$SOBRA_ROOT" = "1" ]; then
@@ -2538,7 +2538,7 @@ instalar() {
     # It uses the SAME function as the diagnosis.
     T_TOKEN=$(token_github_ruta)
     if [ -n "$T_TOKEN" ]; then
-      r "'$PREFIX/channel-publish' --repo-publish --state-dir '$STATE' --token-file '$T_TOKEN'" >/dev/null 2>&1 && publico=1
+      _cp=$(r "'$PREFIX/channel-publish' --repo-publish --state-dir '$STATE' --token-file '$T_TOKEN'" 2>&1); case "$_cp" in *verificado*|*ok*true*|*publicado*) publico=1 ;; esac
     fi
     if [ "$publico" = "1" ]; then
       say "  canal publicado en el repo (state/channel.json)"
@@ -2570,14 +2570,14 @@ instalar() {
   if ejecutable "$DAEMON"; then
     r "'$DAEMON' stack --reconciliar --json 2>/dev/null" | head -6 | sed 's/^/  /'
   fi
-  matar_supervisores_no_canonicos
+  matar_supervisores_no_canonicos; [ -n "$(grep_proc '99-megadaemon.sh' | sed 's#/cmdline$##; s#.*/##' | head -1)" ] || r "rm -f '$PREFIX/.lock-supervisor' '$PREFIX/supervisor.pid'; setsid nohup sh '$SERVICE_D/99-megadaemon.sh' >/dev/null 2>&1 &"
   limpiar_copias_service_d
   verificar_movil
   diagnostico
   # The COMMANDER: the forensic core (the diagnosis and the recovery) PLUS
   # the report for the other agent.  It travels in the bundle, so not one
   # line grows here (the nativization ratchet has zero slack).
-  r "test -x '$PREFIX/md-diagconn4agent' && '$PREFIX/md-diagconn4agent' todo --aplicar || '$DOC' todo" 2>&1 | tail -n 14
+  r "chmod 755 '$PREFIX/md-diagconn4agent' 2>/dev/null; test -x '$PREFIX/md-diagconn4agent' && '$PREFIX/md-diagconn4agent' todo --aplicar || '$DOC' todo" 2>&1 | tail -n 14
   r "rm -rf '$STAGE' '$WORK'" >/dev/null 2>&1
   T1=$(date +%s 2>/dev/null || echo 0)
   say ""
