@@ -1,0 +1,44 @@
+[package]
+name = "megadaemon-flash"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "The native flash of a Samsung in download mode (the Odin/Loke protocol): the knobs, the plan, the progress and the exit codes."
+license = "MIT"
+
+# WHY A CRATE OF ITS OWN
+# ----------------------
+# The flash needs the USB stack (nusb) and the Odin protocol: the daemon
+# itself must NOT grow a USB transport (it runs on the phone, where there is
+# no flash).  So the flash lives here, as a tool of the PC, and the daemon
+# calls it as a process (the same rule as the rest of the tooling).
+#
+# The PROTOCOL IS NOT REIMPLEMENTED: samloader-odin (Apache-2.0, by
+# topjohnwu, the author of libbootloader) already implements the Samsung
+# Odin/Loke download mode: the handshake, the negotiation, the PIT, the
+# packages and the partitions.  This crate is the MegaDaemon part: the
+# KNOBS, the plan, the progress and the exit codes.
+#
+# The dependencies are the ones of that crate (nusb is the PURE RUST USB:
+# no libusb, no C).
+[workspace]
+
+[lib]
+name = "megadaemon_flash"
+path = "src/lib.rs"
+# There is no doctest in this crate and the CI of the sandbox blocks rustdoc.
+doctest = false
+
+[[bin]]
+name = "md-flash"
+path = "src/bin/md-flash.rs"
+
+[dependencies]
+samloader-odin = { version = "2.2.0", features = ["nusb", "mock"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
