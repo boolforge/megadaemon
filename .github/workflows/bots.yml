@@ -261,7 +261,7 @@ jobs:
         uses: mpalmer/action-validator@c994f427b7c42cd5ecb1bc9315cb91c3d7d72e3d  # v0.9.0
 
       - name: "osv-scanner (las vulnerabilidades de las dependencias)"
-        uses: google/osv-scanner-action@e69cc6c86b31f1e7e23935bbe7031b50e51082de # v2.0.2
+        uses: google/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
         with:
           scan-args: '-r rust-core/Cargo.lock'
 
