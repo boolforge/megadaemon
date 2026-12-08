@@ -317,6 +317,9 @@ pub fn correr(cfg: &Config) -> ! {
             let mut ultimo = std::time::Instant::now();
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(5));
+                if crate::ctl::is_paused(&cfg_tunel.prefijo) {
+                    return;
+                }
                 if ultimo.elapsed().as_secs() >= intervalo_tunel {
                     ultimo = std::time::Instant::now();
                     vigila_tunel(&cfg_tunel);
@@ -327,6 +330,10 @@ pub fn correr(cfg: &Config) -> ! {
 
     loop {
         std::thread::sleep(std::time::Duration::from_secs(intervalo));
+        if crate::ctl::is_paused(&cfg.prefijo) {
+            super::log_linea(&cfg, "keeper: PAUSED sentinel detected; exiting cleanly");
+            std::process::exit(0);
+        }
         match supervisor_state(&cfg) {
             procs::EstadoPid::Vivo => {
                 // Supervisor lives: NOTHING is relaunched.  If the sweep is
