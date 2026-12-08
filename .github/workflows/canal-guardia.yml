@@ -10,11 +10,9 @@ on:
     - cron: '*/30 * * * *'
   workflow_dispatch:
 
-# It only reads the repository; the issue it opens when the phone spams needs
-# issues: write.
+# The workflow itself only reads; the write scope lives in the job that needs it.
 permissions:
-  contents: read
-  issues: write
+  contents: read # nothing is written at the workflow level
 
 concurrency:
   group: canal-guardia
@@ -25,6 +23,9 @@ jobs:
     name: count the channel commits of the last hour
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read # it reads the commits of main
+      issues: write # it opens the issue when the phone spams
     steps:
       - name: count and judge
         env:
