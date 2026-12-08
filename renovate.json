@@ -1,0 +1,42 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 4,
+  "prHourlyLimit": 2,
+  "packageRules": [
+    {
+      "description": "Group Rust patch updates and automerge once CI passes",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "rust patch dependencies",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Group Rust minor updates into a single reviewable PR (no automerge)",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "rust minor dependencies",
+      "automerge": false
+    },
+    {
+      "description": "Hold sha2/digest on 0.10.x until the RustCrypto 0.11 ecosystem aligns",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["sha2", "digest", "hmac", "hkdf"],
+      "allowedVersions": "<0.11.0"
+    },
+    {
+      "description": "Group GitHub Actions patch/minor updates and automerge after CI",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "github-actions",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    }
+  ]
+}
