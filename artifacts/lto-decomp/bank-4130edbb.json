@@ -1,0 +1,141 @@
+{
+  "elapsed_ms": 776,
+  "exit_code": 0,
+  "golden_sha256": "869b1dbce5d1116619297030ee46e2cb9f2b9bfe77716feadd4fdf7b7614fe94",
+  "matched": 16,
+  "metrics": [
+    {
+      "check": "align",
+      "golden": "32815",
+      "matched": true,
+      "measured": "32815",
+      "metric": "align.cases",
+      "tolerance": null
+    },
+    {
+      "check": "align",
+      "golden": "0",
+      "matched": true,
+      "measured": "0",
+      "metric": "align.mismatches",
+      "tolerance": null
+    },
+    {
+      "check": "badges",
+      "golden": "3",
+      "matched": true,
+      "measured": "3",
+      "metric": "badges.total",
+      "tolerance": null
+    },
+    {
+      "check": "badges",
+      "golden": "3",
+      "matched": true,
+      "measured": "3",
+      "metric": "badges.verified",
+      "tolerance": null
+    },
+    {
+      "check": "conformal",
+      "golden": "0.901",
+      "matched": true,
+      "measured": "0.9017",
+      "metric": "conformal.corrected.19",
+      "tolerance": 0.02
+    },
+    {
+      "check": "conformal",
+      "golden": "0.900",
+      "matched": true,
+      "measured": "0.89835",
+      "metric": "conformal.corrected.240",
+      "tolerance": 0.02
+    },
+    {
+      "check": "conformal",
+      "golden": "0.902",
+      "matched": true,
+      "measured": "0.898825",
+      "metric": "conformal.corrected.49",
+      "tolerance": 0.02
+    },
+    {
+      "check": "conformal",
+      "golden": "0.900",
+      "matched": true,
+      "measured": "0.901775",
+      "metric": "conformal.corrected.99",
+      "tolerance": 0.02
+    },
+    {
+      "check": "conformal",
+      "golden": "0.850",
+      "matched": true,
+      "measured": "0.85185",
+      "metric": "conformal.v2_2.19",
+      "tolerance": 0.02
+    },
+    {
+      "check": "conformal",
+      "golden": "0.899",
+      "matched": true,
+      "measured": "0.8955",
+      "metric": "conformal.v2_2.240",
+      "tolerance": 0.02
+    },
+    {
+      "check": "conformal",
+      "golden": "0.881",
+      "matched": true,
+      "measured": "0.880275",
+      "metric": "conformal.v2_2.49",
+      "tolerance": 0.02
+    },
+    {
+      "check": "conformal",
+      "golden": "0.892",
+      "matched": true,
+      "measured": "0.892725",
+      "metric": "conformal.v2_2.99",
+      "tolerance": 0.02
+    },
+    {
+      "check": "overlap",
+      "golden": "1638400",
+      "matched": true,
+      "measured": "1638400",
+      "metric": "overlap.cases",
+      "tolerance": null
+    },
+    {
+      "check": "overlap",
+      "golden": "0",
+      "matched": true,
+      "measured": "0",
+      "metric": "overlap.mismatches",
+      "tolerance": null
+    },
+    {
+      "check": "polarity",
+      "golden": "65536",
+      "matched": true,
+      "measured": "65536",
+      "metric": "polarity.cases",
+      "tolerance": null
+    },
+    {
+      "check": "polarity",
+      "golden": "0",
+      "matched": true,
+      "measured": "0",
+      "metric": "polarity.mismatches",
+      "tolerance": null
+    }
+  ],
+  "mismatched": 0,
+  "spec": "LTO-Decomp-Architecture-Specification-v3.4.md",
+  "spec_sha256": "d4c0452a9bddc0f00c0245a1e6ab0719399788993638b0ad4781d4993bcbca07",
+  "tool": "re-spec-bank",
+  "version": "0.1.0"
+}

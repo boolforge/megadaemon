@@ -1,0 +1,50 @@
+{
+  "python": [
+    {
+      "check": "overlap",
+      "ms": 9308
+    },
+    {
+      "check": "polarity",
+      "ms": 88
+    },
+    {
+      "check": "align",
+      "ms": 81
+    },
+    {
+      "check": "badges",
+      "ms": 27
+    },
+    {
+      "check": "conformal",
+      "ms": 7007
+    }
+  ],
+  "rust": [
+    {
+      "check": "overlap",
+      "ms": 136.83869800000002
+    },
+    {
+      "check": "polarity",
+      "ms": 0.001485
+    },
+    {
+      "check": "align",
+      "ms": 0.210583
+    },
+    {
+      "check": "conformal",
+      "ms": 493.73771999999997
+    },
+    {
+      "check": "badges",
+      "ms": 0.037444000000000005
+    },
+    {
+      "check": "lint",
+      "ms": 83.44726700000001
+    }
+  ]
+}
