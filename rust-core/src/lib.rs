@@ -498,6 +498,8 @@ pub mod re_strings;
 #[allow(missing_docs)]
 pub mod cirx_conformance;
 #[allow(missing_docs)]
+pub mod re_artifacts;
+#[allow(missing_docs)]
 pub mod re_bank;
 #[allow(missing_docs)]
 pub mod re_checks;
