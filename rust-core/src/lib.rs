@@ -496,6 +496,16 @@ pub mod re_strenc;
 #[allow(missing_docs)]
 pub mod re_strings;
 #[allow(missing_docs)]
+pub mod cirx_conformance;
+#[allow(missing_docs)]
+pub mod re_bank;
+#[allow(missing_docs)]
+pub mod re_checks;
+#[allow(missing_docs)]
+pub mod re_record;
+#[allow(missing_docs)]
+pub mod re_spec;
+#[allow(missing_docs)]
 pub mod rea_assistant;
 pub mod recording_vault;
 pub mod recordings;
