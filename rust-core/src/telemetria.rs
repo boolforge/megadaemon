@@ -761,6 +761,14 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
         .name("telemetria-drive".to_string())
         .spawn(move || {
             let base = std::time::Duration::from_secs(minutos.max(1) * 60);
+            // F-05 (2026-12-08): stagger cold-start 60s after diagnostico-drive.
+            let delay_s: u64 = std::env::var("MEGADAEMON_TELEMETRIA_START_DELAY_SECS")
+                .ok()
+                .and_then(|s| s.trim().parse().ok())
+                .unwrap_or(150);
+            if delay_s > 0 {
+                std::thread::sleep(std::time::Duration::from_secs(delay_s));
+            }
             loop {
                 let ahorro = crate::battery_advanced::modo_ahorro_activo();
                 match publicar(None) {

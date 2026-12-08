@@ -737,6 +737,15 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
         .name("diagnostico-drive".to_string())
         .spawn(move || {
             let periodo = std::time::Duration::from_secs(minutos.max(1) * 60);
+            // F-05 (2026-12-08): stagger cold-start so diagnostico-drive and
+            // telemetria-drive do not saturate CPU/RAM simultaneously on boot.
+            let delay_s: u64 = std::env::var("MEGADAEMON_DIAG_START_DELAY_SECS")
+                .ok()
+                .and_then(|s| s.trim().parse().ok())
+                .unwrap_or(90);
+            if delay_s > 0 {
+                std::thread::sleep(std::time::Duration::from_secs(delay_s));
+            }
             loop {
                 // MEASURED (2026-11-25, movil): bateria al 14 % descargando.
                 // The diagnostic publication uses network (Drive) => with the

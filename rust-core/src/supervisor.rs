@@ -300,6 +300,17 @@ pub fn asegurar_supervisor() {
     if !es_android() {
         return;
     }
+    // F-03 (2026-12-08): `stack:` is the single source of truth for the
+    // lightweight Rust launcher (~1.5 KB). Do not overwrite it with the legacy
+    // 88 KB shell monolith (which caused a boot-script overwrite war and
+    // spurious supervisor restarts on every startup).
+    if std::env::var("MEGADAEMON_LEGACY_WATCHDOG").as_deref() != Ok("1") {
+        if let Ok(actual) = std::fs::read_to_string(RUTA_SERVICE_D) {
+            if actual.contains("megadaemon-core") {
+                return;
+            }
+        }
+    }
     let st = estado();
     if st.get("vigente").and_then(|v| v.as_bool()) == Some(true) {
         return;

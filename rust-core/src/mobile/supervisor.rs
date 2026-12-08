@@ -788,7 +788,7 @@ pub fn medidas_energia(cfg: &Config) -> Medidas {
     m.pct = leer_numero(Path::new("/sys/class/power_supply/battery/capacity"));
     m.estado = leer_texto(Path::new("/sys/class/power_supply/battery/status"));
     let temp = leer_numero(Path::new("/sys/class/power_supply/battery/temp"));
-    m.temp_bat = temp.map(|v| if v > 1000 { v / 1000 } else { v });
+    m.temp_bat = temp.map(|v| if v > 1000 { v / 1000 } else if v > 100 { v / 10 } else { v });
     m.temp_sistema = temp_maxima();
     m.ram_kb = leer_meminfo_disponible();
     m.disco_kb = disco_libre_kb();

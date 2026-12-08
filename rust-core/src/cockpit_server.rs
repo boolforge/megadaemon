@@ -1400,12 +1400,37 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
             return true;
         }
     }
-    // 2) Same-origin: the Origin must point to the same Host as the request.
+    // 2) Same-origin, loopback, private LAN, canonical duckdns & active trycloudflare tunnel (F-02).
     let o = origin.trim();
     for scheme in ["http://", "https://"] {
         if let Some(rest) = o.strip_prefix(scheme) {
             let hostport = rest.split('/').next().unwrap_or("");
-            if !hostport.is_empty() && hostport.eq_ignore_ascii_case(host.trim()) {
+            if hostport.is_empty() {
+                continue;
+            }
+            if hostport.eq_ignore_ascii_case(host.trim()) {
+                return true;
+            }
+            let h = if let Some(stripped) = hostport.strip_prefix('[') {
+                stripped.split(']').next().unwrap_or("")
+            } else {
+                hostport.split(':').next().unwrap_or("")
+            };
+            let hl = h.to_ascii_lowercase();
+            if scheme == "http://"
+                && (hl == "localhost"
+                    || hl == "127.0.0.1"
+                    || hl == "::1"
+                    || hl.starts_with("192.168.")
+                    || hl.starts_with("10."))
+            {
+                return true;
+            }
+            if scheme == "https://"
+                && (hl == "mdtmfnc.duckdns.org"
+                    || (hl.ends_with(".trycloudflare.com")
+                        && hl.len() > ".trycloudflare.com".len()))
+            {
                 return true;
             }
         }
@@ -1519,13 +1544,18 @@ fn send_http_response_with(
             )
         }
     });
+    let cors_header = if cors.is_empty() {
+        String::new()
+    } else {
+        format!("Access-Control-Allow-Origin: {cors}\r\nAccess-Control-Allow-Credentials: true\r\n")
+    };
     let header = format!(
         "HTTP/1.1 {} {}\r\n\
          Content-Type: {}\r\n\
          Content-Length: {}\r\n\
          {deprecacion}\
          {extra_header}\
-         Access-Control-Allow-Origin: {cors}\r\n\
+         {cors_header}\
          Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
          Access-Control-Allow-Headers: Content-Type, X-Seere-Auth-Token, X-API-Key\r\n\
          Access-Control-Max-Age: 600\r\n\
@@ -1567,12 +1597,17 @@ fn send_json(stream: &mut TcpStream, val: &Value) {
 /// goes in pieces).
 fn send_sse_headers(stream: &mut TcpStream) -> std::io::Result<()> {
     let cors = CORS_ORIGIN.with(|c| c.borrow().clone());
+    let cors_header = if cors.is_empty() {
+        String::new()
+    } else {
+        format!("Access-Control-Allow-Origin: {cors}\r\nAccess-Control-Allow-Credentials: true\r\n")
+    };
     let header = format!(
         "HTTP/1.1 200 OK\r\n\
          Content-Type: text/event-stream; charset=utf-8\r\n\
          Cache-Control: no-cache, no-store\r\n\
          Connection: close\r\n\
-         Access-Control-Allow-Origin: {cors}\r\n\
+         {cors_header}\
          Vary: Origin\r\n\r\n"
     );
     stream.write_all(header.as_bytes())?;

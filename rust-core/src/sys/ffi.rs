@@ -54,10 +54,16 @@ impl DynLib {
             ));
         }
         // SAFETY: `path` no lleva NUL (comprobado arriba) y
-        // `Library::open` only reads the path (it does not preserve it further).  The
-        // flags reproduce the manual `dlopen` above.
+        // F-01 (2026-12-08): On Android Bionic, calling dlclose() on any library
+        // that transitively links libhwbinder.so (NNAPI/NPU/OpenCL/HAL) unmaps
+        // libhwbinder.so while HwBinder:<pid>_ threads are still blocked in
+        // ioctl(BINDER_WRITE_READ), causing deterministic SIGSEGV (SEGV_MAPERR).
+        // RTLD_NODELETE keeps the mapping pinned for the lifetime of the process.
         let inner = unsafe {
-            libloading::os::unix::Library::open(Some(path), libc::RTLD_NOW | libc::RTLD_LOCAL)
+            libloading::os::unix::Library::open(
+                Some(path),
+                libc::RTLD_NOW | libc::RTLD_LOCAL | libc::RTLD_NODELETE,
+            )
         }
         .map_err(|e| io::Error::new(io::ErrorKind::NotFound, e.to_string()))?;
         Ok(Self {
