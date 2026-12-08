@@ -2,17 +2,13 @@
   "canonical": "https://mdtmfnc.duckdns.org/channel.json",
   "credenciales": {
     "drive": {
-      "estado": null,
-      "sha16": null
+      "ok": true
     },
     "github": {
-      "estado": "ok",
-      "sha16": "145c99938ee89116"
-    },
-    "ok": false,
-    "ts": 1796715481
+      "ok": true
+    }
   },
   "duckdns": null,
-  "quick": "https://ordinary-growth-recogni",
-  "ts": "2026-12-08T07:38:09Z"
+  "quick": "https://convert-figure-fate-sara.",
+  "ts": "2026-12-08T07:43:08Z"
 }
