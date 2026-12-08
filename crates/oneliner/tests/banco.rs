@@ -1,4 +1,4 @@
-//! The bank of md-oneliner: it runs the REAL binary against a simulated
+//! The bank of mdtools: it runs the REAL binary against a simulated
 //! phone (a fake release server, a fake /health, planted keys, stale locks,
 //! broken downloads) and checks the best and the worst case of every use.
 //!
@@ -26,7 +26,7 @@ struct Lab {
 
 fn lab() -> Lab {
     let n = CONTADOR.fetch_add(1, Ordering::SeqCst);
-    let root = std::env::temp_dir().join(format!("md-oneliner-banco-{}-{}", std::process::id(), n));
+    let root = std::env::temp_dir().join(format!("mdtools-banco-{}-{}", std::process::id(), n));
     let _ = std::fs::remove_dir_all(&root);
     let install = root.join("install");
     let state = root.join("state");
@@ -222,7 +222,7 @@ fn fake_daemon() -> Vec<u8> {
 
 /// Runs the real binary in the lab.
 fn run_tool(l: &Lab, base: &str, deadline: u64, args: &[&str]) -> (i32, String) {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_md-oneliner"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mdtools"));
     cmd.args(args)
         .arg("--install-dir")
         .arg(&l.install)
@@ -363,7 +363,7 @@ fn deep_writes_the_full_report() {
     for seccion in ["## machine", "## processes", "## daemon", "## tunnel", "## stack", "## logs"] {
         assert!(output.contains(seccion), "missing {seccion}: {output}");
     }
-    assert!(output.contains("md-oneliner"), "{output}");
+    assert!(output.contains("mdtools"), "{output}");
 }
 
 #[test]
@@ -377,7 +377,7 @@ fn prompt_writes_the_versioned_and_dated_file() {
         .flatten()
         .any(|e| {
             let n = e.file_name().to_string_lossy().to_string();
-            n.starts_with("md-oneliner-report-") && n.ends_with(".txt")
+            n.starts_with("mdtools-report-") && n.ends_with(".txt")
         });
     assert!(found, "the report was not written: {output}");
     assert!(output.contains("PROMPT"), "{output}");
@@ -565,7 +565,7 @@ fn the_send_redacts_the_secrets() {
         .map(|x| x.path())
         .find(|p| {
             let n = p.file_name().unwrap_or_default().to_string_lossy().to_string();
-            n.starts_with("md-oneliner-report-") && n.ends_with(".txt") && !n.ends_with(".redacted.txt")
+            n.starts_with("mdtools-report-") && n.ends_with(".txt") && !n.ends_with(".redacted.txt")
         })
         .expect("the full report was not written");
     let full = std::fs::read_to_string(&completo).unwrap();

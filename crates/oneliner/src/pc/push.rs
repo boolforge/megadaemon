@@ -17,19 +17,19 @@
 //!     `curl`: MEASURED) and a daemon that does not answer is a
 //!     FAILURE, not a success.
 
-use megadaemon_pc::{adb, adb_esta, http, say, serial, sha256_de, sha_de_fichero, warn, Args};
+use crate::pc::{adb, adb_esta, http, say, serial, sha256_de, sha_de_fichero, warn, Args};
 use std::path::PathBuf;
 use std::time::Duration;
 
 /// The prefix of the phone.
 const PREFIX: &str = "/data/local/tmp/megadaemon";
 
-fn main() {
-    let a = Args::read();
+pub fn ejecutar(args: &[String]) -> i32 {
+    let a = Args::from(args);
     if a.has("help") || a.word(0) == "help" {
         println!("md-push: the deployment of the ARM64 binary in the phone");
         println!("uso: md-push [--serial S] [--bin PATH] [--port N] [--template PATH] [--prefix P]");
-        std::process::exit(0);
+        return 0;
     }
     let prefix = if a.val("prefix").is_empty() {
         PREFIX.to_string()
@@ -48,14 +48,14 @@ fn main() {
     let path = PathBuf::from(&binary);
     if !adb_esta() {
         warn("push", "there is NO adb on this PC (install the platform-tools)");
-        std::process::exit(1);
+        return 1;
     }
     if !path.is_file() {
         warn(
             "push",
             &format!("the binary {} does NOT exist (build it first)", path.display()),
         );
-        std::process::exit(1);
+        return 1;
     }
 
     // --- 1. the SHA-256 ------------------------------------------------------
@@ -63,7 +63,7 @@ fn main() {
         Some(s) => s,
         None => {
             warn("push", &format!("the sha256 of {} could NOT be computed", path.display()));
-            std::process::exit(1);
+            return 1;
         }
     };
     let ficha = PathBuf::from(format!("{}.sha256", path.display()));
@@ -74,7 +74,7 @@ fn main() {
                 "push",
                 &format!("the SHA-256 does NOT match: {sha} != {expected}: nothing is pushed"),
             );
-            std::process::exit(1);
+            return 1;
         }
         say("push", &format!("the sha256 is verified: {}", &sha[..16]));
     } else {
@@ -90,7 +90,7 @@ fn main() {
             "push",
             "adb does NOT see a phone in state 'device' (the RSA key of ~/.android/adbkey?)",
         );
-        std::process::exit(1);
+        return 1;
     };
     say("push", &format!("the phone is {s}"));
 
@@ -104,7 +104,7 @@ fn main() {
     ]);
     if adb(&["-s", &s, "push", &path.to_string_lossy(), &target]).is_none() {
         warn("push", "the adb push FAILED: nothing was installed");
-        std::process::exit(1);
+        return 1;
     }
     say("push", &format!("pushed to {target}"));
     // The +x bit BEFORE the restart: without it the supervisor gives up.
@@ -117,7 +117,7 @@ fn main() {
     .is_none()
     {
         warn("push", "the chmod 755 FAILED: the supervisor would not start it");
-        std::process::exit(1);
+        return 1;
     }
     say("push", "the +x bit is set (before the restart: that was the cause of the 502)");
 
@@ -173,8 +173,8 @@ fn main() {
             "push",
             &format!("/health answered {code} (not 200) after 60 s: the push FAILED"),
         );
-        std::process::exit(1);
+        return 1;
     }
     say("push", "/health answers 200: the phone is serving");
-    std::process::exit(0);
+    return 0;
 }

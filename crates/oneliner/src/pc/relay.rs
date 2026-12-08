@@ -15,7 +15,7 @@
 //!   * The channel and the health are checked through the domain: a domain
 //!     that does not resolve is a FAILURE (the shell ended with 0).
 
-use megadaemon_pc::{
+use crate::pc::{
     escribir_config, escribir_secreto, http, resuelve, say, sha16, warn, Args,
 };
 use std::path::PathBuf;
@@ -29,8 +29,8 @@ const IP: &str = "192.168.1.124";
 /// The port of the phone in the LAN.
 const PUERTO: u16 = 3000;
 
-fn main() {
-    let a = Args::read();
+pub fn ejecutar(args: &[String]) -> i32 {
+    let a = Args::from(args);
     let code = match a.word(0).as_str() {
         "diagnose" => diagnose(&a),
         "install" => install(&a),
@@ -48,7 +48,7 @@ fn main() {
             2
         }
     };
-    std::process::exit(code);
+    code
 }
 
 /// The diagnosis: it touches NOTHING.

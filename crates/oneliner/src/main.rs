@@ -31,6 +31,7 @@ use megadaemon_rescate::{checksum, install, journal, net, release};
 use std::io::Write;
 
 mod extra;
+pub mod pc;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -53,7 +54,7 @@ const SUPERVISOR: &str = "/data/adb/service.d/99-megadaemon.sh";
 /// How long the daemon has to answer /health after a start.
 const START_DEADLINE_S: u64 = 120;
 /// The asset of this tool.
-const ASSET_ONELINER: &str = "md-oneliner-arm64";
+const ASSET_ONELINER: &str = "mdtools-arm64";
 
 /// The asset of the daemon for this platform.
 fn asset_daemon() -> &'static str {
@@ -594,6 +595,9 @@ fn parse_args() -> Opts {
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
+    // The FIRST word is the verb: the words that come after it belong to the
+    // verb (the PC tools: "relay install", "install build-arm64").
+    let mut verbo: Option<String> = None;
     while i < args.len() {
         let a = args[i].clone();
         let valor = |i: &mut usize| -> Option<String> {
@@ -633,18 +637,26 @@ fn parse_args() -> Opts {
             "enable" => {
                 o.cmd = "enable".to_string();
                 o.arg = valor(&mut i).unwrap_or_default();
+                verbo = Some("enable".to_string());
             }
             "mcp" => {
                 o.cmd = "mcp".to_string();
                 o.arg = palabra(&mut i).unwrap_or_default();
                 o.arg2 = palabra(&mut i).unwrap_or_default();
                 o.arg3 = palabra(&mut i).unwrap_or_default();
+                verbo = Some("mcp".to_string());
             }
             "pending" => {
                 o.cmd = "pending".to_string();
                 o.arg = palabra(&mut i).unwrap_or_default();
+                verbo = Some("pending".to_string());
             }
-            otro => o.cmd = otro.to_string(),
+            otro => {
+                if verbo.is_none() {
+                    o.cmd = otro.to_string();
+                    verbo = Some(otro.to_string());
+                }
+            }
         }
         i += 1;
     }
@@ -658,7 +670,7 @@ fn report(o: &Opts) -> String {
         s.push_str(t);
         s.push('\n');
     };
-    linea(&format!("# md-oneliner {VERSION}  {}", fecha()));
+    linea(&format!("# mdtools {VERSION}  {}", fecha()));
     linea(&format!(
         "install_dir={} state_dir={}",
         o.install_dir.display(),
@@ -762,7 +774,7 @@ fn report(o: &Opts) -> String {
 fn prompt(o: &Opts, rep: &str) -> String {
     format!(
         "You are the MegaDaemon agent. This is the report that the phone wrote by itself \
-         (md-oneliner {VERSION}, {fecha}). The daemon is on the phone and the public door \
+         (mdtools {VERSION}, {fecha}). The daemon is on the phone and the public door \
          may be down. You do NOT have access to the phone: reason only with the report and give \
          exact commands to run as root on the phone.\n\n\
          QUESTIONS:\n\
@@ -882,7 +894,7 @@ fn instalar_daemon(o: &Opts, rel: &Release) -> Result<String, String> {
     {
         let _ = writeln!(
             f,
-            "{{\"ts\":{},\"source\":\"md-oneliner\",\"version\":\"{}\",\"sha256\":\"{}\"}}",
+            "{{\"ts\":{},\"source\":\"mdtools\",\"version\":\"{}\",\"sha256\":\"{}\"}}",
             journal::now_epoch(),
             rel.tag,
             rep.sha256
@@ -1053,7 +1065,7 @@ fn repair(o: &Opts) -> i32 {
 fn provide(o: &Opts) -> i32 {
     let mut puestos = 0;
     if let Ok(yo) = std::env::current_exe() {
-        let destino = o.install_dir.join("md-oneliner");
+        let destino = o.install_dir.join("mdtools");
         if yo != destino {
             match std::fs::copy(&yo, &destino) {
                 Ok(_) => {
@@ -1202,7 +1214,7 @@ fn clean(o: &Opts) -> i32 {
     if let Ok(entradas) = std::fs::read_dir("/data/local/tmp") {
         for e in entradas.flatten() {
             let nombre = e.file_name().to_string_lossy().to_string();
-            if nombre.starts_with("md-oneliner") || nombre.starts_with("g9.sh") {
+            if nombre.starts_with("mdtools") || nombre.starts_with("g9.sh") {
                 if let Ok(m) = e.metadata() {
                     bytes += m.len();
                 }
@@ -1219,7 +1231,7 @@ fn clean(o: &Opts) -> i32 {
 fn prompt_cmd(o: &Opts) -> i32 {
     let rep = report(o);
     let texto = prompt(o, &rep);
-    let nombre = format!("md-oneliner-report-{}-v{}.txt", fecha(), VERSION);
+    let nombre = format!("mdtools-report-{}-v{}.txt", fecha(), VERSION);
     let destino = o.state_dir.join(&nombre);
     let _ = std::fs::create_dir_all(&o.state_dir);
     match std::fs::write(&destino, &texto) {
@@ -1240,7 +1252,7 @@ fn prompt_cmd(o: &Opts) -> i32 {
         Err(e) => say("prompt", &format!("could not write {}: {e}", destino.display())),
     }
     println!("\n===== PROMPT (copy it and send it to me) =====\n{texto}\n===== END =====");
-    let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
+    let titulo = format!("mdtools: report {} v{}", fecha(), VERSION);
     enviar(o, &titulo, &nombre, &texto);
     if let Some(url) = &o.llm_url {
         say("llm", &format!("asking the keyless endpoint {url} (modelo {})", o.llm_model));
@@ -1398,7 +1410,7 @@ fn enviar_drive(o: &Opts, nombre: &str, contenido: &str) -> Result<String, Strin
     let token = token_google(&c)?;
     let metadatos = serde_json::json!({
         "name": nombre,
-        "description": "md-oneliner: report the phone (redacted)",
+        "description": "mdtools: report the phone (redacted)",
     })
     .to_string();
     let cuerpo = format!(
@@ -1501,7 +1513,7 @@ fn publicar_issue(o: &Opts, titulo: &str, cuerpo: &str) -> Result<String, String
         &[
             ("Authorization", auth.as_str()),
             ("Accept", "application/vnd.github+json"),
-            ("User-Agent", "md-oneliner"),
+            ("User-Agent", "mdtools"),
         ],
         &json,
     )?;
@@ -1538,7 +1550,7 @@ fn emergencia(o: &Opts) -> i32 {
     let codigo = recover(o, false);
     let rep = report(o);
     let texto = prompt(o, &rep);
-    let nombre = format!("md-oneliner-report-{}-v{}.txt", fecha(), VERSION);
+    let nombre = format!("mdtools-report-{}-v{}.txt", fecha(), VERSION);
     let destino = o.state_dir.join(&nombre);
     let _ = std::fs::create_dir_all(&o.state_dir);
     let _ = std::fs::write(&destino, &texto);
@@ -1562,7 +1574,7 @@ fn emergencia(o: &Opts) -> i32 {
         }
         None => say("llm", "ningun proveedor ni endpoint keyless: el prompt va sin respuesta del modelo"),
     }
-    let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
+    let titulo = format!("mdtools: report {} v{}", fecha(), VERSION);
     enviar(o, &titulo, &nombre, &cuerpo);
     say("send", &format!("the full report is in {} y en /sdcard/{nombre}", destino.display()));
     codigo
@@ -1593,7 +1605,7 @@ fn self_update(o: &Opts) -> i32 {
         }
     };
     let Some(ch) = rel.oneliner else {
-        say("self-update", "the release does not publish md-oneliner-arm64 yet");
+        say("self-update", "the release does not publish mdtools-arm64 yet");
         return 1;
     };
     let yo = match std::env::current_exe() {
@@ -1663,10 +1675,19 @@ fn self_update(o: &Opts) -> i32 {
     0
 }
 
+/// The words of the command line AFTER a verb (the PC tools).
+fn args_after(verb: &str) -> Vec<String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.iter().position(|a| a == verb) {
+        Some(i) => args[i + 1..].to_vec(),
+        None => Vec::new(),
+    }
+}
+
 fn main() {
     let o = parse_args();
     if o.cmd == "help" {
-        println!("md-oneliner {VERSION}");
+        println!("mdtools {VERSION}");
         println!("no arguments = emergency: it recovers, diagnoses, finds intelligence and SENDS the report");
         println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | harvest | diagnose | deep | prompt | clean | channels | pending | deploy | finalize | mcp | self-update");
         println!("opciones: --install-dir D --state-dir S --prefix P --service-d D --repo R --port P --llm-url URL --llm-model M --no-self-update");
@@ -1697,6 +1718,10 @@ fn main() {
         }
         "prompt" => prompt_cmd(&o),
         "clean" => clean(&o),
+        "install" => pc::install::ejecutar(&args_after("install")),
+        "relay" => pc::relay::ejecutar(&args_after("relay")),
+        "push" => pc::push::ejecutar(&args_after("push")),
+        "rescue" => pc::rescue::ejecutar(&args_after("rescue")),
         "channels" => extra::channels(&o),
         "pending" => extra::pending(&o),
         "deploy" => extra::deploy(&o),
@@ -1704,7 +1729,7 @@ fn main() {
         "mcp" => extra::mcp(&o),
         "self-update" => self_update(&o),
         otro => {
-            say("error", &format!("unknown use: {otro} (md-oneliner help)"));
+            say("error", &format!("unknown use: {otro} (mdtools help)"));
             2
         }
     };

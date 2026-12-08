@@ -13,7 +13,7 @@
 //!      publish the A record **with its own public IP** (the home one: the
 //!      sandbox would point the domain at the NAT of the datacenter, which
 //!      was measured on 2026-11-23).
-//!   3. It uploads the native tool of the phone (`md-oneliner`), with
+//!   3. It uploads the native tool of the phone (`mdtools`), with
 //!      its SHA-256 verified against the one the release publishes, and it
 //!      runs the recovery as root.
 //!   4. It VERIFIES from the PC (which has the real home network): the A
@@ -22,24 +22,24 @@
 //!
 //! EXIT: 0 when the phone answers through the domain, 2 when it does not.
 
-use megadaemon_pc::{
+use crate::pc::{
     adb, adb_esta, http, release_assets, registro_a, say, serial, sha16, warn, Args, PREFIX,
 };
 use std::path::PathBuf;
 use std::time::Duration;
 
 /// The asset of the emergency tool of the phone.
-const ACTIVO: &str = "md-oneliner-arm64";
+const ACTIVO: &str = "mdtools-arm64";
 
-fn main() {
-    let a = Args::read();
+pub fn ejecutar(args: &[String]) -> i32 {
+    let a = Args::from(args);
     if a.has("help") || a.word(0) == "help" {
         println!("md-rescue: the recovery of the phone, driven from the PC");
         println!("uso: md-rescue [--serial S] [--domain D] [--token-file F] [--port N] [--repo R]");
-        std::process::exit(0);
+        return 0;
     }
     let code = recuperar(&a);
-    std::process::exit(code);
+    code
 }
 
 /// The whole recovery.
@@ -90,7 +90,7 @@ fn recuperar(a: &Args) -> i32 {
         }
     };
     say("rescue", &format!("the release is {tag}"));
-    let (code, binary) = megadaemon_pc::http_bytes(&url_bin, 180);
+    let (code, binary) = crate::pc::http_bytes(&url_bin, 180);
     if code != 200 || binary.is_empty() {
         warn("rescue", &format!("the tool of the phone could NOT be downloaded (HTTP {code})"));
         return 2;
@@ -103,7 +103,7 @@ fn recuperar(a: &Args) -> i32 {
         );
         return 2;
     }
-    let expected = megadaemon_pc::sha_de_fichero(&texto_sha);
+    let expected = crate::pc::sha_de_fichero(&texto_sha);
     let real = megadaemon_herramientas::sha::sha256_hex(&binary);
     if !expected.eq_ignore_ascii_case(&real) {
         warn(
@@ -125,7 +125,7 @@ fn recuperar(a: &Args) -> i32 {
         "shell",
         &format!("su -mm -c 'mkdir -p {PREFIX}'"),
     ]);
-    if adb(&["-s", &s, "push", &tmp.to_string_lossy(), &format!("{PREFIX}/md-oneliner.new")])
+    if adb(&["-s", &s, "push", &tmp.to_string_lossy(), &format!("{PREFIX}/mdtools.new")])
         .is_none()
     {
         warn("rescue", "the adb push FAILED: nothing was installed");
@@ -135,9 +135,9 @@ fn recuperar(a: &Args) -> i32 {
         "-s",
         &s,
         "shell",
-        &format!("su -mm -c 'chmod 755 {PREFIX}/md-oneliner.new && mv -f {PREFIX}/md-oneliner.new {PREFIX}/md-oneliner'"),
+        &format!("su -mm -c 'chmod 755 {PREFIX}/mdtools.new && mv -f {PREFIX}/mdtools.new {PREFIX}/mdtools'"),
     ]);
-    say("rescue", &format!("the tool of the phone is in {PREFIX}/md-oneliner"));
+    say("rescue", &format!("the tool of the phone is in {PREFIX}/mdtools"));
 
     // --- 3. the token on the phone (0600) ----------------------------------
     if let Some(value) = &token {
@@ -165,7 +165,7 @@ fn recuperar(a: &Args) -> i32 {
 
     // --- 4. the recovery on the phone (as root) ----------------------------
     let command = format!(
-        "su -mm -c '{PREFIX}/md-oneliner recover --install-dir /data/adb/megadaemon --state-dir /data/adb/megadaemon/state'"
+        "su -mm -c '{PREFIX}/mdtools recover --install-dir /data/adb/megadaemon --state-dir /data/adb/megadaemon/state'"
     );
     let out = adb(&["-s", &s, "shell", &command]).unwrap_or_default();
     for line in out.lines().take(40) {

@@ -8,7 +8,7 @@
 //!
 //! WHAT IS BETTER
 //! ---------------
-//!   * The phone receives a NATIVE BINARY (`md-oneliner`), not a shell
+//!   * The phone receives a NATIVE BINARY (`mdtools`), not a shell
 //!     script: the SHA-256 is verified before the push and the install on the
 //!     phone is atomic.
 //!   * The health is checked through `adb forward` (the phone has no
@@ -16,38 +16,31 @@
 //!   * The build of the ARM64 binary verifies the NDK before it starts and it
 //!     writes the `.sha256` of what it built.
 
-use megadaemon_pc::{adb, adb_esta, http, http_bytes, say, serial, sha256_de, sha_de_fichero, warn, Args, PREFIX, REPO};
+use crate::pc::{adb, adb_esta, http, http_bytes, say, serial, sha256_de, sha_de_fichero, warn, Args, PREFIX, REPO};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 /// The asset of the emergency tool of the phone.
-const ASSET: &str = "md-oneliner-arm64";
+const ASSET: &str = "mdtools-arm64";
 
 /// The NDK of the build of the ARM64 binary.
 const NDK: &str = "/opt/ndk/android-ndk-r27c";
 
-fn main() {
-    let a = Args::read();
+pub fn ejecutar(args: &[String]) -> i32 {
+    let a = Args::from(args);
     let uso = a.word(0);
     let code = match uso.as_str() {
         "diagnose" => diagnose(&a),
         "install" => install(&a),
         "build-arm64" => build_arm64(&a),
-        "help" | "" => {
-            println!("md-install: the installer of MegaDaemon");
-            println!("uso: md-install diagnose | install | build-arm64 [--serial S] [--repo R] [--ndk D]");
-            if uso.is_empty() {
-                2
-            } else {
-                0
-            }
+        "help" => {
+            println!("mdtools install: the installer of MegaDaemon");
+            println!("uso: mdtools install [diagnose|build-arm64] [--serial S] [--repo R] [--ndk D]");
+            0
         }
-        otro => {
-            warn("install", &format!("unknown use: {otro}"));
-            2
-        }
+        _ => install(&a),
     };
-    std::process::exit(code);
+    code
 }
 
 /// The diagnosis: the phone, its state and the health of the daemon.
@@ -196,7 +189,7 @@ fn install(a: &Args) -> i32 {
         "shell",
         &format!("su -mm -c 'mkdir -p {PREFIX}'"),
     ]);
-    let remote = format!("{PREFIX}/md-oneliner.new");
+    let remote = format!("{PREFIX}/mdtools.new");
     if adb(&["-s", &s, "push", &tmp.to_string_lossy(), &remote]).is_none() {
         warn("install", "the adb push FAILED: nothing was installed");
         return 2;
@@ -207,14 +200,14 @@ fn install(a: &Args) -> i32 {
         &s,
         "shell",
         &format!(
-            "su -mm -c 'chmod 755 {remote} && mv -f {remote} {PREFIX}/md-oneliner'"
+            "su -mm -c 'chmod 755 {remote} && mv -f {remote} {PREFIX}/mdtools'"
         ),
     ]);
-    say("install", &format!("the tool of the phone is in {PREFIX}/md-oneliner"));
+    say("install", &format!("the tool of the phone is in {PREFIX}/mdtools"));
 
     // --- 4. the recovery on the phone ---------------------------------------
     let command = format!(
-        "su -mm -c '{PREFIX}/md-oneliner recover --install-dir /data/adb/megadaemon --state-dir /data/adb/megadaemon/state'"
+        "su -mm -c '{PREFIX}/mdtools recover --install-dir /data/adb/megadaemon --state-dir /data/adb/megadaemon/state'"
     );
     let out = adb(&["-s", &s, "shell", &command]).unwrap_or_default();
     for line in out.lines().take(40) {

@@ -23,27 +23,27 @@ deploy/antigravity-task-runner.sh|255|pendiente|PRODUCTO: tiene que pasar a nati
 deploy/antigravity-task-supervisor.sh|229|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/backup_phone.sh|192|queda|NATIVE: megadaemon-core pc backup (the streaming upload to Drive, the manifest and the per-chunk SHA-256 of rust-core/src/pc/backup.rs and src/backup_stream.rs). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/bootstrap-movil.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-deploy/bootstrap_megadaemon.sh|239|queda|NATIVE: md-oneliner recover (the binary with its sha256, the start, the wait and the rollback) and md-instalador install (from the PC). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/deploy-arm64.sh|112|queda|NATIVE: md-oneliner deploy (the sha256 verified, the atomic install and the health CHECKED: the shell ended with exit 0 with the daemon dead). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/bootstrap_megadaemon.sh|239|queda|NATIVE: mdtools recover (the binary with its sha256, the start, the wait and the rollback) and mdtools install install (from the PC). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/deploy-arm64.sh|112|queda|NATIVE: mdtools deploy (the sha256 verified, the atomic install and the health CHECKED: the shell ended with exit 0 with the daemon dead). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/drive_stream_acceptance.sh|105|queda|NATIVE: the acceptance F1 of rust-core/src/mobile/drive_renovar.rs (the folder, the resumable session, the chunks and the SHA-256 of the download) and megadaemon-core pc backup. It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/fix-movil.sh|403|queda|NATIVE: md-oneliner repair + recover + self-update. It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/instalador-megadaemon.sh|802|queda|NATIVE: md-instalador install (from the PC) and md-oneliner recover (on the phone). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/install-phone.sh|379|queda|NATIVE: md-oneliner recover (on the phone) and md-push (from the PC). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/install_pending_arm64.sh|77|queda|NATIVE: md-oneliner pending (the sha16 is checked BEFORE the move: the shell went on with the next file and ended with 0). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/fix-movil.sh|403|queda|NATIVE: mdtools repair + recover + self-update. It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/instalador-megadaemon.sh|802|queda|NATIVE: mdtools install install (from the PC) and mdtools recover (on the phone). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/install-phone.sh|379|queda|NATIVE: mdtools recover (on the phone) and mdtools push (from the PC). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/install_pending_arm64.sh|77|queda|NATIVE: mdtools pending (the sha16 is checked BEFORE the move: the shell went on with the next file and ended with 0). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/magisk-mitm-sqlite/customize.sh|23|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/magisk-mitm-sqlite/mitm-sqlite.sh|251|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/magisk-mitm-sqlite/post-fs-data.sh|15|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/magisk-mitm-sqlite/service.sh|38|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/magisk-mitm-sqlite/uninstall.sh|25|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/magisk_csc_recording/post-fs-data.sh|30|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
-deploy/mdo.sh|185|queda|THE GATE OF THE GATE: it is the FIRST thing that runs on a phone that has no binary yet. Its logic now lives in md-instalador (PC) and md-oneliner (phone).
+deploy/mdo.sh|185|queda|THE GATE OF THE GATE: it is the FIRST thing that runs on a phone that has no binary yet. Its logic now lives in mdtools install (PC) and mdtools (phone).
 deploy/megadaemon-oneliner.sh|2657|queda|PORTON: es lo PRIMERO que corre en el movil (aun no hay binario). Irreducible; su logica migra al binario nativo.
 deploy/migrate_to_un1ca.sh|190|queda|NATIVE: megadaemon-core pc rom (the planner, the safe world and the flash of rust-core/src/pc/rom.rs). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/patch_csc_recording.sh|36|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/rom_migrate.sh|329|queda|NATIVE: the planner, the safe world and the pre-flight are already native (rust-core/src/pc/rom.rs + src/rom_migration.rs) and 'megadaemon-core pc rom' runs the DRY-RUN plan.  It is NOT deleted yet: the CLI of the daemon does not wire the knobs of the stage (--confirm, --wipe-confirm, --rom-dir): the flash with a human terminal is still this script (the next step is in REPORT.md).
-deploy/phone-recover.sh|497|queda|NATIVE: md-oneliner recover + repair + channels. It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/phone_finalize.sh|261|queda|NATIVE: md-oneliner finalize (the credential in the one place the daemon reads it, the official binary with its sha256, the measurements). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/recover_channels.sh|110|queda|NATIVE: md-oneliner channels (a live daemon is NOT touched, the URL of the tunnel is READ from the log, the legacy tunnel is taken down by PID). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/phone-recover.sh|497|queda|NATIVE: mdtools recover + repair + channels. It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/phone_finalize.sh|261|queda|NATIVE: mdtools finalize (the credential in the one place the daemon reads it, the official binary with its sha256, the measurements). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/recover_channels.sh|110|queda|NATIVE: mdtools channels (a live daemon is NOT touched, the URL of the tunnel is READ from the log, the legacy tunnel is taken down by PID). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/repatch_csc_disclaimer.sh|11|queda|NATIVE: megadaemon-core csc set RecordingAllowedByMenu,disclaimer_latin (the OMC algorithm is already native: rom_migration::omc_encode_gzip, and rust-core/src/pc/entorno.rs is the port). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 tools/acceptance_release.sh|109|queda|infraestructura del CI (no se instala en el movil).
 tools/agente-entrega.sh|30|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -66,11 +66,11 @@ tools/git-commit-retry.sh|15|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 
 tools/guardia-compilacion.sh|110|queda|infraestructura del CI (no se instala en el movil).
 tools/integrar-frente.sh|136|queda|integrador de los frentes de nativizacion (el root es el unico integrador).
 tools/kernel_backup_drive.sh|113|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/levantar_instancia.sh|168|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).  MEASURED 2026-12-07 (the lane N1): the two callers of the deleted scripts of deploy/ now call the native tools of crates/pc (md-push, md-relay): the ceiling goes DOWN.
+tools/levantar_instancia.sh|168|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).  MEASURED 2026-12-07 (the lane N1): the two callers of the deleted scripts of deploy/ now call the native tools of crates/pc (mdtools push, mdtools relay): the ceiling goes DOWN.
 tools/limpieza-emergencia-movil.sh|42|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/md-board.sh|32|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/md-recordings.sh|129|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/md-repair-entorno.sh|516|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).  MEASURED 2026-12-07 (the lane N1): the two callers of the deleted scripts of deploy/ now call the native tools of crates/pc (md-push, md-relay): the ceiling goes DOWN.
+tools/md-repair-entorno.sh|516|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).  MEASURED 2026-12-07 (the lane N1): the two callers of the deleted scripts of deploy/ now call the native tools of crates/pc (mdtools push, mdtools relay): the ceiling goes DOWN.
 tools/md-telecom.sh|34|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/md_backup_prueba.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/md_backup_prueba_launch.sh|22|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).

@@ -216,7 +216,8 @@ fn push_checks_the_checksum_first() {
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-push"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "push",
             "--bin",
             &bin.to_string_lossy(),
             "--port",
@@ -241,7 +242,8 @@ fn push_fails_when_the_daemon_is_dead() {
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-push"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "push",
             "--bin",
             &bin.to_string_lossy(),
             "--port",
@@ -267,7 +269,8 @@ fn push_reports_the_phone() {
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-push"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "push",
             "--bin",
             &bin.to_string_lossy(),
             "--port",
@@ -289,7 +292,8 @@ fn build_needs_the_ndk() {
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-install"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "install",
             "build-arm64",
             "--ndk",
             "/opt/ndk/does-not-exist",
@@ -304,7 +308,7 @@ fn build_needs_the_ndk() {
 fn install_needs_the_checksum() {
     let l = Lab::new();
     let mut routes = HashMap::new();
-    let json = r#"{"tag_name":"vtest","assets":[{"name":"md-oneliner-arm64","browser_download_url":"http://127.0.0.1:1/assets/md-oneliner-arm64"}]}"#;
+    let json = r#"{"tag_name":"vtest","assets":[{"name":"mdtools-arm64","browser_download_url":"http://127.0.0.1:1/assets/mdtools-arm64"}]}"#;
     routes.insert(
         "/repos/falso/falso/releases/latest".to_string(),
         (200, json.as_bytes().to_vec()),
@@ -312,7 +316,7 @@ fn install_needs_the_checksum() {
     let base = server(routes);
     let (code, output) = run(
         &l,
-        &[env!("CARGO_BIN_EXE_md-install"), "install", "--repo", "falso/falso"],
+        &[env!("CARGO_BIN_EXE_mdtools"), "install", "--repo", "falso/falso"],
         &[("MD_MOVIL_GITHUB_API", base.as_str())],
     );
     assert_eq!(code, 2, "it should exit with 2 (NOT 0): {output}");
@@ -336,7 +340,7 @@ fn install_refuses_a_bad_checksum() {
         &routes,
         "/assets/sha",
         200,
-        format!("{}  md-oneliner-arm64\n", "0".repeat(64)).as_bytes(),
+        format!("{}  mdtools-arm64\n", "0".repeat(64)).as_bytes(),
     );
     let json2 = json.replace("http://127.0.0.1:1", &base);
     let mut rutas2 = HashMap::new();
@@ -349,7 +353,7 @@ fn install_refuses_a_bad_checksum() {
     // the assets), the API by the second one.
     let (code, output) = run(
         &l,
-        &[env!("CARGO_BIN_EXE_md-install"), "install", "--repo", "falso/falso"],
+        &[env!("CARGO_BIN_EXE_mdtools"), "install", "--repo", "falso/falso"],
         &[("MD_MOVIL_GITHUB_API", base2.as_str())],
     );
     assert_eq!(code, 2, "it should exit with 2 (NOT 0): {output}");
@@ -368,7 +372,7 @@ fn relay_needs_the_token() {
     let l = Lab::new();
     let (code, output) = run(
         &l,
-        &[env!("CARGO_BIN_EXE_md-relay"), "install", "--token-file", "/does/not/exist"],
+        &[env!("CARGO_BIN_EXE_mdtools"), "relay", "install", "--token-file", "/does/not/exist"],
         &[],
     );
     assert_eq!(code, 1, "it should exit with 1 (NOT 0): {output}");
@@ -392,7 +396,8 @@ fn relay_fails_when_the_domain_is_dead() {
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-relay"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "relay",
             "install",
             "--domain",
             "no-such-domain.invalid",
@@ -417,7 +422,8 @@ fn relay_hides_the_token() {
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-relay"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "relay",
             "diagnose",
             "--token-file",
             &token.to_string_lossy(),
@@ -437,7 +443,7 @@ fn relay_hides_the_token() {
 fn release_falsa(base: &str, binario: &[u8]) -> String {
     let sha = megadaemon_herramientas::sha::sha256_hex(binario);
     format!(
-        r#"{{"tag_name":"vtest","assets":[{{"name":"md-oneliner-arm64","browser_download_url":"{base}/assets/bin"}},{{"name":"md-oneliner-arm64.sha256","browser_download_url":"{base}/assets/sha"}}]}}"#
+        r#"{{"tag_name":"vtest","assets":[{{"name":"mdtools-arm64","browser_download_url":"{base}/assets/bin"}},{{"name":"mdtools-arm64.sha256","browser_download_url":"{base}/assets/sha"}}]}}"#
     )
 }
 
@@ -455,7 +461,7 @@ fn rescue_recovers_and_verifies() {
         &routes,
         "/assets/sha",
         200,
-        format!("{sha}  md-oneliner-arm64\n").as_bytes(),
+        format!("{sha}  mdtools-arm64\n").as_bytes(),
     );
     put_route(
         &routes,
@@ -468,7 +474,8 @@ fn rescue_recovers_and_verifies() {
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-rescue"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "rescue",
             "--repo",
             "falso/falso",
             "--port",
@@ -486,7 +493,7 @@ fn rescue_recovers_and_verifies() {
     let calls = l.calls();
     assert!(calls.contains("push"), "the tool was not pushed: {calls}");
     assert!(
-        calls.contains("md-oneliner recover"),
+        calls.contains("mdtools recover"),
         "the recovery did NOT run on the phone: {calls}"
     );
 }
@@ -495,7 +502,7 @@ fn rescue_recovers_and_verifies() {
 fn rescue_needs_the_checksum() {
     let l = Lab::new();
     let mut routes = HashMap::new();
-    let json = r#"{"tag_name":"vtest","assets":[{"name":"md-oneliner-arm64","browser_download_url":"http://127.0.0.1:1/assets/bin"}]}"#;
+    let json = r#"{"tag_name":"vtest","assets":[{"name":"mdtools-arm64","browser_download_url":"http://127.0.0.1:1/assets/bin"}]}"#;
     routes.insert(
         "/repos/falso/falso/releases/latest".to_string(),
         (200, json.as_bytes().to_vec()),
@@ -503,7 +510,7 @@ fn rescue_needs_the_checksum() {
     let base = server(routes);
     let (code, output) = run(
         &l,
-        &[env!("CARGO_BIN_EXE_md-rescue"), "--repo", "falso/falso"],
+        &[env!("CARGO_BIN_EXE_mdtools"), "rescue", "--repo", "falso/falso"],
         &[("MD_MOVIL_GITHUB_API", base.as_str())],
     );
     assert_eq!(code, 2, "it should exit with 2 (NOT 0): {output}");
@@ -528,13 +535,14 @@ fn rescue_fails_when_the_phone_is_dead() {
         &routes,
         "/assets/sha",
         200,
-        format!("{sha}  md-oneliner-arm64\n").as_bytes(),
+        format!("{sha}  mdtools-arm64\n").as_bytes(),
     );
     // Port 1: nothing answers /health on the phone.
     let (code, output) = run(
         &l,
         &[
-            env!("CARGO_BIN_EXE_md-rescue"),
+            env!("CARGO_BIN_EXE_mdtools"),
+            "rescue",
             "--repo",
             "falso/falso",
             "--port",

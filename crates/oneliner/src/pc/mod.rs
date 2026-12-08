@@ -25,6 +25,11 @@
 //!     read from a file with mode 0600 and only its SHA-16 is printed.
 //!   * IDEMPOTENT: running it twice leaves the same state.
 
+pub mod install;
+pub mod push;
+pub mod relay;
+pub mod rescue;
+
 use megadaemon_herramientas::proc;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -60,11 +65,10 @@ pub struct Args {
 
 impl Args {
     /// Reads the command line.
-    pub fn read() -> Args {
+    pub fn from(argv: &[String]) -> Args {
         let mut vals = Vec::new();
         let mut flags = Vec::new();
         let mut words = Vec::new();
-        let argv: Vec<String> = std::env::args().skip(1).collect();
         let mut i = 0;
         while i < argv.len() {
             let a = argv[i].clone();
