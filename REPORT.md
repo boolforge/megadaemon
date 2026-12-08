@@ -342,19 +342,45 @@ https://mdtmfnc.duckdns.org`, `rc=0`; `[push] the sha256 is verified`,
    nothing is written without the confirmation, the safe world is copied and
    hashed BEFORE the first write, and a failure in the middle leaves the phone
    in download mode (recoverable), never half-flashed.
+   **THE PROJECT THAT ALREADY DOES IT (found, not written):**
+   **`samloader-odin` 2.2.0** — `https://github.com/topjohnwu/samloader-rs`
+   (the same author as `libbootloader`), **Apache-2.0**, by topjohnwu:
+   *"A safe and high-performance Rust implementation of the Samsung Odin/Loke
+   flashing protocol driver and transport manager"*.  The source of the four
+   crates is **vendored in this lane** (`/workspace/scratch/n1-lane/vendor/`):
+   `samloader-odin` (the protocol, the session, the flash and the
+   progress), `samloader-pit` (the PIT), `samloader` (the CLI) and
+   `nusb` (the **pure Rust** USB: no libusb, no C).
+   What it gives us, verbatim:
+   - `OdinConnection` / `OdinSession`: `init()` (the Loke
+     handshake), `begin_session()` (the negotiation), `end_session()`,
+     `query_device_info()` (the DVIF), `reboot_to_download()`;
+   - `FlashManager` with **the knobs already built in** (a builder, one
+     line each): `.erase()` (Erase Download), `.sales_code()` (the
+     CSC), `.reboot_mode()`, `.auto_reboot()`, `.redownload()`,
+     `.skip_size_check()`, `.skip_md5()`, `.pit()`,
+     `.packages()`, `.partitions()` and `.execute()` →
+     `Result<(), FlashError>` (**a real error, never a false success**);
+   - `FlashProgress` (`set_length`, `inc`, `println`,
+     `println_verbose`, `on_event(FlashEvent)`) + `set_progress` /
+     `clear_progress`: **the hooks of the progress** (the MCP tool and the
+     web UI subscribe to them);
+   - the **`mock` feature** and its own tests (the tar packages, the
+     pre-flight of the size): **the bank can run without a phone**.
+   The integration in MegaDaemon (the next lane, it touches `rust-core`):
+   `megadaemon-core pc rom --flash` with the flags of the `Opciones`
+   of `pc::rom` → the `FlashManager`, the pre-flight of
+   `rom_migration.rs` (the safe world, the hashes, the CSC) BEFORE it,
+   the progress through `set_progress` → the MCP tool and the page of
+   the web UI.  The dependencies to add: `samloader-odin 2.2.0`,
+   `samloader-pit 2.2.0`, `nusb 0.2.7` (+ `binrw`, `fast-md5`,
+   `lz4_flex`, `memmap2`) — **outside the "zero new dependencies"
+   rule of THIS lane**, which is why the flash is the next lane and not this one.
    **What blocked it in THIS sandbox (measured, not assumed):** the reference
-   of the protocol could not be read (the fetch of the Heimdall sources fails
-   here: "file load failed"), there is **no USB stack in the lockfiles**
-   (`ureq`, `rustls`, `serde`, `serde_json`, `sha2`,
-   `blake3`, `zip`, `flate2`, `rusqlite`, `oauth2`:
-   the transport would have to be raw ioctls on `/dev/bus/usb`) and
+   could not be read from the browser here (the fetch of the sources fails with
+   "file load failed" — the crates were fetched with `curl` instead), and
    `rust-core` **cannot be compiled here** (the OOM killer: MEASURED on
-   this box).  Writing the byte layouts of a flash **without the reference and
-   without a device to prove it** is exactly the way to BRICK a phone, so this
-   lane stops at the design and does not ship a guessed protocol.  The pieces
-   that CAN be built and proven offline (the CRC-32 of the protocol, the
-   framing of the packets, the PIT and the plan) belong in a crate with a bank
-   (`crates/pc`) and then in the daemon.
+   this box), so the integration cannot be proven in this lane.
 
 ## 7. The commits
 
