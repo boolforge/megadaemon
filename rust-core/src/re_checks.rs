@@ -22,6 +22,7 @@
 //!   the C-PA check of the linter looked for a TABLE in the section 20.1,
 //!   which has a LIST.  Both bugs are fixed here.
 
+use crate::cirx_rtl::Rng64;
 use crate::re_spec::{Finding, SpecModel};
 use serde_json::json;
 
@@ -35,46 +36,12 @@ pub const ALL_CHECKS: &[&str] = &[
     "lint",
 ];
 
-/// The deterministic generator of the reference implementation (revision 2):
-/// xorshift64 with the shifts 13, 7 and 17.
-///
-/// The prototype of the conformal check used the generator of numpy, whose
-/// stream depends on the version of the library: the same check gave
-/// different numbers on different machines.  This one is documented, portable
-/// and shared with the conformance vectors of the reference (the seed
-/// reproduces its stream exactly).
-#[derive(Debug, Clone)]
-pub struct Rng64 {
-    state: u64,
-}
-
-impl Rng64 {
-    /// A generator with that seed (the zero seed is replaced by the golden one).
-    pub fn new(seed: u64) -> Self {
-        Rng64 {
-            state: if seed == 0 {
-                0x9E37_79B9_7F4A_7C15
-            } else {
-                seed
-            },
-        }
-    }
-
-    /// The next 64 bits.
-    pub fn next_u64(&mut self) -> u64 {
-        let mut x = self.state;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        self.state = x;
-        x
-    }
-
-    /// A uniform value in [0, 1) with 53 bits of entropy.
-    pub fn next_f64(&mut self) -> f64 {
-        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
-    }
-}
+// The deterministic generator of the prototype of the conformal check was
+// the one of numpy, whose stream depends on the version of the library: the
+// same check gave different numbers on different machines.  The generator of
+// the reference implementation (xorshift64 with the shifts 13, 7 and 17) now
+// lives with the engine that shipped it: crate::cirx_rtl::Rng64.  It is
+// documented, portable and shared by the checks and the conformance vectors.
 
 /// The k-th smallest value of the slice (1 based), in place and without a
 /// full sort: the same value, a fraction of the work.
