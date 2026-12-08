@@ -180,7 +180,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     }
 
     let log = cfg.ruta_tunnel_log();
-    let mut url = url_del_log(&log);
+    let mut url = url_del_quicktunnel_metrics().or_else(|| url_del_log(&log));
 
     if url.is_none() && Path::new(&cloudflared_bin()).is_file() {
         // MEASURED: `tunnel.url` se VACÍA ANTES de relanzar cloudflared ⇒
@@ -190,7 +190,7 @@ fn paso_tuneles(cfg: &super::Config) -> crate::repair_environment::Eslabon {
             Ok(()) => {
                 // Wait a bit for cloudflared to print your URL.
                 for _ in 0..espera_url_intentos() {
-                    if let Some(u) = url_del_log(&log) {
+                    if let Some(u) = url_del_quicktunnel_metrics().or_else(|| url_del_log(&log)) {
                         url = Some(u);
                         break;
                     }
@@ -290,6 +290,38 @@ pub fn terminar_legacy() -> Vec<i32> {
         }
     }
     muertos
+}
+
+/// Queries cloudflared's local metrics API (`http://127.0.0.1:20241/quicktunnel`)
+/// in pure Rust to get the exact active hostname without fragile log scraping (F-04).
+pub fn url_del_quicktunnel_metrics() -> Option<String> {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
+
+    let addr: SocketAddr = "127.0.0.1:20241".parse().ok()?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(2)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    stream
+        .write_all(b"GET /quicktunnel HTTP/1.1\r\nHost: 127.0.0.1:20241\r\nConnection: close\r\n\r\n")
+        .ok()?;
+    let mut resp = String::new();
+    let _ = stream.read_to_string(&mut resp);
+    let body = resp.split("\r\n\r\n").nth(1)?.trim();
+    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let host = v.get("hostname")?.as_str()?.trim().to_ascii_lowercase();
+    let suffix = url_host_suffix();
+    if !host.ends_with(&suffix)
+        || host.len() <= suffix.len()
+        || host == "api.trycloudflare.com"
+        || !host
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'.')
+    {
+        return None;
+    }
+    Some(format!("https://{host}"))
 }
 
 /// The tunnel URL **extracted from the log** (never invented).

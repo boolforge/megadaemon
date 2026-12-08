@@ -114,12 +114,28 @@ guardar_credencial() {
 cuidar_drive() {
   _c="$ESTADO/gdrive_credentials.json"
   [ -s "$_c" ] || { say "no hay credencial de Drive que cuidar"; return 1; }
-  command -v curl >/dev/null 2>&1 || { say "sin curl: no se puede refrescar"; return 1; }
+  for _bin in "$PREFIXO/drive-oauth" "$PREFIXO/md-drive-oauth"; do
+    if [ -x "$_bin" ]; then
+      if "$_bin" refresh --credentials "$_c" >/dev/null 2>&1; then
+        say "credencial Drive refrescada via Rust nativo ($_bin)"
+        return 0
+      fi
+    fi
+  done
+  _CURL="$(command -v curl 2>/dev/null || true)"
+  if [ -z "$_CURL" ] && [ -x "/data/data/com.termux/files/usr/bin/curl" ]; then
+    export LD_LIBRARY_PATH="/data/data/com.termux/files/usr/lib:${LD_LIBRARY_PATH:-}"
+    export CURL_CA_BUNDLE="/data/data/com.termux/files/usr/etc/tls/cert.pem"
+    _CURL="/data/data/com.termux/files/usr/bin/curl"
+  elif [ -z "$_CURL" ] && [ -x "/data/user/0/com.agy/files/usr/bin/curl" ]; then
+    _CURL="/data/user/0/com.agy/files/usr/bin/curl"
+  fi
+  [ -n "$_CURL" ] || { say "sin drive-oauth ni curl: no se puede refrescar"; return 1; }
   _cid="$(leer_json "$_c" client_id)"
   _sec="$(leer_json "$_c" client_secret)"
   _rt="$(leer_json "$_c" refresh_token)"
   [ -n "$_rt" ] || { say "la credencial no tiene refresh_token"; return 1; }
-  _r="$(curl -fsSL --max-time 25 -X POST "https://oauth2.googleapis.com/token" \
+  _r="$("$_CURL" -fsSL --max-time 25 -X POST "https://oauth2.googleapis.com/token" \
         -d "client_id=$_cid" -d "client_secret=$_sec" -d "refresh_token=$_rt" \
         -d "grant_type=refresh_token" 2>/dev/null)"
   if printf '%s' "$_r" | grep -q '"access_token"'; then
