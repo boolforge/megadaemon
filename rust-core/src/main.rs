@@ -126,12 +126,28 @@ fn main() {
         // but they were not reachable: the mobile still had 1,927 shell lines.
         // Estos subcomandos son los que sustituyen a `99-megadaemon.sh`,
         // `97-megadaemon-keeper.sh` y `98-cloudflared.sh`.
+        "ctl" => {
+            let code = megadaemon_core::ctl::run_cli(&args[2..]);
+            std::process::exit(code);
+        }
+        "probe-hw" => {
+            let v = megadaemon_core::ctl::run_probe_hw_json();
+            println!("{}", serde_json::to_string(&v).unwrap_or_default());
+        }
         "supervisor" => {
             let cfg = megadaemon_core::mobile::Config::desde_entorno();
+            if megadaemon_core::ctl::is_paused(&cfg.prefijo) {
+                eprintln!("supervisor: PAUSED sentinel active at {}; exiting cleanly", cfg.prefijo.display());
+                return;
+            }
             megadaemon_core::mobile::supervisor::correr(&cfg);
         }
         "keeper" => {
             let cfg = megadaemon_core::mobile::Config::desde_entorno();
+            if megadaemon_core::ctl::is_paused(&cfg.prefijo) {
+                eprintln!("keeper: PAUSED sentinel active at {}; exiting cleanly", cfg.prefijo.display());
+                return;
+            }
             megadaemon_core::mobile::keeper::correr(&cfg);
         }
         "tunel" => {

@@ -41,6 +41,7 @@
 
 #[allow(missing_docs)]
 pub mod accelerator_policy;
+pub mod ctl;
 // MEASURED (2026-12-04): these two lived as `include!` inside their parent
 // to avoid this file.  They are real modules now (the `#[path]` keeps them
 // where they are; a child declared in `providers.rs` would be looked for in
