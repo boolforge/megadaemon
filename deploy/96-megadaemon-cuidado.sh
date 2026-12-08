@@ -1,37 +1,20 @@
 #!/system/bin/sh
 # ---------------------------------------------------------------------------
-# 96-megadaemon-cuidado.sh — AUTOMATIC CARE of the MegaDaemon stack.
+# 96-megadaemon-cuidado.sh — Automatic care for the MegaDaemon stack.
 #
-# WHY IT EXISTS (chief request, 2026-12-01):
+# Runs from Magisk service.d at boot and performs three idempotent tasks:
+#   1. Installs the `megadaemon` shim into writable non-AGY PATH directories.
+#   2. Refreshes Google Drive credentials via native `drive-oauth` (or curl)
+#      and saves rotated refresh_token values atomically (0600 + .bak).
+#   3. Writes credential status to state/credenciales.json and channel.
 #
-# "make it easy, very easy, automatically integrate into MegaDaemon."
+# Rules:
+# * Non-destructive, idempotent, never prints secrets (only sha16).
+# * Never injects shims or touches files inside /data/user/0/com.agy/.
 #
-#   El stack de MegaDaemon vive en Magisk (/data/adb/service.d), NO en
-# Termux.  MEASURED on the boss's mobile: the stack directory
-# (/data/adb/megadaemon) is NOT in the PATH of the app environments
-#   (Antigravity → /data/user/0/com.agy/files/runtime/bin, Termux, ni
-# any other) ⇒ "having Antigravity" and "having the cell phone" were things
-# different, and the Google token became obsolete without anyone
-#   enterase.
-#
-# This script starts ONLY with the mobile (Magisk service.d) and:
-#     1. deja el SHIM (`megadaemon`) en el PATH de TODOS los entornos que
-# located, so that the stack can be used from any of
-# them, even from the outside (the shim falls into the tunnel if there is no root);
-#     2. mira la credencial de Google Drive: si el `refresh_token` sigue
-# live, refresh and SAVE the token (Google sometimes rotates it: if not
-# save, the file is left with a dead token);
-# 3. publishes the STATUS of the credentials to the channel, which is what
-# they read the nodes (never the secret, just ok/sha16).
-#
-# REGLAS:
-# * DOES NOT restart the mobile and DOES NOT reinstall anything (that's from the installer).
-# * It is IDEMPOTENT: it can be executed every day without consequence.
-# * If there is no network, it does not do anything destructive: it just leaves it said.
-# * Secrets are NEVER printed: only their sha16.
-#
-# Uso:  96-megadaemon-cuidado.sh            (una pasada)
-# 96-megadaemon-cuidado.sh --status (what did it do last time)
+# Usage:
+#   96-megadaemon-cuidado.sh            (single pass)
+#   96-megadaemon-cuidado.sh --status   (show last run status)
 # ---------------------------------------------------------------------------
 set -u
 
@@ -179,7 +162,7 @@ case "${1:-}" in
     [ -f "$STATUS_FILE" ] && cat "$STATUS_FILE"
     exit 0 ;;
   --help|-h)
-    sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 0 ;;
 esac
 

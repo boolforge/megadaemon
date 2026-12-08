@@ -29,9 +29,9 @@
 //!
 //! OUTPUT CONTRACT (what root plugs into the CLI)
 //! -----------------------------------------------------
-//! * [`run`] — the keeper loop (`megadaemon-movil keeper`).
+//! * [`correr`] — the keeper loop (`megadaemon-movil keeper`).
 //!   **No returns**.
-//! * [`supervisor_status`] — the status of the supervisor (3 states).
+//! * [`supervisor_state`] — the status of the supervisor (3 states).
 //! * [`matar_duplicados`] — deja UN solo supervisor vivo.
 
 use super::{roles, Config};
@@ -275,6 +275,9 @@ fn vigila_tunel(cfg: &Config) {
     super::log_linea(cfg, &format!("keeper: {}", decision.detail));
 }
 
+/// Runs the keeper loop, monitoring the supervisor and public tunnel until `PAUSED` is set.
+///
+/// **No returns**: loops indefinitely until `PAUSED` is detected or the process exits.
 pub fn correr(cfg: &Config) -> ! {
     let cfg = cfg.clone();
     // The keeper's position (only ONE).
@@ -317,7 +320,7 @@ pub fn correr(cfg: &Config) -> ! {
             let mut ultimo = std::time::Instant::now();
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(5));
-                if crate::ctl::is_paused(&cfg_tunel.prefijo) {
+                if crate::ctl::is_paused(&cfg_tunel.prefix) {
                     return;
                 }
                 if ultimo.elapsed().as_secs() >= intervalo_tunel {
@@ -330,7 +333,7 @@ pub fn correr(cfg: &Config) -> ! {
 
     loop {
         std::thread::sleep(std::time::Duration::from_secs(intervalo));
-        if crate::ctl::is_paused(&cfg.prefijo) {
+        if crate::ctl::is_paused(&cfg.prefix) {
             super::log_linea(&cfg, "keeper: PAUSED sentinel detected; exiting cleanly");
             std::process::exit(0);
         }

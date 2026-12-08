@@ -82,12 +82,7 @@ pub fn pid_alive(pid: i32) -> bool {
     if pid <= 1 {
         return false;
     }
-    // SAFETY: `kill(pid, 0)` only checks process existence and sends no signal.
-    let rc = unsafe { libc::kill(pid, 0) };
-    if rc == 0 {
-        return true;
-    }
-    std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    crate::sys::proceso_vivo(pid)
 }
 
 /// Fallback for non-Unix targets.
@@ -105,11 +100,8 @@ fn terminate_pid_tree(pid: i32) -> bool {
     if !pid_alive(pid) {
         return false;
     }
-    // SAFETY: signaling a validated PID > 1 (not self) with SIGTERM/SIGKILL.
-    unsafe {
-        let _ = libc::kill(-pid, libc::SIGTERM);
-        let _ = libc::kill(pid, libc::SIGTERM);
-    }
+    crate::sys::enviar_senal(-pid, crate::procs::SIGTERM);
+    crate::sys::enviar_senal(pid, crate::procs::SIGTERM);
     let deadline = Instant::now() + Duration::from_millis(600);
     while Instant::now() < deadline {
         if !pid_alive(pid) {
@@ -118,10 +110,7 @@ fn terminate_pid_tree(pid: i32) -> bool {
         std::thread::sleep(Duration::from_millis(40));
     }
     if pid_alive(pid) {
-        unsafe {
-            let _ = libc::kill(-pid, libc::SIGKILL);
-            let _ = libc::kill(pid, libc::SIGKILL);
-        }
+        crate::sys::matar_grupo(pid);
     }
     true
 }
@@ -200,7 +189,7 @@ fn stop_recorded_pids(prefix: &Path) -> Vec<i32> {
             if terminate_pid_tree(pid) {
                 signaled.push(pid);
             }
-            let _ = fs::remove_file(&p);
+            fs::remove_file(&p).ok();
         }
     }
     signaled
@@ -209,20 +198,14 @@ fn stop_recorded_pids(prefix: &Path) -> Vec<i32> {
 /// Free disk space in MiB for the filesystem containing `path` (zero forks).
 #[cfg(unix)]
 pub fn free_disk_mib(path: &Path) -> Option<u64> {
-    use std::ffi::CString;
     let target = if path.exists() {
         path
     } else {
         path.parent().unwrap_or_else(|| Path::new("/"))
     };
-    let cpath = CString::new(target.to_string_lossy().as_bytes()).ok()?;
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    // SAFETY: `cpath` is a valid NUL-terminated path and `st` is valid writable memory.
-    if unsafe { libc::statvfs(cpath.as_ptr(), &mut st) } != 0 {
-        return None;
-    }
-    let avail_bytes = (st.f_bavail as u128).saturating_mul(st.f_frsize as u128);
-    Some((avail_bytes / (1024 * 1024)) as u64)
+    crate::sys::espacio_libre(target)
+        .ok()
+        .map(|bytes| bytes / (1024 * 1024))
 }
 
 /// Fallback for non-Unix targets.
@@ -347,14 +330,14 @@ pub fn probe_hw_isolated(timeout_secs: u64) -> Result<Value, String> {
             }
             Ok(None) => {
                 if Instant::now() >= deadline {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    child.kill().ok();
+                    child.wait().ok();
                     return Err(format!("probe-hw timed out after {timeout_secs}s"));
                 }
                 std::thread::sleep(Duration::from_millis(25));
             }
             Err(e) => {
-                let _ = child.kill();
+                child.kill().ok();
                 return Err(format!("wait probe-hw: {e}"));
             }
         }
@@ -482,5 +465,29 @@ mod tests {
         assert_eq!(v["ok"], json!(true));
         assert_eq!(v["isolated_subprocess"], json!(true));
         assert!(v["cpus"].as_u64().unwrap_or(0) >= 1);
+    }
+
+    #[test]
+    fn pid_alive_rejects_invalid_and_detects_self() {
+        assert!(!pid_alive(-1));
+        assert!(!pid_alive(0));
+        assert!(!pid_alive(1));
+        #[cfg(unix)]
+        {
+            let self_pid = std::process::id() as i32;
+            if self_pid > 1 {
+                assert!(pid_alive(self_pid));
+            }
+        }
+    }
+
+    #[test]
+    fn free_disk_mib_resolves_existing_and_parent_paths() {
+        #[cfg(unix)]
+        {
+            let tmp = std::env::temp_dir();
+            assert!(free_disk_mib(&tmp).is_some());
+            assert!(free_disk_mib(&tmp.join("nonexistent_ctl_probe_child")).is_some());
+        }
     }
 }

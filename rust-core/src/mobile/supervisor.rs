@@ -2438,8 +2438,11 @@ pub fn correr(cfg: &Config) -> ! {
 
     let mut circuit = crate::ctl::CircuitBreaker::default();
     loop {
-        if crate::ctl::is_paused(&cfg.prefijo) {
-            super::log_linea(&cfg, "supervisor: PAUSED sentinel detected; exiting cleanly");
+        if crate::ctl::is_paused(&cfg.prefix) {
+            super::log_linea(
+                &cfg,
+                "supervisor: PAUSED sentinel detected; exiting cleanly",
+            );
             write_state(&cfg, "PAUSED: halted by PAUSED sentinel");
             std::process::exit(0);
         }

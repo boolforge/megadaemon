@@ -136,16 +136,22 @@ fn main() {
         }
         "supervisor" => {
             let cfg = megadaemon_core::mobile::Config::desde_entorno();
-            if megadaemon_core::ctl::is_paused(&cfg.prefijo) {
-                eprintln!("supervisor: PAUSED sentinel active at {}; exiting cleanly", cfg.prefijo.display());
+            if megadaemon_core::ctl::is_paused(&cfg.prefix) {
+                eprintln!(
+                    "supervisor: PAUSED sentinel active at {}; exiting cleanly",
+                    cfg.prefix.display()
+                );
                 return;
             }
             megadaemon_core::mobile::supervisor::correr(&cfg);
         }
         "keeper" => {
             let cfg = megadaemon_core::mobile::Config::desde_entorno();
-            if megadaemon_core::ctl::is_paused(&cfg.prefijo) {
-                eprintln!("keeper: PAUSED sentinel active at {}; exiting cleanly", cfg.prefijo.display());
+            if megadaemon_core::ctl::is_paused(&cfg.prefix) {
+                eprintln!(
+                    "keeper: PAUSED sentinel active at {}; exiting cleanly",
+                    cfg.prefix.display()
+                );
                 return;
             }
             megadaemon_core::mobile::keeper::correr(&cfg);
