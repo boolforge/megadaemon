@@ -1,0 +1,46 @@
+name: canal-guardia (the phone must not spam main)
+
+# MEASURED (2026-12-08): 86 of the last 100 commits of main were
+# "canal: estado del canal", one every one to two minutes.  The daemon guard only
+# rate-limits when its on-disk registry exists, so a lost registry means no limit.
+# This guardrail is server-side and does not depend on the phone at all: it counts
+# the channel commits of the last hour and fails (and opens an issue) above 6.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+# It only reads the repository; the issue it opens when the phone spams needs
+# issues: write.
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: canal-guardia
+  cancel-in-progress: false
+
+jobs:
+  vigilar:
+    name: count the channel commits of the last hour
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: count and judge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          DESDE=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/$REPO/commits?sha=main&since=$DESDE&per_page=100" \
+            --jq '[.[] | select(.commit.message | startswith("canal:"))] | length')
+          echo "channel commits in the last hour: $n"
+          if [ "$n" -gt 6 ]; then
+            echo "::error::the phone published $n channel commits in the last hour (the limit is 6)"
+            gh issue create --title "canal: $n commits on main in the last hour" \
+              --body "The daemon guard only rate-limits when its on-disk registry exists. This run counted $n channel commits since $DESDE. Check .repo_publish.json on the phone and the canal-guard crate." \
+              || echo "::warning::the issue could not be created"
+            exit 1
+          fi
+          echo "the channel is not spamming main"
