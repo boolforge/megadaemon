@@ -284,7 +284,7 @@ fn main() {
                 // no esta disponible.
                 {
                     let cfg = megadaemon_core::mobile::Config::desde_entorno();
-                    std::thread::Builder::new()
+                    if let Err(e) = std::thread::Builder::new()
                         .name("md-secretos-drive".to_string())
                         .spawn(move || {
                             let mut estado =
@@ -300,7 +300,10 @@ fn main() {
                                     turno,
                                 );
                             }
-                        });
+                        })
+                    {
+                        eprintln!("no se pudo arrancar el hilo md-secretos-drive: {e}");
+                    }
                 }
                 // The watchdog is installed ONLY (the daemon runs as root on
                 // /data/local/tmp): Magisk lo ejecuta en cada boot y relanza
@@ -391,7 +394,7 @@ fn main() {
                     let dir = std::env::var("MEGADAEMON_STATE_DIR")
                         .unwrap_or_else(|_| megadaemon_core::cockpit_server::state_dir());
                     let dir2 = dir.clone();
-                    std::thread::Builder::new()
+                    let _ = std::thread::Builder::new()
                         .name("anuncio-tunel".to_string())
                         .spawn(move || {
                             let mut ultima: String = String::new();
@@ -515,7 +518,7 @@ fn main() {
 
                     // Heartbeat: every 45 s the presence on the board is renewed,
                     // so that the other nodes see this instance alive.
-                    std::thread::Builder::new()
+                    let _ = std::thread::Builder::new()
                         .name("mesh-latido".to_string())
                         .spawn(move || loop {
                             std::thread::sleep(std::time::Duration::from_secs(45));
@@ -537,7 +540,7 @@ fn main() {
                     let puerto =
                         megadaemon_core::effective_config::u64_de("general.puerto_gateway", 9090)
                             as u16;
-                    std::thread::Builder::new()
+                    let _ = std::thread::Builder::new()
                         .name("instrumentacion-agy".to_string())
                         .spawn(move || {
                             megadaemon_core::agy_instrumentation::bucle_automatico(puerto)
@@ -603,7 +606,7 @@ fn main() {
             {
                 let min = megadaemon_core::effective_config::u64_de("delegacion.ciclo_min", 30);
                 if min > 0 {
-                    std::thread::Builder::new()
+                    let _ = std::thread::Builder::new()
                         .name("md-delegacion".to_string())
                         .spawn(move || {
                             // The first cycle waits a bit: let the
@@ -673,7 +676,7 @@ fn main() {
             // in your place.  If the supervisor changes, he is killed so that
             // load the new version (the keeper revives it).
             {
-                std::thread::Builder::new()
+                let _ = std::thread::Builder::new()
                     .name("stack-reconciliacion".to_string())
                     .spawn(|| {
                         let cfg = megadaemon_core::stack::Config::del_entorno();
@@ -1314,12 +1317,11 @@ fn main() {
                 }
             }
             candidatas.push("mddoctor".to_string());
-            let mut ejecutado = false;
+            let ejecutado = false;
             for c in candidatas {
                 if std::path::Path::new(&c).exists() {
                     match std::process::Command::new(&c).arg(&sub).status() {
                         Ok(s) => {
-                            ejecutado = true;
                             std::process::exit(s.code().unwrap_or(1));
                         }
                         Err(_) => continue,

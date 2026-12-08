@@ -109,6 +109,12 @@ fn fabrica() -> &'static Value {
             ("bus", seccion_bus()),
             ("diagnostico", seccion_diagnostico()),
             ("telemetria", seccion_telemetria()),
+            // MEASURED (2026-12-08): the sections `tokens` and
+            // `modulos_vivos` were NOT in this registry: their factory
+            // values never reached the configuration (their knobs fell
+            // back to the default of the declaration).
+            ("tokens", seccion_tokens()),
+            ("modulos_vivos", seccion_modulos_vivos()),
         ] {
             v[nombre] = seccion;
         }

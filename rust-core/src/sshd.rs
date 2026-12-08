@@ -71,6 +71,7 @@ pub const AUDIT_FILE: &str = "ssh_audit.ndjson";
 /// Environment variable with the access password (optional).
 pub const PASSWORD_ENV: &str = "MEGADAEMON_SSH_PASSWORD";
 /// Cuántas conexiones recientes recuerda `status()`.
+#[cfg(feature = "ssh")]
 const LAST_CONNECTIONS: usize = 16;
 /// Timeout por defecto de `exec` (ms).
 const EXEC_TIMEOUT_MS: u64 = 30_000;
@@ -367,6 +368,7 @@ pub fn audit_command(peer: &str, user: &str, command: &str, ok: bool) {
 }
 
 /// Recuerda una conexión en el historial de `status()`.
+#[cfg(feature = "ssh")]
 fn remember_connection(record: Value) {
     let rt = runtime();
     if let Ok(mut last) = rt.last_connections.lock() {

@@ -1573,28 +1573,16 @@ pub fn desempaquetar(
     }
     let n_candidatas = candidatas.len();
     let mut elegida: Option<Geometria> = None;
-    let mut geo = Geometria {
-        header_size,
-        payload_off: header_size,
-        payload_len: 0,
-        index_off: 0,
-        index_len: 0,
-        tag_off: 0,
-        mac_off: 0,
-        mac_len: 0,
-    };
     for c in candidatas {
         let mac = &bytes[c.mac_off..c.mac_off + c.mac_len];
         let indice = &bytes[c.index_off..c.tag_off];
         let esperado = index_mac(indice, &mac_key);
         let esperado_meta = index_mac(indice, &mac_meta_key);
         if mac.len() == esperado.len() && mac == esperado.as_slice() {
-            geo = c;
             elegida = Some(c);
             break;
         }
         if mac.len() == esperado_meta.len() && mac == esperado_meta.as_slice() {
-            geo = c;
             elegida = Some(c);
             break;
         }

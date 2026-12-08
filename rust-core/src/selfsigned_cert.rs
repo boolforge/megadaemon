@@ -127,11 +127,6 @@ fn der_utf8_string(s: &str) -> Vec<u8> {
     tlv(0x0c, s.as_bytes())
 }
 
-/// `IA5String`.
-fn der_ia5_string(s: &str) -> Vec<u8> {
-    tlv(0x16, s.as_bytes())
-}
-
 /// `BOOLEAN`.
 fn der_boolean(v: bool) -> Vec<u8> {
     tlv(0x01, &[if v { 0xff } else { 0x00 }])
@@ -164,7 +159,7 @@ const OID_ED25519: &[u8] = &[0x2b, 0x65, 0x70]; // 1.3.101.112
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097); // [0, 146096]
+    let doe = z - era * 146_097; // [0, 146096]
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
     let y = yoe + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]

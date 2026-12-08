@@ -353,8 +353,9 @@ pub fn en_lote_posterior(modulo: &str) -> bool {
     LOTES_POSTERIORES.contains(&modulo)
 }
 
+/// Dispatches an operation to a live module (with the rules of the knobs).
 pub fn despachar(id_modulo: &str, operacion: &str, args: &Value) -> Option<Value> {
-    let m = modulo(id_modulo)?;
+    let _ = modulo(id_modulo)?;
     if en_lote_posterior(id_modulo) {
         return Some(json!({
             "ok": false,

@@ -1549,7 +1549,7 @@ fn call(
             })?;
             return Ok(Val::Int(v));
         }
-        ("java/lang/Integer", "toString") | ("java/lang/String", "valueOf") => {
+        ("java/lang/Integer", "toString") => {
             return Ok(Val::Ref(Obj {
                 class: "java.lang.String".into(),
                 text: as_int(&args[0]).to_string(),

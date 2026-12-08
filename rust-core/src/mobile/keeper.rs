@@ -226,7 +226,7 @@ pub fn estado_tunel(cfg: &Config) -> EstadoTunel {
 /// burnt): then it is killed and another one is started, with a new
 /// hostname (which the channel publishes, so the fleet finds the phone
 /// again).
-pub fn relanzar_tunel(cfg: &Config) -> Vec<String> {
+pub fn relanzar_tunel() -> Vec<String> {
     let mut acciones = Vec::new();
     let sis = crate::self_repair::SistemaReal;
     let cfg2 = crate::self_repair::Config::del_entorno();
@@ -275,6 +275,7 @@ fn vigila_tunel(cfg: &Config) {
     super::log_linea(cfg, &format!("keeper: {}", decision.detail));
 }
 
+/// Runs the keeper (the guardian of the supervisor) until it is killed.
 pub fn correr(cfg: &Config) -> ! {
     let cfg = cfg.clone();
     // The keeper's position (only ONE).
