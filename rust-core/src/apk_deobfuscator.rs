@@ -1498,7 +1498,10 @@ pub fn open_bundle(path: &str) -> Result<ApkBundle, String> {
             Ok(e) => e,
             Err(_) => continue,
         };
-        let name = entry.name().to_string();
+        // An entry whose name cannot be decoded is skipped: see `zip_names`.
+        let Ok(name) = crate::zip_names::entry_name(&entry) else {
+            continue;
+        };
         let is_dir = entry.is_dir();
         let size = entry.size();
         let compressed_size = entry.compressed_size();

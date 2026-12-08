@@ -2893,7 +2893,9 @@ pub fn sha256_hex(ruta: &Path) -> Option<String> {
     let bytes = std::fs::read(ruta).ok()?;
     let mut h = Sha256::new();
     h.update(&bytes);
-    Some(format!("{:x}", h.finalize()))
+    // sha2 0.11: the digest is an `Array` and it does not implement
+    // `LowerHex`; `util_text::hex` builds the same string as before.
+    Some(crate::util_text::hex(&h.finalize()))
 }
 
 /// Lee un número de un fichero de `sysfs` (sin `cat | tr`: 0 forks).

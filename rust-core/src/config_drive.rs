@@ -90,7 +90,9 @@ fn ruta_marca(state_dir: Option<&str>) -> Option<PathBuf> {
 fn sha256_texto(texto: &str) -> String {
     let mut h = Sha256::new();
     h.update(texto.as_bytes());
-    format!("{:x}", h.finalize())
+    // sha2 0.11: the digest is an `Array` and it does not implement
+    // `LowerHex`; `util_text::hex` builds the same string as before.
+    crate::util_text::hex(&h.finalize())
 }
 
 /// The registry of the real knobs: the dotted path of every one of them.

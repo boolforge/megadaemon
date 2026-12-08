@@ -3463,7 +3463,10 @@ fn read_dex_entries_with_zip(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
             Ok(f) => f,
             Err(_) => continue,
         };
-        let name = file.name().to_string();
+        // An entry whose name cannot be decoded is skipped: see `zip_names`.
+        let Ok(name) = crate::zip_names::entry_name(&file) else {
+            continue;
+        };
         if !is_dex_entry_name(&name) {
             continue;
         }

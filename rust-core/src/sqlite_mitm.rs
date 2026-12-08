@@ -439,7 +439,8 @@ pub fn leer_conversaciones(
 ) -> Result<Vec<Conversacion>, String> {
     let sql = format!("SELECT * FROM {} LIMIT {}", tabla.replace('"', ""), limite);
     let mut st = con.prepare(&sql).map_err(|e| format!("prepare: {e}"))?;
-    let cols: Vec<String> = st.column_names().iter().map(|s| s.to_string()).collect();
+    // rusqlite 0.43: `column_names()` IS the iterator (there is no `.iter()`).
+    let cols: Vec<String> = st.column_names().map(|s| s.to_string()).collect();
     let filas = st
         .query_map([], |row| {
             let mut m = serde_json::Map::new();

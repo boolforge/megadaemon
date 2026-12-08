@@ -257,7 +257,11 @@ fn apk_payloads(path: &str, max_dex: usize) -> (Vec<Vec<String>>, Vec<String>, V
     for i in 0..archive.len() {
         let (name, is_dex, is_so) = match archive.by_index(i) {
             Ok(f) => {
-                let n = f.name().to_string();
+                // An entry whose name cannot be decoded is skipped (it
+                // cannot be classified by name): see `zip_names`.
+                let Ok(n) = crate::zip_names::entry_name(&f) else {
+                    continue;
+                };
                 let dex = n.starts_with("classes") && n.ends_with(".dex");
                 let so = n.ends_with(".so");
                 (n, dex, so)
