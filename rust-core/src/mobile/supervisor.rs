@@ -2404,7 +2404,7 @@ pub fn correr(cfg: &Config) -> ! {
     // matter where it comes from.
     std::thread::spawn(|| loop {
         crate::sys::reaper::recolectar_zombis(2);
-        std::thread::sleep(Duration::from_millis(200));
+        std::thread::sleep(Duration::from_secs(2));
     });
     // The signature of the binary with which we start: if the file on the disk
     // changes (auto-update), the process is re-executed with the new one instead of
@@ -2436,7 +2436,13 @@ pub fn correr(cfg: &Config) -> ! {
     // It does not depend on the cockpit being ready.
     let _ = asegurar_tunel(&cfg, &mut estado.tunel, &sonda);
 
+    let mut circuit = crate::ctl::CircuitBreaker::default();
     loop {
+        if crate::ctl::is_paused(&cfg.prefijo) {
+            super::log_linea(&cfg, "supervisor: PAUSED sentinel detected; exiting cleanly");
+            write_state(&cfg, "PAUSED: halted by PAUSED sentinel");
+            std::process::exit(0);
+        }
         // The disk binary may have changed (auto-update): if so,
         // This process is re-executed with the new one (the PID and the lock
         // siguen siendo válidos).
@@ -2471,6 +2477,25 @@ pub fn correr(cfg: &Config) -> ! {
                 );
             }
             procs::EstadoPid::Muerto => {
+                if let Some(t0) = estado.arranque_daemon.take() {
+                    match circuit.record_exit(std::time::Instant::now(), t0.elapsed(), None) {
+                        None => {
+                            super::log_linea(
+                                &cfg,
+                                "supervisor: circuit breaker TRIPPED (too many crashes); halting restarts cleanly",
+                            );
+                            write_state(&cfg, "TRIPPED: circuit breaker halted restart loop");
+                            std::process::exit(0);
+                        }
+                        Some(wait) => {
+                            super::log_linea(
+                                &cfg,
+                                &format!("supervisor: backing off {}s before relaunch", wait.as_secs()),
+                            );
+                            std::thread::sleep(wait);
+                        }
+                    }
+                }
                 // MEASURED (2026-12-07): the auto-update of the shell
                 // (`try_update`) had no native counterpart: the cadence was
                 // declared and never read.  It only runs when the daemon is
