@@ -295,6 +295,7 @@ caso_c_16_con_token_el_canal_va_al_repo() {
 #!/bin/sh
 # channel-publish de mentira: REGISTRA con qué lo llaman y sale bien.
 { echo "--- channel-publish $*"; } >> "${MD_LOG:-/dev/null}"
+echo '{"ok":true,"verificado":true}'
 exit 0
 EOF
   chmod 755 "$PRE/channel-publish"

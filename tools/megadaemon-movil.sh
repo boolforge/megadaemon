@@ -29,7 +29,7 @@
 # EXIT CODE: 0 = everything PASS · 1 = there are FAULTS · 2 = could not be installed.
 #
 # WHY THIS SCRIPT IS RELIABLE (what the mobile phone uncovered):
-# * the `df` is parsed along the LINE (last field = mount point), never
+#   * el `df` se parsea por la LÍNEA (último campo = punto de montaje), nunca
 # for "the last line": with the shell noise it came out "0 MB free" with
 # 26 GB really and the installer refused to install;
 # * stderr is NOT merged with stdout in anything that is parsed;
@@ -37,7 +37,7 @@
 # cannot fail silently;
 #   * un envoltorio (`setsid nohup sh …`, `sh -c …`) NO cuenta como el rol;
 #   * el PID se lee del PRIMER campo del fichero de PID ("<pid> <starttime>");
-# * CPU % is REAL (utime+stime over lifetime), not `top`
+#   * el % de CPU es REAL (utime+stime sobre el tiempo de vida), no el `top`
 # of a single moment;
 # * the load is ATTRIBUTED: if the stack is going smoothly, the load belongs to someone else.
 # ===========================================================================
@@ -45,7 +45,7 @@ set -u
 # The Android shell (mksh) writes "fc: history functions not available" in
 # stderr when exiting a script: it's noise, but if merged with stdout
 # contamina lo que se parsea.  HISTFILE= lo calla.  (NUNCA `set +H`: en dash
-# an invalid `set` option is a FATAL error that kills the script.)
+# una opción inválida de `set` es un error FATAL que mata el script.)
 HISTFILE=
 
 PREFIX="${MD_PREFIX:-/data/adb/megadaemon}"

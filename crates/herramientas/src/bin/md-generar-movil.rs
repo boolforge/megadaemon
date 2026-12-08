@@ -253,11 +253,16 @@ fn real_main() -> i32 {
     // The markers are the CUT POINTS of the sources: they are written with
     // the stable part only (the prefix of the section), because a translation
     // of the comments must not break the generator.  Every miss PRINTS why.
-    let Some(rest_helpers) = cut(&rest, "# --- helpers:", Some("# --- descargar:")) else {
+    let dl_marker = if rest.contains("# --- descargar:") {
+        "# --- descargar:"
+    } else {
+        "# --- download:"
+    };
+    let Some(rest_helpers) = cut(&rest, "# --- helpers:", Some(dl_marker)) else {
         eprintln!("md-generar-movil: a cut point is not in restaurar-movil.sh");
         return 1;
     };
-    let Some(rest_dl) = cut(&rest, "# --- descargar:", Some("# --- 0/5")) else {
+    let Some(rest_dl) = cut(&rest, dl_marker, Some("# --- 0/5")) else {
         eprintln!("md-generar-movil: a cut point is not in restaurar-movil.sh");
         return 1;
     };
