@@ -1,0 +1,45 @@
+[
+  {
+    "name": "flags",
+    "origin": "t_cond_semantics",
+    "defects": [],
+    "passed": true,
+    "detail": "the flags of the subtraction and of the addition over 40242 pairs of both widths"
+  },
+  {
+    "name": "memory",
+    "origin": "t_memory",
+    "defects": [
+      "the signed load of 64 bits panicked in the debug builds",
+      "the overlap that wraps around",
+      "the read of a memory that was never written"
+    ],
+    "passed": true,
+    "detail": "the signed load, the overlap that wraps around, the separation of the regions and the error of the uninitialized read"
+  },
+  {
+    "name": "interpreter",
+    "origin": "t_exec",
+    "defects": [
+      "the write of 32 bits did not zero-extend"
+    ],
+    "passed": true,
+    "detail": "the program of 64 bits, the zero extension of 32 bits with its flags and the call with its return address"
+  },
+  {
+    "name": "ssa",
+    "origin": "t_ssa",
+    "defects": [
+      "the call did not rename its clobbers"
+    ],
+    "passed": true,
+    "detail": "the frontiers of the dominance, the phis, the renaming of the clobbers of the call and the versions of the flags"
+  },
+  {
+    "name": "smt",
+    "origin": "t_smt",
+    "defects": [],
+    "passed": true,
+    "detail": "the query of overlap has the expected form"
+  }
+]

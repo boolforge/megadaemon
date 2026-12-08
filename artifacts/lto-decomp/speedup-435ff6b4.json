@@ -2,49 +2,49 @@
   "python": [
     {
       "check": "overlap",
-      "ms": 9308
+      "ms": 9087
     },
     {
       "check": "polarity",
-      "ms": 88
+      "ms": 76
     },
     {
       "check": "align",
-      "ms": 81
+      "ms": 45
     },
     {
       "check": "badges",
-      "ms": 27
+      "ms": 26
     },
     {
       "check": "conformal",
-      "ms": 7007
+      "ms": 7027
     }
   ],
   "rust": [
     {
       "check": "overlap",
-      "ms": 136.83869800000002
+      "ms": 83.833685
     },
     {
       "check": "polarity",
-      "ms": 0.001485
+      "ms": 0.001382
     },
     {
       "check": "align",
-      "ms": 0.210583
+      "ms": 0.209158
     },
     {
       "check": "conformal",
-      "ms": 493.73771999999997
+      "ms": 464.872074
     },
     {
       "check": "badges",
-      "ms": 0.037444000000000005
+      "ms": 0.041029
     },
     {
       "check": "lint",
-      "ms": 83.44726700000001
+      "ms": 110.325716
     }
   ]
 }
