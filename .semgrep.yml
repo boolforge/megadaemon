@@ -1,0 +1,62 @@
+# Custom Semgrep rules: the invariants of MegaDaemon that no generic analyzer knows.
+# MEASURED (2026-12-08): the generic rules find style, not the defects that bit this
+# project (the rc=0 lie, the unwrap that kills the daemon, the pkill -f that kills the
+# caller).  These rules encode the project's own rules.
+rules:
+  - id: megadaemon-no-silent-failure
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      A discarded Result is the rc=0 lie: the failure disappears and the caller reports
+      success.  Handle the error or log it explicitly.
+    patterns:
+      - pattern: let _ = $X;
+    fix: handle the Result explicitly
+
+  - id: megadaemon-no-unwrap-outside-tests
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      unwrap() panics the daemon on the phone.  Return an error, or use expect() with a
+      reason that can be acted on.
+    patterns:
+      - pattern: $X.unwrap()
+      - pattern-not-inside: |
+          #[cfg(test)]
+          ...
+
+  - id: megadaemon-no-pkill-f
+    languages: [shell]
+    severity: ERROR
+    message: >-
+      Never pkill -f: it kills by pattern, including the shell that runs it.  Kill by PID
+      with pid+starttime verified (the golden rule of the stack).
+    pattern-regex: pkill\\s+(-f|--full)
+
+  - id: megadaemon-no-secret-in-argv
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      A secret in argv is readable in /proc/<pid>/cmdline.  Read it from a 0600 file or the
+      environment, and log only its sha16.
+    patterns:
+      - pattern: std::process::Command::new($P).arg($TOKEN)
+      - metavariable-regex:
+          metavariable: $TOKEN
+          regex: (?i)(token|secret|password|api_key)
+
+  - id: megadaemon-no-force-push
+    languages: [shell]
+    severity: ERROR
+    message: >-
+      A force push rewrites main and drops other people's commits (measured: it ate four
+      commits and a whole workflow file).  Use --force-with-lease, or a branch and a PR.
+    pattern-regex: git\\s+push\\s+(-f|--force)(?!-with-lease)
+
+  - id: megadaemon-no-shell-growth
+    languages: [shell]
+    severity: WARNING
+    message: >-
+      The shell does not grow: the nativization ratchet only goes down.  Move the logic to
+      a native subcommand of the daemon.
+    pattern-regex: ^\\s*(if|for|while|case)\\b
