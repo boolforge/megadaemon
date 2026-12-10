@@ -125,3 +125,17 @@ state/seere_prompt_es.txt
 # ficheros de TERCEROS (no deben entrar nunca en el repo publico).
 artifacts/re/campaign/_cache/
 artifacts/re/campaign/_crate_iso/target/
+
+# --- 2026-12-10: secretos locales de runtime y binarios compilados ------
+state/cockpit_token
+state/gdrive_credentials.json
+state/megadaemon_audit.db
+state/sesiones.db
+state/alerts.ndjson
+state/.repo_publish.json
+state/config.json
+state/diagnostico/
+bin/
+hooks-payload-*.so
+libgcc_s.so.1
+
