@@ -70,6 +70,14 @@ pub struct Keyless {
 pub fn keys(harvested: &[(String, String)], keyless: Option<&Keyless>) -> Keys {
     let mut out = Keys {
         model_keyless: keyless.map(|k| k.model.clone()),
+        // MEASURED (2026-12-11): the Gemini model the chain asks for.  The
+        // old hardcoded one (`gemini-2.0-flash`) answers HTTP 404, so the
+        // Google leg was dead; the environment can pick the model and the
+        // default is one that answers.
+        model_google: std::env::var("GEMINI_MODEL")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty()),
         ..Default::default()
     };
     for (provider, value) in harvested {

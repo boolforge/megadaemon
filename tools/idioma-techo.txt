@@ -63,5 +63,5 @@
 # code of every file is IDENTICAL (the proof is in out/files/valida_diff.py):
 # only the text of the comments moved.  The ceiling goes to the REAL value
 # measured by the gate: from here it can only go DOWN.
-idioma|2968
+idioma|2961
 britanico|0
