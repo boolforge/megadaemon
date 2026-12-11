@@ -343,20 +343,79 @@ pub fn probe_exynos_npu_cached() -> ExynosNpuTelemetry {
     fresh
 }
 
-pub fn probe_exynos_npu() -> ExynosNpuTelemetry {
-    // v13.2: v13.0/1 did this:
-    //     su -c "MEGADAEMON_NPU_RAW=1 <exe> npu-probe"
-    // es decir, CONVOCABA OTRO PROCESO (con `su`, que puede pedir contrasena y
-    // HANG (unlimited) on EVERY poll, and the UI polls every 20 s.  A
-    // `su` interactive without timeout can take down the entire cockpit.
-    //
-    // Now: direct probe (without root) + short cache.  Whatever you need root
-    // se declara como no disponible en vez de colgarse.
-    let vs4l_node = "/dev/vertex10";
-    let vs4l_present = Path::new(vs4l_node).exists();
+/// The part of the probe that has to LOAD Android libraries (`dlopen`).
+///
+/// MEASURED (2026-12-11, the phone): loading `libeden_wrapper.so`,
+/// `libneuralnetworks.so` or the Mali OpenCL/Vulkan drivers starts
+/// `HwBinder:<pid>_` threads inside the process and maps ~350 MB.  When such
+/// a library was unloaded, the resident HwBinder thread returned from
+/// `ioctl(BINDER_WRITE_READ)` over unmapped memory and killed the daemon with
+/// `SIGSEGV (SEGV_MAPERR)` (`pc == lr == fault_addr` in `<unknown>`).
+///
+/// The daemon therefore NEVER loads them: this part of the probe runs in an
+/// ephemeral child process (see [`probe_carga_dinamica_aislada`]).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CargaDinamica {
+    /// The Exynos NPU runtime HAL (`/vendor/lib64/libeden_wrapper.so`).
+    pub eden_runtime: EdenLibraryProbe,
+    /// The Eden user-space NPU driver.
+    pub eden_ud_npu: EdenLibraryProbe,
+    /// Is the KleidiAI dot-product kernel active?
+    pub kleidiai_dotprod_active: bool,
+    /// The ggml backends that could be loaded.
+    pub ggml_backends: Vec<String>,
+    /// How many NNAPI devices the driver reports.
+    pub nnapi_device_count: u32,
+    /// The NNAPI devices.
+    pub nnapi_devices: Vec<NnapiDeviceInfo>,
+    /// The backend the vision pipeline uses.
+    pub npu_vision_backend: String,
+    /// Were the libraries loaded in a process OTHER than the daemon?
+    pub aislado: bool,
+}
+
+impl CargaDinamica {
+    /// The verdict when the isolated child could not run (or timed out).
+    pub fn no_disponible() -> Self {
+        let vacio = EdenLibraryProbe {
+            path: String::new(),
+            exists: false,
+            size_bytes: 0,
+            dlopen_ok: false,
+            resolved_symbols: Vec::new(),
+        };
+        CargaDinamica {
+            eden_runtime: vacio.clone(),
+            eden_ud_npu: vacio,
+            kleidiai_dotprod_active: false,
+            ggml_backends: Vec::new(),
+            nnapi_device_count: 0,
+            nnapi_devices: Vec::new(),
+            npu_vision_backend: "unknown".to_string(),
+            aislado: false,
+        }
+    }
+}
+
+/// Timeout of the isolated probe (seconds).
+///
+/// The probe loads vendor libraries: on a cold page cache it can take a
+/// couple of seconds, and it must never hang the daemon.
+fn timeout_probe() -> u64 {
+    std::env::var("MEGADAEMON_NPU_PROBE_TIMEOUT_SECS")
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(8)
+        .max(1)
+}
+
+/// The probe that LOADS the libraries.
+///
+/// ONLY in an ephemeral process: the CLI `npu-probe` and the isolated probe
+/// child.  A long-lived daemon must use [`probe_exynos_npu`].
+pub fn probe_carga_dinamica() -> CargaDinamica {
     let (kleidiai_dotprod_active, ggml_backends) = check_kleidiai_dotprod();
     let nnapi_probe = crate::npu_nnapi::probe();
-    let nnapi_device_count = nnapi_probe.nnapi_device_count;
     let nnapi_devices: Vec<NnapiDeviceInfo> = nnapi_probe
         .nnapi_devices
         .iter()
@@ -394,6 +453,96 @@ pub fn probe_exynos_npu() -> ExynosNpuTelemetry {
         ],
     );
 
+    CargaDinamica {
+        eden_runtime,
+        eden_ud_npu,
+        kleidiai_dotprod_active,
+        ggml_backends,
+        nnapi_device_count: nnapi_probe.nnapi_device_count,
+        nnapi_devices,
+        npu_vision_backend: nnapi_probe.backend.clone(),
+        aislado: true,
+    }
+}
+
+/// The same probe, in an ephemeral child process.
+///
+/// MEASURED (2026-12-11, the phone): this is what keeps the daemon out of
+/// the HwBinder business.  The child loads the vendor libraries, prints the
+/// JSON and exits: the daemon reads the JSON and never maps those libraries
+/// (nor starts their threads).  If the child crashes, the daemon survives.
+pub fn probe_carga_dinamica_aislada(timeout_secs: u64) -> CargaDinamica {
+    match crate::ctl::ejecutar_json_aislado(&["probe-npu", "--json"], timeout_secs) {
+        Ok(v) => match serde_json::from_value::<CargaDinamica>(v) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("npu: the isolated probe returned an invalid json: {e}");
+                CargaDinamica::no_disponible()
+            }
+        },
+        Err(e) => {
+            eprintln!("npu: the isolated probe failed: {e}");
+            CargaDinamica::no_disponible()
+        }
+    }
+}
+
+/// TTL of the cached dynamic probe (the child process), in seconds.
+///
+/// MEASURED (2026-12-11, the phone): the dynamic probe loads vendor
+/// libraries (and maps ~350 MB while it does it).  The Web UI polls
+/// `/api/status` every 20 s, so the child is NOT run on every poll: the
+/// result is reused for a minute (the `/sys` part keeps its own, much
+/// shorter, TTL).
+fn ttl_carga() -> u64 {
+    std::env::var("MEGADAEMON_NPU_CARGA_TTL_SECS")
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(60)
+        .max(1)
+}
+
+/// The cache of the dynamic probe (the child process).
+static CARGA_CACHE: OnceLock<Mutex<(std::time::Instant, CargaDinamica)>> = OnceLock::new();
+
+/// The dynamic probe, with its own cache (the child is expensive).
+fn probe_carga_dinamica_cacheada() -> CargaDinamica {
+    let cache = CARGA_CACHE.get_or_init(|| {
+        Mutex::new((
+            std::time::Instant::now() - std::time::Duration::from_secs(ttl_carga()),
+            CargaDinamica::no_disponible(),
+        ))
+    });
+    let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if guard.0.elapsed().as_secs() < ttl_carga() {
+        return guard.1.clone();
+    }
+    let fresh = probe_carga_dinamica_aislada(timeout_probe());
+    *guard = (std::time::Instant::now(), fresh.clone());
+    fresh
+}
+
+/// The telemetry of the Exynos NPU WITHOUT loading any library here.
+///
+/// The dynamic part (the HAL probes) comes from an ephemeral child process;
+/// the `/sys` part is read directly (it is cheap and it loads nothing).
+pub fn probe_exynos_npu() -> ExynosNpuTelemetry {
+    telemetry_con(probe_carga_dinamica_cacheada())
+}
+
+/// The telemetry measured IN THIS PROCESS (it loads the libraries).
+///
+/// ONLY for an ephemeral process (the CLI `npu-probe` and the isolated probe
+/// child).  A long-lived daemon must use [`probe_exynos_npu`].
+pub fn probe_exynos_npu_completo() -> ExynosNpuTelemetry {
+    telemetry_con(probe_carga_dinamica())
+}
+
+/// The `/sys` measurements plus the result of the dynamic probe.
+fn telemetry_con(carga: CargaDinamica) -> ExynosNpuTelemetry {
+    let vs4l_node = "/dev/vertex10";
+    let vs4l_present = Path::new(vs4l_node).exists();
+
     let (cpu_freqs_mhz, battery_temp_c, cpu_temp_c, throttle_state, throttle_delay_sec) =
         read_cpu_and_thermal();
     let performance_cluster_pinned = pin_performance_cluster();
@@ -402,12 +551,12 @@ pub fn probe_exynos_npu() -> ExynosNpuTelemetry {
         soc: "Samsung Exynos 2100 (S5E9840) — 1x Cortex-X1 + 3x Cortex-A78 + 4x Cortex-A55 + 26-TOPS Triple-Core NPU".to_string(),
         vs4l_device_node: vs4l_node.to_string(),
         vs4l_present,
-        kleidiai_dotprod_active,
-        ggml_backends,
-        nnapi_device_count,
-        nnapi_devices,
-        eden_runtime,
-        eden_ud_npu,
+        kleidiai_dotprod_active: carga.kleidiai_dotprod_active,
+        ggml_backends: carga.ggml_backends,
+        nnapi_device_count: carga.nnapi_device_count,
+        nnapi_devices: carga.nnapi_devices,
+        eden_runtime: carga.eden_runtime,
+        eden_ud_npu: carga.eden_ud_npu,
         cpu_freqs_mhz,
         performance_cluster_pinned,
         battery_temp_c,
@@ -417,7 +566,27 @@ pub fn probe_exynos_npu() -> ExynosNpuTelemetry {
         hybrid_routing_policy: "v13.2: la politica hibrida es REAL y esta en accelerator_policy::policy(). Resumen: vision (bordes INT8) -> NPU via NNAPI; LLM (decode+prefill) -> CPU con dotprod+i8mm+KleidiAI en cores 4-7; Vulkan/Mali NO para el LLM (medido 2x mas lento en decode en el Galaxy S21); el NPU NO puede ejecutar el LLM (NNAPI no tiene ops de atencion ni formas dinamicas; llama.cpp no tiene backend Exynos).".to_string(),
         npu_offload_implemented: true,
         npu_offload_note: "v13.2: S\u{FA} hay offload real. La tuberia de vision INT8 (conv3x3 Sobel + relu + maxpool2x2, forma fija) se compila y ejecuta via NNAPI (libneuralnetworks.so, ABI verificada contra AOSP) sobre el dispositivo ACCELERATOR (NPU del Exynos 2100) cuando esta disponible; si el driver rechaza el modelo se cae a la referencia CPU con la MISMA aritmetica entera y la telemetria lo dice (vision_backend / vision_fallback_reason). El LLM NO va al NPU: es fisicamente imposible con esta API.".to_string(),
-        npu_vision_backend: nnapi_probe.backend.clone(),
+        npu_vision_backend: carga.npu_vision_backend,
         accelerator_policy: accelerator_policy::policy(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dynamic_probe_survives_the_json_round_trip() {
+        // The daemon parses the JSON that the isolated child prints: the
+        // contract has to be stable (a field that does not survive would
+        // break the telemetry of the Web UI).
+        let carga = CargaDinamica::no_disponible();
+        let json = serde_json::to_string(&carga).expect("json");
+        let vuelta: CargaDinamica = serde_json::from_str(&json).expect("round trip");
+        assert_eq!(vuelta.nnapi_device_count, 0);
+        assert_eq!(vuelta.npu_vision_backend, "unknown");
+        assert!(!vuelta.aislado, "nothing was measured in a child process");
+        assert!(!vuelta.eden_runtime.dlopen_ok);
+        assert!(vuelta.ggml_backends.is_empty());
     }
 }

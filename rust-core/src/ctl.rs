@@ -305,17 +305,27 @@ impl CircuitBreaker {
     }
 }
 
-/// Execute hardware probing inside an isolated short-lived subprocess (`probe-hw --json`)
-/// with a hard timeout so `cockpit` never loads Android HAL/NNAPI `.so` libraries in-process.
-pub fn probe_hw_isolated(timeout_secs: u64) -> Result<Value, String> {
+/// Run a subcommand of THIS binary in an ephemeral child process and parse its
+/// JSON output.
+///
+/// MEASURED (2026-12-11, the phone): the Android HAL/NPU/NNAPI/OpenCL probes
+/// have to run in a child process.  A library that owns `libhwbinder.so`
+/// starts `HwBinder:<pid>_` threads inside the process that loads it, and the
+/// daemon mapped ~350 MB and died with `SIGSEGV` when that library was
+/// unloaded.  In a child the crash (if any) kills the child, not the daemon,
+/// and the memory is reclaimed when the child exits.
+///
+/// The child is killed when it exceeds the timeout, so a probe that hangs on a
+/// HAL call cannot take the daemon down with it.
+pub fn ejecutar_json_aislado(args: &[&str], timeout_secs: u64) -> Result<Value, String> {
     let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
     let mut child = Command::new(exe)
-        .args(["probe-hw", "--json"])
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("spawn probe-hw: {e}"))?;
+        .map_err(|e| format!("spawn {args:?}: {e}"))?;
 
     let deadline = Instant::now() + Duration::from_secs(timeout_secs.max(1));
     loop {
@@ -323,25 +333,31 @@ pub fn probe_hw_isolated(timeout_secs: u64) -> Result<Value, String> {
             Ok(Some(_)) => {
                 let out = child
                     .wait_with_output()
-                    .map_err(|e| format!("read probe-hw output: {e}"))?;
+                    .map_err(|e| format!("read {args:?} output: {e}"))?;
                 let txt = String::from_utf8_lossy(&out.stdout);
                 return serde_json::from_str(txt.trim())
-                    .map_err(|e| format!("invalid probe-hw json: {e}"));
+                    .map_err(|e| format!("invalid {args:?} json: {e}"));
             }
             Ok(None) => {
                 if Instant::now() >= deadline {
                     child.kill().ok();
                     child.wait().ok();
-                    return Err(format!("probe-hw timed out after {timeout_secs}s"));
+                    return Err(format!("{args:?} timed out after {timeout_secs}s"));
                 }
                 std::thread::sleep(Duration::from_millis(25));
             }
             Err(e) => {
                 child.kill().ok();
-                return Err(format!("wait probe-hw: {e}"));
+                return Err(format!("wait {args:?}: {e}"));
             }
         }
     }
+}
+
+/// Execute hardware probing inside an isolated short-lived subprocess (`probe-hw --json`)
+/// with a hard timeout so `cockpit` never loads Android HAL/NNAPI `.so` libraries in-process.
+pub fn probe_hw_isolated(timeout_secs: u64) -> Result<Value, String> {
+    ejecutar_json_aislado(&["probe-hw", "--json"], timeout_secs)
 }
 
 /// Collect lightweight hardware facts (intended to run inside the isolated `probe-hw` subprocess).
