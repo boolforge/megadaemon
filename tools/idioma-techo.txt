@@ -63,5 +63,8 @@
 # code of every file is IDENTICAL (the proof is in out/files/valida_diff.py):
 # only the text of the comments moved.  The ceiling goes to the REAL value
 # measured by the gate: from here it can only go DOWN.
-idioma|2968
+# MEASURED (2026-12-11, the crash-fix lane): the patch rewrote the supervisor
+# (the watchdog of the phone) in American English => the gate measures 2.960
+# and the ceiling follows it (from here it can only go DOWN).
+idioma|2960
 britanico|0
