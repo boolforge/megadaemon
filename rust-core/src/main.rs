@@ -178,6 +178,18 @@ fn main() {
             let v = megadaemon_core::ctl::run_probe_hw_json();
             println!("{}", serde_json::to_string(&v).unwrap_or_default());
         }
+        "probe-npu" => {
+            // MEASURED (2026-12-11, the phone): this is the CHILD process that
+            // loads the vendor libraries (the NPU HAL, libneuralnetworks.so,
+            // the Mali OpenCL/Vulkan drivers).  The daemon NEVER loads them:
+            // it spawns this child, reads its JSON and forgets it.  A crash
+            // of the HAL kills THIS process, not the daemon.
+            let carga = megadaemon_core::npu_bridge::probe_carga_dinamica();
+            println!(
+                "{}",
+                serde_json::to_string(&carga).unwrap_or_else(|_| "{}".to_string())
+            );
+        }
         "supervisor" => {
             let cfg = megadaemon_core::mobile::Config::desde_entorno();
             if megadaemon_core::ctl::is_paused(&cfg.prefix) {
@@ -2763,7 +2775,7 @@ fn main() {
                 let rep = npu_vs4l::probe();
                 println!("{}", serde_json::to_string_pretty(&rep).unwrap());
             } else {
-                let rep = npu_bridge::probe_exynos_npu();
+                let rep = npu_bridge::probe_exynos_npu_completo();
                 println!("{}", serde_json::to_string_pretty(&rep).unwrap());
             }
         }

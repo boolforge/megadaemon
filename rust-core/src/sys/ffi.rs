@@ -36,7 +36,9 @@ use std::io;
 /// function with `std::mem::transmute`: here there is no longer a `transmute` in
 /// este modulo.
 pub struct DynLib {
-    inner: libloading::os::unix::Library,
+    /// `None` only after the handle was leaked (see `into_persistida` and the
+    /// `Drop` below).
+    inner: Option<libloading::os::unix::Library>,
     path: String,
 }
 
@@ -67,7 +69,7 @@ impl DynLib {
         }
         .map_err(|e| io::Error::new(io::ErrorKind::NotFound, e.to_string()))?;
         Ok(Self {
-            inner,
+            inner: Some(inner),
             path: path.to_string(),
         })
     }
@@ -89,7 +91,7 @@ impl DynLib {
         simbolo.push(0);
         // SAFETY: `simbolo` es un `[u8]` valido terminado en NUL y `T` mide
         // lo mismo que un puntero (comprobado por `libloading`).
-        let sym = unsafe { self.inner.get::<T>(&simbolo) }.ok()?;
+        let sym = unsafe { self.inner.as_ref()?.get::<T>(&simbolo) }.ok()?;
         Some(*sym)
     }
 
@@ -107,12 +109,13 @@ impl DynLib {
     /// builds) can still be alive **after** the backend
     /// suelte su envoltorio; un `dlclose` en ese momento dejaria punteros
     /// colgando.
-    pub fn into_persistida(self) -> String {
-        let Self { inner, path } = self;
-        // `into_raw` del `Library` de `libloading`: devuelve el handle y NO
-        // llama a `dlclose` al dropear (fuga controlada y documentada).
-        let _handle = inner.into_raw();
-        path
+    pub fn into_persistida(mut self) -> String {
+        // `into_raw` of the `Library` of `libloading`: returns the handle and does
+        // NOT call `dlclose` on drop (controlled and documented leak).
+        if let Some(inner) = self.inner.take() {
+            let _handle = inner.into_raw();
+        }
+        self.path.clone()
     }
 
     /// Does the bookstore display this symbol?
@@ -125,7 +128,10 @@ impl DynLib {
         // SAFETY: the symbol resolves to an opaque pointer (`*mut c_void`),
         // which is the size of a pointer, so the internal conversion of
         // `libloading` es valida; ademas no se desreferencia nunca.
-        unsafe { self.inner.get::<*mut c_void>(&simbolo) }.is_ok()
+        match self.inner.as_ref() {
+            Some(inner) => unsafe { inner.get::<*mut c_void>(&simbolo) }.is_ok(),
+            None => false,
+        }
     }
 
     /// Resolves a symbol and returns its **opaque address** (unconverted).
@@ -144,8 +150,34 @@ impl DynLib {
         simbolo.push(0);
         // SAFETY: el puntero devuelto no se desreferencia aqui: lo
         // converts the module that knows the signature.
-        let sym = unsafe { self.inner.get::<*mut c_void>(&simbolo) }.ok()?;
+        let sym = unsafe { self.inner.as_ref()?.get::<*mut c_void>(&simbolo) }.ok()?;
         Some(*sym)
+    }
+}
+
+/// The library is NEVER unloaded (`dlclose` is never called).
+///
+/// MEASURED (2026-12-11, the phone): on Android/Bionic, unloading a library
+/// that transitively links `libhwbinder.so` (NNAPI, the Exynos NPU HAL, the
+/// Mali OpenCL/Vulkan drivers) unmaps `libhwbinder.so` while its resident
+/// `HwBinder:<pid>_` threads are still blocked in
+/// `ioctl(BINDER_WRITE_READ)`.  When one of those threads wakes up it
+/// returns into unmapped memory and the process dies with
+/// `SIGSEGV (SEGV_MAPERR)`, `pc == lr == fault_addr` in `<unknown>`.  That is
+/// the crash that made the phone unusable (`megadaemon-core cockpit 9090`
+/// died every ~25 s).
+///
+/// The rule of this border: a system library that is opened here stays mapped
+/// for the whole life of the process.  `RTLD_NODELETE` (see [`DynLib::open`])
+/// pins the mapping, and this `Drop` leaks the handle so `dlclose` is never
+/// even called.
+impl Drop for DynLib {
+    fn drop(&mut self) {
+        if let Some(inner) = self.inner.take() {
+            // `into_raw` returns the handle WITHOUT closing it: the library
+            // stays mapped (that is the whole point of this `Drop`).
+            let _handle = inner.into_raw();
+        }
     }
 }
 
