@@ -170,8 +170,43 @@ default = []
 ssh = ["dep:russh", "dep:tokio", "dep:tokio-rustls"]
 
 [dependencies.russh]
-version = "0.65"
+# MEASURED (2026-12-07): russh 0.49 had SIX open advisories (the pre-auth
+# allocation of the keyboard-interactive count, the agent frame that is
+# allocated before it is checked, the client callbacks of channels that the
+# client never opened, the name-lists and the decompression that are
+# allocated before they are bounded, and the agent that signs with a
+# confirm-constrained key without asking). russh 0.66.1 closes all of them.
+#
+# `default-features = false` and the explicit list below keep the SAME
+# capabilities that russh 0.49 had by default, without the `aws-lc-rs`
+# backend of russh 0.66 (which is NOT a dependency of this crate):
+#   ring        crypto backend (the `ring` of the lock; russh 0.66 refuses
+#               to compile without `ring` or `aws-lc-rs`)
+#   flate2      zlib compression (the default of russh 0.49)
+#   kex-dh      diffie-hellman-group14-sha1
+#   kex-ecdh    ecdh-sha2-nistp256/384/521
+#   key-ecdsa   ecdsa-sha2-nistp* host keys
+#   key-rsa     rsa-sha2-* host keys
+#   key-encryption  encrypted private keys (russh 0.49 had them through
+#               russh-keys and ssh-key 0.6)
+#   cipher-aes-cbc / cipher-aes-ctr / cipher-aes-gcm   the AES ciphers
+#   hash-sha1   the SHA-1 of the key exchange
+version = "0.66"
 optional = true
+default-features = false
+features = [
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "flate2",
+    "hash-sha1",
+    "key-ecdsa",
+    "key-encryption",
+    "key-rsa",
+    "kex-dh",
+    "kex-ecdh",
+    "ring",
+]
 
 [dependencies.tokio]
 version = "1"

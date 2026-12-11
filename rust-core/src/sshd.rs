@@ -835,11 +835,13 @@ fn response_ok(text: &str) -> bool {
 #[cfg(feature = "ssh")]
 mod ssh_impl {
     use super::*;
-    use russh::keys::ssh_key::rand_core::OsRng;
-    use russh::keys::ssh_key::{LineEnding, PublicKey};
-    use russh::keys::{Algorithm, PrivateKey};
-    use russh::server::{Auth, Config, Msg, Server as _, Session};
-    use russh::{Channel, ChannelId, CryptoVec};
+    use russh::keys::key::safe_rng;
+    use russh::keys::ssh_key::LineEnding;
+    use russh::keys::{Algorithm, PrivateKey, PublicKey};
+    use russh::server::{
+        Auth, ChannelOpenHandle, Config, Msg, Server as _, Session, VerifiedPublicKey,
+    };
+    use russh::{Channel, ChannelId};
     use std::net::SocketAddr;
     use std::sync::Arc;
     use tokio::net::TcpListener;
@@ -867,9 +869,12 @@ mod ssh_impl {
         Ok(key)
     }
 
-    /// Genera una clave de host Ed25519 nueva.
+    /// Generate a brand new Ed25519 host key.
     fn generate_host_key() -> Result<PrivateKey, String> {
-        let mut rng = OsRng;
+        // MEASURED (2026-12-07): russh 0.66 uses ssh-key 0.7, whose
+        // `rand_core` does not ship `OsRng` anymore; the CSPRNG of the
+        // library (`russh::keys::key::safe_rng`) replaces it.
+        let mut rng = safe_rng();
         PrivateKey::random(&mut rng, Algorithm::Ed25519)
             .map_err(|e| format!("no se pudo generar la clave de host: {}", e))
     }
@@ -942,15 +947,21 @@ mod ssh_impl {
 
     /// Build the russh configuration with the methods enabled.
     fn build_config(host_key: PrivateKey) -> Config {
-        let mut methods = russh::MethodSet::PUBLICKEY;
+        // MEASURED (2026-12-07): `MethodSet` is not a bitmask anymore, it
+        // is an ORDERED LIST of methods (`push` moves an existing method to
+        // the end), so the enabled methods are pushed one by one.
+        let mut methods = russh::MethodSet::empty();
+        methods.push(russh::MethodKind::PublicKey);
         if password_configured() {
-            methods |= russh::MethodSet::PASSWORD;
+            methods.push(russh::MethodKind::Password);
         }
         Config {
-            server_id: russh::SshId::Standard(format!(
-                "SSH-2.0-MegaDaemon_{}",
-                env!("CARGO_PKG_VERSION")
-            )),
+            // MEASURED (2026-12-07): `SshId::Standard` takes a
+            // `Cow<str>` in russh 0.66 (it took an owned `String` in
+            // 0.49), so the identifier is built as an owned `Cow`.
+            server_id: russh::SshId::Standard(
+                format!("SSH-2.0-MegaDaemon_{}", env!("CARGO_PKG_VERSION")).into(),
+            ),
             methods,
             keys: vec![host_key],
             inactivity_timeout: Some(std::time::Duration::from_secs(IDLE_TIMEOUT_SECS)),
@@ -1018,260 +1029,176 @@ mod ssh_impl {
         diff == 0
     }
 
-    /// implementación de `russh::server::Handler`.
+    /// Implementation of `russh::server::Handler`.
     ///
-    /// **Nota**: `russh` usa `#[async_trait]`, pero este proyecto no puede
-    /// añadir `async-trait` a `Cargo.toml` (dependencias fijadas), así que las
-    /// signatures are already written "unsweetened", just as they are generated
-    /// `async_trait` (`Pin<Box<dyn Future + Send + 'async_trait>>`).
+    /// MEASURED (2026-12-07): russh 0.66 dropped `#[async_trait]` and declares
+    /// the callbacks with native `async fn` in traits (RPITIT), so the methods
+    /// below are plain `async fn` instead of the "unsweetened"
+    /// `Pin<Box<dyn Future + Send + 'async_trait>>` of russh 0.49. The
+    /// behavior of the server is unchanged; only the signature moved.
     impl russh::server::Handler for SshHandler {
         type Error = russh::Error;
 
-        fn auth_publickey<'life0, 'life1, 'life2, 'async_trait>(
-            &'life0 mut self,
-            user: &'life1 str,
-            public_key: &'life2 PublicKey,
-        ) -> ::core::pin::Pin<
-            Box<
-                dyn ::core::future::Future<Output = Result<Auth, Self::Error>>
-                    + ::core::marker::Send
-                    + 'async_trait,
-            >,
-        >
-        where
-            'life0: 'async_trait,
-            'life1: 'async_trait,
-            'life2: 'async_trait,
-            Self: 'async_trait,
-        {
-            Box::pin(async move {
-                if SshHandler::key_authorized(public_key) {
-                    self.user = user.to_string();
-                    self.auth_method = "publickey".to_string();
-                    Ok(Auth::Accept)
-                } else {
-                    audit_event(
-                        "auth_failed",
-                        &self.peer,
-                        json!({ "user": user, "method": "publickey" }),
-                    );
-                    Ok(Auth::Reject {
-                        proceed_with_methods: None,
-                    })
-                }
-            })
-        }
-
-        fn auth_password<'life0, 'life1, 'life2, 'async_trait>(
-            &'life0 mut self,
-            user: &'life1 str,
-            password: &'life2 str,
-        ) -> ::core::pin::Pin<
-            Box<
-                dyn ::core::future::Future<Output = Result<Auth, Self::Error>>
-                    + ::core::marker::Send
-                    + 'async_trait,
-            >,
-        >
-        where
-            'life0: 'async_trait,
-            'life1: 'async_trait,
-            'life2: 'async_trait,
-            Self: 'async_trait,
-        {
-            Box::pin(async move {
-                let expected = std::env::var(PASSWORD_ENV).unwrap_or_default();
-                if !expected.is_empty() && secret_eq(&expected, password) {
-                    self.user = user.to_string();
-                    self.auth_method = "password".to_string();
-                    Ok(Auth::Accept)
-                } else {
-                    audit_event(
-                        "auth_failed",
-                        &self.peer,
-                        json!({ "user": user, "method": "password" }),
-                    );
-                    Ok(Auth::Reject {
-                        proceed_with_methods: None,
-                    })
-                }
-            })
-        }
-
-        fn auth_succeeded<'life0, 'life1, 'async_trait>(
-            &'life0 mut self,
-            _session: &'life1 mut Session,
-        ) -> ::core::pin::Pin<
-            Box<
-                dyn ::core::future::Future<Output = Result<(), Self::Error>>
-                    + ::core::marker::Send
-                    + 'async_trait,
-            >,
-        >
-        where
-            'life0: 'async_trait,
-            'life1: 'async_trait,
-            Self: 'async_trait,
-        {
-            Box::pin(async move {
+        async fn auth_publickey(
+            &mut self,
+            user: &str,
+            key: VerifiedPublicKey<'_>,
+        ) -> Result<Auth, Self::Error> {
+            // MEASURED (2026-12-07): russh 0.66 hands the handler a
+            // `VerifiedPublicKey` (the signature is already verified) instead
+            // of a plain `&PublicKey`; the key itself is in its `public_key`
+            // field.
+            if SshHandler::key_authorized(key.public_key) {
+                self.user = user.to_string();
+                self.auth_method = "publickey".to_string();
+                Ok(Auth::Accept)
+            } else {
                 audit_event(
-                    "connect",
+                    "auth_failed",
                     &self.peer,
-                    json!({ "user": self.user, "method": self.auth_method }),
+                    json!({ "user": user, "method": "publickey" }),
                 );
-                remember_connection(json!({
-                    "ts": now_secs(),
-                    "peer": self.peer,
-                    "user": self.user,
-                    "method": self.auth_method,
-                }));
-                Ok(())
-            })
+                Ok(Auth::reject())
+            }
         }
 
-        fn channel_open_session<'life0, 'life1, 'async_trait>(
-            &'life0 mut self,
+        async fn auth_password(
+            &mut self,
+            user: &str,
+            password: &str,
+        ) -> Result<Auth, Self::Error> {
+            let expected = std::env::var(PASSWORD_ENV).unwrap_or_default();
+            if !expected.is_empty() && secret_eq(&expected, password) {
+                self.user = user.to_string();
+                self.auth_method = "password".to_string();
+                Ok(Auth::Accept)
+            } else {
+                audit_event(
+                    "auth_failed",
+                    &self.peer,
+                    json!({ "user": user, "method": "password" }),
+                );
+                Ok(Auth::reject())
+            }
+        }
+
+        async fn auth_succeeded(&mut self, _session: &mut Session) -> Result<(), Self::Error> {
+            audit_event(
+                "connect",
+                &self.peer,
+                json!({ "user": self.user, "method": self.auth_method }),
+            );
+            remember_connection(json!({
+                "ts": now_secs(),
+                "peer": self.peer,
+                "user": self.user,
+                "method": self.auth_method,
+            }));
+            Ok(())
+        }
+
+        async fn channel_open_session(
+            &mut self,
             _channel: Channel<Msg>,
-            _session: &'life1 mut Session,
-        ) -> ::core::pin::Pin<
-            Box<
-                dyn ::core::future::Future<Output = Result<bool, Self::Error>>
-                    + ::core::marker::Send
-                    + 'async_trait,
-            >,
-        >
-        where
-            'life0: 'async_trait,
-            'life1: 'async_trait,
-            Self: 'async_trait,
-        {
-            Box::pin(async move { Ok(true) })
+            reply: ChannelOpenHandle,
+            _session: &mut Session,
+        ) -> Result<(), Self::Error> {
+            // MEASURED (2026-12-07): russh 0.66 hands the handler a
+            // `ChannelOpenHandle`; dropping it WITHOUT calling `accept`
+            // rejects the channel with "administratively prohibited", so the
+            // acceptance that russh 0.49 expressed as `Ok(true)` is now an
+            // explicit `accept().await`.
+            reply.accept().await;
+            Ok(())
         }
 
-        fn shell_request<'life0, 'life1, 'async_trait>(
-            &'life0 mut self,
+        async fn shell_request(
+            &mut self,
             channel: ChannelId,
-            session: &'life1 mut Session,
-        ) -> ::core::pin::Pin<
-            Box<
-                dyn ::core::future::Future<Output = Result<(), Self::Error>>
-                    + ::core::marker::Send
-                    + 'async_trait,
-            >,
-        >
-        where
-            'life0: 'async_trait,
-            'life1: 'async_trait,
-            Self: 'async_trait,
-        {
-            Box::pin(async move {
-                session.channel_success(channel)?;
-                let handle = session.handle();
-                let (tx, mut rx) = unbounded_channel::<String>();
-                self.shell_tx = Some(tx);
-                let peer = self.peer.clone();
-                let user = self.user.clone();
-                tokio::spawn(async move {
-                    let _ = handle.data(channel, CryptoVec::from(BANNER)).await;
-                    let _ = handle.data(channel, CryptoVec::from(PROMPT)).await;
-                    while let Some(line) = rx.recv().await {
-                        let quit = is_quit(&line);
-                        let mut out = dispatch(&line);
-                        if !out.is_empty() && !out.ends_with('\n') {
-                            out.push('\n');
-                        }
-                        let ok = response_ok(&out);
-                        if quit {
-                            out.push_str("Hasta luego.\n");
-                        } else {
-                            out.push_str(PROMPT);
-                        }
-                        let _ = handle.data(channel, CryptoVec::from(out)).await;
-                        audit_command(&peer, &user, &line, ok);
-                        if quit {
-                            let _ = handle.exit_status_request(channel, 0).await;
-                            let _ = handle.eof(channel).await;
-                            let _ = handle.close(channel).await;
-                            break;
-                        }
+            session: &mut Session,
+        ) -> Result<(), Self::Error> {
+            session.channel_success(channel)?;
+            let handle = session.handle();
+            let (tx, mut rx) = unbounded_channel::<String>();
+            self.shell_tx = Some(tx);
+            let peer = self.peer.clone();
+            let user = self.user.clone();
+            tokio::spawn(async move {
+                // MEASURED (2026-12-07): `Handle::data` takes
+                // `impl Into<bytes::Bytes>` in russh 0.66 (it took a
+                // `CryptoVec` in 0.49). `&'static str` and `String` both
+                // convert into `Bytes`, so no new dependency is needed.
+                let _ = handle.data(channel, BANNER).await;
+                let _ = handle.data(channel, PROMPT).await;
+                while let Some(line) = rx.recv().await {
+                    let quit = is_quit(&line);
+                    let mut out = dispatch(&line);
+                    if !out.is_empty() && !out.ends_with('\n') {
+                        out.push('\n');
                     }
-                });
-                Ok(())
-            })
-        }
-
-        fn exec_request<'life0, 'life1, 'life2, 'async_trait>(
-            &'life0 mut self,
-            channel: ChannelId,
-            data: &'life1 [u8],
-            session: &'life2 mut Session,
-        ) -> ::core::pin::Pin<
-            Box<
-                dyn ::core::future::Future<Output = Result<(), Self::Error>>
-                    + ::core::marker::Send
-                    + 'async_trait,
-            >,
-        >
-        where
-            'life0: 'async_trait,
-            'life1: 'async_trait,
-            'life2: 'async_trait,
-            Self: 'async_trait,
-        {
-            Box::pin(async move {
-                let command = String::from_utf8_lossy(data).trim().to_string();
-                let out = dispatch(&command);
-                let ok = response_ok(&out);
-                self.commands += 1;
-                session.channel_success(channel)?;
-                let handle = session.handle();
-                let mut payload = out;
-                if !payload.is_empty() && !payload.ends_with('\n') {
-                    payload.push('\n');
+                    let ok = response_ok(&out);
+                    if quit {
+                        out.push_str("Hasta luego.\n");
+                    } else {
+                        out.push_str(PROMPT);
+                    }
+                    let _ = handle.data(channel, out).await;
+                    audit_command(&peer, &user, &line, ok);
+                    if quit {
+                        let _ = handle.exit_status_request(channel, 0).await;
+                        let _ = handle.eof(channel).await;
+                        let _ = handle.close(channel).await;
+                        break;
+                    }
                 }
-                let _ = handle.data(channel, CryptoVec::from(payload)).await;
-                let _ = handle
-                    .exit_status_request(channel, if ok { 0 } else { 1 })
-                    .await;
-                let _ = handle.eof(channel).await;
-                let _ = handle.close(channel).await;
-                audit_command(&self.peer, &self.user, &command, ok);
-                Ok(())
-            })
+            });
+            Ok(())
         }
 
-        fn data<'life0, 'life1, 'life2, 'async_trait>(
-            &'life0 mut self,
+        async fn exec_request(
+            &mut self,
+            channel: ChannelId,
+            data: &[u8],
+            session: &mut Session,
+        ) -> Result<(), Self::Error> {
+            let command = String::from_utf8_lossy(data).trim().to_string();
+            let out = dispatch(&command);
+            let ok = response_ok(&out);
+            self.commands += 1;
+            session.channel_success(channel)?;
+            let handle = session.handle();
+            let mut payload = out;
+            if !payload.is_empty() && !payload.ends_with('\n') {
+                payload.push('\n');
+            }
+            let _ = handle.data(channel, payload).await;
+            let _ = handle
+                .exit_status_request(channel, if ok { 0 } else { 1 })
+                .await;
+            let _ = handle.eof(channel).await;
+            let _ = handle.close(channel).await;
+            audit_command(&self.peer, &self.user, &command, ok);
+            Ok(())
+        }
+
+        async fn data(
+            &mut self,
             _channel: ChannelId,
-            data: &'life1 [u8],
-            _session: &'life2 mut Session,
-        ) -> ::core::pin::Pin<
-            Box<
-                dyn ::core::future::Future<Output = Result<(), Self::Error>>
-                    + ::core::marker::Send
-                    + 'async_trait,
-            >,
-        >
-        where
-            'life0: 'async_trait,
-            'life1: 'async_trait,
-            'life2: 'async_trait,
-            Self: 'async_trait,
-        {
-            Box::pin(async move {
-                if let Some(tx) = self.shell_tx.clone() {
-                    self.input.extend_from_slice(data);
-                    while let Some(pos) = self.input.iter().position(|b| *b == b'\n' || *b == b'\r')
-                    {
-                        let raw: Vec<u8> = self.input.drain(..=pos).collect();
-                        let line = String::from_utf8_lossy(&raw)
-                            .trim_end_matches(['\r', '\n'])
-                            .to_string();
-                        let _ = tx.send(line);
-                    }
+            data: &[u8],
+            _session: &mut Session,
+        ) -> Result<(), Self::Error> {
+            if let Some(tx) = self.shell_tx.clone() {
+                self.input.extend_from_slice(data);
+                while let Some(pos) = self.input.iter().position(|b| *b == b'\n' || *b == b'\r')
+                {
+                    let raw: Vec<u8> = self.input.drain(..=pos).collect();
+                    let line = String::from_utf8_lossy(&raw)
+                        .trim_end_matches(['\r', '\n'])
+                        .to_string();
+                    let _ = tx.send(line);
                 }
-                Ok(())
-            })
+            }
+            Ok(())
         }
     }
 
@@ -1288,8 +1215,9 @@ mod ssh_impl {
 
     /// Start the SSH server.
     ///
-    /// Escucha en `bind:port`, autentica con las claves autorizadas (y con la
-    /// environment password if it exists) and serves the command interpreter.
+    /// Listens on `bind:port`, authenticates with the authorized keys (and
+    /// with the environment password if it exists) and serves the command
+    /// interpreter.
     pub async fn run(port: u16, bind: &str) -> Result<(), String> {
         let host_key = load_or_create_host_key()?;
         let config = Arc::new(build_config(host_key));
@@ -1356,13 +1284,13 @@ mod ssh_impl {
 // Public API: Server Boot
 // ========================================================================= //
 
-/// Arranca el servidor SSH nativo (requiere la feature `ssh`).
+/// Start the native SSH server (requires the `ssh` feature).
 #[cfg(feature = "ssh")]
 pub async fn run(port: u16, bind: &str) -> Result<(), String> {
     ssh_impl::run(port, bind).await
 }
 
-/// Sin la feature `ssh` no hay servidor de red: se informa con claridad.
+/// Without the `ssh` feature there is no network server: it says so clearly.
 #[cfg(not(feature = "ssh"))]
 pub async fn run(_port: u16, _bind: &str) -> Result<(), String> {
     Err(
@@ -1371,10 +1299,11 @@ pub async fn run(_port: u16, _bind: &str) -> Result<(), String> {
     )
 }
 
-/// Versión **síncrona** de [`run`], para el binario (`megadaemon-core sshd <puerto>`).
+/// **Synchronous** version of [`run`], for the binary
+/// (`megadaemon-core sshd <port>`).
 ///
-/// `main.rs` la invoca desde un `main()` síncrono, así que aquí se levanta un
-/// own tokyo runtime and hangs until the server terminates.
+/// `main.rs` calls it from a synchronous `main()`, so here an own tokio
+/// runtime is built and it hangs until the server terminates.
 #[cfg(feature = "ssh")]
 pub fn run_sync(port: u16, bind: &str) -> Result<(), String> {
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -1384,7 +1313,7 @@ pub fn run_sync(port: u16, bind: &str) -> Result<(), String> {
     rt.block_on(run(port, bind))
 }
 
-/// Sin la feature `ssh` no hay servidor de red: se informa con claridad.
+/// Without the `ssh` feature there is no network server: it says so clearly.
 #[cfg(not(feature = "ssh"))]
 pub fn run_sync(_port: u16, _bind: &str) -> Result<(), String> {
     Err(

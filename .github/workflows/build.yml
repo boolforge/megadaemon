@@ -426,6 +426,45 @@ jobs:
       - name: "the tests of the quality binary itself (crates/quality)"
         run: cargo test --manifest-path crates/quality/Cargo.toml --lib --tests
 
+  # THE NATIVE SSH SERVER (russh) IS COMPILED BY THE CI.
+  #
+  # MEASURED (2026-12-07): the feature `ssh` of `rust-core` was compiled by
+  # NOBODY: no workflow enabled it, so the SSH server was dead code that no
+  # compiler ever saw. A broken API change (or a broken upgrade of russh)
+  # stayed invisible until somebody compiled it by hand.
+  #
+  # This job is a REAL check: a compile failure FAILS the job (there is no
+  # `continue-on-error` and no `|| true` here). It is deliberately NOT in the
+  # `needs` of `release`: the release publishes the daemon of the phone, whose
+  # tunnel is cloudflared and NOT an sshd, so a red SSH job must not stop the
+  # binary that the mobile needs. The check is visible, it just does not
+  # block the artifact.
+  ssh:
+    name: the native SSH server (russh, --features ssh)
+    runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: "cache of cargo"
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            rust-core/target
+          key: ssh-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
+      # `cargo check` type-checks the WHOLE crate with the feature enabled: the
+      # ssh module (`rust-core/src/sshd.rs`) is compiled and every call of the
+      # russh API is verified against the version that the lock pins.
+      - name: "compile rust-core WITH the SSH server (the feature nobody compiled)"
+        working-directory: rust-core
+        run: cargo check --lib --features ssh
+
   build-android:
     name: build ARM64 (Android / NDK)
     # MEASURED (2026-12-04, the private-repository lane): see the note of
