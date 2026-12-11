@@ -968,6 +968,17 @@ jobs:
           # reported 9 false failures and then crashed.
           python3 tests/adversarial_stress_test.py \
             --url http://127.0.0.1:3999 --state-dir "$MEGADAEMON_STATE_DIR" || rc=$?
+          # MEASURED (2026-12-07): the card of the login of the native apps is
+          # NEW (it calls POST /api/login and paints GET /api/login/estado).
+          # The HTML of the cockpit travels EMBEDDED in the binary: no cargo
+          # test compiles it, so only a browser proves that the button of
+          # every app calls the API with {app, email, dry_run} and that the
+          # result is painted.  The account of the owner is written in the
+          # state dir (one email per line) so the card has something to show:
+          # the UI NEVER shows the address, only its fingerprint.
+          printf 'owner@example.com\n' > "$MEGADAEMON_STATE_DIR/login-account"
+          python3 tools/medir-ui-oauth.py --url http://127.0.0.1:3999 \
+            --out /tmp/ui-shots --informe /tmp/ui-shots/login-nativo.json --signin 0 || rc=$?
           kill "$pid" 2>/dev/null || true
           echo "--- log del daemon (las 40 ultimas lineas) ---"
           tail -40 /tmp/daemon.log || true
