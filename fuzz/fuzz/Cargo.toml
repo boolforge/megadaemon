@@ -1,0 +1,49 @@
+[package]
+name = "megadaemon-core-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+megadaemon_core = { path = ".." }
+
+[[bin]]
+name = "dex_parse"
+path = "fuzz_targets/dex_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "apk_axml"
+path = "fuzz_targets/apk_axml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "daad_unpack"
+path = "fuzz_targets/daad_unpack.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "store_index"
+path = "fuzz_targets/store_index.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "adb_message"
+path = "fuzz_targets/adb_message.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

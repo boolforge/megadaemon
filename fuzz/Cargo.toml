@@ -1,0 +1,34 @@
+[package]
+name = "megadaemon-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# The mirror of the parsers: the SAME source files of the daemon, compiled
+# WITHOUT the other 350 modules, so the bank of the fuzzing lane builds in
+# seconds instead of a quarter of an hour.
+[lib]
+name = "megadaemon_core"
+path = "src/lib.rs"
+# The modules carry their own #[cfg(test)] blocks: they are NOT built here.
+test = false
+doctest = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha1 = { version = "0.10", features = ["oid"] }
+sha2 = "0.10"
+flate2 = "1"
+crc32fast = "1.5"
+bzip2 = "0.6"
+tar = "0.4"
+lzma-rs = "0.3"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+base64ct = { version = "1", features = ["alloc"] }
+rsa = { version = "0.9", features = ["pem"] }
+ureq = { version = "3.5", default-features = false }
+url = "2.5"
+brotli = "9"
+blake3 = "1.8"
+megadaemon-canal-guard = { path = "../crates/canal-guard" }
