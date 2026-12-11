@@ -1,5 +1,11 @@
 # El binario de Antigravity, legible al 100 %
 
+
+> **What this is:** The Antigravity binary at 100 percent readability: the packages that matter, the model catalog location and the RPCs the daemon uses.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fuente: `go.funcs.tsv` = export del **pclntab del propio binario**
 (`/workspace/agy-re/liblanguage_server.so`, 181.358.800 B, sha256 `f25135e4…70ff27`).
 Cada línea trae **dirección, símbolo Go y fichero:línea ORIGINAL**: el binario

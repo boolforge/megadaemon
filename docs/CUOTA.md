@@ -1,5 +1,11 @@
 # The quota of the fleet: how to measure it
 
+
+> **What this is:** The quota of the fleet: what the number is, how it is measured, the dump of the fleet and what the tool never does.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** English
+
 The client shows a percentage of the quota, but it does not show the RATE, and
 the rate is the only thing that decides what to do: sleep a lane, park the
 fleet, or push the release now and pay the price.

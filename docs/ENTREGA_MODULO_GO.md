@@ -1,5 +1,11 @@
 # Delivering the regenerated Go module — artifact, hashes and verification
 
+
+> **What this is:** The delivery of the regenerated Go module: the artifact, the hashes and the three verification steps.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Fecha:** 2026-11-27 · **Rama:** `re/productos-cierre-2026-11-27` → `main` (98aae37)
 
 ## 1. Qué se entrega

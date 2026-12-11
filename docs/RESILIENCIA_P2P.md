@@ -1,5 +1,11 @@
 # P2P RESILIENCE — identity, bus and reconnection subsystem design
 
+
+> **What this is:** The P2P resilience design: the identity, the bus and the reconnection subsystem, with the state of the art it compares against.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Estado: DISEÑO. Nada de esto está implementado.**
 > Fecha: 2026-11-26 · Rama: `integracion/todas` · Base: `b8de8e9`.
 >
@@ -55,10 +61,10 @@ Lo que **no** se va a hacer, y por qué:
 | 1 | La flota queda ciega al relanzarse `cloudflared` | El *quick tunnel* **regenera el hostname** en cada arranque | `deploy/98-cloudflared.sh:76-78` |
 | 2 | El `channel.json` del repo sirve una URL vieja | El `raw` de GitHub **cachea en CDN** | `rust-core/src/channel.rs:59-61` (lo dice el propio código) |
 | 3 | El `paste` no sirve para descubrir nada | Cada publicación crea un paste **nuevo**; el siguiente es incognoscible | `rust-core/src/channel.rs:55-58` |
-| 4 | El canónico `mdtmfnc.duckdns.org` da HTTP 000 | El A record lo publica quien llama (`duckdns.org/update` pone la IP de quien pregunta) | `docs/RESILIENCE.md` §0, punto 3 |
+| 4 | El canónico `mdtmfnc.duckdns.org` da HTTP 000 | El A record lo publica quien llama (`duckdns.org/update` pone la IP de quien pregunta) | `historico/RESILIENCE.md` §0, punto 3 |
 | 5 | No se sabe si el túnel está muerto o es la credencial | El 403 y el 530 se tomaban por el mismo caso | **Arreglado**: `channel.rs:309-361` (`probe_url_detalle`, `es_canal_muerto`) |
 
-Los puntos 1-4 ya tienen parches (`docs/RESILIENCE.md` §2). Funcionan **hasta que
+Los puntos 1-4 ya tienen parches (`historico/RESILIENCE.md` §2). Funcionan **hasta que
 el canal entero cae**, y entonces el emisor se queda sin ningún camino de
 vuelta. Eso es lo que este documento arregla.
 
@@ -1234,5 +1240,5 @@ encargo no existe con ese nombre (§2.1); (12) **coste en binario** del Nivel 3
 `rust-core/src/battery_advanced.rs` · `rust-core/src/alerts.rs` ·
 `rust-core/src/drive_native.rs` (870) · `rust-core/src/google_auth.rs` (483) ·
 `rust-core/src/diagnostics.rs` · `deploy/tunnel-watchdog.sh` (233) ·
-`deploy/98-cloudflared.sh` (158) · `docs/RESILIENCE.md` ·
+`deploy/98-cloudflared.sh` (158) · `historico/RESILIENCE.md` ·
 `docs/AUTORREPARACION.md` · `docs/COORDINATION.md` · `state/channel.json`

@@ -1,5 +1,11 @@
 # MegaDaemon v13.0 → v13.1 — Auditoría adversarial, correcciones y hoja de ruta
 
+
+> **What this is:** The adversarial audit of v13.0 to v13.1: 20 findings with the executable evidence and the fixes.
+> **Who should read it:** someone who wants the evidence of an audit that was done on a given date.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** HISTORICAL - a dated record. The current truth is in [AGENTE.md](AGENTE.md). · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Repo auditado:** `github.com/boolforge/megadaemon` (commit `77f5ae4`, "v13.0-zenith").
 **Superficie:** 45 ficheros Python (10 037 líneas) + 31 Rust (11 146) + 2 Java (102) + 1 HTML (1 707).
 **Método:** lectura de fuente → auditoría con evidencia ejecutable → corrección → re-medición contra un modelo real.

@@ -1,5 +1,11 @@
 # NORMA DE TRABAJO — workspace único de Antigravity
 
+
+> **What this is:** The work norm of the single Antigravity workspace: where everything lives and how the agents work in it.
+> **Who should read it:** an agent or a human who commits, pushes or coordinates in this shared tree.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Norma **general** para cualquier agente, tarea o sesión que toque Antigravity,
 > Gemini, Go o el Language Server. Existe para que el trabajo de distintos agentes
 > **no se pise**, se **referencie** bien y se **respalde** sin sorpresas.

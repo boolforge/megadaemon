@@ -1,5 +1,11 @@
 # P2-bis — S21 Ultra Secure World Inventory (routes + hashes, **no** key material)
 
+
+> **What this is:** The secure-world inventory of the S21 Ultra: the seven partitions, the EFS routes, the hashes and no key material.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Condición del principal cumplida**: aquí sólo hay **rutas, tamaños y hashes**. El
 **contenido** de las particiones y de los ficheros de clave **no se ha copiado, extraído
 ni ha salido del móvil**: los sha256 se calcularon **dentro del dispositivo** (`root_exec`,

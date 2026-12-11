@@ -1,5 +1,11 @@
 # Código Go regenerado (Antigravity `liblanguage_server.so`)
 
+
+> **What this is:** How the Antigravity Go binary becomes navigable regenerated code: the pipeline, the commands and the measured coverage.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Cómo se convierte el binario Go de Antigravity en **código Go regenerado y
 > navegable**: un árbol que *mira como el código original* (un `README.md` por
 > paquete Go, un `.c` por fichero Go original con el pseudocódigo de Ghidra

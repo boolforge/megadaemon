@@ -1,5 +1,11 @@
 # ROTACIÓN DE CREDENCIALES EXPUESTAS — MegaDaemon
 
+
+> **What this is:** The rotation of the exposed credentials: the inventory, the exact procedure per credential and the check that proves the revocation.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha de la auditoría:** 2026-11-23 · **Auditor:** agente `general` (rama `rama/ramas-auditoria-2026-11-23`)
 > **Base `main` medida:** `87c66e527641e6ed5d1640df53f8d82718f7139c` (el `main` se mueve: el root integra ramas mientras se mide)
 > **Regla de este documento:** en ningún sitio se escribe el valor de una credencial.

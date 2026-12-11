@@ -1,5 +1,11 @@
 # CONTRATO 2 — AGENT RULES, SKILLS Y CUSTOM MODES (subagentes)
 
+
+> **What this is:** The measured rules, skills and custom modes of Cursor.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 ## 2.1 Dónde viven las reglas, skills y subagentes
 
 `out/vs/workbench/workbench.desktop.main.js:748` (`cursorRules.js`, servicio `cursorRulesService`):

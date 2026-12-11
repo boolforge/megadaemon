@@ -1,5 +1,11 @@
 # The knob system
 
+
+> **What this is:** The knob system: declarative authorship, the gate that proves the code reads it, the memoized configuration and the self-tuning loop.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > How a knob is declared once, how the gate proves that the code really reads
 > it, how the configuration is memoized, how the agent tunes itself, and what
 > state the uncommitted sweep is in.

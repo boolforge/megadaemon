@@ -1,5 +1,11 @@
 # Reverse engineering Claude Code's newest binary (2.1.331) — and what MegaDaemon takes
 
+
+> **What this is:** The reverse engineering of the Claude Code 2.1.331 binary and what MegaDaemon takes from it.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Fecha: 2026-11-24. Todo lo de aquí está **medido** sobre los ficheros
 > descargados en esta sesión; nada procede de memoria. Los comandos exactos
 > están en §2 para que se pueda repetir.

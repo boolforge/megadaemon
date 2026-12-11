@@ -1,5 +1,11 @@
 # Online forensics: diagnose and recover the mobile as root
 
+
+> **What this is:** Online forensics: diagnose and recover the mobile as root with a 43 KB C binary that installs from the release.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Todo esto vive en **un binario de C de 43 KB** (`mddoctor`) que se instala
 > desde el propio release. No depende de Rust, ni de la librería de
 > MegaDaemon, ni de `curl`, `wget`, `pgrep` o `pkill` — que en Android

@@ -1,5 +1,11 @@
 # The shared intelligence, wired to its consumers
 
+
+> **What this is:** the report of the wiring of the shared intelligence crate: what is wired now, how it was measured and what was left out on purpose.
+> **Who should read it:** an engineer who changes the crates that consume crates/intel, or who has to know whether the shared crate is really shared.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT - **Language:** English
+
 `crates/intel` (the package `megadaemon-intel`) was dead code in the dependency
 graph: no crate depended on it. Its own manifest promised that "the HTTP
 transport is injected by the caller (ureq in the one-liner and in the daemon, a

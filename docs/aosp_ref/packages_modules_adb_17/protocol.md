@@ -1,3 +1,10 @@
+
+
+> **What this is:** The protocol of the AOSP ADB client, quoted from the AOSP source, as the reference of our own client.
+> **Who should read it:** whoever needs the quoted upstream behavior of the AOSP ADB client.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** English
+
 ```
 --- a replacement for aproto -------------------------------------------
 

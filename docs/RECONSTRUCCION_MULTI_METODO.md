@@ -1,5 +1,11 @@
 # Multi-method reconstruction of the Antigravity binary
 
+
+> **What this is:** The multi-method reconstruction of the Antigravity binary: Ghidra, Rizin, DiE and Binwalk compared, and how they are fused.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Regla: **ningún motor solo da la reconstrucción completa**. Se ejecutan varios,
 > se comparan y se fusiona lo mejor de cada uno. Todo lo de aquí está medido
 > en esta sesión; lo que no se ha ejecutado dice `PENDIENTE`.

@@ -1,5 +1,11 @@
 # RE — **ACP (Agent Client Protocol)**: contrato de referencia
 
+
+> **What this is:** The reference contract of ACP (Agent Client Protocol): the negotiation, the methods, the content blocks and the session lifecycle.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 > ACP es **el estándar de facto** para conectar un editor con un agente: ya lo
 > implementan tres productos medidos — **`mcode acp` de MiniMax Code**, **acpira** y

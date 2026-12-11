@@ -1,5 +1,11 @@
 # API v2 del cockpit — MegaDaemon v14
 
+
+> **What this is:** The API v2 of the cockpit: why it exists, the authentication policy, the table of routes and the JSON contract of each one.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Especificación de la capa `rust-core/src/webui.rs` (agregadores JSON) y de los
 > endpoints que consume la UI nueva `web/cockpit_v2.html`.
 >

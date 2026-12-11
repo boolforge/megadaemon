@@ -1,5 +1,11 @@
 # PROMPT PARA EL AGENTE EXTERNO DE REVERSE ANDROID — MegaDaemon (instancia principal)
 
+
+> **What this is:** The prompt for the external Android reverse-engineering agent: the copy-and-paste block and the verified state of the instance.
+> **Who should read it:** an agent or a human who commits, pushes or coordinates in this shared tree.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Cómo usar este documento.** La §1 es el bloque que se **copia y pega** tal cual
 > en la sesión del agente externo. Las §2–§10 son el contexto que acompaña a ese
 > bloque: léelas tú también si vas a coordinar el trabajo.
@@ -325,13 +331,13 @@ Lo que NO se te da, y por qué:
 
 | Documento | Para qué |
 |---|---|
-| `docs/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` | contrato completo de findings v1.2, enums y política |
+| `historico/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` | contrato completo de findings v1.2, enums y política |
 | `docs/CONNECT_PRIMARY_SAMSUNG.md` | identidad de la instancia, rutas de secretos, ADB |
 | `docs/COORDINATION.md` | tablón: escribir fila + un mensaje en el cremallero |
 | `docs/MASTER_PLAN.md` | plan por fases |
 | `tools/findings_from_manifest.py` | conversor (`--selftest`) |
 | `tools/mdmcp.py` | cliente MCP de línea de comandos |
-| `docs/AUDIT_V14_UI_HTTP.md`, `docs/AUDIT_ENJAMBRE_V14.md` | auditorías previas |
+| `docs/AUDIT_V14_UI_HTTP.md`, `historico/AUDIT_ENJAMBRE_V14.md` | auditorías previas |
 
 ---
 

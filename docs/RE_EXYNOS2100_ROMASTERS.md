@@ -1,5 +1,11 @@
 # RE del Exynos 2100 (s5e9840) y por qué `ensure_live_shm()` entra en panic
 
+
+> **What this is:** The reverse engineering of the Exynos 2100 and why ensure_live_shm() panics, with the proposed diff and the test that demonstrates it.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Encargo E3 del tablero (`ext-re-exynos`): volcado RE del SoC + análisis del panic
 > de `shm.rs` + diff propuesto para `shm.rs` y `cockpit_server.rs` con su test.
 > Nodo externo: `cloud-sandbox` (RE Exynos 2100). Todo lo de §2 está medido en el

@@ -1,5 +1,11 @@
 # RE — Contratos de producto: **Devin Desktop 3.15.14** (ex‑Windsurf), linux‑x64
 
+
+> **What this is:** The contracts of Devin Desktop 3.15.14 (ex-Windsurf): the rename, the asar, the extensions, the rules, the MCP and the hooks.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Subagente de RE de productos · MegaDaemon · 2026‑11‑27
 > Todo lo afirmado aquí está **medido** en el paquete. Lo que no lo está va marcado
 > **NOT MEASURED**. Las rutas son exactas dentro del tarball, con raíz `Devin/`.

@@ -1,5 +1,11 @@
 # Vendorized ACP: why the canonical schema lives inside the repo
 
+
+> **What this is:** Why the canonical ACP schema is vendored inside the repository: the problem, the decision and how to check it.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Fecha de la medición:** 2026-11-27 · **Decisión:** opción A (vendorizar).
 
 ## 1. El problema

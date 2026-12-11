@@ -1,5 +1,11 @@
 # Check the one-liner on the mobile (checklist for the boss)
 
+
+> **What this is:** The verification of the one-liner on the phone: the checklist for the owner and what each check proves.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Los **7 bugs** del instalador se han arreglado y **verificado en local**
 > con el banco de 134 escenarios (`docs/BANCO_INSTALADOR.md`).  Lo que **no**
 > se puede verificar en local es el resultado en **el móvil real**: por eso

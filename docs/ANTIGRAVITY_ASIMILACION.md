@@ -1,5 +1,11 @@
 # ASSIMILATION OF ANTIGRAVITY BY THE MEGADAEMON
 
+
+> **What this is:** How MegaDaemon absorbs Antigravity: the duplication inventory, the canonical module per capability and the five checkpoints that keep the IDE dependent.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Objetivo (decidido por el usuario, 2026-11-22)**: que Antigravity sea,
 > cada vez más, **sólo una GUI del MegaDaemon canónico** — sin duplicidades,
 > sin doble motor, sin ineficiencias.
@@ -354,3 +360,82 @@ md-antigravity model          # lista los modelos personalizados de la IDE
 md-antigravity model set      # registra "megadaemon" -> http://127.0.0.1:9090
 md-antigravity env            # catálogo del entorno de Antigravity
 ```
+
+---
+
+## Merged into this document (2026-12-11)
+
+`historico/DOMINIO_ANTIGRAVITY.md` ("the five checkpoints that make Antigravity depend on
+MegaDaemon", 2026-11-26) covered the same ground. Its full text is kept, unchanged, in
+`docs/historico/`; the facts that are still true are carried here.
+
+### 9. The five checkpoints (and why Antigravity cannot remove them)
+
+#### 9.1 Network: the binary **already** points to us
+
+`antigravity_endpoint.rs` rewrites the URL **inside the binary**, so everything the language
+server asks Google for goes through `127.0.0.1:9090` (our gateway). Anti-removal: the patch
+is **in the file**, not in a configuration, so Antigravity does not revert it (it does not
+know the patch exists). If somebody restores the binary (an update of the app), the watchdog
+(section 9.6) patches it again and verifies it by hash.
+
+#### 9.2 SQLite: the "lying" database mounted on top
+
+`sqlite_mitm.rs` builds a copy of the Antigravity database with the rows we want (hidden or
+rewritten) and gives the mount plan:
+
+```
+mount --bind '<served>.db' '<original>.db'
+umount '<original>.db'      # to revert
+```
+
+The **original is never touched**: it is only opened read-only (with `busy_timeout`). The
+bind-mount makes Antigravity read and write **our** copy. If Antigravity deletes a row, it
+is deleted in the copy, not in the original.
+
+#### 9.3 State files: overlayfs
+
+`antigravity_state.pbtxt` (the persisted BYOM) and `custom_models.json` are served through
+an **overlay** with our upper layer, so the state Antigravity writes is stored in ours and,
+if it deletes it, ours comes back.
+
+#### 9.4 Traffic rules: `agyshim`
+
+`agyshim.rs` is a network MITM with rules per host and path: **pass, substitute, inject
+JSON, substitute text, block**. The rules live in `state/agyshim_rules.json` and the log in
+`state/agyshim.ndjson`.
+
+#### 9.5 The daemon itself: the phone needs it to talk to the GUI
+
+Antigravity uses the **MCP of the app**; MegaDaemon is what publishes the live catalog of
+tools (62 against the 26 frozen ones) and the gateway. If MegaDaemon dies, the catalog goes
+back to 26 - **the phone needs it**.
+
+#### 9.6 The watchdog (Magisk `service.sh`) - what guarantees "we always win"
+
+```
+while true; do
+    # 1. the daemon alive
+    pgrep -f megadaemon-core || start_daemon
+    # 2. the endpoint patch intact (by hash of the file)
+    verify_endpoint_patch || reapply_patch
+    # 3. the mounts (bind/overlay) in place
+    verify_mounts || remount
+    sleep 30
+done
+```
+
+It lives in `/data/adb/service.d/`, so it starts with the boot, **before the app**, and it
+runs as root, so it can remount if something tears the mounts down. Every action leaves a
+trace in `state/watchdog.log`.
+
+#### 9.7 What is NOT done (and why)
+
+- The language server is **not** killed or restarted blindly: the GUI relaunches it and we
+  would lose the state of the sessions.
+- **Nothing is ever written** in the Antigravity database: it is replicated.
+- The **app APK is not patched**, only the binary of the runtime (which is reinstalled, so
+  the watchdog repairs it).
+- Play Integrity attestation is **not** faked.
+
+---

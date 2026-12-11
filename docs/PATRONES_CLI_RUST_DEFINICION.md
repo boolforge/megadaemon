@@ -1,5 +1,11 @@
 # Defining the 10 Agent CLI Patterns in Rust
 
+
+> **What this is:** The definition of the ten agent-CLI patterns in Rust, with the file of MegaDaemon each one lands in.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Este documento **DEFINE** los diez patrones medidos en el CLI de Rust de
 > Devin Desktop (`docs/RE_DEVIN_CLI_RUST.md`) y dice, para cada uno: su
 > **contrato**, su **algoritmo**, su **criterio de aceptación** y **dónde vive

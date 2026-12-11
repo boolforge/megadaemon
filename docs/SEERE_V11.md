@@ -1,5 +1,11 @@
 # SEERE v10 → v11 — audit, redesign and validation with a real 0.5B
 
+
+> **What this is:** SEERE from v10 to v11: the audit of 24 reproduced defects, the six design decisions and the end-to-end validation with a real 0.5B model.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Alcance:** los 827 líneas de `mini-sysprompt (1).txt` (SEERE v10), el `sys_prompt()` que contiene, las gramáticas GBNF, el parser, el bucle ReAct, la capa de herramientas y la política de ejecución.
 **Método:** lectura de fuente de llama.cpp + auditoría ejecutable (24 defectos reproducidos) + construcción de SEERE v11 + validación end-to-end contra **Qwen2.5-0.5B-Instruct Q4_K_M real** servido por llama.cpp b12202.
 **Fecha de las mediciones:** 2026-11-18. Todas las cifras de tokens están medidas con el tokenizador del modelo objetivo, no estimadas.

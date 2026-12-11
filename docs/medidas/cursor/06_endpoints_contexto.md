@@ -1,5 +1,11 @@
 # CONTRACT 7 — BRIDGE WITH THE EXTERIOR: ENDPOINTS, AUTH, TELEMETRY, MODELS, NETWORK
 
+
+> **What this is:** The measured endpoints and context of Cursor.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Todos los hosts y rutas de este documento están **medidos** en el paquete (ruta:línea exactas).
 Lo que **no** está en el paquete se marca explícitamente como NOT MEASURED.
 

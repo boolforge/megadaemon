@@ -1,5 +1,11 @@
 # Operating this repository
 
+
+> **What this is:** How to work in this shared repository: the commit rule, the secrets, the push and how to read the CI verdict.
+> **Who should read it:** an agent or a human who commits, pushes or coordinates in this shared tree.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > The repository is shared by several sessions at once. This document is the
 > set of rules that keep that from destroying work: how to commit, how to
 > handle secrets, how to push and read the verdict, and the language rule.

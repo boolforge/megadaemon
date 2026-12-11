@@ -1,5 +1,11 @@
 # Arquitectura agéntica de MegaDaemon — investigación y hoja de ruta (2026-11-24)
 
+
+> **What this is:** The agentic architecture of MegaDaemon: the six gaps against the reference implementations and the roadmap with acceptance gates.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Encargo: usar referencias públicas (sobre todo `openai/codex`) para
 > **mejorar las capacidades agénticas de MegaDaemon**, no para citarlas.
 > Este documento es la investigación **medida** (lo que se ha leído en esta

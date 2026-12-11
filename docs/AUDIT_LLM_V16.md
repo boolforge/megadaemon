@@ -1,5 +1,11 @@
 # AUDITORÍA ADVERSARIAL DE LA PARTE DE CHAT/LLM — MegaDaemon v16
 
+
+> **What this is:** The adversarial audit of the chat and LLM part of v16: the six questions answered and the defects one by one.
+> **Who should read it:** someone who wants the evidence of an audit that was done on a given date.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** HISTORICAL - a dated record. The current truth is in [AGENTE.md](AGENTE.md). · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 * **Fecha:** 2026-11-22
 * **Rama:** `agent/llm-testing-v16` · **Base:** `origin/main` @ `f43a010`
 * **Alcance:** `rust-core/src/providers.rs`, `llm_gateway.rs`, `quota_guard.rs`,

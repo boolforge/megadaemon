@@ -1,5 +1,11 @@
 # RE — Architecture of the **Devin CLI in Rust** (262 MB inside the package)
 
+
+> **What this is:** The architecture of the Devin CLI in Rust (262 MB inside the package): the crates, the agent core and the provider layer.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > MegaDaemon · subagente de RE de productos · 2026‑11‑27
 >
 > **Binario analizado** (sin ejecutarlo — sólo lectura):

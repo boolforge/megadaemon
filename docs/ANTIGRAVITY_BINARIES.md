@@ -1,5 +1,11 @@
 # Catálogo exhaustivo de binarios de Antigravity y del Language Server
 
+
+> **What this is:** The exhaustive catalog of the Antigravity binaries and of the 14 language-server versions, with hashes and chronology.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Fecha de captura: 2026-11-26.** Todos los datos de este documento están **verificados por
 medición directa** (hash, CRC-32, tamaño, lectura del directorio central del ZIP, `HEAD` HTTP
 o desensamblado). Lo que no se ha podido verificar aparece marcado **NO VERIFICADO**.

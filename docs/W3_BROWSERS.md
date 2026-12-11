@@ -1,5 +1,11 @@
 # W3 · Navegadores: inventario real, copia y sincronización · RE de Swift Backup
 
+
+> **What this is:** W3, the browsers: the real inventory, the copy and the synchronization of the browser data.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Medición sobre el S21 Ultra del usuario (SM-G998B, Android 14, Magisk/root).
 > Todo lo que hay aquí sale del móvil, no de catálogos de internet: la lista
 > de navegadores seSacó del *resolver table* de `dumpsys package` y de las

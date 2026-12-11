@@ -1,5 +1,11 @@
 # Antigravity — catálogo de productos, superficies y componentes
 
+
+> **What this is:** The catalog of Antigravity products, surfaces and components, with what was measured for each one.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Qué es Antigravity, qué componentes tiene, dónde está cada uno y qué se ha
 > **medido** de cada uno. Estados: `VERIFIED` (medido con artefacto), `CORROBORADO`
 > (fuente independiente que coincide), `NOT_VERIFIED` (no determinable aquí).

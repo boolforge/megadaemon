@@ -1,5 +1,11 @@
 # Layout de la cabecera `SBA1` — medido en el **escritor ARM64** (el del móvil)
 
+
+> **What this is:** The layout of the SBA1 header, measured in the ARM64 writer, with the offsets and the widths of the fields.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fuente: `libsba_archive.so` **ARM64** del APK de Swift Backup 5.1.1
 (`/workspace/swift/nat/lib/arm64-v8a/libsba_archive.so`, 1.371.184 B, sha16 `798750abd220a8ae`).
 El agente DEX midió el escritor **x86_64**; aquí se repite la medición **sobre ARM64**,

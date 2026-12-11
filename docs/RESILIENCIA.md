@@ -1,5 +1,11 @@
 # Resilience of the phone: the memory pressure and the tunnel
 
+
+> **What this is:** The resilience of the phone: the memory pressure and the tunnel, the five tactics, the knobs and what is broken right now.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** English
+
 **State of this document:** 2026-12-07.  Everything below is MEASURED or has a
 `file:line` in the code.  Two builds are in play and they are **not** the same:
 
@@ -192,3 +198,69 @@ supervisor still leaves a zombie per start (824 measured) and still kills the da
    four times per import cycle (the 679 MB of RSS).
 5. **The phone runs an old build**: `46ca044`, **11 commits behind** `ba66dc78`. Until the
    one-liner deploys the trunk, none of §3 is in the device.
+
+
+---
+
+## Merged into this document (2026-12-11)
+
+`historico/RESILIENCE.md` ("how to find your mobile again") covered the channel ladder and the
+one-command recovery. Its full text is kept, unchanged, in `docs/historico/`; the facts
+that are still true are carried here.
+
+### 8. The four channels, and which one is in charge when
+
+The design goal is that the loss of one channel does not blind the swarm. Each channel has
+a different requirement and they do not overlap:
+
+| # | Channel | Route | Needs internet | Needs a third party | For what |
+|---|---|---|---|---|---|
+| 1 | LAN direct | `http://<phone-IP>:9090` | No | No | the real one: phone and PC on the same network (the daemon already listens on `0.0.0.0`) |
+| 2 | Quick tunnel | `https://<something>.trycloudflare.com` | Yes | Cloudflare | when you are away from home (phone on data) |
+| 3 | Canonical DuckDNS | `https://mdtmfnc.duckdns.org/channel.json` | Yes | DuckDNS | the stable URL, the one that is published and remembered |
+| 4 | Fallback: paste + repo | `raw.githubusercontent.com` / paste | Yes | GitHub | last resort, when the official reader falls back |
+
+**Degradation rule**: if the canonical channel answers `200` but the official reader falls
+back to the reserve, that is a FAILURE, not a notice — `tools/verify_canal.sh` marks it
+`FAIL`. "CANAL OK" really means the swarm finds the phone.
+
+### 8.1 The LAN channel (the one that really solves it)
+
+The daemon emits a **broadcast UDP beacon** (`rust-core/src/lan.rs`): port `9099` (UDP),
+every 15 s, with the content
+`{"kind":"megadaemon-beacon/v1","id":...,"ips":[...],"ip":...,"port":9090,"url":"http://192.168.1.124:9090","ts":...}`.
+It carries **no secrets** (neither the API key nor the session token; the test is
+`el_beacon_no_lleva_ningun_secreto`), and it is also written to `state/lan.json`.
+
+The PC side: `python3 tools/lan_discover.py --probe` or
+`megadaemon-core-bin md-lan-listen --probe`.
+
+Honest limit: UDP broadcast **does not cross routers**. It works on the same subnet (at
+home). To leave home you need channel 2 or 3.
+
+### 8.2 The three that repair themselves
+
+| Component | What it does | Who restarts it |
+|---|---|---|
+| `99-megadaemon.sh` (Magisk `service.d`) | supervises the daemon: if `/health` fails twice it restarts it; if the new binary does not start it does an **auto-rollback** to the `.prev` | itself (the loop) and Magisk at boot |
+| `98-cloudflared.sh` (Magisk `service.d`) | raises **one** `cloudflared` with `setsid nohup`, independent of the daemon: restarting the daemon does not drop the tunnel | Magisk at boot; the watchdog if it dies |
+| `tunnel-watchdog.sh` | polls the tunnel. HTTP semantics: `530/000/502/503/504` = dead, so relaunch; `401/403` = **alive** (the daemon demands a credential), so it touches nothing. It does not relaunch when `load1 >= 8` (the phone is already tight on RAM) | itself |
+| `channel-publish` | publishes `state/channel.json` with the live `quick` URL | `98-cloudflared.sh` when the tunnel comes up |
+
+All four live in `/data/adb/service.d/`, so they **survive a reboot of the phone** with no
+manual intervention.
+
+### 8.3 Recovery in one command
+
+```
+su -mm -c 'sh /data/local/tmp/megadaemon/phone-recover.sh'
+```
+
+`deploy/phone-recover.sh` is **idempotent** and **conservative**: it does NOT reboot the
+phone; it does NOT restart the daemon if it is alive and healthy; it does NOT touch the API
+key, the token or any secret (it only creates what is missing); it does NOT touch the
+binary unless `--install <path>` is passed; it never kills the daemon when it relaunches the
+tunnel (it only kills `cloudflared`).
+
+---
+

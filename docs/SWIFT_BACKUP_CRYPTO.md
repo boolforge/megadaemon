@@ -1,5 +1,11 @@
 # Swift Backup (org.swiftapps.swiftbackup) — criptografía y formato del contenedor
 
+
+> **What this is:** The cryptography of Swift Backup: the Argon2id ranges, the AEAD and exactly what is confirmed and what is not.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Documento de ingeniería **medido**, no inferido. Cada afirmación lleva la
 clase/método (ofuscados, R8) o el symbol/export donde se obtuvo. Lo que no
 se pudo determinar está marcado explícitamente como pendiente.

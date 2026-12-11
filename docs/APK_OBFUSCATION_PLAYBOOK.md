@@ -1,5 +1,11 @@
 # Playbook de ofuscación, empaquetado y parcheo en Android — las firmas
 
+
+> **What this is:** The playbook of Android obfuscation, packing and patching: every signature, what it looks for, where and how it anchors.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Referencia operativa del escáner (`rust-core/src/apk_deobfuscator.rs`).
 > Cada firma dice **qué se busca**, **dónde** y **cómo se ancla**, con la
 > confianza que devuelve el motor.

@@ -1,5 +1,11 @@
 # Audit of the Rust port of the credential vault and its guard
 
+
+> **What this is:** The audit of the Rust port of the credential vault and its guard: what the code guarantees and what it does not.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 **Date:** 2026-12-07 · **Status:** audit only (nothing implemented yet)
 **Proposed format decision:** the vault reuses the repo's own **MDBK1** container; **no** new `MDV1` format is invented.
 

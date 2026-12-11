@@ -1,5 +1,11 @@
 # AUDITORÍA DE RAMAS — MegaDaemon (2026-11-23)
 
+
+> **What this is:** The branch audit of 2026-11-23: 81 branches classified by whether they merge cleanly.
+> **Who should read it:** someone who wants the evidence of an audit that was done on a given date.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** HISTORICAL - a dated record. The current truth is in [OPERATIVA.md](OPERATIVA.md). · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Base `main` medida:** `89a2237` — el `main` se mueve constante (el root integra ramas mientras se mide): las cifras `ahead/behind/novel` son de esa foto.
 > **Ramas auditadas:** 81 (todas las locales, `refs/heads/`) + `origin/*` revisadas aparte.
 > **Método:** `git cherry` reimplementado con patch-id (precalculado 1 sola vez sobre `main`, que es lo que lo hace viable: 80 ramas × 900 commits), `git merge-tree --write-tree` para los conflictos y `git grep` para los marcadores de conflicto.
@@ -58,7 +64,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 | 1 | `agent/merge-flota-pendiente` | `dc95816` | 2026-11-21 | 17 | **5** | 345 | 4/105/7120 | 🔴 D | `NO MERGEAR   (si sólo interesa un fichero: git checkout agent/merge-flota-pendiente -- <fichero>)` | Merge, |
 | 2 | `agent/f3-integracion` | `9771f91` | 2026-11-21 | 19 | **4** | 342 | 0/104/7122 | 🔴 D | `NO MERGEAR   (si sólo interesa un fichero: git checkout agent/f3-integracion -- <fichero>)` | Merge, |
 | 3 | `integration/merge-all` | `88d0531` | 2026-11-21 | 3 | **1** | 368 | 0/92/7147 | 🔴 D | `NO MERGEAR   (si sólo interesa un fichero: git checkout integration/merge-all -- <fichero>)` | Merge, |
-| 4 | `rescue/shared-tree-2026-11-21` | `a5ba863` | 2026-11-21 | 1 | **1** | 618 | 4/103/7218 | 🔴 D | `NO MERGEAR   (si sólo interesa un fichero: git checkout rescue/shared-tree-2026-11-21 -- <fichero>)` | Merge,deploy/magisk_csc_recording/module.prop,deploy/patch_csc_recording.sh,docs/IDEAS_BACKLOG.md,docs/KALI_NETHUNTER_KERNEL_PLAN.md,docs/MEGADAEMON_C |
+| 4 | `rescue/shared-tree-2026-11-21` | `a5ba863` | 2026-11-21 | 1 | **1** | 618 | 4/103/7218 | 🔴 D | `NO MERGEAR   (si sólo interesa un fichero: git checkout rescue/shared-tree-2026-11-21 -- <fichero>)` | Merge,deploy/magisk_csc_recording/module.prop,deploy/patch_csc_recording.sh,docs/IDEAS_BACKLOG.md,historico/KALI_NETHUNTER_KERNEL_PLAN.md,docs/MEGADAEMON_C |
 | 5 | `wip/llm-v16-raw-snapshot` | `da1cf89` | 2026-11-22 | 1 | **1** | 236 | 0/73/292 | 🔴 D | `NO MERGEAR   (si sólo interesa un fichero: git checkout wip/llm-v16-raw-snapshot -- <fichero>)` | Merge, |
 | 6 | `agent/energia-v15` | `a621f1f` | 2026-11-20 | 0 | **0** | 629 | 1/110/7261 | 🔴 D | `NO MERGEAR   (si sólo interesa un fichero: git checkout agent/energia-v15 -- <fichero>)` | — · marcadores nuevos: docs/ANDROID_EXYNOS2100_FINDINGS.md |
 | 7 | `rama/ramas-auditoria-2026-11-23` | `bdcea7c` | 2026-11-23 | 34 | **31** | 0 | 35/24/0 | 🟢🔵 B | `git merge --no-ff rama/ramas-auditoria-2026-11-23` | — |
@@ -393,7 +399,7 @@ git show origin/main:state/mesh_board.json | python3 -c 'import sys,json; json.l
 - **Asunto:** 
 - **Delta:** 7326 files changed, 2944 insertions(+), 2505329 deletions(-)
 - **Commits no integrados:** 1 (patch-ids nuevos) · `ahead` 1 · `behind` 618
-- 🟡 **Ficheros en conflicto al mergear:** `Merge,deploy/magisk_csc_recording/module.prop,deploy/patch_csc_recording.sh,docs/IDEAS_BACKLOG.md,docs/KALI_NETHUNTER_KERNEL_PLAN.md,docs/MEGADAEMON_CLEANUP_PLAN.md,rust-core/tests/agent_loop.rs,`
+- 🟡 **Ficheros en conflicto al mergear:** `Merge,deploy/magisk_csc_recording/module.prop,deploy/patch_csc_recording.sh,docs/IDEAS_BACKLOG.md,historico/KALI_NETHUNTER_KERNEL_PLAN.md,historico/MEGADAEMON_CLEANUP_PLAN.md,rust-core/tests/agent_loop.rs,`
 - **Comando:** `NO MERGEAR   (si sólo interesa un fichero: git checkout rescue/shared-tree-2026-11-21 -- <fichero>)`
 
 ### `wip/llm-v16-raw-snapshot` — `da1cf89` — 2026-11-22 20:07:34

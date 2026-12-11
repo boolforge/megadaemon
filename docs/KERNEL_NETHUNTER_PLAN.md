@@ -1,11 +1,17 @@
 # Plan: kernel actualizado + NetHunter en el Galaxy S21 Ultra (Exynos 2100)
 
+
+> **What this is:** The plan for an updated kernel and Kali NetHunter on the S21 Ultra: the measured state, the rollback point and the phases that do not touch the bootloader.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Estado: PREPARADO, NO EJECUTADO.** A la fecha de este documento (2026-11-22)
 > **no se ha flasheado nada, no se ha reiniciado el móvil y no se ha tocado la
 > partición de arranque.** Lo único que se ha hecho es **medir** y **respaldar**.
 >
 > Investigación completa con fuentes: [`KERNEL_NETHUNTER_RESEARCH.md`](./KERNEL_NETHUNTER_RESEARCH.md).
-> Contexto previo del repo: [`KALI_NETHUNTER_KERNEL_PLAN.md`](./KALI_NETHUNTER_KERNEL_PLAN.md) (2026-11-20).
+> Contexto previo del repo: [`historico/KALI_NETHUNTER_KERNEL_PLAN.md`](historico/KALI_NETHUNTER_KERNEL_PLAN.md) (2026-11-20).
 
 ---
 
@@ -437,3 +443,53 @@ Si el móvil **no arranca** (pantalla en negro / bucle de logo / bootloop):
 
 **Hasta que haya respuesta, no se toca ni el kernel ni el bootloader, y el
 punto de retorno de la Fase 0 sigue intacto y verificado.**
+
+---
+
+## Merged into this document (2026-12-11)
+
+`historico/KALI_NETHUNTER_KERNEL_PLAN.md` (Kali NetHunter + modern kernel + UN1CA, 2026-11-20)
+covered the same ground as the plan above. Its full text is kept, unchanged, in
+`docs/historico/`; the facts that are still true are carried here.
+
+### 4. What "the latest kernel" really means on this device
+
+| Option | Kernel | Requirements | Verdict |
+|---|---|---|---|
+| Stock today | 5.4.242 | - | the working base |
+| GKI 5.10 / 5.15 / 6.1 (community, e.g. `hash .eu.org`, `TQMatvey/g998b-kernel`) | 5.10+ | patched `init_boot` + compatible `vendor_boot` + KVB | possible; the vendor modules have to be validated |
+| Mainline 6.x / 7.3 for the Exynos 2100 | 6.6 / 7.3 | official support **does not exist** | does not boot (no DTS, no vendor) |
+
+The "most modern kernel" this phone can actually have is a **Magisk-patched GKI 5.15/6.1**,
+not mainline. Mainline 7.3 is the **destination of the reimplementation** (this repository),
+not a flashable image.
+
+### 5. NetHunter vs UN1CA vs what the phone already has
+
+| Capability | UN1CA | NetHunter | Decision |
+|---|---|---|---|
+| Bootloader unlock | automates the OEM unlock | no | **do not touch** (Knox / KVB) |
+| Patching `init_boot` / `vbmeta` | yes (`magiskboot`, `vbmeta_patch`) | no | **adopt from UN1CA** |
+| Tri-flash / CSC / EFS | yes (`rom_migration.rs`, `cscfeature.xml`, `mps_code.dat`) | no | **adopt from UN1CA** |
+| Reading and verifying AVB/FMM | partial | no | from the master plan (`P3_BOOT_CHAIN.md`) |
+| USB gadget HID/CDROM | no | yes (kernel) | pending: see the phase above |
+| WiFi monitor mode and injection | no | yes (compatible chips) | **with an external adapter** |
+| Pentesting rootfs | no | yes | **adopt** |
+| NFC (Host Card Emulation, secure element) | no | no | the NFC of the 2100 is the **PN553** and it has **no usable HCE**: the TEE exposes it as `secure_element_hal_service` |
+
+**About NFC**, measured on the phone: `init.svc.vendor.secure_element_hal_service` runs and
+the AOSP `secure_element_hal_service` exists; the chip is the PN553
+(`/vendor/bin/hw/secure_element`). What there is **not** is user-facing HCE: the NFC goes
+through the TEE secure element and the apps use it through `NfcAdapter` + `TagManager`, not
+through `HostApduService`. Real NFC card testing needs external hardware (a Proxmark), not a
+Magisk module.
+
+### 6. The Magisk modules, and the CSC
+
+The inventory of the Magisk modules that are on the phone, their viability and the
+alternatives (LSPosed, MRepo, MMRL) is in the archived copy
+(`docs/historico/KALI_NETHUNTER_KERNEL_PLAN.md`, sections 6 and 7), together with the
+CSC (`csc_feature_get` / `csc_feature_patch_plan`) and the plan for porting old drivers to
+newer kernels.
+
+---

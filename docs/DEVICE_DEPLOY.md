@@ -1,5 +1,11 @@
 # Despliegue en el dispositivo — Galaxy S21 Ultra (Exynos 2100)
 
+
+> **What this is:** The deployment on the device: from installed to persistent daemon, the remote API key, the deduplication and the state of each phase.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Todo lo de este documento se ejecutó **en el dispositivo real** a través del
 > servidor MCP `android-root`. Las cifras son medidas, no estimadas.
 > Fecha: **2026-11-19**.

@@ -1,5 +1,11 @@
 # Telemetría a Drive + autodetección de "listo" — módulo `telemetria`
 
+
+> **What this is:** The telemetry to Drive and the auto-detection of ready: the module, the knobs and the measured answer of the phone.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Entregable del encargo del 2026-11-26: *«que suba muchísima más telemetría
 > automáticamente a Google Drive y que autodetecte cuando esté listo y suba los
 > datos de conexión a Google Drive, y tú ya te conectes y hagas lo que tengas

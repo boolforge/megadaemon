@@ -1,6 +1,12 @@
 # F3 — LLM agéntico recursivo (meta-agente)
 
-> Referencia única del plan: [`MASTER_PLAN_V16.md`](MASTER_PLAN_V16.md) (fase **F3**).
+
+> **What this is:** F3, the recursive agentic LLM (the meta-agent): what it is, the constraints it respects, the tests and what is pending.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
+> Referencia única del plan: [`historico/MASTER_PLAN_V16.md`](historico/MASTER_PLAN_V16.md) (fase **F3**).
 > Este documento **no** es un plan: es la ficha técnica de lo implementado.
 
 ## Qué es

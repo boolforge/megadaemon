@@ -1,5 +1,11 @@
 # How to PROGRESSIVELY IMPROVE RE code (Go, Rust and whatever)
 
+
+> **What this is:** How to improve the RE code progressively: the measured state by engine, where each piece lives and the worklist.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > MEASURED (2026-11-30): todas las cifras de esta guía salen de los ficheros de
 > `docs/medidas/` que están en el repo.  No hay ni un número inventado.
 

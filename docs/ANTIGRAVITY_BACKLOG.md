@@ -1,5 +1,11 @@
 # Backlog de Antigravity (recuperado del S21 Ultra) — 2026-11-22
 
+
+> **What this is:** The Antigravity backlog recovered from the phone by root on 2026-11-22, with the diagnosis of how it was cut.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Qué es esto**: el backlog real del cliente Antigravity (`com.agy`) del S21
 > Ultra, **leído del dispositivo por root** el 2026-11-22 (01:00–01:12 CET),
 > con el estado que tenía **de verdad** y el **diagnóstico del corte** del

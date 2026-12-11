@@ -1,5 +1,11 @@
 # Telecom, SMS, OTP and antispam — what really works and what remains to be measured
 
+
+> **What this is:** Telecom, SMS, OTP and antispam: what really works on the phone and what the law and the operator forbid.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Módulos: `rust-core/src/telecom.rs`, `rust-core/src/otp.rs`,
 > `rust-core/src/antispam.rs`.
 > Dispositivo objetivo: **Galaxy S21 Ultra (Exynos 2100), Android 14, Magisk
@@ -26,7 +32,7 @@
 
 | Capa | Mecanismo | Estado | Nota |
 |---|---|---|---|
-| **Leer el buzón** | `content query --uri content://sms/inbox` (root) | **FUNCIONA (según el repo)** | Es la vía que ya usa el daemon en `rust-core/src/messaging.rs` (`collect_sms_records()` → `crate::android::root_exec`, que es `su -mm -c`). Documentado en `docs/ROADMAP_V14.md` ("SMS/MMS ✅ `content query --uri content://sms`"). **NOT MEASURED por mí en el móvil**: falta confirmar el formato exacto de las filas en este firmware. |
+| **Leer el buzón** | `content query --uri content://sms/inbox` (root) | **FUNCIONA (según el repo)** | Es la vía que ya usa el daemon en `rust-core/src/messaging.rs` (`collect_sms_records()` → `crate::android::root_exec`, que es `su -mm -c`). Documentado en `historico/ROADMAP_V14.md` ("SMS/MMS ✅ `content query --uri content://sms`"). **NOT MEASURED por mí en el móvil**: falta confirmar el formato exacto de las filas en este firmware. |
 | **Marcar (llamar)** | `am start -a android.intent.action.CALL -d tel:<num>` | **NO VERIFICADO** | Requiere el permiso `CALL_PHONE`. Hay que medir si el intent lo atiende el usuario *shell* o root, y si Android 14 lo deniega (`SecurityException` / `Permission Denial`). El código **no inventa** el resultado: devuelve `status = unknown`, `ok = true` (el intent se lanzó) y `verified = false`. |
 | **Enviar SMS** | `service call isms <tx> …` (root) | **NO VERIFICADO** | En Android 14 el Binder `isms` puede no existir, puede pedir otro número de transacción o puede rechazar la llamada. El código sólo da el envío por bueno si **aparece la fila en `content://sms/sent`** (y entonces el `_id` de esa fila es el identificador de transacción **real**). Si no aparece: `status = unknown`, `ok = false`, `verified = false`. |
 | **Enviar SMS (alternativa)** | `am start -a android.intent.action.SENDTO -d sms:<num>` | **NO VERIFICADO** | Abre **el compositor** con el número y el texto puestos. **NO envía**: el envío lo hace el usuario pulsando "enviar". El código lo refleja: `status = composer_opened`, `ok = false`. |

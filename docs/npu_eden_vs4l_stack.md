@@ -1,5 +1,11 @@
 # Exynos 2100 NPU user stack: EDEN + VS4L(/dev/vertex10) + bauthserver
 
+
+> **What this is:** The Exynos 2100 NPU user stack: EDEN, VS4L on /dev/vertex10 and the authentication path, measured on the device.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Target**: Exynos 2100, ROM `G998BXXSBGXED` (Dr.Ketan U08), vendor tree en `/workspace/tools/rom/vendor_root/`.
 **Metodo**: 100 % offline sobre artefactos ya presentes en `/workspace`. Nada de red, nada de Ghidra, nada del movil.
 **Corpus usado**: `/workspace/output/mass_decomp/*.c` (C decompilado por binario), `strings`, `readelf -d/-sW`, `strings -t x`, capstone (aarch64) via `/workspace/output/_work/d64.py`, y parsing binario en Python.

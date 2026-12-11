@@ -1,5 +1,11 @@
 # Desofuscación de apps Samsung (y de Marina Patcher) — S21 Ultra real
 
+
+> **What this is:** The deobfuscation of the Samsung apps on the real device: the measured constant-to-name mapping and the tools already installed.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Medición **en el dispositivo** (no de una copia de ROM): sha256 calculados
 > sobre los APK instalados, DEX extraídos en streaming y tables de constantes
 > leídas del propio DEX.

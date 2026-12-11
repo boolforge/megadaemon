@@ -1,5 +1,11 @@
 # Antigravity Name Genealogy: Was it “Jetski”? Was it always from Google?
 
+
+> **What this is:** The name genealogy of Antigravity: what the binary really says about Jetski and about Google.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Documento de trabajo · 2026-11-26 · workspace canónico `/workspace/antigravity/`
 > Todo lo que va marcado **[MEASURED]** está verificado contra el binario que analizamos
 > (`/workspace/agy-re/liblanguage_server.so`, 181 358 800 B, sha256 `f25135e4…0ff27`,

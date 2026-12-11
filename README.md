@@ -2,6 +2,19 @@
 
 **MegaDaemon v13.0 Zenith** unifies the entire **9-project Reverse Engineering Ecosystem** plus **LTO-Decomp v3.4 (`CIRX Micro-RTL/SSA`)** on Android ARM64 (`aarch64-linux-android`, Samsung Exynos 2100) into a single **26-module Native Rust Engine (`megadaemon-core`)** with **zero Python runtime shell-outs** on the Cockpit or Chat hot paths.
 
+## Documentation
+
+The documentation of this repository starts at **[`docs/README.md`](docs/README.md)**: it is the
+index of `docs/`, it gives the reading order, and it says for every document whether it is the
+current truth, a duplicate, a dated record or an obsolete one. The entry points are
+[`docs/OPERATIVA.md`](docs/OPERATIVA.md) (how to work here), [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)
+(the system), [`docs/MOVIL.md`](docs/MOVIL.md) (the phone), [`docs/CI.md`](docs/CI.md) (how a change
+is verified) and [`docs/SECURITY.md`](docs/SECURITY.md) (the security surface). The dated records
+live in [`docs/historico/`](docs/historico/); they are a record of the past, not the current state.
+
+> **Version note.** This page says *v13.0 Zenith* and the crate says *13.4.0*
+> (`rust-core/Cargo.toml:3`). The page is the older of the two; the crate is the truth.
+
 ---
 
 # #1.Key Capabilities (v13.0 Zenith)

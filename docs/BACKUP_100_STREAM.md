@@ -1,5 +1,11 @@
 # Plan maestro: backup 100 % en stream a Google Drive
 
+
+> **What this is:** The master plan for a 100 percent streaming backup to Google Drive, by level, without a local copy.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Pedido del usuario (2026-11-20): *"prepárame ya la backup en stream a saco del 100 % de todas
 > particiones etc"* + *"hay que hacer backup de esas cosas y contraseñas y cookies y de todo:
 > bookmarks, páginas abiertas etc. Pero eso hay que implementarlo apropiadamente en MegaDaemon"*.
@@ -138,7 +144,7 @@ El usuario pide "dejar bastante espacio libre sin borrar cosas importantes". Est
 | # | falta | cómo se resuelve |
 |---|---|---|
 | 1 | **refresh token de Google con `client_secret`** | el token guardado es de una *app web*; el `client_secret` está en la Cloud Console del usuario. Alternativa: `rclone config` (OAuth en el navegador) → `client_id`+`secret`+`refresh_token` para el vault |
-| 2 | **DNS roto en el móvil** (ver `docs/DNS_DIAG_20261120.md`) | afecta a toda descarga desde el móvil; se arregla en la app VPN o con DNS por interfaz |
+| 2 | **DNS roto en el móvil** (ver `historico/DNS_DIAG_20261120.md`) | afecta a toda descarga desde el móvil; se arregla en la app VPN o con DNS por interfaz |
 | 3 | cliente de Drive ampliable a "carpeta + 100 %" | extender `backup_vault.rs` con `folder_id`, `copy` recursivo y streaming de particiones |
 
 ## 6. Mobile credential requirements

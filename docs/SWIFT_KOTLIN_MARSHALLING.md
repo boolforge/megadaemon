@@ -1,5 +1,11 @@
 # Swift Backup · marshalling real de la cabecera `SBA1` (Kotlin → nativa)
 
+
+> **What this is:** The real marshalling of the SBA1 header in Kotlin, measured against the ARM64 writer.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Aviso primero (importante)**: el lector de DEX del repo (`rust-core/src/dex_decompile.rs`
 > y `tools/re/dexorigins.py`) tenía **tres bugs reales** que lo hacían
 > producir basura (desensamblados con casi todo `nop`). Todo lo de este

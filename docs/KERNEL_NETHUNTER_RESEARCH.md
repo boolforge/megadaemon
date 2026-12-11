@@ -1,5 +1,11 @@
 # Research: kernels for the Exynos 2100 (SM-G998B) and NetHunter in 2026
 
+
+> **What this is:** The research on the kernels for the Exynos 2100 and NetHunter in 2026, with every source verified on the day.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha de la investigación: 2026-11-22.** Todas las fuentes de abajo se
 > descargaron y comprobaron ese día. Lo que no se pudo abrir va marcado
 > como **NO VERIFICADO**.

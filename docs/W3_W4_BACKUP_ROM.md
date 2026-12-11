@@ -1,5 +1,11 @@
 # W3 · Backup ultra completo · W4 · Migración de ROM
 
+
+> **What this is:** W3 and W4: the ultra-complete backup and the ROM migration, with the anti-brick criteria.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Dueño: agente General (sesión `79abadea-4f74-4211-b805-9c9a5e976dd3`).
 > Ficheros propios: `rust-core/src/backup_vault.rs`, `rust-core/src/backup_full.rs`,
 > `rust-core/src/rom_migration.rs`, `rust-core/tests/backup_full_smoke.rs`,

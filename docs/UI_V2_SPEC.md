@@ -1,5 +1,11 @@
 # UI v2 del cockpit — diseño y flujo de datos
 
+
+> **What this is:** The design of the cockpit UI v2 and the flow of the data it shows.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Especificación de `web/cockpit_v2.html` + `web/webui_v2.css`.
 > Companion de `docs/API_V2.md` (el contrato de datos) y de
 > `docs/COORDINATION.md` (el tablón compartido).

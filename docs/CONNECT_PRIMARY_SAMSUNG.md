@@ -1,5 +1,11 @@
 # Connection prompt for an EXTERNAL AGENT to the MASTER MegaDaemon instance
 
+
+> **What this is:** How an external agent connects to the master instance: the six facts, the three paths and the rules of coexistence.
+> **Who should read it:** an agent or a human who commits, pushes or coordinates in this shared tree.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Documento vivo. Todo lo de aquí está **verificado en vivo** contra el Samsung
 > (20:5x del 19/11/2026): `GET /health` → `200 {"status":"ok","version":"13.3.0"}`,
 > `POST /mcp` → `tools/list` con 25 herramientas.
@@ -137,8 +143,8 @@ al almacén común para facilitar investigaciones futuras, y sólo después ayud
 - `https://github.com/boolforge/megadaemon` (rama `main`).
 - Tablón de coordinación (estado compartido, una línea por agente):
   `docs/COORDINATION.md`. Plan maestro: `docs/MASTER_PLAN.md`.
-- Documentos clave: `docs/DEVICE_DEPLOY.md`, `docs/CONNECT_EXTERNAL_AGENT.md`,
-  `docs/AUDIT_V14_UI_HTTP.md`, `docs/ROADMAP_V14.md`.
+- Documentos clave: `docs/DEVICE_DEPLOY.md`, `historico/CONNECT_EXTERNAL_AGENT.md`,
+  `docs/AUDIT_V14_UI_HTTP.md`, `historico/ROADMAP_V14.md`.
 
 ---
 
@@ -482,8 +488,8 @@ al almacén común para facilitar investigaciones futuras, y sólo después ayud
 - `https://github.com/boolforge/megadaemon` (rama `main`).
 - Tablón de coordinación (estado compartido, una línea por agente):
   `docs/COORDINATION.md`. Plan maestro: `docs/MASTER_PLAN.md`.
-- Documentos clave: `docs/DEVICE_DEPLOY.md`, `docs/CONNECT_EXTERNAL_AGENT.md`,
-  `docs/AUDIT_V14_UI_HTTP.md`, `docs/ROADMAP_V14.md`.
+- Documentos clave: `docs/DEVICE_DEPLOY.md`, `historico/CONNECT_EXTERNAL_AGENT.md`,
+  `docs/AUDIT_V14_UI_HTTP.md`, `historico/ROADMAP_V14.md`.
 
 ---
 

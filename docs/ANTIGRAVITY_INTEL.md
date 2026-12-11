@@ -1,6 +1,12 @@
 # ANTIGRAVITY INTEL — el cliente `com.agy` (AGY v2 para Android) y su MCP
 
-> **Workstream W5** del PLAN MAESTRO v15 (`docs/PLAN_S21_ULTRA_V15.md`, commit `9184140`).
+
+> **What this is:** The Antigravity client com.agy on the phone: the inventory, the protocol it speaks, the credential structure and the MCP bridge.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
+> **Workstream W5** del PLAN MAESTRO v15 (`historico/PLAN_S21_ULTRA_V15.md`, commit `9184140`).
 > Parte de DEX/inventario: agente `659db26c`. Con el agente de apps/ocultación (`275a2232`).
 >
 > **Reglas aplicadas**: nada de credenciales en el repo, en el chat ni en el estado compartido
@@ -494,3 +500,52 @@ con `minimax-m3.1-flash`. La tabla completa vive en `antigravity_intel::provider
 - `rust-core/tests/antigravity_intel_smoke.rs` — `#[path]` (no toca `lib.rs`): monta un árbol
   `.gemini` sintético y comprueba que **ningún valor de credencial sale del módulo**.
 - `cargo test --test antigravity_intel_smoke` → **14 passed / 0 failed** (4 del arnés + 10 internos).
+
+---
+
+## Merged into this document (2026-12-11)
+
+`historico/ANTIGRAVITY_EN_EL_MOVIL.md` (the first snapshot read from the phone, 2026-11-21/22)
+covered the same ground as the inventory above. Its full text is kept, unchanged, in
+`docs/historico/`; the facts that are still true are carried here.
+
+### 11. How the client runs on the phone (measured 2026-11-21)
+
+| Fact | Measured value |
+|---|---|
+| Process | `libloader.so --preload .../liblse_compat.so .../runtime/bin/liblanguage_server.so --standalone --override_ide_name antigravity --subclient_type hub --override_ide_version 2.11.0 --https_server_port 45157 --csrf_token <uuid> --app_data_dir antigravity-app --web_bundle_path .../files/web --enable_sidecars` |
+| RSS | **430 MB** (`440392 kB`) - the heaviest process on the phone |
+| Port | `127.0.0.1:45157`, **HTTPS** with a self-signed certificate (so `curl -k`) |
+| Web | `/` serves the SPA with `window.__APP_CONFIG__ = {productName:"antigravity-app", csrfToken:"...", appVersion:"2.11.0", releaseChannel:"stable", devMode:false}` |
+| Careful | `/mcp` and `/tools` answer 200 but they are the **catch-all of the SPA**: they are NOT an MCP |
+| App directory | `/data/user/0/com.agy/files/` (contains `runtime/`, `web/`, `.gemini/`, `scummvm/`) |
+
+### 12. The discovery that explains the "short catalog"
+
+The daemon on the phone was running an **old** binary (8,859,456 B) against the current
+release (11,928,296 B), so its MCP announced **26 tools** while the Antigravity plugin
+defines **52**. Updating the binary (the installer does it) makes the phone expose the
+full catalog.
+
+### 13. What the client can already do
+
+`mcp/` holds the plugins Antigravity loads. `megadaemon-minimax` carries **52 tool
+definitions** of MegaDaemon (adb, agent, alerts, api_keys, apk_inventory, app_control,
+app_intel, battery_saver, bookmarks, capabilities, conversation_stats, dex_decompile,
+env_introspect, find_duplicates, fs_read, fs_write, get_conversation, git_ops, github,
+harvest_sessions, identity_and_web, ingest_export, kernel_and_blocks,
+list_conversations, magisk_module, megadaemon_catalog, megadaemon_cirx_analyze,
+megadaemon_die_binwalk, megadaemon_mba_simplify, megadaemon_npu_cv, megadaemon_rizin,
+megadaemon_voice, messaging, meta_route, minimax_chat, profile, props_and_settings,
+repo_updates, root_exec, root_hide, root_stealth, screen_and_ui, search_conversations,
+selinux_control, service_bus, signing_vault, ssh_remote, swarm_chat, sync_conversations,
+sync_web_conversations, system_overview, task_queue) plus `instructions.md`. The definition
+format is the same one our MCP uses (`name`, `description`, `parameters`). **Antigravity can
+already call the tools of MegaDaemon.**
+
+The recovered task backlog of the client lives in `docs/ANTIGRAVITY_BACKLOG.md`; the
+state files (`antigravity_state.pbtxt`, `jetski_state.pbtxt`, `brain/`, `conversations/`)
+are inventoried in the archived copy
+(`docs/historico/ANTIGRAVITY_EN_EL_MOVIL.md`, section 2).
+
+---

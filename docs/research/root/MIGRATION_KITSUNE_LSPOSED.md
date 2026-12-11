@@ -1,5 +1,11 @@
 # Plan de Migración: Kitsune Mask → Root Moderno, LSPosed → Vector y Lista Blanca Estricta
 
+
+> **What this is:** The migration from Kitsune Mask to Magisk and from LSPosed to Vector, step by step.
+> **Who should read it:** whoever is about to act on a dossier and needs the measured state first.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha:** 2026-12-10 · **Dispositivo:** `SM-G998B` (`p3s`, Exynos 2100, Linux `5.4.242` non-GKI, Android 14 / One UI 6.1)  
 > **Relacionado:** [`docs/ROOT_OCCLUSION_MAGISK.md`](../../ROOT_OCCLUSION_MAGISK.md) · [`SM-G998B_PHASE_A_INVENTORY.md`](../android/SM-G998B_PHASE_A_INVENTORY.md)
 

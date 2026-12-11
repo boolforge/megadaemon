@@ -1,5 +1,11 @@
 # Audit v14 · UI / HTTP / MCP / suppliers (3rd round, without overlap with HW-01..16 or S01..S14b)
 
+
+> **What this is:** The third audit round, on the UI, HTTP, MCP and the suppliers: the findings with their reproduction.
+> **Who should read it:** someone who wants the evidence of an audit that was done on a given date.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** HISTORICAL - a dated record. The current truth is in [SECURITY.md](SECURITY.md). · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 *Fecha: 2026-11-19 · Alcance: `rust-core/src/cockpit_server.rs`, `rust-core/src/providers.rs`,
 `rust-core/src/mcp_server.rs`, `rust-core/src/shm.rs`, `rust-core/src/freezer.rs`,
 `web/cockpit_template.html`, `deploy/web_bridge.py` · **No se ha tocado `src/` de producción**:
@@ -13,7 +19,7 @@ Ficheros nuevos del encargo:
 | `rust-core/tests/cockpit_doctor_smoke.rs` | 9 tests de humo del nuevo `src/cockpit_doctor.rs` |
 | `rust-core/src/cockpit_doctor.rs` | diagnóstico puro (`DoctorEnv` + trait `Probe`), estado `not_operational` |
 | `deploy/install-phone.sh` | despliegue idempotente: SHA-256 verificado **en el móvil**, espera activa de `/health`, rollback |
-| `docs/EXTERNAL_AGENT_EXYNOS_PRIORITY.md` | prompt listo para pegar a un agente externo (nodo RE Exynos 2100 + broadcast) |
+| `historico/EXTERNAL_AGENT_EXYNOS_PRIORITY.md` | prompt listo para pegar a un agente externo (nodo RE Exynos 2100 + broadcast) |
 
 ## Cómo ejecutar
 

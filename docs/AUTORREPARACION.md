@@ -1,5 +1,11 @@
 # Self-repair and total mobile update
 
+
+> **What this is:** The self-repair and the total update of the phone: the self-contained stack, the meta-build and the automatic diagnosis.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 *Medido y escrito el 2026-11-25, después de que el móvil quedara en un bucle
 (arriba, moría, el supervisor lo reiniciaba) y de que la Web UI perdiera la
 vista de Antigravity.*

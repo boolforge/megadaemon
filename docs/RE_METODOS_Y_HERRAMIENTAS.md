@@ -1,5 +1,11 @@
 # RE methods and tools: what there is, what has been measured and what is missing
 
+
+> **What this is:** The RE methods and tools: the sanctioned engine of MegaDaemon, the second engine for verification, and the measured environment.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Regla del proyecto: **MegaDaemon siempre**. El motor propio es
 > `rust-core/src/ghidra.rs` (script Ghidra embebido), `rust-core/src/re_*.rs`,
 > `rust-core/src/frida_dbi.rs` y `go-retool/`. Lo externo se usa **para

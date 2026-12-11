@@ -1,5 +1,11 @@
 # F1 — Backup absoluto a Drive en streaming (sin copias locales)
 
+
+> **What this is:** F1, the absolute backup to Drive in streaming, without local copies: the pieces and the acceptance criteria.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Objetivo: subir **todo** el backup (≈20 GB útiles en `/data/media` + `/data/app`)
 > a Drive **sin** montar Drive en el móvil, **sin** copiar nada a disco y **sin**
 > que el móvil se quede sin espacio (tiene 225 GB al 98 % y ~5,7 GB libres).

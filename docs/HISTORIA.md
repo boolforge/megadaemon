@@ -1,5 +1,11 @@
 # History
 
+
+> **What this is:** The chronology of the work: what was measured and fixed, with dates and commit hashes where they can be verified.
+> **Who should read it:** someone who wants to know why the tree looks the way it does.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > The chronology of the work: what was measured and fixed, with dates and
 > commit hashes where they can be verified.
 > Evidence: the repository at `integracion/nativa-v2` (HEAD `b2d2857a`), the

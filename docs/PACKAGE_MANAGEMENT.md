@@ -1,5 +1,11 @@
 # Integrated package management — the single standard
 
+
+> **What this is:** The integrated package management: the single manifest standard, the sources, the update flow and the migration.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Estado**: `rust-core/src/pkgmgr.rs` (nuevo) + `rust-core/src/bin/md-pkg.rs` (nuevo).
 > **Cabling pendiente**: falta `pub mod pkgmgr;` en `rust-core/src/lib.rs`
 > (lo añade el dueño del repo; este módulo **no** toca `lib.rs`).

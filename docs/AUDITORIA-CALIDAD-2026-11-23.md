@@ -1,5 +1,11 @@
 # AUDITORÍA DE CALIDAD DEL CRATE `rust-core` (2026-11-23)
 
+
+> **What this is:** The quality audit of the rust-core crate of 2026-11-23: the table of findings and the 32 commits, one per bug.
+> **Who should read it:** someone who wants the evidence of an audit that was done on a given date.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** HISTORICAL - a dated record. The current truth is in [CI.md](CI.md). · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Agente:** auditoría de código (rama `rama/audit-calidad-2026-11-23`)
 **Alcance:** `rust-core/src/` (180 módulos) y sus tests.
 **Método:** LECTURA + ESCRITURA. **No se compiló nada** (hay un Ghidra/JVM de

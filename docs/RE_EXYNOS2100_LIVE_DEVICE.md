@@ -1,5 +1,11 @@
 # RE Exynos 2100 — artefactos reales del S21 Ultra (P2 TEE · P3 boot chain · P4 NPU)
 
+
+> **What this is:** The real artifacts of the Exynos 2100 taken from the live S21 Ultra: the TEE, the boot chain and the NPU.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Todo lo de esta página está medido sobre el dispositivo vivo**, no sobre una copia ni
 sobre un volcado de ROM: `root_exec` con lectura directa de los ficheros y de los
 dispositivos de bloque, sha256 por streaming (1 MiB de trozo) para no cargar la RAM.

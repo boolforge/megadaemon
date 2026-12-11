@@ -1,5 +1,11 @@
 # CONTRATO 10 — PROTOCOLO MCP STATELESS (JSON-RPC 2.0) DEL AGENT HOST DAEMON
 
+
+> **What this is:** The measured stateless MCP protocol of Cursor.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Contrato de referencia para el `mcp-server` de MegaDaemon.**
 > Todo lo que hay aquí son **nombres de método y nombres de campo**: es el *formato* del
 > protocolo, no código. La implementación de Cursor es proprietary y **no se redistribuye**;

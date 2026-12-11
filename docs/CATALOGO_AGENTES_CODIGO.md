@@ -1,5 +1,11 @@
 # Catalogo medido de agentes de codigo (2026-11-27)
 
+
+> **What this is:** The measured catalog of the coding agents, with the method, the figures and the raw data.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > Todo lo que hay aqui esta **medido**, no estimado: cada fila sale de una
 > consulta a la API de GitHub del 2026-11-27 (GraphQL para el bloque
 > principal, REST para el resto) o de la matriz del registro oficial de ACP

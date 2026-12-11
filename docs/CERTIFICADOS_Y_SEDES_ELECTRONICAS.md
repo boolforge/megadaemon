@@ -1,5 +1,11 @@
 # Certificates and electronic offices: what can be automated and what cannot
 
+
+> **What this is:** Certificates and electronic offices: what can be automated, what cannot, and the official URL that verifies each claim.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Ámbito**: investigación para el harness MegaDaemon (`rust-core`) sobre los
 > sistemas con los que el usuario quiere automatizar **sus propios** trámites:
 > SALUD Andalucía (historia clínica electrónica), Receta Electrónica Andalucía,

@@ -1,5 +1,11 @@
 # Material propietario: **documentar sí, copiar no**
 
+
+> **What this is:** Proprietary material: the index and the rule (document yes, copy no), the AST-to-Rust conversion and the gate that enforces it.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Este documento es el **índice y la regla** para todo el material de
 > terceros que entra en el proyecto.  Los catálogos detallados están en los
 > documentos de RE; aquí está la política y el **gate que la hace cumplir**.

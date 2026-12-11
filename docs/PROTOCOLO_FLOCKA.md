@@ -1,5 +1,11 @@
 # PROTOCOLO DE LA FLOTA (2026-11-22)
 
+
+> **What this is:** The protocol of the fleet: the six rules that stop the agents from stepping on each other, and what an agent earns.
+> **Who should read it:** an agent or a human who commits, pushes or coordinates in this shared tree.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Este documento existe porque **hoy los agentes se pisaban**. Las tres cosas
 que fallaron, con lo medido:
 

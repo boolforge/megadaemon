@@ -1,5 +1,11 @@
 # The agentic system
 
+
+> **What this is:** The agentic system: the loop, the effects, SEERE, the providers and the LLM gateway, the scheduler, the digest and the voice.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > The loop, effects and profiles, SEERE, providers and the LLM gateway, the
 > task scheduler and the job queue, the digest, the voice runtime, and what
 > is stubbed.

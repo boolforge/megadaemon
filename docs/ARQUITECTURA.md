@@ -1,5 +1,11 @@
 # Architecture
 
+
+> **What this is:** What MegaDaemon is, which crates and modules exist, and how the daemon, the Web UI, the MCP surface and the phone fit together.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > What MegaDaemon is, which crates and modules exist, how the daemon, the Web
 > UI, the MCP surface and the phone deployment fit together, and how data
 > flows between them.

@@ -1,5 +1,11 @@
 # NPU Exynos 2100 — reverse-engineering findings (offline, ROM G998BXXSBGXED)
 
+
+> **What this is:** The reverse-engineering findings of the NPU of the Exynos 2100 on the ROM: the execution path, the ENNC container and the ioctls.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Documento de trabajo del nodo RE `cloud-sandbox`. Todo lo que sigue está **medido**
 > sobre artefactos del ROM/vendor reconstruidos, no inferido de documentación pública.
 > Dossier completo (26 KB, nivel CS/CE): `port/exynos2100/docs/NPU_DOSSIER_V2.md`.

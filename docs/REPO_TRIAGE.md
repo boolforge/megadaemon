@@ -1,5 +1,11 @@
 # Triage de repositorios de referencia (`docs/REPO_TRIAGE.md`)
 
+
+> **What this is:** The triage of 67 reference repositories: the URL, the verified license, the language, the relevance and the destination in the daemon.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Documento: `docs/REPO_TRIAGE.md`
 > Origen de la lista: la parte 5 del *Manual de referencia* de QA móvil y evaluación de seguridad
 > (`/workspace/attachments/.../Mobile QA Automation and Security Assessment Technical Manual.md`,

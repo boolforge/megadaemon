@@ -1,5 +1,11 @@
 # Fase A — Inventario Sanitizado del Dispositivo (`SM-G998B` / `p3s`)
 
+
+> **What this is:** The Phase A inventory of the SM-G998B, measured live on the device.
+> **Who should read it:** whoever is about to act on a dossier and needs the measured state first.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha de captura:** 2026-12-10 (vía `rish`, `uid=2000`, solo lectura; sin números de serie, IMEI ni secretos).  
 > **Estado:** `VERIFICADO EN DISPOSITIVO`
 

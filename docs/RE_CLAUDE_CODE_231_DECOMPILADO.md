@@ -1,5 +1,11 @@
 # Claude Code 2.1.331 — DECOMPILADO y deofuscado (no sólo desarmado)
 
+
+> **What this is:** Claude Code 2.1.331 decompiled and deobfuscated: the method, the 28 SDK tools, the system prompt and the slash commands.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Fecha: 2026-11-24. Todo medido en esta sesión sobre el binario real.
 > Continuación de `docs/RE_CLAUDE_CODE_2_1_331.md` (el descriptivo). Este
 > documento es el **resultado de la decompilación**.

@@ -1,10 +1,16 @@
 # Hoja de Ruta: Resurrección y Refactorización del Monolito MegaDaemon (<20 MB)
 
+
+> **What this is:** The roadmap to bring the monolith back under 20 MB, with the measured state.
+> **Who should read it:** whoever is about to act on a dossier and needs the measured state first.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha:** 2026-12-10 · **Base medida en repo (`rust-core` v13.4.0):**  
 > - `bin/megadaemon-core` (build antiguo): **42 MB** (41,00 MiB, con `.symtab`/`.strtab` y payload sin comprimir)  
 > - `dist/megadaemon-core-arm64` (build release optimizado): **11 MB** (`VERIFICADO EN DISPOSITIVO`, ELF64 ARM64 Bionic NDK r26c, stripped)  
 > - Estructura actual: **206 módulos `.rs`** en `rust-core/src/` + **21 crates** en `crates/` (`gates`, `canal-guard`, `tunnel-watchdog`, `login`, `webhttp`, `webcdp`, `drive-oauth`, `drive-vault`, `forense`, `herramientas`, `hooks-payload`, `injector-payload`, `intel`, `megalint`, `npu-vs4l`, `oneliner`, `presupuesto`, `quality`, `redact`, `rescate`, `coronel`).  
-> **Documentos base existentes:** [`PLAN_OPTIMIZACION_BINARIO.md`](../../PLAN_OPTIMIZACION_BINARIO.md) · [`PLAN_S21_ULTRA_V15.md`](../../PLAN_S21_ULTRA_V15.md) · [`REPO_TRIAGE.md`](../../REPO_TRIAGE.md)
+> **Documentos base existentes:** [`historico/PLAN_OPTIMIZACION_BINARIO.md`](../../historico/PLAN_OPTIMIZACION_BINARIO.md) · [`historico/PLAN_S21_ULTRA_V15.md`](../../historico/PLAN_S21_ULTRA_V15.md) · [`REPO_TRIAGE.md`](../../REPO_TRIAGE.md)
 
 ---
 
