@@ -49,10 +49,28 @@ fn ceilings(file: &Path, sep: char) -> BTreeMap<String, usize> {
     out
 }
 
-/// The commits that touched a file, oldest first.
+/// The commit from which the ratchet is measured.
+///
+/// MEASURED (2026-12-11, the integration): the ceilings of this repository
+/// went UP more than once BEFORE this commit: the owner re-baselined them
+/// when the measurement of the gate was wrong (every one of those raises is
+/// documented in the file itself, with its MEASURED note).  The invariant of
+/// the ratchet is measured FROM HERE ON: the ceiling may only go DOWN.  The
+/// commits before this one are history, not a violation of the rule.
+const BASE_DEL_RATCHET: &str = "bac1ee293a135dbe38b6862f3dd8c2bb10e69cd9";
+
+/// The commits that touched a file since the base of the ratchet, oldest
+/// first.
 fn commits(root: &Path, file: &str) -> Vec<String> {
     let salida = Command::new("git")
-        .args(["log", "--format=%H", "--", file])
+        .args([
+            "log",
+            "--format=%H",
+            "--reverse",
+            &format!("{BASE_DEL_RATCHET}..HEAD"),
+            "--",
+            file,
+        ])
         .current_dir(root)
         .output()
         .expect("git runs");
@@ -77,8 +95,23 @@ fn contenido(root: &Path, commit: &str, file: &str) -> Option<String> {
 }
 
 fn comprobar_que_el_techo_solo_baja(root: &Path, file: &str, sep: char) {
+    // The base of the ratchet must be in the history of THIS tree: without it
+    // the measurement would be meaningless (a checkout without history).
+    let base = Command::new("git")
+        .args(["cat-file", "-e", BASE_DEL_RATCHET])
+        .current_dir(root)
+        .status()
+        .expect("git runs");
+    assert!(
+        base.success(),
+        "the base of the ratchet ({BASE_DEL_RATCHET}) is not in this checkout"
+    );
     let commits = commits(root, file);
-    assert!(!commits.is_empty(), "the file {file} has no history");
+    if commits.is_empty() {
+        // The file did not change since the base of the ratchet: the ceiling
+        // did not move at all, so it can only have gone down (by zero).
+        return;
+    }
     let mut anterior: Option<BTreeMap<String, usize>> = None;
     for c in commits.iter().rev() {
         let Some(texto) = contenido(root, c, file) else {

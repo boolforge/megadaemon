@@ -5,7 +5,7 @@
 //! stubs for the ones that talk to the device (android, cockpit_server), for
 //! the configuration (effective_config, which here returns the DEFAULTS, the
 //! same as a fresh installation) and for the two modules that need SQLite
-//! (csc_verify) or the catalogue of the apps (app_intel).
+//! (csc_verify) or the catalog of the apps (app_intel).
 #![allow(dead_code, unused_imports, unused_variables)]
 
 /// The configuration of the daemon: here the DEFAULTS, because the real one
@@ -138,7 +138,7 @@ pub mod daad {
     }
 }
 
-/// The catalogue of the apps: here only the three functions that the
+/// The catalog of the apps: here only the three functions that the
 /// inventory of the APKs uses.
 pub mod app_intel {
     pub fn extract_endpoints(text: &str) -> Vec<String> {

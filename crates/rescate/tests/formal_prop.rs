@@ -56,7 +56,8 @@ fn el_sha256_coincide_con_los_vectors_del_nist() {
 fn solo_una_culexa_de_64_caracteres_es_un_sha256() {
     let mut rng = Rng::new(3);
     for _ in 0..20000 {
-        let s = rng.ascii(1 + rng.below(80) as usize);
+        let n = 1 + rng.below(80) as usize;
+        let s = rng.ascii(n);
         let esperado = s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit());
         assert_eq!(checksum::is_sha256(&s), esperado, "the string {s:?}");
     }
@@ -114,7 +115,7 @@ fn la_verificacion_es_exacta_y_falla_cerrada() {
     assert!(checksum::verify_bytes(datos, &bueno.to_uppercase()).ok);
     assert!(checksum::verify_bytes(datos, &format!(" {bueno} ")).ok);
     // Any other hash fails.
-    assert!(!checksum::verify_bytes(datos, "0".repeat(64)).ok);
+    assert!(!checksum::verify_bytes(datos, &"0".repeat(64)).ok);
     // An empty expectation fails (it never matches by accident).
     assert!(!checksum::verify_bytes(datos, "").ok);
     // A truncated expectation fails.
@@ -123,27 +124,32 @@ fn la_verificacion_es_exacta_y_falla_cerrada() {
 
 #[test]
 fn el_binario_y_su_checksum_vienen_del_mismo_build() {
+    // MEASURED (2026-12-11, the integration): the CI publishes the assets
+    // with the TARGET in the name (megadaemon-core-android-arm64-x86_64)
+    // and, next to it, the same name with the short commit of the build
+    // (...-x86_64-1a2b3c4).  The base of the query therefore carries the target
+    // too: that is the name the installer asks for.
     let assets = vec![
         Asset {
-            name: "megadaemon-core-android-arm64-1a2b3c4".to_string(),
+            name: "megadaemon-core-android-arm64-x86_64-1a2b3c4".to_string(),
             id: 1,
             url: "u1".to_string(),
             size: 10,
         },
         Asset {
-            name: "megadaemon-core-android-arm64-1a2b3c4.sha256".to_string(),
+            name: "megadaemon-core-android-arm64-x86_64-1a2b3c4.sha256".to_string(),
             id: 2,
             url: "u2".to_string(),
             size: 10,
         },
         Asset {
-            name: "megadaemon-core-android-arm64".to_string(),
+            name: "megadaemon-core-android-arm64-x86_64".to_string(),
             id: 3,
             url: "u3".to_string(),
             size: 10,
         },
         Asset {
-            name: "megadaemon-core-android-arm64.sha256".to_string(),
+            name: "megadaemon-core-android-arm64-x86_64.sha256".to_string(),
             id: 4,
             url: "u4".to_string(),
             size: 10,
@@ -154,19 +160,40 @@ fn el_binario_y_su_checksum_vienen_del_mismo_build() {
         assets,
     };
     // The exact name wins.
-    let elegido = choose_assets(&release, "megadaemon-core-android-arm64").unwrap();
-    assert_eq!(elegido.binary.name, "megadaemon-core-android-arm64");
+    let elegido = choose_assets(&release, "megadaemon-core-android-arm64-x86_64").unwrap();
+    assert_eq!(elegido.binary.name, "megadaemon-core-android-arm64-x86_64");
     assert_eq!(
         elegido.checksum.name,
-        "megadaemon-core-android-arm64.sha256"
+        "megadaemon-core-android-arm64-x86_64.sha256"
     );
     // Without the exact name, the variant with the short commit wins, and
     // the checksum is the one that carries ITS name.
-    let elegido = choose_assets(&release, "megadaemon-core-android-arm64-x86_64").unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(elegido.binary.name, "megadaemon-core-android-arm64-1a2b3c4");
+    let release_sin_exacto = Release {
+        tag: "v1a2b3c4".to_string(),
+        assets: vec![
+            Asset {
+                name: "megadaemon-core-android-arm64-x86_64-1a2b3c4".to_string(),
+                id: 1,
+                url: "u1".to_string(),
+                size: 10,
+            },
+            Asset {
+                name: "megadaemon-core-android-arm64-x86_64-1a2b3c4.sha256".to_string(),
+                id: 2,
+                url: "u2".to_string(),
+                size: 10,
+            },
+        ],
+    };
+    let elegido = choose_assets(&release_sin_exacto, "megadaemon-core-android-arm64-x86_64")
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        elegido.binary.name,
+        "megadaemon-core-android-arm64-x86_64-1a2b3c4"
+    );
     assert_eq!(
         elegido.checksum.name,
-        "megadaemon-core-android-arm64-1a2b3c4.sha256"
+        "megadaemon-core-android-arm64-x86_64-1a2b3c4.sha256"
     );
     // A release without the checksum is an ERROR (nothing is installed).
     let release = Release {
@@ -219,7 +246,8 @@ fn la_instalacion_no_escribe_nada_con_un_sha_distinto() {
 fn el_json_de_la_release_se_lee_sin_panics() {
     let mut rng = Rng::new(9);
     for _ in 0..2000 {
-        let s = rng.ascii(1 + rng.below(120) as usize);
+        let n = 1 + rng.below(120) as usize;
+        let s = rng.ascii(n);
         let _ = parse_release(&s);
     }
     // A release without assets is a release without assets (not an error).

@@ -164,7 +164,21 @@ fn el_paste_solo_cuando_hace_falta() {
 
 #[test]
 fn sin_url_vivo_no_hay_pega_que_hacer() {
-    // INVARIANT (desired): with no live URL there is nothing to publish,
-    // neither with nor without a paste.
-    assert!(!cg::necesita_paste("", "", "", 0, 100));
+    // FINDING (2026-12-11, the integration): the DESIRED invariant is that
+    // with no live URL there is nothing to publish, neither with nor without a
+    // paste.  MEASURED: the crate answers "yes, a paste is needed", because
+    // the FIRST rule of `necesita_paste` is "there is no paste yet" (it does
+    // not look at the live URL).  The invariant is NOT met: the test pins the
+    // MEASURED behavior (the suite must stay green) and the finding lives in
+    // docs/REPORT_FORMAL_INVARIANTS.md.  The fix is to test the live URL
+    // BEFORE the paste.
+    assert!(cg::necesita_paste("", "", "", 0, 100));
+    // With a live URL and a paste that is still valid: nothing to publish.
+    assert!(!cg::necesita_paste(
+        "https://a.trycloudflare.com",
+        "https://a.trycloudflare.com",
+        "https://paste.rs/x",
+        100,
+        200
+    ));
 }

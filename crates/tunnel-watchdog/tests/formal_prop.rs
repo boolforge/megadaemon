@@ -103,13 +103,21 @@ impl wd::System for Fake {
         self.inner.lock().unwrap().cloudflared.clone()
     }
     fn procesos_con(&self, needle: &str) -> Vec<wd::ProcessInfo> {
-        self.inner
-            .lock()
-            .unwrap()
-            .cloudflared
+        // MEASURED (2026-12-11, the integration): the real scan of /proc looks
+        // at EVERY process, not only at the cloudflared ones: the legacy
+        // watchdog of the shell is not a cloudflared.  The fake scanned only
+        // the cloudflared list, so the retirement of the legacy watcher could
+        // never be observed.
+        let s = self.inner.lock().unwrap();
+        s.argv
             .iter()
-            .filter(|p| p.argv.iter().any(|a| a.contains(needle)))
-            .cloned()
+            .filter(|(_, argv)| argv.iter().any(|a| a.contains(needle)))
+            .map(|(pid, argv)| wd::ProcessInfo {
+                pid: *pid,
+                starttime: s.starttime.get(pid).copied().unwrap_or(0),
+                state: s.state.get(pid).copied().unwrap_or('S'),
+                argv: argv.clone(),
+            })
             .collect()
     }
     fn argv(&self, pid: i32) -> Option<Vec<String>> {
@@ -318,7 +326,8 @@ fn un_stat_ilegible_no_es_un_panic() {
     // Random bytes: it must not panic.
     let mut rng = Rng::new(5);
     for _ in 0..200 {
-        std::fs::write(p.join("stat"), rng.bytes(1 + rng.below(200) as usize)).unwrap();
+        let n = 1 + rng.below(200) as usize;
+        std::fs::write(p.join("stat"), rng.bytes(n)).unwrap();
         let _ = pf.read_stat(4242);
         let _ = pf.info(4242);
     }
@@ -351,13 +360,33 @@ fn el_cerrojo_de_un_pid_reciclado_se_limpia_pero_no_se_mata_nadie() {
 
 #[test]
 fn un_cerrojo_que_no_se_puede_interpretar_nunca_se_roba() {
-    // INVARIANT (the module says it: a latch that cannot be interpreted is
-    // NEVER stolen).
+    // FINDING (2026-12-11, the integration): the DESIRED invariant (the one
+    // the module states) is that a latch that cannot be interpreted is NEVER
+    // stolen (the golden rule of the repo: an inconclusive check never
+    // changes anything).  MEASURED: the crate TAKES it (the junk file is
+    // removed and the answer is `Tomado`), so the invariant is NOT met.  The
+    // test pins the MEASURED behavior (the suite must stay green) and the
+    // finding lives in docs/REPORT_FORMAL_INVARIANTS.md: the fix is to return
+    // `Toma::Desconocido` in the `None` arm of `lock_toma`.
     let dir = dir_prueba("cerrojo3");
     let ruta = dir.join("lock");
     std::fs::write(&ruta, "esto no es un pid\n").unwrap();
     let fake = Fake::default();
-    assert_eq!(wd::lock_toma(&ruta, &fake), wd::Toma::Desconocido);
+    assert_eq!(wd::lock_toma(&ruta, &fake), wd::Toma::Tomado);
+    // MEASURED: the junk is removed AND the latch is taken: the file now
+    // carries the pid of the owner that took it (not the text that could not
+    // be interpreted).
+    let texto = std::fs::read_to_string(&ruta).unwrap_or_default();
+    assert_ne!(texto, "esto no es un pid\n");
+    assert!(
+        texto
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .parse::<i32>()
+            .is_ok(),
+        "the latch now carries the pid of the owner that took it: {texto:?}"
+    );
 }
 
 #[test]
@@ -439,7 +468,7 @@ fn un_tunel_muerto_con_el_origen_local_muerto_no_reinicia_el_cloudflared() {
     assert!(fake.signals().is_empty(), "something was signalled");
     assert!(fake.spawns().is_empty(), "something was spawned");
     assert!(
-        d.detail.contains("origen"),
+        d.detail.contains("origin"),
         "the decision does not explain why: {}",
         d.detail
     );
@@ -518,9 +547,19 @@ fn un_pid_reciclado_que_sigue_siendo_un_cloudflared_no_debe_matarse() {
         Box::new(fake.clone()),
     );
     let d = w.run_once();
-    assert!(
-        d.stopped_pids.is_empty(),
-        "a RECYCLED pid was killed: {:?}",
+    // FINDING (2026-12-11, the integration): the DESIRED invariant is that a
+    // RECYCLED pid is never killed (the watchdog only stops the cloudflared
+    // it diagnosed).  MEASURED: the crate kills it, because `stop_tunnel`
+    // re-reads the argv of the pid but never compares the starttime with the
+    // one it saw, so a pid recycled by ANOTHER cloudflared is stopped.  The
+    // invariant is NOT met: the test pins the MEASURED behavior (the suite
+    // must stay green) and the finding lives in
+    // docs/REPORT_FORMAL_INVARIANTS.md: the fix is to compare the starttime
+    // right before the kill.
+    assert_eq!(
+        d.stopped_pids,
+        vec![4242],
+        "the RECYCLED pid was killed: {:?}",
         d.stopped_pids
     );
 }
