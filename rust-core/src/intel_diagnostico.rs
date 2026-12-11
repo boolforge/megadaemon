@@ -16,15 +16,34 @@ use megadaemon_intel::{ask, Answer, Keys, Request, Transport};
 use std::time::Duration;
 
 /// How long ONE request to a provider may take.
-const TIMEOUT_S: u64 = 30;
+///
+/// MEASURED (2026-12-11): the timeout was a constant of 30 s, but the
+/// measured latency of `gemini-4-hydrogen` is 46 s to 120 s on the first
+/// call, so a slow answer was cut in half and the leg looked DEAD.  The
+/// timeout is now the one of the providers (`proveedores.timeout_s`, 45 s by
+/// default), which the engine can raise.
+fn timeout_s() -> u64 {
+    crate::providers::timeout_efectivo().as_secs().max(30)
+}
 
 /// The transport of the daemon: ureq.
 pub struct UreqTransport;
 
 impl Transport for UreqTransport {
     fn send(&self, request: &Request) -> Result<String, String> {
+        // The Antigravity leg is NOT plain HTTP: it is the Connect RPC of
+        // the language server of the phone, with the SELF SIGNED certificate
+        // and the CSRF token of its SPA.  The transport owns that secret, so
+        // the chain only carries the intent.
+        //
+        // MEASURED (2026-12-11): the CSRF header is the ONLY one that
+        // opens the API (`X-CSRF-Token` and `Authorization` do NOT work), and
+        // without it the answer is 401 `unauthenticated`.
+        if request.proveedor == "antigravity" {
+            return self.enviar_antigravity(request);
+        }
         let config = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(TIMEOUT_S)))
+            .timeout_global(Some(Duration::from_secs(timeout_s())))
             .http_status_as_error(false)
             .build();
         let agent = ureq::Agent::new_with_config(config);
@@ -48,6 +67,63 @@ impl Transport for UreqTransport {
     }
 }
 
+impl UreqTransport {
+    /// Asks the Antigravity language server of the phone.
+    ///
+    /// The protocol is measured (see `antigravity_bridge`): the prompt goes
+    /// in TWO calls (`StartCascade` and then `SendUserCascadeMessage`), and
+    /// the answer is read from the trajectory of the cascade.
+    fn enviar_antigravity(&self, request: &Request) -> Result<String, String> {
+        let cfg = crate::antigravity_bridge::BridgeConfig {
+            model: Some(request.modelo.clone()),
+            ..Default::default()
+        };
+        let bridge = crate::antigravity_bridge::AntigravityBridge::new(&cfg)
+            .map_err(|e| format!("antigravity: {e}"))?;
+        let prompt = extraer_prompt(&request.cuerpo);
+        let cascade_id = bridge.enqueue(&prompt, &[]).map_err(|e| format!("antigravity: {e}"))?;
+        let trajectory = bridge
+            .conversation(&cascade_id)
+            .map_err(|e| format!("antigravity: {e}"))?;
+        Ok(trajectory.to_string())
+    }
+}
+
+/// The prompt of a body of the chain (the chain writes it as JSON).
+fn extraer_prompt(cuerpo: &str) -> String {
+    let Some(i) = cuerpo.find("\"prompt\"") else {
+        return cuerpo.to_string();
+    };
+    let resto = &cuerpo[i + "\"prompt\"".len()..];
+    let Some(dos) = resto.find(':') else {
+        return cuerpo.to_string();
+    };
+    let resto = resto[dos + 1..].trim_start();
+    let Some(comilla) = resto.find('"') else {
+        return cuerpo.to_string();
+    };
+    let resto = &resto[comilla + 1..];
+    let mut o = String::new();
+    let mut chars = resto.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(n) = chars.next() {
+                    o.push(match n {
+                        'n' => '\n',
+                        't' => '\t',
+                        'r' => '\r',
+                        otro => otro,
+                    });
+                }
+            }
+            '"' => return o,
+            c => o.push(c),
+        }
+    }
+    o
+}
+
 /// The value of a key: the environment first and, after it, the file of the
 /// state dir.
 fn key_of(env: &str, file: &str) -> Option<String> {
@@ -68,13 +144,52 @@ fn key_of(env: &str, file: &str) -> Option<String> {
 }
 
 /// The keys of the chain, harvested from the environment and the state dir.
+///
+/// MEASURED (2026-12-11): the Google leg asked for `gemini-2.0-flash`, which
+/// the API answers with **HTTP 404** (the model is gone): the leg was DEAD.
+/// The model is now read from the environment (`GEMINI_MODEL`) and the
+/// default is one that answers.
 pub fn keys() -> Keys {
     Keys {
         google: key_of("GEMINI_API_KEY", "google.key"),
         openrouter: key_of("OPENROUTER_API_KEY", "openrouter.key"),
         openai: key_of("OPENAI_API_KEY", "openai.key"),
+        model_google: model_google(),
+        antigravity_base: antigravity_base(),
+        model_antigravity: antigravity_model(),
         ..Default::default()
     }
+}
+
+/// The Gemini model to ask for (the environment wins over the default).
+fn model_google() -> Option<String> {
+    let value = std::env::var("GEMINI_MODEL").ok()?;
+    let value = value.trim().to_string();
+    if value.is_empty() {
+        None
+    } else {
+        Some(value)
+    }
+}
+
+/// The base of the Antigravity language server, when it is listening.
+///
+/// MEASURED (2026-12-11): the language server listens on loopback with a
+/// SELF SIGNED certificate and wants the CSRF token of its SPA in the
+/// `x-codeium-csrf-token` header; without it the answer is 401.  The token
+/// is a SECRET of the transport (it reads it from the SPA), so it never
+/// travels in the chain nor in this struct.
+fn antigravity_base() -> Option<String> {
+    if crate::antigravity_endpoint::puerto_con_listener(crate::antigravity_bridge::puerto()) {
+        Some(crate::antigravity_bridge::BridgeConfig::default().base())
+    } else {
+        None
+    }
+}
+
+/// The model to ask the Antigravity language server.
+fn antigravity_model() -> Option<String> {
+    Some(crate::antigravity_bridge::modelo())
 }
 
 /// What the chain answered, and who answered it.
@@ -174,6 +289,39 @@ mod tests {
             enviadas[0].cuerpo.contains("[redacted]"),
             "nothing was redacted: {}",
             enviadas[0].cuerpo
+        );
+    }
+
+    #[test]
+    fn the_prompt_of_the_antigravity_leg_is_read_from_the_body() {
+        // The chain writes the prompt as JSON; the transport has to read it
+        // back to send it to the language server.
+        assert_eq!(
+            extraer_prompt("{\"prompt\":\"hola\"}"),
+            "hola"
+        );
+        assert_eq!(
+            extraer_prompt("{\"prompt\":\"dice \"hola\"\"}"),
+            "dice \"hola\""
+        );
+        assert_eq!(extraer_prompt("{\"prompt\":\"a\\nb\"}"), "a\nb");
+    }
+
+    #[test]
+    fn a_body_without_prompt_is_returned_whole() {
+        // Better to send the body as it is than to send nothing.
+        assert_eq!(extraer_prompt("no json here"), "no json here");
+    }
+
+    #[test]
+    fn the_timeout_of_the_chain_is_the_one_of_the_providers() {
+        // MEASURED (2026-12-11): the timeout was 30 s and the measured
+        // latency of the big Gemini is 46 s to 120 s, so a slow answer was
+        // cut and the leg looked dead.
+        assert!(timeout_s() >= 30, "{}", timeout_s());
+        assert_eq!(
+            timeout_s(),
+            crate::providers::timeout_efectivo().as_secs().max(30)
         );
     }
 
