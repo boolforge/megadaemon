@@ -899,7 +899,7 @@ impl Watchdog {
     /// One round: probe, count, and relaunch if the tunnel is really dead.
     pub fn run_once(&self) -> Decision {
         // MEASURED (2026-12-07): primero se retira el watchdog LEGACY de
-        // shell: if you run, there are TWO guards fighting in the tunnel.
+        // shell: si corre, hay DOS vigilantes peleandose por el tunel.
         let _retirados = self.retire_legacy_watchdog();
         let url = self.resolve_url();
         let Some(url) = url else {
@@ -1012,14 +1012,14 @@ impl Watchdog {
     /// use the SAME file, and two actors relaunching at the same time would
     /// leave two cloudflareds fighting for the origin (the fleet goes blind).
     fn relaunch(&self, decision: &mut Decision) {
-        // MEASURED (2026-12-07): if the local ORIGIN (the mobile daemon) is NOT
-        // is listening, the tunnel is not to blame: relaunch cloudflared
-        // It doesn't fix anything and only changes the hostname (the fleet loses the URL and
-        // the channel reposts one that doesn't respond).  => the
-        // cloudflared; al daemon lo revive su supervisor.
-        if let Some(motivo) = self.origen_local_muerto() {
+        // MEASURED (2026-12-07): if the LOCAL ORIGIN (the daemon of the phone)
+        // is not listening, the tunnel is not the culprit: relaunching the
+        // cloudflared fixes nothing and only changes the hostname (the fleet
+        // loses the URL and the channel publishes one that does not answer).
+        // => the cloudflared is left alone; the supervisor revives the daemon.
+        if let Some(reason) = self.local_origin_is_dead() {
             decision.detail = format!(
-                "el tunel esta muerto pero el origen local ({}) no contesta: no relanzo el cloudflared ({motivo}); el daemon lo revive su supervisor",
+                "the tunnel is dead but the local origin ({}) does not answer: the cloudflared is left alone ({reason}); the supervisor revives the daemon",
                 self.config.tunnel_target
             );
             return;
@@ -1095,9 +1095,9 @@ impl Watchdog {
         self.write_counter(0);
     }
 
-    /// MEASURED (2026-12-07): NATIVE and SHELL watchers cannot
-    /// run at the same time: if the legacy runs, both of them relaunch the tunnel and the
-    /// hostname changes every 60s (fleet goes blind).  The native
+    /// MEASURED (2026-12-07): el vigilante NATIVO y el de SHELL no pueden
+    /// correr a la vez: si corre el legacy, los dos relanzan el tunel y el
+    /// hostname cambia cada 60 s (la flota se queda ciega).  El nativo
     /// RETIRA al legacy: el puesto lo ocupa el nativo.
     fn retire_legacy_watchdog(&self) -> Vec<i32> {
         let mut parados = Vec::new();
@@ -1170,7 +1170,7 @@ impl Watchdog {
     /// listening).  An inconclusive probe (a timeout) does NOT veto: the
     /// death of the tunnel HAS been proven, and the rule of the repo is that
     /// an inconclusive check of something ELSE never blocks the action.
-    fn origen_local_muerto(&self) -> Option<String> {
+    fn local_origin_is_dead(&self) -> Option<String> {
         let url = format!("{}/health", self.config.tunnel_target.trim_end_matches('/'));
         match self.prober.probe(&url) {
             TunnelState::Alive { .. } => None,
@@ -1203,8 +1203,8 @@ impl Watchdog {
             if let Ok(texto) = fs::read_to_string(self.config.tunnel_log_path()) {
                 if let Some(url) = extract_tunnel_url(&texto) {
                     if Some(url.as_str()) != old {
-                        // MEASURED (2026-12-07): the tunnel log can
-                        // bring an OLD URL (the last one someone else wrote
+                        // MEASURED (2026-12-07): el log del tunel puede
+                        // traer una URL VIEJA (la ultima que escribio otro
                         // actor) => SOLO se publica una URL que RESPONDE.
                         if self.prober.probe(&url).is_alive() {
                             return Some(url);
@@ -1846,8 +1846,8 @@ mod tests {
         // Two dead rounds.
         let muerto_watchdog = Watchdog::new(
             config_en(&dir),
-            // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // Answer: the hostname is burned => you have to relaunch.
+            // The public tunnel is DEAD but the local origin (the daemon)
+            // contesta: el hostname esta quemado => hay que relanzar.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -1984,8 +1984,8 @@ mod tests {
         config.url = None;
         let watchdog = Watchdog::new(
             config,
-            // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // Answer: the hostname is burned => you have to relaunch.
+            // The public tunnel is DEAD but the local origin (the daemon)
+            // contesta: el hostname esta quemado => hay que relanzar.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2098,8 +2098,8 @@ mod tests {
         let system = Arc::new(FakeSystem::new(vec![cloudflared(1234)]));
         let watchdog = Watchdog::new(
             config,
-            // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // Answer: the hostname is burned => you have to relaunch.
+            // The public tunnel is DEAD but the local origin (the daemon)
+            // contesta: el hostname esta quemado => hay que relanzar.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2129,8 +2129,8 @@ mod tests {
         let system = Arc::new(FakeSystem::obstinado(vec![cloudflared(1234)]));
         let watchdog = Watchdog::new(
             config,
-            // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // Answer: the hostname is burned => you have to relaunch.
+            // The public tunnel is DEAD but the local origin (the daemon)
+            // contesta: el hostname esta quemado => hay que relanzar.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2295,8 +2295,8 @@ mod tests {
         let system = Arc::new(FakeSystem::new(vec![cloudflared(1234)]));
         let watchdog = Watchdog::new(
             config,
-            // The public tunnel is DEAD but the local SOURCE (the daemon)
-            // Answer: the hostname is burned => you have to relaunch.
+            // The public tunnel is DEAD but the local origin (the daemon)
+            // contesta: el hostname esta quemado => hay que relanzar.
             Box::new(ProberMuertoEn {
                 muertas: vec!["https://abc-def.trycloudflare.com".to_string()],
             }),
@@ -2403,14 +2403,15 @@ mod tests {
     /// SHELL watchdog said
     ///   "watchdog: tunel MUERTO (HTTP 502) en https://...trycloudflare.com - load1=24"
     /// "watchdog: registered cloudflared is still alive: I'm not relaunching it"
-    /// => detectaba el tunel muerto y se rendia: el movil se quedaba SIN
-    /// ENTRANCE DOOR forever (the only way in is the tunnel
-    /// quick, and that only changes URL when RELAUNCHING IT).
+    /// => it detected the dead tunnel and gave up: the phone was left
+    /// WITHOUT A WAY IN forever (the only way in is the quick tunnel, and
+    /// that only changes its URL when it is RELAUNCHED).
     ///
-    /// Aqui: el tunel da 502 y el cloudflared esta VIVO => se para POR PID
-    /// (SIGTERM and then SIGKILL) and the new URL is PUBLISHED.
+    /// Here: the tunnel gives 502 and the cloudflared is ALIVE => it is
+    /// stopped BY PID (SIGTERM and then SIGKILL) and the new URL is
+    /// PUBLISHED.
     #[test]
-    fn el_caso_del_movil_tunel_502_con_proceso_vivo_relanza_y_publica_la_url_nueva() {
+    fn the_mobile_case_tunnel_502_with_a_live_process_relaunches_and_publishes_the_new_url() {
         let dir = temporal("caso-movil");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
         // The log of the tunnel with the URL that the relaunched cloudflared printed.
@@ -2435,7 +2436,7 @@ mod tests {
         );
         let decision = watchdog.run_once();
 
-        // 1) El tunel muerto con el proceso VIVO => se relanza (no "no lo relanzo").
+        // 1) The dead tunnel with the LIVE process => it is relaunched.
         assert_eq!(decision.state, "dead");
         assert_eq!(decision.action, "relaunch");
         // 2) The live cloudflared is STOPPED BY PID (never pkill -f) and logged.
@@ -2453,7 +2454,7 @@ mod tests {
                 .unwrap()
                 .trim(),
             "https://nueva.trycloudflare.com",
-            "la URL nueva tiene que quedar publicada: si no, el movil sigue sin puerta"
+            "the new URL has to be published: otherwise the phone has no way in"
         );
 
         let _ = fs::remove_dir_all(&dir);
@@ -2489,11 +2490,11 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// MEASURED (2026-12-07): if the local ORIGIN (the daemon) is not
-    /// listening, relaunching the cloudflared doesn't fix anything (it just changes the
-    /// hostname and fleet loses the URL) => the cloudflared is NOT touched.
+    /// MEASURED (2026-12-07): si el ORIGEN local (el daemon) no esta
+    /// escuchando, relanzar el cloudflared no arregla nada (solo cambia el
+    /// hostname y la flota pierde la URL) => el cloudflared NO se toca.
     #[test]
-    fn si_el_origen_local_no_escucha_no_se_toca_el_cloudflared() {
+    fn if_the_local_origin_is_dead_the_cloudflared_is_left_alone() {
         let dir = temporal("origen");
         fs::write(dir.join("cloudflared"), b"binario falso").unwrap();
         let mut config = config_en(&dir);
@@ -2504,7 +2505,7 @@ mod tests {
         let system = Arc::new(FakeSystem::new(vec![cloudflared(1234)]));
         let watchdog = Watchdog::new(
             config,
-            // The public tunnel gives 502 and the local ORIGIN is dead.
+            // The public tunnel gives 502 and the local origin is dead.
             Box::new(ProberMuertoEn {
                 muertas: vec![
                     "https://quemao.trycloudflare.com".to_string(),
@@ -2521,7 +2522,7 @@ mod tests {
         );
         assert_eq!(decision.new_pid, None, "no se arranca otro cloudflared");
         assert!(
-            decision.detail.contains("origen local"),
+            decision.detail.contains("local origin"),
             "el motivo queda en el journal: {}",
             decision.detail
         );
