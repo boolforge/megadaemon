@@ -196,3 +196,45 @@ pub mod snapshot;
 pub mod http_transfer;
 #[path = "../../rust-core/src/channel.rs"]
 pub mod channel;
+/// MEASURED (2026-12-11, the integration): the channel of the daemon calls
+/// the read-back of the publications and the reason of a dead tunnel.  The
+/// read-back is PURE (the HTTP is injected), so the mirror includes it like
+/// the other pure modules of the daemon.
+#[path = "../../rust-core/src/verificacion.rs"]
+pub mod verificacion;
+/// MEASURED (2026-12-11, the integration): the channel of the daemon asks
+/// `self_repair` why a URL of the tunnel is not valid.  That module is the
+/// repair of the DEVICE, so the mirror stubs it with the two functions that
+/// are PURE (the URL is checked here, the device is not there).
+pub mod self_repair {
+    /// Why the URL is NOT valid (empty = valid).
+    pub fn motivo_url_tunel(url: &str) -> String {
+        let u = url.trim();
+        if u.is_empty() {
+            return "the URL is empty".to_string();
+        }
+        let Some((scheme, resto)) = u.split_once("://") else {
+            return format!("{u} is not an http(s) URL");
+        };
+        if scheme != "http" && scheme != "https" {
+            return format!("{u} is not an http(s) URL");
+        }
+        let host = resto.split(['/', ':']).next().unwrap_or("");
+        if !host.ends_with(".trycloudflare.com") {
+            return format!("{host} is not a quick tunnel host (*.trycloudflare.com)");
+        }
+        let primero = host.split('.').next().unwrap_or("");
+        if primero == "api" {
+            return format!("{host} is the URL of the API, not a tunnel");
+        }
+        if primero == "developers" {
+            return format!("{host} is the URL of developers, not a tunnel");
+        }
+        String::new()
+    }
+
+    /// Is the URL valid?
+    pub fn url_tunel_valida(url: &str) -> bool {
+        motivo_url_tunel(url).is_empty()
+    }
+}
