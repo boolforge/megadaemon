@@ -4709,7 +4709,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "estado" => crate::supervisor::estado(),
                 "watchdog" => json!({
                     "ok": true,
-                    "script": crate::supervisor::WATCHDOG_SH,
+                    // F-03 (2026-12-11): the script that is really
+                    // installed is the short Rust launcher (the legacy 88 KB
+                    // monolith is only the fallback, in the prefix).
+                    "script": crate::supervisor::contenido_supervisor_canonico(),
                     "ruta_destino": crate::supervisor::RUTA_SERVICE_D,
                 }),
                 _ => {
