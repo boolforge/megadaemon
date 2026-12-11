@@ -49,6 +49,18 @@ pub const RUTA_SERVICE_D: &str = "/data/adb/service.d/99-megadaemon.sh";
 /// daemon is **exactly** what is deployed from the repo.
 pub const WATCHDOG_SH: &str = include_str!("../../deploy/99-megadaemon.sh");
 
+/// The supervisor OF RECORD: the short Rust launcher.
+///
+/// F-03 (2026-12-11): this is the only content that may live in
+/// `/data/adb/service.d/99-megadaemon.sh` (it is the same content that
+/// `stack:` writes and the same one the bundle installs).  The legacy 88 KB
+/// shell monolith ([`WATCHDOG_SH`]) is the FALLBACK: it lives in the prefix
+/// (`99-megadaemon.sh.completo`) and the launcher execs it when the binary is
+/// not there.
+pub fn contenido_supervisor_canonico() -> &'static str {
+    crate::stack::contenido_supervisor()
+}
+
 /// Guardián del supervisor (`service.d/97-megadaemon-keeper.sh`).
 ///
 /// MEASURED (2026-11-23, mobile): the supervisor is the only thing that relaunches the
@@ -107,22 +119,24 @@ pub fn instalar() -> Value {
             return json!({"ok": false, "motivo": format!("crear {}: {e}", p.display())});
         }
     }
-    // the script is written as is (Magisk/toybox shebang, not bash)
-    let cuerpo = WATCHDOG_SH.to_string();
-    // If it is already identical, it is NOT rewritten: you avoid touching the file that Magisk
-    // may be running at this very moment.
-    if let Ok(actual) = std::fs::read(&ruta) {
-        if actual == cuerpo.as_bytes() {
-            let copia = crate::cockpit_server::state_dir() + "/watchdog.sh";
-            let _ = std::fs::write(&copia, cuerpo.as_bytes());
-            return json!({
-                "ok": true,
-                "ruta": ruta.display().to_string(),
-                "copia": copia,
-                "ya_instalado": true,
-                "bytes": cuerpo.len(),
-            });
-        }
+    // F-03 (2026-12-11): the supervisor of record is the SHORT Rust launcher
+    // (the same content that `stack:` writes and the same one the bundle
+    // installs).  The legacy 88 KB shell monolith is NOT written here any
+    // more: it is the fallback and it lives in the prefix.
+    let cuerpo = contenido_supervisor_canonico().to_string();
+    // If the SHA-256 matches, it is NOT rewritten: you avoid touching the file
+    // that Magisk may be running at this very moment (and NO restart is
+    // asked for).
+    if crate::stack::supervisor_al_dia(&ruta) {
+        let copia = crate::cockpit_server::state_dir() + "/watchdog.sh";
+        let _ = std::fs::write(&copia, cuerpo.as_bytes());
+        return json!({
+            "ok": true,
+            "ruta": ruta.display().to_string(),
+            "copia": copia,
+            "ya_instalado": true,
+            "bytes": cuerpo.len(),
+        });
     }
     // Instalacion ATOMICA: se escribe a un temporal, se marca ejecutable y
     // is renamed.  If the daemon dies mid-write, Magisk will not
@@ -268,7 +282,9 @@ pub fn estado() -> Value {
     // always (that's why the 44 KB was still with the repo already at 50 KB).
     // Now 'current' means IDENTICAL to the watchdog embedded in this build;
     // if not, the daemon reinstalls it (and makes 'deprecated' explicit).
-    let identico = contenido.as_deref() == Some(WATCHDOG_SH.as_bytes());
+    // F-03 (2026-12-11): the comparison is by SHA-256 against the canonical
+    // launcher (the legacy 88 KB monolith is NOT the supervisor of record).
+    let identico = crate::stack::supervisor_al_dia(&ruta);
     let parece_watchdog = contenido
         .as_deref()
         .map(|b| String::from_utf8_lossy(b).contains("while true"))
@@ -279,7 +295,7 @@ pub fn estado() -> Value {
         "parece_watchdog": parece_watchdog,
         "desfasado": existe && !identico,
         "bytes_instalado": contenido.as_ref().map(|c| c.len()).unwrap_or(0),
-        "bytes_este_build": WATCHDOG_SH.len(),
+        "bytes_este_build": contenido_supervisor_canonico().len(),
         "ruta": ruta.display().to_string(),
         "android": es_android(),
         "con_permisos": puede_instalar(),
@@ -300,43 +316,47 @@ pub fn asegurar_supervisor() {
     if !es_android() {
         return;
     }
-    // F-03 (2026-12-08): `stack:` is the single source of truth for the
-    // lightweight Rust launcher (~1.5 KB). Do not overwrite it with the legacy
-    // 88 KB shell monolith (which caused a boot-script overwrite war and
-    // spurious supervisor restarts on every startup).
-    if std::env::var("MEGADAEMON_LEGACY_WATCHDOG").as_deref() != Ok("1") {
-        if let Ok(actual) = std::fs::read_to_string(RUTA_SERVICE_D) {
-            if actual.contains("megadaemon-core") {
-                return;
-            }
-        }
-    }
+    // F-03 (2026-12-11): ONE source of truth for the supervisor: the SHORT
+    // Rust launcher (the same content that `stack:` writes and the same one
+    // the bundle installs).  The legacy 88 KB shell monolith is NOT written
+    // here any more: it is the FALLBACK and it lives in the prefix
+    // (`99-megadaemon.sh.completo`).
+    //
+    // MEASURED (2026-12-11, the phone): the daemon wrote the 88 KB monolith
+    // on every boot and `stack:` rewrote the 1.5 KB launcher ten minutes
+    // later, asking for a supervisor restart every single time ("the
+    // supervisor changed and restarted").  Now the comparison is by SHA-256:
+    // when the hash matches, NOTHING is written and NO restart is asked for.
     let st = estado();
     if st.get("vigente").and_then(|v| v.as_bool()) == Some(true) {
+        asegurar_keeper();
         return;
     }
     let r = instalar();
-    // El guardian tambien se auto-repara (si el movil lo borro, se reinstala).
-    {
-        let k = instalar_keeper();
-        if k.get("ok").and_then(|v| v.as_bool()) == Some(true)
-            && k.get("ya_instalado").and_then(|v| v.as_bool()) != Some(true)
-        {
-            eprintln!("guardian del supervisor instalado en {RUTA_KEEPER}");
-        }
-    }
+    asegurar_keeper();
     if r.get("ok").and_then(|v| v.as_bool()) == Some(true) {
         if st.get("desfasado").and_then(|v| v.as_bool()) == Some(true) {
             eprintln!(
-                "watchdog: estaba DESFASADO ({} B) y se actualiza al de este build ({} B) en {RUTA_SERVICE_D}",
+                "supervisor: it was OUT OF DATE ({} B) and it was updated to the one of this build ({} B) in {RUTA_SERVICE_D}",
                 st.get("bytes_instalado").and_then(|v| v.as_u64()).unwrap_or(0),
-                WATCHDOG_SH.len(),
+                contenido_supervisor_canonico().len(),
             );
         } else {
-            eprintln!("watchdog: instalado en {RUTA_SERVICE_D}");
+            eprintln!("supervisor: installed in {RUTA_SERVICE_D}");
         }
     } else if let Some(m) = r.get("motivo").and_then(|v| v.as_str()) {
-        eprintln!("watchdog: no instalado ({m})");
+        eprintln!("supervisor: not installed ({m})");
+    }
+}
+
+/// The guardian of the supervisor is self-repaired (if the mobile deleted it,
+/// it is reinstalled).
+fn asegurar_keeper() {
+    let k = instalar_keeper();
+    if k.get("ok").and_then(|v| v.as_bool()) == Some(true)
+        && k.get("ya_instalado").and_then(|v| v.as_bool()) != Some(true)
+    {
+        eprintln!("guardian del supervisor instalado en {RUTA_KEEPER}");
     }
 }
 

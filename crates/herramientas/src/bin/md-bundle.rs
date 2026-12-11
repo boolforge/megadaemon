@@ -39,9 +39,19 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 // / The files of the stack (the same ones the daemon carries inside).
-const STACK: [&str; 6] = [
+// /
+// / F-03 (2026-12-11): the `.rust.sh` launchers are the ones that go to
+// / `service.d` (they are the source of truth: the daemon reconciles the
+// / same content); the legacy shell monoliths travel as the FALLBACK in the
+// / prefix.  The bundle used to install the legacy supervisor (88 KB) in
+// / `service.d` and the daemon rewrote it 10 minutes later: the "supervisor
+// / changed and restarted" on every boot.
+const STACK: [&str; 9] = [
+    "99-megadaemon.rust.sh",
     "99-megadaemon.sh",
+    "97-megadaemon-keeper.rust.sh",
     "97-megadaemon-keeper.sh",
+    "98-cloudflared.rust.sh",
     "98-cloudflared.sh",
     "91-adb-tcp.sh",
     "antigravity-task-runner.sh",
@@ -205,19 +215,37 @@ fn real_main() -> i32 {
         // The NATIVE renewer of the Drive credential (2026-12-07):
         // replaces tools/renovar-drive.sh (which no longer exists).
         ("bin/md-drive-oauth", "prefijo/md-drive-oauth", 0o755),
+        // F-03 (2026-12-11): the launcher of record goes to `service.d` and
+        // the legacy monolith travels to the prefix as the fallback (the
+        // launcher execs it when the binary is not there).
         (
-            "deploy/99-megadaemon.sh",
+            "deploy/99-megadaemon.rust.sh",
             "servicio/99-megadaemon.sh",
             0o755,
         ),
         (
-            "deploy/97-megadaemon-keeper.sh",
+            "deploy/99-megadaemon.sh",
+            "prefijo/99-megadaemon.sh.completo",
+            0o755,
+        ),
+        (
+            "deploy/97-megadaemon-keeper.rust.sh",
             "servicio/97-megadaemon-keeper.sh",
             0o755,
         ),
         (
-            "deploy/98-cloudflared.sh",
+            "deploy/97-megadaemon-keeper.sh",
+            "prefijo/97-megadaemon-keeper.sh.completo",
+            0o755,
+        ),
+        (
+            "deploy/98-cloudflared.rust.sh",
             "servicio/98-cloudflared.sh",
+            0o755,
+        ),
+        (
+            "deploy/98-cloudflared.sh",
+            "prefijo/98-cloudflared.sh.completo",
             0o755,
         ),
         ("deploy/91-adb-tcp.sh", "servicio/91-adb-tcp.sh", 0o755),

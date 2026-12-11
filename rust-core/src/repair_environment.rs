@@ -466,8 +466,10 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
     }
 
     // 5) supervisor
+    // F-03 (2026-12-11): the reference is the canonical launcher, compared by
+    // SHA-256 (the legacy 88 KB monolith is not the supervisor of record).
     match env.leer(&cfg.ruta_supervisor) {
-        Some(c) if c == crate::supervisor::WATCHDOG_SH || c.contains("megadaemon-core") => {
+        Some(c) if crate::stack::mismo_hash(&c, crate::stack::contenido_supervisor()) => {
             v.push(Eslabon::nuevo(
                 "supervisor",
                 Estado::Ok,
@@ -786,16 +788,20 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
     }
 
     // --- 4) supervisor y keeper ----------------------------------------
+    // F-03 (2026-12-11): the supervisor of record is the SHORT Rust launcher
+    // (the same content that `stack:` writes): the legacy 88 KB shell
+    // monolith is NOT written into `service.d` any more.  The comparison is
+    // by SHA-256, so an old file is detected as old (and replaced once).
     for (nombre, ruta, cuerpo) in [
         (
             "supervisor",
             &cfg.ruta_supervisor,
-            crate::supervisor::WATCHDOG_SH,
+            crate::stack::contenido_supervisor(),
         ),
         ("keeper", &cfg.ruta_keeper, crate::supervisor::KEEPER_SH),
     ] {
         match env.leer(ruta) {
-            Some(c) if c == cuerpo || c.contains("megadaemon-core") => v.push(Eslabon::nuevo(
+            Some(c) if crate::stack::mismo_hash(&c, cuerpo) => v.push(Eslabon::nuevo(
                 nombre,
                 Estado::Ok,
                 &format!("{ruta} instalado y al dia"),
@@ -1092,7 +1098,7 @@ mod tests {
             .con_fichero("/data/adb/megadaemon/megadaemon-core", "ELF", 0o755)
             .con_fichero(
                 "/data/adb/service.d/99-megadaemon.sh",
-                crate::supervisor::WATCHDOG_SH,
+                crate::stack::contenido_supervisor(),
                 0o755,
             )
             .con_fichero(
@@ -1194,7 +1200,7 @@ mod tests {
         assert_eq!(s.estado, Estado::Reparado);
         assert_eq!(
             e.leer("/data/adb/service.d/99-megadaemon.sh").unwrap(),
-            crate::supervisor::WATCHDOG_SH
+            crate::stack::contenido_supervisor()
         );
     }
 

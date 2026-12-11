@@ -205,6 +205,46 @@ pub fn hash_esperado(e: &Entrada) -> String {
     crate::self_update::sha256_hex(e.contenido.as_bytes())
 }
 
+/// The canonical supervisor launcher (the SHORT Rust one).
+///
+/// F-03 (2026-12-11): this is the ONLY content that may live in
+/// `/data/adb/service.d/99-megadaemon.sh`.  The legacy 88 KB shell monolith
+/// is the FALLBACK: it lives in the prefix (`99-megadaemon.sh.completo`) and
+/// the launcher execs it when the binary is not there.
+pub fn entrada_supervisor() -> &'static Entrada {
+    STACK
+        .iter()
+        .find(|e| matches!(e.destino, Destino::Servicio(r) if r == "99-megadaemon.sh"))
+        .expect("the supervisor is always part of the stack")
+}
+
+/// The content of the canonical supervisor launcher.
+pub fn contenido_supervisor() -> &'static str {
+    entrada_supervisor().contenido
+}
+
+/// The expected SHA-256 of the canonical supervisor launcher.
+pub fn hash_supervisor() -> String {
+    hash_esperado(entrada_supervisor())
+}
+
+/// Is the file at `ruta` the canonical supervisor launcher (by SHA-256)?
+///
+/// F-03 (2026-12-11): the comparison is by SHA-256 and NOT by a substring:
+/// the old check (`the content contains "megadaemon-core"`) accepted the
+/// legacy 88 KB monolith AND the Rust launcher, so the two kept overwriting
+/// each other on every boot.
+pub fn supervisor_al_dia(ruta: &Path) -> bool {
+    let esperado = hash_supervisor();
+    matches!(hash_de(ruta).as_deref(), Some(h) if h == esperado.as_str())
+}
+
+/// Do these two contents have the same SHA-256?
+pub fn mismo_hash(contenido_a: &str, contenido_b: &str) -> bool {
+    crate::self_update::sha256_hex(contenido_a.as_bytes())
+        == crate::self_update::sha256_hex(contenido_b.as_bytes())
+}
+
 /// State of a stack file.
 #[derive(Debug, Clone)]
 pub struct EstadoFichero {
@@ -1217,6 +1257,58 @@ mod tests {
         // The canonical one is still there.
         assert!(dir.join("99-megadaemon.sh").exists());
         let _ = std::fs::remove_dir_all(Path::new(&p).parent().unwrap());
+    }
+
+    #[test]
+    fn the_supervisor_of_record_is_the_short_rust_launcher() {
+        // F-03 (2026-12-11): the file in `service.d` is the SHORT Rust
+        // launcher; the legacy 88 KB shell monolith is the fallback (it lives
+        // in the prefix) and it must NEVER be written to `service.d`.
+        let canonico = contenido_supervisor();
+        assert_ne!(
+            canonico,
+            crate::supervisor::WATCHDOG_SH,
+            "the supervisor of record cannot be the legacy monolith"
+        );
+        assert!(
+            canonico.len() < 8192,
+            "the supervisor of record has to be the short one: {} B",
+            canonico.len()
+        );
+        assert!(canonico.contains("megadaemon-core supervisor"));
+    }
+
+    #[test]
+    fn the_sha256_comparison_detects_the_wrong_script() {
+        let p = prefijo_temporal();
+        let cfg = Config {
+            prefijo: p.clone(),
+            android: true,
+        };
+        reconciliar(&cfg);
+        let sup = Path::new(&p)
+            .parent()
+            .unwrap()
+            .join("service.d")
+            .join("99-megadaemon.sh");
+        assert!(supervisor_al_dia(&sup), "the reconciled file has to match");
+        // The legacy monolith is NOT the supervisor of record.
+        std::fs::write(&sup, crate::supervisor::WATCHDOG_SH).expect("write");
+        assert!(
+            !supervisor_al_dia(&sup),
+            "the legacy monolith is not the supervisor of record"
+        );
+        // A file that does not exist is not "up to date".
+        let otro = Path::new(&p).join("does-not-exist.sh");
+        assert!(!supervisor_al_dia(&otro));
+        let _ = std::fs::remove_dir_all(Path::new(&p).parent().unwrap());
+    }
+
+    #[test]
+    fn the_same_hash_compares_contents() {
+        assert!(mismo_hash("hola", "hola"));
+        assert!(!mismo_hash("hola", "hola "));
+        assert!(!mismo_hash("", "x"));
     }
 
     #[test]
