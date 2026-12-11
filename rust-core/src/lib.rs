@@ -604,6 +604,11 @@ pub mod util_fs;
 pub mod util_text;
 pub mod veredicto_permisos;
 pub mod verifica_citas;
+// MEASURED (2026-12-08, the owner's phone): the read-back of the
+// publications (the object uploaded to Drive and the channel published to the
+// repo) is PURE logic with the HTTP injected => it is proven with a fake
+// transport, without a network and without a token.
+pub mod verificacion;
 #[allow(missing_docs)]
 pub mod voice_runtime;
 #[allow(missing_docs)]

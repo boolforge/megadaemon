@@ -43,6 +43,7 @@
 use megadaemon_canal_guard as canal_guard;
 use serde_json::{json, Value};
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -99,10 +100,60 @@ pub fn publicacion_url_activada() -> bool {
     crate::effective_config::bool_de("tunel.publicar_url", true)
 }
 
+/// The production read-back of the publication (no token needed: the `raw`
+/// URL is public).
+pub fn verificar_publicacion(
+    owner: &str,
+    repo: &str,
+    path: &str,
+    quick_esperado: &str,
+) -> Result<Value, String> {
+    let cfg = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.repo_timeout_s",
+            20,
+        ))))
+        .timeout_connect(Some(Duration::from_secs(crate::effective_config::u64_de(
+            "tunel.repo_connect_s",
+            6,
+        ))))
+        .http_status_as_error(false)
+        .build();
+    let agent = ureq::Agent::new_with_config(cfg);
+    let mut get = |u: &str| -> Result<(u16, String), String> {
+        match agent
+            .get(u)
+            .header("User-Agent", "MegaDaemon-channel")
+            .call()
+        {
+            Ok(r) => {
+                let st = r.status().as_u16();
+                let b = r.into_body().read_to_vec().unwrap_or_default();
+                Ok((st, String::from_utf8_lossy(&b).to_string()))
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    };
+    crate::verificacion::verificar_publicacion_con(
+        &mut get,
+        owner,
+        repo,
+        path,
+        quick_esperado,
+        crate::effective_config::u64_de("tunel.verificar_espera_ms", 1000),
+        crate::effective_config::u64_de("tunel.verificar_intentos", 4) as u32,
+    )
+}
+
 /// Publish a file to the repo with the **Contents API** of GitHub ⇒ the URL
 /// `raw` of that file is stable and the latest version always works.
 ///
 /// The token is read outside (file 0600 or environment) and **never** recorded.
+///
+/// MEASURED (2026-12-08): the result now carries the REAL cause of a failure
+/// (the HTTP status and the message of GitHub) and the publication is read
+/// back from the `raw` URL: `"verificado": true` means that the repo really
+/// carries the URL that was published.
 pub fn publish_to_repo(
     owner: &str,
     repo: &str,
@@ -127,6 +178,29 @@ pub fn publish_to_repo(
     let agent = ureq::Agent::new_with_config(cfg);
     let ahora = epoch_ahora();
     let local: Value = serde_json::from_str(text).unwrap_or(Value::Null);
+
+    // MEASURED (2026-12-08, the owner's phone): the repo carried
+    // `quick = "https://vegetation-sendi"` (a TRUNCATED tunnel) => the fleet
+    // chased a URL that does not exist.  A `quick` that is not a tunnel is
+    // NOT published: the repo keeps the last good URL and the reason is
+    // reported (the REAL cause, not a guess).
+    let quick = local
+        .get("quick")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if !quick.is_empty() {
+        let motivo = crate::self_repair::motivo_url_tunel(&quick);
+        if !motivo.is_empty() {
+            return Some(json!({
+                "ok": false,
+                "verificado": false,
+                "error": format!("el quick no es un tunel valido: {motivo}"),
+                "quick": quick,
+            }));
+        }
+    }
 
     // MEASURED (2026-12-05): 50 of the last 50 commits of `main` were
     // "canal: estado del canal". A single GET gives us the `sha` (needed to
@@ -163,12 +237,26 @@ pub fn publish_to_repo(
     let registro = leer_registro_repo();
     match canal_guard::decidir(firma_remota.as_deref(), &local, registro.as_ref(), ahora) {
         canal_guard::Decision::SinCambios => {
-            return Some(json!({
-                "ok": true,
-                "http_status": 200,
-                "unchanged": true,
-                "canonical": canonical_url(owner, repo, path),
-            }));
+            // Nothing was written, but the repo must ALREADY carry the URL:
+            // it is read back from the `raw` URL (the same proof that a
+            // publication is verified).
+            return Some(match verificar_publicacion(owner, repo, path, &quick) {
+                Ok(_) => json!({
+                    "ok": true,
+                    "verificado": true,
+                    "http_status": 200,
+                    "unchanged": true,
+                    "canonical": canonical_url(owner, repo, path),
+                }),
+                Err(e) => json!({
+                    "ok": false,
+                    "verificado": false,
+                    "http_status": 200,
+                    "unchanged": true,
+                    "error": e,
+                    "canonical": canonical_url(owner, repo, path),
+                }),
+            });
         }
         canal_guard::Decision::Esperar { hasta } => {
             // Rate limit or backoff: NOTHING is written to the repo.
@@ -200,10 +288,15 @@ pub fn publish_to_repo(
         .send(body.as_bytes())
     {
         Ok(r) => r,
-        Err(_) => {
-            // Network down: wait before the next attempt (no loop).
+        Err(e) => {
+            // Network down: wait before the next attempt (no loop).  The REAL
+            // cause of the transport is reported (never a guess).
             guardar_registro_repo(&canal_guard::tras_fallo(registro.as_ref(), &local, ahora));
-            return None;
+            return Some(json!({
+                "ok": false,
+                "verificado": false,
+                "error": format!("no se pudo publicar en el repo: {e}"),
+            }));
         }
     };
     let status = resp.status().as_u16();
@@ -213,14 +306,35 @@ pub fn publish_to_repo(
         guardar_registro_repo(&canal_guard::tras_fallo(registro.as_ref(), &local, ahora));
         return Some(json!({
             "ok": false,
+            "verificado": false,
             "http_status": status,
-            "detail": "the Contents API did not accept the publication",
+            "error": format!(
+                "la Contents API devolvió {status}: {}",
+                texto.chars().take(200).collect::<String>()
+            ),
         }));
     }
     guardar_registro_repo(&canal_guard::tras_publicar(&local, ahora));
     let v: Value = serde_json::from_str(&texto).unwrap_or(Value::Null);
+    // MEASURED (2026-12-08): the PUT can answer 200/201 and the repo keep the
+    // PREVIOUS version => the publication is read back from the `raw` URL and
+    // the URL that is there is compared with the one that was published.
+    let verificado = match verificar_publicacion(owner, repo, path, &quick) {
+        Ok(_) => true,
+        Err(e) => {
+            return Some(json!({
+                "ok": false,
+                "verificado": false,
+                "http_status": status,
+                "error": e,
+                "canonical": canonical_url(owner, repo, path),
+                "commit": v.get("content").and_then(|c| c.get("sha")).and_then(|s| s.as_str()),
+            }));
+        }
+    };
     Some(json!({
         "ok": true,
+        "verificado": verificado,
         "http_status": status,
         "canonical": canonical_url(owner, repo, path),
         "commit": v.get("content").and_then(|c| c.get("sha")).and_then(|s| s.as_str()),
@@ -357,11 +471,28 @@ pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Val
         .trim()
         .to_string();
     if url_viva.is_empty() {
-        return json!({ "ok": false, "error": "sin_url_viva" });
+        return json!({
+            "ok": false,
+            "verificado": false,
+            "error": "sin_url_viva: el estado del canal no trae ninguna URL de tunel",
+        });
+    }
+    // MEASURED (2026-12-08): the repo carried a TRUNCATED URL
+    // (`https://vegetation-sendi`) and the fleet chased it.  The URL is
+    // validated BEFORE publishing and the reason is reported.
+    let motivo = crate::self_repair::motivo_url_tunel(&url_viva);
+    if !motivo.is_empty() {
+        return json!({
+            "ok": false,
+            "verificado": false,
+            "error": format!("el quick no es un tunel valido: {motivo}"),
+            "quick": url_viva,
+        });
     }
     let Some(token) = token_github(state_dir) else {
         return json!({
             "ok": false,
+            "verificado": false,
             "error": "no_github_token",
             "hint": "the token is read from <state_dir>/.gh_token (0600) or MEGADAEMON_GITHUB_TOKEN",
         });
@@ -423,6 +554,7 @@ pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Val
     }
     json!({
         "ok": false,
+        "verificado": false,
         "error": "el_canal_del_repo_no_quedo_al_dia",
         "detalle": ultimo,
     })
@@ -502,6 +634,30 @@ pub fn read_url_file(state_dir: Option<&str>, name: &str) -> Option<String> {
     }
 }
 
+/// Writes a file ATOMICALLY (temporary file + `rename`): a reader NEVER sees
+/// a half-written file.
+///
+/// MEASURED (2026-12-08, the owner's phone): `fs::write` truncates the file
+/// and then writes it, so a concurrent reader (the publisher of the channel)
+/// could read a PARTIAL URL: the repo published `quick =
+/// "https://vegetation-sendi"` (truncated) and the fleet chased a URL that
+/// does not exist.  With the temporary file + `rename` the reader sees the old
+/// file or the new one, never a mixture.
+fn escribir_atomico(path: &std::path::Path, contenido: &[u8]) -> std::io::Result<()> {
+    let dir = path.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let nombre = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("canal.tmp");
+    let tmp = dir.join(format!(".{nombre}.tmp"));
+    {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(contenido)?;
+        f.sync_all()?;
+    }
+    fs::rename(&tmp, path)
+}
+
 /// Type `channel.json` (best effort; create the directory if necessary).
 pub fn write_channel_json(state_dir: Option<&str>, value: &Value) -> std::io::Result<()> {
     let path = channel_path(state_dir, CHANNEL_JSON);
@@ -510,7 +666,7 @@ pub fn write_channel_json(state_dir: Option<&str>, value: &Value) -> std::io::Re
     }
     let mut texto = serde_json::to_string_pretty(value).unwrap_or_default();
     texto.push('\n');
-    fs::write(&path, texto)?;
+    escribir_atomico(&path, texto.as_bytes())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -520,12 +676,15 @@ pub fn write_channel_json(state_dir: Option<&str>, value: &Value) -> std::io::Re
 }
 
 /// Escribe una URL suelta (`tunnel.url` o `channel.url`).
+///
+/// The write is ATOMIC: the publisher of the channel reads this file at the
+/// same time and it must NEVER read half a URL.
 pub fn write_url_file(state_dir: Option<&str>, name: &str, url: &str) -> std::io::Result<()> {
     let path = channel_path(state_dir, name);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).ok();
     }
-    fs::write(&path, format!("{url}\n"))
+    escribir_atomico(&path, format!("{url}\n").as_bytes())
 }
 
 /// Updates **one** field in `channel.json` without losing the others.

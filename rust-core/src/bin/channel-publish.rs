@@ -25,6 +25,7 @@
 
 use megadaemon_core::channel;
 use serde_json::{json, Value};
+use std::io::Write;
 use std::process::ExitCode;
 
 fn arg(name: &str) -> Option<String> {
@@ -188,18 +189,37 @@ fn main() -> ExitCode {
         let texto = serde_json::to_string_pretty(&publico).unwrap_or_default();
         // The `match` produces the exit code (it cannot be a statement
         // whose arms devuelven ExitCode: eso no compila).
+        // MEASURED (2026-12-08, the owner's phone): the publication was judged
+        // by the exit code ONLY and the exit code was 0 even when the repo did
+        // not carry the URL (the report said "sin token o fallo", a GUESS).
+        // Now the result is VERIFIED (the `raw` URL is read back) and the exit
+        // code is 0 ONLY when the repo really carries the published URL.
         let codigo = match channel::publish_to_repo(owner, name, &path, &token, &texto) {
             Some(out) => {
-                println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
-                if out.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+                let _ = writeln!(
+                    std::io::stdout(),
+                    "{}",
+                    serde_json::to_string_pretty(&out).unwrap_or_default()
+                );
+                let ok = out.get("ok").and_then(|v| v.as_bool()) == Some(true)
+                    && out.get("verificado").and_then(|v| v.as_bool()) == Some(true);
+                if ok {
                     ExitCode::from(0)
                 } else {
                     ExitCode::from(1)
                 }
             }
             None => {
-                let msg = json!({ "ok": false, "error": "no_se_pudo_publicar_en_el_repo" });
-                println!("{}", serde_json::to_string_pretty(&msg).unwrap_or_default());
+                let msg = json!({
+                    "ok": false,
+                    "verificado": false,
+                    "error": "no_se_pudo_publicar_en_el_repo",
+                });
+                let _ = writeln!(
+                    std::io::stdout(),
+                    "{}",
+                    serde_json::to_string_pretty(&msg).unwrap_or_default()
+                );
                 ExitCode::from(1)
             }
         };

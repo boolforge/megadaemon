@@ -105,8 +105,12 @@ pub(crate) fn upload_agent() -> &'static ureq::Agent {
     })
 }
 
+/// The HTTP answers that are transient.
+///
+/// There is ONE list in the crate: `crate::verificacion::es_transitorio`
+/// (the read-back of the publications needs the same one).
 pub(crate) fn is_transient_status(st: u16) -> bool {
-    matches!(st, 408 | 429 | 500 | 502 | 503 | 504)
+    crate::verificacion::es_transitorio(st)
 }
 
 pub(crate) fn backoff_with_jitter(attempt: u32) {
