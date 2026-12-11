@@ -766,7 +766,11 @@ pub struct Medidas {
     /// Estado de la batería (`Charging`…).
     pub estado: String,
     /// Battery temperature (°C).
-    pub temp_bat: Option<i64>,
+    ///
+    /// MEASURED (2026-12-11): `sysfs` reports it in TENTHS of a degree
+    /// (358 = 35.8 C), so it is a `f32`: with an integer it printed "35 C"
+    /// and the phone was reported 0.8 degrees cooler than it really was.
+    pub temp_bat: Option<f32>,
     /// Maximum system temperature (°C).
     pub temp_sistema: Option<i64>,
     /// Available RAM (kB).
@@ -788,7 +792,17 @@ pub fn medidas_energia(cfg: &Config) -> Medidas {
     m.pct = leer_numero(Path::new("/sys/class/power_supply/battery/capacity"));
     m.estado = leer_texto(Path::new("/sys/class/power_supply/battery/status"));
     let temp = leer_numero(Path::new("/sys/class/power_supply/battery/temp"));
-    m.temp_bat = temp.map(|v| if v > 1000 { v / 1000 } else if v > 100 { v / 10 } else { v });
+    // `sysfs` reports the battery temperature in tenths of a degree (358 =
+    // 35.8 C): the divisor is 10.0 and the result keeps the fraction.
+    m.temp_bat = temp.map(|v| {
+        if v > 1000 {
+            v as f32 / 1000.0
+        } else if v > 100 {
+            v as f32 / 10.0
+        } else {
+            v as f32
+        }
+    });
     m.temp_sistema = temp_maxima();
     m.ram_kb = leer_meminfo_disponible();
     m.disco_kb = disco_libre_kb();
@@ -884,7 +898,7 @@ pub fn aplicar_politica_energia(cfg: &Config) -> ClaseEnergia {
             m.pct.map(|v| v.to_string()).unwrap_or("?".into()),
             if m.estado.is_empty() { "?" } else { &m.estado },
             m.temp_sistema.map(|v| v.to_string()).unwrap_or("?".into()),
-            m.temp_bat.map(|v| v.to_string()).unwrap_or("?".into()),
+            m.temp_bat.map(|v| format!("{v:.1}")).unwrap_or("?".into()),
             m.ram_kb.map(|v| v.to_string()).unwrap_or("?".into()),
             m.disco_kb.map(|v| v.to_string()).unwrap_or("?".into()),
             m.rss_daemon_kb.map(|v| v.to_string()).unwrap_or("?".into()),
