@@ -156,13 +156,17 @@ fn extraer_prompt(cuerpo: &str) -> String {
     while let Some(c) = chars.next() {
         match c {
             '\\' => {
+                // The ESCAPED quote is part of the text: a prompt that
+                // says `dice "hola"` must arrive whole.
                 if let Some(n) = chars.next() {
-                    o.push(match n {
-                        'n' => '\n',
-                        't' => '\t',
-                        'r' => '\r',
-                        otro => otro,
-                    });
+                    match n {
+                        'n' => o.push('\n'),
+                        't' => o.push('\t'),
+                        'r' => o.push('\r'),
+                        '"' => o.push('"'),
+                        '\\' => o.push('\\'),
+                        otro => o.push(otro),
+                    }
                 }
             }
             '"' => return o,
@@ -368,7 +372,7 @@ mod tests {
             "hola"
         );
         assert_eq!(
-            extraer_prompt("{\"prompt\":\"dice \"hola\"\"}"),
+            extraer_prompt("{\"prompt\":\"dice \\\"hola\\\"\"}"),
             "dice \"hola\""
         );
         assert_eq!(extraer_prompt("{\"prompt\":\"a\\nb\"}"), "a\nb");
