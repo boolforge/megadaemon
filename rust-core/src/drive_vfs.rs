@@ -369,7 +369,41 @@ pub fn mkdir_p(vfs_path: &str, state_dir: Option<&str>) -> Result<String, String
     })
 }
 
+/// The production read-back of the object uploaded to Drive: it is read with
+/// the credential of the node (the token NEVER leaves this process).
+///
+/// The logic is in `crate::verificacion` (pure, with the HTTP injected): this
+/// is only the wrapper that speaks to Drive.
+pub fn verificar_archivo(file_id: &str, bytes: u64, state_dir: Option<&str>) -> Result<(), String> {
+    let (ak, av) = google_auth::auth_header(state_dir)?;
+    let ag = agent();
+    let mut get = |u: &str| -> Result<(u16, String), String> {
+        match ag.get(u).header(ak.as_str(), av.as_str()).call() {
+            Ok(r) => {
+                let st = r.status().as_u16();
+                let b = r.into_body().read_to_vec().unwrap_or_default();
+                Ok((st, String::from_utf8_lossy(&b).to_string()))
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    };
+    crate::verificacion::verificar_archivo_con(
+        &mut get,
+        DRIVE_API,
+        file_id,
+        bytes,
+        crate::effective_config::u64_de("drive.verificar_espera_ms", 500),
+        crate::effective_config::u64_de("drive.verificar_intentos", 3) as u32,
+    )
+}
+
 /// Uploads a local file directly to a Drive VFS directory path.
+///
+/// MEASURED (2026-12-08, the owner's phone): the upload answered "ok" and the
+/// object was NOT in Drive (or it arrived truncated): the root read a file that
+/// was not the one the daemon sent.  A publish that cannot be read back is a
+/// FAILURE, so the object is read back and its size is compared with the local
+/// file before this function returns `Ok`.
 pub fn write_local_file(
     local_path: &Path,
     vfs_dir: &str,
@@ -379,8 +413,11 @@ pub fn write_local_file(
     let folder_id = mkdir_p(vfs_dir, state_dir)?;
     let target = DriveTarget::folder(&folder_id);
     let up = upload_file_retry(local_path, remote_name, &target, state_dir, 3)?;
+    verificar_archivo(&up.file_id, up.bytes, state_dir)
+        .map_err(|e| format!("subir {remote_name} a Drive: {e}"))?;
     Ok(json!({
         "ok": true,
+        "verificado": true,
         "file_id": up.file_id,
         "name": up.name,
         "bytes": up.bytes,

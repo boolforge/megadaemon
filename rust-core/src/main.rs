@@ -80,6 +80,14 @@ fn print_usage() {
 ///
 /// The backtrace is ALWAYS captured (not only with RUST_BACKTRACE=1): in the
 /// mobile no one puts that variable and without this the 134 is indecipherable.
+///
+/// MEASURED (2026-12-08, the owner's phone): `eprintln!` PANICS when stderr
+/// cannot be written (the shell pipes the output to `head`, which exits after
+/// a few lines => the write fails with EPIPE).  A panic INSIDE the panic hook
+/// is a DOUBLE panic: the Rust runtime ABORTS the process (SIGABRT, exit 134)
+/// => the daemon died of a broken pipe while it was publishing the telemetry.
+/// Here the write NEVER panics: the error of the write is ignored on purpose
+/// (there is nowhere else to report it: the pipe is already broken).
 fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
         let hilo = std::thread::current()
@@ -87,11 +95,47 @@ fn install_panic_hook() {
             .unwrap_or("<sin nombre>")
             .to_string();
         let backtrace = std::backtrace::Backtrace::force_capture();
-        eprintln!(
+        let _ = writeln!(
+            std::io::stderr(),
             "[megadaemon][PANIC] hilo={} panic={}\n{}",
-            hilo, info, backtrace
+            hilo,
+            info,
+            backtrace
         );
     }));
+}
+
+/// Prints a JSON result WITHOUT ever panicking and with a machine-readable
+/// verdict on the FIRST line.
+///
+/// WHY (measured on the owner's phone, 2026-12-08):
+/// * the shell pipes the output of the daemon to `head -6`, which exits after
+///   six lines => the next write fails with EPIPE => `println!` PANICS => (with
+///   the old hook) the process aborted with SIGABRT.  A broken pipe is not a
+///   failure of the command, so the write must not panic.
+/// * the scripts read the result with a pattern like `'"ok":true'`: the pretty
+///   JSON prints `"ok": true` (WITH a space) and the pattern never matched =>
+///   the phone said "the report was NOT uploaded" while it had been uploaded.
+///   The verdict line is compact (`"ok":true`) and comes FIRST, so a reader
+///   that only takes the first lines still gets the outcome.
+fn emitir_json(v: &serde_json::Value) {
+    let mut veredicto = serde_json::Map::new();
+    veredicto.insert(
+        "ok".to_string(),
+        serde_json::json!(v.get("ok").and_then(|x| x.as_bool()).unwrap_or(false)),
+    );
+    if let Some(b) = v.get("verificado").and_then(|x| x.as_bool()) {
+        veredicto.insert("verificado".to_string(), serde_json::json!(b));
+    }
+    let stdout = std::io::stdout();
+    let mut h = stdout.lock();
+    let _ = writeln!(
+        h,
+        "{}",
+        serde_json::json!(serde_json::Value::Object(veredicto))
+    );
+    let _ = writeln!(h, "{}", serde_json::to_string_pretty(v).unwrap_or_default());
+    let _ = h.flush();
 }
 
 fn main() {
@@ -926,10 +970,19 @@ fn main() {
                     // the mobile after a restart.  Now also publish to the repo
                     // y lo VERIFICA leyéndolo de vuelta.
                     let repo = megadaemon_core::channel::publicar_y_verificar(sd.as_deref(), None);
+                    // MEASURED (2026-12-08, the owner's phone): the publication to
+                    // the repo was judged by the EXIT CODE only and this arm
+                    // always ended with 0 => a channel that was NOT published (or
+                    // NOT verified) looked like a success.  Now the exit code
+                    // says what happened and the JSON carries the real cause.
+                    let repo_ok = repo["ok"].as_bool().unwrap_or(false)
+                        && repo["verificado"].as_bool().unwrap_or(false);
                     if let Some(o) = out.as_object_mut() {
-                        o.insert("repo".to_string(), repo);
+                        o.insert("repo".to_string(), repo.clone());
+                        o.insert("verificado".to_string(), serde_json::json!(repo_ok));
                     }
-                    println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+                    emitir_json(&out);
+                    std::process::exit(if repo_ok { 0 } else { 1 });
                 }
                 _ => {
                     eprintln!("uso: megadaemon-core channel [publish|probe <url>]");
@@ -1154,12 +1207,21 @@ fn main() {
                 }
                 _ => megadaemon_core::telemetria::recoger(sd.as_deref()),
             };
-            println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+            emitir_json(&out);
             // "ready" and "probe" are the two queries that a supervisor
             // need: The exit code tells whether the node is useful.
+            // MEASURED (2026-12-08, the owner's phone): `artefacto` fell into
+            // the `_ => true` arm => a FAILED upload of the installation report
+            // exited 0 and the shell read "rc=0" as "it went well".  A command
+            // that publishes now exits non-zero when the publication did not
+            // happen (or could not be verified).
             let ok = match sub.as_str() {
                 "listo" => out["listo"].as_bool().unwrap_or(false),
                 "sonda" => out["ok"].as_bool().unwrap_or(false),
+                "publicar" | "conexion" | "artefacto" => {
+                    out["ok"].as_bool().unwrap_or(false)
+                        && out["verificado"].as_bool().unwrap_or(false)
+                }
                 _ => true,
             };
             std::process::exit(if ok { 0 } else { 1 });

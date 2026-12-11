@@ -36,6 +36,7 @@
 //!   el diagnóstico).
 
 use serde_json::{json, Value};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// Folder (VFS) where telemetries are published to Drive.
@@ -676,6 +677,9 @@ pub fn publicar(state_dir: Option<&str>) -> Result<Value, String> {
 
     Ok(json!({
         "ok": true,
+        // Both uploads were read back and their sizes matched: this is a
+        // VERIFIED publication, not just a 200 from the API.
+        "verificado": true,
         "vfs": vfs,
         "json": j,
         "md": m,
@@ -711,6 +715,7 @@ pub fn publicar_conexion(state_dir: Option<&str>) -> Result<Value, String> {
 
     Ok(json!({
         "ok": true,
+        "verificado": true,
         "vfs": vfs,
         "file_id": up.get("file_id").cloned().unwrap_or(Value::Null),
         "conexion": conexion,
@@ -744,12 +749,25 @@ pub fn subir_artefacto(
         .map_err(|e| format!("subir {nombre} a Drive: {e}"))?;
     Ok(json!({
         "ok": true,
+        // The object was read back from Drive and its size matched the local
+        // file: the report really is there.
+        "verificado": true,
         "vfs": vfs,
         "nombre": nombre,
         "file_id": up.get("file_id").cloned().unwrap_or(Value::Null),
         "bytes": up.get("bytes").cloned().unwrap_or(Value::Null),
         "sha256_local": sha256_fichero(p),
     }))
+}
+
+/// Writes a line to stderr WITHOUT panicking.
+///
+/// MEASURED (2026-12-08, the owner's phone): `eprintln!` PANICS when stderr
+/// cannot be written (the shell pipes the output to `head`, which exits
+/// first) and a panic in the thread of the periodic publication KILLS that
+/// thread => the node stopped publishing the telemetry and nobody knew why.
+fn avisar(linea: &str) {
+    let _ = writeln!(std::io::stderr(), "{linea}");
 }
 
 /// Hilo de publicación periódica (telemetría + conexión).
@@ -774,7 +792,10 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
                 let wait = if ahorro { base * 2 } else { base };
                 let prefix = crate::ctl::default_prefix();
                 if !crate::ctl::has_min_free_disk_mib(&prefix, crate::ctl::DEFAULT_MIN_FREE_DISK_MIB) {
-                    eprintln!("telemetry: skipping Drive publish (free disk < {} MiB)", crate::ctl::DEFAULT_MIN_FREE_DISK_MIB);
+                    avisar(&format!(
+                        "telemetry: skipping Drive publish (free disk < {} MiB)",
+                        crate::ctl::DEFAULT_MIN_FREE_DISK_MIB
+                    ));
                     std::thread::sleep(wait);
                     continue;
                 }
@@ -795,21 +816,21 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
                 }
                 let ok1 = match publicar(None) {
                     Ok(_) => {
-                        eprintln!("telemetry: published to Drive");
+                        avisar("telemetry: published to Drive");
                         true
                     }
                     Err(e) => {
-                        eprintln!("telemetry: publish failed: {e}");
+                        avisar(&format!("telemetry: publish failed: {e}"));
                         false
                     }
                 };
                 let ok2 = match publicar_conexion(None) {
                     Ok(_) => {
-                        eprintln!("telemetry: connection published");
+                        avisar("telemetry: connection published");
                         true
                     }
                     Err(e) => {
-                        eprintln!("telemetry: connection publish failed: {e}");
+                        avisar(&format!("telemetry: connection publish failed: {e}"));
                         false
                     }
                 };
