@@ -4,6 +4,7 @@
 //! and clean snapshot extraction for agent_coding and cockpit UIs.
 
 use serde::{Deserialize, Serialize};
+use std::num::NonZeroU16;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScreenSnapshot {
@@ -16,7 +17,11 @@ pub struct ScreenSnapshot {
 
 /// Parses raw terminal bytes (including ANSI/VT escape codes) into a rendered snapshot.
 pub fn render_vt100_snapshot(raw_bytes: &[u8], rows: u16, cols: u16) -> ScreenSnapshot {
-    let mut parser = vt100::Parser::new(rows.max(1), cols.max(1), 0);
+    // vt100 0.18: the size of the screen is a `NonZeroU16` (the old API
+    // took a `u16` and clamped the zero by itself).
+    let rows_nz = NonZeroU16::new(rows.max(1)).unwrap_or(NonZeroU16::MIN);
+    let cols_nz = NonZeroU16::new(cols.max(1)).unwrap_or(NonZeroU16::MIN);
+    let mut parser = vt100::Parser::new(rows_nz, cols_nz, 0);
     parser.process(raw_bytes);
     let screen = parser.screen();
     let (cursor_row, cursor_col) = screen.cursor_position();

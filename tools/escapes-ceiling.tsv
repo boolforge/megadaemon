@@ -1,0 +1,22 @@
+# The ceiling of the escapes of every file (the gate "escapes").
+# The number may only go DOWN: the dead code is resurrected or deleted.
+# An escape that is NOT here is a NEW one and it breaks the CI.
+# path	count
+crates/webcdp/tests/fake_cdp.rs	1
+rust-core/src/attachments_vault.rs	1
+rust-core/src/bin/md-inventory.rs	1
+rust-core/src/cirx_rtl.rs	1
+rust-core/src/inject.rs	1
+rust-core/src/message_queue.rs	1
+rust-core/src/re_bdd.rs	1
+rust-core/src/re_cff.rs	1
+rust-core/src/re_crypto.rs	1
+rust-core/src/re_ir.rs	1
+rust-core/src/re_mba.rs	1
+rust-core/src/re_opaque.rs	1
+rust-core/src/re_strenc.rs	1
+rust-core/src/re_strings.rs	1
+rust-core/src/seere_v11.rs	1
+rust-core/src/signing.rs	10
+rust-core/src/signing_vault.rs	1
+rust-core/src/sshd.rs	1

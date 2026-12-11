@@ -274,13 +274,6 @@ pub fn ruta_estado() -> PathBuf {
     ))
 }
 
-fn leer_estado() -> Value {
-    std::fs::read_to_string(ruta_estado())
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_else(|| json!({}))
-}
-
 fn guardar_estado(v: &Value) {
     let ruta = ruta_estado();
     if let Some(p) = ruta.parent() {
@@ -982,7 +975,7 @@ pub fn aplicar(puerto: u16, confirmar: bool) -> Value {
 // automatic cycle respects it (that is what was missing).
 
 /// One piece of the instrumentation (a switch in the UI).
-struct Pieza {
+pub struct Pieza {
     id: &'static str,
     titulo: &'static str,
     que: &'static str,

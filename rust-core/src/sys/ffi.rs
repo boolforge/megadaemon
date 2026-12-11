@@ -83,13 +83,10 @@ impl DynLib {
     /// (`ensure_compatible_types`), que devuelve `SizeMismatch` si `T` no
     /// It measures the same as a pointer.
     pub fn get<T: Copy>(&self, name: &str) -> Option<T> {
-        // `libloading` requires that the symbol name ends in NUL
-        // (`cstr_cow_from_bytes`): sin el, `dlsym` no se llama siquiera.
-        let mut simbolo = name.as_bytes().to_vec();
-        simbolo.push(0);
+        let simbolo = simbolo_nul(name);
         // SAFETY: `simbolo` es un `[u8]` valido terminado en NUL y `T` mide
         // lo mismo que un puntero (comprobado por `libloading`).
-        let sym = unsafe { self.inner.get::<T>(&simbolo) }.ok()?;
+        let sym = unsafe { self.inner.get::<T>(simbolo.as_slice()) }.ok()?;
         Some(*sym)
     }
 
@@ -120,12 +117,7 @@ impl DynLib {
     /// It is used for surveys that only want to know if the symbol exists
     /// (they don't call it), without having to invent a function signature.
     pub fn has_symbol(&self, name: &str) -> bool {
-        let mut simbolo = name.as_bytes().to_vec();
-        simbolo.push(0);
-        // SAFETY: the symbol resolves to an opaque pointer (`*mut c_void`),
-        // which is the size of a pointer, so the internal conversion of
-        // `libloading` es valida; ademas no se desreferencia nunca.
-        unsafe { self.inner.get::<*mut c_void>(&simbolo) }.is_ok()
+        self.simbolo_opaco(name).is_some()
     }
 
     /// Resolves a symbol and returns its **opaque address** (unconverted).
@@ -138,15 +130,34 @@ impl DynLib {
     ///
     /// `None` if the library does not expose the symbol.
     pub fn get_opaco(&self, name: &str) -> Option<*mut c_void> {
-        // `libloading` requires that the symbol name ends in NUL
-        // (`cstr_cow_from_bytes`): sin el, `dlsym` no se llama siquiera.
-        let mut simbolo = name.as_bytes().to_vec();
-        simbolo.push(0);
+        self.simbolo_opaco(name)
+    }
+
+    /// The address of the symbol, WITHOUT knowing its signature.
+    ///
+    /// It is the ONE place that resolves a symbol: `has_symbol` only asks
+    /// whether it exists and `get_opaco` returns its address.
+    fn simbolo_opaco(&self, name: &str) -> Option<*mut c_void> {
+        let simbolo = simbolo_nul(name);
         // SAFETY: el puntero devuelto no se desreferencia aqui: lo
         // converts the module that knows the signature.
-        let sym = unsafe { self.inner.get::<*mut c_void>(&simbolo) }.ok()?;
+        // libloading 0.9: `AsSymbolName` is implemented for `&[u8]` (a
+        // `&Vec<u8>` does not implement it any more).
+        let sym = unsafe { self.inner.get::<*mut c_void>(simbolo.as_slice()) }.ok()?;
         Some(*sym)
     }
+}
+
+/// The name of a symbol as `libloading` wants it: the bytes of the name and a
+/// NUL at the end.
+///
+/// MEASURED (2026-12-08): `libloading` 0.9 reads the buffer as it is when it
+/// ends in a NUL (`util.rs:16`) and rejects an interior NUL, so the NUL is
+/// appended here ONCE for the three resolvers of the library.
+fn simbolo_nul(name: &str) -> Vec<u8> {
+    let mut simbolo = name.as_bytes().to_vec();
+    simbolo.push(0);
+    simbolo
 }
 
 /// Sets the affinity mask of a process to the indicated nuclei.

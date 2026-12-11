@@ -347,8 +347,6 @@ pub type PipeResult = Result<(), String>;
 struct Connection {
     tx: Option<SyncSender<Chunk>>,
     handle: Option<std::thread::JoinHandle<Result<(), String>>>,
-    progress: Arc<Progress>,
-    failed: Arc<AtomicBool>,
 }
 
 /// Tubería de subida: produce → reparte → N conexiones → Drive.
@@ -364,8 +362,6 @@ pub struct Pipeline {
     written: u64,
     /// Tamaño de trozo.
     chunk_bytes: u64,
-    /// Total del flujo.
-    total_bytes: u64,
     /// Reparto de trozos por conexión.
     plan: Vec<(usize, u64, u64)>, // (conexión, primer índice, nº de trozos)
     /// Etiqueta del flujo.
@@ -481,8 +477,6 @@ impl Pipeline {
             conns.push(Connection {
                 tx: Some(tx),
                 handle: Some(handle),
-                progress: progress.clone(),
-                failed: failed.clone(),
             });
         }
 
@@ -494,7 +488,6 @@ impl Pipeline {
             next_index: 0,
             written: 0,
             chunk_bytes,
-            total_bytes,
             plan,
             label: label.to_string(),
             done,
@@ -922,7 +915,6 @@ pub struct DriveSink {
     locks: Mutex<BTreeMap<usize, Arc<Mutex<()>>>>,
     /// Estado de reanudación (se guarda en disco).
     state: Mutex<UploadState>,
-    total_bytes: Mutex<u64>,
     label: String,
 }
 
@@ -960,7 +952,6 @@ impl DriveSink {
             streams: Mutex::new(BTreeMap::new()),
             locks: Mutex::new(BTreeMap::new()),
             state: Mutex::new(state),
-            total_bytes: Mutex::new(total_bytes),
             label: name.to_string(),
         }
     }

@@ -57,29 +57,17 @@ fn vault_path() -> std::path::PathBuf {
     sync_dir().join("sessions.json")
 }
 
-/// WebView of each app: session cookies are usually clear.
-const COOKIE_SOURCES: &[(&str, &str)] = &[
-    (
-        "chatgpt",
-        "/data/data/com.openai.chatgpt/app_webview/Default/Cookies",
-    ),
-    (
-        "claude",
-        "/data/data/com.anthropic.claude/app_webview/Default/Cookies",
-    ),
-    (
-        "deepseek",
-        "/data/data/com.deepseek.chat/app_webview/Default/Cookies",
-    ),
-    (
-        "kimi",
-        "/data/data/com.moonshot.kimichat/app_webview/Default/Cookies",
-    ),
-    (
-        "gemini",
-        "/data/data/com.google.android.apps.bard/app_webview/Default/Cookies",
-    ),
-];
+// MEASURED (2026-12-08): the cookies of the WebView are read by the
+// extractor (`--cookies`, it opens the encrypted ones), so the list of the
+// raw paths had NO caller: the spec stays here as the comment.
+//
+// const COOKIE_SOURCES: &[(&str, &str)] = &[
+//     ("chatgpt", "/data/data/com.openai.chatgpt/app_webview/Default/Cookies"),
+//     ("claude", "/data/data/com.anthropic.claude/app_webview/Default/Cookies"),
+//     ("deepseek", "/data/data/com.deepseek.chat/app_webview/Default/Cookies"),
+//     ("kimi", "/data/data/com.moonshot.kimichat/app_webview/Default/Cookies"),
+//     ("gemini", "/data/data/com.google.android.apps.bard/app_webview/Default/Cookies"),
+// ];
 
 /// Analytics/ads cookies that provide nothing and only noise.
 const ANALYTICS_COOKIES: &[&str] = &[
@@ -174,17 +162,6 @@ fn cookies_via_extractor() -> Vec<(String, String, String, Vec<Value>)> {
         out.push((origin, String::new(), String::new(), jar));
     }
     out
-}
-
-/// Extracts a specific value from a SharedPreferences XML file.
-fn pref_value(path: &str, key: &str) -> Option<String> {
-    let txt = fs::read_to_string(path).ok()?;
-    let needle = format!("name=\"{}\"", key);
-    let idx = txt.find(&needle)?;
-    let rest = &txt[idx..];
-    let gt = rest.find('>')? + 1;
-    let end = rest[gt..].find('<')? + gt;
-    Some(rest[gt..end].trim().to_string())
 }
 
 /// Session tokens that apps save in their private storage.
@@ -908,7 +885,6 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
         "chatgpt" => {
             let mut out = vec![];
             let mut offset = 0;
-            let mut total = 0i64;
             while offset < crate::effective_config::u64_de("conversations.chatgpt_max_pages", 500) {
                 let url = format!(
                     "https://chatgpt.com/backend-api/conversations?offset={}&limit={}",
@@ -925,7 +901,7 @@ fn pull_service(service: &str, session: &Session) -> (Vec<Value>, Option<String>
                 let Ok(v) = serde_json::from_str::<Value>(&body) else {
                     return (vec![], Some("respuesta no JSON".into()));
                 };
-                total = v["total"].as_i64().unwrap_or(0);
+                let total = v["total"].as_i64().unwrap_or(0);
                 let items = v["items"].as_array().cloned().unwrap_or_default();
                 if items.is_empty() {
                     break;

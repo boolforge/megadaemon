@@ -1014,7 +1014,7 @@ pub fn cron_tick(dry_run: bool) -> Value {
             continue;
         };
         let mut ok = true;
-        let mut detail = String::new();
+        let detail;
         match crate::automation::action_from_json(&job.action) {
             Ok(action) => {
                 let _ = crate::cron::mark_running(&mut st, &p.job_id, ts);

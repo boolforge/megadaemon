@@ -334,7 +334,12 @@ pub fn write_channel_url(state_dir: Option<&str>, url: &str) -> std::io::Result<
 /// Estado completo de DuckDNS para el dashboard: `{ok, domain, token_present,
 /// last_update, ip}`. **No incluye el token.**
 pub fn status(state_file: Option<&str>, token_file: Option<&str>) -> Value {
-    let token = read_token(&token_path(token_file));
+    // MEASURED (2026-12-08): the legacy file of the token was NEVER
+    // looked for: the reader only tried the canonical path.  The
+    // candidates are the canonical one AND the legacy one.
+    let token = token_candidates(token_file)
+        .iter()
+        .find_map(|p| read_token(p));
     let last = read_state(state_file);
     json!({
         "ok": token.is_some(),

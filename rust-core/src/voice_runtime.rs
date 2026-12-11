@@ -446,28 +446,6 @@ const SECRET_PREFIXES: &[&str] = &[
 /// Fields whose value is a hash and should **not** be redacted.
 const HASH_FIELDS: &[&str] = &["sha256", "sha-256", "hash", "digest", "checksum", "md5"];
 
-/// Does this token look like a credential?
-fn looks_like_secret(token: &str) -> bool {
-    let low = token.to_ascii_lowercase();
-    // 1) prefijo conocido de credencial
-    if SECRET_PREFIXES.iter().any(|p| low.starts_with(p)) {
-        return true;
-    }
-    // 2) "bearer"/"authorization" attached to the value (the token may come with
-    // the scheme within the same chain)
-    if low.contains("bearer ") || low.contains("authorization:") {
-        return true;
-    }
-    // 3) JWT: three groups separated by periods, with header "eyJ"
-    if low.starts_with("eyj") && token.matches('.').count() >= 2 {
-        return true;
-    }
-    // 4) instance session token: 64 hex.  A sha256 has the same
-    // form, so it is only written in free text (in JSON, the field
-    //    `sha256` se preserva por nombre: ver `redact_value`).
-    token.len() >= 64 && token.chars().all(|c| c.is_ascii_hexdigit())
-}
-
 /// Remove anything that looks like a secret from a model text.
 ///
 /// AUDIT-VOICE-02 (P0): By credential prefix, not by "long hex".

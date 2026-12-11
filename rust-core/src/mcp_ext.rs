@@ -3807,40 +3807,6 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             "summary" => crate::capability::summary_by_kind(),
             _ => crate::capability::verify_cached(),
         },
-        "task_queue" => match s("action").as_str() {
-            "submit" => {
-                let kind = s("kind");
-                if kind.is_empty() {
-                    json!({ "ok": false, "error": "missing_kind" })
-                } else if !crate::agent_core::is_known_kind(&kind) {
-                    json!({ "ok": false, "error": "unknown_kind", "hint": kind })
-                } else {
-                    let payload = args.get("payload").cloned().unwrap_or(json!({}));
-                    let id = crate::task_scheduler::submit(
-                        &kind,
-                        payload,
-                        n("priority") as u8,
-                        vec![],
-                        crate::task_scheduler::Resources::default(),
-                    );
-                    json!({ "ok": true, "id": id, "kind": kind })
-                }
-            }
-            "run" => {
-                let max = if n("max") == 0 { 5 } else { n("max") as usize };
-                json!({ "ok": true, "executed": crate::task_scheduler::run_due(max) })
-            }
-            "stats" => crate::task_scheduler::stats(),
-            "cancel" => json!({ "ok": crate::task_scheduler::cancel(&s("task_id")) }),
-            "retry" => json!({ "ok": crate::task_scheduler::retry(&s("task_id")) }),
-            "export" => crate::task_scheduler::export_tasks(&s("node")),
-            "journal" => crate::task_scheduler::journal_json(if n("limit") == 0 {
-                50
-            } else {
-                n("limit") as usize
-            }),
-            _ => crate::task_scheduler::list_json(),
-        },
         "alerts" => match s("action").as_str() {
             "check" => crate::alerts::check_rules(),
             "ack" => json!({ "ok": crate::alerts::acknowledge(&s("id")) }),

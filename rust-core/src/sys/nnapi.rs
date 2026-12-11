@@ -736,7 +736,7 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                     // offset-binary: byte = peso_i8 + 128.
                                     // The reference must decode the same
                                     // zero point than the fake and the real driver.
-                                    let fw = filt_bytes[((c * 9 + dy * 3 + dx))] as i32
+                                    let fw = filt_bytes[c * 9 + dy * 3 + dx] as i32
                                         - QUANT8_OFFSET_BINARY_ZP;
                                     acc += qx * fw;
                                 }

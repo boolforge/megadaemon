@@ -1898,7 +1898,6 @@ struct SegmentWriter<'a> {
     seg_infos: &'a mut Vec<SegmentInfo>,
     sink: &'a mut dyn SegmentSink,
     handed: usize,
-    batch: usize,
     pending_entries: Vec<ManifestEntry>,
 }
 
@@ -1925,8 +1924,7 @@ impl<'a> SegmentWriter<'a> {
             seg_infos,
             sink,
             handed: 0,
-            batch: 0,
-            pending_entries: Vec::new(),
+                pending_entries: Vec::new(),
         };
         // Resumption: it picks up the half-written segment (truncating the .plain to
         // what the journal says is already written).
@@ -2201,9 +2199,6 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
     let mut reader = SegmentReader::new(segs, key.map(|k| k.to_vec()));
     let mut tar = TarStream::new(&mut reader);
     let mut seen: BTreeMap<String, ()> = BTreeMap::new();
-    let mut hasher = Sha256::new();
-    let mut current_size = 0u64;
-    let mut current_path = String::new();
     loop {
         let entry = match tar.next_entry() {
             Ok(Some(e)) => e,
@@ -2218,9 +2213,8 @@ pub fn verify(dir: &Path, key: Option<&[u8]>) -> Result<VerifyReport, String> {
                 break;
             }
         };
-        hasher = Sha256::new();
-        current_path = entry.name.clone();
-        current_size = entry.size;
+        let mut hasher = Sha256::new();
+        let current_size = entry.size;
         {
             let mut sink = HashingWriter {
                 inner: None,

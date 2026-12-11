@@ -29,6 +29,7 @@ pub mod aprobacion_estado;
 pub mod aprobaciones;
 pub mod arnes;
 pub mod autotest;
+pub mod escapes;
 pub mod estado;
 pub mod higiene;
 pub mod incertidumbre;
@@ -81,6 +82,7 @@ pub fn main_como_binario() -> ExitCode {
         "python" => python_ratchet::cmd(&args[1..], &raiz_repo()),
         "modulos" => modulos::cmd(&args[1..], &raiz_repo()),
         "higiene" => higiene::cmd(&args[1..], &raiz_repo()),
+        "escapes" => escapes::cmd(&args[1..], &raiz_repo()),
         "knobs" => knobs::cmd(&args[1..], &raiz_repo()),
         "unsafe" => unsafe_gate::cmd(&args[1..], &raiz_repo()),
         "nativo" => nativo::cmd(&args[1..], &raiz_repo()),
@@ -115,6 +117,9 @@ fn usage() {
     println!("md-gates python [--medir] [--self-test]   (the ratchet of Python)");
     println!("md-gates modulos [dir] [--self-test]        (every module declaration resolves)");
     println!("md-gates higiene [dir]                    (nothing declared twice, nothing undeclared)");
+    println!(
+        "md-gates escapes [--update]                (the ratchet of the escapes of the dead code)"
+    );
     println!(
         "md-gates knobs [--medir]                   (how many documented knobs are really read)"
     );

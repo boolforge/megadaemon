@@ -1386,7 +1386,9 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
         }
         h.update(&buf[..n]);
     }
-    Ok(format!("{:x}", h.finalize()))
+    // sha2 0.11: the digest is an `Array` and it does not implement
+    // `LowerHex`; `util_text::hex` builds the same string as before.
+    Ok(crate::util_text::hex(&h.finalize()))
 }
 
 /// Default path of the manifest in a backup directory.

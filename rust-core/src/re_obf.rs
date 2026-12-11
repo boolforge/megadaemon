@@ -1333,7 +1333,6 @@ struct MethodInfo {
     dex_idx: usize,
     class_name: String,
     name: String,
-    proto: String,
     is_static: bool,
     params: Vec<String>,
     code: DexCode,
@@ -1391,8 +1390,6 @@ pub struct Interpreter<'a> {
     /// times (the Jazztel table construction loop) are thousands of
     /// millones de comparaciones.
     cache: HashMap<(String, String), Option<MethodInfo>>,
-    /// Cache of methods located by (dex, method index).
-    cache_idx: HashMap<(usize, u32), Option<MethodInfo>>,
 }
 
 /// Ramas vivas simultáneas por defecto.
@@ -1471,7 +1468,6 @@ impl<'a> Interpreter<'a> {
             trace_log: Vec::new(),
             frames_created: 0,
             cache: HashMap::new(),
-            cache_idx: HashMap::new(),
         }
     }
 
@@ -1510,7 +1506,6 @@ impl<'a> Interpreter<'a> {
                             dex_idx,
                             class_name: cls.class_name.clone(),
                             name: m.name.clone(),
-                            proto: m.proto.clone(),
                             is_static: em.access_flags & 0x8 != 0,
                             params: proto.map(|p| p.parameters.clone()).unwrap_or_default(),
                             code,
@@ -1586,7 +1581,6 @@ impl<'a> Interpreter<'a> {
                     name: m
                         .map(|m| m.name.clone())
                         .unwrap_or_else(|| name.to_string()),
-                    proto: m.map(|m| m.proto.clone()).unwrap_or_default(),
                     is_static: em.access_flags & 0x8 != 0,
                     params: proto.map(|p| p.parameters.clone()).unwrap_or_default(),
                     code,
@@ -1622,7 +1616,6 @@ impl<'a> Interpreter<'a> {
             dex_idx: 0,
             class_name: "<raw>".to_string(),
             name: "<raw>".to_string(),
-            proto: "()V".to_string(),
             is_static: true,
             params: args.iter().map(|_| "I".to_string()).collect(),
             code: DexCode {

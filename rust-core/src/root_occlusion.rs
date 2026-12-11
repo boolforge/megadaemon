@@ -610,7 +610,17 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
             return scan;
         }
     };
-    let names: Vec<String> = archive.file_names().map(|n| n.to_string()).collect();
+    // The entries whose name cannot be decoded are skipped and reported as a
+    // warning of the scan (see `zip_names`).
+    let mut names: Vec<String> = Vec::with_capacity(archive.len());
+    for entry in crate::zip_names::entry_names(&archive) {
+        match entry {
+            Ok(n) => names.push(n),
+            Err(e) => scan
+                .warnings
+                .push(format!("zip: the name of an entry could not be decoded: {e}")),
+        }
+    }
     let dex_names: Vec<String> = names
         .iter()
         .filter(|n| n.starts_with("classes") && n.ends_with(".dex") && !n.contains('/'))

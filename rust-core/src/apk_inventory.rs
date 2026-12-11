@@ -362,8 +362,12 @@ fn open_apk(path: &str) -> Option<(Vec<ZipEntry>, Option<Vec<u8>>)> {
         let Ok(entry) = archive.by_index(i) else {
             continue;
         };
+        // An entry whose name cannot be decoded is skipped: see `zip_names`.
+        let Ok(name) = crate::zip_names::entry_name(&entry) else {
+            continue;
+        };
         entries.push(ZipEntry {
-            name: entry.name().to_string(),
+            name,
             method: if matches!(entry.compression(), zip::CompressionMethod::Stored) {
                 0
             } else {

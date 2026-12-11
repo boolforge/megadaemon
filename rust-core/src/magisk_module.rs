@@ -1496,7 +1496,10 @@ pub fn validate_module_zip(zip_path: &str) -> ModuleZipInfo {
         }
     };
     info.entries = archive.len();
-    let names: Vec<String> = archive.file_names().map(|n| n.to_string()).collect();
+    // The entries whose name cannot be decoded are skipped: this module is
+    // inspected BY NAME, so an entry without a name cannot be classified (see
+    // `zip_names`).  `info.entries` still counts every entry of the archive.
+    let names: Vec<String> = crate::zip_names::decoded_names(&archive);
     for n in &names {
         if n == "zygisk/arm64-v8a.so" || n.starts_with("zygisk/") {
             info.has_zygisk = true;

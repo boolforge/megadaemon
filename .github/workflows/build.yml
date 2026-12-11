@@ -135,6 +135,13 @@ jobs:
           # no one read (decoration).  This gate measures how many are read FROM
           # TRUTH and his ratchet doesn't let the number go up again.
           "$BIN" knobs
+          # MEASURED (2026-12-08, the boss): the escapes that hide the dead
+          # code (`#[allow(dead_code)]` and its family) are FORBIDDEN: the
+          # dead code is resurrected (catalog, dispatch, knobs, tool) or it is
+          # deleted after checking that nobody uses it.  This gate is the
+          # ratchet: the ceiling of every file is in
+          # `tools/escapes-ceiling.tsv` and it can only go DOWN.
+          "$BIN" escapes
           "$BIN" self-test
       # MEASURED (2026-12-01): three PURE test banks (no charge, no network, no
       # phone) that were NOT in the CI: nobody ran them, so nobody saw their

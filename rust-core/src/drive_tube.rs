@@ -317,7 +317,9 @@ pub fn leer_con_tope(path: &Path, tope: usize) -> Result<Vec<u8>, String> {
 pub fn sha256_bytes(datos: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(datos);
-    format!("{:x}", h.finalize())
+    // sha2 0.11: the digest is an `Array` and it does not implement
+    // `LowerHex`; `util_text::hex` builds the same string as before.
+    crate::util_text::hex(&h.finalize())
 }
 
 /// CLI: `megadaemon-core drive-tubo <sub> [args...]`.

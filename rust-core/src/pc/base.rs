@@ -167,8 +167,6 @@ pub struct MovilAdb {
     directo: Option<crate::adb_client::Adbd>,
     /// Device serial (for server mode).
     serial: String,
-    /// Timeout de red.
-    timeout: Duration,
 }
 
 impl MovilAdb {
@@ -178,7 +176,6 @@ impl MovilAdb {
             servidor: Some(crate::adb_client::AdbServer::new(addr, timeout)),
             directo: None,
             serial: serial.to_string(),
-            timeout,
         }
     }
 
@@ -188,7 +185,6 @@ impl MovilAdb {
             servidor: None,
             directo: Some(crate::adb_client::Adbd::new(host, puerto, timeout)),
             serial: String::new(),
-            timeout,
         }
     }
 

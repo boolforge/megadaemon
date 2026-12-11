@@ -55,20 +55,6 @@ fn read_text(path: &str, max: usize) -> Option<String> {
     }
 }
 
-/// Reads a binary file from the device in base64.
-fn read_binary_b64(path: &str, max: usize) -> Option<String> {
-    let r = crate::android::root_exec(
-        &format!("base64 -w 0 {} 2>/dev/null", crate::android::sh_quote(path)),
-        180_000,
-        max,
-    );
-    if r.stdout.trim().is_empty() {
-        None
-    } else {
-        Some(r.stdout.trim().to_string())
-    }
-}
-
 /// Parsea el JSON `Bookmarks` de Chromium (recorre el árbol de carpetas).
 pub fn parse_chromium_bookmarks(json_text: &str, source: &str) -> Vec<Bookmark> {
     let mut out = vec![];

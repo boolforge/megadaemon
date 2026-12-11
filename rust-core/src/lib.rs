@@ -46,8 +46,10 @@ pub mod ctl;
 // to avoid this file.  They are real modules now (the `#[path]` keeps them
 // where they are; a child declared in `providers.rs` would be looked for in
 // another directory by the crate that includes it with `#[path]`).
+/// The hub of the conversations (the sync of the messages of the accounts).
 #[path = "sync/conversation_hub.rs"]
 pub mod conversation_hub;
+/// The router that picks the provider that fits the task.
 #[path = "providers/smart_router.rs"]
 pub mod smart_router;
 // MEASURED (2026-12-04, the boss): "every synced account is distinguished by
@@ -614,6 +616,9 @@ pub mod whatsapp_extract;
 // is in the table "message_media"; the file is in the media directory of
 // the app and it is decrypted with the key file when it is encrypted.
 pub mod whatsapp_media;
+// The names of the entries of a ZIP (`zip` 9): the name of an entry can fail
+// to be decoded, and this module is the ONE place with that policy.
+pub mod zip_names;
 pub mod zstd;
 // The vault of the tokens: the encrypted and versioned backup of every
 // credential of the instance (the provider vault, the GitHub token, the

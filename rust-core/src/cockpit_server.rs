@@ -4908,41 +4908,12 @@ fn spawn_channel_publisher(state_dir: String) {
     });
 }
 
-/// Recast the supervisor if it dies, while the daemon is still alive.
-///
-/// Coste en reposo: un `pgrep` por minuto (un solo proceso, ~1 ms).
-fn spawn_supervisor_keeper(_state_dir: String) {
-    let intervalo = std::env::var("MEGADAEMON_KEEPER_INTERVAL_S")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(60)
-        .max(20);
-    let supervisor = std::env::var("MEGADAEMON_SUPERVISOR")
-        .unwrap_or_else(|_| "/data/adb/service.d/99-megadaemon.sh".to_string());
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(30));
-        loop {
-            // Does the supervisor exist?  `pgrep -f` on the script name.
-            let vivo = std::process::Command::new("pgrep")
-                .args(["-f", "99-megadaemon.sh"])
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false);
-            if !vivo {
-                // Se relanza bajo `su -mm` (contexto Magisk): así NO cuelga
-                // of the app that launched it and survives being closed.
-                let _ = std::process::Command::new("su")
-                    .args([
-                        "-mm",
-                        "-c",
-                        &format!("setsid nohup sh '{supervisor}' >/dev/null 2>&1 </dev/null &"),
-                    ])
-                    .spawn();
-            }
-            std::thread::sleep(Duration::from_secs(intervalo));
-        }
-    });
-}
+// MEASURED (2026-12-08): this copy of the keeper of the supervisor was
+// NEVER started and it duplicated the mobile one (`src/mobile/keeper.rs`,
+// the guardian of the supervisor, a SEPARATE process launched by Magisk that
+// survives the daemon).  Two keepers would relaunch the supervisor twice,
+// and the rule of the supervisor is ONE actor (`lock_cloudflared`): the
+// mobile keeper is the canonical one, this copy is gone.
 
 pub fn run_server(port: u16) -> Result<(), String> {
     // MEASURED (2026-12-04): the configuration decides the port when the
@@ -5079,6 +5050,11 @@ pub fn run_server(port: u16) -> Result<(), String> {
     for (_, listener) in listeners {
         spawn_listener_thread(listener);
     }
+    // MEASURED (2026-12-08): the publisher of the channel was written and
+    // NEVER started (the URL of the tunnel was published by hand).  It is
+    // the thread that publishes the URL when it changes; the knob
+    // `canal.publicar_url` decides if the publication is done.
+    spawn_channel_publisher(state_dir().to_string());
     // RECOVERY OF ALIAS PORTS (2026-11-23).
     //
     // BUG MEASURED (mobile): after a reboot, the previous process still had
