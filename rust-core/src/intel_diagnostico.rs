@@ -40,7 +40,18 @@ impl Transport for UreqTransport {
         // opens the API (`X-CSRF-Token` and `Authorization` do NOT work), and
         // without it the answer is 401 `unauthenticated`.
         if request.proveedor == "antigravity" {
-            return self.enviar_antigravity(request);
+            // The local leg must FAIL FAST: it is the first one of the
+            // chain, so a language server that HANGS (instead of refusing
+            // the connection) would stall EVERY question.  MEASURED
+            // (2026-12-11): the timeout of the local leg is its own knob
+            // (`protocolos.agy_timeout_s`), much shorter than the one of
+            // the internet legs.
+            let cfg = crate::antigravity_bridge::BridgeConfig {
+                model: Some(request.modelo.clone()),
+                timeout_secs: crate::antigravity_bridge::timeout_s(),
+                ..Default::default()
+            };
+            return self.enviar_antigravity(request, cfg);
         }
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(timeout_s())))
@@ -73,20 +84,57 @@ impl UreqTransport {
     /// The protocol is measured (see `antigravity_bridge`): the prompt goes
     /// in TWO calls (`StartCascade` and then `SendUserCascadeMessage`), and
     /// the answer is read from the trajectory of the cascade.
-    fn enviar_antigravity(&self, request: &Request) -> Result<String, String> {
-        let cfg = crate::antigravity_bridge::BridgeConfig {
-            model: Some(request.modelo.clone()),
-            ..Default::default()
-        };
-        let bridge = crate::antigravity_bridge::AntigravityBridge::new(&cfg)
-            .map_err(|e| format!("antigravity: {e}"))?;
+    fn enviar_antigravity(
+        &self,
+        request: &Request,
+        cfg: crate::antigravity_bridge::BridgeConfig,
+    ) -> Result<String, String> {
         let prompt = extraer_prompt(&request.cuerpo);
-        let cascade_id = bridge.enqueue(&prompt, &[]).map_err(|e| format!("antigravity: {e}"))?;
-        let trajectory = bridge
-            .conversation(&cascade_id)
-            .map_err(|e| format!("antigravity: {e}"))?;
-        Ok(trajectory.to_string())
+        // The CSRF token of the SPA is a SECRET and it can go STALE (the SPA
+        // is refreshed, the session expires).  A 403 therefore means ONE
+        // thing only: the token is old, so it is read again and the call is
+        // repeated.  MEASURED (2026-12-11): without this the local leg
+        // becomes a PERMANENT point of failure after the first expiration.
+        let mut ultimo: Option<String> = None;
+        for intento in 0..2 {
+            let bridge = match crate::antigravity_bridge::AntigravityBridge::new(&cfg) {
+                Ok(b) => b,
+                Err(e) => return Err(format!("antigravity: {e}")),
+            };
+            let resultado: Result<String, crate::antigravity_bridge::BridgeError> =
+                bridge.enqueue(&prompt, &[]).and_then(|cascade_id| {
+                    bridge
+                        .conversation(&cascade_id)
+                        .map(|trajectory| trajectory.to_string())
+                });
+            match resultado {
+                Ok(t) => return Ok(t),
+                Err(e) => {
+                    let texto = format!("antigravity: {e}");
+                    let caducado = csrf_caducado(&texto);
+                    ultimo = Some(texto);
+                    if intento == 0 && caducado {
+                        // Read the CSRF again and try once more.
+                        continue;
+                    }
+                    return Err(ultimo.unwrap_or_default());
+                }
+            }
+        }
+        Err(ultimo.unwrap_or_else(|| "antigravity: sin respuesta".to_string()))
     }
+}
+
+/// Does this error of the language server mean that the CSRF token is
+/// STALE (so it has to be read again)?
+///
+/// MEASURED (2026-12-11): the errors of the language server are
+/// `HTTP 401 [unauthenticated]: ...` (the CSRF is missing or OLD) and
+/// `HTTP 403 [...]` (the CSRF is OLD): both mean the SAME thing.  Any other
+/// error (the server is not running, the model is not there) must NOT
+/// trigger a refresh, because the refresh would not help.
+fn csrf_caducado(error: &str) -> bool {
+    error.contains("HTTP 401") || error.contains("HTTP 403") || error.contains("unauthenticated")
 }
 
 /// The prompt of a body of the chain (the chain writes it as JSON).
@@ -290,6 +338,25 @@ mod tests {
             "nothing was redacted: {}",
             enviadas[0].cuerpo
         );
+    }
+
+    #[test]
+    fn un_csrf_caducado_se_reintenta_y_uno_que_no_no() {
+        // MEASURED (2026-12-11): a 401 `unauthenticated` and a 403 mean the
+        // SAME thing: the CSRF token of the SPA is OLD and has to be read
+        // again.  Any other error must NOT trigger the refresh.
+        assert!(csrf_caducado(
+            "HTTP 401 [unauthenticated]: missing CSRF token"
+        ));
+        assert!(csrf_caducado("HTTP 403 [permission_denied]: stale"));
+        assert!(csrf_caducado("unauthenticated: missing CSRF token"));
+        // These ones do NOT go away with a new token.
+        assert!(!csrf_caducado("transporte: connection refused"));
+        assert!(!csrf_caducado("HTTP 500 [internal]: boom"));
+        assert!(!csrf_caducado(
+            "el SPA no trae __APP_CONFIG__.csrfToken (¿el language server no está arrancado?)"
+        ));
+        assert!(!csrf_caducado(""));
     }
 
     #[test]

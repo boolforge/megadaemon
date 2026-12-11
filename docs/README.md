@@ -2,6 +2,7 @@
 
 | Documento | Qué contiene |
 |---|---|
+| [`INTEL_GEMINI_CADENA.md`](INTEL_GEMINI_CADENA.md) | **The chain of providers, instrumented (2026-12-11)**: the Google leg was DEAD (`gemini-2.0-flash` answers HTTP 404), the measured latency of every Gemini model (`gemini-3.1-flash-lite` 0.4-1.6 s with NO thinking tokens, `gemini-4-hydrogen` 46-120 s), the configurable model, the new FAST leg of Antigravity (the language server of the phone, with the CSRF as a secret of the transport and its stale-token refresh), and how it was verified. |
 | [`research/README.md`](research/README.md) | **Dossier maestro SM-G998B, Root, Automatización y MegaDaemon (2026-12-10)**: inventario Fase A medido en vivo, plan de migración Kitsune→Magisk/KSU-Next y LSPosed→Vector, matriz Zero-Trust de ROMs/Recovery/GPU, instalación de SPIC/Shelly/ClosePaw + integración Antigravity, directorio clasificado de enlaces GitHub/XDA y hoja de ruta del monolito (<20 MB). |
 | [`QA_SECURITY_HARNESS_SPEC.md`](QA_SECURITY_HARNESS_SPEC.md) | **Especificación del harness de QA y de seguridad**: qué del manual de QA móvil/pen-test ya existe en MegaDaemon (con `fichero.rs:línea`), matriz manual → MegaDaemon, la frontera de alcance, y el diseño propuesto de `qa_engine.rs`, `sec_audit.rs` e `ipc_audit.rs` más el puente de interceptación Brida. |
 | [`REPO_TRIAGE.md`](REPO_TRIAGE.md) | **Triage de 67 repos de referencia**: URL, descripción, licencia verificada en el fichero `LICENSE` (o `NO VERIFICADO`), lenguaje, relevancia, acción concreta y destino en el daemon, más el Top 10 por valor. |
