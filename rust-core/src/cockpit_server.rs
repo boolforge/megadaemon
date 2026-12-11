@@ -1438,6 +1438,31 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
     false
 }
 
+/// The origin that the response reflects.
+///
+/// Empty when the origin is NOT allowed: the header is then OMITTED (an
+/// EMPTY `Access-Control-Allow-Origin` makes the browser abort the request
+/// with "Failed to fetch", so the header is either the origin or nothing
+/// at all).
+fn origen_reflejado(origen: &str, host: &str) -> String {
+    if cors_allowed(origen, host) {
+        origen.to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// The CORS header of this origin.
+///
+/// `None` means there is no header at all (the origin was not allowed).
+fn cabecera_cors(origen: &str) -> Option<String> {
+    if origen.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Access-Control-Allow-Origin: {origen}\r\nAccess-Control-Allow-Credentials: true\r\n"
+    ))
+}
 // The CANONICAL v2 route of the current request (if v1 is outdated).
 //
 // MEASURED (2026-12-03): the unique route registry (api_registry) is now
@@ -1544,11 +1569,8 @@ fn send_http_response_with(
             )
         }
     });
-    let cors_header = if cors.is_empty() {
-        String::new()
-    } else {
-        format!("Access-Control-Allow-Origin: {cors}\r\nAccess-Control-Allow-Credentials: true\r\n")
-    };
+    // The header is OMITTED when the origin is not allowed (never empty).
+    let cors_header = cabecera_cors(&cors).unwrap_or_default();
     let header = format!(
         "HTTP/1.1 {} {}\r\n\
          Content-Type: {}\r\n\
@@ -1597,11 +1619,8 @@ fn send_json(stream: &mut TcpStream, val: &Value) {
 /// goes in pieces).
 fn send_sse_headers(stream: &mut TcpStream) -> std::io::Result<()> {
     let cors = CORS_ORIGIN.with(|c| c.borrow().clone());
-    let cors_header = if cors.is_empty() {
-        String::new()
-    } else {
-        format!("Access-Control-Allow-Origin: {cors}\r\nAccess-Control-Allow-Credentials: true\r\n")
-    };
+    // The header is OMITTED when the origin is not allowed (never empty).
+    let cors_header = cabecera_cors(&cors).unwrap_or_default();
     let header = format!(
         "HTTP/1.1 200 OK\r\n\
          Content-Type: text/event-stream; charset=utf-8\r\n\
@@ -1927,14 +1946,12 @@ fn handle_client(mut stream: TcpStream) {
             host = line[low.find(':').unwrap() + 1..].trim().to_string();
         }
     }
-    // CORS: sólo se refleja el Origin si está permitido (nunca `*`).
-    let cors_ok = cors_allowed(&origin, &host);
+    // CORS: the Origin is only reflected when it is allowed (never `*`), and
+    // when it is not, the header is omitted (an empty one breaks the
+    // browser).
+    let origen = origen_reflejado(&origin, &host);
     CORS_ORIGIN.with(|c| {
-        *c.borrow_mut() = if cors_ok {
-            origin.clone()
-        } else {
-            String::new()
-        };
+        *c.borrow_mut() = origen;
     });
 
     // MEASURED (2026-12-07, the phone): the preflight of the browser was
@@ -5524,6 +5541,68 @@ mod rutas_derivadas_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cors_allowlist_accepts_the_local_web_and_the_tunnel() {
+        // MEASURED (2026-12-11, the phone): the runtime advertises
+        // UI=http://localhost:3000/3030/8080/8090 and the public one is
+        // https://mdtmfnc.duckdns.org (plus the active trycloudflare host).
+        for origin in [
+            "http://localhost:3000",
+            "http://localhost:3030",
+            "http://localhost:8080",
+            "http://localhost:8090",
+            "http://127.0.0.1:9090",
+            "http://192.168.1.50:3000",
+            "https://mdtmfnc.duckdns.org",
+            "https://random-name.trycloudflare.com",
+        ] {
+            assert!(
+                cors_allowed(origin, "localhost:9090"),
+                "{origin} has to be allowed"
+            );
+        }
+    }
+
+    #[test]
+    fn the_cors_allowlist_rejects_everything_else() {
+        for origin in [
+            "",
+            "http://evil.example",
+            "https://evil.example",
+            "http://localhost.evil.example",
+            "https://mdtmfnc.duckdns.org.evil.example",
+            "https://trycloudflare.com",
+        ] {
+            assert!(
+                !cors_allowed(origin, "localhost:9090"),
+                "{origin} must NOT be allowed"
+            );
+        }
+    }
+
+    #[test]
+    fn the_same_origin_is_allowed() {
+        assert!(cors_allowed("http://localhost:9090", "localhost:9090"));
+    }
+
+    #[test]
+    fn the_cors_header_is_omitted_when_the_origin_is_not_allowed() {
+        // MEASURED (2026-12-11): an EMPTY Access-Control-Allow-Origin makes
+        // the browser abort every request ("Failed to fetch").  The chain
+        // of a request: the origin that is NOT allowed is reflected as
+        // nothing, and nothing builds no header at all.
+        assert!(origen_reflejado("http://evil.example", "localhost:9090").is_empty());
+        assert!(
+            cabecera_cors(&origen_reflejado("http://evil.example", "localhost:9090")).is_none()
+        );
+        assert!(cabecera_cors("").is_none());
+        let permitido = origen_reflejado("http://localhost:3000", "localhost:9090");
+        assert_eq!(permitido, "http://localhost:3000");
+        let h = cabecera_cors(&permitido).expect("the header");
+        assert!(h.contains("Access-Control-Allow-Origin: http://localhost:3000"));
+        assert!(h.contains("Access-Control-Allow-Credentials: true"));
+    }
 
     #[test]
     fn el_token_de_la_cookie_se_lee() {
