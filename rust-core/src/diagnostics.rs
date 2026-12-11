@@ -737,15 +737,16 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
         .name("diagnostico-drive".to_string())
         .spawn(move || {
             let periodo = std::time::Duration::from_secs(minutos.max(1) * 60);
-            // F-05 (2026-12-08): stagger cold-start so diagnostico-drive and
-            // telemetria-drive do not saturate CPU/RAM simultaneously on boot.
+            // F-05 (2026-12-11): the FIRST pass waits at least 90 s after the
+            // start, so the boot (the supervisor, the tunnel, the UI) is not
+            // competing with the uploads.  The environment variable can only
+            // make the wait LONGER, never shorter.
             let delay_s: u64 = std::env::var("MEGADAEMON_DIAG_START_DELAY_SECS")
                 .ok()
                 .and_then(|s| s.trim().parse().ok())
-                .unwrap_or(90);
-            if delay_s > 0 {
-                std::thread::sleep(std::time::Duration::from_secs(delay_s));
-            }
+                .unwrap_or(90)
+                .max(90);
+            std::thread::sleep(std::time::Duration::from_secs(delay_s));
             loop {
                 // MEASURED (2026-11-25, mobile): battery at 14% discharging.
                 // Diagnostic publishing uses network (Drive) => multiply period x3 in power-saving mode.
@@ -773,7 +774,14 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
                     std::thread::sleep(std::time::Duration::from_secs(rem.max(5)));
                     continue;
                 }
-                match publicar() {
+                // F-05 (2026-12-11): only ONE Drive publication at a time in
+                // the whole daemon (the telemetry worker waits here instead of
+                // burning the CPU in parallel: they were at 194 % together).
+                let resultado = {
+                    let _candado = crate::drive_lock::take();
+                    publicar()
+                };
+                match resultado {
                     Ok(v) => {
                         let _ = std::fs::write(&stamp, format!("{now_s}\n"));
                         eprintln!(

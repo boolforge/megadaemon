@@ -312,6 +312,7 @@ pub mod disasm;
 pub mod divergence;
 pub mod doctor;
 pub mod drive_client;
+pub mod drive_lock;
 #[allow(missing_docs)]
 pub mod drive_native;
 pub mod drive_tube;
