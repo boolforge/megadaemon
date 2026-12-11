@@ -9,7 +9,14 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-megadaemon_core = { path = ".." }
+# MEASURED (2026-12-11, the integration): a path dependency names the
+# PACKAGE of the dependency, not its library.  The package of the mirror is
+# "megadaemon-fuzz" and its library is "megadaemon_core" (the [lib] name of
+# the manifest above), so the plain "megadaemon_core = { path = ".." }" could
+# NEVER be resolved: cargo looked for a package named "megadaemon_core" and
+# found "megadaemon-fuzz".  The "package" key says which package the path is
+# and the name on the left is the crate that the targets use.
+megadaemon_core = { path = "..", package = "megadaemon-fuzz" }
 
 [[bin]]
 name = "dex_parse"
