@@ -779,14 +779,15 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
         .name("telemetria-drive".to_string())
         .spawn(move || {
             let base = std::time::Duration::from_secs(minutos.max(1) * 60);
-            // F-05 (2026-12-08): stagger cold-start 60s after diagnostico-drive.
+            // F-05 (2026-12-11): the FIRST pass waits at least 90 s after the
+            // start (150 s by default: it goes after the diagnostics one).
+            // The environment variable can only make the wait LONGER.
             let delay_s: u64 = std::env::var("MEGADAEMON_TELEMETRIA_START_DELAY_SECS")
                 .ok()
                 .and_then(|s| s.trim().parse().ok())
-                .unwrap_or(150);
-            if delay_s > 0 {
-                std::thread::sleep(std::time::Duration::from_secs(delay_s));
-            }
+                .unwrap_or(150)
+                .max(90);
+            std::thread::sleep(std::time::Duration::from_secs(delay_s));
             loop {
                 let ahorro = crate::battery_advanced::modo_ahorro_activo();
                 let wait = if ahorro { base * 2 } else { base };
@@ -814,25 +815,32 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
                     std::thread::sleep(std::time::Duration::from_secs(rem.max(5)));
                     continue;
                 }
-                let ok1 = match publicar(None) {
-                    Ok(_) => {
-                        avisar("telemetry: published to Drive");
-                        true
-                    }
-                    Err(e) => {
-                        avisar(&format!("telemetry: publish failed: {e}"));
-                        false
-                    }
-                };
-                let ok2 = match publicar_conexion(None) {
-                    Ok(_) => {
-                        avisar("telemetry: connection published");
-                        true
-                    }
-                    Err(e) => {
-                        avisar(&format!("telemetry: connection publish failed: {e}"));
-                        false
-                    }
+                // F-05 (2026-12-11): only ONE Drive publication at a time in
+                // the whole daemon (the diagnostics worker waits here instead
+                // of burning the CPU in parallel: they were at 194 % together).
+                let (ok1, ok2) = {
+                    let _candado = crate::drive_lock::take();
+                    let ok1 = match publicar(None) {
+                        Ok(_) => {
+                            avisar("telemetry: published to Drive");
+                            true
+                        }
+                        Err(e) => {
+                            avisar(&format!("telemetry: publish failed: {e}"));
+                            false
+                        }
+                    };
+                    let ok2 = match publicar_conexion(None) {
+                        Ok(_) => {
+                            avisar("telemetry: connection published");
+                            true
+                        }
+                        Err(e) => {
+                            avisar(&format!("telemetry: connection publish failed: {e}"));
+                            false
+                        }
+                    };
+                    (ok1, ok2)
                 };
                 if ok1 || ok2 {
                     let _ = std::fs::write(&stamp, format!("{now_s}\n"));
