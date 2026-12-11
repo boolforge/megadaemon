@@ -63,5 +63,15 @@
 # code of every file is IDENTICAL (the proof is in out/files/valida_diff.py):
 # only the text of the comments moved.  The ceiling goes to the REAL value
 # measured by the gate: from here it can only go DOWN.
-idioma|2968
+# MEASURED (2026-12-11, the crash-fix lane): the patch rewrote the supervisor
+# (the watchdog of the phone) in American English => the gate measures 2.960
+# and the ceiling follows it (from here it can only go DOWN).
+# MEASURED (2026-12-12, the landing of the crash fix on main): that 2.960 was
+# measured on the base of the lane (5294c798).  This tree is `origin/main`
+# (0020d4e0) plus the same patch, and the lanes that main integrated after that
+# base (watchdog, formal, fuzz, drive-github) added 7 Spanish comments: the gate
+# measures 2.967 HERE.  The ceiling follows the REAL value of this tree, so it
+# goes DOWN from 2.968 to 2.967.  Translating those 7 comments to reach 2.960
+# is the next step of the migration.
+idioma|2967
 britanico|0
