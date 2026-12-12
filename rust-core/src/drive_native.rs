@@ -203,12 +203,23 @@ pub fn upload_file(
 
     // 2) Trozos de 16 MiB (64 × 256 KiB, múltiplo exacto de la granularidad de Google Drive)
     // with retry/backoff per chunk to avoid losing progress in 503/429/timeouts.
-    let upload_chunk =
-        crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY).max(1)
-            * crate::effective_config::u64_de("drive.upload_chunk_multiplier", 64).max(1);
-    let plan = chunk_plan(size, upload_chunk);
+    // MEASURED (2026-12-12, the audit): the product was unchecked (it wraps)
+    // and the cast to usize truncates on a 32-bit target, so the buffer could
+    // be SMALLER than the plan and the slice of the read panicked.  The
+    // arithmetic is checked and the size is capped.
+    const CHUNK_MAX: u64 = 32 * 1024 * 1024;
+    let upload_chunk = crate::effective_config::u64_de(
+        "drive.chunk_granularity",
+        DRIVE_CHUNK_GRANULARITY,
+    )
+    .max(1)
+    .checked_mul(crate::effective_config::u64_de("drive.upload_chunk_multiplier", 64).max(1))
+    .unwrap_or(CHUNK_MAX)
+    .min(CHUNK_MAX);
+    let upload_chunk = usize::try_from(upload_chunk).unwrap_or(32 * 1024 * 1024);
+    let plan = chunk_plan(size, upload_chunk as u64);
     let mut file = File::open(path).map_err(|e| format!("abrir {}: {}", path.display(), e))?;
-    let mut buf = vec![0u8; upload_chunk as usize];
+    let mut buf = vec![0u8; upload_chunk];
     let mut offset: u64 = 0;
     let mut file_id = String::new();
 
@@ -843,7 +854,16 @@ pub fn upload_dir_parallel(
     let deleted_files = AtomicUsize::new(0);
     let last_report_ms = AtomicU64::new(0);
     let errors: Mutex<Vec<String>> = Mutex::new(Vec::new());
-    let n_workers = workers.clamp(1, 16);
+    // MEASURED (2026-12-12, the audit): 16 workers x 16 MiB of chunk buffers was
+    // 256 MiB, the profile that lmkd kills on the phone (the repo records that
+    // death in mobile/supervisor.rs).  The workers are capped so the buffers
+    // stay under a budget of 64 MiB: with the default chunk that is 4 workers.
+    let chunk = crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY)
+        .max(1)
+        .saturating_mul(crate::effective_config::u64_de("drive.upload_chunk_multiplier", 64).max(1))
+        .min(32 * 1024 * 1024);
+    let por_memoria = (64 * 1024 * 1024 / chunk.max(1)).max(1) as usize;
+    let n_workers = workers.clamp(1, 16).min(por_memoria);
 
     let emit_progress = |force: bool| {
         let now_ms = started.elapsed().as_millis() as u64;

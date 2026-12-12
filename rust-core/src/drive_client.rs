@@ -155,7 +155,12 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     // the module: the owner could not change the size of the chunks.
     let gran =
         crate::effective_config::u64_de("drive.chunk_granularity", DRIVE_CHUNK_GRANULARITY).max(1);
-    let mut size = chunk_size.max(gran);
+    // MEASURED (2026-12-12, the audit): start + size - 1 overflowed when the
+    // configured size was near u64::MAX, so the end wrapped and the start
+    // never advanced: an infinite loop inside an upload thread that pins a
+    // core of the phone.  The size is capped and the arithmetic is checked.
+    const MAX_CHUNK: u64 = 64 * 1024 * 1024;
+    let mut size = chunk_size.max(gran).min(MAX_CHUNK);
     // Ajustar a múltiplo de la granularidad (Google lo exige).
     size = (size / gran) * gran;
     if size == 0 {
@@ -164,9 +169,15 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     let mut out = Vec::new();
     let mut start = 0u64;
     while start < file_size {
-        let end = (start + size - 1).min(file_size - 1);
+        let end = match start.checked_add(size - 1) {
+            Some(e) => e.min(file_size - 1),
+            None => file_size - 1,
+        };
         out.push(DriveChunkRange { start, end });
-        start = end + 1;
+        start = match end.checked_add(1) {
+            Some(s) => s,
+            None => break,
+        };
     }
     out
 }
