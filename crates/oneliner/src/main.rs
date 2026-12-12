@@ -30,6 +30,9 @@
 use megadaemon_oneliner::{keys, redact, seek, Insight, Keyless, UreqTransport};
 use megadaemon_rescate::{checksum, install, journal, net, release};
 use std::io::Write;
+
+mod extra;
+pub mod pc;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -39,6 +42,10 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_INSTALL: &str = "/data/adb/megadaemon";
 /// Where the state lives on the phone.
 const DEFAULT_STATE: &str = "/data/adb/megadaemon/state";
+/// The legacy prefix of the phone (the one the shell of deploy/ used).
+const DEFAULT_PREFIX: &str = "/data/local/tmp/megadaemon";
+/// Where Magisk runs the services of the phone.
+const DEFAULT_SERVICE_D: &str = "/data/adb/service.d";
 /// The repository that publishes the releases (PUBLIC: no credential needed).
 const DEFAULT_REPO: &str = "boolforge/megadaemon";
 /// The port of the cockpit.
@@ -48,7 +55,7 @@ const SUPERVISOR: &str = "/data/adb/service.d/99-megadaemon.sh";
 /// How long the daemon has to answer /health after a start.
 const START_DEADLINE_S: u64 = 120;
 /// The asset of this tool.
-const ASSET_ONELINER: &str = "md-oneliner-arm64";
+const ASSET_ONELINER: &str = "mdtools-arm64";
 
 /// The asset of the daemon for this platform.
 fn asset_daemon() -> &'static str {
@@ -462,6 +469,10 @@ fn post_json(url: &str, cabeceras: &[(&str, &str)], cuerpo: &str) -> Result<Stri
 struct Opts {
     install_dir: PathBuf,
     state_dir: PathBuf,
+    /// The prefix of the phone (the legacy one, the one the shell used).
+    prefix: PathBuf,
+    /// Where the services of Magisk live.
+    service_d: PathBuf,
     repo: String,
     port: u16,
     llm_url: Option<String>,
@@ -469,12 +480,34 @@ struct Opts {
     self_update: bool,
     cmd: String,
     arg: String,
+    arg2: String,
+    arg3: String,
+    /// The expected checksum (SHA-256 or SHA-16).
+    sha: String,
+    /// The binary to install.
+    bin: String,
+    /// Where to install it.
+    dest: String,
+    /// The MCP endpoint (empty: the local one).
+    mcp_url: String,
+    /// The base of the daemon (empty: the local one).
+    base_url: String,
+    /// The legacy tunnel (8765) is wanted.
+    legacy_tunnel: bool,
+    /// Do not start anything (the install only).
+    no_start: bool,
+    /// Do not install the official binary (the diagnosis only).
+    no_install: bool,
+    /// Restart the daemon after the install.
+    restart: bool,
 }
 
 fn parse_args() -> Opts {
     let mut o = Opts {
         install_dir: PathBuf::from(DEFAULT_INSTALL),
         state_dir: PathBuf::from(DEFAULT_STATE),
+        prefix: PathBuf::from(DEFAULT_PREFIX),
+        service_d: PathBuf::from(DEFAULT_SERVICE_D),
         repo: DEFAULT_REPO.to_string(),
         port: DEFAULT_PORT,
         llm_url: std::env::var("MD_ONELINER_LLM_URL").ok(),
@@ -482,29 +515,82 @@ fn parse_args() -> Opts {
         self_update: std::env::var("MD_ONELINER_NO_SELF_UPDATE").is_err(),
         cmd: "emergencia".to_string(),
         arg: String::new(),
+        arg2: String::new(),
+        arg3: String::new(),
+        sha: String::new(),
+        bin: String::new(),
+        dest: String::new(),
+        mcp_url: String::new(),
+        base_url: String::new(),
+        legacy_tunnel: false,
+        no_start: false,
+        no_install: false,
+        restart: true,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
+    // The FIRST word is the verb: the words that come after it belong to the
+    // verb (the PC tools: "relay install", "install build-arm64").
+    let mut verbo: Option<String> = None;
     while i < args.len() {
         let a = args[i].clone();
-        let mut valor = |i: &mut usize| -> Option<String> {
+        let valor = |i: &mut usize| -> Option<String> {
             *i += 1;
             args.get(*i).cloned()
+        };
+        // The same, but it does NOT swallow a flag: the words of a use are
+        // the ones that are not flags.
+        let palabra = |i: &mut usize| -> Option<String> {
+            let nxt = args.get(*i + 1)?;
+            if nxt.starts_with("--") {
+                return None;
+            }
+            *i += 1;
+            Some(nxt.clone())
         };
         match a.as_str() {
             "--install-dir" => o.install_dir = PathBuf::from(valor(&mut i).unwrap_or_default()),
             "--state-dir" => o.state_dir = PathBuf::from(valor(&mut i).unwrap_or_default()),
+            "--prefix" => o.prefix = PathBuf::from(valor(&mut i).unwrap_or_default()),
+            "--service-d" => o.service_d = PathBuf::from(valor(&mut i).unwrap_or_default()),
             "--repo" => o.repo = valor(&mut i).unwrap_or_default(),
             "--port" => o.port = valor(&mut i).and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_PORT),
             "--llm-url" => o.llm_url = valor(&mut i),
             "--llm-model" => o.llm_model = valor(&mut i).unwrap_or_default(),
             "--no-self-update" => o.self_update = false,
+            "--sha16" | "--sha" | "--sha256" => o.sha = valor(&mut i).unwrap_or_default(),
+            "--bin" => o.bin = valor(&mut i).unwrap_or_default(),
+            "--dest" => o.dest = valor(&mut i).unwrap_or_default(),
+            "--mcp-url" => o.mcp_url = valor(&mut i).unwrap_or_default(),
+            "--base-url" => o.base_url = valor(&mut i).unwrap_or_default(),
+            "--legacy-tunnel" => o.legacy_tunnel = true,
+            "--no-start" => o.no_start = true,
+            "--no-install" => o.no_install = true,
+            "--no-restart" => o.restart = false,
             "-h" | "--help" | "help" => o.cmd = "help".to_string(),
             "enable" => {
                 o.cmd = "enable".to_string();
                 o.arg = valor(&mut i).unwrap_or_default();
+                verbo = Some("enable".to_string());
             }
-            otro => o.cmd = otro.to_string(),
+            "mcp" => {
+                o.cmd = "mcp".to_string();
+                o.arg = palabra(&mut i).unwrap_or_default();
+                o.arg2 = palabra(&mut i).unwrap_or_default();
+                o.arg3 = palabra(&mut i).unwrap_or_default();
+                verbo = Some("mcp".to_string());
+            }
+            "pending" => {
+                o.cmd = "pending".to_string();
+                o.arg = palabra(&mut i).unwrap_or_default();
+                verbo = Some("pending".to_string());
+            }
+            otro => {
+                if verbo.is_none() {
+                    o.cmd = otro.to_string();
+                    verbo = Some(otro.to_string());
+                }
+            }
         }
         i += 1;
     }
@@ -518,7 +604,7 @@ fn report(o: &Opts) -> String {
         s.push_str(t);
         s.push('\n');
     };
-    linea(&format!("# md-oneliner {VERSION}  {}", fecha()));
+    linea(&format!("# mdtools {VERSION}  {}", fecha()));
     linea(&format!(
         "install_dir={} state_dir={}",
         o.install_dir.display(),
@@ -622,7 +708,7 @@ fn report(o: &Opts) -> String {
 fn prompt(o: &Opts, rep: &str) -> String {
     format!(
         "You are the MegaDaemon agent. This is the report that the phone wrote by itself \
-         (md-oneliner {VERSION}, {fecha}). The daemon is on the phone and the public door \
+         (mdtools {VERSION}, {fecha}). The daemon is on the phone and the public door \
          may be down. You do NOT have access to the phone: reason only with the report and give \
          exact commands to run as root on the phone.\n\n\
          QUESTIONS:\n\
@@ -711,7 +797,7 @@ fn instalar_daemon(o: &Opts, rel: &Release) -> Result<String, String> {
     {
         let _ = writeln!(
             f,
-            "{{\"ts\":{},\"source\":\"md-oneliner\",\"version\":\"{}\",\"sha256\":\"{}\"}}",
+            "{{\"ts\":{},\"source\":\"mdtools\",\"version\":\"{}\",\"sha256\":\"{}\"}}",
             journal::now_epoch(),
             rel.tag,
             rep.sha256
@@ -882,7 +968,7 @@ fn repair(o: &Opts) -> i32 {
 fn provide(o: &Opts) -> i32 {
     let mut puestos = 0;
     if let Ok(yo) = std::env::current_exe() {
-        let destino = o.install_dir.join("md-oneliner");
+        let destino = o.install_dir.join("mdtools");
         if yo != destino {
             match std::fs::copy(&yo, &destino) {
                 Ok(_) => {
@@ -1031,7 +1117,7 @@ fn clean(o: &Opts) -> i32 {
     if let Ok(entradas) = std::fs::read_dir("/data/local/tmp") {
         for e in entradas.flatten() {
             let nombre = e.file_name().to_string_lossy().to_string();
-            if nombre.starts_with("md-oneliner") || nombre.starts_with("g9.sh") {
+            if nombre.starts_with("mdtools") || nombre.starts_with("g9.sh") {
                 if let Ok(m) = e.metadata() {
                     bytes += m.len();
                 }
@@ -1048,7 +1134,7 @@ fn clean(o: &Opts) -> i32 {
 fn prompt_cmd(o: &Opts) -> i32 {
     let rep = report(o);
     let texto = prompt(o, &rep);
-    let nombre = format!("md-oneliner-report-{}-v{}.txt", fecha(), VERSION);
+    let nombre = format!("mdtools-report-{}-v{}.txt", fecha(), VERSION);
     let destino = o.state_dir.join(&nombre);
     let _ = std::fs::create_dir_all(&o.state_dir);
     match std::fs::write(&destino, &texto) {
@@ -1069,7 +1155,7 @@ fn prompt_cmd(o: &Opts) -> i32 {
         Err(e) => say("prompt", &format!("could not write {}: {e}", destino.display())),
     }
     println!("\n===== PROMPT (copy it and send it to me) =====\n{texto}\n===== END =====");
-    let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
+    let titulo = format!("mdtools: report {} v{}", fecha(), VERSION);
     enviar(o, &titulo, &nombre, &texto);
     let harvest = cosechar_todo(o);
     let pares: Vec<(String, String)> = harvest
@@ -1193,7 +1279,7 @@ fn enviar_drive(o: &Opts, nombre: &str, contenido: &str) -> Result<String, Strin
     let token = token_google(&c)?;
     let metadatos = serde_json::json!({
         "name": nombre,
-        "description": "md-oneliner: report the phone (redacted)",
+        "description": "mdtools: report the phone (redacted)",
     })
     .to_string();
     let cuerpo = format!(
@@ -1296,7 +1382,7 @@ fn publicar_issue(o: &Opts, titulo: &str, cuerpo: &str) -> Result<String, String
         &[
             ("Authorization", auth.as_str()),
             ("Accept", "application/vnd.github+json"),
-            ("User-Agent", "md-oneliner"),
+            ("User-Agent", "mdtools"),
         ],
         &json,
     )?;
@@ -1366,7 +1452,7 @@ fn emergencia(o: &Opts) -> i32 {
     let codigo = recover(o, false);
     let rep = report(o);
     let texto = prompt(o, &rep);
-    let nombre = format!("md-oneliner-report-{}-v{}.txt", fecha(), VERSION);
+    let nombre = format!("mdtools-report-{}-v{}.txt", fecha(), VERSION);
     let destino = o.state_dir.join(&nombre);
     let _ = std::fs::create_dir_all(&o.state_dir);
     let _ = std::fs::write(&destino, &texto);
@@ -1393,7 +1479,7 @@ fn emergencia(o: &Opts) -> i32 {
             "no provider and no keyless endpoint: the prompt goes without an answer of the model",
         ),
     }
-    let titulo = format!("md-oneliner: report {} v{}", fecha(), VERSION);
+    let titulo = format!("mdtools: report {} v{}", fecha(), VERSION);
     enviar(o, &titulo, &nombre, &cuerpo);
     say("send", &format!("the full report is in {} y en /sdcard/{nombre}", destino.display()));
     codigo
@@ -1424,7 +1510,7 @@ fn self_update(o: &Opts) -> i32 {
         }
     };
     let Some(ch) = rel.oneliner else {
-        say("self-update", "the release does not publish md-oneliner-arm64 yet");
+        say("self-update", "the release does not publish mdtools-arm64 yet");
         return 1;
     };
     let yo = match std::env::current_exe() {
@@ -1494,13 +1580,23 @@ fn self_update(o: &Opts) -> i32 {
     0
 }
 
+/// The words of the command line AFTER a verb (the PC tools).
+fn args_after(verb: &str) -> Vec<String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.iter().position(|a| a == verb) {
+        Some(i) => args[i + 1..].to_vec(),
+        None => Vec::new(),
+    }
+}
+
 fn main() {
     let o = parse_args();
     if o.cmd == "help" {
-        println!("md-oneliner {VERSION}");
+        println!("mdtools {VERSION}");
         println!("no arguments = emergency: it recovers, diagnoses, finds intelligence and SENDS the report");
-        println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | harvest | diagnose | deep | prompt | clean | self-update");
-        println!("opciones: --install-dir D --state-dir S --repo R --port P --llm-url URL --llm-model M --no-self-update");
+        println!("usos: recover | reinstall | repair | provide | enable <adb|ssh> | update | analyze | harvest | diagnose | deep | prompt | clean | channels | pending | deploy | finalize | mcp | self-update");
+        println!("opciones: --install-dir D --state-dir S --prefix P --service-d D --repo R --port P --llm-url URL --llm-model M --no-self-update");
+        println!("         --sha16 HEX --bin PATH --dest PATH --mcp-url URL --base-url URL --legacy-tunnel --no-start --no-install --no-restart");
         std::process::exit(0);
     }
     if o.self_update && o.cmd != "self-update" {
@@ -1527,9 +1623,18 @@ fn main() {
         }
         "prompt" => prompt_cmd(&o),
         "clean" => clean(&o),
+        "install" => pc::install::ejecutar(&args_after("install")),
+        "relay" => pc::relay::ejecutar(&args_after("relay")),
+        "push" => pc::push::ejecutar(&args_after("push")),
+        "rescue" => pc::rescue::ejecutar(&args_after("rescue")),
+        "channels" => extra::channels(&o),
+        "pending" => extra::pending(&o),
+        "deploy" => extra::deploy(&o),
+        "finalize" => extra::finalize(&o),
+        "mcp" => extra::mcp(&o),
         "self-update" => self_update(&o),
         otro => {
-            say("error", &format!("unknown use: {otro} (md-oneliner help)"));
+            say("error", &format!("unknown use: {otro} (mdtools help)"));
             2
         }
     };

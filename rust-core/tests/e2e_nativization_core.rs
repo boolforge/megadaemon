@@ -598,7 +598,7 @@ fn t1_f04_03_oneliner_detects_native_supervisor_in_proc() {
         "crates/oneliner/src/main.rs must detect native `megadaemon-core supervisor`"
     );
 
-    if let Ok(oneliner_bin) = locate_bin("md-oneliner") {
+    if let Ok(oneliner_bin) = locate_bin("mdtools") {
         let out = sb
             .cmd(&oneliner_bin)
             .arg("diagnose")
@@ -734,7 +734,7 @@ fn t2_f04_03_oneliner_handles_unreadable_proc_cmdline() {
     fs::create_dir_all(&bad_proc).expect("create directory where cmdline file expected");
     assert!(bad_proc.is_dir());
 
-    if let Ok(oneliner_bin) = locate_bin("md-oneliner") {
+    if let Ok(oneliner_bin) = locate_bin("mdtools") {
         let out = sb
             .cmd(&oneliner_bin)
             .arg("diagnose")
@@ -900,7 +900,7 @@ fn t1_f05_05_test_oneliner_full_suite_stays_green() {
 #[test]
 fn t2_f05_01_md_oneliner_missing_network_aborts_cleanly() {
     let sb = TestSandbox::new("f05_net_down");
-    let bin = require_bin("md-oneliner", "F05");
+    let bin = require_bin("mdtools", "F05");
     let target_bin = sb.prefix.join("megadaemon-core");
     fs::write(&target_bin, b"existing-good-binary").expect("write sentinel binary");
 
@@ -924,7 +924,7 @@ fn t2_f05_01_md_oneliner_missing_network_aborts_cleanly() {
 #[test]
 fn t2_f05_02_md_oneliner_bad_sha256_refuses_install() {
     let sb = TestSandbox::new("f05_bad_sha");
-    let bin = require_bin("md-oneliner", "F05");
+    let bin = require_bin("mdtools", "F05");
     let target_bin = sb.prefix.join("megadaemon-core");
     fs::write(&target_bin, b"previous-binary").expect("write previous binary");
 
@@ -974,7 +974,7 @@ fn t2_f05_02_md_oneliner_bad_sha256_refuses_install() {
 #[test]
 fn t2_f05_03_md_oneliner_unknown_flag_exits_nonzero() {
     let sb = TestSandbox::new("f05_bad_flag");
-    let bin = require_bin("md-oneliner", "F05");
+    let bin = require_bin("mdtools", "F05");
     let out = sb
         .cmd(&bin)
         .arg("--nonexistent-flag")
@@ -1751,7 +1751,7 @@ fn t4_01_cold_start_mobile_control_plane_lifecycle() {
     assert!(res.status.success());
     assert!(!sb.prefix.join("PAUSED").exists());
 
-    if let Ok(ol) = locate_bin("md-oneliner") {
+    if let Ok(ol) = locate_bin("mdtools") {
         let diag = sb
             .cmd(&ol)
             .arg("diagnose")

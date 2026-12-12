@@ -364,6 +364,52 @@ jobs:
         working-directory: crates/drive-oauth
         run: cargo test
 
+  oneliner:
+    name: la herramienta de emergencia nativa (crates/oneliner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Cache de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            crates/oneliner/target
+          key: oneliner-${{ runner.os }}-${{ hashFiles('crates/oneliner/Cargo.lock') }}
+      - name: compilar y probar (el banco contra un movil falso, sin red)
+        working-directory: crates/oneliner
+        run: cargo test
+
+  flash:
+    name: el flash nativo del movil (crates/flash)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Cache de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            crates/flash/target
+          key: flash-${{ runner.os }}-${{ hashFiles('crates/flash/Cargo.lock') }}
+      - name: compilar y probar (el banco contra el movil FALSO, sin movil)
+        working-directory: crates/flash
+        run: cargo test
+
   quality:
     name: quality (fmt + clippy + tests)
     # MEASURED (2026-12-04, the private-repository lane): the HEAVY jobs
@@ -759,7 +805,7 @@ jobs:
           # would find (failure measured on 2026-11-26).
           cd "$DIST"
           sha256sum md-watchdog-tunel-arm64 > md-watchdog-tunel-arm64.sha256
-      - name: El oneliner en Rust (md-oneliner, binario PROPIO para el movil)
+      - name: El oneliner en Rust (mdtools, binario PROPIO para el movil)
         # MEASURED (2026-12-07, the boss's phone): the daemon died, the tunnel
         # answered 502 because the origin refused and the only way in was the
         # LAN.  This binary IS the one-liner in Rust: it downloads the release,
@@ -780,9 +826,9 @@ jobs:
           CC_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           AR_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
           RANLIB_aarch64_linux_android: ${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
-          # MEASURED (2026-12-07): this step compiled md-oneliner and then died
+          # MEASURED (2026-12-07): this step compiled mdtools and then died
           # on line 6 with "DIST: unbound variable"; continue-on-error hid it,
-          # so NO release ever had md-oneliner-arm64 (the Rust one-liner of the
+          # so NO release ever had mdtools-arm64 (the Rust one-liner of the
           # phone).
           DIST: ${{ github.workspace }}/rust-core/dist
         run: |
@@ -791,9 +837,9 @@ jobs:
           ln -sf "$CC_aarch64_linux_android" "$HOME/alias-ndk/aarch64-linux-android-clang"
           export PATH="$HOME/alias-ndk:$PATH"
           cargo build --release --target aarch64-linux-android
-          cp target/aarch64-linux-android/release/md-oneliner "$DIST/md-oneliner-arm64"
+          cp target/aarch64-linux-android/release/mdtools "$DIST/mdtools-arm64"
           cd "$DIST"
-          sha256sum md-oneliner-arm64 > md-oneliner-arm64.sha256
+          sha256sum mdtools-arm64 > mdtools-arm64.sha256
       - name: Subir artefacto
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -82,5 +82,9 @@
 # in artifacts/preserved/ (which the gate does not measure) and the new binaries
 # are written in American English: the gate measures 2.950, so the ceiling
 # follows it DOWN (2.963 -> 2.950).
-idioma|2950
+# MEASURED (2026-12-12, the merge of lane N1): the lane deleted six scripts of
+# deploy/ (the PC tools are native now) and its new code is written in American
+# English: the gate measures 2.940, so the ceiling follows it DOWN (2.950 ->
+# 2.940).
+idioma|2940
 britanico|0

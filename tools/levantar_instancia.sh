@@ -27,7 +27,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RELEASES_API="https://api.github.com/repos/boolforge/megadaemon/releases/latest"
 ASSET="megadaemon-core-android-arm64"
 WORK="${TMPDIR:-/tmp}/md-instancia"
-mkdir -p "$WORK"
+mkdir -p "$WORK"; pc_bin() { local b="$REPO/crates/pc/target/release/$1"; [ -x "$b" ] || cargo build --release --manifest-path "$REPO/crates/pc/Cargo.toml" >&2; printf '%s' "$b"; }
 
 say()  { printf '\033[1m[instancia]\033[0m %s\n' "$*"; }
 ok()   { printf '  ✓ %s\n' "$*"; }
@@ -103,7 +103,7 @@ cmd_diagnostico() {
     su -mm -c 'sh /data/local/tmp/megadaemon/phone_finalize.sh'
       (credencial + binario oficial + CSC legal + reinicio + túnel + mediciones)
   Y en el PC, para la URL estable:
-    sudo ./deploy/relay-pc.sh --diagnostico && sudo ./deploy/relay-pc.sh --instalar
+    sudo crates/pc/target/release/md-relay diagnose && sudo crates/pc/target/release/md-relay install
 TXT
 }
 
@@ -131,7 +131,7 @@ cmd_movil() {
   say "subiendo al móvil"
   local extra=""
   [ -n "$SERIAL" ] && extra="--serial $SERIAL"
-  bash "$REPO/deploy/phone_push_arm64.sh" --bin "$WORK/$ASSET" $extra \
+  "$(pc_bin md-push)" --bin "$WORK/$ASSET" $extra \
     || die "el push falló (¿adb? ¿root? ¿el móvil saturado?)"
   ok "binario subido; falta el paso 0 de la credencial (phone_finalize.sh)"
   cat <<'TXT'
@@ -150,13 +150,12 @@ cmd_relay() {
     warn "hace falta root (sudo) para instalar caddy y el certificado"
   fi
   say "diagnóstico"
-  bash "$REPO/deploy/relay-pc.sh" --diagnostico || true
+  "$(pc_bin md-relay)" diagnose || true
   cat <<'TXT'
-
   Si el diagnóstico dice que el móvil no aparece por el beacon LAN:
     export MEGADAEMON_PHONE_IP=<ip-del-móvil>
   y luego:
-    sudo ./deploy/relay-pc.sh --instalar
+    sudo crates/pc/target/release/md-relay install
   (necesita el token de DuckDNS en ~/.mavis/duckdns.token, 0600)
 TXT
 }

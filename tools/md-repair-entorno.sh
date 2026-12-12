@@ -13,9 +13,7 @@
 # The user has only one button to press.  There is no "ask for three" here
 # agents to each fix their part": the script chains the pieces that
 # they already exist in the repo (it DOES NOT redeploy them):
-#       deploy/relay-pc.sh          relay estable DuckDNS→PC→móvil
-#       deploy/tunnel-watchdog.sh   túnel Cloudflare con watchdog
-#       deploy/phone_push_arm64.sh  publicación del binario ARM64
+#       crates/pc (md-relay, md-push) relay estable y ARM64; deploy/tunnel-watchdog.sh túnel
 # deploy/99-megadaemon.sh daemon monitor on mobile
 #       deploy/web_bridge.py        puente de alias de puertos (3000/3030/…)
 #       crates/herramientas        el diagnóstico fino (md-doctor-local, binario nativo)
@@ -74,7 +72,7 @@ FALLOS=()
 # ── utilidades ──────────────────────────────────────────────────────────────
 say()  { printf '%s\n' "$*"; }
 vsay() { [ "$VERBOSO" = 1 ] && printf '    · %s\n' "$*"; return 0; }
-die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }; pc_bin() { local b="$REPO_ROOT/crates/pc/target/release/$1"; [ -x "$b" ] || cargo build --release --manifest-path "$REPO_ROOT/crates/pc/Cargo.toml" >&2; printf '%s' "$b"; }
 
 # Timestamp legible (sin depender de GNU date).
 ts_human() { date -u '+%Y-%m-%dT%H:%M:%SZ'; }
@@ -276,25 +274,26 @@ paso_relay() {
   fi
   check "relay" "https://$DOMAIN/health = ${code} (relay caído)" 0
   if [ "$MODE" != "reparar" ]; then
-    PENDIENTES+=("arrancar el relay: sudo $REPO_ROOT/deploy/relay-pc.sh --instalar")
+    PENDIENTES+=("arrancar el relay: sudo $REPO_ROOT/crates/pc/target/release/md-relay install")
     return 1
   fi
-  say "    → arrancando el relay (sudo deploy/relay-pc.sh --instalar)"
-  if [ -x "$REPO_ROOT/deploy/relay-pc.sh" ]; then
+  say "    → arrancando el relay (md-relay install)"
+  local relay; relay="$(pc_bin md-relay)"
+  if [ -x "$relay" ]; then
     if command -v sudo >/dev/null 2>&1; then
-      sudo "$REPO_ROOT/deploy/relay-pc.sh" --instalar 2>&1 | sed 's/^/      /' | tail -n 12
+      sudo "$relay" install 2>&1 | sed 's/^/      /' | tail -n 12
     else
-      "$REPO_ROOT/deploy/relay-pc.sh" --instalar 2>&1 | sed 's/^/      /' | tail -n 12
+      "$relay" install 2>&1 | sed 's/^/      /' | tail -n 12
     fi
   else
-    say "      (deploy/relay-pc.sh no disponible)"
+    say "      (md-relay no disponible)"
   fi
   code="$(http_code "https://$DOMAIN/health")"
   if [ "$code" = "200" ]; then
     check "relay" "relay restaurado: /health = 200" 1
   else
     check "relay" "sigue sin responder (${code})" 0
-    PENDIENTES+=("relay manual: sudo $REPO_ROOT/deploy/relay-pc.sh --instalar")
+    PENDIENTES+=("relay manual: sudo $REPO_ROOT/crates/pc/target/release/md-relay install")
   fi
 }
 
@@ -345,17 +344,17 @@ paso_binario() {
     esac
   elif [ -f "$bin" ]; then
     check "arm64" "binario local disponible, no instalado en el móvil" 0
-    if [ "$MODE" = "reparar" ] && [ -x "$REPO_ROOT/deploy/phone_push_arm64.sh" ]; then
+    if [ "$MODE" = "reparar" ] && [ -x "$(pc_bin md-push)" ]; then
       say "    → publicando el binario ARM64"
-      "$REPO_ROOT/deploy/phone_push_arm64.sh" --bin "$bin" 2>&1 | sed 's/^/      /' | tail -n 8
+      "$(pc_bin md-push)" --bin "$bin" 2>&1 | sed 's/^/      /' | tail -n 8
       remoto="$(adb_shell_root "ls -l /data/local/tmp/megadaemon/megadaemon-core 2>/dev/null" | head -n1)"
       [ -n "$remoto" ] && check "arm64" "publicado en el móvil" 1 || check "arm64" "la publicación falló" 0
     else
-      PENDIENTES+=("publicar el ARM64: $REPO_ROOT/deploy/phone_push_arm64.sh --bin $bin")
+      PENDIENTES+=("publicar el ARM64: md-push --bin $bin")
     fi
   else
     check "arm64" "no hay binario ARM64 local ni en el móvil" 0
-    PENDIENTES+=("compilar ARM64: $REPO_ROOT/deploy/build-arm64.sh")
+    PENDIENTES+=("compilar ARM64: md-install build-arm64")
   fi
 }
 
@@ -422,7 +421,7 @@ informe() {
   local estado="OK"
   [ ${#FALLOS[@]} -gt 0 ] && estado="con ${#FALLOS[@]} fallo(s)"
   say "    qué:    md-repair-entorno.sh ejecutado (${estado}); eslabones: móvil/clave/relay/túnel/ARM64/web/MCP"
-  say "    toca:   nada fuera del entorno; usa deploy/relay-pc.sh, tunnel-watchdog.sh y phone_push_arm64.sh"
+  say "    toca:   nada fuera del entorno; usa md-relay, tunnel-watchdog.sh y md-push"
   say "    bloquea: ${#PENDIENTES[@]} pendiente(s) manual(es) — listadas arriba"
 }
 
@@ -457,7 +456,7 @@ selftest() {
 
   printf 'ficheros del repo presentes: '
   local faltan=""
-  for f in deploy/relay-pc.sh deploy/tunnel-watchdog.sh deploy/phone_push_arm64.sh; do
+  for f in crates/pc/src/bin/md-relay.rs crates/pc/src/bin/md-push.rs; do
     [ -e "$REPO_ROOT/$f" ] || faltan="$faltan $f"
   done
   [ -z "$faltan" ] && ok "todos" || ko "faltan:$faltan"
