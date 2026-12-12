@@ -22,7 +22,7 @@ while pgrep -f 'decomp-r2dec.py' >/dev/null; do sleep 30; done
 echo "[pipeline] barrido terminado $(date -u +%T)"
 
 echo "[pipeline] --- 1. regeneracion ---"
-python3 "$REPO/tools/regenerar-go/regenerar.py" \
+"$REPO/crates/herramientas/target/release/md-regenerar" \
     --tsv "$TSV" --pseudo "$CORPUS" --out "$V3" 2>&1 | tail -8
 echo "[pipeline] regenerado $(date -u +%T)"
 

@@ -62,6 +62,10 @@ path = "src/bin/md-cuota.rs"
 name = "md-bootstrap-canal"
 path = "src/bin/md-bootstrap-canal.rs"
 
+[[bin]]
+name = "md-regenerar"
+path = "src/bin/md-regenerar.rs"
+
 [dependencies]
 megadaemon-gates = { path = "../gates" }
 
