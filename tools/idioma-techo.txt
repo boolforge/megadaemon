@@ -77,5 +77,10 @@
 # adaptation and the SSH recovery are written in American English, and the dead
 # code that the lane deleted took its Spanish comments with it: the gate
 # measures 2.963, so the ceiling follows it DOWN (2.967 -> 2.963).
-idioma|2963
+# MEASURED (2026-12-12, the nativization lane F06/F07/F08): the three scripts
+# that were nativized had their comments in Spanish and they are now preserved
+# in artifacts/preserved/ (which the gate does not measure) and the new binaries
+# are written in American English: the gate measures 2.950, so the ceiling
+# follows it DOWN (2.963 -> 2.950).
+idioma|2950
 britanico|0
