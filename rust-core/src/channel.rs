@@ -196,7 +196,7 @@ pub fn publish_to_repo(
             return Some(json!({
                 "ok": false,
                 "verificado": false,
-                "error": format!("el quick no es un tunel valido: {motivo}"),
+                "error": format!("the quick is not a valid tunnel: {motivo}"),
                 "quick": quick,
             }));
         }
@@ -474,7 +474,8 @@ pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Val
         return json!({
             "ok": false,
             "verificado": false,
-            "error": "sin_url_viva: el estado del canal no trae ninguna URL de tunel",
+            "error": "no_live_url",
+            "detail": "the channel state carries no tunnel URL",
         });
     }
     // MEASURED (2026-12-08): the repo carried a TRUNCATED URL
@@ -485,7 +486,7 @@ pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Val
         return json!({
             "ok": false,
             "verificado": false,
-            "error": format!("el quick no es un tunel valido: {motivo}"),
+            "error": format!("the quick is not a valid tunnel: {motivo}"),
             "quick": url_viva,
         });
     }
@@ -1156,14 +1157,14 @@ mod tests {
 
     /// Without a live URL nothing is published (and the repo is not touched).
     #[test]
-    fn sin_url_viva_no_se_publica_en_el_repo() {
-        let d = dir_tmp("md_channel_test_sin_url");
+    fn no_live_url_is_not_published_in_the_repo() {
+        let d = dir_tmp("md_channel_test_no_url");
         let s = d.to_string_lossy().to_string();
         let v = publicar_y_verificar(Some(&s), Some(""));
         assert_eq!(v.get("ok").and_then(|x| x.as_bool()), Some(false));
         assert_eq!(
             v.get("error").and_then(|x| x.as_str()),
-            Some("sin_url_viva")
+            Some("no_live_url")
         );
         let _ = fs::remove_dir_all(&d);
     }
