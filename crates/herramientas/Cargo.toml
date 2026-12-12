@@ -66,6 +66,10 @@ path = "src/bin/md-bootstrap-canal.rs"
 name = "md-regenerar"
 path = "src/bin/md-regenerar.rs"
 
+[[bin]]
+name = "md-findings-from-manifest"
+path = "src/bin/md-findings-from-manifest.rs"
+
 [dependencies]
 megadaemon-gates = { path = "../gates" }
 
