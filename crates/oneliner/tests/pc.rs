@@ -179,6 +179,23 @@ fn health_server() -> u16 {
 
 /// Runs a tool of the crate in the lab.
 fn run(l: &Lab, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
+    // MEASURED (2026-12-12, the job oneliner of the CI): the binary of the test
+    // profile lost its exec bit in the runner (the artifact of the cache is
+    // uplifted over target/debug/mdtools) and the spawn failed with EACCES
+    // ("Permission denied") in four tests.  The bit is restored before the
+    // spawn: it is an artifact of the cache, not of the product.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(args[0]) {
+            if meta.permissions().mode() & 0o111 == 0 {
+                let _ = std::fs::set_permissions(
+                    args[0],
+                    std::fs::Permissions::from_mode(0o755),
+                );
+            }
+        }
+    }
     let mut cmd = Command::new(args[0]);
     cmd.args(&args[1..])
         .env("PATH", format!("{}:{}", l.bin.display(), std::env::var("PATH").unwrap_or_default()))
