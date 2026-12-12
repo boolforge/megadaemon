@@ -27,7 +27,12 @@ fn ayuda() {
   md-re compare <binario> [--symbols TSV] [--anchors TSV] [--out DIR]
   md-re fusion  <binario> [--symbols TSV] [--anchors TSV] [--out DIR]
                [--project-dir DIR] [--project NAME] [--ghidra-dir DIR]
-               [--java-home DIR] [--no-ghidra] [--no-rizin] [--no-die]"
+               [--java-home DIR] [--no-ghidra] [--no-rizin] [--no-die]
+  md-re spec-check <spec.md> [--only <checks>] [--summary] [--strict]
+  md-re spec-bank  <spec.md> [--golden <file>]
+  md-re record-validate <entry.json>
+  md-re cirx-conformance
+  md-re spec-artifacts <spec.md> [--out <dir>]"
     );
 }
 
@@ -121,6 +126,33 @@ fn main() {
     }
 
     let v: serde_json::Value = match sub.as_str() {
+        // The engine of the LTO-Decomp specification (the nativization of
+        // lto-decomp/): the structural checks, the reproducible bank, the
+        // validation of the schemas and the conformance of the CIRX reference.
+        "spec-check" => {
+            let rest: Vec<String> = args[1..].to_vec();
+            let code = megadaemon_core::re_spec::dispatch(&rest);
+            std::process::exit(code);
+        }
+        "spec-bank" => {
+            let rest: Vec<String> = args[1..].to_vec();
+            let code = megadaemon_core::re_bank::dispatch(&rest);
+            std::process::exit(code);
+        }
+        "record-validate" => {
+            let rest: Vec<String> = args[1..].to_vec();
+            let code = megadaemon_core::re_record::dispatch(&rest);
+            std::process::exit(code);
+        }
+        "cirx-conformance" => {
+            let code = megadaemon_core::cirx_conformance::dispatch(&args[1..]);
+            std::process::exit(code);
+        }
+        "spec-artifacts" => {
+            let rest: Vec<String> = args[1..].to_vec();
+            let code = megadaemon_core::re_artifacts::dispatch(&rest);
+            std::process::exit(code);
+        }
         "identify" | "analyze" | "strings" => {
             if ruta.is_empty() {
                 eprintln!("falta el fichero");

@@ -1239,6 +1239,513 @@ pub fn run_reference_pipeline(
     }
 }
 
+// ---------------------------------------------------------------- conformance of the reference
+//
+// PROVENANCE
+// ----------
+// The reference implementation of the package (`lto-decomp/src/cirx_micro_rtl_v2.rs`,
+// revision 2) shipped five conformance vectors that the integration dropped:
+// the sweep of the flags, the memory, the interpreter, the SSA and the emitter
+// of the queries.  They covered FOUR defects of the revision 1 (the signed
+// load of 64 bits that panicked, the overlap that wraps around, the read of a
+// memory that was never written and the call that did not rename its clobbers).
+//
+// They are HERE, inside the module, running against THIS engine: the
+// reference stops being a document and becomes a bank.  The vectors are public
+// so that `crate::cirx_conformance` runs the same code at runtime and the
+// subcommand `megadaemon-core cirx-conformance` reports it.
+
+/// The deterministic generator of the reference (revision 2): xorshift64 with
+/// the shifts 13, 7 and 17.
+///
+/// The generator of the prototype of the conformal check was the one of numpy,
+/// whose stream depends on the version of the library: the same check gave
+/// different numbers on different machines.  This one is documented, portable
+/// and shared: the seed reproduces the stream of the reference exactly.
+#[derive(Debug, Clone)]
+pub struct Rng64 {
+    state: u64,
+}
+
+impl Rng64 {
+    /// A generator with that seed (the zero seed is replaced by the golden one).
+    pub fn new(seed: u64) -> Self {
+        Rng64 {
+            state: if seed == 0 {
+                0x9E37_79B9_7F4A_7C15
+            } else {
+                seed
+            },
+        }
+    }
+
+    /// The next 64 bits.
+    pub fn next_u64(&mut self) -> u64 {
+        let mut x = self.state;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.state = x;
+        x
+    }
+
+    /// A uniform value in [0, 1) with 53 bits of entropy.
+    pub fn next_f64(&mut self) -> f64 {
+        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// The edge values that the reference sweeps for the flags.
+pub fn edge_values(width: Width) -> Vec<u64> {
+    let m = width.mask();
+    let s = width.sign_bit();
+    vec![
+        0,
+        1,
+        2,
+        m,
+        m - 1,
+        s,
+        s - 1,
+        s + 1,
+        m >> 1,
+        0x55 & m,
+        0xAA & m,
+    ]
+}
+
+/// The signed value of a register.
+fn signed_value(width: Width, value: u64) -> i64 {
+    if width == Width::W32 {
+        value as u32 as i32 as i64
+    } else {
+        value as i64
+    }
+}
+
+/// The fixture of the control flow graph with a diamond (the reference).
+pub fn diamond_cfg() -> Cfg {
+    Cfg::new(vec![
+        BlockDef {
+            instrs: vec![
+                MicroInstr::BinOp {
+                    op: BinOpKind::Sub,
+                    w: Width::W64,
+                    dst: Reg::X9,
+                    a: Operand::Reg(Reg::X8),
+                    b: Operand::Imm(0),
+                    set_flags: true,
+                },
+                MicroInstr::Branch {
+                    cond: CondCode::Eq,
+                    target: 0,
+                },
+            ],
+            succs: vec![1, 2],
+        },
+        BlockDef {
+            instrs: vec![MicroInstr::Mov {
+                w: Width::W64,
+                dst: Reg::X0,
+                src: Operand::Imm(1),
+            }],
+            succs: vec![3],
+        },
+        BlockDef {
+            instrs: vec![MicroInstr::Mov {
+                w: Width::W64,
+                dst: Reg::X0,
+                src: Operand::Imm(2),
+            }],
+            succs: vec![3],
+        },
+        BlockDef {
+            instrs: vec![
+                MicroInstr::Mov {
+                    w: Width::W64,
+                    dst: Reg::X1,
+                    src: Operand::Reg(Reg::X0),
+                },
+                MicroInstr::Ret,
+            ],
+            succs: vec![],
+        },
+    ])
+}
+
+/// The fixture of the control flow graph with a loop (the reference).
+pub fn loop_cfg_fixture() -> Cfg {
+    Cfg::new(vec![
+        BlockDef {
+            instrs: vec![MicroInstr::Mov {
+                w: Width::W64,
+                dst: Reg::X0,
+                src: Operand::Imm(0),
+            }],
+            succs: vec![1],
+        },
+        BlockDef {
+            instrs: vec![
+                MicroInstr::BinOp {
+                    op: BinOpKind::Sub,
+                    w: Width::W64,
+                    dst: Reg::X9,
+                    a: Operand::Reg(Reg::X0),
+                    b: Operand::Imm(10),
+                    set_flags: true,
+                },
+                MicroInstr::Branch {
+                    cond: CondCode::Lt,
+                    target: 0,
+                },
+            ],
+            succs: vec![2, 3],
+        },
+        BlockDef {
+            instrs: vec![MicroInstr::BinOp {
+                op: BinOpKind::Add,
+                w: Width::W64,
+                dst: Reg::X0,
+                a: Operand::Reg(Reg::X0),
+                b: Operand::Imm(1),
+                set_flags: false,
+            }],
+            succs: vec![1],
+        },
+        BlockDef {
+            instrs: vec![MicroInstr::Ret],
+            succs: vec![],
+        },
+    ])
+}
+
+/// The vector of the flags: the edge values and 20 000 random pairs.
+pub fn vector_cond_semantics() -> Result<String, String> {
+    let mut rng = Rng64::new(0x9E37_79B9_7F4A_7C15);
+    let mut checked: u64 = 0;
+    for width in [Width::W32, Width::W64] {
+        let mut pairs: Vec<(u64, u64)> = Vec::new();
+        for x in edge_values(width) {
+            for y in edge_values(width) {
+                pairs.push((x, y));
+            }
+        }
+        for _ in 0..20_000 {
+            pairs.push((rng.next_u64() & width.mask(), rng.next_u64() & width.mask()));
+        }
+        for (a, b) in pairs {
+            let (_, flags) = Nzcv::from_sub(width, a, b);
+            let sa = signed_value(width, a);
+            let sb = signed_value(width, b);
+            let predicates: [(CondCode, bool); 10] = [
+                (CondCode::Eq, a == b),
+                (CondCode::Ne, a != b),
+                (CondCode::Cs, a >= b),
+                (CondCode::Cc, a < b),
+                (CondCode::Hi, a > b),
+                (CondCode::Ls, a <= b),
+                (CondCode::Ge, sa >= sb),
+                (CondCode::Lt, sa < sb),
+                (CondCode::Gt, sa > sb),
+                (CondCode::Le, sa <= sb),
+            ];
+            for (code, expected) in predicates {
+                if flags.eval(code) != expected {
+                    return Err(format!(
+                        "the condition {:?} is wrong for the pair ({}, {})",
+                        code, a, b
+                    ));
+                }
+            }
+            let (result, add_flags) = Nzcv::from_add(width, a, b);
+            let limit = 1i128 << (width.bits() - 1);
+            let sum = sa as i128 + sb as i128;
+            let expected_overflow = !(-limit <= sum && sum < limit);
+            if add_flags.v != expected_overflow {
+                return Err(format!(
+                    "the overflow of the addition is wrong for the pair ({}, {})",
+                    a, b
+                ));
+            }
+            let expected_carry = (a as u128 + b as u128) > width.mask() as u128;
+            if add_flags.c != expected_carry {
+                return Err(format!(
+                    "the carry of the addition is wrong for the pair ({}, {})",
+                    a, b
+                ));
+            }
+            if result != a.wrapping_add(b) & width.mask() {
+                return Err(format!(
+                    "the result of the addition is wrong for the pair ({}, {})",
+                    a, b
+                ));
+            }
+            checked += 1;
+        }
+    }
+    Ok(format!(
+        "the flags of the subtraction and of the addition over {} pairs of both widths",
+        checked
+    ))
+}
+
+/// The vector of the memory: the signed load, the overlap that wraps around
+/// and the read of a memory that was never written.
+pub fn vector_memory() -> Result<String, String> {
+    let mut memory = MemorySpace::new();
+    memory.add_region(0x7fff_0000, 0x1_0000, Region::Stack);
+    memory.add_region(0x0040_0000, 0x1000, Region::Global);
+    memory.store(0x7fff_0100, MemSize::B64, 0xDEAD_BEEF_CAFE_BABE);
+    match memory.load(0x7fff_0100, MemSize::B64, false) {
+        Ok(value) if value == 0xDEAD_BEEF_CAFE_BABE => {}
+        other => return Err(format!("the load of 64 bits returned {:?}", other)),
+    }
+    // The defect 1 of the revision 1: the signed load of 64 bits panicked.
+    memory.store(0x7fff_0200, MemSize::B64, 0xFFFF_FFFF_FFFF_FFFE);
+    match memory.load(0x7fff_0200, MemSize::B64, true) {
+        Ok(value) if value == 0xFFFF_FFFF_FFFF_FFFE => {}
+        other => return Err(format!("the signed load of 64 bits returned {:?}", other)),
+    }
+    memory.store(0x7fff_0300, MemSize::B8, 0x80);
+    match memory.load(0x7fff_0300, MemSize::B8, true) {
+        Ok(value) if value == 0xFFFF_FFFF_FFFF_FF80 => {}
+        other => return Err(format!("the signed load of one byte returned {:?}", other)),
+    }
+    // The defect 2 of the revision 1: the overlap that wraps around.
+    if !memory.may_alias(0xFFFF_FFFF_FFFF_FFFE, 4, 0x0, 1) {
+        return Err("the overlap that wraps around was not detected".to_string());
+    }
+    if memory.may_alias(0xFFFF_FFFF_FFFF_FFFE, 2, 0x0, 1) {
+        return Err("an overlap that does not exist was reported".to_string());
+    }
+    if memory.may_alias(0x7fff_0100, 8, 0x0040_0000, 8) {
+        return Err("two regions were reported as overlapping".to_string());
+    }
+    if !memory.may_alias(0x7fff_0100, 8, 0x7fff_0104, 4) {
+        return Err("the overlap of the second disjunct was not detected".to_string());
+    }
+    if !memory.may_alias(0x7fff_0104, 4, 0x7fff_0100, 8) {
+        return Err("the overlap of the reverse direction was not detected".to_string());
+    }
+    if memory.may_alias(0x7fff_0100, 4, 0x7fff_0104, 4) {
+        return Err("two adjacent blocks were reported as overlapping".to_string());
+    }
+    if !memory.may_alias(0x0, 1, 0xFFFF_FFFF_FFFF_FFFE, 4) {
+        return Err("the overlap that wraps around in reverse was not detected".to_string());
+    }
+    // The defect 3 of the revision 1: the read of a memory that was never written.
+    match memory.load(0x7fff_5000, MemSize::B32, false) {
+        Err(MemError::Uninitialized(address)) if address == 0x7fff_5000 => {}
+        other => {
+            return Err(format!(
+                "the read of a memory that was never written returned {:?}",
+                other
+            ))
+        }
+    }
+    Ok("the signed load, the overlap that wraps around, the separation of the regions and the error of the uninitialized read".to_string())
+}
+
+/// The vector of the interpreter: the program of 64 bits, the zero extension of
+/// 32 bits and the call with its return address.
+pub fn vector_exec() -> Result<String, String> {
+    let mut machine = Machine::new();
+    machine.mem.add_region(0x7fff_0000, 0x1_0000, Region::Stack);
+    machine.set(Reg::Sp, 0x7fff_0100);
+    let program = vec![
+        MicroInstr::Mov {
+            w: Width::W64,
+            dst: Reg::X0,
+            src: Operand::Imm(40),
+        },
+        MicroInstr::BinOp {
+            op: BinOpKind::Add,
+            w: Width::W64,
+            dst: Reg::X1,
+            a: Operand::Reg(Reg::X0),
+            b: Operand::Imm(2),
+            set_flags: true,
+        },
+        MicroInstr::Store {
+            src: Reg::X1,
+            base: Reg::Sp,
+            offset: 0,
+            size: MemSize::B64,
+        },
+        MicroInstr::Load {
+            dst: Reg::X2,
+            base: Reg::Sp,
+            offset: 0,
+            size: MemSize::B64,
+            signed: false,
+        },
+        MicroInstr::BinOp {
+            op: BinOpKind::Sub,
+            w: Width::W64,
+            dst: Reg::X3,
+            a: Operand::Reg(Reg::X2),
+            b: Operand::Imm(42),
+            set_flags: true,
+        },
+        MicroInstr::Branch {
+            cond: CondCode::Eq,
+            target: 0x1000,
+        },
+        MicroInstr::Ret,
+    ];
+    machine
+        .run_block(&program)
+        .map_err(|e| format!("the program of 64 bits failed: {:?}", e))?;
+    if (machine.get(Reg::X1), machine.get(Reg::X3)) != (42, 0) {
+        return Err(format!(
+            "the registers of the program are wrong: X1={} X3={}",
+            machine.get(Reg::X1),
+            machine.get(Reg::X3)
+        ));
+    }
+    if !machine.nzcv.z || machine.branch_taken != Some(0x1000) {
+        return Err("the branch of the program did not take".to_string());
+    }
+    // The write of 32 bits does not dirty the 64.
+    let mut narrow = Machine::new();
+    narrow.set(Reg::X5, 0xAAAA_BBBB_FFFF_FFFF);
+    narrow
+        .step(&MicroInstr::BinOp {
+            op: BinOpKind::Add,
+            w: Width::W32,
+            dst: Reg::X5,
+            a: Operand::Reg(Reg::X5),
+            b: Operand::Imm(1),
+            set_flags: true,
+        })
+        .map_err(|e| format!("the addition of 32 bits failed: {:?}", e))?;
+    if narrow.get(Reg::X5) != 0 {
+        return Err(format!(
+            "the zero extension failed: X5={}",
+            narrow.get(Reg::X5)
+        ));
+    }
+    if !narrow.nzcv.z || !narrow.nzcv.c || narrow.nzcv.n || narrow.nzcv.v {
+        return Err("the flags of the addition of 32 bits are wrong".to_string());
+    }
+    // The call writes the return address that the lifter supplied.
+    let mut caller = Machine::new();
+    caller
+        .step(&MicroInstr::Call {
+            target: Operand::Imm(0x2000),
+            ret_addr: 0x1008,
+            clobbers: vec![Reg::X0],
+        })
+        .map_err(|e| format!("the call failed: {:?}", e))?;
+    if (caller.get(Reg::X30), caller.get(Reg::Pc)) != (0x1008, 0x2000) {
+        return Err("the call did not write the return address".to_string());
+    }
+    Ok("the program of 64 bits, the zero extension of 32 bits with its flags and the call with its return address".to_string())
+}
+
+/// The vector of the SSA: the frontiers of the dominance, the phis, the
+/// renaming of the clobbers of the call and the versions of the flags.
+pub fn vector_ssa() -> Result<String, String> {
+    let d = diamond_cfg();
+    let frontiers = d.dominance_frontiers();
+    if frontiers.get(&1) != Some(&BTreeSet::from([3])) {
+        return Err("the frontier of the block 1 is wrong".to_string());
+    }
+    if frontiers.get(&2) != Some(&BTreeSet::from([3])) {
+        return Err("the frontier of the block 2 is wrong".to_string());
+    }
+    if frontiers.get(&0).is_some_and(|f| !f.is_empty())
+        || frontiers.get(&3).is_some_and(|f| !f.is_empty())
+    {
+        return Err("the frontier of the entry or of the exit is not empty".to_string());
+    }
+    let ssa = build_ssa(&d);
+    check_ssa(&d, &ssa).map_err(|e| format!("the check of the SSA failed: {}", e))?;
+    let has_phi = ssa.blocks[3]
+        .phis
+        .iter()
+        .any(|p| p.dst.var == Var::Reg(Reg::X0) && p.incomings.len() == 2);
+    if !has_phi {
+        return Err("the phi of the register X0 is missing".to_string());
+    }
+    if ssa.blocks[3]
+        .phis
+        .iter()
+        .any(|p| p.dst.var == Var::Reg(Reg::X9))
+    {
+        return Err("the register X9 has a phi and it must not have one".to_string());
+    }
+    let l = loop_cfg_fixture();
+    let loop_frontiers = l.dominance_frontiers();
+    if loop_frontiers.get(&2) != Some(&BTreeSet::from([1])) {
+        return Err("the frontier of the block 2 of the loop is wrong".to_string());
+    }
+    if loop_frontiers.get(&1) != Some(&BTreeSet::from([1])) {
+        return Err("the frontier of the block 1 of the loop is wrong".to_string());
+    }
+    let loop_ssa = build_ssa(&l);
+    check_ssa(&l, &loop_ssa)
+        .map_err(|e| format!("the check of the SSA of the loop failed: {}", e))?;
+    if !loop_ssa.blocks[1]
+        .phis
+        .iter()
+        .any(|p| p.dst.var == Var::Reg(Reg::X0))
+    {
+        return Err("the phi of the register X0 is missing in the loop".to_string());
+    }
+    // The defect 4 of the revision 1: the call did not rename its clobbers.
+    let straight = Cfg::new(vec![BlockDef {
+        instrs: vec![
+            MicroInstr::Mov {
+                w: Width::W64,
+                dst: Reg::X0,
+                src: Operand::Imm(1),
+            },
+            MicroInstr::Call {
+                target: Operand::Imm(0x2000),
+                ret_addr: 0x10,
+                clobbers: vec![Reg::X0],
+            },
+            MicroInstr::Mov {
+                w: Width::W64,
+                dst: Reg::X1,
+                src: Operand::Reg(Reg::X0),
+            },
+        ],
+        succs: vec![],
+    }]);
+    let straight_ssa = build_ssa(&straight);
+    check_ssa(&straight, &straight_ssa)
+        .map_err(|e| format!("the check of the SSA of the straight line failed: {}", e))?;
+    let after_call = &straight_ssa.blocks[0].instrs[2];
+    let expected = SsaName {
+        var: Var::Reg(Reg::X0),
+        version: 2,
+    };
+    if after_call.uses.first() != Some(&expected) {
+        return Err("the call did not rename its clobbers".to_string());
+    }
+    // The flags are versioned apart from the registers.
+    let call = &straight_ssa.blocks[0].instrs[1];
+    let flag = SsaName {
+        var: Var::Flag(FlagBit::C),
+        version: 1,
+    };
+    if !call.defs.contains(&flag) {
+        return Err("the flags are not versioned".to_string());
+    }
+    Ok("the frontiers of the dominance, the phis, the renaming of the clobbers of the call and the versions of the flags".to_string())
+}
+
+/// The vector of the emitter of the queries of overlap.
+pub fn vector_smt() -> Result<String, String> {
+    let query = smt_overlap_query(8, 4);
+    if !query.contains("(bvult (bvsub b a) (_ bv8 64))") {
+        return Err("the query of overlap does not have the expected form".to_string());
+    }
+    Ok("the query of overlap has the expected form".to_string())
+}
+
 // ---------------------------------------------------------------- tests
 //
 // MEASURED (2026-11-28): this module had 759 lines and **ZERO** tests (one of
@@ -1673,6 +2180,37 @@ mod tests {
         assert!(q.contains("(check-sat)"));
         assert!(q.contains("bv8"));
         assert!(q.contains("bv4"));
+    }
+
+    // ---------------------------------------------------------------- conformance of the reference
+    //
+    // The five vectors of the reference (revision 2), running against THIS
+    // engine.  They are the ones that the integration dropped.
+
+    #[test]
+    fn the_flags_of_the_reference_pass() {
+        let detail = vector_cond_semantics().expect("the vector of the flags");
+        assert!(detail.contains("40242"), "the detail is: {}", detail);
+    }
+
+    #[test]
+    fn the_memory_of_the_reference_passes() {
+        vector_memory().expect("the vector of the memory");
+    }
+
+    #[test]
+    fn the_interpreter_of_the_reference_passes() {
+        vector_exec().expect("the vector of the interpreter");
+    }
+
+    #[test]
+    fn the_ssa_of_the_reference_passes() {
+        vector_ssa().expect("the vector of the SSA");
+    }
+
+    #[test]
+    fn the_smt_of_the_reference_passes() {
+        vector_smt().expect("the vector of the emitter of the queries");
     }
 
     #[test]

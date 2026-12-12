@@ -22,6 +22,11 @@ fn print_usage() {
     eprintln!("  gateway <json>                              OpenAI-compatible gateway (same routing as POST /v1/chat/completions)");
     eprintln!("  die-binwalk <file>                          Detect It Easy + Binwalk + Scalpel + Bulk Extractor + Comtype Scanner");
     eprintln!("  cirx-ssa [mas]                              LTO-Decomp v3.4 CIRX Micro-RTL SSA, Risk Score S/R & SMT-LIB2 Export");
+    eprintln!("  re-spec-check <spec.md> [--only <checks>] [--summary] [--strict]   The structural checks of the LTO-Decomp specification, in NDJSON");
+    eprintln!("  re-spec-bank <spec.md> [--golden <file>]                             The reproducible bank against the captured output");
+    eprintln!("  re-record validate <entry.json>                                       The validation of a scratchpad entry or a verification record");
+    eprintln!("  cirx-conformance                                                      The conformance vectors of the CIRX reference");
+    eprintln!("  re-spec-artifacts <spec.md> [--out <dir>]                             The artifacts of the lane with their manifest (one directory, versioned names)");
     eprintln!("  mba <expr>                                  D810/Goomba Mixed Boolean-Arithmetic (MBA) Algebraic Simplifier");
     eprintln!("  kaitai <file> [template] [offset]           ImHex/Kaitai Struct Declarative Binary Parser");
     eprintln!(
@@ -2660,6 +2665,30 @@ fn main() {
                 .unwrap_or(0.75);
             let rep = cirx_rtl::run_reference_pipeline(mas, 10, 0.05, 3, 1, 0);
             println!("{}", serde_json::to_string_pretty(&rep).unwrap());
+        }
+
+        // The engine of the LTO-Decomp specification (the nativization of
+        // lto-decomp/): the structural checks, the reproducible bank, the
+        // validation of the schemas and the conformance of the CIRX reference.
+        "re-spec-check" => {
+            let code = re_spec::dispatch(&args[2..]);
+            std::process::exit(code);
+        }
+        "re-spec-bank" => {
+            let code = re_bank::dispatch(&args[2..]);
+            std::process::exit(code);
+        }
+        "re-record" => {
+            let code = re_record::dispatch(&args[2..]);
+            std::process::exit(code);
+        }
+        "cirx-conformance" => {
+            let code = cirx_conformance::dispatch(&args[2..]);
+            std::process::exit(code);
+        }
+        "re-spec-artifacts" => {
+            let code = re_artifacts::dispatch(&args[2..]);
+            std::process::exit(code);
         }
 
         "mba" => {

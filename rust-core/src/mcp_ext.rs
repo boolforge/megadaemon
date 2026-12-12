@@ -168,6 +168,18 @@ pub fn tool_definitions() -> Value {
                 }
             },
             {
+                "name": "re_spec",
+                "description": "The engine of the LTO-Decomp specification: the structural checks (NDJSON with a real exit code), the obligations that are still open and the context of the agent (the obligations, the absolute set, the guarantee classes and the map of the sections).",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "accion": { "type": "string", "enum": ["obligations", "check", "context"], "default": "obligations" },
+                        "spec": { "type": "string", "description": "Path of the specification (for the check and the context)" },
+                        "only": { "type": "string", "description": "Comma separated checks: overlap, polarity, align, conformal, badges, lint" }
+                    }
+                }
+            },
+            {
                 "name": "job_queue",
                 "description": "Durable SQLite job queue with leases, idempotency keys, retries, and crash recovery.",
                 "inputSchema": {
@@ -2960,6 +2972,49 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
                 Err(e) => {
                     json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                }
+            }
+        }
+        "re_spec" => {
+            let accion = {
+                let a = s("accion");
+                if a.is_empty() {
+                    "obligations".to_string()
+                } else {
+                    a
+                }
+            };
+            let spec = s("spec");
+            let spec_path = std::path::Path::new(&spec);
+            match accion.as_str() {
+                "check" => {
+                    let only: Vec<String> = s("only")
+                        .split(',')
+                        .map(|x| x.trim().to_string())
+                        .filter(|x| !x.is_empty())
+                        .collect();
+                    let options = crate::re_spec::RunOptions { only, strict: false };
+                    match crate::re_spec::run_file(spec_path, &options) {
+                        Ok(report) => {
+                            let txt = report.to_ndjson();
+                            json!({ "content": [{ "type": "text", "text": txt }] })
+                        }
+                        Err(e) => {
+                            json!({ "content": [{ "type": "text", "text": json!({"ok": false, "error": e}).to_string() }], "isError": true })
+                        }
+                    }
+                }
+                "context" => {
+                    let text = std::fs::read_to_string(spec_path).unwrap_or_default();
+                    let model = crate::re_spec::parse_spec(&text);
+                    let ctx = crate::re_spec::agent_context(&model);
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&ctx).unwrap_or_default() }] })
+                }
+                _ => {
+                    let text = std::fs::read_to_string(spec_path).unwrap_or_default();
+                    let model = crate::re_spec::parse_spec(&text);
+                    let ctx = crate::re_spec::obligations_context(&model);
+                    json!({ "content": [{ "type": "text", "text": serde_json::to_string_pretty(&ctx).unwrap_or_default() }] })
                 }
             }
         }
