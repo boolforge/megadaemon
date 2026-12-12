@@ -186,13 +186,10 @@ def main() -> int:
             errores.append(f"la vista Móvil no pintó la credencial de Drive: {drive_txt[:120]!r}")
         if not gh_txt.strip():
             errores.append(f"la vista Móvil no pintó el token de GitHub: {gh_txt[:120]!r}")
-        # El selector de `redirect_uri` (MEASURED 2026-12-01: Google exige que
-        # match EXACTLY ⇒ there must be more than one).
-        opciones = pagina.eval_on_selector_all(
-            "#drive-redirect option", "els => els.map(e => e.value)"
-        )
-        if len(opciones) < 2:
-            errores.append(f"el selector de redirect_uri no ofrece candidatos: {opciones}")
+        # The redirect_uri (2026-12-07: ONE, the registered one, a readonly input).
+        redirect = pagina.eval_on_selector("#drive-redirect", "e => (e.value || '').trim()") if pagina.locator("#drive-redirect").count() else ""
+        if not redirect.startswith("http"):
+            errores.append(f"the redirect_uri is not an absolute URI: {redirect!r}")
         if not pagina.locator("#btn-drive-autorizar").count():
             errores.append("no está el botón de obtener la URL de autorización")
         pagina.screenshot(path=str(out / "03-movil-movil.png"), full_page=True)

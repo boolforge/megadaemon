@@ -312,17 +312,22 @@ fn find_by_name(
     target: &DriveTarget,
     state_dir: Option<&str>,
 ) -> Result<String, String> {
-    let mut url = format!(
-        "{}?supportsAllDrives=true&fields=files(id,name,size)&q=name%20%3D%20%27{}%27%20and%20trashed%20%3D%20false",
-        crate::drive_client::DRIVE_API,
-        name.replace(' ', "%20").replace('\'', "%27")
-    );
+    // ONE q parameter (the old code appended a second q= that the API
+    // ignored, so the folder filter never applied) and a deterministic
+    // order: the NEWEST file with that name is the one that was just
+    // uploaded.  MEASURED (2026-12-12, the audit): without orderBy the
+    // lookup could return a file of a previous run and report its id as the
+    // result of the current upload.
+    let nombre_q = name.replace('\\', "\\\\").replace('\'', "\\'");
+    let mut q = format!("name = '{}' and trashed = false", nombre_q);
     if !target.folder_id.is_empty() {
-        url.push_str(&format!(
-            "&q%20%3D%20%27%27%20in%20parents%20%3D%20%27{}%27",
-            target.folder_id
-        ));
+        q.push_str(&format!(" and '{}' in parents", target.folder_id));
     }
+    let url = format!(
+        "{}?supportsAllDrives=true&fields=files(id,name,size,createdTime)&orderBy=createdTime%20desc&q={}",
+        crate::drive_client::DRIVE_API,
+        q_encode(&q)
+    );
     let (ak, av) = google_auth::auth_header(state_dir)?;
     let resp = agent()
         .get(&url)
@@ -342,6 +347,133 @@ fn find_by_name(
         .and_then(|i| i.as_str())
         .map(|s| s.to_string())
         .ok_or_else(|| format!("no se encontró el fichero '{}' en Drive", name))
+}
+
+/// What Drive reports about an object, read back from the API.
+///
+/// MEASURED (2026-12-12, the audit): the upload paths compared LOCAL values
+/// (up.sha256 == sha_local, up.bytes == expected_size) and called that
+/// "verified" before deleting the local copy, so the only copy of the data
+/// could be destroyed by an upload that never arrived.  The read-back of the
+/// remote object is the ONLY proof that the data is in Drive.
+#[derive(Debug, Clone)]
+pub struct Remoto {
+    pub id: String,
+    pub name: String,
+    pub bytes: u64,
+    pub sha256: Option<String>,
+    pub md5: Option<String>,
+}
+
+/// Percent-encoding of the value of a query parameter (RFC 3986 unreserved).
+fn q_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() * 3);
+    for b in s.as_bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*b as char)
+            }
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+/// Reads the metadata of a file in Drive (files.get).
+pub fn leer_remoto(file_id: &str, state_dir: Option<&str>) -> Result<Remoto, String> {
+    if file_id.is_empty() {
+        return Err("Drive no devolvió el id del fichero subido".to_string());
+    }
+    let url = format!(
+        "{}/{}?fields=id,name,size,md5Checksum,sha256Checksum&supportsAllDrives=true",
+        crate::drive_client::DRIVE_API,
+        file_id
+    );
+    let mut last = String::new();
+    for intento in 0..3u32 {
+        let (ak, av) = google_auth::auth_header(state_dir)?;
+        match agent().get(&url).header(ak, av).call() {
+            Ok(resp) => {
+                let st = resp.status().as_u16();
+                let body = resp.into_body().read_to_vec().unwrap_or_default();
+                if st == 200 {
+                    let j: Value = serde_json::from_slice(&body)
+                        .map_err(|e| format!("json de Drive: {}", e))?;
+                    // Drive returns size as a string (int64) in v3.
+                    let bytes = j
+                        .get("size")
+                        .and_then(|v| {
+                            v.as_str()
+                                .and_then(|s| s.parse::<u64>().ok())
+                                .or_else(|| v.as_u64())
+                        })
+                        .unwrap_or(0);
+                    return Ok(Remoto {
+                        id: j
+                            .get("id")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_string(),
+                        name: j
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_string(),
+                        bytes,
+                        sha256: j
+                            .get("sha256Checksum")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string()),
+                        md5: j
+                            .get("md5Checksum")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string()),
+                    });
+                }
+                if st == 401 {
+                    google_auth::invalidate();
+                }
+                last = format!("leer de Drive devolvió {}", st);
+                if !is_transient_status(st) && st != 401 {
+                    return Err(last);
+                }
+            }
+            Err(e) => {
+                last = format!("leer de Drive: {}", e);
+            }
+        }
+        if intento < 2 {
+            std::thread::sleep(std::time::Duration::from_millis(300 * (1u64 << intento)));
+        }
+    }
+    Err(last)
+}
+
+/// The read-back that decides whether the local copy may be deleted: the
+/// remote size AND the remote SHA-256 have to match the local file.  Drive
+/// not publishing the checksum is NOT a verification: the caller must keep the
+/// local copy.
+pub fn verificar_subida(
+    file_id: &str,
+    bytes: u64,
+    sha256_local: &str,
+    state_dir: Option<&str>,
+) -> Result<Remoto, String> {
+    let r = leer_remoto(file_id, state_dir)?;
+    if r.bytes != bytes {
+        return Err(format!(
+            "el fichero en Drive mide {} B y el local {} B",
+            r.bytes, bytes
+        ));
+    }
+    match r.sha256.as_deref() {
+        Some(remoto) if remoto.eq_ignore_ascii_case(sha256_local) => Ok(r),
+        Some(remoto) => Err(format!(
+            "el sha256 en Drive ({}) no es el local ({})",
+            remoto, sha256_local
+        )),
+        None => Err("Drive no publica el sha256 del fichero: no se da por verificado".to_string()),
+    }
 }
 
 /// Package a **directory** into a ZIP (to upload as a drive).
@@ -838,9 +970,26 @@ pub fn upload_dir_parallel(
                     Ok(up) => {
                         uploaded_files.fetch_add(1, Ordering::Relaxed);
                         uploaded_bytes.fetch_add(up.bytes, Ordering::Relaxed);
-                        if verify_delete && up.bytes == expected_size && !up.file_id.is_empty() {
-                            if std::fs::remove_file(&abs_path).is_ok() {
-                                deleted_files.fetch_add(1, Ordering::Relaxed);
+                        if verify_delete && !up.file_id.is_empty() {
+                            // MEASURED (2026-12-12, the audit): up.bytes == expected_size
+                            // compared the local size with itself, so the local file
+                            // was deleted without any proof that it is in Drive.  The
+                            // read-back of the object decides; if it does not verify,
+                            // the local copy STAYS (it is the only original).
+                            let sha_local = sha256_file(&abs_path).unwrap_or_default();
+                            match verificar_subida(&up.file_id, expected_size, &sha_local, state_dir) {
+                                Ok(_) => {
+                                    if std::fs::remove_file(&abs_path).is_ok() {
+                                        deleted_files.fetch_add(1, Ordering::Relaxed);
+                                    }
+                                }
+                                Err(e) => {
+                                    errors.lock().unwrap().push(format!(
+                                        "{}: NO se borró (la lectura de Drive no verifica): {}",
+                                        rel_path.display(),
+                                        e
+                                    ));
+                                }
                             }
                         }
                     }
