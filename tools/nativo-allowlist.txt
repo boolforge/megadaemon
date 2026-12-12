@@ -64,8 +64,8 @@ tools/build_arm64_md_backup.sh|24|pendiente|PRODUCTO: tiene que pasar a nativo (
 tools/ci-suite.sh|52|queda|infraestructura del CI (no se instala en el movil).
 tools/compilar-demangle-rust.sh|58|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/completar_subida_movil.sh|159|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/diagnostico-movil.sh|50|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/estado-movil.sh|64|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/diagnostico-movil.sh|50|queda|NATIVO: megadaemon-core diagnostico --publicar (el daemon publica el estado y el informe de la app a Drive; el shell ya era solo un lanzador). El shell queda como respaldo hasta que el movil lo pruebe.
+tools/estado-movil.sh|64|queda|NATIVO: megadaemon-core recuperacion estado (la foto real del movil: binario, daemon, tunel, puertos y ficheros de PID). El shell queda como respaldo hasta que el movil lo pruebe.
 tools/estado.sh|133|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/extraer-ghidra-script.sh|27|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/git-commit-retry.sh|15|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -73,30 +73,30 @@ tools/guardia-compilacion.sh|110|queda|infraestructura del CI (no se instala en 
 tools/integrar-frente.sh|136|queda|integrador de los frentes de nativizacion (el root es el unico integrador).
 tools/kernel_backup_drive.sh|113|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/levantar_instancia.sh|169|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/limpieza-emergencia-movil.sh|42|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/md-board.sh|32|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/md-recordings.sh|129|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/limpieza-emergencia-movil.sh|42|queda|NATIVO: megadaemon-core recuperacion limpiar (los keepers y los supervisores NO canonicos salen por PID con la identidad verificada; nada de pkill -f). El shell queda como respaldo hasta que el movil lo pruebe.
+tools/md-board.sh|32|queda|NATIVO: el binario md-board (rust-core/src/bin/md-board.rs): el script era solo un lanzador.
+tools/md-recordings.sh|129|queda|NATIVO: el binario md-recordings (rust-core/src/bin/md-recordings.rs): el motor del indice unificado y del backup ya es Rust.
 tools/md-repair-entorno.sh|517|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/md-telecom.sh|34|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/md-telecom.sh|34|queda|NATIVO: el binario md-telecom: el script delegaba ya en los modulos telecom/otp/antispam del crate.
 tools/md_backup_prueba.sh|145|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/md_backup_prueba_launch.sh|22|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/md_mcp.sh|127|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/mdmcp.sh|90|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/megadaemon-movil.sh|1027|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan). MEASURED 2026-12-04 (the private-repository lane): +59 lines for the AUTH of the vault (the downloads carry the Authorization header because a private repository does NOT serve the assets without it).
+tools/megadaemon-movil.sh|1027|queda|NATIVO: megadaemon-core recuperacion estado y recuperar y verificar (instalar, parar, limpiar, arrancar y verificar: el veredicto sale con contadores y codigo de salida real). El shell queda como respaldo hasta que el movil lo pruebe.
 tools/megadaemon_git_sync.sh|127|queda|INFRASTRUCTURE: the continuous git sync of the repository (the auto-sync of the machine commits).  It is not product and it does not run on the phone.  MEASURED 2026-12-11: 127 lines (it arrived with the commit b53982eb and nobody declared it: md-gates nativo was rc 1 on main).
-tools/megadaemon_local_doctor.sh|218|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/megadaemon_local_doctor.sh|218|queda|NATIVO: megadaemon-core recuperacion doctor (DNS, relay, daemon, canonico y movil en la LAN: cada fallo dice su remedio).
 tools/mitm-sqlite.sh|18|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/nh_backup_phone.sh|85|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/proto-regen/regenerar.sh|116|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/re-claude-code.sh|51|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/reconstruir.sh|160|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/recuperar-en-movil.sh|607|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/recuperar-movil-v2.sh|276|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/recuperar-movil.sh|261|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/recuperar-en-movil.sh|607|queda|NATIVO: megadaemon-core recuperacion recuperar (binario con sha256 verificado, supervisor y keeper al dia, duplicados fuera por PID verificado, daemon y tunel). El shell queda como respaldo hasta que el movil lo pruebe.
+tools/recuperar-movil-v2.sh|276|queda|NATIVO: megadaemon-core recuperacion recuperar. El shell queda como respaldo hasta que el movil lo pruebe.
+tools/recuperar-movil.sh|261|queda|NATIVO: megadaemon-core recuperacion recuperar. El shell queda como respaldo hasta que el movil lo pruebe.
 tools/regenerar-go/decomp-ghidra-pclntab.sh|42|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/regenerar-go/pipeline-final-go.sh|65|queda|infraestructura del CI (no se instala en el movil).
-tools/restaurar-movil.sh|548|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/sincronizar-key.sh|55|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/restaurar-movil.sh|548|queda|NATIVO: megadaemon-core recuperacion recuperar y verificar. El shell queda como respaldo hasta que el movil lo pruebe.
+tools/sincronizar-key.sh|55|queda|NATIVO: megadaemon-core recuperacion clave (la key se copia en 0600 y solo se publica su huella fnv1a64).
 tools/store_fixtures/store_manager_fixture.sh|45|queda|arnes/fixture de desarrollo (no se instala en el movil).
 tools/subir_binario_movil.sh|124|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 tools/swift_drive_pull.sh|99|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
@@ -113,9 +113,9 @@ tools/test-oneliner-casos-h.sh|298|queda|banco/arnes: falsifica el movil (tiene 
 tools/test-oneliner.sh|1106|queda|banco/arnes: falsifica el movil (tiene que seguir en shell).
 tools/verificar-arm64.sh|135|queda|infraestructura del CI (no se instala en el movil).
 tools/verificar-commit.sh|121|queda|infraestructura del CI (no se instala en el movil).
-tools/verificar-movil-dentro.sh|523|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/verificar-movil-dentro.sh|523|queda|NATIVO: megadaemon-core recuperacion verificar (la bateria entera con PASA, FALLA y SIN DATOS, y codigo de salida real). El shell queda como respaldo hasta que el movil lo pruebe.
 tools/verificar-movil.sh|69|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
-tools/verify_canal.sh|228|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
+tools/verify_canal.sh|228|queda|NATIVO: megadaemon-core recuperacion canal (DNS, canonico, payload, quick y el tunel anunciado).
 tools/movil-diag.sh|42|queda|DIAGNOSTICO del movil por el bus de Drive (solo lectura, arnes de diagnostico: se queda en shell porque corre en el movil, no en el PC).
 deploy/md-doctor.sh|250|pendiente|PRODUCT: the SHIM that installs the latest (release + forense) and runs the NATIVE `mddoctor` (crates/forense) to audit, recover and repair.  Its logic migrates to the native binary: there are no more than 100 lines of diagnosis.  It is NOT unused: deploy/md-rescate.sh still downloads it.
 deploy/md-rescate.sh|1580|queda|PORTON DE RESCATE: es lo PRIMERO que corre en un movil averiado (cuando aun no hay binario que instalar) y su parte de HTTPS (release/OAuth/GitHub) no puede ser nativa: el crate forense no tiene TLS.  Su parte de auditoria/reparacion YA es nativa (mddoctor todo --apply).  MEASURED 2026-12-01: +38 lineas = el porton se copia a si mismo a <prefijo>/md-rescate.sh (persistente) para que la web UI (/api/rescate) pueda lanzarlo sin pegar el comando a mano.

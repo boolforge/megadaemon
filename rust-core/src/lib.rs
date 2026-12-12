@@ -346,6 +346,10 @@ pub mod quota_blocks;
 pub mod quota_failover;
 pub mod quota_response;
 pub mod reloj_inyectable;
+// The native recovery family of the phone (lane N2): the daemon replaces
+// the recovery scripts of `tools/` with its own subcommands
+// (`megadaemon-core recuperacion <estado|verificar|recuperar|limpiar|clave|canal|doctor>`).
+pub mod recuperacion;
 pub mod request_ledger;
 pub mod rescate;
 pub mod retry_policy;
