@@ -1,5 +1,11 @@
 # Datos medidos — RE de contratos de Cursor 3.32.4
 
+
+> **What this is:** The index of the measured dossier of Cursor: what each file measured, with the date and the source.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Estos ficheros son la **parte medida** del RE del paquete oficial
 `cursor_3.32.4_amd64.deb` (linux-x64, 230 561 828 B).
 

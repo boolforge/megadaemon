@@ -1,5 +1,11 @@
 # Board v1 — un solo tablón de tareas
 
+
+> **What this is:** Board v1: one board, one format, one state machine and one blocking model, with the migration of the three old boards.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > 2026-11-21.  Decisión del principal y del usuario: **un tablón**, **un
 > formato**, **una** máquina de estados, **un** modelo de bloqueo.
 

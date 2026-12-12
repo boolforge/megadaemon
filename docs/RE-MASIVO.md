@@ -1,5 +1,11 @@
 # RE masivo por app — priorización, presupuesto y digest
 
+
+> **What this is:** Massive per-app RE: the prioritization heuristic, the budget, the log and the digest that goes to the model.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Estado**: 2026-11-26 · rama `rama/re-masivo-2026-11-26`
 >
 > Lo **MEASURED** y lo **NO VERIFICADO** están separados. Este módulo **no se

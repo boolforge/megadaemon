@@ -1,5 +1,11 @@
 # Matriz Zero-Trust: ROMs, Kernel, Recovery y GPU para SM-G998B (`p3s`)
 
+
+> **What this is:** The zero-trust matrix of the ROMs, the recovery and the GPU of the S21 Ultra.
+> **Who should read it:** whoever is about to act on a dossier and needs the measured state first.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha:** 2026-12-10 · **Base instalada verificada:** `G998BXXSBGXED` (Android 14 / One UI 6.1, rollback `B`=11, kernel stock `5.4.242`, GPU Mali `r38p1` activa).  
 > **Estado global:** consolidación documental y auditoría parcial; **no autoriza flasheos** hasta completar adquisición de ZIPs, verificación SHA-256 e inspección estática.
 

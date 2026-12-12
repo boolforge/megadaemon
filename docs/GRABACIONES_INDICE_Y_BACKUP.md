@@ -1,5 +1,11 @@
 # Grabaciones — índice unificado y backup de seguridad
 
+
+> **What this is:** The recordings: the unified index, the reconciliation of each recorder, the routes on the phone and the safety backup.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Módulo: `rust-core/src/recordings.rs` · CLI: `rust-core/src/bin/md-recordings.rs`
 >
 > **Alcance**: este módulo **no graba**. Indexa, unifica y respalda las

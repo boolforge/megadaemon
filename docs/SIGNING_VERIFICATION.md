@@ -1,5 +1,11 @@
 # Electronic signature verification on REAL artifact of the Samsung S21 Ultra
 
+
+> **What this is:** The electronic signature verification on a real Samsung artifact: the three signatures, what is still unimplemented and the vault reclassification.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Fecha:** 2026-11-20 · **Autor:** agente General (nodo `cloud-sandbox`) · **Motor:** `rust-core/src/signing.rs` (Rust puro, sin JVM)
 
 Este documento deja constancia de una firma **real** de un artefacto **real** extraído del

@@ -1,5 +1,11 @@
 # The reverse-engineering material
 
+
+> **What this is:** The reverse-engineering material: the sources catalogued, the campaign, the dossier format and the licensing rule.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > The sources catalogued, the campaign, and the licensing rule (document yes,
 > copy no).
 > Evidence: the repository at `integracion/nativa-v2` (HEAD `b2d2857a`,

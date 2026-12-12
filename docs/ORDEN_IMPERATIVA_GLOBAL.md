@@ -1,5 +1,11 @@
 # ORDEN IMPERATIVA GLOBAL — cuenta MiniMax (MCode) en el proyecto MegaDaemon
 
+
+> **What this is:** The standing imperative order of the owner: no phantoms, token efficiency, no saturation of the environment, coordination and secrets.
+> **Who should read it:** an agent or a human who commits, pushes or coordinates in this shared tree.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Esto es una orden, no una sugerencia.** El usuario la pidió así el
 > 2026-11-26: *«debería de ser una orden imperativa global para mi cuenta
 > minimax»*.
@@ -34,7 +40,7 @@ Ficheros de referencia (los tres son la fuente de verdad):
 |---|---|
 | `docs/IDEAS_BACKLOG.md` | **el índice maestro de TODO lo pedido**, con estado y enlace al detalle |
 | `docs/COORDINATION.md` | **el tablón**: quién tiene qué fichero, y el cremallero de mensajes |
-| `docs/MASTER_PLAN_V16.md` | la estrategia de largo plazo y las fases |
+| `historico/MASTER_PLAN_V16.md` | la estrategia de largo plazo y las fases |
 
 ---
 

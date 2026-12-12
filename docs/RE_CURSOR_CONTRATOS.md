@@ -1,5 +1,11 @@
 # RE DE PRODUCTO — CURSOR 3.32.4: CONTRATOS APROVECHABLES PARA MEGADAEMON
 
+
+> **What this is:** The contracts of Cursor 3.32.4: the extension manifest, the rules, the skills, the hooks and the protocol.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Licencia y redistribución.** Cursor es **proprietary** (Anysphere Inc.); aquí sólo hay
 > **análisis de formato y rutas**, y **ningún material redistribuido**. Este documento cita
 > fragmentos de 1-3 líneas **sólo cuando son la definición del formato** (cabecera de un

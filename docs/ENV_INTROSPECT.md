@@ -1,5 +1,11 @@
 # `env_introspect` — la tool para **preguntar al móvil en vez de adivinar**
 
+
+> **What this is:** The env_introspect tool: how to ask the phone instead of guessing, the contract of the answer and the actions.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > «`NPU.bin` no existe» y «`hw_keymaster` no existe» no eran errores: eran **rutas del
 > volcado de ROM que no corresponden al firmware en vivo**. Un agente que *supone*
 > sigue extrayendo de la imagen equivocada; uno que *pregunta al dispositivo* lo detecta

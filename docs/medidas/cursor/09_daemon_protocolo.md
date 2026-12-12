@@ -1,5 +1,11 @@
 # CONTRATO 9 — EL "AGENT HOST DAEMON": PROTOCOLO LOCAL (JSON-RPC / MCP stateless)
 
+
+> **What this is:** The measured daemon protocol of Cursor.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Este es **el contrato más copiable de todo el paquete**: un daemon Node que
 implementa un **servidor MCP stateless sobre JSON-RPC 2.0** y habla con el backend de Cursor.
 

@@ -1,5 +1,11 @@
 # The conversation hub
 
+
+> **What this is:** The conversation hub: the sources, the stores, the tools and routes, the UI view and what each service contributes today.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > Every conversation the daemon can reach, in one place: the sources, the
 > stores, the tools and routes, the UI view, what each service contributes
 > today, and what is missing.

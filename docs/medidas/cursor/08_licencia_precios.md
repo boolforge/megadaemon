@@ -1,5 +1,11 @@
 # CONTRATO 8 — LICENCIA, PRECIOS Y CONDICIONES
 
+
+> **What this is:** The measured license and the prices of Cursor, with the original names preserved.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fuente: `usr/share/cursor/resources/app/LICENSE.txt` (25 725 B),
 `usr/share/cursor/resources/app/ThirdPartyNotices.txt` (185 562 B),
 `usr/share/cursor/resources/app/product.json` (56 407 B).

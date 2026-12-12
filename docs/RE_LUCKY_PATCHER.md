@@ -1,5 +1,11 @@
 # RE of Lucky Patcher (and patching frameworks) — with evidence
 
+
+> **What this is:** The reverse engineering of Lucky Patcher and the patching frameworks, with the evidence: the signing SDK, the endpoints and the embedded keys.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Documento de **análisis**, no de reimplementación.  Todo lo que hay aquí
 > salió de desensamblar y de cruzar llamadas reales; **no** se ha
 > reimplementado ni una línea del cracking de licencias, del bypass de DRM

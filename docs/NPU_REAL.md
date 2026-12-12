@@ -1,5 +1,11 @@
 # NPU real en MegaDaemon v13.2 — investigación, diseño, implementación y límites
 
+
+> **What this is:** The real NPU of the Exynos 2100: what runs on it, what cannot, the ABI verified against AOSP and the verification protocol.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Documento de referencia del camino de offload a acelerador.
 > Todo lo que aquí se afirma está respaldado por (a) una prueba ejecutable del
 > repo, (b) una medición publicada con su fuente, o (c) una verificación por

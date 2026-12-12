@@ -1,5 +1,11 @@
 # Manual Android Exynos 2100 (S21 Ultra / SM-G998B) — hallazgos verificados
 
+
+> **What this is:** The verified findings of the Exynos 2100: the VS4L ioctls of the vertex10 driver, the NPU, the TEE and the boot chain.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Cómo se midió todo lo de aquí**: con `root_exec` **sobre el móvil vivo** (`su -mm -c`),
 > lectura directa de ficheros y dispositivos de bloque, sha256 calculado **dentro del
 > dispositivo** (streaming de 1 MiB). **Nada es de un volcado de ROM**: cuando una ruta

@@ -1,5 +1,11 @@
 # Matriz de portabilidad: drivers proprietary (5.4 Samsung) -> 5.10/5.15/6.1/6.6/7.3
 
+
+> **What this is:** The portability matrix of the proprietary drivers (Samsung 5.4 to newer kernels) and what each port costs.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Generado con `tools/driver_port_matrix.py` sobre el C decompilado de `/workspace/output/mass_decomp`
 (el C decompilado NO se versiona).
 

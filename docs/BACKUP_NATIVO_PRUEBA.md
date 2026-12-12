@@ -1,5 +1,11 @@
 # NATIVE BACKUP v2 — the real test on mobile (and what about backups)
 
+
+> **What this is:** The native backup v2 tested on the phone: what was backed up, the real bottleneck and the eight bugs the test found.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Todo lo de este documento es MEASURED**, con fecha y con la herramienta que lo midió.
 > Lo que no se ha podido medir está marcado como **PENDIENTE** o **BLOQUEADO** (y por qué).
 > Rama: `agent/backup-nativo-v2` · Motor: `rust-core/src/backup_apps.rs` · CLI: `rust-core/src/bin/md-backup.rs`

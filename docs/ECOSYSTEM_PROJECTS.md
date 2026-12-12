@@ -1,5 +1,11 @@
 # Ecosistema Antigravity: forjas, parches, proxies y deofuscadores
 
+
+> **What this is:** The measured catalog of the Antigravity ecosystem (forges, patches, proxies, deobfuscators) and the cross-validation of our patch.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Catálogo medido el 2026-11-26 · workspace `/workspace/antigravity/ecosystem/` (clones reales, sin `.git`)
 > Regla de este documento: **sólo se incluye lo que se ha clonado, leído o medido**.
 > Cada entrada indica qué nos aporta y si es **aplicable ya**, **aplicable con adaptación** o **informativo**.

@@ -1,5 +1,11 @@
 # CONTRATO 4 — MCP (Model Context Protocol)
 
+
+> **What this is:** The measured MCP configuration of Cursor: the placement, the schema and the protocol.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fuente: `usr/share/cursor/resources/app/extensions/cursor-mcp/dist/main.js` (1,6 MB, minificado).
 Cita literal de la línea **212** (el fichero tiene 213 líneas, minificado a una línea enorme).
 

@@ -1,5 +1,11 @@
 # Backlog of ideas (everything requested, with status) — 2026-11-20
 
+
+> **What this is:** The index of ideas of 2026-11-20; superseded by the living backlog, and read by tools/estado.sh so it stays.
+> **Who should read it:** whoever picks up work, and whoever decides what the next work is.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** DUPLICATE of [BACKLOG.md](BACKLOG.md) - it covers the same ground. It stays at this path because the repository references it (a script, a test or the code). · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > "Apunta todas las ideas en el repo YA, todo organizado. Por si acaso."
 > Este documento es el índice maestro. Cada bloque apunta al documento de detalle.
 > Leyenda: ✅ hecho · 🟡 en curso · ⏳ pendiente · ⛔ bloqueado (por qué)
@@ -37,7 +43,7 @@
 
 | # | idea | estado | detalle |
 |---|---|---|---|
-| C1 | Evaluar los **21 módulos** instalados (viabilidad, pros/contras) | ✅ | `KALI_NETHUNTER_KERNEL_PLAN.md` §6 |
+| C1 | Evaluar los **21 módulos** instalados (viabilidad, pros/contras) | ✅ | `historico/KALI_NETHUNTER_KERNEL_PLAN.md` §6 |
 | C2 | Pila recomendada: `playintegrityfix` + `tricky_store` + **LSPosed (Zygisk)** + `zygisk-assistant` + **`mm`** + `mmrl_wpd` + `flagsecurepatcher` + módulos propios | 🟡 | instalar LSPosed + quitar `cromite-webview`/`hosts`/`luckypatcher_*` |
 | C3 | **LSPosed** (no instalado) como estándar de hooks | ⏳ | sustituye a los módulos `luckypatcher_zygisk` |
 | C4 | **MRepo → Mock Modules (`mm`)**: ya instalado, mejor y más ligero | ✅ | decisión: quedarse con `mm` + `mmrl_wpd` |
@@ -49,7 +55,7 @@
 
 | # | idea | estado | detalle |
 |---|---|---|---|
-| D1 | Diseño `StoreDescriptor` + índices firmados + instaladores (Magisk/APK/payload/tool) | ✅ | `MEGADAEMON_CLEANUP_PLAN.md` §3 |
+| D1 | Diseño `StoreDescriptor` + índices firmados + instaladores (Magisk/APK/payload/tool) | ✅ | `historico/MEGADAEMON_CLEANUP_PLAN.md` §3 |
 | D2 | **Ligero**: sin SDK de Google, sin rclone, sin binario externo; índices en JSON cacheado | ✅ | diseño |
 | D3 | API estable `/api/stores*` para que la GUI no toque el disco | ⏳ | prerequisite de la GUI |
 | D4 | Registry **declarativa** de tools (53 cableados a mano hoy) | ⏳ | reduce el coste de "hacer más cosas" |
@@ -68,7 +74,7 @@
 | E4 | **Matriz de portabilidad 5.4 → 7.3** por driver | ✅ | `output/driver_port_matrix.md` |
 | E5 | Reimplementar los drivers con **ABI estable** (ioctls) sobre APIs modernas | ⏳ | repo `port/exynos2100` |
 | E6 | ADB/TCP: el `adbd` del ROM **descarta el CNXN** (64 combinaciones) ⇒ hace falta **pairing+TLS** (wireless debugging) | 🟡 | `docs/ADB_HANDSHAKE_DIAG.md` |
-| E7 | **DNS roto en el móvil** (el VPN ata el DNS por uid; root sí resuelve, las apps no) | 🟡 | `docs/DNS_DIAG_20261120.md` |
+| E7 | **DNS roto en el móvil** (el VPN ata el DNS por uid; root sí resuelve, las apps no) | 🟡 | `historico/DNS_DIAG_20261120.md` |
 
 ## F. things that depend on the user
 

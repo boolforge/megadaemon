@@ -1,5 +1,11 @@
 # S21 ULTRA BACKUP PLAN — BY PHASES (ALL MEASURED)
 
+
+> **What this is:** The backup of the S21 Ultra by phases, with the measured weight of each phase and the space and time budget.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Todos los pesos y tiempos de este plan salen de la medición del móvil del 2026-11-22
 > (ver `docs/PHONE_INVENTORY.md`). Las duraciones son **proyecciones calculadas con la tasa
 > de subida MEDIDA de 304.742 B/s** (no un hecho: el transporte real puede cambiar).

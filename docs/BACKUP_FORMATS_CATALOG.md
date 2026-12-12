@@ -1,5 +1,11 @@
 # Catálogo de formatos de backup — qué reimplementar en MegaDaemon
 
+
+> **What this is:** The catalog of backup formats and what to reimplement in MegaDaemon, with the golden rule of reimplementing ideas and never code.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Objetivo: **reimplementar ideas y formatos**, nunca código con licencia
 > incompatible. Este catálogo enumera los proyectos de backup que nos interesan
 > (libres **y** no libres), su formato, su licencia y el **riesgo legal**

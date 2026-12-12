@@ -1,5 +1,11 @@
 # Decisión: nuestro dialecto de protocolo es **ACP v1 canónico + extensiones `mdaemon/`**
 
+
+> **What this is:** The decision that our protocol dialect is canonical ACP v1 plus the mdaemon/ extensions, with the measurements behind it.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Decidido el 2026-11-27 con datos medidos. Todo lo que sigue lleva la fuente.
 
 ## 1. Lo medido

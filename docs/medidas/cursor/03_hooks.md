@@ -1,5 +1,11 @@
 # CONTRATO 3 — HOOKS (Cursor 3.32.4)
 
+
+> **What this is:** The measured hooks of Cursor: where they live and their exact format.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fuente: bundle del workbench, **minificado**. Citas literales verificadas.
 Todas las rutas son relativas a `usr/share/cursor/resources/app/`.
 

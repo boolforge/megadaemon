@@ -1,5 +1,11 @@
 # Swift Backup · real, measured format (and what is missing to read it)
 
+
+> **What this is:** The real measured format of Swift Backup: the algorithms, the AEAD, the byte-by-byte header layout and what is still missing.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Cómo se midió sin el móvil**: el APK se bajó de un mirror
 > (`d.apkpure.net`) y sus **DEX son byte a byte los del móvil**:
 > `classes.dex` `1db45566d56d9b26da945b1ac04fea8a3075cd6adba4727dfce27796f272a7fd`
@@ -459,4 +465,46 @@ positivos**.
 ⇒ El estado `aead_no_replicado` **ya no se usa para el AEAD** (que sí está
 replicado y medido); queda reservado para AEGIS-128X2 y para cuando el
 encuadre no se puede validar.
+
+
+
+---
+
+## Merged into this document (2026-12-11)
+
+`historico/SWIFT_BACKUP_DEEP_DIVE.md` (the deep inspection of the phone and the cloud, measured
+2026-11-21) covered what sits where. Its full text is kept, unchanged, in
+`docs/historico/`; the facts that are still true are carried here.
+
+### 8. What is on the phone (measured 2026-11-21)
+
+App: `org.swiftapps.swiftbackup` (Swift Backup, on F-Droid and Play). The data tree of
+the app under `/data/data/org.swiftapps.swiftbackup/` holds:
+
+- `databases/swiftbackup-db` — **718,618,624 B**, the big one (plus its `-shm` of 32,768 B
+  and its `-wal` of 524,288 B);
+- `databases/com.google.android.datatransport.events`;
+- `cache/messages_backup/mms_data/` — the MMS media of the messages;
+- `files/datastore/` — the protobuf of Firebase/AppAuth;
+- `files/diagnostics/`, `files/favorites/` (empty), `files/rList` (a serialized Java
+  `ArrayList`), and the app fingerprint and cache directories.
+
+### 9. The cloud: 64,143 files, 1.04 TB (measured 2026-11-21 at 13:0x)
+
+**Total: 64,143 files, 1,042,152,811,827 bytes (1.04 TB).**
+
+The `.dat` files come in **two formats, with a measured boundary** between them, and the
+`SBA1` header (144 B) is the one closed in section 6 above. What remains open is the
+passphrase.
+
+### 10. How to bring the files in
+
+- **From Drive** (it works now, without a token);
+- **From the phone**, for the APK and for the database of the app.
+
+The plan for the Rust engine, the list of what still has to be implemented and what will be
+done better than Swift Backup, and the way the AEAD is closed in pieces, are in the archived
+copy (`docs/historico/SWIFT_BACKUP_DEEP_DIVE.md`, sections 4 and 4.3).
+
+---
 

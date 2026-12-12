@@ -1,5 +1,11 @@
 # The phone
 
+
+> **What this is:** The phone: the one-liner installer, the tunnel and the relay, updating, restarting, verifying and the measured timings.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > The one-liner installer, the tunnel and the relay, updating, restarting,
 > verifying, the tools available on the device, and the measured timings.
 > Evidence: the repository at `integracion/nativa-v2` (HEAD `b2d2857a`,

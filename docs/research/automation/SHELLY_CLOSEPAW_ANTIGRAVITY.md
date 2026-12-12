@@ -1,5 +1,11 @@
 # Automatización Android: SPIC, Shelly, ClosePaw e Integración Antigravity
 
+
+> **What this is:** The installation of SPIC, Shelly and ClosePaw and the integration with Antigravity.
+> **Who should read it:** whoever is about to act on a dossier and needs the measured state first.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha:** 2026-12-10 · **Dispositivo:** `SM-G998B` (`p3s`, Android 14 / SDK 34)  
 > **Estado:** APKs verificadas e instaladas en espacio de usuario (`VERIFICADO EN DISPOSITIVO`); puente Antigravity implementado y probado.
 

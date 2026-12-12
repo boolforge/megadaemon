@@ -1,5 +1,11 @@
 # Directorio Maestro de Investigación y Referencias — SM-G998B, Root, Automatización y MegaDaemon
 
+
+> **What this is:** The index of the research dossiers: the master SM-G998B dossier, the root migration, the ROM matrix and the automation bridge.
+> **Who should read it:** whoever is about to act on a dossier and needs the measured state first.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha de consolidación:** 2026-12-10  
 > **Repositorio canónico:** `https://github.com/boolforge/megadaemon`  
 > **Política de evidencia (Zero Trust):** Cada afirmación está etiquetada como `VERIFICADO EN DISPOSITIVO`, `VERIFICADO EN FUENTE`, `OBSERVADO EN CÓDIGO`, `DECLARADO POR EL AUTOR`, `NO VERIFICADO` o `BLOQUEADO`. Ningún documento de este directorio autoriza flasheos automáticos de bootloader, recovery, kernel o particiones críticas.

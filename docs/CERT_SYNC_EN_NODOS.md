@@ -1,5 +1,11 @@
 # Certificate synchronization between nodes: deployment, use and revocation
 
+
+> **What this is:** The synchronization of certificates between nodes: the flow, the audit trail, the consent matrix and the legal frontier.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Documento operativo para el harness MegaDaemon (`rust-core`). Complementa
 > `docs/CERTIFICADOS_Y_SEDES_ELECTRONICAS.md` (qué sistemas existen y qué se
 > puede automatizar) con **cómo** se despliega un certificado del usuario en un

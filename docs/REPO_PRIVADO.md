@@ -1,6 +1,12 @@
 
 # The private repository and the constant mirrors - REPORT
 
+
+> **What this is:** The private repository and the constant mirrors: the measured minutes per job, the cost, the private-ready updater and the owner.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 Lane: **PRIVATE REPOSITORY + MIRRORS**.  Date: 2026-12-04.
 Repository: `boolforge/megadaemon` (public, account `boolforge`, free plan).
 Nothing was pushed, nothing was committed in `/workspace/md-root` and the

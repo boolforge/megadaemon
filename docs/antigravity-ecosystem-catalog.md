@@ -1,5 +1,11 @@
 # Antigravity ecosystem technical catalog
 
+
+> **What this is:** The technical catalog of the Antigravity ecosystem: the forks, the patches, the proxies and the deobfuscators that were cloned and measured.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Regla de este documento**: ninguna URL ni dato inventado. Cada repo se ha
 > verificado contra la API de GitHub (existencia, lenguaje, licencia, stars y
 > descripción real). Cuando el repo **no existe**, se dice explícitamente.

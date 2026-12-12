@@ -1,5 +1,11 @@
 # Detectores de *toolkits de parcheo* reempaquetados (familia Lucky Patcher)
 
+
+> **What this is:** The detectors of repackaged patching toolkits (the Lucky Patcher family) and the API that exposes them.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Módulo: `rust-core/src/app_intel.rs` (`app_intel::detect_patcher_toolkit*`).
 > Caso de origen: **C2** — `docs/MARINA_PATCHER_ANALYSIS.md` (commit `c6d6a07`),
 > análisis offline del APK que pasó el usuario (`MarinaPatcher`, paquete

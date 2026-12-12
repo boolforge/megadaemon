@@ -1,5 +1,11 @@
 # CONTRATO 1 — MANIFIESTO DE EXTENSIONES Y PUNTOS DE ENTRADA
 
+
+> **What this is:** The measured extension manifest and entry points of Cursor.
+> **Who should read it:** whoever needs the raw measurement behind a contract of a product.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fuente: `usr/share/cursor/resources/app/extensions/*/package.json`.
 Todo lo listado es **medido** leyendo los manifiestos reales del paquete.
 

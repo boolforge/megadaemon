@@ -1,5 +1,11 @@
 # RE — Codex 0.172.0 (OpenAI, build nativo linux-x64)
 
+
+> **What this is:** The measured contracts of Codex 0.172.0: the subcommands, the hooks, the sandbox, the tools and the environment variables.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Fecha de la medición:** 2026-11-27 · **Todo lo que hay aquí está medido**.
 Lo que no se pudo medir va marcado **NOT MEASURED**.
 

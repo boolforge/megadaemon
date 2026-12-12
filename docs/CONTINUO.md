@@ -1,5 +1,11 @@
 # The CONTINUOUS copy of the media and the NOTICE of what was deleted
 
+
+> **What this is:** The continuous copy of the media and the notice of what was deleted: what it does, the knobs and the rules.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** English
+
 **Date: 2026-12-04.**  The boss: *"tambien ir copiando archivos y si borran
 algo, tenerlo a salvo y que aparezca algo que note que se borro etc"*.
 

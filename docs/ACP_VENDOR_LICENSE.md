@@ -1,5 +1,11 @@
 # Licencia y atribucion del esquema ACP vendorizado
 
+
+> **What this is:** The license and the attribution notice of the vendored ACP schema, with the modifications.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** English
+
 Este fichero contiene la **licencia Apache-2.0** del proyecto del que procede
 el codigo de `rust-core/src/acp_schema.rs`, mas el aviso de atribucion que
 exige esa licencia.

@@ -1,5 +1,11 @@
 # Referencia AOSP del protocolo ADB
 
+
+> **What this is:** The AOSP reference material vendored for the ADB client, and why.
+> **Who should read it:** whoever needs the quoted upstream behavior of the AOSP ADB client.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fuentes **oficiales de AOSP** del módulo ADB, bajadas para verificar el
 comportamiento del campo de checksum de la cabecera de 24 bytes (la duda que
 planteó el agente de hardware/NPU: ¿AOSP rellena el CRC del *handshake*?).

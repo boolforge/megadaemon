@@ -1,5 +1,11 @@
 # MegaDaemon backlog (living)
 
+
+> **What this is:** The living backlog: every lane, every open item, with its state and its acceptance gate.
+> **Who should read it:** whoever picks up work, and whoever decides what the next work is.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 MEASURED (2026-12-04, the boss): "write absolutely everything down in the
 backlog, never lose focus".  This file is the single list of everything that
 is pending for MegaDaemon.  It is imperative:
@@ -463,3 +469,33 @@ is pending for MegaDaemon.  It is imperative:
   no gate, no analysis, no reimplementation for lack of a license.
 - Planning (the boss, 2026-12-04): everything is planned, and MegaDaemon is the
   planner: it plans, and the harness uses its plans.
+
+---
+
+## Lane U - The MITM, the proxy and the agentic self-repair (merged 2026-12-11)
+
+The two scoped backlogs below were consolidated into this file by the documentation
+reorganization of 2026-12-11. Their full text is kept, unchanged, in `docs/historico/`;
+the identifiers are preserved so that nothing that refers to them is lost.
+
+### U.1 MITM and proxy (from `docs/historico/BACKLOG-MEGADAEMON-INTEGRACION.md`, 2026-11-23)
+
+- **M-P0** - The daemon must be used used consciously, with its own tools: the MITM of SQLite and
+  the real proxy of `agyshim` are the path, not a wrapper around them.
+- **M-P1** - The weekly quota running out: the quota of the fleet is measured and respected
+  before a lane starts (see `docs/CUOTA.md`).
+- **M-P2** - Never, ever, the main task: the MITM and the proxy run as a side lane and never
+  block the primary work.
+- **M-P3** - The `.so` has to be handled too: a file is needed for the instrumentation path
+  (`docs/INYECCION-HOOKS.md` for frida-gum, `docs/INYECCION-HOOKS-PTRACE.md` for ptrace).
+
+### U.2 Agentic self-repair (from `docs/historico/BACKLOG-AUTORREPARACION-AGENTICA.md`, 2026-12-05)
+
+- **A1** - The lane that closes the loop of the self-patch: the daemon patches itself.
+- **A2** - Drive as a channel of configuration.
+- **A3** - Halving the language ratchet (`tools/idioma-techo.txt`).
+- **A4** - The nativization lane, with zero slack.
+- **A5** - The phone, when the tunnel is down.
+- **A6** - The symptom that the engine does not know.
+
+---

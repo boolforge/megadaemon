@@ -1,5 +1,11 @@
 # MegaDaemon: the master plan
 
+
+> **What this is:** The master plan: the order of the work and the rules that decide it.
+> **Who should read it:** whoever picks up work, and whoever decides what the next work is.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** English
+
 MEASURED (2026-12-04, the boss): "backlog, always backlog, and plan
 everything".  `docs/BACKLOG.md` is the list of everything that is open (one
 line per item, with its state and its next action).  This file is the ORDER:
@@ -36,7 +42,7 @@ planned by the daemon before it is executed, and the harness uses its plans.
 ## Where the detail lives
 
 * `docs/BACKLOG.md` — every open item, by lane, with its next action.
-* `docs/INDICE.md` — the documentation set (architecture, conversations,
+* `historico/INDICE.md` — the documentation set (architecture, conversations,
   knobs, agent, phone, CI, reverse engineering, operations, history).
 * The designs of the phases that are not started are in the workspace
   (`/workspace/scratch/research/`): the database (`datos/PLAN.md`), the

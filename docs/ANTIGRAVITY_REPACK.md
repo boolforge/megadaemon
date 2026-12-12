@@ -1,5 +1,11 @@
 # Antigravity: repackage the app so that the engine is our own
 
+
+> **What this is:** How to repackage the Antigravity app so that the engine is ours: the build pipeline, the three injection points and the signature.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Fecha: 2026-11-24 · Rama: `agent/antigravity-instrumentado` · Nada de esto toca `main`.
 
 ## 1. Resumen

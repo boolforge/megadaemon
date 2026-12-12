@@ -1,5 +1,11 @@
 # GHIDRA_SUPPORT — soporte de Ghidra headless en MegaDaemon
 
+
+> **What this is:** The support of headless Ghidra in MegaDaemon: what it resolves, the hard module rules, the JDK trap and what is not proven.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Rama: `agent/ghidra-support` · Módulo: `rust-core/src/ghidra.rs` ·
 > CLI: `rust-core/src/bin/md-ghidra.rs` · Test: `rust-core/tests/ghidra_smoke.rs`
 

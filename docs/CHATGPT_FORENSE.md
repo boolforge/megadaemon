@@ -1,12 +1,18 @@
 # CHATGPT FORENSE — el archivador forense de ChatGPT
 
+
+> **What this is:** The ChatGPT forensic archiver: the real file schema, the manifest, the commands, the knobs and the integrity and resume rules.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Fuente de verdad **operativa** del módulo `rust-core/src/chatgpt_forense.rs`
 > y del CLI `rust-core/src/bin/md-chatgpt-forense.rs`.
 >
 > Escrito el 2026-12-06 leyendo el código (todo lo de abajo está **medido en
 > el código**, no medido en una sesión real: ver §8).
-> El encargo original está en `docs/EXTERNAL_AGENT_PROMPT_CHATGPT_FORENSE.md`;
-> el estado del trabajo, en `docs/EXTERNAL_AGENT_PROMPT_CHATGPT_FORENSE_CONT.md`.
+> El encargo original está en `historico/EXTERNAL_AGENT_PROMPT_CHATGPT_FORENSE.md`;
+> el estado del trabajo, en `historico/EXTERNAL_AGENT_PROMPT_CHATGPT_FORENSE_CONT.md`.
 
 ---
 

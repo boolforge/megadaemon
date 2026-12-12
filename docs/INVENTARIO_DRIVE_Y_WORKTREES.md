@@ -1,5 +1,11 @@
 # Inventario: Drive privado, worktrees y corpus de RE
 
+
+> **What this is:** The inventory of the private Drive, the worktrees and the RE corpus, with what was uploaded and what was not reviewed.
+> **Who should read it:** an agent or a human who commits, pushes or coordinates in this shared tree.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Todo lo de aquí está **medido el 2026-11-27** con la API de Drive v3
 > (`tools/drive-listar.py`) y con `git worktree list`. Lo que no se ha abierto
 > dice **NO REVISADO**.
@@ -59,7 +65,7 @@ Ficheros sueltos en la raíz (los que **no** son de RE):
 | `megadaemon-reconstruccion.zip` | 16.857.437 | el paquete de reconstrucción |
 | `go.funcs.tsv` | 46.719.667 | el inventario del `pclntab` |
 | `STRINGS-resueltas.md` | 132.429 | las cadenas con su valor |
-| `ANTIGRAVITY_BINARIO_LEGIBLE.md`, `DOMINIO_ANTIGRAVITY.md`, `RECONSTRUCCION_MULTI_METODO.md` | 11.633 / 5.658 / 8.007 | los informes |
+| `ANTIGRAVITY_BINARIO_LEGIBLE.md`, `historico/DOMINIO_ANTIGRAVITY.md`, `RECONSTRUCCION_MULTI_METODO.md` | 11.633 / 5.658 / 8.007 | los informes |
 
 ⇒ **El esqueleto completo del binario ya es legible al 100 %** (161.682/161.682
 con su origen Go). Lo que faltaba era el *cuerpo* de las funciones.

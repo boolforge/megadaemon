@@ -1,5 +1,11 @@
 # Marina Patcher (`ru.drjmwdme.cgwbfzijr`) — análisis estático del APK
 
+
+> **What this is:** The static analysis of Marina Patcher: what it really is, its 22 hardcoded URLs, the AOSP test keys and its 20 permissions.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Analizado **offline** en el sandbox con el APK descomprimido facilitado por el usuario (el móvil
 > estaba con el túnel caído, HTTP 530). Todo lo de aquí es del **fichero real**, con hashes.
 

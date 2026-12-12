@@ -1,5 +1,11 @@
 # MegaDaemon v14 — Plan estratégico consolidado
 
+
+> **What this is:** The consolidated strategic plan of v14; superseded by the v15 and v16 master plans and now by docs/PLAN.md.
+> **Who should read it:** whoever picks up work, and whoever decides what the next work is.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** OBSOLETE - replaced by [PLAN.md](PLAN.md). It stays at this path because the repository references it. · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Este es el plan.** Nace de la reunión virtual del 2026-11-19: se han
 > minado todas las conversaciones del enjambre (principal + 11 sesiones
 > agentes), el backlog del usuario, los documentos de auditoría y el estado
@@ -288,5 +294,5 @@ Una tarea está terminada cuando **todo** esto es cierto:
 ---
 
 *Documento vivo. Actualizado por el dueño del cockpit el 2026-11-19
-(coordinación de la reunión virtual). Complementa a `docs/ROADMAP_V14.md`
+(coordinación de la reunión virtual). Complementa a `historico/ROADMAP_V14.md`
 (mapa petición→estado) y `docs/COORDINATION.md` (tablón operativo).*

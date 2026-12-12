@@ -1,5 +1,11 @@
 # `ls_auth` — semántica de autenticación del Language Server de Antigravity, en Rust
 
+
+> **What this is:** The authentication semantics of the Antigravity language server, in Rust: the contract and the test that checks it against the Go.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** CLAIM: this document is a plan or a description. The parts that were measured are marked as such inside it; everything else is a plan, not a result.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Estado**: módulo nuevo, integrado en `rust-core` (`megadaemon-core` v13.4.0),
 > compilado y con **32 tests** en verde. Es la primera pieza de la
 > reimplementación del Language Server **dentro** de MegaDaemon: hoy el daemon

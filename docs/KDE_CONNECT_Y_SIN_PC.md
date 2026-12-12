@@ -1,5 +1,11 @@
 # KDE Connect and the "no PC" issue
 
+
+> **What this is:** KDE Connect and the no-PC problem: the ladder of channels and how KDE Connect fits without duplicating the API.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Estado: **diseño + implementación parcial** en este commit.
 > Lo que va marcado como **MEASURED** está comprobado en este repo o en el
 > dispositivo; lo marcado como **ESTIMACIÓN** es una cota razonable **sin
@@ -13,7 +19,7 @@
 Hoy el **canónico** (`https://mdtmfnc.duckdns.org`) lo publica el **PC de
 casa** (`deploy/relay-pc.sh`), así que **si el PC está apagado o dormido,
 el enjambre se queda ciego aunque el móvil esté encendido y con internet**
-(medido el 2026-11-21, ver `docs/RESILIENCE.md` §0 y §5.1: el A record
+(medido el 2026-11-21, ver `historico/RESILIENCE.md` §0 y §5.1: el A record
 apuntaba a la IP pública del sandbox y el relay de casa no estaba).
 
 Este documento:
@@ -41,7 +47,7 @@ Módulos de este commit:
 
 ## 1. La escalera de canales
 
-La regla de diseño (ya la tenía `docs/RESILIENCE.md` §1) es que **la
+La regla de diseño (ya la tenía `historico/RESILIENCE.md` §1) es que **la
 pérdida de un canal no ciegue al enjambre**. Cada canal tiene un requisito
 distinto, y por eso **no se solapan**: se prueban en orden y el primero que
 cumple su requisito gana.
@@ -80,7 +86,7 @@ haga `curl` al puerto 9090 del móvil ve la API.
 **Coste y límites (honestos).**
 
 * La difusión UDP **no cruza routers**: el canal 1 sólo sirve en la misma
-  subred (igual que el canal 2, y está medido en `RESILIENCE.md` §1.1).
+  subred (igual que el canal 2, y está medido en `historico/RESILIENCE.md` §1.1).
 * La app oficial de KDE Connect **no** habla con este módulo tal cual (§6).
 * El módulo **no** está arrancado por el daemon todavía: existe como
   biblioteca + CLI. El enganche (§7.1) es de una línea en `cockpit_server.rs`
@@ -299,7 +305,7 @@ segundo camino de transporte hacia el mismo servidor.
 > **NO VERIFICADO**: ninguna de estas cifras está medida en este repo con
 > el móvil real. Lo que **sí** está medido en este repo es el *coste de
 >romper*: el A record del canónico apuntaba a la IP del sandbox
-> (`RESILIENCE.md` §0, caso 3) y el `quick tunnel` cambia de hostname en
+> (`historico/RESILIENCE.md` §0, caso 3) y el `quick tunnel` cambia de hostname en
 > cada reinicio (`deploy/98-cloudflared.sh`, cabecera). Medir la latencia
 > real de cada escalón exige el móvil en la mano: `kde-discover --ping`
 > da el RTT del canal 1 y `time curl` el de los demás.
@@ -540,7 +546,7 @@ verificación, y porque sus plugins no están implementados.
 * **`cockpit_server.rs` no se ha modificado.** El módulo se puede arrancar
   desde el daemon con una línea (un `spawn` como el de `lan::spawn_beacon`),
   pero el daemon es hoy el origen del túnel de Cloudflare y su proceso se
-  ha llevado dos OOM kills (`RESILIENCE.md` §2). Añadir un hilo más con
+  ha llevado dos OOM kills (`historico/RESILIENCE.md` §2). Añadir un hilo más con
   sockets y TLS sin watchdog propio es exactamente el tipo de cambio que
   ya ha dado problemas ⇒ **queda pendiente y dicho aquí**, no escondido.
 * **`main.rs` no se ha modificado** (mismo motivo).

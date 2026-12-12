@@ -1,5 +1,11 @@
 # Arnés de captura local del Language Server de Antigravity
 
+
+> **What this is:** The local capture harness for the real language server: the network isolation, the state files it writes and the measured auth gate.
+> **Who should read it:** whoever works on the Antigravity integration, the MITM or the RE of its binary.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Ejecuta el **Language Server auténtico** (ARM64, `liblanguage_server.so` v2.4.1)
 dentro de este sandbox, apuntando **todo** su tráfico a un servidor local que
 graba cada petición, y deja el estado que escribe en disco para inspeccionarlo.

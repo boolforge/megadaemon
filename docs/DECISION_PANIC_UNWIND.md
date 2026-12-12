@@ -1,5 +1,11 @@
 # Decisión: `panic = "unwind"` en release (v15.3)
 
+
+> **What this is:** The decision to keep panic = unwind in release, what it changes in the diagnosis and the stale comments it leaves behind.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Decisión (delegada por el principal el 2026-07-20): mantener `panic = "unwind"`.**
 Ya está aplicada: `rust-core/Cargo.toml` lo dice explícitamente ("v15: SIN panic=abort a propósito").
 Esta nota deja el razonamiento **medido** por escrito, porque otras notas ya lo contradicen.

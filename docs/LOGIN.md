@@ -1,5 +1,11 @@
 # DISENO: the login of the native apps
 
+
+> **What this is:** The login of the native apps: the design, the shape, the commands that would run on the phone, the recipes and what is not verified.
+> **Who should read it:** an engineer who changes the loop, the providers or the harness.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 ## What it is
 
 The owner has a Google account for every app of the phone (Gemini, MiniMax,
@@ -150,3 +156,94 @@ The email comes from the argument of the call or from the file
 a secret).  There is no knob for it on purpose: the knobs of the daemon have
 a ratchet and a knob that nobody reads is a promise the system does not
 keep.
+
+
+---
+
+## Merged into this document (2026-12-11)
+
+Three documents that covered this same ground were consolidated into this one by
+the documentation reorganization. Their full text is kept, unchanged, in
+`docs/historico/`; the facts that are still true are carried here.
+
+### The commands that would run on the phone
+
+(merged from `docs/historico/LOGIN_COMANDOS.md`, measured 2026-12-04)
+
+**NOT EXECUTED.** Nothing below was run against the phone: the phone was not
+reachable from the sandbox, and the rule of the task is that nothing is changed on
+the phone and no account is touched. Every command is the exact template of the
+driver (`crates/login/src/plan.rs`) with the values interpolated by
+`android::sh_quote`.
+
+| Command | The shell of the phone |
+|---|---|
+| Read the hierarchy | `mkdir -p /data/local/tmp/megadaemon && uiautomator dump /data/local/tmp/megadaemon/login-ui.xml >/dev/null 2>&1 || cmd uiautomator dump /data/local/tmp/megadaemon/login-ui.xml >/dev/null 2>&1; cat /data/local/tmp/megadaemon/login-ui.xml` |
+| Open the app | `monkey -p com.google.android.apps.bard -c android.intent.category.LAUNCHER 1` |
+| Tap | `input tap 540 960` |
+| Write | `input text 'owner@example.com'` |
+| Key | `input keyevent 'KEYCODE_ENTER'` |
+| Evidence | `screencap -p /data/local/tmp/megadaemon/login-evidence/01-gemini-start.png` |
+| Harvest | not a shell command: `crate::sync_web::harvest_sessions_for(account)` |
+
+The harvest only reads (it never writes on the phone):
+`su -mm -c 'python3 <extractor> --cookies'` and
+`su -mm -c 'python3 <extractor> --harvest'`.
+
+The tool calls on the phone (`md-phone-mcp`): `login_estado '{}'`;
+`login_app '{"app":"gemini","email":"...","dry_run":true}'` (the plan, without touching
+the phone); `login_app '{"app":"gemini","email":"..."}'` (this one drives the phone:
+it taps and it writes the evidence); `login_app '{"app":"minimax","package":"...","email":"..."}'`
+for an app whose package is NOT VERIFIED; and `adjuntos '{"accion":"estado","servicio":"telegram"}'`.
+
+The cockpit routes: `POST /api/login` with the header `X-Seere-Auth-Token` and a body
+`{"app":"gemini","email":"..."}`, and `GET /api/login/estado` with the same header.
+
+### The recipes, one per app
+
+(merged from `docs/historico/LOGIN_RECETAS.md`, measured 2026-12-04)
+
+| App | Package | Verified | The recipe is |
+|---|---|---|---|
+| Google Gemini | `com.google.android.apps.bard` | package: YES (`rust-core/src/sync_web.rs`) | selectors: NOT VERIFIED |
+| ChatGPT | `com.openai.chatgpt` | package: YES (`sync_web.rs`, `app_intel.rs`) | selectors: NOT VERIFIED |
+| Claude | `com.anthropic.claude` | package: YES (`sync_web.rs`, `app_intel.rs`) | selectors: NOT VERIFIED |
+| Kimi | `com.moonshot.kimichat` | package: YES (`sync_web.rs`) | selectors: NOT VERIFIED |
+| Grok | `ai.x.grok` | package: YES (`rust-core/src/sync_chats.rs`) | selectors: NOT VERIFIED |
+| MiniMax | (empty) | package: NO (`app_intel.rs` says the same) | selectors: NOT VERIFIED |
+| Manus | (empty) | package: NO (`app_intel.rs` says the same) | selectors: NOT VERIFIED |
+
+Every recipe has the same eleven steps, with the texts of the app: `launch` (open the
+app with `monkey`), `screenshot 01-<app>-start` (the evidence before the login),
+`tap_if_there` (the login entry: "Log in", "Sign in", "Sign up"), `wait_if_there` (the
+Google button: "Continue with Google", "Sign in with Google"), `tap`, `wait` (the system
+account picker: "Choose an account", "Select an account", "Elige una cuenta" — this one is
+not optional), and the rest of the flow. The recipes are data:
+`crates/login/data/recetas.json`.
+
+### What is NOT verified
+
+(merged from `docs/historico/LOGIN_NO_VERIFICADO.md`, 2026-12-04)
+
+Everything in this list is a claim that has NOT been measured. The recipe of the driver
+is marked NOT VERIFIED in the code and in the data, and the run stops LOUDLY when a
+selector is wrong.
+
+1. **The recipes have never run on the phone.** The texts and the selectors are the ones
+   each app's own documentation suggests. To verify them: run `login_app` with
+   `dry_run=false` for each app and read the log of the run — it says WHICH node was not
+   found (`node_not_found` with the selector) and the evidence of the step
+   (`01-<app>-start.png`, `02-<app>-session.png`) shows the screen.
+2. **The package id of MiniMax and of Manus is not verified.** Those two recipes have an
+   empty package on purpose; `login_app` returns `package_not_verified` until the package
+   is given in the call or written in the recipe.
+3. **The Grok app may not be installed.** The package is measured
+   (`rust-core/src/sync_chats.rs`), but the install flow is prepared elsewhere; the driver
+   installs nothing.
+4. **The 2FA and the password of the account are not solved on purpose.**
+5. **The attachments of the conversations of the AI apps**, the account of the
+   conversations of the hub, the screenshots and the evidence, and the clock of the waits
+   are also not verified.
+
+---
+

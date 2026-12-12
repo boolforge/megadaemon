@@ -1,5 +1,11 @@
 # Inventario exhaustivo: qué es configurable y qué es observable en MegaDaemon
 
+
+> **What this is:** What is configurable and what is observable in MegaDaemon, counted from the code, and the 85 orphaned endpoints.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Fecha de la auditoría:** 2026-11-23 · **Commit base:** `326896a`
 > **Método:** extracción automática del código (no lectura a ojo). Cada cifra de
 > este documento sale de un `grep`/`python` sobre el repo en ese commit y es

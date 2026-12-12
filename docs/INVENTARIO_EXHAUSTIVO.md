@@ -1,5 +1,11 @@
 # COMPREHENSIVE INVENTORY of cell phones — what is collected, from where and how
 
+
+> **What this is:** What the backup collects from the phone, in priority P0 to P5, and what it does not collect and why.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 Objetivo: que el respaldo del S21 Ultra sea **mucho más completo** que Swift
 Backup y Lucky Patcher. Esos dos sólo hacen APK + (a veces) datos; lo que
 sigue es la lista completa de lo que hay en un Android 13 real y de dónde

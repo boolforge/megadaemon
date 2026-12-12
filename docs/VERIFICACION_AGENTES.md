@@ -1,5 +1,11 @@
 # Verificación de los agentes de MegaDaemon (MEASURED 2026-11-27)
 
+
+> **What this is:** The verification of the agents of MegaDaemon: what each engine covers and the modules that no agent covers.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Por qué este documento: el encargo pedía **verificar todos los agentes
 > existentes más allá de los ya testados**.  Verificar a un agente leyendo su
 > transcripción cuesta tokens y no dice nada del código que dejó.  Aquí se

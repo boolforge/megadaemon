@@ -1,5 +1,11 @@
 # Software installed on the mobile — audit and absorption plan in Rust
 
+
+> **What this is:** The software installed on the phone, audited with the exact commands, and the absorption plan for each item.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Dispositivo**: Samsung Galaxy S21 Ultra (SM-G998B), Exynos 2100, Android 14,
 > Magisk **v27.02 (27002)**, root real (`su -mm -c` ⇒ `uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0`).
 > **Medido**: 2026-11-22 20:00 → 2026-11-23 04:00 (Europe/Paris), desde el sandbox

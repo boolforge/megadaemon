@@ -1,9 +1,15 @@
 # BENCHMARK AGÉNTICO — 59 proyectos y 7 productos de RE: qué robarle a cada uno
 
+
+> **What this is:** The agentic benchmark of 59 projects and 7 RE products: the measured table, the licenses and what to take from each one.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Fecha: 2026-11-27 · alcance: comparación **medida** (nada de memoria) para
 > decide el **refactor definitivo de MegaDaemon**.
 >
-> Este documento NO sustituye a `docs/MASTER_PLAN.md`, `docs/MASTER_PLAN_V16.md`
+> Este documento NO sustituye a `docs/MASTER_PLAN.md`, `historico/MASTER_PLAN_V16.md`
 > ni a `docs/AGENTIC_ARCHITECTURE.md` (la investigación Codex/Claude Code):
 > es la **pieza externa** que faltaba ⇒ *qué hacen otros, cómo lo hacen y qué
 > se copia*.

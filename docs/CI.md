@@ -1,5 +1,11 @@
 # The CI
 
+
+> **What this is:** The workflows and jobs, what each gate does, the known reds and flakes, the sandbox limits and how a change is verified.
+> **Who should read it:** whoever changes a file and has to know how the change is verified.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 > The workflows and jobs, what each gate does, the known flakes, the sandbox
 > limits, and how a change is verified.
 > Evidence: the repository at `integracion/nativa-v2` (HEAD `b2d2857a`,

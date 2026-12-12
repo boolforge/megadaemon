@@ -1,5 +1,11 @@
 # FLEET PENDINGS — the complete part, to finish EVERYTHING
 
+
+> **What this is:** The pendings of the fleet: the measured census of the sessions and the branches, what is already integrated and the shell left to migrate to Rust.
+> **Who should read it:** whoever picks up work, and whoever decides what the next work is.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > MEASURED (2026-11-30, 22:20 UTC): todas las cifras de este documento son
 > medidas, no estimadas.  El origen de cada una está dicho.
 
@@ -429,7 +435,7 @@ REGISTRO (2026-11-30, 23:30 UTC).  Cada fila es algo que **está escrito**
 | 13 | **Plan del móvil B+C y robustez R1-R10** | root | PENDIENTE: `docs/PLAN_NATIVO_MOVIL.md` |
 | 14 | **Guía de mejora progresiva del RE** | root | LA GUÍA ESTÁ (`docs/RE_MEJORAR_PROGRESIVO.md`) y el pipeline + los índices (161.682 funciones) están versionados ⇒ **falta ejecutar el pipeline con ellos** |
 | 15 | **Auditoría de calidad del 23-11** | root | PENDIENTE de re-ejecutar: `docs/AUDITORIA-CALIDAD-2026-11-23.md` |
-| 16 | **Antigravity pendiente del 27-11** | root | PENDIENTE: `docs/ANTIGRAVITY_PENDIENTE_20261127.md` |
+| 16 | **Antigravity pendiente del 27-11** | root | PENDIENTE: `historico/ANTIGRAVITY_PENDIENTE_20261127.md` |
 
 ### 9.5 WHAT IS BLOCKED FROM THE OUTSIDE (it is not code)
 

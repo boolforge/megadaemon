@@ -1,5 +1,11 @@
 # Operations from the Web UI — credentials, rescue, maintenance and health
 
+
+> **What this is:** The operations from the Web UI: the credentials, the rescue and the maintenance, with the control-plane routes and how it is verified.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Estado**: implementado (2026-12-01).  Backend: `rust-core/src/credenciales.rs`
 > (credenciales), `rust-core/src/rescate.rs` (rescate) y
 > `rust-core/src/maintenance.rs` (las 10 acciones).  Router:

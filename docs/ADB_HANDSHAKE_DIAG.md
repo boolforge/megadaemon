@@ -1,5 +1,11 @@
 # ADB over TCP against Samsung: exact diagnosis and proposed patch
 
+
+> **What this is:** ADB over TCP against Samsung: the exact diagnosis on the device and the proposed patch of the Rust client.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Encargo E2 del tablero (`ext-adb-handshake`). Todo lo de aquí está **medido en el
 > dispositivo** (S21 Ultra, `SM-G998B`, ROM Dr.Ketan U08, kernel 5.4.242, Magisk v27.2-kitsune-4).
 > Reproducible con `tools/adbsweep.py` (subido al móvil como `/data/local/tmp/adbsweep.py`).

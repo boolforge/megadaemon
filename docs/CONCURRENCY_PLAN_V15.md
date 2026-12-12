@@ -1,5 +1,11 @@
 # MegaDaemon v15 — CONTRATO DE CONCURRENCIA
 
+
+> **What this is:** The v15 concurrency contract: the API v2 contract, the error envelope, the pagination and the auth semantics.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Este documento es un contrato de diseño, no un informe de estado.** Su
 > función es que dos agentes distintos puedan implementar la misma cosa sin
 > pisarse, y que un tercero pueda verificar lo implementado sin preguntar.
@@ -16,13 +22,13 @@
 >
 > **Documentos que este contrato NO sustituye ni contradice**:
 > `docs/MASTER_PLAN.md` (plan estratégico), `docs/COORDINATION.md` (tablón
-> append-only), `docs/AUDIT_ENJAMBRE_V14.md` (hechos medidos),
-> `docs/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` (protocolo del agente externo),
+> append-only), `historico/AUDIT_ENJAMBRE_V14.md` (hechos medidos),
+> `historico/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` (protocolo del agente externo),
 > `docs/API_V2.md` y `docs/UI_V2_SPEC.md` (especificaciones de
 > implementación, **capa 2** de §10.2) y `docs/AUDIT_ADVERSARIAL_V15.md`
 > (capa 3: objeciones, **no decide**).
 >
-> **División del trabajo con `docs/MASTER_PLAN_V16.md` (2026-11-20)**: el plan
+> **División del trabajo con `historico/MASTER_PLAN_V16.md` (2026-11-20)**: el plan
 > maestro v16 es **la referencia única de fases** (F0…F9, una por agente, con
 > criterios de aceptación) y este contrato **no escribe otro plan**: define el
 > **sustrato** sobre el que esas fases se apoyan (API v2, tablón y `coordlog`,
@@ -94,19 +100,19 @@ hecho no está medido, **no aparece aquí**: está en §1.4 (pendientes).
 
 | # | Hecho medido | Valor | Fuente |
 |---|---|---|---|
-| D-1 | Tipo de `/workspace` | `nfs` (vers=3, `nolock`, `hard`, TCP) → NAS Alibaba | `AUDIT_ENJAMBRE_V14.md` §1.1 |
-| D-2 | Disco local del contenedor de agentes | overlay/ext4, 30 GB, **26 GB libres** | `AUDIT_ENJAMBRE_V14.md` §1.1 |
-| D-3 | `CARGO_HOME` | `/workspace/.home/.cargo` — **también en el NAS** | `AUDIT_ENJAMBRE_V14.md` §1.1 |
-| D-4 | `.rlib` producidos en todo el workspace | **0**, tras revisar **15** `target/` | `AUDIT_ENJAMBRE_V14.md` §1.1 |
-| D-5 | Procesos `cargo`/`rustc` simultáneos | **65 → 128** | `AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-1 | Tipo de `/workspace` | `nfs` (vers=3, `nolock`, `hard`, TCP) → NAS Alibaba | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-2 | Disco local del contenedor de agentes | overlay/ext4, 30 GB, **26 GB libres** | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-3 | `CARGO_HOME` | `/workspace/.home/.cargo` — **también en el NAS** | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-4 | `.rlib` producidos en todo el workspace | **0**, tras revisar **15** `target/` | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-5 | Procesos `cargo`/`rustc` simultáneos | **65 → 128** | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
 | D-6 | Procesos `cargo` simultáneos (medición alternativa) | **52** | `tools/build-queue.sh` cabecera |
-| D-7 | Load average en 2 CPUs | **28-39** | `AUDIT_ENJAMBRE_V14.md` §1.1 |
-| D-8 | `cp -a` del registro de crates (NAS → local) | **3,7 MB en 4 minutos** | `AUDIT_ENJAMBRE_V14.md` §1.1 |
-| D-9 | RAM del **contenedor de agentes** | 3 GB totales, ~700 MB libres | `AUDIT_ENJAMBRE_V14.md` §1.1 |
-| D-10 | RAM del **móvil** (S21 Ultra) | 10,5 GB totales, **10,2 GB usados** (~0,3 GB libres) | `CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` §0.8 |
-| D-11 | Ficheros de código sin commitear | **23** (~60.000 líneas) | `AUDIT_ENJAMBRE_V14.md` §0.3 |
-| D-12 | `main` frente a `origin/main` | divergido: **behind 10 / ahead 4** | `AUDIT_ENJAMBRE_V14.md` §0.3 |
-| D-13 | Tablero `board.sqlite` | **no existe** ni en el repo ni en el PC | `AUDIT_ENJAMBRE_V14.md` §0.4 |
+| D-7 | Load average en 2 CPUs | **28-39** | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-8 | `cp -a` del registro de crates (NAS → local) | **3,7 MB en 4 minutos** | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-9 | RAM del **contenedor de agentes** | 3 GB totales, ~700 MB libres | `historico/AUDIT_ENJAMBRE_V14.md` §1.1 |
+| D-10 | RAM del **móvil** (S21 Ultra) | 10,5 GB totales, **10,2 GB usados** (~0,3 GB libres) | `historico/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` §0.8 |
+| D-11 | Ficheros de código sin commitear | **23** (~60.000 líneas) | `historico/AUDIT_ENJAMBRE_V14.md` §0.3 |
+| D-12 | `main` frente a `origin/main` | divergido: **behind 10 / ahead 4** | `historico/AUDIT_ENJAMBRE_V14.md` §0.3 |
+| D-13 | Tablero `board.sqlite` | **no existe** ni en el repo ni en el PC | `historico/AUDIT_ENJAMBRE_V14.md` §0.4 |
 | D-14 | Bloque `impl TaskBoard` **duplicado byte a byte** (239 líneas) en `coordination.rs` | el crate no compilaba | `COORDINATION.md` cremallero 21:5x (agente APK) |
 | D-15 | `delegate.rs:561` (`E0425`) | rompió el build de todo el swarm | `COORDINATION.md` cremallero 22:0x |
 | D-16 | Ficheros **declarados en `lib.rs` pero ausentes en disco/HEAD** (`apk_inventory.rs`, `cockpit_doctor.rs`, `adb_client.rs`) | nadie podía compilar | `COORDINATION.md` cremallero 21:5x / 22:1x |
@@ -1545,7 +1551,7 @@ decisión es de **política de replicación**, no de código.
 
 | # | Decisión | Recomendación | Coste de la alternativa |
 |---|---|---|---|
-| D-1 | ¿`/api/v2` reemplaza a v1 o convive? | **Convivir**: v1 congelada (sirve, no se amplía), v2 canónica. La UI nueva sólo usa v2. | Sustituir v1 de golpe: rompe la UI actual (que hoy funciona tras D-21) y el prompt del agente externo ya publicado (`CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` §3) ⇒ días de retrabajo. |
+| D-1 | ¿`/api/v2` reemplaza a v1 o convive? | **Convivir**: v1 congelada (sirve, no se amplía), v2 canónica. La UI nueva sólo usa v2. | Sustituir v1 de golpe: rompe la UI actual (que hoy funciona tras D-21) y el prompt del agente externo ya publicado (`historico/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` §3) ⇒ días de retrabajo. |
 | D-2 | ¿Duración del lease: 900 s (board) o 300 s (mesh)? | **900 s para el board** (`coordination.rs::DEFAULT_LEASE_SECS`), **300 s** se queda para las tareas internas de malla. Un valor único. | Unificar a 300 s: las tareas largas de firma/DEX se re-encolan mientras el worker sigue trabajando ⇒ duplicación de trabajo. Unificar a 900: las tareas internas de malla tardan 15 min en liberarse si el worker muere ⇒ elongation de la cola. |
 | D-3 | ¿El libro de fallos se commitea al repo? | **No**: vive en `<state_dir>/failures.ndjson` y se **exporta** por mes a `docs/` si el primary lo decide. | Commitearlo: diffs de cientos de líneas por ciclo, ruido en el tablón y riesgo de pisado (NP-1). |
 | D-4 | ¿Los agentes externos pueden reclamar tareas del board? | **No de momento**: publican y esperan. Reclamar exige `owner_files` y un `agent_id` registrado. | Permitirlo: un externo sin registro usa ficheros ajenos (NP-6). |
@@ -1677,7 +1683,7 @@ dice cuál es cuál.
 
 | Material | Dónde vive | Por qué no sale |
 |---|---|---|
-| Clave RSA del host ADB | `/data/local/tmp/megadaemon/adb_host_key.pem` (0600) | Es la credencial de `root` frente al `adbd` del propio móvil. El que la tiene, entra como root. Ya está en la lista de "NO darle" de `CONNECT_EXTERNAL_AGENT_ANDROID_RE.md`. |
+| Clave RSA del host ADB | `/data/local/tmp/megadaemon/adb_host_key.pem` (0600) | Es la credencial de `root` frente al `adbd` del propio móvil. El que la tiene, entra como root. Ya está en la lista de "NO darle" de `historico/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md`. |
 | Claves de firma (`signing.rs`): RSA/ECDSA, `.p12`, DNIe | `state_dir` + AndroidKeyStore / TEE | Valor legal. El DNIe además **no sale ni por root** (clave en el TEE). |
 | Token de escritura (`X-Seere-Auth-Token`) | `MEGADAEMON_COCKPIT_TOKEN` fuera del repo | Da escritura en la instancia. |
 | API keys (`megadaemon_api.key`, `megadaemon_api.keys`) | `state_dir` (0600) | Acceso remoto. |
@@ -2492,14 +2498,14 @@ sería rehacer trabajo que ya funciona.
 
 | Sección de este doc | Documento previo que la origina o la acota |
 |---|---|
-| §1 Diagnóstico | `docs/AUDIT_ENJAMBRE_V14.md` (hechos medidos), `docs/MASTER_PLAN.md` §0-§1, `docs/COORDINATION.md` (cremallero) |
+| §1 Diagnóstico | `historico/AUDIT_ENJAMBRE_V14.md` (hechos medidos), `docs/MASTER_PLAN.md` §0-§1, `docs/COORDINATION.md` (cremallero) |
 | §2 API v2 | `rust-core/src/cockpit_server.rs` (rutas v1), `rust-core/src/api_key.rs` (auth/rate limit), `rust-core/src/mcp_server.rs` (JSON-RPC), `rust-core/src/mcp_ext.rs` (tools) |
 | §3 Colaboración | `rust-core/src/coordination.rs` (tablero, leases, merge), `rust-core/src/mesh.rs` (bus, learning), `docs/COORDINATION.md` (reglas), `docs/MASTER_PLAN.md` §5 |
 | §4 Autonomía | `rust-core/src/agent_core.rs` (plan/ejecute), `rust-core/src/delegate.rs` (ajustes), `rust-core/src/alerts.rs` (alertas), `rust-core/src/task_scheduler.rs` (cola y journal) |
 | §5 Distribuido | `rust-core/src/coordination.rs::migration_plan()`, `rust-core/src/mesh.rs` (BOARD_SCHEMA), `docs/MASTER_PLAN.md` §5.3-§5.4 |
-| §6 Plan | `docs/MASTER_PLAN.md` §3-§4 (backlog y olas), `docs/ROADMAP_V14.md` |
+| §6 Plan | `docs/MASTER_PLAN.md` §3-§4 (backlog y olas), `historico/ROADMAP_V14.md` |
 | §7 Decisiones | `docs/MASTER_PLAN.md` §8 (decisiones de la reunión) |
-| §8 Ficheros | `docs/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` §1/§4 (convención `incoming/<id>/`), `tools/findings_from_manifest.py` (MANIFEST.ndjson), `rust-core/src/backup_vault.rs` (vault) |
+| §8 Ficheros | `historico/CONNECT_EXTERNAL_AGENT_ANDROID_RE.md` §1/§4 (convención `incoming/<id>/`), `tools/findings_from_manifest.py` (MANIFEST.ndjson), `rust-core/src/backup_vault.rs` (vault) |
 | §9 Reparto entre nodos | `rust-core/src/power_policy.rs` (señales: `allow_heavy`, `thermal_hot`, `charging`, `battery_temp_c`), `rust-core/src/capability.rs` (registro de capacidades y `verify()`), `rust-core/src/accelerator_policy.rs` (`llm_route_decision`: CPU vs GPU del S21), `rust-core/src/task_scheduler.rs` (`Resources{cpu,net,heavy}`), `rust-core/src/delegate.rs` (enrutado a cuentas gratuitas = inferencia remota) |
 | §10 Unificación | `docs/API_V2.md` (capa 2: envelope `ok/error` y 20 rutas implementadas), `rust-core/src/webui.rs` (implementación, 16 tests), `web/cockpit_v2.html` + `web/webui_v2.css` (UI v2), `docs/UI_V2_SPEC.md` (spec de UI), `rust-core/tests/audit_adversarial_v15.rs` (15 tests que reproducen los P0/P1) |
 

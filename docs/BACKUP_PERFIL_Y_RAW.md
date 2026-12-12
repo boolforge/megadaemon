@@ -1,5 +1,11 @@
 # BACKUP PERFIL Y RAW — segunda pieza del respaldo masivo (S21 Ultra, root)
 
+
+> **What this is:** The profile and raw pieces of the massive backup: the profiles P0 to P3, the upload that starts before the backup ends and the raw partitions.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Qué es esto**: la segunda pieza del respaldo masivo del Samsung S21 Ultra
 > (SM-G998B, Android 14, root Magisk). La primera pieza son los APK
 > (`backup_apps`); esta es **todo lo que no es un APK**: configuración,

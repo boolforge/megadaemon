@@ -1,5 +1,11 @@
 # La frontera de `unsafe` del crate Rust — auditoría y manual de migración
 
+
+> **What this is:** The unsafe frontier of the Rust crate: the rule, the measured census before and after and the recipes for what is left.
+> **Who should read it:** anyone who exposes the daemon to a network, or who handles a credential.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > MEASURED el 2026-11-30 sobre `main` (5491768) + este turno
 > (`agent/inject-frontera-2026-11-30`).
 > Todo lo de aquí son **cifras medidas sobre el código**, no opiniones.

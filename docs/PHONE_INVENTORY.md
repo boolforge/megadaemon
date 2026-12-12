@@ -1,5 +1,11 @@
 # INVENTARIO MASIVO DEL S21 ULTRA (root) — CIFRAS MEDIDAS
 
+
+> **What this is:** The massive inventory of the S21 Ultra taken with root: the apps, the real weight of the data and the exact commands.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Todo lo que sigue está MEASURED en el móvil**, vía `tools/md_mcp.sh root_exec`
 > (root real, `su -mm -c`, uid=0) contra el Samsung de la flota, el **2026-11-22 00:00–01:15 UTC**.
 > Ninguna cifra es estimada ni inventada. Lo que no se pudo medir aparece como

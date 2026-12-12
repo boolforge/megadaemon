@@ -1,5 +1,11 @@
 # W3 · Transfer for S21 Ultra backup (entry: W2 inventory)
 
+
+> **What this is:** The handoff of the W3 transfer for the S21 Ultra backup, entering through the W2 inventory.
+> **Who should read it:** whoever works on the Exynos 2100, the NPU, the kernel or the backup formats.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > No es un módulo: es la **entrada** que necesita el dueño de W3 (tablón: `6cb64e00`;
 > el principalExcuye: "W3 ya tiene dueño"). Todo lo que hay aquí sale **medido** del
 > `inventory.json` (W2, commit `a56b1c3`), no de suposiciones.

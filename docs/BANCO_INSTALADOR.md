@@ -1,5 +1,11 @@
 # El banco del instalador del móvil (`tools/test-oneliner.sh`)
 
+
+> **What this is:** The test bank of the mobile installer (tools/test-oneliner.sh): how it runs and the eight real bugs it uncovered.
+> **Who should read it:** whoever has to install, update, recover or reach the Galaxy S21 Ultra.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > Por qué existe: el instalador del móvil (`deploy/megadaemon-oneliner.sh`) es
 > **la puerta de entrada del usuario** (una línea pegada en Termux). Un fallo
 > suyo es un fallo público. En el móvil real no se puede probar: cada

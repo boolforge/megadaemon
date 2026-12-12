@@ -1,5 +1,11 @@
 # Revisión adversaria de `deploy/fix-movil.sh` y `deploy/fix-entorno.sh`
 
+
+> **What this is:** The adversarial review of deploy/fix-movil.sh and deploy/fix-entorno.sh, with the blockers that make the script fail.
+> **Who should read it:** an engineer who turns a binary into navigable code, or who ports a contract.
+> **Measured vs claimed:** MEASURED: every figure it carries was measured on the device or in the sandbox when it was written. It was not re-measured afterwards.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 **Revisor**: sesión W2 (`6d7ffc8f`), 2026-11-21. **Alcance**: lectura completa de
 ambos scripts + verificación *en vivo* de las URLs y del estado real del repo.
 **No he editado los ficheros** (son del principal); esto son los defectos medidos

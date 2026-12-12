@@ -1,5 +1,11 @@
 # Parche Nativo `LLMProvider.ANTIGRAVITY` para `imoonkey/closepaw`
 
+
+> **What this is:** The native patch of ClosePaw for Antigravity.
+> **Who should read it:** whoever is about to act on a dossier and needs the measured state first.
+> **Measured vs claimed:** The statements are backed by the file and line citations given in the text. Nothing here was re-measured for the documentation reorganization of 2026-12-11.
+> **Status:** CURRENT · **Language:** Spanish - **PENDING TRANSLATION** (the standing order of the owner, 2026-12-07, is 100 % American English; this document is still open)
+
 > **Base auditada:** `https://github.com/imoonkey/closepaw` (rama `main`, `v0.1.0`, Apache-2.0).  
 > **Nota de compilación:** El dispositivo `SM-G998B` no dispone de Gradle/Android SDK completos en local para compilar el APK Compose + LiquidAI Leap SDK (140 MB); este parche está listo para aplicarse en un fork de `imoonkey/closepaw` y compilarse mediante GitHub Actions CI.
 

@@ -1,5 +1,11 @@
 # Inventory: `deploy/`, `dist/`, `re_pipeline/`, `plugins/`, `lto-decomp/`
 
+
+> **What this is:** The inventory of deploy/, dist/, re_pipeline/, plugins/ and lto-decomp/, with every number counted.
+> **Who should read it:** an engineer who changes the daemon and needs to know what it will break.
+> **Measured vs claimed:** MEASURED: the figures it carries were measured when it was written (they were not re-measured afterwards). CLAIM: the items it marks as NOT VERIFIED or PENDIENTE are still open - read them as open, not as done.
+> **Status:** CURRENT · **Language:** English
+
 MEASURED 2026-12-01 (on `integracion/nativa-v2` @ `1596898`).  Every number
 below is counted, not estimated.
 
