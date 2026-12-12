@@ -1106,6 +1106,16 @@ impl Cola {
             motivo: motivo.to_string(),
             momento_s: ahora_s,
         });
+        // MEASURED (2026-12-12, the audit): the history grew without limit and
+        // a long session took the daemon to the RSS that lmkd kills on the
+        // phone.  The oldest events are dropped beyond the cap; the QUEUE
+        // itself (self.mensajes) is NOT capped: it holds messages that are
+        // not delivered yet and dropping one would lose data.
+        const HISTORIAL_MAX: usize = 10_000;
+        if self.historial.len() > HISTORIAL_MAX {
+            let exceso = self.historial.len() - HISTORIAL_MAX;
+            self.historial.drain(..exceso);
+        }
     }
 
     // ── E/S (fina) ────────────────────────────────────────────────────────
