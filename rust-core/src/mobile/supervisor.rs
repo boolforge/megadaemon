@@ -171,8 +171,22 @@ pub fn arrancar_daemon(cfg: &Config) -> Arranque {
     cmd.env("PATH", "/system/bin:/system/xbin");
     cmd.stdin(std::process::Stdio::null());
     if let Some(log) = abrir_log(&cfg.log) {
+        // MEASURED (2026-12-12, the audit): the second abrir_log was unwrap()ed.
+        // On Android the second open can fail (EMFILE: the fd limit is low and
+        // the daemon holds many) and the panic killed the SUPERVISOR, the only
+        // entry door of the phone.  The handle is cloned once (stdout and
+        // stderr also share the offset now) and a failure falls back to null.
+        let clon = log.try_clone();
         cmd.stdout(std::process::Stdio::from(log));
-        cmd.stderr(std::process::Stdio::from(abrir_log(&cfg.log).unwrap()));
+        match clon {
+            Ok(c) => {
+                cmd.stderr(std::process::Stdio::from(c));
+            }
+            Err(e) => {
+                eprintln!("supervisor: the log could not be duplicated for stderr: {e}");
+                cmd.stderr(std::process::Stdio::null());
+            }
+        }
     }
     // `setsid`: the daemon goes to its own session (does not receive the SIGHUP from the
     // terminal).
@@ -1594,10 +1608,19 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
     cmd.env("PATH", "/system/bin:/system/xbin");
     cmd.stdin(std::process::Stdio::null());
     if let Some(log) = abrir_log(&cfg.tunnel_log) {
+        // MEASURED (2026-12-12, the audit): same unwrap() on the tunnel path:
+        // a panic here kills the supervisor and with it the only entry door.
+        let clon = log.try_clone();
         cmd.stdout(std::process::Stdio::from(log));
-        cmd.stderr(std::process::Stdio::from(
-            abrir_log(&cfg.tunnel_log).unwrap(),
-        ));
+        match clon {
+            Ok(c) => {
+                cmd.stderr(std::process::Stdio::from(c));
+            }
+            Err(e) => {
+                eprintln!("supervisor: the tunnel log could not be duplicated for stderr: {e}");
+                cmd.stderr(std::process::Stdio::null());
+            }
+        }
     }
     desensillar_publica(&mut cmd);
     // MEASURED (2026-12-06, el movil): igual que el daemon, el `cloudflared`
@@ -2731,8 +2754,22 @@ pub fn publicar_canal(cfg: &Config) {
             }
         }
     }
-    let _ = crate::channel::publicar_y_verificar(Some(&sd), Some(viva));
-    marcar_publicacion(viva, ahora);
+    // MEASURED (2026-12-12, the audit): the result was discarded and the URL
+    // was marked as published even when the repo did NOT carry it, so the
+    // fleet kept a stale URL for up to five minutes and the sandbox could not
+    // rediscover the phone.  It is marked ONLY when the read-back says ok.
+    let publicado = crate::channel::publicar_y_verificar(Some(&sd), Some(viva));
+    if publicado.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+        marcar_publicacion(viva, ahora);
+    } else {
+        eprintln!(
+            "supervisor: the channel was NOT published: {}",
+            publicado
+                .get("error")
+                .and_then(|v| v.as_str())
+                .unwrap_or("unknown")
+        );
+    }
 }
 
 /// Remember the URL that is in the repo and when it was verified.

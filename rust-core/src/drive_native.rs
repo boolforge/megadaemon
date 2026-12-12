@@ -917,7 +917,7 @@ pub fn upload_dir_parallel(
         for _ in 0..n_workers {
             s.spawn(|| loop {
                 let item = {
-                    let mut q = queue.lock().unwrap();
+                    let mut q = queue.lock().unwrap_or_else(|p| p.into_inner());
                     q.pop()
                 };
                 let Some((abs_path, rel_path, expected_size)) = item else {
@@ -937,7 +937,7 @@ pub fn upload_dir_parallel(
                         }
                         acc.push_str(&seg);
                         let cached = {
-                            let c = folder_cache.lock().unwrap();
+                            let c = folder_cache.lock().unwrap_or_else(|p| p.into_inner());
                             c.get(&acc).cloned()
                         };
                         if let Some(id) = cached {
@@ -945,12 +945,12 @@ pub fn upload_dir_parallel(
                         } else {
                             match ensure_folder(&seg, &cur_parent, state_dir) {
                                 Ok(id) => {
-                                    let mut c = folder_cache.lock().unwrap();
+                                    let mut c = folder_cache.lock().unwrap_or_else(|p| p.into_inner());
                                     c.insert(acc.clone(), id.clone());
                                     cur_parent = id;
                                 }
                                 Err(e) => {
-                                    errors.lock().unwrap().push(format!("{}: {}", acc, e));
+                                    errors.lock().unwrap_or_else(|p| p.into_inner()).push(format!("{}: {}", acc, e));
                                     cur_parent.clear();
                                     break;
                                 }
@@ -984,7 +984,7 @@ pub fn upload_dir_parallel(
                                     }
                                 }
                                 Err(e) => {
-                                    errors.lock().unwrap().push(format!(
+                                    errors.lock().unwrap_or_else(|p| p.into_inner()).push(format!(
                                         "{}: NO se borró (la lectura de Drive no verifica): {}",
                                         rel_path.display(),
                                         e

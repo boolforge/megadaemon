@@ -653,8 +653,17 @@ pub fn now_epoch() -> u64 {
 /// every file.
 pub fn open(bytes: &[u8], passphrase: &str) -> Result<(Vec<VaultFile>, Manifest), String> {
     let (manifest, offset) = parse_header(bytes)?;
-    let payload_len = manifest.payload_len as usize;
-    let need = HEADER_SIZE + payload_len + TAG_LEN + FOOTER_LEN;
+    // MEASURED (2026-12-12, the audit): the manifest is NOT authenticated at
+    // this point, so a tampered payload_len near u64::MAX overflowed `need`
+    // (wrapping in release), the guard passed and the slice panicked BEFORE the
+    // AEAD check could say "wrong passphrase".  The arithmetic is checked.
+    let payload_len = usize::try_from(manifest.payload_len)
+        .map_err(|_| "the length of the payload does not fit in this platform".to_string())?;
+    let need = HEADER_SIZE
+        .checked_add(payload_len)
+        .and_then(|n| n.checked_add(TAG_LEN))
+        .and_then(|n| n.checked_add(FOOTER_LEN))
+        .ok_or_else(|| "the length of the container overflows".to_string())?;
     if bytes.len() < need {
         return Err(format!(
             "the container is truncated ({} bytes, {} are needed)",
@@ -662,9 +671,15 @@ pub fn open(bytes: &[u8], passphrase: &str) -> Result<(Vec<VaultFile>, Manifest)
             need
         ));
     }
-    let cipher = &bytes[offset..offset + payload_len];
-    let tag = &bytes[offset + payload_len..offset + payload_len + TAG_LEN];
-    let footer = &bytes[offset + payload_len + TAG_LEN..need];
+    let fin_cifrado = offset
+        .checked_add(payload_len)
+        .ok_or_else(|| "the offset of the payload overflows".to_string())?;
+    let fin_tag = fin_cifrado
+        .checked_add(TAG_LEN)
+        .ok_or_else(|| "the offset of the tag overflows".to_string())?;
+    let cipher = &bytes[offset..fin_cifrado];
+    let tag = &bytes[fin_cifrado..fin_tag];
+    let footer = &bytes[fin_tag..need];
     // The footer (not authenticated) checks the ciphertext: it detects a
     // corrupted file without the passphrase.
     let footer_sha = hex(&footer[..32]);
@@ -749,8 +764,29 @@ pub fn verify(bytes: &[u8]) -> VerifyReport {
     report.total_plain_bytes = manifest.total_plain_bytes;
     report.payload_len = manifest.payload_len;
     report.valid_container = true;
-    let payload_len = manifest.payload_len as usize;
-    let need = HEADER_SIZE + payload_len + TAG_LEN + FOOTER_LEN;
+    // MEASURED (2026-12-12, the audit): same unchecked cast as in open(): a
+    // tampered payload_len overflowed `need` and the slices panicked.
+    let payload_len = match usize::try_from(manifest.payload_len) {
+        Ok(n) => n,
+        Err(_) => {
+            report.tampered = true;
+            report.message =
+                "the length of the payload does not fit in this platform".to_string();
+            return report;
+        }
+    };
+    let need = match HEADER_SIZE
+        .checked_add(payload_len)
+        .and_then(|n| n.checked_add(TAG_LEN))
+        .and_then(|n| n.checked_add(FOOTER_LEN))
+    {
+        Some(n) => n,
+        None => {
+            report.tampered = true;
+            report.message = "the length of the container overflows".to_string();
+            return report;
+        }
+    };
     if bytes.len() < need {
         report.truncated = true;
         report.message = format!(
@@ -768,8 +804,24 @@ pub fn verify(bytes: &[u8]) -> VerifyReport {
         report.tampered = true;
         return report;
     }
-    let cipher = &bytes[offset..offset + payload_len];
-    let footer = &bytes[offset + payload_len + TAG_LEN..need];
+    let fin_cifrado = match offset.checked_add(payload_len) {
+        Some(n) => n,
+        None => {
+            report.tampered = true;
+            report.message = "the offset of the payload overflows".to_string();
+            return report;
+        }
+    };
+    let fin_tag = match fin_cifrado.checked_add(TAG_LEN) {
+        Some(n) => n,
+        None => {
+            report.tampered = true;
+            report.message = "the offset of the tag overflows".to_string();
+            return report;
+        }
+    };
+    let cipher = &bytes[offset..fin_cifrado];
+    let footer = &bytes[fin_tag..need];
     report.payload_sha256_ok = hex(&footer[..32]) == sha256_hex(cipher);
     if !report.payload_sha256_ok {
         report.tampered = true;
@@ -809,10 +861,42 @@ pub fn verify_with_passphrase(bytes: &[u8], passphrase: &str) -> VerifyReport {
         report.message = "the passphrase is wrong (the key-check does not match)".to_string();
         return report;
     }
-    let payload_len = manifest.payload_len as usize;
+    // MEASURED (2026-12-12, the audit): the length of the payload is not
+    // authenticated yet, so the slices could panic on a tampered container.
+    let payload_len = match usize::try_from(manifest.payload_len) {
+        Ok(n) => n,
+        Err(_) => {
+            report.message =
+                "the length of the payload does not fit in this platform".to_string();
+            return report;
+        }
+    };
     let offset = HEADER_SIZE;
-    let cipher = &bytes[offset..offset + payload_len];
-    let tag = &bytes[offset + payload_len..offset + payload_len + TAG_LEN];
+    let fin_cifrado = match offset.checked_add(payload_len) {
+        Some(n) => n,
+        None => {
+            report.message = "the offset of the payload overflows".to_string();
+            return report;
+        }
+    };
+    let fin_tag = match fin_cifrado.checked_add(TAG_LEN) {
+        Some(n) => n,
+        None => {
+            report.message = "the offset of the tag overflows".to_string();
+            return report;
+        }
+    };
+    if bytes.len() < fin_tag {
+        report.truncated = true;
+        report.message = format!(
+            "the container is truncated: {} bytes, {} are needed",
+            bytes.len(),
+            fin_tag
+        );
+        return report;
+    }
+    let cipher = &bytes[offset..fin_cifrado];
+    let tag = &bytes[fin_cifrado..fin_tag];
     let nonce = match unhex(&manifest.nonce) {
         Ok(n) => n,
         Err(e) => {

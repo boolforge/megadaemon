@@ -172,7 +172,7 @@ struct Inner {
 impl Inner {
     /// Hides the secrets that are known inside a text.
     fn scrub(&self, text: &str) -> String {
-        let secrets = self.secrets.lock().unwrap();
+        let secrets = self.secrets.lock().unwrap_or_else(|p| p.into_inner());
         redact::scrub(text, &secrets)
     }
 }
@@ -314,7 +314,7 @@ impl CdpClient {
         if value.len() < 6 {
             return;
         }
-        let mut secrets = self.inner.secrets.lock().unwrap();
+        let mut secrets = self.inner.secrets.lock().unwrap_or_else(|p| p.into_inner());
         if !secrets.iter().any(|s| s == value) {
             secrets.push(value.to_string());
         }
@@ -348,11 +348,11 @@ impl CdpClient {
         let text = serde_json::to_string(&request)
             .map_err(|e| CdpError::Protocol(self.inner.scrub(&e.to_string())))?;
         let (tx, rx) = sync_channel(1);
-        self.inner.pending.lock().unwrap().insert(id, tx);
+        self.inner.pending.lock().unwrap_or_else(|p| p.into_inner()).insert(id, tx);
         {
-            let out = self.out.lock().unwrap();
+            let out = self.out.lock().unwrap_or_else(|p| p.into_inner());
             if out.send(Out::Text(text)).is_err() {
-                self.inner.pending.lock().unwrap().remove(&id);
+                self.inner.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
                 return Err(CdpError::Closed);
             }
         }
@@ -366,7 +366,7 @@ impl CdpClient {
                 other => other,
             }),
             Err(_) => {
-                self.inner.pending.lock().unwrap().remove(&id);
+                self.inner.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
                 Err(CdpError::Timeout)
             }
         }
@@ -375,7 +375,7 @@ impl CdpClient {
     /// Waits for an event of a method.
     pub fn wait_event(&self, method: &str, timeout: Duration) -> Result<CdpEvent, CdpError> {
         let deadline = std::time::Instant::now() + timeout;
-        let mut events = self.inner.events.lock().unwrap();
+        let mut events = self.inner.events.lock().unwrap_or_else(|p| p.into_inner());
         loop {
             if let Some(pos) = events.iter().position(|e| e.method == method) {
                 let event = events.remove(pos).unwrap();
@@ -406,7 +406,7 @@ impl CdpClient {
     /// The queue is bounded (`MAX_EVENTS`) and the reader drops the
     /// oldest, so a snapshot is safe.
     pub fn events(&self) -> Vec<CdpEvent> {
-        let events = self.inner.events.lock().unwrap();
+        let events = self.inner.events.lock().unwrap_or_else(|p| p.into_inner());
         events.iter().cloned().collect()
     }
 }
@@ -414,7 +414,7 @@ impl CdpClient {
 impl Drop for CdpClient {
     fn drop(&mut self) {
         {
-            let out = self.out.lock().unwrap();
+            let out = self.out.lock().unwrap_or_else(|p| p.into_inner());
             let _ = out.send(Out::Close);
         }
         if let Some(handle) = self.writer.take() {
@@ -491,7 +491,7 @@ fn reader_loop(read_half: ReadOnly<Box<dyn Sock>>, inner: Arc<Inner>, out: Sende
         }
     }
     inner.closed.store(true, Ordering::SeqCst);
-    let mut pending = inner.pending.lock().unwrap();
+    let mut pending = inner.pending.lock().unwrap_or_else(|p| p.into_inner());
     for (_, tx) in pending.drain() {
         let _ = tx.send(Err(CdpError::Closed));
     }
@@ -516,7 +516,7 @@ fn handle_text(inner: &Arc<Inner>, text: &str) {
             }),
             None => Ok(value.get("result").cloned().unwrap_or(Value::Null)),
         };
-        let mut pending = inner.pending.lock().unwrap();
+        let mut pending = inner.pending.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(tx) = pending.remove(&id) {
             let _ = tx.send(result);
         }
@@ -533,7 +533,7 @@ fn handle_text(inner: &Arc<Inner>, text: &str) {
             .and_then(|s| s.as_str())
             .map(|s| s.to_string()),
     };
-    let mut events = inner.events.lock().unwrap();
+    let mut events = inner.events.lock().unwrap_or_else(|p| p.into_inner());
     events.push_back(event);
     while events.len() > MAX_EVENTS {
         events.pop_front();
