@@ -1783,7 +1783,8 @@ fn extract_rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Val
     let Ok(mut st) = conn.prepare(&sql) else {
         return Vec::new();
     };
-    let cols: Vec<String> = st.column_names().iter().map(|s| s.to_string()).collect();
+    // rusqlite 0.43: `column_names()` IS the iterator (there is no `.iter()`).
+    let cols: Vec<String> = st.column_names().map(|s| s.to_string()).collect();
     let Ok(mut rows) = st.query_map([], |row| {
         let mut obj = serde_json::Map::new();
         for (i, c) in cols.iter().enumerate() {

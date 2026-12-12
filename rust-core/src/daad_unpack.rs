@@ -48,11 +48,11 @@ pub struct ArtifactHashes {
 pub fn compute_hashes(data: &[u8]) -> ArtifactHashes {
     let mut s256 = Sha256::new();
     s256.update(data);
-    let sha256 = hex_lower(&s256.finalize());
+    let sha256 = crate::util_text::hex(&s256.finalize());
 
     let mut s1 = Sha1::new();
     s1.update(data);
-    let sha1 = hex_lower(&s1.finalize());
+    let sha1 = crate::util_text::hex(&s1.finalize());
 
     let crc = compute_crc32(data);
     let adler = compute_adler32(data);
@@ -83,14 +83,6 @@ pub fn compute_adler32(data: &[u8]) -> u32 {
     (b << 16) | a
 }
 
-fn hex_lower(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut s, "{:02x}", b);
-    }
-    s
-}
 
 // ============================================================================
 // Extracted Member Model & Recursive Unpacker
@@ -410,7 +402,10 @@ pub fn extract_zip(data: &[u8]) -> Vec<(String, Vec<u8>)> {
         if file.size() as usize > MAX_MEMBER_SIZE {
             continue;
         }
-        let name = file.name().to_string();
+        // A member whose name cannot be decoded is skipped: see `zip_names`.
+        let Ok(name) = crate::zip_names::entry_name(&file) else {
+            continue;
+        };
         let mut buf = Vec::new();
         let mut limited = file.take((MAX_MEMBER_SIZE + 1) as u64);
         if limited.read_to_end(&mut buf).is_ok() && buf.len() <= MAX_MEMBER_SIZE {

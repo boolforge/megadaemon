@@ -73,5 +73,9 @@
 # measures 2.967 HERE.  The ceiling follows the REAL value of this tree, so it
 # goes DOWN from 2.968 to 2.967.  Translating those 7 comments to reach 2.960
 # is the next step of the migration.
-idioma|2967
+# MEASURED (2026-12-12, the integration of the merge lane): the dependency
+# adaptation and the SSH recovery are written in American English, and the dead
+# code that the lane deleted took its Spanish comments with it: the gate
+# measures 2.963, so the ceiling follows it DOWN (2.967 -> 2.963).
+idioma|2963
 britanico|0

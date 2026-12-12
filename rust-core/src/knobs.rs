@@ -291,6 +291,7 @@ macro_rules! seccion_knobs {
             )*];
             $(
                 $(#[doc = $doc])*
+                /// The value of the knob, read from the configuration.
                 pub fn $clave() -> $crate::knob_retorno!($tipo) {
                     $crate::knob_leer!($tipo, concat!(stringify!($modulo), ".", stringify!($clave)), $crate::knob_valor!($tipo, $valor))
                 }

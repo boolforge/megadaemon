@@ -218,20 +218,6 @@ fn read_u32(bytes: &[u8], off: usize) -> Result<u32, String> {
     Ok(b0 | (b1 << 8) | (b2 << 16) | (b3 << 24))
 }
 
-/// Write a little-endian `u32` (only for tests and the DEX constructor).
-fn write_u32(buf: &mut [u8], off: usize, value: u32) {
-    buf[off] = (value & 0xff) as u8;
-    buf[off + 1] = ((value >> 8) & 0xff) as u8;
-    buf[off + 2] = ((value >> 16) & 0xff) as u8;
-    buf[off + 3] = ((value >> 24) & 0xff) as u8;
-}
-
-/// Escribe un `u16` little-endian.
-fn write_u16(buf: &mut [u8], off: usize, value: u16) {
-    buf[off] = (value & 0xff) as u8;
-    buf[off + 1] = ((value >> 8) & 0xff) as u8;
-}
-
 /// Decodifica un `uleb128` (unsigned little-endian base 128) desde `pos`.
 ///
 /// Returns the value and advances `pos` to the next byte.
@@ -677,20 +663,14 @@ pub struct DexFile {
 // Parser del DEX
 // ========================================================================= //
 
-/// Constantes del `map_list` (tipos de item).
-const MAP_TYPE_HEADER: u16 = 0x0000;
-const MAP_TYPE_STRING_ID: u16 = 0x0001;
-const MAP_TYPE_TYPE_ID: u16 = 0x0002;
-const MAP_TYPE_PROTO_ID: u16 = 0x0003;
-const MAP_TYPE_FIELD_ID: u16 = 0x0004;
-const MAP_TYPE_METHOD_ID: u16 = 0x0005;
-const MAP_TYPE_CLASS_DEF: u16 = 0x0006;
-const MAP_TYPE_MAP_LIST: u16 = 0x1000;
-const MAP_TYPE_TYPE_LIST: u16 = 0x1001;
-const MAP_TYPE_CLASS_DATA: u16 = 0x2000;
-const MAP_TYPE_CODE_ITEM: u16 = 0x2001;
-const MAP_TYPE_STRING_DATA: u16 = 0x2002;
-const MAP_TYPE_DEBUG_INFO: u16 = 0x2003;
+// The types of the items of the `map_list` of the DEX (the spec of the
+// format): 0x0000 header, 0x0001 string_id, 0x0002 type_id, 0x0003 proto_id,
+// 0x0004 field_id, 0x0005 method_id, 0x0006 class_def, 0x1000 map_list,
+// 0x1001 type_list, 0x2000 class_data, 0x2001 code_item, 0x2002 string_data,
+// 0x2003 debug_info.
+// MEASURED (2026-12-08): the parser does NOT read the `map_list` yet, so
+// these constants had NO caller: the spec stays here as the documentation of
+// what the parser has to read when it does.
 
 /// An already parsed DEX.
 impl DexFile {
@@ -3463,7 +3443,10 @@ fn read_dex_entries_with_zip(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
             Ok(f) => f,
             Err(_) => continue,
         };
-        let name = file.name().to_string();
+        // An entry whose name cannot be decoded is skipped: see `zip_names`.
+        let Ok(name) = crate::zip_names::entry_name(&file) else {
+            continue;
+        };
         if !is_dex_entry_name(&name) {
             continue;
         }
@@ -3478,7 +3461,6 @@ fn read_dex_entries_with_zip(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
 /// Lector de reserva: busca cabeceras locales ZIP e infla con `flate2`.
 fn read_dex_entries_raw(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
     const LOCAL_SIG: u32 = 0x0403_4b50;
-    const CENTRAL_SIG: u32 = 0x0201_4b50;
     let mut out = Vec::new();
     let mut pos = 0usize;
     while pos + 30 <= raw.len() {

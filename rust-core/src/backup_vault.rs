@@ -888,12 +888,8 @@ fn gcm_decrypt(
 
 /// Cabecera parseada.
 struct VaultHeader {
-    version: u32,
-    kdf_id: u8,
-    cipher_id: u8,
     iterations: u32,
     salt: [u8; SALT_LEN],
-    vault_id: [u8; VAULT_ID_LEN],
 }
 
 /// Deriva el nonce de un chunk: HMAC(nonce_key, vault_id || rel || idx)[0..12].
@@ -1153,14 +1149,7 @@ fn parse_header(raw: &[u8]) -> Result<(VaultHeader, VaultManifest, usize), Strin
     let manifest: VaultManifest = serde_json::from_slice(&raw[start..start + manifest_len])
         .map_err(|e| format!("manifiesto ilegible: {}", e))?;
     Ok((
-        VaultHeader {
-            version,
-            kdf_id,
-            cipher_id,
-            iterations,
-            salt,
-            vault_id,
-        },
+        VaultHeader { iterations, salt },
         manifest,
         start + manifest_len,
     ))

@@ -495,7 +495,7 @@ pub fn http_get_con_timeout(url: &str, tope: usize, read_timeout_s: u64) -> Opti
         return None;
     }
     let destino = format!("{}:{}", host, puerto);
-    let Ip = match std::net::ToSocketAddrs::to_socket_addrs(&destino) {
+    let ip = match std::net::ToSocketAddrs::to_socket_addrs(&destino) {
         Ok(mut it) => match it.next() {
             Some(ip) => ip,
             None => return None,
@@ -506,7 +506,7 @@ pub fn http_get_con_timeout(url: &str, tope: usize, read_timeout_s: u64) -> Opti
     // /health de 5 s de connect y 8 s de read es NORMAL (no es un fallo): el
     // Overseer counted it as a failure and killed a healthy daemon.  Connect
     // 10 s.
-    let Ok(stream) = std::net::TcpStream::connect_timeout(&Ip, Duration::from_secs(10)) else {
+    let Ok(stream) = std::net::TcpStream::connect_timeout(&ip, Duration::from_secs(10)) else {
         return None;
     };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(read_timeout_s)));

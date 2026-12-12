@@ -956,7 +956,6 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
                 }
                 let mut values = Vec::new();
                 let mut all_zero = true;
-                let mut all_same = true;
                 for v in 0..total {
                     for (i, n) in vars.iter().enumerate() {
                         env.insert(n.clone(), (v >> i) & 1);
@@ -982,7 +981,6 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
                     );
                 }
                 if values.windows(2).all(|w| w[0] == w[1]) {
-                    all_same = true;
                     let k = values[0];
                     return (
                         OpaqueVerdict::AlwaysConst(k),
@@ -997,7 +995,6 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
                         },
                     );
                 }
-                let _ = all_same;
             }
             (
                 OpaqueVerdict::Unknown,

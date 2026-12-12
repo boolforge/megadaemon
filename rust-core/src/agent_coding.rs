@@ -2028,21 +2028,6 @@ fn resolve_provider_key(provider: &ProviderEntry) -> Result<String, String> {
     }
 }
 
-/// Tool calls nativas de OpenAI.
-///
-/// v16: delegamos en `providers::parse_native_tool_calls` para que el
-/// coding engine and chat daemon interpret `tool_calls`
-/// **exactamente igual** (paridad).
-fn parse_native_tool_calls(msg_node: &Value) -> Vec<ToolCall> {
-    providers::parse_native_tool_calls(msg_node)
-        .into_iter()
-        .map(|tc| ToolCall {
-            id: tc.id,
-            name: tc.name,
-            arguments: tc.arguments,
-        })
-        .collect()
-}
 
 /// Extracts fallback tool calls of the form `{"tool": "<name>", "args": {...}}`
 /// from fenced markdown code blocks (or a standalone JSON object) for models
@@ -2120,13 +2105,6 @@ fn try_parse_tool_json(raw: &str, id_offset: usize) -> Option<Vec<ToolCall>> {
     }
 }
 
-fn split_think_tags(raw: &str) -> (String, String) {
-    // v16: delegamos en `providers::split_think_tags` (paridad con el chat
-    // from the daemon): the local code looked for the **first** `</think>` of everything
-    // the text, so an orphaned `</think>` at the beginning made the
-    // razonamiento se colara en la respuesta final.
-    providers::split_think_tags(raw)
-}
 
 /// Live backend backed by MegaDaemon's provider vault with automatic failover
 /// across configured cloud providers and guaranteed offline fallback to Local SEERE v12.

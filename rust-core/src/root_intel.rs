@@ -220,26 +220,6 @@ fn dex_strings(data: &[u8]) -> Vec<String> {
     out
 }
 
-/// Printable strings from a native binary (for APK .so).
-fn ascii_strings(data: &[u8], min_len: usize) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut start = 0usize;
-    for i in 0..data.len() {
-        let b = data[i];
-        if (0x20..0x7F).contains(&b) {
-            continue;
-        }
-        if i - start >= min_len {
-            out.push(String::from_utf8_lossy(&data[start..i]).to_string());
-        }
-        start = i + 1;
-    }
-    if data.len() - start >= min_len {
-        out.push(String::from_utf8_lossy(&data[start..]).to_string());
-    }
-    out
-}
-
 /// Extract the DEX classes from an APK (zip) and their native libraries.
 fn apk_payloads(path: &str, max_dex: usize) -> (Vec<Vec<String>>, Vec<String>, Vec<String>) {
     let mut dex_strings_all: Vec<Vec<String>> = Vec::new();
@@ -257,7 +237,11 @@ fn apk_payloads(path: &str, max_dex: usize) -> (Vec<Vec<String>>, Vec<String>, V
     for i in 0..archive.len() {
         let (name, is_dex, is_so) = match archive.by_index(i) {
             Ok(f) => {
-                let n = f.name().to_string();
+                // An entry whose name cannot be decoded is skipped (it
+                // cannot be classified by name): see `zip_names`.
+                let Ok(n) = crate::zip_names::entry_name(&f) else {
+                    continue;
+                };
                 let dex = n.starts_with("classes") && n.ends_with(".dex");
                 let so = n.ends_with(".so");
                 (n, dex, so)

@@ -5422,7 +5422,7 @@ fn board_claim_at(path: &str, body: &Value) -> Value {
         }
     };
     let _now = now_epoch();
-    let mut won = false;
+    let won;
     let now = now_epoch();
     // `BEGIN IMMEDIATE` takes the write lock RIGHT AWAY: that is why two
     // agents that press "claim" at the same time cannot end up with the task.

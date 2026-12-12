@@ -1096,9 +1096,6 @@ pub struct DozeAudit {
     pub bg_restricted: bool,
 }
 
-/// Limit of saved entries (it protects against huge dumps).
-const AUDIT_MAX: usize = 64;
-
 /// Doze state from the text of `dumpsys`.
 ///
 /// It looks, in this order: `mState=` (deviceidle), `mLightState=` (deviceidle) and

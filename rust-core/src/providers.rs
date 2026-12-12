@@ -1754,12 +1754,6 @@ pub struct ChatPolicy {
     pub backoff_base_ms: u64,
     /// Default timeout of a provider (seconds).
     pub timeout_secs: u32,
-    /// Own budget.
-    ///
-    /// `None` = el presupuesto **global** del proceso
-    /// (`service_bus::global_budget`), que es el que se comparte entre
-    /// calls.  The suite injects its own to be deterministic.
-    pub budget: Option<std::sync::Arc<std::sync::Mutex<crate::service_bus::Budget>>>,
 }
 
 impl Default for ChatPolicy {
@@ -1776,53 +1770,11 @@ impl Default for ChatPolicy {
             max_retries: retries_efectivo(),
             backoff_base_ms: backoff_base_efectivo(),
             timeout_secs: timeout_efectivo().as_secs() as u32,
-            budget: None,
         }
     }
 }
 
 impl ChatPolicy {
-    /// Testing policy: without waiting for backoff and with its own budget.
-    pub fn for_tests(budget: crate::service_bus::Budget) -> ChatPolicy {
-        ChatPolicy {
-            backoff_base_ms: 0,
-            max_retries: 2,
-            budget: Some(std::sync::Arc::new(std::sync::Mutex::new(budget))),
-            ..ChatPolicy::default()
-        }
-    }
-
-    /// Reserve cost in the policy budget.
-    pub(crate) fn reserve_budget(
-        &self,
-        cost: f64,
-    ) -> Option<crate::service_bus::BudgetReservation> {
-        match &self.budget {
-            Some(m) => {
-                let mut g = match m.lock() {
-                    Ok(g) => g,
-                    Err(p) => p.into_inner(),
-                };
-                g.try_reserve(cost)
-            }
-            None => crate::service_bus::with_global_budget(|b| b.try_reserve(cost)),
-        }
-    }
-
-    /// Returns the reserved cost to the policy budget.
-    pub(crate) fn release_budget(&self, r: crate::service_bus::BudgetReservation) {
-        match &self.budget {
-            Some(m) => {
-                let mut g = match m.lock() {
-                    Ok(g) => g,
-                    Err(p) => p.into_inner(),
-                };
-                r.release(&mut g);
-            }
-            None => crate::service_bus::with_global_budget(|b| r.release(b)),
-        }
-    }
-
     fn cap(&self) -> u32 {
         let tope = max_tokens_cap_efectivo();
         if self.max_tokens_cap == 0 {
@@ -4093,9 +4045,6 @@ fn execute_chat_core(
     // calls, a hard task).
     let explicit_model: Option<&str> = requested_model.map(|s| s.trim()).filter(|s| !s.is_empty());
     let mut target_routed = String::new();
-    // The reason of the decision travels with the trace: the client sees
-    // WHY that provider answered (and not another one).
-    let mut router_note: Option<String> = None;
     if explicit_model.is_none() && !estricto {
         let task = crate::smart_router::TaskRequirements::estimate(
             context_chars_of(&req),
@@ -4104,13 +4053,6 @@ fn execute_chat_core(
         let ctx = crate::smart_router::RoutingContext::current(vault);
         let plan = crate::smart_router::choose_for_task(vault, &task, &ctx);
         target_routed = plan.target(vault);
-        // The note is published ONLY when the router really chose a provider
-        // (and that provider answered): if the router had no answer, the
-        // vault default is used and the client must not read a decision
-        // that was never taken.
-        if plan.chosen.is_some() {
-            router_note = Some(format!("router => {}", plan.reason));
-        }
     }
     let target_id: &str = match explicit_model {
         Some(s) => s,
@@ -4664,7 +4606,7 @@ fn execute_chat_core(
         // can retry (429, 5xx, transport, timeout).  A 401/404
         // It is NOT retried: it does not improve and burns the provider's rate limit.
         let mut attempt: u32 = 0;
-        let mut err: Option<ProviderError> = None;
+        let err: Option<ProviderError>;
         loop {
             match deps.transport.post(&req, deps.timeout) {
                 Ok(resp) => {

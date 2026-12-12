@@ -12,7 +12,7 @@ description = "MegaDaemon v13.0 Zenith — Pure Rust Multi-OS RE Workbench (DiE,
 # COMPRESSED and uncompressed when installing, the mobile binary loses ~2 MiB
 # sin perder ninguna capacidad.
 [build-dependencies]
-zstd = { version = "0.13", default-features = false, features = ["arrays"] }
+zstd = { version = "0.14", default-features = false, features = ["arrays"] }
 
 [dependencies]
 # MEASURED (2026-12-03): the gates are a LIBRARY: MegaDaemon runs the
@@ -43,7 +43,7 @@ megadaemon-webhttp = { path = "../crates/webhttp" }
 # tenia el crate escrito a mano (ver `src/sys/ffi.rs`).
 # MEASURED (2026-11-30): 0.8.9 esta en la cache local => el build `--offline`
 # del CI no necesita red.
-libloading = "0.8"
+libloading = "0.9"
 # **ACP (Agent Client Protocol)**: industry canonical scheme for
 # let an editor talk to an agent. MEASURED (2026-11-27):
 #   * el crate oficial `agent-client-protocol-schema` v1.22.0 es **Apache-2.0**
@@ -74,26 +74,40 @@ megadaemon-intel = { path = "../crates/intel" }
 # Swift Backup. `default-features = false` + `alloc` deja fuera `password-hash`
 # y `rand` => **cero dependencias de entropía del sistema** (Android no siempre
 # exposes /dev/urandom to the process) and smaller binary for ARM64.
-argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
 base64ct = { version = "1", features = ["alloc"] }   # base64 de la clave publica (SPKI)
 flate2 = "1"           # inflate (entradas deflate de los ZIP/APK)
 libc = "0.2"
 ring = "0.17"          # Ed25519 (certificado propio) + CSPRNG del canal KDE Connect
 rsa = { version = "0.9", features = ["pem"] }
-rusqlite = { version = "0.32", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS
+rusqlite = { version = "0.43", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS
 # TLS del canal KDE Connect.  `rustls` ya estaba en el árbol por `ureq`
 # (mismo proveedor `ring`), así que esto NO añade crates nuevos: sólo hace
 # el crate accessible directamente.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-sha1 = { version = "0.10", features = ["oid"] }  # feature oid: AssociatedOid para RSA PKCS#1 v1.5
-sha2 = "0.10"          # SHA-256 nativo (inventario de APK, dedup, firmados)
+# SHA-1 for the digests (the DAA/Dex manifests).  The `oid` feature is NOT
+# needed here: only the RSA PKCS#1 v1.5 signature needs the OID.
+sha1 = "0.11"
+# The ADB AUTH token is signed with RSASSA-PKCS1-v1_5 over SHA-1, but
+# `rsa` 0.9 is bound to `digest` 0.10 and `sha1` 0.11 is bound to `digest`
+# 0.11: the two cannot be the same type.  This is the SAME crate at the
+# version that `rsa` 0.9 requires, and it is already in the tree (for
+# `crates/webcdp`), so no new dependency enters the build.
+sha1_pcs1v15 = { package = "sha1", version = "0.10", features = ["oid"] }
+sha2 = "0.11"          # SHA-256 (APK inventory, dedup, signatures)
 blake3 = "1.8"           # hash mas rapido que SHA-256 para verificar descargas grandes
 url = "2.5"              # parseo WHATWG de URLs (validar, normalizar, nombre de fichero)
 brotli = "9"             # descompresion de respuestas con Content-Encoding: br
 ureq = { version = "3.5.2", features = ["rustls", "json"] }
-zip = { version = "2.2", default-features = false, features = ["deflate"] }  # lectura de APK/DEX
+# MEASURED (2026-12-08): the feature `deflate` of zip 9 changed its MEANING:
+# it is [deflate-zopfli, deflate-flate2-zlib-rs] (it turns the zlib-rs
+# BACKEND of flate2 on), and zip 2.6.1 was [flate2/rust_backend,
+# deflate-zopfli, deflate-flate2].  `deflate-flate2` keeps flate2 with the
+# backend it REALLY used (the default one), so the ZIP that `drive_native.rs`
+# writes is the same as before.
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2"] }  # lectura de APK/DEX
 # zstd: TAR+zstd container (the inside of Swift Backup) and ours.
 #
 # `default-features = false` + `arrays` => **NO** se activan `bindgen` (exige
@@ -101,7 +115,7 @@ zip = { version = "2.2", default-features = false, features = ["deflate"] }  # l
 # `zstd-sys` compila el **C de zstd embebido** y lo enlaza estático ⇒ el
 # binario ARM64 no depende de ninguna libzstd del sistema (Android no trae
 # ninguna). Mismo mecanismo que el SQLite `bundled` de arriba.
-zstd = { version = "0.13", default-features = false, features = ["arrays"] }
+zstd = { version = "0.14", default-features = false, features = ["arrays"] }
 # --- Pure-Rust Battle-Tested Reuse Suite (Android ARM64 NDK static-safe) ---
 aho-corasick = "1.1"
 bzip2 = "0.6"
@@ -109,7 +123,7 @@ crc32fast = "1.5"
 fatfs = "0.3"
 format198x-commodore-amiga-adf = "0.3"
 format198x-commodore-c64-d64 = "0.1"
-format198x-tzx = "0.1"
+format198x-tzx = "0.2"
 go-retool = { path = "../go-retool/crates/go-retool" }
 goblin = { version = "0.10", default-features = false, features = ["elf32", "elf64", "pe32", "pe64", "mach32", "mach64", "archive", "endian_fd"] }
 grep-regex = "0.1"
@@ -125,14 +139,14 @@ tar = "0.4"
 webpki-roots = "1.0"
 x509-cert = "0.3"
 # --- PoC 2/3/5/6 Ecosystem Expansion (Tree-sitter, Rhai, VT100, DWARF + x86/ARM64 Disasm) ---
-tree-sitter = "0.24"
-tree-sitter-rust = "0.23"
+tree-sitter = "0.27"
+tree-sitter-rust = "0.24"
 rhai = { version = "1.20", features = ["sync", "only_i64"] }
-vt100 = "0.15"
-gimli = "0.31"
-addr2line = "0.24"
+vt100 = "0.18"
+gimli = "0.34"
+addr2line = "0.27"
 iced-x86 = "1.21"
-capstone = "0.13"
+capstone = "0.14"
 # --- SLEIGH + Retro/Modern Pure-Rust RE Ecosystem ---
 wazabin-sleigh = "0.1"
 yaxpeax-arch = "0.3"
@@ -156,8 +170,43 @@ default = []
 ssh = ["dep:russh", "dep:tokio", "dep:tokio-rustls"]
 
 [dependencies.russh]
-version = "0.49"
+# MEASURED (2026-12-07): russh 0.49 had SIX open advisories (the pre-auth
+# allocation of the keyboard-interactive count, the agent frame that is
+# allocated before it is checked, the client callbacks of channels that the
+# client never opened, the name-lists and the decompression that are
+# allocated before they are bounded, and the agent that signs with a
+# confirm-constrained key without asking). russh 0.66.1 closes all of them.
+#
+# `default-features = false` and the explicit list below keep the SAME
+# capabilities that russh 0.49 had by default, without the `aws-lc-rs`
+# backend of russh 0.66 (which is NOT a dependency of this crate):
+#   ring        crypto backend (the `ring` of the lock; russh 0.66 refuses
+#               to compile without `ring` or `aws-lc-rs`)
+#   flate2      zlib compression (the default of russh 0.49)
+#   kex-dh      diffie-hellman-group14-sha1
+#   kex-ecdh    ecdh-sha2-nistp256/384/521
+#   key-ecdsa   ecdsa-sha2-nistp* host keys
+#   key-rsa     rsa-sha2-* host keys
+#   key-encryption  encrypted private keys (russh 0.49 had them through
+#               russh-keys and ssh-key 0.6)
+#   cipher-aes-cbc / cipher-aes-ctr / cipher-aes-gcm   the AES ciphers
+#   hash-sha1   the SHA-1 of the key exchange
+version = "0.66"
 optional = true
+default-features = false
+features = [
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "flate2",
+    "hash-sha1",
+    "key-ecdsa",
+    "key-encryption",
+    "key-rsa",
+    "kex-dh",
+    "kex-ecdh",
+    "ring",
+]
 
 [dependencies.tokio]
 version = "1"

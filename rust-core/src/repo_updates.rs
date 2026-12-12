@@ -1484,7 +1484,9 @@ fn sha256_file(path: &Path) -> Result<(String, u64), String> {
         total += n as u64;
     }
     let out = hasher.finalize();
-    Ok((format!("{:x}", out), total))
+    // sha2 0.11: the digest is an `Array` and it does not implement
+    // `LowerHex`; `util_text::hex` builds the same string as before.
+    Ok((crate::util_text::hex(&out), total))
 }
 
 /// Secure file name from a package.

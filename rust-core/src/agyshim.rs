@@ -1416,18 +1416,6 @@ fn el_passthrough_traduce_la_ruta_al_dialecto_de_google() {
     );
 }
 mod tests {
-    use super::*;
-
-    fn r_tmp(id: &str) -> Regla {
-        Regla {
-            id: id.to_string(),
-            cuando: Condicion::Siempre,
-            hacer: Accion::Pasar,
-            activa: false,
-            veces: 0,
-        }
-    }
-
     /// MEASURED (2026-11-24 (phone): the language server asks for the Gemini routes
     /// **with a slash** (`/v1internal/generateContent`) and the catalog as
     /// `/v1internal/listModels`.  The shim only recognized the two-colon

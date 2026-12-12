@@ -8,7 +8,8 @@
 // ! anything (the same mistake, not repeated).
 
 use crate::{
-    arnes, higiene, knobs, lang, lex, nativo, propietario, secretos, sintaxis, ui, unsafe_gate, yaml,
+    arnes, escapes, higiene, knobs, lang, lex, nativo, propietario, secretos, sintaxis, ui,
+    unsafe_gate, yaml,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,6 +38,36 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
 
     // --- the lexer ---------------------------------------------------------
     out.push(("lex", lex::self_test()));
+
+    // --- the escapes: a NEW escape has to be REJECTED ---------------------
+    {
+        let raiz = tmp("escapes");
+        escribe(
+            &raiz,
+            "rust-core/src/nuevo.rs",
+            "#[allow(dead_code)]\nfn sin_llamar() {}\n",
+        );
+        // Without a ceiling the escape is a NEW one: the gate has to fail.
+        let rc = escapes::cmd(&[], &raiz);
+        out.push(("escapes-rechaza", rc == ExitCode::from(1)));
+        // With the ceiling of that file the SAME tree has to pass.
+        escribe(
+            &raiz,
+            "tools/escapes-ceiling.tsv",
+            "# the ceiling\nrust-core/src/nuevo.rs\t1\n",
+        );
+        let rc = escapes::cmd(&[], &raiz);
+        out.push(("escapes-acepta", rc == ExitCode::SUCCESS));
+        // A ceiling that is TOO BIG does not break the build: the gate says
+        // that it can go down.
+        escribe(
+            &raiz,
+            "tools/escapes-ceiling.tsv",
+            "# the ceiling\nrust-core/src/nuevo.rs\t5\n",
+        );
+        let rc = escapes::cmd(&[], &raiz);
+        out.push(("escapes-techo-alto", rc == ExitCode::SUCCESS));
+    }
 
     // --- the gate of the secrets -------------------------------------------
     out.push(("secretos", secretos::self_test()));

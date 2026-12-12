@@ -285,9 +285,6 @@ pub const GHIDRA_DIR_CANDIDATES: &[&str] = &[
     "/data/local/ghidra",
 ];
 
-/// Folder names that are recognized as Ghidra installation.
-const GHIDRA_DIR_NAMES: &[&str] = &["ghidra", "ghidra_11.2.1_PUBLIC", "ghidra_11.3.2_PUBLIC"];
-
 fn is_executable_file(p: &Path) -> bool {
     if !p.is_file() {
         return false;
