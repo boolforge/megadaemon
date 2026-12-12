@@ -57,9 +57,16 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 // ========================================================================= //
 
 /// Maximum simultaneous connections to the SSH server.
-pub const MAX_SESSIONS: usize = 8;
-/// Maximum inactivity time for a session (30 minutes).
-pub const IDLE_TIMEOUT_SECS: u64 = 30 * 60;
+///
+/// MEASURED (2026-12-08): the cap is the one of the hardened policy
+/// (`sshd_policy::MAX_SESSIONS`): one source of truth, so the check at the
+/// accept and the guard of the sessions never disagree.
+pub const MAX_SESSIONS: usize = crate::sshd_policy::MAX_SESSIONS;
+/// Maximum inactivity time for a session (15 minutes).
+///
+/// MEASURED (2026-12-08): the policy of the recovery server owns it (this
+/// module used 30 minutes).
+pub const IDLE_TIMEOUT_SECS: u64 = crate::sshd_policy::IDLE_TIMEOUT.as_secs();
 /// Default port of the SSH server.
 pub const DEFAULT_PORT: u16 = 2222;
 /// Host key file name (Ed25519).
@@ -384,20 +391,13 @@ fn remember_connection(record: Value) {
 // ========================================================================= //
 
 /// Authentication methods currently enabled.
+///
+/// MEASURED (2026-12-08): the hardened policy NEVER offers the password (nor
+/// the keyboard-interactive): the only method that enters is the public key.
+/// The environment variable of the old password survives as a constant, but
+/// nothing reads it: the method is not even in the MethodSet of the engine.
 pub fn enabled_methods() -> Vec<&'static str> {
-    let mut methods = vec!["publickey"];
-    if password_configured() {
-        methods.push("password");
-    }
-    methods
-}
-
-/// Is there a password configured in the environment?
-fn password_configured() -> bool {
-    match std::env::var(PASSWORD_ENV) {
-        Ok(p) => !p.trim().is_empty(),
-        Err(_) => false,
-    }
+    crate::sshd_policy::SshPolicy::from_env().auth_methods()
 }
 
 /// SSH server status and access configuration.
@@ -835,14 +835,18 @@ fn response_ok(text: &str) -> bool {
 #[cfg(feature = "ssh")]
 mod ssh_impl {
     use super::*;
+    use crate::sshd_audit;
+    use crate::sshd_channels;
+    use crate::sshd_policy::{AuthMethod, AuthOutcome, CommandDecision, Guard, Role};
     use russh::keys::key::safe_rng;
     use russh::keys::ssh_key::LineEnding;
-    use russh::keys::{Algorithm, PrivateKey, PublicKey};
+    use russh::keys::{Algorithm, PrivateKey};
     use russh::server::{
         Auth, ChannelOpenHandle, Config, Msg, Server as _, Session, VerifiedPublicKey,
     };
     use russh::{Channel, ChannelId};
     use std::net::SocketAddr;
+    use std::path::Path;
     use std::sync::Arc;
     use tokio::net::TcpListener;
     use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
@@ -922,14 +926,6 @@ mod ssh_impl {
         fingerprint_of_line(&host_key_public_line(key))
     }
 
-    /// Huella OpenSSH de una clave pública cualquiera.
-    fn public_fingerprint(key: &PublicKey) -> String {
-        match key.to_openssh() {
-            Ok(line) => fingerprint_of_line(&line),
-            Err(_) => String::new(),
-        }
-    }
-
     /// Extrae la huella de una línea `authorized_keys` (`tipo base64 comentario`).
     fn fingerprint_of_line(line: &str) -> String {
         match line.split_whitespace().nth(1) {
@@ -950,11 +946,13 @@ mod ssh_impl {
         // MEASURED (2026-12-07): `MethodSet` is not a bitmask anymore, it
         // is an ORDERED LIST of methods (`push` moves an existing method to
         // the end), so the enabled methods are pushed one by one.
+        //
+        // MEASURED (2026-12-08): the hardened policy NEVER offers the
+        // password (nor the keyboard-interactive): the password is not even
+        // in the MethodSet, so a client that asks for it is refused by the
+        // engine BEFORE this handler sees it.
         let mut methods = russh::MethodSet::empty();
         methods.push(russh::MethodKind::PublicKey);
-        if password_configured() {
-            methods.push(russh::MethodKind::Password);
-        }
         Config {
             // MEASURED (2026-12-07): `SshId::Standard` takes a
             // `Cow<str>` in russh 0.66 (it took an owned `String` in
@@ -964,7 +962,9 @@ mod ssh_impl {
             ),
             methods,
             keys: vec![host_key],
-            inactivity_timeout: Some(std::time::Duration::from_secs(IDLE_TIMEOUT_SECS)),
+            // MEASURED (2026-12-08): the idle timeout is the one of the
+            // policy (15 minutes), not a second number in this module.
+            inactivity_timeout: Some(crate::sshd_policy::IDLE_TIMEOUT),
             auth_rejection_time: std::time::Duration::from_secs(3),
             auth_rejection_time_initial: Some(std::time::Duration::from_secs(0)),
             ..Default::default()
@@ -979,6 +979,17 @@ mod ssh_impl {
     pub struct SshHandler {
         /// Dirección del_peer (ip:puerto).
         peer: String,
+        /// The IP of the peer (without the port): the bans and the limits of
+        /// the policy are counted per IP.
+        peer_ip: String,
+        /// The guard of the policy (the bans, the limits, the roles).
+        guard: Arc<Guard>,
+        /// The channel of the connection (`loopback`, `lan` or `tunnel`).
+        channel: &'static str,
+        /// The role of the key that entered (it decides the grammar).
+        role: Role,
+        /// The identity of the key (`sha16`), never the key itself.
+        sha16: String,
         /// User requested by the client.
         user: String,
         /// Método de autenticación usado.
@@ -989,44 +1000,69 @@ mod ssh_impl {
         shell_tx: Option<UnboundedSender<String>>,
         /// Commands executed in this session.
         commands: u32,
+        /// The slot of the UNAUTHENTICATED connection is held.
+        unauth_slot: bool,
+        /// The slot of the authenticated session is held.
+        session_slot: bool,
     }
 
     impl SshHandler {
         /// Create a handler for an incoming connection.
-        pub fn new(peer_addr: Option<SocketAddr>) -> Self {
+        ///
+        /// MEASURED (2026-12-08): the guard travels with the connection: it
+        /// decides the role of the key, the limits and the bans.
+        pub fn new(
+            peer_addr: Option<SocketAddr>,
+            guard: Arc<Guard>,
+            channel: &'static str,
+        ) -> Self {
+            let peer_ip = peer_addr.map(|p| p.ip().to_string()).unwrap_or_default();
             SshHandler {
                 peer: peer_addr
                     .map(|p| p.to_string())
                     .unwrap_or_else(|| "desconocido".to_string()),
+                peer_ip,
+                guard,
+                channel,
+                // MEASURED (2026-12-08): until a key is authorized the role
+                // is the RESTRICTED one: the policy decides it later.
+                role: Role::Restricted,
+                sha16: String::new(),
                 user: String::new(),
                 auth_method: String::new(),
                 input: Vec::new(),
                 shell_tx: None,
                 commands: 0,
+                unauth_slot: true,
+                session_slot: false,
             }
         }
 
-        /// Is the public key in the authorized keys?
-        fn key_authorized(key: &PublicKey) -> bool {
-            let fp = public_fingerprint(key);
-            if fp.is_empty() {
-                return false;
-            }
-            load_authorized_keys().iter().any(|k| k.fingerprint == fp)
+        /// Records an event in the redacting audit of the policy.
+        ///
+        /// MEASURED (2026-12-08): the audit of the lane writes the reason,
+        /// the identity of the key (`sha16`) and the command WITH ITS SECRETS
+        /// REDACTED; the legacy audit of this module wrote the raw command.
+        fn audit_policy(&self, event: sshd_audit::Event) {
+            let audit = sshd_audit::Audit::new(Path::new(&state_dir()));
+            audit.record(&event);
         }
     }
 
-    /// Comparación en tiempo (aproximadamente) constante de contraseñas.
-    fn secret_eq(a: &str, b: &str) -> bool {
-        let (a, b) = (a.as_bytes(), b.as_bytes());
-        if a.len() != b.len() {
-            return false;
+    impl Drop for SshHandler {
+        /// The slots of the guard are freed when the connection ends.
+        ///
+        /// A connection that was never authenticated frees the slot of the
+        /// UNAUTHENTICATED connections; an authenticated one frees the slot
+        /// of the sessions.  Without this, a client that connects and
+        /// disappears would eat one of the three slots forever.
+        fn drop(&mut self) {
+            if self.session_slot {
+                self.guard.session_close();
+            } else if self.unauth_slot {
+                self.guard.connection_closed();
+            }
         }
-        let mut diff = 0u8;
-        for (x, y) in a.iter().zip(b.iter()) {
-            diff |= x ^ y;
-        }
-        diff == 0
     }
 
     /// Implementation of `russh::server::Handler`.
@@ -1048,51 +1084,123 @@ mod ssh_impl {
             // `VerifiedPublicKey` (the signature is already verified) instead
             // of a plain `&PublicKey`; the key itself is in its `public_key`
             // field.
-            if SshHandler::key_authorized(key.public_key) {
-                self.user = user.to_string();
-                self.auth_method = "publickey".to_string();
-                Ok(Auth::Accept)
-            } else {
-                audit_event(
-                    "auth_failed",
-                    &self.peer,
-                    json!({ "user": user, "method": "publickey" }),
-                );
-                Ok(Auth::reject())
+            //
+            // MEASURED (2026-12-08): the POLICY decides, not the fingerprint
+            // of the old code: the role comes from the authorized keys file
+            // (NEVER from the client) and the key is compared by its blob.
+            let line = key
+                .public_key
+                .to_openssh()
+                .unwrap_or_else(|_| String::new());
+            match self.guard.authorize_key_line(&self.peer_ip, user, &line) {
+                AuthOutcome::Accept { role, sha16 } => {
+                    self.role = role;
+                    self.sha16 = sha16;
+                    self.user = user.to_string();
+                    self.auth_method = "publickey".to_string();
+                    Ok(Auth::Accept)
+                }
+                AuthOutcome::Reject { reason } => {
+                    // The slot of the unauthenticated connection is freed
+                    // here (the failure is registered in the ban list).
+                    self.unauth_slot = false;
+                    let ban = self.guard.auth_failure(&self.peer_ip);
+                    audit_event(
+                        "auth_failed",
+                        &self.peer,
+                        json!({
+                            "user": user,
+                            "method": "publickey",
+                            "reason": reason.code(),
+                            "banned": ban.is_some(),
+                        }),
+                    );
+                    self.audit_policy(
+                        sshd_audit::Event::connection(self.channel, &self.peer, "reject")
+                            .with_reason(reason.code())
+                            .with_user(user),
+                    );
+                    Ok(Auth::reject())
+                }
             }
         }
 
         async fn auth_password(
             &mut self,
             user: &str,
-            password: &str,
+            _password: &str,
         ) -> Result<Auth, Self::Error> {
-            let expected = std::env::var(PASSWORD_ENV).unwrap_or_default();
-            if !expected.is_empty() && secret_eq(&expected, password) {
-                self.user = user.to_string();
-                self.auth_method = "password".to_string();
-                Ok(Auth::Accept)
-            } else {
-                audit_event(
-                    "auth_failed",
-                    &self.peer,
-                    json!({ "user": user, "method": "password" }),
-                );
-                Ok(Auth::reject())
-            }
+            // MEASURED (2026-12-08): the password is NEVER accepted: the
+            // method is not even offered by the engine, and a client that
+            // asks for it anyway is refused by the policy.
+            let _ = self.guard.method_decision(AuthMethod::Password);
+            self.unauth_slot = false;
+            let _ = self.guard.auth_failure(&self.peer_ip);
+            audit_event(
+                "auth_failed",
+                &self.peer,
+                json!({ "user": user, "method": "password", "reason": "password_not_allowed" }),
+            );
+            self.audit_policy(
+                sshd_audit::Event::connection(self.channel, &self.peer, "reject")
+                    .with_reason("password_not_allowed")
+                    .with_user(user),
+            );
+            Ok(Auth::reject())
         }
 
         async fn auth_succeeded(&mut self, _session: &mut Session) -> Result<(), Self::Error> {
+            // MEASURED (2026-12-08): the session takes a slot of the guard
+            // (the hard cap of the sessions) and the ONE-TIME token of the
+            // tunnel is consumed HERE: it is used once and it is deleted.
+            self.unauth_slot = false;
+            if let Err(reason) = self.guard.auth_success() {
+                audit_event("rejected", &self.peer, json!({ "reason": reason.code() }));
+                self.audit_policy(
+                    sshd_audit::Event::connection(self.channel, &self.peer, "reject")
+                        .with_reason(reason.code())
+                        .with_user(&self.user),
+                );
+                return Err(russh::Error::Disconnect);
+            }
+            self.session_slot = true;
+            if self
+                .user
+                .starts_with(crate::sshd_policy::TUNNEL_USER_PREFIX)
+                && !self.guard.consume_tunnel_token(&self.user)
+            {
+                audit_event(
+                    "auth_failed",
+                    &self.peer,
+                    json!({ "user": self.user, "reason": "tunnel_token_invalid" }),
+                );
+                self.audit_policy(
+                    sshd_audit::Event::connection(self.channel, &self.peer, "reject")
+                        .with_reason("tunnel_token_invalid")
+                        .with_user(&self.user),
+                );
+                return Err(russh::Error::Disconnect);
+            }
             audit_event(
                 "connect",
                 &self.peer,
-                json!({ "user": self.user, "method": self.auth_method }),
+                json!({
+                    "user": self.user,
+                    "method": self.auth_method,
+                    "key_sha16": self.sha16,
+                }),
+            );
+            self.audit_policy(
+                sshd_audit::Event::connection(self.channel, &self.peer, "accept")
+                    .with_key(&self.sha16)
+                    .with_user(&self.user),
             );
             remember_connection(json!({
                 "ts": now_secs(),
                 "peer": self.peer,
                 "user": self.user,
                 "method": self.auth_method,
+                "key_sha16": self.sha16,
             }));
             Ok(())
         }
@@ -1123,6 +1231,12 @@ mod ssh_impl {
             self.shell_tx = Some(tx);
             let peer = self.peer.clone();
             let user = self.user.clone();
+            // MEASURED (2026-12-08): the guard and the role travel into the
+            // task: the grammar of the role decides if the command runs.
+            let guard = self.guard.clone();
+            let role = self.role;
+            let sha16 = self.sha16.clone();
+            let chan = self.channel;
             tokio::spawn(async move {
                 // MEASURED (2026-12-07): `Handle::data` takes
                 // `impl Into<bytes::Bytes>` in russh 0.66 (it took a
@@ -1132,7 +1246,14 @@ mod ssh_impl {
                 let _ = handle.data(channel, PROMPT).await;
                 while let Some(line) = rx.recv().await {
                     let quit = is_quit(&line);
-                    let mut out = dispatch(&line);
+                    // MEASURED (2026-12-08): a restricted key only reads: the
+                    // allowlist of its role decides, not the dispatcher.
+                    let mut out = match guard.check_command(role, &line) {
+                        CommandDecision::Allow => dispatch(&line),
+                        CommandDecision::Deny { reason } => {
+                            format!("denegado por la politica: {}", reason)
+                        }
+                    };
                     if !out.is_empty() && !out.ends_with('\n') {
                         out.push('\n');
                     }
@@ -1143,7 +1264,20 @@ mod ssh_impl {
                         out.push_str(PROMPT);
                     }
                     let _ = handle.data(channel, out).await;
-                    audit_command(&peer, &user, &line, ok);
+                    // The legacy audit (with the command REDACTED) and the
+                    // audit of the policy (with the identity of the key).
+                    audit_command(&peer, &user, &sshd_audit::redact(&line), ok);
+                    let audit = sshd_audit::Audit::new(Path::new(&state_dir()));
+                    audit.record(
+                        &sshd_audit::Event::command(
+                            chan,
+                            &peer,
+                            if ok { "allow" } else { "deny" },
+                            &line,
+                        )
+                        .with_user(&user)
+                        .with_key(&sha16),
+                    );
                     if quit {
                         let _ = handle.exit_status_request(channel, 0).await;
                         let _ = handle.eof(channel).await;
@@ -1162,8 +1296,18 @@ mod ssh_impl {
             session: &mut Session,
         ) -> Result<(), Self::Error> {
             let command = String::from_utf8_lossy(data).trim().to_string();
-            let out = dispatch(&command);
-            let ok = response_ok(&out);
+            // MEASURED (2026-12-08): the allowlist of the role decides if the
+            // command runs, exactly like in the interactive shell.
+            let (out, ok) = match self.guard.check_command(self.role, &command) {
+                CommandDecision::Allow => {
+                    let out = dispatch(&command);
+                    let ok = response_ok(&out);
+                    (out, ok)
+                }
+                CommandDecision::Deny { reason } => {
+                    (format!("denegado por la politica: {}", reason), false)
+                }
+            };
             self.commands += 1;
             session.channel_success(channel)?;
             let handle = session.handle();
@@ -1177,7 +1321,19 @@ mod ssh_impl {
                 .await;
             let _ = handle.eof(channel).await;
             let _ = handle.close(channel).await;
-            audit_command(&self.peer, &self.user, &command, ok);
+            // The legacy audit (with the command REDACTED) and the audit of
+            // the policy (with the identity of the key).
+            audit_command(&self.peer, &self.user, &sshd_audit::redact(&command), ok);
+            self.audit_policy(
+                sshd_audit::Event::command(
+                    self.channel,
+                    &self.peer,
+                    if ok { "allow" } else { "deny" },
+                    &command,
+                )
+                .with_user(&self.user)
+                .with_key(&self.sha16),
+            );
             Ok(())
         }
 
@@ -1189,8 +1345,7 @@ mod ssh_impl {
         ) -> Result<(), Self::Error> {
             if let Some(tx) = self.shell_tx.clone() {
                 self.input.extend_from_slice(data);
-                while let Some(pos) = self.input.iter().position(|b| *b == b'\n' || *b == b'\r')
-                {
+                while let Some(pos) = self.input.iter().position(|b| *b == b'\n' || *b == b'\r') {
                     let raw: Vec<u8> = self.input.drain(..=pos).collect();
                     let line = String::from_utf8_lossy(&raw)
                         .trim_end_matches(['\r', '\n'])
@@ -1203,80 +1358,179 @@ mod ssh_impl {
     }
 
     /// Russh server: create one handle per connection.
-    pub struct SshDaemon;
+    pub struct SshDaemon {
+        /// The guard of the policy (it travels to every connection).
+        guard: Arc<Guard>,
+        /// The channel of the listener (it is written in the audit).
+        channel: &'static str,
+    }
 
     impl russh::server::Server for SshDaemon {
         type Handler = SshHandler;
 
         fn new_client(&mut self, peer_addr: Option<SocketAddr>) -> Self::Handler {
-            SshHandler::new(peer_addr)
+            SshHandler::new(peer_addr, self.guard.clone(), self.channel)
         }
     }
 
     /// Start the SSH server.
     ///
-    /// Listens on `bind:port`, authenticates with the authorized keys (and
-    /// with the environment password if it exists) and serves the command
-    /// interpreter.
+    /// MEASURED (2026-12-08): the POLICY decides what is served: the kill
+    /// switch, the channels (the loopback, the LAN and the tunnel) and the
+    /// limits.  The guard FAILS CLOSED: without a private `authorized_keys`
+    /// file the server does not start at all, and the password is never
+    /// offered (only the public key enters).
     pub async fn run(port: u16, bind: &str) -> Result<(), String> {
+        let policy = crate::sshd_policy::SshPolicy::from_env();
+        if !policy.enabled {
+            return Err(
+                "el servidor SSH esta apagado por la politica (MEGADAEMON_SSH=0)".to_string(),
+            );
+        }
+        let state = state_dir();
+        let state_path = Path::new(&state);
+        // The guard fails closed: it checks the authorized keys file (it
+        // must exist, it must be private and it must not be a symlink).
+        let guard = Arc::new(
+            Guard::new(policy.clone(), state_path)
+                .map_err(|e| format!("el preflight de la politica fallo: {}", e.message()))?,
+        );
+        let plan = sshd_channels::plan(
+            &policy,
+            state_path,
+            sshd_channels::device_ipv4(),
+            now_secs(),
+        );
+        let lan_enabled = plan
+            .iter()
+            .any(|c| c.enabled && c.channel == sshd_channels::Channel::Lan);
+        // The channels that are ON: the loopback always, the LAN and the
+        // tunnel when the policy turns them on.  The bind of the caller is
+        // honored ONLY when the policy allows it (the wildcard needs the
+        // LAN channel explicitly enabled).
+        let mut endpoints: Vec<(&'static str, String, u16)> = Vec::new();
+        for c in plan.iter().filter(|c| c.enabled) {
+            let b = if c.bind.is_empty() {
+                sshd_channels::LOOPBACK.to_string()
+            } else {
+                c.bind.clone()
+            };
+            let p = if c.channel == sshd_channels::Channel::Tunnel {
+                c.port
+            } else {
+                port
+            };
+            endpoints.push((c.channel.name(), b, p));
+        }
+        if sshd_channels::bind_is_allowed(bind, lan_enabled)
+            && !endpoints.iter().any(|(_, b, _)| b == bind)
+        {
+            endpoints.push(("custom", bind.to_string(), port));
+        }
+        if endpoints.is_empty() {
+            return Err("ningun canal de la politica esta habilitado".to_string());
+        }
+
         let host_key = load_or_create_host_key()?;
         let config = Arc::new(build_config(host_key));
 
-        let listener = TcpListener::bind((bind, port))
-            .await
-            .map_err(|e| format!("no se pudo escuchar en {}:{}: {}", bind, port, e))?;
-        let local = listener
-            .local_addr()
-            .map_err(|e| format!("no se pudo leer la dirección local: {}", e))?;
-
         let rt = runtime();
-        if let Ok(mut p) = rt.port.lock() {
-            *p = local.port();
-        }
         if let Ok(mut started) = rt.started_at.lock() {
             *started = Some(Instant::now());
         }
         rt.listening.store(true, Ordering::Relaxed);
         audit_event(
             "listen",
-            &local.to_string(),
-            json!({ "port": local.port(), "methods": enabled_methods() }),
+            &bind.to_string(),
+            json!({
+                "port": port,
+                "methods": enabled_methods(),
+                "channels": endpoints
+                    .iter()
+                    .map(|(n, b, p)| json!({ "channel": n, "bind": b, "port": p }))
+                    .collect::<Vec<_>>(),
+            }),
         );
 
-        let mut daemon = SshDaemon;
-        loop {
-            let accepted = listener.accept().await;
-            let (socket, peer) = match accepted {
-                Ok(v) => v,
-                Err(e) => {
-                    audit_event("accept_error", "", json!({ "error": e.to_string() }));
-                    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-                    continue;
-                }
-            };
-
-            let active = rt.sessions.load(Ordering::Relaxed) as usize;
-            if active >= MAX_SESSIONS {
-                audit_event(
-                    "rejected",
-                    &peer.to_string(),
-                    json!({ "reason": "max_sessions", "limit": MAX_SESSIONS }),
-                );
-                drop(socket);
-                continue;
+        // One listener per channel of the plan.
+        let mut tasks = tokio::task::JoinSet::new();
+        for (channel, b, p) in endpoints {
+            let listener = TcpListener::bind((b.as_str(), p))
+                .await
+                .map_err(|e| format!("no se pudo escuchar en {}:{}: {}", b, p, e))?;
+            let local = listener
+                .local_addr()
+                .map_err(|e| format!("no se pudo leer la direccion local: {}", e))?;
+            if let Ok(mut lp) = rt.port.lock() {
+                *lp = local.port();
             }
-
-            rt.sessions.fetch_add(1, Ordering::Relaxed);
-            rt.connections_total.fetch_add(1, Ordering::Relaxed);
             let config = config.clone();
-            let handler = daemon.new_client(Some(peer));
-            tokio::spawn(async move {
-                if let Ok(session) = russh::server::run_stream(config, socket, handler).await {
-                    let _ = session.await;
+            let guard = guard.clone();
+            let mut daemon = SshDaemon {
+                guard: guard.clone(),
+                channel,
+            };
+            tasks.spawn(async move {
+                loop {
+                    let accepted = listener.accept().await;
+                    let (socket, peer) = match accepted {
+                        Ok(v) => v,
+                        Err(e) => {
+                            audit_event("accept_error", "", json!({ "error": e.to_string() }));
+                            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                            continue;
+                        }
+                    };
+
+                    let active = rt.sessions.load(Ordering::Relaxed) as usize;
+                    if active >= MAX_SESSIONS {
+                        audit_event(
+                            "rejected",
+                            &peer.to_string(),
+                            json!({ "reason": "max_sessions", "limit": MAX_SESSIONS }),
+                        );
+                        drop(socket);
+                        continue;
+                    }
+
+                    let peer_ip = peer.ip().to_string();
+                    // MEASURED (2026-12-08): the bans and the limit of the
+                    // UNAUTHENTICATED connections are checked BEFORE the
+                    // handshake.  The slot is freed by the handler when the
+                    // connection dies without having authenticated.
+                    if let Err(reason) = guard.open_connection(&peer_ip) {
+                        audit_event(
+                            "rejected",
+                            &peer.to_string(),
+                            json!({ "reason": reason.code() }),
+                        );
+                        drop(socket);
+                        continue;
+                    }
+
+                    rt.sessions.fetch_add(1, Ordering::Relaxed);
+                    rt.connections_total.fetch_add(1, Ordering::Relaxed);
+                    let config = config.clone();
+                    let handler = daemon.new_client(Some(peer));
+                    tokio::spawn(async move {
+                        if let Ok(session) =
+                            russh::server::run_stream(config, socket, handler).await
+                        {
+                            let _ = session.await;
+                        }
+                        rt.sessions.fetch_sub(1, Ordering::Relaxed);
+                    });
                 }
-                rt.sessions.fetch_sub(1, Ordering::Relaxed);
             });
         }
+        // The server lives until the process dies: the first listener that
+        // ends ends it.
+        while let Some(res) = tasks.join_next().await {
+            if let Err(e) = res {
+                audit_event("listener_error", "", json!({ "error": e.to_string() }));
+            }
+        }
+        Ok(())
     }
 }
 

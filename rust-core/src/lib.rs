@@ -554,6 +554,14 @@ pub mod snapshot;
 pub mod sqlite_mitm;
 pub mod sqlite_probe;
 pub mod sshd;
+// The hardening of the SSH recovery server: the rules (the policy), the
+// channels (loopback, lan and tunnel) and the audit trail.  MEASURED
+// (2026-12-07): this server grants ROOT, so its rules live in their own
+// modules: they are pure Rust (no network, no russh) and they are tested
+// without a device.
+pub mod sshd_audit;
+pub mod sshd_channels;
+pub mod sshd_policy;
 pub mod stack;
 pub mod state_dir;
 #[allow(missing_docs)]
