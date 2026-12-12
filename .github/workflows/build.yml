@@ -372,7 +372,12 @@ jobs:
     # `MEGADAEMON_BUILDER = ["self-hosted","linux","x64"]` they run on
     # the runner of the owner and cost ZERO billed minutes.
     runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
-    timeout-minutes: 45
+    # MEASURED (2026-12-12): the suite in the release profile did not fit in 45
+    # minutes (a cold compile of the lib + ~50 test targets, each one links the
+    # whole lib) and the job was CANCELLED at 18:38 after 42 minutes of
+    # compile.  The cache of cargo is only saved when the job completes, so a
+    # timeout makes every run cold again.
+    timeout-minutes: 60
     # MEASURED on 2026-11-22: this job was the ONLY one without the release overrides
     # => compilaba la suite con LTO + codegen-units=1 => el rustc lo MATABAN
     # por OOM en el runner (señal 9) => "la suite falló pero no se pudo
@@ -383,6 +388,12 @@ jobs:
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       CARGO_PROFILE_RELEASE_DEBUG: "0"
+      # MEASURED (2026-12-12): the suite ran in the RELEASE profile and the job
+      # was cancelled by its own timeout.  docs/CI.md already documents the
+      # answer: "CI_RELEASE=0 selects the debug profile, because the release
+      # profile takes very long and in a 3 GB box can die of OOM".  It only
+      # affects the suite (clippy passes --release explicitly).
+      CI_RELEASE: "0"
       # No color in the log: the gate analyzes it with grep/awk (and thus the log that
       # downloaded to diagnose is readable).
       CARGO_TERM_COLOR: "never"
