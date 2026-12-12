@@ -62,7 +62,13 @@ pub const GESTORES: &[(&str, &str)] = &[
 pub fn existe(cmd: &str) -> bool {
     std::process::Command::new("sh")
         .arg("-c")
-        .arg(format!("command -v {} >/dev/null 2>&1", cmd))
+        // MEASURED (2026-12-12, the audit): the command was interpolated raw in a
+        // sh -c; today there is no caller, but it is a live sink for the next
+        // one.  The repo quotes with crate::sync::shell_quote everywhere else.
+        .arg(format!(
+            "command -v {} >/dev/null 2>&1",
+            crate::sync::shell_quote(cmd)
+        ))
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
@@ -72,7 +78,10 @@ pub fn existe(cmd: &str) -> bool {
 pub fn version(cmd: &str) -> String {
     let salida = std::process::Command::new("sh")
         .arg("-c")
-        .arg(format!("{} --version 2>/dev/null | head -1", cmd))
+        .arg(format!(
+            "{} --version 2>/dev/null | head -1",
+            crate::sync::shell_quote(cmd)
+        ))
         .output();
     match salida {
         Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_string(),

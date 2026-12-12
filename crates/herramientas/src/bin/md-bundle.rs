@@ -138,13 +138,41 @@ fn real_main() -> i32 {
         }
     } else if !destino_mddoctor.exists() {
         // The host build (the same as the shell did).
-        let _ = Command::new("sh")
+        // MEASURED (2026-12-12, the audit): the exit code was discarded and the
+        // bundle then shipped whatever tools/mddoctor was on disk (stale or
+        // missing) with rc=0.  The CI passes the binary as the 4th argument,
+        // so this fallback is not taken there and failing loudly is safe.
+        let salida = Command::new("sh")
             .arg(raiz.join("tools").join("build-mddoctor.sh"))
             .current_dir(&raiz)
             .output();
+        match salida {
+            Ok(o) if o.status.success() => {}
+            Ok(o) => {
+                eprintln!(
+                    "the build of mddoctor failed ({}): {}",
+                    o.status,
+                    String::from_utf8_lossy(&o.stderr).trim()
+                );
+                return 1;
+            }
+            Err(err) => {
+                eprintln!("the build of mddoctor could not be run: {err}");
+                return 1;
+            }
+        }
         let host = raiz.join("tools").join("mddoctor");
         if host.is_file() {
-            let _ = copiar(&host, &destino_mddoctor);
+            if let Err(err) = copiar(&host, &destino_mddoctor) {
+                eprintln!("the mddoctor of the host could not be copied: {err}");
+                return 1;
+            }
+        } else {
+            eprintln!(
+                "the build of mddoctor did not leave the binary in {}",
+                host.display()
+            );
+            return 1;
         }
     }
     // The colonel (if the CI built it for this architecture).
