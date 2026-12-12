@@ -70,6 +70,10 @@ path = "src/bin/md-regenerar.rs"
 name = "md-findings-from-manifest"
 path = "src/bin/md-findings-from-manifest.rs"
 
+[[bin]]
+name = "md-proto-regen"
+path = "src/bin/md-proto-regen.rs"
+
 [dependencies]
 megadaemon-gates = { path = "../gates" }
 

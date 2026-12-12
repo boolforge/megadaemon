@@ -56,7 +56,7 @@ echo "== 1/5 extrayendo descriptores del binario =="
 "$PY" "$HERE/extraer_descriptores.py" --bin "$BIN" --out "$OUT" || exit 1
 
 echo "== 2/5 reconstruyendo los .proto =="
-"$PY" "$HERE/proto_a_texto.py" \
+"$HERE/../../crates/herramientas/target/release/md-proto-regen" \
     --descriptor-set "$OUT/descriptor_set.pb" \
     --out "$OUT/protos" \
     --stats "$OUT/proto_stats.json" \
@@ -104,7 +104,7 @@ go = carga("go_stats.json")
 goval = carga("informe_go.json")
 print(f"  descriptores extraidos ....... {res.get('descriptores_validos')}")
 print(f"  bytes de descriptor .......... {res.get('bytes_descriptores')}")
-print(f"  .proto reconstruidos ......... {pro.get('ficheros_proto')}")
+print(f"  .proto reconstruidos ......... {pro.get('proto_files')}")
 print(f"  protoc ....................... {'OK' if val.get('protoc_ok') else 'FALLO'}"
       f"  (fidelidad: {val.get('fidelidad')})")
 print(f"  campos comparados ............ {val.get('campos_comparados')}")
