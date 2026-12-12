@@ -1190,11 +1190,17 @@ fn parse_chunk(raw: &[u8], pos: usize) -> Result<ChunkRecord, String> {
     let mut nonce = [0u8; NONCE_LEN];
     nonce.copy_from_slice(&raw[p..p + NONCE_LEN]);
     p += NONCE_LEN;
-    if p + cipher_len > raw.len() {
+    // MEASURED (2026-12-12, the audit): p + cipher_len overflowed on a 32-bit
+    // target when cipher_len was near u32::MAX, so the guard passed and the
+    // slice panicked on a crafted vault.
+    let fin = p
+        .checked_add(cipher_len)
+        .ok_or_else(|| "longitud de cifrado desbordada".to_string())?;
+    if fin > raw.len() {
         return Err("bóveda truncada en un chunk".to_string());
     }
-    let cipher = raw[p..p + cipher_len].to_vec();
-    let next = p + cipher_len;
+    let cipher = raw[p..fin].to_vec();
+    let next = fin;
     Ok(ChunkRecord {
         rel_path,
         index,
