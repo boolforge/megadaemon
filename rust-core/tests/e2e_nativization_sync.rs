@@ -13,7 +13,7 @@ use megadaemon_gates::lang;
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn read_text(p: &Path) -> String {
     fs::read_to_string(p).unwrap_or_else(|e| panic!("failed to read {}: {e}", p.display()))

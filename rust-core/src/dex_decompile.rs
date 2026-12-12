@@ -4838,6 +4838,35 @@ pub fn lp_module_findings(dex: &DexFile) -> Vec<Finding> {
 mod tests {
     use super::*;
 
+    // MEASURED (2026-12-12, the job quality of the CI): the builder of the
+    // tests called write_u32/write_u16, which did not exist, so the WHOLE test
+    // suite of rust-core did not compile and the job could not even say which
+    // binary failed.  They write a little-endian value at an offset of a
+    // buffer that is already sized.
+    fn write_u32(buf: &mut [u8], offset: usize, value: u32) {
+        buf[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+
+    fn write_u16(buf: &mut [u8], offset: usize, value: u16) {
+        buf[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+    }
+
+    // The types of the items of the map_list of the DEX (the spec).  MEASURED
+    // (2026-12-12, the job quality of the CI): they were documented in a
+    // comment at the head of the module but defined NOWHERE, so the builder of
+    // the tests did not compile.
+    const MAP_TYPE_HEADER: u16 = 0x0000;
+    const MAP_TYPE_STRING_ID: u16 = 0x0001;
+    const MAP_TYPE_TYPE_ID: u16 = 0x0002;
+    const MAP_TYPE_PROTO_ID: u16 = 0x0003;
+    const MAP_TYPE_FIELD_ID: u16 = 0x0004;
+    const MAP_TYPE_METHOD_ID: u16 = 0x0005;
+    const MAP_TYPE_CLASS_DEF: u16 = 0x0006;
+    const MAP_TYPE_MAP_LIST: u16 = 0x1000;
+    const MAP_TYPE_CLASS_DATA: u16 = 0x2000;
+    const MAP_TYPE_CODE_ITEM: u16 = 0x2001;
+    const MAP_TYPE_STRING_DATA: u16 = 0x2002;
+
     // ------------------------------------------------------------------ //
     // Lucky Patcher: detector de firma AOSP y de módulo embebido
     // ------------------------------------------------------------------ //

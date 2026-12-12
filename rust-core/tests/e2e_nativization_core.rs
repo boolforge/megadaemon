@@ -710,12 +710,20 @@ fn t2_f04_01_supervisor_respects_paused_sentinel_before_loop() {
 fn t2_f04_02_supervisor_lock_mutual_exclusion() {
     let sb = TestSandbox::new("f04_lock");
     let lock_path = sb.prefix.join(".lock-supervisor");
-    let _g1 = megadaemon_core::procs::lock_tomar(&lock_path)
-        .expect("first lock acquisition should succeed");
-    let g2 = megadaemon_core::procs::lock_tomar(&lock_path);
-    assert!(
-        g2.is_err(),
-        "second concurrent supervisor lock acquisition on same prefix must fail"
+    // MEASURED (2026-12-12, the job quality of the CI): the test called a
+    // lock_tomar that returns a Result and does not exist; the real API is
+    // lock_toma(ruta) -> Toma (Tomado | Ocupado | Desconocido).
+    let t1 = megadaemon_core::procs::lock_toma(&lock_path);
+    assert_eq!(
+        t1,
+        megadaemon_core::procs::Toma::Tomado,
+        "the first acquisition must take the lock"
+    );
+    let t2 = megadaemon_core::procs::lock_toma(&lock_path);
+    assert_ne!(
+        t2,
+        megadaemon_core::procs::Toma::Tomado,
+        "a second concurrent acquisition on the same prefix must NOT take it"
     );
 }
 

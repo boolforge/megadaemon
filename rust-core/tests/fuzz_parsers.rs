@@ -25,6 +25,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::fs;
 use std::io::Write as _;
+use std::os::unix::process::ExitStatusExt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -558,7 +559,7 @@ fn md_fuzz_child() {
     let only = std::env::var("MD_FUZZ_CASE").ok();
 
     let indices: Vec<usize> = match only {
-        Some(v) => vec![v.parse().unwrap_or(0)],
+        Some(ref v) => vec![v.parse().unwrap_or(0)],
         None => (0..cases()).collect(),
     };
 
@@ -600,7 +601,7 @@ fn fuzz_parsers_isolated() {
     let mut checked = 0usize;
 
     for target in TARGETS {
-        let child = Command::new(&exe)
+        let mut child = Command::new(&exe)
             .args(["--exact", "md_fuzz_child", "--nocapture", "--test-threads=1"])
             .env("MD_FUZZ_CHILD", "1")
             .env("MD_FUZZ_TARGET", target)
@@ -682,7 +683,7 @@ fn fuzz_parsers_isolated() {
 
 /// Re-runs ONE case in its own child to save the exact input that aborts.
 fn reproduce(exe: &Path, target: &str, index: usize, failures: &mut Vec<String>) {
-    let child = Command::new(exe)
+    let mut child = Command::new(exe)
         .args(["--exact", "md_fuzz_child", "--nocapture", "--test-threads=1"])
         .env("MD_FUZZ_CHILD", "1")
         .env("MD_FUZZ_TARGET", target)

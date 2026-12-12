@@ -1415,7 +1415,14 @@ fn el_passthrough_traduce_la_ruta_al_dialecto_de_google() {
         "/v1internal:generateContent"
     );
 }
+// MEASURED (2026-12-12, the job quality of the CI): this module had neither
+// #[cfg(test)] nor use super::*, so the WHOLE suite of rust-core failed to
+// compile with ~100 "cannot find function/type" errors and the job could not
+// say which binary failed.
+#[cfg(test)]
 mod tests {
+    use super::*;
+
     /// MEASURED (2026-11-24 (phone): the language server asks for the Gemini routes
     /// **with a slash** (`/v1internal/generateContent`) and the catalog as
     /// `/v1internal/listModels`.  The shim only recognized the two-colon
@@ -1857,6 +1864,21 @@ mod tests {
             Some(Dialecto::Gemini)
         );
         assert!(es_ruta_proxy("/v1internal:streamGenerateContent"));
+    }
+
+    /// A rule for the tests.
+    ///
+    /// MEASURED (2026-12-12, the job quality of the CI): this helper had
+    /// disappeared, so the WHOLE test suite of rust-core did not compile and
+    /// the job could not even say which binary failed.
+    fn r_tmp(id: &str) -> crate::agyshim::Regla {
+        crate::agyshim::Regla {
+            id: id.to_string(),
+            cuando: crate::agyshim::Condicion::Siempre,
+            hacer: crate::agyshim::Accion::Pasar,
+            activa: false,
+            veces: 0,
+        }
     }
 
     #[test]
