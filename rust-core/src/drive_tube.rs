@@ -183,14 +183,25 @@ pub fn subir(
     if temporal {
         let _ = std::fs::remove_file(&subir_path);
     }
+    // MEASURED (2026-12-12, the audit): up.sha256 is the hash of the LOCAL file,
+    // so up.sha256 == sha_local was ALWAYS true and tubo deleted the only copy of
+    // the data.  The read-back of the object in Drive decides now.
+    let (verificado, sha256_drive) =
+        match drive_native::verificar_subida(&up.file_id, bytes, &sha_local, state_dir) {
+            Ok(r) => (true, r.sha256.unwrap_or_default()),
+            Err(e) => {
+                eprintln!("drive-tubo: la subida NO se pudo verificar: {}", e);
+                (false, String::new())
+            }
+        };
     Ok(json!({
         "ok": true,
         "nombre": nombre_final,
         "id": up.file_id,
         "bytes": bytes,
         "sha256_local": sha_local,
-        "sha256_drive": up.sha256,
-        "verificado": up.sha256 == sha_local,
+        "sha256_drive": sha256_drive,
+        "verificado": verificado,
         "es_carpeta": es_carpeta,
         "folder_id": folder_id,
     }))
