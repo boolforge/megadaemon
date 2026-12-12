@@ -921,6 +921,9 @@ pub fn thermal_json() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // MEASURED (2026-12-12, the merge of the core port): PathBuf was not in
+    // scope and the test target did not compile.
+    use std::path::PathBuf;
 
     fn tmpdir() -> PathBuf {
         let d = std::env::temp_dir().join(format!("md-core-audit-{}", std::process::id()));

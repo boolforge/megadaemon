@@ -757,7 +757,9 @@ fn the_emergency_path_asks_the_shared_chain_and_says_when_there_is_none() {
     let found = std::fs::read_dir(&l.state).unwrap().flatten().any(|e| {
         e.file_name()
             .to_string_lossy()
-            .starts_with("md-oneliner-report-")
+            // MEASURED (2026-12-12, the merge of lane N1): the binary is mdtools now
+            // and it writes mdtools-report-*.
+            .starts_with("mdtools-report-")
     });
     assert!(found, "the report was not written: {output}");
 }
