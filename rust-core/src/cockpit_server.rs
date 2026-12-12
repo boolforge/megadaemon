@@ -2717,8 +2717,12 @@ fn handle_client(mut stream: TcpStream) {
                 };
                 send_json(&mut stream, &v);
             }
+            // MEASURED (2026-12-12, the UI job of the CI): /api/versions was NOT in
+            // this list, so the panel of the history of the versions got a 404
+            // from the final arm and the console of the browser carried
+            // "Failed to load resource" in every run.
             "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento" | "/api/credenciales"
-            | "/api/rescate" => {
+            | "/api/rescate" | "/api/versions" => {
                 // MEASURED (2026-12-01): These five routes were ONLY in the
                 // router GET ⇒ a POST fell on the final 404 and the plane
                 // mobile control was unusable from the browser (which is
@@ -3824,6 +3828,7 @@ fn handle_client(mut stream: TcpStream) {
             | "/api/mantenimiento"
             | "/api/credenciales"
             | "/api/rescate"
+            | "/api/versions"
     ) {
         let v = control_movil(method, path, body_slice);
         send_json(&mut stream, &v);
@@ -3832,6 +3837,39 @@ fn handle_client(mut stream: TcpStream) {
 
     let qp = parse_query_params(query);
     match path {
+        // MEASURED (2026-12-12, the UI job of the CI): /api/login was ONLY in
+        // the GET router, so the POST of the login card fell on the final
+        // catch-all arm, which answers an INVENTED envelope
+        // ({"status":"executed","endpoint":...,"engine":...}) and the card
+        // painted NOTHING: the result of the call was never there.
+        "/api/login" => {
+            let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+            let cuenta = {
+                let a = body
+                    .get("account")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                if a.is_empty() {
+                    body.get("email")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string()
+                } else {
+                    a
+                }
+            };
+            let v = crate::login::login_app(
+                body.get("app").and_then(|v| v.as_str()).unwrap_or(""),
+                &cuenta,
+                body.get("package").and_then(|v| v.as_str()).unwrap_or(""),
+                body.get("dry_run")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false),
+            );
+            send_json(&mut stream, &v);
+        }
         // MEASURED (2026-12-04, the boss: "chat and agent do not show
         // response"): the POST to `/v1/chat/completions` fell into the arm of the
         // shim, which returns a INVENTED response
@@ -4475,9 +4513,15 @@ fn handle_client(mut stream: TcpStream) {
             let b64 = body_json["data_b64"].as_str().unwrap_or("");
             let raw_bytes = decode_base64(b64);
             let out_path = format!("{}/{}", up, safe_name);
-            let _ = fs::write(&out_path, &raw_bytes);
-
-            let sz = raw_bytes.len();
+            // MEASURED (2026-12-12, the audit): the result of the write was
+            // discarded and the answer was built from the in-memory buffer, so
+            // an ENOSPC (the normal failure on a phone) answered OK with a size
+            // for a file that is NOT on disk.  The size comes from the file on
+            // disk now and the failure is answered as an error.
+            let error_escritura = fs::write(&out_path, &raw_bytes).err().map(|e| e.to_string());
+            let sz = std::fs::metadata(&out_path)
+                .map(|m| m.len() as usize)
+                .unwrap_or(0);
             let die = binwalk_die::analyze_binary_full(&out_path);
             let hex_head = raw_bytes
                 .iter()
@@ -4505,7 +4549,8 @@ fn handle_client(mut stream: TcpStream) {
             send_json(
                 &mut stream,
                 &json!({
-                    "status": "OK",
+                    "status": if error_escritura.is_none() { "OK" } else { "error" },
+                    "write_error": error_escritura,
                     "filename": safe_name,
                     "path": out_path,
                     "size_bytes": sz,

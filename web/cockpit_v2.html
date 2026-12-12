@@ -1748,7 +1748,11 @@
           if (!caja) return;
           caja.textContent = "loading...";
           try {
-            const r = await fetch("/api/versions", { headers: { "X-API-Key": window.__apiKey || "" } });
+            // MEASURED (2026-12-12, the UI job of the CI): this fetch sent a raw
+            // X-API-Key (empty in the CI) instead of the session headers that
+            // every other call uses, so the daemon answered 404 and the console
+            // of the browser carried "Failed to load resource".
+            const r = await fetch("/api/versions", { cache: "no-store", headers: authHeaders() });
             const d = await r.json();
             const cuando = d.installed_at ? new Date(d.installed_at * 1000).toISOString() : "never";
             const filas = (d.installs || []).map(function (x) {
