@@ -147,6 +147,10 @@ jobs:
           # tests at all: crates/webhttp had its 8 tests dead.  This gate
           # blocks it, and the baseline of reference/tests-vivos.json only
           # goes UP.
+          # MEASURED (2026-12-13): two mod at the same level in one file is the
+          # E0428 that made the test target not compile without a single test
+          # running (and the higiene gate did not see it).
+          "$BIN" mod-duplicados
           "$BIN" tests-vivos
           "$BIN" self-test
       # MEASURED (2026-12-01): three PURE test banks (no charge, no network, no

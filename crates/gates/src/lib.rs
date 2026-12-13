@@ -42,6 +42,7 @@ pub mod lang;
 pub mod ingles;
 pub mod lex;
 pub mod medir;
+pub mod mod_duplicados;
 pub mod modulos;
 pub mod plan_gate;
 pub mod nativo;
@@ -95,6 +96,7 @@ pub fn main_como_binario() -> ExitCode {
         "self-test" => autotest::cmd(&args[1..], &raiz_repo()),
         "tipos" => tipos::cmd(&args[1..], &raiz_repo()),
         "sintaxis" => sintaxis::cmd(&args[1..], &raiz_repo()),
+        "mod-duplicados" => mod_duplicados::cmd(&args[1..], &raiz_repo()),
         "tests-vivos" => tests_vivos::cmd(&args[1..], &raiz_repo()),
         "propietario" => propietario::cmd(&args[1..], &raiz_repo()),
         "secretos" => secretos::cmd(&args[1..], &raiz_repo()),
@@ -139,6 +141,7 @@ fn usage() {
     println!("md-gates propietario                     (document yes, copy no)");
     println!("md-gates ui                              (the static checks of the cockpit UI)");
     println!("md-gates sintaxis                        (every .rs is parsed with rustfmt)");
+    println!("md-gates mod-duplicados [dir]         (no module declared twice at the same level)");
     println!("md-gates tests-vivos                      (no crate with its tests commented out)");
     println!("md-gates yaml <fichero.yml>...           (the linter of the workflows)");
     println!("md-gates lex [--check] [ruta...]         (what is CODE and what is TEXT)");

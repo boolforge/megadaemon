@@ -8,7 +8,8 @@
 // ! anything (the same mistake, not repeated).
 
 use crate::{
-    arnes, escapes, higiene, knobs, lang, lex, nativo, propietario, secretos, sintaxis, tests_vivos, ui,
+    arnes, escapes, higiene, knobs, lang, lex, mod_duplicados, nativo, propietario, secretos,
+    sintaxis, tests_vivos, ui,
     unsafe_gate, yaml,
 };
 use std::fs;
@@ -282,6 +283,25 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
             concat!("colo", "urful")
         ));
         out.push(("lang-britanico-limite", dentro.is_empty()));
+    }
+
+    // --- the duplicate modules: two 'mod' at the same level have to be REJECTED
+    {
+        let raiz = tmp("mod-duplicados");
+        escribe(
+            &raiz,
+            "a.rs",
+            "mod tests {\n}\n\n#[cfg(test)]\nmod tests {\n}\n",
+        );
+        let rc = mod_duplicados::cmd(&[], &raiz);
+        out.push(("mod-duplicados-rechaza", rc == ExitCode::from(1)));
+        // The same name in TWO files, or nested inside another, is NOT a duplicate.
+        let bien = tmp("mod-duplicados-acepta");
+        escribe(&bien, "a.rs", "mod tests {\n}\n");
+        escribe(&bien, "b.rs", "mod tests {\n}\n");
+        escribe(&bien, "c.rs", "mod fuera {\n    mod tests {\n    }\n}\n");
+        let rc = mod_duplicados::cmd(&[], &bien);
+        out.push(("mod-duplicados-acepta", rc == ExitCode::SUCCESS));
     }
 
     out
