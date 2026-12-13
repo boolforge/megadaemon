@@ -135,7 +135,9 @@ state/alerts.ndjson
 state/.repo_publish.json
 state/config.json
 state/diagnostico/
-bin/
+# ONLY the root: a bare bin/ also swallowed crates/*/src/bin/ (measured
+# 2026-12-13: md-medir-carga.rs and md-energia.rs never reached the tree).
+/bin/
 hooks-payload-*.so
 libgcc_s.so.1
 
