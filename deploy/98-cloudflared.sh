@@ -368,6 +368,10 @@ load1() {
 # --- leaves EXACTLY ONE cloudflared ---------------------------------------
 reiniciar_cloudflared() {
     L=$(load1)
+    # MEASURED (2026-12-06): el techo es 32 (4 x 8 nucleos).  Con 8 el movil
+    # saturado (load1=22) se negaba a relanzar el tunel mientras estaba
+    # INALCANZABLE: el techo alto no ahoga el stack (el supervisor baja a
+    # load1=5-9 en reposo) y deja que un proceso nuevo arranque.
     if [ "$L" -ge "$MAX_LOAD" ] 2>/dev/null; then
         log "movil SATURADO (load1=$L >= $MAX_LOAD): no relanzo cloudflared"
         return 1

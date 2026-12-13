@@ -3441,3 +3441,42 @@ mod tests {
         assert!(primero >= 10);
     }
 }
+
+// ---------------------------------------------------------------------------
+// TESTS (sin red, sin movil, sin daemon)
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// La gracia del arranque: un /health que falla nada mas arrancar el
+    /// daemon NO es un fallo (si lo fuera, el supervisor mataba a un daemon
+    /// sano con la carga medida en el movil).
+    #[test]
+    fn la_gracia_cubre_el_arranque() {
+        let ahora = std::time::Instant::now();
+        // Sin arranque no hay gracia (el daemon lleva tiempo vivo).
+        assert!(!en_gracia_arranque(None, ahora, 60));
+        // Recien arrancado: hay gracia.
+        assert!(en_gracia_arranque(Some(ahora), ahora, 60));
+        // Arrancado hace mas de la gracia: no hay gracia.
+        let viejo = ahora - Duration::from_secs(61);
+        assert!(!en_gracia_arranque(Some(viejo), ahora, 60));
+    }
+
+    /// El umbral de fallos tiene que ser MAYOR que 3 (el valor viejo): con
+    /// load1=22 un /health lento puede fallar varias vueltas seguidas.
+    #[test]
+    fn el_umbral_es_mayor_que_tres() {
+        assert!(fallos_sin_respuesta() >= 12);
+    }
+
+    /// El backoff del reinicio crece y no baja de un minuto.
+    #[test]
+    fn el_backoff_crece() {
+        let primero = backoff(1);
+        let segundo = backoff(2);
+        assert!(segundo >= primero, "el backoff tiene que crecer");
+        assert!(primero >= 10);
+    }
+}

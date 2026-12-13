@@ -243,6 +243,14 @@ pub fn relanzar_tunel() -> Vec<String> {
     acciones
 }
 
+/// How long the probe of the tunnel waits (seconds).
+fn keeper_timeout_tunel_s() -> u64 {
+    // MEASURED (2026-12-06): el sondeo va por INTERNET (el tunel publico del
+    // movil) => 10 s.  El probe vive en un hilo aparte, asi que la espera
+    // NO retrasa la vigilancia del supervisor (que va cada 5 s).
+    crate::effective_config::u64_de("movil.keeper_timeout_tunel_s", 10).max(1)
+}
+
 /// Watches the tunnel and relaunches it when it is really dead.
 ///
 /// MEASURED (2026-12-05/06, movil SM-G998B): nobody watched the tunnel: the

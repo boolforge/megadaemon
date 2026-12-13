@@ -68,6 +68,10 @@ REPO="$(cd "$(dirname "$SELF")/.." 2>/dev/null && pwd)"
 [ -n "${REPO:-}" ] || REPO="$PWD"
 
 MD_DIR=/data/local/tmp/megadaemon
+# El prefijo PERSISTENTE del daemon.  MD_DIR es VOLATIL (/data/local/tmp): lo
+# que se instala ahi se pierde al reiniciar el movil (medido: por eso el
+# movil se quedo sin nada).  Lo que tiene que vivir es en /data/adb.
+MD_PREFIX=/data/adb/megadaemon
 STATE_REAL_DEFAULT=/data/user/0/com.agy/files/megadaemon/state
 SUP=/data/adb/service.d/99-megadaemon.sh
 REPO_SLUG=boolforge/megadaemon
@@ -197,6 +201,14 @@ build_arm64() {
   [ -x "$B" ] || { warn "no salio el binario en $B"; return 1; }
   say "build ARM64 OK: $B ($(wc -c < "$B") B)"
   MD_BIN_LOCAL="$B"
+  # El vigilante NATIVO del tunel (crates/tunnel-watchdog) es un binario PROPIO
+  # (no un target de rust-core) => se compila aparte.  NO es obligatorio: si
+  # falla, el watchdog de shell sigue siendo el respaldo.
+  if ( cd "$WT/crates/tunnel-watchdog" && cargo build --release --target aarch64-linux-android -j "${MD_JOBS:-2}" ) >>"$MD_BUILD_LOG" 2>&1; then
+    say "vigilante nativo compilado: $MD_TARGET_DIR/aarch64-linux-android/release/md-watchdog-tunel"
+  else
+    warn "no se pudo compilar el vigilante nativo (sigue el watchdog de shell)"
+  fi
   return 0
 }
 
@@ -586,6 +598,35 @@ else
   [ "$(root "test -x $MD_DIR/megadaemon-core && echo SI" | tr -d '\r\n')" = "SI" ] || { root "cp -f $MD_DIR/megadaemon-core.bak $MD_DIR/megadaemon-core"; die "el binario no quedó ejecutable: restaurado el anterior"; }
 fi
 say "binario instalado y ejecutable (+x)"
+
+# --- 2b) el vigilante NATIVO del tunel (OPCIONAL) ---------------------------
+# MEASURED (2026-12-06, movil SM-G998B): el watchdog de shell se negaba a
+# relanzar el tunel con load1=22 (MAX_LOAD=8) y relanzaba contra una ruta de
+# cloudflared que NO existe en el movil (el binario real esta en el prefijo).
+# El vigilante nativo (crates/tunnel-watchdog) ya lo hace bien.
+#
+# DESTINO: /data/adb/megadaemon/md-watchdog-tunel (el prefijo PERSISTENTE:
+# /data/local/tmp es VOLATIL y se pierde al reiniciar).
+# NO es obligatorio: si no se puede instalar, el watchdog de shell sigue
+# siendo el respaldo y el stack funciona igual.
+say "=== 2b) vigilante nativo del tunel (opcional) ==="
+WD_SRC="$MD_TARGET_DIR/aarch64-linux-android/release/md-watchdog-tunel"
+if [ ! -x "$WD_SRC" ]; then
+  warn "no hay binario local del vigilante ($WD_SRC): se sigue con el watchdog de shell"
+else
+  if [ "$DESTINO" = movil ]; then
+    root "cp -f $WD_SRC $MD_PREFIX/md-watchdog-tunel.new && chmod 755 $MD_PREFIX/md-watchdog-tunel.new && mv -f $MD_PREFIX/md-watchdog-tunel.new $MD_PREFIX/md-watchdog-tunel && chmod 755 $MD_PREFIX/md-watchdog-tunel && test -x $MD_PREFIX/md-watchdog-tunel && echo INSTALADO"
+  else
+    "$ADB" push "$WD_SRC" "$MD_DIR/md-watchdog-tunel.new" >/dev/null 2>&1 \
+      && root "mkdir -p $MD_PREFIX; chmod 755 $MD_DIR/md-watchdog-tunel.new; cp -f $MD_DIR/md-watchdog-tunel.new $MD_PREFIX/md-watchdog-tunel; chmod 755 $MD_PREFIX/md-watchdog-tunel" \
+      || warn "no pude instalar el vigilante nativo: se sigue con el watchdog de shell"
+  fi
+  if [ "$(root "test -x $MD_PREFIX/md-watchdog-tunel && echo SI" | tr -d '\r\n')" = "SI" ]; then
+    say "vigilante nativo del tunel instalado en $MD_PREFIX/md-watchdog-tunel"
+  else
+    warn "el vigilante nativo no quedo ejecutable: se sigue con el watchdog de shell"
+  fi
+fi
 
 say "=== 3) reinicio del daemon ==="
 root "pkill -x megadaemon-core 2>/dev/null; sleep 2"
