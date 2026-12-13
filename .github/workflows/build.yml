@@ -142,6 +142,12 @@ jobs:
           # ratchet: the ceiling of every file is in
           # `tools/escapes-ceiling.tsv` and it can only go DOWN.
           "$BIN" escapes
+          # MEASURED (2026-12-13): a crate whose tests are commented out
+          # (# [test] instead of #[test]) compiles and the CI runs it with NO
+          # tests at all: crates/webhttp had its 8 tests dead.  This gate
+          # blocks it, and the baseline of reference/tests-vivos.json only
+          # goes UP.
+          "$BIN" tests-vivos
           "$BIN" self-test
       # MEASURED (2026-12-01): three PURE test banks (no charge, no network, no
       # phone) that were NOT in the CI: nobody ran them, so nobody saw their
