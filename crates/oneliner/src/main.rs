@@ -1500,6 +1500,55 @@ fn harvest_cmd(o: &Opts) -> i32 {
     0
 }
 
+/// The ELF machine of a file (`None` when the file is not an ELF).
+fn elf_machine(path: &Path) -> Option<u16> {
+    let mut head = [0u8; 20];
+    let mut f = std::fs::File::open(path).ok()?;
+    std::io::Read::read_exact(&mut f, &mut head).ok()?;
+    if &head[0..4] != b"\x7fELF" {
+        return None;
+    }
+    // EI_DATA (byte 5): 1 = little endian, 2 = big endian.  e_machine: 18..20.
+    let pair = [head[18], head[19]];
+    Some(if head[5] == 2 {
+        u16::from_be_bytes(pair)
+    } else {
+        u16::from_le_bytes(pair)
+    })
+}
+
+/// The machine an asset is published for, by its name (`None` when the name
+/// does not say it).
+fn machine_of_name(name: &str) -> Option<u16> {
+    let n = name.to_ascii_lowercase();
+    if n.contains("arm64") || n.contains("aarch64") {
+        Some(183) // EM_AARCH64
+    } else if n.contains("x86_64") || n.contains("amd64") {
+        Some(62) // EM_X86_64
+    } else if n.contains("riscv64") {
+        Some(243) // EM_RISCV
+    } else if n.contains("armv7") {
+        Some(40) // EM_ARM
+    } else {
+        None
+    }
+}
+
+/// The machine of this build (the architecture it was compiled for).
+fn my_machine() -> Option<u16> {
+    if cfg!(target_arch = "aarch64") {
+        Some(183)
+    } else if cfg!(target_arch = "x86_64") {
+        Some(62)
+    } else if cfg!(target_arch = "arm") {
+        Some(40)
+    } else if cfg!(target_arch = "riscv64") {
+        Some(243)
+    } else {
+        None
+    }
+}
+
 /// Replaces itself with the newest published binary and re-executes.
 fn self_update(o: &Opts) -> i32 {
     let rel = match resolver(o) {
@@ -1520,6 +1569,25 @@ fn self_update(o: &Opts) -> i32 {
             return 1;
         }
     };
+    // MEASURED (2026-12-13, the job `oneliner` of the CI and the local bank):
+    // the tool replaced ITSELF with the published `mdtools-arm64` on an x86_64
+    // host, and every later spawn died with "Exec format error" (before that,
+    // with EACCES: `/system/bin/chmod` does not exist outside Android).  A
+    // binary of another machine is NEVER installed: the name of the asset
+    // decides BEFORE the download (the PC does not spend 2 MB on every run)
+    // and the ELF header of the downloaded file decides AFTER it.
+    if let (Some(mine), Some(theirs)) = (my_machine(), machine_of_name(&ch.binary.name)) {
+        if mine != theirs {
+            say(
+                "self-update",
+                &format!(
+                    "the published {} is for another machine (ELF {theirs}, I am {mine}): NOT downloaded",
+                    ch.binary.name
+                ),
+            );
+            return 1;
+        }
+    }
     let mio = match checksum::sha256_file(&yo) {
         Ok(s) => s,
         Err(e) => {
@@ -1562,10 +1630,33 @@ fn self_update(o: &Opts) -> i32 {
         let _ = std::fs::remove_file(&nuevo);
         return 2;
     }
-    let _ = std::process::Command::new("/system/bin/chmod")
-        .arg("755")
-        .arg(&nuevo)
-        .status();
+    if let (Some(mine), Some(theirs)) = (my_machine(), elf_machine(&nuevo)) {
+        if mine != theirs {
+            say(
+                "self-update",
+                &format!(
+                    "the downloaded binary is for another machine (ELF {theirs}, I am {mine}): NOT installed"
+                ),
+            );
+            let _ = std::fs::remove_file(&nuevo);
+            return 2;
+        }
+    }
+    // The +x bit with the API of std (it works on Android and on the PC); the
+    // Android tool stays as the fallback when the API refuses.
+    #[cfg(unix)]
+    let bit_set = {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&nuevo, std::fs::Permissions::from_mode(0o755)).is_ok()
+    };
+    #[cfg(not(unix))]
+    let bit_set = false;
+    if !bit_set {
+        let _ = std::process::Command::new("/system/bin/chmod")
+            .arg("755")
+            .arg(&nuevo)
+            .status();
+    }
     let _ = std::fs::rename(&yo, yo.with_extension("prev"));
     if let Err(e) = std::fs::rename(&nuevo, &yo) {
         say("self-update", &format!("it could not be replaced: {e}"));
@@ -1639,4 +1730,66 @@ fn main() {
         }
     };
     std::process::exit(codigo);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An ELF header of 20 bytes for a machine.
+    fn header(machine: u16, big_endian: bool) -> Vec<u8> {
+        let mut b = vec![0x7f, b'E', b'L', b'F', 2, if big_endian { 2 } else { 1 }, 1, 0];
+        b.extend_from_slice(&[0u8; 10]);
+        b.extend_from_slice(&if big_endian {
+            machine.to_be_bytes()
+        } else {
+            machine.to_le_bytes()
+        });
+        b
+    }
+
+    fn write(name: &str, bytes: &[u8]) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("mdtools-elf-{}-{}", std::process::id(), name));
+        std::fs::write(&p, bytes).unwrap();
+        p
+    }
+
+    #[test]
+    fn the_machine_of_an_elf_is_read_in_both_orders() {
+        let le = write("le", &header(183, false));
+        let be = write("be", &header(183, true));
+        assert_eq!(elf_machine(&le), Some(183));
+        assert_eq!(elf_machine(&be), Some(183));
+        let _ = std::fs::remove_file(&le);
+        let _ = std::fs::remove_file(&be);
+    }
+
+    #[test]
+    fn a_file_that_is_not_an_elf_has_no_machine() {
+        let p = write("txt", b"#!/bin/sh\necho hi\n");
+        assert_eq!(elf_machine(&p), None);
+        let _ = std::fs::remove_file(&p);
+        assert_eq!(elf_machine(Path::new("/does/not/exist")), None);
+    }
+
+    #[test]
+    fn the_name_of_the_asset_says_the_machine() {
+        assert_eq!(machine_of_name("mdtools-arm64"), Some(183));
+        assert_eq!(machine_of_name("mdtools-aarch64"), Some(183));
+        assert_eq!(machine_of_name("mdtools-x86_64"), Some(62));
+        assert_eq!(machine_of_name("mdtools-amd64"), Some(62));
+        assert_eq!(machine_of_name("mdtools-riscv64"), Some(243));
+        assert_eq!(machine_of_name("mdtools-armv7"), Some(40));
+        assert_eq!(machine_of_name("mdtools"), None);
+    }
+
+    #[test]
+    fn the_machine_of_the_build_is_the_one_of_its_own_elf() {
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(
+            my_machine(),
+            elf_machine(&exe),
+            "the build and its own ELF disagree about the machine"
+        );
+    }
 }

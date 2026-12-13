@@ -179,11 +179,18 @@ fn health_server() -> u16 {
 
 /// Runs a tool of the crate in the lab.
 fn run(l: &Lab, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
-    // MEASURED (2026-12-12, the job oneliner of the CI): the binary of the test
-    // profile lost its exec bit in the runner (the artifact of the cache is
-    // uplifted over target/debug/mdtools) and the spawn failed with EACCES
-    // ("Permission denied") in four tests.  The bit is restored before the
-    // spawn: it is an artifact of the cache, not of the product.
+    // MEASURED (2026-12-13, the job `oneliner` of the CI and the local bank):
+    // the tool SELF-UPDATES on every run unless `MD_ONELINER_NO_SELF_UPDATE`
+    // is set, and this bank did not set it.  The first test that reached the
+    // REAL GitHub API downloaded the published `mdtools-arm64` (ARM64,
+    // 2,181,904 B) and renamed it over the x86_64 binary under test: every
+    // later spawn died with "Exec format error" (and with EACCES before,
+    // because `/system/bin/chmod` does not exist outside Android).  The bank
+    // uses NO network, so the self-update is off here; the product now refuses
+    // a binary of another machine (see `self_update`).
+    //
+    // The exec bit is restored anyway: a cache that loses it is an artifact of
+    // the runner, not of the product.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -199,6 +206,7 @@ fn run(l: &Lab, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
     let mut cmd = Command::new(args[0]);
     cmd.args(&args[1..])
         .env("PATH", format!("{}:{}", l.bin.display(), std::env::var("PATH").unwrap_or_default()))
+        .env("MD_ONELINER_NO_SELF_UPDATE", "1")
         .env_remove("GITHUB_TOKEN")
         .env_remove("DUCKDNS_TOKEN")
         .env_remove("MEGADAEMON_DOMAIN")
@@ -208,9 +216,10 @@ fn run(l: &Lab, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
         cmd.env(k, v);
     }
     let out = cmd.output().unwrap_or_else(|e| {
-        // MEASURED (2026-12-13, the job oneliner of the CI): four tests die
+        // MEASURED (2026-12-13, the job oneliner of the CI): four tests died
         // here with EACCES and then with ENOEXEC while eight sibling tests
-        // spawn the SAME path.  The diagnostic says what the path really is.
+        // spawned the SAME path.  The diagnostic says what the path really is
+        // (it is what found the self-update; see the comment of `run`).
         let meta = std::fs::metadata(args[0]).ok();
         let head: Vec<u8> = std::fs::read(args[0])
             .map(|v| v.into_iter().take(8).collect())
@@ -588,4 +597,81 @@ fn rescue_fails_when_the_phone_is_dead() {
     );
     assert_eq!(code, 2, "a dead phone should exit with 2 (NOT 0): {output}");
     assert!(output.contains("/health answered 0"), "{output}");
+}
+
+// ---------------------------------------------------------- the self-update ---
+
+/// The ELF machine of a file (`None` when the file is not an ELF).
+fn machine_of(path: &std::path::Path) -> Option<u16> {
+    let mut head = [0u8; 20];
+    let mut f = std::fs::File::open(path).ok()?;
+    std::io::Read::read_exact(&mut f, &mut head).ok()?;
+    if &head[0..4] != b"\x7fELF" {
+        return None;
+    }
+    let pair = [head[18], head[19]];
+    Some(if head[5] == 2 {
+        u16::from_be_bytes(pair)
+    } else {
+        u16::from_le_bytes(pair)
+    })
+}
+
+/// The tool NEVER replaces itself with a binary of another machine.
+///
+/// MEASURED (2026-12-13): before the fix, the tool downloaded the published
+/// `mdtools-arm64` on an x86_64 host and renamed it over itself, and the bank
+/// of the PC tools died with "Exec format error".  The fake release publishes
+/// a binary whose ELF machine is one bit away from the one of the binary under
+/// test (so it can never be ours) with its REAL checksum: on a machine that is
+/// not aarch64 the name of the asset refuses it before the download, on
+/// aarch64 the ELF header refuses it after the download.  Either way the
+/// binary under test must come out untouched.
+#[test]
+fn the_self_update_never_installs_a_binary_of_another_machine() {
+    let l = Lab::new();
+    let bin_path = env!("CARGO_BIN_EXE_mdtools");
+    let mine = machine_of(std::path::Path::new(bin_path)).expect("the binary under test is an ELF");
+    let mut head = [0u8; 20];
+    head[0..4].copy_from_slice(b"\x7fELF");
+    head[4] = 2;
+    head[5] = 1;
+    head[6] = 1;
+    head[18..20].copy_from_slice(&(mine ^ 1).to_le_bytes());
+    let body = head.to_vec();
+    let sha = megadaemon_herramientas::sha::sha256_hex(&body);
+    let (base, routes) = shared_server();
+    // The resolver of the tool also wants the daemon of this platform: the
+    // fake release publishes the three names (android-arm64, linux-arm64 and
+    // linux-x86_64), so the test is the same on every machine.
+    let json = format!(
+        r#"{{"tag_name":"vtest","assets":[
+{{"name":"mdtools-arm64","browser_download_url":"{base}/assets/bin"}},
+{{"name":"mdtools-arm64.sha256","browser_download_url":"{base}/assets/sha"}},
+{{"name":"megadaemon-core-android-arm64","browser_download_url":"{base}/assets/bin"}},
+{{"name":"megadaemon-core-android-arm64.sha256","browser_download_url":"{base}/assets/sha"}},
+{{"name":"megadaemon-core-linux-arm64","browser_download_url":"{base}/assets/bin"}},
+{{"name":"megadaemon-core-linux-arm64.sha256","browser_download_url":"{base}/assets/sha"}},
+{{"name":"megadaemon-core-linux-x86_64","browser_download_url":"{base}/assets/bin"}},
+{{"name":"megadaemon-core-linux-x86_64.sha256","browser_download_url":"{base}/assets/sha"}}]}}"#
+    );
+    put_route(&routes, "/repos/falso/falso/releases/latest", 200, json.as_bytes());
+    put_route(&routes, "/assets/bin", 200, &body);
+    put_route(&routes, "/assets/sha", 200, format!("{sha}  mdtools-arm64\n").as_bytes());
+    let before = std::fs::read(bin_path).unwrap();
+    let (code, output) = run(
+        &l,
+        &[bin_path, "self-update", "--repo", "falso/falso"],
+        &[("MD_ONELINER_API_BASE", base.as_str())],
+    );
+    assert!(
+        output.contains("for another machine"),
+        "the tool did NOT refuse the binary of another machine: {output}"
+    );
+    assert_ne!(code, 0, "a refused self-update cannot exit with 0: {output}");
+    let after = std::fs::read(bin_path).unwrap();
+    assert!(
+        before == after,
+        "the tool replaced ITSELF with a binary of another machine"
+    );
 }
