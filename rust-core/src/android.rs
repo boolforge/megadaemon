@@ -2019,8 +2019,16 @@ mod tests {
                 "{} does not carry the secret",
                 nombre
             );
+            // MEASURED (2026-12-13): the clause "no hex digit at all" could
+            // never pass: the constant "[redactado]" itself carries a, c, d and
+            // e.  What it must not carry is a HASH: a run of eight hex digits
+            // (the fingerprint of the secret is 16, its prefix is "276f24ff").
+            let run_de_hex = s
+                .as_bytes()
+                .windows(8)
+                .any(|w| w.iter().all(|c| c.is_ascii_hexdigit()));
             assert!(
-                !s.contains("276f24ff") && !s.chars().any(|c| c.is_ascii_hexdigit()),
+                !s.contains("276f24ff") && !run_de_hex,
                 "{} does not carry a hash either",
                 nombre
             );

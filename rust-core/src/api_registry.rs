@@ -156,6 +156,11 @@ pub const RUTAS_V1: &[(&str, Clase)] = &[
     ("/api/pattern_scan", Clase::Capacidad),
     ("/api/peers", Clase::Superada("/api/v2/nodes")),
     ("/api/ping", Clase::Protocolo),
+    // MEASURED (2026-12-13): the server answers /api/versions (the versions of
+    // the binary and of the stack) and the registry did not classify it: the
+    // audit ninguna_ruta_v1_fuera_del_registro was red (107 routes in the
+    // server, 106 in the registry).
+    ("/api/versions", Clase::Protocolo),
     ("/api/pointer_scan", Clase::Capacidad),
     ("/api/power", Clase::Capacidad),
     ("/api/profile", Clase::Capacidad),
