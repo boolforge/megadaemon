@@ -196,18 +196,6 @@ fn tool_definitions_core() -> Value {
             }
         },
         {
-            "name": "re_spec",
-            "description": "The engine of the LTO-Decomp specification: the structural checks (NDJSON with a real exit code), the obligations that are still open and the context of the agent (the obligations, the absolute set, the guarantee classes and the map of the sections).",
-            "inputSchema": {
-                "type": "object",
-                "properties": {
-                    "accion": { "type": "string", "enum": ["obligations", "check", "context"], "default": "obligations" },
-                    "spec": { "type": "string", "description": "Path of the specification (for the check and the context)" },
-                    "only": { "type": "string", "description": "Comma separated checks: overlap, polarity, align, conformal, badges, lint" }
-                }
-            }
-        },
-        {
             "name": "megadaemon_mba_simplify",
             "description": "Algebraically simplify obfuscated Mixed Boolean-Arithmetic (MBA) expressions and opaque predicates (D810/Goomba style).",
             "inputSchema": {
