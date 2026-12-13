@@ -207,7 +207,22 @@ fn run(l: &Lab, args: &[&str], env: &[(&str, &str)]) -> (i32, String) {
     for (k, v) in env {
         cmd.env(k, v);
     }
-    let out = cmd.output().unwrap();
+    let out = cmd.output().unwrap_or_else(|e| {
+        // MEASURED (2026-12-13, the job oneliner of the CI): four tests die
+        // here with EACCES and then with ENOEXEC while eight sibling tests
+        // spawn the SAME path.  The diagnostic says what the path really is.
+        let meta = std::fs::metadata(args[0]).ok();
+        let head: Vec<u8> = std::fs::read(args[0])
+            .map(|v| v.into_iter().take(8).collect())
+            .unwrap_or_default();
+        panic!(
+            "the tool {} could not be spawned: {e} (size={:?}, first bytes={:?}, cwd={:?})",
+            args[0],
+            meta.map(|m| m.len()),
+            head,
+            l.root
+        );
+    });
     (
         out.status.code().unwrap_or(-1),
         format!(

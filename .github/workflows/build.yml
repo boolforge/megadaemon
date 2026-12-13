@@ -423,7 +423,7 @@ jobs:
     # whole lib) and the job was CANCELLED at 18:38 after 42 minutes of
     # compile.  The cache of cargo is only saved when the job completes, so a
     # timeout makes every run cold again.
-    timeout-minutes: 60
+    timeout-minutes: 120
     # MEASURED on 2026-11-22: this job was the ONLY one without the release overrides
     # => compilaba la suite con LTO + codegen-units=1 => el rustc lo MATABAN
     # por OOM en el runner (señal 9) => "la suite falló pero no se pudo
