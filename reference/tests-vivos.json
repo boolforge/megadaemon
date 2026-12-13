@@ -1,0 +1,20 @@
+{
+  "calidad": 0,
+  "canal-guard": 0,
+  "coronel": 0,
+  "drive-oauth": 36,
+  "forense": 0,
+  "gates": 3,
+  "go-retool": 45,
+  "herramientas": 3,
+  "hooks-payload": 0,
+  "injector-payload": 0,
+  "login": 0,
+  "npu-vs4l": 0,
+  "redact": 0,
+  "rescate": 3,
+  "rust-core": 4359,
+  "tunnel-watchdog": 27,
+  "webcdp": 0,
+  "webhttp": 0
+}
