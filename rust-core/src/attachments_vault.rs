@@ -2130,7 +2130,7 @@ mod tests {
         // MEASURED (2026-12-13, the job quality of the CI): a std Mutex is NOT
         // reentrant.  The guard was still alive when vacia_cache_fichas() locked
         // the same mutex again, so this test blocked for ever, the lib test
-        // binary never finished and the whole suite was cancelled by the
+        // binary never finished and the whole suite was canceled by the
         // timeout of the job in four consecutive runs.
         drop(cache);
         vacia_cache_fichas();

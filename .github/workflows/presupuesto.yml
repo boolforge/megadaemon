@@ -48,5 +48,5 @@ jobs:
           # the pipeline (bash -e without pipefail): the gate could die
           # measuring nothing.  Now it is a native tool: every request is
           # checked and every number is real.
-          cargo build --release --offline --manifest-path crates/presupuesto/Cargo.toml
+          cargo build --release --manifest-path crates/presupuesto/Cargo.toml
           crates/presupuesto/target/release/md-presupuesto

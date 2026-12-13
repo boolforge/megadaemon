@@ -354,7 +354,7 @@ No se nota porque **el gate de idioma no corre en el CI**: `md-calidad lang` es
 puerta que se mide pero no bloquea.
 
 ⇒ Mis 3 ficheros aportan **0** (traducidos al inglés, con los 4 britanismos
-`catalogue → catalog` corregidos) ⇒ **no hago subir el techo**, pero el que hay
+British spelling → `catalog` fixed) ⇒ **no hago subir el techo**, pero el que hay
 que arreglar es el de la base: o se sube el techo a 18.550 con la medición
 justa, o se baja lo que sobra (los 93). Lo dejo dicho, no lo toco (es de otro).
 
