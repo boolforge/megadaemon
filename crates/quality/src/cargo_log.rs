@@ -223,7 +223,7 @@ pub fn lineas_de_error(log: &str, n: usize) -> Vec<String> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_nombre_de_running_es_el_primero_que_termina_en_rs() {
         assert_eq!(
             nombre_de_running("     Running tests/audit_scout_ui.rs"),
@@ -246,7 +246,7 @@ mod tests {
         assert_eq!(nombre_de_running("     Running"), None);
     }
 
-    # [test]
+    #[test]
     fn quita_los_ansi() {
         let sucio = "\u{1b}[1m\u{1b}[32mtest result: ok.\u{1b}[0m";
         assert_eq!(quitar_ansi(sucio), "test result: ok.");
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(quitar_ansi("a\u{1b}b"), "a\u{1b}b");
     }
 
-    # [test]
+    #[test]
     fn los_errores_de_cargo_que_matan_al_binario() {
         assert!(es_error_de_binario(
             "error: test failed, to rerun pass --test x"
@@ -269,7 +269,7 @@ mod tests {
         assert!(!es_error_de_binario("warning: unused manifest key"));
     }
 
-    # [test]
+    #[test]
     fn un_binario_rojo_es_el_que_sigue_a_su_running() {
         let log = "     Running tests/ok.rs\ntest result: ok. 3 passed; 0 failed;\n     Running tests/malo.rs\ntest result: FAILED. 1 passed; 1 failed;\n";
         let a = analizar(log);
@@ -277,14 +277,14 @@ mod tests {
         assert_eq!(a.resultados.len(), 2);
     }
 
-    # [test]
+    #[test]
     fn un_binario_muerto_tambien_es_rojo() {
         let log = "     Running tests/muerto.rs\nerror: signal: 9\n";
         let a = analizar(log);
         assert_eq!(a.binarios_rojos, vec!["muerto".to_string()]);
     }
 
-    # [test]
+    #[test]
     fn un_error_de_compilacion_no_tiene_binario() {
         let log = "error[E0433]: failed to resolve\n --> src/lib.rs:1:1\n";
         let a = analizar(log);
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(a.errores.len(), 1);
     }
 
-    # [test]
+    #[test]
     fn la_salida_de_un_binario_va_desde_su_running_hasta_su_resultado() {
         let log = "     Running tests/a.rs\nrunning 2 tests\ntest a ... ok\ntest result: FAILED. 1 passed; 1 failed;\n     Running tests/b.rs\ntest result: ok. 2 passed; 0 failed;\n";
         let salida = salida_de_binario(log, "a");
@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(b.len(), 2);
     }
 
-    # [test]
+    #[test]
     fn las_lineas_de_error_llevan_el_numero_de_linea() {
         let log = "hello\nerror: could not compile\nnote: something\n";
         let e = lineas_de_error(log, 25);

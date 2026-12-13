@@ -216,7 +216,7 @@ fn mkdir_p(dir: &str) -> bool {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn write_one_line_per_event() {
         let dir = format!("/tmp/megadaemon_sink_{}", std::process::id());
         let ruta = format!("{dir}/eventos.ndjson");
@@ -235,7 +235,7 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    # [test]
+    #[test]
     fn una_ruta_imposible_da_error_explicito() {
         let sink = Sink::nuevo();
         let cand = vec!["/proc/esto-no-existe/x.ndjson".to_string()];

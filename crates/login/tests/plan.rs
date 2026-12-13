@@ -18,7 +18,7 @@ fn ctx() -> Context {
     )
 }
 
-# [test]
+#[test]
 fn a_tap_becomes_the_center_of_the_node() {
     let root = hier::parse(APP).expect("the dump parses");
     let step = Step::Tap {
@@ -33,7 +33,7 @@ fn a_tap_becomes_the_center_of_the_node() {
     );
 }
 
-# [test]
+#[test]
 fn a_tap_of_a_node_that_is_not_there_is_an_error() {
     let root = hier::parse(APP).expect("the dump parses");
     let step = Step::Tap {
@@ -44,7 +44,7 @@ fn a_tap_of_a_node_that_is_not_there_is_an_error() {
     assert_eq!(error.code(), "node_not_found");
 }
 
-# [test]
+#[test]
 fn the_account_that_is_tapped_is_the_configured_one() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let step = Step::Tap {
@@ -59,7 +59,7 @@ fn the_account_that_is_tapped_is_the_configured_one() {
     );
 }
 
-# [test]
+#[test]
 fn the_account_is_never_guessed() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let step = Step::Tap {
@@ -75,7 +75,7 @@ fn the_account_is_never_guessed() {
     assert_eq!(error.code(), "wrong_account");
 }
 
-# [test]
+#[test]
 fn without_a_configured_account_the_driver_stops() {
     let root = hier::parse(PICKER).expect("the dump parses");
     let step = Step::Tap {
@@ -87,7 +87,7 @@ fn without_a_configured_account_the_driver_stops() {
     assert_eq!(error.code(), "no_account_configured");
 }
 
-# [test]
+#[test]
 fn the_password_field_is_never_written_in() {
     let root = hier::parse(PASSWORD).expect("the dump parses");
     let step = Step::Write {
@@ -142,7 +142,7 @@ fn programs_of(template: &str) -> Vec<String> {
         .collect()
 }
 
-# [test]
+#[test]
 fn the_commands_only_use_the_allowed_programs() {
     let commands = vec![
         Command::Dump,
@@ -186,7 +186,7 @@ fn the_commands_only_use_the_allowed_programs() {
     }
 }
 
-# [test]
+#[test]
 fn the_screenshot_goes_to_the_evidence_directory() {
     let root = hier::parse(APP).expect("the dump parses");
     let step = Step::Screenshot {
@@ -202,7 +202,7 @@ fn the_screenshot_goes_to_the_evidence_directory() {
     );
 }
 
-# [test]
+#[test]
 fn an_optional_tap_of_a_node_that_is_not_there_does_nothing() {
     let root = hier::parse(APP).expect("the dump parses");
     let step = Step::TapIfThere {
@@ -213,7 +213,7 @@ fn an_optional_tap_of_a_node_that_is_not_there_does_nothing() {
     assert!(plan.is_empty(), "there is nothing to tap");
 }
 
-# [test]
+#[test]
 fn the_account_is_not_tapped_when_the_screen_cannot_be_checked() {
     // MEASURED (2026-12-04, lane login): the hierarchy of the ActivityManager
     // has no text, so the row of the account cannot be verified.  driver

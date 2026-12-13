@@ -125,7 +125,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn un_aviso_no_bloquea() {
         let v = Veredicto {
             pasos: vec![paso("fmt", Estado::Avisa)],
@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(v.codigo(), 0);
     }
 
-    # [test]
+    #[test]
     fn un_paso_que_bloquea_y_falla_hace_rojo_el_binario() {
         let v = Veredicto {
             pasos: vec![paso("fmt", Estado::Avisa), paso("suite", Estado::Falla)],
@@ -146,7 +146,7 @@ mod tests {
         assert!(v.informe().contains("QUALITY: FAIL"));
     }
 
-    # [test]
+    #[test]
     fn todo_en_verde_pasa() {
         let v = Veredicto {
             pasos: vec![paso("fmt", Estado::Pasa), paso("suite", Estado::Pasa)],
@@ -157,7 +157,7 @@ mod tests {
         assert!(v.informe().contains("QUALITY: PASS"));
     }
 
-    # [test]
+    #[test]
     fn el_informe_dice_cuantos_rojos_hay_y_cuantos_son_conocidos() {
         let v = Veredicto {
             pasos: vec![paso("suite", Estado::Pasa)],

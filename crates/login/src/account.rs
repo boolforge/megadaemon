@@ -261,7 +261,7 @@ impl Accounts {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn the_old_format_is_the_list_of_one_account() {
         let (accounts, rejected) = Accounts::parse("jfcarrb@gmail.com");
         assert_eq!(accounts.len(), 1);
@@ -272,7 +272,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn the_list_holds_one_account_per_line() {
         let (accounts, rejected) = Accounts::parse(
             "jfcarrb@gmail.com\ntimofonic@gmail.com\ninesbenitezmendez@gmail.com\n",
@@ -288,7 +288,7 @@ mod tests {
         assert!(!accounts.allows("darkataro@gmail.com"));
     }
 
-    # [test]
+    #[test]
     fn the_empty_lines_and_the_comments_are_ignored() {
         let (accounts, rejected) =
             Accounts::parse("\n# the accounts of the owner\njfcarrb@gmail.com\n\n");
@@ -296,20 +296,20 @@ mod tests {
         assert!(rejected.is_empty());
     }
 
-    # [test]
+    #[test]
     fn a_line_that_is_not_an_email_is_reported_and_never_used() {
         let (accounts, rejected) = Accounts::parse("jfcarrb@gmail.com\nnot-an-email\n");
         assert_eq!(accounts.len(), 1);
         assert_eq!(rejected, vec!["not-an-email".to_string()]);
     }
 
-    # [test]
+    #[test]
     fn the_same_email_twice_is_one_account() {
         let (accounts, _) = Accounts::parse("jfcarrb@gmail.com\nJFCARRB@GMAIL.COM\n");
         assert_eq!(accounts.len(), 1);
     }
 
-    # [test]
+    #[test]
     fn the_account_can_be_named_by_its_fingerprint() {
         let (accounts, _) = Accounts::parse("jfcarrb@gmail.com\ntimofonic@gmail.com\n");
         let huella = accounts.all()[1].fingerprint();
@@ -321,7 +321,7 @@ mod tests {
         assert!(accounts.allows(&huella));
     }
 
-    # [test]
+    #[test]
     fn an_empty_list_allows_nothing() {
         let (accounts, _) = Accounts::parse("");
         assert!(accounts.is_empty());
@@ -329,7 +329,7 @@ mod tests {
         assert!(!accounts.allows("jfcarrb@gmail.com"));
     }
 
-    # [test]
+    #[test]
     fn two_accounts_of_the_same_service_never_mix() {
         let (accounts, _) = Accounts::parse("jfcarrb@gmail.com\ntimofonic@gmail.com\n");
         let a = accounts

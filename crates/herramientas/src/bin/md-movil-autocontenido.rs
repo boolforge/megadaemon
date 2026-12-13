@@ -361,13 +361,13 @@ pub fn sha_de_fichero(ruta: &Path) -> String {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn un_directorio_que_no_existe_no_es_el_raiz() {
         // The tool looks for the template of the header in the repository.
         assert!(!es_raiz(Path::new("/no/existe")));
     }
 
-    # [test]
+    #[test]
     fn la_cabecera_cambia_los_dos_datos() {
         let texto = "#PAYLOAD_BYTES=0\n#PAYLOAD_SHA256=\"\"\nresto\n";
         let cabecera: String = texto

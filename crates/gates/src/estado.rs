@@ -374,7 +374,7 @@ pub fn ficheros_tracked(raiz: &Path) -> BTreeMap<String, bool> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn la_clase_de_un_fichero_no_se_inventa() {
         assert_eq!(clase("state/board.sqlite"), Clase::Runtime);
         assert_eq!(clase("state/agents/agent-general.json"), Clase::Registro);
@@ -383,14 +383,14 @@ mod tests {
         assert_eq!(clase("reference/go/lsauth/decision.go"), Clase::Referencia);
     }
 
-    # [test]
+    #[test]
     fn la_version_se_lee_del_json() {
         assert_eq!(version_de(r#"{"version": 3, "a": 1}"#).as_deref(), Some("3"));
         assert_eq!(version_de(r#"{"schema": "2"}"#).as_deref(), Some("2"));
         assert_eq!(version_de(r#"{"a": 1}"#), None);
     }
 
-    # [test]
+    #[test]
     fn un_secreto_se_distingue_de_una_ruta() {
         let txt = r#"{"api_key_file": "/data/secret/env", "api_key": "AKIA1234567890ABCDEF"}"#;
         let s = buscar_secretos(txt);

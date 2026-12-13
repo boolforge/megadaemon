@@ -512,7 +512,7 @@ mod layout {
     /// The right column is the size MEASURED on the live driver of this
     /// phone (the driver answers the probe of a command with the size it
     /// expects).  The left column is what this crate computes.
-    # [test]
+    #[test]
     fn the_sizes_are_the_ones_the_driver_expects() {
         #[cfg(target_pointer_width = "64")]
         let measured: [(u32, u32); 9] = [

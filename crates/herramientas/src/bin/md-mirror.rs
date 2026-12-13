@@ -438,20 +438,20 @@ impl Drop for AskpassGuard {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_corto_parte_siete_caracteres() {
         assert_eq!(corto("0123456789abcdef"), "0123456");
         assert_eq!(corto("abc"), "abc");
     }
 
-    # [test]
+    #[test]
     fn el_filtro_vacio_no_tapa_nada() {
         assert!(pasa_filtro("gitlab", &[]));
         assert!(!pasa_filtro("gitlab", &["gitea".to_string()]));
         assert!(pasa_filtro("gitlab", &["gitea".to_string(), "gitlab".to_string()]));
     }
 
-    # [test]
+    #[test]
     fn la_url_se_busca_con_el_nombre_en_mayusculas() {
         std::env::set_var("MD_MIRROR_GITLAB_URL", "https://gitlab.com/x/y.git");
         assert_eq!(url_de("gitlab"), "https://gitlab.com/x/y.git");
@@ -459,7 +459,7 @@ mod tests {
         std::env::remove_var("MD_MIRROR_GITLAB_URL");
     }
 
-    # [test]
+    #[test]
     fn el_fichero_del_token_cae_al_comun() {
         std::env::set_var("MD_MIRROR_TOKEN_FILE", "/tmp/comun");
         std::env::remove_var("MD_MIRROR_CODEBERG_TOKEN_FILE");

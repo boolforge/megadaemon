@@ -152,7 +152,7 @@ fn recipe() -> Recipe {
     }
 }
 
-# [test]
+#[test]
 fn the_driver_walks_the_recipe() {
     let phone = FakePhone::new(&[APP, APP, APP, APP, PICKER]);
     let mut driver = Driver::new(
@@ -192,7 +192,7 @@ fn the_driver_walks_the_recipe() {
     }));
 }
 
-# [test]
+#[test]
 fn the_driver_stops_when_a_password_is_on_the_screen() {
     let phone = FakePhone::new(&[PASSWORD]);
     let mut driver = Driver::new(
@@ -215,7 +215,7 @@ fn the_driver_stops_when_a_password_is_on_the_screen() {
     );
 }
 
-# [test]
+#[test]
 fn the_driver_stops_when_a_two_factor_code_is_on_the_screen() {
     let phone = FakePhone::new(&[TWO_FACTOR]);
     let mut driver = Driver::new(
@@ -231,7 +231,7 @@ fn the_driver_stops_when_a_two_factor_code_is_on_the_screen() {
     );
 }
 
-# [test]
+#[test]
 fn the_driver_does_not_guess_the_account() {
     let phone = FakePhone::new(&[APP, APP, APP, APP, PICKER]);
     let mut driver = Driver::new(
@@ -247,7 +247,7 @@ fn the_driver_does_not_guess_the_account() {
     );
 }
 
-# [test]
+#[test]
 fn the_log_has_no_secret() {
     let phone = FakePhone::new(&[APP, APP, APP, APP, PICKER]);
     let mut driver = Driver::new(
@@ -265,7 +265,7 @@ fn the_log_has_no_secret() {
     }
 }
 
-# [test]
+#[test]
 fn the_wait_ends_when_the_time_is_over() {
     let phone = FakePhone::new(&[APP]);
     let mut driver = Driver::new(
@@ -287,7 +287,7 @@ fn the_wait_ends_when_the_time_is_over() {
 // / The hierarchy of the ActivityManager of the phone (MEASURED).
 const VIEWS: &str = include_str!("fixtures/dumpsys_chatgpt.xml");
 
-# [test]
+#[test]
 fn the_driver_falls_back_to_the_views_when_the_dump_writes_nothing() {
     // MEASURED (2026-12-04, lane login): on this phone the dump of
     // uiautomator writes NOTHING, so the driver asks for the views of the
@@ -323,7 +323,7 @@ fn the_driver_falls_back_to_the_views_when_the_dump_writes_nothing() {
     );
 }
 
-# [test]
+#[test]
 fn a_text_selector_does_not_resolve_with_the_second_source() {
     // The views of the ActivityManager do not have the text of the views:
     // the step that taps the Google button cannot be resolved with them.
@@ -337,7 +337,7 @@ fn a_text_selector_does_not_resolve_with_the_second_source() {
     );
 }
 
-# [test]
+#[test]
 fn the_driver_never_types_with_the_second_source_either() {
     let phone = FakePhone::with_views(VIEWS);
     let mut driver = Driver::new(phone, FakeClock::new(), ctx());

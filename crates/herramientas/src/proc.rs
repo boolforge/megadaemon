@@ -118,17 +118,17 @@ pub fn run_timeout(dir: &Path, cmd: &str, args: &[&str], timeout_ms: u64) -> Opt
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_which_encuentra_el_shell() {
         assert!(which("sh").is_some());
     }
 
-    # [test]
+    #[test]
     fn un_comando_inexistente_no_esta() {
         assert!(which("md-no-existe-nunca-12345").is_none());
     }
 
-    # [test]
+    #[test]
     fn un_proceso_devuelve_su_codigo() {
         let o = run("sh", &["-c", "exit 3"]).unwrap();
         assert_eq!(o.code, 3);
@@ -138,7 +138,7 @@ mod tests {
         assert!(o.stdout.contains("hola"));
     }
 
-    # [test]
+    #[test]
     fn un_proceso_lento_muerre() {
         let o = run_timeout(Path::new("."), "sh", &["-c", "sleep 5"], 300).unwrap();
         assert_eq!(o.code, -1);

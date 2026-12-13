@@ -175,26 +175,26 @@ pub fn resolves(host: &str) -> bool {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_escape_de_la_cabecera() {
         assert_eq!(escapar("clave"), "clave");
         assert_eq!(escapar("a\"b"), "a\\\"b");
     }
 
-    # [test]
+    #[test]
     fn sin_conexion_es_cero() {
         let r = Reply::sin_conexion();
         assert_eq!(r.code, 0);
         assert!(r.body.is_empty());
     }
 
-    # [test]
+    #[test]
     fn un_puerto_cerrado_no_responde() {
         // The discard port of the loopback: nothing listens there.
         assert!(!tcp_open("127.0.0.1", 9, 1));
     }
 
-    # [test]
+    #[test]
     fn el_dns_de_localhost_resuelve() {
         assert!(resolves("localhost"));
     }

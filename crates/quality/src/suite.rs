@@ -279,7 +279,7 @@ fn codificar(trozo: &str) -> String {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn last_lines_are_ones_at_end() {
         let v: Vec<String> = (1..=100).map(|i| i.to_string()).collect();
         let u = ultimas(&v, 3);
@@ -288,14 +288,14 @@ mod tests {
         assert_eq!(todas.len(), 100);
     }
 
-    # [test]
+    #[test]
     fn la_codificacion_usa_el_codigo_de_github() {
         assert_eq!(codificar("a\nb\n"), "a%0Ab%0A");
         assert_eq!(codificar("a\nb"), "a%0Ab%0A");
         assert_eq!(codificar(""), "");
     }
 
-    # [test]
+    #[test]
     fn la_codificacion_no_toca_los_caracteres_de_varios_bytes() {
         let trozo = "caf\u{e9} ";
         assert_eq!(codificar(trozo), "caf\u{e9} %0A");

@@ -50,7 +50,7 @@ pub fn une(campos: &[String]) -> String {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn escapa_las_comillas_y_el_salto_de_linea() {
         assert_eq!(escapa("a\"b"), "a\\\"b");
         assert_eq!(escapa("a\\b"), "a\\\\b");
@@ -58,7 +58,7 @@ mod tests {
         assert_eq!(escapa("a\u{1}b"), "a\\u0001b");
     }
 
-    # [test]
+    #[test]
     fn el_campo_queda_escapado() {
         assert_eq!(campo("sql", "SELECT 'x'"), "\"sql\":\"SELECT 'x'\"");
         assert_eq!(campo_num("puerto", 443), "\"puerto\":443");

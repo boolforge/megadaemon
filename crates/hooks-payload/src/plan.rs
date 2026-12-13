@@ -109,7 +109,7 @@ pub fn lee(ruta: &str) -> Vec<Objetivo> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn lee_un_plan_de_una_linea_por_hook() {
         let txt = "# comentario\n\
                    /data/x/liblanguage_server.so\t0x66a2f78\tGenerateContent\tobservar\n\
@@ -126,7 +126,7 @@ mod tests {
         let _ = std::fs::remove_file(&dir);
     }
 
-    # [test]
+    #[test]
     fn ignora_lineas_mal_formadas() {
         let dir = std::env::temp_dir().join("md_plan_bad.txt");
         std::fs::write(&dir, "basura\nsin-tab\nmod\tzzz\tid\tobs\n").unwrap();

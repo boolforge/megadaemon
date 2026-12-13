@@ -94,7 +94,7 @@ pub fn scrub(text: &str, secrets: &[String]) -> String {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn the_fingerprint_is_stable_and_short() {
         let a = fingerprint("cookie-value");
         assert_eq!(a.len(), 16);
@@ -102,7 +102,7 @@ mod tests {
         assert_ne!(a, fingerprint("other-value"));
     }
 
-    # [test]
+    #[test]
     fn the_secret_headers_are_hidden() {
         let headers = vec![
             ("Content-Type".to_string(), "application/json".to_string()),
@@ -116,7 +116,7 @@ mod tests {
         assert!(!described[1].1.contains("abcdef"));
     }
 
-    # [test]
+    #[test]
     fn the_scrub_hides_what_it_knows() {
         let secrets = vec!["s3cr3t-value".to_string()];
         let text = "the token s3cr3t-value was refused";

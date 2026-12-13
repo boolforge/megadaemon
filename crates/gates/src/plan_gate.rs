@@ -331,7 +331,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn aprobar_responde_allow() {
         let cuerpo = cuerpo_respuesta(&Decision::Aprobar);
         assert!(cuerpo.contains("\"behavior\":\"allow\""), "{cuerpo}");
@@ -339,7 +339,7 @@ mod tests {
         assert_eq!(comportamiento(&Decision::Aprobar), Comportamiento::Permitir);
     }
 
-    # [test]
+    #[test]
     fn devolver_responde_deny_con_el_motivo() {
         let cuerpo = cuerpo_respuesta(&Decision::Devolver("falta el rollback".to_owned()));
         assert!(cuerpo.contains("\"behavior\":\"deny\""), "{cuerpo}");
@@ -350,7 +350,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn sin_decision_la_respuesta_vacia() {
         assert_eq!(cuerpo_respuesta(&Decision::Terminal), "");
         assert_eq!(
@@ -359,7 +359,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_motivo_se_escapa_para_poder_ir_en_json() {
         let cuerpo = cuerpo_respuesta(&Decision::Devolver("digamos \"asi\"\nfin".to_owned()));
         assert!(cuerpo.contains("\\\"asi\\\""), "{cuerpo}");
@@ -369,14 +369,14 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_hold_por_defecto_es_menor_que_el_timeout_del_hook() {
         assert!(HOLD_POR_DEFECTO_SEGS < TIMEOUT_HOOK_SEGS);
         assert_eq!(hold_efectivo(0), HOLD_POR_DEFECTO_SEGS);
         assert_eq!(hold_efectivo(120), 120);
     }
 
-    # [test]
+    #[test]
     fn un_origin_de_otro_sitio_no_puede_aprobar_un_plan() {
         assert!(origen_es_local(None), "el cliente no manda Origin");
         assert!(origen_es_local(Some("http://127.0.0.1:8080")));
@@ -386,21 +386,21 @@ mod tests {
         assert!(!origen_es_local(Some("http://127.0.0.1.evil.com")));
     }
 
-    # [test]
+    #[test]
     fn el_texto_del_plan_sale_del_campo_plan() {
         let texto = texto_plan(&[("session_id", "s1"), ("plan", "# Plan\n1. ship")]);
         assert_eq!(texto.texto, "# Plan\n1. ship");
         assert_eq!(texto.origen, "tool_input.plan");
     }
 
-    # [test]
+    #[test]
     fn un_campo_plan_vacio_no_gana() {
         let texto = texto_plan(&[("plan", "   ")]);
         assert_eq!(texto.texto, "");
         assert_eq!(texto.origen, "none");
     }
 
-    # [test]
+    #[test]
     fn el_plan_tambien_puede_venir_en_un_fichero_markdown() {
         let dir = temporal_unico("gates_plan_gate_test");
         std::fs::create_dir_all(&dir).expect("se puede crear el directorio temporal");
@@ -415,7 +415,7 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    # [test]
+    #[test]
     fn un_fichero_que_no_es_markdown_no_se_usa() {
         // The extension filter is what prevents a plan from being read from a
         // Any file: without it, the gate would read any route.
@@ -432,14 +432,14 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    # [test]
+    #[test]
     fn sin_plan_el_origen_es_none() {
         let texto = texto_plan(&[("session_id", "s1"), ("cwd", "/tmp")]);
         assert_eq!(texto.texto, "");
         assert_eq!(texto.origen, "none");
     }
 
-    # [test]
+    #[test]
     fn una_revision_se_decide_una_sola_vez() {
         let puerta = PuertaDePlanes::new();
         let id = puerta.aparcar(revision("# Plan"), 1_000);
@@ -455,7 +455,7 @@ mod tests {
         assert_eq!(puerta.pendientes(), 0);
     }
 
-    # [test]
+    #[test]
     fn cancelar_devuelve_la_revision() {
         let puerta = PuertaDePlanes::new();
         let id = puerta.aparcar(revision("# Plan"), 2_000);
@@ -466,7 +466,7 @@ mod tests {
         assert_eq!(puerta.pendientes(), 0);
     }
 
-    # [test]
+    #[test]
     fn las_revisiones_se_listan_de_mas_antigua_a_mas_reciente() {
         let puerta = PuertaDePlanes::new();
         let a = puerta.aparcar(revision("A"), 1_000);
@@ -480,7 +480,7 @@ mod tests {
         assert!(a < b, "los identificadores ordenan por aparicion");
     }
 
-    # [test]
+    #[test]
     fn el_contador_es_por_registro() {
         // Each record counts from scratch: the uniqueness of the id goes hand in hand
         // of the register that issues it (in the daemon there is only one door).
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(otro.plan(&b).as_deref(), Some("B"));
     }
 
-    # [test]
+    #[test]
     fn dentro_de_un_registro_los_identificadores_no_se_repiten() {
         let puerta = PuertaDePlanes::new();
         let a = puerta.aparcar(revision("A"), 1_000);

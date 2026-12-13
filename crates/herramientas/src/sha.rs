@@ -258,7 +258,7 @@ impl Sha256 {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn vectores_conocidos() {
         // FIPS 180-4: the empty string and "abc".
         assert_eq!(
@@ -275,7 +275,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_hash_por_trozos_es_el_mismo() {
         let datos = vec![7u8; 5000];
         let mut h = Sha256::new();
@@ -285,7 +285,7 @@ mod tests {
         assert_eq!(hex(&h.finalize()), sha256_hex(&datos));
     }
 
-    # [test]
+    #[test]
     fn la_huella_corta_tiene_16_caracteres() {
         let f = sha16("clave-de-prueba");
         assert_eq!(f.len(), 16);

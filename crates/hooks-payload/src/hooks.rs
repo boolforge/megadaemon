@@ -522,7 +522,7 @@ fn tabla_de(sql: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn extrae_la_tabla_de_la_consulta() {
         assert_eq!(
             tabla_de("SELECT * FROM conversations WHERE id=?").as_deref(),
@@ -642,7 +642,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn gum_llama_a_on_leave_al_salir_de_la_funcion() {
         let mut inter = crate::interceptor_bloqueado();
         let addr = objetivo as extern "C" fn(u64) -> u64;
@@ -669,7 +669,7 @@ mod tests {
     /// MEASURED (2026-11-26, mobile, Antigravity LS): in the LS only
     // / wrote the input ⇒ the return of the function (e.g. the URL of the
     // /endpoint) was never seen.
-    # [test]
+    #[test]
     fn el_plan_listener_escribe_el_retorno_de_la_llamada() {
         let _cerrojo = cerrojo_sink();
         let mut inter = crate::interceptor_bloqueado();
@@ -711,7 +711,7 @@ mod tests {
 
     /// Una función que devuelve una `string` (ptr+len) también dispara el
     /// `on_leave` (medido: el `ret` depende de él).
-    # [test]
+    #[test]
     fn una_funcion_que_devuelve_una_string_tambien_dispara_on_leave() {
         let mut inter = crate::interceptor_bloqueado();
         let addr = objetivo3 as extern "C" fn(u64) -> &'static str;
@@ -730,7 +730,7 @@ mod tests {
     ///
     /// MEASURED (2026-11-26, mobile): `GetEndpointURL` returns the URL of the
     // /endpoint; Without this you cannot see WHAT URL the LS uses.
-    # [test]
+    #[test]
     fn el_plan_listener_lee_la_string_que_devuelve_la_funcion() {
         // The NDJSON writer is global: this lock serializes the tests that
         // they use it (MEASURED 2026-11-26 in CI: without it, the two tests overlap

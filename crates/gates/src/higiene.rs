@@ -151,12 +151,12 @@ pub fn self_test() -> bool {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn ve_los_duplicados_y_los_huerfanos() {
         assert!(self_test());
     }
 
-    # [test]
+    #[test]
     fn los_bloques_en_linea_no_son_declaraciones() {
         let d = declaraciones("mod a {\n}\npub mod b;\n");
         assert_eq!(d.len(), 1);

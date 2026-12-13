@@ -193,14 +193,14 @@ pub fn evento(hook: &str, tipo: &str, detalle: Option<&str>) {
 mod pruebas {
     use super::*;
 
-    # [test]
+    #[test]
     fn escapa_el_json() {
         assert_eq!(escapar("a\"b"), "a\\\"b");
         assert_eq!(escapar("a\nb"), "a\\nb");
         assert_eq!(escapar("a\\b"), "a\\\\b");
     }
 
-    # [test]
+    #[test]
     fn las_rutas_candidatas_empiezan_por_la_de_referencia() {
         let r = rutas_candidatas();
         assert!(!r.is_empty());

@@ -305,7 +305,7 @@ pub fn workflows(raiz: &Path) -> Vec<String> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn las_ordenes_son_las_del_job() {
         let raiz = repo_de_prueba();
         let pasos = pasos(&raiz);
@@ -373,7 +373,7 @@ mod tests {
         dir
     }
 
-    # [test]
+    #[test]
     fn solo_el_formato_y_el_clippy_no_bloquean() {
         let raiz = Path::new("/repo");
         let no_bloquean: Vec<String> = pasos(raiz)
@@ -384,7 +384,7 @@ mod tests {
         assert_eq!(no_bloquean, vec!["fmt".to_string(), "clippy".to_string()]);
     }
 
-    # [test]
+    #[test]
     fn los_pasos_de_cargo_de_las_pruebas_de_autenticacion_no_ven_las_claves() {
         let raiz = Path::new("/repo");
         for paso in pasos(raiz) {

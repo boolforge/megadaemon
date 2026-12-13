@@ -72,7 +72,7 @@ pub fn del_repo(raiz: &Path) -> Vec<String> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn los_comentarios_y_las_lineas_vacias_no_son_rojos_conocidos() {
         let texto = "# a comment\n\n  # another comment\naudit_scout_ui\n   \nword_fusion_lint\n";
         let lista = leer(texto);
@@ -82,14 +82,14 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_fin_de_linea_de_windows_no_toca_la_comparacion() {
         let lista = leer("audit_scout_hw\r\n");
         assert_eq!(lista, vec!["audit_scout_hw".to_string()]);
         assert!(es_conocido(&lista, "audit_scout_hw"));
     }
 
-    # [test]
+    #[test]
     fn la_comparacion_es_de_linea_entera() {
         let lista = leer("audit_scout_ui\n");
         assert!(es_conocido(&lista, "audit_scout_ui"));
@@ -98,7 +98,7 @@ mod tests {
         assert!(!es_conocido(&lista, ""));
     }
 
-    # [test]
+    #[test]
     fn un_archivo_que_no_existe_no_es_un_rojo_conocido() {
         let vacio = del_repo(Path::new("/nonexistent/repo"));
         assert!(vacio.is_empty());

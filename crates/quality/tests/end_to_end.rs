@@ -157,7 +157,7 @@ fn correr_con(repo: &Repo, modo: &str, extra: &[&str], cambios: &[(&str, &str)])
     (salida.status.code().unwrap_or(-1), texto)
 }
 
-# [test]
+#[test]
 fn todo_en_verde_pasa() {
     let repo = Repo::nuevo("verde");
     repo.cargo_falso();
@@ -199,7 +199,7 @@ fn todo_en_verde_pasa() {
     }
 }
 
-# [test]
+#[test]
 fn un_rojo_conocido_no_bloquea() {
     let repo = Repo::nuevo("conocido");
     repo.cargo_falso();
@@ -214,7 +214,7 @@ fn un_rojo_conocido_no_bloquea() {
     assert!(texto.contains("QUALITY: PASS"), "{}", texto);
 }
 
-# [test]
+#[test]
 fn un_rojo_inesperado_bloquea_y_nombra_el_binario() {
     let repo = Repo::nuevo("inesperado");
     repo.cargo_falso();
@@ -227,7 +227,7 @@ fn un_rojo_inesperado_bloquea_y_nombra_el_binario() {
     assert!(texto.contains("the output of malo"), "{}", texto);
 }
 
-# [test]
+#[test]
 fn un_error_de_compilacion_sin_binario_se_publica() {
     let repo = Repo::nuevo("compilacion");
     repo.cargo_falso();
@@ -242,7 +242,7 @@ fn un_error_de_compilacion_sin_binario_se_publica() {
     assert!(texto.contains("QUALITY: FAIL"), "{}", texto);
 }
 
-# [test]
+#[test]
 fn el_formato_y_el_clippy_avisan_pero_no_bloquean() {
     let repo = Repo::nuevo("avisos");
     repo.cargo_falso();
@@ -257,7 +257,7 @@ fn el_formato_y_el_clippy_avisan_pero_no_bloquean() {
     assert!(texto.contains("QUALITY: PASS"), "{}", texto);
 }
 
-# [test]
+#[test]
 fn un_gate_que_falla_bloquea() {
     let repo = Repo::nuevo("gate");
     repo.cargo_falso();
@@ -266,7 +266,7 @@ fn un_gate_que_falla_bloquea() {
     assert!(texto.contains("QUALITY: FAIL"), "{}", texto);
 }
 
-# [test]
+#[test]
 fn la_suite_sola_es_el_mismo_veredicto() {
     let repo = Repo::nuevo("suite");
     repo.cargo_falso();
@@ -278,7 +278,7 @@ fn la_suite_sola_es_el_mismo_veredicto() {
     assert!(texto.contains("the whole suite is GREEN"), "{}", texto);
 }
 
-# [test]
+#[test]
 fn los_pasos_se_imprimen_sin_ejecutar_nada() {
     let repo = Repo::nuevo("pasos");
     let (codigo, texto) = correr(&repo, "green", &["steps"]);
@@ -288,7 +288,7 @@ fn los_pasos_se_imprimen_sin_ejecutar_nada() {
     assert!(texto.contains("it does NOT block the job"), "{}", texto);
 }
 
-# [test]
+#[test]
 fn la_raiz_del_repositorio_se_busca_hacia_arriba() {
     // The binary finds the root by walking up from the current directory
     // (the same rule as the gates).

@@ -722,7 +722,7 @@ pub fn claves_i18n(texto: &str) -> Vec<(usize, String)> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn detecta_espanol_en_ingles_y_al_reves() {
         assert_eq!(detectar("el tablero se busca en todas las candidatas"), Idioma::Es);
         assert_eq!(
@@ -731,20 +731,20 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn detecta_espanol_con_acentos_y_tecnicos() {
         assert_eq!(detectar("el movil se rompia porque no tenia cargador"), Idioma::Es);
         assert_eq!(detectar("la UI no muestra los nodos conectados"), Idioma::Es);
     }
 
-    # [test]
+    #[test]
     fn no_acusa_un_texto_corto() {
         assert_eq!(detectar("ok"), Idioma::Otro);
         assert_eq!(detectar("no"), Idioma::Otro);
         assert_eq!(detectar("error"), Idioma::Otro);
     }
 
-    # [test]
+    #[test]
     fn detecta_los_marcas_ortograficas() {
         assert!(tiene_cjk("Pregunta,轨道射"));
         assert!(tiene_cjk("Привет"));
@@ -753,7 +753,7 @@ mod tests {
         assert!(!tiene_mojibake("normal"));
     }
 
-    # [test]
+    #[test]
     fn los_comentarios_no_confunden_las_cadenas() {
         let src = r#"let url = "http://ejemplo/x"; // esto es un comentario
 fn main() { let s = "no es un comentario"; }"#;
@@ -762,7 +762,7 @@ fn main() { let s = "no es un comentario"; }"#;
         assert!(c[0].1.contains("comentario"));
     }
 
-    # [test]
+    #[test]
     fn los_huecos_se_detectan() {
         let h = huecos("hola {nombre} y {otro}");
         assert_eq!(h.len(), 2);
@@ -773,7 +773,7 @@ fn main() { let s = "no es un comentario"; }"#;
         assert!(huecos("cuerpo {accion: activar|desactivar, oculto?: [ids]}").is_empty());
     }
 
-    # [test]
+    #[test]
     fn los_catalogos_se_parsean_y_se_comparan() {
         let a = parsear_catalogo(r#"{"k": "v {x}", "k2": "w"}"#).expect("catalogo");
         let b = parsear_catalogo(r#"{"k": "otro {x}"}"#).expect("catalogo");
@@ -782,7 +782,7 @@ fn main() { let s = "no es un comentario"; }"#;
         assert!(d.sobran.is_empty());
     }
 
-    # [test]
+    #[test]
     fn ve_las_claves_i18n_del_codigo() {
         let src = r#"
 fn a() { let x = t("routes.get.api.v2.dashboard"); }
@@ -797,21 +797,21 @@ fn d() { let w = print!("no es una clave"); }
         assert!(!claves.contains(&"no es una clave".to_string()));
     }
 
-    # [test]
+    #[test]
     fn el_texto_de_una_cadena_no_es_codigo() {
         // The call names written inside a literal are not calls.
         let src = r#"const NAMES: [&str; 2] = ["t_with(", "t("];"#;
         assert!(claves_i18n(src).is_empty());
     }
 
-    # [test]
+    #[test]
     fn los_comentarios_no_son_claves() {
         // A doc comment that shows an example is not a call.
         let src = "/// use t(\"routes.get.api.v2.dashboard\") here\nfn a() {}\n";
         assert!(claves_i18n(src).is_empty());
     }
 
-    # [test]
+    #[test]
     fn los_tests_no_se_revisan() {
         let src = "fn a() { let x = t(\"routes.get.api.v2.dashboard\"); }\n\
                    #[cfg(test)]\nmod tests { fn b() { t(\"no.existe\"); } }\n";

@@ -324,13 +324,13 @@ pub fn mkdir_p(ruta: &str) -> bool {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn un_puntero_pequeno_se_rechaza() {
         assert!(lee_cstr(0, 16).is_none());
         assert!(lee_cstr(0x10, 16).is_none());
     }
 
-    # [test]
+    #[test]
     fn formatea_las_direcciones() {
         assert_eq!(formatea_ipv4(&[1, 2, 3, 4]), "1.2.3.4");
         assert_eq!(

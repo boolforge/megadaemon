@@ -196,14 +196,14 @@ mod tests {
         ]
     }
 
-    # [test]
+    #[test]
     fn la_proporcion_es_la_cuenta_de_fallos() {
         let valor = proporcion(&corpus()).expect("proporcion");
         assert!((valor - 0.5).abs() < 1e-9);
         assert_eq!(proporcion(&[]), None);
     }
 
-    # [test]
+    #[test]
     fn el_intervalo_rodea_a_la_proporcion() {
         let (bajo, alto) = intervalo_bootstrap(&corpus(), 500, 7).expect("intervalo");
         let valor = proporcion(&corpus()).expect("proporcion");
@@ -212,14 +212,14 @@ mod tests {
         assert!(bajo >= 0.0 && alto <= 1.0);
     }
 
-    # [test]
+    #[test]
     fn el_intervalo_es_determinista() {
         let primero = intervalo_bootstrap(&corpus(), 200, 7);
         let segundo = intervalo_bootstrap(&corpus(), 200, 7);
         assert_eq!(primero, segundo);
     }
 
-    # [test]
+    #[test]
     fn con_una_sola_tarea_el_intervalo_es_punto() {
         let muestras = vec![Muestra {
             tarea: "t1".to_string(),
@@ -230,13 +230,13 @@ mod tests {
         assert_eq!(alto, 1.0);
     }
 
-    # [test]
+    #[test]
     fn sin_muestras_no_hay_intervalo() {
         assert_eq!(intervalo_bootstrap(&[], 100, 7), None);
         assert_eq!(intervalo_bootstrap(&corpus(), 0, 7), None);
     }
 
-    # [test]
+    #[test]
     fn la_diferencia_usa_las_mismas_tareas_re_muestreadas() {
         let antes: Vec<Muestra> = vec![
             Muestra {

@@ -266,7 +266,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn la_peticion_dice_que_se_pide_y_donde_se_decide() {
         let t = texto(
             "Tobias",
@@ -284,7 +284,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn lo_que_el_proveedor_no_dio_se_deja_fuera() {
         let vacia = Aprobacion {
             id: "1".to_string(),
@@ -310,7 +310,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn se_pide_una_vez_y_no_se_repite() {
         let mut aprobaciones = Aprobaciones::nuevo();
         let ahora = Instant::now();
@@ -325,7 +325,7 @@ mod tests {
         assert_eq!(aprobaciones.veces_pedida("889c"), 1);
     }
 
-    # [test]
+    #[test]
     fn decidir_retira_la_peticion() {
         let mut aprobaciones = Aprobaciones::nuevo();
         let ahora = Instant::now();
@@ -340,7 +340,7 @@ mod tests {
         assert!(!aprobaciones.esta_de_pie("889c"));
     }
 
-    # [test]
+    #[test]
     fn lo_que_se_responde_se_repite_pronto_y_lo_perdido_tarde() {
         let mut aprobaciones = Aprobaciones::nuevo();
         let inicio = Instant::now();
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(aprobaciones.veces_pedida("889c"), 2);
     }
 
-    # [test]
+    #[test]
     fn al_soltar_el_conjunto_se_retiran_todas() {
         let registro = Arc::new(Mutex::new(Vec::new()));
         {

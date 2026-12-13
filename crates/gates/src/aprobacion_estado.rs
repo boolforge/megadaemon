@@ -331,7 +331,7 @@ mod tests {
         }
     }
 
-    # [test]
+    #[test]
     fn solo_pendiente_no_es_final_y_pendiente_y_aplazada_necesitan_usuario() {
         assert!(!EstadoAprobacion::Pendiente.es_final());
         assert!(EstadoAprobacion::Permitida.es_final());
@@ -341,7 +341,7 @@ mod tests {
         assert!(!EstadoAprobacion::Denegada.necesita_usuario());
     }
 
-    # [test]
+    #[test]
     fn una_pregunta_se_responde_y_un_comando_se_aprueba() {
         let comando = Decision {
             estado: EstadoAprobacion::Permitida,
@@ -360,7 +360,7 @@ mod tests {
         assert!(comando.validar(TipoAprobacion::Pregunta).is_err());
     }
 
-    # [test]
+    #[test]
     fn responder_sin_texto_no_es_responder() {
         let vacia = Decision {
             estado: EstadoAprobacion::Respondida,
@@ -376,7 +376,7 @@ mod tests {
         assert!(sin_texto.validar(TipoAprobacion::Pregunta).is_err());
     }
 
-    # [test]
+    #[test]
     fn pendiente_no_es_una_decision() {
         let d = Decision {
             estado: EstadoAprobacion::Pendiente,
@@ -386,7 +386,7 @@ mod tests {
         assert!(d.validar(TipoAprobacion::Comando).is_err());
     }
 
-    # [test]
+    #[test]
     fn la_peticion_caduca_a_los_quince_minutos() {
         let p = peticion();
         assert!(!p.ha_caducado(p.expira_en - 1));
@@ -406,7 +406,7 @@ mod tests {
         assert_eq!(decidida.decidido_en, Some(1_100));
     }
 
-    # [test]
+    #[test]
     fn una_decision_invalida_no_cambia_la_peticion() {
         let mut p = peticion();
         let mala = Decision {
@@ -419,7 +419,7 @@ mod tests {
         assert_eq!(p.decidido_en, None);
     }
 
-    # [test]
+    #[test]
     fn los_nombres_de_tipos_y_estados_van_y_vuelven() {
         for t in TipoAprobacion::ALL {
             assert_eq!(TipoAprobacion::desde_str(t.as_str()), Some(t));

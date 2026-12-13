@@ -926,7 +926,7 @@ fn es_raiz(dir: &Path) -> bool {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_valor_de_una_linea_del_catalogo() {
         assert_eq!(
             valor_catalogo("        \"com.x\",", false).as_deref(),
@@ -941,7 +941,7 @@ mod tests {
         assert_eq!(valor_catalogo("        \"a\"b\",", false), None);
     }
 
-    # [test]
+    #[test]
     fn la_etiqueta_del_veredicto() {
         assert_eq!(etiqueta_veredicto("KEEP"), "KEEP");
         assert_eq!(etiqueta_veredicto("REIMPLEMENTAR"), "REIMPLEMENTAR EN RUST");
@@ -949,7 +949,7 @@ mod tests {
         assert_eq!(etiqueta_veredicto("OTRO"), "OTRO");
     }
 
-    # [test]
+    #[test]
     fn el_paquete_de_una_linea_de_dumpsys() {
         assert_eq!(
             paquete_de("Package [com.axy] (1234):").as_deref(),
@@ -958,7 +958,7 @@ mod tests {
         assert_eq!(paquete_de("  User 0: ceid=0 installed=true"), None);
     }
 
-    # [test]
+    #[test]
     fn el_estado_pm_de_una_linea() {
         assert_eq!(
             enabled_de("User 0: ceid=0 installed=true enabled=3").as_deref(),
@@ -967,7 +967,7 @@ mod tests {
         assert_eq!(enabled_de("User 0: ceid=0 installed=true"), None);
     }
 
-    # [test]
+    #[test]
     fn el_json_del_inventario_se_lee() {
         let v = json_lite::parse(
             "{\"apps\":{\"total\":5,\"de_usuario\":2,\"paquetes\":[{\"paquete\":\"com.x\",\"n_permisos_pedidos\":3,\"permisos_riesgo\":[\"a.b.C\"],\"target_sdk\":34,\"version_name\":\"1.2\",\"firma_sha256_corto\":\"ab\",\"es_sistema\":false,\"ruta_apk\":\"/data/app/x\"}]}}",
@@ -986,7 +986,7 @@ mod tests {
         assert!(medido.contains("v1.2"));
     }
 
-    # [test]
+    #[test]
     fn el_dato_del_volcado_se_mide() {
         let v = json_lite::parse("{\"paquete\":\"com.x\"}").unwrap();
         let d = Dump {
@@ -1001,7 +1001,7 @@ mod tests {
         assert!(medido.contains("instalada 2026-01-02"));
     }
 
-    # [test]
+    #[test]
     fn el_documento_tiene_la_tabla() {
         let filas = vec![Fila {
             entrada: Entrada {

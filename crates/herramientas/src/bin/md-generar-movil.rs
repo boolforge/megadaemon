@@ -399,27 +399,27 @@ fn busca_tools(desde: &Path) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_corte_toma_el_texto_entre_las_marcas() {
         let texto = "antes\nMARCA\nlo que hay\nFIN\ndespues\n";
         let p = cut(texto, "MARCA", Some("FIN")).unwrap();
         assert_eq!(p, "MARCA\nlo que hay\n");
     }
 
-    # [test]
+    #[test]
     fn el_corte_ignora_los_espacios_del_final() {
         let texto = "MARCA\n   \n\nFIN";
         let p = cut(texto, "MARCA", Some("FIN")).unwrap();
         assert_eq!(p, "MARCA\n");
     }
 
-    # [test]
+    #[test]
     fn el_corte_falla_si_no_hay_la_marca() {
         assert!(cut("nada", "MARCA", None).is_none());
         assert!(cut("nada", "MARCA", Some("FIN")).is_none());
     }
 
-    # [test]
+    #[test]
     fn el_corte_sin_fin_toma_el_resto() {
         let p = cut("MARCA\nresto", "MARCA", None).unwrap();
         assert_eq!(p, "MARCA\nresto\n");

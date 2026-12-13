@@ -732,7 +732,7 @@ fn selftest() -> i32 {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn la_clasificacion_es_la_del_script() {
         assert_eq!(classify(0, "", "http").0, Estado::Rojo);
         assert_eq!(classify(0, "", "tcp").0, Estado::Rojo);
@@ -747,21 +747,21 @@ mod tests {
         assert_eq!(classify(999, "", "http").0, Estado::Amarillo);
     }
 
-    # [test]
+    #[test]
     fn el_403_dice_que_es_la_credencial() {
         let (st, causa, _f) = classify(403, "{\"hint\":\"API key invalida\"}", "http");
         assert_eq!(st, Estado::Rojo);
         assert!(causa.to_uppercase().contains("CREDENCIAL"));
     }
 
-    # [test]
+    #[test]
     fn el_403_sin_json_no_es_el_daemon() {
         let (st, causa, _f) = interpret_403("no soy json");
         assert_eq!(st, Estado::Rojo);
         assert!(causa.contains("proxy"));
     }
 
-    # [test]
+    #[test]
     fn el_daemon_sin_key_dice_el_state_dir() {
         let (st, _c, arreglo) =
             interpret_403("{\"reason\":\"el daemon no tiene ninguna key configurada\"}");
@@ -769,7 +769,7 @@ mod tests {
         assert!(arreglo.contains("state_dir"));
     }
 
-    # [test]
+    #[test]
     fn la_key_caducada_lo_dice() {
         let (st, causa, _f) = interpret_403(
             "{\"reason\":\"API key invalida\",\"sent_key_fp\":\"aaaa\",\"key_rotated_at\":\"bbbb\"}",
@@ -778,14 +778,14 @@ mod tests {
         assert!(causa.contains("NO es la vigente"));
     }
 
-    # [test]
+    #[test]
     fn el_relleno_es_el_de_python() {
         assert_eq!(pad("OK", 6), "OK    ");
         assert_eq!(pad("FALLO", 6), "FALLO ");
         assert_eq!(pad("abc", 2), "abc");
     }
 
-    # [test]
+    #[test]
     fn el_campo_de_un_json_se_toma_como_texto() {
         let j = json_lite::parse("{\"reason\":\"hola\",\"n\":3,\"b\":true}").unwrap();
         assert_eq!(campo(&j, "reason", ""), "hola");

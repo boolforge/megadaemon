@@ -201,14 +201,14 @@ pub fn variables(texto: &str) -> Vec<(String, String)> {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_fichero_de_secrets_se_lee() {
         let v = variables("MEGADAEMON_API_KEY=abc\n# a comment\nMEGADAEMON_COCKPIT_TOKEN=\"t1\"\n");
         assert_eq!(v[0], ("MEGADAEMON_API_KEY".to_string(), "abc".to_string()));
         assert_eq!(v[1], ("MEGADAEMON_COCKPIT_TOKEN".to_string(), "t1".to_string()));
     }
 
-    # [test]
+    #[test]
     fn el_fichero_de_secrets_ignora_lo_que_no_es_variable() {
         let v = variables("export MD_X=1\n\nno es una variable\n2BAD=2\n");
         assert_eq!(v.len(), 1);

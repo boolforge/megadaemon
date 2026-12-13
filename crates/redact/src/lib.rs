@@ -213,32 +213,32 @@ fn recorta(s: String) -> String {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn redacta_el_valor_de_una_api_key() {
         let t = redactar(r#"{"api_key":"sk-cp-MUY-SECRETO"}"#);
         assert!(!t.contains("MUY-SECRETO"), "la credencial se filtró: {t}");
         assert!(t.contains("REDACTADO"), "no marcó la redacción: {t}");
     }
 
-    # [test]
+    #[test]
     fn redacta_el_bearer() {
         let t = redactar("Authorization: Bearer sk-cp-OTRO-SECRETO");
         assert!(!t.contains("OTRO-SECRETO"), "la credencial se filtró: {t}");
     }
 
-    # [test]
+    #[test]
     fn redacta_el_valor_sin_comillas() {
         let t = redactar("api_key=sk-cp-1234, otra=cosa");
         assert!(!t.contains("sk-cp-1234"), "la credencial se filtró: {t}");
     }
 
-    # [test]
+    #[test]
     fn no_toca_texto_sin_credenciales() {
         let t = redactar("SELECT name FROM sqlite_master");
         assert_eq!(t, "SELECT name FROM sqlite_master");
     }
 
-    # [test]
+    #[test]
     fn no_entra_en_bucle_con_texto_ya_redactado() {
         // If the cursor didn't move, this would never end.
         let t = redactar("api_key=<REDACTADO>");
@@ -249,14 +249,14 @@ mod tests {
     // and the cookie was RED because the name terminator did not include
     // `=`; with the correction, all three consumers pass them).
 
-    # [test]
+    #[test]
     fn la_contrasena_y_la_cookie_no_salen() {
         let t = redactar("password=hunter2 cookie=session-abc");
         assert!(!t.contains("hunter2"), "{t}");
         assert!(!t.contains("session-abc"), "{t}");
     }
 
-    # [test]
+    #[test]
     fn una_tabla_que_se_llama_token_no_se_mutila() {
         // The extra pattern "token" is only written if it is followed by '=' or ':'.
         let t = redactar("INSERT INTO tokens (a) VALUES (1)");
@@ -264,7 +264,7 @@ mod tests {
         assert!(!t.contains("REDACTADO"), "{t}");
     }
 
-    # [test]
+    #[test]
     fn quita_las_credenciales_de_la_url() {
         let t = quita_credenciales_url("https://user:clave-secreta@ejemplo.com/x");
         assert!(!t.contains("clave-secreta"), "{t}");
@@ -272,13 +272,13 @@ mod tests {
         assert!(t.contains("ejemplo.com"), "{t}");
     }
 
-    # [test]
+    #[test]
     fn una_url_sin_credenciales_no_cambia() {
         let t = quita_credenciales_url("https://ejemplo.com/x?a=1");
         assert_eq!(t, "https://ejemplo.com/x?a=1");
     }
 
-    # [test]
+    #[test]
     fn la_sql_se_recorta() {
         let s = redacta_sql(&"SELECT ".repeat(200));
         assert!(s.chars().count() <= 403, "{}", s.chars().count());

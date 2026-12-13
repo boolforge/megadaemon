@@ -212,14 +212,14 @@ fn numero(n: f64) -> String {
 mod tests {
     use super::*;
 
-    # [test]
+    #[test]
     fn el_texto_se_escapa() {
         assert_eq!(escapar("hola"), "\"hola\"");
         assert_eq!(escapar("a\"b"), "\"a\\\"b\"");
         assert_eq!(escapar("a\nb"), "\"a\\nb\"");
     }
 
-    # [test]
+    #[test]
     fn el_objeto_conserva_el_orden() {
         let o = Json::Obj(vec![
             ("b".to_string(), Json::Int(1)),
@@ -228,13 +228,13 @@ mod tests {
         assert_eq!(o.compacto(), "{\"b\":1,\"a\":2}");
     }
 
-    # [test]
+    #[test]
     fn la_lista_vacia_y_el_objeto_vacio() {
         assert_eq!(Json::Arr(vec![]).pretty(), "[]");
         assert_eq!(Json::Obj(vec![]).pretty(), "{}");
     }
 
-    # [test]
+    #[test]
     fn el_formato_es_el_de_python() {
         let o = Json::Obj(vec![
             ("link".to_string(), Json::s("dns")),
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(o.plano(), "{\"link\": \"dns\", \"code\": 0}");
     }
 
-    # [test]
+    #[test]
     fn el_convertidor_toma_el_valor_parseado() {
         let v = megadaemon_gates::json_lite::parse("{\"a\": 1, \"b\": [true, null]}").unwrap();
         let j = de_valor(&v);

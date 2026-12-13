@@ -538,7 +538,7 @@ static CONSTRUCTOR: extern "C" fn() = megadaemon_hooks_init;
 mod pruebas {
     use super::*;
 
-    # [test]
+    #[test]
     fn los_nueve_ganchos_estan_declarados() {
         for n in [
             "sqlite3_open_v2",
@@ -556,14 +556,14 @@ mod pruebas {
         assert!(destino_de("no_existe").is_none());
     }
 
-    # [test]
+    #[test]
     fn las_rutas_internas_se_ignoran() {
         assert!(ruta_interna("/proc/self/maps"));
         assert!(ruta_interna("/system/build.prop"));
         assert!(!ruta_interna("/data/data/com.agy.app/files/sesiones.db"));
     }
 
-    # [test]
+    #[test]
     fn recorta_los_detalles_largos() {
         let s = "a".repeat(500);
         let r = recortar(&s, 10);

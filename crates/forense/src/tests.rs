@@ -48,7 +48,7 @@ fn tmpdir(nombre: &str) -> PathBuf {
 // ---------------------------------------------------------------------------
 
 // /The known vector of the RFC (empty string).
-# [test]
+#[test]
 fn sha256_de_la_cadena_vacia() {
     assert_eq!(
         sha256_hex("/dev/null"),
@@ -57,7 +57,7 @@ fn sha256_de_la_cadena_vacia() {
 }
 
 // / The known vector of the RFC ("abc").
-# [test]
+#[test]
 fn sha256_de_abc() {
     let d = tmpdir("abc");
     let f = d.join("abc");
@@ -70,7 +70,7 @@ fn sha256_de_abc() {
 
 // / A vector of several blocks (56 bytes: falls right on the boundary of the
 // / padding ⇒ is the case that breaks poorly made implementations).
-# [test]
+#[test]
 fn sha256_de_varios_bloques() {
     let d = tmpdir("multi");
     let f = d.join("multi");
@@ -87,7 +87,7 @@ fn sha256_de_varios_bloques() {
 
 // / A 100 KB file (several 8 KB blocks): the read loop of the
 // / file has to chain well.
-# [test]
+#[test]
 fn sha256_de_100kb() {
     let d = tmpdir("grande");
     let f = d.join("grande");
@@ -100,7 +100,7 @@ fn sha256_de_100kb() {
 }
 
 /// Un fichero que no existe ⇒ `"?"` (no un hash inventado).
-# [test]
+#[test]
 fn sha256_de_un_fichero_inexistente() {
     assert_eq!(sha256_hex("/no/existe/nada"), "?");
 }
@@ -130,7 +130,7 @@ fn servidor_health(cuerpo: &'static str) -> u16 {
 }
 
 // / The HTTP client returns 200 and the body arrives intact.
-# [test]
+#[test]
 fn http_get_contra_un_servidor_real() {
     let cuerpo = r#"{"status": "ok", "build": {"short": "abc1234", "sha": "deadbeef"}}"#;
     let puerto = servidor_health(cuerpo);
@@ -148,14 +148,14 @@ fn http_get_contra_un_servidor_real() {
 }
 
 // / A serverless port gives 0 (not a made up code).
-# [test]
+#[test]
 fn http_get_a_un_puerto_cerrado_da_cero() {
     let mut buf = [0u8; 4096];
     assert_eq!(net::http_get("127.0.0.1", 1, "/health", &mut buf), 0);
 }
 
 /// El campo JSON se lee; si no existe, `"?"`.
-# [test]
+#[test]
 fn json_campo_lectura_y_ausencia() {
     let cuerpo = r#"{"status": "ok", "build": {"short": "abc1234", "sha": "deadbeef"}}"#;
     assert_eq!(net::json_campo(cuerpo, "short"), "abc1234");
@@ -169,7 +169,7 @@ fn json_campo_lectura_y_ausencia() {
 
 /// La URL real del túnel: `api.trycloudflare.com` NO es un túnel y se
 /// toma el ÚLTIMO host bueno (como el `tail -1` del script).
-# [test]
+#[test]
 fn el_tunel_ignora_la_api_y_toma_el_ultimo() {
     let d = tmpdir("tunel");
     fs::create_dir_all(d.join("prefix")).unwrap();
@@ -191,7 +191,7 @@ fn el_tunel_ignora_la_api_y_toma_el_ultimo() {
 }
 
 /// Si no hay log, se usa el fichero `tunnel.url`.
-# [test]
+#[test]
 fn el_tunel_cae_al_fichero_url() {
     let d = tmpdir("tunel2");
     fs::create_dir_all(d.join("prefix")).unwrap();
@@ -213,7 +213,7 @@ fn el_tunel_cae_al_fichero_url() {
 // ---------------------------------------------------------------------------
 
 // / The mask is decoded with NAMES, not numbers.
-# [test]
+#[test]
 fn las_capacidades_se_decodifican_con_nombres() {
     let mask = (1u64 << 0) | (1u64 << 5) | (1u64 << 21);
     assert_eq!(entorno::capacidades(mask), "CHOWN KILL SYS_ADMIN");
@@ -228,7 +228,7 @@ fn las_capacidades_se_decodifican_con_nombres() {
 // / ENVIRONMENT, not by code.  Now the PARSER is tested with lines
 /// sintéticas (igual en cualquier plataforma) y el `/proc` real sólo se
 // /checks IF the line exists.
-# [test]
+#[test]
 fn se_lee_cap_eff_de_proc_self_status() {
     assert_eq!(
         entorno::status_hex_de_lineas("CapEff:\t0000003fffffffff", "CapEff"),
@@ -267,7 +267,7 @@ fn se_lee_cap_eff_de_proc_self_status() {
 // ---------------------------------------------------------------------------
 
 // /The host of a URL: no route and no port.
-# [test]
+#[test]
 fn el_host_de_una_url() {
     assert_eq!(
         net::url_host("https://abc-def.trycloudflare.com/health"),
@@ -281,7 +281,7 @@ fn el_host_de_una_url() {
 // ---------------------------------------------------------------------------
 
 // / Any file is NOT an ELF; a real ELF identifies.
-# [test]
+#[test]
 fn la_cabecera_elf() {
     let d = tmpdir("elf");
     let f = d.join("grande");
@@ -303,7 +303,7 @@ fn la_cabecera_elf() {
 
 /// Una ruta con `;`, `$` o comillas se rechaza: el binario no ejecuta lo
 // / that they put him in.
-# [test]
+#[test]
 fn las_rutas_peligrosas_se_rechazan() {
     assert!(reparacion::ruta_segura("/data/adb/megadaemon/state"));
     assert!(!reparacion::ruta_segura("/tmp/x; rm -rf /"));
@@ -319,7 +319,7 @@ fn las_rutas_peligrosas_se_rechazan() {
 
 // / A closed port gives 0 (resolves but does not connect); a host that does not
 // / resolves gives -1.
-# [test]
+#[test]
 fn la_red_sin_curl() {
     assert_eq!(net::tcp_puerto("127.0.0.1", 1, 500), net::TCP_RESUELVE);
     assert_eq!(
@@ -333,7 +333,7 @@ fn la_red_sin_curl() {
 // ---------------------------------------------------------------------------
 
 // / The queue of lines gives the last N and not one more.
-# [test]
+#[test]
 fn la_cola_de_lineas() {
     let d = tmpdir("lineas");
     let f = d.join("lineas");
@@ -353,7 +353,7 @@ fn la_cola_de_lineas() {
 // ---------------------------------------------------------------------------
 
 /// `reconectar` en modo plan sale bien y NO toca nada.
-# [test]
+#[test]
 fn reconectar_en_modo_plan_no_toca_nada() {
     let d = tmpdir("plan");
     let cfg = Config::nueva(
@@ -376,7 +376,7 @@ fn reconectar_en_modo_plan_no_toca_nada() {
 // ---------------------------------------------------------------------------
 
 // /MegaDaemon's process list returns something (or "none").
-# [test]
+#[test]
 fn los_procesos_se_listan_sin_pgrep() {
     let v = salud::procesos_megadaemon();
     assert!(!v.is_empty());
@@ -394,7 +394,7 @@ fn los_procesos_se_listan_sin_pgrep() {
 ///
 // / Rust distinguishes: a directory is if EXISTS; a file has to
 // / also be able to READ.
-# [test]
+#[test]
 fn autotest_no_cuenta_directorios_como_sondas_rotoas() {
     let (ok, total, fallos) = crate::selftest();
     assert_eq!(total, 10, "las 10 sondas del forense");
@@ -427,7 +427,7 @@ fn autotest_no_cuenta_directorios_como_sondas_rotoas() {
 ///
 // / Here the JSON is truly escaped: for any normal value it is
 // / identical byte for byte, and for those that were broken it is now valid.
-# [test]
+#[test]
 fn el_json_escapa_las_comillas() {
     let mut informe = Informe::nuevo();
     informe.add(
@@ -449,7 +449,7 @@ fn el_json_escapa_las_comillas() {
 
 // / FAILURE WITH OLD CODE: the same, with a line break in the
 /// valor (el `tail` de un log).
-# [test]
+#[test]
 fn el_json_escapa_los_saltos_de_linea() {
     let mut informe = Informe::nuevo();
     informe.add("log", "linea1\nlinea2", Veredicto::Ok, "multilinea");
@@ -466,7 +466,7 @@ fn el_json_escapa_los_saltos_de_linea() {
 // / (invalid UTF-8) and the consumer's JSON was broken.
 ///
 // / Rust trims by characters: it never splits a UTF-8.
-# [test]
+#[test]
 fn el_recorte_no_parte_un_utf8() {
     let mut informe = Informe::nuevo();
     let valor = "á".repeat(200); // 400 bytes: el recorte cae en medio
@@ -484,7 +484,7 @@ fn el_recorte_no_parte_un_utf8() {
 }
 
 /// The report does not grow without limit (the `MAXH` of C).
-# [test]
+#[test]
 fn el_informe_cabe_en_96_hallazgos() {
     let mut informe = Informe::nuevo();
     for i in 0..200 {
@@ -498,7 +498,7 @@ fn el_informe_cabe_en_96_hallazgos() {
 // ---------------------------------------------------------------------------
 
 // / The table contains the summary with the three counts.
-# [test]
+#[test]
 fn la_tabla_lleva_el_resumen() {
     let mut informe = Informe::nuevo();
     informe.add("a", "1", Veredicto::Ok, "ok");
@@ -520,7 +520,7 @@ fn la_tabla_lleva_el_resumen() {
 // ---------------------------------------------------------------------------
 
 /// El uso incorrecto devuelve 3; `--version` devuelve 0.
-# [test]
+#[test]
 fn el_cli_gestiona_el_uso() {
     let o = crate::parsear(&argv(&["mddoctor", "doctor", "--json"])).expect("uso válido");
     assert_eq!(o.modo, "doctor");
@@ -545,7 +545,7 @@ fn argv(v: &[&str]) -> Vec<String> {
 
 // / The process count does NOT fork: the bug that brought down the mobile on
 /// 2026-11-30 was forking a `tr` per PID on each sweep.
-# [test]
+#[test]
 fn el_recuento_de_procesos_no_forkea() {
     let antes = crate::disco::ahora_epoch();
     let (total, zomb, dstat, md) = crate::sistema::recuento_procesos();
@@ -563,7 +563,7 @@ fn el_recuento_de_procesos_no_forkea() {
 // ---------------------------------------------------------------------------
 
 /// `rm_older` borra los ficheros viejos y respeta los recientes.
-# [test]
+#[test]
 fn rm_older_borra_solo_los_viejos() {
     let d = tmpdir("viejos");
     let viejo = d.join("viejo");
@@ -592,7 +592,7 @@ fn rm_older_borra_solo_los_viejos() {
 }
 
 // / A directory that does not exist is not an error: returns -1.
-# [test]
+#[test]
 fn rm_older_de_un_directorio_inexistente() {
     assert_eq!(reparacion::rm_older("/no/existe/esto", 7), -1);
 }
@@ -602,7 +602,7 @@ fn rm_older_de_un_directorio_inexistente() {
 // ---------------------------------------------------------------------------
 
 // / The environment report has the findings that C produced.
-# [test]
+#[test]
 fn el_informe_de_entorno_tiene_los_hallazgos_del_c() {
     let cfg = Config::nueva("/tmp/x", "/tmp/svc", "/tmp/state");
     let informe = crate::entorno_informe(&cfg);
@@ -624,7 +624,7 @@ fn el_informe_de_entorno_tiene_los_hallazgos_del_c() {
 }
 
 // / The decoding capabilities match that of C, bit by bit.
-# [test]
+#[test]
 fn las_capacidades_coinciden_con_la_tabla_del_c() {
     let esperado = [
         "CHOWN",
@@ -672,7 +672,7 @@ fn las_capacidades_coinciden_con_la_tabla_del_c() {
 
 /// The `trim` removes the line break (the real bug in C: compare
 /// `"up\n"` con `"up"` no casa y ninguna interfaz contaba como arriba).
-# [test]
+#[test]
 fn el_trim_quita_el_salto_de_linea() {
     assert_eq!(util::trim("up\n"), "up");
     assert_eq!(util::trim("up\r\n"), "up");
@@ -681,7 +681,7 @@ fn el_trim_quita_el_salto_de_linea() {
 }
 
 /// The first integer of a text (the `first_int` of C).
-# [test]
+#[test]
 fn el_primer_entero_de_un_texto() {
     assert_eq!(util::primer_entero_texto("45000\n"), Some(45000));
     assert_eq!(util::primer_entero_texto("MemTotal:  1234 kB"), Some(1234));
@@ -701,7 +701,7 @@ fn el_primer_entero_de_un_texto() {
 /// MEASURED (2026-11-30): el `unsafe` bajó de 35 bloques en 8 ficheros a
 /// 15 en UN (`sys.rs`) + 2 en `main.rs` (los que Rust EXIGE: el asignador
 /// global and... the panic manager no longer has `unsafe`).
-# [test]
+#[test]
 fn el_unsafe_solo_vive_en_la_frontera() {
     // All modules that CANNOT contain `unsafe`.
     let modulos: [(&str, &str); 11] = [
@@ -750,7 +750,7 @@ fn el_unsafe_solo_vive_en_la_frontera() {
 // / MEASURED (2026-12-01): 23. The GLOBAL repo ceiling
 /// (`tools/unsafe-ceiling.tsv`) already sanctions those 23 => the one here was
 // / expired and the test was permanently red.
-# [test]
+#[test]
 fn la_frontera_de_unsafe_esta_acotada() {
     let fuente = include_str!("sys.rs");
     let codigo: String = fuente
@@ -777,7 +777,7 @@ fn la_frontera_de_unsafe_esta_acotada() {
 /// y lo abría con `O_CREAT|O_TRUNC` (sin `O_EXCL` ni `O_NOFOLLOW`): dos
 // / forensics at the same time stepped on each other, and an adverse symbolic link made
 // / the coroner would write outside.
-# [test]
+#[test]
 fn la_sonda_de_escritura_no_pisa_ni_sigue_enlaces() {
     let fuente = include_str!("sys.rs");
     assert!(
@@ -795,7 +795,7 @@ fn la_sonda_de_escritura_no_pisa_ni_sigue_enlaces() {
 }
 
 /// El parser IPv4 es Rust puro: ni `inet_pton` ni `unsafe`.
-# [test]
+#[test]
 fn el_parser_ipv4_es_ruesto_puro() {
     assert_eq!(
         crate::sys::ipv4_a_octetos("127.0.0.1"),
@@ -815,7 +815,7 @@ fn el_parser_ipv4_es_ruesto_puro() {
 
 // / The write probe is CONCURRENT: two "forensics" at the same time cannot be
 // / step (the name has the PID).
-# [test]
+#[test]
 fn la_sonda_de_escritura_es_concurrente() {
     let d = tmpdir("concurrente");
     assert!(crate::sys::es_escribible(d.to_str().unwrap()));
@@ -837,7 +837,7 @@ fn la_sonda_de_escritura_es_concurrente() {
 // that wasn't broken.
 
 // / The prefix: the env var manda; If not, the first one that EXISTS.
-# [test]
+#[test]
 fn el_prefijo_es_el_que_existe() {
     let existe = |p: &str| p == "/data/adb/megadaemon";
     // The env var always commands.
@@ -871,7 +871,7 @@ fn el_prefijo_es_el_que_existe() {
 
 /// El estado: la env var manda; si no, `<prefijo>/state`; si no existe, el
 // / first candidate that exists.
-# [test]
+#[test]
 fn el_estado_es_el_que_existe() {
     let existe = |p: &str| p == "/data/adb/megadaemon/state";
     // The env var commands (even if it doesn't exist: the tool can create it).
@@ -899,7 +899,7 @@ fn el_estado_es_el_que_existe() {
 
 /// La configuración del entorno respeta las dos reglas (con un `existe`
 // / which says that nothing exists: then the default values ​​are sent).
-# [test]
+#[test]
 fn la_configuracion_usa_las_reglas_nuevas() {
     let cfg = Config::nueva("/data/adb/megadaemon", "/data/adb/service.d", "/x");
     assert_eq!(cfg.prefijo, "/data/adb/megadaemon");
@@ -916,7 +916,7 @@ fn la_configuracion_usa_las_reglas_nuevas() {
 // / a tunnel) and the doctor considered it GOOD ("OK · Tunnel URL published").
 // / With the good URL, OK; with the bogus, CRITICAL (and the recovery plan
 // / relaunch the stack instead of saying "root can access the mobile").
-# [test]
+#[test]
 fn la_url_de_la_api_de_cloudflare_no_se_da_por_tunel() {
     let d = tmpdir("tunel_bogus");
     let estado = d.join("state");

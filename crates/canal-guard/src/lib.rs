@@ -200,28 +200,28 @@ mod tests {
         })
     }
 
-    # [test]
+    #[test]
     fn la_firma_ignora_el_ts() {
         let a = estado("https://a.trycloudflare.com", "2026-12-05T10:00:00Z");
         let b = estado("https://a.trycloudflare.com", "2026-12-05T11:30:00Z");
         assert_eq!(firma(&a), firma(&b));
     }
 
-    # [test]
+    #[test]
     fn la_firma_cambia_con_la_url() {
         let a = estado("https://a.trycloudflare.com", "t");
         let b = estado("https://b.trycloudflare.com", "t");
         assert_ne!(firma(&a), firma(&b));
     }
 
-    # [test]
+    #[test]
     fn la_firma_es_determinista_aunque_cambie_el_orden_de_claves() {
         let a = json!({"quick": "u", "duckdns": "d"});
         let b = json!({"duckdns": "d", "quick": "u"});
         assert_eq!(firma(&a), firma(&b));
     }
 
-    # [test]
+    #[test]
     fn si_el_repo_ya_tiene_el_estado_no_hay_commit() {
         let local = estado("https://a.trycloudflare.com", "t");
         let remota = firma(&local);
@@ -231,7 +231,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn sin_registro_y_con_cambio_se_publica() {
         let local = estado("https://a.trycloudflare.com", "t");
         assert_eq!(
@@ -240,7 +240,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn un_cambio_de_url_espera_los_5_minutos_minimos() {
         let viejo = estado("https://a.trycloudflare.com", "t");
         let nuevo = estado("https://b.trycloudflare.com", "t");
@@ -262,7 +262,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn sin_cambio_de_url_espera_una_hora() {
         let local = estado("https://a.trycloudflare.com", "t");
         let reg = tras_publicar(&local, 1_000_000);
@@ -277,7 +277,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_backoff_crece_y_se_corta_al_tope() {
         let local = estado("https://a.trycloudflare.com", "t");
         let r1 = tras_fallo(None, &local, 1_000);
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(r.proximo_intento, 1_000 + BACKOFF_MAX_S);
     }
 
-    # [test]
+    #[test]
     fn mientras_dura_el_backoff_no_se_intenta() {
         let local = estado("https://b.trycloudflare.com", "t");
         let r = tras_fallo(None, &local, 1_000);
@@ -302,7 +302,7 @@ mod tests {
         );
     }
 
-    # [test]
+    #[test]
     fn el_registro_sobrevive_a_json() {
         let local = estado("https://a.trycloudflare.com", "t");
         let r = tras_publicar(&local, 42);
@@ -310,13 +310,13 @@ mod tests {
         assert_eq!(r, vuelta);
     }
 
-    # [test]
+    #[test]
     fn un_registro_corrupto_no_rompe_nada() {
         assert!(Registro::desde_json(&json!({"basura": 1})).is_none());
         assert!(Registro::desde_json(&json!("not an object")).is_none());
     }
 
-    # [test]
+    #[test]
     fn paste_solo_si_hace_falta() {
         let u = "https://a.trycloudflare.com";
         // No previous paste: yes.
