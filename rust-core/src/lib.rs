@@ -130,6 +130,7 @@ pub mod config_drive;
 // that executes it with a FREE provider of the rotation.
 #[allow(missing_docs)]
 pub mod agy_catalog;
+pub mod dex_rewrite;
 pub mod agyshim;
 pub mod assigned_task;
 pub mod assigned_task_daemon;

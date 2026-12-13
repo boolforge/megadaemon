@@ -421,6 +421,11 @@ pub struct DexProto {
     pub return_type: String,
     /// Parameter types, in order.
     pub parameters: Vec<String>,
+    /// The RAW indices of the `proto_id` (the rebuild of a DEX needs them
+    /// verbatim; the strings above are their resolution).
+    pub shorty_idx: u32,
+    pub return_type_idx: u32,
+    pub parameters_off: u32,
 }
 
 /// Una definición de campo (`field_id`).
@@ -432,6 +437,10 @@ pub struct DexFieldDef {
     pub field_type: String,
     /// Nombre del campo.
     pub name: String,
+    /// The RAW indices of the `field_id` (the rebuild needs them verbatim).
+    pub class_idx: u16,
+    pub type_idx: u16,
+    pub name_idx: u32,
 }
 
 /// Una definición de método (`method_id`).
@@ -447,6 +456,10 @@ pub struct DexMethodDef {
     pub parameters: Vec<String>,
     /// Tipo de retorno.
     pub return_type: String,
+    /// The RAW indices of the `method_id` (the rebuild needs them verbatim).
+    pub class_idx: u16,
+    pub proto_idx: u16,
+    pub name_idx: u32,
 }
 
 /// Un bloque `try`/`catch`.
@@ -500,6 +513,14 @@ pub struct DexClassDef {
     pub instance_fields: Vec<(u32, u32)>,
     /// Métodos con cuerpo.
     pub methods: Vec<DexMethodBody>,
+    /// The RAW fields of the `class_def_item` (the rebuild needs them verbatim).
+    pub class_idx: u32,
+    pub superclass_idx: u32,
+    pub interfaces_off: u32,
+    pub source_file_idx: u32,
+    pub annotations_off: u32,
+    pub class_data_off: u32,
+    pub static_values_off: u32,
 }
 
 /// A complete DEX already parsed.
@@ -529,6 +550,20 @@ pub struct DexFile {
     pub sha256: String,
     /// Errores no fatales encontrados al parsear.
     pub warnings: Vec<String>,
+    /// The RAW header fields (the rebuild of a DEX writes them verbatim).
+    pub header_size: u32,
+    pub endian_tag: u32,
+    pub link_size: u32,
+    pub link_off: u32,
+    pub data_size: u32,
+    pub data_off: u32,
+    /// The offset of every `string_data_item`, in the order of `strings`.
+    pub string_offsets: Vec<u32>,
+    /// The string index of every `type_id`, in the order of `types`.
+    pub type_string_idx: Vec<u32>,
+    /// The `map_list` of the DEX: (type, size, offset) of every item, in the
+    /// order of the file.  The rebuild writes it verbatim.
+    pub map_items: Vec<(u16, u32, u32)>,
 }
 
 /// Convierte un descriptor DEX a forma Java legible.
@@ -581,6 +616,13 @@ impl DexFile {
 
         let file_size = rd_u32(bytes, 56).unwrap_or(0) as usize;
         let header_size = rd_u32(bytes, 36).unwrap_or(0) as usize;
+        // The raw header fields: the rebuild of a DEX writes them verbatim.
+        dex.header_size = header_size as u32;
+        dex.endian_tag = rd_u32(bytes, 40).unwrap_or(0);
+        dex.link_size = rd_u32(bytes, 44).unwrap_or(0);
+        dex.link_off = rd_u32(bytes, 48).unwrap_or(0);
+        dex.data_size = rd_u32(bytes, 104).unwrap_or(0);
+        dex.data_off = rd_u32(bytes, 108).unwrap_or(0);
         if header_size < 112 {
             return Err(format!("header_size inválido: {}", header_size));
         }
@@ -629,6 +671,7 @@ impl DexFile {
             while end < limit && bytes[end] != 0 {
                 end += 1;
             }
+            dex.string_offsets.push(off as u32);
             dex.strings.push(decode_mutf8(&bytes[start..end]));
         }
 
@@ -639,6 +682,7 @@ impl DexFile {
             let Some(idx) = rd_u32(bytes, type_ids_off + i * 4) else {
                 break;
             };
+            dex.type_string_idx.push(idx);
             dex.types.push(
                 dex.strings
                     .get(idx as usize)
@@ -682,6 +726,9 @@ impl DexFile {
                     .cloned()
                     .unwrap_or_else(|| "V".to_string()),
                 parameters: params,
+                shorty_idx,
+                return_type_idx: ret_idx,
+                parameters_off: params_off as u32,
             });
         }
 
@@ -697,6 +744,9 @@ impl DexFile {
                 class_name: dex.types.get(class_idx).cloned().unwrap_or_default(),
                 field_type: dex.types.get(type_idx).cloned().unwrap_or_default(),
                 name: dex.strings.get(name_idx).cloned().unwrap_or_default(),
+                class_idx: class_idx as u16,
+                type_idx: type_idx as u16,
+                name_idx: name_idx as u32,
             });
         }
 
@@ -716,6 +766,9 @@ impl DexFile {
                 proto: proto_str,
                 parameters: proto.parameters,
                 return_type: proto.return_type,
+                class_idx: class_idx as u16,
+                proto_idx: proto_idx as u16,
+                name_idx: name_idx as u32,
             });
         }
 
@@ -729,7 +782,9 @@ impl DexFile {
             let superclass_idx = rd_u32(bytes, base + 8).unwrap_or(0) as usize;
             let interfaces_off = rd_u32(bytes, base + 12).unwrap_or(0) as usize;
             let source_file_idx = rd_u32(bytes, base + 16).unwrap_or(0) as usize;
+            let annotations_off = rd_u32(bytes, base + 20).unwrap_or(0);
             let class_data_off = rd_u32(bytes, base + 24).unwrap_or(0) as usize;
+            let static_values_off = rd_u32(bytes, base + 28).unwrap_or(0);
 
             let mut interfaces = Vec::new();
             if interfaces_off != 0 && interfaces_off + 4 <= bytes.len() {
@@ -758,6 +813,13 @@ impl DexFile {
                     .get(source_file_idx)
                     .cloned()
                     .unwrap_or_default(),
+                class_idx: class_idx as u32,
+                superclass_idx: superclass_idx as u32,
+                interfaces_off: interfaces_off as u32,
+                source_file_idx: source_file_idx as u32,
+                annotations_off,
+                class_data_off: class_data_off as u32,
+                static_values_off,
                 ..Default::default()
             };
 
@@ -765,6 +827,23 @@ impl DexFile {
                 read_class_data(bytes, class_data_off, &mut class, &mut dex.method_flags);
             }
             dex.classes.push(class);
+        }
+
+        // -------------------------------------------------------------- //
+        // 7. map_list (the rebuild writes it verbatim)
+        // -------------------------------------------------------------- //
+        let map_off = rd_u32(bytes, 52).unwrap_or(0) as usize;
+        if map_off != 0 && map_off + 4 <= bytes.len() {
+            let count = rd_u32(bytes, map_off).unwrap_or(0) as usize;
+            for i in 0..count.min(4096) {
+                let base = map_off + 4 + i * 12;
+                let Some(tipo) = rd_u16(bytes, base) else {
+                    break;
+                };
+                let cuenta = rd_u32(bytes, base + 4).unwrap_or(0);
+                let offset = rd_u32(bytes, base + 8).unwrap_or(0);
+                dex.map_items.push((tipo, cuenta, offset));
+            }
         }
 
         if dex.strings.is_empty() {
@@ -4135,7 +4214,7 @@ mod tests {
     /// DEX minimo: 1 clase (`Lcom/demo/Foo;`) con 1 metodo (`bar`).
     ///
     /// Cabecera de 112 B + tablas + `class_data` + `code_item`.
-    fn build_min_dex() -> Vec<u8> {
+    pub(super) fn build_min_dex() -> Vec<u8> {
         const HEADER: usize = 112;
         let string_ids_off = HEADER;
         let type_ids_off = string_ids_off + 4 * 4;
@@ -4524,5 +4603,17 @@ mod tests {
             sha256_hex(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+}
+
+/// The fixtures shared by the tests of the DEX modules.
+///
+/// `dex_rewrite` needs a minimal DEX and the ONE builder lives in the tests of
+/// this module: this re-exports it instead of writing a second one.
+#[cfg(test)]
+pub mod testutil {
+    /// A minimal valid DEX (the same one the tests of this module use).
+    pub fn build_min_dex() -> Vec<u8> {
+        super::tests::build_min_dex()
     }
 }
