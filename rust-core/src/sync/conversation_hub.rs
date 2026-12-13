@@ -1339,12 +1339,7 @@ fn persist(convs: &[HubConversation]) -> (usize, DigestStats) {
             }
             stored.insert(key, doc.clone());
         }
-        let cuenta = crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null));
-        stored.insert(
-            crate::sync_chats::conversation_key_of(svc, &cuenta.id, id),
-            doc,
-        );
-    }
+    });
     let mut docs: Vec<Value> = Vec::new();
     for (key, c) in &grouped {
         let merged = merge_search_doc(stored.get(key), &to_search_doc(c));
