@@ -73,7 +73,6 @@
 //! repo ya lo sabe leer (`antigravity_intel::parse_custom_models`); este módulo
 //! lo reutiliza y añade la validación.
 
-#![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};

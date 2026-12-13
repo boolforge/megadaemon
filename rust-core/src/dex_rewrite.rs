@@ -322,11 +322,10 @@ fn render_instr(dex: &DexFile, ins: &Insn) -> String {
         _ => {
             s.push_str(ins.mnemonic);
             if let Some(mi) = ins.method_idx {
-                let (cls, nm) = match dex.methods.get(mi as usize) {
-                    Some(m) => (m.class_name.clone(), m.name.clone()),
-                    None => ("?".into(), "?".into()),
-                };
-                s.push_str(&format!(" {cls}.{nm}"));
+                // MEASURED (2026-12-13): this block formatted the method inline
+                // and `nombre_metodo` was left dead (the escapes gate).  It is
+                // the SAME format: one function owns the name of a method.
+                s.push_str(&format!(" {}", nombre_metodo(dex, mi)));
             } else if let Some(si) = ins.string_idx {
                 if let Some(t) = dex.strings.get(si as usize) {
                     s.push_str(&format!(" \"{}\"", t.replace('"', "'")));
