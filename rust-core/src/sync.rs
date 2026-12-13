@@ -291,6 +291,124 @@ fn load_store() -> HashMap<String, Value> {
     map
 }
 
+pub type Store = HashMap<String, Value>;
+
+/// La huella del almacén en disco.
+///
+/// Se calcula con `stat` (sin leer ni un byte de los ficheros): cambia
+/// cuando se escribe, se borra o se toca un *.ndjson del directorio de
+/// sincronización.  Es lo que decide si la caché sirve o hay que releer.
+///
+/// MEDIDO (2026-12-06, revisión #2): el daemon llegaba a 679 MB de RSS con
+/// 7 GB de estado porque releía y re-parseaba TODO el almacén en cada ciclo
+/// de importación (y el hub lo llamaba una vez por fuente: hasta seis
+/// copias del almacén en RAM a la vez).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct StoreFingerprint {
+    /// Cuántos ficheros hay en el directorio.
+    files: usize,
+    /// Los bytes que ocupan en total.
+    bytes: u64,
+    /// La suma de las fechas de modificación (nanosegundos).
+    mtime_sum: u128,
+    /// La modificación más reciente (nanosegundos).
+    mtime_max: u128,
+    /// La suma de los inodes (unix): una escritura por *rename* (que es como
+    /// escribe save_store) cambia el inode aunque el tamaño y la fecha sean
+    /// exactamente los mismos.
+    inodes: u64,
+}
+
+/// La huella del directorio de sincronización (sin leer los ficheros).
+fn store_fingerprint() -> StoreFingerprint {
+    let mut fp = StoreFingerprint::default();
+    let dir = sync_dir();
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return fp;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("ndjson") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        fp.files += 1;
+        fp.bytes = fp.bytes.saturating_add(meta.len());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            fp.inodes = fp.inodes.wrapping_add(meta.ino());
+        }
+        if let Ok(t) = meta.modified() {
+            if let Ok(d) = t.duration_since(std::time::UNIX_EPOCH) {
+                let nanos = d.as_nanos();
+                fp.mtime_sum = fp.mtime_sum.saturating_add(nanos);
+                if nanos > fp.mtime_max {
+                    fp.mtime_max = nanos;
+                }
+            }
+        }
+    }
+    fp
+}
+
+/// La caché del almacén: la huella que tiene y el almacén en sí.
+///
+/// El almacén se guarda en un `Arc` para que TODOS los lectores compartan
+/// la misma copia (antes cada llamada a `stored_conversations()` se llevaba
+/// la suya).
+static STORE_CACHE: OnceLock<Mutex<Option<(StoreFingerprint, Arc<Store>)>>> = OnceLock::new();
+
+/// El hueco de la caché del almacén.
+fn store_caché() -> &'static Mutex<Option<(StoreFingerprint, Arc<Store>)>> {
+    STORE_CACHE.get_or_init(|| Mutex::new(None))
+}
+
+/// El almacén SIN COPIAR: la función recibe una referencia.
+///
+/// Es la vía para los que sólo necesitan LEER o CONTAR.  Con
+/// `stored_conversations()` el llamador se llevaba una copia entera del
+/// almacén por cada llamada.
+///
+/// MEDIDO (2026-12-06): la RAM del daemon llegó a 679 MB con 7 GB de estado
+/// (revisión #2, sección 4.1).  La caché y esta función quitan las COPIAS:
+/// los datos siguen estando en RAM una vez, no seis.
+///
+/// LA CACHÉ ES UN PISO DEL RSS, NO UN EXTRA: el almacén entero (ya parseado)
+/// vive en RAM una vez mientras la caché esté viva.  El suelo del daemon
+/// pasa a ser el tamaño del almacén en memoria.  Si el almacén creciese
+/// mucho, el siguiente paso sería cachear POR SERVICIO (o mantener sólo el
+/// índice y los documentos en disco).  Se mide con:
+///   du -sk <state_dir>/sync
+pub fn with_store<R>(f: impl FnOnce(&Store) -> R) -> R {
+    let store = store_arc();
+    f(&store)
+}
+
+/// El almacén cacheado (releyendo sólo cuando ha cambiado de verdad).
+fn store_arc() -> Arc<Store> {
+    let mut guard = store_caché().lock().unwrap_or_else(|p| p.into_inner());
+    let fp = store_fingerprint();
+    if let Some((cached, store)) = guard.as_ref() {
+        if cached == &fp {
+            return Arc::clone(store);
+        }
+    }
+    let store = Arc::new(load_store());
+    *guard = Some((fp, Arc::clone(&store)));
+    store
+}
+
+/// Olvida la caché del almacén (después de escribir en el).
+pub fn invalidate_store_caché() {
+    let mut guard = store_caché().lock().unwrap_or_else(|p| p.into_inner());
+    *guard = None;
+}
+
+/// Guarda el almacén (un fichero NDJSON por servicio).
+
 /// Save the store (one NDJSON file per service).
 fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
     let dir = sync_dir();
