@@ -129,6 +129,7 @@ pub mod config_drive;
 // the planner that writes the plan before the work starts and the runner
 // that executes it with a FREE provider of the rotation.
 #[allow(missing_docs)]
+pub mod agy_catalog;
 pub mod agyshim;
 pub mod assigned_task;
 pub mod assigned_task_daemon;

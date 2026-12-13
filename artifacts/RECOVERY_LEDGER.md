@@ -90,3 +90,11 @@ Files of the archive with credential-shaped literals (`AIza…`, `sk-…`, `ghp_
 `md-mitm/staged.patch`, `md-unsafe-zstd/staged.patch`, `megadaemon/unmerged.patch`,
 `md-re-productos/superseded/unmerged.patch`, and three `ANTIGRAVITY_*` notes.
 **They are never merged.** If a file is needed, it is copied and scrubbed first.
+
+## Second pass (2026-12-13, measured)
+
+| recovered | result |
+|---|---|
+| `rust-core/src/agy_catalog.rs` + `rust-core/tests/agy_catalog.rs` (788 + 173 lines) | **INTEGRATED**: the module is declared in `lib.rs`, the bank compiles and the tree type-checks (`Finished dev profile in 2m 15s`). It is the catalog of the Antigravity models, extracted from the binary (0 mentions in `main` before). |
+| `rust-core/src/dex_rewrite.rs` (536 lines) | **NOT integrable as it is**: it needs 16 fields of `DexFile` / `DexProto` / `DexFieldDef` / `DexMethodDef` that `main`'s `apk_deobfuscator` does not have.  It stays in the archive until someone adapts it to the current structures. |
+| `rust-core/tests/banco_drive_telemetria.rs` (270 lines) | **NOT integrable as it is**: it imports seven items of `drive_native`, `fijar_token` and `recoger_compacto` that `main` no longer has.  It stays in the archive. |
