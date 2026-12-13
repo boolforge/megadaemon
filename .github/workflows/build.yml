@@ -440,6 +440,13 @@ jobs:
       # profile takes very long and in a 3 GB box can die of OOM".  It only
       # affects the suite (clippy passes --release explicitly).
       CI_RELEASE: "0"
+      # MEASURED (2026-12-13): with CI_RELEASE=0 the suite compiles in the dev
+      # profile, which emits debug info for a crate of 450k lines plus ~50 test
+      # targets: the step ran 56 minutes without finishing and the job was
+      # cancelled by its timeout.  Without debug info the compile and the link
+      # are several times shorter.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
       # No color in the log: the gate analyzes it with grep/awk (and thus the log that
       # downloaded to diagnose is readable).
       CARGO_TERM_COLOR: "never"
