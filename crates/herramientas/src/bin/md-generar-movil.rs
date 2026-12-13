@@ -76,7 +76,7 @@ const CABECERA: &str = r##"#!/bin/sh
 # ===========================================================================
 set -u
 # The Android shell (mksh) writes "fc: history functions not available" in
-# stderr when exiting a script: it's noise, but if merged with stdout
+#[test]tderr when exiting a script: it's noise, but if merged with stdout
 # contamina lo que se parsea.  HISTFILE= lo calla.  (NUNCA `set +H`: en dash
 # una opción inválida de `set` es un error FATAL que mata el script.)
 HISTFILE=
@@ -92,7 +92,7 @@ RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
 TOKEN=""
 LOCAL=""
 # MEASURED (2026-11-30, mobile): with 45 s the installer got tired before
-# el tunel levantara (el movil tarda en arrancar el stack) => decia "el movil
+#[test]l tunel levantara (el movil tarda en arrancar el stack) => decia "el movil
 # "is NOT achievable yet" and relaunched the extra stack (the 7th round of the
 # boss took 12 minutes).  The installer itself uses 120 s by default.
 TIMEOUT=120
@@ -108,7 +108,7 @@ SINDATOS=0
 TOTAL=0
 DETALLE=""
 # Los contadores de rol (los rellena `contar_roles`): MEASURED (2026-11-28) los
-# envoltorios (`setsid nohup sh …`, `sh -c …`) NO son el rol: son el lanzador.
+#[test]nvoltorios (`setsid nohup sh …`, `sh -c …`) NO son el rol: son el lanzador.
 C_SUP=0; C_KEE=0; C_WAT=0; C_CFL=0; C_DAE=0
 P_SUP=""; SUP_CANONICO=0
 
