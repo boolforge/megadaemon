@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - name: "the measurement (the API of GitHub)"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
