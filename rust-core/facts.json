@@ -1,0 +1,23 @@
+{
+  "model": "SM-G998B",
+  "csc": "UNKNOWN",
+  "patch_date": "",
+  "android_version": "",
+  "bootloader_version": "",
+  "modem_region": "SM",
+  "avb_state": "Unknown",
+  "flash_locked": false,
+  "fmm_lock": false,
+  "frp_locked": true,
+  "omi_locked": true,
+  "battery_pct": 0,
+  "battery_temp_c": 9.9,
+  "free_space_mb": 0,
+  "required_space_mb": 8192,
+  "odin_version": null,
+  "odin_min_version": null,
+  "stock_bootimg": false,
+  "efs_partitions": [],
+  "anti_rollback_path": null,
+  "anti_rollback_sha256": ""
+}
