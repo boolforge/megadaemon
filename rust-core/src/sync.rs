@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// The conversation import hub: EVERY conversation the daemon can reach, in
 /// ONE place, ready for the search and for the digest.
@@ -327,6 +328,8 @@ fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
         fs::write(&tmp, buf.as_bytes()).map_err(|e| format!("write {:?}: {}", tmp, e))?;
         fs::rename(&tmp, &path).map_err(|e| format!("rename: {}", e))?;
     }
+    // El almacén del disco ya es otro: la caché está caduca.
+    invalidate_store_caché();
     Ok(())
 }
 
@@ -493,7 +496,7 @@ fn read_sync_meta() -> Value {
 /// Devuelve cuántas han quedado en total.
 pub fn ingest_conversations(convs: Vec<Value>) -> usize {
     if convs.is_empty() {
-        return load_store().len();
+        return store_arc().len();
     }
     let mut store = load_store();
     for c in convs {
@@ -532,12 +535,61 @@ pub fn ingest_conversations(convs: Vec<Value>) -> usize {
 /// merge what it imports with what is already there (a partial read must
 /// never lose data) and to count how many conversations each source has.
 pub fn stored_conversations() -> Vec<Value> {
-    load_store().into_values().collect()
+    with_store(|store| store.values().cloned().collect())
+}
+
+/// The conversations of ONE service (only those are copied).
+///
+/// The filter is applied BEFORE the copy: the old way cloned the whole
+/// store and then threw away everything that was not of the service.
+pub fn stored_conversations_of(service: &str) -> Vec<Value> {
+    with_store(|store| {
+        store
+            .values()
+            .filter(|v| v.get("service").and_then(|x| x.as_str()) == Some(service))
+            .cloned()
+            .collect()
+    })
+}
+
+/// The conversations of ONE service, at most `max`.
+///
+/// The cap is applied to the FILTERED result: only `max` documents are
+/// ever copied (before: the whole store was copied and then cut).
+pub fn stored_conversations_of_capped(service: &str, max: usize) -> Vec<Value> {
+    with_store(|store| {
+        store
+            .values()
+            .filter(|v| v.get("service").and_then(|x| x.as_str()) == Some(service))
+            .take(max)
+            .cloned()
+            .collect()
+    })
+}
+
+/// The conversations of the store, at most `max` (the cap is applied BEFORE
+/// the copy).
+pub fn stored_conversations_capped(max: usize) -> Vec<Value> {
+    with_store(|store| store.values().take(max).cloned().collect())
+}
+
+/// How many conversations the store has (of one service, or of all of them)
+/// WITHOUT copying a single document.
+pub fn stored_count_of(service: Option<&str>) -> usize {
+    with_store(|store| {
+        store
+            .values()
+            .filter(|v| match service {
+                Some(s) => v.get("service").and_then(|x| x.as_str()) == Some(s),
+                None => true,
+            })
+            .count()
+    })
 }
 
 /// Estado del almacén.
 pub fn status() -> Value {
-    let store = load_store();
+    let store = store_arc();
     let mut per_service: HashMap<String, (usize, usize, usize)> = HashMap::new(); // conv, msgs, chars
     for v in store.values() {
         let svc = v
@@ -545,23 +597,26 @@ pub fn status() -> Value {
             .and_then(|x| x.as_str())
             .unwrap_or("unknown")
             .to_string();
-        let msgs = v
-            .get("messages")
-            .and_then(|m| m.as_array())
-            .cloned()
-            .unwrap_or_default();
+        // Los mensajes se CUENTAN por referencia: el array no se copia
+        // (antes `.cloned()` copiaba los mensajes de TODAS las
+        // conversaciones, un array entero por conversación).
+        let msgs = v.get("messages").and_then(|m| m.as_array());
+        let n_msgs = msgs.map(|a| a.len()).unwrap_or(0);
         let chars: usize = msgs
-            .iter()
-            .map(|m| {
-                m.get("content")
-                    .and_then(|c| c.as_str())
-                    .unwrap_or("")
-                    .len()
+            .map(|a| {
+                a.iter()
+                    .map(|m| {
+                        m.get("content")
+                            .and_then(|c| c.as_str())
+                            .unwrap_or("")
+                            .len()
+                    })
+                    .sum()
             })
-            .sum();
+            .unwrap_or(0);
         let e = per_service.entry(svc).or_insert((0, 0, 0));
         e.0 += 1;
-        e.1 += msgs.len();
+        e.1 += n_msgs;
         e.2 += chars;
     }
     let mut services = serde_json::Map::new();
@@ -628,7 +683,7 @@ pub fn search(query: &str, service: Option<&str>, account: Option<&str>, limit: 
     if terms.is_empty() {
         return json!({ "ok": true, "query": query, "hits": [], "note": "consulta vacía" });
     }
-    let store = load_store();
+    let store = store_arc();
     let mut hits: Vec<(f64, Value)> = vec![];
     for v in store.values() {
         if let Some(svc) = service {
@@ -760,7 +815,7 @@ fn snippet_de(v: &Value) -> String {
 
 /// Lista conversaciones de un servicio.
 pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: usize) -> Value {
-    let store = load_store();
+    let store = store_arc();
     let mut items: Vec<Value> = store
         .values()
         .filter(|v| match service {
@@ -808,7 +863,7 @@ pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: u
 /// account when the owner chooses it).  If more than one answers, the most
 /// recent one wins.  The answer carries the account of the conversation.
 pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value {
-    let store = load_store();
+    let store = store_arc();
     let encontrada: Option<Value> = store
         .values()
         .filter(|v| v.get("service").and_then(|x| x.as_str()) == Some(service))
@@ -830,10 +885,18 @@ pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value
             // each one (an <img> or an <audio> cannot send the headers of
             // the API) and the UI only paints it.
             let mut conv = v.clone();
-            // MEASURED (2026-12-04, the boss): "if they delete something,
-            // keep it safe and let it show that it was deleted".  The
-            // vault knows the contents whose original disappeared: the
-            // thread says so and the copy is still served.
+            // MEASURED (2026-12-04, the jefe): "si borran algo,
+            // guardalo seguro y que se vea que se boro".  La boveda sabe
+            // que contenidos tienen su origen desaparecido: el hilo lo dice
+            // y la copia se sigue sirviendo.
+            //
+            // MEDIDO (2026-12-06, frente P4): la invariante vive en el
+            // modulo que POSEE los datos (attachments_vault::borrados()):
+            // si el indice (deleted.json) no esta, la boveda lo reconstruye
+            // UNA vez y lo escribe; si no puede, devuelve vacio y lo deja
+            // registrado (nunca un pico de RAM).  Aqui solo se pide el
+            // indice por su API PUBLICA: una lectura de un fichero, sin
+            // recorrer los sidecars.
             let borrados = crate::attachments_vault::borrados();
             if let Some(msgs) = conv["messages"].as_array_mut() {
                 let mut n = 0usize;
@@ -884,14 +947,15 @@ pub fn list_accounts(service: Option<&str>) -> Value {
         }
         cuentas.entry(id).or_insert((a.to_json(), 0));
     }
-    for doc in stored_conversations() {
+    let store = store_arc();
+    for doc in store.values() {
         let svc = doc.get("service").and_then(|x| x.as_str()).unwrap_or("");
         if let Some(s) = service {
             if svc != s {
                 continue;
             }
         }
-        let cuenta = account_of(&doc);
+        let cuenta = account_of(doc);
         if cuenta.is_empty() {
             continue;
         }
