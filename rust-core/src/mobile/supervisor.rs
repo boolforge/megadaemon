@@ -3273,7 +3273,20 @@ mod tests {
             .nth(1)
             .unwrap_or("");
         let bloque = bloque.split("pub fn ").next().unwrap_or("");
-        assert!(!bloque.contains("pkill"));
+        // MEASURED (2026-12-13): the audit is about the CODE.  The block taken
+        // this way includes the doc comment of the NEXT function, which says
+        // in prose that a `pkill -f` is never used, so the assertion flagged a
+        // comment as a pattern kill.  The comments are filtered out and the
+        // assertion stays exactly as strong.
+        let codigo: String = bloque
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !codigo.contains("pkill"),
+            "the code of the block uses a pattern kill: {bloque}"
+        );
     }
 
     #[test]
@@ -3287,7 +3300,17 @@ mod tests {
         let cuerpo = cuerpo.split("pub fn ").next().unwrap_or("");
         assert!(cuerpo.contains("procs::info_proceso(pid)"));
         assert!(cuerpo.contains("procs::senal(pid, procs::SIGTERM)"));
-        assert!(!cuerpo.contains("pkill"));
+        // The audit is about the CODE: a doc comment that mentions the command
+        // is not a pattern kill (MEASURED 2026-12-13).
+        let codigo: String = cuerpo
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !codigo.contains("pkill"),
+            "the code kills by pattern: {cuerpo}"
+        );
     }
 
     #[test]

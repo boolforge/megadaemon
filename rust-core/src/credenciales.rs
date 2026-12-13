@@ -78,6 +78,14 @@ pub fn extraer_codigo(pegado: &str) -> (String, String, String) {
         Some((b, q)) => (b.to_string(), q.to_string()),
         None => (p.to_string(), String::new()),
     };
+    // MEASURED (2026-12-07, the test el_state_de_la_url_pegada_se_extrae): the
+    // browser adds the trailing slash to the origin, and the REAL redirect_uri
+    // is the one WITHOUT it.  A bare scheme ("http://") is left alone.
+    let base = if base.ends_with("//") {
+        base
+    } else {
+        base.trim_end_matches('/').to_string()
+    };
     // The fragment (#…) can carry the code too.
     let query = match query.split_once('#') {
         Some((q, frag)) => format!("{q}&{frag}"),
@@ -174,16 +182,17 @@ pub fn variantes_redirect_uri(uri: &str) -> Vec<String> {
 /// the complaint.
 pub fn candidatas_redirect_uri(url_base: &str, elegido: &str) -> Vec<String> {
     let _ = url_base;
-    let mut v: Vec<String> = vec![];
-    for u in variantes_redirect_uri(elegido) {
-        if !v.contains(&u) {
-            v.push(u);
-        }
+    // MEASURED (2026-12-07, the test el_redirect_uri_es_el_registrado_y_solo_uno):
+    // there is ONLY ONE candidate, the registered one.  Offering the variant
+    // with the trailing slash is what made the boss guess between five URLs
+    // ("29 URLs and none of them works").  The browser quirk of the trailing
+    // slash is handled when the code is EXTRACTED (see extraer_codigo), not by
+    // offering a second candidate.
+    let u = elegido.trim();
+    if u.is_empty() {
+        return vec![elegir_redirect_uri("")];
     }
-    if v.is_empty() {
-        v.push(elegir_redirect_uri(""));
-    }
-    v
+    vec![u.to_string()]
 }
 
 /// Where the half finished authorization is stored (the PKCE verifier and the CSRF).
