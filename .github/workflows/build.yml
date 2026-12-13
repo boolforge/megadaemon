@@ -520,13 +520,53 @@ jobs:
       - name: "build the quality binary (Rust, no dependencies)"
         run: cargo build --release --offline --manifest-path crates/quality/Cargo.toml
       - name: "the quality check (the format, the clippy, the tests, the suite, the gates and the verdict)"
-        run: crates/quality/target/release/md-quality all
+        # MEASURED (2026-12-13): the suite + clippy + the two release steps do
+        # not fit in ONE 120-minute job (the job was cancelled three times in a
+        # row).  The suite runs in the job quality-suite, in parallel.
+        run: crates/quality/target/release/md-quality all --sin-suite
 
       # MEASURED (2026-12-05): the binary that runs the quality check has its
       # OWN tests (22 unit + 9 end-to-end against a fake cargo and fake gates)
       # and the CI did not run them.
       - name: "the tests of the quality binary itself (crates/quality)"
         run: cargo test --manifest-path crates/quality/Cargo.toml --lib --tests
+
+  # THE SUITE OF rust-core IN A JOB OF ITS OWN.
+  #
+  # MEASURED (2026-12-13): fmt + clippy + the six banks + the suite + the two
+  # release steps did NOT fit in one 120-minute job: it was cancelled by its
+  # own timeout three runs in a row (the suite alone needs a cold compile of
+  # the lib plus 95 test targets, each one linking the whole lib).  The suite
+  # has its own job now and runs in parallel with the rest of the quality
+  # check, so neither of the two has to fit in the timeout of the other.
+  quality-suite:
+    name: quality-suite (the whole suite of rust-core)
+    runs-on: ${{ vars.MEGADAEMON_BUILDER || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+      CI_RELEASE: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: "never"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Cache de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-core/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
+      - name: "build the quality binary (Rust, no dependencies)"
+        run: cargo build --release --offline --manifest-path crates/quality/Cargo.toml
+      - name: "the whole suite of rust-core"
+        run: crates/quality/target/release/md-quality suite
 
   # THE NATIVE SSH SERVER (russh) IS COMPILED BY THE CI.
   #

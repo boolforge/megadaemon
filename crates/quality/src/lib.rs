@@ -58,6 +58,9 @@ pub enum Comando {
     Todo,
     /// Only the suite of `rust-core` (what `tools/ci-suite.sh` runs).
     Suite,
+    /// Everything EXCEPT the suite: the CI runs the suite in a job of its
+    /// own, so neither job has to fit in one timeout.
+    SinSuite,
     // / Print the steps and their commands, without running anything.
     Pasos,
 }
@@ -126,6 +129,7 @@ pub fn main_como_binario(args: &[String]) -> ExitCode {
         match args[i].as_str() {
             "all" | "todo" => opciones.comando = Comando::Todo,
             "suite" => opciones.comando = Comando::Suite,
+            "sin-suite" | "--sin-suite" => opciones.comando = Comando::SinSuite,
             "steps" | "pasos" => opciones.comando = Comando::Pasos,
             "help" | "--help" | "-h" | "ayuda" => {
                 uso();
@@ -170,7 +174,7 @@ pub fn main_como_binario(args: &[String]) -> ExitCode {
     };
 
     match opciones.comando {
-        Comando::Todo => check::comando_todo(&raiz, &opciones),
+        Comando::Todo | Comando::SinSuite => check::comando_todo(&raiz, &opciones),
         Comando::Suite => check::comando_suite(&raiz, &opciones),
         Comando::Pasos => check::comando_pasos(&raiz),
     }
@@ -181,6 +185,7 @@ fn uso() {
     println!();
     println!("  all      the whole quality check (the default)");
     println!("  suite    only the suite of rust-core (what tools/ci-suite.sh runs)");
+    println!("  sin-suite everything EXCEPT the suite (the CI runs it in another job)");
     println!("  steps    print the steps and their commands, without running them");
     println!();
     println!("Options:");

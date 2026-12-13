@@ -96,6 +96,12 @@ pub fn comando_pasos(raiz: &Path) -> ExitCode {
 pub fn ejecutar(raiz: &Path, opciones: &Opciones) -> Veredicto {
     let mut veredicto = Veredicto::default();
     for paso in steps::pasos(raiz) {
+        if opciones.comando == crate::Comando::SinSuite
+            && matches!(paso.accion, steps::Accion::Suite { .. })
+        {
+            println!("::notice::the suite is skipped here: it runs in the job quality-suite");
+            continue;
+        }
         let salida = ejecutar_paso(raiz, &paso, opciones);
         veredicto.conocidos.extend(salida.conocidos.clone());
         veredicto.inesperados.extend(salida.inesperados.clone());
