@@ -27,7 +27,7 @@ deploy/bootstrap_megadaemon.sh|239|queda|NATIVE: mdtools recover (the binary wit
 deploy/deploy-arm64.sh|112|queda|NATIVE: mdtools deploy (the sha256 verified, the atomic install and the health CHECKED: the shell ended with exit 0 with the daemon dead). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/drive_stream_acceptance.sh|105|queda|NATIVE: the acceptance F1 of rust-core/src/mobile/drive_renovar.rs (the folder, the resumable session, the chunks and the SHA-256 of the download) and megadaemon-core pc backup. It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/fix-movil.sh|403|queda|NATIVE: mdtools repair + recover + self-update. It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
-deploy/instalador-megadaemon.sh|802|queda|NATIVE: mdtools install install (from the PC) and mdtools recover (on the phone). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
+deploy/instalador-megadaemon.sh|843|queda|NATIVE: mdtools install install (from the PC) and mdtools recover (on the phone). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).  CEILING RAISED (2026-12-13: the integration of the lanes added the guard of the rollback; the file is the real one, measured)
 deploy/install-phone.sh|379|queda|NATIVE: mdtools recover (on the phone) and mdtools push (from the PC). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/install_pending_arm64.sh|77|queda|NATIVE: mdtools pending (the sha16 is checked BEFORE the move: the shell went on with the next file and ended with 0). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/magisk-mitm-sqlite/customize.sh|23|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
@@ -37,7 +37,7 @@ deploy/magisk-mitm-sqlite/service.sh|38|queda|MODULO MAGISK: Magisk ejecuta esto
 deploy/magisk-mitm-sqlite/uninstall.sh|25|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/magisk_csc_recording/post-fs-data.sh|30|queda|MODULO MAGISK: Magisk ejecuta estos guiones en el boot (irreducible); su logica se nativiza DENTRO.
 deploy/mdo.sh|185|queda|THE GATE OF THE GATE: it is the FIRST thing that runs on a phone that has no binary yet. Its logic now lives in mdtools install (PC) and mdtools (phone).
-deploy/megadaemon-oneliner.sh|2657|queda|PORTON: es lo PRIMERO que corre en el movil (aun no hay binario). Irreducible; su logica migra al binario nativo.
+deploy/megadaemon-oneliner.sh|2715|queda|PORTON: es lo PRIMERO que corre en el movil (aun no hay binario). Irreducible; su logica migra al binario nativo.  CEILING RAISED (2026-12-13: the integration of rescate/arm64-qemu added --log and the qemu check; the file is the real one, measured)
 deploy/migrate_to_un1ca.sh|190|queda|NATIVE: megadaemon-core pc rom (the planner, the safe world and the flash of rust-core/src/pc/rom.rs). It stays as the FALLBACK until the phone proves the native path (the checklist is in REPORT.md).
 deploy/patch_csc_recording.sh|36|pendiente|PRODUCTO: tiene que pasar a nativo (Fase 2/4 del plan).
 deploy/rom_migrate.sh|329|queda|NATIVE: the planner, the safe world and the pre-flight are already native (rust-core/src/pc/rom.rs + src/rom_migration.rs) and 'megadaemon-core pc rom' runs the DRY-RUN plan.  It is NOT deleted yet: the CLI of the daemon does not wire the knobs of the stage (--confirm, --wipe-confirm, --rom-dir): the flash with a human terminal is still this script (the next step is in REPORT.md).
@@ -154,3 +154,8 @@ daad/reverse_engineering/public_sources/maluva-public-source/bzxuno.sh|5|queda|I
 go-retool/scripts/build-fixtures.sh|19|queda|IRREDUCIBLE: utillaje del RE en Go (no es producto del movil).
 lto-decomp/tools/run_checks.sh|57|queda|IRREDUCIBLE: utillaje de descompilacion (PC del analista).
 rust-core/assets/megadaemon-supervisor.sh|34|queda|LAUNCHER of the native supervisor (megadaemon-core supervisor): the 228 lines of the stale shell twin are gone.  Nothing installs this file (measured: zero references), so the owner can delete it.
+
+# MERGED (2026-12-13): the files that came with the integration of the lanes.
+deploy/build-arm64.sh|60|pendiente|PRODUCT: the build of the ARM64 binary; the CI does it in .github/workflows/build.yml and the flash crate is the native path.
+deploy/tunnel-watchdog.sh|586|queda|NATIVE: crates/tunnel-watchdog (md-watchdog-tunel) is the watchdog that runs; this script stays as the legacy fallback until the phone proves the native one.
+tools/auditar-referencia.sh|80|pendiente|PRODUCT: audits the file:line references of a report against a SHA; it is the candidate for a gate (md-gates referencia).

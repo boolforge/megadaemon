@@ -3442,13 +3442,6 @@ mod tests {
     }
 }
 
-// ---------------------------------------------------------------------------
-// TESTS (sin red, sin movil, sin daemon)
-// ---------------------------------------------------------------------------
-#[cfg(test)]
-mod tests {
-    use super::*;
-
     /// La gracia del arranque: un /health que falla nada mas arrancar el
     /// daemon NO es un fallo (si lo fuera, el supervisor mataba a un daemon
     /// sano con la carga medida en el movil).
@@ -3479,4 +3472,3 @@ mod tests {
         assert!(segundo >= primero, "el backoff tiene que crecer");
         assert!(primero >= 10);
     }
-}
