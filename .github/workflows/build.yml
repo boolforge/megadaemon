@@ -374,6 +374,34 @@ jobs:
         working-directory: crates/drive-oauth
         run: cargo test
 
+  # THE ENERGY POLICY (crates/energia).
+  #
+  # RECOVERED (2026-12-13, from agent/wt-cleanup-2026-12-11): the crate never
+  # landed.  MEASURED (2026-12-07): the policy lived in TWO copies with NO test
+  # that covered both (the shell of the Magisk service, deploy/99-megadaemon.sh,
+  # and the daemon, rust-core/src/mobile/supervisor.rs), so the daemon could
+  # drift and nobody would know.  The bank proves that the THREE copies agree;
+  # if one drifts, this job goes red.
+  energia:
+    name: la politica de energia (crates/energia)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          # MEASURED (2026-12-07, zizmor): the runner already has rustup, so
+          # the action is superfluous.
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      # ZERO dependencies on purpose: it builds in seconds, so there is no
+      # registry cache and nothing to restore.
+      - name: compilar y probar la politica y su banco
+        working-directory: crates/energia
+        run: cargo test --offline
+
   oneliner:
     name: la herramienta de emergencia nativa (crates/oneliner)
     runs-on: ubuntu-latest

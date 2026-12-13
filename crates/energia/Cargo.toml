@@ -1,0 +1,41 @@
+[package]
+name = "megadaemon-energia"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "The energy policy of MegaDaemon in Rust: the class that says how much the phone may spend, with the bank that proves the shell copy and the daemon copy agree."
+license = "MIT"
+
+# ISOLATED CRATE (own workspace): it has to build in seconds, offline and
+# without the daemon (the sandbox cannot compile rust-core: it dies by OOM).
+#
+# WHY A CRATE OF ITS OWN
+# ----------------------
+# MEASURED (2026-12-07): the policy lived in TWO copies with NO test that
+# covered both: the shell of the Magisk service (deploy/99-megadaemon.sh)
+# and the daemon (rust-core/src/mobile/supervisor.rs).  The bank of the shell
+# (tools/test-energia.sh) proved ONLY the shell copy: the daemon could drift
+# and nobody would ever know.  This crate is the CANONICAL policy and its
+# bank proves that the three copies agree.
+#
+# ZERO external dependencies on purpose: the gate of the repository has to
+# run it in a job with no registry cache.
+[workspace]
+
+[lib]
+name = "megadaemon_energia"
+path = "src/lib.rs"
+# This crate has no doctest examples (the documentation is prose).
+doctest = false
+
+[[bin]]
+name = "md-energia"
+path = "src/bin/md-energia.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+strip = true
