@@ -1001,7 +1001,7 @@ mod tests {
 
     #[test]
     fn el_micro_test_de_la_pce_ve_la_entrada() {
-        let d = tmpdir();
+        let d = tmpdir("pce_entrada");
         let p = d.join("PC-Engine/English-Extracted/scenes");
         std::fs::create_dir_all(&p).unwrap();
         std::fs::write(

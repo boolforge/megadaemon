@@ -395,33 +395,48 @@ fn busca_tools(desde: &Path) -> Option<PathBuf> {
     }
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn el_corte_toma_el_texto_entre_las_marcas() {
-        let texto = "antes\nMARCA\nlo que hay\nFIN\ndespues\n";
-        let p = cut(texto, "MARCA", Some("FIN")).unwrap();
-        assert_eq!(p, "MARCA\nlo que hay\n");
+    fn cut_extracts_text_between_markers() {
+        let text = "before\nMARK\npayload\nEND\nafter\n";
+        let p = cut(text, "MARK", Some("END")).unwrap();
+        assert_eq!(p, "MARK\npayload\n");
     }
 
     #[test]
-    fn el_corte_ignora_los_espacios_del_final() {
-        let texto = "MARCA\n   \n\nFIN";
-        let p = cut(texto, "MARCA", Some("FIN")).unwrap();
-        assert_eq!(p, "MARCA\n");
+    fn cut_trims_trailing_whitespace() {
+        let text = "MARK\n   \n\nEND";
+        let p = cut(text, "MARK", Some("END")).unwrap();
+        assert_eq!(p, "MARK\n");
     }
 
     #[test]
-    fn el_corte_falla_si_no_hay_la_marca() {
-        assert!(cut("nada", "MARCA", None).is_none());
-        assert!(cut("nada", "MARCA", Some("FIN")).is_none());
+    fn cut_returns_none_when_start_marker_missing() {
+        assert!(cut("nothing", "MARK", None).is_none());
+        assert!(cut("nothing", "MARK", Some("END")).is_none());
     }
 
     #[test]
-    fn el_corte_sin_fin_toma_el_resto() {
-        let p = cut("MARCA\nresto", "MARCA", None).unwrap();
-        assert_eq!(p, "MARCA\nresto\n");
+    fn cut_without_end_marker_takes_remainder() {
+        let p = cut("MARK\nrest", "MARK", None).unwrap();
+        assert_eq!(p, "MARK\nrest\n");
+    }
+
+    #[test]
+    fn cut_returns_none_when_end_marker_missing() {
+        assert!(cut("MARK\nbody without end", "MARK", Some("END")).is_none());
+    }
+
+    #[test]
+    fn is_tools_dir_rejects_nonexistent_path() {
+        assert!(!es_dir_tools(Path::new("/nonexistent/megadaemon-tools-check")));
+    }
+
+    #[test]
+    fn find_tools_returns_none_for_root_path() {
+        assert!(busca_tools(Path::new("/")).is_none());
     }
 }
