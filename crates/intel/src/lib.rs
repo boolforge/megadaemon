@@ -65,6 +65,29 @@ pub struct Claves {
     /// A keyless endpoint that speaks the OpenAI protocol (llama.cpp, LM
     /// Studio): the body is the one of a chat, not the one of Ollama.
     pub keyless_openai: Option<String>,
+    /// The Gemini model to ask for.
+    ///
+    /// MEASURED (2026-12-11): the chain asked for `gemini-2.0-flash`, which
+    /// the API answers with **HTTP 404** (the model is gone), so the Google
+    /// leg of the chain was DEAD and every question fell through to the
+    /// other providers.  The model is now a parameter and the default is one
+    /// that answers.
+    pub model_google: Option<String>,
+    /// The Antigravity language server (the reverse engineered protocol of
+    /// `com.agy`): the base URL of the local server.
+    ///
+    /// MEASURED (2026-12-11): the language server listens on loopback with a
+    /// SELF SIGNED certificate and wants the CSRF token of its SPA in the
+    /// `x-codeium-csrf-token` header; without it the answer is 401.  It is
+    /// the FAST leg of the chain: the model answers from the phone itself
+    /// instead of from the internet.
+    ///
+    /// The CSRF token is NOT here: it is a secret that the transport owns
+    /// (it reads it from the SPA of the language server), so it never
+    /// travels in this struct.
+    pub antigravity_base: Option<String>,
+    /// The model to ask the Antigravity language server.
+    pub model_antigravity: Option<String>,
 }
 
 /// A stable, non-reversible tag for the journal (FNV-1a 64, 16 hex).
@@ -130,13 +153,32 @@ pub fn cadena(texto: &str, claves: &Claves) -> Vec<Peticion> {
     let limpio = redactar(texto);
     let t = json_escape(&limpio);
     let mut v = Vec::new();
+    // The FAST leg comes first: the Antigravity language server of the
+    // phone answers from the device itself (no internet, no API quota).
+    //
+    // The CSRF token is NOT put here: it is a secret of the transport, which
+    // reads it from the SPA of the language server.  What travels is the
+    // INTENT (the prompt), and the transport turns it into the Connect RPC
+    // of the protocol (StartCascade + SendUserCascadeMessage).
+    if let Some(base) = &claves.antigravity_base {
+        let modelo = claves
+            .model_antigravity
+            .as_deref()
+            .unwrap_or(MODELO_ANTIGRAVITY);
+        v.push(Peticion {
+            proveedor: "antigravity",
+            modelo: modelo.to_string(),
+            url: base.clone(),
+            cabeceras: vec![("Content-Type".into(), "application/json".into())],
+            cuerpo: format!("{{\"prompt\":\"{t}\"}}"),
+        });
+    }
     if let Some(k) = &claves.google {
+        let modelo = claves.model_google.as_deref().unwrap_or(MODELO_GOOGLE);
         v.push(Peticion {
             proveedor: "google",
-            modelo: "gemini-2.0-flash".to_string(),
-            url: format!(
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={k}"
-            ),
+            modelo: modelo.to_string(),
+            url: format!("{BASE_GOOGLE}/models/{modelo}:generateContent?key={k}"),
             cabeceras: vec![("Content-Type".into(), "application/json".into())],
             cuerpo: format!("{{\"contents\":[{{\"parts\":[{{\"text\":\"{t}\"}}]}}]}}"),
         });
@@ -202,32 +244,83 @@ pub fn cadena(texto: &str, claves: &Claves) -> Vec<Peticion> {
 }
 
 /// Extracts the answer from a body of any of the providers (no serde).
+///
+/// MEASURED (2026-12-11): the Antigravity language server does NOT answer
+/// with a `text` field: it answers with a Connect RPC body whose `steps`
+/// carry the answer in `plannerResponse`, `agentMessage` or `modelResponse`.
+/// Those are read first, because the Antigravity leg is the FAST one and a
+/// body of it must not be read as if it were a Gemini body.
 pub fn extraer(cuerpo: &str) -> Option<String> {
-    for clave in ["\"text\"", "\"content\"", "\"response\""] {
+    for clave in [
+        "\"plannerResponse\"",
+        "\"agentMessage\"",
+        "\"modelResponse\"",
+        "\"text\"",
+        "\"content\"",
+        "\"response\"",
+    ] {
         if let Some(i) = cuerpo.find(clave) {
             let resto = &cuerpo[i + clave.len()..];
             let Some(dos) = resto.find(':') else { continue };
             let resto = &resto[dos + 1..];
-            let Some(comilla) = resto.find('"') else { continue };
-            let resto = &resto[comilla + 1..];
-            let mut o = String::new();
-            let mut chars = resto.chars();
-            while let Some(c) = chars.next() {
-                match c {
-                    '\\' => {
-                        if let Some(n) = chars.next() {
-                            o.push(match n {
-                                'n' => '\n',
-                                't' => '\t',
-                                'r' => '\r',
-                                otro => otro,
-                            });
-                        }
-                    }
-                    '"' => return Some(o),
-                    c => o.push(c),
+            // The value can be a string OR an object that carries the string
+            // inside (`{"text":"hola"}`): the answer of the Antigravity
+            // language server is the second one, so it is read too.
+            if let Some(texto) = leer_cadena(resto) {
+                return Some(texto);
+            }
+            if let Some(texto) = leer_cadena_anidada(resto) {
+                return Some(texto);
+            }
+        }
+    }
+    None
+}
+
+/// Reads the string that starts right after the colon (if any).
+fn leer_cadena(resto: &str) -> Option<String> {
+    let trimmed = resto.trim_start();
+    if !trimmed.starts_with('"') {
+        return None;
+    }
+    let resto = &trimmed[1..];
+    let mut o = String::new();
+    let mut chars = resto.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(n) = chars.next() {
+                    o.push(match n {
+                        'n' => '\n',
+                        't' => '\t',
+                        'r' => '\r',
+                        otro => otro,
+                    });
                 }
             }
+            '"' => return Some(o),
+            c => o.push(c),
+        }
+    }
+    None
+}
+
+/// Reads the string of the FIRST field of the object that starts here.
+///
+/// MEASURED (2026-12-11): the Antigravity language server answers with a
+/// Connect RPC body whose steps carry the answer inside an object, so the
+/// extractor has to go one level down (`{"text":"hola"}`).
+fn leer_cadena_anidada(resto: &str) -> Option<String> {
+    let trimmed = resto.trim_start();
+    if !trimmed.starts_with('{') {
+        return None;
+    }
+    for campo in ["\"text\"", "\"content\"", "\"response\""] {
+        let Some(i) = trimmed.find(campo) else { continue };
+        let despues = &trimmed[i + campo.len()..];
+        let Some(dos) = despues.find(':') else { continue };
+        if let Some(texto) = leer_cadena(&despues[dos + 1..]) {
+            return Some(texto);
         }
     }
     None
@@ -235,6 +328,29 @@ pub fn extraer(cuerpo: &str) -> Option<String> {
 
 /// How many times a provider is tried before the next one takes over.
 pub const REINTENTOS: usize = 2;
+
+/// The base of the Google AI Studio API (the Gemini family).
+pub const BASE_GOOGLE: &str = "https://generativelanguage.googleapis.com/v1beta";
+
+/// The Gemini model the chain asks for when the caller does not choose one.
+///
+/// MEASURED (2026-12-11): `gemini-2.0-flash` answers **404** (retired), so
+/// it was a dead leg.  `gemini-4-hydrogen` answers, but it reasons for a
+/// long time (MEASURED 46 s to 120 s on the first call, with 32 to 79 thinking
+/// tokens), so it is NOT the default of a chain that has to answer fast.
+/// `gemini-3.1-flash-lite` answers in 0.4 s to 1.6 s with NO thinking
+/// tokens, so it is the default; the caller can ask for the big one when it
+/// wants it (`model_google`).
+pub const MODELO_GOOGLE: &str = "gemini-3.1-flash-lite";
+
+/// The Connect RPC service of the Antigravity language server.
+pub const SERVICIO_ANTIGRAVITY: &str = "exa.language_server_pb.LanguageServerService";
+
+/// The model asked to the Antigravity language server by default.
+///
+/// MEASURED (2026-12-11): the catalog of the language server carries 36
+/// models and this is the one of the Gemini 4 family that it exposes.
+pub const MODELO_ANTIGRAVITY: &str = "gemini-4-hydrogen-medium";
 
 /// The answer and who gave it, after walking the whole chain with retries.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -41,6 +41,7 @@ fn claves_todas() -> Claves {
         keyless: Some("http://127.0.0.1:11434/api/generate".to_string()),
         model_keyless: None,
         keyless_openai: None,
+        ..Default::default()
     }
 }
 
@@ -53,6 +54,7 @@ fn claves_keyless() -> Claves {
         keyless: Some("http://127.0.0.1:11434/api/generate".to_string()),
         model_keyless: Some("llama3".to_string()),
         keyless_openai: Some("http://127.0.0.1:1234/v1/chat/completions".to_string()),
+        ..Default::default()
     }
 }
 
@@ -133,7 +135,7 @@ fn la_cadena_tiene_el_orden_y_los_modelos_correctos() {
     assert_eq!(
         nombres,
         vec![
-            ("google", "gemini-2.0-flash"),
+            ("google", "gemini-3.1-flash-lite"),
             ("openrouter", "google/gemma-3-27b-it:free"),
             ("openrouter", "meta-llama/llama-3.3-70b-instruct:free"),
             ("openrouter", "deepseek/deepseek-chat:free"),
@@ -155,6 +157,96 @@ fn lo_que_viaja_va_redactado() {
         assert!(p.cuerpo.contains("[redacted]"), "no se redacto: {}", p.cuerpo);
         assert!(p.cuerpo.contains("linea normal"), "se perdio el texto: {}", p.cuerpo);
     }
+}
+
+/// The keys with the Antigravity language server of the phone.
+fn claves_antigravity() -> Claves {
+    Claves {
+        antigravity_base: Some("https://127.0.0.1:45157".to_string()),
+        model_antigravity: Some("gemini-4-hydrogen-medium".to_string()),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn la_leg_de_google_pide_el_modelo_que_existe() {
+    // MEASURED (2026-12-11): `gemini-2.0-flash` answers HTTP 404 (the model
+    // is gone), so the Google leg of the chain was dead.  The default has to
+    // be a model that answers.
+    let c = cadena("pregunta", &claves_todas());
+    let google = c
+        .iter()
+        .find(|p| p.proveedor == "google")
+        .expect("the Google leg");
+    assert_eq!(google.modelo, "gemini-3.1-flash-lite");
+    assert!(
+        google.url.contains("models/gemini-3.1-flash-lite:generateContent"),
+        "{}",
+        google.url
+    );
+    assert!(!google.url.contains("gemini-2.0-flash"), "{}", google.url);
+}
+
+#[test]
+fn el_llamante_puede_pedir_el_modelo_que_quiere() {
+    let mut claves = claves_todas();
+    claves.model_google = Some("gemini-4-hydrogen".to_string());
+    let c = cadena("pregunta", &claves);
+    let google = c
+        .iter()
+        .find(|p| p.proveedor == "google")
+        .expect("the Google leg");
+    assert_eq!(google.modelo, "gemini-4-hydrogen");
+    assert!(
+        google.url.contains("models/gemini-4-hydrogen:generateContent"),
+        "{}",
+        google.url
+    );
+}
+
+#[test]
+fn la_leg_de_antigravity_viene_primero() {
+    // The Antigravity leg is the FAST one: it answers from the phone, so it
+    // has to be tried BEFORE the ones that go to the internet.
+    let c = cadena("pregunta", &claves_antigravity());
+    assert_eq!(c[0].proveedor, "antigravity");
+    assert_eq!(c[0].modelo, "gemini-4-hydrogen-medium");
+    assert_eq!(c[0].url, "https://127.0.0.1:45157");
+    assert!(c[0].cuerpo.contains("pregunta"), "{}", c[0].cuerpo);
+}
+
+#[test]
+fn el_csrf_de_antigravity_no_travela_nunca() {
+    // The CSRF token is a SECRET of the transport (it reads it from the SPA
+    // of the language server): it must not be in the chain, not in the body
+    // and not in the headers.
+    let c = cadena("pregunta", &claves_antigravity());
+    let todo = format!("{}{:?}", c[0].cuerpo, c[0].cabeceras);
+    assert!(!todo.contains("csrf"), "{}", todo);
+    assert!(!todo.to_lowercase().contains("x-codeium-csrf-token"), "{}", todo);
+}
+
+#[test]
+fn sin_language_server_no_hay_leg_de_antigravity() {
+    let mut claves = claves_antigravity();
+    claves.antigravity_base = None;
+    let c = cadena("pregunta", &claves);
+    assert!(c.iter().all(|p| p.proveedor != "antigravity"));
+}
+
+#[test]
+fn extraer_lee_el_cuerpo_de_antigravity() {
+    // MEASURED (2026-12-11): the language server answers with a Connect RPC
+    // body whose steps carry the answer.
+    assert_eq!(
+        extraer("{\"trajectory\":{\"steps\":[{\"plannerResponse\":{\"text\":\"hola\"}}]}}")
+            .as_deref(),
+        Some("hola")
+    );
+    assert_eq!(
+        extraer("{\"steps\":[{\"agentMessage\":{\"text\":\"desde el movil\"}}]}").as_deref(),
+        Some("desde el movil")
+    );
 }
 
 #[test]
