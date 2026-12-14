@@ -1,31 +1,31 @@
 // ! **NDJSON** payload writer: one JSON line per event.
 //!
-// ! Rules (hard):
+// ! Hard rules:
 //!
-//! * **Nunca `std::fs`**: el escritor se llama DENTRO de un interceptor (el
-//! hooked app thread).  `std::fs` can block and panic; here
-//! just `libc::open` + `libc::write` (one system call per line).
-// ! * **O_APPEND**: each line is appended at the end; two threads that write to the
-// !   sometimes they don't step on each other.
-//! * **One line = one `write`**: the entire line (with its `\n`) is written
-// !   at once, so the file is always a valid NDJSON.
-//! * **Re-entry**: our own `open()` triggers the file hook ⇒
-//!   un guardián por hilo (`EN_ESCRITURA`) hace que ese hook se ignore.
-//! * **Never deadlock**: the mutex only protects the `fd` and the counter; inside
-// !   of the critical section no hooked function is called except
-//!   `open` (protegido por el guardian) y `write` (que no hookeamos).
+//! * **Never `std::fs`**: the writer is called INSIDE an interceptor (on the
+//!   hooked app thread). `std::fs` can block and panic; here we use
+//!   only `libc::open` + `libc::write` (one syscall per line).
+// ! * **O_APPEND**: each line is appended at the end; concurrent threads
+// !   never overwrite each other.
+//! * **One line = one `write`**: the entire line (including `\n`) is written
+// !   at once, keeping the file valid NDJSON.
+//! * **Re-entry**: our own `open()` triggers the file hook =>
+//!   a thread-local guard (`EN_ESCRITURA`) makes that hook ignore it.
+//! * **Never deadlock**: the mutex only protects `fd` and counters; inside
+// !   the critical section no hooked function is called except
+//!   `open` (protected by the guard) and `write` (which we do not hook).
 
 use std::cell::Cell;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 thread_local! {
-    /// Re-entry guard: `true` while writer is working
-    // / (the hooks look at this flag and turn a deaf ear).
+    /// Re-entry guard: `true` while the writer is active
+    // / (hooks check this flag and skip logging).
     static EN_ESCRITURA: Cell<bool> = Cell::new(false);
 }
 
-// / Are we inside the writer?  (the hooks consult it so as not to recurse)
+// / Returns whether we are currently inside the writer (checked by hooks).
 pub fn en_escritura() -> bool {
     EN_ESCRITURA.with(|c| c.get())
 }
@@ -33,19 +33,19 @@ pub fn en_escritura() -> bool {
 // / Internal state of the writer.
 #[derive(Default)]
 struct Estado {
-    /// `fd` abierto en modo `O_APPEND` (o `None` si no se pudo abrir).
+    /// Open `fd` in `O_APPEND` mode (or `None` if opening failed).
     fd: Option<i32>,
-    // / Chosen route (the one that could be opened).
+    // / Selected path (the first one that opened).
     ruta: Option<String>,
-    // / Last error (to be able to report it without writing it to the NDJSON).
+    // / Last error (for reporting without writing to NDJSON).
     error: Option<String>,
-    // / Written lines.
+    // / Lines written.
     lineas: u64,
     // / Bytes written.
     bytes: u64,
 }
 
-// / The NDJSON writer (only one in the entire process).
+// / The process-wide NDJSON writer.
 pub struct Sink {
     estado: Mutex<Estado>,
 }
@@ -57,14 +57,14 @@ impl Sink {
         }
     }
 
-    // / The global writer.
+    // / Returns the global writer instance.
     pub fn global() -> &'static Sink {
         static SINK: OnceLock<Sink> = OnceLock::new();
         SINK.get_or_init(Sink::nuevo)
     }
 
-    // / Locks the state without poisoning (a panic within the writer does not
-    // / can leave the mutex poisoned for the other threads).
+    // / Locks state without poisoning (a panic inside the writer must not
+    // / leave the mutex poisoned for other threads).
     fn lock(&self) -> MutexGuard<'_, Estado> {
         match self.estado.lock() {
             Ok(g) => g,
@@ -72,9 +72,9 @@ impl Sink {
         }
     }
 
-    // / Open the NDJSON: try the candidate routes **in order** and stay
-    // / with the first one that can be opened (creating the directory if you do
-    // / lack).  Returns the chosen route.
+    // / Opens the NDJSON file: tries candidate paths **in order** and keeps
+    // / the first writable one (creating parent directories as needed).
+    // / Returns the chosen path.
     pub fn abrir(&self, candidatas: &[String]) -> Result<String, String> {
         let mut ultimo: Option<String> = None;
         for ruta in candidatas {
@@ -107,7 +107,7 @@ impl Sink {
         Err(msg)
     }
 
-    /// Write a line (already ending in `\n`).
+    /// Writes a single line (already terminated with `\n`).
     pub fn escribir(&self, linea: &str) -> bool {
         EN_ESCRITURA.with(|c| c.set(true));
         let res = self.escribir_interno(linea);
@@ -122,9 +122,9 @@ impl Sink {
             return false;
         };
         if !write_all(fd, bytes) {
-            // The descriptor was closed from the outside (or the disk failed): it is noted
-            // and the writing stops (it is not retried in the loop: the hook is
-            // in the app thread).
+            // The descriptor was closed externally (or disk write failed):
+            // record the error and stop writing (never retry in a loop on the
+            // app thread).
             e.error = Some("write() falló".to_string());
             return false;
         }
@@ -133,31 +133,31 @@ impl Sink {
         true
     }
 
-    /// Registra un evento: `cuerpo` son los campos JSON **sin** llaves
-    /// (p.ej. `"hook":"red","event":"connect"`).
+    /// Records an event: `cuerpo` contains JSON fields **without** braces
+    /// (e.g. `"hook":"red","event":"connect"`).
     pub fn evento(&self, tid: u32, cuerpo: &str) {
         self.escribir(&linea_evento(tid, cuerpo));
     }
 
-    /// Igual que [`Sink::evento`] pero llamado FUERA de un hook: se queda
-    // / waiting for the mutex if necessary.
+    /// Same as [`Sink::evento`], called OUTSIDE a hook: waits for the mutex
+    // / if necessary.
     ///
-    // / The STARTUP event (which tells which NDJSON path is used and which hooks
-    // / were installed) cannot be lost: if it is discarded, the payload
-    // / He seems mute even though he is writing.
+    // / The STARTUP event (reporting the NDJSON path and installed hooks)
+    // / must not be dropped, otherwise the payload looks silent even while
+    // / actively writing.
     ///
-    /// MEASURED (2026-11-23, CI): el llamador usaba `evento_bloqueante`, que
-    /// no existia => E0599 y el crate no compilaba.
+    /// MEASURED (2026-11-23, CI): callers invoked `evento_bloqueante`, which
+    /// did not exist => E0599 and the crate failed to compile.
     pub fn evento_bloqueante(&self, tid: u32, cuerpo: &str) {
         self.escribir(&linea_evento(tid, cuerpo));
     }
 
-    // / Path being written to (if any).
+    // / Active output path (if opened).
     pub fn ruta(&self) -> Option<String> {
         self.lock().ruta.clone()
     }
 
-    // / Writer's last mistake.
+    // / Last writer error.
     pub fn error(&self) -> Option<String> {
         self.lock().error.clone()
     }
@@ -168,7 +168,7 @@ impl Sink {
     }
 }
 
-// /Milliseconds since the Unix era.
+// / Milliseconds since Unix epoch.
 pub fn ahora_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -176,22 +176,22 @@ pub fn ahora_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// Abre un fichero en modo `O_APPEND|O_CREAT|O_WRONLY|O_CLOEXEC`.
+/// Opens a file in `O_APPEND|O_CREAT|O_WRONLY|O_CLOEXEC` mode.
 fn abrir_append(ruta: &str) -> Result<i32, String> {
-    // MEDIDO (2026-12-01): el `open` vive en la FRONTERA
+    // MEASURED (2026-12-01): `open` lives in the BOUNDARY
     // ([`crate::sys::abrir_append`]).
     crate::sys::abrir_append(ruta)
 }
 
-/// Writes the entire buffer (retrying before `EINTR`).
+/// Writes the entire buffer (retrying on `EINTR`).
 fn write_all(fd: i32, buf: &[u8]) -> bool {
-    // MEDIDO (2026-12-01): el `write` vive en la FRONTERA
+    // MEASURED (2026-12-01): `write` lives in the BOUNDARY
     // ([`crate::sys::write_all`]).
     crate::sys::write_all(fd, buf)
 }
 
-// / Creates the directory (and its ancestors) with mode 0700. Failures are NOT
-// /fatal: The writer will try the next candidate route.
+// / Creates the directory (and ancestors) with mode 0700. Failures are NOT
+// / fatal: the writer tries the next candidate path.
 fn mkdir_p(dir: &str) -> bool {
     let mut ok = true;
     let mut ruta = String::from("/");
@@ -203,8 +203,8 @@ fn mkdir_p(dir: &str) -> bool {
             ruta.push('/');
         }
         ruta.push_str(parte);
-        // MEDIDO (2026-12-01): el `mkdir` (y el `CString` con su NUL) viven
-        // en la FRONTERA ([`crate::sys::mkdir_p`]).
+        // MEASURED (2026-12-01): `mkdir` (and NUL-terminated `CString`) live
+        // in the BOUNDARY ([`crate::sys::mkdir_p`]).
         if !crate::sys::mkdir_p(&ruta) {
             ok = false;
         }
@@ -243,10 +243,10 @@ mod tests {
     }
 }
 
-/// Construye la linea NDJSON de un evento (con `ts`, `pid` y `tid`).
+/// Builds the NDJSON event line (including `ts`, `pid`, and `tid`).
 fn linea_evento(tid: u32, cuerpo: &str) -> String {
     let ts = ahora_ms();
-    // MEDIDO (2026-12-01): el `getpid` vive en la FRONTERA
+    // MEASURED (2026-12-01): `getpid` lives in the BOUNDARY
     // ([`crate::sys::pid`]).
     let pid = crate::sys::pid();
     let mut linea = String::with_capacity(cuerpo.len() + 64);

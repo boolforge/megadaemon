@@ -100,13 +100,13 @@ TIMEOUT_S=120
 # THE installer KILLED (MEASURED 2026-11-30, bank).
 BUNDLE_DIR=""
 BUNDLE_LOCAL=""
-# La COPIA de toda la salida a un fichero con nombre (pide el jefe):
+# Optional full-output tee copy to a named file (requested via --log or MD_LOG_FILE):
 #   sh -c 'curl ... | sh -s -- --log instalacion.md'
-#   MD_LOG=instalacion.md sh -c 'curl ... | sh'
-LOG_COPIA="${MD_LOG:-}"
+#   MD_LOG_FILE=instalacion.md sh -c 'curl ... | sh'
+# Note: MD_LOG is reserved by tools/test-oneliner.sh for its fake invocation log.
+LOG_COPIA="${MD_LOG_FILE:-}"
 
-# "--log nombre" (con espacio) se normaliza a "--log=nombre": el bucle de
-# opciones de abajo no puede coger el argumento siguiente.
+# Normalize "--log name" into "--log=name" for single-pass argument parsing.
 _n=0
 while [ "$_n" -lt "$#" ]; do
   _a="$1"; shift
@@ -140,20 +140,9 @@ for a in "$@"; do
     -h|--help) sed -n '2,70p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) printf 'opción desconocida: %s\n' "$a" >&2; exit 2 ;;
   esac
-# --- la COPIA de toda la salida a un fichero con nombre ---------------------
-# MEDIDO (2026-12-07, el jefe): el one-liner solo escribia en pantalla y el
-# log del instalador solo cogia lo que pasaba por say(): los AVISOS y la
-# salida cruda de los comandos (los JSON) se perdian, y para tener la sesion
-# completa habia que lanzar "script" a mano.
-#
-# Aqui se copia TODO (stdout y stderr) a un fichero con el nombre pedido,
-# sin tocar el resto del script: un FIFO + tee.  Si algo falla (no hay
-# mkfifo, no se puede escribir) el script SIGUE y lo dice: la salida por
-# pantalla nunca se pierde.
-#
-# MEDIDO (la prueba del mecanismo): el trap cierra los descriptores ANTES
-# de esperar al tee (si no, el tee espera un EOF que no llega porque el
-# escritor sigue abierto y el script se queda colgado).
+done
+
+# Full stdout/stderr copy to file via FIFO + tee (graceful fallback if unavailable).
 if [ -n "$LOG_COPIA" ]; then
   case "$LOG_COPIA" in
     /*) RUTA_LOG="$LOG_COPIA" ;;
@@ -161,14 +150,14 @@ if [ -n "$LOG_COPIA" ]; then
   esac
   DIR_LOG="${RUTA_LOG%/*}"
   [ "$DIR_LOG" = "$RUTA_LOG" ] && DIR_LOG="."
-  if mkdir -p "$DIR_LOG" 2>/dev/null && : >>"$RUTA_LOG" 2>/dev/null; then
+  if mkdir -p "$DIR_LOG" 2>/dev/null && ( : >>"$RUTA_LOG" ) 2>/dev/null; then
     FIFO_LOG="${TMPDIR:-/tmp}/md-oneliner-log.$$"
     if command -v mkfifo >/dev/null 2>&1 && command -v tee >/dev/null 2>&1 \
        && mkfifo "$FIFO_LOG" 2>/dev/null; then
       tee -a "$RUTA_LOG" <"$FIFO_LOG" &
       TEE_PID=$!
       exec >"$FIFO_LOG" 2>&1
-      trap 'exec 1>&- 2>&-; wait "$TEE_PID" 2>/dev/null; rm -f "$FIFO_LOG" 2>/dev/null' EXIT INT TERM
+      trap '_rc=$?; exec 1>&- 2>&-; wait "$TEE_PID" 2>/dev/null; rm -f "$FIFO_LOG" 2>/dev/null; exit "$_rc"' EXIT INT TERM
       printf '[%s] copia de toda la salida en: %s\n' "$(date -u +%H:%M:%S)" "$RUTA_LOG"
     else
       printf '[%s] AVISO: este shell no tiene mkfifo/tee: se sigue SIN copiar la salida\n' "$(date -u +%H:%M:%S)" >&2
@@ -177,8 +166,6 @@ if [ -n "$LOG_COPIA" ]; then
     printf '[%s] AVISO: no se puede escribir en %s: se sigue SIN copiar la salida\n' "$(date -u +%H:%M:%S)" "$RUTA_LOG" >&2
   fi
 fi
-
-done
 
 # Validación de las opciones numéricas (un `--reintentos=abc` rompería el
 # bucle `[ "$i" -le "abc" ]` con un error de shell).

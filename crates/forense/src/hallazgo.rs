@@ -1,10 +1,10 @@
-// ! The findings: the coroner's exit unit.
+// ! Findings: the forensic tool's output unit.
 //!
-// ! A FINDING = (key, value, verdict, reason).  The C kept them in
-//! un array estático de 96 (`MAXH`) con cuatro `snprintf` que **truncan**:
-// ! the key to 64 bytes, the value to 220 and the reason to 180. Here it is replicated
-//! ese recorte EXACTO, porque el JSON que consume el tool MCP `doctor`, la
-// ! Web UI and scripts have to remain the same.
+// ! A FINDING = (key, value, verdict, reason). The C version stored them in
+//! a static array of 96 (`MAXH`) using four `snprintf` calls that **truncate**:
+// ! key to 64 bytes, value to 220, and reason to 180. We replicate that EXACT
+//! truncation here so JSON consumed by the `doctor` MCP tool, Web UI, and
+// ! scripts stays identical.
 
 extern crate alloc;
 
@@ -12,23 +12,23 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-// / The verdict of a discovery.
+// / Verdict of a finding.
 ///
-/// Los TEXTOS son parte del contrato (los consume el tool MCP `doctor` y
-// / Web UI): are not changed.
+/// The TEXT values are part of the contract (consumed by the `doctor` MCP tool
+// / and Web UI) and must not be changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Veredicto {
-    // / All good.
+    // / Everything is healthy.
     #[default]
     Ok,
-    // / Something that is not broken but should be looked at.
+    // / Not broken, but warrants attention.
     Aviso,
-    // / Something broken.
+    // / Broken / critical condition.
     Critico,
 }
 
 impl Veredicto {
-    /// El texto del veredicto (`OK` / `AVISO` / `CRITICO`).
+    /// Verdict label (`OK` / `AVISO` / `CRITICO`).
     pub fn texto(&self) -> &'static str {
         match self {
             Veredicto::Ok => "OK",
@@ -37,7 +37,7 @@ impl Veredicto {
         }
     }
 
-    // / The exit code that this verdict imposes (0/1/2).
+    // / Exit code implied by this verdict (0/1/2).
     pub fn codigo(&self) -> i32 {
         match self {
             Veredicto::Ok => 0,
@@ -47,34 +47,34 @@ impl Veredicto {
     }
 }
 
-/// Cuántos hallazgos caben (el `MAXH` del C).
+/// Maximum number of findings stored (matching C's `MAXH`).
 pub const MAX_HALLAZGOS: usize = 96;
 
-// / Key cutting.
+// / Key length limit.
 pub const MAX_CLAVE: usize = 64;
-// / Value cut.
+// / Value length limit.
 pub const MAX_VALOR: usize = 220;
-// / Cutout of the motif.
+// / Reason length limit.
 pub const MAX_MOTIVO: usize = 180;
 
-// / A find.
+// / A single finding.
 #[derive(Debug, Clone)]
 pub struct Hallazgo {
-    /// La clave (p. ej. `"bateria"`).
+    /// Finding key (e.g. `"bateria"`).
     pub clave: String,
-    /// El valor (p. ej. `"37% discharging"`).
+    /// Finding value (e.g. `"37% discharging"`).
     pub valor: String,
-    // / The verdict.
+    // / Verdict.
     pub veredicto: Veredicto,
-    // / The reason (why).
+    // / Explanation / reason.
     pub motivo: String,
 }
 
-/// Recorta a `n` bytes sin partir un carácter UTF-8.
+/// Truncates to `n` bytes without splitting a UTF-8 codepoint.
 ///
-/// El `snprintf` del C cortaba por BYTES (puede partir un UTF-8 a la
-// / half); here it is cut by characters, which is correct and only
-// / changes the pathological case.
+/// C's `snprintf` truncated by raw BYTES (which could split UTF-8 sequences
+// / mid-character); here we stop at a valid UTF-8 boundary, which only differs
+// / in that pathological case.
 pub fn corta(s: &str, n: usize) -> String {
     if s.len() <= n {
         return s.to_string();
@@ -86,17 +86,17 @@ pub fn corta(s: &str, n: usize) -> String {
     s[..fin].to_string()
 }
 
-// / The report: the list of findings and the worst verdict.
+// / Report: ordered findings list plus the worst verdict.
 #[derive(Debug, Clone, Default)]
 pub struct Informe {
-    // / The findings, in the order in which they were collected.
+    // / Findings in collection order.
     pub hallazgos: Vec<Hallazgo>,
-    // / The worst verdict (the one that controls the exit code).
+    // / Worst verdict (controls exit code).
     pub peor: Veredicto,
 }
 
 impl Informe {
-    // / An empty report.
+    // / Creates an empty report.
     pub fn nuevo() -> Informe {
         Informe {
             hallazgos: Vec::new(),

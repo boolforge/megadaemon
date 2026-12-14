@@ -692,17 +692,26 @@ impl DexFile {
         }
 
         // -------------------------------------------------------------- //
-        // 3. Prototipos
+        // 3. Prototypes
         // -------------------------------------------------------------- //
-        for i in 0..proto_ids_size {
+        let max_protos = bytes.len().saturating_sub(proto_ids_off) / 12;
+        for i in 0..proto_ids_size.min(max_protos) {
             let base = proto_ids_off + i * 12;
-            let shorty_idx = rd_u32(bytes, base).unwrap_or(0);
-            let ret_idx = rd_u32(bytes, base + 4).unwrap_or(0);
-            let params_off = rd_u32(bytes, base + 8).unwrap_or(0) as usize;
+            let Some(shorty_idx) = rd_u32(bytes, base) else {
+                break;
+            };
+            let Some(ret_idx) = rd_u32(bytes, base + 4) else {
+                break;
+            };
+            let Some(params_off_u32) = rd_u32(bytes, base + 8) else {
+                break;
+            };
+            let params_off = params_off_u32 as usize;
             let mut params: Vec<String> = Vec::new();
-            if params_off != 0 && params_off + 4 <= bytes.len() {
+            if params_off != 0 && params_off.saturating_add(4) <= bytes.len() {
                 let size = rd_u32(bytes, params_off).unwrap_or(0) as usize;
-                for p in 0..size.min(max_params()) {
+                let max_p = bytes.len().saturating_sub(params_off + 4) / 2;
+                for p in 0..size.min(max_params()).min(max_p) {
                     let Some(tidx) = rd_u16(bytes, params_off + 4 + p * 2) else {
                         break;
                     };
@@ -733,13 +742,23 @@ impl DexFile {
         }
 
         // -------------------------------------------------------------- //
-        // 4. Campos
+        // 4. Fields
         // -------------------------------------------------------------- //
-        for i in 0..field_ids_size {
+        let max_fields = bytes.len().saturating_sub(field_ids_off) / 8;
+        for i in 0..field_ids_size.min(max_fields) {
             let base = field_ids_off + i * 8;
-            let class_idx = rd_u16(bytes, base).unwrap_or(0) as usize;
-            let type_idx = rd_u16(bytes, base + 2).unwrap_or(0) as usize;
-            let name_idx = rd_u32(bytes, base + 4).unwrap_or(0) as usize;
+            let Some(class_idx_u16) = rd_u16(bytes, base) else {
+                break;
+            };
+            let Some(type_idx_u16) = rd_u16(bytes, base + 2) else {
+                break;
+            };
+            let Some(name_idx_u32) = rd_u32(bytes, base + 4) else {
+                break;
+            };
+            let class_idx = class_idx_u16 as usize;
+            let type_idx = type_idx_u16 as usize;
+            let name_idx = name_idx_u32 as usize;
             dex.fields.push(DexFieldDef {
                 class_name: dex.types.get(class_idx).cloned().unwrap_or_default(),
                 field_type: dex.types.get(type_idx).cloned().unwrap_or_default(),
@@ -751,13 +770,23 @@ impl DexFile {
         }
 
         // -------------------------------------------------------------- //
-        // 5. Métodos
+        // 5. Methods
         // -------------------------------------------------------------- //
-        for i in 0..method_ids_size {
+        let max_methods_tbl = bytes.len().saturating_sub(method_ids_off) / 8;
+        for i in 0..method_ids_size.min(max_methods_tbl) {
             let base = method_ids_off + i * 8;
-            let class_idx = rd_u16(bytes, base).unwrap_or(0) as usize;
-            let proto_idx = rd_u16(bytes, base + 2).unwrap_or(0) as usize;
-            let name_idx = rd_u32(bytes, base + 4).unwrap_or(0) as usize;
+            let Some(class_idx_u16) = rd_u16(bytes, base) else {
+                break;
+            };
+            let Some(proto_idx_u16) = rd_u16(bytes, base + 2) else {
+                break;
+            };
+            let Some(name_idx_u32) = rd_u32(bytes, base + 4) else {
+                break;
+            };
+            let class_idx = class_idx_u16 as usize;
+            let proto_idx = proto_idx_u16 as usize;
+            let name_idx = name_idx_u32 as usize;
             let proto = dex.protos.get(proto_idx).cloned().unwrap_or_default();
             let proto_str = format!("({}){}", proto.parameters.join(""), proto.return_type);
             dex.methods.push(DexMethodDef {
@@ -773,11 +802,15 @@ impl DexFile {
         }
 
         // -------------------------------------------------------------- //
-        // 6. Clases
+        // 6. Classes
         // -------------------------------------------------------------- //
-        for i in 0..class_defs_size.min(max_classes()) {
+        let max_classes_tbl = bytes.len().saturating_sub(class_defs_off) / 32;
+        for i in 0..class_defs_size.min(max_classes()).min(max_classes_tbl) {
             let base = class_defs_off + i * 32;
-            let class_idx = rd_u32(bytes, base).unwrap_or(0) as usize;
+            let Some(class_idx_u32) = rd_u32(bytes, base) else {
+                break;
+            };
+            let class_idx = class_idx_u32 as usize;
             let access_flags = rd_u32(bytes, base + 4).unwrap_or(0);
             let superclass_idx = rd_u32(bytes, base + 8).unwrap_or(0) as usize;
             let interfaces_off = rd_u32(bytes, base + 12).unwrap_or(0) as usize;
@@ -787,9 +820,10 @@ impl DexFile {
             let static_values_off = rd_u32(bytes, base + 28).unwrap_or(0);
 
             let mut interfaces = Vec::new();
-            if interfaces_off != 0 && interfaces_off + 4 <= bytes.len() {
+            if interfaces_off != 0 && interfaces_off.saturating_add(4) <= bytes.len() {
                 let size = rd_u32(bytes, interfaces_off).unwrap_or(0) as usize;
-                for p in 0..size.min(max_interfaces()) {
+                let max_if = bytes.len().saturating_sub(interfaces_off + 4) / 2;
+                for p in 0..size.min(max_interfaces()).min(max_if) {
                     let Some(tidx) = rd_u16(bytes, interfaces_off + 4 + p * 2) else {
                         break;
                     };
@@ -833,9 +867,10 @@ impl DexFile {
         // 7. map_list (the rebuild writes it verbatim)
         // -------------------------------------------------------------- //
         let map_off = rd_u32(bytes, 52).unwrap_or(0) as usize;
-        if map_off != 0 && map_off + 4 <= bytes.len() {
+        if map_off != 0 && map_off.saturating_add(4) <= bytes.len() {
             let count = rd_u32(bytes, map_off).unwrap_or(0) as usize;
-            for i in 0..count.min(4096) {
+            let max_map = bytes.len().saturating_sub(map_off + 4) / 12;
+            for i in 0..count.min(4096).min(max_map) {
                 let base = map_off + 4 + i * 12;
                 let Some(tipo) = rd_u16(bytes, base) else {
                     break;
@@ -875,29 +910,28 @@ fn read_class_data(
         return;
     };
 
-    // OJO (spec DEX): cada lista (`static_fields`, `instance_fields`,
-    // `direct_methods`, `virtual_methods`) tiene su **propio** indice
-    // relative: the `*_idx_diff` is the difference with respect to the element
-    // PREVIOUS **from that same list**, and the first one goes directly.
-    // Continue the index of direct methods in virtual ones
-    // (classic error) attributes each method to the wrong class.
+    // Note (DEX spec): each list (`static_fields`, `instance_fields`,
+    // `direct_methods`, `virtual_methods`) has its own relative index;
+    // `*_idx_diff` is the delta from the previous entry in the same list.
     let mut idx = 0u32;
-    for _ in 0..sf {
+    let max_sf = bytes.len().saturating_sub(o) / 2;
+    for _ in 0..(sf as usize).min(max_sf) {
         let Some(d) = read_uleb128(bytes, &mut o) else {
             return;
         };
-        idx += d;
+        idx = idx.wrapping_add(d);
         let Some(flags) = read_uleb128(bytes, &mut o) else {
             return;
         };
         class.static_fields.push((idx, flags));
     }
     idx = 0;
-    for _ in 0..inf {
+    let max_inf = bytes.len().saturating_sub(o) / 2;
+    for _ in 0..(inf as usize).min(max_inf) {
         let Some(d) = read_uleb128(bytes, &mut o) else {
             return;
         };
-        idx += d;
+        idx = idx.wrapping_add(d);
         let Some(flags) = read_uleb128(bytes, &mut o) else {
             return;
         };
@@ -906,11 +940,12 @@ fn read_class_data(
 
     for (list, total) in [(dm, true), (vm, false)] {
         idx = 0;
-        for _ in 0..list {
+        let max_m = bytes.len().saturating_sub(o) / 3;
+        for _ in 0..(list as usize).min(max_m) {
             let Some(d) = read_uleb128(bytes, &mut o) else {
                 return;
             };
-            idx += d;
+            idx = idx.wrapping_add(d);
             let Some(flags) = read_uleb128(bytes, &mut o) else {
                 return;
             };
@@ -943,39 +978,41 @@ fn read_class_data(
     }
 }
 
-/// Lee un `code_item` → (registros, ins, outs, insns, tries).
+/// Reads a `code_item` into `(registers, ins, outs, insns, tries)`.
 fn read_code_item(bytes: &[u8], off: usize) -> Option<(u16, u16, u16, Vec<u16>, Vec<DexTry>)> {
     let registers_size = rd_u16(bytes, off)?;
-    let ins_size = rd_u16(bytes, off + 2)?;
-    let outs_size = rd_u16(bytes, off + 4)?;
-    let tries_size = rd_u16(bytes, off + 6)?;
-    let insns_size = rd_u32(bytes, off + 12)? as usize;
-    let insns_start = off + 16;
-    // Hard stop + checking that the units fit in the file.
-    if insns_size > max_insns() || insns_start + insns_size * 2 > bytes.len() + 2 {
+    let ins_size = rd_u16(bytes, off.checked_add(2)?)?;
+    let outs_size = rd_u16(bytes, off.checked_add(4)?)?;
+    let tries_size = rd_u16(bytes, off.checked_add(6)?)?;
+    let insns_size = rd_u32(bytes, off.checked_add(12)?)? as usize;
+    let insns_start = off.checked_add(16)?;
+    let insns_bytes = insns_size.checked_mul(2)?;
+    let insns_end = insns_start.checked_add(insns_bytes)?;
+    // Hard cap + verify all code units fit inside the input buffer.
+    if insns_size > max_insns() || insns_end > bytes.len() {
         return None;
     }
-    let mut insns = Vec::with_capacity(insns_size);
+    let mut insns = Vec::with_capacity(insns_size.min(65_536));
     for i in 0..insns_size {
         insns.push(rd_u16(bytes, insns_start + i * 2)?);
     }
-    // The `try_item` come after, aligned to 4 bytes if `insns_size` is odd.
+    // `try_item` entries follow, 4-byte aligned when `insns_size` is odd.
     let mut tries = Vec::new();
     if tries_size > 0 {
-        let mut t = insns_start + insns_size * 2;
+        let mut t = insns_end;
         if insns_size % 2 == 1 {
-            t += 2;
+            t = t.checked_add(2)?;
         }
         for _ in 0..tries_size {
             let start_addr = rd_u32(bytes, t)?;
-            let insn_count = rd_u16(bytes, t + 4)?;
-            let handler_off = rd_u16(bytes, t + 6)?;
+            let insn_count = rd_u16(bytes, t.checked_add(4)?)?;
+            let handler_off = rd_u16(bytes, t.checked_add(6)?)?;
             tries.push(DexTry {
                 start_addr,
                 insn_count,
                 handler_off,
             });
-            t += 8;
+            t = t.checked_add(8)?;
         }
     }
     Some((registers_size, ins_size, outs_size, insns, tries))

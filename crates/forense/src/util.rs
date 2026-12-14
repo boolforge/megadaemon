@@ -1,18 +1,17 @@
-// ! High-level forensic core utilities.
+//! High-level forensic core utilities.
 //!
-// ! WHY THIS MODULE EXISTS
-//! ---------------------------
-//! El binario forense se compila con `no_std` (MEASURED: 5.464 B con
-//! `no_std`+`alloc` frente a 281.928 B con `std`; el gate del CI es de
-//! 100 KB).  Eso deja fuera `std::fs`, `std::io` y `std::time`.
+//! WHY THIS MODULE EXISTS
+//! ----------------------
+//! The forensic binary builds with `no_std` (MEASURED: 5,464 B with
+//! `no_std`+`alloc` vs. 281,928 B with `std`; CI size gate is 100 KB). That
+//! rules out `std::fs`, `std::io`, and `std::time`.
 //!
-//! Este módulo es la capa **100 % SEGURA** sobre [`crate::sys`]: aquí no
-//! there is not a single `unsafe`.  The entire rudimentary of the libc lives in
-//! `sys.rs`, which is the only place in the crate where it is allowed.
+//! This module is the **100% safe** layer above [`crate::sys`]: it contains
+//! zero `unsafe` blocks. All low-level libc FFI lives exclusively in `sys.rs`.
 //!
-//! El `trim` también vive aquí porque hay un FALLO REAL documentado en el
-//! C: comparar `"up\n"` con `"up"` no casa, y sin `trim` **ninguna interfaz
-// ! network counted as above**.
+//! [`trim`] also lives here because of a documented bug in the C version:
+//! comparing `"up\n"` against `"up"` failed, causing zero network interfaces to
+//! be counted as up.
 
 extern crate alloc;
 
@@ -21,178 +20,165 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-// / Removes line breaks and trailing spaces.
+/// Strips trailing line breaks and ASCII whitespace.
 ///
-/// MEASURED (in C, 2026-11-27): `read_file` leave the `"\n"` and compare
-/// `"up\n"` con `"up"` NO casa ⇒ ninguna interfaz de red contaba como
-// / "above".  This function is the correction.
+/// MEASURED (in C, 2026-11-27): `read_file` retained the trailing `"\n"`, so
+/// comparing `"up\n"` to `"up"` failed and no network interface counted as up.
 pub fn trim(s: &str) -> &str {
-    s.trim_end_matches(|c| c == '\n' || c == '\r' || c == ' ' || c == '\t')
+    s.trim_end_matches(['\n', '\r', ' ', '\t'])
 }
 
-// / Reads an entire file, with a limit of bytes.
+/// Reads up to `max` bytes from a file as lossy UTF-8 text.
 ///
-/// Devuelve `None` si no se puede abrir.  Si el fichero es más largo que
-/// `max`, se devuelve el **principio** (no un error): es lo que hace el
-/// `head -c` del shell.
-pub fn leer_acotado(ruta: &str, max: usize) -> Option<String> {
-    sys::leer(ruta, max)
+/// Returns `None` if the file cannot be opened. If the file exceeds `max`
+/// bytes, returns the leading prefix (matching `head -c`) rather than failing.
+pub fn leer_acotado(path: &str, max: usize) -> Option<String> {
+    sys::leer(path, max)
 }
 
-// / Reads an entire file (generous limit: 1 MiB).
-pub fn leer(ruta: &str) -> Option<String> {
-    sys::leer(ruta, 1024 * 1024)
+/// Reads an entire file up to a generous 1 MiB limit.
+pub fn leer(path: &str) -> Option<String> {
+    sys::leer(path, 1024 * 1024)
 }
 
-/// The **first integer** that appears in the file (`None` if there is none).
+/// Reads a file and strips trailing line breaks and whitespace.
+pub(crate) fn read_trimmed(path: &str) -> Option<String> {
+    leer(path).map(|text| trim(&text).to_string())
+}
+
+/// Returns the first non-negative integer found in a file (`None` if missing).
 ///
-/// Es lo que usa el C (`first_int`): los ficheros de `/sys` traen
-/// `45000\n` y hay que leer el número, no la cadena.
-pub fn primer_entero(ruta: &str) -> Option<i64> {
-    let b = sys::leer(ruta, 256)?;
-    primer_entero_texto(&b)
+/// Matches C's `first_int`: sysfs files such as `/sys/class/thermal/*/temp`
+/// contain values like `45000\n` that must be parsed as integers.
+pub fn primer_entero(path: &str) -> Option<i64> {
+    let text = sys::leer(path, 256)?;
+    primer_entero_texto(&text)
 }
 
-/// The first integer of a text (the C `first_int`, separated so that
-// / try it without disk).
-pub fn primer_entero_texto(texto: &str) -> Option<i64> {
+/// Parses the first non-negative integer from a string (pure helper for tests).
+pub fn primer_entero_texto(text: &str) -> Option<i64> {
     let mut acc: i64 = 0;
-    let mut visto = false;
-    for ch in texto.chars() {
-        if let Some(d) = ch.to_digit(10) {
-            acc = acc.saturating_mul(10).saturating_add(d as i64);
-            visto = true;
-        } else if visto {
+    let mut seen = false;
+    for ch in text.chars() {
+        if let Some(digit) = ch.to_digit(10) {
+            acc = acc.saturating_mul(10).saturating_add(digit as i64);
+            seen = true;
+        } else if seen {
             break;
         }
     }
-    if visto {
-        Some(acc)
-    } else {
-        None
-    }
+    seen.then_some(acc)
 }
 
-/// Valor de una clave `"clave: valor"` de `/proc/meminfo` (en KiB).
+/// Reads the numeric KiB value for a `"Key: value"` entry in `/proc/meminfo`.
 ///
-/// `None` si la clave no existe.  El C comparaba con `strncmp(linea, clave)`
-/// y luego `strtol(linea + kl)`: el `strtol` salta los espacios, así que
-/// `"MemTotal:   1234 kB"` da 1234.
-pub fn meminfo_kb(clave: &str) -> Option<i64> {
-    let texto = sys::leer("/proc/meminfo", 64 * 1024)?;
-    for linea in texto.lines() {
-        if let Some(resto) = linea.strip_prefix(clave) {
-            return primer_entero_texto(resto);
+/// Returns `None` if the key is absent. Matches C's `strncmp` + `strtol`
+/// behavior (skipping intervening whitespace so `"MemTotal:   1234 kB"` yields
+/// `Some(1234)`).
+pub fn meminfo_kb(key: &str) -> Option<i64> {
+    let text = sys::leer("/proc/meminfo", 64 * 1024)?;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix(key) {
+            return primer_entero_texto(rest);
         }
     }
     None
 }
 
-// / Does the route exist?
-pub fn existe(ruta: &str) -> bool {
-    sys::existe(ruta)
+/// Returns whether a filesystem path exists.
+pub fn existe(path: &str) -> bool {
+    sys::existe(path)
 }
 
-// / Is this URL a valid **tunnel**?
+/// Returns whether `url` is a valid Cloudflare quick-tunnel URL.
 ///
-/// MEASURED (2026-12-01, boss mobile): `state/tunnel.url` became valid
-/// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
-// / a tunnel) and the doctor thought it was GOOD.  The criterion is the same as
-/// usa el daemon (`autorreparacion::url_tunel_valida`): host
-/// `*.trycloudflare.com` que no sea `api.` ni `developers.`.
+/// MEASURED (2026-12-01, phone): `state/tunnel.url` once contained
+/// `https://api.trycloudflare.com` (Cloudflare's API endpoint, not a tunnel)
+/// and the doctor treated it as healthy. Uses the same criterion as the daemon
+/// (`*.trycloudflare.com` excluding `api.` and `developers.`).
 pub fn url_tunel_valida(url: &str) -> bool {
-    let u = url.trim();
-    let Some((_, resto)) = u.split_once("://") else {
+    let trimmed = url.trim();
+    let Some((_, rest)) = trimmed.split_once("://") else {
         return false;
     };
-    let host = resto.split(['/', '?', '#']).next().unwrap_or("");
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
     let host = host.split('@').next_back().unwrap_or(host);
     let host = host.split(':').next().unwrap_or(host);
     if !host.ends_with(".trycloudflare.com") {
         return false;
     }
-    let primero = host.split('.').next().unwrap_or("");
-    primero != "api" && primero != "developers"
+    let first_label = host.split('.').next().unwrap_or("");
+    first_label != "api" && first_label != "developers"
 }
 
-/// Lo que el C guardaba en su `struct stat`.
+/// File metadata corresponding to C's `struct stat`.
 pub use crate::sys::Stat;
 
-/// El `stat`/`lstat` de una ruta (`None` si no existe).
-pub fn stat(ruta: &str) -> Option<Stat> {
-    sys::stat(ruta)
+/// Queries `stat` metadata for a path (`None` if missing or inaccessible).
+pub fn stat(path: &str) -> Option<Stat> {
+    sys::stat(path)
 }
 
-// / Can this directory be written to?  **Really tries it**
-// / (creates a file and deletes it): this is what C does, but with a name
-// / unique per PID and without following symbolic links (see
-/// [`sys::es_escribible`]).
+/// Tests whether a directory is writable by creating and removing a probe file.
+///
+/// Uses a per-PID filename with `O_EXCL | O_NOFOLLOW` to avoid race conditions
+/// and symlink attacks (see [`sys::es_escribible`]).
 pub fn escribible(dir: &str) -> bool {
     sys::es_escribible(dir)
 }
 
-/// The names of entries in a directory (without `.` or `..`).
+/// Lists entry names in a directory (excluding `.` and `..`).
 pub fn listar(dir: &str) -> Vec<String> {
     sys::listar(dir)
 }
 
-/// Espacio libre en MiB de un punto de montaje (`None` si no se puede).
-pub fn disco_libre_mb(ruta: &str) -> Option<i64> {
-    sys::disco_libre_mb(ruta)
+/// Returns available space in MiB on the filesystem containing `path`.
+pub fn disco_libre_mb(path: &str) -> Option<i64> {
+    sys::disco_libre_mb(path)
 }
 
-/// Is the mount point read-only?  (the `ST_RDONLY` flag).
-pub fn montaje_solo_lectura(ruta: &str) -> Option<bool> {
-    sys::montaje_ro(ruta)
+/// Returns whether the mount containing `path` has `ST_RDONLY` set.
+pub fn montaje_solo_lectura(path: &str) -> Option<bool> {
+    sys::montaje_ro(path)
 }
 
-/// The host name (`"?"` if not possible).
+/// Returns the system hostname (`"?"` on failure).
 pub fn hostname() -> String {
     sys::hostname()
 }
 
-/// Escribe por `stdout` (bufferizado a mano: no hay `std::io`).
-pub fn escribir_stdout(texto: &str) {
-    sys::escribir_stdout(texto);
+/// Writes UTF-8 text to `stdout` (without `std::io`).
+pub fn escribir_stdout(text: &str) {
+    sys::escribir_stdout(text);
 }
 
-/// Escribe por `stderr`.
-pub fn escribir_stderr(texto: &str) {
-    sys::escribir_stderr(texto);
+/// Writes UTF-8 text to `stderr`.
+pub fn escribir_stderr(text: &str) {
+    sys::escribir_stderr(text);
 }
 
-/// Escribe una línea por `stdout`.
-pub fn linea_stdout(texto: &str) {
-    sys::escribir_stdout(texto);
+/// Writes a single line followed by `'\n'` to `stdout`.
+pub fn linea_stdout(text: &str) {
+    sys::escribir_stdout(text);
     sys::escribir_stdout("\n");
 }
 
-/// The `argv[0]` of a process: the bytes of the `cmdline` **up to the first
-/// NUL**.
+/// Returns a process's `argv[0]`: `/proc/<pid>/cmdline` up to the first NUL.
 ///
-/// POR QUÉ HASTA EL PRIMER NUL: el C leía el `cmdline` crudo y buscaba con
-/// `strstr`, which in C treats the buffer as a string ⇒ **I was only looking at the
-/// primer argumento**.  Replicar eso es lo fiel; mirar el `argv` entero
-// / would change behavior (kill more).
+/// WHY ONLY UP TO THE FIRST NUL: the C version read raw `cmdline` and searched
+/// with `strstr`, which stops at the first NUL byte and therefore inspected
+/// only `argv[0]`. Preserving that behavior avoids accidentally matching extra
+/// processes when signaling.
 pub fn cmdline_primero(pid: i32) -> Option<String> {
-    let bytes = sys::leer(&format!("/proc/{pid}/cmdline"), 4096)?;
-    let corte = bytes
-        .as_bytes()
-        .iter()
-        .position(|c| *c == 0)
-        .unwrap_or(bytes.len());
-    Some(bytes[..corte].to_string())
+    let text = sys::leer(&format!("/proc/{pid}/cmdline"), 4096)?;
+    let end = text.find('\0').unwrap_or(text.len());
+    Some(text[..end].to_string())
 }
 
-/// Los PIDs que hay en `/proc` (los nombres que son números).
+/// Returns all numeric process IDs currently visible under `/proc`.
 pub fn pids() -> Vec<i32> {
-    let mut out: Vec<i32> = Vec::new();
-    for nombre in sys::listar("/proc") {
-        if let Some(pid) = nombre.parse::<i32>().ok() {
-            if pid > 0 {
-                out.push(pid);
-            }
-        }
-    }
-    out
+    sys::listar("/proc")
+        .into_iter()
+        .filter_map(|name| name.parse::<i32>().ok().filter(|&pid| pid > 0))
+        .collect()
 }

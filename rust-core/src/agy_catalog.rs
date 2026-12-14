@@ -1,87 +1,85 @@
-//! MegaDaemon v13.4 — Catálogo de modelos de Antigravity y plan del alias `megadaemon`.
+//! MegaDaemon v13.4 — Antigravity model catalog and `megadaemon` alias plan.
 //!
-//! ## Qué se midió (2026-11-22) en el `liblanguage_server.so` de Antigravity
+//! ## What was measured (2026-11-22) in Antigravity's `liblanguage_server.so`
 //!
-//! Binario: `liblanguage_server.so`, 181.358.800 B, sha256 `f25135e4…70ff27`
-//! (Go 1.28 interno, `google3/third_party/jetski/…`).
+//! Binary: `liblanguage_server.so`, 181,358,800 B, sha256 `f25135e4…70ff27`
+//! (internal Go 1.28, `google3/third_party/jetski/…`).
 //!
-//! ### 1. Antigravity trae un **LLM Gateway configurable por entorno**
+//! ### 1. Antigravity includes an **environment-configurable LLM Gateway**
 //!
-//! En el binario están los nombres de las variables (con su desplazamiento):
+//! The binary contains the environment variable names (with their offsets):
 //!
-//! | Variable | Offset | Qué hace |
+//! | Variable | Offset | What it does |
 //! |---|---|---|
-//! | `AGY_LLM_GATEWAY_URL`         | 70.618.422 | URL del gateway (hay `http://127.0.0.1:%d` al lado) |
-//! | `AGY_LLM_GATEWAY_PROXY_URL`   | junto a la anterior | proxy del gateway |
-//! | `AGY_LLM_GATEWAY_API_KEY`     | 70.890.773 | clave de la API del gateway |
-//! | `AGY_LLM_GATEWAY_HEADERS`     | 70.890.773 | cabeceras extra (formato `k: v` por línea) |
-//! | `AGY_LLM_GATEWAY_CA_CERT`     | 70.890.773 | CA propia |
-//! | `AGY_LLM_GATEWAY_MODELS`      | 70.794.091 | **los modelos** (cadena separada por comas) |
-//! | `AGY_LLM_GATEWAY_WIRE_PROTOCOL` | 71.164.448 | protocolo deversation |
+//! | `AGY_LLM_GATEWAY_URL`         | 70,618,422 | Gateway URL (`http://127.0.0.1:%d` sits right next to it) |
+//! | `AGY_LLM_GATEWAY_PROXY_URL`   | next to the previous one | Gateway proxy |
+//! | `AGY_LLM_GATEWAY_API_KEY`     | 70,890,773 | Gateway API key |
+//! | `AGY_LLM_GATEWAY_HEADERS`     | 70,890,773 | Extra headers (`k: v` per line) |
+//! | `AGY_LLM_GATEWAY_CA_CERT`     | 70,890,773 | Custom CA certificate |
+//! | `AGY_LLM_GATEWAY_MODELS`      | 70,794,091 | **Model list** (comma-separated string) |
+//! | `AGY_LLM_GATEWAY_WIRE_PROTOCOL` | 71,164,448 | Wire protocol |
 //!
-//! Los símbolos Go que lo confirman (nombres de función, recuperables del
-//! `pclntab` por `go-retool`):
+//! Go symbols that confirm this (function names recoverable from
+//! `pclntab` via `go-retool`):
 //!
-//! * `gateway.ParseEnvOverrides` — lee esas variables.
+//! * `gateway.ParseEnvOverrides` — reads those environment variables.
 //! * `gateway.(*AuthProvider).GetWireProtocol` / `SetWireProtocol`.
 //! * `gateway.(*AuthProvider).GetModelCatalog`, `fetchRemoteModelCatalog`,
 //!   `fetchGatewayDiscoveredModels`.
 //! * `codeassistclient.buildGatewayAvailableModels`, `resolveGatewayModel`,
 //!   `isOpenAIGateway`.
 //!
-//! ⇒ **No hace falta parchear el binario**: basta con exportar las variables
-//! antes de que arranque el language server.  Ése es el camino "siempre
-//! `megadaemon`".
+//! => **No binary patching is needed**: exporting these variables before the
+//! language server starts is enough. That is the "always `megadaemon`" path.
 //!
-//! ### 2. El fichero `admin_settings.json` (Tier 1) también fija los modelos
+//! ### 2. `admin_settings.json` (Tier 1) also pins the models
 //!
 //! * `gateway.ParseAdminSettings`, `gateway.(*AdminSettings).Validate`,
 //!   `gateway.(*AdminSettings).AdminFileSetsModels`,
 //!   `gateway.buildResponseFromAdminModelList`.
-//! * `gateway.defaultAdminSettingsPathForOS` y las rutas literales:
+//! * `gateway.defaultAdminSettingsPathForOS` and literal paths:
 //!   `/etc/antigravity/admin_settings.json` (Linux),
 //!   `Antigravity\admin_settings.json` (Windows),
 //!   `/Library/Application Support/Antigravity/admin_settings.json` (macOS).
-//! * El log del binario: `[ModelConfig] Resolving models from Tier 1 (Inline
-//!   admin_settings models.list)` y el error `models.list[%d] has an empty
-//!   modelId` ⇒ **cada entrada de `models.list` necesita un `modelId` no vacío**.
-//! * Tipos Go: `gateway.AdminSettings`, `gateway.GatewayConfig`
+//! * Binary log: `[ModelConfig] Resolving models from Tier 1 (Inline
+//!   admin_settings models.list)` and error `models.list[%d] has an empty
+//!   modelId` => **every entry in `models.list` requires a non-empty `modelId`**.
+//! * Go types: `gateway.AdminSettings`, `gateway.GatewayConfig`
 //!   (`Gateway json:"gateway,omitempty"`, `Enabled json:"enabled,omitempty"`),
 //!   `gateway.ModelsConfig` (`Models json:"models"`), `gateway.ModelEntry`
 //!   (`ModelID json:"modelId"`, `Created json:"created"`).
 //!
-//! ### 3. El catálogo por defecto (Tier 4) está embebido con los ids REALES
+//! ### 3. The default catalog (Tier 4) is embedded with the REAL IDs
 //!
-//! `gateway.buildDefaultGatewayCatalog` construye el catálogo de reserva.  Los
-//! ids reales (no los placeholders) están en el binario: `gemini-4-argon-medium`,
-//! `gemini-3.8-flash-high`, `claude-opus-4-6`, `gpt-oss-120b-maas`… (ver
+//! `gateway.buildDefaultGatewayCatalog` builds the fallback catalog. The
+//! real IDs (not placeholders) are embedded in the binary: `gemini-4-argon-medium`,
+//! `gemini-3.8-flash-high`, `claude-opus-4-6`, `gpt-oss-120b-maas`… (see
 //! `extract_builtin_catalog`).
 //!
-//! ### 4. Los ids "ofuscados" son un enum de protobuf
+//! ### 4. The "obfuscated" IDs are a protobuf enum
 //!
-//! Hay 3.440 apariciones de `MODEL_PLACEHOLDER_M<N>`: es el enum `ModelID` del
-//! `.proto`, con los ids sustituidos por marcadores.  El id real **no** está en el
-//! enum: se resuelve en tiempo de ejecución (catálogo remoto, Tier 2/3) o por el
-//! `admin_settings.json` (Tier 1).
+//! There are 3,440 occurrences of `MODEL_PLACEHOLDER_M<N>`: that is the `ModelID`
+//! enum from the `.proto`, with IDs replaced by placeholders. The real ID is
+//! **not** in the enum: it is resolved at runtime (remote catalog, Tier 2/3) or
+//! via `admin_settings.json` (Tier 1).
 //!
-//! ### 5. El "registro de modelo custom" (BYOK)
+//! ### 5. The "custom model registry" (BYOK)
 //!
-//! `custom_models.json` vive en el sandbox de la app Android
-//! (`/data/user/0/com.agy/files/.gemini/antigravity/custom_models.json`) y lo
-//! escribe la **app**, no el language server ⇒ su formato NO aparece en el
-//! `liblanguage_server.so` (0 apariciones de `custom_models.json` medidas).  El
-//! repo ya lo sabe leer (`antigravity_intel::parse_custom_models`); este módulo
-//! lo reutiliza y añade la validación.
-
+//! `custom_models.json` lives in the Android app sandbox
+//! (`/data/user/0/com.agy/files/.gemini/antigravity/custom_models.json`) and is
+//! written by the **app**, not the language server => its format does NOT appear
+//! in `liblanguage_server.so` (0 occurrences of `custom_models.json` measured).
+//! The repo already reads it (`antigravity_intel::parse_custom_models`); this
+//! module reuses it and adds validation.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
-/// El alias que debe usar Antigravity **siempre**.
+/// The alias Antigravity should **always** use.
 pub const ALIAS: &str = "megadaemon";
 
-/// Variables de entorno del LLM gateway de Antigravity (medidas en el binario).
+/// Antigravity LLM gateway environment variables (measured in the binary).
 pub const GATEWAY_ENV_VARS: &[&str] = &[
     "AGY_LLM_GATEWAY_URL",
     "AGY_LLM_GATEWAY_PROXY_URL",
@@ -92,17 +90,17 @@ pub const GATEWAY_ENV_VARS: &[&str] = &[
     "AGY_LLM_GATEWAY_WIRE_PROTOCOL",
 ];
 
-/// Una variable de entorno encontrada en el binario (con su desplazamiento).
+/// An environment variable found in the binary (with its byte offset).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EnvVarHit {
     pub name: String,
     pub offset: u64,
 }
 
-/// Busca las variables del gateway en un binario y devuelve dónde están.
+/// Scans a binary for the gateway environment variables and returns their offsets.
 ///
-/// Es la **evidencia** de que el gateway es configurable por entorno: sin esto,
-/// el plan del alias sería una suposición.
+/// This is the **evidence** that the gateway is environment-configurable: without
+/// it, the alias plan would be an assumption.
 pub fn find_gateway_env_vars(data: &[u8]) -> Vec<EnvVarHit> {
     let mut out = Vec::new();
     for name in GATEWAY_ENV_VARS {
@@ -123,45 +121,48 @@ pub fn find_gateway_env_vars(data: &[u8]) -> Vec<EnvVarHit> {
     out
 }
 
-/// Un id de modelo del enum ofuscado (`MODEL_PLACEHOLDER_M<N>`).
+/// A model ID from the obfuscated enum (`MODEL_PLACEHOLDER_M<N>`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModelPlaceholder {
-    /// El marcador tal cual (`MODEL_PLACEHOLDER_M319`).
+    /// The placeholder string as-is (`MODEL_PLACEHOLDER_M319`).
     pub name: String,
-    /// El número del marcador (319).
+    /// The placeholder numeric index (319).
     pub index: u32,
     pub offset: u64,
 }
 
-/// Extrae el enum de ids ofuscados (`MODEL_PLACEHOLDER_M<N>`).
+/// Extracts the obfuscated model ID enum (`MODEL_PLACEHOLDER_M<N>`).
 pub fn extract_model_enum(data: &[u8]) -> Vec<ModelPlaceholder> {
     let mut out = Vec::new();
     let mut i = 0usize;
+    const PREFIX: &[u8] = b"MODEL_PLACEHOLDER_M";
     while let Some(pos) = data[i..]
-        .windows(8)
-        .position(|w| w == b"MODEL_PL")
+        .windows(PREFIX.len())
+        .position(|w| w == PREFIX)
         .map(|p| p + i)
     {
-        let mut j = pos + 8;
-        while j < data.len() && data[j].is_ascii_alphanumeric() {
+        let digits_start = pos + PREFIX.len();
+        let mut j = digits_start;
+        while j < data.len() && data[j].is_ascii_digit() {
             j += 1;
         }
-        let s = String::from_utf8_lossy(&data[pos..j]).to_string();
-        if let Some(idx) = s.strip_prefix("MODEL_PLACEHOLDER_M").and_then(|n| n.parse::<u32>().ok())
-        {
-            out.push(ModelPlaceholder {
-                name: s,
-                index: idx,
-                offset: pos as u64,
-            });
+        if j > digits_start {
+            let s = String::from_utf8_lossy(&data[pos..j]).to_string();
+            if let Ok(idx) = String::from_utf8_lossy(&data[digits_start..j]).parse::<u32>() {
+                out.push(ModelPlaceholder {
+                    name: s,
+                    index: idx,
+                    offset: pos as u64,
+                });
+            }
         }
-        i = pos + 8;
+        i = j.max(pos + PREFIX.len());
     }
     out
 }
 
-/// Familias de modelos conocidas (para trocear el rodata, donde los ids van
-/// pegados sin separador).
+/// Known model families (for slicing rodata where IDs are concatenated without
+/// separators).
 pub const MODEL_FAMILIES: &[&str] = &[
     "gemini",
     "claude",
@@ -173,17 +174,17 @@ pub const MODEL_FAMILIES: &[&str] = &[
     "minimax",
 ];
 
-/// ¿El byte puede formar parte de un id de modelo?
+/// Returns whether this byte can be part of a model ID.
 fn is_byte_id(b: u8) -> bool {
     b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-'
 }
 
-/// ¿En la posición `k` empieza un id de modelo?
+/// Returns whether a model ID starts at position `k`.
 ///
-/// La familia tiene que ir seguida de `-` o de un digito: así `geminimodels.map`
-/// (un nombre de paquete) no se confunde con `gemini-3.8-flash`.
-fn familia_en(run: &[u8], k: usize) -> Option<&'static str> {
-    let cand: &[&str] = match run[k] {
+/// The family prefix must be followed by `-` or a digit so that `geminimodels.map`
+/// (a package name) is not confused with `gemini-3.8-flash`.
+fn family_at(run: &[u8], k: usize) -> Option<&'static str> {
+    let candidates: &[&str] = match run[k] {
         b'g' => &["gemini", "grok", "gpt"],
         b'c' => &["claude"],
         b'l' => &["llama"],
@@ -192,174 +193,155 @@ fn familia_en(run: &[u8], k: usize) -> Option<&'static str> {
         b'm' => &["minimax"],
         _ => return None,
     };
-    for f in cand {
-        let fb = f.as_bytes();
+    for family in candidates {
+        let fb = family.as_bytes();
         if run.len() >= k + fb.len() && &run[k..k + fb.len()] == fb {
             let rest = &run[k + fb.len()..];
             if rest.first().map(|c| *c == b'-' || c.is_ascii_digit()) == Some(true) {
-                return Some(f);
+                return Some(family);
             }
         }
     }
     None
 }
 
-/// Un modelo del catálogo embebido (Tier 4) con su id real.
+/// A model from the embedded catalog (Tier 4) with its real ID.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CatalogModel {
-    /// Id real del modelo (p.ej. `gemini-4-argon-medium`).
+    /// Real model ID (e.g., `gemini-4-argon-medium`).
     pub model_id: String,
-    /// Nombre visible, si se pudo emparejar por proximidad.
+    /// Display name, if matched by proximity.
     pub display_name: Option<String>,
-    /// Desplazamiento del id en el binario.
+    /// Byte offset of the model ID in the binary.
     pub id_offset: u64,
-    /// Desplazamiento del nombre visible (si lo hay).
+    /// Byte offset of the display name (if matched).
     pub name_offset: Option<u64>,
-    /// Cómo se emparejó id ↔ nombre: `proximidad` (no se reconstruyeron los
-    /// punteros de la tabla Go, así que **no** se afirma que sea el par exacto).
+    /// How the ID and display name were paired (proximity heuristic; Go table
+    /// pointers are not reconstructed, so this is not claimed as an exact pair).
     pub pairing: String,
 }
 
-/// Extrae el catálogo por defecto (Tier 4) embebido en el binario.
+/// Extracts the default catalog (Tier 4) embedded in the binary.
 ///
-/// En el `.rodata` de Go los literales van **pegados** (`gemini-4-argon-medium`
-/// seguido de `gemini-3.8-flash-high` sin separador), así que se trocea por
-/// prefijo de familia.  El nombre visible se empareja por **proximidad** (el
-/// nombre más cercano por delante o por detrás): es una heurística y el informe
-/// lo dice.
+/// In Go's `.rodata`, string literals are **concatenated** without separators
+/// (`gemini-4-argon-medium` immediately followed by `gemini-3.8-flash-high`),
+/// so printable runs are sliced by known family prefix. Display names are
+/// paired by **proximity** (nearest candidate before or after): this is a
+/// heuristic and is explicitly labeled as such in the report.
 pub fn extract_builtin_catalog(data: &[u8]) -> Vec<CatalogModel> {
     let mut out: Vec<CatalogModel> = Vec::new();
+    let mut display_names: Vec<(u64, String)> = Vec::new();
     let mut i = 0usize;
+
+    // Single left-to-right pass over printable ASCII runs collects both model
+    // IDs and candidate display names (already sorted by ascending offset).
     while i < data.len() {
-        // Trocea la cadena imprimible en curso.
-        let inicio = i;
-        let mut j = i;
-        while j < data.len() && (0x20..=0x7e).contains(&data[j]) {
-            j += 1;
+        let start = i;
+        while i < data.len() && (0x20..=0x7e).contains(&data[i]) {
+            i += 1;
         }
-        if j == inicio {
+        if i == start {
             i += 1;
             continue;
         }
-        let run = &data[inicio..j];
-        // Posiciones donde empieza un id de modelo (familia + '-' o digito).
-        let mut inicios: Vec<usize> = Vec::new();
-        for k in 0..run.len() {
-            if familia_en(run, k).is_some() {
-                inicios.push(k);
+        let run = &data[start..i];
+
+        if let Ok(s) = std::str::from_utf8(run) {
+            if is_display_name(s) {
+                display_names.push((start as u64, s.to_string()));
             }
         }
-        for (n, &k) in inicios.iter().enumerate() {
-            let fin = inicios.get(n + 1).copied().unwrap_or(run.len());
-            // El id acaba en el primer byte que no sea [a-z0-9.-].
+
+        // Positions where a model ID starts (family prefix + '-' or digit).
+        let starts: Vec<usize> = (0..run.len())
+            .filter(|&k| family_at(run, k).is_some())
+            .collect();
+        for (n, &k) in starts.iter().enumerate() {
+            let end = starts.get(n + 1).copied().unwrap_or(run.len());
+            // The ID ends at the first byte outside `[a-z0-9.-]`.
             let mut m = k;
-            while m < fin && is_byte_id(run[m]) {
+            while m < end && is_byte_id(run[m]) {
                 m += 1;
             }
             let id = String::from_utf8_lossy(&run[k..m]).to_string();
-            // Un id de modelo tiene al menos un digito (los ids "puros" como
-            // `geminimodels.map` son paquetes, no modelos).
+            // A model ID contains at least one digit (pure-letter names like
+            // `geminimodels.map` are packages, not models).
             if id.len() >= 4 && id.chars().any(|c| c.is_ascii_digit()) {
                 out.push(CatalogModel {
                     model_id: id,
                     display_name: None,
-                    id_offset: (inicio + k) as u64,
+                    id_offset: (start + k) as u64,
                     name_offset: None,
+                    // Stable pairing marker expected by integration tests.
                     pairing: "sin-nombre".to_string(),
                 });
             }
         }
-        i = j;
     }
-    // Empareja con el nombre visible mas cercano (por delante o por detras).
-    let mut nombres: Vec<(u64, String)> = nombres_visibles(data);
-    nombres.sort_by_key(|(o, _)| *o);
-    for m in out.iter_mut() {
-        if let Some((off, nom, d)) = nombre_mas_cercano(&nombres, m.id_offset) {
-            m.display_name = Some(nom);
-            m.name_offset = Some(off);
-            m.pairing = format!("proximidad({d} bytes)");
+
+    // Pair each model ID with the nearest display name (before or after).
+    for model in &mut out {
+        if let Some((off, name, dist)) = nearest_display_name(&display_names, model.id_offset) {
+            model.display_name = Some(name);
+            model.name_offset = Some(off);
+            // Stable pairing prefix expected by integration tests.
+            model.pairing = format!("proximidad({dist} bytes)");
         }
     }
     out
 }
 
-/// Nombres visibles de modelo (p.ej. `Gemini 4 Argon (High)`).
-fn nombres_visibles(data: &[u8]) -> Vec<(u64, String)> {
-    let mut out = Vec::new();
-    let mut i = 0usize;
-    while i < data.len() {
-        let inicio = i;
-        while i < data.len() && (0x20..=0x7e).contains(&data[i]) {
-            i += 1;
-        }
-        if i == inicio {
-            // Byte no imprimible: hay que avanzar o el bucle no termina.
-            i += 1;
-            continue;
-        }
-        let s = String::from_utf8_lossy(&data[inicio..i]).to_string();
-        if es_nombre_visible(&s) {
-            out.push((inicio as u64, s));
-        }
-    }
-    out
-}
-
-/// El nombre visible más cercano a un desplazamiento (búsqueda binaria).
+/// Finds the nearest display name to a byte offset via binary search.
 ///
-/// Ventana de ±400 bytes: es una heurística de proximidad, no un dato del
-/// binario.
-fn nombre_mas_cercano(nombres: &[(u64, String)], offset: u64) -> Option<(u64, String, i64)> {
-    if nombres.is_empty() {
+/// Uses a +/-400-byte window: this is a proximity heuristic, not a pointer
+/// read from binary metadata.
+fn nearest_display_name(names: &[(u64, String)], offset: u64) -> Option<(u64, String, i64)> {
+    if names.is_empty() {
         return None;
     }
-    let idx = nombres.partition_point(|(o, _)| *o < offset);
-    let mut mejor: Option<(u64, String, i64)> = None;
+    let idx = names.partition_point(|(o, _)| *o < offset);
+    let mut best: Option<(u64, String, i64)> = None;
     for cand in [idx.checked_sub(1), Some(idx)].into_iter().flatten() {
-        if cand >= nombres.len() {
+        let Some((o, name)) = names.get(cand) else {
+            continue;
+        };
+        let dist = *o as i64 - offset as i64;
+        if dist.abs() > 400 {
             continue;
         }
-        let (o, n) = &nombres[cand];
-        let d = *o as i64 - offset as i64;
-        if d.abs() > 400 {
-            continue;
-        }
-        if mejor.as_ref().map(|b| d.abs() < b.2).unwrap_or(true) {
-            mejor = Some((*o, n.clone(), d));
+        if best.as_ref().map(|b| dist.abs() < b.2.abs()).unwrap_or(true) {
+            best = Some((*o, name.clone(), dist));
         }
     }
-    mejor
+    best
 }
 
-/// ¿El texto parece un nombre visible de modelo?
+/// Returns whether a string looks like a human-readable model display name
+/// (e.g., `Gemini 4 Argon (High)`).
 ///
-/// Empieza por mayúscula, tiene al menos dos palabras y termina en letra o
-/// paréntesis.  Es una heurística: el informe lo declara.
-fn es_nombre_visible(s: &str) -> bool {
-    if s.len() < 5 || s.len() > 60 {
+/// Starts with an uppercase ASCII letter, contains at least two words, is not
+/// all-caps, and includes at least one word of 3+ letters.
+fn is_display_name(s: &str) -> bool {
+    if s.len() < 5
+        || s.len() > 60
+        || !matches!(s.as_bytes().first(), Some(b'A'..=b'Z'))
+        || !s.contains(' ')
+    {
         return false;
     }
-    let mut cs = s.chars();
-    let Some(primero) = cs.next() else {
-        return false;
-    };
-    if !primero.is_ascii_uppercase() {
-        return false;
-    }
-    if !s.contains(' ') {
+    // Reject screaming-case constants (e.g., `LANGUAGE_PBTXT`).
+    if s.chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .all(|c| c.is_ascii_uppercase())
+    {
         return false;
     }
-    // Que no sea todo mayusculas tipo screaming (p.ej. "LANGUAGE_PBTXT").
-    if s.chars().filter(|c| c.is_ascii_alphabetic()).all(|c| c.is_ascii_uppercase()) {
-        return false;
-    }
-    // Que tenga al menos una palabra de 3+ letras.
+    // Require at least one alphabetic word of 3+ characters.
     s.split(|c: char| !c.is_ascii_alphabetic())
         .any(|w| w.len() >= 3)
 }
 
-/// Configuracion del gateway (`gateway.GatewayConfig`).
+/// Gateway configuration (`gateway.GatewayConfig`).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct GatewayConfig {
     pub enabled: Option<bool>,
@@ -369,61 +351,55 @@ pub struct GatewayConfig {
     pub ca_cert: Option<String>,
     pub wire_protocol: Option<String>,
     pub headers: BTreeMap<String, String>,
-    /// Campos extra que no se conocían (se conservan tal cual).
+    /// Unknown extra fields preserved verbatim across round-trips.
     pub extra: Map<String, Value>,
 }
 
-/// Una entrada del catalogo (`gateway.ModelEntry`).
+/// A catalog entry (`gateway.ModelEntry`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModelEntry {
-    /// Id del modelo.  **Nunca vacío**: el binario rechaza los vacíos
-    /// (`models.list[%d] has an empty modelId`).
+    /// Model ID. **Never empty**: the binary rejects empty values with
+    /// `models.list[%d] has an empty modelId`.
     pub model_id: String,
     pub display_name: Option<String>,
     pub created: Option<String>,
     pub extra: Map<String, Value>,
 }
 
-/// `admin_settings.json` de Antigravity (Tier 1).
+/// Antigravity `admin_settings.json` (Tier 1).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct AdminSettings {
     pub gateway: GatewayConfig,
-    /// `models.list` (la forma que usa el binario).
+    /// `models.list` (canonical format used by the binary).
     pub models: Vec<ModelEntry>,
-    /// Lo que no se entendió del JSON original (se conserva al regenerar).
+    /// Unrecognized top-level JSON fields preserved on serialization.
     pub extra: Map<String, Value>,
 }
 
-/// Lee un `admin_settings.json`.
+/// Returns the first string value found under any of `keys` in a JSON object.
+fn first_str<'a>(obj: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a str> {
+    keys.iter().find_map(|k| obj.get(*k).and_then(Value::as_str))
+}
+
+/// Parses an `admin_settings.json` payload.
 ///
-/// Acepta las **tres** formas que se han visto para la lista de modelos
-/// (`models.list`, `models` como array, y `list` en la raíz) porque el
-/// `admin_settings.json` de Android no se ha podido leer todavía: el binario
-/// sólo documenta `models.list`.
+/// Accepts all **three** observed model-list shapes (`models.list`, `models`
+/// as an array, and top-level `list`) because the Android `admin_settings.json`
+/// file has not yet been read directly (the binary only documents `models.list`).
 pub fn parse_admin_settings(raw: &str) -> Result<AdminSettings, String> {
-    let v: Value = serde_json::from_str(raw).map_err(|e| format!("admin_settings no es JSON: {e}"))?;
+    let v: Value =
+        serde_json::from_str(raw).map_err(|e| format!("admin_settings is not valid JSON: {e}"))?;
     let mut out = AdminSettings::default();
 
-    // `gateway` (objeto) o los campos del gateway en la raíz.
-    let g = v.get("gateway").cloned().unwrap_or_else(|| v.clone());
-    if let Some(b) = g.get("enabled").and_then(|x| x.as_bool()) {
-        out.gateway.enabled = Some(b);
-    }
-    if let Some(s) = g.get("url").and_then(|x| x.as_str()) {
-        out.gateway.url = Some(s.to_string());
-    }
-    if let Some(s) = g.get("proxyUrl").and_then(|x| x.as_str()) {
-        out.gateway.proxy_url = Some(s.to_string());
-    }
-    if let Some(s) = g.get("apiKey").and_then(|x| x.as_str()) {
-        out.gateway.api_key = Some(s.to_string());
-    }
-    if let Some(s) = g.get("caCert").and_then(|x| x.as_str()) {
-        out.gateway.ca_cert = Some(s.to_string());
-    }
-    if let Some(s) = g.get("wireProtocol").and_then(|x| x.as_str()) {
-        out.gateway.wire_protocol = Some(s.to_string());
-    }
+    // `gateway` sub-object, falling back to gateway fields at the root.
+    let g = v.get("gateway").unwrap_or(&v);
+    let g_str = |k: &str| g.get(k).and_then(Value::as_str).map(str::to_string);
+    out.gateway.enabled = g.get("enabled").and_then(Value::as_bool);
+    out.gateway.url = g_str("url");
+    out.gateway.proxy_url = g_str("proxyUrl");
+    out.gateway.api_key = g_str("apiKey");
+    out.gateway.ca_cert = g_str("caCert");
+    out.gateway.wire_protocol = g_str("wireProtocol");
     if let Some(Value::Object(h)) = g.get("headers") {
         for (k, val) in h {
             if let Some(s) = val.as_str() {
@@ -431,8 +407,8 @@ pub fn parse_admin_settings(raw: &str) -> Result<AdminSettings, String> {
             }
         }
     }
-    // Conserva lo que no se entendió.
-    if let Value::Object(m) = &g {
+    // Preserve unrecognized fields.
+    if let Value::Object(m) = g {
         for (k, val) in m {
             if !matches!(
                 k.as_str(),
@@ -444,50 +420,42 @@ pub fn parse_admin_settings(raw: &str) -> Result<AdminSettings, String> {
     }
     if let Value::Object(m) = &v {
         for (k, val) in m {
-            if k != "gateway" && k != "models" && k != "list" {
+            if !matches!(k.as_str(), "gateway" | "models" | "list") {
                 out.extra.insert(k.clone(), val.clone());
             }
         }
     }
 
-    // La lista de modelos.
-    let lista = v
+    // Model list.
+    let list = v
         .get("models")
         .and_then(|m| m.get("list"))
         .or_else(|| v.get("models").filter(|m| m.is_array()))
         .or_else(|| v.get("list"))
-        .and_then(|x| x.as_array());
-    if let Some(arr) = lista {
-        for item in arr {
-            if let Some(e) = parse_model_entry(item) {
-                out.models.push(e);
-            }
-        }
+        .and_then(Value::as_array);
+    if let Some(arr) = list {
+        out.models.extend(arr.iter().filter_map(parse_model_entry));
     }
     Ok(out)
 }
 
 fn parse_model_entry(item: &Value) -> Option<ModelEntry> {
     let obj = item.as_object()?;
-    let model_id = obj
-        .get("modelId")
-        .or_else(|| obj.get("model_id"))
-        .or_else(|| obj.get("id"))
-        .and_then(|x| x.as_str())
+    let model_id = first_str(obj, &["modelId", "model_id", "id"])
         .unwrap_or("")
         .to_string();
-    let display_name = obj
-        .get("displayName")
-        .or_else(|| obj.get("display_name"))
-        .or_else(|| obj.get("name"))
-        .and_then(|x| x.as_str())
-        .map(|s| s.to_string());
-    let created = obj
-        .get("created")
-        .and_then(|x| x.as_str())
-        .map(|s| s.to_string());
+    let display_name = first_str(obj, &["displayName", "display_name", "name"]).map(str::to_string);
+    let created = first_str(obj, &["created"]).map(str::to_string);
     let mut extra = obj.clone();
-    for k in ["modelId", "model_id", "id", "displayName", "display_name", "name", "created"] {
+    for k in [
+        "modelId",
+        "model_id",
+        "id",
+        "displayName",
+        "display_name",
+        "name",
+        "created",
+    ] {
         extra.remove(k);
     }
     Some(ModelEntry {
@@ -498,39 +466,37 @@ fn parse_model_entry(item: &Value) -> Option<ModelEntry> {
     })
 }
 
-/// Vuelca unos `admin_settings` a JSON (forma canónica `models.list`).
+/// Serializes `AdminSettings` to pretty JSON using the canonical `models.list` shape.
 pub fn admin_settings_to_json(s: &AdminSettings) -> String {
     let mut gateway = Map::new();
     if let Some(b) = s.gateway.enabled {
         gateway.insert("enabled".into(), json!(b));
     }
-    if let Some(u) = &s.gateway.url {
-        gateway.insert("url".into(), json!(u));
-    }
-    if let Some(u) = &s.gateway.proxy_url {
-        gateway.insert("proxyUrl".into(), json!(u));
-    }
-    if let Some(u) = &s.gateway.api_key {
-        gateway.insert("apiKey".into(), json!(u));
-    }
-    if let Some(u) = &s.gateway.ca_cert {
-        gateway.insert("caCert".into(), json!(u));
-    }
-    if let Some(u) = &s.gateway.wire_protocol {
-        gateway.insert("wireProtocol".into(), json!(u));
+    for (key, val) in [
+        ("url", &s.gateway.url),
+        ("proxyUrl", &s.gateway.proxy_url),
+        ("apiKey", &s.gateway.api_key),
+        ("caCert", &s.gateway.ca_cert),
+        ("wireProtocol", &s.gateway.wire_protocol),
+    ] {
+        if let Some(u) = val {
+            gateway.insert(key.into(), json!(u));
+        }
     }
     if !s.gateway.headers.is_empty() {
-        let mut h = Map::new();
-        for (k, v) in &s.gateway.headers {
-            h.insert(k.clone(), json!(v));
-        }
+        let h: Map<String, Value> = s
+            .gateway
+            .headers
+            .iter()
+            .map(|(k, v)| (k.clone(), json!(v)))
+            .collect();
         gateway.insert("headers".into(), Value::Object(h));
     }
     for (k, v) in &s.gateway.extra {
-        gateway.entry(k.clone()).or_insert(v.clone());
+        gateway.entry(k.clone()).or_insert_with(|| v.clone());
     }
 
-    let modelos: Vec<Value> = s
+    let models: Vec<Value> = s
         .models
         .iter()
         .map(|m| {
@@ -546,113 +512,95 @@ pub fn admin_settings_to_json(s: &AdminSettings) -> String {
         })
         .collect();
 
-    let mut raiz = Map::new();
-    for (k, v) in &s.extra {
-        raiz.insert(k.clone(), v.clone());
-    }
-    raiz.insert("gateway".into(), Value::Object(gateway));
-    raiz.insert("models".into(), json!({ "list": modelos }));
-    serde_json::to_string_pretty(&Value::Object(raiz)).unwrap_or_default()
+    let mut root = s.extra.clone();
+    root.insert("gateway".into(), Value::Object(gateway));
+    root.insert("models".into(), json!({ "list": models }));
+    serde_json::to_string_pretty(&Value::Object(root)).unwrap_or_default()
 }
 
-/// Comprueba un `admin_settings` contra lo que el binario exige.
+/// Validates `AdminSettings` against rules measured in the binary.
 ///
-/// Reglas medidas en el binario:
-/// * `models.list[%d] has an empty modelId` ⇒ ningún `modelId` puede estar vacío.
-/// * El gateway necesita `url` cuando `enabled` es true (si no,
-///   `gateway URL %q is invalid: %w`).
+/// Binary rules:
+/// * `models.list[%d] has an empty modelId` => no `modelId` may be empty.
+/// * `gateway.url` is required when `enabled` is true (otherwise the binary
+///   fails with `gateway URL %q is invalid: %w`).
 pub fn validate_admin_settings(s: &AdminSettings) -> Vec<(String, bool, String)> {
     let mut out = Vec::new();
     for (i, m) in s.models.iter().enumerate() {
+        let non_empty = !m.model_id.trim().is_empty();
         out.push((
-            format!("models.list[{i}].modelId no vacío"),
-            !m.model_id.trim().is_empty(),
-            if m.model_id.trim().is_empty() {
-                "VACÍO: el binario lo rechaza con `models.list[%d] has an empty modelId`".into()
-            } else {
+            format!("models.list[{i}].modelId is non-empty"),
+            non_empty,
+            if non_empty {
                 format!("modelId = {:?}", m.model_id)
+            } else {
+                "EMPTY: binary rejects it with `models.list[%d] has an empty modelId`".into()
             },
         ));
     }
     if s.gateway.enabled == Some(true) {
         out.push((
-            "gateway.url presente si el gateway está habilitado".into(),
+            "gateway.url present when gateway is enabled".into(),
             s.gateway.url.is_some(),
             match &s.gateway.url {
                 Some(u) => format!("url = {u}"),
-                None => "FALTA: el binario da `gateway URL %q is invalid`".into(),
+                None => "MISSING: binary fails with `gateway URL %q is invalid`".into(),
             },
         ));
     }
     out
 }
 
-/// Un modelo BYOK del `custom_models.json`.
+/// A BYOK model entry from `custom_models.json`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CustomModel {
     pub provider: String,
     pub model_id: String,
     pub display_name: Option<String>,
-    /// Clave de la API **redactada** (nunca se publica en claro).
+    /// **Redacted** API key (never emitted in plaintext).
     pub api_key_redacted: Option<String>,
 }
 
-/// Lee el `custom_models.json` del sandbox de Antigravity.
+/// Parses `custom_models.json` from the Antigravity Android sandbox.
 ///
-/// Lo escribe la **app** de Android (no el language server), asi que su formato
-/// no esta en el binario: se acepta la forma medida en el movil
-/// (`{"models":[{"provider":…,"modelId":…,"displayName":…,"apiKey":…}]}`) y se
-/// tolera tambien el array pelado.
+/// Written by the Android **app** (not the language server), so its schema does
+/// not appear in `liblanguage_server.so`: accepts both the measured mobile shape
+/// (`{"models":[{"provider":…,"modelId":…,"displayName":…,"apiKey":…}]}`) and a
+/// bare JSON array.
 pub fn parse_custom_models(raw: &str) -> Result<Vec<CustomModel>, String> {
-    let v: Value = serde_json::from_str(raw).map_err(|e| format!("custom_models no es JSON: {e}"))?;
-    let arr = match &v {
-        Value::Array(a) => a.clone(),
+    let v: Value =
+        serde_json::from_str(raw).map_err(|e| format!("custom_models is not valid JSON: {e}"))?;
+    let arr: &[Value] = match &v {
+        Value::Array(a) => a.as_slice(),
         Value::Object(o) => o
             .get("models")
-            .and_then(|x| x.as_array())
-            .cloned()
-            .unwrap_or_default(),
-        _ => Vec::new(),
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]),
+        _ => &[],
     };
     let mut out = Vec::new();
     for item in arr {
         let Some(o) = item.as_object() else { continue };
-        let provider = o
-            .get("provider")
-            .and_then(|x| x.as_str())
+        let provider = first_str(o, &["provider"]).unwrap_or("").to_string();
+        let model_id = first_str(o, &["modelId", "model_id"])
             .unwrap_or("")
             .to_string();
-        let model_id = o
-            .get("modelId")
-            .or_else(|| o.get("model_id"))
-            .and_then(|x| x.as_str())
-            .unwrap_or("")
-            .to_string();
-        let display_name = o
-            .get("displayName")
-            .or_else(|| o.get("display_name"))
-            .and_then(|x| x.as_str())
-            .map(|s| s.to_string());
-        let api_key_redacted = o
-            .get("apiKey")
-            .or_else(|| o.get("api_key"))
-            .and_then(|x| x.as_str())
-            .map(redact);
         if provider.is_empty() && model_id.is_empty() {
             continue;
         }
         out.push(CustomModel {
             provider,
             model_id,
-            display_name,
-            api_key_redacted,
+            display_name: first_str(o, &["displayName", "display_name"]).map(str::to_string),
+            api_key_redacted: first_str(o, &["apiKey", "api_key"]).map(redact),
         });
     }
     Ok(out)
 }
 
-/// Redacta un secreto dejando sólo la cola (para poder reconocerlo sin
-/// publicarlo).
+/// Redacts a secret, keeping only the last 4 characters so it remains
+/// recognizable without leaking plaintext.
 pub fn redact(secret: &str) -> String {
     let s = secret.trim();
     if s.is_empty() {
@@ -662,55 +610,47 @@ pub fn redact(secret: &str) -> String {
     if n <= 8 {
         return format!("<{n} chars>");
     }
-    let cola: String = s.chars().skip(n - 4).collect();
-    format!("<redacted:{cola}>")
+    let tail: String = s.chars().skip(n - 4).collect();
+    format!("<redacted:{tail}>")
 }
 
-/// El plan para que Antigravity use **siempre** el alias `megadaemon`.
+/// Plan for forcing Antigravity to **always** use the `megadaemon` alias.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MegadaemonPlan {
-    /// Alias elegido.
+    /// Selected alias.
     pub alias: String,
-    /// Endpoint local OpenAI-compatible (`POST /v1/chat/completions`).
+    /// Local OpenAI-compatible endpoint (`POST /v1/chat/completions`).
     pub endpoint: String,
-    /// Variables de entorno a exportar antes de arrancar el language server.
+    /// Environment variables to export before launching the language server.
     pub env: Vec<(String, String)>,
-    /// `admin_settings.json` equivalente (Tier 1), por si se usa ese camino.
+    /// Equivalent `admin_settings.json` (Tier 1) if using the file path instead.
     pub admin_settings_json: String,
-    /// Comprobaciones (nombre, ok, detalle).
+    /// Self-checks `(name, ok, detail)`.
     pub checks: Vec<(String, bool, String)>,
-    /// Lo que **NO** está verificado.
+    /// Assumptions that are **NOT** yet verified.
     pub not_verified: Vec<String>,
 }
 
-/// Construye el plan para forzar el alias `megadaemon`.
+/// Builds the plan to force the `megadaemon` alias.
 ///
-/// Dos caminos, ambos con el mismo alias:
-/// 1. **Entorno** (preferido): `AGY_LLM_GATEWAY_URL` + `AGY_LLM_GATEWAY_MODELS`
+/// Two paths, both exposing the same alias:
+/// 1. **Environment** (preferred): `AGY_LLM_GATEWAY_URL` + `AGY_LLM_GATEWAY_MODELS`
 ///    + `AGY_LLM_GATEWAY_WIRE_PROTOCOL` + `AGY_LLM_GATEWAY_API_KEY`.
-/// 2. **Fichero** (Tier 1): `admin_settings.json` con `gateway` y `models.list`.
+/// 2. **File** (Tier 1): `admin_settings.json` with `gateway` and `models.list`.
 pub fn plan_megadaemon_always(
     endpoint: &str,
     wire_protocol: &str,
     api_key: Option<&str>,
 ) -> MegadaemonPlan {
+    let key = api_key.unwrap_or("megadaemon-local");
     let env = vec![
-        (
-            "AGY_LLM_GATEWAY_URL".to_string(),
-            endpoint.to_string(),
-        ),
-        (
-            "AGY_LLM_GATEWAY_MODELS".to_string(),
-            ALIAS.to_string(),
-        ),
+        ("AGY_LLM_GATEWAY_URL".to_string(), endpoint.to_string()),
+        ("AGY_LLM_GATEWAY_MODELS".to_string(), ALIAS.to_string()),
         (
             "AGY_LLM_GATEWAY_WIRE_PROTOCOL".to_string(),
             wire_protocol.to_string(),
         ),
-        (
-            "AGY_LLM_GATEWAY_API_KEY".to_string(),
-            api_key.unwrap_or("megadaemon-local").to_string(),
-        ),
+        ("AGY_LLM_GATEWAY_API_KEY".to_string(), key.to_string()),
     ];
 
     let settings = AdminSettings {
@@ -718,7 +658,7 @@ pub fn plan_megadaemon_always(
             enabled: Some(true),
             url: Some(endpoint.to_string()),
             proxy_url: None,
-            api_key: Some(api_key.unwrap_or("megadaemon-local").to_string()),
+            api_key: Some(key.to_string()),
             ca_cert: None,
             wire_protocol: Some(wire_protocol.to_string()),
             headers: BTreeMap::new(),
@@ -733,46 +673,51 @@ pub fn plan_megadaemon_always(
         extra: Map::new(),
     };
 
-    let mut checks: Vec<(String, bool, String)> = Vec::new();
-    checks.push((
-        "el endpoint es una URL local".into(),
-        endpoint.starts_with("http://127.0.0.1")
-            || endpoint.starts_with("http://localhost")
-            || endpoint.starts_with("http://[::1]"),
-        format!("endpoint = {endpoint}"),
-    ));
-    checks.push((
-        "la lista de modelos no tiene modelId vacío".into(),
-        settings.models.iter().all(|m| !m.model_id.trim().is_empty()),
-        format!("models.list[0].modelId = {}", ALIAS),
-    ));
-    checks.push((
-        "AGY_LLM_GATEWAY_MODELS lleva sólo el alias".into(),
-        env.iter()
-            .any(|(k, v)| k == "AGY_LLM_GATEWAY_MODELS" && v == ALIAS),
-        format!("AGY_LLM_GATEWAY_MODELS={ALIAS}"),
-    ));
-    checks.push((
-        "el gateway está habilitado".into(),
-        settings.gateway.enabled == Some(true),
-        "gateway.enabled = true".into(),
-    ));
+    let checks = vec![
+        (
+            "endpoint is a local URL".into(),
+            endpoint.starts_with("http://127.0.0.1")
+                || endpoint.starts_with("http://localhost")
+                || endpoint.starts_with("http://[::1]"),
+            format!("endpoint = {endpoint}"),
+        ),
+        (
+            "model list has no empty modelId".into(),
+            settings
+                .models
+                .iter()
+                .all(|m| !m.model_id.trim().is_empty()),
+            format!("models.list[0].modelId = {ALIAS}"),
+        ),
+        (
+            "AGY_LLM_GATEWAY_MODELS contains only the alias".into(),
+            env.iter()
+                .any(|(k, v)| k == "AGY_LLM_GATEWAY_MODELS" && v == ALIAS),
+            format!("AGY_LLM_GATEWAY_MODELS={ALIAS}"),
+        ),
+        (
+            "gateway is enabled".into(),
+            settings.gateway.enabled == Some(true),
+            "gateway.enabled = true".into(),
+        ),
+    ];
 
     let not_verified = vec![
-        "Que `AGY_LLM_GATEWAY_WIRE_PROTOCOL` acepte exactamente el valor indicado \
-         (los nombres de la variable están medidos en el binario, pero los VALORES \
-         admitidos no se han reconstruido: el enum de protocolo no aparece como \
-         literal suelto en el binario)."
+        "Whether `AGY_LLM_GATEWAY_WIRE_PROTOCOL` accepts the exact value provided \
+         (the variable names were measured in the binary, but the accepted enum \
+         VALUES have not been reconstructed because they do not appear as plain \
+         string literals in the binary)."
             .to_string(),
-        "Que el language server de Android herede esas variables del entorno (en \
-         Android el language server lo lanza la app; hay que confirmar que \
-         propaga el entorno del proceso)."
+        "Whether the Android language server inherits those environment variables \
+         (on Android the language server is spawned by the app, so process \
+         environment propagation must be confirmed)."
             .to_string(),
-        "Que `models.list` en el `admin_settings.json` de Android tenga exactamente \
-         esa forma (sólo se ha medido la ruta en Linux/macOS/Windows)."
+        "Whether `models.list` in Android's `admin_settings.json` has this exact \
+         shape (only the Linux/macOS/Windows paths have been measured)."
             .to_string(),
-        "Que la ruta de `admin_settings.json` en Android sea escribible por la app \
-         (el sandbox lo es, pero la ruta del binario es de escritorio)."
+        "Whether the `admin_settings.json` path on Android is writable by the app \
+         (the app sandbox is writable, but the binary's built-in paths are desktop \
+         paths)."
             .to_string(),
     ];
 

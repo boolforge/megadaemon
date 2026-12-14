@@ -1,9 +1,8 @@
-// ! DISK FORENSIC: what is eating space.
+// ! DISK FORENSICS: what is consuming storage space.
 //!
-// ! MEASURED (2026-11-27, C): the scan went down 4 levels and stopped there
-//! (`prof > 3`), con un tope de 32 ficheros grandes.  Se replica EXACTO:
-// ! the same depth limit and the same top, because the time of
-// ! scanning is daemon time stopped.
+// ! MEASURED (2026-11-27, C): the scan descended 4 levels and stopped at
+//! `prof > 3`, capping results at 32 large files. We replicate the EXACT
+// ! depth limit and cap here because scan time delays daemon diagnostics.
 
 extern crate alloc;
 
@@ -14,40 +13,40 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// How many large files are kept (the `MAXG` of C).
+/// Maximum number of large files tracked (matching C's `MAXG`).
 pub const MAX_GRANDES: usize = 32;
 
-// / A large file.
+// / A large file entry.
 #[derive(Debug, Clone)]
 pub struct Grande {
-    // / The route.
+    // / File path.
     pub ruta: String,
-    /// The size in bytes.
+    /// File size in bytes.
     pub bytes: u64,
 }
 
-// / The scan result.
+// / Directory scan summary.
 #[derive(Debug, Clone, Default)]
 pub struct Escaneo {
-    // / How many files were viewed.
+    // / Number of regular files visited.
     pub ficheros: usize,
-    // / The total in bytes.
+    // / Total size in bytes.
     pub total: u64,
-    // / How many are more than 30 days old.
+    // / Number of files older than 30 days.
     pub viejos: usize,
-    // / The largest files (ordered from largest to smallest).
+    // / Largest files (sorted descending by size).
     pub grandes: Vec<Grande>,
 }
 
-// / Scans a directory (up to 4 levels deep).
+// / Scans a directory up to 4 levels deep.
 ///
-/// C was recursive with `lstat` (did not follow symbolic links) and stopped
-/// en `prof > 3`.  El límite de profundidad protege al daemon: un
-/// Uncapped `find` on a mobile with full `/data` can take minutes.
+/// C walked recursively with `lstat` (no symlink traversal) and stopped at
+/// `prof > 3`. The depth limit protects the daemon: an unbounded `find` over
+/// a full Android `/data` partition can take minutes.
 pub fn escanear(dir: &str, prof: u32) -> Escaneo {
     let mut r = Escaneo::default();
     escanear_en(dir, prof, &mut r);
-    // Sort by size (descending): C did an inline insert.
+    // Sort by size (descending): C used inline insertion sort.
     let mut i = 1;
     while i < r.grandes.len() {
         let t = r.grandes[i].clone();
@@ -94,12 +93,12 @@ fn escanear_en(dir: &str, prof: u32, r: &mut Escaneo) {
     }
 }
 
-// / The current instant (epoch, seconds).
+// / Current Unix timestamp in seconds.
 pub fn ahora_epoch() -> i64 {
     sys::ahora()
 }
 
-/// Los hallazgos del forense de disco (la función `forense` del C).
+/// Emits disk forensic findings (matching C's `forense` function).
 pub fn forense(informe: &mut Informe, dir: &str) {
     let e = escanear(dir, 0);
     let v = format!(

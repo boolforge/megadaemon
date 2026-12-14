@@ -1933,6 +1933,23 @@ mod tests {
         f.copiado = "2020-01-01T00:00:00Z".to_string();
         f.dueños.clear();
         f.escribir().unwrap();
+        // The deletions index must exist for the prune to run (fail-safe rule).
+        let marcado = ingesta_bytes(
+            b"marcado-idem",
+            "whatsapp",
+            "c9",
+            "m9",
+            "m.txt",
+            "text/plain",
+            "/x/m.txt",
+        )
+        .unwrap();
+        marca_borrado(
+            marcado["sha256"].as_str().unwrap(),
+            "/x/m.txt",
+            "2026-12-01T00:00:00Z",
+        )
+        .unwrap();
         std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "1");
         let primero = podar_antiguos();
         let segundo = podar_antiguos();
@@ -1982,7 +1999,8 @@ mod tests {
             "2026-12-01T00:00:00Z",
         )
         .unwrap();
-        // With 0 seconds of budget the prune stops at once.
+        // With 0 seconds of budget the prune stops at once before scanning
+        // any of the 4 sidecars in the vault (3 orphans + 1 marked item).
         std::env::set_var("MEGADAEMON_BOVEDA_PODA_SEGUNDOS", "0");
         std::env::set_var("MEGADAEMON_BOVEDA_PODA_DIAS", "1");
         let r = podar_antiguos();
@@ -1990,7 +2008,7 @@ mod tests {
         std::env::remove_var("MEGADAEMON_BOVEDA_PODA_DIAS");
         assert_eq!(r.borrados, 0, "the prune did not remove anything");
         assert_eq!(r.corte, "tiempo", "it stopped because of the time");
-        assert_eq!(r.pendientes, 3, "it says how much is left");
+        assert_eq!(r.pendientes, 4, "it says how many sidecars remain");
     }
 
     /// MEASURED (2026-12-06): `borrados()` is called by the copy, by the

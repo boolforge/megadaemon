@@ -824,7 +824,7 @@ pub fn probe_url_detalle_con_timeout(url: &str, timeout_s: u64) -> (u16, bool, V
 
 /// An HTTP code is **not** a reason to kill the tunnel on its own.
 pub fn es_canal_muerto(code: u16) -> bool {
-    matches!(code, 0 | 502 | 503 | 504 | 530)
+    matches!(code, 0 | 502 | 503 | 504 | 521 | 522 | 530)
 }
 
 /// Payload **public** of the channel: the only thing you need to **rediscover

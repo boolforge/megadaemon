@@ -222,7 +222,7 @@ impl Elf {
         Some(max)
     }
 
-    /// Nombre del símbolo `indice` de la tabla dinámica.
+    /// Name of symbol `indice` in the dynamic symbol table.
     pub fn nombre_simbolo(&self, indice: usize) -> String {
         let s = self.symtab + indice * self.syment;
         if s + 24 > self.datos.len() {
@@ -244,7 +244,7 @@ impl Elf {
         String::from_utf8_lossy(&self.datos[n..fin]).to_string()
     }
 
-    /// Valor (dirección virtual) del símbolo `nombre`.
+    /// Virtual address value of symbol `nombre`.
     pub fn valor_simbolo(&self, nombre: &str) -> Option<u64> {
         for i in 0..self.n_simbolos {
             if self.nombre_simbolo(i) == nombre {

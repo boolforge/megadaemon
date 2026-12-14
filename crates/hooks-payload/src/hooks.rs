@@ -1,6 +1,6 @@
-// ! The payload hooks, with **frida-gum** (official Frida bindings).
+// ! Payload hooks using **frida-gum** (official Frida bindings).
 //!
-// ! REAL API used (frida-gum 0.17.2, the one from crates.io):
+// ! Actual API used (frida-gum 0.17.2 from crates.io):
 //!
 //! ```text
 //! frida_gum::Gum::obtain()                       -> Gum
@@ -12,9 +12,9 @@
 //! InvocationContext::arg(n) / ::thread_id()       -> usize / u32
 //! ```
 //!
-//! (En el crate `frida` —el de cliente remoto— existen `Module::get` y
-//! `Function::by_name`; aquí, en gum embebido, la búsqueda es por
-// ! **module + export**, which is what Frida's own runtime does.)
+//! (In the remote-client `frida` crate there are `Module::get` and
+//! `Function::by_name`; here in embedded gum, lookup is by
+// ! **module + export**, matching Frida's own runtime.)
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -27,30 +27,30 @@ use crate::redact;
 use crate::sink;
 use crate::sys;
 
-// / How to call a hook in NDJSON.
+// / Single hook status entry for NDJSON reporting.
 #[derive(Debug, Clone)]
 pub struct InformeGancho {
-    /// Símbolo hookeado (`open`, `sqlite3_step`…).
+    /// Hooked symbol (`open`, `sqlite3_step`, etc.).
     pub simbolo: String,
-    /// Module where it was found (`libc.so`, `global`…).
+    /// Module where it was found (`libc.so`, `global`, etc.).
     pub modulo: String,
-    /// `instalado`, `ausente` o `error: …`.
+    /// Status (`instalado`, `ausente`, or `error: ...`).
     pub estado: String,
 }
 
-// / Result of installing the hooks.
+// / Result of installing hooks.
 #[derive(Debug, Clone)]
 pub struct Informe {
     // / PID of the instrumented process.
     pub pid: i32,
-    // / Path of the NDJSON where it is being written.
+    // / Path of the active NDJSON file.
     pub ndjson: String,
     // / Status of each hook.
     pub ganchos: Vec<InformeGancho>,
 }
 
 impl Informe {
-    /// Número de hooks instalados.
+    /// Number of installed hooks.
     pub fn instalados(&self) -> usize {
         self.ganchos
             .iter()
@@ -59,20 +59,20 @@ impl Informe {
     }
 }
 
-/// Mapa `stmt de sqlite -> SQL` (para saber qué tabla toca cada `step`).
+/// Map `sqlite stmt -> SQL` (to know which table each `step` touches).
 fn mapa_stmt() -> &'static Mutex<HashMap<usize, String>> {
     static MAPA: OnceLock<Mutex<HashMap<usize, String>>> = OnceLock::new();
     MAPA.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// SQL pendiente del `prepare` actual (por hilo: `prepare` y su `leave`
-// / occur in the same thread, but can be interleaved with another thread).
+/// Pending SQL for the current `prepare` (thread-local: `prepare` and its
+// / `leave` run on the same thread, though interleaved with other threads).
 thread_local! {
     static SQL_PENDIENTE: std::cell::RefCell<Option<String>> = std::cell::RefCell::new(None);
 }
 
-// / Install all hooks.  Returns the report (what was installed and what
-// / was not found in the process).
+// / Installs all hooks and returns a report (what was installed and what
+// / was absent in the process).
 pub fn instalar(interceptor: &mut Interceptor, gum: &Gum) -> Informe {
     let mut informe = Informe {
         pid: sys::pid(),
@@ -80,7 +80,7 @@ pub fn instalar(interceptor: &mut Interceptor, gum: &Gum) -> Informe {
         ganchos: Vec::new(),
     };
 
-    // --- FICHEROS (libc.so) ------------------------------------------------
+    // --- FILES (libc.so) ---------------------------------------------------
     adjunta(
         interceptor,
         gum,
@@ -115,7 +115,7 @@ pub fn instalar(interceptor: &mut Interceptor, gum: &Gum) -> Informe {
         &mut informe,
     );
 
-    // --- NETWORK (libc.so) -----------------------------------------------------
+    // --- NETWORK (libc.so) -------------------------------------------------
     adjunta(
         interceptor,
         gum,
@@ -178,9 +178,9 @@ pub fn instalar(interceptor: &mut Interceptor, gum: &Gum) -> Informe {
     informe
 }
 
-// / Look for the symbol: first in the indicated modules, then in the
-// /global exports and finally in the binary symbol table
-// /main (statically linked SQLite does not export anything).
+// / Locates the symbol: first in the listed modules, then in global
+// / exports, and finally in the main binary's symbol table
+// / (statically linked SQLite exports nothing).
 fn localiza(gum: &Gum, simbolo: &str, mods: &[&str]) -> Option<(NativePointer, String)> {
     let process = frida_gum::Process::obtain(gum);
     for m in mods {
@@ -200,10 +200,10 @@ fn localiza(gum: &Gum, simbolo: &str, mods: &[&str]) -> Option<(NativePointer, S
     None
 }
 
-/// Adjunta un listener.  El listener y el `Listener` que devuelve gum se
-/// **fugan** (`Box::leak`): gum guarda el puntero al listener en su vtable y
-// / the interceptor must live as long as the process lives (if not, upon releasing the
-/// `Interceptor` se desenganchan los hooks).
+/// Attaches a listener. Both the listener and the gum `Listener` handle are
+/// **leaked** (`Box::leak` / `mem::forget`): gum stores the listener pointer
+// / in its vtable and the interceptor must live as long as the process (dropping
+/// `Interceptor` detaches hooks).
 fn adjunta<I: InvocationListener>(
     interceptor: &mut Interceptor,
     gum: &Gum,
@@ -220,16 +220,15 @@ fn adjunta<I: InvocationListener>(
         });
         return;
     };
-    // El `Box` se crea ANTES de adjuntar: la vtable de gum guarda el
-    // pointer to the listener, so its address cannot change later.
+    // Allocate the `Box` BEFORE attaching: gum's vtable stores the pointer
+    // to the listener, so its address must never move afterward.
     let mut boxed: Box<I> = Box::new(listener);
     match interceptor.attach(ptr, &mut *boxed) {
         Ok(handle) => {
             let _ = Box::leak(boxed);
-            // MEASURED (2026-11-23, CI): el `Listener` de frida-gum NO es un
-            // Box (es un handle plano) => `Box::leak(handle)` no compila
-            // (E0308).  For the hook to stay alive you have to FORGET IT
-            // (`mem::forget`), no filtrarlo.
+            // MEASURED (2026-11-23, CI): frida-gum's `Listener` is NOT a
+            // Box (it is a plain handle) => `Box::leak(handle)` does not
+            // compile (E0308). Keep the hook alive with `mem::forget`.
             std::mem::forget(handle);
             informe.ganchos.push(InformeGancho {
                 simbolo: simbolo.to_string(),
@@ -247,13 +246,13 @@ fn adjunta<I: InvocationListener>(
     }
 }
 
-// / Wraps the body of a hook: **never** lets a panic pass through the
-// / gum C frames (a panic unwinding for C is UB).
+// / Wraps a hook body so panics **never** unwind across gum C frames
+// / (unwinding across FFI is UB).
 fn protegido(f: impl FnOnce()) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
 }
 
-// / Emit an event to the NDJSON (if the writer is active).
+// / Emits an event to NDJSON (if the writer is active).
 fn evento(tid: u32, hook: &str, evento: &str, extra: &[String]) {
     if sink::en_escritura() {
         return;
@@ -264,13 +263,13 @@ fn evento(tid: u32, hook: &str, evento: &str, extra: &[String]) {
 }
 
 // ---------------------------------------------------------------------------
-// FICHEROS
+// FILES
 // ---------------------------------------------------------------------------
 
-/// Hook de `open` / `openat` / `unlink`: registra la ruta y la acción.
+/// Hook for `open` / `openat` / `unlink`: logs the path and action.
 struct FileListener {
     simbolo: &'static str,
-    /// Index of the argument containing the path (0 = `open`, 1 = `openat`).
+    /// Argument index holding the path (0 = `open`, 1 = `openat`).
     indice: u32,
 }
 
@@ -292,11 +291,11 @@ impl InvocationListener for FileListener {
 }
 
 // ---------------------------------------------------------------------------
-// GRID
+// NETWORK
 // ---------------------------------------------------------------------------
 
-/// Hook de `connect`: registra `host:puerto` (sirve para VERIFICAR el parche
-// / of the endpoint).
+/// Hook for `connect`: records `host:port` (used to VERIFY endpoint
+// / patching).
 struct ConnectListener;
 
 impl InvocationListener for ConnectListener {
@@ -319,7 +318,7 @@ impl InvocationListener for ConnectListener {
     fn on_leave(&mut self, _ctx: InvocationContext) {}
 }
 
-/// `sendto` hook: registers the destination of the datagram.
+/// Hook for `sendto`: records datagram destinations.
 struct SendToListener;
 
 impl InvocationListener for SendToListener {
@@ -346,7 +345,7 @@ impl InvocationListener for SendToListener {
     fn on_leave(&mut self, _ctx: InvocationContext) {}
 }
 
-/// Hook de `getaddrinfo`: registra la resolución de nombre (host + servicio).
+/// Hook for `getaddrinfo`: records DNS lookups (host + service).
 struct GetAddrInfoListener;
 
 impl InvocationListener for GetAddrInfoListener {
@@ -375,7 +374,7 @@ impl InvocationListener for GetAddrInfoListener {
 // SQLITE
 // ---------------------------------------------------------------------------
 
-/// `sqlite3_open_v2` hook: register the database file.
+/// Hook for `sqlite3_open_v2`: records the opened database file.
 struct SqliteOpenListener;
 
 impl InvocationListener for SqliteOpenListener {
@@ -395,8 +394,8 @@ impl InvocationListener for SqliteOpenListener {
     fn on_leave(&mut self, _ctx: InvocationContext) {}
 }
 
-/// Hook de `sqlite3_prepare_v2`: registra la consulta (REDACTADA) y la
-/// asocia al `sqlite3_stmt*` que devuelve.
+/// Hook for `sqlite3_prepare_v2`: records the REDACTED query and maps it to
+/// the returned `sqlite3_stmt*`.
 struct SqlitePrepareListener;
 
 impl InvocationListener for SqlitePrepareListener {
@@ -420,7 +419,7 @@ impl InvocationListener for SqlitePrepareListener {
                 return;
             };
             let limpia = redact::redacta_sql(&sql);
-            // `ppStmt` (argument 3) is already written when exiting `prepare`.
+            // `ppStmt` (argument 3) is populated when leaving `prepare`.
             let stmt = leer_puntero(ctx.arg(3));
             if stmt != 0 {
                 let mut mapa = match mapa_stmt().lock() {
@@ -441,7 +440,7 @@ impl InvocationListener for SqlitePrepareListener {
     }
 }
 
-/// `sqlite3_step` hook: Register the table being touched.
+/// Hook for `sqlite3_step`: records which table is touched.
 struct SqliteStepListener;
 
 impl InvocationListener for SqliteStepListener {
@@ -471,7 +470,7 @@ impl InvocationListener for SqliteStepListener {
     fn on_leave(&mut self, _ctx: InvocationContext) {}
 }
 
-/// Hook de `sqlite3_finalize`: limpia el mapa de sentencias.
+/// Hook for `sqlite3_finalize`: cleans up the statement map.
 struct SqliteFinalizeListener;
 
 impl InvocationListener for SqliteFinalizeListener {
@@ -492,14 +491,14 @@ impl InvocationListener for SqliteFinalizeListener {
     fn on_leave(&mut self, _ctx: InvocationContext) {}
 }
 
-/// Lee un puntero (un `sqlite3_stmt**` en `prepare`).
+/// Reads a pointer (a `sqlite3_stmt**` during `prepare`).
 fn leer_puntero(ptr: usize) -> usize {
-    // MEASURED (2026-12-01): pointer reading lives on the FRONTIER
-    // ([`crate::sys::lee_usize`]): There is no `unsafe` left here.
+    // MEASURED (2026-12-01): pointer reading lives in the BOUNDARY
+    // ([`crate::sys::lee_usize`]): no `unsafe` remains here.
     crate::sys::lee_usize(ptr).unwrap_or(0)
 }
 
-/// Tabla que toca una consulta (`from`/`into`/`update`/`join`).
+/// Extracts the table referenced by a query (`from`/`into`/`update`/`join`).
 fn tabla_de(sql: &str) -> Option<String> {
     let bajo = sql.to_ascii_lowercase();
     for clave in ["from ", "into ", "update ", "join "] {
@@ -536,54 +535,52 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------
-    // ¿DISPARA GUM `on_leave`?
+    // DOES GUM FIRE `on_leave`?
     //
-    // MEASURED (2026-11-26, mobile, Antigravity LS): the NDJSON of hooks
-    // tenía 473 líneas y **CERO** con el campo `ret` (el que escribe
-    // `PlanListener::on_leave`) ⇒ sólo se registraba la ENTRADA de cada
-    // call and never return.  Without the return you cannot read the
-    // value returned by the function (e.g. the endpoint URL).
+    // MEASURED (2026-11-26, mobile, Antigravity LS): the hooks NDJSON had
+    // 473 lines and **ZERO** with the `ret` field (written by
+    // `PlanListener::on_leave`) => only function ENTRY was recorded and
+    // never the return value (e.g. the endpoint URL).
     //
-    // This test measures the behavior of gum on the host: if `on_leave` no
-    // is triggered, the problem is NOT with the payload but with the hook.
+    // This test verifies gum's behavior on the host: if `on_leave` does not
+    // fire, the problem is in gum rather than the payload.
     // ---------------------------------------------------------------------
 
     use std::ffi::c_void;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    // MEASURED (2026-11-26, CI): with GLOBAL counters the tests are
-    // contaminated (one reset the counter while another read it) ⇒
-    // failure in the IC and not locally.  Each test has its own.
+    // MEASURED (2026-11-26, CI): shared GLOBAL counters polluted parallel
+    // tests (one reset the counter while another read it), failing in CI
+    // even when passing locally. Each test gets its own counters.
     static ENTER_A: AtomicU64 = AtomicU64::new(0);
     static LEAVE_A: AtomicU64 = AtomicU64::new(0);
     static ENTER_B: AtomicU64 = AtomicU64::new(0);
     static LEAVE_B: AtomicU64 = AtomicU64::new(0);
 
-    /// Function to hook: `#[inline(never)]` so that gum can hook it.
+    /// Target function to hook: `#[inline(never)]` so gum can attach to it.
     ///
-    /// `black_box`: MEASURED (2026-11-26, host) — sin él, LLVM **elimina la
-    // / call** (the function is internal, without effects and its result is
-    // / constant) ⇒ the hook was never fired and the test was false.
+    /// `black_box`: MEASURED (2026-11-26, host) — without it, LLVM **elides
+    // / the call** (internal pure function with constant result) so the hook
+    // / never fired and the test produced a false negative.
     # [inline(never)]
     extern "C" fn objetivo(x: u64) -> u64 {
         std::hint::black_box(x) + 7
     }
 
-    // / SECOND function to hook: each test uses a different one because hooking
-    // / twice the SAME one breaks the gum trampoline in the same process
-    // / (measured: SIGABRT with a giant reserve).
+    // / SECOND hook target: each test uses a distinct function because hooking
+    // / the same function twice in one process breaks gum's trampoline
+    // / (measured: SIGABRT with a huge allocation).
     # [inline(never)]
     extern "C" fn objetivo2(x: u64) -> u64 {
         std::hint::black_box(x) + 9
     }
 
-    /// TERCERA función: devuelve una `&str` (en Rust el ABI devuelve
-    /// (puntero, longitud) IGUAL que una `string` de Go ⇒ sirve para probar
-    // / the reading of the return).
+    /// THIRD function: returns `&str` (Rust's ABI returns `(pointer, length)`,
+    /// identical to a Go `string`, allowing us to test return-value reads).
     ///
-    /// `black_box` in argument: without it, LLVM **drops the call**
-    // / (internal function, no effects, constant result) ⇒ the hook is not
-    // / never fired and the test was false (measured: ENTER=0).
+    /// `black_box` on the argument: without it, LLVM **elides the call**
+    // / (internal function, no side effects, constant result) so the hook
+    // / never fired (measured: ENTER=0).
     # [inline(never)]
     #[no_mangle]
     pub extern "C" fn objetivo3(x: u64) -> &'static str {
@@ -594,10 +591,9 @@ mod tests {
         }
     }
 
-    /// CUARTA función (otra `&str`): cada test hookea una DISTINTA porque
-    // / hooking the same thing twice in the same process breaks the trampoline
-    // / of gum (measured: SIGABRT with a giant reserve) and IQ tests
-    // / run in PARALLEL.
+    /// FOURTH function (another `&str`): each test hooks a DISTINCT function
+    // / because hooking the same symbol twice in one process breaks gum's
+    // / trampoline (measured: SIGABRT) and CI tests run in PARALLEL.
     # [inline(never)]
     #[no_mangle]
     pub extern "C" fn objetivo4(x: u64) -> &'static str {
@@ -608,7 +604,7 @@ mod tests {
         }
     }
 
-    // / Input/output counter, with its OWN counters.
+    // / Entry/exit counter backed by per-test atomic counters.
     struct Contador {
         enter: &'static AtomicU64,
         leave: &'static AtomicU64,
@@ -629,10 +625,9 @@ mod tests {
         }
     }
 
-    // / The NDJSON writer is a global SINGLTON ⇒ two tests to open it
-    /// con rutas distintas se pisan (el último `abrir` cambia el `fd`).
-    // / MEASURED (2026-11-26, CI): that is why the tests that use it are serialized
-    // / with this lock.
+    // / The NDJSON writer is a global SINGLETON => two tests opening it with
+    /// different paths overwrite each other (the last `abrir` swaps `fd`).
+    // / MEASURED (2026-11-26, CI): this lock serializes tests that use it.
     static CERROJO_SINK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn cerrojo_sink() -> std::sync::MutexGuard<'static, ()> {
@@ -663,12 +658,11 @@ mod tests {
         drop(handle);
     }
 
-    /// El MISMO `PlanListener` del payload, contra un NDJSON temporal: tiene
-    /// que escribir una línea de ENTRADA (`args`) y otra de SALIDA (`ret`).
+    /// Exercises the payload's real `PlanListener` against a temporary NDJSON:
+    /// it must emit both an ENTRY line (`args`) and an EXIT line (`ret`).
     ///
-    /// MEASURED (2026-11-26, mobile, Antigravity LS): in the LS only
-    // / wrote the input ⇒ the return of the function (e.g. the URL of the
-    // /endpoint) was never seen.
+    /// MEASURED (2026-11-26, mobile, Antigravity LS): inside the LS only
+    // / entry was logged, so return values (e.g. endpoint URL) were invisible.
     #[test]
     fn el_plan_listener_escribe_el_retorno_de_la_llamada() {
         let _cerrojo = cerrojo_sink();
@@ -709,8 +703,8 @@ mod tests {
         let _ = std::fs::remove_file(&ruta);
     }
 
-    /// Una función que devuelve una `string` (ptr+len) también dispara el
-    /// `on_leave` (medido: el `ret` depende de él).
+    /// A function returning a `string` (ptr+len) must also trigger `on_leave`
+    /// (measured: `ret` capture depends on it).
     #[test]
     fn una_funcion_que_devuelve_una_string_tambien_dispara_on_leave() {
         let mut inter = crate::interceptor_bloqueado();
@@ -725,19 +719,19 @@ mod tests {
         drop(h);
     }
 
-    /// The `string` that the function returns (ptr+len, as in Go) has to
-    /// leerse y escribirse en el NDJSON.
+    /// The `string` returned by the function (ptr+len, matching Go) must be
+    /// read from memory and written to NDJSON.
     ///
-    /// MEASURED (2026-11-26, mobile): `GetEndpointURL` returns the URL of the
-    // /endpoint; Without this you cannot see WHAT URL the LS uses.
+    /// MEASURED (2026-11-26, mobile): `GetEndpointURL` returns the endpoint
+    // / URL; without this we cannot observe WHICH URL the LS uses.
     #[test]
     fn el_plan_listener_lee_la_string_que_devuelve_la_funcion() {
-        // The NDJSON writer is global: this lock serializes the tests that
-        // they use it (MEASURED 2026-11-26 in CI: without it, the two tests overlap
-        // el `fd` y el que pierde falla).
+        // The NDJSON writer is global: this lock serializes tests that use it
+        // (MEASURED 2026-11-26 in CI: without it, concurrent tests clobber
+        // `fd` and the loser fails).
         let _cerrojo = cerrojo_sink();
-        // The interceptor is also global: it is taken BEFORE opening the NDJSON
-        // so that the `fd` is not changed by another test while it runs.
+        // The interceptor is also global: lock it BEFORE opening NDJSON so no
+        // other test swaps `fd` mid-test.
         let mut inter = crate::interceptor_bloqueado();
         let dir = std::env::temp_dir().join(format!("md_plan_str_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -777,18 +771,18 @@ mod tests {
 
 
 // ---------------------------------------------------------------------------
-// HOOKS GO PLAN (pclntab directions)
+// GO PLAN HOOKS (pclntab addresses)
 // ---------------------------------------------------------------------------
 
-// / Listener of a plan hook: records the call (arguments and return)
-/// en el NDJSON.  **No toca el flujo**: el `.so` real sigue ejecutándose
-// / equal (this is "letting go" of the original).
+// / Listener for a plan hook: records arguments and return value into NDJSON.
+/// **Does not alter control flow** when observing: the target `.so` keeps
+// / running normally.
 pub struct PlanListener {
-    // / Short name of the hook (appears in NDJSON).
+    // / Short hook name (appears in NDJSON).
     pub id: String,
-    /// Qué se hace con la llamada (`observar`, `sustituir_url`).
+    /// Action taken on call (`observar`, `sustituir_url`).
     pub tarea: String,
-    // / Value to return (hex) if the task replaces.
+    // / Replacement return bytes (hex) when overriding.
     pub valor: Option<Vec<u8>>,
 }
 
@@ -821,10 +815,9 @@ impl InvocationListener for PlanListener {
         let valor = self.valor.clone();
         protegido(|| {
             // MEASURED (2026-11-26, mobile, Antigravity LS): NDJSON had
-            // 473 líneas y NINGUNA con `ret` ⇒ no se veía el retorno de
-            // no function.  Here a minimum line is written FIRST
-            // (marcador `leave`) para poder distinguir "on_leave no se
-            // fires" from "return could not be read".
+            // 473 lines and NONE with `ret` => function return values were
+            // invisible. Write a minimal `leave` marker FIRST so we can
+            // distinguish "`on_leave` did not fire" from "return unreadable".
             let marca = vec![
                 json::campo("id", &id),
                 json::campo("tarea", &tarea),
@@ -833,10 +826,10 @@ impl InvocationListener for PlanListener {
             evento(tid, "plan_leave", &id, &marca);
 
             let rv = ctx.return_value();
-            // MEASURED (2026-11-26, host): `ctx.arg(n)` devuelve los registros
-            // ENTRANCE even at the EXIT point ⇒ the return of a
-            // `string` (puntero + longitud) NO se podía leer con él.  Hay que
-            // read CPU CONTEXT: x0/x1 on AArch64, rax/rdx on x86_64.
+            // MEASURED (2026-11-26, host): `ctx.arg(n)` returns ENTRY
+            // registers even inside `on_leave` => Go `string` returns
+            // (ptr + len) could not be read through it. Read CPU CONTEXT
+            // directly: x0/x1 on AArch64, rax/rdx on x86_64.
             let (ptr, len) = registros_retorno(&ctx);
             let mut extra = vec![
                 json::campo("id", &id),
@@ -844,25 +837,25 @@ impl InvocationListener for PlanListener {
                 json::campo("ret", &format!("0x{:x}", rv)),
                 json::campo("ret_len", &format!("{len}")),
             ];
-            // El retorno de una `string` de Go son DOS registros: el puntero
-            // (x0) and the length (x1).  The payload lives INSIDE the process
-            // instrumented ⇒ can read those bytes directly.
-            // MEASURED (2026-11-26): This is what returns the endpoint URL.
+            // A Go `string` return occupies TWO registers: pointer (x0) and
+            // length (x1). Because the payload runs INSIDE the target process,
+            // it can read those bytes directly.
+            // MEASURED (2026-11-26): this yields the endpoint URL.
             if let Some(s) = lee_string_go(ptr, len) {
                 extra.push(json::campo("ret_str", &redact::redacta_corto(&s)));
             }
             if let Some(v) = valor {
-                // El retorno de una `string` de Go son DOS registros:
-                // the pointer (x0) and the length (x1).  We write the bytes
-                // new ones in process memory and we change both.
+                // A Go `string` return occupies TWO registers: pointer (x0)
+                // and length (x1). Write the replacement bytes into process
+                // memory and update both registers.
                 let largo_viejo = len;
                 match escribir_en_el_proceso(&v) {
                     Some(p) => {
                         ctx.set_return_value(p);
-                        // The second record (length) only exists in the
-                        // Go ABI (AArch64).  On x86_64 the C ABI does not use it.
-                        // MEASURED (2026-11-26): you have to touch the REGISTRATION (x1),
-                        // no `arg(1)` (que es el registro de ENTRADA).
+                        // The second register (length) applies to the Go
+                        // AArch64 ABI; x86_64 C ABI does not use it here.
+                        // MEASURED (2026-11-26): update register x1 directly,
+                        // NOT `arg(1)` (which is the ENTRY register).
                         #[cfg(target_arch = "aarch64")]
                         {
                             let mut cc = ctx.cpu_context();
@@ -882,13 +875,12 @@ impl InvocationListener for PlanListener {
     }
 }
 
-// / The TWO RETURN registers: (pointer, length) in the Go ABI.
+// / Returns the TWO RETURN registers: `(pointer, length)` in the Go ABI.
 ///
-/// MEASURED (2026-11-26, host): `ctx.arg(n)` lee los registros de ENTRADA
-/// incluso en el punto de SALIDA ⇒ con `arg(0)/arg(1)` se leía el
-/// ARGUMENTO y no el retorno (y por eso no aparecía ningún `ret_str`).
-// / The CPU context does have the return value: x0/x1 in AArch64 and
-/// rax/rdx en x86_64.
+/// MEASURED (2026-11-26, host): `ctx.arg(n)` reads ENTRY registers even inside
+/// `on_leave` => `arg(0)/arg(1)` returned arguments instead of return values
+/// (causing `ret_str` to stay empty). The CPU context holds actual return
+// / registers: `x0/x1` on AArch64 and `rax/rdx` on x86_64.
 fn registros_retorno(ctx: &InvocationContext) -> (usize, usize) {
     let cc = ctx.cpu_context();
     #[cfg(target_arch = "aarch64")]
@@ -906,24 +898,23 @@ fn registros_retorno(ctx: &InvocationContext) -> (usize, usize) {
     }
 }
 
-/// Lee una `string` de Go (puntero + longitud) de la memoria del proceso.
+/// Reads a Go `string` (pointer + length) from target process memory.
 ///
-/// MEASURED (2026-11-26, móvil): `GetEndpointURL` devuelve la URL del endpoint
-/// como `string` (x0=puntero, x1=longitud).  El payload se ejecuta DENTRO del
-// /instrumented process, so it can read the bytes without ptrace.
+/// MEASURED (2026-11-26, mobile): `GetEndpointURL` returns the endpoint URL as
+/// a Go `string` (`x0` = pointer, `x1` = length). Because the payload executes
+// / INSIDE the instrumented process, it reads the bytes without ptrace.
 ///
-// / **Security**: The return records of a function that does NOT return a
-/// string son basura (en el test de host, `rdx` valía cualquier cosa) ⇒
-// / reading them bareback causes a SIGSEGV (measured).  That is why it is read from
-/// `/proc/self/mem` con `pread`: si la dirección no está mapeada, `pread`
-// / returns -1 (EIO) and no signal.
+// / **Safety**: return registers of non-string functions hold garbage (on host
+/// tests `rdx` held arbitrary values) => raw dereferencing causes SIGSEGV
+// / (measured). Reading via `pread` on `/proc/self/mem` safely returns -1
+/// (`EIO`) on unmapped addresses without raising a signal.
 fn lee_string_go(ptr: usize, len: usize) -> Option<String> {
     if ptr == 0 || len == 0 || len > 8192 {
         return None;
     }
     let fd = fd_memoria()?;
     let mut buf = vec![0u8; len];
-    // MEDIDO (2026-12-01): el `pread` vive en la FRONTERA
+    // MEASURED (2026-12-01): `pread` lives in the BOUNDARY
     // ([`crate::sys::pread`]).
     let n = crate::sys::pread(fd, &mut buf, ptr as i64);
     if n != len as isize {
@@ -932,10 +923,10 @@ fn lee_string_go(ptr: usize, len: usize) -> Option<String> {
     std::str::from_utf8(&buf).ok().map(|s| s.to_string())
 }
 
-/// El descriptor de `/proc/self/mem` (se abre una vez y se reutiliza).
+/// Cached descriptor for `/proc/self/mem` (opened once and reused).
 fn fd_memoria() -> Option<i32> {
     static FD: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
-    // MEDIDO (2026-12-01): el `open` vive en la FRONTERA
+    // MEASURED (2026-12-01): `open` lives in the BOUNDARY
     // ([`crate::sys::abrir_lectura`]).
     let fd = *FD.get_or_init(|| crate::sys::abrir_lectura("/proc/self/mem"));
     if fd < 0 {
@@ -945,34 +936,33 @@ fn fd_memoria() -> Option<i32> {
     }
 }
 
-// / Writes bytes to process memory and returns the address.
+// / Writes bytes into process memory and returns the mapped address.
 ///
-/// `mmap` del propio proceso: la memoria es real para el binario objetivo
-/// (el Go runtime la lee como un `string` normal), y no la recicla el GC
-// / because it is not memory managed by Go.
+/// Uses an anonymous `mmap` in the current process: the Go runtime reads it
+/// like any normal `string`, and Go's GC never frees it because it is outside
+// / the Go heap.
 fn escribir_en_el_proceso(bytes: &[u8]) -> Option<usize> {
     if bytes.is_empty() {
         return None;
     }
     let largo = bytes.len().max(16);
-    // MEDIDO (2026-12-01): el `mmap` vive en la FRONTERA
+    // MEASURED (2026-12-01): `mmap` lives in the BOUNDARY
     // ([`crate::sys::mmap_anon`]).
     let p = match crate::sys::mmap_anon(largo) {
         Some(p) => p,
         None => return None,
     };
-    // MEASURED (2026-12-01): The in-memory copy of the process lives in the
-    // FRONTERA ([`crate::sys::copiar_en_proceso`]).
+    // MEASURED (2026-12-01): in-process memory copy lives in the BOUNDARY
+    // ([`crate::sys::copiar_en_proceso`]).
     crate::sys::copiar_en_proceso(p, bytes);
     Some(p)
 }
 
-// / Install the plan hooks: each line says which module the program is in
-// / function and its VA in the ELF; here the base of the module is added **in the
-// / live process** (the load bias) and is hooked with gum.
+// / Installs plan hooks: each line specifies the module and ELF virtual address;
+// / we add the module's runtime load base in the live process and attach gum.
 ///
-/// El `.so` original **no se modifica**: gum intercepta en memoria, así que
-// / the app continues using its intact binary.
+/// The `.so` on disk is **never modified**: gum patches in memory only, so
+// / the app keeps running its intact binary.
 pub fn instala_plan(
     interceptor: &mut Interceptor,
     gum: &Gum,
@@ -999,8 +989,8 @@ pub fn instala_plan(
             });
             continue;
         };
-        // frida-gum 0.17: `NativePointer` no tiene `add`; es un newtype
-        // sobre `*mut c_void` => se desplaza en aritmética de 64 bits.
+        // frida-gum 0.17: `NativePointer` has no `.add()`; it is a newtype
+        // over `*mut c_void`, so compute the offset with 64-bit arithmetic.
         let base = m.range().base_address().0 as u64;
         let addr = frida_gum::NativePointer((base + o.va_elf) as *mut libc::c_void);
         let mut boxed: Box<PlanListener> = Box::new(PlanListener {

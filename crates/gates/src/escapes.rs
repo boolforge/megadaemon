@@ -22,6 +22,7 @@
 //! measured by its own gate).
 
 use crate::lex;
+use crate::walk::{self, WalkOptions};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -51,26 +52,35 @@ const PROHIBIDOS: &[(&str, &str)] = &[
     ("unreachable_code", "the code after a return is dead code"),
 ];
 
-/// The escapes that are found in a file.
+/// An escape found in a file.
 struct Escape {
-    /// The lint that is silenced.
+    /// The silenced lint.
     lint: &'static str,
-    /// The line of the file (1 = the first one).
+    /// 1-based line number.
     linea: usize,
 }
 
-/// The escapes of a line (the attribute and its lint).
+/// Extracts forbidden lint escapes from a masked Rust code line.
+///
+/// Handles comma-separated lint lists (`#[allow(dead_code, unused_imports)]`)
+/// and requires a word boundary before `allow(` / `expect(`.
 fn escapes_de_linea(linea: &str) -> Vec<&'static str> {
     let mut out = Vec::new();
+    let bytes = linea.as_bytes();
     for forma in ["allow(", "expect("] {
         let mut desde = 0usize;
         while let Some(i) = linea[desde..].find(forma) {
-            let ini = desde + i + forma.len();
-            let fin = linea[ini..].find(')').map(|p| ini + p).unwrap_or(linea.len());
-            let nombre = linea[ini..fin].trim();
-            // `allow(clippy::x)` is NOT in the list: it is a style lint.
-            if let Some((prohibido, _)) = PROHIBIDOS.iter().find(|(l, _)| *l == nombre) {
-                out.push(*prohibido);
+            let start = desde + i;
+            let boundary_ok = start == 0 || !lex::es_palabra(bytes[start - 1]);
+            let ini = start + forma.len();
+            if boundary_ok {
+                let fin = linea[ini..].find(')').map(|p| ini + p).unwrap_or(linea.len());
+                for item in linea[ini..fin].split(',') {
+                    let nombre = item.trim();
+                    if let Some((prohibido, _)) = PROHIBIDOS.iter().find(|(l, _)| *l == nombre) {
+                        out.push(*prohibido);
+                    }
+                }
             }
             desde = ini;
             if desde >= linea.len() {
@@ -81,32 +91,15 @@ fn escapes_de_linea(linea: &str) -> Vec<&'static str> {
     out
 }
 
-/// The files of Rust under a root, sorted.
+/// Discovers Rust files under `raiz/base` (git-tracked with fallback).
 fn ficheros_rust(raiz: &Path, base: &str) -> Vec<PathBuf> {
-    let mut out = Vec::new();
     let dir = raiz.join(base);
-    recoge(&dir, &mut out);
-    out.sort();
-    out
-}
-
-/// Walks a directory looking for the `.rs` files.
-fn recoge(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entradas) = fs::read_dir(dir) else {
-        return;
+    let opts = WalkOptions {
+        extensions: &["rs"],
+        excluded_dirs: &["target", "target-test", ".git"],
+        ..WalkOptions::default()
     };
-    for e in entradas.flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            let nombre = e.file_name().to_string_lossy().to_string();
-            if nombre == "target" || nombre == ".git" {
-                continue;
-            }
-            recoge(&p, out);
-        } else if p.extension().and_then(|x| x.to_str()) == Some("rs") {
-            out.push(p);
-        }
-    }
+    walk::discover_files(&dir, &opts)
 }
 
 /// Reads the ceilings: file -> count.
@@ -230,4 +223,19 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
         return ExitCode::from(1);
     }
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_multi_lint_allow_and_respects_word_boundaries() {
+        assert_eq!(
+            escapes_de_linea("#[allow(dead_code, unused_imports)]"),
+            vec!["dead_code", "unused_imports"]
+        );
+        assert!(escapes_de_linea("fn my_allow(dead_code: u8) {}").is_empty());
+        assert!(escapes_de_linea("#[allow(clippy::too_many_arguments)]").is_empty());
+    }
 }

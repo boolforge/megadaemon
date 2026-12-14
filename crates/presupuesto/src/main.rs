@@ -45,9 +45,22 @@ fn main() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(2000);
+    let enforce_private = std::env::var("ENFORCE_PRIVATE_BUDGET")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
 
-    // 1) The runs of the last 15 days.
-    let runs = match api(&format!("/repos/{repo}/actions/workflows/build.yml/runs?per_page=100"), &token) {
+    // 0) Check repository visibility: public repositories receive unlimited
+    //    free GitHub Actions minutes on standard Linux runners.
+    let is_private = api(&format!("/repos/{repo}"), &token)
+        .ok()
+        .and_then(|v| v.get("private").and_then(|p| p.as_bool()))
+        .unwrap_or(false);
+
+    // 1) Recent workflow runs of build.yml.
+    let runs = match api(
+        &format!("/repos/{repo}/actions/workflows/build.yml/runs?per_page=100"),
+        &token,
+    ) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("::error::{e}");
@@ -60,7 +73,7 @@ fn main() {
         .map(|a| a.len() as u64)
         .unwrap_or(0);
 
-    // 2) The billable minutes of the last complete runs: GitHub rounds every
+    // 2) Billable minutes of the last complete runs: GitHub rounds every
     //    job UP to the next whole minute.
     let completos: Vec<u64> = runs
         .get("workflow_runs")
@@ -103,7 +116,7 @@ fn main() {
     let media = if n > 0 { total_min / n } else { 0 };
     let proyecto = media * n_runs * 2;
 
-    // 3) The storage of the artifacts.
+    // 3) Active (non-expired) artifact storage.
     let arts = match api(&format!("/repos/{repo}/actions/artifacts?per_page=100"), &token) {
         Ok(v) => v,
         Err(e) => {
@@ -116,34 +129,48 @@ fn main() {
         .and_then(|v| v.as_array())
         .map(|a| {
             a.iter()
+                .filter(|x| !x.get("expired").and_then(|e| e.as_bool()).unwrap_or(false))
                 .filter_map(|x| x.get("size_in_bytes").and_then(|s| s.as_u64()))
                 .sum()
         })
         .unwrap_or(0);
     let mib = bytes / 1_048_576;
 
-    println!("| medida | valor |");
+    println!("| metric | value |");
     println!("|---|---|");
-    println!("| runs (15 dias) | {n_runs} |");
-    println!("| runs completos medidos | {n} |");
-    println!("| minutos facturables por run (media) | {media} |");
-    println!("| proyeccion mensual | {proyecto} min |");
-    println!("| allowance del plan gratuito | {allowance} min |");
-    println!("| artefactos | {mib} MiB |");
+    println!(
+        "| repository visibility | {} |",
+        if is_private { "private" } else { "public (unlimited standard minutes)" }
+    );
+    println!("| sampled runs | {n_runs} |");
+    println!("| completed runs measured | {n} |");
+    println!("| average minutes per run | {media} |");
+    println!("| projected monthly minutes | {proyecto} min |");
+    println!("| private free-plan allowance | {allowance} min |");
+    println!("| active artifacts | {mib} MiB |");
 
+    let strict = is_private || enforce_private;
     let mut fallo = false;
     if proyecto > allowance {
-        println!("::error::the free plan would be exhausted: {proyecto} min/month against {allowance}");
-        fallo = true;
+        if strict {
+            println!("::error::the private free plan would be exhausted: {proyecto} min/month against {allowance}");
+            fallo = true;
+        } else {
+            println!("::warning::public repo (standard Linux minutes are free); if made private, projected {proyecto} min/month would exceed {allowance}");
+        }
     }
     if mib > 500 {
-        println!("::error::the artifacts are {mib} MiB and the free plan gives 500 MiB");
-        fallo = true;
+        if strict {
+            println!("::error::active artifacts are {mib} MiB and the free plan gives 500 MiB");
+            fallo = true;
+        } else {
+            println!("::warning::active artifacts are {mib} MiB (free-plan reference threshold is 500 MiB; consider pruning old artifacts)");
+        }
     }
     if fallo {
         std::process::exit(1);
     }
-    println!("::notice::the budget is within the allowance");
+    println!("::notice::budget check completed cleanly");
 }
 
 /// Seconds since the epoch of an ISO-8601 timestamp (no chrono: no new deps).

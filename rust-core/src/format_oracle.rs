@@ -1186,9 +1186,9 @@ struct AxAttr {
     value: AxVal,
 }
 
-/// Reads the *string pool* of an AXML.
+/// Reads the string pool of an AXML.
 fn axml_string_pool(buf: &[u8], start: usize) -> Vec<String> {
-    if start + 28 > buf.len() {
+    if start.saturating_add(28) > buf.len() {
         return Vec::new();
     }
     let header_size = rd_u16(buf, start + 2) as usize;
@@ -1196,12 +1196,14 @@ fn axml_string_pool(buf: &[u8], start: usize) -> Vec<String> {
     let flags = rd_u32(buf, start + 16);
     let strings_start = rd_u32(buf, start + 20) as usize;
     let utf8 = flags & (1 << 8) != 0;
-    let offsets_base = start + header_size;
-    let data_base = start + strings_start;
-    let mut out = Vec::with_capacity(string_count.min(65536));
-    for i in 0..string_count {
+    let offsets_base = start.saturating_add(header_size);
+    let data_base = start.saturating_add(strings_start);
+    let max_strings = buf.len().saturating_sub(offsets_base) / 4;
+    let bounded_count = string_count.min(max_strings).min(65_536);
+    let mut out = Vec::with_capacity(bounded_count);
+    for i in 0..bounded_count {
         let off = rd_u32(buf, offsets_base + i * 4) as usize;
-        out.push(axml_pool_string(buf, data_base + off, utf8));
+        out.push(axml_pool_string(buf, data_base.saturating_add(off), utf8));
     }
     out
 }
@@ -1224,17 +1226,28 @@ fn axml_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
         } else {
             (first as usize, p + 1)
         };
-        let end = (start + len).min(buf.len());
+        let end = start.saturating_add(len).min(buf.len());
+        if start >= end {
+            return String::new();
+        }
         String::from_utf8_lossy(&buf[start..end]).into_owned()
     } else {
         let first = rd_u16(buf, p);
         let (units, start) = if first & 0x8000 != 0 {
-            let second = rd_u16(buf, p + 2);
-            ((((first & 0x7fff) as usize) << 16) | second as usize, p + 4)
+            let second = rd_u16(buf, p.saturating_add(2));
+            (
+                (((first & 0x7fff) as usize) << 16) | second as usize,
+                p.saturating_add(4),
+            )
         } else {
-            (first as usize, p + 2)
+            (first as usize, p.saturating_add(2))
         };
-        let end = (start + units * 2).min(buf.len());
+        let end = start
+            .saturating_add(units.saturating_mul(2))
+            .min(buf.len());
+        if start >= end {
+            return String::new();
+        }
         let mut codes: Vec<u16> = buf[start..end]
             .chunks_exact(2)
             .map(|c| u16::from_le_bytes([c[0], c[1]]))
@@ -1246,7 +1259,7 @@ fn axml_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
     }
 }
 
-/// Convierte el `Res_value` de un atributo.
+/// Converts an attribute `Res_value`.
 fn axml_attr_value(pool: &[String], v_type: u8, data: u32, raw: u32) -> AxVal {
     match v_type {
         0x03 => {
@@ -1266,17 +1279,26 @@ fn axml_attr_value(pool: &[String], v_type: u8, data: u32, raw: u32) -> AxVal {
 
 /// Reads an initial element with its attributes.
 fn axml_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<AxAttr>) {
-    let header_size = rd_u16(buf, pos + 2) as usize;
-    let ext = pos + header_size;
+    let header_size = rd_u16(buf, pos.saturating_add(2)) as usize;
+    let ext = pos.saturating_add(header_size);
+    if ext.saturating_add(16) > buf.len() {
+        return (String::new(), Vec::new());
+    }
     let name_idx = rd_u32(buf, ext + 4);
     let attr_start = rd_u16(buf, ext + 8) as usize;
     let attr_size = rd_u16(buf, ext + 10) as usize;
     let attr_count = rd_u16(buf, ext + 12) as usize;
-    let base = ext + attr_start;
-    let mut attrs = Vec::with_capacity(attr_count);
-    for i in 0..attr_count {
-        let a = base + i * attr_size;
-        if a + 20 > buf.len() {
+    let base = ext.saturating_add(attr_start);
+    let max_attrs = if attr_size >= 20 {
+        buf.len().saturating_sub(base) / attr_size
+    } else {
+        0
+    };
+    let bounded_attrs = attr_count.min(max_attrs).min(4_096);
+    let mut attrs = Vec::with_capacity(bounded_attrs);
+    for i in 0..bounded_attrs {
+        let a = base.saturating_add(i.saturating_mul(attr_size));
+        if a.saturating_add(20) > buf.len() {
             break;
         }
         attrs.push(AxAttr {
@@ -1297,7 +1319,7 @@ fn axml_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<A
     )
 }
 
-/// Search for an attribute by name (preferring the Android namespace).
+/// Searches for an attribute by name (preferring the Android namespace).
 fn axml_find<'a>(attrs: &'a [AxAttr], name: &str) -> Option<&'a AxVal> {
     attrs
         .iter()
@@ -1318,14 +1340,9 @@ fn axml_int(attrs: &[AxAttr], name: &str) -> Option<i64> {
     axml_find(attrs, name).and_then(|v| v.as_int())
 }
 
-/// Parsea un `AndroidManifest.xml` binario (AXML) con **todos** los atributos
-/// that needs a security audit.
-///
-/// A diferencia de un parser mínimo, éste conserva `permission`,
-/// `permissionGroup`, `readPermission`, `writePermission`, `authorities`,
-/// `enabled` y los atributos de `<application>` (`debuggable`, `allowBackup`,
-/// `usesCleartextTraffic`…).  Devuelve un modelo con errores collecting: un
-/// corrupt manifest returns what could be read and a list of errors.
+/// Parses a binary `AndroidManifest.xml` (AXML) with all security audit
+/// attributes (`permission`, `permissionGroup`, `readPermission`,
+/// `writePermission`, `authorities`, `enabled`, and `<application>` flags).
 pub fn parse_axml(buf: &[u8]) -> AxmlManifest {
     let mut m = AxmlManifest::default();
     if buf.len() < 8 || rd_u32(buf, 0) != 0x0008_0003 {
@@ -1362,13 +1379,12 @@ pub fn parse_axml(buf: &[u8]) -> AxmlManifest {
                     }
                     "uses-permission" | "uses-permission-sdk-23" | "uses-permission-sdk-m" => {
                         if let Some(p) = axml_str(&attrs, "name") {
-                            if p.is_empty() {
-                                continue;
-                            }
-                            if axml_int(&attrs, "maxSdkVersion").is_some() {
-                                m.permissions_max_sdk.push(p);
-                            } else {
-                                m.permissions.push(p);
+                            if !p.is_empty() {
+                                if axml_int(&attrs, "maxSdkVersion").is_some() {
+                                    m.permissions_max_sdk.push(p);
+                                } else {
+                                    m.permissions.push(p);
+                                }
                             }
                         }
                     }

@@ -71,9 +71,9 @@ fn el_minero_de_punteros_encuentra_la_tabla() {
         blob[i * 2..i * 2 + 2].copy_from_slice(&p.to_le_bytes());
     }
     blob[0x380..0x384].copy_from_slice(b"HOLA");
-    blob[0x386..0x38A].copy_from_slice(b"MUNDO");
-    blob[0x38C..0x38F].copy_from_slice(b"OTRO");
-    blob[0x392..0x396].copy_from_slice(b"FINAL");
+    blob[0x386..0x38B].copy_from_slice(b"MUNDO");
+    blob[0x38C..0x390].copy_from_slice(b"OTRO");
+    blob[0x392..0x397].copy_from_slice(b"FINAL");
     std::fs::write(&path, &blob).unwrap();
 
     let mut opts = megadaemon_core::core_pointers::PointerOptions::default();
@@ -118,7 +118,7 @@ fn el_desempaquetador_del_d88_verifica_los_sectores() {
     let d = tmpdir("d88");
     let path = d.join("disco.d88");
     let mut img = vec![0u8; 0x400];
-    img[..9].copy_from_slice(b"BANCO\x00");
+    img[..6].copy_from_slice(b"BANCO\x00");
     img[0x20..0x24].copy_from_slice(&0x100u32.to_le_bytes());
     let mut hdr = [0u8; 16];
     hdr[2] = 1;

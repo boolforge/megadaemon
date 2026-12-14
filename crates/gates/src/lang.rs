@@ -1,34 +1,30 @@
-// ! The language engine: it tells what language a text is written in, it
-// ! finds the corrupted text (CJK/mojibake) and it validates the i18n
-//! catalogs.
+//! Language detection, comment extraction, corrupted-text (CJK/mojibake)
+//! scanning, British-spelling checks, and i18n catalog validation.
 //!
-// ! WHY A PROFILE AND NOT A "IS THIS SPANISH" CHECK
-//! -------------------------------------------------
-// ! The project is English *for now*, but it has to be an international one:
-// ! the day the boss reads it in Spanish, the gate has to keep working with
-// ! the new language.  So a language is a PROFILE (a list of unambiguous
-// ! words, technical words and orthographic marks) and adding one is adding
-//! a profile: no code changes.
-//!
-// ! The thresholds are CONSERVATIVE on purpose: a false positive (accusing a
-// ! text that is fine) is worse than a false negative, because a gate that
-// ! cries wolf gets ignored.
+//! WHY PROFILES INSTEAD OF HARDCODED "IS THIS SPANISH" CHECKS
+//! ----------------------------------------------------------
+//! Each language is described as a data profile (strong proving words,
+//! domain-specific words, ambiguous weak words, and orthographic marks).
+//! Thresholds are intentionally conservative for single-token noise while
+//! accurately catching Spanish prose and Spanish identifiers inside comments.
 
+use crate::lex;
 use std::collections::{BTreeMap, BTreeSet};
 
-// / The language of the project (the code and the comments).
+/// Target language of the project (code, identifiers, and comments).
 pub const IDIOMA_PROYECTO: &str = "en";
 
-/// A language profile.
+/// A language scoring profile.
 pub struct Perfil {
+    /// Two-letter language code (`"en"`, `"es"`).
     pub codigo: &'static str,
-    // / Unambiguous words: one of them is already a proof.
+    /// Unambiguous words that provide strong evidence for this language.
     pub fuertes: &'static [&'static str],
-    // / Words that only exist in this language (technical or everyday).
+    /// Technical/domain words specific to this language.
     pub tecnico: &'static [&'static str],
-    // / Words that exist in several languages: they provide NOTHING.
+    /// Short or cross-language words that provide no evidence on their own.
     pub debiles: &'static [&'static str],
-    // / Orthographic marks of the language (accents, inverted marks...).
+    /// Language-specific orthographic characters (accents, inverted marks).
     pub marcas: &'static [char],
 }
 
@@ -76,21 +72,23 @@ const EN_FUERTES: &[&str] = &[
     "store", "stream", "submit", "subscribe", "sum", "suspend", "swap", "switch", "sync",
     "take", "test", "tick", "trace", "track", "transform", "translate", "transmit", "trigger",
     "truncate", "tune", "turn", "unlink", "unlock", "unpack", "update", "upgrade", "upload",
-    "validate", "verify", "wait", "wake", "watch", "wipe", "wrap", "write", "yield",
+    "validate", "verify", "wait", "wake", "watch", "wipe", "wrap", "yield",
 ];
 
 const EN_TECNICO: &[&str] = &[];
 
+// Only short words that genuinely collide with Spanish or code abbreviations.
+// Previously this erroneously duplicated ~25 unambiguous English words from
+// EN_FUERTES (`and`, `not`, `other`, `more`, `most`, `some`, `very`, ...),
+// silently zeroing them out during scoring.
 const EN_DEBIL: &[&str] = &[
-    "a", "an", "no", "so", "of", "in", "on", "at", "or", "and", "is", "it", "be", "as", "if",
-    "not", "one", "two", "ten", "am", "yes", "yet", "all", "any", "some", "more", "most",
-    "other", "own", "same", "too", "very", "just", "also", "up", "down", "out", "do", "go",
+    "a", "an", "no", "so", "in", "on", "at", "as", "am", "do", "go", "up", "ten",
 ];
 
 const EN_MARCAS: &[char] = &[];
 
 // ---------------------------------------------------------------------------
-// ENGLISH
+// SPANISH
 // ---------------------------------------------------------------------------
 
 const ES_FUERTES: &[&str] = &[
@@ -117,22 +115,20 @@ const ES_TECNICO: &[&str] = &[
     "siguiente", "anterior",
 ];
 
+// Cross-language, locale, or technical-abbreviation words that should not
+// count as Spanish evidence on their own. Unambiguous Spanish words (`para`,
+// `por`, `que`, `una`, `unos`, `unas`, `hay`, `sus`) are NOT suppressed here.
 const ES_DEBIL: &[&str] = &[
-    "no", "o", "a", "y", "e", "u", "son", "sea", "era", "sin", "con", "por", "para", "que",
-    "uno", "dos", "tres", "cuatro", "cinco", "un", "una", "unos", "unas", "en", "de", "al",
-    "lo", "le", "les", "ni", "ha", "he", "hay", "me", "te", "se", "su", "sus", "mi", "tu",
-    "es", "va", "ir", "ver", "dar", "vez", "cosa", "punto",
+    "no", "o", "a", "y", "e", "u", "son", "sea", "era", "sin", "con", "uno", "dos", "un", "en",
+    "de", "al", "lo", "le", "les", "ni", "ha", "he", "me", "te", "se", "su", "mi", "tu", "es",
+    "va", "ir", "ver", "dar",
 ];
 
 const ES_MARCAS: &[char] = &['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', '¿', '¡'];
 
-// / British spellings and their American form.
+/// British spellings and their American English replacements.
 ///
-// / MEASURED (2026-12-04, the boss): "convert ALL to American English".
-// / The language gate only knew Spanish, so a British spelling passed as
-// / English and the repository ended up with two Englishes.  The list is the
-// / usual suspects of technical prose: the -ise/-ize and -our/-or families,
-// / the doubled consonants and the words that differ outright.
+/// MEASURED (2026-12-04): the repository targets American English exclusively.
 pub const BRITANICOS: &[(&str, &str)] = &[
     ("analyse", "analyze"),
     ("analysed", "analyzed"),
@@ -200,11 +196,10 @@ pub const BRITANICOS: &[(&str, &str)] = &[
     ("whilst", "while"),
 ];
 
-// / The British spellings of a text: (line, british, american).
+/// Returns British spellings found in `texto` as `(1-based line, british, american)`.
 ///
-// / The match is on whole words, case-insensitive: "license" is a finding,
-// / "licenses" too, and a path or an identifier that contains it as a part
-// / is not (the boundary keeps the false positives away).
+/// Matching is whole-word and case-insensitive so longer words or identifiers
+/// containing the spelling as a substring are not flagged.
 pub fn britanismos(texto: &str) -> Vec<(usize, &'static str, &'static str)> {
     let mut out = Vec::new();
     for (n, linea) in texto.lines().enumerate() {
@@ -218,7 +213,7 @@ pub fn britanismos(texto: &str) -> Vec<(usize, &'static str, &'static str)> {
     out
 }
 
-// / Does the text contain the word (whole word, case-insensitive)?
+/// Returns `true` if `texto` contains `palabra` on whole-word boundaries.
 fn contiene_palabra(texto: &str, palabra: &str) -> bool {
     let mut desde = 0usize;
     while let Some(i) = texto[desde..].find(palabra) {
@@ -227,7 +222,9 @@ fn contiene_palabra(texto: &str, palabra: &str) -> bool {
         let antes = texto[..inicio].chars().next_back();
         let despues = texto[fin..].chars().next();
         let limite_antes = antes.map(|c| !c.is_alphanumeric() && c != '_').unwrap_or(true);
-        let limite_despues = despues.map(|c| !c.is_alphanumeric() && c != '_').unwrap_or(true);
+        let limite_despues = despues
+            .map(|c| !c.is_alphanumeric() && c != '_')
+            .unwrap_or(true);
         if limite_antes && limite_despues {
             return true;
         }
@@ -236,7 +233,7 @@ fn contiene_palabra(texto: &str, palabra: &str) -> bool {
     false
 }
 
-// / The known languages.
+/// Registered language profiles.
 pub const PERFILES: &[Perfil] = &[
     Perfil {
         codigo: "en",
@@ -254,7 +251,7 @@ pub const PERFILES: &[Perfil] = &[
     },
 ];
 
-// / The language of a text.
+/// Classified language of a text fragment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Idioma {
     En,
@@ -263,6 +260,7 @@ pub enum Idioma {
 }
 
 impl Idioma {
+    /// Two-letter code (or `"otro"` when inconclusive).
     pub fn codigo(&self) -> &'static str {
         match self {
             Idioma::En => "en",
@@ -272,12 +270,12 @@ impl Idioma {
     }
 }
 
-// / The profile of a language code.
+/// Looks up a language profile by code.
 pub fn perfil(codigo: &str) -> Option<&'static Perfil> {
     PERFILES.iter().find(|p| p.codigo == codigo)
 }
 
-// / The words of a text (lower case, without punctuation).
+/// Extracts lowercase alphabetic words from `texto`.
 pub fn palabras(texto: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut actual = String::new();
@@ -294,7 +292,41 @@ pub fn palabras(texto: &str) -> Vec<String> {
     out
 }
 
-// / Scores a text against a profile: (points, distinct proving words, marks).
+/// Splits an identifier (`snake_case`, `CamelCase`, `SCREAMING_SNAKE`, or
+/// mixed) into lowercase alphabetic component words.
+pub fn palabras_ident(ident: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let chars: Vec<char> = ident.chars().collect();
+    for (idx, &c) in chars.iter().enumerate() {
+        if !c.is_alphabetic() {
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+            continue;
+        }
+        let prev = idx.checked_sub(1).map(|p| chars[p]);
+        let next = chars.get(idx + 1).copied();
+        let camel_boundary = if c.is_uppercase() {
+            let after_lower = prev.map(|p| p.is_lowercase()).unwrap_or(false);
+            let acronym_end = prev.map(|p| p.is_uppercase()).unwrap_or(false)
+                && next.map(|n| n.is_lowercase()).unwrap_or(false);
+            after_lower || acronym_end
+        } else {
+            false
+        };
+        if camel_boundary && !cur.is_empty() {
+            out.push(std::mem::take(&mut cur));
+        }
+        cur.extend(c.to_lowercase());
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// Scores `texto` against a language profile: `(points, distinct proving words, marks)`.
 fn puntuar(texto: &str, p: &Perfil) -> (i64, usize, i64) {
     let ws = palabras(texto);
     let mut puntos = 0i64;
@@ -321,10 +353,10 @@ fn puntuar(texto: &str, p: &Perfil) -> (i64, usize, i64) {
     (puntos, pruebas, marcas)
 }
 
-// / The language of a text.
+/// Detects the language of `texto`.
 ///
-/// `Otro` means "no proof": the text is too short, too technical or too
-/// mixed.  The gate NEVER blocks on `Otro`.
+/// Returns `Idioma::Otro` when there is insufficient evidence (too short,
+/// purely symbolic/technical, or evenly mixed). The gate never blocks on `Otro`.
 pub fn detectar(texto: &str) -> Idioma {
     let mut puntuaciones: Vec<(&'static str, i64, usize, i64)> = Vec::new();
     for p in PERFILES {
@@ -333,12 +365,12 @@ pub fn detectar(texto: &str) -> Idioma {
     }
     puntuaciones.sort_by(|a, b| b.1.cmp(&a.1));
     let (codigo, puntos, pruebas, marcas) = puntuaciones[0];
-    // Two different proving words, or one plus two orthographic marks.
+    // Require at least two distinct proving words, or one plus two orthographic marks.
     let suficiente = pruebas >= 2 || (pruebas >= 1 && marcas >= 2);
     if !suficiente || puntos < 3 {
         return Idioma::Otro;
     }
-    // If the second language is almost as strong, the text is mixed.
+    // If the runner-up is almost as strong, classify as mixed/inconclusive.
     if puntuaciones.len() > 1 && puntuaciones[1].1 * 4 >= puntos * 3 {
         return Idioma::Otro;
     }
@@ -349,20 +381,20 @@ pub fn detectar(texto: &str) -> Idioma {
     }
 }
 
-// / CJK, Hangul or Cyrillic: they have no place in a Latin UI.
+/// Returns `true` if `texto` contains CJK, Hangul, or Cyrillic characters.
 pub fn tiene_cjk(texto: &str) -> bool {
     texto.chars().any(|c| {
         let n = c as u32;
         (0x3000..=0x303F).contains(&n)    // CJK punctuation
-            || (0x3400..=0x4DBF).contains(&n) // extension A
-            || (0x4E00..=0x9FFF).contains(&n) // unified ideographs
-            || (0xF900..=0xFAFF).contains(&n) // compatibility
-            || (0xAC00..=0xD7AF).contains(&n) // Hangul
+            || (0x3400..=0x4DBF).contains(&n) // CJK Extension A
+            || (0x4E00..=0x9FFF).contains(&n) // CJK Unified Ideographs
+            || (0xF900..=0xFAFF).contains(&n) // CJK Compatibility Ideographs
+            || (0xAC00..=0xD7AF).contains(&n) // Hangul Syllables
             || (0x0400..=0x04FF).contains(&n) // Cyrillic
     })
 }
 
-// / Mojibake: UTF-8 read as Latin-1/CP1252.
+/// Returns `true` if `texto` contains common UTF-8-as-Latin-1 mojibake sequences.
 pub fn tiene_mojibake(texto: &str) -> bool {
     const SECUENCIAS: &[&str] = &[
         "Ã¡", "Ã©", "Ã­", "Ã³", "Ãº", "Ã±", "Â¿", "Â¡", "â€™", "â€œ", "â€", "Â«", "Â»",
@@ -372,127 +404,186 @@ pub fn tiene_mojibake(texto: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// COMMENTS
+// COMMENT EXTRACTORS
 // ---------------------------------------------------------------------------
 
-/// The comments of a Rust file (line and block), ignoring the `//` that is
-/// inside a string.
+/// Extracts all line, doc, and block comments from Rust source as
+/// `(1-based line, trimmed comment text)`.
+///
+/// Uses [`lex::extract_rust_comments`] so lifetimes (`'static`, `'a`), char
+/// literals, raw strings (`r#"..."#`, `br#"..."#`), multi-line normal strings,
+/// nested block comments, and CRLF line endings never cause line-number drift.
 pub fn comentarios_rust(texto: &str) -> Vec<(usize, String)> {
-    let chars: Vec<char> = texto.chars().collect();
+    lex::extract_rust_comments(texto)
+        .into_iter()
+        .map(|c| (c.line, c.text))
+        .collect()
+}
+
+/// Extracts `#` comments from shell scripts (exact 1-based line numbers).
+///
+/// Properly handles multi-byte UTF-8 via `char_indices()`, matching single vs.
+/// double quotes, backslash escapes inside double quotes, line-1 shebangs
+/// (`#!/...`), and shell word-start rules so `$#`, `${#var}`, `${var#pat}`,
+/// and `http://example#anchor` are not misparsed as comments.
+pub fn comentarios_shell(texto: &str) -> Vec<(usize, String)> {
     let mut out: Vec<(usize, String)> = Vec::new();
-    let mut i = 0usize;
-    let mut linea = 1usize;
-    let (mut en_cadena, mut en_char, mut en_bloque) = (false, false, false);
-    let mut linea_bloque = 1usize;
-    let mut buf = String::new();
-    while i < chars.len() {
-        let c = chars[i];
-        let siguiente = chars.get(i + 1).copied();
-        if en_bloque {
-            if c == '*' && siguiente == Some('/') {
-                en_bloque = false;
-                out.push((linea_bloque, buf.trim().to_string()));
-                buf.clear();
-                i += 2;
+    for (n, raw_line) in texto.lines().enumerate() {
+        let line = raw_line.trim_end_matches('\r');
+        // Skip line-1 shebang (`#!/usr/bin/env bash`).
+        if n == 0 && line.starts_with("#!") {
+            continue;
+        }
+        let mut quote: Option<char> = None;
+        let mut escaped = false;
+        let mut prev_unquoted: Option<char> = None;
+        let mut cut: Option<usize> = None;
+
+        for (byte_idx, c) in line.char_indices() {
+            if escaped {
+                escaped = false;
                 continue;
             }
-            if c == '\n' {
-                linea += 1;
+            match quote {
+                Some('\'') => {
+                    // Single-quoted shell strings have no backslash escaping.
+                    if c == '\'' {
+                        quote = None;
+                        prev_unquoted = Some(c);
+                    }
+                }
+                Some('"') => match c {
+                    '\\' => escaped = true,
+                    '"' => {
+                        quote = None;
+                        prev_unquoted = Some(c);
+                    }
+                    _ => {}
+                },
+                Some(_) => unreachable!(),
+                None => match c {
+                    '\\' => {
+                        escaped = true;
+                        prev_unquoted = Some(c);
+                    }
+                    '\'' | '"' => {
+                        quote = Some(c);
+                    }
+                    '#' => {
+                        let starts_word = match prev_unquoted {
+                            None => true,
+                            Some(p) => {
+                                p.is_whitespace() || matches!(p, ';' | '&' | '|' | '(' | ')')
+                            }
+                        };
+                        if starts_word {
+                            cut = Some(byte_idx);
+                            break;
+                        }
+                        prev_unquoted = Some(c);
+                    }
+                    _ => {
+                        prev_unquoted = Some(c);
+                    }
+                },
             }
-            buf.push(c);
-            i += 1;
-            continue;
         }
-        if en_cadena {
-            if c == '\\' {
-                i += 2;
-                continue;
-            }
-            if c == '"' {
-                en_cadena = false;
-            }
-            if c == '\n' {
-                linea += 1;
-            }
-            i += 1;
-            continue;
+        if let Some(byte_idx) = cut {
+            out.push((n + 1, line[byte_idx + 1..].trim().to_string()));
         }
-        if en_char {
-            if c == '\\' {
-                i += 2;
-                continue;
-            }
-            if c == '\'' {
-                en_char = false;
-            }
-            i += 1;
-            continue;
-        }
-        if c == '/' && siguiente == Some('/') {
-            let mut j = i + 2;
-            let mut s = String::new();
-            while j < chars.len() && chars[j] != '\n' {
-                s.push(chars[j]);
-                j += 1;
-            }
-            out.push((linea, s.trim().to_string()));
-            i = j;
-            continue;
-        }
-        if c == '/' && siguiente == Some('*') {
-            en_bloque = true;
-            linea_bloque = linea;
-            buf.clear();
-            i += 2;
-            continue;
-        }
-        if c == '"' {
-            en_cadena = true;
-            i += 1;
-            continue;
-        }
-        if c == '\'' {
-            en_char = true;
-            i += 1;
-            continue;
-        }
-        if c == '\n' {
-            linea += 1;
-        }
-        i += 1;
     }
     out
 }
 
-/// The comments of a hash file (`#`), ignoring the `#` that is inside a
-/// string.
-pub fn comentarios_hash(texto: &str) -> Vec<(usize, String)> {
+/// Extracts `#` comments from Python source (exact 1-based line numbers).
+///
+/// Tracks single-line strings (`'...'`, `"..."` with `\` escapes) and
+/// multi-line triple-quoted strings (`'''...'''`, `"""..."""`) so `#` inside
+/// strings or docstrings is not mistaken for a `#` line comment, and safely
+/// handles multi-byte UTF-8 characters.
+pub fn comentarios_python(texto: &str) -> Vec<(usize, String)> {
     let mut out: Vec<(usize, String)> = Vec::new();
-    for (n, linea) in texto.lines().enumerate() {
-        let mut en_cadena = false;
-        let mut corte: Option<usize> = None;
-        for (i, c) in linea.chars().enumerate() {
-            match c {
-                '"' | '\'' => en_cadena = !en_cadena,
-                '#' if !en_cadena => {
-                    corte = Some(i);
+    let mut triple_quote: Option<char> = None;
+
+    for (n, raw_line) in texto.lines().enumerate() {
+        let line = raw_line.trim_end_matches('\r');
+        if n == 0 && line.starts_with("#!") {
+            continue;
+        }
+        let b = line.as_bytes();
+        let len = b.len();
+        let mut i = 0usize;
+        let mut single_line_quote: Option<char> = None;
+        let mut cut: Option<usize> = None;
+
+        while i < len {
+            if let Some(tq) = triple_quote {
+                let q = tq as u8;
+                if b[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if i + 2 < len && b[i] == q && b[i + 1] == q && b[i + 2] == q {
+                    triple_quote = None;
+                    i += 3;
+                    continue;
+                }
+                i += 1;
+                continue;
+            }
+
+            if let Some(sq) = single_line_quote {
+                let q = sq as u8;
+                if b[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if b[i] == q {
+                    single_line_quote = None;
+                }
+                i += 1;
+                continue;
+            }
+
+            match b[i] {
+                b'"' | b'\'' => {
+                    let q = b[i];
+                    if i + 2 < len && b[i + 1] == q && b[i + 2] == q {
+                        triple_quote = Some(q as char);
+                        i += 3;
+                    } else {
+                        single_line_quote = Some(q as char);
+                        i += 1;
+                    }
+                }
+                b'#' => {
+                    cut = Some(i);
                     break;
                 }
-                _ => {}
+                _ => {
+                    i += 1;
+                }
             }
         }
-        if let Some(i) = corte {
-            out.push((n + 1, linea[i + 1..].trim().to_string()));
+
+        if let Some(byte_idx) = cut {
+            out.push((n + 1, line[byte_idx + 1..].trim().to_string()));
         }
     }
     out
+}
+
+/// Extracts `#` comments from hash-commented files (backward-compatible entry
+/// point delegating to [`comentarios_shell`]).
+pub fn comentarios_hash(texto: &str) -> Vec<(usize, String)> {
+    comentarios_shell(texto)
 }
 
 // ---------------------------------------------------------------------------
 // i18n CATALOGS
 // ---------------------------------------------------------------------------
 
-/// A translation catalog: key -> text.
+/// A translation catalog: key -> translated text.
 pub type Catalogo = BTreeMap<String, String>;
 
 /// Parses a flat JSON catalog (`{"key": "text"}`).
@@ -515,13 +606,10 @@ pub fn parsear_catalogo(texto: &str) -> Result<Catalogo, String> {
     Ok(out)
 }
 
-/// The `{name}` placeholders of a text.
+/// Extracts `{name}` placeholders from a catalog entry.
 ///
-/// ONLY a name that looks like an identifier is a placeholder (`{nombre}`).
-/// A `{...}` that carries prose (the body of a request, for example) is not:
-// / comparing those across languages ​​would accuse the translation of
-/// translating the EXAMPLE (MEASURED 2026-12-01: `[[old, new]]` vs
-/// `[[viejo, nuevo]]` is not a broken placeholder, it is a translation).
+/// Only identifier-like names (`[A-Za-z0-9_-]{1,32}`) count as placeholders;
+/// prose examples in braces (`{action: apply|plan}`) are ignored.
 pub fn huecos(texto: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let chars: Vec<char> = texto.chars().collect();
@@ -546,7 +634,7 @@ pub fn huecos(texto: &str) -> BTreeSet<String> {
     out
 }
 
-// / Is this the name of a placeholder (and not prose)?
+/// Returns `true` if `nombre` looks like a placeholder name rather than prose.
 fn es_nombre_de_hueco(nombre: &str) -> bool {
     !nombre.is_empty()
         && nombre.len() <= 32
@@ -555,13 +643,14 @@ fn es_nombre_de_hueco(nombre: &str) -> bool {
             .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
 }
 
-// / Compares a catalog against the reference one.
+/// Comparison result between a base catalog and a target locale catalog.
 pub struct DiffCatalogos {
     pub faltan: Vec<String>,
     pub sobran: Vec<String>,
     pub huecos_distintos: Vec<(String, BTreeSet<String>, BTreeSet<String>)>,
 }
 
+/// Compares `destino` against reference catalog `base`.
 pub fn comparar_catalogos(base: &Catalogo, destino: &Catalogo) -> DiffCatalogos {
     let faltan: Vec<String> = base
         .keys()
@@ -591,10 +680,11 @@ pub fn comparar_catalogos(base: &Catalogo, destino: &Catalogo) -> DiffCatalogos 
 }
 
 // ---------------------------------------------------------------------------
-// THE i18n KEYS THAT THE CODE USES
+// i18n KEY EXTRACTION FROM RUST CODE
 // ---------------------------------------------------------------------------
 
-// / Returns (index after the literal, newlines of the literal).
+/// Scans a normal string literal starting at opening `"` at `inicio`, returning
+/// `(byte_index_after_closing_quote, newline_count)`.
 fn fin_literal(texto: &str, inicio: usize) -> (usize, usize) {
     let bytes = texto.as_bytes();
     let mut j = inicio + 1;
@@ -602,7 +692,18 @@ fn fin_literal(texto: &str, inicio: usize) -> (usize, usize) {
     while j < bytes.len() {
         match bytes[j] {
             b'\\' => {
-                j += 2;
+                j += 1;
+                if j < bytes.len() {
+                    if bytes[j] == b'\r' && bytes.get(j + 1) == Some(&b'\n') {
+                        nl += 1;
+                        j += 2;
+                    } else if bytes[j] == b'\n' {
+                        nl += 1;
+                        j += 1;
+                    } else {
+                        j += 1;
+                    }
+                }
                 continue;
             }
             b'"' => return (j + 1, nl),
@@ -614,117 +715,189 @@ fn fin_literal(texto: &str, inicio: usize) -> (usize, usize) {
     (bytes.len(), nl)
 }
 
-/// The i18n keys that the code uses (`t("…")`, `t_con("…")`, `t_with("…")`,
-/// `text_in(locale, "…")`).
+/// Finds the byte offset of the first real `#[cfg(test)]` outside comments and
+/// string literals.
+fn find_cfg_test_offset(texto: &str) -> Option<usize> {
+    let masked = lex::sin_comentarios(texto);
+    masked.find("#[cfg(test)]")
+}
+
+/// Extracts literal i18n keys called via `t("...")`, `t_con("...")`,
+/// `t_with("...")`, and `text_in(locale, "...")` with exact 1-based line
+/// numbers.
 ///
-// / The literals are skipped as a whole: the text INSIDE a string is not code
-// / (so the gate does not see the calls that are written in a test or in a
-// /document).  The COMMENTS are skipped too (a doc comment that shows an
-/// example is not a call), and the `#[cfg(test)]` block is not read (the
-// / tests use keys that do not exist on purpose).
-///
-// / Only LITERAL keys are detected: a key built at runtime cannot be checked
-// / by a static gate (and the compiler cannot either).
+/// Skips comments (including nested block comments), string/raw-string
+/// literals, char literals, and everything from `#[cfg(test)]` onward.
 pub fn claves_i18n(texto: &str) -> Vec<(usize, String)> {
     const NOMBRES: [&str; 4] = ["t_with(", "t_con(", "text_in(", "t("];
-    // The tests use keys that do not exist on purpose: they are not checked.
-    let texto = match texto.find("#[cfg(test)]") {
+    let texto = match find_cfg_test_offset(texto) {
         Some(i) => &texto[..i],
         None => texto,
     };
     let bytes = texto.as_bytes();
+    let n = bytes.len();
     let mut out: Vec<(usize, String)> = Vec::new();
     let mut linea = 1usize;
     let mut i = 0usize;
-    while i < bytes.len() {
+
+    while i < n {
         let b = bytes[i];
         if b == b'\n' {
             linea += 1;
             i += 1;
             continue;
         }
+        // Skip line comments.
+        if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            while i < n && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        // Skip nested block comments.
+        if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            let mut depth = 1usize;
+            i += 2;
+            while i < n && depth > 0 {
+                if bytes[i] == b'\n' {
+                    linea += 1;
+                    i += 1;
+                } else if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+                    depth += 1;
+                    i += 2;
+                } else if bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        // Skip raw strings (`r#"..."#`, `br#"..."#`, `cr#"..."#`).
+        if matches!(b, b'r' | b'b' | b'c') {
+            if let Some((prefix_len, hashes)) = lex::raw_string_prefix(bytes, i) {
+                i += prefix_len;
+                let mut term = Vec::with_capacity(hashes + 1);
+                term.push(b'"');
+                term.extend(std::iter::repeat(b'#').take(hashes));
+                let end = bytes[i..]
+                    .windows(term.len())
+                    .position(|w| w == term.as_slice())
+                    .map(|p| i + p + term.len())
+                    .unwrap_or(n);
+                linea += bytes[i..end].iter().filter(|&&c| c == b'\n').count();
+                i = end;
+                continue;
+            }
+        }
+        // Skip character literals (so `'"'` never opens a string).
+        if b == b'\'' {
+            if let Some(len) = lex::char_literal_len(&bytes[i..]) {
+                i += len;
+                continue;
+            }
+        }
+        // Skip normal string literals.
         if b == b'"' {
             let (fin, nl) = fin_literal(texto, i);
             linea += nl;
             i = fin;
             continue;
         }
-        // A comment is not code.
-        if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
-            while i < bytes.len() && bytes[i] != b'\n' {
-                i += 1;
-            }
-            continue;
-        }
-        if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
-            i += 2;
-            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                if bytes[i] == b'\n' {
-                    linea += 1;
-                }
-                i += 1;
-            }
-            i = (i + 2).min(bytes.len());
-            continue;
-        }
+
         let previo = if i == 0 { 0u8 } else { bytes[i - 1] };
-        // `print!("x")` is not `t("x")`: the name has to be a whole word.
-        if previo.is_ascii_alphanumeric() || previo == b'_' {
+        if lex::es_palabra(previo) {
             i += 1;
             continue;
         }
+
+        let mut matched = false;
         for nombre in NOMBRES {
-            // The bytes are compared (not the string): `i` walks byte by byte
-            // and a slice of the string would panic in the middle of a
-            // multi-byte character.
             if !bytes[i..].starts_with(nombre.as_bytes()) {
                 continue;
             }
-            let despues = i + nombre.len();
-            let cuerpo = &texto[despues..];
-            let trimmed = cuerpo.trim_start();
-            let q = despues + (cuerpo.len() - trimmed.len());
-            if trimmed.starts_with('"') {
-                let (fin, nl) = fin_literal(texto, q);
-                if nombre == "text_in(" {
-                    // The key is the SECOND argument.
-                    let resto = &texto[fin..];
-                    if let Some(p) = resto.find('"') {
-                        let q2 = fin + p;
-                        let (fin2, nl2) = fin_literal(texto, q2);
-                        let clave = texto[q2 + 1..fin2.saturating_sub(1)].to_string();
-                        if !clave.is_empty() {
-                            out.push((linea, clave));
-                        }
-                        linea += nl + nl2;
-                        i = fin2;
-                    } else {
-                        linea += nl;
-                        i = fin;
-                    }
+            let call_line = linea;
+            let after_open = i + nombre.len();
+            let body = &texto[after_open..];
+            let trimmed = body.trim_start();
+            let ws_len = body.len() - trimmed.len();
+            let ws_nl = body[..ws_len].matches('\n').count();
+            let q = after_open + ws_len;
+
+            if nombre == "text_in(" {
+                // First argument can be a string literal OR a variable/expr before `,`.
+                let mut cursor = q;
+                let mut extra_nl = ws_nl;
+                if trimmed.starts_with('"') {
+                    let (fin1, nl1) = fin_literal(texto, q);
+                    cursor = fin1;
+                    extra_nl += nl1;
                 } else {
-                    let clave = texto[q + 1..fin.saturating_sub(1)].to_string();
-                    if !clave.is_empty() {
-                        out.push((linea, clave));
+                    while cursor < n && bytes[cursor] != b',' && bytes[cursor] != b')' {
+                        if bytes[cursor] == b'\n' {
+                            extra_nl += 1;
+                        }
+                        cursor += 1;
                     }
-                    linea += nl;
-                    i = fin;
                 }
+                // Advance to comma, then whitespace, then second argument literal.
+                while cursor < n && bytes[cursor] != b',' && bytes[cursor] != b')' {
+                    if bytes[cursor] == b'\n' {
+                        extra_nl += 1;
+                    }
+                    cursor += 1;
+                }
+                if bytes.get(cursor) == Some(&b',') {
+                    cursor += 1;
+                    while cursor < n && bytes[cursor].is_ascii_whitespace() {
+                        if bytes[cursor] == b'\n' {
+                            extra_nl += 1;
+                        }
+                        cursor += 1;
+                    }
+                    if bytes.get(cursor) == Some(&b'"') {
+                        let (fin2, nl2) = fin_literal(texto, cursor);
+                        let clave = texto[cursor + 1..fin2.saturating_sub(1)].to_string();
+                        if !clave.is_empty() {
+                            out.push((call_line, clave));
+                        }
+                        linea += extra_nl + nl2;
+                        i = fin2;
+                        matched = true;
+                        break;
+                    }
+                }
+            } else if trimmed.starts_with('"') {
+                let (fin, nl) = fin_literal(texto, q);
+                let clave = texto[q + 1..fin.saturating_sub(1)].to_string();
+                if !clave.is_empty() {
+                    out.push((call_line, clave));
+                }
+                linea += ws_nl + nl;
+                i = fin;
+                matched = true;
+                break;
             }
             break;
         }
-        i += 1;
+        if !matched {
+            i += 1;
+        }
     }
     out
 }
 
-# [cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn detecta_espanol_en_ingles_y_al_reves() {
-        assert_eq!(detectar("el tablero se busca en todas las candidatas"), Idioma::Es);
+    fn detects_spanish_and_english_prose() {
+        assert_eq!(
+            detectar("el tablero se busca en todas las candidatas"),
+            Idioma::Es
+        );
         assert_eq!(
             detectar("the board is looked for in all the candidates"),
             Idioma::En
@@ -732,89 +905,169 @@ mod tests {
     }
 
     #[test]
-    fn detecta_espanol_con_acentos_y_tecnicos() {
-        assert_eq!(detectar("el movil se rompia porque no tenia cargador"), Idioma::Es);
-        assert_eq!(detectar("la UI no muestra los nodos conectados"), Idioma::Es);
+    fn detects_spanish_with_accents_and_technical_terms() {
+        assert_eq!(
+            detectar("el movil se rompia porque no tenia cargador"),
+            Idioma::Es
+        );
+        assert_eq!(
+            detectar("la UI no muestra los nodos conectados"),
+            Idioma::Es
+        );
+        // Previously missed because `para` and `una` were duplicated in ES_DEBIL.
+        assert_eq!(detectar("para guardar una configuracion"), Idioma::Es);
     }
 
     #[test]
-    fn no_acusa_un_texto_corto() {
+    fn pure_english_with_common_words_is_classified_english() {
+        // Previously weakened because `all`, `other`, `not`, `or`, `out`, `of`,
+        // `more`, `one` were erroneously duplicated in EN_DEBIL.
+        assert_eq!(
+            detectar("all other items are just not valid or out of range"),
+            Idioma::En
+        );
+        assert_eq!(
+            detectar("more than one entry is also available down here"),
+            Idioma::En
+        );
+    }
+
+    #[test]
+    fn does_not_flag_short_ambiguous_tokens() {
         assert_eq!(detectar("ok"), Idioma::Otro);
         assert_eq!(detectar("no"), Idioma::Otro);
         assert_eq!(detectar("error"), Idioma::Otro);
     }
 
     #[test]
-    fn detecta_los_marcas_ortograficas() {
+    fn detects_cjk_cyrillic_and_mojibake() {
         assert!(tiene_cjk("Pregunta,轨道射"));
         assert!(tiene_cjk("Привет"));
-        assert!(!tiene_cjk("Hola, esto es normal"));
+        assert!(!tiene_cjk("Hello, this is normal"));
         assert!(tiene_mojibake("Ã¡Ã©Ã­"));
         assert!(!tiene_mojibake("normal"));
     }
 
     #[test]
-    fn los_comentarios_no_confunden_las_cadenas() {
-        let src = r#"let url = "http://ejemplo/x"; // esto es un comentario
-fn main() { let s = "no es un comentario"; }"#;
+    fn rust_comments_ignore_strings_lifetimes_and_raw_strings() {
+        let src = r##"let url = "http://ejemplo/x"; // esto es un comentario
+fn f<'a>(s: &'a str) -> &'static str {
+    let raw = r#"// not a comment inside raw string"#;
+    let ch = '/';
+    let _ = (raw, ch);
+    s
+}
+// comment on line 8
+"##;
         let c = comentarios_rust(src);
-        assert_eq!(c.len(), 1);
+        assert_eq!(c.len(), 2, "{c:?}");
+        assert_eq!(c[0].0, 1);
         assert!(c[0].1.contains("comentario"));
+        assert_eq!(c[1].0, 8);
+        assert_eq!(c[1].1, "comment on line 8");
     }
 
     #[test]
-    fn los_huecos_se_detectan() {
-        let h = huecos("hola {nombre} y {otro}");
+    fn hash_comments_handle_utf8_quotes_and_shell_syntax() {
+        let sh = concat!(
+            "#!/usr/bin/env bash\n",
+            "echo \"café naïve\" # real comment after utf8\n",
+            "echo \"don't # split inside double quotes\"\n",
+            "echo 'literal \\' # trailing comment\n",
+            "count=${#items[@]}\n",
+            "url=https://example.com/page#anchor\n",
+            "n=$# # comment after dollar-hash\n",
+        );
+        let c = comentarios_shell(sh);
+        assert_eq!(c.len(), 3, "{c:?}");
+        assert_eq!(c[0], (2, "real comment after utf8".to_string()));
+        assert_eq!(c[1], (4, "trailing comment".to_string()));
+        assert_eq!(c[2], (7, "comment after dollar-hash".to_string()));
+    }
+
+    #[test]
+    fn python_comments_skip_triple_quoted_strings_and_preserve_lines() {
+        let py = concat!(
+            "#!/usr/bin/env python3\n",
+            "DOC = \"\"\"\n",
+            "# heading inside docstring, not a hash comment\n",
+            "\"\"\"\n",
+            "x = \"café\"  # real python comment on line 5\n",
+        );
+        let c = comentarios_python(py);
+        assert_eq!(c, vec![(5, "real python comment on line 5".to_string())]);
+    }
+
+    #[test]
+    fn splits_snake_and_camel_case_identifiers() {
+        assert_eq!(
+            palabras_ident("EstadoAprobacion"),
+            vec!["estado", "aprobacion"]
+        );
+        assert_eq!(
+            palabras_ident("leer_fichero_HTTPServer"),
+            vec!["leer", "fichero", "http", "server"]
+        );
+    }
+
+    #[test]
+    fn detects_placeholders() {
+        let h = huecos("hello {name} and {other}");
         assert_eq!(h.len(), 2);
-        assert!(h.contains("nombre"));
-        // The prose inside braces is NOT a placeholder (it is an example).
-        assert!(huecos("body: {accion: aplicar|plan, limite?: n}").is_empty());
-        // And it doesn't panic with a multi-byte character inside.
-        assert!(huecos("cuerpo {accion: activar|desactivar, oculto?: [ids]}").is_empty());
+        assert!(h.contains("name"));
+        // Prose inside braces is NOT a placeholder.
+        assert!(huecos("body: {action: apply|plan, limit?: n}").is_empty());
+        // Multi-byte characters inside braces never panic.
+        assert!(huecos("cuerpo {acción: activar|desactivar, oculto?: [ids]}").is_empty());
     }
 
     #[test]
-    fn los_catalogos_se_parsean_y_se_comparan() {
-        let a = parsear_catalogo(r#"{"k": "v {x}", "k2": "w"}"#).expect("catalogo");
-        let b = parsear_catalogo(r#"{"k": "otro {x}"}"#).expect("catalogo");
+    fn parses_and_compares_catalogs() {
+        let a = parsear_catalogo(r#"{"k": "v {x}", "k2": "w"}"#).expect("catalog");
+        let b = parsear_catalogo(r#"{"k": "other {x}"}"#).expect("catalog");
         let d = comparar_catalogos(&a, &b);
         assert!(d.faltan.contains(&"k2".to_string()));
         assert!(d.sobran.is_empty());
     }
 
     #[test]
-    fn ve_las_claves_i18n_del_codigo() {
-        let src = r#"
+    fn extracts_i18n_keys_with_exact_lines() {
+        let src = r##"
 fn a() { let x = t("routes.get.api.v2.dashboard"); }
-fn b() { let y = crate::i18n::t_with("ui.hint", &[]); }
-fn c() { let z = text_in("es", "routes.get.api.v2.llm"); }
-fn d() { let w = print!("no es una clave"); }
-"#;
-        let claves: Vec<String> = claves_i18n(src).into_iter().map(|(_, k)| k).collect();
-        assert!(claves.contains(&"routes.get.api.v2.dashboard".to_string()));
-        assert!(claves.contains(&"ui.hint".to_string()));
-        assert!(claves.contains(&"routes.get.api.v2.llm".to_string()));
-        assert!(!claves.contains(&"no es una clave".to_string()));
+fn b() { let y = crate::i18n::t_with(
+    "ui.hint",
+    &[],
+); }
+fn c(loc: &str) { let z = text_in(loc, "routes.get.api.v2.llm"); }
+fn d() { let q = '"'; let w = print!("not a key"); let r = r#"t("fake.raw")"#; }
+"##;
+        let claves = claves_i18n(src);
+        assert_eq!(
+            claves,
+            vec![
+                (2, "routes.get.api.v2.dashboard".to_string()),
+                (3, "ui.hint".to_string()),
+                (7, "routes.get.api.v2.llm".to_string()),
+            ]
+        );
     }
 
     #[test]
-    fn el_texto_de_una_cadena_no_es_codigo() {
-        // The call names written inside a literal are not calls.
+    fn string_literal_text_is_not_i18n_call() {
         let src = r#"const NAMES: [&str; 2] = ["t_with(", "t("];"#;
         assert!(claves_i18n(src).is_empty());
     }
 
     #[test]
-    fn los_comentarios_no_son_claves() {
-        // A doc comment that shows an example is not a call.
+    fn comments_are_not_i18n_calls() {
         let src = "/// use t(\"routes.get.api.v2.dashboard\") here\nfn a() {}\n";
         assert!(claves_i18n(src).is_empty());
     }
 
     #[test]
-    fn los_tests_no_se_revisan() {
+    fn tests_module_is_skipped_for_i18n_keys() {
         let src = "fn a() { let x = t(\"routes.get.api.v2.dashboard\"); }\n\
-                   #[cfg(test)]\nmod tests { fn b() { t(\"no.existe\"); } }\n";
+                   #[cfg(test)]\nmod tests { fn b() { t(\"does.not.exist\"); } }\n";
         let claves: Vec<String> = claves_i18n(src).into_iter().map(|(_, k)| k).collect();
         assert_eq!(claves, vec!["routes.get.api.v2.dashboard".to_string()]);
     }

@@ -1,33 +1,34 @@
-// ! The gates of MegaDaemon, as a LIBRARY.
+//! The gates of MegaDaemon, as a LIBRARY.
 //!
 //! WHY A SEPARATE CRATE (and not a module of `rust-core`)
 //! -------------------------------------------------------
-// ! The gates run BEFORE the big crate compiles: they are the thing that
-// ! catches the mistakes in seconds instead of 20 minutes later.  So they live
-// ! in their own crate with NO dependencies: it builds in seconds, it needs no
-// ! network and it cannot break because a dependency of the daemon changed.
+//! The gates run BEFORE the big crate compiles: they catch mistakes in seconds
+//! instead of 20 minutes later. So they live in their own zero-dependency crate
+//! that builds offline in seconds and cannot break because of daemon dependency
+//! changes.
 //!
 //! USAGE
 //! -----
-// !     md-gates lang [--catalog] [--informs] [--lang en] [--file
-// !                   [--language-blocks]
+//!     md-gates lang [--catalogo] [--informa] [--lang en] [--fichero X]
+//!                   [--idioma-bloquea]
+//!     md-gates audit-en [--path X] [--kind ...] [--list] [--json]
+//!     md-gates rename-plan <old> <new> [--path X] [--apply] [--verify]
+//!     md-gates fix-docs [--path X] [--apply] [--json]
 //!
 //! WHAT `lang` CHECKS
 //! ------------------
-// ! 1. **CJK / Hangul / Cyrillic** in the sources: they have no place in a
-// !    Latin interface (MEASURED 2026-11-27: the UI of the boss showed
-// !    Chinese characters inside a Spanish sentence).
-// ! 2. **Mojibake**: UTF-8 read as Latin-1 (the accented characters come out
-// !    as two strange glyphs): broken text.
-// ! 3. **The language of the comments**: they go to the language of the
-// !    project.  The detection is a PROFILE (a list of words), so a new
-// !    language is a new profile and not a new "if spanish" in the code.
-//! 4. **The i18n catalogs**: the same keys and the same `{...}` placeholders.
-//! 5. **The keys the code uses** exist in `i18n/en.json`.
+//! 1. **CJK / Hangul / Cyrillic** in sources: forbidden in a Latin UI
+//!    (allowlist in `crates/gates/cjk-allowlist.txt`).
+//! 2. **Mojibake**: UTF-8 mis-decoded as Latin-1.
+//! 3. **Comment language**: checked against the target project language
+//!    profile (`en`) with exact 1-based line numbers.
+//! 4. **i18n catalogs**: key parity and `{placeholder}` parity across locales.
+//! 5. **i18n keys used in Rust code**: verified against `i18n/en.json`.
 
 pub mod aprobacion_estado;
 pub mod aprobaciones;
 pub mod arnes;
+pub mod audit_en;
 pub mod autotest;
 pub mod escapes;
 pub mod estado;
@@ -35,35 +36,34 @@ pub mod higiene;
 pub mod incertidumbre;
 pub mod json_lite;
 pub mod lang;
-// The gate of English: how much of EVERY part of the project (code,
-// documentation, configuration, web, logs, workflows) is not in American
-// English.  It is what MegaDaemon and the CI use to measure the distance to
-// the goal of 100% American English.
+// The English coverage gate across code, documentation, configuration, web,
+// logs, and workflows.
 pub mod ingles;
+pub mod knobs;
 pub mod lex;
 pub mod medir;
 pub mod mod_duplicados;
 pub mod modulos;
-pub mod plan_gate;
 pub mod nativo;
+pub mod plan_gate;
 pub mod propietario;
 pub mod python_ratchet;
-pub mod knobs;
+pub mod secretos;
 pub mod sintaxis;
 pub mod tests_vivos;
 pub mod tipos;
 pub mod ui;
 pub mod ui_textos;
 pub mod unsafe_gate;
+pub mod walk;
 pub mod yaml;
-pub mod secretos;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-// / A finding of the gate.
+/// A finding of the language gate.
 struct Hallazgo {
     fichero: String,
     linea: usize,
@@ -79,6 +79,9 @@ pub fn main_como_binario() -> ExitCode {
     }
     match args[0].as_str() {
         "lang" => cmd_lang(&args[1..]),
+        "audit-en" => audit_en::cmd_audit(&args[1..], &raiz_repo()),
+        "rename-plan" => audit_en::cmd_rename_plan(&args[1..], &raiz_repo()),
+        "fix-docs" => audit_en::cmd_fix_docs(&args[1..], &raiz_repo()),
         "estado" => cmd_estado(&args[1..]),
         "ui-textos" => ui_textos::main(&args[1..], &raiz_repo()),
         "python" => python_ratchet::cmd(&args[1..], &raiz_repo()),
@@ -115,46 +118,52 @@ pub fn main_como_binario() -> ExitCode {
 }
 
 fn usage() {
-    println!("md-gates lang [--catalogo] [--informa] [--lang en] [--fichero X] [--idioma-bloquea]");
-    println!("md-gates estado [state|reference]   (el inventario y las reglas del arbol)");
+    println!("md-gates lang [--catalogo] [--informa] [--lang en] [--fichero X] [--crate DIR] [--idioma-bloquea]");
+    println!("md-gates audit-en [--path DIR] [--kind K] [--top N] [--list] [--json] [--ratchet F] [--lower-ceiling F]");
+    println!("md-gates rename-plan <old> <new> [--path DIR] [--apply] [--include-comments] [--verify] [--json]");
+    println!("md-gates fix-docs [--path DIR] [--apply] [--json]");
+    println!("md-gates estado [state|reference]   (tree inventory and rules)");
     println!("md-gates ui-textos [--informa] [--self-test] [--fichero X]");
-    println!("md-gates python [--medir] [--self-test]   (the ratchet of Python)");
+    println!("md-gates python [--medir] [--self-test]   (Python line ratchet)");
     println!("md-gates modulos [dir] [--self-test]        (every module declaration resolves)");
     println!("md-gates higiene [dir]                    (nothing declared twice, nothing undeclared)");
     println!(
-        "md-gates escapes [--update]                (the ratchet of the escapes of the dead code)"
+        "md-gates escapes [--update]                (dead-code allow/expect ratchet)"
     );
     println!(
-        "md-gates knobs [--medir]                   (how many documented knobs are really read)"
+        "md-gates knobs [--medir]                   (documented vs. actually read knobs)"
     );
-    println!("md-gates unsafe [--print|--update]        (the ratchet of the unsafe)");
+    println!("md-gates unsafe [--print|--update]        (unsafe boundary ratchet)");
     println!(
-        "md-gates nativo                           (the meter and the gate of the nativization)"
+        "md-gates nativo                           (shell nativization meter and gate)"
     );
     println!(
-        "md-gates arnes                           (no harness copies a module of the library)"
+        "md-gates ingles [--json]                  (American English coverage across all parts)"
     );
-    println!("md-gates tipos                           (the type bank of the frontier)");
+    println!(
+        "md-gates arnes                           (no test harness copies a library module)"
+    );
+    println!("md-gates tipos                           (frontier type check bank)");
     println!(
         "md-gates secretos                         (no credential-shaped literal in the tree)"
     );
     println!("md-gates propietario                     (document yes, copy no)");
-    println!("md-gates ui                              (the static checks of the cockpit UI)");
-    println!("md-gates sintaxis                        (every .rs is parsed with rustfmt)");
+    println!("md-gates ui                              (static checks of cockpit UI)");
+    println!("md-gates sintaxis                        (every .rs parsed with rustfmt)");
     println!("md-gates mod-duplicados [dir]         (no module declared twice at the same level)");
-    println!("md-gates tests-vivos                      (no crate with its tests commented out)");
-    println!("md-gates yaml <fichero.yml>...           (the linter of the workflows)");
-    println!("md-gates lex [--check] [ruta...]         (what is CODE and what is TEXT)");
-    println!("md-gates medir [--json|--tabla]           (the meters of the unsafe)");
+    println!("md-gates tests-vivos                      (no crate with commented-out tests)");
+    println!("md-gates yaml <file.yml>...              (workflow YAML linter)");
+    println!("md-gates lex [--check] [path...]         (Rust code vs. comment/string lexer)");
+    println!("md-gates medir [--json|--tabla]           (unsafe usage meters)");
     println!(
-        "md-gates riesgo                          (the unwrap of production against the tests)"
+        "md-gates riesgo                          (production vs. test unwrap/panic counts)"
     );
     println!(
-        "md-gates self-test                       (a gate that always passes is a broken gate)"
+        "md-gates self-test                       (verify every gate detects its target fault)"
     );
 }
 
-/// The root of the repository: it walks up until it finds `.git`.
+/// Resolves the repository root: uses `MEGADAEMON_REPO` or walks up to `.git`.
 fn raiz_repo() -> PathBuf {
     if let Ok(dir) = std::env::var("MEGADAEMON_REPO") {
         let p = PathBuf::from(dir);
@@ -179,7 +188,7 @@ fn rel(raiz: &Path, f: &Path) -> String {
     f.strip_prefix(raiz)
         .unwrap_or(f)
         .to_string_lossy()
-        .to_string()
+        .replace('\\', "/")
 }
 
 fn trunc(s: &str, n: usize) -> String {
@@ -191,69 +200,24 @@ fn trunc(s: &str, n: usize) -> String {
     out
 }
 
-// / The files the gate walks.
-fn patrones_fichero(p: &Path) -> bool {
-    let s = p.to_string_lossy();
-    let Some(ext) = p.extension().and_then(|x| x.to_str()) else {
-        return false;
-    };
-    if s.contains("/target/") || s.contains("/.git/") || s.contains("/artifacts/") {
-        return false;
-    }
-    if s.contains("/vendor/") || s.contains("/node_modules/") || s.contains("/docs/corpus/") {
-        return false;
-    }
-    matches!(ext, "rs" | "py" | "sh" | "html" | "js" | "css" | "md")
-}
-
-// / Walks the repository and returns the files to check.
+/// Walks git-tracked repository files checked by `md-gates lang`, excluding
+/// build outputs, untracked local files, and third-party corpora (with an
+/// ignore-aware filesystem fallback when `.git` is unavailable).
 fn recorrer(raiz: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let mut pila = vec![raiz.to_path_buf()];
-    let mut visits = 0usize;
-    while let Some(dir) = pila.pop() {
-        let Ok(entradas) = fs::read_dir(&dir) else {
-            continue;
-        };
-        for e in entradas.flatten() {
-            visits += 1;
-            if visits > 200_000 {
-                return out;
-            }
-            let p = e.path();
-            let nombre = e.file_name().to_string_lossy().to_string();
-            if nombre.starts_with('.') && nombre != "." {
-                continue;
-            }
-            if p.is_dir() {
-                match nombre.as_str() {
-                    // MEASURED (2026-12-04): the material of THIRD PARTIES is
-                    // not ours to translate (the RE corpus, its tooling and
-                    // its sources): the same criterion as the syntax and
-                    // Python gates.
-                    "target" | "artifacts" | "vendor" | "node_modules" | "state" | "corpus"
-                    | "daad" | "lto-decomp" | "reference" | "re_pipeline" | "core"
-                    | "go-retool" => {
-                        continue
-                    }
-                    _ => pila.push(p),
-                }
-                continue;
-            }
-            if patrones_fichero(&p) {
-                out.push(p);
-            }
-        }
-    }
-    out.sort();
-    out
+    let opts = walk::WalkOptions {
+        extensions: &["rs", "py", "sh", "html", "js", "css", "md"],
+        excluded_dirs: audit_en::AUDIT_EXCLUDED_DIRS,
+        excluded_prefixes: audit_en::AUDIT_EXCLUDED_PREFIXES,
+        include_hidden_workflows: false,
+        include_gitignore_file: false,
+        respect_git: true,
+    };
+    walk::discover_files(raiz, &opts)
 }
 
-// / The files that may contain CJK / mojibake (the fixtures of the detectors,
-// / the RE tooling that works with CJK strings and the documents that name
-/// foreign projects).
+/// Files explicitly permitted to contain CJK / Cyrillic / mojibake fixtures.
 ///
-/// The list is EXPLICIT and justified: `crates/gates/cjk-allowlist.txt`.
+/// The list is explicit and justified in `crates/gates/cjk-allowlist.txt`.
 fn cargar_excepciones_cjk(raiz: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let ruta = raiz.join("crates").join("gates").join("cjk-allowlist.txt");
@@ -352,6 +316,7 @@ fn cmd_estado(args: &[String]) -> ExitCode {
 fn cmd_lang(args: &[String]) -> ExitCode {
     let mut solo_informa = false;
     let mut ficheros: Vec<String> = Vec::new();
+    let mut crate_dirs: Vec<String> = Vec::new();
     let mut idioma = lang::IDIOMA_PROYECTO.to_string();
     let mut valida_catalogos = false;
     let mut bloquea_idioma = false;
@@ -371,9 +336,15 @@ fn cmd_lang(args: &[String]) -> ExitCode {
                     ficheros.push(f.clone());
                 }
             }
+            "--crate" | "--path" => {
+                i += 1;
+                if let Some(d) = args.get(i) {
+                    crate_dirs.push(d.clone());
+                }
+            }
             "-h" | "--help" => {
                 println!(
-                    "md-gates lang [--informa] [--fichero X] [--lang en] [--catalogo] [--idioma-bloquea]"
+                    "md-gates lang [--informa] [--fichero X] [--crate DIR] [--lang en] [--catalogo] [--idioma-bloquea]"
                 );
                 return ExitCode::SUCCESS;
             }
@@ -397,7 +368,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     let raiz = raiz_repo();
     let mut hallazgos: Vec<Hallazgo> = Vec::new();
 
-    // 1) The i18n catalogs.
+    // 1) Validate i18n catalogs and referenced keys.
     if valida_catalogos {
         let rc = validar_catalogos(&raiz);
         if rc != ExitCode::SUCCESS {
@@ -405,19 +376,32 @@ fn cmd_lang(args: &[String]) -> ExitCode {
         }
     }
 
+    let parcial = !ficheros.is_empty() || !crate_dirs.is_empty();
     let objetivos: Vec<PathBuf> = if !ficheros.is_empty() {
-        ficheros.iter().map(PathBuf::from).collect()
+        ficheros
+            .iter()
+            .map(|f| {
+                let p = PathBuf::from(f);
+                if p.is_absolute() { p } else { raiz.join(p) }
+            })
+            .collect()
+    } else if !crate_dirs.is_empty() {
+        let mut out = Vec::new();
+        for d in &crate_dirs {
+            let p = PathBuf::from(d);
+            let target = if p.is_absolute() { p } else { raiz.join(p) };
+            out.extend(recorrer(&target));
+        }
+        out.sort();
+        out.dedup();
+        out
     } else {
         recorrer(&raiz)
     };
 
-    // 2) CJK / mojibake: what the old gate did (and what has to keep being
-    // done in ANY language).
-    //
-    // There are files where those characters ARE the work (the fixtures
-    // of the detectors, the RE tooling that studies CJK strings, the
-    // documents that name foreign projects): they are in the allowlist,
-    // one by one, with a reason.
+    // 2) CJK / mojibake and British spellings.
+    // Files whose work involves CJK/mojibake fixtures are explicitly listed in
+    // `crates/gates/cjk-allowlist.txt`.
     let excepciones = cargar_excepciones_cjk(&raiz);
     let mut n_ficheros = 0usize;
     for f in &objetivos {
@@ -446,9 +430,6 @@ fn cmd_lang(args: &[String]) -> ExitCode {
                 });
             }
         }
-        // MEASURED (2026-12-04, the boss): "convert ALL to American
-        // English". The gate only knew Spanish, so a British spelling
-        // passed as English and the repository ended up with two Englishes.
         for (n, br, us) in lang::britanismos(&txt) {
             hallazgos.push(Hallazgo {
                 fichero: rel_f.clone(),
@@ -459,11 +440,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
         }
     }
 
-    // 3) The language of the COMMENTS must be the language of the project.
-    //
-    // The comments go to the language of the code; the texts the boss
-    // reads (strings) are product and are localized with the i18n
-    // catalog, not with the gate.
+    // 3) Source comments must match the project language (`en`).
     let mut n_comentarios = 0usize;
     for f in &objetivos {
         let ext = f.extension().and_then(|x| x.to_str()).unwrap_or("");
@@ -475,7 +452,8 @@ fn cmd_lang(args: &[String]) -> ExitCode {
         };
         let comentarios = match ext {
             "rs" => lang::comentarios_rust(&txt),
-            _ => lang::comentarios_hash(&txt),
+            "py" => lang::comentarios_python(&txt),
+            _ => lang::comentarios_shell(&txt),
         };
         for (n, c) in comentarios {
             n_comentarios += 1;
@@ -509,16 +487,6 @@ fn cmd_lang(args: &[String]) -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    // MEASURED (2026-12-01): the repository is MID-MIGRATION (the comments of
-    // the tools, the corpus and the old scripts are still in Spanish), so the
-    // language findings are a WARNING with the count published: the
-    // migration advances in batches and the progress has to be visible.  The
-    // CJK/mojibake findings (corrupted text) and the catalogs BLOCK, because
-    // Those are already clean.
-    // MEASURED (2026-12-04): the Spanish comments AND the British spellings
-    // are a WARNING with a RATCHET (the migration cannot go back, but a
-    // batch that is still pending does not break the build); the CJK and
-    // the mojibake (corrupted text) BLOCK, because those are already clean.
     let graves: Vec<&Hallazgo> = hallazgos
         .iter()
         .filter(|h| {
@@ -526,11 +494,6 @@ fn cmd_lang(args: &[String]) -> ExitCode {
         })
         .collect();
     let avisos = hallazgos.len() - graves.len();
-    // MEASURED (2026-12-04, the boss): the gate printed the FIRST 100 findings
-    // and said "and N more": with 22,000 findings that hid everything that
-    // was not in the first hundred files.  Now it prints ALL of them (the
-    // log is the record) and, before, a summary by crate so the migration can
-    // be planned.
     const MAXIMO: usize = 100;
     let mut por_crate: BTreeMap<String, usize> = BTreeMap::new();
     let mut por_clase: BTreeMap<&str, usize> = BTreeMap::new();
@@ -571,27 +534,25 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     if solo_informa {
         return ExitCode::SUCCESS;
     }
-    // MEASURED (2026-12-04, the boss): "improve massively the gate".  a gate
-    // that only counts does not force anything: the count has to be a
-    // RATCHET.  The ceilings live in `tools/idioma-techo.txt` and can only
-    // go DOWN: going above one is an ERROR (the migration cannot go back).
-    if !ficheros.is_empty() {
-        // Con `--fichero` se mide una parte: el ratchet no aplica.
-    } else if let Some((subidas, bajar)) = comprobar_ratchet_idioma(&raiz, &por_clase) {
-        for (clase, techo, real) in &subidas {
-            println!(
-                "::error::RATCHET DEL IDIOMA ROTO: {} tiene {} y su techo es {} (el idioma solo puede bajar)",
-                clase, real, techo
-            );
-        }
-        for (clase, techo, real) in &bajar {
-            println!(
-                "::warning::{}: {} de {} → baja el techo en tools/idioma-techo.txt",
-                clase, real, techo
-            );
-        }
-        if !subidas.is_empty() {
-            return ExitCode::from(1);
+    // Ratchet check against `tools/idioma-techo.txt` (only when scanning the
+    // full repository, never for partial `--fichero` / `--crate` runs).
+    if !parcial {
+        if let Some((subidas, bajar)) = comprobar_ratchet_idioma(&raiz, &por_clase) {
+            for (clase, techo, real) in &subidas {
+                println!(
+                    "::error::RATCHET DEL IDIOMA ROTO: {} tiene {} y su techo es {} (el idioma solo puede bajar)",
+                    clase, real, techo
+                );
+            }
+            for (clase, techo, real) in &bajar {
+                println!(
+                    "::warning::{}: {} de {} → baja el techo en tools/idioma-techo.txt",
+                    clase, real, techo
+                );
+            }
+            if !subidas.is_empty() {
+                return ExitCode::from(1);
+            }
         }
     }
     if graves.is_empty() {
@@ -615,7 +576,7 @@ fn cmd_lang(args: &[String]) -> ExitCode {
     ExitCode::from(1)
 }
 
-// / The group of a path: the crate or the area it belongs to.
+/// Returns the reporting group (crate or top-level area) for a relative path.
 fn grupo_de(fichero: &str) -> String {
     let partes: Vec<&str> = fichero.split('/').collect();
     match partes.as_slice() {
@@ -627,11 +588,10 @@ fn grupo_de(fichero: &str) -> String {
     }
 }
 
-/// The ratchet of the language: the ceilings of `tools/idioma-techo.txt`.
+/// Checks current language finding counts against `tools/idioma-techo.txt`.
 ///
-/// Returns `(subidas, bajar)`: the classes that went OVER their ceiling (an
-// / error) and the ones that went under (a warning: the ceiling has to go
-// / down with them).
+/// Returns `(regressions, lowerable)`: classes exceeding their ceiling (error)
+/// and classes strictly below their ceiling (warning to lower the ceiling).
 fn comprobar_ratchet_idioma(
     raiz: &Path,
     por_clase: &BTreeMap<&str, usize>,

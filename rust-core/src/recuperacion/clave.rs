@@ -100,9 +100,23 @@ pub fn sincronizar(cfg: &crate::mobile::instalador::Config) -> Result<ResultadoC
         leer(cfg).ok_or_else(|| "no hay ninguna API key en los sitios conocidos".to_string())?;
     let destino = Path::new(&cfg.state_dir).join("megadaemon_api.key");
 
-    let ya_esta = std::fs::read_to_string(&destino)
-        .map(|t| t.trim() == clave.as_str())
-        .unwrap_or(false);
+    let modo_ok = {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::metadata(&destino)
+                .map(|m| (m.permissions().mode() & 0o777) == 0o600)
+                .unwrap_or(false)
+        }
+        #[cfg(not(unix))]
+        {
+            true
+        }
+    };
+    let ya_esta = modo_ok
+        && std::fs::read_to_string(&destino)
+            .map(|t| t.trim() == clave.as_str())
+            .unwrap_or(false);
     let escrito = if ya_esta {
         false
     } else {

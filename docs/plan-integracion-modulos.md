@@ -108,7 +108,7 @@ desacoplado al más atado:
 | Sub-lote | Módulos | Dependencia interna | Riesgo |
 |---|---|---|---|
 | **3a** | `agent_debate`, `provider_dialect`, `rrf_fusion`, `protocol` | sólo `effective_config` | bajo: se puede **re-extraer** la lógica pura al crate (como se hizo con `canal-guard`) |
-| **3b** | `durable_schema`, `reloj_inyectable`, `task_lease`, `agent_gaps`, `interrupted_close`, `route_origin`, `authorization_grants`, `swift_sba1_header`, `deobf` | `task_scheduler`, `acp_session_store`, `agent_motor`, `agent_digest`, `agent_mejora`, `lotes_credito`, `quota_guard`, `agent_core`, `delegate`, `path_jail`, `swift_archive`, `dex_decompile`, `re_deep`, `re_obf` | medio: la dependencia es de **datos**, no de servicio ⇒ se puede dejar la API y接通 el resto |
+| **3b** | `durable_schema`, `reloj_inyectable`, `task_lease`, `agent_gaps`, `interrupted_close`, `route_origin`, `authorization_grants`, `swift_sba1_header`, `deobf` | `task_scheduler`, `acp_session_store`, `agent_motor`, `agent_digest`, `agent_mejora`, `lotes_credito`, `quota_guard`, `agent_core`, `delegate`, `path_jail`, `swift_archive`, `dex_decompile`, `re_deep`, `re_obf` | medium: the dependency is on **data**, not on a service -> keep the API and wire up the rest |
 | **3c** | `data_db`, `daemon_socket`, `masked_key`, `agent_adapters`, `mcp_registry` | `cockpit_server`, `agent_loop`, `providers`, `service_bus`, `mcp_ext`, `tool_policy`, `secretos`, `api_key` | **alto**: `masked_key` depende de `cockpit_server` y `agent_adapters` de `agent_loop`+`providers`+`service_bus` ⇒ tocar estos módulos **es tocar el corazón del daemon** ⇒ **revisar el dueño de cada fichero antes de tocarlo** |
 
 **Gates de cada sub-lote**: los 8 del lote 1 + `cargo test --lib` **completo** (no

@@ -21,40 +21,38 @@
 //!
 //! This module used to be `tools/check-sintaxis.sh` (65 lines).
 
-use std::fs;
+use crate::walk::{self, WalkOptions};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::Mutex;
 
-// / The directories that never hold the code of the crate.
-const EXCLUIDOS: [&str; 3] = ["target", "artifacts", "vendor"];
+/// Directories that never hold repository Rust crates.
+const EXCLUIDOS: [&str; 8] = [
+    ".git",
+    "target",
+    "target-test",
+    "artifacts",
+    "vendor",
+    "node_modules",
+    "uploads",
+    "extracted",
+];
 
-// /The files of Rust of the repository.
+/// Discovers repository `.rs` files (git-tracked when in a git worktree, with
+/// ignore-aware filesystem fallback for temporary test fixtures).
 fn ficheros_rust(raiz: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let mut pila = vec![raiz.to_path_buf()];
-    while let Some(dir) = pila.pop() {
-        let Ok(entradas) = fs::read_dir(&dir) else {
-            continue;
-        };
-        for e in entradas.flatten() {
-            let p = e.path();
-            let nombre = e.file_name().to_string_lossy().to_string();
-            if p.is_dir() {
-                if EXCLUIDOS.contains(&nombre.as_str()) || nombre.starts_with('.') {
-                    continue;
-                }
-                pila.push(p);
-            } else if p.extension().and_then(|x| x.to_str()) == Some("rs") {
-                out.push(p);
-            }
-        }
-    }
-    out.sort();
-    out
+    let opts = WalkOptions {
+        extensions: &["rs"],
+        excluded_dirs: &EXCLUIDOS,
+        excluded_prefixes: &[],
+        include_hidden_workflows: false,
+        include_gitignore_file: false,
+        respect_git: true,
+    };
+    walk::discover_files(raiz, &opts)
 }
 
-// / The gate.
+/// Entry point of the `sintaxis` gate.
 pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     let ficheros = ficheros_rust(raiz);
     let total = ficheros.len();

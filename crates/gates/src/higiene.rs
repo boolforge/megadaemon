@@ -12,26 +12,30 @@
 //! => the four jobs of the CI went red => NO ARM64 was published (10 h
 //! without a binary).
 
+use crate::lex;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// A declaration of a module (`pub mod x;`).
+/// Extracts top-level module declarations (`pub mod x;`, `pub(crate) mod x;`,
+/// `mod x;`) with exact 1-based line numbers, ignoring comments and strings.
 fn declaraciones(texto: &str) -> Vec<(String, usize)> {
+    let codigo = lex::sin_comentarios(texto);
     let mut out = Vec::new();
-    for (i, linea) in texto.lines().enumerate() {
+    for (i, linea) in codigo.split('\n').enumerate() {
         let s = linea.trim();
         let resto = s
-            .strip_prefix("pub mod ")
+            .strip_prefix("pub(crate) mod ")
+            .or_else(|| s.strip_prefix("pub(super) mod "))
+            .or_else(|| s.strip_prefix("pub mod "))
             .or_else(|| s.strip_prefix("mod "))
             .unwrap_or("");
         let Some(nombre) = resto.strip_suffix(';') else {
             continue;
         };
         let nombre = nombre.trim();
-        // Only a plain name: `mod x { .. }` (inline) has no semicolon and
-        // `#[path]` is not a declaration of this form.
+        // Only plain external declarations; inline `mod x { .. }` has no `;`.
         if nombre.is_empty()
             || !nombre
                 .chars()

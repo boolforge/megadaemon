@@ -113,7 +113,7 @@ fn comprobar_que_el_techo_solo_baja(root: &Path, file: &str, sep: char) {
         return;
     }
     let mut anterior: Option<BTreeMap<String, usize>> = None;
-    for c in commits.iter().rev() {
+    for c in &commits {
         let Some(texto) = contenido(root, c, file) else {
             continue;
         };

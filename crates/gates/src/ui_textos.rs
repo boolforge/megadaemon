@@ -144,14 +144,35 @@ pub fn prosa(texto: &str) -> bool {
         >= 2
 }
 
-// / Removes the comments and the script/style blocks.
+/// Truncates a string to at most `max_chars` Unicode scalar values without
+/// ever slicing mid-character.
+fn trunc_utf8(s: &str, max_chars: usize) -> String {
+    if s.chars().count() <= max_chars {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max_chars).collect();
+    out.push('…');
+    out
+}
+
+/// Case-insensitive ASCII substring search returning the byte offset.
+fn find_ascii_ci(haystack: &str, needle: &str) -> Option<usize> {
+    let hb = haystack.as_bytes();
+    let nb = needle.as_bytes();
+    if nb.is_empty() || hb.len() < nb.len() {
+        return None;
+    }
+    (0..=hb.len() - nb.len()).find(|&i| hb[i..i + nb.len()].eq_ignore_ascii_case(nb))
+}
+
+/// Removes HTML comments and `<script>`/`<style>` blocks (case-insensitive).
 fn limpia_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut resto = html;
     loop {
         let mut corte: Option<(usize, &str)> = None;
         for marca in ["<!--", "<script", "<style"] {
-            if let Some(i) = resto.find(marca) {
+            if let Some(i) = find_ascii_ci(resto, marca) {
                 if corte.map(|(j, _)| i < j).unwrap_or(true) {
                     corte = Some((i, marca));
                 }
@@ -165,8 +186,12 @@ fn limpia_html(html: &str) -> String {
                 .map(|k| i + k + 3)
                 .unwrap_or(resto.len())
         } else {
-            let tag = if marca == "<script" { "</script>" } else { "</style>" };
-            match resto[i..].find(tag) {
+            let tag = if marca == "<script" {
+                "</script>"
+            } else {
+                "</style>"
+            };
+            match find_ascii_ci(&resto[i..], tag) {
                 Some(k) => i + k + tag.len(),
                 None => resto.len(),
             }
@@ -334,7 +359,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
         let txt = fs::read_to_string(&p).unwrap_or_default();
         for t in texto_visible(&txt) {
             if prosa(&t) {
-                errores.push(format!("{}: {:?}", nombre, &t[..t.len().min(120)]));
+                errores.push(format!("{}: {:?}", nombre, trunc_utf8(&t, 120)));
             }
         }
     }
@@ -388,7 +413,7 @@ pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     if total > 0 && !informa {
         println!("LA UI TIENE TEXTOS VISIBLES EN ESPANOL:");
         for (rel, k, v) in &detalle {
-            println!("  - {} [{}] {:?}", rel, k, &v[..v.len().min(120)]);
+            println!("  - {} [{}] {:?}", rel, k, trunc_utf8(v, 120));
         }
         return ExitCode::from(1);
     }

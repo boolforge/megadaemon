@@ -15,12 +15,14 @@
 //!
 //! This module used to be `tools/auditar-mod-duplicados.py` (56 lines).
 
+use crate::lex;
+use crate::walk::{self, WalkOptions};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// The declaration of a module in a line: (indentation, name).
+/// Extracts a module declaration from a masked line: `(indentation, name)`.
 fn declaracion(linea: &str) -> Option<(usize, String)> {
     let sin = linea.trim_start();
     let sangria = linea.len() - sin.len();
@@ -46,44 +48,40 @@ fn declaracion(linea: &str) -> Option<(usize, String)> {
     Some((sangria, nombre))
 }
 
-/// Every .rs of the tree, WITHOUT the build and the preserved artifacts.
-fn ficheros_rs(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entradas) = fs::read_dir(dir) else {
-        return;
+/// Discovers every `.rs` file in `dir`, excluding build outputs, third-party
+/// corpora, and untracked scratch files when inside a git worktree.
+fn ficheros_rs(dir: &Path) -> Vec<PathBuf> {
+    let opts = WalkOptions {
+        extensions: &["rs"],
+        excluded_dirs: &[
+            ".git",
+            "target",
+            "target-test",
+            "node_modules",
+            "artifacts",
+            "vendor",
+            "uploads",
+        ],
+        ..WalkOptions::default()
     };
-    for e in entradas.flatten() {
-        let p = e.path();
-        let nombre = p
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_default();
-        if p.is_dir() {
-            if matches!(nombre.as_str(), ".git" | "target" | "node_modules" | "artifacts") {
-                continue;
-            }
-            ficheros_rs(&p, out);
-        } else if p.extension().and_then(|x| x.to_str()) == Some("rs") {
-            out.push(p);
-        }
-    }
+    walk::discover_files(dir, &opts)
 }
 
-/// The gate.
+/// Entry point of `md-gates mod-duplicados`.
 pub fn cmd(args: &[String], raiz: &Path) -> ExitCode {
     let base = args
         .first()
         .map(PathBuf::from)
         .unwrap_or_else(|| raiz.to_path_buf());
-    let mut ficheros = Vec::new();
-    ficheros_rs(&base, &mut ficheros);
-    ficheros.sort();
+    let ficheros = ficheros_rs(&base);
     let mut hallazgos = 0usize;
     for f in &ficheros {
         let Ok(texto) = fs::read_to_string(f) else {
             continue;
         };
+        let codigo = lex::sin_comentarios(&texto);
         let mut vistos: BTreeMap<(usize, String), Vec<usize>> = BTreeMap::new();
-        for (i, linea) in texto.lines().enumerate() {
+        for (i, linea) in codigo.split('\n').enumerate() {
             if let Some(clave) = declaracion(linea) {
                 vistos.entry(clave).or_default().push(i + 1);
             }

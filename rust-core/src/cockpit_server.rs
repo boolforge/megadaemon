@@ -134,26 +134,24 @@ fn copiar_config_si_falta(desde: &str, hacia: &str) {
 }
 /// BASE directory of the instance: the **parent** of `state_dir()`.
 ///
-/// UNA SOLA FUENTE DE VERDAD (medido 2026-11-21): `uploads`, `extracted`,
-/// `web` y `re_pipeline` tenían rutas FIJAS a
-/// `/data/user/0/com.agy/files/megadaemon/...`, which DO NOT exist on mobile.
-/// Real consequence: the template deployed by the installer in
-/// `$PREFIX/web/cockpit_template.html` NUNCA se usaba (el binario caía al
-/// `include_str!` embebido => cualquier arreglo de la UI necesitaba recompilar
-/// the binary to reach the mobile) and the attachments were saved in the
-/// private directory of the app instead of in the deployment prefix.
+/// SINGLE SOURCE OF TRUTH (measured 2026-11-21): `uploads`, `extracted`,
+/// `web`, and `re_pipeline` used to hardcode `/data/user/0/com.agy/files/megadaemon/...`,
+/// which does not exist on standalone mobile deployments. As a result, the
+/// installer-deployed `$PREFIX/web/cockpit_template.html` was never loaded
+/// (falling back to embedded `include_str!`), and uploads landed in the app's
+/// private sandbox instead of the deployment prefix.
 ///
-/// Al derivarlo de `state_dir()`:
-///   * móvil  (`MEGADAEMON_STATE_DIR=/data/local/tmp/megadaemon/state`)
+/// Deriving from `state_dir()`:
+///   * mobile (`MEGADAEMON_STATE_DIR=/data/local/tmp/megadaemon/state`)
 ///     -> `/data/local/tmp/megadaemon/{uploads,extracted,web,re_pipeline}`
-/// * in-app (crate default)
+///   * in-app (crate default)
 ///     -> `/data/user/0/com.agy/files/megadaemon/{uploads,extracted,web,re_pipeline}`
-/// In both cases it is exactly where the installer already leaves the files.
+/// Both resolve to the exact directories populated by the installer.
 pub fn base_dir() -> String {
     base_dir_of(&state_dir())
 }
 
-/// Versión PURA de [`base_dir`] (testeable sin tocar el entorno).
+/// Pure version of [`base_dir`] (testable without touching environment variables).
 pub fn base_dir_of(state_dir: &str) -> String {
     match Path::new(state_dir).parent() {
         Some(p) => {
@@ -173,31 +171,30 @@ pub fn instance_dir() -> String {
     base_dir()
 }
 
-/// Attachments uploaded by the UI.
+/// Attachments uploaded via the UI.
 pub fn uploads_dir() -> String {
     format!("{}/uploads", base_dir())
 }
 
-/// Adjuntos ya extraídos.
+/// Extracted attachment payloads.
 pub fn extracted_dir() -> String {
     format!("{}/extracted", base_dir())
 }
 
-/// Output from the reverse engineering pipeline.
+/// Output from the reverse-engineering pipeline.
 pub fn re_dir() -> String {
     format!("{}/re_pipeline", base_dir())
 }
 
-/// HTML template of the UI on disk (if it exists; if not, the embedded one).
+/// HTML UI template path on disk (falls back to embedded copy if absent).
 pub fn template_path() -> String {
     format!("{}/web/cockpit_template.html", base_dir())
 }
 
 /// ── Cockpit authentication (v13.2 S08) ────────────────────────────────
-/// The cockpit EXECUTES commands (root) through the SEERE agent.  With
-/// `Access-Control-Allow-Origin: *` y sin autenticación, cualquier página
-/// website visited by the mobile (or anyone on the LAN) could do POST
-/// /api/chat con `$ ...` y obtener ejecución de comandos como root.
+/// The cockpit executes root commands through the SEERE agent. With open
+/// `Access-Control-Allow-Origin: *` and no auth, any website visited on the
+/// phone (or any LAN host) could POST `/api/chat` with `$ ...` for root RCE.
 ///
 /// Now:
 /// * the token is generated at boot (or comes in SEERE_AUTH_TOKEN) and is
@@ -457,48 +454,31 @@ fn has_proxy_headers(headers: &str) -> bool {
     .any(|h| low.contains(h))
 }
 
-/// Does the request come from the LOCAL browser of the device itself?
+/// Returns whether the request originates from the device's local browser.
 ///
-/// It is supported without API key only if EVERYTHING is true:
-/// 1. peer loopback (the Chrome of the mobile itself),
-///   2. Host loopback (`localhost`, `127.0.0.1`, `[::1]`),
-/// 3. WITHOUT proxy headers (that is, it does not enter through the tunnel).
+/// Allowed without an API key only when ALL three hold:
+/// 1. Loopback peer (on-device Chrome),
+/// 2. Loopback Host (`localhost`, `127.0.0.1`, `[::1]`),
+/// 3. No proxy headers (not arriving through the tunnel).
 ///
-/// The public tunnel still requires API key: its host is a domain and its
-/// Requests carry proxy headers.  A client who falsifies
-/// `Host: localhost` no puede quitar esas cabeceras ⇒ no cuela.
+/// The public tunnel still requires an API key: its host is a public domain and
+/// carries proxy headers. Spoofing `Host: localhost` cannot strip those headers.
 fn local_browser_request(peer: &std::net::IpAddr, headers: &str) -> bool {
     api_key::is_loopback(peer) && host_is_loopback(headers) && !has_proxy_headers(headers)
 }
 
 fn requires_auth(path: &str, _method: &str, local_browser: bool) -> bool {
-    // v13.2.3 (AUTH-01…AUTH-06): FAIL-CLOSED.
+    // v13.2.3 (AUTH-01..AUTH-06): FAIL-CLOSED.
+    // Previously only POSTs required a session token, leaving stateful or
+    // sensitive GET endpoints exposed (`/api/vision_start`, `/api/memory_freeze`,
+    // `/api/providers`, `/api/live_frame`). Because the cockpit also listens on
+    // loopback/LAN where any local process can reach 127.0.0.1:<port>, every
+    // data endpoint requires a token regardless of HTTP method.
     //
-    // Before, only POSTs were protected, and endpoints remained in the GET branch
-    // with status effect or with sensitive data:
-    //   * GET /api/vision_start  -> arrancaba el worker de visión continua
-    // (a PERMANENT thread that burns CPU on the device) no token;
-    //   * GET /api/memory_freeze -> escribía/congelaba ficheros sin token;
-    //   * GET /api/providers     -> volcaba el catálogo de proveedores;
-    // * GET /api/live_frame -> returned a frame from the camera.
-    //
-    // The restricted CORS closes the "any mobile website" vector, but the
-    // cockpit also listens on the LAN: any process on the device
-    // puede llamar a 127.0.0.1:<puerto>.  Por eso ahora TODO lo que no sea
-    // the HTML page requires token, regardless of the method.
-    //
-    // The only public surface is `GET /` (and `/index.html`): it is its own
-    // page.  NOTE: since v13.4 (AUDIT-WEB-06) the PUBLIC page DOES NOT have the
-    // token: only the device's LOCAL browser receives it embedded
-    // (Host loopback + no proxy headers).  Without open CORS, one origin
-    // external cannot read the response from the page.
-    // v15 (W1): la UI v2 (`/v2`) y su hoja de estilos (`/webui_v2.css`) son
-    // PÚBLICAS igual que `/`: son HTML/CSS, no datos.  Sin esta exención, por
-    // the tunnel the page would ask for a token that does not yet exist (403) and the
-    // Browser would request CSS without headers (401) ⇒ UI would load without
-    // estilos.  Los DATOS de la v2 (`/api/v2/*`) siguen protegidos.
-    // v15 (W1): the page, its CSS and `/channel.json` (public, payload
-    // minimum: channel URLs + ts; neither credentials nor IP nor pids).
+    // Public HTML/CSS pages (`/`, `/v2`, `/webui_v2.css`, `/agy`, etc.) and
+    // minimal `/channel.json` (only channel URLs + ts, no IP/PIDs/secrets)
+    // remain public so the page shell can load before token exchange.
+    // All v2 data routes (`/api/v2/*`) remain protected.
     if path == "/"
         || path == "/index.html"
         || path == "/v2"
@@ -512,58 +492,41 @@ fn requires_auth(path: &str, _method: &str, local_browser: bool) -> bool {
     {
         return false;
     }
-    // Monitoring endpoints are READ ONLY: they do not require the
-    // local session token (remote access control is the API key).
+    // Read-only monitoring endpoints skip the local session token (remote
+    // callers are still gated by the API key).
     if matches!(
         path,
         "/health" | "/api/health" | "/metrics" | "/api/metrics"
     ) {
         return false;
     }
-    // v14 (UI-16 CRITICAL): API key → session token exchange CANNOT
-    // require the session token: it would be a deadlock (request a token to be able to
-    // hand over a token) and the UI would be dead with 403 on all
-    // data calls.  The credential that protects it is the API key, which the
-    // API key gate already validated before getting here.
+    // v14 (UI-16 CRITICAL): API key -> session token exchange cannot require
+    // an existing session token (deadlock); the API key gate already validated
+    // the caller before reaching this check.
     if path == "/api/session/exchange" {
         return false;
     }
-    // v14: el navegador LOCAL (ver `local_browser_request`) lee sin token de
-    // session: we inject the token into the page.  THE SCRIPTURES
-    // (POST/PUT/DELETE) continue to demand token ⇒ a malicious website that
-    // With the mobile port you still cannot execute commands.
-    // v15 (A-18 · rest, P1): the "local" exemption remains **ONLY in the
-    // PAGE** (already exempt above) and in read-only probes.
-    //
-    // Antes: `local_browser && method == "GET"` eximía de token a **TODOS**
-    // the GETs of a "local" client ⇒ any app installed on the mobile
-    // (que conecta desde 127.0.0.1) leía `/api/providers`, `/api/status`,
-    // `/api/live_frame`… **no credential**: data leak (root already
-    // cerró `9f30665`).
-    //
-    // The local browser loses nothing: its token is embedded in the
-    // page** served by the daemon itself (and injected by the bridge); "local"
-    // It is also decided by the **real loopback peer**, not just the `Host`.
+    // v15 (A-18): the local-browser exemption applies ONLY to the HTML page
+    // shell and read-only probes — never to arbitrary `/api/*` GETs, which
+    // previously let any local app read `/api/providers` and `/api/status`
+    // without credentials. The local browser receives its session token via
+    // cookie/page injection from the daemon itself.
     let _ = local_browser;
-    // v16 (asimilación de Antigravity): el language server de Antigravity
-    // (`com.agy`, 127.0.0.1:45157) habla con el gateway **sin** poder
-    // send our session token (not a cockpit client).  You will
-    // exempts token **only** on Gemini dialect routes and **only**
-    // if the request is local (peer loopback + Host loopback + without
-    // proxy headers): the public tunnel (domain host) follows
-    // requiring API key ⇒ nothing is opened to the outside.
+    // v16 (Antigravity assimilation): the Antigravity language server
+    // (`com.agy`, 127.0.0.1:45157) speaks the Gemini dialect without our
+    // session token. Exempt ONLY Gemini routes AND ONLY for verified local
+    // loopback requests without proxy headers.
     if local_browser && crate::llm_gateway::gemini_route(path).is_some() {
         return false;
     }
     true
 }
 
-/// Payload **public and minimum** of the channel state.
+/// Public minimal payload of the channel state.
 ///
-/// From the `state/channel.json` on disk only what is necessary to
-/// rediscover channel: `quick`, `duckdns`, `canonical` and `ts`.  **Never**
-/// salen `ip_publica` ni `cloudflared_pids` (huella del móvil): ésos se
-/// They remain in the local file.
+/// Exposes only what is needed to rediscover the channel (`quick`, `duckdns`,
+/// `canonical`, `ts`). Never exposes `ip_publica` or `cloudflared_pids`
+/// (device fingerprint remains strictly on disk).
 pub fn channel_public_payload(v: &Value) -> Value {
     let mut out = serde_json::Map::new();
     for k in ["quick", "duckdns", "canonical", "ts"] {
@@ -576,142 +539,83 @@ pub fn channel_public_payload(v: &Value) -> Value {
     serde_json::Value::Object(out)
 }
 
-/// Resolves the cockpit HTML.
-///
-/// BUG v13.0: the route was HARDCODE to the Android path, so outside
-/// from the cell phone (or at a repo checkout) the cockpit served a
-/// `<h1>...</h1>` de 45 bytes: la UI "no funcionaba" y no había ni un error
-/// visible.  Now they are tested, in order:
-///   1. $MEGADAEMON_WEB_TEMPLATE
-///   2. <dir del binario>/../../web/cockpit_template.html
-///   3. <dir del binario>/web/cockpit_template.html
-/// 4. ./web/cockpit_template.html
-/// 5. the usual Android path
-/// Cockpit template **V2** (the good one): nodes, dashboard, RE, distribution,
-/// swarm, logs and configuration.
-///
-/// MEASURED (2026-11-23, user complaint): the cell phone served V1
-/// (`cockpit_template.html`), que tiene 7 vistas y **no tiene ni nodos ni
-/// logs or configuration** => "the web UI is the worst thing about the project."  The V2
-/// It has 12 views and it is the one that must be served.
-///
-/// Se resuelve aparte de la V1 para poder dejar la V1 en `/legacy` (no se
-/// loses nothing) and for health to say which UI is being served.
-pub fn resolve_template_v2() -> Option<String> {
+/// Shared disk-asset resolver for web UI templates (checks env override,
+/// paths relative to the executable, cwd, and instance directory).
+fn resolve_web_asset(env_var: &str, file_name: &str, extra_path: Option<String>) -> Option<String> {
     let mut cands: Vec<String> = Vec::new();
-    if let Ok(p) = std::env::var("MEGADAEMON_WEB_TEMPLATE_V2") {
+    if let Ok(p) = std::env::var(env_var) {
         cands.push(p);
     }
+    let rel = format!("web/{file_name}");
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            cands.push(
-                dir.join("../../web/cockpit_v2.html")
-                    .to_string_lossy()
-                    .into(),
-            );
-            cands.push(dir.join("../web/cockpit_v2.html").to_string_lossy().into());
-            cands.push(dir.join("web/cockpit_v2.html").to_string_lossy().into());
+            cands.push(dir.join(format!("../../{rel}")).to_string_lossy().into());
+            cands.push(dir.join(format!("../{rel}")).to_string_lossy().into());
+            cands.push(dir.join(&rel).to_string_lossy().into());
         }
     }
-    cands.push("web/cockpit_v2.html".to_string());
-    cands.push("../web/cockpit_v2.html".to_string());
-    cands.push(format!("{}/web/cockpit_v2.html", instance_dir()));
-    for c in cands {
-        if Path::new(&c).exists() {
-            return Some(c);
-        }
+    cands.push(rel.clone());
+    cands.push(format!("../{rel}"));
+    if let Some(extra) = extra_path {
+        cands.push(extra);
     }
-    None
+    cands.push(format!("{}/{rel}", instance_dir()));
+    cands.into_iter().find(|c| Path::new(c).exists())
 }
 
-/// Embedded HTML cockpit template **V1** (the legacy, in `/legacy`).
+/// Resolves the V2 cockpit HTML template (12 views: nodes, dashboard, RE,
+/// distribution, swarm, logs, config). Resolved separately from V1 so legacy
+/// stays available under `/legacy`.
+pub fn resolve_template_v2() -> Option<String> {
+    resolve_web_asset("MEGADAEMON_WEB_TEMPLATE_V2", "cockpit_v2.html", None)
+}
+
+/// Embedded legacy HTML cockpit template V1 (served at `/legacy`).
 pub const EMBEDDED_TEMPLATE: &str = include_str!("../../web/cockpit_template.html");
 
-/// Embedded HTML cockpit template **V2** (the one served now).
+/// Embedded HTML cockpit template V2 (default UI).
 pub const EMBEDDED_V2_HTML: &str = include_str!("../../web/cockpit_v2.html");
 
-/// Plantilla HTML embebida del cockpit **de Antigravity** (`/agy`).
+/// Embedded HTML cockpit template for Antigravity (`/agy`).
 ///
-/// MEASURED (2026-11-27): el fichero `web/cockpit_antigravity.html` EXISTÍA en
-/// el repo pero **no lo servía nadie** (`cockpit_server.rs` sólo embebía
-/// `cockpit_template.html`, `cockpit_v2.html` y `webui_v2.css`) ⇒ era una
-/// dead page  Now it has its own route and is the real UI for the
-/// Antigravity agent: streaming, real model selector, reconnection and
-/// the 3 levels of error in one line.
+/// MEASURED (2026-11-27): `web/cockpit_antigravity.html` existed in the repo
+/// without any route serving it; now served at `/agy` with streaming, real
+/// model selection, reconnection, and concise error reporting.
 pub const EMBEDDED_ANTIGRAVITY_HTML: &str = include_str!("../../web/cockpit_antigravity.html");
 
-/// Antigravity UI template path on disk (so it can be updated
-/// without recompiling, as is done with V2).
+/// On-disk path for the Antigravity UI template (updatable without rebuilding).
 pub fn antigravity_html_path(base: &str) -> PathBuf {
     PathBuf::from(base)
         .join("web")
         .join("cockpit_antigravity.html")
 }
 
-/// Path to the LEGACY UI template (v1), served in `/legacy`.
-///
-/// MEASURED (2026-11-23): it is preserved because it has views that V2 does not yet
-/// It has (inspect, npu, swarm, vram) and the agent chat page.
+/// Resolves the legacy V1 UI template served at `/legacy` (kept for views not
+/// yet ported to V2 such as inspect, npu, swarm, and vram).
 pub fn resolve_template() -> Option<String> {
-    let mut cands: Vec<String> = Vec::new();
-    if let Ok(p) = std::env::var("MEGADAEMON_WEB_TEMPLATE") {
-        cands.push(p);
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            cands.push(
-                dir.join("../../web/cockpit_template.html")
-                    .to_string_lossy()
-                    .into(),
-            );
-            cands.push(
-                dir.join("../web/cockpit_template.html")
-                    .to_string_lossy()
-                    .into(),
-            );
-            cands.push(
-                dir.join("web/cockpit_template.html")
-                    .to_string_lossy()
-                    .into(),
-            );
-        }
-    }
-    cands.push("web/cockpit_template.html".to_string());
-    cands.push("../web/cockpit_template.html".to_string());
-    // The path derived from the daemon state is the one the installer
-    // uses ($PREFIX/web) => the deployed template IS used.
-    cands.push(template_path());
-    cands.push(format!("{}/web/cockpit_template.html", instance_dir()));
-    for c in cands {
-        if Path::new(&c).exists() {
-            return Some(c);
-        }
-    }
-    None
+    resolve_web_asset(
+        "MEGADAEMON_WEB_TEMPLATE",
+        "cockpit_template.html",
+        Some(template_path()),
+    )
 }
 
 pub const EMBEDDED_V2_CSS: &str = include_str!("../../web/webui_v2.css");
 
-/// UI v2 HTML path **deployed to disk** (if exists).
-///
-/// The v2 UI was embedded => reaching the mobile required **recompiling** the binary
-/// (any CSS/HTML fixes stayed in the repo until the next
-/// build).  Con esto, desplegar `web/cockpit_v2.html` y `web/webui_v2.css` en
-/// `<base_dir>/web/` updates the interface **without touching the binary**, just like
-/// the v1 template, which is already served from disk.
+/// On-disk path for the V2 UI HTML so updating `web/cockpit_v2.html` under
+/// `<base_dir>/web/` takes effect without recompiling the binary.
 pub fn v2_html_path(base: &str) -> PathBuf {
     Path::new(base).join("web").join("cockpit_v2.html")
 }
 
-/// UI v2 stylesheet path **deployed to disk** (if exists).
+/// On-disk path for the V2 UI stylesheet (`web/webui_v2.css`).
 pub fn v2_css_path(base: &str) -> PathBuf {
     Path::new(base).join("web").join("webui_v2.css")
 }
 
-/// Etiqueta de procedencia de un asset de la UI: `disk` (fichero desplegado)
-/// o `embedded` (copia dentro del binario).  Viaja en la cabecera
-/// `X-Megadaemon-UI-Source` => el bootstrap del PC puede comprobar **sin
-/// guess** that the UI served is the one on disk.
+/// Origin label for a served UI asset: `disk` (deployed file) or `embedded`
+/// (compiled into the binary), sent via `X-Megadaemon-UI-Source` so clients
+/// can verify the live UI source without guessing.
 fn ui_source_tag(from_disk: bool) -> &'static str {
     if from_disk {
         "disk"
@@ -720,7 +624,7 @@ fn ui_source_tag(from_disk: bool) -> &'static str {
     }
 }
 
-/// Ruta con query, como la espera `webui::dispatch` (que hace `split_query`).
+/// Reattaches the query string for `webui::dispatch` (which expects `split_query`).
 fn with_query(path: &str, query: &str) -> String {
     if query.is_empty() {
         path.to_string()
@@ -729,54 +633,43 @@ fn with_query(path: &str, query: &str) -> String {
     }
 }
 
-/// THE MOBILE CONTROL PLANE over HTTP (the SAME handler for GET and
-/// POST).
+/// Mobile HTTP control plane (shared handler for GET and POST).
 ///
-/// MEASURED (2026-12-01): These five routes were **only** on the GET router
-/// ⇒ un POST caía en el `404` final del router POST y el plano de control
-/// was unusable from the browser (which is just what the boss asked for:
-/// *"that all this can be done through web ui"*).  The MCP did work
-/// (calls Rust functions), that's why the bug was not visible from the
-/// bank: it was the **Web UI** that was broken.
+/// MEASURED (2026-12-01): these routes previously existed only in the GET
+/// router, causing browser POST calls to fall through to 404.
 ///
-/// * `GET  /api/reparar`        → diagnóstico del entorno.
-/// * `POST /api/reparar`        → `{"reparar": true}` lo arregla.
-/// * `POST /api/autorreparar`   → `{"accion": "diagnostico|restaurar|estado"}`.
-/// * `GET  /api/mantenimiento` → el parte consolidado (no toca el disco).
-/// * `POST /api/mantenimiento` → `{"accion": "<accion>"}` (las 10 de
-///   `crate::maintenance::ACCIONES`).
-/// * `GET  /api/credenciales`  → el estado de Drive y GitHub (nunca el
-/// secret: only his sha16).
-/// * `POST /api/credenciales`  → `{"accion": "drive_autorizar" |
-///   "drive_codigo" | "github" | "verificar", ...}`.
-/// * `GET  /api/rescate`        → el estado del rescate y su log.
-/// * `POST /api/rescate`        → lo lanza.
-fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
-    let cuerpo: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
+/// * `GET  /api/reparar`       -> environment diagnosis.
+/// * `POST /api/reparar`       -> `{"reparar": true}` applies repairs.
+/// * `POST /api/autorreparar`  -> `{"accion": "diagnostico|restaurar|estado"}`.
+/// * `GET  /api/mantenimiento` -> consolidated read-only status report.
+/// * `POST /api/mantenimiento` -> `{"accion": "<action>"}` (`crate::maintenance::ACCIONES`).
+/// * `GET  /api/credenciales`  -> Drive & GitHub status (never secrets, only sha16).
+/// * `POST /api/credenciales`  -> `{"accion": "drive_autorizar"|"drive_codigo"|"github"|"verificar"}`.
+/// * `GET  /api/rescate`       -> rescue status and log tail.
+/// * `POST /api/rescate`       -> launches or installs rescue.
+fn mobile_control_plane(method: &str, path: &str, body_slice: &[u8]) -> Value {
+    let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
     match path {
-        // The daemon repairs ITS OWN environment.  GET = diagnose only;
-        // POST {"reparar": true} = diagnostica y arregla.
-        // It is idempotent and each link says what/touches/blocks.
-        // MEASURED (2026-11-28): se anade {"accion": "restaurar"}
-        // (the COMPLETE process of tools/restorar-movil.sh, with
-        // presupuesto) y {"accion": "estado"}.
+        // Self-diagnosis and repair (idempotent). GET diagnoses; POST with
+        // `{"reparar": true}` applies fixes; `{"accion": "restaurar"|"estado"}`
+        // dispatches to `self_repair`.
         "/api/reparar" => {
-            let accion = cuerpo
+            let action = body
                 .get("accion")
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            match accion.as_str() {
+            match action.as_str() {
                 "restaurar" | "restore" | "estado" | "state" => {
-                    crate::self_repair::tool_dispatch(&cuerpo)
+                    crate::self_repair::tool_dispatch(&body)
                 }
                 _ => {
-                    let reparar = method == "POST"
-                        && cuerpo
+                    let do_repair = method == "POST"
+                        && body
                             .get("reparar")
                             .and_then(|v| v.as_bool())
                             .unwrap_or(false);
-                    if reparar {
+                    if do_repair {
                         crate::repair_environment::reparar_ahora().a_json()
                     } else {
                         crate::repair_environment::diagnosticar().a_json()
@@ -784,124 +677,87 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
                 }
             }
         }
-        // SELF-REPAIR: the daemon fixes itself (the symptoms
-        // MEASURED del movil).  POST {"accion": "diagnostico" |
-        // "restaurar" | "estado", "fuerza": bool}.
-        "/api/autorreparar" => crate::self_repair::tool_dispatch(&cuerpo),
-        // The history of the versions (the boss, 2026-12-07: "MegaDaemon is
-        // totally stupid at the history of the versions"): the ledger of the
-        // installs, which binary runs, which one is on disk and when the last
-        // install was.  The Web UI panel #movil-historial reads this.
+        // Self-repair dispatcher (`diagnostico` | `restaurar` | `estado`).
+        "/api/autorreparar" => crate::self_repair::tool_dispatch(&body),
+        // Install ledger & running-vs-on-disk binary history (`#movil-historial`).
         "/api/versions" => crate::versions::history(),
-        // MOBILE CONTROL PLAN via web (chief directive,
-        // 2026-11-30): update, verify, repair, restore and
-        // recover the system **from the browser**.
-        // MEASURED: la ruta `/api/reparar` y `/api/autorreparar` siguen
-        // alive (NO capacity is removed); this is the plan
-        // new, which also covers update/restore/recover.
+        // Unified mobile maintenance plane over HTTP (update, verify, repair,
+        // restore, recover).
         "/api/mantenimiento" => {
             if method == "GET" {
-                // MEASURED (2026-11-30): the dispatcher works with the
-                // installer front panel configuration
-                // (`prefijo`, `puerto`, `state_dir`), no con la del
-                // supervisor (`prefix`, `port`, `log`).
+                // Uses installer config (`prefijo`, `puerto`, `state_dir`), not
+                // supervisor config (`prefix`, `port`, `log`).
                 crate::maintenance::estado(&crate::mobile::instalador::Config::del_entorno())
             } else {
-                crate::maintenance::dispatch(&cuerpo)
+                crate::maintenance::dispatch(&body)
             }
         }
-        // THE NODE CREDENTIALS, from the browser (request from
-        // boss, 2026-12-01): "that all this can be done through web ui...
-        // configure Google Drive, GitHub via web".
-        //
-        // MEASURED: before you had to go to your mobile, paste a `code` in a
-        // sh window and write a PAT by hand.
+        // Drive and GitHub credential management from the browser.
         "/api/credenciales" => {
-            // MEASURED (2026-12-04, the boss: "it should get verified
-            // automatically"): reading the state kicks off the verification
-            // in the background when it is not known yet.
+            // Kick off background verification when status is still unknown.
             crate::credenciales::verificar_si_hace_falta();
-            let accion = cuerpo
+            let action = body
                 .get("accion")
                 .and_then(|v| v.as_str())
                 .unwrap_or("estado")
                 .to_string();
-            match accion.as_str() {
+            match action.as_str() {
                 "drive_autorizar" | "autorizar" => {
-                    // MEASURED (2026-12-01): the `redirect_uri` has to
-                    // EXACTLY match one authorized on the console
-                    // from Google Cloud ⇒ the UI can choose yours.
-                    let ru = cuerpo
+                    // `redirect_uri` must match a registered Google Cloud OAuth URI.
+                    let redirect_uri = body
                         .get("redirect_uri")
                         .and_then(|v| v.as_str())
                         .unwrap_or("")
                         .to_string();
-                    crate::credenciales::drive_autorizar(&ru)
+                    crate::credenciales::drive_autorizar(&redirect_uri)
                 }
                 "drive_codigo" | "codigo" => {
-                    let codigo = cuerpo.get("codigo").and_then(|v| v.as_str()).unwrap_or("");
-                    crate::credenciales::drive_codigo(codigo)
+                    let code = body.get("codigo").and_then(|v| v.as_str()).unwrap_or("");
+                    crate::credenciales::drive_codigo(code)
                 }
                 "github" | "github_token" => {
-                    let tok = cuerpo.get("token").and_then(|v| v.as_str()).unwrap_or("");
+                    let tok = body.get("token").and_then(|v| v.as_str()).unwrap_or("");
                     crate::credenciales::github_token(tok)
                 }
-                // MEASURED (2026-12-01): The boss has the Google credential in
-                // un `application_default_credentials.json` y quiere pegarla
-                // (or upload it) from the web: until now it was only possible
-                // renewing the browser flow.
+                // Allows pasting/uploading `application_default_credentials.json` via web UI.
                 "importar" | "import" => {
-                    let contenido = cuerpo
+                    let content = body
                         .get("contenido")
-                        .or_else(|| cuerpo.get("json"))
-                        .or_else(|| cuerpo.get("token"))
+                        .or_else(|| body.get("json"))
+                        .or_else(|| body.get("token"))
                         .and_then(|v| v.as_str())
                         .unwrap_or("");
-                    crate::credenciales::importar(contenido)
+                    crate::credenciales::importar(content)
                 }
-                // MEASURED (2026-12-01): the state does NOT ask Google or
-                // GitHub (the mobile goes with load1=21 and the right network): the
-                // actual checking is a separate ACTION.
+                // Live check is an explicit action to avoid blocking status reads.
                 "verificar" | "check" => crate::credenciales::verificar(),
                 "estado" | "state" => crate::credenciales::estado(),
-                // MEASURED (2026-12-01): an UNKNOWN action was answered
-                // with the state, without saying anything ⇒ the UI couldn't distinguish
-                // "I don't know what this is" about "there are no credentials" and the boss saw
-                // a "failed" without further ado.  Now it is said (and incidentally warned of
-                // that the daemon is old, what is happening on the mobile
-                // as long as the new binary is not reinstalled).
+                // Explicitly report unknown actions instead of silently returning state.
                 _ => json!({
                     "ok": false,
                     "error": "accion_desconocida",
                     "motivo": format!(
-                        "the action «{accion}» does not exist in this MegaDaemon \
+                        "the action «{action}» does not exist in this MegaDaemon \
                          (old build? reinstall the binary: md-rescate.sh)"
                     ),
                 }),
             }
         }
-        // El RESCATE desde el navegador: GET -> el estado de la última
-        // passed (with the last lines of the log, to see it LIVE);
-        // POST -> lo lanza.
-        //
-        // MEASURED: the gate is shell by nature (it is the FIRST thing
-        // runs on a broken cell phone); here it is not reimplemented, it is invoked
-        // and its output is read.
+        // Browser rescue control: GET returns latest run status & log tail;
+        // POST launches or installs the rescue script.
         "/api/rescate" => {
             if method == "POST" {
-                // MEASURED (2026-12-03): the gate can be installed from
-                // here (the daemon has it inside): before it was manual.
-                let accion = cuerpo
+                let action = body
                     .get("accion")
                     .and_then(|v| v.as_str())
                     .unwrap_or("lanzar")
                     .to_string();
-                match accion.as_str() {
+                match action.as_str() {
                     "instalar" | "install" => crate::rescate::instalar(),
                     _ => crate::rescate::lanzar(),
                 }
             } else {
-                let n = cuerpo.get("lineas").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
+                let n = body.get("lineas").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
                 crate::rescate::estado(n)
             }
         }
@@ -909,24 +765,21 @@ fn control_movil(method: &str, path: &str, body_slice: &[u8]) -> Value {
     }
 }
 
-/// Ports actually bound (aliases are best-effort).
+/// Ports actually bound at startup (aliases are best-effort).
 static OPEN_PORTS: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
-/// Alias ​​ports recovered AFTER boot (see `spawn_alias_recovery`).
+/// Alias ports recovered after startup (`spawn_alias_recovery`).
 ///
-/// BUG MEASURED (2026-11-23, mobile): after a restart of the daemon, the process
-/// Previously I still had the alias ports open => the `bind` failed
-/// ("Address already in use") => los alias NUNCA se reintentaban y la Web UI
-/// It remained dead until the next reboot.  With this record, the aliases
-/// recovered are posted to /health and served.
+/// MEASURED (2026-11-23, mobile): after a restart, an exiting daemon could still
+/// hold alias ports (`Address already in use`), leaving Web UI ports dead until
+/// reboot. Background recovery retries them and publishes recovered ports to `/health`.
 static RECOVERED_PORTS: std::sync::Mutex<Vec<u16>> = std::sync::Mutex::new(Vec::new());
-/// Main cockpit port.
+/// Primary cockpit port.
 static PRIMARY_PORT: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
-/// Moment in which the listener was born.
+/// Timestamp when the listener started.
 static LISTENER_BORN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
-/// Local IPs of the machine (heuristic: the one that the traffic would use
-/// outgoing). It is used to construct the URLs that the user must open
-/// from the PC against the mobile.
+/// Local IPs of this host (heuristic based on outbound route) used to build
+/// reachable URLs from a PC to the phone.
 pub fn local_ips() -> Vec<String> {
     let mut out = Vec::new();
     if let Ok(sock) = std::net::UdpSocket::bind("0.0.0.0:0") {
@@ -942,21 +795,11 @@ pub fn local_ips() -> Vec<String> {
     out
 }
 
-/// Web layer diagnosis.
-///
-/// The user said "the web interface does not work for me" without being able to know why
-/// qué.  Con esto, un `curl /health` dice TODO lo necesario: dónde
-/// listens, what ports are alive, what template is served, if the token
-/// is materialized and what exact URLs to open.
+/// Web layer diagnostics returned in `/health`: listening ports, active
+/// template source, materialized token status, and exact reachable URLs.
 pub fn web_diagnostics() -> Value {
-    // MEASURED (2026-11-23): the mobile served V1 (7 views, without nodes or
-    // logs or configuration).  Now V2 (12 views) and V1 are served
-    // remains in `/legacy`.  Health says it explicitly.
-    // The diagnosis must say what is truly SERVED, not what exists.
-    // on disk.  The actual order of resolution is:
-    // 1) V2 on disk 2) V2 embedded 3) V1 on disk 4) V1 embedded
-    // MEASURED (2026-11-23): the diagnosis said "file:v1" on the mobile while
-    // after the embedded V2 was being served => lied.
+    // Resolution order actually served:
+    // 1) V2 on disk  2) V2 embedded  3) V1 on disk  4) V1 embedded.
     let (template_source, template_path, template_bytes) = if let Some(p) = resolve_template_v2() {
         let b = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
         ("file:v2".to_string(), Some(p), b)
@@ -1438,66 +1281,46 @@ fn cors_allowed(origin: &str, host: &str) -> bool {
     false
 }
 
-/// The origin that the response reflects.
-///
-/// Empty when the origin is NOT allowed: the header is then OMITTED (an
-/// EMPTY `Access-Control-Allow-Origin` makes the browser abort the request
-/// with "Failed to fetch", so the header is either the origin or nothing
-/// at all).
-fn origen_reflejado(origen: &str, host: &str) -> String {
-    if cors_allowed(origen, host) {
-        origen.to_string()
+/// Origin reflected in CORS responses (empty when disallowed so the header is
+/// omitted rather than emitted empty, which breaks browser `fetch()`).
+fn reflected_origin(origin: &str, host: &str) -> String {
+    if cors_allowed(origin, host) {
+        origin.to_string()
     } else {
         String::new()
     }
 }
 
-/// The CORS header of this origin.
-///
-/// `None` means there is no header at all (the origin was not allowed).
-fn cabecera_cors(origen: &str) -> Option<String> {
-    if origen.is_empty() {
+/// Formats the CORS response headers for an allowed origin (`None` if disallowed).
+fn cors_header_block(origin: &str) -> Option<String> {
+    if origin.is_empty() {
         return None;
     }
     Some(format!(
-        "Access-Control-Allow-Origin: {origen}\r\nAccess-Control-Allow-Credentials: true\r\n"
+        "Access-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Credentials: true\r\n"
     ))
 }
-// The CANONICAL v2 route of the current request (if v1 is outdated).
-//
-// MEASURED (2026-12-03): the unique route registry (api_registry) is now
-// I knew which v1 routes are outdated, but that was not said in the
-// ANSWER.  Now the answer takes X-MegaDaemon-Canonical: the
-// Client knows where to migrate without having to look at the documentation.
+
+// Canonical v2 route for the active request (populated for deprecated v1 routes
+// so responses include `X-MegaDaemon-Canonical`).
 thread_local! {
-    static CANONICA_ACTUAL: std::cell::RefCell<String> = std::cell::RefCell::new(String::new());
+    static CURRENT_CANONICAL_ROUTE: std::cell::RefCell<String> = std::cell::RefCell::new(String::new());
 }
 
-/// Sets (or clears) the deprecation header of the current request.
-///
-/// It is called in EVERY request (not only in v1): if not, a request
-/// Once it is over, I could leave the header on the next one.
-fn fijar_canonica(path: &str) {
-    // MEASURED (2026-12-04): EVERY v1 route says what its canonical is (also
-    // las de capacidad, que ahora viven bajo `/api/v2/`): la cabecera es lo
-    // that allows you to migrate without breaking anyone.
-    let c = crate::api_registry::canonica_de_todas(path).unwrap_or_default();
-    CANONICA_ACTUAL.with(|x| *x.borrow_mut() = c);
+/// Sets (or clears) the canonical deprecation header for the current request.
+/// Must run on EVERY request so stale values never bleed across requests.
+fn set_canonical_route(path: &str) {
+    let canonical = crate::api_registry::canonica_de_todas(path).unwrap_or_default();
+    CURRENT_CANONICAL_ROUTE.with(|x| *x.borrow_mut() = canonical);
 }
 
 fn send_http_response(stream: &mut TcpStream, status: u16, content_type: &str, body: &[u8]) {
     send_http_response_with(stream, status, content_type, body, "")
 }
 
-/// Textual reason for a status code.
-///
-/// MEASURED (2026-11-26): the shim returns **verbatim** the responses of
-/// Google (401, 403, 429, 500...), and before everything that was not
-/// {200, 400, 403, 404, 413} salía como "Internal Server Error": el código
-/// It was correct but reason lied.  The client (Go) reads the code, so
-/// It didn't break anything, but the LS log and the network tools remain
-/// descolocados.
-fn motivo_http(status: u16) -> &'static str {
+/// Standard HTTP reason phrase for a status code (keeps passthrough upstream
+/// codes like 401/403/429 accurate for Go clients and network inspectors).
+fn http_reason_phrase(status: u16) -> &'static str {
     match status {
         100 => "Continue",
         101 => "Switching Protocols",
@@ -1542,7 +1365,7 @@ fn motivo_http(status: u16) -> &'static str {
     }
 }
 
-/// Como [`send_http_response`] pero con una cabecera extra.
+/// Like [`send_http_response`] with an extra pre-formatted header block.
 fn send_http_response_with(
     stream: &mut TcpStream,
     status: u16,
@@ -1550,32 +1373,28 @@ fn send_http_response_with(
     body: &[u8],
     extra_header: &str,
 ) {
-    let status_text = motivo_http(status);
+    let status_text = http_reason_phrase(status);
     let cors = CORS_ORIGIN.with(|c| c.borrow().clone());
-    // MEASURED (2026-12-03): the unique route registry (api_registry) is now
-    // I knew that v1 routes are OUTDATED, but that was not said in the
-    // ANSWER: a client calling /api/status did not have a single
-    // clue that the canonical one is /api/v2/dashboard.  Now the answer
-    // it says so (header X-MegaDaemon-Canonical).
-    let deprecacion = CANONICA_ACTUAL.with(|c| {
-        let canonica = c.borrow().clone();
-        if canonica.is_empty() {
+    // Emit `X-MegaDaemon-Canonical` for deprecated v1 routes.
+    let deprecation_headers = CURRENT_CANONICAL_ROUTE.with(|c| {
+        let canonical = c.borrow().clone();
+        if canonical.is_empty() {
             String::new()
         } else {
             format!(
                 "X-MegaDaemon-Canonical: {}\r\n\
                  X-MegaDaemon-Deprecated: v1 (use the canonical route)\r\n",
-                canonica
+                canonical
             )
         }
     });
-    // The header is OMITTED when the origin is not allowed (never empty).
-    let cors_header = cabecera_cors(&cors).unwrap_or_default();
+    // Omit `Access-Control-Allow-Origin` completely when disallowed (never empty).
+    let cors_header = cors_header_block(&cors).unwrap_or_default();
     let header = format!(
         "HTTP/1.1 {} {}\r\n\
          Content-Type: {}\r\n\
          Content-Length: {}\r\n\
-         {deprecacion}\
+         {deprecation_headers}\
          {extra_header}\
          {cors_header}\
          Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
@@ -1603,24 +1422,14 @@ fn send_json(stream: &mut TcpStream, val: &Value) {
 // SSE (Server-Sent Events) for Antigravity chat
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// MEASURED (2026-11-27): Antigravity UI **did not have streaming**:
-// client would wait for the entire call to finish and, if the daemon took a while
-// (or died), he would hang without saying anything.  The Gemini dialect that already
-// tenía el gateway (`gemini_a_sse`) emitía **un único chunk con TODO el
-// text** ⇒ It didn't help either.
-//
-// Here the stream is truly incremental: one event is sent per chunk and
-// `flush()` is done on each one, so that the text appears progressively in
-// the mobile  The provider does NOT do fine streaming (the `providers` layer is
-// request/response), so the chunks come out of the complete response:
-// It is PRESENTATION streaming, and it is said as is in the UI.
+// Incremental presentation streaming: sends one flushed SSE event per chunk
+// so mobile clients display progressive output instead of waiting silently.
 
-/// Writes the header of an SSE response (without `Content-Length`: the body
-/// goes in pieces).
+/// Writes HTTP headers for an SSE stream (chunked events, no `Content-Length`).
 fn send_sse_headers(stream: &mut TcpStream) -> std::io::Result<()> {
     let cors = CORS_ORIGIN.with(|c| c.borrow().clone());
-    // The header is OMITTED when the origin is not allowed (never empty).
-    let cors_header = cabecera_cors(&cors).unwrap_or_default();
+    // Omit `Access-Control-Allow-Origin` completely when disallowed (never empty).
+    let cors_header = cors_header_block(&cors).unwrap_or_default();
     let header = format!(
         "HTTP/1.1 200 OK\r\n\
          Content-Type: text/event-stream; charset=utf-8\r\n\
@@ -1633,20 +1442,18 @@ fn send_sse_headers(stream: &mut TcpStream) -> std::io::Result<()> {
     stream.flush()
 }
 
-/// Escribe un evento SSE (`event: <nombre>` + `data: <json>`) y lo vacía.
-fn sse_event(stream: &mut TcpStream, evento: &str, data: &Value) -> std::io::Result<()> {
+/// Writes and flushes a single SSE event (`event: <name>` + `data: <json>`).
+fn sse_event(stream: &mut TcpStream, event_name: &str, data: &Value) -> std::io::Result<()> {
     let payload = format!(
-        "event: {evento}\ndata: {}\n\n",
+        "event: {event_name}\ndata: {}\n\n",
         serde_json::to_string(data).unwrap_or_else(|_| "{}".to_string())
     );
     stream.write_all(payload.as_bytes())?;
     stream.flush()
 }
 
-/// Break a text into pieces without breaking words in half.
-///
-/// `n` = target characters per chunk (not bytes: text can take
-/// acentos y emoji).
+/// Splits text into chunks without breaking words in half (`n` = target
+/// characters per chunk, Unicode-safe for accents and emoji).
 pub fn trocear_texto(texto: &str, n: usize) -> Vec<String> {
     if texto.is_empty() {
         return Vec::new();
@@ -1798,85 +1605,78 @@ const MAX_CLIENT_THREADS: usize = 64;
 // THE TUNING KNOBS OF THE COCKPIT (only the tuning, never the auth)
 // ---------------------------------------------------------------------------
 
-/// The ceiling of concurrent clients of the cockpit.
+/// Concurrent client cap for the cockpit.
 fn max_client_threads() -> usize {
     crate::effective_config::u64_de("sistema.cockpit_max_clientes", MAX_CLIENT_THREADS as u64)
         as usize
 }
 
-/// The ceiling of the body of a request (bytes).
+/// Request body byte limit.
 fn max_body_bytes() -> usize {
     crate::effective_config::u64_de("sistema.cockpit_max_cuerpo_bytes", 8 * 1024 * 1024) as usize
 }
 
-/// The timeout of the reading of a request (seconds).
-fn timeout_lectura_s() -> u64 {
+/// Socket read timeout per request (seconds).
+fn read_timeout_secs() -> u64 {
     crate::effective_config::u64_de("sistema.cockpit_timeout_lectura_s", 60)
 }
 
-/// The timeout of the write of a response (seconds).
-fn timeout_escritura_s() -> u64 {
+/// Socket write timeout per response (seconds).
+fn write_timeout_secs() -> u64 {
     crate::effective_config::u64_de("sistema.cockpit_timeout_escritura_s", 60)
 }
 
-/// The timeout of the write of the refusal when there are too many client (s).
-fn timeout_rechazo_s() -> u64 {
+/// Socket write timeout when rejecting overload clients with 503 (seconds).
+fn reject_timeout_secs() -> u64 {
     crate::effective_config::u64_de("sistema.cockpit_timeout_rechazo_s", 2)
 }
-/// Concurrent clients in progress.
+/// Active concurrent client threads.
 static ACTIVE_CLIENTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Response sent when a handler panics.
-///
-/// AUDIT (C-07): a panic **cannot** cut the connection: the tunnel
-/// translated the cut to 502 and the client saw "the daemon is dead".
-/// Now the request that fails responds **500** and the rest of the cockpit
-/// continues to serve.
+/// Response sent when a handler panics so the tunnel sees 500 instead of a
+/// dropped socket (502) and the rest of the cockpit keeps serving.
 fn panic_response_bytes() -> &'static [u8] {
     b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 }
 
-/// Decodifica un cuerpo `Transfer-Encoding: chunked`.
+/// Decodes an HTTP `Transfer-Encoding: chunked` body (RFC 9112 §7.1).
 ///
-/// Devuelve `(cuerpo, bytes_consumidos)` si el búfer contiene la petición
-/// completa; `None` si falta algún trozo.
+/// Returns `(body, bytes_consumed)` when the buffer contains the terminating
+/// zero-length chunk, or `None` if more chunks are still needed.
 ///
-/// Format (RFC 9112 §7.1):
-/// ```text
-/// <hex>[;ext]\r\n<bytes>\r\n … 0\r\n[cabeceras de cola]\r\n
-/// ```
+/// Format: `<hex>[;ext]\r\n<bytes>\r\n ... 0\r\n[trailers]\r\n`
 ///
-/// MEASURED (2026-11-26, mobile): this is what the language server sends
-/// Antigravity para la petición de generación (`streamGenerateContent`).
-fn decodificar_chunked(buf: &[u8]) -> Option<(Vec<u8>, usize)> {
+/// MEASURED (2026-11-26, mobile): sent by the Antigravity language server for
+/// `streamGenerateContent` requests.
+fn decode_chunked_body(buf: &[u8]) -> Option<(Vec<u8>, usize)> {
     let mut pos = 0usize;
     let mut out: Vec<u8> = Vec::new();
     loop {
-        let fin_linea = find_subsequence(&buf[pos..], b"\r\n")? + pos;
-        let cab = String::from_utf8_lossy(&buf[pos..fin_linea]).to_string();
-        // The size is in hexadecimal; behind it there may be extensions (";a=b").
-        let hex = cab.split(';').next().unwrap_or("").trim().to_string();
+        let line_end = find_subsequence(&buf[pos..], b"\r\n")? + pos;
+        let header = String::from_utf8_lossy(&buf[pos..line_end]).to_string();
+        // Size is hex and may include chunk extensions (`;a=b`).
+        let hex = header.split(';').next().unwrap_or("").trim().to_string();
         if hex.is_empty() {
             return None;
         }
         let n = usize::from_str_radix(&hex, 16).ok()?;
-        pos = fin_linea + 2;
+        pos = line_end + 2;
         if n == 0 {
-            // Final Chunk: There may be tail headers and then CRLF.
-            let fin = find_subsequence(&buf[pos..], b"\r\n")? + pos + 2;
-            return Some((out, fin));
+            // Terminating chunk: optional trailers followed by CRLF.
+            let end = find_subsequence(&buf[pos..], b"\r\n")? + pos + 2;
+            return Some((out, end));
         }
         if buf.len() < pos + n + 2 {
             return None;
         }
         out.extend_from_slice(&buf[pos..pos + n]);
-        pos += n + 2; // el cuerpo del chunk y su CRLF
+        pos += n + 2; // chunk payload plus trailing CRLF
     }
 }
 
 fn handle_client(mut stream: TcpStream) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(timeout_lectura_s())));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(timeout_escritura_s())));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(read_timeout_secs())));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(write_timeout_secs())));
 
     let mut buf = vec![0u8; 65536];
     let mut total_read = 0usize;
@@ -1909,9 +1709,7 @@ fn handle_client(mut stream: TcpStream) {
     let method = parts.next().unwrap_or("GET");
     let raw_uri = parts.next().unwrap_or("/");
 
-    // Keep malformed control bytes out of both the route and query parsers.
-    // The dashboard ignores query parameters, but parsing `%00` here used to
-    // close the socket without an HTTP response in the adversarial UI check.
+    // Reject percent-encoded control bytes before routing or query parsing.
     if has_encoded_control_byte(raw_uri) {
         send_http_response(
             &mut stream,
@@ -1925,17 +1723,16 @@ fn handle_client(mut stream: TcpStream) {
     let mut content_length = 0usize;
     let mut origin = String::new();
     let mut host = String::new();
-    // MEASURED (2026-11-24): shim passthrough needs ALL
-    // cabeceras (la de `Authorization` es la que autentica a la app contra
-    // the actual Google backend).  Before they were discarded.
-    let mut cabeceras_peticion: Vec<(String, String)> = Vec::new();
+    // Preserve ALL headers for shim passthrough (including `Authorization` for
+    // the upstream Google backend).
+    let mut request_headers: Vec<(String, String)> = Vec::new();
     for line in lines {
         let low = line.to_lowercase();
         if let Some(pos) = line.find(':') {
-            let nombre = line[..pos].trim().to_string();
-            let valor = line[pos + 1..].trim().to_string();
-            if !nombre.is_empty() {
-                cabeceras_peticion.push((nombre, valor));
+            let name = line[..pos].trim().to_string();
+            let value = line[pos + 1..].trim().to_string();
+            if !name.is_empty() {
+                request_headers.push((name, value));
             }
         }
         if low.starts_with("content-length:") {
@@ -1946,28 +1743,20 @@ fn handle_client(mut stream: TcpStream) {
             host = line[low.find(':').unwrap() + 1..].trim().to_string();
         }
     }
-    // CORS: the Origin is only reflected when it is allowed (never `*`), and
-    // when it is not, the header is omitted (an empty one breaks the
-    // browser).
-    let origen = origen_reflejado(&origin, &host);
+    // Reflect Origin only when allowlisted (never `*`, never empty).
+    let allowed_origin = reflected_origin(&origin, &host);
     CORS_ORIGIN.with(|c| {
-        *c.borrow_mut() = origen;
+        *c.borrow_mut() = allowed_origin;
     });
 
-    // MEASURED (2026-12-07, the phone): the preflight of the browser was
-    // answered BEFORE the origin was computed, so the preflight went out with
-    // an EMPTY Access-Control-Allow-Origin and the browser aborted EVERY
-    // request of the web UI with "Failed to fetch" (the page loaded, but the
-    // control plane and the actions did not).  The preflight is answered HERE,
-    // with the origin already computed.
+    // Answer CORS preflight AFTER computing `CORS_ORIGIN` so browsers receive
+    // the valid allowlisted origin header.
     if method == "OPTIONS" {
         send_http_response(&mut stream, 200, "text/plain", b"OK");
         return;
     }
 
-    // Cap single HTTP body at 100 MB (allows large .7z, .exe, .apk, .iso uploads cleanly)
-    // v13.2 (HW-05): 100 MB per connection and one thread per connection = Local DoS
-    // trivial (just send a huge Content-Length).
+    // Cap per-request HTTP body size to prevent local memory DoS.
     let max_body = max_body_bytes();
     if content_length > max_body {
         send_http_response(
@@ -1980,29 +1769,19 @@ fn handle_client(mut stream: TcpStream) {
     }
 
     let body_already = total_read.saturating_sub(header_end);
-    // MEASURED (2026-11-26, mobile): the language server sends the request
-    // GENERACIÓN con `Transfer-Encoding: chunked` (escribe el cuerpo por
-    // trozos: ~65 KB) y **sin** `Content-Length`.  El cockpit sólo leía
-    // `Content-Length` ⇒ el cuerpo llegaba VACÍO al shim ⇒ el gateway
-    // responded 502 with "'contents' must be a list" and the LS retried
-    // 9 times ("Model unavailable, retrying in 13s").
-    let chunked = cabeceras_peticion.iter().any(|(k, v)| {
+    // Support `Transfer-Encoding: chunked` (used by Antigravity LS without
+    // `Content-Length` for generation requests).
+    let chunked = request_headers.iter().any(|(k, v)| {
         k.eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked")
     });
 
-    // The decoded body (only used in the chunked route).
-    let mut cuerpo_chunked: Vec<u8> = Vec::new();
+    let mut chunked_body: Vec<u8> = Vec::new();
     if chunked {
-        // Read until the final chunk (size 0) arrives.
-        //
-        // MEASURED (2026-11-26, mobile): decoder applied to buffer **a
-        // partir del final de las cabeceras** (`header_end`).  Si se aplica
-        // to the entire buffer, the first line it finds is the one with
-        // HTTP headers ("POST … HTTP/1.1") and not the chunk size ⇒
-        // `from_str_radix` falla ⇒ el cuerpo llegaba VACÍO otra vez.
+        // Decode strictly starting AFTER `header_end` so HTTP headers are not
+        // misread as chunk lengths.
         loop {
-            if let Some((cuerpo, _)) = decodificar_chunked(&buf[header_end..total_read]) {
-                cuerpo_chunked = cuerpo;
+            if let Some((decoded, _)) = decode_chunked_body(&buf[header_end..total_read]) {
+                chunked_body = decoded;
                 break;
             }
             if total_read == buf.len() {
@@ -2031,7 +1810,7 @@ fn handle_client(mut stream: TcpStream) {
     }
 
     let body_slice: &[u8] = if chunked {
-        &cuerpo_chunked
+        &chunked_body
     } else if header_end + content_length <= total_read {
         &buf[header_end..header_end + content_length]
     } else {
@@ -2042,44 +1821,20 @@ fn handle_client(mut stream: TcpStream) {
         Some(idx) => (&raw_uri[..idx], &raw_uri[idx + 1..]),
         None => (raw_uri, ""),
     };
-    // MEASURED (2026-11-23): the Antigravity language server, now
-    // instrumented, calls the gateway via loopback with the prefix
-    // "/mda/<secreto>" ⇒ la petición se autentica con ese secreto y se
-    // remove the prefix for the shim to route it (normal Gemini).  Without
-    // This the gate rejected it with 403 ("X-Seere-Auth-Token is missing") and the
-    // app could not use the MegaDaemon model.
-    // MEASURED (2026-12-03): the deprecation header is set to
-    // EVERY request (a passed v1 route tells which is the canonical one).
-    fijar_canonica(path);
-    // MEASURED (2026-12-04, the boss): "the api is a chaos, unify both apis
-    // de una vez y usa solo una".  TODO vive bajo `/api/v2/`: si la ruta
-    // canonica is not known by the dispatcher v2, it is a CAPABILITY and is served by the
-    // handler of the SAME route (without deprecation header: the client already
-    // the canonical speaks).  Route v1 still works and says which one it is.
-    let canonica_servida = crate::api_registry::v1_de_canonica(path);
-    let path: &str = canonica_servida.as_deref().unwrap_or(path);
-    let ruta_agente = crate::antigravity_endpoint::quitar_prefijo_agente(path);
-    let es_agente = ruta_agente.is_some();
-    let path: &str = ruta_agente.as_deref().unwrap_or(path);
+    // Set canonical v2 deprecation header on EVERY request.
+    set_canonical_route(path);
+    // Unify `/api/v2/*` canonical routes onto their underlying handlers without
+    // emitting deprecation headers when clients already call v2.
+    let canonical_alias = crate::api_registry::v1_de_canonica(path);
+    let path: &str = canonical_alias.as_deref().unwrap_or(path);
+    // Strip authenticated `/mda/<secret>` agent prefix for loopback LS calls.
+    let agent_route = crate::antigravity_endpoint::quitar_prefijo_agente(path);
+    let es_agente = agent_route.is_some();
+    let path: &str = agent_route.as_deref().unwrap_or(path);
     let qs = parse_query_params(query);
 
-    // v15 — The attachments of a conversation: the bytes of an image, of
-    // an audio or of a file, with the ranges that a player needs to seek.
-    //
-    // MEASURED (2026-12-04, the boss): the thread of a conversation showed
-    // the text and nothing else.
-    //
-    // THE SIGNATURE IS THE CREDENTIAL: an <img> or an <audio> cannot send
-    // the headers of the API (the browser only sends cookies), so the
-    // daemon signs the url with its own secret.  The signature covers the
-    // service, the conversation, the number of the attachment and the hour:
-    // without the secret of the daemon it is useless and it expires with
-    // the hour.
-    //
-    // THE ROUTE NEVER RECEIVES A PATH: it receives the service, the id of
-    // the conversation and the number of the attachment, and the daemon
-    // looks it up in ITS OWN store.  A client can only ask for what the
-    // daemon already knows.
+    // v15 — Conversation attachments (image/audio/file) with HTTP Range support
+    // and time-scoped HMAC URL signatures (no raw filesystem paths accepted).
     if path == "/api/attachments" {
         let service = qs.get("service").cloned().unwrap_or_default();
         let id = qs.get("id").cloned().unwrap_or_default();
@@ -2087,8 +1842,8 @@ fn handle_client(mut stream: TcpStream) {
             .get("n")
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(0);
-        let firma = qs.get("s").cloned().unwrap_or_default();
-        if !crate::attachments::firma_valida(&service, &id, n, &firma) {
+        let sig = qs.get("s").cloned().unwrap_or_default();
+        if !crate::attachments::firma_valida(&service, &id, n, &sig) {
             send_http_response(
                 &mut stream,
                 401,
@@ -2097,17 +1852,17 @@ fn handle_client(mut stream: TcpStream) {
             );
             return;
         }
-        let rango = cabeceras_peticion
+        let range_header = request_headers
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case("range"))
             .map(|(_, v)| v.clone());
-        match crate::attachments::sirve(&service, &id, n, rango.as_deref()) {
+        match crate::attachments::sirve(&service, &id, n, range_header.as_deref()) {
             Ok(r) => {
                 send_http_response_with(&mut stream, r.status, &r.mime, &r.bytes, &r.extra);
             }
             Err(e) => {
-                let cuerpo = json!({ "error": e }).to_string();
-                send_http_response(&mut stream, 404, "application/json", cuerpo.as_bytes());
+                let err_body = json!({ "error": e }).to_string();
+                send_http_response(&mut stream, 404, "application/json", err_body.as_bytes());
             }
         }
         return;
@@ -2315,36 +2070,22 @@ fn handle_client(mut stream: TcpStream) {
                 );
                 return;
             }
-            // ── COCKPIT DE ANTIGRAVITY (`/agy`) ──
-            //
-            // MEASURED (2026-11-27): Antigravity UI (yours, VS's
-            // Code fork) is "unfumeable": the model selector does nothing,
-            // the chat hangs and the errors appear in a block of text
-            // ilegible.  Ésta es la NUESTRA: `/agy`.
-            //
-            // The file on disk rules over the embedded one (same as V2):
-            // Updating the UI does not require recompilation.
+            // ── ANTIGRAVITY COCKPIT (`/agy`) ──
+            // Disk file overrides embedded copy (same as V2) so UI updates
+            // require no recompilation.
             "/agy" | "/antigravity" => {
                 let (html, from_disk) = match fs::read_to_string(antigravity_html_path(&base_dir()))
                 {
                     Ok(h) => (h, true),
                     Err(_) => (EMBEDDED_ANTIGRAVITY_HTML.to_string(), false),
                 };
-                // Same treatment as "/v2": to the LOCAL browser of the
-                // device is embedded with the session token; the page
-                // PUBLIC (tunnel, LAN) does not carry it (if it did, any
-                // reaching the port would gain control of the daemon).
-                // MEASURED (2026-12-04): the token is injected only when
-                // the browser is the LOCAL one AND the synchronization with
-                // the browser is switched on (`seguridad.sincronizar_token_navegador`).
+                // Same token handling as `/v2`: embed token only for the local
+                // device browser when browser token sync is enabled.
                 let inject = script_token(local_browser);
                 let html = match html.find("<script>") {
                     Some(i) => format!("{}{}{}", &html[..i], inject, &html[i..]),
                     None => format!("{}{}", inject, html),
                 };
-                // MEASURED (2026-12-06): the token travels in a COOKIE (the
-                // page does not carry it): only the browser of the device can
-                // read it.
                 let extra = format!(
                     "X-Megadaemon-UI-Source: {}\r\n{}",
                     ui_source_tag(from_disk),
@@ -2360,8 +2101,7 @@ fn handle_client(mut stream: TcpStream) {
                 return;
             }
             "/webui_v2.css" => {
-                // v15 (W1): the CSS displayed on disk rules over the embedded one
-                // => actualizar la interfaz no exige recompilar.
+                // Disk CSS overrides embedded copy so UI updates need no rebuild.
                 let (css, from_disk) = match fs::read(v2_css_path(&base_dir())) {
                     Ok(c) => (c, true),
                     Err(_) => (EMBEDDED_V2_CSS.as_bytes().to_vec(), false),
@@ -2375,13 +2115,8 @@ fn handle_client(mut stream: TcpStream) {
                 );
                 return;
             }
-            // v15 (W1): channel status, PUBLIC and with MINIMUM payload.
-            //
-            // The file on disk can have more (public IP, pids of
-            // cloudflared: that stays on the mobile), but via HTTP it comes out
-            // just what is necessary to **rediscover the channel**: `quick`,
-            // `duckdns`, `canonical` y `ts`.  Sin credenciales ⇒ se puede
-            // serve from a public relay without filtering anything.
+            // v15 (W1): minimal public channel state (`quick`, `duckdns`,
+            // `canonical`, `ts`) — zero credentials, IPs, or PIDs.
             "/channel.json" => {
                 match crate::channel::read_channel_json(None) {
                     Some(v) => {
@@ -2399,19 +2134,16 @@ fn handle_client(mut stream: TcpStream) {
                 }
                 return;
             }
-            // The shim also serves the CATALOG by GET:
-            // `GET /v1beta/models` is what the language server asks for
-            // know what models there are (MEASURED 2026-11-22).  Without this arm the
-            // GET se caia en el `_ => {}` y no devolvia NADA.
+            // Proxy GET shim routes (e.g. `GET /v1beta/models` from the LS).
             p if crate::agyshim::es_ruta_proxy(p) => {
-                let peticion = crate::agyshim::Peticion {
+                let req = crate::agyshim::Peticion {
                     metodo: method.to_string(),
                     ruta: p.to_string(),
-                    cabeceras: cabeceras_peticion.clone(),
+                    cabeceras: request_headers.clone(),
                     query: query.to_string(),
                     cuerpo: String::from_utf8_lossy(body_slice).into_owned(),
                 };
-                match crate::agyshim::proxy(&peticion) {
+                match crate::agyshim::proxy(&req) {
                     Ok(r) => send_http_response(
                         &mut stream,
                         r.status,
@@ -2723,12 +2455,8 @@ fn handle_client(mut stream: TcpStream) {
             // "Failed to load resource" in every run.
             "/api/reparar" | "/api/autorreparar" | "/api/mantenimiento" | "/api/credenciales"
             | "/api/rescate" | "/api/versions" => {
-                // MEASURED (2026-12-01): These five routes were ONLY in the
-                // router GET ⇒ a POST fell on the final 404 and the plane
-                // mobile control was unusable from the browser (which is
-                // just what the boss asked for).  Now both routers are calling
-                // al MISMO manejador (`control_movil`).
-                let v = control_movil(method, path, body_slice);
+                // Both GET and POST routers delegate to the shared control plane.
+                let v = mobile_control_plane(method, path, body_slice);
                 send_json(&mut stream, &v);
             }
             "/api/resonance" => {
@@ -2926,14 +2654,14 @@ fn handle_client(mut stream: TcpStream) {
             // global API key before this `match` ⇒ the tunnel
             // The public continues to demand credentials.
             p if crate::agyshim::es_ruta_proxy(p) => {
-                let peticion = crate::agyshim::Peticion {
+                let req = crate::agyshim::Peticion {
                     metodo: method.to_string(),
                     ruta: p.to_string(),
-                    cabeceras: cabeceras_peticion.clone(),
+                    cabeceras: request_headers.clone(),
                     query: query.to_string(),
                     cuerpo: String::from_utf8_lossy(body_slice).to_string(),
                 };
-                match crate::agyshim::proxy(&peticion) {
+                match crate::agyshim::proxy(&req) {
                     Ok(r) => send_http_response(
                         &mut stream,
                         r.status,
@@ -3121,18 +2849,14 @@ fn handle_client(mut stream: TcpStream) {
                 );
             }
             "/peers" | "/api/peers" => {
-                // Discovery of interconnected instances: the
-                // local instance first, then those declared in
-                // MEGADAEMON_PEERS o en <STATE_DIR>/peers.json. Cada par
-                // lleva el contrato {id, url, api_key_alias,
-                // capabilities, last_seen}; las claves NUNCA salen de aqui.
+                // Connected mesh peers: local instance first, then entries from
+                // `MEGADAEMON_PEERS` or `<STATE_DIR>/peers.json`. Each peer has
+                // `{id, url, api_key_alias, capabilities, last_seen}`; keys never leave.
                 send_json(&mut stream, &peers::peers_snapshot());
             }
             "/api/providers" => send_json(&mut stream, &providers::list_providers_redacted()),
-            // v15: universal store/repo manager (store manager).
-            // Everything in Rust: no third-party SDKs or external binaries.  The
-            // Writing actions (add/remove/refresh/install) require the
-            // doble auth habitual; `install` además exige `confirm:true`.
+            // v15: universal store/repo manager in pure Rust. Mutating actions
+            // require double auth; `install` also requires `confirm: true`.
             "/api/stores" => {
                 let action = qs
                     .get("action")
@@ -3143,10 +2867,8 @@ fn handle_client(mut stream: TcpStream) {
                 let out = crate::store_manager::handle_action(&action, &args, &dir);
                 send_json(&mut stream, &out);
             }
-            // v15 (W6): unified catalog of MODELS and AGENTS/SERVICES.
-            // The UI ("Cast"/"System" view) paints it as is.  health
-            // comes out **measure**, never invented: without `?probe=1` the inputs
-            // they come "unchecked" (available:false + reason).
+            // v15 (W6): unified catalog of models and agents/services. Health is
+            // always measured; without `?probe=1` entries start unchecked.
             "/api/service_bus" => {
                 let dir = crate::mesh::default_state_dir();
                 let snapshot = match crate::mesh::Mesh::open(&dir) {
@@ -3160,20 +2882,13 @@ fn handle_client(mut stream: TcpStream) {
                     300,
                     "",
                 );
-                // Antigravity (W5): The entry is built by YOUR module (without
-                // duplicate the code) and health is **measurement**: a TCP at
-                // /mcp local.  Si no responde, `available:false` + motivo.
+                // Antigravity (W5): built via `antigravity_intel` and probed via
+                // local TCP to `/mcp`; reports `available: false` + reason on failure.
                 {
-                    // MEASURED (2026-12-04): the endpoint follows the knob
-                    // (`general.puerto_mcp`): the bus advertises (and probes)
-                    // the port that is REALLY serving it.
                     let mcp_endpoint = endpoint_mcp();
                     let probe = {
-                        // El metodo `probe` vive en el trait `Prober`: se
-                        // import anonymously and locally to this block
-                        // (`as _`) para no colisionar con ningun `use` de
-                        // above nor duplicate an import if another lane
-                        // anade al fichero.
+                        // Import `Prober` anonymously in block scope to avoid
+                        // colliding with top-level imports.
                         use crate::service_bus::Prober as _;
                         let mut probe_target = crate::service_bus::ServiceEntry::new(
                             "mcp",
@@ -3198,35 +2913,32 @@ fn handle_client(mut stream: TcpStream) {
                     }
                 }
                 if qs.get("probe").map(|s| s.as_str()) == Some("1") {
-                    // Actual check (TCP) of remote services.
+                    // Live TCP check of remote services.
                     let prober = crate::service_bus::TcpProber::default();
                     bus.probe_all(&prober);
                 }
-                // Los servidores MCP **REALES** (los del `mcp_config.json`
-                // of the mobile): MEASURED (2026-11-28), before the bus only
-                // conocía los de `providers.rs` y los peers.
+                // Live MCP servers registered in the device's `mcp_config.json`.
                 {
                     use crate::mcp_control::McpRegistry as _;
-                    let registro = crate::mcp_control::FileRegistry::real();
-                    match registro.read() {
-                        Ok(estado) => {
-                            for e in crate::service_bus::seed_servidores_mcp(&estado) {
+                    let registry = crate::mcp_control::FileRegistry::real();
+                    match registry.read() {
+                        Ok(state) => {
+                            for e in crate::service_bus::seed_servidores_mcp(&state) {
                                 bus.upsert(e);
                             }
                         }
                         Err(e) => {
-                            // The actual record may not exist (desktop):
-                            // It is said, not invented.
+                            // Surface missing config honestly (e.g., desktop host).
                             bus.upsert({
-                                let mut nota = crate::service_bus::ServiceEntry::new(
+                                let mut note = crate::service_bus::ServiceEntry::new(
                                     "mcp_registro_real",
                                     crate::service_bus::ServiceKind::McpServer,
                                 );
-                                nota.health = crate::service_bus::Health::down(
+                                note.health = crate::service_bus::Health::down(
                                     "mcp_config.json could not be read",
                                     &e.to_string(),
                                 );
-                                nota
+                                note
                             });
                         }
                     }
@@ -3255,15 +2967,8 @@ fn handle_client(mut stream: TcpStream) {
                     }),
                 );
             }
-            // Minimum EXPERIENCE probe and WITHOUT authentication.
-            //
-            // BUG MEASURED (2026-11-23, mobile): the watchdog probed
-            // /api/power NO credential; with the mandatory API key that
-            // endpoint responde 401 => el watchdog contaba "el daemon no
-            // responde" => reiniciaba el daemon en bucle (1644 reinicios
-            // in the mobile log).  /api/live is public, at least (not
-            // filters nothing) and TOQUA the energy sharing state: like this
-            // It still detects a poisoned mutex without needing the key.
+            // Minimal unauthenticated liveness probe for the watchdog (avoids
+            // 401 false-positive restart loops while still touching power state).
             "/api/live" => {
                 let (st, _pol) = power_policy::current_policy();
                 send_json(
@@ -3271,9 +2976,8 @@ fn handle_client(mut stream: TcpStream) {
                     &json!({
                         "ok": true,
                         "build": crate::self_update::build_info()["short"].as_str().unwrap_or("?").to_string(),
-                        // The history of the versions in the health itself: when it
-                        // was installed and whether the binary that RUNS is the one
-                        // on disk (the old-binary case was invisible until now).
+                        // Version history right in liveness output so stale
+                        // running-vs-disk binaries are immediately visible.
                         "installed_at": crate::versions::history()["installed_at"].clone(),
                         "running_is_disk": crate::versions::history()["running_is_disk"].clone(),
                         "running_sha256": crate::versions::history()["running_sha256"].clone(),
@@ -3308,10 +3012,8 @@ fn handle_client(mut stream: TcpStream) {
                 &mut stream,
                 &read_json_file_fallback("retro_frida_symbolic_telemetry.json", json!({})),
             ),
-            // MEASURED (2026-11-23): this ALWAYS returned [] because
-            // `read_json_file_fallback` acepta sólo objetos y devlog.json es
-            // (and must be) an ARRAY.  Now use the log reader,
-            // which accepts both formats.
+            // Use `devlog::leer()` because `devlog.json` is a JSON array rather
+            // than an object (unlike `read_json_file_fallback`).
             "/api/devlog" => send_json(&mut stream, &crate::devlog::leer()),
             "/api/roadmap" => send_json(
                 &mut stream,
@@ -3830,21 +3532,17 @@ fn handle_client(mut stream: TcpStream) {
             | "/api/rescate"
             | "/api/versions"
     ) {
-        let v = control_movil(method, path, body_slice);
+        let v = mobile_control_plane(method, path, body_slice);
         send_json(&mut stream, &v);
         return;
     }
 
     let qp = parse_query_params(query);
     match path {
-        // MEASURED (2026-12-12, the UI job of the CI): /api/login was ONLY in
-        // the GET router, so the POST of the login card fell on the final
-        // catch-all arm, which answers an INVENTED envelope
-        // ({"status":"executed","endpoint":...,"engine":...}) and the card
-        // painted NOTHING: the result of the call was never there.
+        // Handle POST `/api/login` directly so it never falls into the catch-all arm.
         "/api/login" => {
             let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
-            let cuenta = {
+            let account = {
                 let a = body
                     .get("account")
                     .and_then(|v| v.as_str())
@@ -3862,7 +3560,7 @@ fn handle_client(mut stream: TcpStream) {
             };
             let v = crate::login::login_app(
                 body.get("app").and_then(|v| v.as_str()).unwrap_or(""),
-                &cuenta,
+                &account,
                 body.get("package").and_then(|v| v.as_str()).unwrap_or(""),
                 body.get("dry_run")
                     .and_then(|v| v.as_bool())
@@ -3870,12 +3568,7 @@ fn handle_client(mut stream: TcpStream) {
             );
             send_json(&mut stream, &v);
         }
-        // MEASURED (2026-12-04, the boss: "chat and agent do not show
-        // response"): the POST to `/v1/chat/completions` fell into the arm of the
-        // shim, which returns a INVENTED response
-        // ({"status":"executed","endpoint":…,"engine":…}) sin contenido
-        // ⇒ the UI painted "(empty response)".  The GET did go to the real gateway;
-        // the POST does not.  Now they are both going to the same place.
+        // Route POST `/v1/chat/completions` directly to the real LLM gateway.
         "/v1/chat/completions" | "/chat/completions" => {
             let body: Value = serde_json::from_slice(body_slice).unwrap_or(Value::Null);
             match crate::llm_gateway::chat_completions(&body) {
@@ -3888,58 +3581,20 @@ fn handle_client(mut stream: TcpStream) {
                 ),
             }
         }
-        // ------------------------------------------------------------------
-        // REAL PROXY (agyshim) in POST — MEASURED (2026-11-26, mobile)
-        // ------------------------------------------------------------------
-        //
-        // CRITICAL BUG (MEASURED 2026-11-26, mobile): shim arm only
-        // existed on router **GET** (the one above, ~line 1311).  The
-        // **POST** from the language server fell into the `_ =>` end of the router
-        // POST, which responds with a **made-up** answer:
-        //
-        //     {"status":"executed","endpoint":"…","engine":"rust-arm64-v13.0",…}
-        //
-        // What the LS sends via POST (captured raw on mobile):
-        //
-        //     POST /v1internal:loadCodeAssist      {"metadata":{"ideType":"ANTIGRAVITY"}}
-        //     POST /v1internal:listExperiments     {"metadata":{"updateChannel":"stable"}}
-        //     POST /v1internal:fetchUserInfo       {}
-        //     POST /v1internal:fetchAvailableModels {}
-        //     POST /v1internal:onboardUser         {"tierId":"free-tier",…}
-        //
-        // **`onboardUser` devuelve una google.longrunning.Operation**; de ahí
-        // The NAME of the operation that the LS consults later comes out:
-        //
-        //     GET /v1internal/<nombre-de-la-operación>
-        //
-        // With the invented answer there is no name ⇒ the LS consults the route
-        // **vacía** `GET /v1internal/` ⇒ 404 (Google tampoco tiene esa ruta)
-        // ⇒ the auth provider ends with
-        // `failed to get operation status: request failed (code 404)` ⇒
-        // **the app asks for Google login again** ("Continue with
-        // Google") when clicking on a project.
-        //
-        // MEASURED (2026-11-26, mobile): passing those POSTs to real Google (with the
-        // `Authorization` that the app already sends) the "empty ID" and the
-        // `generalError` del estado de autenticación.
-        //
-        // Additionally, due to the same bug, the **MODEL** calls of the LS
-        // (`POST /v1internal:generateContent`, `:streamGenerateContent`) NUNCA
-        // they reached the canonical gateway ⇒ the MegaDaemon model was not used.
-        //
-        // The shim does NOT see the Google credential: it forwards it as is (the
-        // cabecera `Authorization` de la app) y devuelve la respuesta
-        // verbatim.  The MODEL is served by the gateway (Gemini dialect) with
-        // the vault credentials.
+        // REAL PROXY (`agyshim`) for POST — forwards LS auth/onboarding calls
+        // (`loadCodeAssist`, `listExperiments`, `fetchUserInfo`, `onboardUser`)
+        // verbatim with the app's `Authorization` header, and routes Gemini
+        // generation calls (`:generateContent`, `:streamGenerateContent`) to
+        // the canonical gateway.
         p if crate::agyshim::es_ruta_proxy(p) => {
-            let peticion = crate::agyshim::Peticion {
+            let req = crate::agyshim::Peticion {
                 metodo: method.to_string(),
                 ruta: p.to_string(),
-                cabeceras: cabeceras_peticion.clone(),
+                cabeceras: request_headers.clone(),
                 query: query.to_string(),
                 cuerpo: String::from_utf8_lossy(body_slice).to_string(),
             };
-            match crate::agyshim::proxy(&peticion) {
+            match crate::agyshim::proxy(&req) {
                 Ok(r) => {
                     send_http_response(&mut stream, r.status, &r.content_type, r.cuerpo.as_bytes())
                 }
@@ -5104,34 +4759,21 @@ pub fn run_server(port: u16) -> Result<(), String> {
     println!("  Hardware:  Exynos 2100 NPU (/dev/vertex10) + KleidiAI Cores 4-7");
     println!("==================================================================");
 
-    // Los puertos YA enlazados se calculan ANTES de mover `listeners`
-    // (el `for` de abajo lo consume).  MEASURED 2026-11-23: el CI (build
-    // Linux x86_64, run 45102553768) failed with E0382 "borrow of moved
-    // value: `listeners`" en esta linea => main NO compilaba.
-    let ya: Vec<u16> = listeners.iter().map(|(p, _)| *p).collect();
+    // Capture bound ports BEFORE moving `listeners` into the loop below.
+    let bound_ports: Vec<u16> = listeners.iter().map(|(p, _)| *p).collect();
     for (_, listener) in listeners {
         spawn_listener_thread(listener);
     }
-    // MEASURED (2026-12-08): the publisher of the channel was written and
-    // NEVER started (the URL of the tunnel was published by hand).  It is
-    // the thread that publishes the URL when it changes; the knob
-    // `canal.publicar_url` decides if the publication is done.
+    // Background channel URL publisher (gated by `canal.publicar_url`).
     spawn_channel_publisher(state_dir().to_string());
-    // RECOVERY OF ALIAS PORTS (2026-11-23).
-    //
-    // BUG MEASURED (mobile): after a reboot, the previous process still had
-    // abiertos los puertos alias => `bind` fallaba con "Address already in
-    // use" => los alias NUNCA se reintentaban y la Web UI (3000/3030/8090)
-    // It remained DEAD until the next reboot, which could still fail.
-    // Here a thread retries every 10 s to bind the missing aliases and, in
-    // As soon as they come out, it works: the phone repairs itself without restarts.
+    // Alias port recovery: if a previous daemon briefly held alias ports
+    // (3000/3030/8090), retry binding every 10 s until recovered.
     {
-        let esperados: Vec<u16> = ports.clone();
-        let faltan: Vec<u16> = esperados.into_iter().filter(|p| !ya.contains(p)).collect();
-        if !faltan.is_empty() {
+        let missing: Vec<u16> = ports.into_iter().filter(|p| !bound_ports.contains(p)).collect();
+        if !missing.is_empty() {
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_secs(10));
-                for p in &faltan {
+                for p in &missing {
                     let addr = format!("0.0.0.0:{}", p);
                     if let Ok(l) = TcpListener::bind(&addr) {
                         println!("cockpit: puerto alias {} recuperado", p);
@@ -5150,31 +4792,24 @@ pub fn run_server(port: u16) -> Result<(), String> {
             });
         }
     }
-    // The main thread stays alive (the workers attend).
+    // Keep the main thread alive while worker threads serve requests.
     loop {
         std::thread::sleep(std::time::Duration::from_secs(3600));
     }
 }
 
-/// Serves connections from a listener (one thread per listener).
-///
-/// MEASURED (2026-11-23): Accept loop was online within
-/// `serve`; se extrae a una funcion para poder reutilizarla cuando un
-/// alias port is recovered after boot.
+/// Serves incoming connections for a listener (one thread per listener),
+/// extracted from `serve` so recovered alias ports reuse the same loop.
 fn spawn_listener_thread(listener: TcpListener) {
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            // Concurrent clients ceiling: the mobile uses JUST RAM
-            // (10.2/10.5 GB) and one thread per connection can be multiplied
-            // (each thread reserves virtual stack).  Above the roof
-            // responds 503 instead of creating another thread.  It is not lost
-            // no capacity: below the ceiling behavior
-            // es idéntico.
+            // Cap concurrent client threads to avoid virtual-stack exhaustion;
+            // return 503 when saturated without affecting behavior below the cap.
             let prev = ACTIVE_CLIENTS.fetch_add(1, Ordering::Relaxed);
             if prev >= max_client_threads() {
                 ACTIVE_CLIENTS.fetch_sub(1, Ordering::Relaxed);
                 let mut s = stream;
-                let _ = s.set_write_timeout(Some(Duration::from_secs(timeout_rechazo_s())));
+                let _ = s.set_write_timeout(Some(Duration::from_secs(reject_timeout_secs())));
                 let _ = s.write_all(
                         b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                     );
@@ -5358,76 +4993,72 @@ mod antigravity_cockpit_tests {
 mod chunked_tests {
     use super::*;
 
-    /// MEASURED (2026-11-26, mobile): the language server sends the request
-    /// generación con `Transfer-Encoding: chunked` y el cockpit leía un
-    /// cuerpo VACÍO (sólo miraba `Content-Length`) ⇒ 502 del gateway.
+    /// MEASURED (2026-11-26, mobile): the language server sends generation
+    /// requests with `Transfer-Encoding: chunked` and no `Content-Length`.
     #[test]
-    fn decodifica_un_cuerpo_chunked() {
-        let crudo = b"5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
-        let (cuerpo, consumidos) = decodificar_chunked(crudo).expect("cuerpo completo");
-        assert_eq!(cuerpo, b"hello world");
-        assert_eq!(consumidos, crudo.len());
+    fn decodes_chunked_body() {
+        let raw = b"5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
+        let (body, consumed) = decode_chunked_body(raw).expect("complete body");
+        assert_eq!(body, b"hello world");
+        assert_eq!(consumed, raw.len());
     }
 
     #[test]
-    fn decodifica_con_extensions_y_cabeceras_de_cola() {
-        let crudo = b"4;foo=bar\r\nabcd\r\n0\r\nX-Extra: 1\r\n\r\n";
-        let (cuerpo, _) = decodificar_chunked(crudo).expect("cuerpo completo");
-        assert_eq!(cuerpo, b"abcd");
+    fn decodes_chunk_extensions_and_trailers() {
+        let raw = b"4;foo=bar\r\nabcd\r\n0\r\nX-Extra: 1\r\n\r\n";
+        let (body, _) = decode_chunked_body(raw).expect("complete body");
+        assert_eq!(body, b"abcd");
     }
 
     #[test]
-    fn si_falta_un_trozo_no_inventa_cuerpo() {
-        assert!(decodificar_chunked(b"5\r\nhel").is_none());
-        assert!(decodificar_chunked(b"").is_none());
+    fn incomplete_chunk_returns_none() {
+        assert!(decode_chunked_body(b"5\r\nhel").is_none());
+        assert!(decode_chunked_body(b"").is_none());
     }
 
-    /// The real case of the mobile: a large body divided into pieces of 4096.
+    /// Real mobile case: a large body split across 4096-byte chunks.
     #[test]
-    fn decodifica_un_cuerpo_grande_en_trozos() {
-        let texto = "x".repeat(65_000);
-        let mut crudo: Vec<u8> = Vec::new();
-        for trozo in texto.as_bytes().chunks(4096) {
-            crudo.extend_from_slice(format!("{:x}\r\n", trozo.len()).as_bytes());
-            crudo.extend_from_slice(trozo);
-            crudo.extend_from_slice(b"\r\n");
+    fn decodes_large_multi_chunk_body() {
+        let text = "x".repeat(65_000);
+        let mut raw: Vec<u8> = Vec::new();
+        for chunk in text.as_bytes().chunks(4096) {
+            raw.extend_from_slice(format!("{:x}\r\n", chunk.len()).as_bytes());
+            raw.extend_from_slice(chunk);
+            raw.extend_from_slice(b"\r\n");
         }
-        crudo.extend_from_slice(b"0\r\n\r\n");
-        let (cuerpo, _) = decodificar_chunked(&crudo).expect("cuerpo completo");
-        assert_eq!(cuerpo.len(), 65_000);
-        assert_eq!(cuerpo, texto.as_bytes());
+        raw.extend_from_slice(b"0\r\n\r\n");
+        let (body, _) = decode_chunked_body(&raw).expect("complete body");
+        assert_eq!(body.len(), 65_000);
+        assert_eq!(body, text.as_bytes());
     }
 
-    /// REGRESSION (measured 2026-11-26, mobile): the decoder was applied to the
-    /// INTEGER buffer, so it read the HTTP headers line as if it were
-    /// chunk size ⇒ `from_str_radix` failed ⇒ empty body.
-    ///
-    /// This test reproduces the real request: headers + chunked body.
+    /// REGRESSION (measured 2026-11-26, mobile): applying the decoder to the
+    /// whole buffer misread HTTP headers as a chunk size and returned an empty
+    /// body. Reproduces a full HTTP request (headers + chunked body).
     #[test]
-    fn decodifica_una_peticion_real_con_cabeceras() {
-        let cuerpo_json = r#"{"project":"aicode-consumers","request":{"contents":[{"role":"user","parts":[{"text":"hola"}]}]}}"#;
-        let cabeceras = "POST /mda/abc/v1internal:streamGenerateContent?alt=sse HTTP/1.1\r\n\
+    fn decodes_full_request_after_headers() {
+        let json_body = r#"{"project":"aicode-consumers","request":{"contents":[{"role":"user","parts":[{"text":"hola"}]}]}}"#;
+        let headers = "POST /mda/abc/v1internal:streamGenerateContent?alt=sse HTTP/1.1\r\n\
 Host: 127.0.0.1:9090\r\n\
 User-Agent: antigravity/hub/2.11.0\r\n\
 Transfer-Encoding: chunked\r\n\
 Content-Type: application/json\r\n\r\n";
-        let mut buf: Vec<u8> = cabeceras.as_bytes().to_vec();
-        buf.extend_from_slice(format!("{:x}\r\n", cuerpo_json.len()).as_bytes());
-        buf.extend_from_slice(cuerpo_json.as_bytes());
+        let mut buf: Vec<u8> = headers.as_bytes().to_vec();
+        buf.extend_from_slice(format!("{:x}\r\n", json_body.len()).as_bytes());
+        buf.extend_from_slice(json_body.as_bytes());
         buf.extend_from_slice(b"\r\n0\r\n\r\n");
 
-        // The decoder is applied AFTER the headers (as in `handle_client`).
+        // Apply decoder AFTER headers (matching `handle_client`).
         let header_end = buf
             .windows(4)
             .position(|w| w == b"\r\n\r\n")
             .expect("end of headers")
             + 4;
-        let (cuerpo, _) = decodificar_chunked(&buf[header_end..]).expect("cuerpo completo");
-        assert_eq!(cuerpo, cuerpo_json.as_bytes());
+        let (body, _) = decode_chunked_body(&buf[header_end..]).expect("complete body");
+        assert_eq!(body, json_body.as_bytes());
 
-        // And the decoder on the INTEGER buffer should NOT return a body
-        // (the first line is the headers, not a chunk size).
-        assert!(decodificar_chunked(&buf).is_none());
+        // Passing the entire buffer (starting with HTTP headers) must return None.
+        assert!(decode_chunked_body(&buf).is_none());
     }
 }
 
@@ -5436,26 +5067,26 @@ mod panic_response_tests {
     use super::*;
 
     #[test]
-    fn los_bytes_de_control_codificados_se_rechazan_antes_de_parsear_la_ruta() {
+    fn encoded_control_bytes_rejected_before_routing() {
         assert!(has_encoded_control_byte("/api/v2/dashboard?x=%00%ff"));
         assert!(has_encoded_control_byte("/api/v2/%7f"));
         assert!(!has_encoded_control_byte("/api/v2/dashboard?x=%ff"));
         assert!(!has_encoded_control_byte("/api/v2/dashboard?x=%zz"));
     }
 
-    /// A panic must produce a 500 on the SAME connection (not a cut):
-    /// The tunnel translated the cut into 502.
+    /// A handler panic must return HTTP 500 on the same socket rather than
+    /// dropping the connection (which the tunnel turns into 502).
     #[test]
-    fn un_panic_responde_500_y_no_corta_la_conexion() {
+    fn panic_returns_500_without_dropping_socket() {
         let b = panic_response_bytes();
         let s = String::from_utf8_lossy(b);
         assert!(
             s.starts_with("HTTP/1.1 500 Internal Server Error"),
-            "cabeza: {}",
+            "header: {}",
             s
         );
         assert!(s.contains("Content-Length: 0"));
-        assert!(s.ends_with("\r\n\r\n"), "it must close the HTTP header");
+        assert!(s.ends_with("\r\n\r\n"), "must terminate HTTP headers");
     }
 }
 
@@ -5464,9 +5095,9 @@ mod channel_json_tests {
     use super::*;
     use serde_json::json;
 
-    /// The channel's public payload CANNOT carry the mobile fingerprint.
+    /// Public channel payload must never expose mobile fingerprint fields.
     #[test]
-    fn el_payload_publico_del_canal_es_minimo() {
+    fn public_channel_payload_is_minimal() {
         let full = json!({
             "quick": "https://abc.trycloudflare.com",
             "duckdns": "https://mdtmfnc-s21.duckdns.org",
@@ -5484,7 +5115,7 @@ mod channel_json_tests {
             json!("https://mdtmfnc-s21.duckdns.org/channel.json")
         );
         assert_eq!(out["ts"], json!(1732000000));
-        // What CANNOT be output via HTTP:
+        // Must never leak via HTTP:
         assert!(
             out.get("ip_publica").is_none(),
             "the public IP must not leak"
@@ -5497,13 +5128,12 @@ mod channel_json_tests {
             out.get("api_key").is_none(),
             "not a single credential must leak"
         );
-        // And the number of keys is at most 4.
         assert!(out.as_object().unwrap().len() <= 4);
     }
 
-    /// An empty channel does not invent fields.
+    /// Missing or null fields are omitted rather than invented.
     #[test]
-    fn el_payload_publico_ignora_lo_que_falte() {
+    fn public_channel_payload_skips_missing_fields() {
         let out = channel_public_payload(&json!({ "quick": null, "ts": 1 }));
         assert!(out.get("quick").is_none());
         assert_eq!(out["ts"], json!(1));
@@ -5511,15 +5141,13 @@ mod channel_json_tests {
 }
 
 #[cfg(test)]
-mod rutas_derivadas_tests {
+mod derived_paths_tests {
     use super::*;
 
-    /// MEASURED 2026-11-21: on mobile the state lives in
-    /// /data/local/tmp/megadaemon/state, pero `uploads`, `extracted` y `web`
-    /// tenían rutas fijas a /data/user/0/com.agy/... (que NO existen) =>
-    /// the deployed template was never used.
+    /// MEASURED (2026-11-21): `uploads`, `extracted`, and `web` derive from
+    /// `state_dir()` so mobile deployments find installed assets.
     #[test]
-    fn las_rutas_cuelgan_del_state_dir() {
+    fn paths_derive_from_state_dir() {
         assert_eq!(
             base_dir_of("/data/local/tmp/megadaemon/state"),
             "/data/local/tmp/megadaemon"
@@ -5530,16 +5158,16 @@ mod rutas_derivadas_tests {
         );
     }
 
-    /// A state_dir in the root cannot leave a degenerate parent.
+    /// Root-level `state_dir` never collapses into a degenerate parent.
     #[test]
-    fn un_state_dir_en_la_raiz_no_rompe_la_ruta() {
+    fn root_state_dir_does_not_break_path() {
         assert_eq!(base_dir_of("/state"), "/state");
         assert_eq!(base_dir_of("/"), "/");
     }
 
-    /// With mobile env, EVERYTHING hangs on the deployment prefix.
+    /// Under mobile env, all derived directories hang off the deployment prefix.
     #[test]
-    fn en_el_movil_todo_cuelga_del_prefijo() {
+    fn mobile_paths_hang_from_prefix() {
         let sd = "/data/local/tmp/megadaemon/state";
         let b = base_dir_of(sd);
         assert_eq!(
@@ -5554,7 +5182,6 @@ mod rutas_derivadas_tests {
             format!("{}/web/cockpit_template.html", b),
             "/data/local/tmp/megadaemon/web/cockpit_template.html"
         );
-        // and NO fixed path to /data/user/0/com.agy
         assert!(!format!("{}/uploads", b).contains("com.agy"));
     }
 }
@@ -5565,8 +5192,8 @@ mod tests {
 
     #[test]
     fn the_cors_allowlist_accepts_the_local_web_and_the_tunnel() {
-        // MEASURED (2026-12-11, the phone): the runtime advertises
-        // UI=http://localhost:3000/3030/8080/8090 and the public one is
+        // MEASURED (2026-12-11, phone): runtime advertises
+        // UI=http://localhost:3000/3030/8080/8090 and public host
         // https://mdtmfnc.duckdns.org (plus the active trycloudflare host).
         for origin in [
             "http://localhost:3000",
@@ -5609,26 +5236,24 @@ mod tests {
 
     #[test]
     fn the_cors_header_is_omitted_when_the_origin_is_not_allowed() {
-        // MEASURED (2026-12-11): an EMPTY Access-Control-Allow-Origin makes
-        // the browser abort every request ("Failed to fetch").  The chain
-        // of a request: the origin that is NOT allowed is reflected as
-        // nothing, and nothing builds no header at all.
-        assert!(origen_reflejado("http://evil.example", "localhost:9090").is_empty());
+        // MEASURED (2026-12-11): an EMPTY Access-Control-Allow-Origin causes
+        // browsers to abort every request ("Failed to fetch"). Disallowed
+        // origins must omit the header completely.
+        assert!(reflected_origin("http://evil.example", "localhost:9090").is_empty());
         assert!(
-            cabecera_cors(&origen_reflejado("http://evil.example", "localhost:9090")).is_none()
+            cors_header_block(&reflected_origin("http://evil.example", "localhost:9090")).is_none()
         );
-        assert!(cabecera_cors("").is_none());
-        let permitido = origen_reflejado("http://localhost:3000", "localhost:9090");
-        assert_eq!(permitido, "http://localhost:3000");
-        let h = cabecera_cors(&permitido).expect("the header");
+        assert!(cors_header_block("").is_none());
+        let allowed = reflected_origin("http://localhost:3000", "localhost:9090");
+        assert_eq!(allowed, "http://localhost:3000");
+        let h = cors_header_block(&allowed).expect("the header");
         assert!(h.contains("Access-Control-Allow-Origin: http://localhost:3000"));
         assert!(h.contains("Access-Control-Allow-Credentials: true"));
     }
 
     #[test]
-    fn el_token_de_la_cookie_se_lee() {
-        // MEASURED (2026-12-06, the forensic audit): the token travels in a
-        // cookie of the browser (the page does not carry it).
+    fn cookie_token_is_parsed() {
+        // MEASURED (2026-12-06): the session token travels in a browser cookie.
         let h = "Host: localhost\r\nCookie: mda_token=abc123; otra=1\r\n";
         assert_eq!(token_de_cookie(h), "abc123");
         assert_eq!(token_de_cookie("Cookie: otra=1"), "");

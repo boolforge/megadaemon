@@ -25,18 +25,19 @@
 //! wrapper `tools/check-unsafe.sh` (20 lines).
 
 use crate::lex;
+use crate::walk::{self, WalkOptions};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-// / The roots of Rust code that are scanned.
+/// Rust source roots scanned by the unsafe ratchet.
 const RAICES: [&str; 2] = ["rust-core/src", "crates"];
 
-// / The file with the ceilings.
+/// Ceiling table path.
 const TECHO: &str = "tools/unsafe-ceiling.tsv";
 
-/// A file with `unsafe` in it.
+/// A file containing `unsafe` items.
 struct Fila {
     rel: String,
     bloques: usize,
@@ -47,40 +48,20 @@ struct Fila {
     frontera: bool,
 }
 
-/// Is this file the FRONTIER of its crate (`sys.rs` or `sys/`)?
-///
-/// The frontier is where the `unsafe` of a crate lives: that is the place
-// / where it is allowed.
+/// Returns `true` if `rel` is the designated unsafe frontier (`sys.rs` or `sys/`).
 fn es_frontera(rel: &str) -> bool {
     rel.ends_with("sys.rs") || rel.contains("/sys/")
 }
 
-// / The files of Rust under a root, sorted.
+/// Discovers Rust files under `raiz/base` (git-tracked with fallback).
 fn ficheros_rust(raiz: &Path, base: &str) -> Vec<PathBuf> {
-    let mut out = Vec::new();
     let dir = raiz.join(base);
-    recoge(&dir, &mut out);
-    out.sort();
-    out
-}
-
-/// Walks a directory looking for `.rs` files.
-fn recoge(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entradas) = fs::read_dir(dir) else {
-        return;
+    let opts = WalkOptions {
+        extensions: &["rs"],
+        excluded_dirs: &["target", "target-test", ".git"],
+        ..WalkOptions::default()
     };
-    for e in entradas.flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            let nombre = e.file_name().to_string_lossy().to_string();
-            if nombre == "target" || nombre == ".git" {
-                continue;
-            }
-            recoge(&p, out);
-        } else if p.extension().and_then(|x| x.to_str()) == Some("rs") {
-            out.push(p);
-        }
-    }
+    walk::discover_files(&dir, &opts)
 }
 
 /// Reads the ceilings: file -> points.

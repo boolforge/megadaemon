@@ -27,10 +27,19 @@ audit_scout_hw
 # wait).  PENDING: it is fixed by whoever made the branch (the General agent);
 # Your code is NOT touched here.  As soon as your test passes, this line is deleted.
 antigravity_bridge_smoke
-# comments brought by the MITM and Antigravity branches.  EARRING:
+# comments brought by the MITM and Antigravity branches.  PENDING:
 # a cleaning pass on those comments.  The EXECUTABLE lint
 # (`tools/word-fusion-lint`) turns green over the repo.
 word_fusion_lint
+
+# Pending nativization roadmap TDD specs (auto-synced before milestones F01-F14
+# completed: sync_extract.py -> rusqlite, proto_a_texto.py removal, re_pipeline/
+# retirement, daad_harvester consolidation, audit_adversarial_v15 resolution).
+# Keep running visibly; remove each entry as its milestone lands.
+e2e_nativization_core
+e2e_nativization_re_daad
+e2e_nativization_sync
+e2e_nativization_tools
 # MEASURED 2026-11-25 (after the merge of the 7 branches): REAL reds that are not
 # from the merge but they block the gate.  They are code from other agents (backups and
 # certificates), NOT the instrumentation or the merge.

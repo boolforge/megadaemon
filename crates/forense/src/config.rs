@@ -1,149 +1,141 @@
-// ! The forensic configuration (where the daemon lives on the mobile).
+//! Forensic configuration (where the daemon lives on the phone).
 //!
-// ! The routes come from the ENVIRONMENT, as in C, but with a resolution that
-// ! It is NOT invented: if the variable is not there, the first REAL site is searched.
+//! Paths come from environment variables (matching C) with grounded fallback
+//! resolution: when an environment variable is unset, we probe for the first
+//! location that actually exists on disk.
 //!
-// ! | variable | default |
-//! |---------------------|----------------------------------------------------|
-//! | `MDDOCTOR_PREFIX` | the prefix that **exists** (the first in the list) |
-//! | `MDDOCTOR_SERVICE_D`| `/data/adb/service.d`                              |
-//! | `MEGADAEMON_STATE_DIR` | el estado que **exista** (el primero)          |
+//! | Variable               | Default                              |
+//! |------------------------|--------------------------------------|
+//! | `MDDOCTOR_PREFIX`      | First prefix that **exists**         |
+//! | `MDDOCTOR_SERVICE_D`   | `/data/adb/service.d`                |
+//! | `MEGADAEMON_STATE_DIR` | First state directory that **exists**|
 //!
-// ! MEASURED (2026-11-30): this is what allows the test bench
-//! (`tools/test-mddoctor.c`) trabaje en un directorio temporal y que un
-// ! mobile with another layout DO NOT need to recompile the binary.
+//! MEASURED (2026-11-30): this allows the test harness (`tools/test-mddoctor.c`)
+//! to run inside a temporary directory and allows phones with custom layouts to
+//! run without recompiling the binary.
 //!
-// ! MEASURED (2026-12-01, boss mobile): previous defaults
-//! eran `/data/local/tmp/megadaemon` (prefijo) y
-//! `/data/user/0/com.agy/files/state` (estado).  Los dos están MAL en el
-// ! real mobile:
+//! MEASURED (2026-12-01, phone): previous defaults were
+//! `/data/local/tmp/megadaemon` (prefix) and
+//! `/data/user/0/com.agy/files/state` (state). Both are wrong on a real phone:
 //!
-//! * el prefijo legacy `/data/local/tmp/...` **lo borra Android al
-// !   reboot** ⇒ the forensics looked where the daemon is NOT;
-//! * the state is missing the `megadaemon/` component (the canonical one of the
-//!   daemon es `/data/user/0/com.agy/files/megadaemon/state`, y en este
-//!   móvil `MEGADAEMON_STATE_DIR` apunta a `/data/adb/megadaemon/state`).
+//! * Android **wipes `/data/local/tmp/...` on reboot**, so the forensic tool
+//!   looked where the daemon does not live;
+//! * the state path missed the `megadaemon/` segment (the canonical app path is
+//!   `/data/user/0/com.agy/files/megadaemon/state`, and on rooted phones
+//!   `MEGADAEMON_STATE_DIR` points to `/data/adb/megadaemon/state`).
 //!
-// ! Result on mobile: "no binary", "no channel", "no tunnel.url",
-// ! "forensic-status: 0 files" — all FALSE, with the cell phone healthy.
+//! Symptom on phone: "no binary", "no channel", "no tunnel.url",
+//! "forensic-status: 0 files" — all false negatives on a healthy device.
 
 extern crate alloc;
 
 use crate::sys;
+use alloc::format;
 use alloc::string::{String, ToString};
 
-// / The candidate prefixes, in order of preference.
+/// Candidate installation prefixes in priority order.
 ///
-/// MEASURED: el primero es el PERSISTENTE (`/data/adb/megadaemon`, en Magisk)
-/// y el segundo el legacy (`/data/local/tmp/megadaemon`, que Android borra
-// / upon reboot).
+/// MEASURED: the first is persistent (`/data/adb/megadaemon`, under Magisk)
+/// and the second is legacy (`/data/local/tmp/megadaemon`, wiped by Android
+/// on reboot).
 pub const PREFIJOS: [&str; 2] = ["/data/adb/megadaemon", "/data/local/tmp/megadaemon"];
 
-// / The candidate state directories, in order of preference.
+/// Candidate state directories in priority order.
 ///
-// / The third is the canonical one of the Android app
-/// (`rust-core/src/state_dir.rs`: `STATE_DIR`).
+/// The third is the canonical Android app path (`rust-core/src/state_dir.rs`:
+/// `STATE_DIR`).
 pub const ESTADOS: [&str; 3] = [
     "/data/adb/megadaemon/state",
     "/data/local/tmp/megadaemon/state",
     "/data/user/0/com.agy/files/megadaemon/state",
 ];
 
-// / Forensic settings.
+/// Forensic path configuration.
 #[derive(Debug, Clone)]
 pub struct Config {
-    // / Where the daemon lives (installation prefix).
+    /// Daemon installation prefix.
     pub prefijo: String,
-    /// Where are the Magisk scripts (`service.d`).
+    /// Magisk boot scripts directory (`service.d`).
     pub service_d: String,
-    // / Where is the state of the daemon.
+    /// Daemon state directory.
     pub state_dir: String,
 }
 
 impl Config {
-    // / The configuration read from the environment (with default values).
+    /// Loads configuration from environment variables, falling back to probed defaults.
     pub fn del_entorno() -> Config {
-        let prefijo = resolver_prefijo(sys::env("MDDOCTOR_PREFIX").as_deref(), &crate::util::existe);
+        let prefix = resolver_prefijo(sys::env("MDDOCTOR_PREFIX").as_deref(), &crate::util::existe);
         let state_dir = resolver_estado(
             sys::env("MEGADAEMON_STATE_DIR").as_deref(),
-            &prefijo,
+            &prefix,
             &crate::util::existe,
         );
         Config {
-            prefijo,
+            prefijo: prefix,
             service_d: entorno("MDDOCTOR_SERVICE_D", "/data/adb/service.d"),
             state_dir,
         }
     }
 
-    // / An explicit configuration (for tests).
-    pub fn nueva(prefijo: &str, service_d: &str, state_dir: &str) -> Config {
+    /// Creates a configuration with explicit paths (primarily for tests).
+    pub fn nueva(prefix: &str, service_d: &str, state_dir: &str) -> Config {
         Config {
-            prefijo: prefijo.to_string(),
+            prefijo: prefix.to_string(),
             service_d: service_d.to_string(),
             state_dir: state_dir.to_string(),
         }
     }
 }
 
-// / Resolves the installation prefix.
+/// Resolves the installation prefix.
 ///
-/// * `MDDOCTOR_PREFIX` if set (and not empty);
-// /* if not, the FIRST candidate that **exists**;
-// /* if none exists, the first one in the list (the persistent one), which is
-// / where to create/install.
+/// * `MDDOCTOR_PREFIX` if set and non-empty;
+/// * otherwise, the first candidate that exists;
+/// * if none exists, the first entry in [`PREFIJOS`] (the persistent path),
+///   which is where installations should land.
 ///
-// / The function is **pure** with respect to the environment (the env var enters as
-/// parameter) and existence is decided with the `exists` parameter, so
-// / can be tested without touching the disk or global variables.
-pub fn resolver_prefijo(env: Option<&str>, existe: &dyn Fn(&str) -> bool) -> String {
-    if let Some(p) = env {
-        let p = p.trim();
-        if !p.is_empty() {
-            return p.to_string();
-        }
+/// Pure with respect to the host environment (env value and existence probe are
+/// injected) so unit tests run without touching disk or global env state.
+pub fn resolver_prefijo(env: Option<&str>, exists: &dyn Fn(&str) -> bool) -> String {
+    if let Some(path) = env.map(str::trim).filter(|s| !s.is_empty()) {
+        return path.to_string();
     }
-    for c in PREFIJOS {
-        if existe(c) {
-            return c.to_string();
-        }
-    }
-    PREFIJOS[0].to_string()
+    PREFIJOS
+        .into_iter()
+        .find(|candidate| exists(candidate))
+        .unwrap_or(PREFIJOS[0])
+        .to_string()
 }
 
-// / Resolves the daemon state directory.
+/// Resolves the daemon state directory.
 ///
-/// * `MEGADAEMON_STATE_DIR` if set (and not empty) — **always sends**,
-// / exists or not (so the bank can point to a temporary directory that
-// / the tool itself will create);
-/// * si no, `<prefijo>/state`;
-// /* if not, the FIRST existing candidate state;
-/// * si ninguno existe, `<prefijo>/state` (para poder crearlo).
-pub fn resolver_estado(env: Option<&str>, prefijo: &str, existe: &dyn Fn(&str) -> bool) -> String {
-    if let Some(d) = env {
-        let d = d.trim();
-        if !d.is_empty() {
-            return d.to_string();
-        }
+/// * `MEGADAEMON_STATE_DIR` if set and non-empty — always takes precedence,
+///   whether it exists or not (so tests can point to a temporary directory that
+///   the tool will create);
+/// * otherwise, `<prefix>/state` if it exists;
+/// * otherwise, the first existing candidate in [`ESTADOS`];
+/// * if none exists, `<prefix>/state` so repair can create it.
+pub fn resolver_estado(env: Option<&str>, prefix: &str, exists: &dyn Fn(&str) -> bool) -> String {
+    if let Some(dir) = env.map(str::trim).filter(|s| !s.is_empty()) {
+        return dir.to_string();
     }
-    let propio = alloc::format!("{prefijo}/state");
-    if existe(&propio) {
-        return propio;
+    let prefix_state = format!("{prefix}/state");
+    if exists(&prefix_state) {
+        return prefix_state;
     }
-    for c in ESTADOS {
-        if existe(c) {
-            return c.to_string();
-        }
-    }
-    propio
+    ESTADOS
+        .into_iter()
+        .find(|candidate| exists(candidate))
+        .map(ToString::to_string)
+        .unwrap_or(prefix_state)
 }
 
-// / Reads an environment variable (or the default value).
+/// Reads an environment variable or returns `default` when absent/empty.
 ///
-/// MEASURED: C used `getenv` + a "non-empty" check; same here
-// / (an empty variable is treated as absent).
-pub fn entorno(nombre: &str, defecto: &str) -> String {
-    // `std::env` does not exist in `no_std`: `getenv` from the libc is used (a
-    // across the secure `sys` border), which is what C used.
-    sys::env(nombre).unwrap_or_else(|| defecto.to_string())
+/// MEASURED: C used `getenv` plus a non-empty check; we preserve the same
+/// behavior (an empty variable is treated as absent).
+pub fn entorno(name: &str, default: &str) -> String {
+    // `std::env` is unavailable in `no_std`: delegate to libc `getenv` through
+    // the safe `sys` boundary, matching C.
+    sys::env(name).unwrap_or_else(|| default.to_string())
 }

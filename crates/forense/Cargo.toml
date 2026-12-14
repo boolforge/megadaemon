@@ -3,67 +3,66 @@ name = "megadaemon-forense"
 version = "1.2.0"
 edition = "2021"
 publish = false
-description = "Núcleo forense de MegaDaemon: diagnóstico, salud y recuperación del daemon (binario AUTÓNOMO, sin rust-core)"
+description = "MegaDaemon forensic core: standalone daemon diagnostics, health checks, and recovery (zero rust-core dependency)"
 license = "MIT"
 
 # ISOLATED CRATE (FRONT 2 hard rule): this package does NOT belong to the
-# workspace del daemon.  Es su PROPIO workspace (`[workspace]` vacío) para
-# que sus perfiles no dependan del perfil release de `megadaemon-core`
-# (which is sized to fit 3GB of RAM).
+# daemon workspace. It defines its OWN empty `[workspace]` so its build
+# profiles do not inherit `megadaemon-core`'s release profile (which is
+# sized for 3 GB of RAM).
 #
-# POR QUÉ NO DEPENDE DE `rust-core`
-# ---------------------------------
-# This binary diagnoses the daemon **WHEN THE DAEMON IS BROKEN**.  Yeah
-# If it depended on the crate of 242 modules (160 MB of binary), it could not even be
-# compile on mobile or boot when the daemon doesn't work: what is it
-# just when it's needed.  Its REASON FOR EXISTING is to be autonomous.
+# WHY IT DOES NOT DEPEND ON `rust-core`
+# -------------------------------------
+# This binary diagnoses the daemon **WHEN THE DAEMON IS BROKEN**. If it
+# depended on the 242-module crate (160 MB binary), it could neither build
+# on mobile nor launch when the daemon fails — which is exactly when it is
+# needed. Its entire reason for existing is to remain autonomous.
 #
-# POR QUÉ ES `no_std`
-# -------------------
+# WHY IT IS `no_std`
+# ------------------
 # MEASURED (2026-11-30, this repo):
-#   * binario con `std` (opt-level=z, LTO, panic=abort, strip): **281.928 B**
-#   * binario con `no_std` + `alloc` (mismos flags):            **  5.464 B**
-#   * el gate del CI es de 100 KB (102.400 B) ⇒ con `std` NO CABE (2,7x).
-# `no_std` + `alloc` is the only way to respect the gate AND the requirement
-# of "boots where there is no RAM or network".
+#   * binary with `std` (opt-level=z, LTO, panic=abort, strip): **281,928 B**
+#   * binary with `no_std` + `alloc` (same flags):              **  5,464 B**
+#   * CI size gate is 100 KB (102,400 B) => `std` DOES NOT FIT (2.7x over).
+# `no_std` + `alloc` is the only way to satisfy both the size gate AND the
+# requirement to run when RAM and network are scarce.
 #
-# ÚNICA DEPENDENCIA: `libc` (los sockets, `getaddrinfo`, `statvfs`,
-# `opendir`, `kill`...).  Ni `serde_json` (el JSON se arma a mano: son
-# four fields per find and an escape function) or anything else.
+# SOLE DEPENDENCY: `libc` (sockets, `getaddrinfo`, `statvfs`, `opendir`,
+# `kill`, etc.). No `serde_json` (JSON is formatted directly: four fields
+# per finding plus an escape helper) or any other crate.
 [workspace]
 
 [lib]
 name = "mddoctor_forense"
 path = "src/lib.rs"
 
-# The binary retains the NAME that the CI publishes
-# (`dist/mddoctor-android-arm64`), para que la integración sea un cambio de
-# a line in the workflow.
+# The binary keeps the name published by CI (`dist/mddoctor-android-arm64`)
+# so workflow integration remains a one-line change.
 [[bin]]
 name = "mddoctor"
 path = "src/main.rs"
-# The binary is not tested as harness (it is `no_std`): its tests live in
-# la librería (`cargo test --lib`).
+# The binary is `no_std` and is not built with the test harness: unit tests
+# live in the library (`cargo test --lib`).
 test = false
 bench = false
 doctest = false
 
 [dependencies]
-# The ONLY dependency.  `libc` in `no_std` mode are just declarations:
-# no arrastra `std` ni runtime.
+# Sole dependency. In `no_std` mode `libc` provides raw FFI declarations
+# without pulling in `std` or a runtime.
 libc = "0.2"
 
 [profile.release]
-# MEASURED (2026-11-30): with `opt-level = 3` + LTO the `no_std` binary of the
-# forensic comes out in tens of KB ⇒ there is plenty of CLEARANCE for the gate
-# 100 KB, so SPEED is prioritized (SHA-256 and TCP probes
-# They are the hot road; the C measured it and that's why it had `MD_HOT`/`MD_COLD`).
+# MEASURED (2026-11-30): with `opt-level = 3` + LTO the `no_std` binary
+# stays in the tens of KB => plenty of headroom under the 100 KB CI gate,
+# so we optimize for speed (SHA-256 and TCP probes are the hot paths;
+# the C version measured this and marked them `MD_HOT`/`MD_COLD`).
 opt-level = 3
 lto = true
 codegen-units = 1
-# No unrolling: no C++ to unroll and every unroll table
-# son bytes en un binario que sube al móvil con un `cat`.
+# No stack unwinding: no C++ exceptions to unwind, and every unwind table
+# adds dead bytes to a binary pushed to mobile via `cat`.
 panic = "abort"
-# No symbol table: the mobile does not need them (MEASURED in the daemon:
-# `.symtab`+`.strtab` were 15.9% of the binary).
+# Strip symbol tables: the phone does not need them (MEASURED in the
+# daemon: `.symtab` + `.strtab` accounted for 15.9% of binary size).
 strip = true

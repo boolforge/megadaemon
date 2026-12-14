@@ -1,214 +1,270 @@
-// ! The Rust lexer: what is CODE and what is TEXT.
+//! Rust lexer: distinguishes real CODE from COMMENTS and STRING/CHAR literals.
 //!
-// ! WHY (measured 2026-11-30)
+//! WHY (measured 2026-11-30)
 //! -------------------------
-//! The meters of the `unsafe` directive counted the word `unsafe` in the
-//! WHOLE TEXT of the file: a comment like "// the `unsafe fn` is 0" counted
-//! as code.  MEASURED: 12 of the 133 `unsafe` points of the repository were
-//! COMMENT text, and the ratchet came out RED in `main`.
+//! Counting keywords like `unsafe` on raw file text counted comments such as
+//! `// the unsafe fn count is 0` as real code, while naive regex comment
+//! stripping (`//.*$`) erased `//` inside string literals like `"http://x"`.
 //!
-//! A regular expression is not enough: the naive fix (`//.*$` with `re.M`)
-//! also erases the `//` INSIDE a string, and with it the rest of the line:
-//!
-//!     let url = "http://x"; Self::comprobar(url);   // <- Self::comprobar is gone
-//!
-// ! That produces false NEGATIVES (real code that is not counted).  So this is
-// ! a STATE MACHINE that walks the file and knows where everything is.
-//!
-// ! WHAT IT UNDERSTANDS
+//! WHAT IT UNDERSTANDS
 //! -------------------
-//! * line comments `// …` and block comments `/* … */` (NESTED, as in Rust);
-//! * normal strings `"…"` with escapes;
-//! * strings that CONTINUE on the next line (`"… \` + newline);
-//! * raw strings `r"…"`, `r#"…"#`, `br#"…"#` (the `#"` closes with the same
-//!   number of `#`; in a raw string the backslash is NOT an escape);
-//! * character literals `'a'`, `'\n'` versus LIFETIMES `'a`, `'static`.
+//! * Line comments `// ...`, doc comments `/// ...`, `//! ...`, and NESTED
+//!   block comments `/* ... /* ... */ ... */`.
+//! * Normal, byte, and C strings (`"..."`, `b"..."`, `c"..."`) including
+//!   multi-line literals and `\` escapes (LF and CRLF line continuations).
+//! * Raw strings `r"..."`, `r#"..."#`, `br#"..."#`, `cr#"..."#` (closing on
+//!   `"` followed by the matching count of `#`; backslashes are literal;
+//!   raw identifiers like `r#type` are NOT treated as strings).
+//! * Character and byte-character literals (`'a'`, `'\n'`, `'\''`, `'\x7f'`,
+//!   `'\u{60}'`, `'é'`) versus lifetimes (`'a`, `'static`, `'_`) and loop
+//!   labels (`'outer:`).
 //!
-// ! The result preserves the line breaks (comments and strings become
-// ! spaces), so the LINE NUMBERS of the result are the ones of the original.
-//!
-//! USED BY
-//! -------
-//! `unsafe_gate.rs`, `medir.rs` and the self-test of the gate: ONE
-// ! definition of "what is code" for the whole repository.
-//!
-//! This module used to be `tools/lex_rust.py` (269 lines).
+//! Masking preserves every `\n` byte and exact byte length, so 1-based line
+//! numbers and byte offsets in the masked output match the original source 1:1.
 
-// /Blanks every byte that is not a newline.
-fn enmascara(destino: &mut Vec<u8>, trozo: &[u8]) {
-    for &b in trozo {
-        destino.push(if b == b'\n' { b'\n' } else { b' ' });
+use crate::walk::{self, WalkOptions};
+
+/// Blanks every non-newline byte with ASCII space, preserving exact line
+/// numbers and byte offsets.
+fn mask_non_newlines(dst: &mut Vec<u8>, chunk: &[u8]) {
+    for &b in chunk {
+        dst.push(if b == b'\n' { b'\n' } else { b' ' });
     }
 }
 
-/// Finds `aguja` inside `pajar` starting at `desde`.
-fn busca(pajar: &[u8], aguja: &[u8], desde: usize) -> Option<usize> {
-    if aguja.is_empty() || desde >= pajar.len() {
+/// Finds `needle` inside `haystack` starting at byte index `from`.
+fn find_bytes(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    if needle.is_empty() || from >= haystack.len() {
         return None;
     }
-    pajar[desde..]
-        .windows(aguja.len())
-        .position(|w| w == aguja)
-        .map(|p| p + desde)
+    haystack[from..]
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|p| p + from)
 }
 
-/// A word character for the purposes of a word boundary (`\w`).
+/// Returns `true` if `b` is an ASCII identifier/word byte (`[A-Za-z0-9_]`).
 pub fn es_palabra(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// The length of a character literal at the start of `b` (`'x'`, `'\n'`).
+/// Returns the byte length of a Rust character literal starting at `b[0] == b'\''`.
 ///
-/// A LIFETIME (`'a`) is not a literal: it is not blanked.
-fn literal_caracter(b: &[u8]) -> Option<usize> {
-    if b.len() >= 4 && b[0] == b'\'' && b[1] == b'\\' && b[2] != b'\n' && b[3] == b'\'' {
-        return Some(4);
-    }
-    if b.len() >= 3
-        && b[0] == b'\''
-        && b[1] != b'\\'
-        && b[1] != b'\''
-        && b[1] != b'\n'
-        && b[2] == b'\''
-    {
-        return Some(3);
-    }
-    None
-}
-
-/// The length of the prefix of a RAW string (`r"`, `r#"`, `r##"`) and its
-/// number of `#`.
-fn prefijo_crudo(b: &[u8]) -> Option<(usize, usize)> {
-    if b.first() != Some(&b'r') {
+/// Handles single ASCII and multi-byte UTF-8 scalars (`'a'`, `'é'`), simple
+/// escapes (`'\n'`, `'\''`, `'\\'`), hex escapes (`'\x7f'`), and Unicode
+/// escapes (`'\u{1F600}'`). Returns `None` for lifetimes (`'a`, `'static`)
+/// and loop labels (`'outer:`).
+pub fn char_literal_len(b: &[u8]) -> Option<usize> {
+    if b.first() != Some(&b'\'') || b.len() < 3 {
         return None;
     }
+    if b[1] == b'\\' {
+        // Simple escape: '\n', '\r', '\t', '\\', '\'', '\"', '\0'
+        if b.len() >= 4
+            && matches!(b[2], b'n' | b'r' | b't' | b'\\' | b'\'' | b'"' | b'0')
+            && b[3] == b'\''
+        {
+            return Some(4);
+        }
+        // Hex escape: '\xHH'
+        if b.len() >= 6
+            && b[2] == b'x'
+            && b[3].is_ascii_hexdigit()
+            && b[4].is_ascii_hexdigit()
+            && b[5] == b'\''
+        {
+            return Some(6);
+        }
+        // Unicode escape: '\u{H...}'
+        if b.len() >= 7 && b[2] == b'u' && b[3] == b'{' {
+            let mut k = 4usize;
+            let mut hex_digits = 0usize;
+            while k < b.len() && (b[k].is_ascii_hexdigit() || b[k] == b'_') {
+                if b[k].is_ascii_hexdigit() {
+                    hex_digits += 1;
+                }
+                k += 1;
+            }
+            if hex_digits >= 1
+                && hex_digits <= 6
+                && b.get(k) == Some(&b'}')
+                && b.get(k + 1) == Some(&b'\'')
+            {
+                return Some(k + 2);
+            }
+        }
+        return None;
+    }
+
+    // Unescaped single UTF-8 scalar value (cannot be '\'' or newline).
+    if matches!(b[1], b'\'' | b'\n' | b'\r') {
+        return None;
+    }
+    let rest = std::str::from_utf8(&b[1..]).ok()?;
+    let ch = rest.chars().next()?;
+    let close_idx = 1 + ch.len_utf8();
+    if b.get(close_idx) == Some(&b'\'') {
+        Some(close_idx + 1)
+    } else {
+        None
+    }
+}
+
+/// Returns `(prefix_len, hash_count)` if `b[i..]` starts a Rust raw string
+/// (`r"`, `r#"`, `br"`, `br#"`, `cr"`, `cr#"`).
+///
+/// Requires a word boundary before `i` so identifiers ending in `r`/`b`/`c`
+/// are never misread, and rejects raw identifiers like `r#type`.
+pub fn raw_string_prefix(b: &[u8], i: usize) -> Option<(usize, usize)> {
+    if i > 0 && es_palabra(b[i - 1]) {
+        return None;
+    }
+    let start_r = match b.get(i) {
+        Some(b'r') => i,
+        Some(b'b' | b'c') if b.get(i + 1) == Some(&b'r') => i + 1,
+        _ => return None,
+    };
     let mut hashes = 0usize;
-    let mut i = 1usize;
-    while b.get(i) == Some(&b'#') {
+    let mut k = start_r + 1;
+    while b.get(k) == Some(&b'#') {
         hashes += 1;
-        i += 1;
+        k += 1;
     }
-    if b.get(i) != Some(&b'"') {
+    if b.get(k) != Some(&b'"') {
         return None;
     }
-    Some((i + 1, hashes))
+    Some((k + 1 - i, hashes))
 }
 
-// / The text of a Rust file without its comments and without the CONTENT of
-/// its strings.
-///
-// / The comments and the strings become SPACES (the line breaks are kept), so
-// / the positions and the line numbers do not change.
+/// Returns `true` if `b[i..]` starts a byte or C normal string (`b"` or `c"`).
+fn is_prefixed_normal_string(b: &[u8], i: usize) -> bool {
+    if i > 0 && es_palabra(b[i - 1]) {
+        return false;
+    }
+    matches!(b.get(i), Some(b'b' | b'c')) && b.get(i + 1) == Some(&b'"')
+}
+
+/// Returns `true` if `b[i..]` starts a byte char literal (`b'x'`).
+fn byte_char_literal_len(b: &[u8], i: usize) -> Option<usize> {
+    if i > 0 && es_palabra(b[i - 1]) {
+        return None;
+    }
+    if b.get(i) != Some(&b'b') || b.get(i + 1) != Some(&b'\'') {
+        return None;
+    }
+    char_literal_len(&b[i + 1..]).map(|len| len + 1)
+}
+
+/// Returns the Rust source with all comments, strings, and char literals
+/// replaced by ASCII spaces while preserving every `\n` and exact byte offsets.
 pub fn sin_comentarios(texto: &str) -> String {
     let b = texto.as_bytes();
     let n = b.len();
     let mut out: Vec<u8> = Vec::with_capacity(n);
     let mut i = 0usize;
 
-    let mut prof = 0usize; // depth of the block comments
-    let mut en_cadena = false;
-    let mut cruda = false;
+    let mut depth = 0usize; // Nested block comment depth
+    let mut in_string = false;
+    let mut is_raw = false;
     let mut hashes = 0usize;
 
     while i < n {
-        // ---- inside a block comment ---------------------------------------
-        if prof > 0 {
-            let abre = busca(b, b"/*", i);
-            let cierra = busca(b, b"*/", i);
-            match (abre, cierra) {
+        // ---- Inside a block comment (supports Rust nesting) ----------------
+        if depth > 0 {
+            let open = find_bytes(b, b"/*", i);
+            let close = find_bytes(b, b"*/", i);
+            match (open, close) {
                 (None, None) => {
-                    enmascara(&mut out, &b[i..]);
+                    mask_non_newlines(&mut out, &b[i..]);
                     break;
                 }
-                (Some(x), Some(y)) if x <= y => {
-                    enmascara(&mut out, &b[i..x]);
-                    enmascara(&mut out, &b[x..x + 2]);
-                    prof += 1;
+                (Some(x), Some(y)) if x < y => {
+                    mask_non_newlines(&mut out, &b[i..x + 2]);
+                    depth += 1;
                     i = x + 2;
                 }
                 (_, Some(y)) => {
-                    enmascara(&mut out, &b[i..y]);
-                    enmascara(&mut out, &b[y..y + 2]);
-                    prof -= 1;
+                    mask_non_newlines(&mut out, &b[i..y + 2]);
+                    depth -= 1;
                     i = y + 2;
                 }
                 (Some(x), None) => {
-                    enmascara(&mut out, &b[i..x]);
-                    enmascara(&mut out, &b[x..x + 2]);
-                    prof += 1;
+                    mask_non_newlines(&mut out, &b[i..x + 2]);
+                    depth += 1;
                     i = x + 2;
                 }
             }
             continue;
         }
 
-        // ---- inside a string ----------------------------------------------
-        if en_cadena {
-            if cruda {
-                // The closing is `"` plus the same number of `#`.
-                let mut terminador = Vec::with_capacity(hashes + 1);
-                terminador.push(b'"');
-                terminador.extend(std::iter::repeat(b'#').take(hashes));
-                match busca(b, &terminador, i) {
+        // ---- Inside a string literal ---------------------------------------
+        if in_string {
+            if is_raw {
+                let mut term = Vec::with_capacity(hashes + 1);
+                term.push(b'"');
+                term.extend(std::iter::repeat(b'#').take(hashes));
+                match find_bytes(b, &term, i) {
                     Some(k) => {
-                        enmascara(&mut out, &b[i..k]);
-                        enmascara(&mut out, &b[k..k + terminador.len()]);
-                        i = k + terminador.len();
-                        en_cadena = false;
-                        cruda = false;
+                        mask_non_newlines(&mut out, &b[i..k + term.len()]);
+                        i = k + term.len();
+                        in_string = false;
+                        is_raw = false;
                     }
                     None => {
-                        enmascara(&mut out, &b[i..]);
+                        mask_non_newlines(&mut out, &b[i..]);
                         i = n;
-                        en_cadena = false;
+                        in_string = false;
+                        is_raw = false;
                     }
                 }
                 continue;
             }
-            // A normal string ends in `\`, `"` or a newline.
             let mut k = i;
             while k < n && !matches!(b[k], b'\\' | b'"' | b'\n') {
                 k += 1;
             }
-            if k >= n {
-                enmascara(&mut out, &b[i..]);
-                i = n;
-                en_cadena = false;
-                continue;
-            }
-            enmascara(&mut out, &b[i..k]);
+            mask_non_newlines(&mut out, &b[i..k]);
             i = k;
+            if i >= n {
+                break;
+            }
             match b[i] {
                 b'\\' => {
-                    // A line continuation (`"… \` + newline) keeps the string
-                    // open in the NEXT line.
                     out.push(b' ');
                     if i + 1 < n {
-                        out.push(if b[i + 1] == b'\n' { b'\n' } else { b' ' });
-                        i += 2;
+                        if b[i + 1] == b'\r' && b.get(i + 2) == Some(&b'\n') {
+                            out.push(b' ');
+                            out.push(b'\n');
+                            i += 3;
+                        } else if b[i + 1] == b'\n' {
+                            out.push(b'\n');
+                            i += 2;
+                        } else {
+                            out.push(b' ');
+                            i += 2;
+                        }
                     } else {
                         i += 1;
                     }
                 }
                 b'"' => {
                     out.push(b' ');
-                    en_cadena = false;
+                    in_string = false;
                     i += 1;
                 }
-                _ => {
-                    // A newline inside a string does not compile: the string
-                    // is closed here so the rest of the file is not eaten.
+                b'\n' => {
+                    // Multi-line string literals are valid Rust; stay in string.
                     out.push(b'\n');
-                    en_cadena = false;
                     i += 1;
                 }
+                _ => unreachable!(),
             }
             continue;
         }
 
-        // ---- normal code ------------------------------------------------------------------
+        // ---- Normal code ---------------------------------------------------
         let mut j = i;
-        while j < n && !matches!(b[j], b'/' | b'"' | b'\'' | b'r') {
+        while j < n && !matches!(b[j], b'/' | b'"' | b'\'' | b'r' | b'b' | b'c') {
             j += 1;
         }
         out.extend_from_slice(&b[i..j]);
@@ -216,21 +272,24 @@ pub fn sin_comentarios(texto: &str) -> String {
         if i >= n {
             break;
         }
+
         match b[i] {
             b'/' => {
                 if b[i..].starts_with(b"//") {
-                    match busca(b, b"\n", i) {
+                    match find_bytes(b, b"\n", i) {
                         Some(k) => {
-                            enmascara(&mut out, &b[i..k]);
+                            mask_non_newlines(&mut out, &b[i..k]);
                             i = k;
                         }
                         None => {
-                            enmascara(&mut out, &b[i..]);
+                            mask_non_newlines(&mut out, &b[i..]);
                             i = n;
                         }
                     }
                 } else if b[i..].starts_with(b"/*") {
-                    prof = 1;
+                    out.push(b' ');
+                    out.push(b' ');
+                    depth = 1;
                     i += 2;
                 } else {
                     out.push(b'/');
@@ -239,46 +298,481 @@ pub fn sin_comentarios(texto: &str) -> String {
             }
             b'"' => {
                 out.push(b' ');
-                en_cadena = true;
-                cruda = false;
+                in_string = true;
+                is_raw = false;
                 hashes = 0;
                 i += 1;
             }
-            b'\'' => match literal_caracter(&b[i..]) {
+            b'\'' => match char_literal_len(&b[i..]) {
                 Some(len) => {
-                    enmascara(&mut out, &b[i..i + len]);
+                    mask_non_newlines(&mut out, &b[i..i + len]);
                     i += len;
                 }
                 None => {
-                    // A lifetime: it is not a string and it is not touched.
+                    // Lifetime or loop label: leave intact.
                     out.push(b'\'');
                     i += 1;
                 }
             },
-            b'r' => match prefijo_crudo(&b[i..]) {
-                Some((len, h)) => {
-                    enmascara(&mut out, &b[i..i + len]);
-                    en_cadena = true;
-                    cruda = true;
+            b'r' | b'b' | b'c' => {
+                if let Some((len, h)) = raw_string_prefix(b, i) {
+                    mask_non_newlines(&mut out, &b[i..i + len]);
+                    in_string = true;
+                    is_raw = true;
                     hashes = h;
                     i += len;
-                }
-                None => {
-                    out.push(b'r');
+                } else if is_prefixed_normal_string(b, i) {
+                    out.push(b' ');
+                    out.push(b' ');
+                    in_string = true;
+                    is_raw = false;
+                    hashes = 0;
+                    i += 2;
+                } else if let Some(len) = byte_char_literal_len(b, i) {
+                    mask_non_newlines(&mut out, &b[i..i + len]);
+                    i += len;
+                } else {
+                    out.push(b[i]);
                     i += 1;
                 }
-            },
-            _ => unreachable!("el escaner solo se para en estos cuatro"),
+            }
+            _ => unreachable!(),
         }
     }
 
     String::from_utf8_lossy(&out).into_owned()
 }
 
-// / The brace balance of the CODE (without comments and without strings).
+/// Kind of Rust comment extracted by [`extract_rust_comments`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommentKind {
+    /// Regular `// ...` line comment (including decorative `////...`).
+    Line,
+    /// Outer doc comment `/// ...`.
+    OuterDoc,
+    /// Inner doc comment `//! ...`.
+    InnerDoc,
+    /// Regular `/* ... */` block comment.
+    Block,
+    /// Outer block doc comment `/** ... */`.
+    BlockOuterDoc,
+    /// Inner block doc comment `/*! ... */`.
+    BlockInnerDoc,
+}
+
+/// A Rust comment with exact 1-based line and column coordinates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RustComment {
+    /// 1-based starting line number in the source file.
+    pub line: usize,
+    /// 1-based starting column (UTF-8 char offset on the line).
+    pub col: usize,
+    /// Classification of the comment marker.
+    pub kind: CommentKind,
+    /// Trimmed comment text with only its canonical marker removed (`///`, `//!`,
+    /// `//`, `/**`, `/*!`, `/*`). Never strips characters from `// /path` or
+    /// `// !important`.
+    pub text: String,
+}
+
+/// Extracts all Rust line, doc, and block comments with exact 1-based line and
+/// column numbers.
 ///
-// / In a Rust file that compiles it has to be 0. MEASURED (2026-11-30):
-// /351/351 files of the repository comply with this scanner.
+/// Properly skips normal multi-line strings, raw strings (`r#"..."#`,
+/// `br#"..."#`, `cr#"..."#`), byte/C strings, character literals, and lifetimes
+/// (`'static`, `'a`) without losing track of newlines.
+pub fn extract_rust_comments(source: &str) -> Vec<RustComment> {
+    let b = source.as_bytes();
+    let n = b.len();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut line = 1usize;
+    let mut line_start = 0usize;
+
+    while i < n {
+        // Track newlines cleanly on every path.
+        if b[i] == b'\n' {
+            line += 1;
+            i += 1;
+            line_start = i;
+            continue;
+        }
+
+        // Line / doc comments: //, ///, //!
+        if b[i] == b'/' && b.get(i + 1) == Some(&b'/') {
+            let col = source[line_start..i].chars().count() + 1;
+            let (kind, body_start) = match (b.get(i + 2), b.get(i + 3)) {
+                (Some(b'!'), _) => (CommentKind::InnerDoc, i + 3),
+                // `///` is an outer doc comment unless followed by another `/` (`////`).
+                (Some(b'/'), next) if next != Some(&b'/') => (CommentKind::OuterDoc, i + 3),
+                _ => (CommentKind::Line, i + 2),
+            };
+            let end = find_bytes(b, b"\n", body_start).unwrap_or(n);
+            let raw_slice = &source[body_start..end];
+            let text = raw_slice.trim_end_matches('\r').trim().to_string();
+            out.push(RustComment {
+                line,
+                col,
+                kind,
+                text,
+            });
+            i = end;
+            continue;
+        }
+
+        // Block comments (nested): /* ... */, /** ... */, /*! ... */
+        if b[i] == b'/' && b.get(i + 1) == Some(&b'*') {
+            let start_line = line;
+            let col = source[line_start..i].chars().count() + 1;
+            let (kind, body_start) = match (b.get(i + 2), b.get(i + 3)) {
+                (Some(b'!'), _) => (CommentKind::BlockInnerDoc, i + 3),
+                (Some(b'*'), Some(c)) if *c != b'*' && *c != b'/' => {
+                    (CommentKind::BlockOuterDoc, i + 3)
+                }
+                _ => (CommentKind::Block, i + 2),
+            };
+            let mut depth = 1usize;
+            let mut k = i + 2;
+            let mut body_end = n;
+            while k < n && depth > 0 {
+                if b[k] == b'\n' {
+                    line += 1;
+                    k += 1;
+                    line_start = k;
+                } else if b[k] == b'/' && b.get(k + 1) == Some(&b'*') {
+                    depth += 1;
+                    k += 2;
+                } else if b[k] == b'*' && b.get(k + 1) == Some(&b'/') {
+                    depth -= 1;
+                    if depth == 0 {
+                        body_end = k;
+                    }
+                    k += 2;
+                } else {
+                    k += 1;
+                }
+            }
+            let body = if body_start <= body_end {
+                &source[body_start..body_end]
+            } else {
+                ""
+            };
+            out.push(RustComment {
+                line: start_line,
+                col,
+                kind,
+                text: body.trim().to_string(),
+            });
+            i = k;
+            continue;
+        }
+
+        // Raw strings: r"...", r#"..."#, br#"..."#, cr#"..."#
+        if matches!(b[i], b'r' | b'b' | b'c') {
+            if let Some((prefix_len, hashes)) = raw_string_prefix(b, i) {
+                i += prefix_len;
+                let mut term = Vec::with_capacity(hashes + 1);
+                term.push(b'"');
+                term.extend(std::iter::repeat(b'#').take(hashes));
+                let end = match find_bytes(b, &term, i) {
+                    Some(pos) => pos + term.len(),
+                    None => n,
+                };
+                for pos in i..end {
+                    if b[pos] == b'\n' {
+                        line += 1;
+                        line_start = pos + 1;
+                    }
+                }
+                i = end;
+                continue;
+            }
+            if is_prefixed_normal_string(b, i) {
+                i += 2;
+                skip_normal_string(b, &mut i, &mut line, &mut line_start);
+                continue;
+            }
+            if let Some(len) = byte_char_literal_len(b, i) {
+                i += len;
+                continue;
+            }
+        }
+
+        // Normal strings: "..."
+        if b[i] == b'"' {
+            i += 1;
+            skip_normal_string(b, &mut i, &mut line, &mut line_start);
+            continue;
+        }
+
+        // Character literals vs lifetimes ('a, 'static)
+        if b[i] == b'\'' {
+            if let Some(len) = char_literal_len(&b[i..]) {
+                i += len;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+
+        i += 1;
+    }
+
+    out
+}
+
+/// Advances `i` past the body and closing quote of a normal Rust string literal,
+/// accurately counting every `\n` (including LF and CRLF line continuations).
+fn skip_normal_string(b: &[u8], i: &mut usize, line: &mut usize, line_start: &mut usize) {
+    let n = b.len();
+    while *i < n {
+        match b[*i] {
+            b'\\' => {
+                *i += 1;
+                if *i < n {
+                    if b[*i] == b'\r' && b.get(*i + 1) == Some(&b'\n') {
+                        *line += 1;
+                        *i += 2;
+                        *line_start = *i;
+                    } else if b[*i] == b'\n' {
+                        *line += 1;
+                        *i += 1;
+                        *line_start = *i;
+                    } else {
+                        *i += 1;
+                    }
+                }
+            }
+            b'"' => {
+                *i += 1;
+                return;
+            }
+            b'\n' => {
+                *line += 1;
+                *i += 1;
+                *line_start = *i;
+            }
+            _ => {
+                *i += 1;
+            }
+        }
+    }
+}
+
+/// A Rust string literal extracted with exact 1-based line and column numbers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RustStringLit {
+    /// 1-based starting line number.
+    pub line: usize,
+    /// 1-based starting column.
+    pub col: usize,
+    /// Unquoted literal content (raw bytes decoded as UTF-8).
+    pub text: String,
+    /// Whether this was a raw string literal (`r#"..."#`).
+    pub is_raw: bool,
+}
+
+/// Extracts all string literals from Rust source while skipping comments and
+/// char literals/lifetimes, preserving exact 1-based line numbers.
+pub fn extract_rust_strings(source: &str) -> Vec<RustStringLit> {
+    let b = source.as_bytes();
+    let n = b.len();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut line = 1usize;
+    let mut line_start = 0usize;
+
+    while i < n {
+        if b[i] == b'\n' {
+            line += 1;
+            i += 1;
+            line_start = i;
+            continue;
+        }
+        if b[i] == b'/' && b.get(i + 1) == Some(&b'/') {
+            i = find_bytes(b, b"\n", i + 2).unwrap_or(n);
+            continue;
+        }
+        if b[i] == b'/' && b.get(i + 1) == Some(&b'*') {
+            let mut depth = 1usize;
+            i += 2;
+            while i < n && depth > 0 {
+                if b[i] == b'\n' {
+                    line += 1;
+                    i += 1;
+                    line_start = i;
+                } else if b[i] == b'/' && b.get(i + 1) == Some(&b'*') {
+                    depth += 1;
+                    i += 2;
+                } else if b[i] == b'*' && b.get(i + 1) == Some(&b'/') {
+                    depth -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+            continue;
+        }
+        if matches!(b[i], b'r' | b'b' | b'c') {
+            if let Some((prefix_len, hashes)) = raw_string_prefix(b, i) {
+                let start_line = line;
+                let col = source[line_start..i].chars().count() + 1;
+                let body_start = i + prefix_len;
+                let mut term = Vec::with_capacity(hashes + 1);
+                term.push(b'"');
+                term.extend(std::iter::repeat(b'#').take(hashes));
+                let (body_end, next_i) = match find_bytes(b, &term, body_start) {
+                    Some(pos) => (pos, pos + term.len()),
+                    None => (n, n),
+                };
+                for pos in body_start..next_i {
+                    if b[pos] == b'\n' {
+                        line += 1;
+                        line_start = pos + 1;
+                    }
+                }
+                out.push(RustStringLit {
+                    line: start_line,
+                    col,
+                    text: source[body_start..body_end].to_string(),
+                    is_raw: true,
+                });
+                i = next_i;
+                continue;
+            }
+            if is_prefixed_normal_string(b, i) {
+                let start_line = line;
+                let col = source[line_start..i].chars().count() + 1;
+                let body_start = i + 2;
+                i = body_start;
+                skip_normal_string(b, &mut i, &mut line, &mut line_start);
+                let body_end = if i > body_start && b.get(i - 1) == Some(&b'"') {
+                    i - 1
+                } else {
+                    i
+                };
+                out.push(RustStringLit {
+                    line: start_line,
+                    col,
+                    text: source[body_start..body_end].to_string(),
+                    is_raw: false,
+                });
+                continue;
+            }
+            if let Some(len) = byte_char_literal_len(b, i) {
+                i += len;
+                continue;
+            }
+        }
+        if b[i] == b'"' {
+            let start_line = line;
+            let col = source[line_start..i].chars().count() + 1;
+            let body_start = i + 1;
+            i = body_start;
+            skip_normal_string(b, &mut i, &mut line, &mut line_start);
+            let body_end = if i > body_start && b.get(i - 1) == Some(&b'"') {
+                i - 1
+            } else {
+                i
+            };
+            out.push(RustStringLit {
+                line: start_line,
+                col,
+                text: source[body_start..body_end].to_string(),
+                is_raw: false,
+            });
+            continue;
+        }
+        if b[i] == b'\'' {
+            if let Some(len) = char_literal_len(&b[i..]) {
+                i += len;
+            } else {
+                i += 1;
+            }
+            continue;
+        }
+        i += 1;
+    }
+
+    out
+}
+
+/// An identifier occurrence in real Rust code (outside comments and strings).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentSpan {
+    /// Start byte offset in the original source.
+    pub start: usize,
+    /// End byte offset (exclusive) in the original source.
+    pub end: usize,
+    /// 1-based line number.
+    pub line: usize,
+    /// 1-based column number (UTF-8 char offset on the line).
+    pub col: usize,
+    /// Identifier text.
+    pub name: String,
+}
+
+/// Extracts every ASCII identifier occurring in real Rust code (excluding
+/// comments, string literals, and char literals) with exact byte spans and
+/// 1-based line/column positions.
+pub fn extract_rust_code_idents(source: &str) -> Vec<IdentSpan> {
+    let masked = sin_comentarios(source);
+    let b = masked.as_bytes();
+    let n = b.len();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut line = 1usize;
+    let mut line_start = 0usize;
+
+    while i < n {
+        if b[i] == b'\n' {
+            line += 1;
+            i += 1;
+            line_start = i;
+            continue;
+        }
+        // Skip lifetime names (`'static`, `'a`) so they are not reported as
+        // regular value/type identifiers.
+        if b[i] == b'\'' {
+            i += 1;
+            while i < n && es_palabra(b[i]) {
+                i += 1;
+            }
+            continue;
+        }
+        if b[i].is_ascii_alphabetic() || b[i] == b'_' {
+            let start = i;
+            i += 1;
+            while i < n && es_palabra(b[i]) {
+                i += 1;
+            }
+            let end = i;
+            let name = &masked[start..end];
+            // Ignore numeric suffix or standalone underscore `_`.
+            if name != "_" {
+                let col = source
+                    .get(line_start..start)
+                    .map(|s| s.chars().count() + 1)
+                    .unwrap_or(1);
+                out.push(IdentSpan {
+                    start,
+                    end,
+                    line,
+                    col,
+                    name: name.to_string(),
+                });
+            }
+            continue;
+        }
+        i += 1;
+    }
+
+    out
+}
+
+/// Brace balance of CODE (without comments or strings).
+///
+/// Must be 0 for every syntactically valid Rust file.
 pub fn balance_llaves(texto: &str) -> i32 {
     let limpio = sin_comentarios(texto);
     let mut bal = 0i32;
@@ -292,22 +786,21 @@ pub fn balance_llaves(texto: &str) -> i32 {
     bal
 }
 
-/// Counts the occurrences of `aguja` that start a WORD (the character
-// / before is not a word character).
-///
-/// This is the Rust equivalent of the `\baguja\b` of the regular
-/// expressions: `unsafe` does not match inside `unsafe_fn`.
+/// Counts occurrences of `aguja` on whole-word boundaries (`\baguja\b`).
 pub fn cuenta_palabra(texto: &str, aguja: &str) -> usize {
     let b = texto.as_bytes();
     let n = b.len();
     let a = aguja.as_bytes();
+    if a.is_empty() {
+        return 0;
+    }
     let mut c = 0usize;
     let mut i = 0usize;
     while i + a.len() <= n {
         if &b[i..i + a.len()] == a {
-            let antes = i == 0 || !es_palabra(b[i - 1]);
-            let despues = i + a.len() >= n || !es_palabra(b[i + a.len()]);
-            if antes && despues {
+            let before = i == 0 || !es_palabra(b[i - 1]);
+            let after = i + a.len() >= n || !es_palabra(b[i + a.len()]);
+            if before && after {
                 c += 1;
             }
             i += a.len();
@@ -318,10 +811,13 @@ pub fn cuenta_palabra(texto: &str, aguja: &str) -> usize {
     c
 }
 
-/// Counts the occurrences with a literal `aguja` (no word boundaries).
+/// Counts literal occurrences of `aguja` (no word boundaries).
 pub fn cuenta_literal(texto: &str, aguja: &str) -> usize {
     let b = texto.as_bytes();
     let a = aguja.as_bytes();
+    if a.is_empty() {
+        return 0;
+    }
     let mut c = 0usize;
     let mut i = 0usize;
     while i + a.len() <= b.len() {
@@ -335,18 +831,22 @@ pub fn cuenta_literal(texto: &str, aguja: &str) -> usize {
     c
 }
 
-/// The positions of `aguja` that start a word, with the position AFTER it.
+/// Returns the byte positions immediately AFTER every whole-word occurrence of
+/// `aguja`.
 pub fn posiciones_palabra(texto: &str, aguja: &str) -> Vec<usize> {
     let b = texto.as_bytes();
     let n = b.len();
     let a = aguja.as_bytes();
+    if a.is_empty() {
+        return Vec::new();
+    }
     let mut out = Vec::new();
     let mut i = 0usize;
     while i + a.len() <= n {
         if &b[i..i + a.len()] == a {
-            let antes = i == 0 || !es_palabra(b[i - 1]);
-            let despues = i + a.len() >= n || !es_palabra(b[i + a.len()]);
-            if antes && despues {
+            let before = i == 0 || !es_palabra(b[i - 1]);
+            let after = i + a.len() >= n || !es_palabra(b[i + a.len()]);
+            if before && after {
                 out.push(i + a.len());
             }
             i += a.len();
@@ -357,12 +857,12 @@ pub fn posiciones_palabra(texto: &str, aguja: &str) -> Vec<usize> {
     out
 }
 
-/// Counts `unsafe` followed by whitespace and `{` (`\bunsafe\s*\{`).
+/// Counts `unsafe` blocks (`\bunsafe\s*\{`).
 pub fn cuenta_bloques_unsafe(codigo: &str) -> usize {
     let b = codigo.as_bytes();
     let mut c = 0usize;
-    for despues in posiciones_palabra(codigo, "unsafe") {
-        let mut k = despues;
+    for after in posiciones_palabra(codigo, "unsafe") {
+        let mut k = after;
         while k < b.len() && b[k].is_ascii_whitespace() {
             k += 1;
         }
@@ -373,17 +873,17 @@ pub fn cuenta_bloques_unsafe(codigo: &str) -> usize {
     c
 }
 
-/// Counts `unsafe fn` (`\bunsafe\s+fn\b`).
+/// Counts `unsafe fn` declarations (`\bunsafe\s+fn\b`).
 pub fn cuenta_unsafe_fn(codigo: &str) -> usize {
     let b = codigo.as_bytes();
     let mut c = 0usize;
-    for despues in posiciones_palabra(codigo, "unsafe") {
-        let mut k = despues;
+    for after in posiciones_palabra(codigo, "unsafe") {
+        let mut k = after;
         while k < b.len() && b[k].is_ascii_whitespace() {
             k += 1;
         }
-        if k == despues {
-            continue; // \s+ needs at least one space
+        if k == after {
+            continue;
         }
         if b[k..].starts_with(b"fn") && (k + 2 >= b.len() || !es_palabra(b[k + 2])) {
             c += 1;
@@ -392,16 +892,16 @@ pub fn cuenta_unsafe_fn(codigo: &str) -> usize {
     c
 }
 
-/// Counts `unsafe impl` (`\bunsafe\s+impl\b`).
+/// Counts `unsafe impl` declarations (`\bunsafe\s+impl\b`).
 pub fn cuenta_unsafe_impl(codigo: &str) -> usize {
     let b = codigo.as_bytes();
     let mut c = 0usize;
-    for despues in posiciones_palabra(codigo, "unsafe") {
-        let mut k = despues;
+    for after in posiciones_palabra(codigo, "unsafe") {
+        let mut k = after;
         while k < b.len() && b[k].is_ascii_whitespace() {
             k += 1;
         }
-        if k == despues {
+        if k == after {
             continue;
         }
         if b[k..].starts_with(b"impl") && (k + 4 >= b.len() || !es_palabra(b[k + 4])) {
@@ -411,19 +911,19 @@ pub fn cuenta_unsafe_impl(codigo: &str) -> usize {
     c
 }
 
-/// Counts `transmute` / `transmute_copy` followed by `(`, with the
-/// optional turbofish (`::<…>`).
+/// Counts `transmute` / `transmute_copy` calls with optional turbofish
+/// (`::<...>`).
 pub fn cuenta_transmute(codigo: &str) -> usize {
     let b = codigo.as_bytes();
     let mut c = 0usize;
-    for aguja in ["transmute", "transmute_copy"] {
-        for despues in posiciones_palabra(codigo, aguja) {
-            let mut k = despues;
+    for needle in ["transmute", "transmute_copy"] {
+        for after in posiciones_palabra(codigo, needle) {
+            let mut k = after;
             while k < b.len() && b[k].is_ascii_whitespace() {
                 k += 1;
             }
             if b[k..].starts_with(b"::<") {
-                match b[k..].iter().position(|c| *c == b'>') {
+                match b[k..].iter().position(|ch| *ch == b'>') {
                     Some(p) => k += p + 1,
                     None => continue,
                 }
@@ -439,12 +939,12 @@ pub fn cuenta_transmute(codigo: &str) -> usize {
     c
 }
 
-/// Counts the macros that are followed by `(` or `{` (`panic!(`, `todo!(`…).
+/// Counts identifiers followed by `(` or `{`.
 pub fn cuenta_macro(codigo: &str, nombre: &str) -> usize {
     let b = codigo.as_bytes();
     let mut c = 0usize;
-    for despues in posiciones_palabra(codigo, nombre) {
-        let mut k = despues;
+    for after in posiciones_palabra(codigo, nombre) {
+        let mut k = after;
         while k < b.len() && b[k].is_ascii_whitespace() {
             k += 1;
         }
@@ -455,16 +955,15 @@ pub fn cuenta_macro(codigo: &str, nombre: &str) -> usize {
     c
 }
 
-// / Counts the macros WITH their bang: §panic!§, §todo!§, §unreachable!§…
-// / (the bang is part of the name in Rust: §panic§ alone is a variable).
+/// Counts macro invocations WITH their `!` (`panic!(`, `todo!(`, ...).
 pub fn cuenta_macro_bang(codigo: &str, nombre: &str) -> usize {
     let b = codigo.as_bytes();
     let mut c = 0usize;
-    for despues in posiciones_palabra(codigo, nombre) {
-        if b.get(despues) != Some(&b'!') {
+    for after in posiciones_palabra(codigo, nombre) {
+        if b.get(after) != Some(&b'!') {
             continue;
         }
-        let mut k = despues + 1;
+        let mut k = after + 1;
         while k < b.len() && b[k].is_ascii_whitespace() {
             k += 1;
         }
@@ -475,48 +974,47 @@ pub fn cuenta_macro_bang(codigo: &str, nombre: &str) -> usize {
     c
 }
 
-// / The line number (1-based) of a byte offset.
+/// Returns the 1-based line number of a byte offset in `texto`.
 pub fn linea_de(texto: &str, offset: usize) -> usize {
     texto[..offset.min(texto.len())].matches('\n').count() + 1
 }
 
-// / The self-test of the gate: a gate that always passes is a broken gate.
-///
-// / It proves that the scanner really sees the difference between code and
-// / text, and that the line numbers survive the cleaning.
+/// Self-test verifying that the lexer separates code from comments/strings and
+/// preserves exact 1-based line numbers.
 pub fn self_test() -> bool {
-    // 1) A comment is not code.
+    // 1) A block comment is not code.
     let t = "fn a() { /* unsafe { */ let x = 1; }";
     if sin_comentarios(t).contains("unsafe") {
         return false;
     }
-    // 2) The content of a string is not code.
+    // 2) String contents are not code.
     let t2 = "fn b() { let s = \"unsafe {\"; }";
     if sin_comentarios(t2).contains("unsafe") {
         return false;
     }
-    // 3) A raw string is not code either (and the # of the closing matches).
-    let t3 = "fn c() { let s = r#\"unsafe { \"#; let t = 1; }";
+    // 3) Raw and byte-raw strings are not code, and matching `#` closes them.
+    let t3 = "fn c() { let s = r#\"unsafe { \"#; let b = br#\"unsafe {\"#; let t = 1; }";
     let l3 = sin_comentarios(t3);
     if l3.contains("unsafe") || !l3.contains("let t = 1;") {
         return false;
     }
-    // 4) The line numbers survive.
-    let t4 = "// one\n// two\nfn d() {}\n";
+    // 4) Line numbers survive masking across comments and multiline strings.
+    let t4 = "// one\nlet s = \"line 2\nline 3\";\nfn d() {}\n";
     let l4 = sin_comentarios(t4);
-    if linea_de(&l4, l4.find("fn d").unwrap()) != 3 {
+    if linea_de(&l4, l4.find("fn d").unwrap()) != 4 {
         return false;
     }
-    // 5) A lifetime is not a character literal.
-    let t5 = "fn e<'a>(x: &'a str) -> &'a str { x }";
-    if !sin_comentarios(t5).contains("'a") {
+    // 5) Lifetimes are not character literals; Unicode & escaped chars are.
+    let t5 = "fn e<'a>(x: &'a str) -> &'static str { let _ = '\\''; let _ = '\\u{60}'; x }";
+    let l5 = sin_comentarios(t5);
+    if !l5.contains("'a") || !l5.contains("'static") {
         return false;
     }
-    // 6) The braces balance.
-    if balance_llaves("fn f() { let s = \"}\"; }") != 0 {
+    // 6) Braces balance across strings, chars, and nested block comments.
+    if balance_llaves("fn f() { let s = \"}\"; let c = '}'; /* { /* { */ */ }") != 0 {
         return false;
     }
-    // 7) The counters of the `unsafe` directive.
+    // 7) Unsafe counters.
     let codigo =
         sin_comentarios("unsafe { } unsafe fn f() {} unsafe impl T {} x.transmute::<u8>(y)");
     if cuenta_bloques_unsafe(&codigo) != 1
@@ -529,14 +1027,10 @@ pub fn self_test() -> bool {
     true
 }
 
-// / The CLI of the lexer: §md-gates lex [--check] [directory…]§.
-///
-// / It checks that the brace balance of the CODE of every file of Rust is 0
-// / (the hardest test of the scanner: if it gets a string wrong, the balance
-// / comes out crooked and it is seen).
+/// CLI entrypoint: `md-gates lex [--check|--dump] [path...]`.
 pub fn cmd(args: &[String], raiz: &std::path::Path) -> std::process::ExitCode {
-    let volcar = args.iter().any(|a| a == "--dump");
-    let comprobar = args.iter().any(|a| a == "--check");
+    let dump = args.iter().any(|a| a == "--dump");
+    let check = args.iter().any(|a| a == "--check");
     let dirs: Vec<std::path::PathBuf> = args
         .iter()
         .filter(|a| !a.starts_with("--"))
@@ -547,62 +1041,145 @@ pub fn cmd(args: &[String], raiz: &std::path::Path) -> std::process::ExitCode {
     } else {
         dirs
     };
-    let mut ficheros: Vec<std::path::PathBuf> = Vec::new();
+    let opts = WalkOptions {
+        extensions: &["rs"],
+        excluded_dirs: &["target", "target-test", ".git"],
+        ..WalkOptions::default()
+    };
+    let mut files: Vec<std::path::PathBuf> = Vec::new();
     for d in &dirs {
-        if d.is_file() {
-            ficheros.push(d.clone());
-        } else {
-            recoge(d, &mut ficheros);
-        }
+        files.extend(walk::discover_files(d, &opts));
     }
-    ficheros.sort();
-    let mut malos = 0usize;
-    for f in &ficheros {
-        let Ok(texto) = std::fs::read_to_string(f) else {
+    files.sort();
+    files.dedup();
+    let mut bad = 0usize;
+    for f in &files {
+        let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
-        if volcar {
-            println!("{}", sin_comentarios(&texto));
+        if dump || !check {
+            println!("{}", sin_comentarios(&text));
             continue;
         }
-        if !comprobar {
-            println!("{}", sin_comentarios(&texto));
-            continue;
-        }
-        let d = balance_llaves(&texto);
+        let d = balance_llaves(&text);
         if d != 0 {
             println!("DESCUADRE {:+}  {}", d, f.display());
-            malos += 1;
+            bad += 1;
         }
     }
-    if comprobar {
+    if check {
         println!(
             "{} ficheros comprobados @ {} descuadrados",
-            ficheros.len(),
-            malos
+            files.len(),
+            bad
         );
-        if malos > 0 {
+        if bad > 0 {
             return std::process::ExitCode::from(1);
         }
     }
     std::process::ExitCode::SUCCESS
 }
 
-// / Walks a directory looking for §.rs§ files.
-fn recoge(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
-    let Ok(entradas) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for e in entradas.flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            let nombre = e.file_name().to_string_lossy().to_string();
-            if nombre == "target" || nombre == ".git" {
-                continue;
-            }
-            recoge(&p, out);
-        } else if p.extension().and_then(|x| x.to_str()) == Some("rs") {
-            out.push(p);
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lifetimes_do_not_swallow_comments_or_drift_lines() {
+        let src = "\
+// line 1
+fn mapa() -> &'static str {
+    // line 3 inside function
+    \"hello\"
+}
+struct S {
+    field: &'static str,
+}
+// line 9 after second lifetime
+";
+        let comments = extract_rust_comments(src);
+        assert_eq!(comments.len(), 3);
+        assert_eq!(comments[0].line, 1);
+        assert_eq!(comments[0].text, "line 1");
+        assert_eq!(comments[1].line, 3);
+        assert_eq!(comments[1].text, "line 3 inside function");
+        assert_eq!(comments[2].line, 9);
+        assert_eq!(comments[2].text, "line 9 after second lifetime");
+    }
+
+    #[test]
+    fn raw_strings_multiline_strings_and_crlf_preserve_exact_lines() {
+        let src = concat!(
+            "let a = r#\"\r\n",
+            "// not a comment inside raw string\r\n",
+            "\\\" still raw\r\n",
+            "\"#;\r\n",
+            "let b = \"multiline \\\r\n",
+            "  string // not a comment\r\n",
+            "  end\";\r\n",
+            "let c = '/';\r\n",
+            "/// outer doc on line 9\r\n",
+            "//! inner doc on line 10\r\n",
+            "// / slash-prefixed on line 11\r\n",
+            "// ! bang-prefixed on line 12\r\n",
+        );
+        let comments = extract_rust_comments(src);
+        assert_eq!(comments.len(), 4, "{comments:?}");
+        assert_eq!(comments[0].line, 9);
+        assert_eq!(comments[0].kind, CommentKind::OuterDoc);
+        assert_eq!(comments[0].text, "outer doc on line 9");
+
+        assert_eq!(comments[1].line, 10);
+        assert_eq!(comments[1].kind, CommentKind::InnerDoc);
+        assert_eq!(comments[1].text, "inner doc on line 10");
+
+        assert_eq!(comments[2].line, 11);
+        assert_eq!(comments[2].kind, CommentKind::Line);
+        assert_eq!(comments[2].text, "/ slash-prefixed on line 11");
+
+        assert_eq!(comments[3].line, 12);
+        assert_eq!(comments[3].kind, CommentKind::Line);
+        assert_eq!(comments[3].text, "! bang-prefixed on line 12");
+    }
+
+    #[test]
+    fn nested_block_comments_and_byte_strings_keep_exact_lines() {
+        let src = "\
+let x = br#\" /* fake */ \"#;
+/* outer line 2
+   /* inner line 3 */
+   still outer line 4 */
+let y = b'\\x22';
+// real comment on line 6
+";
+        let comments = extract_rust_comments(src);
+        assert_eq!(comments.len(), 2, "{comments:?}");
+        assert_eq!(comments[0].line, 2);
+        assert_eq!(comments[0].kind, CommentKind::Block);
+        assert!(comments[0].text.contains("still outer line 4"));
+        assert_eq!(comments[1].line, 6);
+        assert_eq!(comments[1].text, "real comment on line 6");
+    }
+
+    #[test]
+    fn char_literal_parser_handles_unicode_escapes_and_rejects_lifetimes() {
+        assert_eq!(char_literal_len(b"'a'"), Some(3));
+        assert_eq!(char_literal_len(b"'/'"), Some(3));
+        assert_eq!(char_literal_len(b"'\\''"), Some(4));
+        assert_eq!(char_literal_len(b"'\\x7f'"), Some(6));
+        assert_eq!(char_literal_len(b"'\\u{60}'"), Some(8));
+        assert_eq!(char_literal_len("'é'".as_bytes()), Some(4));
+        assert_eq!(char_literal_len(b"'static str"), None);
+        assert_eq!(char_literal_len(b"'a, 'b>"), None);
+    }
+
+    #[test]
+    fn raw_identifier_is_not_raw_string() {
+        let src = "fn f(r#type: &str) { let x = 1; // comment line 1\n}\n";
+        assert_eq!(balance_llaves(src), 0);
+        let c = extract_rust_comments(src);
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].line, 1);
+        assert_eq!(c[0].text, "comment line 1");
     }
 }

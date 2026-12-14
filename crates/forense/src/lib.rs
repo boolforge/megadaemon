@@ -1,48 +1,47 @@
-//! `mddoctor_forense` — el NÚCLEO FORENSE de MegaDaemon, en Rust.
+//! `mddoctor_forense` — MegaDaemon's FORENSIC CORE, in Rust.
 //!
-//! QUÉ ES
-//! ------
+//! WHAT IT IS
+//! ----------
 // ! A tiny, **self-contained** binary that:
-// !   1. COLLECT the real state of the system and the daemon (battery, thermal,
+// !   1. COLLECTS the real state of the system and daemon (battery, thermal,
 // !      memory, disk, network, processes, MegaDaemon state, logs).
-// !   2. CLASSIFY each finding (OK / NOTICE / CRITICAL) with the reason.
+// !   2. CLASSIFIES each finding (OK / NOTICE / CRITICAL) with the reason.
 // !   3. Proposes (or applies) a safe and concrete RECOVERY.
 //!
-//! POR QUÉ EXISTE (y por qué NO depende de `rust-core`)
-//! ---------------------------------------------------
-// ! This binary diagnoses the daemon **WHEN THE DAEMON IS BROKEN**: yes
-// ! If it depended on the crate of 242 modules (160 MB of binary), it could not even be
-// ! compile on mobile or boot when the daemon doesn't work, which is
-// ! just when it's needed.  Its reason for existing is to be autonomous.
+//! WHY IT EXISTS (and why it does NOT depend on `rust-core`)
+//! ---------------------------------------------------------
+// ! This binary diagnoses the daemon **WHEN THE DAEMON IS BROKEN**: if
+// ! it depended on the 242-module crate (160 MB binary), it could neither
+// ! compile on mobile nor boot when the daemon fails, which is exactly
+// ! when it is needed. Its purpose is to remain autonomous.
 //!
-//! POR QUÉ ES `no_std`
-//! -------------------
+//! WHY IT IS `no_std`
+//! ------------------
 // ! MEASURED (2026-11-30, this repo):
-//!   * con `std` (opt-level=z, LTO, panic=abort, strip): **281.928 B**
-//!   * con `no_std` + `alloc` (los mismos flags):          **  5.464 B**
-//!   * el gate del CI es de 100 KB (102.400 B) ⇒ con `std` NO CABE.
+//!   * with `std` (opt-level=z, LTO, panic=abort, strip): **281,928 B**
+//!   * with `no_std` + `alloc` (same flags):              **  5,464 B**
+//!   * CI size gate is 100 KB (102,400 B) => `std` DOES NOT FIT.
 //!
 // ! HOW TO USE
 //! -----------
 //! ```text
 // !   mddoctor scan # only collects and lists the facts
-// !   mddoctor doctor # collect + classify + tell what's wrong
-// !   mddoctor doctor --json # the same, in JSON (for other programs)
-// !   mddoctor recover # applies SECURE recovery
+// !   mddoctor doctor # collect + classify + report what is wrong
+// !   mddoctor doctor --json # same, in JSON (for other tools)
+// !   mddoctor recover # applies SAFE recovery
 // !   mddoctor recover --apply --yes
 //! ```
 //!
 // ! EXIT CODES
 //! -----------------
-// !   0 = all OK · 1 = there are warnings · 2 = there are critical findings · 3 = usage error
+// !   0 = all OK · 1 = warnings present · 2 = critical findings · 3 = usage error
 
 #![cfg_attr(not(test), no_std)]
-// `unsafe_op_in_unsafe_fn` OBLIGADO: dentro de un `unsafe fn` hay que
-// explicitly write each `unsafe {}` block (this is exactly what it looks like
-// what is unsafe and `unsafe` is not "implicit" in the body).
-// `missing_docs` OBLIGADO: este crate es la CONTRATURA del binario
-// (plugged in by the MCP tool `doctor`, the Web UI and the scripts): each
-// `pub fn` documentado es parte del contrato.
+// `unsafe_op_in_unsafe_fn` REQUIRED: inside an `unsafe fn` every unsafe
+// operation must be wrapped in an explicit `unsafe {}` block.
+// `missing_docs` REQUIRED: this crate defines the binary's CONTRACT
+// (consumed by the `doctor` MCP tool, Web UI, and scripts), so every
+// documented `pub fn` is part of the contract.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 
@@ -70,23 +69,23 @@ mod tests;
 pub use config::Config;
 pub use hallazgo::{Hallazgo, Informe, Veredicto};
 
-/// The version of the contract (that of C: `MDDOCTOR_VERSION`).
+/// Contract version (matching C's `MDDOCTOR_VERSION`).
 pub const VERSION: &str = "1.2.0";
 
-/// The JSON schema (that of C: `MDDOCTOR_SCHEMA`).
+/// JSON schema identifier (matching C's `MDDOCTOR_SCHEMA`).
 pub const SCHEMA: &str = "megadaemon.doctor/1";
 
-// /The name of the binary (for messages).
+// / Binary name (for messages).
 pub const NOMBRE: &str = "mddoctor";
 
 // ---------------------------------------------------------------------------
 // THE THREE REPORTS
 // ---------------------------------------------------------------------------
 
-/// Recoge los hechos y los clasifica (el `clasificar` del C).
+/// Collects facts and classifies them (C's `clasificar`).
 ///
-// / The ORDER of the findings is part of the contract (this is how the
-// / testbench and Web UI).
+// / The ORDER of findings is part of the contract (verified by the
+// / test suite and Web UI).
 pub fn clasificar(cfg: &Config) -> Informe {
     let mut informe = Informe::nuevo();
     entorno::permisos(&mut informe, &cfg.state_dir);
@@ -95,7 +94,7 @@ pub fn clasificar(cfg: &Config) -> Informe {
     informe
 }
 
-/// La introspección del entorno en detalle (el `entorno` del C).
+/// Detailed environment introspection (C's `entorno`).
 pub fn entorno_informe(cfg: &Config) -> Informe {
     let mut informe = Informe::nuevo();
     let (euid, uid, egid) = entorno::identidad();
@@ -179,50 +178,50 @@ pub fn entorno_informe(cfg: &Config) -> Informe {
     informe
 }
 
-/// El estado del móvil (el `salud` del C).
+/// Phone health status (C's `salud`).
 pub fn salud_informe(cfg: &Config, espera: i32) -> Informe {
     let mut informe = Informe::nuevo();
     salud::salud(cfg, &mut informe, espera);
     informe
 }
 
-/// The memory footprint of the binary itself (`VmHWM` = RSS peak).
+/// Memory footprint of this binary (`VmHWM` = peak RSS).
 ///
-// / It is published in the JSON so that the consumer can see the real cost.
+// / Published in the JSON output so consumers can see the real overhead.
 pub fn memoria_kb() -> i64 {
     let b = entorno::status_txt("VmHWM");
     util::primer_entero_texto(&b).unwrap_or(0)
 }
 
-// / The SELF-TEST: the diagnosis itself tests itself.
+// / SELF-TEST: the diagnostic tool tests its own probes.
 ///
-/// Devuelve `(ok, total, fallos)`.
+/// Returns `(ok, total, failures)`.
 pub fn selftest() -> (usize, usize, usize) {
     salud::autotest()
 }
 
 // ---------------------------------------------------------------------------
-// EL CLI
+// THE CLI
 // ---------------------------------------------------------------------------
 
-// / The result of parsing the arguments.
+// / Result of parsing CLI arguments.
 #[derive(Debug, Clone, Default)]
 pub struct Opciones {
-    // / The requested mode.
+    // / Requested subcommand mode.
     pub modo: String,
-    // / Output in JSON?
+    // / Emit JSON output?
     pub json: bool,
-    // / Apply the changes?
+    // / Apply remediation changes?
     pub aplicar: bool,
     // / Also run the self-test at the end?
     pub todo: bool,
-    /// Segundos de espera por `/health`.
+    /// Seconds to wait for `/health`.
     pub espera: i32,
 }
 
-/// Parse the arguments (the C `main` loop).
+/// Parses CLI arguments (matching the C `main` loop).
 ///
-/// Devuelve `None` si el uso es incorrecto (el C devolvía 3).
+/// Returns `None` on invalid usage (C exited with 3).
 pub fn parsear(argv: &[String]) -> Option<Opciones> {
     let mut o = Opciones {
         modo: "doctor".to_string(),
@@ -259,13 +258,13 @@ pub fn parsear(argv: &[String]) -> Option<Opciones> {
     Some(o)
 }
 
-// / The full CLI: returns the exit code.
+// / Full CLI entry point: returns the process exit code.
 ///
-/// `argv[0]` is the name of the program (as in C).
+/// `argv[0]` is the program name (matching C).
 pub fn main(argv: &[String]) -> i32 {
     let cfg = Config::del_entorno();
     let Some(o) = parsear(argv) else {
-        // `--version` has already been output to stdout; the rest is incorrect use.
+        // `--version` has already been written to stdout; anything else is usage error.
         if argv.iter().any(|a| a == "--version") {
             return 0;
         }
@@ -316,12 +315,10 @@ pub fn main(argv: &[String]) -> i32 {
         "todo" => {
             let mut informe = clasificar(&cfg);
             salud::salud(&cfg, &mut informe, o.espera);
-            // MEASURED (2026-12-01): `todo` era de SÓLO LECTURA.  Con
-            // `--apply` ahora es EL comando único que hace lo que pedia el
-            // boss: "repair and recover and audit the system and everything at the
-            // vez, diagnostics maximo" => repara lo reparable, ejecuta el
-            // recovery plan and RE-AUDIT (the final report is the
-            // AFTER state, which is what matters).
+            // MEASURED (2026-12-01): `todo` used to be READ-ONLY. With
+            // `--apply` it is now the single command that repairs what can be
+            // repaired, runs the recovery plan, and RE-AUDITS so the final
+            // report reflects the AFTER state.
             if o.aplicar {
                 let mut acc = String::new();
                 reparacion::reparar(&cfg, true, &mut acc);

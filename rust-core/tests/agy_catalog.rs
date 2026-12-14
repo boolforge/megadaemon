@@ -34,8 +34,8 @@ fn encuentra_las_variables_del_gateway_con_su_offset() {
     assert!(hits.iter().any(|h| h.name == "AGY_LLM_GATEWAY_URL" && h.offset == 7));
     assert!(hits
         .iter()
-        .any(|h| h.name == "AGY_LLM_GATEWAY_MODELS" && h.offset == 34));
-    // Ninguna variable desconocida se cuela.
+        .any(|h| h.name == "AGY_LLM_GATEWAY_MODELS" && h.offset == 31));
+    // No unknown environment variable slips through.
     assert_eq!(hits.len(), 2);
 }
 
@@ -169,5 +169,5 @@ fn redacta_secretos_cortos_y_largos() {
     assert_eq!(redact("abc"), "<3 chars>");
     let r = redact("0123456789");
     assert!(r.starts_with("<redacted:"), "r = {r}");
-    assert!(r.ends_with("7890>"), "r = {r}");
+    assert!(r.ends_with("6789>"), "r = {r}");
 }

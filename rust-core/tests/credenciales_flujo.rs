@@ -71,15 +71,15 @@ fn el_codigo_se_extrae_del_codigo_pelado_y_de_la_url() {
     // code (it is the anti-CSRF token of the exchange), so the extraction
     // returns it as the third value.
     assert_eq!(state, "x", "the OAuth state comes back with the code");
-    // The base is the URL as the browser displayed it (with the final slash):
-    // That is why the exchange tests the variants with and without it.
-    assert_eq!(redirect, "http://localhost:8080/");
+    // MEASURED (2026-12-07): the browser appends a trailing slash to the
+    // origin; extraer_codigo strips it so redirect_uri matches the registered URI.
+    assert_eq!(redirect, "http://localhost:8080");
     assert_eq!(
         variantes_redirect_uri(&redirect),
-        vec!["http://localhost:8080/", "http://localhost:8080"]
+        vec!["http://localhost:8080", "http://localhost:8080/"]
     );
 
-    // 3) vacío
+    // 3) empty input
     assert_eq!(
         extraer_codigo("   "),
         (String::new(), String::new(), String::new())
@@ -91,26 +91,25 @@ fn percent_decoding_minimo() {
     assert_eq!(percent_decode("a+b"), "a b");
     assert_eq!(percent_decode("a%20b"), "a b");
     assert_eq!(percent_decode("a%2Fb"), "a/b");
-    // Un % mal formado se deja tal cual (no se pierde información).
+    // Malformed percent sequences are preserved verbatim so no data is lost.
     assert_eq!(percent_decode("a%zzb"), "a%zzb");
 }
 
 #[test]
 fn el_redirect_uri_preferido_solo_si_esta_en_la_lista() {
-    assert_eq!(
-        elegir_redirect_uri("http://localhost:8080"),
-        "http://localhost:8080"
-    );
-    // Uno inventado NO vale: se cae al primero de la lista.
+    // MEASURED (2026-12-07): choosing a client-supplied redirect_uri broke the
+    // flow with redirect_uri_mismatch; elegir_redirect_uri always returns the
+    // single registered URI (REDIRECT_URIS[0]).
+    assert_eq!(elegir_redirect_uri("http://localhost:8080"), REDIRECT_URIS[0]);
     assert_eq!(elegir_redirect_uri("http://inventado"), REDIRECT_URIS[0]);
     assert_eq!(elegir_redirect_uri(""), REDIRECT_URIS[0]);
 }
 
 #[test]
 fn el_redirect_uri_se_prueba_con_y_sin_barra_final() {
-    // MEASURED (2026-12-01): Google redirige a `http://localhost:8080/?code=…`
-    // aunque lo autorizado sea `http://localhost:8080` ⇒ sin las variantes,
-    // el canje devuelve `redirect_uri_mismatch`.
+    // MEASURED (2026-12-01): Google redirects to `http://localhost:8080/?code=...`
+    // even when `http://localhost:8080` is authorized, so variantes_redirect_uri
+    // provides both forms.
     assert_eq!(
         variantes_redirect_uri("http://localhost:8080/"),
         vec!["http://localhost:8080/", "http://localhost:8080"]
@@ -128,15 +127,15 @@ fn el_redirect_uri_se_prueba_con_y_sin_barra_final() {
 
 #[test]
 fn las_candidatas_priorizan_la_url_pegada() {
-    // Lo pegado manda (es lo que Google usó de verdad).
+    // MEASURED (2026-12-07): Google requires the exact registered redirect_uri
+    // used in the authorization request; candidatas_redirect_uri returns the
+    // chosen URI (or the registered default when empty) without guessing.
     let c = candidatas_redirect_uri("http://localhost:8080/", "http://localhost:3000");
-    assert_eq!(c[0], "http://localhost:8080/");
-    assert_eq!(c[1], "http://localhost:8080");
-    assert!(c.contains(&"http://localhost:3000".to_string()));
-    // Without URL pasted, the chosen one is first.
+    assert_eq!(c, vec!["http://localhost:3000"]);
+    // Without a pasted URL, the chosen URI is used directly.
     let c = candidatas_redirect_uri("", "http://localhost:3000");
-    assert_eq!(c[0], "http://localhost:3000");
-    // Without anything: the first on the list.
+    assert_eq!(c, vec!["http://localhost:3000"]);
+    // Without anything, it falls back to the registered URI.
     let c = candidatas_redirect_uri("", "");
     assert_eq!(c, vec!["http://localhost"]);
 }

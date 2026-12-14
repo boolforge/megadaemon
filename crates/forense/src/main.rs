@@ -1,27 +1,27 @@
-//! `mddoctor` — el binario forense AUTÓNOMO.
+//! `mddoctor` — the AUTONOMOUS forensic binary.
 //!
-// ! WHY THIS FILE IS SO BIG
-//! -------------------------------
-//! El binario se compila con `no_std` (MEASURED: 281.928 B con `std` frente
-//! a 5.464 B con `no_std`+`alloc`; el gate del CI es de 100 KB ⇒ con
-//! `std` no cabe).  Eso obliga a:
+// ! WHY THIS FILE EXISTS
+//! ----------------------
+//! The binary builds with `no_std` (MEASURED: 281,928 B with `std` vs.
+//! 5,464 B with `no_std`+`alloc`; CI gate is 100 KB => `std` does not fit).
+//! This requires:
 //!
-//! * declarar el **asignador global** a mano (aquí, el `malloc` de la
-//!   libc del sistema: el binario va al móvil con un `cat` y no puede
-//!   llevar su propio `malloc`);
-// ! * declare the **panic manager** by hand.
+//! * declaring the **global allocator** manually (here, system libc `malloc`:
+//!   the binary is pushed to the phone via `cat` and cannot carry its own
+//!   allocator);
+// ! * declaring the **panic handler** manually.
 //!
-//! CERO `unsafe` EN EL RESTO DEL CRATE
-//! ----------------------------------
-//! The arguments are NOT read from the raw `argv` (that forced
-//! `CStr::from_ptr` + `transmute`): se leen de `/proc/self/cmdline`,
-//! which is 100% safe and gives exactly the same strings.  The manager of
-//! panics uses the secure border ([`mddoctor_forense::sys`]).  The only one
-//! `unsafe` que queda aquí es el que Rust EXIGE: el asignador global.
+//! ZERO `unsafe` IN THE REST OF THE CRATE
+//! --------------------------------------
+//! Arguments are NOT read from raw `argv` (which would require
+//! `CStr::from_ptr` + `transmute`): they are read from `/proc/self/cmdline`,
+//! which is 100% safe and yields identical strings. The panic handler
+//! uses the safe boundary ([`mddoctor_forense::sys`]). The only `unsafe`
+//! remaining here is what Rust requires: the global allocator.
 //!
-//! MEASURED: el arranque con `__libc_start_main` (y no con un `_start` propio)
-//! is what leaves the TLS ready ⇒ `errno` works ⇒ `getaddrinfo` and
-//! `connect` (que comprueban `errno`) funcionan.
+//! MEASURED: booting through `__libc_start_main` (not a custom `_start`)
+//! initializes TLS properly => `errno` works => `getaddrinfo` and
+//! `connect` (which inspect `errno`) work reliably.
 
 #![no_std]
 #![no_main]
@@ -32,27 +32,27 @@ extern crate alloc;
 use core::alloc::{GlobalAlloc, Layout};
 use core::panic::PanicInfo;
 
-/// The global allocator: the `malloc` of the system libc.
+/// Global allocator backed by system libc `malloc`.
 ///
-/// Se implementan SÓLO [`GlobalAlloc::alloc`] y [`GlobalAlloc::dealloc`]:
-/// the other two methods have a default implementation in `alloc`
-/// correcta (`realloc` = alloc + copia + free; `alloc_zeroed` = alloc +
-/// memset), so no more `unsafe` blocks are needed (and the forensic
-/// asigna muy poco: unos cuantos `String` por informe).
+/// Only [`GlobalAlloc::alloc`] and [`GlobalAlloc::dealloc`] are implemented:
+/// the other two methods have sound default implementations in `alloc`
+/// (`realloc` = alloc + copy + free; `alloc_zeroed` = alloc + memset), so no
+/// extra `unsafe` blocks are needed (and the forensic tool allocates very
+/// little: a few `String`s per report).
 struct CAlloc;
 
-// SAFETY: `alloc` delegates to the libc's `malloc` and `dealloc` to its
-// `free`, which fulfill the `GlobalAlloc` contract (blocks of the size
-// pedido, `free` liberable por `malloc`, alineación del allocator).
+// SAFETY: `alloc` delegates to libc `malloc` and `dealloc` to `free`,
+// fulfilling the `GlobalAlloc` contract (blocks of requested size, freed via
+// matching `free`, allocator alignment).
 unsafe impl GlobalAlloc for CAlloc {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        // SAFETY: `malloc` devuelve un bloque de `l.size()` bytes, o
-        // `NULL` si no hay memoria (el contrato de `alloc` lo permite).
+        // SAFETY: `malloc` returns a block of `l.size()` bytes, or `NULL`
+        // on OOM (allowed by the `GlobalAlloc::alloc` contract).
         unsafe { libc::malloc(l.size()) as *mut u8 }
     }
     unsafe fn dealloc(&self, p: *mut u8, _l: Layout) {
-        // SAFETY: `p` left `malloc` with the same size (the contract
-        // de `GlobalAlloc` garantiza el emparejamiento alloc/dealloc).
+        // SAFETY: `p` came from `malloc` with the matching layout (guaranteed
+        // by the `GlobalAlloc` alloc/dealloc pairing contract).
         unsafe { libc::free(p as *mut libc::c_void) };
     }
 }
@@ -60,32 +60,31 @@ unsafe impl GlobalAlloc for CAlloc {
 # [global_allocator]
 static ASIGNADOR: CAlloc = CAlloc;
 
-/// El gestor de pánicos.
+/// Panic handler.
 ///
-// / The binary is used WHEN the daemon is broken: a panic must be a
-/// mensaje claro en `stderr` y un código de salida, no una pantalla
-/// deforme ni un `abort` del runtime.
+// / This binary runs WHEN the daemon is broken: a panic must emit a clear
+/// message on `stderr` and an exit code, not a garbled screen or runtime
+/// `abort`.
 ///
-/// MEASURED: `_exit` is used (and not `exit`) to not depend on the state of the
-// /I/O libraries at abort time.
+/// MEASURED: uses `_exit` (not `exit`) to avoid depending on libc I/O
+// / teardown state during an abort.
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     let mut msg = alloc::string::String::from("mddoctor: panic interno: ");
-    // MEASURED: la API de `PanicInfo::message()` ha cambiado TRES veces
-    // (&str en 1.81 · Option<&str> en 1.82 · PanicMessage<_> en 1.87+).
-    // `write!` con `Display` funciona en las TRES: `PanicMessage`
-    // implementa Display y `Option<&str>` también.
+    // MEASURED: `PanicInfo::message()` changed signature THREE times
+    // (&str in 1.81, Option<&str> in 1.82, PanicMessage<_> in 1.87+).
+    // `write!` via `Display` works across all three.
     let _ = core::fmt::Write::write_fmt(&mut msg, format_args!("{}", info.message()));
     msg.push('\n');
     mddoctor_forense::sys::escribir_stderr(&msg);
     mddoctor_forense::sys::salir(70)
 }
 
-// / The entry point.
+// / Entry point.
 ///
-/// Se declara con la firma de C que llaman `__libc_start_main` en glibc y
-// / in bionic.  Pointers are NOT touched: arguments are read from
-/// `/proc/self/cmdline` (CERO `unsafe`).
+/// Declared with the C signature called by `__libc_start_main` on glibc and
+// / bionic. Raw pointers are untouched: arguments are read from
+/// `/proc/self/cmdline` (ZERO `unsafe`).
 # [export_name="main"]
 pub extern "C" fn mddoctor_main(_argc: i32, _argv: *const *const u8) -> i32 {
     let args = argumentos();
@@ -93,15 +92,14 @@ pub extern "C" fn mddoctor_main(_argc: i32, _argv: *const *const u8) -> i32 {
     mddoctor_forense::sys::salir(rc)
 }
 
-/// The program arguments, from `/proc/self/cmdline`.
+/// Program arguments read from `/proc/self/cmdline`.
 ///
-/// El `cmdline` del kernel es la MISMA lista de cadenas que el `argv` del
-/// runtime (NUL-separada).  Se usa en vez de `argv` para no tener que
-/// tocar punteros crudos (`CStr::from_ptr` + `transmute`): CERO
-/// `unsafe` and the same behavior.
+/// The kernel's `cmdline` is the EXACT same NUL-separated string list as
+/// runtime `argv`. Used instead of `argv` to avoid raw pointers
+/// (`CStr::from_ptr` + `transmute`): ZERO `unsafe` with identical behavior.
 ///
-/// `argv[0]` es el primero, así que se devuelve tal cual (el CLI lo
-/// salta, como hacía el C con `argv[1]`).
+/// `argv[0]` comes first and is returned as-is (the CLI skips it just like
+/// C skipped `argv[0]` starting at `argv[1]`).
 fn argumentos() -> alloc::vec::Vec<alloc::string::String> {
     let mut out: alloc::vec::Vec<alloc::string::String> = alloc::vec::Vec::new();
     let Some(crudo) = mddoctor_forense::sys::leer("/proc/self/cmdline", 64 * 1024) else {

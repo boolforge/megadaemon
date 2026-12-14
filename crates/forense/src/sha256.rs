@@ -1,14 +1,14 @@
-// ! SHA-256 (own implementation, like C).
+// ! Standalone SHA-256 implementation (matching C).
 //!
-//! POR QUÉ A MANO Y NO CON `sha2`
-//! -----------------------------
-//! The CI gate is 100 KB and the crate can only depend on `libc`:
-//! la crate `sha2` arrastra `digest` + `generic-array` + `typenum` (y su
-// ! table of constants) by a hash that is 80 lines.
+//! WHY HAND-ROLLED INSTEAD OF `sha2`
+//! ---------------------------------
+//! The CI size gate is 100 KB and this crate can only depend on `libc`:
+//! `sha2` pulls in `digest` + `generic-array` + `typenum` (and lookup tables)
+// ! for a hash that takes 80 lines.
 //!
-// ! MEASURED (2026-11-27, on C): 64 MB SHA-256 took 1261 ms with
-//! `-O2`; aquí se compila con `opt-level = 3` + LTO, así que el camino
-// ! hot is the same or better.
+// ! MEASURED (2026-11-27, in C): 64 MB SHA-256 took 1261 ms with `-O2`;
+//! here we compile with `opt-level = 3` + LTO, matching or beating that
+// ! hot path.
 
 extern crate alloc;
 
@@ -25,7 +25,7 @@ const K: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-// /The state of the hash.
+// / Streaming SHA-256 hash state.
 #[derive(Clone)]
 pub struct Sha256 {
     h: [u32; 8],
@@ -35,7 +35,7 @@ pub struct Sha256 {
 }
 
 impl Sha256 {
-    // / A new hash.
+    // / Initializes a new SHA-256 state.
     pub fn nuevo() -> Sha256 {
         Sha256 {
             h: [
@@ -48,7 +48,7 @@ impl Sha256 {
         }
     }
 
-    // / Absorbs a 64-byte block.
+    // / Processes a single 64-byte block.
     pub fn bloque(&mut self, p: &[u8]) {
         let mut w = [0u32; 64];
         for i in 0..16 {
@@ -97,7 +97,7 @@ impl Sha256 {
         self.h[7] = self.h[7].wrapping_add(hh);
     }
 
-    // / Absorbs a string of bytes.
+    // / Feeds a slice of bytes into the hash state.
     pub fn update(&mut self, datos: &[u8]) {
         for b in datos {
             self.buf[self.n] = *b;
@@ -111,7 +111,7 @@ impl Sha256 {
         }
     }
 
-    // / Ends and returns the hash in hexadecimal.
+    // / Finalizes the digest and returns lowercase hex.
     pub fn finalizar(mut self) -> String {
         let bits = self.bits;
         self.buf[self.n] = 0x80;
@@ -146,30 +146,30 @@ impl Sha256 {
     }
 }
 
-// / The SHA-256 of a file, in hexadecimal.
+// / Hex-encoded SHA-256 digest of a file.
 ///
-/// Devuelve `"?"` si no se puede leer (como el C): sirve para COMPARAR el
-/// binary that runs on the mobile with the `.sha256` published by the CI.
+/// Returns `"?"` if unreadable (matching C): used to COMPARE the binary
+/// running on the phone against the `.sha256` published by CI.
 pub fn sha256_hex(ruta: &str) -> String {
-    // Reading the file goes through the secure border (`sys`): this
-    // módulo NO toca `unsafe`.
-    // Los bytes CRUDOS: con `leer` (que devuelve `String`) el hash de un
-    // binary came out different from that of `sha256sum` (MEASURED: the forensic
-    // declared "the binary in service is not the new one" ALWAYS).
+    // File reads go through the safe boundary (`sys`): this module has
+    // zero `unsafe`.
+    // Must read RAW bytes: `leer` (which returns UTF-8 `String`) altered
+    // binary hashes compared to `sha256sum` (MEASURED: falsely flagged
+    // "running binary is outdated" every time).
     let Some(datos) = crate::sys::leer_bytes(ruta, 64 * 1024 * 1024) else {
         return "?".to_string();
     };
     sha256_bytes(&datos)
 }
 
-// / The SHA-256 of a chunk of bytes (for tests).
+// / SHA-256 of an in-memory byte slice (for tests).
 pub fn sha256_bytes(datos: &[u8]) -> String {
     let mut s = Sha256::nuevo();
     s.update(datos);
     s.finalizar()
 }
 
-// / The SHA-256 of a text (for tests).
+// / SHA-256 of a UTF-8 string (for tests).
 pub fn sha256_texto(texto: &str) -> String {
     sha256_bytes(texto.as_bytes())
 }

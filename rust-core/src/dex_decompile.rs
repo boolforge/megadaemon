@@ -746,18 +746,28 @@ impl DexFile {
         let _ = (link_size, link_off, data_size, data_off);
 
         // ---------------------------------------------------------------- //
-        // Tabla de strings
+        // String table
         // ---------------------------------------------------------------- //
-        let mut strings: Vec<String> = Vec::with_capacity(string_ids_size.min(max_ids_capacity()));
+        let max_strings_in_buf = bytes.len().saturating_sub(string_ids_off) / 4;
+        if string_ids_size > max_strings_in_buf {
+            return Err("string_ids_size exceeds input length".to_string());
+        }
+        let mut strings: Vec<String> =
+            Vec::with_capacity(string_ids_size.min(max_ids_capacity()).min(65_536));
         for i in 0..string_ids_size {
             let off = read_u32(bytes, string_ids_off + i * 4)? as usize;
             strings.push(parse_string_data(bytes, off)?);
         }
 
         // ---------------------------------------------------------------- //
-        // Tabla de tipos
+        // Type table
         // ---------------------------------------------------------------- //
-        let mut types: Vec<DexType> = Vec::with_capacity(type_ids_size.min(max_ids_capacity()));
+        let max_types_in_buf = bytes.len().saturating_sub(type_ids_off) / 4;
+        if type_ids_size > max_types_in_buf {
+            return Err("type_ids_size exceeds input length".to_string());
+        }
+        let mut types: Vec<DexType> =
+            Vec::with_capacity(type_ids_size.min(max_ids_capacity()).min(65_536));
         for i in 0..type_ids_size {
             let descriptor_idx = read_u32(bytes, type_ids_off + i * 4)?;
             let descriptor = strings
@@ -771,9 +781,14 @@ impl DexFile {
         }
 
         // ---------------------------------------------------------------- //
-        // Tabla de prototipos
+        // Prototype table
         // ---------------------------------------------------------------- //
-        let mut protos: Vec<DexProto> = Vec::with_capacity(proto_ids_size.min(max_ids_capacity()));
+        let max_protos_in_buf = bytes.len().saturating_sub(proto_ids_off) / 12;
+        if proto_ids_size > max_protos_in_buf {
+            return Err("proto_ids_size exceeds input length".to_string());
+        }
+        let mut protos: Vec<DexProto> =
+            Vec::with_capacity(proto_ids_size.min(max_ids_capacity()).min(65_536));
         for i in 0..proto_ids_size {
             let base = proto_ids_off + i * 12;
             let shorty_idx = read_u32(bytes, base)?;
@@ -790,6 +805,13 @@ impl DexFile {
             let mut parameters = Vec::new();
             if parameters_off != 0 {
                 let count = read_u32(bytes, parameters_off)? as usize;
+                let max_params = bytes
+                    .len()
+                    .saturating_sub(parameters_off.saturating_add(4))
+                    / 2;
+                if count > max_params {
+                    return Err("proto parameter count exceeds input length".to_string());
+                }
                 for p in 0..count {
                     let idx = read_u16(bytes, parameters_off + 4 + p * 2)? as u32;
                     parameters.push(
@@ -810,9 +832,14 @@ impl DexFile {
         }
 
         // ---------------------------------------------------------------- //
-        // Tabla de campos
+        // Field table
         // ---------------------------------------------------------------- //
-        let mut fields: Vec<DexField> = Vec::with_capacity(field_ids_size.min(max_ids_capacity()));
+        let max_fields_in_buf = bytes.len().saturating_sub(field_ids_off) / 8;
+        if field_ids_size > max_fields_in_buf {
+            return Err("field_ids_size exceeds input length".to_string());
+        }
+        let mut fields: Vec<DexField> =
+            Vec::with_capacity(field_ids_size.min(max_ids_capacity()).min(65_536));
         for i in 0..field_ids_size {
             let base = field_ids_off + i * 8;
             let class_idx = read_u16(bytes, base)?;
@@ -838,10 +865,14 @@ impl DexFile {
         }
 
         // ---------------------------------------------------------------- //
-        // Tabla de métodos
+        // Method table
         // ---------------------------------------------------------------- //
+        let max_methods_in_buf = bytes.len().saturating_sub(method_ids_off) / 8;
+        if method_ids_size > max_methods_in_buf {
+            return Err("method_ids_size exceeds input length".to_string());
+        }
         let mut methods: Vec<DexMethod> =
-            Vec::with_capacity(method_ids_size.min(max_ids_capacity()));
+            Vec::with_capacity(method_ids_size.min(max_ids_capacity()).min(65_536));
         for i in 0..method_ids_size {
             let base = method_ids_off + i * 8;
             let class_idx = read_u16(bytes, base)?;
@@ -868,10 +899,14 @@ impl DexFile {
         }
 
         // ---------------------------------------------------------------- //
-        // Clases
+        // Class definitions
         // ---------------------------------------------------------------- //
+        let max_classes_in_buf = bytes.len().saturating_sub(class_defs_off) / 32;
+        if class_defs_size > max_classes_in_buf {
+            return Err("class_defs_size exceeds input length".to_string());
+        }
         let mut classes: Vec<DexClassDef> =
-            Vec::with_capacity(class_defs_size.min(max_ids_capacity()));
+            Vec::with_capacity(class_defs_size.min(max_ids_capacity()).min(32_768));
         for i in 0..class_defs_size {
             let base = class_defs_off + i * 32;
             let class_idx = read_u32(bytes, base)?;
@@ -886,6 +921,13 @@ impl DexFile {
             let mut interfaces = Vec::new();
             if interfaces_off != 0 {
                 let count = read_u32(bytes, interfaces_off)? as usize;
+                let max_ifaces = bytes
+                    .len()
+                    .saturating_sub(interfaces_off.saturating_add(4))
+                    / 2;
+                if count > max_ifaces {
+                    return Err("class interface count exceeds input length".to_string());
+                }
                 for p in 0..count {
                     let idx = read_u16(bytes, interfaces_off + 4 + p * 2)? as u32;
                     interfaces.push(
@@ -1061,7 +1103,11 @@ fn parse_class_data(
     let virtual_methods_size = read_uleb128(bytes, &mut pos)? as usize;
 
     let read_fields = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedField>, String> {
-        let mut out = Vec::with_capacity(count);
+        let max_fields = bytes.len().saturating_sub(*pos) / 2;
+        if count > max_fields {
+            return Err("class_data field count exceeds remaining bytes".to_string());
+        }
+        let mut out = Vec::with_capacity(count.min(4_096));
         let mut last_idx: u32 = 0;
         for _ in 0..count {
             let diff = read_uleb128(bytes, pos)?;
@@ -1079,7 +1125,11 @@ fn parse_class_data(
     class_def.instance_fields = read_fields(&mut pos, instance_fields_size)?;
 
     let read_methods = |pos: &mut usize, count: usize| -> Result<Vec<DexEncodedMethod>, String> {
-        let mut out = Vec::with_capacity(count);
+        let max_methods = bytes.len().saturating_sub(*pos) / 3;
+        if count > max_methods {
+            return Err("class_data method count exceeds remaining bytes".to_string());
+        }
+        let mut out = Vec::with_capacity(count.min(4_096));
         let mut last_idx: u32 = 0;
         for _ in 0..count {
             let diff = read_uleb128(bytes, pos)?;
@@ -1109,7 +1159,7 @@ fn parse_class_data(
     Ok(())
 }
 
-/// Parsea un `code_item`: bytecode, `try`/`catch` y debug info.
+/// Parses a `code_item`: bytecode, `try`/`catch` handlers, and debug info.
 fn parse_code_item(
     bytes: &[u8],
     off: usize,
@@ -1117,14 +1167,21 @@ fn parse_code_item(
     types: &[DexType],
 ) -> Result<DexCode, String> {
     let registers_size = read_u16(bytes, off)?;
-    let ins_size = read_u16(bytes, off + 2)?;
-    let outs_size = read_u16(bytes, off + 4)?;
-    let tries_size = read_u16(bytes, off + 6)?;
-    let debug_info_off = read_u32(bytes, off + 8)?;
-    let insns_size = read_u32(bytes, off + 12)? as usize;
+    let ins_size = read_u16(bytes, off.checked_add(2).ok_or("offset overflow")?)?;
+    let outs_size = read_u16(bytes, off.checked_add(4).ok_or("offset overflow")?)?;
+    let tries_size = read_u16(bytes, off.checked_add(6).ok_or("offset overflow")?)?;
+    let debug_info_off = read_u32(bytes, off.checked_add(8).ok_or("offset overflow")?)?;
+    let insns_size = read_u32(bytes, off.checked_add(12).ok_or("offset overflow")?)? as usize;
 
-    let insns_start = off + 16;
-    let mut insns = Vec::with_capacity(insns_size.min(max_insns_capacity()));
+    let insns_start = off.checked_add(16).ok_or("offset overflow")?;
+    let insns_bytes = insns_size.checked_mul(2).ok_or("insns_size overflow")?;
+    let insns_end = insns_start
+        .checked_add(insns_bytes)
+        .ok_or("insns_end overflow")?;
+    if insns_end > bytes.len() {
+        return Err("code_item insns_size exceeds input length".to_string());
+    }
+    let mut insns = Vec::with_capacity(insns_size.min(max_insns_capacity()).min(65_536));
     for i in 0..insns_size {
         insns.push(read_u16(bytes, insns_start + i * 2)?);
     }
@@ -1132,11 +1189,16 @@ fn parse_code_item(
     let mut tries: Vec<DexTry> = Vec::new();
     if tries_size > 0 {
         // Align padding to 4 bytes if code has odd length.
-        let mut tries_off = insns_start + insns_size * 2;
+        let mut tries_off = insns_end;
         if insns_size % 2 == 1 {
-            tries_off += 2;
+            tries_off = tries_off.checked_add(2).ok_or("tries_off overflow")?;
         }
-        let handlers_off = tries_off + tries_size as usize * 8;
+        let handlers_off = tries_off
+            .checked_add(tries_size as usize * 8)
+            .ok_or("handlers_off overflow")?;
+        if handlers_off > bytes.len() {
+            return Err("code_item tries_size exceeds input length".to_string());
+        }
         let handlers = parse_catch_handlers(bytes, handlers_off, types)?;
 
         for i in 0..tries_size as usize {
@@ -1172,10 +1234,10 @@ fn parse_code_item(
     })
 }
 
-/// Parsea la lista de `catch handlers` (`encoded_catch_handler_list`).
+/// Parses an `encoded_catch_handler_list`.
 ///
-/// Devuelve un mapa `handler_off` → manejador, porque cada `try_item`
-/// reference its handler by the offset in bytes within this list.
+/// Returns a map from `handler_off` to handlers because each `try_item`
+/// references its handler by byte offset within this list.
 fn parse_catch_handlers(
     bytes: &[u8],
     off: usize,
@@ -1183,10 +1245,18 @@ fn parse_catch_handlers(
 ) -> Result<HashMap<u16, Vec<DexCatch>>, String> {
     let mut pos = off;
     let size = read_uleb128(bytes, &mut pos)? as usize;
-    let mut out: HashMap<u16, Vec<DexCatch>> = HashMap::with_capacity(size);
+    let max_handlers = bytes.len().saturating_sub(pos);
+    if size > max_handlers {
+        return Err("catch handler list exceeds remaining bytes".to_string());
+    }
+    let mut out: HashMap<u16, Vec<DexCatch>> = HashMap::with_capacity(size.min(4_096));
     for _ in 0..size {
         let handler_offset = (pos - off) as u16;
         let count = read_sleb128(bytes, &mut pos)?;
+        let typed_count = count.unsigned_abs() as usize;
+        if typed_count > bytes.len().saturating_sub(pos) / 2 {
+            return Err("catch handler pair count exceeds remaining bytes".to_string());
+        }
         let mut types_caught: Vec<String> = Vec::new();
         let mut addrs: Vec<u32> = Vec::new();
         for _ in 0..count.max(0) {
@@ -1213,12 +1283,15 @@ fn parse_catch_handlers(
     Ok(out)
 }
 
-/// Parsea un `debug_info_item` (nombres de parámetros y variables locales).
+/// Parses a `debug_info_item` (parameter names and local variables).
 fn parse_debug_info(bytes: &[u8], off: usize, strings: &[String]) -> Option<DexDebugInfo> {
     let mut pos = off;
     let line_start = read_uleb128(bytes, &mut pos).ok()?;
     let parameters_size = read_uleb128(bytes, &mut pos).ok()? as usize;
-    let mut parameter_names = Vec::with_capacity(parameters_size);
+    if parameters_size > bytes.len().saturating_sub(pos) {
+        return None;
+    }
+    let mut parameter_names = Vec::with_capacity(parameters_size.min(4_096));
     for _ in 0..parameters_size {
         let name_idx_plus_one = read_uleb128(bytes, &mut pos).ok()?;
         if name_idx_plus_one == 0 {
@@ -1285,7 +1358,7 @@ fn parse_debug_info(bytes: &[u8], off: usize, strings: &[String]) -> Option<DexD
             _ => break,
         }
     }
-    local_names.reserve(register_count);
+    local_names.reserve(register_count.min(4_096));
 
     Some(DexDebugInfo {
         line_start,
@@ -1294,7 +1367,7 @@ fn parse_debug_info(bytes: &[u8], off: usize, strings: &[String]) -> Option<DexD
     })
 }
 
-/// Parsea un `encoded_array_item` (valores estáticos iniciales).
+/// Parses an `encoded_array_item` (initial static field values).
 fn parse_static_values(
     bytes: &[u8],
     off: usize,
@@ -1303,7 +1376,10 @@ fn parse_static_values(
 ) -> Result<Vec<String>, String> {
     let mut pos = off;
     let count = read_uleb128(bytes, &mut pos)? as usize;
-    let mut out = Vec::with_capacity(count);
+    if count > bytes.len().saturating_sub(pos) {
+        return Err("static_values count exceeds remaining bytes".to_string());
+    }
+    let mut out = Vec::with_capacity(count.min(4_096));
     for i in 0..count {
         let value = read_encoded_value(bytes, &mut pos)?;
         let name = class_def

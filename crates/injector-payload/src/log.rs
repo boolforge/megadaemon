@@ -1,18 +1,18 @@
 // ! **NDJSON** payload writer: one line per observed event.
 //!
-//! Por qué NDJSON y no JSON: se **añade** (`O_APPEND`) línea a línea, así que
-//! el daemon puede leerlo con `tail` mientras el proceso sigue vivo, y una
-// ! broken line does not invalidate the above.
+//! Why NDJSON instead of JSON: entries are **appended** (`O_APPEND`) line by
+//! line, so the daemon can read it with `tail` while the process is live, and a
+// ! partial line does not invalidate earlier entries.
 //!
-// ! Why are there **several** candidate routes: the payload runs **within** one
-//! app de terceros, con el uid de esa app.  `/data/local/tmp` tiene etiqueta
-//! `shell_data_file` y `untrusted_app` **no puede escribir** ahí ⇒ el
-//! `open()` falla con `EACCES` y hay que caer al directorio privado de la app
-//! (`/data/data/<paquete>/files`), que sí es `app_data_file`.  El daemon (root)
-// ! read both.
+// ! Why there are **several** candidate paths: the payload runs **inside** a
+//! third-party app with that app's UID. `/data/local/tmp` carries the
+//! `shell_data_file` label and `untrusted_app` **cannot write** there =>
+//! `open()` fails with `EACCES`, so we fall back to the app's private directory
+//! (`/data/data/<package>/files`), which is `app_data_file`. The root daemon
+// ! reads both.
 //!
-// ! The route that **could** be opened is written in the first line of the NDJSON
-//! (field `"f"`), so the operator doesn't have to guess.
+// ! The path that actually **succeeded** is written in the first NDJSON line
+//! (field `"f"`), so the operator never has to guess.
 
 use megadaemon_redact::redactar;
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -21,26 +21,26 @@ use std::sync::Mutex;
 /// NDJSON descriptor: `0` = unopened, `-1` = could not be opened, `>0` = fd.
 static FD: AtomicI32 = AtomicI32::new(0);
 
-// / Path in use (to put it on each line).
+// / Active path (recorded in each line).
 static RUTA: Mutex<Option<String>> = Mutex::new(None);
 
-// / Directory and "reference" file (those used by the daemon).
+// / Reference directory and file (used by the daemon).
 pub const DIR_REFERENCIA: &str = "/data/local/tmp/megadaemon/state";
 pub const FICHERO_REFERENCIA: &str = "/data/local/tmp/megadaemon/state/hooks.ndjson";
 
-// / Returns the list of candidate routes, in order of preference.
+// / Returns the list of candidate paths in priority order.
 pub fn rutas_candidatas() -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    // 1) Override by environment (used by the daemon if it wants it).
+    // 1) Environment override (used by the daemon when desired).
     if let Ok(p) = std::env::var("MEGADAEMON_HOOKS_PATH") {
         if !p.trim().is_empty() {
             out.push(p.trim().to_string());
         }
     }
-    // 2) The reference path (works if the process is root/shell).
+    // 2) Reference path (works if the process runs as root/shell).
     out.push(FICHERO_REFERENCIA.to_string());
-    // 3) The private directory of the app (the one that really works inside
-    // from a third-party app).
+    // 3) The app's private directory (the path that works inside
+    // a third-party app).
     if let Some(paquete) = paquete_actual() {
         out.push(format!("/data/data/{}/files/megadaemon/hooks.ndjson", paquete));
         out.push(format!("/data/user/0/{}/files/megadaemon/hooks.ndjson", paquete));
@@ -48,7 +48,7 @@ pub fn rutas_candidatas() -> Vec<String> {
     out
 }
 
-/// Nombre del paquete/proceso actual (lo que hay en `/proc/self/cmdline`).
+/// Current package/process name (read from `/proc/self/cmdline`).
 pub fn paquete_actual() -> Option<String> {
     let b = std::fs::read("/proc/self/cmdline").ok()?;
     let fin = b.iter().position(|c| *c == 0).unwrap_or(b.len());
@@ -63,18 +63,18 @@ pub fn paquete_actual() -> Option<String> {
     }
 }
 
-// / Create the NDJSON directory (mkdir -p, ignoring "already exists").
+// / Creates the NDJSON directory (`mkdir -p`, ignoring "already exists").
 ///
-/// MEDIDO (2026-12-01): la llamada a `mkdir` vive en la FRONTERA
-/// ([`crate::sys::mkdir_p`]): There is no `unsafe` left here.
+/// MEASURED (2026-12-01): the `mkdir` call lives in the BOUNDARY
+/// ([`crate::sys::mkdir_p`]): no `unsafe` remains here.
 fn mkdir_p(ruta: &str) -> bool {
     crate::sys::mkdir_p(ruta)
 }
 
-// / Open the NDJSON in "add" mode.
+// / Opens the NDJSON file in append mode.
 ///
-/// MEDIDO (2026-12-01): el `openat` por syscall directo vive en la FRONTERA
-/// ([`crate::sys::abrir_ndjson`]): there is no `unsafe` left here.
+/// MEASURED (2026-12-01): the raw `openat` syscall lives in the BOUNDARY
+/// ([`crate::sys::abrir_ndjson`]): no `unsafe` remains here.
 fn abrir(ruta: &str) -> Option<i32> {
     let dir = match ruta.rfind('/') {
         Some(i) => &ruta[..i],
@@ -86,7 +86,7 @@ fn abrir(ruta: &str) -> Option<i32> {
     crate::sys::abrir_ndjson(ruta)
 }
 
-// / The NDJSON descriptor (opens the first working route).
+// / Returns the NDJSON descriptor (opens the first writable path).
 fn descriptor() -> i32 {
     let actual = FD.load(Ordering::Acquire);
     if actual != 0 {
@@ -112,7 +112,7 @@ fn descriptor() -> i32 {
     -1
 }
 
-// / Path of the NDJSON in use (or the reference one if it has not been opened yet).
+// / Active NDJSON path (or the reference path if not opened yet).
 pub fn ruta_actual() -> String {
     if let Ok(g) = RUTA.lock() {
         if let Some(r) = g.as_ref() {
@@ -141,24 +141,24 @@ pub fn escapar(s: &str) -> String {
 
 // / Timestamp in milliseconds (wall clock).
 ///
-/// MEDIDO (2026-12-01): el `clock_gettime` vive en la FRONTERA
+/// MEASURED (2026-12-01): `clock_gettime` lives in the BOUNDARY
 /// ([`crate::sys::ahora_ms`]).
 fn ahora_ms() -> u64 {
     crate::sys::ahora_ms()
 }
 
-// /Thread ID (to distinguish threads in the NDJSON).
+// / Thread ID (to distinguish threads in the NDJSON).
 ///
-/// MEDIDO (2026-12-01): el `gettid` vive en la FRONTERA
+/// MEASURED (2026-12-01): `gettid` lives in the BOUNDARY
 /// ([`crate::sys::tid`]).
 fn tid() -> i64 {
     crate::sys::tid()
 }
 
-// / Write an event to the NDJSON.
+// / Writes an event to the NDJSON log.
 ///
-/// El `detalle` se **redacta** con la misma política que el shim del daemon
-/// (`megadaemon-redact`): A credential cannot go out to the bus.
+/// `detalle` is **redacted** using the same policy as the daemon shim
+/// (`megadaemon-redact`): no credential can leak onto the bus.
 pub fn evento(hook: &str, tipo: &str, detalle: Option<&str>) {
     let fd = descriptor();
     if fd <= 0 {

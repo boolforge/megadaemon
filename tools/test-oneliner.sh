@@ -216,8 +216,8 @@ case "\$1" in
         [ -n "\$_line" ] && _nsup=\$((_nsup + 1))
       done < "\$LAB_PROC/99-megadaemon.sh.pids"
     fi
-    # MEASURED (2026-11-30, movil): el diagnostico real pesa ~61 KB y el ARG_MAX
-    # de ese movil es ~64 KB => pasarlo por argv a `printf` daba E2BIG.
+    # MEASURED (2026-11-30, mobile): the real diagnostic weighs ~61 KB and ARG_MAX
+    # on that phone is ~64 KB => passing it through argv to printf gave E2BIG.
     # With MD_DIAG_LARGE=1 the laboratory returns one of ~192 KB (above
     # of the maximum of an argument, 128 KB) to verify that the installer
     # handles WITHOUT passing it through argv.

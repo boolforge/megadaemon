@@ -536,9 +536,9 @@ fn rd_u32(buf: &[u8], off: usize) -> u32 {
     u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]])
 }
 
-/// Extracts the *string pool* from an AXML (UTF-16 or UTF-8 depending on bit 8).
+/// Extracts the string pool from an AXML (UTF-16 or UTF-8 depending on bit 8).
 fn parse_string_pool(buf: &[u8], start: usize) -> Vec<String> {
-    if start + 28 > buf.len() {
+    if start.saturating_add(28) > buf.len() {
         return Vec::new();
     }
     let header_size = rd_u16(buf, start + 2) as usize;
@@ -546,12 +546,14 @@ fn parse_string_pool(buf: &[u8], start: usize) -> Vec<String> {
     let flags = rd_u32(buf, start + 16);
     let strings_start = rd_u32(buf, start + 20) as usize;
     let utf8 = flags & (1 << 8) != 0;
-    let offsets_base = start + header_size;
-    let data_base = start + strings_start;
-    let mut out = Vec::with_capacity(string_count);
-    for i in 0..string_count {
+    let offsets_base = start.saturating_add(header_size);
+    let data_base = start.saturating_add(strings_start);
+    let max_strings = buf.len().saturating_sub(offsets_base) / 4;
+    let bounded_count = string_count.min(max_strings).min(65_536);
+    let mut out = Vec::with_capacity(bounded_count);
+    for i in 0..bounded_count {
         let off = rd_u32(buf, offsets_base + i * 4) as usize;
-        out.push(parse_pool_string(buf, data_base + off, utf8));
+        out.push(parse_pool_string(buf, data_base.saturating_add(off), utf8));
     }
     out
 }
@@ -575,18 +577,29 @@ fn parse_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
         } else {
             (first as usize, p + 1)
         };
-        let end = (start + len).min(buf.len());
+        let end = start.saturating_add(len).min(buf.len());
+        if start >= end {
+            return String::new();
+        }
         String::from_utf8_lossy(&buf[start..end]).into_owned()
     } else {
         // Length in UTF-16: u16, or u32 if bit 15 is active.
         let first = rd_u16(buf, p);
         let (units, start) = if first & 0x8000 != 0 {
-            let second = rd_u16(buf, p + 2);
-            ((((first & 0x7fff) as usize) << 16) | second as usize, p + 4)
+            let second = rd_u16(buf, p.saturating_add(2));
+            (
+                (((first & 0x7fff) as usize) << 16) | second as usize,
+                p.saturating_add(4),
+            )
         } else {
-            (first as usize, p + 2)
+            (first as usize, p.saturating_add(2))
         };
-        let end = (start + units * 2).min(buf.len());
+        let end = start
+            .saturating_add(units.saturating_mul(2))
+            .min(buf.len());
+        if start >= end {
+            return String::new();
+        }
         let slice = &buf[start..end];
         let mut codes: Vec<u16> = slice
             .chunks_exact(2)
@@ -599,7 +612,7 @@ fn parse_pool_string(buf: &[u8], p: usize, utf8: bool) -> String {
     }
 }
 
-/// Convierte el `Res_value` de un atributo en un valor usable.
+/// Converts an attribute `Res_value` into a typed value.
 fn attr_value(pool: &[String], v_type: u8, data: u32, raw: u32) -> AttrVal {
     match v_type {
         TYPE_STRING => {
@@ -623,19 +636,28 @@ fn attr_value(pool: &[String], v_type: u8, data: u32, raw: u32) -> AttrVal {
     }
 }
 
-/// Parse a start element with its attributes.
+/// Parses a start element with its attributes.
 fn parse_start_element(buf: &[u8], pos: usize, pool: &[String]) -> (String, Vec<AxmlAttr>) {
-    let header_size = rd_u16(buf, pos + 2) as usize;
-    let ext = pos + header_size; // inicio de ResXMLTree_attrExt
+    let header_size = rd_u16(buf, pos.saturating_add(2)) as usize;
+    let ext = pos.saturating_add(header_size);
+    if ext.saturating_add(16) > buf.len() {
+        return (String::new(), Vec::new());
+    }
     let name_idx = rd_u32(buf, ext + 4);
     let attr_start = rd_u16(buf, ext + 8) as usize;
     let attr_size = rd_u16(buf, ext + 10) as usize;
     let attr_count = rd_u16(buf, ext + 12) as usize;
-    let base = ext + attr_start;
-    let mut attrs = Vec::with_capacity(attr_count);
-    for i in 0..attr_count {
-        let a = base + i * attr_size;
-        if a + 20 > buf.len() {
+    let base = ext.saturating_add(attr_start);
+    let max_attrs = if attr_size >= 20 {
+        buf.len().saturating_sub(base) / attr_size
+    } else {
+        0
+    };
+    let bounded_attrs = attr_count.min(max_attrs).min(4_096);
+    let mut attrs = Vec::with_capacity(bounded_attrs);
+    for i in 0..bounded_attrs {
+        let a = base.saturating_add(i.saturating_mul(attr_size));
+        if a.saturating_add(20) > buf.len() {
             break;
         }
         let ns_idx = rd_u32(buf, a);

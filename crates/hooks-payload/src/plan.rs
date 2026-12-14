@@ -1,67 +1,66 @@
-//! **Hooks plan by direction**: Go functions in `.so`
-//! Antigravity (el language server).
+//! **Address-based hook plan**: Go functions in Antigravity's `.so`
+//! (the language server).
 //!
-// ! WHY A PLAN AND NOT SYMBOLS
+// ! WHY A PLAN INSTEAD OF SYMBOLS
 //! ------------------------------
-//! El `.so` es un binario **Go 1.28 stripped**: sus símbolos dinámicos son
-//! 558 (sólo del runtime) ⇒ **no hay `dlsym` que valga** y los ganchos de
-// ! libc do not fire (Go uses raw syscalls).  The only way to hook
-// ! An internal function is to know **its address**, and that is given by the
-//! `pclntab` (lo resuelve `go-retool`, ya en MegaDaemon).
+//! The `.so` is a **stripped Go 1.28 binary**: it has only 558 dynamic symbols
+//! (runtime only) => **`dlsym` cannot find internal functions** and libc hooks
+// ! do not fire (Go uses raw syscalls). The only way to hook
+// ! an internal function is by **its address**, provided by
+//! `pclntab` (resolved by `go-retool`, already in MegaDaemon).
 //!
-// ! PLAN FORMAT (plain text, one line per hook, tabulated)
+// ! PLAN FORMAT (plain text, one line per hook, tab-separated)
 //! ----------------------------------------------------------
 //! ```text
 //! RUTA_DEL_MODULO<TAB>VA_ELF_HEX<TAB>ID<TAB>TAREA
 //! ```
 //!
-//! * `RUTA_DEL_MODULO`: ruta del fichero del módulo (o su nombre) tal como
-//!   se cargó en el proceso (p. ej. `liblanguage_server.so`).
+//! * `RUTA_DEL_MODULO`: module file path (or filename) as loaded in the
+//!   process (e.g. `liblanguage_server.so`).
 //! * `VA_ELF_HEX`: virtual address of the function **in the ELF** (without the
-// !   load bias).  The payload adds the base of the module in runtime.
-//! * `ID`: short name of the hook (for NDJSON).
-//! * `TAREA`: `observar` (loguear) o `sustituir_url` (cambiar el retorno).
+// !   load bias). The payload adds the runtime module base.
+//! * `ID`: short hook name (for NDJSON).
+//! * `TAREA`: `observar` (log) or `sustituir_url` (override return value).
 //!
-// ! The plain text (and not JSON) is on purpose: the payload does **not** depend on
-// ! serde and thus the plan can be generated with any tool.
+// ! Plain text (instead of JSON) is intentional: the payload does **not** depend
+// ! on serde so any tool can generate the plan.
 //!
-//! ⚠️ **La dirección buena es la del `pclntab`**: el índice de Ghidra del
-//! corpus está **+0x1000000 (1 MiB)** por encima (medido, 93 % de las
-// ! functions).  A plan made with Ghidra addresses targets 1 MiB
-// ! mistaken.
+//! WARNING: **Use the `pclntab` address**: the Ghidra corpus index is shifted
+//! **+0x1000000 (1 MiB)** higher (measured on 93% of
+// ! functions). A plan built from Ghidra addresses targets 1 MiB off.
 
-// / A hook of the plan.
+// / A single hook entry in the plan.
 #[derive(Debug, Clone)]
 pub struct Objetivo {
     // / Path or name of the module where the function lives.
     pub modulo: String,
-    // / Address of the function in the ELF (without bias).
+    // / Function address in the ELF (without load bias).
     pub va_elf: u64,
     // / Short name (appears in NDJSON).
     pub id: String,
-    /// Qué se hace con la llamada (`observar`, `sustituir_url`, ...).
+    /// Action taken on call (`observar`, `sustituir_url`, ...).
     pub tarea: String,
-    // / Value to RETURN (in hexadecimal) when the task replaces: is the
-    // /content with which the function return is replaced.
+    // / Value to RETURN (hex) when overriding: replacement content for the
+    // / function's return value.
     ///
-    /// Para una `string` de Go el retorno son **dos** registros (puntero +
-    // / length): the payload writes the bytes to the process memory and
-    // / changes x0 and x1 (AArch64) / rax and rdx (x86_64).
+    /// For a Go `string`, the return value spans **two** registers (pointer +
+    // / length): the payload writes the bytes into process memory and
+    // / updates x0 and x1 (AArch64) / rax and rdx (x86_64).
     pub valor: Option<Vec<u8>>,
 }
 
-// / Where to search for the default plan (on mobile).
+// / Default location of the hook plan (on mobile).
 pub const RUTA_PLAN_POR_DEFECTO: &str = "/data/local/tmp/megadaemon/hooks-plan.txt";
 
-// /Environment variable that can override the plan path.
+// / Environment variable that can override the plan path.
 pub const ENV_PLAN: &str = "MEGADAEMON_HOOK_PLAN";
 
-// / Plan route: the one in the environment if it exists, if not the default one.
+// / Plan path: from the environment if set, otherwise the default.
 pub fn ruta() -> String {
     std::env::var(ENV_PLAN).unwrap_or_else(|_| RUTA_PLAN_POR_DEFECTO.to_string())
 }
 
-// / Read the plan.  Malformed lines are ignored (a half-baked plan is
+// / Reads the plan. Malformed lines are skipped (a partial plan is
 // / better than no plan).
 pub fn lee(ruta: &str) -> Vec<Objetivo> {
     let Ok(txt) = std::fs::read_to_string(ruta) else {

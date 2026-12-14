@@ -257,7 +257,7 @@ pub fn parse_ps1_header(data: &[u8], file_len: u64) -> Option<Ps1Header> {
         global_pointer: gp,
         text_address,
         text_size,
-        text_fits: (text_address as u64) < file_len,
+        text_fits: 0x800u64.saturating_add(text_size as u64) <= file_len,
     })
 }
 
@@ -925,8 +925,15 @@ mod tests {
     // scope and the test target did not compile.
     use std::path::PathBuf;
 
-    fn tmpdir() -> PathBuf {
-        let d = std::env::temp_dir().join(format!("md-core-audit-{}", std::process::id()));
+    fn tmpdir(tag: &str) -> PathBuf {
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let d = std::env::temp_dir().join(format!(
+            "md-core-audit-{}-{}-{}",
+            std::process::id(),
+            tag,
+            n
+        ));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -934,8 +941,9 @@ mod tests {
 
     #[test]
     fn la_auditoria_dice_que_falta_lo_que_falta() {
-        let d = tmpdir();
-        let r = audit_all(&d);
+        let d = tmpdir("audit");
+        let missing = d.join("nonexistent-root");
+        let r = audit_all(&missing);
         assert!(!r.root_present);
         assert_eq!(r.assets_present, 0);
         assert_eq!(r.assets.len(), ASSETS.len());
@@ -950,10 +958,13 @@ mod tests {
         data[0x14..0x18].copy_from_slice(&0x8000F100u32.to_le_bytes());
         data[0x18..0x1C].copy_from_slice(&0x80010000u32.to_le_bytes());
         data[0x1C..0x20].copy_from_slice(&0x1000u32.to_le_bytes());
-        let h = parse_ps1_header(&data, 0x100).unwrap();
+        // PS-X EXE has a 0x800-byte header plus text_size (0x1000) = 0x1800 bytes.
+        let h = parse_ps1_header(&data, 0x1800).unwrap();
         assert_eq!(h.entry_point, 0x80010000);
         assert_eq!(h.text_size, 0x1000);
         assert!(h.text_fits);
+        let h_trunc = parse_ps1_header(&data, 0x100).unwrap();
+        assert!(!h_trunc.text_fits);
     }
 
     #[test]
@@ -967,7 +978,7 @@ mod tests {
 
     #[test]
     fn los_cabeceros_se_escriben_solo_una_vez() {
-        let d = tmpdir();
+        let d = tmpdir("headers");
         let paths = synthesize_headers(&d, true).unwrap();
         assert_eq!(paths.len(), 3);
         assert!(d.join("msx2_v9938_palette_table.h").exists());
@@ -980,7 +991,7 @@ mod tests {
 
     #[test]
     fn el_micro_test_detecta_el_asset_que_falta() {
-        let d = tmpdir();
+        let d = tmpdir("micro");
         let t = micro_test("pce", &d);
         assert_eq!(t.status, "missing");
         let t2 = micro_test("inventado", &d);

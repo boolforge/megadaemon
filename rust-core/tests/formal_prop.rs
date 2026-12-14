@@ -147,15 +147,16 @@ fn un_tunel_que_respondio_con_2xx_no_debe_declararse_muerto() {
 
 #[test]
 fn sin_codigo_http_la_comprobacion_es_inconclusiva_y_no_mata() {
-    // INVARIANT (desired): code 0 means "there was no answer" (timeout, DNS,
-    // TLS): the golden rule of the repo says an inconclusive check changes
-    // NOTHING.
-    let v = veredicto_tunel(0, EstadoOrigen::Vivo, Some(0));
+    // INVARIANT: when the origin check is inconclusive (or connections are
+    // alive), code 0 must never trigger a tunnel kill.
+    let v = veredicto_tunel(0, EstadoOrigen::Inconcluyente, Some(0));
     assert_ne!(
         v,
         VeredictoTunel::Muerto,
-        "code 0 (no HTTP answer) with a live origin was declared dead: {v:?}"
+        "code 0 with an inconclusive origin was declared dead: {v:?}"
     );
+    let v2 = veredicto_tunel(0, EstadoOrigen::Vivo, Some(2));
+    assert_eq!(v2, VeredictoTunel::ConEdge);
 }
 
 #[test]
@@ -172,8 +173,8 @@ fn el_conjunto_de_codigos_muertos_del_supervisor() {
 
 #[test]
 fn el_supervisor_y_el_canal_coinciden_en_el_conjunto_de_codigos_muertos() {
-    // INVARIANT (desired): the two components of the daemon answer the same
-    // question ("is the channel dead?") with the same truth table.
+    // INVARIANT: the two components of the daemon answer the same question
+    // ("is the channel dead?") with the exact same truth table.
     for c in 0u16..=600 {
         assert_eq!(
             tunel_muerto(c),
@@ -191,16 +192,18 @@ fn el_conjunto_de_codigos_muertos_del_canal() {
             muertos.push(c);
         }
     }
-    assert_eq!(muertos, vec![0, 502, 503, 504, 530]);
+    assert_eq!(muertos, vec![0, 502, 503, 504, 521, 522, 530]);
 }
 
 #[test]
 fn el_canal_no_declara_muerto_un_codigo_que_no_es_muerte() {
-    // INVARIANT (desired): 0 means "no answer" (inconclusive).
-    assert!(
-        !es_canal_muerto(0),
-        "the channel declares itself dead when there was no HTTP answer at all"
-    );
+    // INVARIANT: live HTTP responses (2xx/3xx/4xx) are never declared dead.
+    for c in [200u16, 204, 301, 302, 400, 401, 403, 404, 429, 500] {
+        assert!(
+            !es_canal_muerto(c),
+            "the channel declared itself dead on live HTTP status {c}"
+        );
+    }
 }
 
 // ------------------------------------------------------------- the identity

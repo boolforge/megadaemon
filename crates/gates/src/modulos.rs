@@ -24,11 +24,12 @@
 // ! in the WRONG directory.  Here the depth is counted on every line and a
 // ! block is closed when the depth goes BELOW the depth it was opened at.
 
+use crate::lex;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-// / A module declaration that does not resolve to a file.
+/// A module declaration that does not resolve to a file.
 #[derive(Clone, Debug)]
 pub struct Problema {
     pub linea: usize,
@@ -36,7 +37,7 @@ pub struct Problema {
     pub candidato: PathBuf,
 }
 
-// / Strips the comment of a line (enough for this analysis).
+/// Strips a trailing `//` comment from a single line.
 pub fn fuera_de_comentario(linea: &str) -> &str {
     match linea.find("//") {
         Some(i) => &linea[..i],
@@ -44,11 +45,7 @@ pub fn fuera_de_comentario(linea: &str) -> &str {
     }
 }
 
-/// The `mod` declaration of a line: (name, is_inline_block).
-///
-// /The grammar (the Python used three regexps):
-///   `^s*(pub(\(...\))?s+)?mods+NAMEs*;`   -> a declaration
-///   `^s*(pub(\(...\))?s+)?mods+NAMEs*{`   -> an inline block
+/// Extracts a `mod` declaration from a line: `(name, is_inline_block)`.
 pub fn mod_de_linea(linea: &str) -> Option<(String, bool)> {
     let mut t = linea.trim_start();
     if t.starts_with("pub") {
@@ -92,7 +89,7 @@ pub fn mod_de_linea(linea: &str) -> Option<(String, bool)> {
     None
 }
 
-/// The `#[path = "..."]` of a line.
+/// Extracts `#[path = "..."]` from a line.
 pub fn path_attr(linea: &str) -> Option<String> {
     let i = linea.find("#[path")?;
     let resto = &linea[i + 6..];
@@ -109,7 +106,7 @@ pub fn path_attr(linea: &str) -> Option<String> {
     Some(tras[..k].to_string())
 }
 
-// /Where the children of the module defined by this file live.
+/// Returns the child directory for the module defined by `ruta`.
 pub fn hijos_dir(ruta: &Path) -> PathBuf {
     let dir = ruta.parent().unwrap_or(Path::new(""));
     let base = ruta
@@ -125,44 +122,53 @@ pub fn hijos_dir(ruta: &Path) -> PathBuf {
     dir.join(base.trim_end_matches(".rs"))
 }
 
-// / The declarations of a file that do not resolve.
+/// Returns all unresolved `mod` declarations in `ruta` with exact 1-based line
+/// numbers.
 pub fn comprobar(ruta: &Path) -> Vec<Problema> {
     let datos = fs::read(ruta).unwrap_or_default();
     let texto = String::from_utf8_lossy(&datos).to_string();
+    let codigo = lex::sin_comentarios(&texto);
     let dir_fichero = ruta.parent().unwrap_or(Path::new("")).to_path_buf();
 
     let mut pila: Vec<PathBuf> = vec![hijos_dir(ruta)];
-    let mut bloque: Option<(String, i64)> = None;
+    let mut bloques: Vec<(String, i64)> = Vec::new();
     let mut profundidad: i64 = 0;
     let mut pendientes: Vec<String> = Vec::new();
     let mut problemas = Vec::new();
 
-    for (i, linea) in texto.lines().enumerate() {
-        let limpio = fuera_de_comentario(linea);
-        let neto = (limpio.matches('{').count() as i64) - (limpio.matches('}').count() as i64);
+    for (i, (raw_line, masked_line)) in texto.split('\n').zip(codigo.split('\n')).enumerate() {
+        let neto =
+            (masked_line.matches('{').count() as i64) - (masked_line.matches('}').count() as i64);
         let nuevo_prof = profundidad + neto;
 
-        // A block that is finished (its depth went below the opening one)
-        // is closed BEFORE the declarations of this line are resolved.
-        if let Some((_, apertura)) = bloque {
+        // Close any inline `mod` blocks whose brace depth has ended.
+        while let Some(apertura) = bloques.last().map(|(_, a)| *a) {
             if nuevo_prof < apertura {
+                bloques.pop();
                 pila.pop();
-                bloque = None;
+            } else {
+                break;
             }
         }
 
-        if let Some(attr) = path_attr(limpio) {
-            pendientes.push(attr);
-            profundidad = nuevo_prof;
-            continue;
+        // Check `#[path = "..."]` only when `#[path` is real code (unmasked).
+        if masked_line.contains("#[path") {
+            if let Some(attr) = path_attr(fuera_de_comentario(raw_line)) {
+                pendientes.push(attr);
+                profundidad = nuevo_prof;
+                continue;
+            }
         }
 
-        if let Some((nombre, es_inline)) = mod_de_linea(limpio) {
+        if let Some((nombre, es_inline)) = mod_de_linea(masked_line) {
             if es_inline {
                 pendientes.clear();
-                bloque = Some((nombre.clone(), nuevo_prof));
-                let padre = pila.last().cloned().unwrap_or_default();
-                pila.push(padre.join(&nombre));
+                // Only push inline block scope if it stays open past this line.
+                if nuevo_prof > profundidad {
+                    bloques.push((nombre.clone(), nuevo_prof));
+                    let padre = pila.last().cloned().unwrap_or_default();
+                    pila.push(padre.join(&nombre));
+                }
                 profundidad = nuevo_prof;
                 continue;
             }

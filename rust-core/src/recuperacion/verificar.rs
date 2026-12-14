@@ -81,6 +81,9 @@ pub struct Hechos {
     pub tablas_tablero: Vec<String>,
     /// Does the board exist?
     pub tablero_existe: bool,
+    /// Optional pre-evaluated check for whether the live supervisor is canonical.
+    /// When `None`, [`juzgar`] inspects `/proc/<pid>/cmdline` and reports `SIN DATOS` if unreadable.
+    pub supervisor_canonico: Option<bool>,
 }
 
 /// Reads the facts that the snapshot does not carry.
@@ -243,19 +246,40 @@ pub fn juzgar(snap: &Instantanea, hechos: &Hechos) -> Informe {
             "supervisor canonico",
             "no hay supervisor vivo: no se puede decir cual es el canonico",
         );
-    } else {
-        let es_canonico = sup.iter().any(|pid| {
-            crate::procs::cmdline(*pid)
-                .map(|argv| {
-                    argv.iter()
-                        .any(|a| a == &canonico.to_string_lossy().to_string())
-                })
-                .unwrap_or(false)
-        });
+    } else if let Some(es_canonico) = hechos.supervisor_canonico {
         if es_canonico {
             i.pasa(
                 "supervisor canonico",
                 format!("vive el canonico (pid {})", sup[0]),
+            );
+        } else {
+            i.falla(
+                "supervisor canonico",
+                format!("el supervisor vivo NO es el canonico (pid {})", sup[0]),
+            );
+        }
+    } else {
+        let canonico_str = canonico.to_string_lossy().to_string();
+        let mut leidos = 0usize;
+        let mut es_canonico = false;
+        for pid in &sup {
+            if let Some(argv) = crate::procs::cmdline(*pid) {
+                leidos += 1;
+                if argv.iter().any(|a| a == &canonico_str) {
+                    es_canonico = true;
+                    break;
+                }
+            }
+        }
+        if es_canonico {
+            i.pasa(
+                "supervisor canonico",
+                format!("vive el canonico (pid {})", sup[0]),
+            );
+        } else if leidos == 0 {
+            i.sin_datos(
+                "supervisor canonico",
+                format!("cmdline del supervisor ilegible (pid {})", sup[0]),
             );
         } else {
             i.falla(
@@ -519,6 +543,7 @@ mod tests {
             lineas_log: vec!["nada raro".to_string()],
             tablas_tablero: TABLAS_TABLERO.iter().map(|t| t.to_string()).collect(),
             tablero_existe: true,
+            supervisor_canonico: Some(true),
         }
     }
 

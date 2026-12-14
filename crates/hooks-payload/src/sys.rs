@@ -1,31 +1,30 @@
 // ! Memory reads of the hooked process (argument pointers).
 //!
-// ! Everything you read here comes from the arguments of a hooked function:
-// ! are valid pointers *in the normal case*, but a hook cannot
-// ! check it at no cost.  Applied mitigations:
+// ! Everything read here comes from arguments of a hooked function:
+// ! pointers are valid *in the normal case*, though a hook cannot verify
+// ! them for free. Applied mitigations:
 //!
-// ! * **length cap**: never read more than N bytes (a non-NUL string
-// !   does not exit the buffer);
-// ! * **minimum pointer**: obviously invalid pointers are discarded
+// ! * **length cap**: never read more than N bytes (an unterminated string
+// !   will not scan forever);
+// ! * **minimum pointer**: obviously invalid pointers are rejected
 //!   (`< 0x1000`);
-//! * **all access goes with `unsafe` and is bounded**: no iterations
-// !   infinite.
+//! * **all access is `unsafe` and bounded**: no unbounded loops.
 //!
-// ! THE BORDER (MEASUREMENT 2026-12-01)
+// ! THE BOUNDARY (MEASURED 2026-12-01)
 //! -------------------------------
-//! Este módulo es **la única** parte del crate con `unsafe`: la lectura de
-//! punteros, el `open`/`write`/`mkdir` del NDJSON y el `mmap` del propio
-//! proceso.  Los módulos de arriba (`hooks.rs`, `sink.rs`, `lib.rs`) llaman a
-// ! these functions and do not touch a single raw pointer.
+//! This module is **the only** part of the crate with `unsafe`: pointer reads,
+//! NDJSON `open`/`write`/`mkdir`, and anonymous `mmap` in the target process.
+//! Upper modules (`hooks.rs`, `sink.rs`, `lib.rs`) call these helpers and never
+// ! touch a raw pointer directly.
 
 use std::ptr;
 
-// / Address families that we know how to interpret.
+// / Address families we know how to decode.
 const AF_UNIX: u16 = 1;
 const AF_INET: u16 = 2;
 const AF_INET6: u16 = 10;
 
-/// Lee una cadena C terminada en NUL (como mucho `max` bytes).
+/// Reads a NUL-terminated C string (at most `max` bytes).
 pub fn lee_cstr(ptr: usize, max: usize) -> Option<String> {
     if ptr < 0x1000 {
         return None;
@@ -33,9 +32,9 @@ pub fn lee_cstr(ptr: usize, max: usize) -> Option<String> {
     let mut buf: Vec<u8> = Vec::with_capacity(64);
     let mut i = 0usize;
     while i < max {
-        // SAFETY: read one byte at a time within the `max` range; if he
-        // pointer is invalid, the application was already broken before
-        // hook it (same risk as the `readCString()` of JS scripts).
+        // SAFETY: reads one byte at a time within `max`; if the pointer is
+        // invalid, the app was already broken before hooking (same risk as
+        // Frida JS `readCString()`).
         let b = unsafe { *(ptr.wrapping_add(i) as *const u8) };
         if b == 0 {
             break;
@@ -49,31 +48,31 @@ pub fn lee_cstr(ptr: usize, max: usize) -> Option<String> {
     Some(String::from_utf8_lossy(&buf).into_owned())
 }
 
-/// Lee un `u16` nativo en el puntero.
+/// Reads a native `u16` at `ptr + offset`.
 fn lee_u16(ptr: usize, offset: usize) -> Option<u16> {
     if ptr < 0x1000 {
         return None;
     }
-    // SAFETY: reading 2 bytes inside the `sockaddr` that the app gave us.
+    // SAFETY: reads 2 bytes inside the `sockaddr` passed by the app.
     let v = unsafe { ptr::read_unaligned((ptr + offset) as *const u16) };
     Some(v)
 }
 
-/// Lee `n` bytes como vector.
+/// Reads `n` bytes as a vector.
 fn lee_bytes(ptr: usize, offset: usize, n: usize) -> Option<Vec<u8>> {
     if ptr < 0x1000 {
         return None;
     }
-    // SAFETY: `n` bytes within the structure that the app passed to us.
+    // SAFETY: reads `n` bytes inside the structure passed by the app.
     let v = unsafe { std::slice::from_raw_parts((ptr + offset) as *const u8, n).to_vec() };
     Some(v)
 }
 
-/// Interpreta un `struct sockaddr` → `(host, puerto)`.
+/// Decodes a `struct sockaddr` into `(host, port)`.
 ///
-/// * `AF_INET`  → IPv4 y puerto (orden de red).
-/// * `AF_INET6` → IPv6 y puerto (orden de red).
-/// * `AF_UNIX` → the socket path (port is 0).
+/// * `AF_INET`  -> IPv4 address and port (network byte order).
+/// * `AF_INET6` -> IPv6 address and port (network byte order).
+/// * `AF_UNIX`  -> socket path (port is 0).
 pub fn sockaddr_destino(ptr: usize) -> Option<(String, u16)> {
     let familia = lee_u16(ptr, 0)?;
     match familia {
@@ -95,7 +94,7 @@ pub fn sockaddr_destino(ptr: usize) -> Option<(String, u16)> {
     }
 }
 
-/// `1.2.3.4` a partir de 4 bytes.
+/// Formats 4 bytes as dotted IPv4 (`1.2.3.4`).
 fn formatea_ipv4(b: &[u8]) -> String {
     if b.len() != 4 {
         return String::new();
@@ -103,7 +102,7 @@ fn formatea_ipv4(b: &[u8]) -> String {
     format!("{}.{}.{}.{}", b[0], b[1], b[2], b[3])
 }
 
-/// IPv6 en forma completa (`2001:db8:0:0:0:0:0:1`).
+/// Formats 16 bytes as full IPv6 (`2001:db8:0:0:0:0:0:1`).
 fn formatea_ipv6(b: &[u8]) -> String {
     if b.len() != 16 {
         return String::new();
@@ -116,19 +115,18 @@ fn formatea_ipv6(b: &[u8]) -> String {
     partes.join(":")
 }
 
-// / UID of the process (for the file name when the NDJSON goes to
-// /process directory).
+// / Process UID (used when naming per-process NDJSON logs).
 pub fn uid() -> u32 {
     unsafe { libc::getuid() }
 }
 
-// / PID of the process.
+// / Process PID.
 pub fn pid() -> i32 {
     unsafe { libc::getpid() }
 }
 
-/// Process name (from `/proc/self/cmdline`).  In an Android app it is the
-/// nombre del paquete (`com.agy`).
+/// Process name (from `/proc/self/cmdline`). On Android apps this is the
+/// package name (`com.agy`).
 pub fn nombre_proceso() -> Option<String> {
     let datos = std::fs::read("/proc/self/cmdline").ok()?;
     let s = String::from_utf8_lossy(&datos);
@@ -140,10 +138,10 @@ pub fn nombre_proceso() -> Option<String> {
     }
 }
 
-// / Deduce the package of an Android app from the process name.
+// / Infers an Android app package name from the process name.
 ///
-/// Se acepta sólo lo que parece un paquete (`com.agy`, `com.google.android.…`):
-// / a dotted process name is almost always a package.
+/// Only accepts package-like names (`com.agy`, `com.google.android.…`):
+// / a dotted process name is almost always an Android package.
 pub fn paquete_android() -> Option<String> {
     let n = nombre_proceso()?;
     if n.contains('.') && !n.contains(' ') && n.len() > 4 {
@@ -153,42 +151,41 @@ pub fn paquete_android() -> Option<String> {
     }
 }
 
-/// El `Interceptor` de gum, protegido por un mutex en `lib.rs`.
+/// Gum `Interceptor` guarded by a mutex in `lib.rs`.
 ///
-/// MEDIDO (2026-12-01): el tipo y su `unsafe impl Send` viven en la FRONTERA
-/// (aquí está todo el `unsafe` del crate).  El `Interceptor` de gum contiene
-/// a raw pointer and is NOT `Send`; here it is only used under the mutex of
-/// `lib.rs` (`instalar` es la única vía) y gum no exige que el hilo que
-// /attached and the caller are the same.
+/// MEASURED (2026-12-01): the wrapper type and its `unsafe impl Send` live in
+/// the BOUNDARY (all `unsafe` in this crate stays here). Gum's `Interceptor`
+/// holds a raw pointer and is NOT `Send`; here it is accessed exclusively under
+/// `lib.rs`'s mutex (`instalar` is the sole entry point), and gum does not
+// / require the attaching and calling threads to match.
 pub struct InterceptorBloqueado(pub frida_gum::interceptor::Interceptor);
 
-// SAFETY: el `Interceptor` de gum contiene un puntero crudo y NO es `Send`.
-// Aquí sólo se usa bajo el mutex de `lib.rs` (`instalar` es la única vía) y
-// gum does not require that the attaching thread and the calling thread be the same.
+// SAFETY: gum's `Interceptor` contains a raw pointer and is NOT `Send`.
+// Here it is used strictly under `lib.rs`'s mutex (`instalar` is the only path)
+// and gum does not require the attaching thread and calling thread to be the same.
 unsafe impl Send for InterceptorBloqueado {}
 
-/// Lee un `usize` (8 bytes) en un puntero.
+/// Reads a `usize` (8 bytes) from a pointer.
 ///
-/// It is the `sqlite3_stmt**` that the app returns in `prepare`: a pointer to a
-/// puntero.
+/// Used for `sqlite3_stmt**` returned by `prepare`: a pointer to a pointer.
 pub fn lee_usize(ptr: usize) -> Option<usize> {
     if ptr < 0x1000 {
         return None;
     }
-    // SAFETY: reading 8 bytes into a pointer that SQLite itself wrote
-    // (`ppStmt`); If it was not valid, the app was already broken.
+    // SAFETY: reads 8 bytes from a pointer written by SQLite itself
+    // (`ppStmt`); if invalid, the app was already broken.
     let v = unsafe { ptr::read_unaligned(ptr as *const usize) };
     Some(v)
 }
 
-/// Lee de un descriptor en una posición (`pread`).
+/// Reads from a file descriptor at a given offset (`pread`).
 ///
-// / Used to read the process memory **without** touching the signal: if the
-/// address is not mapped, `pread` returns -1 (EIO) instead of proposing
-/// un SIGSEGV.
+// / Used to read process memory **without** risking a signal: if the
+/// address is unmapped, `pread` returns -1 (`EIO`) instead of raising
+/// a `SIGSEGV`.
 pub fn pread(fd: i32, buf: &mut [u8], offset: i64) -> isize {
-    // SAFETY: `buf` es un slice vivo de `buf.len()` bytes y `fd` es un
-    // valid descriptor; `pread` does not write more than `buf.len()` bytes.
+    // SAFETY: `buf` is a live slice of `buf.len()` bytes and `fd` is a
+    // valid descriptor; `pread` never writes past `buf.len()`.
     unsafe {
         libc::pread(
             fd,
@@ -201,13 +198,13 @@ pub fn pread(fd: i32, buf: &mut [u8], offset: i64) -> isize {
 
 /// Opens a file read-only (`O_RDONLY|O_CLOEXEC`).
 ///
-// / Returns the descriptor (or -1).
+// / Returns the file descriptor (or -1).
 pub fn abrir_lectura(ruta: &str) -> i32 {
     let c = match std::ffi::CString::new(ruta) {
         Ok(c) => c,
         Err(_) => return -1,
     };
-    // SAFETY: `c` es un `CString` válido (con su NUL final).
+    // SAFETY: `c` is a valid NUL-terminated `CString`.
     unsafe {
         libc::open(
             c.as_ptr(),
@@ -216,10 +213,10 @@ pub fn abrir_lectura(ruta: &str) -> i32 {
     }
 }
 
-/// Reserves memory in the process (anonymous `mmap`) and returns the address.
+/// Allocates memory in the process (anonymous `mmap`) and returns its address.
 pub fn mmap_anon(largo: usize) -> Option<usize> {
-    // SAFETY: `mmap` anónimo con `PROT_READ|PROT_WRITE` sobre una longitud
-    // no nula devuelve una página nueva del proceso (o `MAP_FAILED`).
+    // SAFETY: anonymous `mmap` with `PROT_READ|PROT_WRITE` and non-zero length
+    // returns a fresh process mapping (or `MAP_FAILED`).
     let p = unsafe {
         libc::mmap(
             ptr::null_mut(),
@@ -236,20 +233,19 @@ pub fn mmap_anon(largo: usize) -> Option<usize> {
     Some(p as usize)
 }
 
-// /Copies bytes into process memory (on a reserved page with
-/// [`mmap_anon`]).
+// / Copies bytes into process memory (into a page allocated via [`mmap_anon`]).
 pub fn copiar_en_proceso(destino: usize, bytes: &[u8]) {
-    // SAFETY: `destino` es una página reservada por nosotros (`mmap_anon`) y
-    // `bytes` cabe en ella (quien llamaEnsure reserva `bytes.len()`).
+    // SAFETY: `destino` is a page allocated by us (`mmap_anon`) large enough
+    // to hold `bytes` (the caller reserves at least `bytes.len()`).
     unsafe {
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), destino as *mut u8, bytes.len());
     }
 }
 
-/// Abre un fichero en modo `O_APPEND|O_CREAT|O_WRONLY|O_CLOEXEC` (0600).
+/// Opens a file in `O_APPEND|O_CREAT|O_WRONLY|O_CLOEXEC` mode (0600).
 pub fn abrir_append(ruta: &str) -> Result<i32, String> {
     let c = std::ffi::CString::new(ruta).map_err(|_| "ruta con NUL".to_string())?;
-    // SAFETY: `c` es un `CString` válido (con su NUL final).
+    // SAFETY: `c` is a valid NUL-terminated `CString`.
     let fd = unsafe {
         libc::open(
             c.as_ptr(),
@@ -264,12 +260,12 @@ pub fn abrir_append(ruta: &str) -> Result<i32, String> {
     Ok(fd)
 }
 
-/// Writes the entire buffer (retrying before `EINTR`).
+/// Writes the entire buffer (retrying on `EINTR`).
 pub fn write_all(fd: i32, buf: &[u8]) -> bool {
     let mut off = 0usize;
     while off < buf.len() {
-        // SAFETY: `buf[off..]` es un slice vivo y `fd` es un descriptor
-        // valid; `write` does not write more than what is passed to it.
+        // SAFETY: `buf[off..]` is a live slice and `fd` is a valid
+        // descriptor; `write` never reads past the provided slice length.
         let n = unsafe {
             libc::write(
                 fd,
@@ -292,7 +288,7 @@ pub fn write_all(fd: i32, buf: &[u8]) -> bool {
     true
 }
 
-// / Create the directory (and its parents) with mode 0700.
+// / Creates the directory (and its parents) with mode 0700.
 pub fn mkdir_p(ruta: &str) -> bool {
     let mut acumulado = String::new();
     for parte in ruta.split('/') {
@@ -309,7 +305,7 @@ pub fn mkdir_p(ruta: &str) -> bool {
             Err(_) => return false,
         };
         // 0700: NDJSON may contain query fragments.
-        // SAFETY: `c` es un `CString` válido (con su NUL final).
+        // SAFETY: `c` is a valid NUL-terminated `CString`.
         if unsafe { libc::mkdir(c.as_ptr(), 0o700) } != 0 {
             let e = std::io::Error::last_os_error();
             if e.raw_os_error() != Some(libc::EEXIST) {

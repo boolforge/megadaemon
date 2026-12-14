@@ -1,46 +1,46 @@
-//! **FRONTERA** del payload: aquí vive TODO el `unsafe`.
+//! **BOUNDARY** of the payload: ALL `unsafe` lives here.
 //!
-// ! Why a border
+// ! Why a boundary
 //! -------------------
-// ! The payload is injected **within the process of a third-party app**: its
-// ! hooks have to call the original functions (solved with
-//! `dlsym`), read pointers passed by the app and write to the GOT slot of
-//! cada módulo.  Todo eso es `unsafe` de verdad.
+// ! The payload is injected **inside a third-party app process**: its
+// ! hooks must call the original functions (resolved via
+//! `dlsym`), read pointers passed by the app, and write to the GOT slot of
+//! each module. All of that is genuinely `unsafe`.
 //!
-//! But the `unsafe` **does not have to be distributed**: with a border,
-// ! the revision is from a directory, and above the border the API is
-//! 100 % segura.
+//! Still, `unsafe` **does not need to be scattered**: with a boundary,
+// ! auditing is scoped to one place, and above the boundary the API is
+//! 100% safe.
 //!
-// ! What's here (and only here)
+// ! What lives here (and only here)
 //! ---------------------------
 //! * symbol resolution (`dlsym`) and "opaque pointer" conversion
-// !   to "function pointer" (with SIZE check at compile time);
-//! * la lectura de memoria que hace la app (`leer_cstr`, `puerto_be`,
+// !   to "function pointer" (with compile-time SIZE check);
+//! * reading app memory (`leer_cstr`, `puerto_be`,
 //!   `describir_sockaddr`);
-//! * el parcheo de la ranura del GOT (`mprotect` + escritura volátil);
-//! * las llamadas al sistema del escritor de NDJSON (`mkdir`, `openat` por
+//! * patching the GOT slot (`mprotect` + volatile write);
+//! * NDJSON writer syscalls (`mkdir`, `openat` via raw
 //!   syscall, `write`, `close`, `clock_gettime`, `gettid`).
 //!
-//! MEDIDO (2026-12-01): antes de esta frontera, `crates/injector-payload`
-//! **no compilaba**: `resolver<T>` hacía `std::mem::transmute(p)` de un
-//! `*mut c_void` a un `T` **genérico** ⇒ E0512 ("dependently-sized types").
-//! El `transmute` genérico era, además, el antipatrón que la directiva
-//! prohíbe: cualquiera podía pedir un `T` de otro tamaño y el compilador no
-// ! prevented it (UB silent).  Here the conversion is done by
-//! implementación por firma concreta (el trait sellado [`Simbolo`]), y el
-// ! compiler checks the size on each one.
+//! MEASURED (2026-12-01): before this boundary, `crates/injector-payload`
+//! **did not compile**: `resolver<T>` did `std::mem::transmute(p)` from a
+//! `*mut c_void` to a **generic** `T` => E0512 ("dependently-sized types").
+//! Generic `transmute` was also the exact antipattern forbidden by project
+//! policy: callers could ask for a `T` of a different size without the compiler
+// ! stopping it (silent UB). Here conversion is implemented per concrete
+//! signature (via the sealed trait [`Simbolo`]), and the
+// ! compiler verifies the size on every single one.
 //!
 // ! Why signature aliases are **safe**
 //! ----------------------------------------
-//! `type FnSqliteOpenV2 = extern "C" fn(...)` (y no `unsafe extern "C" fn`):
-//! la ABI en C es **idéntica** (el `unsafe` no es parte de la ABI), pero la
-//! llamada deja de necesitar un bloque `unsafe {}` ⇒ el gancho queda limpio y
-// ! The responsibility of the pointer remains here, at the border.
+//! `type FnSqliteOpenV2 = extern "C" fn(...)` (not `unsafe extern "C" fn`):
+//! the C ABI is **identical** (`unsafe` is not part of the ABI), while the
+//! call no longer needs an `unsafe {}` block => hooks stay clean and
+// ! pointer responsibility stays right here at the boundary.
 
 use libc::{c_char, c_int, c_void, size_t, sockaddr, socklen_t};
 
 // ========================================================================= //
-// Signature aliases (those of the original functions that we intercepted)
+// Signature aliases (the original functions we intercept)
 // ========================================================================= //
 
 /// `sqlite3_open_v2`.
@@ -80,31 +80,31 @@ pub type FnUnlink = extern "C" fn(*const c_char) -> c_int;
 // ========================================================================= //
 
 mod sellado {
-    /// Trait vacío: sella a [`super::Simbolo`] para que nadie fuera de este
+    /// Empty trait: seals [`super::Simbolo`] so no external code outside this
     // / module can add conversions.
     pub trait Sellado {}
 }
 
 // / A concrete C function signature, convertible from an opaque pointer.
 ///
-/// The conversion is done by **a signature implementation**: the `transmute`
-// / is inside a **concrete** type, so the compiler checks that
-// / the signature measures the same as a pointer (if not, it does not compile).  With a
-/// generic `transmute` (`*mut c_void` -> `T`), instead the size of `T`
-// / is not known at compile time (E0512) and the error appears on the site
-// / mistaken.
+/// Conversion is implemented per **concrete signature**: `transmute` sits
+// / inside a **concrete** type, so the compiler verifies that
+// / the signature has the exact size of a pointer (otherwise it fails to compile). With a
+/// generic `transmute` (`*mut c_void` -> `T`), the size of `T`
+// / is unknown at compile time (E0512) and the error shows up in the wrong
+// / place.
 pub trait Simbolo: sellado::Sellado + Copy {
     // / Converts the opaque address into the exact signature.
     ///
     /// # Safety
     ///
     /// `p` must be the address of a function **with this exact signature**.
-    // / If it is not, call it UB.
+    // / Otherwise calling it is UB.
     unsafe fn desde_puntero(p: *mut c_void) -> Option<Self>;
 }
 
-/// Implementa [`Simbolo`] para una firma concreta (la comprobación de tamaño
-/// it is done by the compiler when expanding `transmute`).
+/// Implements [`Simbolo`] for a concrete signature (size checking is
+/// performed by the compiler when expanding `transmute`).
 macro_rules! simbolo {
     ($tipo:ty) => {
         impl $crate::sys::sellado::Sellado for $tipo {}
@@ -112,8 +112,8 @@ macro_rules! simbolo {
         impl $crate::sys::Simbolo for $tipo {
             unsafe fn desde_puntero(p: *mut c_void) -> Option<Self> {
                 // SAFETY: the caller guarantees that `p` is a function with
-                // esta firma exacta; y el `transmute` con un tipo CONCRETO
-                // causes the compiler to check the size.
+                // this exact signature, and `transmute` with a CONCRETE type
+                // makes the compiler verify the size.
                 Some(std::mem::transmute(p))
             }
         }
@@ -132,17 +132,17 @@ simbolo!(FnUnlink);
 
 // / Resolves an **original** symbol.
 ///
-/// It tries `RTLD_NEXT` (the "next" in the search order, which is what
-// / which corresponds when our library is in global space) and, if
-/// does not appear, `RTLD_DEFAULT`.  If the returned pointer is **ours**
-// / (our definition would win the link), is discarded: call self
-// / is an infinite loop.
+/// Tries `RTLD_NEXT` (the "next" entry in symbol lookup order, which applies
+// / when our library sits in the global namespace) and, if missing,
+/// `RTLD_DEFAULT`. If the returned pointer is **ours**
+// / (our own definition won symbol lookup), it is discarded because calling
+// / ourselves would cause infinite recursion.
 ///
-/// `evitar` es la dirección de nuestro propio gancho (0 si no lo hay).
+/// `evitar` is the address of our own hook (null if none).
 pub fn resolver<T: Simbolo>(nombre: &str, evitar: *const c_void) -> Option<T> {
     let c = std::ffi::CString::new(nombre).ok()?;
-    // SAFETY: `c` is a valid `CString` (with its trailing NUL) and `dlsym` is only
-    // LEE el nombre.  `RTLD_NEXT`/`RTLD_DEFAULT` son handles válidos.
+    // SAFETY: `c` is a valid `CString` (with trailing NUL) and `dlsym` only
+    // reads the name. `RTLD_NEXT`/`RTLD_DEFAULT` are valid handles.
     unsafe {
         let mut p = libc::dlsym(libc::RTLD_NEXT, c.as_ptr());
         if p.is_null() {
@@ -162,8 +162,8 @@ pub fn resolver<T: Simbolo>(nombre: &str, evitar: *const c_void) -> Option<T> {
 // Reading app memory
 // ========================================================================= //
 
-/// Reads a C (bounded) string: returns `None` if the pointer is null or the
-// /string is empty.
+/// Reads a bounded C string: returns `None` if the pointer is null or the
+// / string is empty.
 pub fn leer_cstr(p: *const c_char, max: usize) -> Option<String> {
     if p.is_null() {
         return None;
@@ -171,9 +171,8 @@ pub fn leer_cstr(p: *const c_char, max: usize) -> Option<String> {
     let mut out = Vec::new();
     let mut i = 0usize;
     while i < max {
-        // SAFETY: `p` no es nulo (comprobado arriba) y `i < max` ⇒ se lee
-        // at most `max` bytes starting from a valid pointer; reading
-        // ends in the first NUL.
+        // SAFETY: `p` is non-null (checked above) and `i < max` => reads
+        // at most `max` bytes from a valid pointer, stopping at the first NUL.
         let b = unsafe { *p.add(i) } as u8;
         if b == 0 {
             break;
@@ -187,10 +186,10 @@ pub fn leer_cstr(p: *const c_char, max: usize) -> Option<String> {
     Some(String::from_utf8_lossy(&out).to_string())
 }
 
-// / Read a port in big-endian without misaligning memory.
+// / Reads a big-endian port without unaligned memory access.
 fn puerto_be(addr: *const sockaddr, off: usize) -> u16 {
-    // SAFETY: `addr` es un `sockaddr` válido (lo comprueba quien llama) y
-    // `off`/`off+1` are inside the port (the first 4 bytes).
+    // SAFETY: `addr` is a valid `sockaddr` (verified by caller) and
+    // `off`/`off+1` are within the port field (first 4 bytes).
     unsafe {
         let b = addr as *const u8;
         let hi = *b.add(off) as u16;
@@ -199,15 +198,14 @@ fn puerto_be(addr: *const sockaddr, off: usize) -> u16 {
     }
 }
 
-/// Describe un `sockaddr` como `host:puerto` (o `unix:...`).
+/// Formats a `sockaddr` as `host:port` (or `unix`).
 pub fn describir_sockaddr(addr: *const sockaddr, len: socklen_t) -> String {
     if addr.is_null() || (len as usize) < 8 {
         return "?".to_string();
     }
-    // SAFETY: `addr` no es nulo y `len >= 8` ⇒ hay al menos 8 bytes
-    // accessible; the family decides how many are read (4 for IPv4, 16 for
-    // IPv6, que es lo que garantiza `len >= 8`... el caso IPv6 con menos de
-    // 16 bytes is trimmed to declared size).
+    // SAFETY: `addr` is non-null and `len >= 8` => at least 8 bytes are
+    // readable; the address family determines how many bytes are read (4 for
+    // IPv4, 16 for IPv6).
     unsafe {
         let sa = &*addr;
         match sa.sa_family as i32 {
@@ -231,16 +229,16 @@ pub fn describir_sockaddr(addr: *const sockaddr, len: socklen_t) -> String {
 // GOT slot patch
 // ========================================================================= //
 
-// / Writes a pointer to a GOT slot.
+// / Writes a pointer into a GOT slot.
 ///
-/// Si la página no es escribible, se cambia a `PROT_READ|PROT_WRITE`
-/// (`restaurar` = `Some(prot_final)`) y se vuelve a dejar como estaba.
+/// If the page is not writable, temporarily switches it to `PROT_READ|PROT_WRITE`
+/// (`restaurar` = `Some(prot_final)`) and restores the original protection afterward.
 ///
-/// Devuelve `false` si no se pudo (y entonces **no** se escribe).
+/// Returns `false` on failure (without writing).
 pub fn escribir_ranura(pagina: u64, direccion: u64, valor: u64, restaurar: Option<i32>) -> bool {
     if let Some(_prot) = restaurar {
-        // SAFETY: `pagina` es una página alineada del proceso (la cuenta del
-        // GOT is done by the caller, with the zones in `/proc/self/maps`).
+        // SAFETY: `pagina` is an aligned page in this process (computed by the
+        // caller from `/proc/self/maps` GOT ranges).
         let r = unsafe {
             libc::mprotect(
                 pagina as *mut c_void,
@@ -252,14 +250,14 @@ pub fn escribir_ranura(pagina: u64, direccion: u64, valor: u64, restaurar: Optio
             return false;
         }
     }
-    // SAFETY: `direccion` es la ranura del GOT (8 bytes, alineada) y se
-    // escribe con `write_volatile` para que el compilador no se la optimize.
+    // SAFETY: `direccion` is an 8-byte aligned GOT slot written via
+    // `write_volatile` so the compiler does not optimize the store away.
     unsafe {
         let p = direccion as *mut u64;
         std::ptr::write_volatile(p, valor);
     }
     if let Some(prot) = restaurar {
-        // SAFETY: same page as above, with the original protection.
+        // SAFETY: same page as above, restoring its original protection.
         unsafe {
             libc::mprotect(pagina as *mut c_void, 4096, prot);
         }
@@ -268,10 +266,10 @@ pub fn escribir_ranura(pagina: u64, direccion: u64, valor: u64, restaurar: Optio
 }
 
 // ========================================================================= //
-// El escritor de NDJSON (lo que necesita `log.rs`)
+// NDJSON writer (used by `log.rs`)
 // ========================================================================= //
 
-/// Create the NDJSON directory (`mkdir -p`, ignoring "already exists").
+/// Creates the NDJSON directory (`mkdir -p`, ignoring "already exists").
 pub fn mkdir_p(ruta: &str) -> bool {
     let mut acumulado = String::new();
     for parte in ruta.split('/') {
@@ -288,7 +286,7 @@ pub fn mkdir_p(ruta: &str) -> bool {
             Err(_) => return false,
         };
         // 0700: NDJSON may contain query fragments.
-        // SAFETY: `c` es un `CString` válido (con su NUL final).
+        // SAFETY: `c` is a valid NUL-terminated `CString`.
         let r = unsafe { libc::mkdir(c.as_ptr(), 0o700) };
         if r != 0 {
             let e = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
@@ -300,10 +298,10 @@ pub fn mkdir_p(ruta: &str) -> bool {
     true
 }
 
-/// Open the NDJSON in "add" mode (returns the descriptor, or `None`).
+/// Opens the NDJSON log in append mode (returns the file descriptor, or `None`).
 ///
-/// `openat` por **syscall directo**: si se usara `open()` entraría en nuestro
-// /own hook (which would register its own write:loop).
+/// Uses `openat` via **raw syscall**: calling `open()` would re-enter our own
+// / hook and trigger an infinite logging loop.
 pub fn abrir_ndjson(ruta: &str) -> Option<i32> {
     let c = match std::ffi::CString::new(ruta) {
         Ok(c) => c,
@@ -311,7 +309,7 @@ pub fn abrir_ndjson(ruta: &str) -> Option<i32> {
     };
     let flags = libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND | libc::O_CLOEXEC;
     // SAFETY: `c` is a valid `CString`; `syscall` is variadic and the
-    // argumentos que-travelan (flags y modo) son `c_int`/`c_uint`.
+    // forwarded arguments (flags and mode) are `c_int`/`c_uint`.
     let fd = unsafe {
         libc::syscall(
             libc::SYS_openat,
@@ -327,9 +325,9 @@ pub fn abrir_ndjson(ruta: &str) -> Option<i32> {
     Some(fd as i32)
 }
 
-// / Closes a descriptor.
+// / Closes a file descriptor.
 pub fn cerrar(fd: i32) {
-    // SAFETY: `fd` es un descriptor válido (lo abrió `abrir_ndjson`).
+    // SAFETY: `fd` is a valid descriptor opened by `abrir_ndjson`.
     unsafe {
         libc::close(fd);
     }
@@ -341,23 +339,23 @@ pub fn ahora_ms() -> u64 {
         tv_sec: 0,
         tv_nsec: 0,
     };
-    // SAFETY: `ts` es una `timespec` válida y `clock_gettime` la rellena.
+    // SAFETY: `ts` is a valid `timespec` populated by `clock_gettime`.
     unsafe {
         libc::clock_gettime(libc::CLOCK_REALTIME, &mut ts);
     }
     (ts.tv_sec as u64) * 1000 + (ts.tv_nsec as u64) / 1_000_000
 }
 
-// /Thread ID (to distinguish threads in the NDJSON).
+// / Thread ID (to distinguish threads in the NDJSON).
 pub fn tid() -> i64 {
-    // SAFETY: `gettid` no toma argumentos ni devuelve punteros.
+    // SAFETY: `gettid` takes no arguments and returns no pointers.
     unsafe { libc::syscall(libc::SYS_gettid) as i64 }
 }
 
-// / Write bytes to a descriptor.
+// / Writes bytes to a file descriptor.
 ///
-/// A single call to `write`: with `O_APPEND` the entire line enters (not
-// / part in two writes of another process).
+/// Uses a single `write` call so with `O_APPEND` the entire line lands
+// / atomically without interleaving with another process.
 pub fn escribir(fd: i32, bytes: &[u8]) {
     // SAFETY: `bytes` es un slice vivo y `fd` es un descriptor válido.
     unsafe {

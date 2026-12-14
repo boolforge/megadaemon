@@ -1149,6 +1149,11 @@ pub fn veredicto_tunel(
         }
         EstadoOrigen::Vivo => {}
     }
+    if (200..300).contains(&codigo) {
+        // The tunnel just served an HTTP 2xx response: never kill it even if
+        // cloudflared edge metrics momentarily report 0 connections.
+        return VeredictoTunel::Vivo;
+    }
     if conexiones == Some(0) {
         // Zero connections with the edge: the process lives but it does not
         // serve (the code is irrelevant).

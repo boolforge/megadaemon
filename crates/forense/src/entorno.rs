@@ -1,9 +1,8 @@
-// ! ENVIRONMENT INTROSPECTION: what permissions this process REALLY has.
+// ! ENVIRONMENT INTROSPECTION: what permissions this process ACTUALLY has.
 //!
-//! MEASURED: el shell de Android NO tiene `su` fiable, ni `getcap`, ni
-//! `capsh`, ni `ping`, ni `curl`.  Todo esto se lee de `/proc` y `/sys`,
-// ! that always exist.  It is the answer to "what can this binary do
-//! AQUÍ?".
+//! MEASURED: the Android shell lacks reliable `su`, `getcap`, `capsh`,
+//! `ping`, and `curl`. All of this is read directly from `/proc` and `/sys`,
+// ! which always exist — answering "what can this binary do HERE?".
 
 extern crate alloc;
 
@@ -14,14 +13,12 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-// / The names of the capabilities, IN ORDER (bit 0 = CHOWN).
+// / Capability names IN ORDER (bit 0 = CHOWN).
 ///
-// /MEASURED (in C): the table was a CONTIGUOUS blob and not an array of
-// /pointers, because each pointer cost a 24B relocation in
-/// `.rela.dyn` (the binary has to be small: it goes to the mobile with a
-/// `cat`).  Aquí es un `&[&str]`, que en Rust es un puntero + longitud en
-/// `.rodata` (no relocalization on Android: the PIE has them, but the
-// /linker resolves them at load time without size cost).
+// / MEASURED (in C): the table was a CONTIGUOUS blob rather than a pointer
+// / array, because each pointer cost a 24B relocation in `.rela.dyn` (the
+/// binary must stay tiny since it ships via `cat`). Here it is a `&[&str]`
+/// in `.rodata` resolved by the loader with negligible overhead.
 const CAP_NOMBRES: [&str; 32] = [
     "CHOWN",
     "DAC_OVERRIDE",
@@ -57,7 +54,7 @@ const CAP_NOMBRES: [&str; 32] = [
     "SETFCAP",
 ];
 
-/// Decodifica una máscara de capacidades (`/proc/self/status`).
+/// Decodes a Linux capability bitmask from `/proc/self/status`.
 pub fn capacidades(mask: u64) -> String {
     let mut out = String::new();
     let mut ninguna = true;
@@ -80,19 +77,17 @@ pub fn capacidades(mask: u64) -> String {
     out
 }
 
-/// El valor hexadecimal de una clave de `/proc/self/status`.
+/// Reads the hexadecimal value of a key from `/proc/self/status`.
 pub fn status_hex(clave: &str) -> Option<u64> {
     let texto = util::leer("/proc/self/status")?;
     status_hex_de_lineas(&texto, clave)
 }
 
-/// El valor hexadecimal de una clave en un TEXTO de `/proc/self/status`.
+/// Parses the hexadecimal value of a key from `/proc/self/status` text.
 ///
-/// MEASURED (2026-12-01): el parser estaba metido dentro de `status_hex`, que
-// / read the real file ⇒ the bank could not prove it without depending on the
-// / platform (in the CI runner, which goes in a container WITHOUT
-/// capabilities, `/proc/self/status` does not have the `CapEff` line and the test
-// / failed because of the ENVIRONMENT, not because of the code).
+/// MEASURED (2026-12-01): the parser used to live inline inside `status_hex`,
+// / which read the real file directly, making unit tests environment-dependent
+// / (in capability-free CI containers `/proc/self/status` omits `CapEff`).
 pub fn status_hex_de_lineas(texto: &str, clave: &str) -> Option<u64> {
     for linea in texto.lines() {
         if !linea.starts_with(clave) {
@@ -107,7 +102,7 @@ pub fn status_hex_de_lineas(texto: &str, clave: &str) -> Option<u64> {
     None
 }
 
-/// El texto de una clave de `/proc/self/status` (`"Seccomp"`, ...).
+/// Reads the text value of a key from `/proc/self/status` (`"Seccomp"`, etc.).
 pub fn status_txt(clave: &str) -> String {
     let Some(texto) = util::leer("/proc/self/status") else {
         return "?".to_string();
@@ -124,8 +119,7 @@ pub fn status_txt(clave: &str) -> String {
     "?".to_string()
 }
 
-/// Mounts: how many are read-only and where are `/system`, `/data` and
-/// `/sdcard`.
+/// Mount summary: total mounts, read-only count, and `/system`, `/data`, `/sdcard`.
 pub fn montajes() -> String {
     let Some(texto) = util::leer("/proc/mounts") else {
         return "no se pudo leer /proc/mounts".to_string();
@@ -180,20 +174,20 @@ pub fn limites() -> String {
     out
 }
 
-// /Does this process have "near-root" capabilities? (CHOWN + FOWNER).
+// / Returns whether the process holds near-root capabilities (CHOWN + FOWNER).
 pub fn es_root_efectivo(cap: u64) -> bool {
     cap & (1u64 << 0) != 0 && cap & (1u64 << 3) != 0
 }
 
-/// The identity of the process (`euid`, `uid`, `egid`).
+/// Process identity tuple `(euid, uid, egid)`.
 pub fn identidad() -> (i32, i32, i32) {
     sys::identidad()
 }
 
-/// Los hallazgos de PERMISOS Y ENTORNO (la función `permisos` del C).
+/// Emits PERMISSIONS AND ENVIRONMENT findings (matching C's `permisos`).
 ///
-/// Los compara el tool MCP `doctor`, la Web UI y los scripts: el ORDEN de
-// / the findings matter (it is the order in which they are collected).
+/// Consumed by the `doctor` MCP tool, Web UI, and scripts: the ORDER of
+// / findings matters (it matches collection order).
 pub fn permisos(informe: &mut Informe, state_dir: &str) {
     let (euid, uid, _egid) = identidad();
     let v = format!("euid={euid} uid={uid}");
@@ -248,7 +242,7 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
         );
     }
 
-    // Tools that the environment can really use.
+    // Tools actually available in the environment.
     let herramientas: [(&str, &str, bool); 7] = [
         ("su", "/system/bin/su", true),
         ("magisk", "/sbin/magisk", false),
@@ -299,8 +293,8 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
         );
     }
 
-    // REAL INTROSPECTION OF THE ENVIRONMENT (everything comes from /proc, without getcap or
-    // capsh, which do not exist on Android).
+    // REAL ENVIRONMENT INTROSPECTION (read directly from /proc without getcap
+    // or capsh, which do not exist on Android).
     if let Some(cap) = status_hex("CapEff") {
         let caps = capacidades(cap);
         let es_root = es_root_efectivo(cap);
@@ -346,8 +340,8 @@ pub fn permisos(informe: &mut Informe, state_dir: &str) {
     );
 }
 
-/// Los linkers de Android (si no hay `linker64`, los binarios ARM64 no
-/// arrancan).
+/// Checks for Android dynamic linkers (without `linker64`, ARM64 binaries
+/// cannot execute).
 pub fn hay_linker_android() -> bool {
     [
         "/system/bin/linker64",
@@ -358,8 +352,8 @@ pub fn hay_linker_android() -> bool {
     .any(|r| util::existe(r))
 }
 
-// /The system tools that would be found in the directories
-/// habituales (la lista del modo `entorno`).
+// / Common system tools present in standard Android directories
+/// (used by the `entorno` subcommand).
 pub fn herramientas_sistema() -> String {
     let herr: [&str; 8] = [
         "su", "magisk", "busybox", "curl", "wget", "pgrep", "pkill", "adb",

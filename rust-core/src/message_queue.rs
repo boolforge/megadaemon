@@ -1,126 +1,123 @@
-//! MegaDaemon — **message queue**: The sending queue for a session.
+//! MegaDaemon — **message queue**: outbound send queue for a session.
 //!
-//! ## Qué capacidad implementa
+//! ## Capability Overview
 //!
-//! The **queued** message queue of a session: queue a message,
-//! list the queue, update a queued message, delete it and **redirect**
-//! ("steer") one that is already queued to take the turn.  Every change
-//! leaves your reason (the "why") in the history and can be published by the
-//! bus, so the client receives the **information update** from
-//! la cola (`messages_in_queued`).
+//! Manages the **queued** messages of a session: enqueue a message, list the
+//! queue, update a queued message, delete it, and **redirect** ("steer") an
+//! already-queued message to the front of the line. Every change records its
+//! reason (the "why") in history and can be published on the event bus so the
+//! client receives the queue **info update** (`messages_in_queued`).
 //!
-//! ## Fuentes MEDIDAS (documentadas; NO transcritas)
+//! ## Measured Sources (documented; NOT transcribed)
 //!
-//! | qué | dónde se midió |
+//! | Behavior | Where measured |
 //! |---|---|
-//! | la cola de envío se lee de `messages_in_queued` (`cognition.ai/queuedMessages` en `_meta`) | `docs/RE_ACP.md:331` (fila 5 de la tabla §6.1) |
-//! | convergencia `mcode/session/queue/{list,enqueue,update,delete,steer}` ≈ `cognition.ai/queuedMessagesInfoUpdate` | `docs/RE_ACP_COMPARADO.md:307` y `docs/EXTENSIONES_PROPIETARIAS.md:39` |
-//! | "la cola ES el protocolo" (no es un añadido nuestro) | `docs/EXTENSIONES_PROPIETARIAS.md:39` |
-//! | `cognition.ai/*` capabilities are **opt-in**: the agent only announces what the client requests | `docs/RE_ACP.md:320` |
+//! | Send queue is read from `messages_in_queued` (`cognition.ai/queuedMessages` in `_meta`) | `docs/RE_ACP.md:331` (row 5 of table §6.1) |
+//! | Convergence `mcode/session/queue/{list,enqueue,update,delete,steer}` ≈ `cognition.ai/queuedMessagesInfoUpdate` | `docs/RE_ACP_COMPARADO.md:307` and `docs/EXTENSIONES_PROPIETARIAS.md:39` |
+//! | "The queue IS the protocol" (not a custom bolt-on) | `docs/EXTENSIONES_PROPIETARIAS.md:39` |
+//! | `cognition.ai/*` capabilities are **opt-in**: the agent only advertises what the client requests | `docs/RE_ACP.md:320` |
 //!
-//! ## Implementación NUESTRA
+//! ## Clean-Room Implementation
 //!
-//! This is **OUR Rust**, with the AST → Rust procedure from the repo
-//! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, lines 51-78): the names, the
-//! structure, state machine, errors and JSON format are
-//! **our**.  Of the reference, only **behavior has been measured
-//! observable** (mismas entradas aceptadas y rechazadas, misma salida, mismos
-//! efectos secundarios) y **no** se ha copiado ni transcrito código de ningún
-//! producto de terceros.
+//! This is **original Rust** following the repository's AST → Rust procedure
+//! (`docs/EXTENSIONES_PROPIETARIAS.md` §4, lines 51-78): the names, structure,
+//! state machine, errors, and JSON schema are our own. Only **observable
+//! behavior** was measured against the reference (same accepted/rejected
+//! inputs, outputs, and side effects); no third-party code was copied or
+//! transcribed.
 //!
-//! ## Nombres
+//! ## Naming Conventions
 //!
-//! * **actions** are in Spanish, like those of the repo tools
-//!   (`plugin_data`: `listar`/`escribir`/`purgar`; `acp_sesion`:
+//! * **Actions** remain in Spanish for protocol parity with other repository
+//!   tools (`plugin_data`: `listar`/`escribir`/`purgar`; `acp_sesion`:
 //!   `nueva`/`cancelar`/`reanudar`): `listar`, `encolar`, `actualizar`,
 //!   `borrar`, `redirigir`.
-//! * The **extension methods** are in English with namespace, like those in
+//! * **Extension methods** are namespaced in English, matching
 //!   `protocol_acp.rs` (`policy/evaluate`, `board/publish`): `queue/list`,
 //!   `queue/enqueue`, `queue/update`, `queue/delete`, `queue/steer`.
 //!
-//! ## Cómo se cuelga del bus real
+//! ## Bus Integration
 //!
-//! El catálogo del repo asigna esta capacidad a `service_bus.rs`
-//! (`docs/EXTENSIONES_PROPIETARIAS.md:39`), y ese fichero no se toca aquí.
-//! That's why this module leaves the **plug** ready and not a copy of the bus:
+//! The repository catalog assigns this capability to `service_bus.rs`
+//! (`docs/EXTENSIONES_PROPIETARIAS.md:39`), which is not modified here.
+//! Instead, this module exposes a clean **adapter boundary** rather than
+//! duplicating the bus:
 //!
-//! * the queue is a **pure** model (no disk, no network): everything decidable
-//! It is decided here and can be tested without I/O;
-//! * la E/S es **fina**: [`Cola::guarda`]/[`Cola::carga`] (un fichero JSON)
-//!   y [`BusEventos`], un *trait* de un solo método que el root implementa
-//! about the bus that already exists (the `service_bus` or the board events
-//!   `board.rs`).  Trae dos implementaciones de serie: [`BusEnMemoria`] (para
-//!   tests) y [`BusNdjson`] (un journal por línea, como los del repo);
-//! * [`opera`] es el **despachador** fino: recibe la acción y sus parámetros
-//! in JSON and returns the same JSON.  The root hooks it as is to the
-//!   extensión `mdaemon/queue/*` o a la tool MCP.
+//! * The queue itself is a **pure** model (no disk, no network): every
+//!   decision can be tested without I/O.
+//! * I/O is **thin**: [`Cola::guarda`]/[`Cola::carga`] (a single JSON file)
+//!   and [`BusEventos`], a single-method trait that the root wires into the
+//!   existing bus (`service_bus` or `board.rs` events). Two built-in
+//!   implementations are included: [`BusEnMemoria`] (for tests) and
+//!   [`BusNdjson`] (a line-delimited journal matching the repository format).
+//! * [`opera`] is the thin **dispatcher**: it accepts an action and JSON
+//!   parameters and returns JSON, ready to plug directly into `mdaemon/queue/*`
+//!   or an MCP tool.
 //!
-//! ### The hitch that the root has to deal with
+//! ### Wiring Example for the Root Crate
 //!
 //! ```ignore
-//! // 1) The actual bus subscribes to queue events (in `service_bus.rs`):
+//! // 1) Subscribe the real bus to queue events (in `service_bus.rs`):
 //! impl message_queue::BusEventos for ServiceBus {
-//!     fn registra(&mut self, ev: &message_queue::Evento) -> Result<(), String> {
-//!         self.publica_en_el_tablon("cola", &ev.a_json()); // nombre ilustrativo
+//!     fn registra(&mut self, ev: &message_queue::Evento) -> Result<(), message_queue::ErrorEcs> {
+//!         self.publish_to_board("queue", &ev.a_json()); // illustrative name
 //!         Ok(())
 //!     }
 //! }
 //!
-//! // 2) Y el despachador responde a `mdaemon/queue/*` (en el router de ACP):
-//! "mdaemon/queue/enqueue" => message_queue::opera(&mut cola, "encolar", &params, ahora_s()),
-//! "mdaemon/queue/list"    => message_queue::opera(&mut cola, "listar", &params, ahora_s()),
+//! // 2) Dispatch `mdaemon/queue/*` in the ACP router:
+//! "mdaemon/queue/enqueue" => message_queue::opera(&mut queue, "encolar", &params, now_s()),
+//! "mdaemon/queue/list"    => message_queue::opera(&mut queue, "listar", &params, now_s()),
 //! ```
 //!
-//! Las extensiones a registrar salen de [`extensiones`] (o de [`anuncios`],
-//! si el cliente ha declarado [`CAPACIDAD_COLA`]).
+//! The extensions to register come from [`extensiones`] (or [`anuncios`] when
+//! the client declares [`CAPACIDAD_COLA`]).
 //!
-//! ## What is NOT measured
+//! ## Design Decisions Beyond the Measured Reference
 //!
-//! * The reference publishes the status of the queue, but does **not** publish a
-//! change history: the **history** of this module is a decision
-//! OURS (so that deleting a message does not erase its trace) and that is why the
-//! module says it instead of pretending that it is measured.
-//! * Persistence in a JSON file is OURS: the reference carries the
-//! queue in the protocol, not in a file.
+//! * The reference publishes queue state but **not** change history; this
+//!   module's **audit history** is our own addition so deleting a message
+//!   preserves its trace.
+//! * JSON file persistence is also our own addition; the reference keeps the
+//!   queue purely in the protocol.
 //!
-//! ## Robustez (directiva del jefe: mínimo `unsafe`, quality máxima)
+//! ## Robustness (Zero `unsafe`, Maximum Safety)
 //!
-//! MEASURED in this file:
+//! Verified in this file:
 //!
-//! * **0 bloques `unsafe`**: no hay módulo frontera que confine porque no
-//!   hay nada que confinar.  Todo es Rust seguro y la API pública es 100 %
-//!   segura.
-//! * **0 `unwrap()` / `expect()` / `panic!` en producción**: cada camino de
-//!   error devuelve un error **tipado** ([`ErrorCola`] para el dominio,
-//!   [`ErrorEcs`] para la E/S).  Ni una indexación que pueda entrar en
-//!   panic: se usa `get()`/`get_mut()`.
-//! * Los dos tipos de error implementan [`std::error::Error`] y
-//!   [`std::fmt::Display`] (C-GOOD-ERR de las Rust API Guidelines).
-//! * Al tocar disco: escritura **atómica** (staging + `fsync` + `rename`),
-//!   `O_NOFOLLOW` (no se siguen enlaces simbólicos), `O_EXCL` vía
-//!   `create_new` (exclusión atómica) y permisos `0600`.
+//! * **0 `unsafe` blocks**: everything is safe Rust and the public API is 100%
+//!   safe.
+//! * **0 `unwrap()` / `expect()` / `panic!` in production code**: every error
+//!   path returns a **typed** error ([`ErrorCola`] for domain errors,
+//!   [`ErrorEcs`] for I/O). No panicking slice indexing; `get()`/`get_mut()` is
+//!   used throughout.
+//! * Both error types implement [`std::error::Error`] and
+//!   [`std::fmt::Display`] (Rust API Guidelines `C-GOOD-ERR`).
+//! * Disk I/O uses **atomic writes** (staging + `fsync` + `rename`),
+//!   `O_NOFOLLOW` (symlinks are never followed), `O_EXCL` via `create_new`
+//!   (atomic exclusive creation), and `0600` file permissions.
 //!
-//! Fuentes del endurecimiento (MEDIDAS, no de memoria):
+//! Hardening references (verified, not from memory):
 //!
-//! * `O_NOFOLLOW` ⇒ `ELOOP` si el último componente es un enlace:
+//! * `O_NOFOLLOW` ⇒ `ELOOP` when the final path component is a symlink:
 //!   <https://www.man7.org/linux/man-pages/man2/open.2.html>.
-//! * `create_new` = `O_CREAT|O_EXCL`: atómico y **no sigue enlaces**
-//!   (POSIX lo exige): <https://doc.rust-lang.org/std/fs/struct.OpenOptions.html>
-//!   y <https://www.man7.org/linux/man-pages/man3/open.3p.html>.
-//! * `rename(2)` is atomic and replaces the target; via a `rename`
-//! symbolic link is **replaced**, not followed
+//! * `create_new` = `O_CREAT|O_EXCL`: atomic and **never follows symlinks**
+//!   (POSIX requirement): <https://doc.rust-lang.org/std/fs/struct.OpenOptions.html>
+//!   and <https://www.man7.org/linux/man-pages/man3/open.3p.html>.
+//! * `rename(2)` is atomic and replaces the destination; renaming over a
+//!   symlink **replaces** the symlink rather than following it
 //!   (<https://doc.rust-lang.org/std/fs/fn.rename.html>).
-//! * El patrón correcto es *staging en el MISMO directorio* → `fsync` →
-//! `rename` → directory `fsync`; without the last step, a power outage
-//! you can lose the replacement
+//! * The safe persistence pattern is *staging in the SAME directory* → `fsync`
+//!   → `rename` → directory `fsync`; without the final step, a power loss can
+//!   lose the replacement
 //!   (<https://docs.rs/craft-atomic/latest/craft_atomic/>,
 //!   <https://docs.rs/nanofts/latest/nanofts/persist/index.html>).
-//! * `O_CLOEXEC` **the std already puts it** in all the files it opens
-//!   (<https://doc.rust-lang.org/src/std/sys/fs/unix.rs.html>): por eso este
-//! module does not add it by hand.
-//! * `ErrorKind::FilesystemLoop` **sigue inestable**
-//!   (<https://github.com/rust-lang/rust/issues/130188>) ⇒ el `ELOOP` se
-//! detected with raw system error (`libc::ELOOP`).
+//! * `O_CLOEXEC` is **already set by `std`** on all opened files
+//!   (<https://doc.rust-lang.org/src/std/sys/fs/unix.rs.html>), so this module
+//!   does not add it manually.
+//! * `ErrorKind::FilesystemLoop` is **still unstable**
+//!   (<https://github.com/rust-lang/rust/issues/130188>) ⇒ `ELOOP` is detected
+//!   via the raw OS error (`libc::ELOOP`).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -131,35 +128,34 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 
-/// Capacity that the client declares to be able to use the queue.
+/// Capability that the client declares to enable the message queue.
 ///
-/// MEASURED: Proprietary dialect capabilities are **opt-in** (the agent
-/// it only announces the one that the client requests) — `docs/RE_ACP.md:320`.
+/// MEASURED: Proprietary dialect capabilities are **opt-in** (the agent only
+/// advertises what the client requests) — `docs/RE_ACP.md:320`.
 pub const CAPACIDAD_COLA: &str = "mdaemon/queue";
 
-// ── Estados ───────────────────────────────────────────────────────────────
+// ── States ────────────────────────────────────────────────────────────────
 
 /// Status of a message within the queue.
 ///
-/// La cola tiene **un** estado "en línea" (`Encolado`) y tres estados
-/// terminals.  Terminals **do not** leave the structure: the record is
-/// kept so you can ask about it (the message already consumed, the one
-/// failed, the one that was canceled), but they are no longer *online*.
+/// The queue has **one** active ("in-line") state (`Encolado`) and three
+/// terminal states. Terminal messages **remain** in the record so callers can
+/// query them (consumed, failed, or canceled), but they are no longer queued.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EstadoMensaje {
-    /// In line, waiting for your turn.
+    /// Queued and waiting for its turn.
     Encolado,
-    /// It has already been delivered: it left the queue, but the record is preserved.
+    /// Already delivered: out of the active queue, record preserved.
     Consumido,
-    /// The delivery failed (the reason remains).
+    /// Delivery failed (reason is preserved).
     Fallido,
-    /// Dequeued on request (record is preserved).
+    /// Dequeued on request (record preserved).
     Cancelado,
 }
 
 impl EstadoMensaje {
-    /// Stable name (the one that goes to the disk and the JSON).
+    /// Stable string name (used on disk and in JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             EstadoMensaje::Encolado => "encolado",
@@ -169,34 +165,34 @@ impl EstadoMensaje {
         }
     }
 
-    /// Does the state no longer support changes?
+    /// Returns `true` if the state is terminal and no longer accepts mutations.
     pub fn es_terminal(&self) -> bool {
         !matches!(self, EstadoMensaje::Encolado)
     }
 }
 
-/// What happened to a message (what appears in the history).
+/// Lifecycle action recorded for a message in the audit history.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accion {
-    /// Entró en la cola.
+    /// Entered the queue.
     Encolado,
-    /// Cambió su texto o su prioridad.
+    /// Updated text or priority.
     Actualizado,
-    /// Took the turn (redirection).
+    /// Moved to the front of the line (steered).
     Redirigido,
-    /// Se entregó.
+    /// Delivered to the session.
     Consumido,
-    /// La entrega falló.
+    /// Delivery failed.
     Fallido,
-    /// He left the line without surrendering.
+    /// Left the queue without delivery.
     Cancelado,
-    /// It was deleted from the queue (only the trace remains).
+    /// Deleted from the queue (only the history trace remains).
     Eliminado,
 }
 
 impl Accion {
-    /// Stable name (the one that goes to the disk and the JSON).
+    /// Stable string name (used on disk and in JSON).
     pub fn as_str(&self) -> &'static str {
         match self {
             Accion::Encolado => "encolado",
@@ -210,60 +206,60 @@ impl Accion {
     }
 }
 
-// ── Errores ───────────────────────────────────────────────────────────────
+// ── Errors ────────────────────────────────────────────────────────────────
 
-/// The errors in the queue, **typed** (each one with its code).
+/// Typed domain errors for queue operations, each with a stable error code.
 ///
-/// Los cuatro que exige el contrato medido son [`ErrorCola::MensajeDuplicado`],
-/// [`ErrorCola::SesionDesconocida`], [`ErrorCola::ColaVacia`] y
-/// [`ErrorCola::MensajeYaConsumido`]; los demás cubren los huecos que deja
-/// an API with states (message that does not exist, message that can no longer be
-/// tocar, acción desconocida, petición incompleta).
+/// The four variants required by the measured contract are
+/// [`ErrorCola::MensajeDuplicado`], [`ErrorCola::SesionDesconocida`],
+/// [`ErrorCola::ColaVacia`], and [`ErrorCola::MensajeYaConsumido`]; the
+/// remaining variants cover stateful API edge cases (unknown message,
+/// non-editable terminal state, unknown action, missing required field).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorCola {
-    /// There is already a queued message with that id.
+    /// A message with this ID is already in the queue.
     MensajeDuplicado {
-        /// Id of the message that is repeated.
+        /// Duplicate message ID.
         id: String,
     },
-    /// The session is not registered in the queue.
+    /// The target session is not registered in the queue.
     SesionDesconocida {
-        /// The session that does not exist.
+        /// Unknown session identifier.
         sesion: String,
     },
-    /// There is no message to list or take.
+    /// No queued messages are available to list or consume.
     ColaVacia,
-    /// The message has already been delivered: no further changes are allowed.
+    /// The message was already delivered and can no longer be modified.
     MensajeYaConsumido {
-        /// Id of the message already consumed.
+        /// ID of the consumed message.
         id: String,
     },
-    /// That id is not in the queue.
+    /// No message with this ID exists in the queue.
     MensajeDesconocido {
-        /// Id que no existe.
+        /// Unknown message ID.
         id: String,
     },
-    /// The message is in a terminal state that does not support this change.
+    /// The message is in a terminal state that rejects further edits.
     MensajeNoEditable {
-        /// Id del mensaje.
+        /// Message ID.
         id: String,
-        /// State in which it is.
+        /// Current terminal state.
         estado: EstadoMensaje,
     },
-    /// La acción no existe.
+    /// The requested dispatcher action is not recognized.
     AccionDesconocida {
-        /// The action that is not recognized.
+        /// Unrecognized action name.
         accion: String,
     },
-    /// A required field is missing from the request.
+    /// A required field is missing from the JSON request.
     PeticionIncompleta {
-        /// The missing field.
+        /// Name of the missing field.
         campo: String,
     },
 }
 
 impl ErrorCola {
-    /// Stable error code (the one in the JSON).
+    /// Stable error code serialized into JSON responses.
     pub fn code(&self) -> &'static str {
         match self {
             ErrorCola::MensajeDuplicado { .. } => "duplicado",
@@ -277,7 +273,7 @@ impl ErrorCola {
         }
     }
 
-    /// Explicación para humanos (en castellano).
+    /// Human-readable error message (preserves protocol wording).
     pub fn mensaje(&self) -> String {
         match self {
             ErrorCola::MensajeDuplicado { id } => {
@@ -307,7 +303,7 @@ impl ErrorCola {
         }
     }
 
-    /// El error en JSON (el `error` de una respuesta fallida).
+    /// Serializes the error into the JSON error payload format.
     pub fn a_json(&self) -> Value {
         json!({ "code": self.code(), "message": self.mensaje() })
     }
@@ -321,76 +317,76 @@ impl std::fmt::Display for ErrorCola {
 
 impl std::error::Error for ErrorCola {}
 
-// ── Errores de E/S (tipados) ──────────────────────────────────────────────
+// ── Typed I/O Errors ──────────────────────────────────────────────────────
 
-/// Queue **I/O** errors, typed (C-GOOD-ERR from the Rust APIs
-/// Guidelines: un tipo de error debe implementar [`std::error::Error`]).
+/// Typed queue **I/O** errors (`C-GOOD-ERR` from the Rust API Guidelines:
+/// library error types implement [`std::error::Error`]).
 ///
-/// Previously this returned `String`, which does not distinguish "could not be created" from "could not
-/// "could be written" nor does it allow the original cause to be uploaded. Now each failure takes
-/// its variant, its stable code and the [`std::io::Error`] that caused it.
+/// Unlike untyped `String` errors, each failure carries a distinct variant, a
+/// stable error code, and the underlying [`std::io::Error`] source when
+/// applicable.
 #[derive(Debug)]
 pub enum ErrorEcs {
-    /// The directory where the file lives could not be prepared.
+    /// Failed to prepare the parent directory for the file.
     Directorio {
-        /// Ruta del directorio.
+        /// Directory path.
         ruta: String,
-        /// Causa original.
+        /// Underlying I/O error.
         causa: std::io::Error,
     },
-    /// The staging file could not be created.
+    /// Failed to create the staging file.
     Creacion {
-        /// Ruta del staging.
+        /// Staging file path.
         ruta: String,
-        /// Causa original.
+        /// Underlying I/O error.
         causa: std::io::Error,
     },
-    /// No se pudo escribir el contenido.
+    /// Failed to write file contents.
     Escritura {
         /// File path.
         ruta: String,
-        /// Causa original.
+        /// Underlying I/O error.
         causa: std::io::Error,
     },
-    /// No se pudo volcar a disco (`fsync`).
+    /// Failed to flush data to disk (`fsync`).
     Sincronizacion {
         /// File path.
         ruta: String,
-        /// Causa original.
+        /// Underlying I/O error.
         causa: std::io::Error,
     },
-    /// Failed to rename staging on destination.
+    /// Failed to atomically rename the staging file onto the destination.
     Renombrado {
-        /// Ruta del destino.
+        /// Destination path.
         ruta: String,
-        /// Causa original.
+        /// Underlying I/O error.
         causa: std::io::Error,
     },
-    /// The file could not be read.
+    /// Failed to open or read the file.
     Lectura {
         /// File path.
         ruta: String,
-        /// Causa original.
+        /// Underlying I/O error.
         causa: std::io::Error,
     },
-    /// The file could not be interpreted as a queue.
+    /// Failed to serialize or deserialize the queue JSON format.
     Formato {
         /// File path.
         ruta: String,
-        /// Detalle del error de formato.
+        /// Serialization or parse error detail.
         detalle: String,
     },
-    /// The path is a symbolic link: **not followed** (hardening).
+    /// The target path is a symbolic link and is refused for hardening.
     Simbolo {
-        /// Route that is a link.
+        /// Symlink path.
         ruta: String,
     },
-    /// El bus de eventos no pudo registrar el cambio.
+    /// The event bus failed to record a queue change.
     Bus(String),
 }
 
 impl ErrorEcs {
-    /// Stable error code (the one in the JSON).
+    /// Stable error code serialized into JSON responses.
     pub fn code(&self) -> &'static str {
         match self {
             ErrorEcs::Directorio { .. } => "directorio",
@@ -405,9 +401,9 @@ impl ErrorEcs {
         }
     }
 
-    /// Wrapper for bus errors that root already has typed.
-    pub fn bus(detalle: impl Into<String>) -> Self {
-        ErrorEcs::Bus(detalle.into())
+    /// Wraps a bus error reported by the root crate.
+    pub fn bus(detail: impl Into<String>) -> Self {
+        ErrorEcs::Bus(detail.into())
     }
 }
 
@@ -450,7 +446,7 @@ impl std::fmt::Display for ErrorEcs {
 }
 
 impl std::error::Error for ErrorEcs {
-    /// The original cause (the [`std::io::Error`]), when there is one.
+    /// Returns the underlying [`std::io::Error`] when present.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             ErrorEcs::Directorio { causa, .. }
@@ -464,38 +460,37 @@ impl std::error::Error for ErrorEcs {
     }
 }
 
-// ── Modelo ────────────────────────────────────────────────────────────────
+// ── Model ─────────────────────────────────────────────────────────────────
 
-/// A message from the queue.
+/// A message stored in the queue.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mensaje {
-    /// Stable id of the message within the queue.
+    /// Stable ID of the message within the queue.
     pub id: String,
-    /// Session to which it belongs (the queue is multi-session).
+    /// Session this message belongs to (the queue is multi-session).
     pub sesion: String,
-    /// Cuerpo del mensaje.
+    /// Message body text.
     pub texto: String,
-    /// Estado actual.
+    /// Current lifecycle state.
     pub estado: EstadoMensaje,
-    /// Priority (higher = earlier, within the same band).
+    /// Priority (higher runs earlier within the same band).
     pub prioridad: i32,
-    /// Did you take the turn (redirection)?  The redirected go ahead.
+    /// Whether this message was steered to the front of the queue.
     pub dirigido: bool,
-    /// **inline** position (1 = first in line).  0 if it is no longer there
-    /// en línea (consumido, fallido o cancelado).
+    /// 1-based position in the active queue (`0` once consumed, failed, or canceled).
     pub posicion: usize,
-    /// Order of arrival (stable tiebreaker within the same priority).
+    /// Arrival sequence number (stable FIFO tiebreaker within equal priority).
     pub llegada: u64,
-    /// Momento de encolado (epoch).
+    /// Enqueue timestamp (Unix epoch seconds).
     pub creado_s: u64,
-    /// Momento del último cambio (epoch).
+    /// Last modification timestamp (Unix epoch seconds).
     pub actualizado_s: u64,
-    /// **Why** changed status last time.
+    /// Reason for the most recent state transition.
     pub motivo: Option<String>,
 }
 
 impl Mensaje {
-    /// The message in JSON format from the queue.
+    /// Serializes the message into the public queue API JSON format.
     pub fn a_json(&self) -> Value {
         json!({
             "id": self.id,
@@ -511,25 +506,25 @@ impl Mensaje {
     }
 }
 
-/// A history event: the "why" of each queue change.
+/// An audit history entry recording why a queue state change occurred.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Evento {
-    /// Monotonous sequence (allows publishing only what is new).
+    /// Monotonic sequence number (allows publishing only unseen events).
     pub seq: u64,
-    /// Mensaje afectado.
+    /// Affected message ID.
     pub mensaje_id: String,
-    /// Message session.
+    /// Message session ID.
     pub sesion: String,
-    /// Qué pasó.
+    /// Lifecycle action performed.
     pub accion: Accion,
-    /// Por qué.
+    /// Reason for the change.
     pub motivo: String,
-    /// Epoch del cambio.
+    /// Timestamp of the change (Unix epoch seconds).
     pub momento_s: u64,
 }
 
 impl Evento {
-    /// El evento en JSON.
+    /// Serializes the event to JSON.
     pub fn a_json(&self) -> Value {
         json!({
             "seq": self.seq,
@@ -542,37 +537,37 @@ impl Evento {
     }
 }
 
-/// Petición de encolado.
+/// Request to enqueue a new message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeticionEncolar {
-    /// Destination session (must exist).
+    /// Target session (must already be registered).
     pub sesion: String,
-    /// Cuerpo del mensaje.
+    /// Message body text.
     pub texto: String,
-    /// Prioridad (mayor = antes).
+    /// Priority (higher runs earlier).
     pub prioridad: i32,
-    /// Id opcional (si no, la cola genera uno estable).
+    /// Optional explicit ID (otherwise the queue generates a stable one).
     pub id: Option<String>,
 }
 
 impl PeticionEncolar {
-    /// Minimum request: session and text.
-    pub fn nueva(sesion: &str, texto: &str) -> Self {
+    /// Creates a minimal enqueue request with a session and text.
+    pub fn nueva(session: &str, text: &str) -> Self {
         PeticionEncolar {
-            sesion: sesion.to_string(),
-            texto: texto.to_string(),
+            sesion: session.to_string(),
+            texto: text.to_string(),
             prioridad: 0,
             id: None,
         }
     }
 
-    /// Con prioridad.
-    pub fn con_prioridad(mut self, prioridad: i32) -> Self {
-        self.prioridad = prioridad;
+    /// Sets the message priority.
+    pub fn con_prioridad(mut self, priority: i32) -> Self {
+        self.prioridad = priority;
         self
     }
 
-    /// Con id explícito (el root lo usa para el `clientMessageId`).
+    /// Sets an explicit ID (used by the root crate for `clientMessageId`).
     pub fn con_id(mut self, id: &str) -> Self {
         self.id = Some(id.to_string());
         self
@@ -582,16 +577,16 @@ impl PeticionEncolar {
 /// Request to update a queued message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeticionActualizar {
-    /// Id del mensaje.
+    /// Target message ID.
     pub id: String,
-    /// Texto nuevo (si no se cambia, se conserva).
+    /// New text (preserved if `None`).
     pub texto: Option<String>,
-    /// Prioridad nueva (si no se cambia, se conserva).
+    /// New priority (preserved if `None`).
     pub prioridad: Option<i32>,
 }
 
 impl PeticionActualizar {
-    /// Minimum update: only the id.
+    /// Creates a minimal update request specifying only the message ID.
     pub fn nueva(id: &str) -> Self {
         PeticionActualizar {
             id: id.to_string(),
@@ -600,51 +595,51 @@ impl PeticionActualizar {
         }
     }
 
-    /// Con texto nuevo.
-    pub fn con_texto(mut self, texto: &str) -> Self {
-        self.texto = Some(texto.to_string());
+    /// Sets replacement text.
+    pub fn con_texto(mut self, text: &str) -> Self {
+        self.texto = Some(text.to_string());
         self
     }
 
-    /// Con prioridad nueva.
-    pub fn con_prioridad(mut self, prioridad: i32) -> Self {
-        self.prioridad = Some(prioridad);
+    /// Sets a replacement priority.
+    pub fn con_prioridad(mut self, priority: i32) -> Self {
+        self.prioridad = Some(priority);
         self
     }
 }
 
-/// Filtro de listado de la cola.
+/// Filter options for listing queued messages.
 #[derive(Clone, Debug, Default)]
 pub struct FiltroCola {
-    /// Only messages from this session (if not set, all).
+    /// Restrict results to this session (all sessions when `None`).
     pub sesion: Option<String>,
-    /// Tope de filas (0 = sin tope).
+    /// Maximum number of rows to return (`0` = unlimited).
     pub limite: usize,
 }
 
-// ── La cola ───────────────────────────────────────────────────────────────
+// ── Queue ─────────────────────────────────────────────────────────────────
 
-/// The message queue for one or more sessions.
+/// Message queue spanning one or more sessions.
 ///
-/// It is a **pure** model: it does not touch the puck or the net.  All I/O lives in
-/// [`Cola::guarda`]/[`Cola::carga`] y en [`BusEventos`].
+/// This is a **pure** in-memory model: it touches neither disk nor network.
+/// All I/O lives in [`Cola::guarda`], [`Cola::carga`], and [`BusEventos`].
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Cola {
-    /// The messages, **in queue order** (the first one is the one that comes out).
+    /// Messages stored in active queue order (front first).
     mensajes: Vec<Mensaje>,
-    /// Known sessions: a session that is not here does not exist.
+    /// Registered sessions: any session absent from this list is unknown.
     sesiones: Vec<String>,
-    /// History of changes (audit; OUR decision, see header).
+    /// Audit history of changes (custom addition; see module docs).
     historial: Vec<Evento>,
-    /// Contador de mensajes (ids y orden de llegada).
+    /// Monotonic counter for generated message IDs and FIFO arrival order.
     contador: u64,
-    /// Contador de eventos del historial.
+    /// Monotonic sequence counter for history events.
     secuencia: u64,
 }
 
-/// Queue order: first the **redirected** (take the turn), then
-/// prioridad (mayor primero) y, a igualdad, por orden de llegada.
-fn cmp_mensajes(a: &Mensaje, b: &Mensaje) -> Ordering {
+/// Ordering comparator: **steered** messages first, then higher priority, then
+/// FIFO arrival order.
+fn cmp_messages(a: &Mensaje, b: &Mensaje) -> Ordering {
     b.dirigido
         .cmp(&a.dirigido)
         .then(b.prioridad.cmp(&a.prioridad))
@@ -652,50 +647,50 @@ fn cmp_mensajes(a: &Mensaje, b: &Mensaje) -> Ordering {
 }
 
 impl Cola {
-    /// Cola vacía (sin sesiones y sin mensajes).
+    /// Creates an empty queue with no sessions or messages.
     pub fn nueva() -> Self {
         Cola::default()
     }
 
-    /// Queue with sessions that already exist.
-    pub fn con_sesiones(sesiones: &[&str]) -> Self {
-        let mut c = Cola::nueva();
-        for s in sesiones {
-            c.registrar_sesion(s);
+    /// Creates a queue pre-populated with the given sessions.
+    pub fn con_sesiones(sessions: &[&str]) -> Self {
+        let mut queue = Cola::nueva();
+        for session in sessions {
+            queue.registrar_sesion(session);
         }
-        c
+        queue
     }
 
-    /// Registra una sesión.  Devuelve `false` si ya estaba (no duplica).
-    pub fn registrar_sesion(&mut self, sesion: &str) -> bool {
-        if self.sesion_existe(sesion) {
+    /// Registers a session. Returns `false` if it was already registered.
+    pub fn registrar_sesion(&mut self, session: &str) -> bool {
+        if self.sesion_existe(session) {
             return false;
         }
-        self.sesiones.push(sesion.to_string());
+        self.sesiones.push(session.to_string());
         true
     }
 
-    /// Does that session exist?
-    pub fn sesion_existe(&self, sesion: &str) -> bool {
-        self.sesiones.iter().any(|s| s == sesion)
+    /// Returns `true` if `session` is registered in this queue.
+    pub fn sesion_existe(&self, session: &str) -> bool {
+        self.sesiones.iter().any(|s| s == session)
     }
 
-    /// Las sesiones conocidas.
+    /// Returns all registered session IDs.
     pub fn sesiones(&self) -> &[String] {
         &self.sesiones
     }
 
-    /// All messages (queued and not).
+    /// Returns all tracked messages (both active and terminal).
     pub fn mensajes(&self) -> &[Mensaje] {
         &self.mensajes
     }
 
-    /// El historial de cambios.
+    /// Returns the recorded audit history.
     pub fn historial(&self) -> &[Evento] {
         &self.historial
     }
 
-    /// How many messages are **online**.
+    /// Returns how many messages are currently queued (`Encolado`).
     pub fn total(&self) -> usize {
         self.mensajes
             .iter()
@@ -703,91 +698,83 @@ impl Cola {
             .count()
     }
 
-    /// One message per id (queued or not).
+    /// Looks up a message by ID (active or terminal).
     pub fn buscar(&self, id: &str) -> Option<&Mensaje> {
         self.mensajes.iter().find(|m| m.id == id)
     }
 
-    // ── Encolar ───────────────────────────────────────────────────────────
+    // ── Enqueue ───────────────────────────────────────────────────────────
 
-    /// Encola un mensaje.
+    /// Enqueues a message at the end of its priority band (FIFO within equal
+    /// priority).
     ///
-    /// The message enters **at the end of its priority band**: if there is
-    /// messages with higher priority in front, the new one is placed behind
-    /// they; at equal priority, behind those that were already there (FIFO).
-    ///
-    /// Errores: [`ErrorCola::SesionDesconocida`] si la sesión no existe y
-    /// [`ErrorCola::MensajeDuplicado`] si el id ya está encolado.
+    /// Returns [`ErrorCola::SesionDesconocida`] if the session is unregistered
+    /// or [`ErrorCola::MensajeDuplicado`] if the ID already exists.
     pub fn encolar(
         &mut self,
-        peticion: PeticionEncolar,
-        ahora_s: u64,
+        request: PeticionEncolar,
+        now_s: u64,
     ) -> Result<Mensaje, ErrorCola> {
-        if !self.sesion_existe(&peticion.sesion) {
+        if !self.sesion_existe(&request.sesion) {
             return Err(ErrorCola::SesionDesconocida {
-                sesion: peticion.sesion.clone(),
+                sesion: request.sesion,
             });
         }
         self.contador += 1;
-        let id = match peticion.id.as_deref().map(str::trim) {
-            Some(i) if !i.is_empty() => i.to_string(),
+        let id = match request.id.as_deref().map(str::trim) {
+            Some(explicit) if !explicit.is_empty() => explicit.to_string(),
             _ => format!("m-{:06}", self.contador),
         };
         if self.mensajes.iter().any(|m| m.id == id) {
             return Err(ErrorCola::MensajeDuplicado { id });
         }
-        let mensaje = Mensaje {
+        self.mensajes.push(Mensaje {
             id: id.clone(),
-            sesion: peticion.sesion.clone(),
-            texto: peticion.texto,
+            sesion: request.sesion,
+            texto: request.texto,
             estado: EstadoMensaje::Encolado,
-            prioridad: peticion.prioridad,
+            prioridad: request.prioridad,
             dirigido: false,
             posicion: 0,
             llegada: self.contador,
-            creado_s: ahora_s,
-            actualizado_s: ahora_s,
+            creado_s: now_s,
+            actualizado_s: now_s,
             motivo: Some("mensaje encolado".to_string()),
-        };
-        self.mensajes.push(mensaje);
-        self.ordena();
-        let mensaje = match self.mensajes.iter().find(|m| m.id == id) {
-            Some(m) => m.clone(),
-            None => return Err(ErrorCola::MensajeDesconocido { id }),
-        };
-        self.registra(
-            &mensaje,
+        });
+        self.sort_and_renumber();
+        let msg = self.get_cloned_by_id(&id)?;
+        self.record_event(
+            &msg,
             Accion::Encolado,
-            &format!("prioridad {}", mensaje.prioridad),
-            ahora_s,
+            &format!("prioridad {}", msg.prioridad),
+            now_s,
         );
-        Ok(mensaje)
+        Ok(msg)
     }
 
-    // ── Listar ────────────────────────────────────────────────────────────
+    // ── List ──────────────────────────────────────────────────────────────
 
-    /// Lists messages **inline**, in queue order.
+    /// Lists currently queued messages in queue order.
     ///
-    /// Devuelve [`ErrorCola::ColaVacia`] si no hay nada que listar (ni
-    /// messages that match that filter).
-    pub fn listar(&self, filtro: &FiltroCola) -> Result<Vec<Mensaje>, ErrorCola> {
-        if let Some(s) = &filtro.sesion {
-            if !self.sesion_existe(s) {
-                return Err(ErrorCola::SesionDesconocida { sesion: s.clone() });
+    /// Returns [`ErrorCola::SesionDesconocida`] if the filtered session is
+    /// unregistered, or [`ErrorCola::ColaVacia`] if no messages match.
+    pub fn listar(&self, filter: &FiltroCola) -> Result<Vec<Mensaje>, ErrorCola> {
+        if let Some(session) = &filter.sesion {
+            if !self.sesion_existe(session) {
+                return Err(ErrorCola::SesionDesconocida {
+                    sesion: session.clone(),
+                });
             }
         }
         let mut out: Vec<Mensaje> = self
             .mensajes
             .iter()
             .filter(|m| m.estado == EstadoMensaje::Encolado)
-            .filter(|m| match &filtro.sesion {
-                Some(s) => &m.sesion == s,
-                None => true,
-            })
+            .filter(|m| filter.sesion.as_ref().map_or(true, |s| &m.sesion == s))
             .cloned()
             .collect();
-        if filtro.limite > 0 && out.len() > filtro.limite {
-            out.truncate(filtro.limite);
+        if filter.limite > 0 && out.len() > filter.limite {
+            out.truncate(filter.limite);
         }
         if out.is_empty() {
             return Err(ErrorCola::ColaVacia);
@@ -795,733 +782,376 @@ impl Cola {
         Ok(out)
     }
 
-    /// The next message in a session, **without** consuming it.
-    pub fn siguiente(&self, sesion: &str) -> Result<Mensaje, ErrorCola> {
-        if !self.sesion_existe(sesion) {
+    /// Peeks at the next queued message for a session without consuming it.
+    pub fn siguiente(&self, session: &str) -> Result<Mensaje, ErrorCola> {
+        if !self.sesion_existe(session) {
             return Err(ErrorCola::SesionDesconocida {
-                sesion: sesion.to_string(),
+                sesion: session.to_string(),
             });
         }
         self.mensajes
             .iter()
-            .find(|m| m.sesion == sesion && m.estado == EstadoMensaje::Encolado)
+            .find(|m| m.sesion == session && m.estado == EstadoMensaje::Encolado)
             .cloned()
             .ok_or(ErrorCola::ColaVacia)
     }
 
-    // ── Actualizar ────────────────────────────────────────────────────────
+    // ── Update ────────────────────────────────────────────────────────────
 
-    /// Updates a queued message (its text and/or its priority).
+    /// Updates a queued message's text and/or priority in place.
     ///
-    /// The message is **not lost**: it preserves its id, its session, its moment of
-    /// creation and its text if not changed.  What can change is your
-    /// posición en la cola (si cambia la prioridad).
+    /// Preserves ID, session, creation timestamp, and unchanged fields;
+    /// priority changes may reposition the message in the queue.
     ///
-    /// Errores: [`ErrorCola::MensajeDesconocido`],
-    /// [`ErrorCola::MensajeYaConsumido`] y [`ErrorCola::MensajeNoEditable`].
+    /// Errors: [`ErrorCola::MensajeDesconocido`],
+    /// [`ErrorCola::MensajeYaConsumido`], and [`ErrorCola::MensajeNoEditable`].
     pub fn actualizar(
         &mut self,
-        peticion: PeticionActualizar,
-        ahora_s: u64,
+        request: PeticionActualizar,
+        now_s: u64,
     ) -> Result<Mensaje, ErrorCola> {
         let PeticionActualizar {
             id,
             texto,
             prioridad,
-        } = peticion;
+        } = request;
+        let idx = self.find_editable_index(&id)?;
         {
-            let mensaje = self
+            let msg = self
                 .mensajes
-                .iter_mut()
-                .find(|m| m.id == id)
+                .get_mut(idx)
                 .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.clone() })?;
-            if mensaje.estado == EstadoMensaje::Consumido {
-                return Err(ErrorCola::MensajeYaConsumido { id });
+            let mut reasons: Vec<String> = Vec::new();
+            if let Some(text) = texto {
+                msg.texto = text;
+                reasons.push("texto actualizado".to_string());
             }
-            if mensaje.estado.es_terminal() {
-                return Err(ErrorCola::MensajeNoEditable {
-                    id,
-                    estado: mensaje.estado,
-                });
-            }
-            let mut motivos: Vec<String> = Vec::new();
-            if let Some(t) = texto {
-                mensaje.texto = t;
-                motivos.push("texto actualizado".to_string());
-            }
-            if let Some(p) = prioridad {
-                if p != mensaje.prioridad {
-                    mensaje.prioridad = p;
-                    motivos.push(format!("prioridad {}", p));
+            if let Some(priority) = prioridad {
+                if priority != msg.prioridad {
+                    msg.prioridad = priority;
+                    reasons.push(format!("prioridad {}", priority));
                 }
             }
-            if motivos.is_empty() {
-                motivos.push("sin cambios".to_string());
+            if reasons.is_empty() {
+                reasons.push("sin cambios".to_string());
             }
-            mensaje.actualizado_s = ahora_s;
-            mensaje.motivo = Some(motivos.join("; "));
+            msg.actualizado_s = now_s;
+            msg.motivo = Some(reasons.join("; "));
         }
-        self.ordena();
-        let mensaje = self
+        self.sort_and_renumber();
+        let msg = self.get_cloned_by_id(&id)?;
+        let reason = msg.motivo.clone().unwrap_or_default();
+        self.record_event(&msg, Accion::Actualizado, &reason, now_s);
+        Ok(msg)
+    }
+
+    // ── Delete ────────────────────────────────────────────────────────────
+
+    /// Deletes a queued message from the queue while recording an `eliminado`
+    /// entry in the audit history.
+    ///
+    /// Errors: [`ErrorCola::MensajeDesconocido`],
+    /// [`ErrorCola::MensajeYaConsumido`], and [`ErrorCola::MensajeNoEditable`].
+    pub fn borrar(&mut self, id: &str, now_s: u64) -> Result<Mensaje, ErrorCola> {
+        let idx = self.find_editable_index(id)?;
+        let mut msg = self
             .mensajes
-            .iter()
-            .find(|m| m.id == id)
+            .get(idx)
             .cloned()
-            .ok_or(ErrorCola::MensajeDesconocido { id })?;
-        let motivo = mensaje.motivo.clone().unwrap_or_default();
-        self.registra(&mensaje, Accion::Actualizado, &motivo, ahora_s);
-        Ok(mensaje)
+            .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
+        self.mensajes.remove(idx);
+        msg.estado = EstadoMensaje::Cancelado;
+        msg.posicion = 0;
+        msg.actualizado_s = now_s;
+        msg.motivo = Some("borrado de la cola".to_string());
+        self.renumber();
+        self.record_event(&msg, Accion::Eliminado, "borrado de la cola", now_s);
+        Ok(msg)
     }
 
-    // ── Borrar ────────────────────────────────────────────────────────────
+    // ── Redirect ("steer") ────────────────────────────────────────────────
 
-    /// Borra un mensaje encolado.
+    /// Redirects ("steers") a queued message to the front of the queue with an
+    /// updated priority.
     ///
-    /// The message **does not leave a trace in the queue** (disappears from it), but
-    /// **sí** en el historial: queda el evento `eliminado` con su motivo.
-    /// That trace is OUR decision (see the header): the history does not
-    /// It is measured at the reference.
+    /// Preserves ID, session, text, and creation timestamp; only priority,
+    /// steered flag, queue position, and reason change.
     ///
-    /// Errores: [`ErrorCola::MensajeDesconocido`],
-    /// [`ErrorCola::MensajeYaConsumido`] y [`ErrorCola::MensajeNoEditable`].
-    pub fn borrar(&mut self, id: &str, ahora_s: u64) -> Result<Mensaje, ErrorCola> {
-        let indice = self
-            .mensajes
-            .iter()
-            .position(|m| m.id == id)
-            .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        // No indexing: if the message is not there (or is no longer there), it is an error
-        // typed, never a panic.
-        let estado = match self.mensajes.get(indice) {
-            Some(m) => m.estado,
-            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
-        };
-        if estado == EstadoMensaje::Consumido {
-            return Err(ErrorCola::MensajeYaConsumido { id: id.to_string() });
-        }
-        if estado.es_terminal() {
-            return Err(ErrorCola::MensajeNoEditable {
-                id: id.to_string(),
-                estado,
-            });
-        }
-        let mut mensaje = match self.mensajes.get(indice).cloned() {
-            Some(m) => m,
-            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
-        };
-        self.mensajes.remove(indice);
-        mensaje.estado = EstadoMensaje::Cancelado;
-        mensaje.posicion = 0;
-        mensaje.actualizado_s = ahora_s;
-        mensaje.motivo = Some("borrado de la cola".to_string());
-        self.renumera();
-        self.registra(&mensaje, Accion::Eliminado, "borrado de la cola", ahora_s);
-        Ok(mensaje)
-    }
-
-    // ── Redirigir ("steer") ──────────────────────────────────────────────
-
-    /// Redirects a queued message: changes its priority and puts it
-    /// **delante** (toma el turno).
-    ///
-    /// The message is **not lost**: it retains its id, its session, its text and its
-    /// moment of creation; they only change their priority, their position and the
-    /// motivo.
-    ///
-    /// Errores: [`ErrorCola::MensajeDesconocido`],
-    /// [`ErrorCola::MensajeYaConsumido`] y [`ErrorCola::MensajeNoEditable`].
-    pub fn redirigir(
-        &mut self,
-        id: &str,
-        prioridad: i32,
-        ahora_s: u64,
-    ) -> Result<Mensaje, ErrorCola> {
-        let indice = self
-            .mensajes
-            .iter()
-            .position(|m| m.id == id)
-            .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        let estado = match self.mensajes.get(indice) {
-            Some(m) => m.estado,
-            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
-        };
-        if estado == EstadoMensaje::Consumido {
-            return Err(ErrorCola::MensajeYaConsumido { id: id.to_string() });
-        }
-        if estado.es_terminal() {
-            return Err(ErrorCola::MensajeNoEditable {
-                id: id.to_string(),
-                estado,
-            });
-        }
+    /// Errors: [`ErrorCola::MensajeDesconocido`],
+    /// [`ErrorCola::MensajeYaConsumido`], and [`ErrorCola::MensajeNoEditable`].
+    pub fn redirigir(&mut self, id: &str, priority: i32, now_s: u64) -> Result<Mensaje, ErrorCola> {
+        let idx = self.find_editable_index(id)?;
         {
-            // No indexing: if it is not there, it is a typo (not a panic).
-            let mensaje = self
+            let msg = self
                 .mensajes
-                .iter_mut()
-                .find(|m| m.id == id)
+                .get_mut(idx)
                 .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-            mensaje.prioridad = prioridad;
-            mensaje.dirigido = true;
-            mensaje.actualizado_s = ahora_s;
-            mensaje.motivo = Some(format!("redirigido al frente (prioridad {})", prioridad));
+            msg.prioridad = priority;
+            msg.dirigido = true;
+            msg.actualizado_s = now_s;
+            msg.motivo = Some(format!("redirigido al frente (prioridad {})", priority));
         }
-        self.ordena();
-        let mensaje = self
-            .mensajes
-            .iter()
-            .find(|m| m.id == id)
-            .cloned()
-            .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        let motivo = mensaje.motivo.clone().unwrap_or_default();
-        self.registra(&mensaje, Accion::Redirigido, &motivo, ahora_s);
-        Ok(mensaje)
+        self.sort_and_renumber();
+        let msg = self.get_cloned_by_id(id)?;
+        let reason = msg.motivo.clone().unwrap_or_default();
+        self.record_event(&msg, Accion::Redirigido, &reason, now_s);
+        Ok(msg)
     }
 
-    // ── Consumir / fallar / cancelar ──────────────────────────────────────
+    // ── Consume / Fail / Cancel ───────────────────────────────────────────
 
-    /// Consumes (delivers) the first queued message of a session.
+    /// Consumes (delivers) the first queued message for `session`.
     ///
-    /// El mensaje pasa a `consumido` (deja de estar en línea) pero su
-    /// record is preserved: that's why touching it again gives the typed error
-    /// [`ErrorCola::MensajeYaConsumido`] y no "no existe".
+    /// Transitions the message to `Consumido` while preserving its record so
+    /// subsequent mutations return [`ErrorCola::MensajeYaConsumido`] rather
+    /// than "not found".
     ///
-    /// Errores: [`ErrorCola::SesionDesconocida`] y [`ErrorCola::ColaVacia`].
-    pub fn consumir(&mut self, sesion: &str, ahora_s: u64) -> Result<Mensaje, ErrorCola> {
-        if !self.sesion_existe(sesion) {
+    /// Errors: [`ErrorCola::SesionDesconocida`] and [`ErrorCola::ColaVacia`].
+    pub fn consumir(&mut self, session: &str, now_s: u64) -> Result<Mensaje, ErrorCola> {
+        if !self.sesion_existe(session) {
             return Err(ErrorCola::SesionDesconocida {
-                sesion: sesion.to_string(),
+                sesion: session.to_string(),
             });
         }
-        let indice = self
+        let idx = self
             .mensajes
             .iter()
-            .position(|m| m.sesion == sesion && m.estado == EstadoMensaje::Encolado)
+            .position(|m| m.sesion == session && m.estado == EstadoMensaje::Encolado)
             .ok_or(ErrorCola::ColaVacia)?;
-        let mut mensaje = match self.mensajes.get(indice).cloned() {
-            Some(m) => m,
-            None => return Err(ErrorCola::ColaVacia),
+        let reason = format!("entregado a la sesión {}", session);
+        let msg = {
+            let slot = self.mensajes.get_mut(idx).ok_or(ErrorCola::ColaVacia)?;
+            slot.estado = EstadoMensaje::Consumido;
+            slot.posicion = 0;
+            slot.actualizado_s = now_s;
+            slot.motivo = Some(reason.clone());
+            slot.clone()
         };
-        mensaje.estado = EstadoMensaje::Consumido;
-        mensaje.posicion = 0;
-        mensaje.actualizado_s = ahora_s;
-        mensaje.motivo = Some(format!("entregado a la sesión {}", sesion));
-        if let Some(slot) = self.mensajes.get_mut(indice) {
-            *slot = mensaje.clone();
-        }
-        self.renumera();
-        let motivo = format!("entregado a la sesión {}", sesion);
-        self.registra(&mensaje, Accion::Consumido, &motivo, ahora_s);
-        Ok(mensaje)
+        self.renumber();
+        self.record_event(&msg, Accion::Consumido, &reason, now_s);
+        Ok(msg)
     }
 
-    /// Mark message delivery as failed (reason is saved).
-    pub fn fallar(&mut self, id: &str, motivo: &str, ahora_s: u64) -> Result<Mensaje, ErrorCola> {
-        self.cambia_estado(id, EstadoMensaje::Fallido, motivo, Accion::Fallido, ahora_s)
+    /// Marks message delivery as failed, storing `reason`.
+    pub fn fallar(&mut self, id: &str, reason: &str, now_s: u64) -> Result<Mensaje, ErrorCola> {
+        self.transition_state(id, EstadoMensaje::Fallido, reason, Accion::Fallido, now_s)
     }
 
-    /// Removes a message from the queue without consuming it (the record is preserved).
-    pub fn cancelar(&mut self, id: &str, motivo: &str, ahora_s: u64) -> Result<Mensaje, ErrorCola> {
-        self.cambia_estado(
+    /// Cancels a queued message without delivering it (record preserved).
+    pub fn cancelar(&mut self, id: &str, reason: &str, now_s: u64) -> Result<Mensaje, ErrorCola> {
+        self.transition_state(
             id,
             EstadoMensaje::Cancelado,
-            motivo,
+            reason,
             Accion::Cancelado,
-            ahora_s,
+            now_s,
         )
     }
 
-    /// Cambio de estado terminal (consumido/fallido/cancelado).
-    fn cambia_estado(
+    /// Transitions an editable message to a terminal state (`Fallido`/`Cancelado`).
+    fn transition_state(
         &mut self,
         id: &str,
-        estado: EstadoMensaje,
-        motivo: &str,
-        accion: Accion,
-        ahora_s: u64,
+        state: EstadoMensaje,
+        reason: &str,
+        action: Accion,
+        now_s: u64,
     ) -> Result<Mensaje, ErrorCola> {
-        let indice = self
+        let idx = self.find_editable_index(id)?;
+        let msg = {
+            let slot = self
+                .mensajes
+                .get_mut(idx)
+                .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
+            slot.estado = state;
+            slot.posicion = 0;
+            slot.actualizado_s = now_s;
+            slot.motivo = Some(reason.to_string());
+            slot.clone()
+        };
+        self.renumber();
+        self.record_event(&msg, action, reason, now_s);
+        Ok(msg)
+    }
+
+    // ── Internals ─────────────────────────────────────────────────────────
+
+    /// Locates the index of an active (editable) message, returning typed
+    /// errors when the ID is missing or already in a terminal state.
+    fn find_editable_index(&self, id: &str) -> Result<usize, ErrorCola> {
+        let idx = self
             .mensajes
             .iter()
             .position(|m| m.id == id)
             .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?;
-        let estado_actual = match self.mensajes.get(indice) {
-            Some(m) => m.estado,
-            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
-        };
-        if estado_actual == EstadoMensaje::Consumido {
+        let state = self
+            .mensajes
+            .get(idx)
+            .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })?
+            .estado;
+        if state == EstadoMensaje::Consumido {
             return Err(ErrorCola::MensajeYaConsumido { id: id.to_string() });
         }
-        if estado_actual.es_terminal() {
+        if state.es_terminal() {
             return Err(ErrorCola::MensajeNoEditable {
                 id: id.to_string(),
-                estado: estado_actual,
+                estado: state,
             });
         }
-        let mut mensaje = match self.mensajes.get(indice).cloned() {
-            Some(m) => m,
-            None => return Err(ErrorCola::MensajeDesconocido { id: id.to_string() }),
-        };
-        mensaje.estado = estado;
-        mensaje.posicion = 0;
-        mensaje.actualizado_s = ahora_s;
-        mensaje.motivo = Some(motivo.to_string());
-        if let Some(slot) = self.mensajes.get_mut(indice) {
-            *slot = mensaje.clone();
-        }
-        self.renumera();
-        self.registra(&mensaje, accion, motivo, ahora_s);
-        Ok(mensaje)
+        Ok(idx)
     }
 
-    // ── Internos ──────────────────────────────────────────────────────────
-
-    /// Sort the queue and renumber the positions.
-    fn ordena(&mut self) {
-        self.mensajes.sort_by(cmp_mensajes);
-        self.renumera();
+    /// Clones a message by ID or returns [`ErrorCola::MensajeDesconocido`].
+    fn get_cloned_by_id(&self, id: &str) -> Result<Mensaje, ErrorCola> {
+        self.buscar(id)
+            .cloned()
+            .ok_or_else(|| ErrorCola::MensajeDesconocido { id: id.to_string() })
     }
 
-    /// Renumbers positions **inline** (1 = first).
-    fn renumera(&mut self) {
-        let mut posicion = 0usize;
-        for mensaje in self.mensajes.iter_mut() {
-            if mensaje.estado == EstadoMensaje::Encolado {
-                posicion += 1;
-                mensaje.posicion = posicion;
+    /// Sorts the queue by priority/steering/arrival and renumbers active positions.
+    fn sort_and_renumber(&mut self) {
+        self.mensajes.sort_by(cmp_messages);
+        self.renumber();
+    }
+
+    /// Assigns 1-based positions to queued messages and `0` to terminal ones.
+    fn renumber(&mut self) {
+        let mut position = 0usize;
+        for msg in self.mensajes.iter_mut() {
+            if msg.estado == EstadoMensaje::Encolado {
+                position += 1;
+                msg.posicion = position;
             } else {
-                mensaje.posicion = 0;
+                msg.posicion = 0;
             }
         }
     }
 
-    /// Record an event in history.
-    fn registra(&mut self, mensaje: &Mensaje, accion: Accion, motivo: &str, ahora_s: u64) {
+    /// Appends an event to the bounded audit history.
+    fn record_event(&mut self, msg: &Mensaje, action: Accion, reason: &str, now_s: u64) {
         self.secuencia += 1;
         self.historial.push(Evento {
             seq: self.secuencia,
-            mensaje_id: mensaje.id.clone(),
-            sesion: mensaje.sesion.clone(),
-            accion,
-            motivo: motivo.to_string(),
-            momento_s: ahora_s,
+            mensaje_id: msg.id.clone(),
+            sesion: msg.sesion.clone(),
+            accion: action,
+            motivo: reason.to_string(),
+            momento_s: now_s,
         });
-        // MEASURED (2026-12-12, the audit): the history grew without limit and
-        // a long session took the daemon to the RSS that lmkd kills on the
-        // phone.  The oldest events are dropped beyond the cap; the QUEUE
-        // itself (self.mensajes) is NOT capped: it holds messages that are
-        // not delivered yet and dropping one would lose data.
-        const HISTORIAL_MAX: usize = 10_000;
-        if self.historial.len() > HISTORIAL_MAX {
-            let exceso = self.historial.len() - HISTORIAL_MAX;
-            self.historial.drain(..exceso);
+        // MEASURED (2026-12-12, audit): unbounded history grew RSS in long
+        // sessions until Android's lmkd killed the daemon. Trim the oldest
+        // history entries past the cap, but never cap `self.mensajes` since
+        // dropping undelivered messages would lose user data.
+        const MAX_HISTORY: usize = 10_000;
+        if self.historial.len() > MAX_HISTORY {
+            let excess = self.historial.len() - MAX_HISTORY;
+            self.historial.drain(..excess);
         }
     }
 
-    // ── E/S (fina) ────────────────────────────────────────────────────────
+    // ── Thin I/O & Serialization ──────────────────────────────────────────
 
-    /// The **information update** of the queue.
+    /// Returns the queue **info update** payload.
     ///
-    /// MEASURED: la cola de envío se lee de `messages_in_queued`
-    /// (`docs/RE_ACP.md:331`), so that is the field that carries the list.
+    /// MEASURED: the outbound queue is read from `messages_in_queued`
+    /// (`docs/RE_ACP.md:331`).
     pub fn info(&self) -> Value {
-        let encolados: Vec<Value> = self
+        let queued: Vec<Value> = self
             .mensajes
             .iter()
             .filter(|m| m.estado == EstadoMensaje::Encolado)
-            .map(|m| m.a_json())
+            .map(Mensaje::a_json)
             .collect();
         json!({
             "ok": true,
-            "messages_in_queued": encolados,
-            "total": encolados.len(),
+            "messages_in_queued": queued,
+            "total": queued.len(),
             "sessions": self.sesiones,
         })
     }
 
-    /// Saves the queue in a JSON file, **atomically** and hardened.
+    /// Saves the queue to a JSON file **atomically** with symlink hardening.
     ///
-    /// OUR decision: the reference carries the tail in the protocol, not in a
-    /// file (see header).
-    ///
-    /// The pattern is correct for a state file: you write a
-    /// **staging** en el MISMO directorio, se volca a disco (`fsync`) y se
-    /// renown about destiny.  The `rename` is atomic (POSIX) ⇒ a
-    /// The reader sees the old file or the new one, never one halfway; and if something
-    /// fails before renaming, destination retains its contents
-    /// anterior.
+    /// Writes to a staging file in the same directory, calls `fsync`, and
+    /// atomically renames over the destination so readers see either the old
+    /// or the new snapshot—never a partial file.
     ///
     /// # Errors
     ///
-    /// Devuelve [`ErrorEcs`] tipado: `Directorio`, `Creacion`, `Escritura`,
-    /// `Sincronizacion` o `Renombrado`, cada uno con su causa original.
-    pub fn guarda(&self, ruta: &Path) -> Result<(), ErrorEcs> {
-        let texto = serde_json::to_string_pretty(self).map_err(|e| ErrorEcs::Formato {
-            ruta: ruta.display().to_string(),
+    /// Returns a typed [`ErrorEcs`] (`Directorio`, `Creacion`, `Escritura`,
+    /// `Sincronizacion`, `Renombrado`, or `Formato`).
+    pub fn guarda(&self, path: &Path) -> Result<(), ErrorEcs> {
+        let text = serde_json::to_string_pretty(self).map_err(|e| ErrorEcs::Formato {
+            ruta: path.display().to_string(),
             detalle: e.to_string(),
         })?;
-        escribe_atomico(ruta, texto.as_bytes())
+        write_atomic(path, text.as_bytes())
     }
 
-    /// Load the queue of a JSON file.  If the file does not exist, queue
-    /// empty (not an error: the queue starts empty).
+    /// Loads a queue from a JSON file. A missing file yields an empty queue.
     ///
-    /// Hardening: on Unix the file is opened with `O_NOFOLLOW`, so
-    /// un enlace simbólico en la ruta da [`ErrorEcs::Simbolo`] en vez de
-    /// read the file it points to.
+    /// Hardening: opens with `O_NOFOLLOW` on Unix so a symlink at `path`
+    /// fails with [`ErrorEcs::Simbolo`] instead of reading the link target.
     ///
     /// # Errors
     ///
-    /// Devuelve [`ErrorEcs`]: `Lectura` (no se pudo abrir o leer),
-    /// `Simbolo` (la ruta es un enlace) o `Formato` (el contenido no es una
-    /// cola).
-    pub fn carga(ruta: &Path) -> Result<Cola, ErrorEcs> {
-        let mut opciones = OpenOptions::new();
-        opciones.read(true);
+    /// Returns [`ErrorEcs::Lectura`], [`ErrorEcs::Simbolo`], or
+    /// [`ErrorEcs::Formato`].
+    pub fn carga(path: &Path) -> Result<Cola, ErrorEcs> {
+        let mut opts = OpenOptions::new();
+        opts.read(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            opciones.custom_flags(libc::O_NOFOLLOW);
+            opts.custom_flags(libc::O_NOFOLLOW);
         }
-        let mut fichero = match opciones.open(ruta) {
+        let mut file = match opts.open(path) {
             Ok(f) => f,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Cola::nueva()),
-            Err(e) if es_enlace_simbolico(&e) => {
+            Err(e) if is_symlink_error(&e) => {
                 return Err(ErrorEcs::Simbolo {
-                    ruta: ruta.display().to_string(),
+                    ruta: path.display().to_string(),
                 })
             }
             Err(e) => {
                 return Err(ErrorEcs::Lectura {
-                    ruta: ruta.display().to_string(),
+                    ruta: path.display().to_string(),
                     causa: e,
                 })
             }
         };
-        let mut texto = String::new();
-        fichero
-            .read_to_string(&mut texto)
+        let mut text = String::new();
+        file.read_to_string(&mut text)
             .map_err(|e| ErrorEcs::Lectura {
-                ruta: ruta.display().to_string(),
+                ruta: path.display().to_string(),
                 causa: e,
             })?;
-        serde_json::from_str(&texto).map_err(|e| ErrorEcs::Formato {
-            ruta: ruta.display().to_string(),
+        serde_json::from_str(&text).map_err(|e| ErrorEcs::Formato {
+            ruta: path.display().to_string(),
             detalle: e.to_string(),
         })
     }
 
-    /// Publish **new** events to the bus (those with `seq` greater than
-    /// `desde_seq`) y devuelve cuántos publicó.
+    /// Publishes unseen history events (`seq > since_seq`) to `bus` and
+    /// returns how many events were published.
     ///
     /// # Errors
     ///
-    /// Devuelve [`ErrorEcs::Bus`] si el bus no pudo registrar algún evento.
-    pub fn publica(&self, bus: &mut dyn BusEventos, desde_seq: u64) -> Result<usize, ErrorEcs> {
-        let nuevos: Vec<Evento> = self
-            .historial
-            .iter()
-            .filter(|e| e.seq > desde_seq)
-            .cloned()
-            .collect();
-        for evento in &nuevos {
-            bus.registra(evento)?;
+    /// Returns [`ErrorEcs::Bus`] if the bus rejects an event.
+    pub fn publica(&self, bus: &mut dyn BusEventos, since_seq: u64) -> Result<usize, ErrorEcs> {
+        let mut published = 0usize;
+        for event in self.historial.iter().filter(|e| e.seq > since_seq) {
+            bus.registra(event)?;
+            published += 1;
         }
-        Ok(nuevos.len())
+        Ok(published)
     }
-}
 
-// ── E/S a disco (endurecida, sin `unsafe`) ────────────────────────────────
-
-/// Queue file permissions: only its owner reads and writes it
-/// (`0600`).  The queue can carry message text.
-///
-/// Outside of Unix they are not used (the permissions are set by the `umask`), so
-/// there the constant is not used.
-#[cfg_attr(not(unix), allow(dead_code))]
-const PERMISOS_COLA: u32 = 0o600;
-
-/// Counter so that each staging has a different name.
-static CONTADOR_STAGING: AtomicU64 = AtomicU64::new(0);
-
-/// Does this I/O error mean "the path is a symbolic link"?
-///
-/// MEASURED: with `O_NOFOLLOW`, `open(2)` fails with `ELOOP` when last
-/// path component is a symbolic link
-/// (<https://www.man7.org/linux/man-pages/man2/open.2.html>).
-///
-/// `ErrorKind::FilesystemLoop` **does not** work here: it is still an API
-/// inestable (`io_error_more`, <https://github.com/rust-lang/rust/issues/130188>),
-/// so the raw system error is compared.
-#[cfg(unix)]
-fn es_enlace_simbolico(causa: &std::io::Error) -> bool {
-    causa.raw_os_error() == Some(libc::ELOOP)
-}
-
-/// Fuera de Unix no hay `O_NOFOLLOW`: nunca se detecta un enlace.
-#[cfg(not(unix))]
-fn es_enlace_simbolico(_causa: &std::io::Error) -> bool {
-    false
-}
-
-/// The name of the staging file, in the **same directory** as the
-/// destino (obligatorio: un `rename` entre sistemas de ficheros distintos no
-/// es atómico, falla).
-fn staging_para(ruta: &Path) -> PathBuf {
-    let nombre = ruta
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "cola".to_string());
-    let unico = CONTADOR_STAGING.fetch_add(1, AtomicOrdering::Relaxed);
-    let dir = directorio_de(ruta);
-    dir.join(format!(".{}.{}.{}.tmp", nombre, std::process::id(), unico))
-}
-
-/// El directorio que contiene a `ruta` (o `"."` si no tiene).
-fn directorio_de(ruta: &Path) -> &Path {
-    match ruta.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    }
-}
-
-/// Escribe `contenido` en `ruta` de forma **atómica** y endurecida.
-///
-/// The pattern (the correct one for a state file): staging in the same
-/// directorio* → `fsync` → `rename` sobre el destino → (Unix) `fsync` del
-/// directorio.  El `rename` es atómico (POSIX) ⇒ nunca hay un fichero a
-/// socks; and if something fails before, the destination preserves its content.
-///
-/// Endurecimiento, **todo sin `unsafe`**:
-///
-/// * el staging se crea con `create_new` (`O_CREAT|O_EXCL`): es atómico y no
-///   sigue enlaces simbólicos (POSIX lo exige para `O_CREAT|O_EXCL`);
-/// * en Unix, además `O_NOFOLLOW` y permisos `0600`;
-/// * if something fails, the staging is deleted and the destination is not touched.
-///
-/// # Errors
-///
-/// Devuelve [`ErrorEcs`] con la variante y la causa que corresponde.
-fn escribe_atomico(ruta: &Path, contenido: &[u8]) -> Result<(), ErrorEcs> {
-    let dir = directorio_de(ruta);
-    fs::create_dir_all(dir).map_err(|e| ErrorEcs::Directorio {
-        ruta: dir.display().to_string(),
-        causa: e,
-    })?;
-    let staging = staging_para(ruta);
-    let resultado = (|| -> Result<(), ErrorEcs> {
-        let mut opciones = OpenOptions::new();
-        opciones.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opciones.mode(PERMISOS_COLA);
-            opciones.custom_flags(libc::O_NOFOLLOW);
-        }
-        let mut fichero = opciones.open(&staging).map_err(|e| ErrorEcs::Creacion {
-            ruta: staging.display().to_string(),
-            causa: e,
-        })?;
-        fichero
-            .write_all(contenido)
-            .map_err(|e| ErrorEcs::Escritura {
-                ruta: staging.display().to_string(),
-                causa: e,
-            })?;
-        fichero.sync_all().map_err(|e| ErrorEcs::Sincronizacion {
-            ruta: staging.display().to_string(),
-            causa: e,
-        })?;
-        fs::rename(&staging, ruta).map_err(|e| ErrorEcs::Renombrado {
-            ruta: ruta.display().to_string(),
-            causa: e,
-        })
-    })();
-    if resultado.is_err() {
-        // Staging should not be left lying around.
-        let _ = fs::remove_file(&staging);
-        return resultado;
-    }
-    // Durability: the `rename` is an update to the *directory*; without
-    // overturn it, a power outage can lose the replacement (the file
-    // old man reappears).  It's a better effort: the `rename` is already done and not
-    // se puede deshacer.
-    #[cfg(unix)]
-    {
-        if let Ok(fichero_dir) = fs::File::open(dir) {
-            let _ = fichero_dir.sync_all();
-        }
-    }
-    resultado
-}
-
-// ── The bus (the socket for the actual bus) ─────────────────────────────────
-
-/// Event port: where changes come out of the queue.
-///
-/// It is **a single method** on purpose: root implements it on the bus that
-/// there are already (`service_bus.rs` or the board events `board.rs`) untouched
-/// this module.
-pub trait BusEventos {
-    /// Registers an event from the queue.
+    /// Serializes the **complete** internal queue state to JSON for persistence.
     ///
-    /// # Errors
-    ///
-    /// Devuelve [`ErrorEcs::Bus`] si el bus no pudo con el evento.  El root
-    /// lo envuelve con [`ErrorEcs::bus`].
-    fn registra(&mut self, evento: &Evento) -> Result<(), ErrorEcs>;
-}
-
-/// Memory bus: saves events (for tests and inspection).
-#[derive(Clone, Debug, Default)]
-pub struct BusEnMemoria {
-    /// Los eventos registrados, en orden.
-    pub eventos: Vec<Evento>,
-}
-
-impl BusEventos for BusEnMemoria {
-    fn registra(&mut self, evento: &Evento) -> Result<(), ErrorEcs> {
-        self.eventos.push(evento.clone());
-        Ok(())
-    }
-}
-
-/// File bus: an NDJSON journal (one line per event), like those in
-/// repo.
-///
-/// Endurecimiento: en Unix el journal se abre con `O_NOFOLLOW` (un enlace
-/// simbólico da [`ErrorEcs::Simbolo`]) y se crea con permisos `0600` (el
-/// journal carries the text of the messages).
-#[derive(Clone, Debug)]
-pub struct BusNdjson {
-    /// Journal file.
-    pub ruta: PathBuf,
-}
-
-impl BusNdjson {
-    /// Journal en `ruta`.
-    pub fn new(ruta: &Path) -> Self {
-        BusNdjson {
-            ruta: ruta.to_path_buf(),
-        }
-    }
-}
-
-impl BusEventos for BusNdjson {
-    fn registra(&mut self, evento: &Evento) -> Result<(), ErrorEcs> {
-        let dir = directorio_de(&self.ruta);
-        fs::create_dir_all(dir).map_err(|e| ErrorEcs::Directorio {
-            ruta: dir.display().to_string(),
-            causa: e,
-        })?;
-        let mut opciones = OpenOptions::new();
-        opciones.create(true).append(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opciones.mode(PERMISOS_COLA);
-            opciones.custom_flags(libc::O_NOFOLLOW);
-        }
-        let mut fichero = match opciones.open(&self.ruta) {
-            Ok(f) => f,
-            Err(e) if es_enlace_simbolico(&e) => {
-                return Err(ErrorEcs::Simbolo {
-                    ruta: self.ruta.display().to_string(),
-                })
-            }
-            Err(e) => {
-                return Err(ErrorEcs::Escritura {
-                    ruta: self.ruta.display().to_string(),
-                    causa: e,
-                })
-            }
-        };
-        let linea = serde_json::to_string(evento).map_err(|e| ErrorEcs::Formato {
-            ruta: self.ruta.display().to_string(),
-            detalle: e.to_string(),
-        })?;
-        writeln!(fichero, "{}", linea).map_err(|e| ErrorEcs::Escritura {
-            ruta: self.ruta.display().to_string(),
-            causa: e,
-        })
-    }
-}
-
-// ── Capacidades (opt-in) ──────────────────────────────────────────────────
-
-/// What the client has stated it extends.
-///
-/// MEASURED: capabilities are **opt-in**; the agent only announces what the
-/// client requests (`docs/RE_ACP.md:320`).  This module has **its own** game
-/// de capacidades para no depender de `subagentes.rs`: el root construye las
-/// two from the same `_meta` of the `initialize`.
-#[derive(Clone, Debug, Default)]
-pub struct Capacidades {
-    declaradas: BTreeSet<String>,
-}
-
-impl Capacidades {
-    /// Without anything declared (nothing is announced).
-    pub fn nueva() -> Self {
-        Capacidades::default()
-    }
-
-    /// Declara una capacidad.  Devuelve `false` si ya estaba.
-    pub fn declara(&mut self, capacidad: &str) -> bool {
-        self.declaradas.insert(capacidad.to_string())
-    }
-
-    /// Has the customer declared this capability?
-    pub fn pide(&self, capacidad: &str) -> bool {
-        self.declaradas.contains(capacidad)
-    }
-
-    /// Las capacidades declaradas (ordenadas).
-    pub fn declaradas(&self) -> Vec<String> {
-        self.declaradas.iter().cloned().collect()
-    }
-
-    /// Lee las declaraciones de un `_meta` de ACP.
-    ///
-    /// Acepta las dos formas: una clave por capacidad (`{"mdaemon/queue":
-    /// true}`) y una lista (`{"capacidades": ["mdaemon/queue"]}`).
-    pub fn desde_meta(meta: &Value) -> Self {
-        let mut c = Capacidades::nueva();
-        if let Some(obj) = meta.as_object() {
-            for (clave, valor) in obj {
-                if clave == "capacidades" || clave == "capabilities" {
-                    if let Some(lista) = valor.as_array() {
-                        for entrada in lista {
-                            if let Some(s) = entrada.as_str() {
-                                c.declara(s);
-                            }
-                        }
-                    }
-                } else if valor.as_bool() == Some(true) {
-                    c.declara(clave);
-                }
-            }
-        }
-        c
-    }
-}
-
-// ── Extensions (registered by root) ────────────────────────────────────
-
-/// The **own** extensions proposed by this module.
-///
-/// Devuelve la lista `(método, para qué)`; el root la convierte en
-/// `protocol_acp::Extension { namespace: "mdaemon", metodo, para_que }` (ver
-/// `rust-core/src/protocol_acp.rs`).  Se devuelve una lista **propia** (sin
-/// crate types) so that this module does not depend on anything.
-impl Cola {
-    /// The **COMPLETE** status of the queue in JSON (what is persisted).
-    ///
-    /// MEASURED (2026-11-28): the `a_json` of each message is the format of the
-    /// API (no lleva `dirigido` ni `llegada`, que son internos), asi que
-    /// To persist, the entire state is serialized with serde, which if the
-    /// carry.  Without this, reloading the queue would lose the redirection and
-    /// el orden estable.
+    /// MEASURED (2026-11-28): [`Mensaje::a_json`] emits the public API view
+    /// (omitting internal fields like `dirigido` and `llegada`), whereas full
+    /// persistence must preserve steering flags and stable arrival order.
     pub fn estado_json(&self) -> Value {
         json!({
             "version": 1,
@@ -1533,18 +1163,17 @@ impl Cola {
         })
     }
 
-    /// Read the full status of the queue.
+    /// Restores full queue state from a persistence JSON snapshot.
     ///
-    /// El error es un `String` (no un `ErrorCola`): esto es la CAPA DE
-    /// PERSISTENCE (I/O), not the queue logic, which does have errors
-    /// tipados.
+    /// Returns `String` errors (persistence/I/O boundary) rather than domain
+    /// [`ErrorCola`] values.
     pub fn desde_json(v: &Value) -> Result<Cola, String> {
-        let leer = |clave: &str| v.get(clave).cloned().unwrap_or(Value::Null);
-        let mensajes: Vec<Mensaje> = serde_json::from_value(leer("mensajes"))
+        let read_field = |key: &str| v.get(key).cloned().unwrap_or(Value::Null);
+        let mensajes: Vec<Mensaje> = serde_json::from_value(read_field("mensajes"))
             .map_err(|e| format!("cola: mensajes ilegibles: {e}"))?;
-        let sesiones: Vec<String> = serde_json::from_value(leer("sesiones"))
+        let sesiones: Vec<String> = serde_json::from_value(read_field("sesiones"))
             .map_err(|e| format!("cola: sesiones ilegibles: {e}"))?;
-        let historial: Vec<Evento> = serde_json::from_value(leer("historial"))
+        let historial: Vec<Evento> = serde_json::from_value(read_field("historial"))
             .map_err(|e| format!("cola: historial ilegible: {e}"))?;
         Ok(Cola {
             mensajes,
@@ -1556,6 +1185,273 @@ impl Cola {
     }
 }
 
+// ── Hardened Disk I/O (zero `unsafe`) ─────────────────────────────────────
+
+/// Queue file permissions on Unix: owner read/write only (`0600`), since the
+/// queue stores message text.
+#[cfg(unix)]
+const QUEUE_FILE_MODE: u32 = 0o600;
+
+/// Monotonic counter ensuring unique staging filenames per write.
+static STAGING_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Returns `true` if the I/O error indicates the path is a symbolic link.
+///
+/// MEASURED: with `O_NOFOLLOW`, `open(2)` fails with `ELOOP` when the final
+/// path component is a symlink
+/// (<https://www.man7.org/linux/man-pages/man2/open.2.html>).
+///
+/// `ErrorKind::FilesystemLoop` is still unstable
+/// (<https://github.com/rust-lang/rust/issues/130188>), so we compare the raw
+/// OS error directly.
+#[cfg(unix)]
+fn is_symlink_error(err: &std::io::Error) -> bool {
+    err.raw_os_error() == Some(libc::ELOOP)
+}
+
+/// Outside Unix, `O_NOFOLLOW` is unavailable so symlinks are not detected here.
+#[cfg(not(unix))]
+fn is_symlink_error(_err: &std::io::Error) -> bool {
+    false
+}
+
+/// Generates a unique staging path in the **same directory** as `path`
+/// (required for atomic POSIX `rename` on the same filesystem).
+fn staging_path_for(path: &Path) -> PathBuf {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "queue".to_string());
+    let unique = STAGING_COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
+    let dir = parent_dir_of(path);
+    dir.join(format!(".{}.{}.{}.tmp", name, std::process::id(), unique))
+}
+
+/// Returns the parent directory of `path`, or `"."` if it has none.
+fn parent_dir_of(path: &Path) -> &Path {
+    match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    }
+}
+
+/// Writes `content` to `path` **atomically** with symlink hardening (zero
+/// `unsafe`).
+///
+/// Pattern: staging file in the same directory (`O_CREAT|O_EXCL`, `O_NOFOLLOW`,
+/// mode `0600` on Unix) → `fsync` → atomic `rename` → best-effort directory
+/// `fsync` on Unix. On any failure before `rename`, the staging file is removed
+/// and the destination remains untouched.
+///
+/// # Errors
+///
+/// Returns the matching [`ErrorEcs`] variant and underlying cause.
+fn write_atomic(path: &Path, content: &[u8]) -> Result<(), ErrorEcs> {
+    let dir = parent_dir_of(path);
+    fs::create_dir_all(dir).map_err(|e| ErrorEcs::Directorio {
+        ruta: dir.display().to_string(),
+        causa: e,
+    })?;
+    let staging = staging_path_for(path);
+    let result = (|| -> Result<(), ErrorEcs> {
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(QUEUE_FILE_MODE);
+            opts.custom_flags(libc::O_NOFOLLOW);
+        }
+        let mut file = opts.open(&staging).map_err(|e| ErrorEcs::Creacion {
+            ruta: staging.display().to_string(),
+            causa: e,
+        })?;
+        file.write_all(content).map_err(|e| ErrorEcs::Escritura {
+            ruta: staging.display().to_string(),
+            causa: e,
+        })?;
+        file.sync_all().map_err(|e| ErrorEcs::Sincronizacion {
+            ruta: staging.display().to_string(),
+            causa: e,
+        })?;
+        fs::rename(&staging, path).map_err(|e| ErrorEcs::Renombrado {
+            ruta: path.display().to_string(),
+            causa: e,
+        })
+    })();
+    if result.is_err() {
+        // Never leave an orphaned staging file behind.
+        let _ = fs::remove_file(&staging);
+        return result;
+    }
+    // Durability: `rename` updates the parent directory; syncing it prevents a
+    // power loss from reverting to the old entry. Best-effort since the rename
+    // has already succeeded.
+    #[cfg(unix)]
+    {
+        if let Ok(dir_file) = fs::File::open(dir) {
+            let _ = dir_file.sync_all();
+        }
+    }
+    result
+}
+
+// ── Event Bus Adapter ─────────────────────────────────────────────────────
+
+/// Outbound event sink for queue changes.
+///
+/// Intentionally a single-method trait so the root crate can wire it onto the
+/// existing bus (`service_bus.rs` or `board.rs`) without modifying this module.
+pub trait BusEventos {
+    /// Records an event emitted by the queue.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorEcs::Bus`] if the bus fails to record the event (wrapped
+    /// with [`ErrorEcs::bus`]).
+    fn registra(&mut self, event: &Evento) -> Result<(), ErrorEcs>;
+}
+
+/// In-memory event bus collecting events in order (for tests and inspection).
+#[derive(Clone, Debug, Default)]
+pub struct BusEnMemoria {
+    /// Recorded events in publication order.
+    pub eventos: Vec<Evento>,
+}
+
+impl BusEventos for BusEnMemoria {
+    fn registra(&mut self, event: &Evento) -> Result<(), ErrorEcs> {
+        self.eventos.push(event.clone());
+        Ok(())
+    }
+}
+
+/// File-backed event bus appending one NDJSON event per line.
+///
+/// Hardening: on Unix, opens with `O_NOFOLLOW` (symlinks return
+/// [`ErrorEcs::Simbolo`]) and creates the journal with `0600` permissions.
+#[derive(Clone, Debug)]
+pub struct BusNdjson {
+    /// Path to the NDJSON journal file.
+    pub ruta: PathBuf,
+}
+
+impl BusNdjson {
+    /// Creates an NDJSON journal bus writing to `path`.
+    pub fn new(path: &Path) -> Self {
+        BusNdjson {
+            ruta: path.to_path_buf(),
+        }
+    }
+}
+
+impl BusEventos for BusNdjson {
+    fn registra(&mut self, event: &Evento) -> Result<(), ErrorEcs> {
+        let dir = parent_dir_of(&self.ruta);
+        fs::create_dir_all(dir).map_err(|e| ErrorEcs::Directorio {
+            ruta: dir.display().to_string(),
+            causa: e,
+        })?;
+        let mut opts = OpenOptions::new();
+        opts.create(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(QUEUE_FILE_MODE);
+            opts.custom_flags(libc::O_NOFOLLOW);
+        }
+        let mut file = match opts.open(&self.ruta) {
+            Ok(f) => f,
+            Err(e) if is_symlink_error(&e) => {
+                return Err(ErrorEcs::Simbolo {
+                    ruta: self.ruta.display().to_string(),
+                })
+            }
+            Err(e) => {
+                return Err(ErrorEcs::Escritura {
+                    ruta: self.ruta.display().to_string(),
+                    causa: e,
+                })
+            }
+        };
+        let line = serde_json::to_string(event).map_err(|e| ErrorEcs::Formato {
+            ruta: self.ruta.display().to_string(),
+            detalle: e.to_string(),
+        })?;
+        writeln!(file, "{}", line).map_err(|e| ErrorEcs::Escritura {
+            ruta: self.ruta.display().to_string(),
+            causa: e,
+        })
+    }
+}
+
+// ── Opt-In Capabilities ───────────────────────────────────────────────────
+
+/// Capabilities declared by the client during initialization.
+///
+/// MEASURED: capabilities are **opt-in**; the agent only advertises what the
+/// client requests (`docs/RE_ACP.md:320`). This module keeps its own capability
+/// set to avoid depending on `subagentes.rs`; the root crate populates both
+/// from the same `initialize` `_meta` object.
+#[derive(Clone, Debug, Default)]
+pub struct Capacidades {
+    declaradas: BTreeSet<String>,
+}
+
+impl Capacidades {
+    /// Creates an empty capability set (advertises nothing).
+    pub fn nueva() -> Self {
+        Capacidades::default()
+    }
+
+    /// Declares a capability. Returns `false` if it was already present.
+    pub fn declara(&mut self, capability: &str) -> bool {
+        self.declaradas.insert(capability.to_string())
+    }
+
+    /// Returns `true` if the client declared `capability`.
+    pub fn pide(&self, capability: &str) -> bool {
+        self.declaradas.contains(capability)
+    }
+
+    /// Returns all declared capabilities in sorted order.
+    pub fn declaradas(&self) -> Vec<String> {
+        self.declaradas.iter().cloned().collect()
+    }
+
+    /// Parses capability declarations from an ACP `_meta` JSON object.
+    ///
+    /// Supports both flag-per-key (`{"mdaemon/queue": true}`) and array form
+    /// (`{"capacidades": ["mdaemon/queue"]}` or `"capabilities"`).
+    pub fn desde_meta(meta: &Value) -> Self {
+        let mut caps = Capacidades::nueva();
+        if let Some(obj) = meta.as_object() {
+            for (key, value) in obj {
+                if key == "capacidades" || key == "capabilities" {
+                    if let Some(list) = value.as_array() {
+                        for entry in list {
+                            if let Some(s) = entry.as_str() {
+                                caps.declara(s);
+                            }
+                        }
+                    }
+                } else if value.as_bool() == Some(true) {
+                    caps.declara(key);
+                }
+            }
+        }
+        caps
+    }
+}
+
+// ── Extensions (registered by root) ───────────────────────────────────────
+
+/// Returns the extension methods exposed by this module as `(method, summary)`
+/// pairs.
+///
+/// The root crate maps these into `protocol_acp::Extension { namespace:
+/// "mdaemon", .. }` (see `rust-core/src/protocol_acp.rs`), keeping this module
+/// decoupled from crate-internal protocol types.
 pub fn extensiones() -> Vec<(&'static str, &'static str)> {
     vec![
         (
@@ -1578,133 +1474,112 @@ pub fn extensiones() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
-/// Methods that are advertised to a client that has declared
-/// [`CAPACIDAD_COLA`].  Sin declaración, **no** se anuncia nada.
-pub fn anuncios(capacidades: &Capacidades) -> Vec<(&'static str, &'static str)> {
-    if capacidades.pide(CAPACIDAD_COLA) {
+/// Returns the methods advertised to a client that declared
+/// [`CAPACIDAD_COLA`]; returns an empty list otherwise.
+pub fn anuncios(capabilities: &Capacidades) -> Vec<(&'static str, &'static str)> {
+    if capabilities.pide(CAPACIDAD_COLA) {
         extensiones()
     } else {
         Vec::new()
     }
 }
 
-// ── The dispatcher (the thin layer that root plugs in) ─────────────────────
+// ── Dispatcher (thin JSON layer for the root crate) ───────────────────────
 
-/// The actions that this module knows how to do.
+/// Supported dispatcher action names.
 pub const ACCIONES: &[&str] = &["listar", "encolar", "actualizar", "borrar", "redirigir"];
 
-/// Execute an action on the queue.
+/// Executes a queue action from JSON parameters and returns a JSON payload
+/// (`{"ok": true, ...}`) or a typed [`ErrorCola`].
 ///
-/// It is the thin layer: it receives the action and its parameters in JSON and returns the
-/// mismo JSON (`{"ok": true, ...}` o el error tipado).  El root la engancha
-/// tal cual a `mdaemon/queue/*` o a la tool MCP.
+/// The root crate wires this directly to `mdaemon/queue/*` or an MCP tool.
 pub fn opera(
-    cola: &mut Cola,
-    accion: &str,
+    queue: &mut Cola,
+    action: &str,
     params: &Value,
-    ahora_s: u64,
+    now_s: u64,
 ) -> Result<Value, ErrorCola> {
-    match accion {
+    match action {
         "listar" => {
-            let filtro = filtro_desde_json(params);
-            let lista = cola.listar(&filtro)?;
-            let mensajes: Vec<Value> = lista.iter().map(|m| m.a_json()).collect();
+            let filter = filter_from_json(params);
+            let list = queue.listar(&filter)?;
+            let messages: Vec<Value> = list.iter().map(Mensaje::a_json).collect();
             Ok(json!({
                 "ok": true,
-                "messages_in_queued": mensajes,
-                "total": lista.len(),
+                "messages_in_queued": messages,
+                "total": list.len(),
             }))
         }
         "encolar" => {
-            let peticion = peticion_desde_json(params)?;
-            let mensaje = cola.encolar(peticion, ahora_s)?;
-            Ok(json!({ "ok": true, "message": mensaje.a_json() }))
+            let req = enqueue_request_from_json(params)?;
+            let msg = queue.encolar(req, now_s)?;
+            Ok(json!({ "ok": true, "message": msg.a_json() }))
         }
         "actualizar" => {
-            let peticion = peticion_actualizar_desde_json(params)?;
-            let mensaje = cola.actualizar(peticion, ahora_s)?;
-            Ok(json!({ "ok": true, "message": mensaje.a_json() }))
+            let req = update_request_from_json(params)?;
+            let msg = queue.actualizar(req, now_s)?;
+            Ok(json!({ "ok": true, "message": msg.a_json() }))
         }
         "borrar" => {
-            let id = texto_obligatorio(params, "id")?;
-            let mensaje = cola.borrar(&id, ahora_s)?;
-            Ok(json!({ "ok": true, "message": mensaje.a_json() }))
+            let id = required_str(params, "id")?;
+            let msg = queue.borrar(&id, now_s)?;
+            Ok(json!({ "ok": true, "message": msg.a_json() }))
         }
         "redirigir" => {
-            let id = texto_obligatorio(params, "id")?;
-            let prioridad = params.get("priority").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
-            let mensaje = cola.redirigir(&id, prioridad, ahora_s)?;
-            Ok(json!({ "ok": true, "message": message_json(&mensaje) }))
+            let id = required_str(params, "id")?;
+            let priority = params.get("priority").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
+            let msg = queue.redirigir(&id, priority, now_s)?;
+            Ok(json!({ "ok": true, "message": msg.a_json() }))
         }
-        otro => Err(ErrorCola::AccionDesconocida {
-            accion: otro.to_string(),
+        other => Err(ErrorCola::AccionDesconocida {
+            accion: other.to_string(),
         }),
     }
 }
 
-/// The message in JSON (dispatcher's helper).
-fn message_json(mensaje: &Mensaje) -> Value {
-    mensaje.a_json()
+/// Reads an optional string field from JSON parameters.
+fn optional_str(params: &Value, field: &str) -> Option<String> {
+    params.get(field).and_then(|v| v.as_str()).map(String::from)
 }
 
-/// Lee un campo de texto obligatorio.
-fn texto_obligatorio(params: &Value, campo: &str) -> Result<String, ErrorCola> {
-    params
-        .get(campo)
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string())
-        .ok_or_else(|| ErrorCola::PeticionIncompleta {
-            campo: campo.to_string(),
-        })
+/// Reads a required string field from JSON parameters.
+fn required_str(params: &Value, field: &str) -> Result<String, ErrorCola> {
+    optional_str(params, field).ok_or_else(|| ErrorCola::PeticionIncompleta {
+        campo: field.to_string(),
+    })
 }
 
-/// The listing filter, from JSON.
-fn filtro_desde_json(params: &Value) -> FiltroCola {
+/// Parses a listing filter from JSON parameters.
+fn filter_from_json(params: &Value) -> FiltroCola {
     FiltroCola {
-        sesion: params
-            .get("session_id")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string()),
+        sesion: optional_str(params, "session_id"),
         limite: params.get("limit").and_then(|v| v.as_u64()).unwrap_or(0) as usize,
     }
 }
 
-/// The queuing request, from JSON.
-fn peticion_desde_json(params: &Value) -> Result<PeticionEncolar, ErrorCola> {
-    let sesion = texto_obligatorio(params, "session_id")?;
-    let texto = texto_obligatorio(params, "text")?;
-    let prioridad = params.get("priority").and_then(|v| v.as_i64()).unwrap_or(0) as i32;
-    let id = params
-        .get("id")
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
+/// Parses an enqueue request from JSON parameters.
+fn enqueue_request_from_json(params: &Value) -> Result<PeticionEncolar, ErrorCola> {
     Ok(PeticionEncolar {
-        sesion,
-        texto,
-        prioridad,
-        id,
+        sesion: required_str(params, "session_id")?,
+        texto: required_str(params, "text")?,
+        prioridad: params.get("priority").and_then(|v| v.as_i64()).unwrap_or(0) as i32,
+        id: optional_str(params, "id"),
     })
 }
 
-/// The update request, from JSON.
-fn peticion_actualizar_desde_json(params: &Value) -> Result<PeticionActualizar, ErrorCola> {
-    let id = texto_obligatorio(params, "id")?;
-    let texto = params
-        .get("text")
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
-    let prioridad = params
-        .get("priority")
-        .and_then(|v| v.as_i64())
-        .map(|v| v as i32);
+/// Parses an update request from JSON parameters.
+fn update_request_from_json(params: &Value) -> Result<PeticionActualizar, ErrorCola> {
     Ok(PeticionActualizar {
-        id,
-        texto,
-        prioridad,
+        id: required_str(params, "id")?,
+        texto: optional_str(params, "text"),
+        prioridad: params
+            .get("priority")
+            .and_then(|v| v.as_i64())
+            .map(|v| v as i32),
     })
 }
 
-/// The current epoch (for the dispatcher).
+/// Returns the current Unix epoch timestamp in seconds.
 pub fn ahora_s() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1720,125 +1595,128 @@ pub fn ahora_s() -> u64 {
 mod tests {
     use super::*;
 
-    /// Single session queue with three messages.
-    fn cola_de_prueba() -> Cola {
-        let mut cola = Cola::con_sesiones(&["s1"]);
-        cola.encolar(PeticionEncolar::nueva("s1", "hola"), 10)
+    /// Builds a single-session queue preloaded with three messages.
+    fn sample_queue() -> Cola {
+        let mut queue = Cola::con_sesiones(&["s1"]);
+        queue
+            .encolar(PeticionEncolar::nueva("s1", "hello"), 10)
             .unwrap();
-        cola.encolar(PeticionEncolar::nueva("s1", "qué tal"), 20)
+        queue
+            .encolar(PeticionEncolar::nueva("s1", "how are you"), 20)
             .unwrap();
-        cola.encolar(PeticionEncolar::nueva("s1", "adios"), 30)
+        queue
+            .encolar(PeticionEncolar::nueva("s1", "goodbye"), 30)
             .unwrap();
-        cola
+        queue
     }
 
     #[test]
-    fn encolar_y_listar_mantiene_el_orden() {
-        let cola = cola_de_prueba();
-        let lista = cola.listar(&FiltroCola::default()).unwrap();
-        assert_eq!(lista.len(), 3);
-        assert_eq!(lista[0].texto, "hola");
-        assert_eq!(lista[1].texto, "qué tal");
-        assert_eq!(lista[2].texto, "adios");
-        // The positions are 1, 2, 3 (in line, in queue order).
-        assert_eq!(lista[0].posicion, 1);
-        assert_eq!(lista[2].posicion, 3);
-        assert_eq!(cola.total(), 3);
+    fn enqueue_and_list_preserve_order() {
+        let queue = sample_queue();
+        let list = queue.listar(&FiltroCola::default()).unwrap();
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0].texto, "hello");
+        assert_eq!(list[1].texto, "how are you");
+        assert_eq!(list[2].texto, "goodbye");
+        // Active positions are 1, 2, 3 in queue order.
+        assert_eq!(list[0].posicion, 1);
+        assert_eq!(list[2].posicion, 3);
+        assert_eq!(queue.total(), 3);
     }
 
     #[test]
-    fn la_prioridad_manda_al_encolar() {
-        let mut cola = Cola::con_sesiones(&["s1"]);
-        cola.encolar(PeticionEncolar::nueva("s1", "normal"), 1)
+    fn priority_orders_enqueued_messages() {
+        let mut queue = Cola::con_sesiones(&["s1"]);
+        queue
+            .encolar(PeticionEncolar::nueva("s1", "normal"), 1)
             .unwrap();
-        cola.encolar(PeticionEncolar::nueva("s1", "urgente").con_prioridad(9), 2)
+        queue
+            .encolar(PeticionEncolar::nueva("s1", "urgent").con_prioridad(9), 2)
             .unwrap();
-        let lista = cola.listar(&FiltroCola::default()).unwrap();
-        assert_eq!(lista[0].texto, "urgente");
-        assert_eq!(lista[1].texto, "normal");
+        let list = queue.listar(&FiltroCola::default()).unwrap();
+        assert_eq!(list[0].texto, "urgent");
+        assert_eq!(list[1].texto, "normal");
     }
 
     #[test]
-    fn actualizar_no_pierde_el_mensaje() {
-        let mut cola = cola_de_prueba();
-        let id = cola.listar(&FiltroCola::default()).unwrap()[0].id.clone();
-        let actualizado = cola
+    fn update_preserves_message_identity() {
+        let mut queue = sample_queue();
+        let id = queue.listar(&FiltroCola::default()).unwrap()[0].id.clone();
+        let updated = queue
             .actualizar(
-                PeticionActualizar::nueva(&id).con_texto("hola de nuevo"),
+                PeticionActualizar::nueva(&id).con_texto("hello again"),
                 50,
             )
             .unwrap();
-        // The message is still in the queue, with its id and session.
-        assert_eq!(actualizado.id, id);
-        assert_eq!(actualizado.sesion, "s1");
-        assert_eq!(actualizado.texto, "hola de nuevo");
+        // Message remains in the queue with its original ID, session, and creation time.
+        assert_eq!(updated.id, id);
+        assert_eq!(updated.sesion, "s1");
+        assert_eq!(updated.texto, "hello again");
         assert_eq!(
-            actualizado.creado_s, 10,
-            "no se pierde el momento de creación"
+            updated.creado_s, 10,
+            "creation timestamp must be preserved"
         );
-        let lista = cola.listar(&FiltroCola::default()).unwrap();
-        assert_eq!(lista.len(), 3);
-        assert!(lista
-            .iter()
-            .any(|m| m.id == id && m.texto == "hola de nuevo"));
+        let list = queue.listar(&FiltroCola::default()).unwrap();
+        assert_eq!(list.len(), 3);
+        assert!(list.iter().any(|m| m.id == id && m.texto == "hello again"));
     }
 
     #[test]
-    fn borrar_no_deja_rastro_en_la_cola_pero_si_en_el_historial() {
-        let mut cola = cola_de_prueba();
-        let id = cola.listar(&FiltroCola::default()).unwrap()[0].id.clone();
-        let borrado = cola.borrar(&id, 40).unwrap();
-        assert_eq!(borrado.id, id);
-        // 1) It is no longer in the queue.
-        assert!(cola.buscar(&id).is_none());
-        let lista = cola.listar(&FiltroCola::default()).unwrap();
-        assert_eq!(lista.len(), 2);
-        assert!(!lista.iter().any(|m| m.id == id));
-        // 2) It is in the history, with its reason.
-        let evento = cola
+    fn delete_removes_from_queue_but_leaves_history_trace() {
+        let mut queue = sample_queue();
+        let id = queue.listar(&FiltroCola::default()).unwrap()[0].id.clone();
+        let deleted = queue.borrar(&id, 40).unwrap();
+        assert_eq!(deleted.id, id);
+        // 1) No longer present in the queue.
+        assert!(queue.buscar(&id).is_none());
+        let list = queue.listar(&FiltroCola::default()).unwrap();
+        assert_eq!(list.len(), 2);
+        assert!(!list.iter().any(|m| m.id == id));
+        // 2) Recorded in history with its reason.
+        let event = queue
             .historial()
             .iter()
             .find(|e| e.mensaje_id == id && e.accion == Accion::Eliminado)
-            .expect("el borrado deja traza en el historial");
-        assert_eq!(evento.motivo, "borrado de la cola");
+            .expect("deletion must leave a trace in history");
+        assert_eq!(event.motivo, "borrado de la cola");
     }
 
     #[test]
-    fn redirigir_pone_el_mensaje_al_frente_sin_perderlo() {
-        let mut cola = cola_de_prueba();
-        let id = cola.listar(&FiltroCola::default()).unwrap()[2].id.clone();
-        let antes = cola.buscar(&id).cloned().unwrap();
-        let redirigido = cola.redirigir(&id, 5, 60).unwrap();
-        // The message is NOT lost: it preserves id, session, text and creation.
-        assert_eq!(redirigido.id, antes.id);
-        assert_eq!(redirigido.sesion, antes.sesion);
-        assert_eq!(redirigido.texto, antes.texto);
-        assert_eq!(redirigido.creado_s, antes.creado_s);
-        // But change the priority and come to the front.
-        assert_eq!(redirigido.prioridad, 5);
-        assert!(redirigido.dirigido);
-        assert_eq!(redirigido.posicion, 1);
-        let lista = cola.listar(&FiltroCola::default()).unwrap();
-        assert_eq!(lista[0].id, id);
-        assert_eq!(lista.len(), 3, "siguen estando los mismos mensajes");
+    fn steer_moves_message_to_front_without_losing_fields() {
+        let mut queue = sample_queue();
+        let id = queue.listar(&FiltroCola::default()).unwrap()[2].id.clone();
+        let before = queue.buscar(&id).cloned().unwrap();
+        let steered = queue.redirigir(&id, 5, 60).unwrap();
+        // Original identity, session, text, and creation time stay intact.
+        assert_eq!(steered.id, before.id);
+        assert_eq!(steered.sesion, before.sesion);
+        assert_eq!(steered.texto, before.texto);
+        assert_eq!(steered.creado_s, before.creado_s);
+        // Priority, steered flag, and queue position update.
+        assert_eq!(steered.prioridad, 5);
+        assert!(steered.dirigido);
+        assert_eq!(steered.posicion, 1);
+        let list = queue.listar(&FiltroCola::default()).unwrap();
+        assert_eq!(list[0].id, id);
+        assert_eq!(list.len(), 3, "all messages must remain present");
     }
 
     #[test]
-    fn el_mensaje_duplicado_es_un_error_tipado() {
-        let mut cola = cola_de_prueba();
-        let id = cola.listar(&FiltroCola::default()).unwrap()[0].id.clone();
-        let err = cola
-            .encolar(PeticionEncolar::nueva("s1", "otro").con_id(&id), 70)
+    fn duplicate_message_returns_typed_error() {
+        let mut queue = sample_queue();
+        let id = queue.listar(&FiltroCola::default()).unwrap()[0].id.clone();
+        let err = queue
+            .encolar(PeticionEncolar::nueva("s1", "other").con_id(&id), 70)
             .unwrap_err();
         assert_eq!(err, ErrorCola::MensajeDuplicado { id: id.clone() });
         assert_eq!(err.code(), "duplicado");
     }
 
     #[test]
-    fn la_sesion_inexistente_es_un_error_tipado() {
-        let mut cola = Cola::con_sesiones(&["s1"]);
-        let err = cola
-            .encolar(PeticionEncolar::nueva("s9", "hola"), 80)
+    fn unknown_session_returns_typed_error() {
+        let mut queue = Cola::con_sesiones(&["s1"]);
+        let err = queue
+            .encolar(PeticionEncolar::nueva("s9", "hello"), 80)
             .unwrap_err();
         assert_eq!(
             err,
@@ -1847,261 +1725,259 @@ mod tests {
             }
         );
         assert_eq!(err.code(), "sesion_inexistente");
-        // And when listing for a session that doesn't exist, too.
-        let filtro = FiltroCola {
+        // Listing for an unknown session returns the same error code.
+        let filter = FiltroCola {
             sesion: Some("s9".to_string()),
             limite: 0,
         };
         assert_eq!(
-            cola.listar(&filtro).unwrap_err().code(),
+            queue.listar(&filter).unwrap_err().code(),
             "sesion_inexistente"
         );
     }
 
     #[test]
-    fn la_cola_vacia_es_un_error_tipado() {
-        let cola = Cola::con_sesiones(&["s1"]);
-        let err = cola.listar(&FiltroCola::default()).unwrap_err();
+    fn empty_queue_returns_typed_error() {
+        let queue = Cola::con_sesiones(&["s1"]);
+        let err = queue.listar(&FiltroCola::default()).unwrap_err();
         assert_eq!(err, ErrorCola::ColaVacia);
         assert_eq!(err.code(), "cola_vacia");
-        // And when requesting the following message.
-        assert_eq!(cola.siguiente("s1").unwrap_err(), ErrorCola::ColaVacia);
+        // Peeking the next message on an empty queue also returns ColaVacia.
+        assert_eq!(queue.siguiente("s1").unwrap_err(), ErrorCola::ColaVacia);
     }
 
     #[test]
-    fn el_mensaje_ya_consumido_es_un_error_tipado() {
-        let mut cola = cola_de_prueba();
-        let id = cola.listar(&FiltroCola::default()).unwrap()[0].id.clone();
-        let consumido = cola.consumir("s1", 90).unwrap();
-        assert_eq!(consumido.id, id);
-        assert_eq!(consumido.estado, EstadoMensaje::Consumido);
-        // Touching it after consuming it gives the type error.
-        let err = cola
+    fn consumed_message_returns_typed_error_on_mutation() {
+        let mut queue = sample_queue();
+        let id = queue.listar(&FiltroCola::default()).unwrap()[0].id.clone();
+        let consumed = queue.consumir("s1", 90).unwrap();
+        assert_eq!(consumed.id, id);
+        assert_eq!(consumed.estado, EstadoMensaje::Consumido);
+        // Modifying after delivery yields MensajeYaConsumido.
+        let err = queue
             .actualizar(PeticionActualizar::nueva(&id), 91)
             .unwrap_err();
         assert_eq!(err, ErrorCola::MensajeYaConsumido { id: id.clone() });
         assert_eq!(err.code(), "ya_consumido");
-        // Tampoco se puede borrar ni redirigir.
-        assert_eq!(cola.borrar(&id, 92).unwrap_err().code(), "ya_consumido");
+        // Deleting and steering are also rejected.
+        assert_eq!(queue.borrar(&id, 92).unwrap_err().code(), "ya_consumido");
         assert_eq!(
-            cola.redirigir(&id, 1, 93).unwrap_err().code(),
+            queue.redirigir(&id, 1, 93).unwrap_err().code(),
             "ya_consumido"
         );
     }
 
     #[test]
-    fn el_historial_explica_cada_cambio_de_estado() {
-        let mut cola = cola_de_prueba();
-        let id = cola.listar(&FiltroCola::default()).unwrap()[0].id.clone();
-        cola.actualizar(PeticionActualizar::nueva(&id).con_texto("nuevo"), 100)
+    fn history_explains_each_state_change() {
+        let mut queue = sample_queue();
+        let id = queue.listar(&FiltroCola::default()).unwrap()[0].id.clone();
+        queue
+            .actualizar(PeticionActualizar::nueva(&id).con_texto("updated"), 100)
             .unwrap();
-        cola.redirigir(&id, 3, 110).unwrap();
-        cola.consumir("s1", 120).unwrap();
-        let mio: Vec<&Evento> = cola
+        queue.redirigir(&id, 3, 110).unwrap();
+        queue.consumir("s1", 120).unwrap();
+        let events: Vec<&Evento> = queue
             .historial()
             .iter()
             .filter(|e| e.mensaje_id == id)
             .collect();
-        assert_eq!(mio.len(), 4);
-        assert_eq!(mio[0].accion, Accion::Encolado);
-        assert_eq!(mio[1].accion, Accion::Actualizado);
-        assert!(mio[1].motivo.contains("texto"));
-        assert_eq!(mio[2].accion, Accion::Redirigido);
-        assert!(mio[2].motivo.contains("prioridad 3"));
-        assert_eq!(mio[3].accion, Accion::Consumido);
-        // La secuencia es monótona.
-        assert!(mio[0].seq < mio[1].seq && mio[1].seq < mio[3].seq);
+        assert_eq!(events.len(), 4);
+        assert_eq!(events[0].accion, Accion::Encolado);
+        assert_eq!(events[1].accion, Accion::Actualizado);
+        assert!(events[1].motivo.contains("texto"));
+        assert_eq!(events[2].accion, Accion::Redirigido);
+        assert!(events[2].motivo.contains("prioridad 3"));
+        assert_eq!(events[3].accion, Accion::Consumido);
+        // Sequence numbers strictly increase.
+        assert!(events[0].seq < events[1].seq && events[1].seq < events[3].seq);
     }
 
     #[test]
-    fn la_cola_se_guarda_y_se_carga_sin_perder_nada() {
-        let cola = cola_de_prueba();
-        let ruta = std::env::temp_dir().join(format!("md-cola-{}.json", std::process::id()));
-        let _ = fs::remove_file(&ruta);
-        cola.guarda(&ruta).unwrap();
-        let cargada = Cola::carga(&ruta).unwrap();
-        let lista = cargada.listar(&FiltroCola::default()).unwrap();
-        assert_eq!(lista.len(), 3);
-        assert_eq!(lista[0].texto, "hola");
-        assert_eq!(cargada.sesiones(), &["s1".to_string()]);
-        // A file that does not exist = empty queue (not an error).
-        let ruta_ausente = std::env::temp_dir().join("md-cola-no-existe-este-fichero.json");
-        let _ = fs::remove_file(&ruta_ausente);
-        assert_eq!(Cola::carga(&ruta_ausente).unwrap().total(), 0);
-        let _ = fs::remove_file(&ruta);
+    fn queue_save_and_load_round_trip() {
+        let queue = sample_queue();
+        let path = std::env::temp_dir().join(format!("md-queue-{}.json", std::process::id()));
+        let _ = fs::remove_file(&path);
+        queue.guarda(&path).unwrap();
+        let loaded = Cola::carga(&path).unwrap();
+        let list = loaded.listar(&FiltroCola::default()).unwrap();
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0].texto, "hello");
+        assert_eq!(loaded.sesiones(), &["s1".to_string()]);
+        // A missing file loads as an empty queue rather than an error.
+        let missing_path = std::env::temp_dir().join("md-queue-does-not-exist.json");
+        let _ = fs::remove_file(&missing_path);
+        assert_eq!(Cola::carga(&missing_path).unwrap().total(), 0);
+        let _ = fs::remove_file(&path);
     }
 
     #[test]
-    fn el_guardado_es_atomico_y_no_deja_ficheros_tirados() {
-        // MEASURED: staging (create_new) + fsync + rename => nunca hay un
-        // file halfway, and the staging does not stop there.
-        let dir = std::env::temp_dir().join(format!("md-cola-atomic-{}", std::process::id()));
+    fn atomic_save_leaves_no_stray_staging_files() {
+        // MEASURED: staging (`create_new`) + `fsync` + `rename` ensures no
+        // partial file is visible and no staging file remains afterward.
+        let dir = std::env::temp_dir().join(format!("md-queue-atomic-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let ruta = dir.join("cola.json");
-        let cola = cola_de_prueba();
-        cola.guarda(&ruta).unwrap();
-        // 1) El destino existe y es JSON válido.
-        let texto = fs::read_to_string(&ruta).unwrap();
-        assert!(texto.contains("mensajes"));
-        // 2) No queda ningún staging.
-        let sobrantes: Vec<String> = fs::read_dir(&dir)
+        let path = dir.join("queue.json");
+        let queue = sample_queue();
+        queue.guarda(&path).unwrap();
+        // 1) Destination exists with valid serialized queue JSON.
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("mensajes"));
+        // 2) No staging files remain in the directory.
+        let leftovers: Vec<String> = fs::read_dir(&dir)
             .unwrap()
             .flatten()
             .map(|e| e.file_name().to_string_lossy().to_string())
-            .filter(|n| n != "cola.json")
+            .filter(|n| n != "queue.json")
             .collect();
-        assert!(sobrantes.is_empty(), "ficheros tirados: {:?}", sobrantes);
-        // 3) Save again REPLACES (does not fail, does not duplicate).
-        cola.guarda(&ruta).unwrap();
-        assert_eq!(Cola::carga(&ruta).unwrap().total(), 3);
+        assert!(leftovers.is_empty(), "leftover staging files: {:?}", leftovers);
+        // 3) Saving again replaces the file cleanly without failing or duplicating.
+        queue.guarda(&path).unwrap();
+        assert_eq!(Cola::carga(&path).unwrap().total(), 3);
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]
     #[test]
-    fn un_enlace_simbolico_no_se_sigue_al_guardar_ni_al_cargar() {
-        // MEASURED: con O_NOFOLLOW, `open(2)` falla con ELOOP si el último
-        // path component is a symbolic link.
+    fn symlink_is_not_followed_on_save_or_load() {
+        // MEASURED: with `O_NOFOLLOW`, `open(2)` fails with `ELOOP` when the
+        // final path component is a symbolic link.
         use std::os::unix::fs::symlink;
-        let dir = std::env::temp_dir().join(format!("md-cola-link-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("md-queue-link-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let victima = dir.join("victima.json");
+        let victim = dir.join("victim.json");
         fs::write(
-            &victima,
+            &victim,
             "{\"mensajes\":[],\"sesiones\":[],\"historial\":[],\"contador\":0,\"secuencia\":0}",
         )
         .unwrap();
-        let enlace = dir.join("cola.json");
-        let _ = fs::remove_file(&enlace);
-        symlink(&victima, &enlace).unwrap();
+        let link = dir.join("queue.json");
+        let _ = fs::remove_file(&link);
+        symlink(&victim, &link).unwrap();
 
-        // 1) Load via link: typo, victim not read.
-        let err = Cola::carga(&enlace).unwrap_err();
+        // 1) Loading through a symlink returns a typed error without reading the victim.
+        let err = Cola::carga(&link).unwrap_err();
         assert_eq!(err.code(), "simbolo");
 
-        // 2) Save over the link: the `rename` REPLACES the link (not
-        // write through it) ⇒ the victim remains intact.
-        let cola = cola_de_prueba();
-        cola.guarda(&enlace).unwrap();
-        let victima_tras = fs::read_to_string(&victima).unwrap();
+        // 2) Saving over a symlink replaces the link via `rename` without writing to the victim.
+        let queue = sample_queue();
+        queue.guarda(&link).unwrap();
+        let victim_after = fs::read_to_string(&victim).unwrap();
         assert!(
-            !victima_tras.contains("hola"),
-            "se escribió a través del enlace"
+            !victim_after.contains("hello"),
+            "must not write through symlink"
         );
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]
     #[test]
-    fn el_journal_no_se_sigue_si_es_un_enlace_simbolico() {
+    fn journal_refuses_symlink_target() {
         use std::os::unix::fs::symlink;
-        let dir = std::env::temp_dir().join(format!("md-cola-journal-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("md-queue-journal-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        let victima = dir.join("victima.ndjson");
-        fs::write(&victima, "").unwrap();
-        let enlace = dir.join("journal.ndjson");
-        let _ = fs::remove_file(&enlace);
-        symlink(&victima, &enlace).unwrap();
-        let mut bus = BusNdjson::new(&enlace);
-        let cola = cola_de_prueba();
-        let err = cola.publica(&mut bus, 0).unwrap_err();
+        let victim = dir.join("victim.ndjson");
+        fs::write(&victim, "").unwrap();
+        let link = dir.join("journal.ndjson");
+        let _ = fs::remove_file(&link);
+        symlink(&victim, &link).unwrap();
+        let mut bus = BusNdjson::new(&link);
+        let queue = sample_queue();
+        let err = queue.publica(&mut bus, 0).unwrap_err();
         assert_eq!(err.code(), "simbolo");
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn los_errores_son_tipados_y_tienen_codigo_estable() {
-        // C-GOOD-ERR: un error de biblioteca implementa Error y Display.
+    fn errors_are_typed_with_stable_codes() {
+        // C-GOOD-ERR: library errors implement Error and Display.
         let err = ErrorCola::ColaVacia;
         assert_eq!(err.code(), "cola_vacia");
         assert!(!err.to_string().is_empty());
-        let como_error: &dyn std::error::Error = &err;
-        assert!(!como_error.to_string().is_empty());
-        // And the I/O error too, with its original cause.
-        let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "sin permiso");
+        let as_error: &dyn std::error::Error = &err;
+        assert!(!as_error.to_string().is_empty());
+        // I/O errors also expose their underlying cause via `source()`.
+        let io_err = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "permission denied");
         let ecs = ErrorEcs::Lectura {
             ruta: "/x".to_string(),
-            causa: io,
+            causa: io_err,
         };
         assert_eq!(ecs.code(), "lectura");
         assert!(!ecs.to_string().is_empty());
-        // `source` es un método del trait: se llama cualificado para no
-        // need the `use` of the trait in the test.
+        // Call `source` fully qualified to avoid importing the trait in the test.
         assert!(std::error::Error::source(&ecs).is_some());
     }
 
     #[test]
-    fn los_cambios_salen_por_el_bus() {
-        let cola = cola_de_prueba();
+    fn changes_publish_incrementally_to_bus() {
+        let queue = sample_queue();
         let mut bus = BusEnMemoria::default();
-        let publicados = cola.publica(&mut bus, 0).unwrap();
-        assert_eq!(publicados, 3);
+        let published = queue.publica(&mut bus, 0).unwrap();
+        assert_eq!(published, 3);
         assert_eq!(bus.eventos.len(), 3);
         assert_eq!(bus.eventos[0].accion, Accion::Encolado);
-        // Publicar otra vez con el mismo `desde_seq` repite; con el último
-        // `seq` no repite nada.
-        let nada = cola.publica(&mut bus, 3).unwrap();
-        assert_eq!(nada, 0);
+        // Publishing again from the latest sequence emits nothing.
+        let none = queue.publica(&mut bus, 3).unwrap();
+        assert_eq!(none, 0);
         assert_eq!(bus.eventos.len(), 3);
     }
 
     #[test]
-    fn la_info_de_la_cola_trae_los_mensajes_encolados() {
-        let mut cola = cola_de_prueba();
-        let id = cola.listar(&FiltroCola::default()).unwrap()[0].id.clone();
-        cola.consumir("s1", 130).unwrap();
-        let info = cola.info();
+    fn queue_info_returns_only_queued_messages() {
+        let mut queue = sample_queue();
+        let id = queue.listar(&FiltroCola::default()).unwrap()[0].id.clone();
+        queue.consumir("s1", 130).unwrap();
+        let info = queue.info();
         assert_eq!(info["ok"], json!(true));
-        let encolados = info["messages_in_queued"].as_array().unwrap();
-        assert_eq!(encolados.len(), 2);
-        // The consumed is no longer in the queue (but its record is still there).
-        assert!(!encolados.iter().any(|m| m["id"] == json!(id)));
-        assert!(cola.buscar(&id).is_some());
+        let queued = info["messages_in_queued"].as_array().unwrap();
+        assert_eq!(queued.len(), 2);
+        // Consumed message leaves active info but remains searchable by ID.
+        assert!(!queued.iter().any(|m| m["id"] == json!(id)));
+        assert!(queue.buscar(&id).is_some());
     }
 
     #[test]
-    fn el_despachador_atiende_las_cinco_acciones() {
-        let mut cola = Cola::con_sesiones(&["s1"]);
-        let encolado = opera(
-            &mut cola,
+    fn dispatcher_handles_all_five_actions() {
+        let mut queue = Cola::con_sesiones(&["s1"]);
+        let enqueued = opera(
+            &mut queue,
             "encolar",
-            &json!({"session_id": "s1", "text": "hola"}),
+            &json!({"session_id": "s1", "text": "hello"}),
             200,
         )
         .unwrap();
-        let id = encolado["message"]["id"].as_str().unwrap().to_string();
-        let actualizado = opera(
-            &mut cola,
+        let id = enqueued["message"]["id"].as_str().unwrap().to_string();
+        let updated = opera(
+            &mut queue,
             "actualizar",
-            &json!({"id": id, "text": "hola2"}),
+            &json!({"id": id, "text": "hello2"}),
             201,
         )
         .unwrap();
-        assert_eq!(actualizado["message"]["text"], json!("hola2"));
-        let redirigido = opera(
-            &mut cola,
+        assert_eq!(updated["message"]["text"], json!("hello2"));
+        let steered = opera(
+            &mut queue,
             "redirigir",
             &json!({"id": id, "priority": 7}),
             202,
         )
         .unwrap();
-        assert_eq!(redirigido["message"]["priority"], json!(7));
-        let listado = opera(&mut cola, "listar", &json!({}), 203).unwrap();
-        assert_eq!(listado["total"], json!(1));
-        let borrado = opera(&mut cola, "borrar", &json!({"id": id}), 204).unwrap();
-        assert_eq!(borrado["ok"], json!(true));
-        // Acción desconocida y petición incompleta: errores tipados.
+        assert_eq!(steered["message"]["priority"], json!(7));
+        let listed = opera(&mut queue, "listar", &json!({}), 203).unwrap();
+        assert_eq!(listed["total"], json!(1));
+        let deleted = opera(&mut queue, "borrar", &json!({"id": id}), 204).unwrap();
+        assert_eq!(deleted["ok"], json!(true));
+        // Unknown action and missing required field return typed errors.
         assert_eq!(
-            opera(&mut cola, "inventada", &json!({}), 205)
+            opera(&mut queue, "unknown_action", &json!({}), 205)
                 .unwrap_err()
                 .code(),
             "accion_desconocida"
         );
         assert_eq!(
-            opera(&mut cola, "borrar", &json!({}), 206)
+            opera(&mut queue, "borrar", &json!({}), 206)
                 .unwrap_err()
                 .code(),
             "peticion_incompleta"
@@ -2109,32 +1985,32 @@ mod tests {
     }
 
     #[test]
-    fn sin_declaracion_del_cliente_no_se_anuncia_la_cola() {
-        // MEASURED: el opt-in es mutuo (`docs/RE_ACP.md:320`).
-        let vacio = Capacidades::nueva();
-        assert!(anuncios(&vacio).is_empty());
-        let mut declara = Capacidades::nueva();
-        assert!(declara.declara(CAPACIDAD_COLA));
-        let anuncios = anuncios(&declara);
-        assert_eq!(anuncios.len(), 5);
-        assert!(anuncios.iter().any(|(m, _)| *m == "queue/steer"));
+    fn queue_is_not_advertised_without_client_opt_in() {
+        // MEASURED: opt-in is mutual (`docs/RE_ACP.md:320`).
+        let empty = Capacidades::nueva();
+        assert!(anuncios(&empty).is_empty());
+        let mut declared = Capacidades::nueva();
+        assert!(declared.declara(CAPACIDAD_COLA));
+        let advertised = anuncios(&declared);
+        assert_eq!(advertised.len(), 5);
+        assert!(advertised.iter().any(|(m, _)| *m == "queue/steer"));
     }
 
     #[test]
-    fn las_extensiones_propias_cuadran_con_las_acciones() {
-        let ext = extensiones();
-        assert_eq!(ext.len(), ACCIONES.len());
-        let nombres: Vec<&str> = ext.iter().map(|(m, _)| *m).collect();
-        assert!(nombres.contains(&"queue/list"));
-        assert!(nombres.contains(&"queue/enqueue"));
-        assert!(nombres.contains(&"queue/update"));
-        assert!(nombres.contains(&"queue/delete"));
-        assert!(nombres.contains(&"queue/steer"));
-        // Ninguno puede repetir método.
-        let mut ordenados = nombres.clone();
-        ordenados.sort();
-        let antes = ordenados.len();
-        ordenados.dedup();
-        assert_eq!(antes, ordenados.len());
+    fn extensions_match_actions_without_duplicates() {
+        let exts = extensiones();
+        assert_eq!(exts.len(), ACCIONES.len());
+        let names: Vec<&str> = exts.iter().map(|(m, _)| *m).collect();
+        assert!(names.contains(&"queue/list"));
+        assert!(names.contains(&"queue/enqueue"));
+        assert!(names.contains(&"queue/update"));
+        assert!(names.contains(&"queue/delete"));
+        assert!(names.contains(&"queue/steer"));
+        // Every method name must be unique.
+        let mut sorted = names.clone();
+        sorted.sort();
+        let before = sorted.len();
+        sorted.dedup();
+        assert_eq!(before, sorted.len());
     }
 }

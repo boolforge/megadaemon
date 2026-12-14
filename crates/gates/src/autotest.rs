@@ -283,6 +283,29 @@ pub fn todos(real: &Path) -> Vec<(&'static str, bool)> {
             concat!("colo", "urful")
         ));
         out.push(("lang-britanico-limite", dentro.is_empty()));
+
+        // Exact 1-based line numbers across lifetimes, raw strings, and CRLF.
+        let tricky = "fn a() -> &'static str {\r\n    let _ = r#\"// fake\"#;\r\n    \"x\"\r\n}\r\n/// line five\r\n";
+        let comments = lang::comentarios_rust(tricky);
+        out.push((
+            "lang-lineas-rust",
+            comments.len() == 1 && comments[0] == (5, "line five".to_string()),
+        ));
+
+        // UTF-8 shell comments must not panic or mis-slice.
+        let sh = "echo \"café\" # comentario en español\n";
+        let sh_comments = lang::comentarios_shell(sh);
+        out.push((
+            "lang-hash-utf8",
+            sh_comments.len() == 1 && sh_comments[0].0 == 1,
+        ));
+    }
+
+    // --- integrated English audit & identifier detection --------------------
+    {
+        let es_id = !crate::audit_en::spanish_words_in_ident("leer_fichero_movil").is_empty();
+        let en_id = crate::audit_en::spanish_words_in_ident("read_config_file").is_empty();
+        out.push(("audit-en-idents", es_id && en_id));
     }
 
     // --- the duplicate modules: two 'mod' at the same level have to be REJECTED

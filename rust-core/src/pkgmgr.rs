@@ -1,138 +1,132 @@
-//! MegaDaemon v13.4 — **Gestión integrada de paquetes** (`pkgmgr`).
+//! MegaDaemon v13.4 — **Integrated package management** (`pkgmgr`).
 //!
-//! # The problem it solves
+//! # Problem Statement
 //!
-//! The user complained that "the integrated package management system/
-//! repo / store etc with all the standards that there are that it is chaos" and that
-//! self-updates are not efficient. And the reason is visible in the
-//! code: today there are **four manifest formats** that do not talk to each other
-//! y **tres caminos de actualización** distintos:
+//! Previously, package management and self-updates were fragmented across
+//! **four incompatible manifest formats** and **three update paths**:
 //!
-//! | Dónde vive | Formato | Qué es | ¿Trae SHA-256? |
+//! | Location | Format | Purpose | Includes SHA-256? |
 //! |---|---|---|---|
-//! | `.github/workflows/build.yml` → `dist/state/latest.json` | `{"version","short","assets":{…},"assets_versioned":{…}}` | estado de la release | **NO** (va en ficheros `.sha256` sueltos) |
-//! | `rust-core/src/channel.rs` → `state/channel.json` | `{"quick","duckdns","canonical","ts"}` | estado del canal | NO |
-//! | `rust-core/src/repo_updates.rs` | índice F-Droid/Obtainium | apps con `versionCode` | SÍ |
-//! | `deploy/99-megadaemon.sh` + `deploy/install-phone.sh` | shell | binary update | yes, but **outside the manifest** |
+//! | `.github/workflows/build.yml` → `dist/state/latest.json` | `{"version","short","assets":{…},"assets_versioned":{…}}` | release state | **No** (stored in separate `.sha256` files) |
+//! | `rust-core/src/channel.rs` → `state/channel.json` | `{"quick","duckdns","canonical","ts"}` | channel state | No |
+//! | `rust-core/src/repo_updates.rs` | F-Droid / Obtainium index | apps with `versionCode` | Yes |
+//! | `deploy/99-megadaemon.sh` + `deploy/install-phone.sh` | shell | binary update | Yes, but **outside the manifest** |
 //!
-//! Y el camino de instalación es **peligroso**: `install-phone.sh` y
-//! `repo_updates::deploy_binary()` hacen `cp -f` **sobre el binario en
-//! marcha** ⇒ `ETXTBSY` ("Text file busy") y, si el `cp` se corta a medias,
-//! the mobile is left **without daemon** (that's why the supervisor has to
-//! resurrectar el binario a mano).
+//! Worse, the legacy install path (`install-phone.sh` and
+//! `repo_updates::deploy_binary()`) ran `cp -f` **over a running binary**,
+//! triggering `ETXTBSY` ("Text file busy") or leaving a truncated daemon binary
+//! if interrupted mid-copy.
 //!
-//! # The solution: ONE scheme, ONE flow
+//! # Solution: One Schema, One Flow
 //!
-//! This module defines:
+//! This module provides:
 //!
-//! * [`Manifest`] — el **único** formato de manifiesto. Vale igual para una
-//! GitHub release, for the channel, for a git repo, and for a URL
-//!   directa; y para APKs, binarios, repos, fuentes y diccionarios.
-//! * [`Fuente`] — las **cuatro** fuentes, con una API uniforme
-//!   (`listar_disponibles`) y una única forma de convertirlas a `Manifest`.
-//! * [`comprobar_actualizacion`] — decide si hay que actualizar **comparando
-//! the SHA-256**, not the version: if the content is identical, it is not downloaded
-//!   **ni un byte**.
-//! * [`descargar_resumible`] — descarga **reanudable por rango HTTP**
-//! (`Range: bytes=N-`), checks SHA-256 **before** installing and does the
-//!   cambio **atómico** (`rename`, nunca `cp`).
-//! * [`instalar_con_rollback`] — guarda el anterior como `.prev` y devuelve un
-//!   [`Rollback`] si algo falla.
-//! * [`IndicePaquetes`] — la **vista unificada**: qué hay instalado (APKs,
-//! binaries, repos) × what is available × **what is outdated and why**.
+//! * [`Manifest`] — the **single** manifest format covering GitHub releases,
+//!   daemon channels, git repositories, and direct URLs across APKs, binaries,
+//!   repos, fonts, and dictionaries.
+//! * [`Fuente`] — all **four** package sources behind one uniform API
+//!   ([`Fuente::listar_disponibles`]) producing [`Manifest`] values.
+//! * [`comprobar_actualizacion`] — decides updates by **comparing SHA-256**
+//!   rather than version strings: identical content downloads **zero bytes**.
+//! * [`descargar_resumible`] — HTTP range-resumable download
+//!   (`Range: bytes=N-`), verifies SHA-256 **before** installation, and swaps
+//!   files **atomically** via `rename` (never `cp`).
+//! * [`instalar_con_rollback`] — preserves the previous binary as `.prev` and
+//!   returns a [`Rollback`] record on failure.
+//! * [`IndicePaquetes`] — the **unified view**: installed artifacts (APKs,
+//!   binaries, repos) × available manifests × **what is outdated and why**.
 //!
-//! # Efficiency (what the user asked for)
+//! # Efficiency Guarantees
 //!
-//! * **Zero downloads** if the destination already has that SHA-256.
-//! * **Reanudable**: una descarga cortada continúa con `Range: bytes=N-`.
-//! * **Cursor by supplier** (ETag / Last-Modified) ⇒ the
-//! entire manifest when the provider says "no changes".
-//! * **Fault Quarantine** ⇒ What is already known to fail is not retried.
-//! * **Atomic** ⇒ the running binary is never broken.
+//! * **Zero downloads** when the destination already matches the target SHA-256.
+//! * **Resumable**: interrupted transfers continue via `Range: bytes=N-`.
+//! * **Per-provider cursors** (`ETag` / `Last-Modified`) avoid re-reading
+//!   unchanged manifests.
+//! * **Failure quarantine** backs off broken providers instead of hammering them.
+//! * **Atomic replacement** never corrupts a running binary.
 //!
-//! Reglas: **Rust puro**, identificadores en inglés, comentarios en español,
-//! sin dependencias nuevas (`serde`, `serde_json`, `sha2`, `ureq` ya están en
-//! el `Cargo.toml`) y **sin secretos**: las credenciales, si las hubiera,
-//! They would enter through the store of secrets, never through the manifest.
+//! Constraints: pure Rust, zero new dependencies (`serde`, `serde_json`,
+//! `sha2`, `ureq` are already in `Cargo.toml`), and **no secrets** in
+//! manifests (credentials live exclusively in the secret store).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // ========================================================================= //
-// Constantes
+// Constants
 // ========================================================================= //
 
-/// Version of the manifest **schema**. Change format ⇒ upload this.
+/// Manifest **schema** version; increment on breaking schema changes.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Canonical name of the manifest file within a git repo.
+/// Canonical manifest filename inside a git repository.
 pub const MANIFEST_FILE: &str = "pkg-manifest.json";
 
-/// Accepted alternative name (for compatibility with old repos).
+/// Legacy fallback manifest filename accepted for older repositories.
 pub const MANIFEST_FILE_ALT: &str = "manifest.json";
 
-/// Subdirectory of `state_dir` where the state of `pkgmgr` lives.
+/// Subdirectory under `state_dir` holding `pkgmgr` state.
 pub const ESTADO_DIR: &str = "pkgmgr";
 
-/// File with cursors (ETag / Last-Modified) by supplier.
+/// Filename storing per-provider HTTP cursors (`ETag` / `Last-Modified`).
 pub const CURSORES_FILE: &str = "cursors.json";
 
-/// File with the failure log (quarantine) by supplier.
+/// Filename storing per-provider failure quarantine records.
 pub const FALLOS_FILE: &str = "fallos.json";
 
-/// File with font configuration.
+/// Filename storing user-configured package sources.
 pub const FUENTES_FILE: &str = "fuentes.json";
 
-/// Tope de bytes de un manifiesto descargado (32 MiB).
+/// Maximum accepted manifest download size (32 MiB).
 pub const MAX_MANIFEST_BYTES: u64 = 32 * 1024 * 1024;
 
-/// Tope de bytes de un artefacto descargado (2 GiB).
+/// Maximum accepted artifact download size (2 GiB).
 pub const MAX_ARTIFACT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
-/// User-Agent of the client.
+/// HTTP `User-Agent` header sent by `pkgmgr`.
 pub const USER_AGENT: &str = "MegaDaemon-pkgmgr/13.4 (+https://github.com/boolforge/megadaemon)";
 
-/// Tiempoouts por defecto (segundos).
+/// Default timeout for manifest HTTP requests (seconds).
 pub const TIMEOUT_MANIFESTO_SECS: u64 = 20;
-/// Artifact download timeout (seconds): these are large files.
+/// Default timeout for large artifact downloads (seconds).
 pub const TIMEOUT_DESCARGA_SECS: u64 = 600;
 
-/// Backoff base de la cuarentena de fallos (segundos).
+/// Base backoff duration for provider failure quarantine (seconds).
 pub const BACKOFF_BASE_SECS: u64 = 300;
-/// Backoff máximo de la cuarentena de fallos (segundos).
+/// Maximum backoff duration for provider failure quarantine (seconds).
 pub const BACKOFF_MAX_SECS: u64 = 6 * 3600;
 
 // ========================================================================= //
-// Tipos del esquema
+// Schema Types
 // ========================================================================= //
 
-/// Tipo de artefacto que puede viajar en un [`Manifest`].
+/// Kind of artifact carried inside a [`Manifest`].
 ///
-/// **One format for all providers**: the `kind` describes *what*
-/// es el fichero, no *de dónde* viene (eso lo dice la [`Fuente`]).
+/// **One format for all providers**: `kind` describes *what* the file is, not
+/// *where* it comes from (that belongs to [`Fuente`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TipoAsset {
-    /// APK de Android.
+    /// Android APK package.
     Apk,
-    /// Executable binary (the daemon, the auxiliaries, etc.).
+    /// Native executable binary (daemon, helpers, etc.).
     Binary,
-    /// Snapshot de un repositorio git.
+    /// Git repository snapshot.
     Repo,
-    /// Fuente (tipografía).
+    /// Font file (`.ttf`, `.otf`).
     Font,
-    /// Diccionario (huspell, diccionarios de palabras…).
+    /// Dictionary file (hunspell, word lists, etc.).
     Dict,
 }
 
 impl TipoAsset {
-    /// Stable name in lowercase (the one that goes in the JSON and in the table).
+    /// Stable lowercase identifier used in JSON and tables.
     pub fn as_str(&self) -> &'static str {
         match self {
             TipoAsset::Apk => "apk",
@@ -143,7 +137,8 @@ impl TipoAsset {
         }
     }
 
-    /// Interpreta un texto (`"apk"`, `"binary"`, …). Acepta también el plural.
+    /// Parses an asset kind from text (`"apk"`, `"binary"`, etc.), accepting
+    /// common singular, plural, and localized aliases.
     pub fn from_str(s: &str) -> Option<TipoAsset> {
         match s.trim().to_ascii_lowercase().as_str() {
             "apk" | "apks" | "android" => Some(TipoAsset::Apk),
@@ -162,41 +157,45 @@ impl std::fmt::Display for TipoAsset {
     }
 }
 
-/// Un artefacto dentro de un [`Manifest`].
+/// An artifact entry inside a [`Manifest`].
 ///
-/// It is the **same** structure for an F-Droid APK, for the binary of the
-/// daemon published by the CI, for a git repo and for a dictionary.
+/// Shared uniformly across F-Droid APKs, CI-published daemon binaries, git
+/// repositories, fonts, and dictionaries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Asset {
-    /// Stable name of the artifact. For an APK it is the *package id*.
+    /// Stable artifact name (for an APK, the Android package ID).
     ///
-    /// Regla estricta: **sin separadores de ruta** (ni `/` ni `\`), sin `..`
-    /// y sin caracteres de control.
+    /// Strict rule: **no path separators** (`/` or `\`), no `..`, and no
+    /// control characters.
     pub name: String,
-    /// Qué es el artefacto.
+    /// Artifact category.
     pub kind: TipoAsset,
-    /// Sistema operativo destino (`android`, `linux`, `any`).
+    /// Target operating system (`android`, `linux`, `any`).
     pub os: String,
-    /// Arquitectura destino (`arm64`, `x86_64`, `any`).
+    /// Target CPU architecture (`arm64`, `x86_64`, `any`).
     pub arch: String,
-    /// URL **https** de descarga.
+    /// Download URL (must use `https://`).
     pub url: String,
-    /// SHA-256 en hexadecimal (64 caracteres).
+    /// Expected SHA-256 hex digest (64 hex characters).
     pub sha256: String,
-    /// Tamaño en bytes (> 0).
+    /// Artifact size in bytes (must be > 0).
     pub size: u64,
-    /// Firma o commit de referencia (opcional).
+    /// Optional signature or reference commit.
     ///
-    /// * APK: fingerprint of the certificate that signs the package.
-    /// * Repo: **commit** of the repo (the identity of a repo is not a
-    /// SHA-256 of the file, it is the commit).
-    /// * Binary: signature of the release that produced it.
+    /// * APK: signing certificate fingerprint.
+    /// * Repo: git **commit** hash (repo identity is the commit, not a file hash).
+    /// * Binary: release signature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
 }
 
+/// Returns `true` if `s` is a valid 64-character ASCII hexadecimal SHA-256 digest.
+fn is_valid_sha256(s: &str) -> bool {
+    s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
 impl Asset {
-    /// Builder with required fields.
+    /// Constructs an [`Asset`] with all required fields and no signature.
     pub fn nuevo(
         name: &str,
         kind: TipoAsset,
@@ -218,9 +217,9 @@ impl Asset {
         }
     }
 
-    /// Validación **estricta** de un artefacto.
+    /// Performs **strict** validation of all artifact fields.
     pub fn validar(&self) -> Result<(), String> {
-        // --- nombre -------------------------------------------------------
+        // --- name ---------------------------------------------------------
         if self.name.trim().is_empty() {
             return Err("el asset no tiene nombre".to_string());
         }
@@ -254,22 +253,22 @@ impl Asset {
         }
 
         // --- os / arch ----------------------------------------------------
-        for (campo, valor) in [("os", &self.os), ("arch", &self.arch)] {
-            if valor.trim().is_empty() {
-                return Err(format!("el asset {} no declara '{campo}'", self.name));
+        for (field, value) in [("os", &self.os), ("arch", &self.arch)] {
+            if value.trim().is_empty() {
+                return Err(format!("el asset {} no declara '{field}'", self.name));
             }
-            if valor.len() > 16 {
+            if value.len() > 16 {
                 return Err(format!(
-                    "el {campo} del asset {} es demasiado largo: {valor}",
+                    "el {field} del asset {} es demasiado largo: {value}",
                     self.name
                 ));
             }
-            if !valor
+            if !value
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
             {
                 return Err(format!(
-                    "el {campo} del asset {} sólo admite [a-z0-9_-]: {valor}",
+                    "el {field} del asset {} sólo admite [a-z0-9_-]: {value}",
                     self.name
                 ));
             }
@@ -296,15 +295,15 @@ impl Asset {
             ));
         }
 
-        // --- sha256 --------------------------------------------------------
-        if self.sha256.len() != 64 || !self.sha256.chars().all(|c| c.is_ascii_hexdigit()) {
+        // --- sha256 -------------------------------------------------------
+        if !is_valid_sha256(&self.sha256) {
             return Err(format!(
                 "el sha256 del asset {} no son 64 hexadecimales: {}",
                 self.name, self.sha256
             ));
         }
 
-        // --- tamaño --------------------------------------------------------
+        // --- size ---------------------------------------------------------
         if self.size == 0 {
             return Err(format!("el asset {} declara tamaño 0", self.name));
         }
@@ -313,7 +312,7 @@ impl Asset {
     }
 }
 
-/// The **single manifest**: the same format for all suppliers.
+/// The **unified manifest** schema shared by all package sources.
 ///
 /// ```json
 /// {
@@ -335,18 +334,18 @@ impl Asset {
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Versión del **esquema** (no del contenido): hoy `1`.
+    /// Schema format version (currently `1`).
     pub schema_version: u32,
-    /// Versión del contenido, estilo semver (`13.4.0`, `1.2.3-rc1`).
+    /// Release version string in semver-like format (`13.4.0`, `1.2.3-rc1`).
     pub version: String,
-    /// Fecha de publicación (ISO-8601, `2026-11-21T00:00:00Z`).
+    /// Publication timestamp in ISO-8601 format (`2026-11-21T00:00:00Z`).
     pub released_at: String,
-    /// All artifacts published.
+    /// Published artifacts in this release.
     pub assets: Vec<Asset>,
 }
 
 impl Manifest {
-    /// Manifiesto vacío (para tests y para empezar a construir uno).
+    /// Creates an empty manifest scaffold (useful for tests or builders).
     pub fn vacio() -> Manifest {
         Manifest {
             schema_version: SCHEMA_VERSION,
@@ -356,15 +355,15 @@ impl Manifest {
         }
     }
 
-    /// Validación **estricta** del manifiesto completo.
+    /// Performs **strict** validation of the entire manifest.
     ///
-    /// Reglas:
-    /// * `schema_version` tiene que ser exactamente [`SCHEMA_VERSION`].
-    /// * `version` tiene que ser semver-ish.
-    /// * `released_at` tiene que parecer una fecha ISO-8601.
-    /// * There must be **at least one** asset (a manifest without assets will not
-    /// It is useless and is usually a truncated file).
-    /// * Cada asset cumple las reglas de [`Asset::validar`].
+    /// Rules:
+    /// * `schema_version` must equal [`SCHEMA_VERSION`].
+    /// * `version` must pass [`version_valida`].
+    /// * `released_at` must pass [`fecha_iso_valida`].
+    /// * At least one asset must be declared (an empty manifest typically
+    ///   signals a truncated response).
+    /// * Every asset must pass [`Asset::validar`].
     pub fn validar(&self) -> Result<(), String> {
         if self.schema_version != SCHEMA_VERSION {
             return Err(format!(
@@ -387,89 +386,83 @@ impl Manifest {
         if self.assets.is_empty() {
             return Err("el manifiesto no declara ningún asset".to_string());
         }
-        for a in &self.assets {
-            a.validar()?;
+        for asset in &self.assets {
+            asset.validar()?;
         }
         Ok(())
     }
 
-    /// Parse a manifest from JSON **validating it**.
-    pub fn de_json(texto: &str) -> Result<Manifest, String> {
-        let m: Manifest = serde_json::from_str(texto)
+    /// Parses and validates a manifest from a JSON string.
+    pub fn de_json(text: &str) -> Result<Manifest, String> {
+        let manifest: Manifest = serde_json::from_str(text)
             .map_err(|e| format!("el manifiesto no es un JSON válido de este esquema: {e}"))?;
-        m.validar()?;
-        Ok(m)
+        manifest.validar()?;
+        Ok(manifest)
     }
 
-    /// Serializes the manifest to JSON (nice, with trailing newline).
+    /// Serializes the manifest to pretty-printed JSON with a trailing newline.
     pub fn a_json_texto(&self) -> String {
-        let mut t = serde_json::to_string_pretty(self).unwrap_or_default();
-        t.push('\n');
-        t
+        let mut out = serde_json::to_string_pretty(self).unwrap_or_default();
+        out.push('\n');
+        out
     }
 
-    /// Ficha JSON del manifiesto.
+    /// Converts the manifest to a [`serde_json::Value`].
     pub fn to_json(&self) -> Value {
         serde_json::to_value(self).unwrap_or(Value::Null)
     }
 
-    /// Find the asset that corresponds to an installed artifact.
+    /// Finds the best matching asset for `(kind, name, os, arch)`.
     ///
-    /// `os`/`arch` can be `"any"` to not filter. Among the candidates
-    /// the one who exactly matches the platform wins; later, the
-    /// "any"; then the first.
+    /// Exact `(os, arch)` matches win, followed by `("any", "any")`, then
+    /// single-dimension matches, then the first remaining candidate.
     pub fn asset_para(&self, kind: TipoAsset, name: &str, os: &str, arch: &str) -> Option<&Asset> {
-        let candidatos: Vec<&Asset> = self
+        let mut best: Option<(&Asset, u8)> = None;
+        for candidate in self
             .assets
             .iter()
             .filter(|a| a.kind == kind && a.name == name)
-            .collect();
-        if candidatos.is_empty() {
-            return None;
-        }
-        let mut mejor: Option<(&Asset, u8)> = None;
-        for c in candidatos {
-            let p = prioridad_plataforma(c, os, arch);
-            match mejor {
-                Some((_, p0)) if p0 <= p => {}
-                _ => mejor = Some((c, p)),
+        {
+            let prio = platform_priority(candidate, os, arch);
+            if best.map_or(true, |(_, best_prio)| prio < best_prio) {
+                best = Some((candidate, prio));
             }
         }
-        mejor.map(|(a, _)| a)
+        best.map(|(asset, _)| asset)
     }
 
-    /// All assets of a type.
+    /// Returns all assets matching `kind`.
     pub fn assets_de(&self, kind: TipoAsset) -> Vec<&Asset> {
         self.assets.iter().filter(|a| a.kind == kind).collect()
     }
 }
 
-/// Priority of an asset with respect to the requested platform (lower = better).
-fn prioridad_plataforma(a: &Asset, os: &str, arch: &str) -> u8 {
-    let coincide_os = a.os == os;
-    let coincide_arch = a.arch == arch;
-    if coincide_os && coincide_arch {
+/// Computes platform match priority for an asset (lower is better).
+fn platform_priority(asset: &Asset, os: &str, arch: &str) -> u8 {
+    let os_match = asset.os == os;
+    let arch_match = asset.arch == arch;
+    if os_match && arch_match {
         0
-    } else if a.os == "any" && a.arch == "any" {
+    } else if asset.os == "any" && asset.arch == "any" {
         1
-    } else if coincide_os || coincide_arch {
+    } else if os_match || arch_match {
         2
     } else {
         3
     }
 }
 
-/// Is it a semver style version?
+/// Returns `true` if `v` is a valid semver-like version string.
 ///
-/// Acepta un `v` inicial, de 1 a 3 componentes numéricos, un sufijo
-/// `-pre` opcional y unos metadatos `+build` opcionales.
+/// Accepts an optional leading `v`, 1 to 3 numeric dot-separated components,
+/// an optional `-pre` suffix, and optional `+build` metadata.
 pub fn version_valida(v: &str) -> bool {
     let s = v.trim();
     if s.is_empty() {
         return false;
     }
     let s = s.strip_prefix('v').unwrap_or(s);
-    // +build
+    // Optional +build metadata
     let s = match s.split_once('+') {
         Some((base, build)) => {
             if build.is_empty()
@@ -483,7 +476,7 @@ pub fn version_valida(v: &str) -> bool {
         }
         None => s,
     };
-    // -pre
+    // Optional -pre suffix
     let s = match s.split_once('-') {
         Some((base, pre)) => {
             if pre.is_empty()
@@ -497,65 +490,65 @@ pub fn version_valida(v: &str) -> bool {
         }
         None => s,
     };
-    let partes: Vec<&str> = s.split('.').collect();
-    if partes.is_empty() || partes.len() > 3 {
+    let parts: Vec<&str> = s.split('.').collect();
+    if parts.is_empty() || parts.len() > 3 {
         return false;
     }
-    partes
+    parts
         .iter()
         .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
 }
 
-/// ¿Parece una fecha ISO-8601 (`AAAA-MM-DDThh:mm:ssZ`)?
+/// Returns `true` if `s` starts with an ISO-8601 timestamp (`YYYY-MM-DDThh:mm:ss...`).
 pub fn fecha_iso_valida(s: &str) -> bool {
     let s = s.trim();
     if s.len() < 20 {
         return false;
     }
-    let b = s.as_bytes();
-    let digitos = |r: std::ops::Range<usize>| r.into_iter().all(|i| b[i].is_ascii_digit());
-    digitos(0..4)
-        && b[4] == b'-'
-        && digitos(5..7)
-        && b[7] == b'-'
-        && digitos(8..10)
-        && (b[10] == b'T' || b[10] == b' ')
-        && digitos(11..13)
-        && b[13] == b':'
-        && digitos(14..16)
-        && b[16] == b':'
-        && digitos(17..19)
+    let bytes = s.as_bytes();
+    let is_digits = |r: std::ops::Range<usize>| r.into_iter().all(|i| bytes[i].is_ascii_digit());
+    is_digits(0..4)
+        && bytes[4] == b'-'
+        && is_digits(5..7)
+        && bytes[7] == b'-'
+        && is_digits(8..10)
+        && (bytes[10] == b'T' || bytes[10] == b' ')
+        && is_digits(11..13)
+        && bytes[13] == b':'
+        && is_digits(14..16)
+        && bytes[16] == b':'
+        && is_digits(17..19)
 }
 
 // ========================================================================= //
-// Estado local: qué hay instalado
+// Local State: Installed Artifacts
 // ========================================================================= //
 
-/// An artifact **installed** on this instance.
+/// An artifact currently **installed** on this device.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Instalado {
-    /// Qué es.
+    /// Artifact kind.
     pub kind: TipoAsset,
-    /// Nombre estable (package id, nombre del binario, nombre del repo…).
+    /// Stable artifact name (package ID, binary name, repo name, etc.).
     pub name: String,
-    /// Installed version (or the branch, for a repo).
+    /// Installed version string (or branch name for a git repo).
     pub version: String,
-    /// SHA-256 del contenido instalado (vacío si no se pudo calcular).
+    /// SHA-256 of the installed content (empty if unavailable).
     pub sha256: String,
-    /// Tamaño en bytes (0 si no se sabe).
+    /// Installed file size in bytes (`0` if unknown).
     pub size: u64,
-    /// Ruta donde vive.
+    /// Local filesystem path.
     pub path: String,
-    /// Signature or commit (for a repo: the commit).
+    /// Signature or git commit hash (for repos, the HEAD commit).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
-    /// De dónde salió el dato (`inventario`, `directorio`, `git`…).
+    /// Discovery source (`inventario`, `directorio`, `git`, etc.).
     #[serde(default)]
     pub source: String,
 }
 
 impl Instalado {
-    /// Builder with required fields.
+    /// Constructs an [`Instalado`] record with required fields and empty metadata.
     pub fn nuevo(kind: TipoAsset, name: &str, path: &str) -> Instalado {
         Instalado {
             kind,
@@ -570,22 +563,22 @@ impl Instalado {
     }
 }
 
-/// What to do with an artifact.
+/// Recommended action for an artifact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Accion {
-    /// There is a new version (the content is **not** the same).
+    /// A newer/different artifact is available and should be installed.
     Actualizar,
-    /// You're up to date: SHA-256 matches.
+    /// Already up to date (matching SHA-256 or commit).
     YaAlDia,
-    /// It is available but not installed.
+    /// Available in a manifest but not currently installed.
     NoInstalado,
-    /// Can't tell (no local hash or no source).
+    /// Cannot determine status (missing local hash or missing source).
     Desconocido,
 }
 
 impl Accion {
-    /// Stable name (the one that goes in the table and in the JSON).
+    /// Stable string label used in tables and JSON summaries.
     pub fn as_str(&self) -> &'static str {
         match self {
             Accion::Actualizar => "Actualizar",
@@ -596,27 +589,26 @@ impl Accion {
     }
 }
 
-/// Why this action was decided.
+/// Reason explaining why a given [`Accion`] was selected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Motivo {
-    /// The installed SHA-256 is the same as the one available.
+    /// Installed SHA-256 (or commit) matches the available artifact.
     MismoSha,
-    /// The SHA-256 installed is different ⇒ you have to download it.
+    /// Installed SHA-256 (or commit) differs ⇒ download required.
     ShaDistinto,
-    /// No local hash: The version says there is something new.
+    /// No local hash available, but the version string differs.
     VersionDistinta,
-    /// No local hash and version match: cannot be **proven** to be
-    /// the same ⇒ it is not downloaded (but it is not up to date either).
+    /// No local hash and version matches: cannot prove equality, so skip download.
     SinHash,
-    /// There is no source available for that artifact.
+    /// No available manifest source covers this artifact.
     SinFuente,
-    /// It is available but not installed.
+    /// Artifact is available remotely but not installed locally.
     NoInstalado,
 }
 
 impl Motivo {
-    /// Nombre estable.
+    /// Stable snake_case identifier.
     pub fn as_str(&self) -> &'static str {
         match self {
             Motivo::MismoSha => "mismo_sha",
@@ -629,26 +621,25 @@ impl Motivo {
     }
 }
 
-/// A pending update (already decided: we must act).
+/// A pending update ready to be downloaded and installed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Actualizacion {
-    /// The available asset that must be installed.
+    /// Target asset from the manifest.
     pub asset: Asset,
-    /// Por qué.
+    /// Decision reason.
     pub motivo: Motivo,
-    /// La acción (siempre [`Accion::Actualizar`] aquí).
+    /// Action (always [`Accion::Actualizar`] here).
     pub accion: Accion,
-    /// Explicación legible.
+    /// Human-readable explanation.
     pub detalle: String,
-    /// How many bytes to download (0 if already in local cache).
+    /// Bytes to download (`0` if already cached locally).
     pub bytes_a_descargar: u64,
 }
 
-/// Are they the same commit?
+/// Returns `true` if two git commit hashes refer to the same commit.
 ///
-/// El repo local suele tener el **sha corto** (`git log --oneline`) y el
-/// manifest the **complete**: if one is a prefix of the other, it is the same
-/// commit.
+/// Local repos often report a short SHA (`git log --oneline`) while manifests
+/// store the full SHA, so a prefix match counts as equal.
 pub fn mismo_commit(a: &str, b: &str) -> bool {
     let a = a.trim().to_ascii_lowercase();
     let b = b.trim().to_ascii_lowercase();
@@ -658,49 +649,45 @@ pub fn mismo_commit(a: &str, b: &str) -> bool {
     a == b || a.starts_with(&b) || b.starts_with(&a)
 }
 
-/// Evaluate a pair (installed, available) ⇒ (action, reason).
+/// Evaluates an `(installed, available)` pair into `(Accion, Motivo)`.
 ///
-/// **El SHA-256 manda**: si el contenido instalado es idéntico al disponible,
-/// There is nothing to do even if the version number is different (a
-/// re-build with the same content is not an update).
+/// **SHA-256 takes precedence**: identical content requires no update even if
+/// version labels differ (a rebuild with identical bytes is not an update).
 pub fn evaluar(
-    instalado: Option<&Instalado>,
+    installed: Option<&Instalado>,
     asset: Option<&Asset>,
-    version_manifiesto: &str,
+    manifest_version: &str,
 ) -> (Accion, Motivo) {
-    match (instalado, asset) {
-        (None, None) => (Accion::Desconocido, Motivo::SinFuente),
+    match (installed, asset) {
+        (None, None) | (Some(_), None) => (Accion::Desconocido, Motivo::SinFuente),
         (None, Some(_)) => (Accion::NoInstalado, Motivo::NoInstalado),
-        (Some(_), None) => (Accion::Desconocido, Motivo::SinFuente),
-        (Some(i), Some(a)) => {
-            // A repo is identified by its **commit**, not by the hash of a
-            // file: the commit goes in the `signature` field.
-            if a.kind == TipoAsset::Repo {
-                let ai = a.signature.clone().unwrap_or_default();
-                let ii = i.signature.clone().unwrap_or_default();
-                if !ai.is_empty() && !ii.is_empty() {
-                    return if mismo_commit(&ai, &ii) {
+        (Some(inst), Some(avail)) => {
+            // Repositories are identified by commit hash in `signature`, not file SHA-256.
+            if avail.kind == TipoAsset::Repo {
+                let avail_commit = avail.signature.as_deref().unwrap_or("");
+                let inst_commit = inst.signature.as_deref().unwrap_or("");
+                if !avail_commit.is_empty() && !inst_commit.is_empty() {
+                    return if mismo_commit(avail_commit, inst_commit) {
                         (Accion::YaAlDia, Motivo::MismoSha)
                     } else {
                         (Accion::Actualizar, Motivo::ShaDistinto)
                     };
                 }
-                // Without commit you cannot compare (the version of a repo is
-                // a branch: not comparable to the manifest version).
+                // Without commits we cannot compare (repo `version` is a branch name).
                 return (Accion::Desconocido, Motivo::SinHash);
             }
-            // Caso general: comparación por SHA-256.
-            if !i.sha256.is_empty() && !a.sha256.is_empty() {
-                return if i.sha256.eq_ignore_ascii_case(&a.sha256) {
+            // General case: compare by SHA-256.
+            if !inst.sha256.is_empty() && !avail.sha256.is_empty() {
+                return if inst.sha256.eq_ignore_ascii_case(&avail.sha256) {
                     (Accion::YaAlDia, Motivo::MismoSha)
                 } else {
                     (Accion::Actualizar, Motivo::ShaDistinto)
                 };
             }
-            // No hash: we can only look at the version.
-            if !i.version.is_empty()
-                && !version_manifiesto.is_empty()
-                && i.version != version_manifiesto
+            // Fallback when no hash is present: compare version strings.
+            if !inst.version.is_empty()
+                && !manifest_version.is_empty()
+                && inst.version != manifest_version
             {
                 return (Accion::Actualizar, Motivo::VersionDistinta);
             }
@@ -709,45 +696,45 @@ pub fn evaluar(
     }
 }
 
-/// Decide whether to upgrade by comparing **SHA-256**.
+/// Checks whether `installed` needs an update from `available` by comparing
+/// **SHA-256** (or commit hash for repos).
 ///
-/// Returns `None` ⇒ **nothing to do** (or nothing to download):
-/// * el asset no existe en el manifiesto;
-/// * the installed SHA-256 **is** the one in the asset (identical content ⇒ zero
-/// download, no matter how different the version number may be);
-/// * nothing can be verified and the version matches.
+/// Returns `None` when no download is needed:
+/// * the asset is absent from the manifest;
+/// * the installed SHA-256 matches the manifest asset (zero bytes downloaded);
+/// * hashes are unavailable and version strings match.
 pub fn comprobar_actualizacion(
-    instalado: &Instalado,
-    disponible: &Manifest,
+    installed: &Instalado,
+    available: &Manifest,
 ) -> Option<Actualizacion> {
-    let asset = disponible.asset_para(instalado.kind, &instalado.name, "any", "any")?;
-    let (accion, motivo) = evaluar(Some(instalado), Some(asset), &disponible.version);
-    if accion != Accion::Actualizar {
+    let asset = available.asset_para(installed.kind, &installed.name, "any", "any")?;
+    let (action, reason) = evaluar(Some(installed), Some(asset), &available.version);
+    if action != Accion::Actualizar {
         return None;
     }
-    let detalle = match motivo {
+    let detail = match reason {
         Motivo::ShaDistinto => format!(
             "sha-256 distinto: instalado {}…, disponible {}…",
-            corto(&instalado.sha256),
-            corto(&asset.sha256)
+            short_hash(&installed.sha256),
+            short_hash(&asset.sha256)
         ),
         Motivo::VersionDistinta => format!(
             "versión distinta: instalada {}, disponible {}",
-            instalado.version, disponible.version
+            installed.version, available.version
         ),
         _ => "hay que actualizar".to_string(),
     };
     Some(Actualizacion {
         asset: asset.clone(),
-        motivo,
-        accion,
-        detalle,
+        motivo: reason,
+        accion: action,
+        detalle: detail,
         bytes_a_descargar: asset.size,
     })
 }
 
-/// Primeros `n` caracteres de un hash (para las tablas).
-fn corto(hash: &str) -> String {
+/// Truncates a hash to 12 characters with an ellipsis for display.
+fn short_hash(hash: &str) -> String {
     if hash.len() <= 12 {
         hash.to_string()
     } else {
@@ -756,77 +743,77 @@ fn corto(hash: &str) -> String {
 }
 
 // ========================================================================= //
-// HTTP transport (injectable to be able to test without a network)
+// HTTP Transport (injectable for offline testing)
 // ========================================================================= //
 
-/// Respuesta HTTP de una petición de **texto** (manifiestos).
+/// HTTP response for a **text** request (manifests).
 #[derive(Debug, Clone, Default)]
 pub struct RespuestaHttp {
-    /// Código de estado.
+    /// HTTP status code.
     pub status: u16,
-    /// Cuerpo.
+    /// Raw response body bytes.
     pub cuerpo: Vec<u8>,
-    /// `ETag` (for the provider cursor).
+    /// `ETag` header (for provider cursors).
     pub etag: Option<String>,
-    /// `Last-Modified` (for the vendor cursor).
+    /// `Last-Modified` header (for provider cursors).
     pub last_modified: Option<String>,
-    /// `Content-Length` declarado.
+    /// Declared `Content-Length`, if present.
     pub content_length: Option<u64>,
 }
 
 impl RespuestaHttp {
-    /// Body as text (UTF-8 tolerant).
+    /// Decodes the body as lossy UTF-8 text.
     pub fn texto(&self) -> String {
         String::from_utf8_lossy(&self.cuerpo).to_string()
     }
 
-    /// `true` if the server says "not changed".
+    /// Returns `true` when the server replied `304 Not Modified`.
     pub fn no_modificado(&self) -> bool {
         self.status == 304
     }
 }
 
-/// Download **streaming**: the body arrives as `Read`.
+/// Streaming **binary** download response whose body implements [`Read`].
 ///
-/// This is what allows you to download a 200 MiB binary without putting it in memory
-/// (the mobile phone has just enough RAM) and calculate the SHA-256 in the same pass.
+/// Enables downloading large binaries (e.g., 200 MiB) on memory-constrained
+/// mobile devices while computing SHA-256 in a single streaming pass.
 pub struct DescargaBinaria {
-    /// Código de estado (`206` = resumed, `200` = desde cero).
+    /// HTTP status code (`206` = resumed partial content, `200` = full body).
     pub status: u16,
-    /// `ETag` del recurso.
+    /// `ETag` header of the resource.
     pub etag: Option<String>,
-    /// `Last-Modified` del recurso.
+    /// `Last-Modified` header of the resource.
     pub last_modified: Option<String>,
-    /// Total length of the resource (if the server says so).
+    /// Total resource length reported by the server, if any.
     pub content_length: Option<u64>,
-    /// El cuerpo.
+    /// Streaming response body reader.
     pub reader: Box<dyn Read>,
 }
 
-/// HTTP transport abstraction: allows **testing without a network**.
+/// Injectable HTTP transport trait enabling deterministic offline tests.
 pub trait Transportador {
-    /// Petición de texto (con tope de bytes).
-    fn get_texto(&self, url: &str, cabeceras: &[(&str, &str)]) -> Result<RespuestaHttp, String>;
+    /// Fetches a text payload (subject to [`MAX_MANIFEST_BYTES`]).
+    fn get_texto(&self, url: &str, headers: &[(&str, &str)]) -> Result<RespuestaHttp, String>;
 
-    /// Descarga en streaming (con `Range` opcional).
+    /// Opens a streaming binary download with an optional byte `offset`.
     fn get_binario(
         &self,
         url: &str,
         offset: u64,
-        cabeceras: &[(&str, &str)],
+        headers: &[(&str, &str)],
     ) -> Result<DescargaBinaria, String>;
 }
 
-/// Transporte real sobre `ureq`.
+/// Production HTTP transport backed by `ureq`.
 pub struct TransporteUreq {
-    /// Agente para textos (manifiestos): timeout corto.
-    agente_texto: ureq::Agent,
-    /// Agent for binaries: long timeout (APKs are large).
-    agente_binario: ureq::Agent,
+    /// Short-timeout agent for small manifest fetches.
+    text_agent: ureq::Agent,
+    /// Long-timeout agent for large binary/APK downloads.
+    binary_agent: ureq::Agent,
 }
 
 impl TransporteUreq {
-    /// Create the transport with the default timeouts.
+    /// Creates a transport with the default manifest and download timeouts.
     pub fn nuevo() -> TransporteUreq {
         TransporteUreq::con_timeouts(
             Duration::from_secs(TIMEOUT_MANIFESTO_SECS),
@@ -834,38 +821,34 @@ impl TransporteUreq {
         )
     }
 
-    /// Create the transport with its own timeouts.
-    pub fn con_timeouts(timeout_manifesto: Duration, timeout_descarga: Duration) -> TransporteUreq {
-        // Two Agents: Manifestos are small and can't wait
-        // minutes; binaries are big and yes.
-        let agente_texto = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_global(Some(timeout_manifesto))
-                .timeout_connect(Some(Duration::from_secs(6)))
-                // The 4xx/5xx are **not** a ureq error: we want to see them
-                // to be able to distinguish a 404 from a 500.
-                .http_status_as_error(false)
-                .build(),
-        );
-        let agente_binario = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_global(Some(timeout_descarga))
-                .timeout_connect(Some(Duration::from_secs(6)))
-                .http_status_as_error(false)
-                .build(),
-        );
+    /// Creates a transport with custom timeouts for manifest and binary requests.
+    pub fn con_timeouts(manifest_timeout: Duration, download_timeout: Duration) -> TransporteUreq {
+        // Two separate agents: manifests must fail fast, while large APKs need
+        // generous transfer time.
         TransporteUreq {
-            agente_texto,
-            agente_binario,
+            text_agent: Self::build_agent(manifest_timeout),
+            binary_agent: Self::build_agent(download_timeout),
         }
     }
 
-    fn cabeceras_por_defecto(extra: &[(&str, &str)]) -> Vec<(String, String)> {
-        let mut v: Vec<(String, String)> = vec![("User-Agent".to_string(), USER_AGENT.to_string())];
-        for (k, val) in extra {
-            v.push((k.to_string(), val.to_string()));
-        }
-        v
+    /// Builds a `ureq::Agent` configured to surface 4xx/5xx status codes directly.
+    fn build_agent(global_timeout: Duration) -> ureq::Agent {
+        ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .timeout_global(Some(global_timeout))
+                .timeout_connect(Some(Duration::from_secs(6)))
+                // Keep 4xx/5xx responses intact so callers can distinguish 404 from 500.
+                .http_status_as_error(false)
+                .build(),
+        )
+    }
+
+    /// Prepends the default `User-Agent` header to any caller-supplied headers.
+    fn default_headers<'a>(extra: &'a [(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
+        let mut headers = Vec::with_capacity(1 + extra.len());
+        headers.push(("User-Agent", USER_AGENT));
+        headers.extend_from_slice(extra);
+        headers
     }
 }
 
@@ -875,17 +858,18 @@ impl Default for TransporteUreq {
     }
 }
 
-fn cabeceras_respuesta(
+/// Extracts `ETag`, `Last-Modified`, and `Content-Length` from response headers.
+fn response_headers(
     headers: &ureq::http::HeaderMap,
 ) -> (Option<String>, Option<String>, Option<u64>) {
     let etag = headers
         .get("etag")
         .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string());
+        .map(String::from);
     let last_modified = headers
         .get("last-modified")
         .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string());
+        .map(String::from);
     let content_length = headers
         .get("content-length")
         .and_then(|v| v.to_str().ok())
@@ -894,25 +878,25 @@ fn cabeceras_respuesta(
 }
 
 impl Transportador for TransporteUreq {
-    fn get_texto(&self, url: &str, cabeceras: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
-        let mut req = self.agente_texto.get(url);
-        for (k, v) in TransporteUreq::cabeceras_por_defecto(cabeceras) {
-            req = req.header(k.as_str(), v.as_str());
+    fn get_texto(&self, url: &str, headers: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
+        let mut req = self.text_agent.get(url);
+        for (k, v) in Self::default_headers(headers) {
+            req = req.header(k, v);
         }
         let resp = req
             .call()
             .map_err(|e| format!("fallo HTTP al pedir {url}: {e}"))?;
         let status = resp.status().as_u16();
-        let (etag, last_modified, content_length) = cabeceras_respuesta(resp.headers());
+        let (etag, last_modified, content_length) = response_headers(resp.headers());
         let mut body = resp.into_body();
-        let cuerpo = body
+        let bytes = body
             .with_config()
             .limit(MAX_MANIFEST_BYTES)
             .read_to_vec()
             .map_err(|e| format!("no se pudo leer el cuerpo de {url}: {e}"))?;
         Ok(RespuestaHttp {
             status,
-            cuerpo,
+            cuerpo: bytes,
             etag,
             last_modified,
             content_length,
@@ -923,17 +907,17 @@ impl Transportador for TransporteUreq {
         &self,
         url: &str,
         _offset: u64,
-        cabeceras: &[(&str, &str)],
+        headers: &[(&str, &str)],
     ) -> Result<DescargaBinaria, String> {
-        let mut req = self.agente_binario.get(url);
-        for (k, v) in TransporteUreq::cabeceras_por_defecto(cabeceras) {
-            req = req.header(k.as_str(), v.as_str());
+        let mut req = self.binary_agent.get(url);
+        for (k, v) in Self::default_headers(headers) {
+            req = req.header(k, v);
         }
         let resp = req
             .call()
             .map_err(|e| format!("fallo HTTP al descargar {url}: {e}"))?;
         let status = resp.status().as_u16();
-        let (etag, last_modified, content_length) = cabeceras_respuesta(resp.headers());
+        let (etag, last_modified, content_length) = response_headers(resp.headers());
         let reader = resp.into_body().into_reader();
         Ok(DescargaBinaria {
             status,
@@ -946,22 +930,22 @@ impl Transportador for TransporteUreq {
 }
 
 // ========================================================================= //
-// Sources: all four providers, one API
+// Sources: All Four Providers Behind One Uniform API
 // ========================================================================= //
 
-/// Release de GitHub (el CI publica una por commit, con tag `v<sha>`).
+/// GitHub Release package source (CI publishes one per commit tagged `v<sha>`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GitHubRelease {
-    /// Dueño de la repo (`boolforge`).
+    /// Repository owner (e.g., `boolforge`).
     pub owner: String,
-    /// Nombre de la repo (`megadaemon`).
+    /// Repository name (e.g., `megadaemon`).
     pub repo: String,
-    /// Tag concreto o `"latest"`.
+    /// Specific release tag or `"latest"`.
     pub tag: String,
 }
 
 impl GitHubRelease {
-    /// URL of the API that returns the release.
+    /// Builds the GitHub REST API URL for this release.
     pub fn url_api(&self) -> String {
         if self.tag.is_empty() || self.tag == "latest" {
             format!(
@@ -976,12 +960,10 @@ impl GitHubRelease {
         }
     }
 
-    /// Convierte la respuesta de la API de GitHub en un [`Manifest`].
+    /// Converts a GitHub Releases API JSON response into a validated [`Manifest`].
     ///
-    /// The API gives `name`, `browser_download_url`, `size` and (in current releases
-    /// nuevas) `digest` (`"sha256:abcd…"`). Si no hay `digest`, se puede
-    /// fill with the `digests` map (for example, the `.sha256` files
-    /// published by the CI).
+    /// Uses each asset's `digest` (`"sha256:abcd…"`) when present, falling back
+    /// to `digests` (e.g., sibling `.sha256` files published by CI).
     pub fn manifest_desde_json(
         doc: &Value,
         digests: &BTreeMap<String, String>,
@@ -996,14 +978,14 @@ impl GitHubRelease {
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        let lista = doc
+        let list = doc
             .get("assets")
             .and_then(|v| v.as_array())
             .ok_or_else(|| "la release de GitHub no trae la lista 'assets'".to_string())?;
 
         let mut assets = Vec::new();
-        for a in lista {
-            let name = a
+        for item in list {
+            let name = item
                 .get("name")
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
@@ -1011,13 +993,13 @@ impl GitHubRelease {
             if name.is_empty() {
                 continue;
             }
-            let url = a
+            let url = item
                 .get("browser_download_url")
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let size = a.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-            let mut sha = a
+            let size = item.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+            let mut sha = item
                 .get("digest")
                 .and_then(|v| v.as_str())
                 .map(|d| d.trim_start_matches("sha256:").to_string())
@@ -1027,10 +1009,10 @@ impl GitHubRelease {
                     sha = d.trim().to_string();
                 }
             }
-            let (os, arch) = adivinar_plataforma(&name);
+            let (os, arch) = infer_platform(&name);
             assets.push(Asset {
-                name: nombre_de_asset(&name),
-                kind: adivinar_tipo(&name),
+                name: asset_name_from_file(&name),
+                kind: infer_asset_kind(&name),
                 os,
                 arch,
                 url,
@@ -1047,7 +1029,7 @@ impl GitHubRelease {
         } else {
             normalizar_version_tag(&tag)
         };
-        let m = Manifest {
+        let manifest = Manifest {
             schema_version: SCHEMA_VERSION,
             version,
             released_at: if published.is_empty() {
@@ -1057,21 +1039,22 @@ impl GitHubRelease {
             },
             assets,
         };
-        m.validar()?;
-        Ok(m)
+        manifest.validar()?;
+        Ok(manifest)
     }
 }
 
-/// Convierte un tag (`v1.2.3`, `v13.4.0-rc1`) en una versión semver válida.
+/// Normalizes a release tag (e.g., `v1.2.3`, `v13.4.0-rc1`, or a commit SHA)
+/// into a valid semver string.
 pub fn normalizar_version_tag(tag: &str) -> String {
-    let t = tag.trim();
-    let t = t.strip_prefix('v').unwrap_or(t);
-    if version_valida(t) {
-        return t.to_string();
+    let trimmed = tag.trim();
+    let stripped = trimmed.strip_prefix('v').unwrap_or(trimmed);
+    if version_valida(stripped) {
+        return stripped.to_string();
     }
-    // A tag that is not semver (e.g. the sha of a commit) is entered as
-    // metadatos de build: `0.0.0+g<sha>` ⇒ sigue siendo semver válido.
-    let limpio: String = t
+    // Non-semver tags (such as raw commit SHAs) are encoded as build metadata:
+    // `0.0.0+<sanitized>`, keeping semver compliance.
+    let clean: String = stripped
         .chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '.' || c == '-' {
@@ -1081,23 +1064,23 @@ pub fn normalizar_version_tag(tag: &str) -> String {
             }
         })
         .collect();
-    format!("0.0.0+{}", limpio.trim_matches('-'))
+    format!("0.0.0+{}", clean.trim_matches('-'))
 }
 
-/// El `channel.json` publicado por el daemon (o el que contenga un manifiesto).
+/// Daemon `channel.json` package source.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChannelJson {
-    /// URL del `channel.json`.
+    /// URL pointing to `channel.json`.
     pub url: String,
 }
 
 impl ChannelJson {
-    /// Extracts the manifest of a channel document.
+    /// Extracts a validated [`Manifest`] from a channel JSON document.
     ///
-    /// Acepta dos formas:
-    /// * `{"manifest": {…}}` — el manifiesto completo anidado (lo preferred);
-    /// * `{"assets": [...], "version": "...", "released_at": "..."}` — el
-    ///   manifiesto "despieceado" en el propio canal.
+    /// Supports both formats:
+    /// * `{"manifest": {…}}` — preferred nested manifest object;
+    /// * `{"assets": [...], "version": "...", "released_at": "..."}` — inline
+    ///   top-level manifest fields.
     pub fn manifest_desde_doc(doc: &Value) -> Result<Manifest, String> {
         if let Some(m) = doc.get("manifest") {
             if m.is_object() {
@@ -1107,7 +1090,7 @@ impl ChannelJson {
                 return Ok(parsed);
             }
         }
-        if let Some(a) = doc.get("assets").and_then(|v| v.as_array()) {
+        if let Some(arr) = doc.get("assets").and_then(|v| v.as_array()) {
             let version = doc
                 .get("version")
                 .and_then(|v| v.as_str())
@@ -1118,11 +1101,11 @@ impl ChannelJson {
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let assets: Vec<Asset> = a
+            let assets: Vec<Asset> = arr
                 .iter()
                 .filter_map(|v| serde_json::from_value::<Asset>(v.clone()).ok())
                 .collect();
-            let m = Manifest {
+            let manifest = Manifest {
                 schema_version: SCHEMA_VERSION,
                 version,
                 released_at: if released_at.is_empty() {
@@ -1132,54 +1115,52 @@ impl ChannelJson {
                 },
                 assets,
             };
-            m.validar()?;
-            return Ok(m);
+            manifest.validar()?;
+            return Ok(manifest);
         }
         Err("el channel.json no trae manifiesto (ni 'manifest' ni 'assets')".to_string())
     }
 }
 
-/// One **source** of packages: all four providers, one API.
+/// A package **source** unifying all four provider types behind one API.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tipo", rename_all = "snake_case")]
 pub enum Fuente {
-    /// GitHub Release (what the CI publishes).
+    /// GitHub Release published by CI.
     Release(GitHubRelease),
-    /// `channel.json` del daemon.
+    /// Daemon `channel.json` endpoint.
     Canal(ChannelJson),
-    /// Git repository (the manifest is read from the repo, in the indicated branch).
+    /// Git repository serving a manifest file from a specific branch/ref.
     RepoGit {
-        /// URL del repo (`https://github.com/owner/repo`).
+        /// Repository URL (`https://github.com/owner/repo`).
         url: String,
-        /// Rama o ref.
+        /// Branch or git ref.
         rama: String,
     },
-    /// A JSON manifest in a direct URL.
+    /// Direct URL serving a JSON manifest.
     Directo {
-        /// URL del manifiesto.
+        /// Manifest URL.
         url: String,
     },
 }
 
-/// List of manifests **with the HTTP metadata** of the response.
+/// Manifest listing paired with HTTP caching metadata (`ETag`/`Last-Modified`).
 ///
-/// El `ETag` / `Last-Modified` son lo que permite el **cursor**: sin ellos,
-/// each check would reread the entire manifest.
+/// Powers per-provider cursors so unchanged manifests are never re-parsed.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ListadoConMeta {
-    /// Los manifiestos encontrados.
+    /// Parsed manifests returned by the provider.
     pub manifiestos: Vec<Manifest>,
-    /// `ETag` de la respuesta.
+    /// Response `ETag` header.
     pub etag: Option<String>,
-    /// `Last-Modified` de la respuesta.
+    /// Response `Last-Modified` header.
     pub last_modified: Option<String>,
-    /// `true` if the server responded `304 Not Modified` (nothing new).
+    /// `true` if the server replied `304 Not Modified`.
     pub not_modified: bool,
 }
 
 impl Fuente {
-    /// Stable supplier identifier (serves as cursor key and
-    /// caché del manifiesto).
+    /// Returns a stable provider identifier used as cursor and cache key.
     pub fn id(&self) -> String {
         match self {
             Fuente::Release(r) => format!("release:{}/{}@{}", r.owner, r.repo, r.tag),
@@ -1189,7 +1170,7 @@ impl Fuente {
         }
     }
 
-    /// Readable description (for the UI).
+    /// Returns a human-readable source description (for CLI/UI display).
     pub fn descripcion(&self) -> String {
         match self {
             Fuente::Release(r) => format!("release {}@{}", r.repo, r.tag),
@@ -1199,30 +1180,28 @@ impl Fuente {
         }
     }
 
-    /// Lists the manifests available in this source (Uniform API).
-    ///
-    /// It is the **same** function for all four providers: the caller does not
-    /// necesita saber de dónde sale el manifiesto.
+    /// Fetches all available manifests from this source via the default HTTP
+    /// transport.
     pub fn listar_disponibles(&self) -> Result<Vec<Manifest>, String> {
         self.listar_disponibles_con(&TransporteUreq::nuevo())
     }
 
-    /// Igual que [`Fuente::listar_disponibles`] pero con un transporte
-    /// injected (to test without network).
+    /// Fetches all available manifests using an injected [`Transportador`]
+    /// (for offline testing).
     pub fn listar_disponibles_con<T: Transportador>(&self, t: &T) -> Result<Vec<Manifest>, String> {
         Ok(self.listar_con_meta(t, &[])?.manifiestos)
     }
 
-    /// Igual que [`Fuente::listar_disponibles_con`] pero **con los metadatos
-    /// HTTP** (ETag / Last-Modified / 304) ⇒ is what powers the cursor.
+    /// Fetches manifests along with HTTP caching metadata (`ETag`,
+    /// `Last-Modified`, and `304 Not Modified` detection) for cursor updates.
     pub fn listar_con_meta<T: Transportador>(
         &self,
         t: &T,
-        cabeceras: &[(&str, &str)],
+        headers: &[(&str, &str)],
     ) -> Result<ListadoConMeta, String> {
         match self {
             Fuente::Release(r) => {
-                let resp = t.get_texto(&r.url_api(), cabeceras)?;
+                let resp = t.get_texto(&r.url_api(), headers)?;
                 if resp.no_modificado() {
                     return Ok(ListadoConMeta {
                         not_modified: true,
@@ -1241,17 +1220,17 @@ impl Fuente {
                 }
                 let doc: Value = serde_json::from_str(&resp.texto())
                     .map_err(|e| format!("la release de GitHub no es JSON: {e}"))?;
-                let digests = digests_de_release(&doc);
-                let m = GitHubRelease::manifest_desde_json(&doc, &digests)?;
+                let digests = release_digests(&doc);
+                let manifest = GitHubRelease::manifest_desde_json(&doc, &digests)?;
                 Ok(ListadoConMeta {
-                    manifiestos: vec![m],
-                    etag: resp.etag.clone(),
-                    last_modified: resp.last_modified.clone(),
+                    manifiestos: vec![manifest],
+                    etag: resp.etag,
+                    last_modified: resp.last_modified,
                     not_modified: false,
                 })
             }
             Fuente::Canal(c) => {
-                let resp = t.get_texto(&c.url, cabeceras)?;
+                let resp = t.get_texto(&c.url, headers)?;
                 if resp.no_modificado() {
                     return Ok(ListadoConMeta {
                         not_modified: true,
@@ -1263,11 +1242,11 @@ impl Fuente {
                 }
                 let doc: Value = serde_json::from_str(&resp.texto())
                     .map_err(|e| format!("el channel.json no es JSON: {e}"))?;
-                let m = ChannelJson::manifest_desde_doc(&doc)?;
+                let manifest = ChannelJson::manifest_desde_doc(&doc)?;
                 Ok(ListadoConMeta {
-                    manifiestos: vec![m],
-                    etag: resp.etag.clone(),
-                    last_modified: resp.last_modified.clone(),
+                    manifiestos: vec![manifest],
+                    etag: resp.etag,
+                    last_modified: resp.last_modified,
                     not_modified: false,
                 })
             }
@@ -1275,13 +1254,13 @@ impl Fuente {
                 let base = url_raw_de_repo(url, rama)?;
                 let mut out = Vec::new();
                 let mut meta = ListadoConMeta::default();
-                let mut ultimo_error = String::new();
-                for nombre in [MANIFEST_FILE, MANIFEST_FILE_ALT] {
-                    let objetivo = format!("{base}{nombre}");
-                    let resp = match t.get_texto(&objetivo, cabeceras) {
+                let mut last_error = String::new();
+                for filename in [MANIFEST_FILE, MANIFEST_FILE_ALT] {
+                    let target = format!("{base}{filename}");
+                    let resp = match t.get_texto(&target, headers) {
                         Ok(r) => r,
                         Err(e) => {
-                            ultimo_error = e;
+                            last_error = e;
                             continue;
                         }
                     };
@@ -1292,39 +1271,39 @@ impl Fuente {
                         });
                     }
                     if resp.status == 404 {
-                        ultimo_error = format!("{objetivo} no existe");
+                        last_error = format!("{target} no existe");
                         continue;
                     }
                     if resp.status >= 400 {
-                        ultimo_error = format!("{objetivo} devolvió {}", resp.status);
+                        last_error = format!("{target} devolvió {}", resp.status);
                         continue;
                     }
                     let doc: Value = match serde_json::from_str(&resp.texto()) {
                         Ok(v) => v,
                         Err(e) => {
-                            ultimo_error = format!("{objetivo} no es JSON: {e}");
+                            last_error = format!("{target} no es JSON: {e}");
                             continue;
                         }
                     };
-                    out.extend(manifiestos_de_doc(&doc)?);
-                    meta.etag = resp.etag.clone();
-                    meta.last_modified = resp.last_modified.clone();
+                    out.extend(manifests_from_doc(&doc)?);
+                    meta.etag = resp.etag;
+                    meta.last_modified = resp.last_modified;
                     if !out.is_empty() {
                         break;
                     }
                 }
                 if out.is_empty() {
-                    return Err(if ultimo_error.is_empty() {
+                    return Err(if last_error.is_empty() {
                         format!("el repo {url} no trae manifiesto")
                     } else {
-                        ultimo_error
+                        last_error
                     });
                 }
                 meta.manifiestos = out;
                 Ok(meta)
             }
             Fuente::Directo { url } => {
-                let resp = t.get_texto(url, cabeceras)?;
+                let resp = t.get_texto(url, headers)?;
                 if resp.no_modificado() {
                     return Ok(ListadoConMeta {
                         not_modified: true,
@@ -1336,11 +1315,11 @@ impl Fuente {
                 }
                 let doc: Value = serde_json::from_str(&resp.texto())
                     .map_err(|e| format!("el manifiesto no es JSON: {e}"))?;
-                let ms = manifiestos_de_doc(&doc)?;
+                let manifests = manifests_from_doc(&doc)?;
                 Ok(ListadoConMeta {
-                    manifiestos: ms,
-                    etag: resp.etag.clone(),
-                    last_modified: resp.last_modified.clone(),
+                    manifiestos: manifests,
+                    etag: resp.etag,
+                    last_modified: resp.last_modified,
                     not_modified: false,
                 })
             }
@@ -1348,89 +1327,81 @@ impl Fuente {
     }
 }
 
-/// Extract SHA-256 from a GitHub release.
-///
-/// La API reciente trae `digest` por asset; las antiguas, no. En ese caso se
-/// busca el fichero `.sha256` hermano (que es lo que publica el CI) y se
-/// descarga.
-fn digests_de_release(doc: &Value) -> BTreeMap<String, String> {
+/// Extracts per-asset SHA-256 digests published in a GitHub release JSON payload.
+fn release_digests(doc: &Value) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let Some(lista) = doc.get("assets").and_then(|v| v.as_array()) else {
+    let Some(list) = doc.get("assets").and_then(|v| v.as_array()) else {
         return out;
     };
-    for a in lista {
-        let name = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    for item in list {
+        let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
         if name.is_empty() {
             continue;
         }
-        if let Some(d) = a.get("digest").and_then(|v| v.as_str()) {
-            let d = d.trim_start_matches("sha256:").trim().to_string();
-            if d.len() == 64 {
-                out.insert(name.to_string(), d);
+        if let Some(raw) = item.get("digest").and_then(|v| v.as_str()) {
+            let digest = raw.trim_start_matches("sha256:").trim().to_string();
+            if digest.len() == 64 {
+                out.insert(name.to_string(), digest);
             }
         }
     }
     out
 }
 
-/// Acepta un manifiesto suelto, un array de manifiestos o `{"manifests":[…]}`.
-fn manifiestos_de_doc(doc: &Value) -> Result<Vec<Manifest>, String> {
-    if let Some(lista) = doc.get("manifests").and_then(|v| v.as_array()) {
-        let mut out = Vec::new();
-        for m in lista {
-            let parsed: Manifest = serde_json::from_value(m.clone())
-                .map_err(|e| format!("manifiesto inválido en la lista: {e}"))?;
-            parsed.validar()?;
-            out.push(parsed);
-        }
-        if out.is_empty() {
-            return Err("la lista 'manifests' está vacía".to_string());
-        }
-        return Ok(out);
+/// Parses and validates a non-empty JSON array of manifests.
+fn parse_manifest_list(list: &[Value], empty_err: &str) -> Result<Vec<Manifest>, String> {
+    let mut out = Vec::with_capacity(list.len());
+    for item in list {
+        let parsed: Manifest = serde_json::from_value(item.clone())
+            .map_err(|e| format!("manifiesto inválido en la lista: {e}"))?;
+        parsed.validar()?;
+        out.push(parsed);
     }
-    if let Some(lista) = doc.as_array() {
-        let mut out = Vec::new();
-        for m in lista {
-            let parsed: Manifest = serde_json::from_value(m.clone())
-                .map_err(|e| format!("manifiesto inválido en la lista: {e}"))?;
-            parsed.validar()?;
-            out.push(parsed);
-        }
-        if out.is_empty() {
-            return Err("la lista de manifiestos está vacía".to_string());
-        }
-        return Ok(out);
+    if out.is_empty() {
+        return Err(empty_err.to_string());
     }
-    let m: Manifest = serde_json::from_value(doc.clone())
-        .map_err(|e| format!("no es un manifiesto válido: {e}"))?;
-    m.validar()?;
-    Ok(vec![m])
+    Ok(out)
 }
 
-/// Derives the **raw** URL of a git repo for a particular branch.
-pub fn url_raw_de_repo(url: &str, rama: &str) -> Result<String, String> {
-    let u = url.trim().trim_end_matches('/');
-    let r = if rama.trim().is_empty() {
+/// Accepts a single manifest object, a JSON array of manifests, or
+/// `{"manifests": […]}`.
+fn manifests_from_doc(doc: &Value) -> Result<Vec<Manifest>, String> {
+    if let Some(list) = doc.get("manifests").and_then(|v| v.as_array()) {
+        return parse_manifest_list(list, "la lista 'manifests' está vacía");
+    }
+    if let Some(list) = doc.as_array() {
+        return parse_manifest_list(list, "la lista de manifiestos está vacía");
+    }
+    let manifest: Manifest = serde_json::from_value(doc.clone())
+        .map_err(|e| format!("no es un manifiesto válido: {e}"))?;
+    manifest.validar()?;
+    Ok(vec![manifest])
+}
+
+/// Derives the raw content base URL for a GitHub repository and branch.
+pub fn url_raw_de_repo(url: &str, branch: &str) -> Result<String, String> {
+    let trimmed_url = url.trim().trim_end_matches('/');
+    let branch_ref = if branch.trim().is_empty() {
         "main"
     } else {
-        rama.trim()
+        branch.trim()
     };
-    if let Some(rest) = u.strip_prefix("https://github.com/") {
+    if let Some(rest) = trimmed_url.strip_prefix("https://github.com/") {
         let (owner, repo) = rest
             .split_once('/')
             .ok_or_else(|| format!("URL de repo incompleta: {url}"))?;
         let repo = repo.trim_end_matches(".git");
         return Ok(format!(
-            "https://raw.githubusercontent.com/{owner}/{repo}/{r}/"
+            "https://raw.githubusercontent.com/{owner}/{repo}/{branch_ref}/"
         ));
     }
-    if let Some(rest) = u.strip_prefix("https://raw.githubusercontent.com/") {
-        let partes: Vec<&str> = rest.split('/').collect();
-        if partes.len() >= 2 {
-            let owner = partes[0];
-            let repo = partes[1].trim_end_matches(".git");
+    if let Some(rest) = trimmed_url.strip_prefix("https://raw.githubusercontent.com/") {
+        let parts: Vec<&str> = rest.split('/').collect();
+        if parts.len() >= 2 {
+            let owner = parts[0];
+            let repo = parts[1].trim_end_matches(".git");
             return Ok(format!(
-                "https://raw.githubusercontent.com/{owner}/{repo}/{r}/"
+                "https://raw.githubusercontent.com/{owner}/{repo}/{branch_ref}/"
             ));
         }
         return Err(format!("URL cruda incompleta: {url}"));
@@ -1440,47 +1411,47 @@ pub fn url_raw_de_repo(url: &str, rama: &str) -> Result<String, String> {
     ))
 }
 
-/// Name of the asset from the name of the file.
+/// Derives a normalized asset name from a release filename.
 ///
-/// `megadaemon-core-android-arm64` → `megadaemon-core` (+ os/arch deduced).
-fn nombre_de_asset(fichero: &str) -> String {
-    let base = fichero.rsplit('/').next().unwrap_or(fichero);
-    for sufijo in [
+/// Example: `megadaemon-core-android-arm64` → `megadaemon-core`.
+fn asset_name_from_file(filename: &str) -> String {
+    let base = filename.rsplit('/').next().unwrap_or(filename);
+    for suffix in [
         "-android-arm64",
         "-android-x86_64",
         "-linux-x86_64",
         "-linux-arm64",
         "-linux-aarch64",
     ] {
-        if let Some(cortado) = base.strip_suffix(sufijo) {
-            return cortado.to_string();
+        if let Some(stripped) = base.strip_suffix(suffix) {
+            return stripped.to_string();
         }
     }
     match base.rsplit_once('.') {
-        Some((sin_ext, "apk")) => sin_ext.to_string(),
+        Some((stem, "apk")) => stem.to_string(),
         _ => base.to_string(),
     }
 }
 
-/// Deduces the operating system and architecture from the file name.
-fn adivinar_plataforma(nombre: &str) -> (String, String) {
-    let n = nombre.to_ascii_lowercase();
-    let os = if n.contains("android") {
+/// Infers target `(os, arch)` from a filename.
+fn infer_platform(name: &str) -> (String, String) {
+    let lower = name.to_ascii_lowercase();
+    let os = if lower.contains("android") {
         "android"
-    } else if n.contains("linux") {
+    } else if lower.contains("linux") {
         "linux"
-    } else if n.contains("darwin") || n.contains("macos") {
+    } else if lower.contains("darwin") || lower.contains("macos") {
         "macos"
-    } else if n.contains("windows") {
+    } else if lower.contains("windows") {
         "windows"
     } else {
         "any"
     };
-    let arch = if n.contains("x86_64") || n.contains("amd64") {
+    let arch = if lower.contains("x86_64") || lower.contains("amd64") {
         "x86_64"
-    } else if n.contains("arm64") || n.contains("aarch64") {
+    } else if lower.contains("arm64") || lower.contains("aarch64") {
         "arm64"
-    } else if n.contains("armv7") || n.contains("armhf") {
+    } else if lower.contains("armv7") || lower.contains("armhf") {
         "arm"
     } else {
         "any"
@@ -1488,16 +1459,16 @@ fn adivinar_plataforma(nombre: &str) -> (String, String) {
     (os.to_string(), arch.to_string())
 }
 
-/// Deduces the type of asset from the file name.
-fn adivinar_tipo(nombre: &str) -> TipoAsset {
-    let n = nombre.to_ascii_lowercase();
-    if n.ends_with(".apk") {
+/// Infers [`TipoAsset`] from a filename's extension or naming pattern.
+fn infer_asset_kind(name: &str) -> TipoAsset {
+    let lower = name.to_ascii_lowercase();
+    if lower.ends_with(".apk") {
         TipoAsset::Apk
-    } else if n.ends_with(".ttf") || n.ends_with(".otf") {
+    } else if lower.ends_with(".ttf") || lower.ends_with(".otf") {
         TipoAsset::Font
-    } else if n.ends_with(".dic") || n.ends_with(".dict") {
+    } else if lower.ends_with(".dic") || lower.ends_with(".dict") {
         TipoAsset::Dict
-    } else if n.contains("repo") || n.ends_with(".tar.gz") {
+    } else if lower.contains("repo") || lower.ends_with(".tar.gz") {
         TipoAsset::Repo
     } else {
         TipoAsset::Binary
@@ -1505,35 +1476,31 @@ fn adivinar_tipo(nombre: &str) -> TipoAsset {
 }
 
 // ========================================================================= //
-// Adaptador del `latest.json` heredado
+// Legacy `latest.json` Adapter
 // ========================================================================= //
 
-/// Converts the CI's **inherited** `latest.json` to a [`Manifest`].
+/// Converts a legacy CI `latest.json` document into a validated [`Manifest`].
 ///
-/// El formato viejo (`{"version","assets":{…},"assets_versioned":{…}}`) NO
-/// lleva SHA-256 ni tamaño: viven en ficheros `.sha256` sueltos. Este
-/// adaptador los acepta por parámetro (`digests` y `sizes`) para poder
-/// **migrate without touching the CI at once**; when the IC publishes the format
-/// nuevo, este adaptador dejará de usarse.
-///
-/// The version of the legacy is a commit sha ⇒ it is normalized to
-/// `0.0.0+<sha>` (semver válido con metadatos de build).
+/// The legacy format (`{"version","assets":{…},"assets_versioned":{…}}`) omits
+/// SHA-256 digests and sizes (stored in sibling `.sha256` files), so callers
+/// supply them via `digests` and `sizes` to migrate incrementally without
+/// breaking CI. Commit-SHA versions are normalized to `0.0.0+<sha>`.
 pub fn adaptar_latest_json(
     doc: &Value,
     base_url: &str,
     digests: &BTreeMap<String, String>,
     sizes: &BTreeMap<String, u64>,
 ) -> Result<Manifest, String> {
-    let version_cruda = doc
+    let raw_version = doc
         .get("version")
         .and_then(|v| v.as_str())
         .or_else(|| doc.get("short").and_then(|v| v.as_str()))
         .unwrap_or("")
         .to_string();
-    let version = if version_cruda.is_empty() {
+    let version = if raw_version.is_empty() {
         "0.0.0".to_string()
     } else {
-        normalizar_version_tag(&version_cruda)
+        normalizar_version_tag(&raw_version)
     };
     let released_at = doc
         .get("released_at")
@@ -1547,36 +1514,33 @@ pub fn adaptar_latest_json(
     };
 
     let mut assets = Vec::new();
-    for clave in ["assets_versioned", "assets"] {
-        let Some(mapa) = doc.get(clave).and_then(|v| v.as_object()) else {
+    for key in ["assets_versioned", "assets"] {
+        let Some(map) = doc.get(key).and_then(|v| v.as_object()) else {
             continue;
         };
-        for (plataforma, fichero) in mapa {
-            let Some(fichero) = fichero.as_str() else {
+        for (platform, file_val) in map {
+            let Some(file) = file_val.as_str() else {
                 continue;
             };
+            let asset_name = asset_name_from_file(file);
             let sha = digests
-                .get(fichero)
+                .get(file)
+                .or_else(|| digests.get(&asset_name))
                 .cloned()
-                .or_else(|| digests.get(&nombre_de_asset(fichero)).cloned())
                 .unwrap_or_default();
             let size = sizes
-                .get(fichero)
+                .get(file)
+                .or_else(|| sizes.get(&asset_name))
                 .copied()
-                .or_else(|| sizes.get(&nombre_de_asset(fichero)).copied())
                 .unwrap_or(0);
-            let url = format!("{}/{}", base_url.trim_end_matches('/'), fichero);
-            let (os, arch) = if plataforma.contains('-') {
-                let mut it = plataforma.splitn(2, '-');
-                let o = it.next().unwrap_or("any").to_string();
-                let a = it.next().unwrap_or("any").to_string();
-                (o, a)
-            } else {
-                adivinar_plataforma(fichero)
+            let url = format!("{}/{}", base_url.trim_end_matches('/'), file);
+            let (os, arch) = match platform.split_once('-') {
+                Some((o, a)) => (o.to_string(), a.to_string()),
+                None => infer_platform(file),
             };
             assets.push(Asset {
-                name: nombre_de_asset(fichero),
-                kind: adivinar_tipo(fichero),
+                name: asset_name,
+                kind: infer_asset_kind(file),
                 os,
                 arch,
                 url,
@@ -1592,61 +1556,73 @@ pub fn adaptar_latest_json(
     if assets.is_empty() {
         return Err("el latest.json heredado no declara assets".to_string());
     }
-    let m = Manifest {
+    let manifest = Manifest {
         schema_version: SCHEMA_VERSION,
         version,
         released_at,
         assets,
     };
-    m.validar()?;
-    Ok(m)
+    manifest.validar()?;
+    Ok(manifest)
 }
 
 // ========================================================================= //
-// Resumable download + atomic install + rollback
+// Resumable Download + Atomic Install + Rollback
 // ========================================================================= //
 
-/// Suffix of the partial download file (the one that is **resume**).
+/// Filename suffix for an in-progress (resumable) download.
 pub const SUFIJO_PARCIAL: &str = ".new";
-/// Suffix of the file with the previous version (the one that allows rollback).
+/// Filename suffix storing the previous version for rollback.
 pub const SUFIJO_PREVIO: &str = ".prev";
 
-/// Partial file path (resumeable download) of a destination.
-pub fn ruta_parcial(destino: &Path) -> PathBuf {
-    let mut s = destino.as_os_str().to_os_string();
-    s.push(SUFIJO_PARCIAL);
+/// Appends `suffix` directly to a path's `OsString` representation.
+fn append_suffix(dest: &Path, suffix: &str) -> PathBuf {
+    let mut s = dest.as_os_str().to_os_string();
+    s.push(suffix);
     PathBuf::from(s)
 }
 
-/// Path of the file with the previous version of a destination.
-pub fn ruta_previa(destino: &Path) -> PathBuf {
-    let mut s = destino.as_os_str().to_os_string();
-    s.push(SUFIJO_PREVIO);
-    PathBuf::from(s)
+/// Returns the partial-download file path (`<dest>.new`) for `dest`.
+pub fn ruta_parcial(dest: &Path) -> PathBuf {
+    append_suffix(dest, SUFIJO_PARCIAL)
 }
 
-/// SHA-256 of a file (streaming, without loading it into memory).
+/// Returns the previous-version backup path (`<dest>.prev`) for `dest`.
+pub fn ruta_previa(dest: &Path) -> PathBuf {
+    append_suffix(dest, SUFIJO_PREVIO)
+}
+
+/// Computes `(byte_len, sha256_hex)` of a file in streaming mode (constant RAM).
 pub fn sha256_de_fichero(path: &Path) -> Result<(u64, String), String> {
-    let f =
+    let file =
         fs::File::open(path).map_err(|e| format!("no se puede abrir {}: {e}", path.display()))?;
-    crate::drive_client::sha256_reader(f)
+    crate::drive_client::sha256_reader(file)
 }
 
-/// **incremental** hash status (to resume without rereading the file).
-struct HasherParcial {
+/// Incremental SHA-256 state for resuming partial downloads without re-reading.
+struct PartialHasher {
     hasher: Sha256,
     bytes: u64,
 }
 
-/// Prepare the hash of what has already been downloaded (to continue the addition when resuming).
-fn hasher_de_fichero(path: &Path) -> Result<HasherParcial, String> {
-    let mut f =
+impl PartialHasher {
+    fn new() -> Self {
+        PartialHasher {
+            hasher: Sha256::new(),
+            bytes: 0,
+        }
+    }
+}
+
+/// Hashes an existing partial file so a resumed download continues from it.
+fn hasher_from_file(path: &Path) -> Result<PartialHasher, String> {
+    let mut file =
         fs::File::open(path).map_err(|e| format!("no se puede abrir {}: {e}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 1024 * 1024];
     let mut bytes = 0u64;
     loop {
-        let n = f
+        let n = file
             .read(&mut buf)
             .map_err(|e| format!("error leyendo {}: {e}", path.display()))?;
         if n == 0 {
@@ -1655,236 +1631,204 @@ fn hasher_de_fichero(path: &Path) -> Result<HasherParcial, String> {
         hasher.update(&buf[..n]);
         bytes += n as u64;
     }
-    Ok(HasherParcial { hasher, bytes })
+    Ok(PartialHasher { hasher, bytes })
 }
 
-/// Download **resumeable** by HTTP range, verify SHA-256 and install again
-/// forma **atómica**.
+/// Builds an [`Instalado`] record for a freshly downloaded binary artifact.
+fn downloaded_record(dest: &Path, sha256: String, size: u64) -> Instalado {
+    Instalado {
+        kind: TipoAsset::Binary,
+        name: filename_of(dest),
+        version: String::new(),
+        sha256,
+        size,
+        path: dest.to_string_lossy().to_string(),
+        signature: None,
+        source: "descarga".to_string(),
+    }
+}
+
+/// Downloads an artifact with HTTP range resumption, verifies SHA-256 before
+/// installation, and replaces `dest` **atomically**.
 ///
-/// * Si ya hay un parcial (`<destino>.new`), se pide `Range: bytes=N-` ⇒ la
-/// download continues where it left off (mobile without network mid-download: no
-///   tira el trabajo hecho).
-/// * The SHA-256 is calculated **in the same pass** (and the partial already downloaded
-/// it gets into the hash before continuing) ⇒ not an extra copy on disk.
-/// * The SHA-256 is checked **before** installing: if it doesn't match, the partial is
-/// erases and returns the error (nothing broken is installed).
-/// * The change is **atomic**: `rename` (never `cp`) ⇒ there is no "Text file busy"
-/// when replacing a running binary, and there is no half-finished file left.
-///
-/// Devuelve la ficha de lo instalado.
+/// * If `<dest>.new` already exists, sends `Range: bytes=N-` to resume from
+///   where a dropped mobile connection stopped.
+/// * Computes SHA-256 in the same streaming pass (seeding with any partial
+///   bytes already on disk).
+/// * Verifies the digest **before** swapping into place; on mismatch, removes
+///   the partial file and leaves `dest` untouched.
+/// * Installs via atomic `rename` (never `cp`), avoiding `ETXTBSY` on running
+///   binaries.
 pub fn descargar_resumible(
     url: &str,
-    sha256_esperado: &str,
-    destino: &Path,
+    expected_sha256: &str,
+    dest: &Path,
 ) -> Result<Instalado, String> {
-    descargar_resumible_con(url, sha256_esperado, destino, &TransporteUreq::nuevo())
+    descargar_resumible_con(url, expected_sha256, dest, &TransporteUreq::nuevo())
 }
 
-/// Igual que [`descargar_resumible`] pero con el transporte inyectado.
+/// Like [`descargar_resumible`], using an injected [`Transportador`].
 pub fn descargar_resumible_con<T: Transportador>(
     url: &str,
-    sha256_esperado: &str,
-    destino: &Path,
+    expected_sha256: &str,
+    dest: &Path,
     t: &T,
 ) -> Result<Instalado, String> {
-    if sha256_esperado.len() != 64 || !sha256_esperado.chars().all(|c| c.is_ascii_hexdigit()) {
+    if !is_valid_sha256(expected_sha256) {
         return Err(format!(
-            "el sha256 esperado no es válido (64 hex): {sha256_esperado}"
+            "el sha256 esperado no es válido (64 hex): {expected_sha256}"
         ));
     }
-    let parcial = ruta_parcial(destino);
-    if let Some(dir) = destino.parent() {
+    let partial = ruta_parcial(dest);
+    if let Some(dir) = dest.parent() {
         if !dir.as_os_str().is_empty() {
             fs::create_dir_all(dir)
                 .map_err(|e| format!("no se puede crear {}: {e}", dir.display()))?;
         }
     }
 
-    // 1) How much is already downloaded?
-    let mut hasher = match hasher_de_fichero(&parcial) {
-        Ok(h) => h,
-        Err(_) => HasherParcial {
-            hasher: Sha256::new(),
-            bytes: 0,
-        },
-    };
-    let mut offset = hasher.bytes;
+    // 1) Measure and hash any previously downloaded partial file.
+    let mut state = hasher_from_file(&partial).unwrap_or_else(|_| PartialHasher::new());
+    let mut offset = state.bytes;
     if offset > MAX_ARTIFACT_BYTES {
-        let _ = fs::remove_file(&parcial);
+        let _ = fs::remove_file(&partial);
         return Err("el fichero parcial es demasiado grande; se descarta".to_string());
     }
 
-    // 2) Request (or continue) the download.
-    let rango = format!("bytes={offset}-");
-    let cabeceras: Vec<(&str, &str)> = if offset > 0 {
-        vec![("Range", rango.as_str())]
+    // 2) Start or resume the download.
+    let range_hdr = format!("bytes={offset}-");
+    let headers: Vec<(&str, &str)> = if offset > 0 {
+        vec![("Range", range_hdr.as_str())]
     } else {
         Vec::new()
     };
-    let mut d = t
-        .get_binario(url, offset, &cabeceras)
+    let mut download = t
+        .get_binario(url, offset, &headers)
         .map_err(|e| format!("no se pudo descargar {url}: {e}"))?;
 
-    // 3) Does the server respect the range?
-    let (reanudado, a_continuar) = match d.status {
+    // 3) Check whether the server honored the Range header.
+    let (resumed, resume_offset) = match download.status {
         206 => (true, offset),
-        200 => {
-            // Ignoró el `Range` ⇒ hay que empezar de cero.
-            (false, 0)
-        }
+        // Server ignored `Range`; restart from byte 0.
+        200 => (false, 0),
         416 => {
-            // Unsatisfiable range: The partial is already complete (or is garbage).
-            // The hash of the partial is checked; If it does not fit, it is discarded and
-            // empieza de cero (no se descarga a ciegas).
-            let calculado = match hasher_de_fichero(&parcial) {
-                Ok(h) => hex(&h.hasher.finalize()),
-                Err(_) => String::new(),
-            };
-            if calculado.eq_ignore_ascii_case(sha256_esperado) {
-                // The partial **is** the file: it is installed directly.
-                instalar_atomicamente(&parcial, destino)?;
-                let size = fs::metadata(destino).map(|m| m.len()).unwrap_or(0);
-                return Ok(Instalado {
-                    kind: TipoAsset::Binary,
-                    name: nombre_de_fichero(destino),
-                    version: String::new(),
-                    sha256: calculado,
-                    size,
-                    path: destino.to_string_lossy().to_string(),
-                    signature: None,
-                    source: "descarga".to_string(),
-                });
+            // Range Not Satisfiable: partial file may already be complete or corrupt.
+            // Verify its SHA-256 before deciding whether to install or discard.
+            let computed = hasher_from_file(&partial)
+                .map(|h| hex(&h.hasher.finalize()))
+                .unwrap_or_default();
+            if computed.eq_ignore_ascii_case(expected_sha256) {
+                instalar_atomicamente(&partial, dest)?;
+                let size = fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
+                return Ok(downloaded_record(dest, computed, size));
             }
-            let _ = fs::remove_file(&parcial);
-            hasher = HasherParcial {
-                hasher: Sha256::new(),
-                bytes: 0,
-            };
+            let _ = fs::remove_file(&partial);
+            state = PartialHasher::new();
             offset = 0;
             (false, 0)
         }
-        s => return Err(format!("la descarga de {url} devolvió {s}")),
+        status => return Err(format!("la descarga de {url} devolvió {status}")),
     };
 
-    if !reanudado && offset > 0 {
-        // It restarts: the previous hash is no longer valid.
-        hasher = HasherParcial {
-            hasher: Sha256::new(),
-            bytes: 0,
-        };
-        let _ = fs::remove_file(&parcial);
+    if !resumed && offset > 0 {
+        // Restarting from scratch invalidates the partial hash state.
+        state = PartialHasher::new();
+        let _ = fs::remove_file(&partial);
     }
 
-    let mut f = fs::OpenOptions::new()
+    let mut file = fs::OpenOptions::new()
         .create(true)
-        .append(a_continuar > 0)
+        .append(resume_offset > 0)
         .write(true)
-        .truncate(a_continuar == 0)
-        .open(&parcial)
-        .map_err(|e| format!("no se puede abrir {}: {e}", parcial.display()))?;
+        .truncate(resume_offset == 0)
+        .open(&partial)
+        .map_err(|e| format!("no se puede abrir {}: {e}", partial.display()))?;
 
     let mut buf = vec![0u8; 1024 * 1024];
-    let mut total = hasher.bytes;
+    let mut total = state.bytes;
     loop {
-        let n = d
+        let n = download
             .reader
             .read(&mut buf)
             .map_err(|e| format!("error de red leyendo {url}: {e}"))?;
         if n == 0 {
             break;
         }
-        f.write_all(&buf[..n])
-            .map_err(|e| format!("error escribiendo {}: {e}", parcial.display()))?;
-        hasher.hasher.update(&buf[..n]);
+        file.write_all(&buf[..n])
+            .map_err(|e| format!("error escribiendo {}: {e}", partial.display()))?;
+        state.hasher.update(&buf[..n]);
         total += n as u64;
         if total > MAX_ARTIFACT_BYTES {
             return Err("el artefacto supera el tamaño máximo permitido".to_string());
         }
     }
-    f.flush()
-        .map_err(|e| format!("no se pudo volcar {}: {e}", parcial.display()))?;
-    drop(f);
+    file.flush()
+        .map_err(|e| format!("no se pudo volcar {}: {e}", partial.display()))?;
+    drop(file);
 
-    // 4) Verificar **antes** de instalar.
-    let calculado = hex(&hasher.hasher.finalize());
-    if !calculado.eq_ignore_ascii_case(sha256_esperado) {
-        let _ = fs::remove_file(&parcial);
+    // 4) Verify SHA-256 before touching the destination.
+    let computed = hex(&state.hasher.finalize());
+    if !computed.eq_ignore_ascii_case(expected_sha256) {
+        let _ = fs::remove_file(&partial);
         return Err(format!(
-            "sha256 no cuadra: esperado {sha256_esperado}, calculado {calculado} (no se instala nada)"
+            "sha256 no cuadra: esperado {expected_sha256}, calculado {computed} (no se instala nada)"
         ));
     }
 
-    // 5) Atomic installation: the one before `.prev`, the new one on top.
-    instalar_atomicamente(&parcial, destino)?;
+    // 5) Atomically install the verified file, keeping the old one as `.prev`.
+    instalar_atomicamente(&partial, dest)?;
 
-    Ok(Instalado {
-        kind: TipoAsset::Binary,
-        name: nombre_de_fichero(destino),
-        version: String::new(),
-        sha256: calculado,
-        size: total,
-        path: destino.to_string_lossy().to_string(),
-        signature: None,
-        source: "descarga".to_string(),
-    })
+    Ok(downloaded_record(dest, computed, total))
 }
 
-/// File name of a path (without directories).
-fn nombre_de_fichero(destino: &Path) -> String {
-    destino
-        .file_name()
+/// Extracts the final filename component of a path.
+fn filename_of(path: &Path) -> String {
+    path.file_name()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default()
 }
 
-/// Sustituye `destino` por `origen` de forma **atómica**, guardando el
-/// anterior como `<destino>.prev`.
+/// Atomically replaces `dest` with `src`, preserving any existing file as
+/// `<dest>.prev`.
 ///
-/// ⚠️ **Por qué `rename` y no `cp`**: `cp` sobre un binario **en marcha** da
-/// `ETXTBSY` ("Text file busy") y, si se corta, deja el binario truncado
-/// (el móvil se queda sin daemon). `rename` es atómico dentro del mismo
-/// file system: either the old binary is there or the new one, never a
-/// mélange.
+/// **Why `rename` instead of `cp`**: overwriting a running executable via `cp`
+/// fails with `ETXTBSY` ("Text file busy") and risks leaving a truncated binary
+/// if interrupted. `rename` on the same filesystem atomically swaps directory
+/// entries with no partial state.
 ///
-/// Se intenta primero un **enlace duro** al anterior (`hard_link`): es gratis
-/// and leave the `.prev` pointing to the old **windowless** inode in which the
-/// destiny does not exist. If hard linking is not possible, it is copied; and only if
-/// tampoco, se renombra (dejando una ventana mínima).
-pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String> {
-    let previo = ruta_previa(destino);
-    let _ = fs::remove_file(&previo);
-    let habia_destino = destino.exists();
-    if habia_destino {
-        if fs::hard_link(destino, &previo).is_err() && fs::copy(destino, &previo).is_err() {
-            // Last resort: rename (leave the `.prev` and a minimal window).
-            fs::rename(destino, &previo)
-                .map_err(|e| format!("no se pudo apartar {}: {e}", destino.display()))?;
-        }
+/// Preserves the previous file via `hard_link` first (zero-copy and leaves no
+/// gap where `dest` is missing), falling back to `copy`, and finally `rename`.
+pub fn instalar_atomicamente(src: &Path, dest: &Path) -> Result<(), String> {
+    let prev = ruta_previa(dest);
+    let _ = fs::remove_file(&prev);
+    let had_dest = dest.exists();
+    if had_dest && fs::hard_link(dest, &prev).is_err() && fs::copy(dest, &prev).is_err() {
+        // Last resort: move the old file aside (leaves a brief gap before rename).
+        fs::rename(dest, &prev).map_err(|e| format!("no se pudo apartar {}: {e}", dest.display()))?;
     }
-    if let Some(dir) = destino.parent() {
+    if let Some(dir) = dest.parent() {
         if !dir.as_os_str().is_empty() {
             let _ = fs::create_dir_all(dir);
         }
     }
-    // `rename` replaces the destination atomically (same system
-    // ficheros ⇒ nunca "Text file busy").
-    fs::rename(origen, destino).map_err(|e| {
-        // If the rename fails, an attempt is made to rename the previous one.
-        if habia_destino && previo.exists() {
-            let _ = fs::rename(&previo, destino);
+    // Same-filesystem `rename` atomically replaces `dest` without `ETXTBSY`.
+    fs::rename(src, dest).map_err(|e| {
+        // Best-effort restore if the atomic swap failed.
+        if had_dest && prev.exists() {
+            let _ = fs::rename(&prev, dest);
         }
-        format!("no se pudo instalar {}: {e}", destino.display())
+        format!("no se pudo instalar {}: {e}", dest.display())
     })?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if let Ok(md) = fs::metadata(destino) {
+        if let Ok(md) = fs::metadata(dest) {
             if md.is_file() {
-                let mut p = md.permissions();
-                // The previous mode is preserved if there was one; if not, 0755.
-                if p.mode() & 0o111 == 0 {
-                    p.set_mode(0o755);
-                    let _ = fs::set_permissions(destino, p);
+                let mut perms = md.permissions();
+                // Ensure the installed file has executable bits if none are set.
+                if perms.mode() & 0o111 == 0 {
+                    perms.set_mode(0o755);
+                    let _ = fs::set_permissions(dest, perms);
                 }
             }
         }
@@ -1892,25 +1836,25 @@ pub fn instalar_atomicamente(origen: &Path, destino: &Path) -> Result<(), String
     Ok(())
 }
 
-/// What to do to **undo** an installation.
+/// Record describing how an installation rollback was performed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rollback {
-    /// Ruta del destino instalado.
+    /// Installed destination path.
     pub destino: String,
-    /// Path of the file with the previous version (`.prev`).
+    /// Path to the preserved previous version (`.prev`).
     pub previo: String,
-    /// `true` if the previous one has already been restored.
+    /// `true` if the previous version was successfully restored.
     pub restaurado: bool,
-    /// Por qué se ha revertido.
+    /// Reason triggering the rollback.
     pub motivo: String,
 }
 
-/// Error de instalación: mensaje + rollback (si lo hubo).
+/// Structured installation failure carrying an optional [`Rollback`] report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ErrorInstalacion {
-    /// Qué pasó.
+    /// Human-readable error explanation.
     pub mensaje: String,
-    /// What needs to be done to go back (if applicable).
+    /// Rollback details if the destination had already been modified.
     pub rollback: Option<Rollback>,
 }
 
@@ -1928,159 +1872,158 @@ impl std::fmt::Display for ErrorInstalacion {
     }
 }
 
-/// Installs a manifest artifact **with rollback**.
+/// Restores `<dest>.prev` after a post-install failure and builds an
+/// [`ErrorInstalacion`].
+fn rollback_error(dest: &Path, message: String, reason: &str) -> ErrorInstalacion {
+    let restored = restaurar_previo(dest);
+    ErrorInstalacion {
+        mensaje: message,
+        rollback: Some(Rollback {
+            destino: dest.to_string_lossy().to_string(),
+            previo: ruta_previa(dest).to_string_lossy().to_string(),
+            restaurado: restored,
+            motivo: reason.to_string(),
+        }),
+    }
+}
+
+/// Installs an artifact from `manifest` to `dest_path` with automatic rollback.
 ///
-/// * Search the asset in the manifest (by type and name).
-/// * **Efficiency**: if the destination already has that SHA-256, it does **nothing**
-///   (cero descargas, cero escrituras).
-/// * Download resumably and verify hash **before** installing.
-/// * Guarda el anterior como `<destino>.prev`.
-/// * If something fails **after** touching the destination, restore the previous one and
-///   devuelve el [`Rollback`].
+/// * Looks up the matching asset by `(kind, name)`.
+/// * **Zero-download fast path**: if `dest_path` already has the target SHA-256,
+///   returns `Ok(())` without touching the network or disk.
+/// * Downloads with range resumption, verifies SHA-256, saves `.prev`, and
+///   atomically installs.
+/// * On post-install verification failure, restores `.prev` automatically.
 ///
-/// La firma pedida es `Result<(), String>`; [`instalar_con_rollback_detallado`]
-/// da el detalle (incluido el `Rollback`).
+/// Returns `Result<(), String>`; use [`instalar_con_rollback_detallado`] to
+/// inspect the full [`Rollback`] payload.
 pub fn instalar_con_rollback(
-    instalado: &Instalado,
+    installed: &Instalado,
     manifest: &Manifest,
-    ruta_destino: &Path,
+    dest_path: &Path,
 ) -> Result<(), String> {
-    instalar_con_rollback_detallado(instalado, manifest, ruta_destino).map_err(|e| e.mensaje)
+    instalar_con_rollback_detallado(installed, manifest, dest_path).map_err(|e| e.mensaje)
 }
 
-/// Igual que [`instalar_con_rollback`] pero devuelve el [`Rollback`].
+/// Like [`instalar_con_rollback`], returning structured [`ErrorInstalacion`]
+/// details including [`Rollback`].
 pub fn instalar_con_rollback_detallado(
-    instalado: &Instalado,
+    installed: &Instalado,
     manifest: &Manifest,
-    ruta_destino: &Path,
+    dest_path: &Path,
 ) -> Result<(), ErrorInstalacion> {
-    instalar_con_rollback_con(instalado, manifest, ruta_destino, &TransporteUreq::nuevo())
+    instalar_con_rollback_con(installed, manifest, dest_path, &TransporteUreq::nuevo())
 }
 
-/// Igual que [`instalar_con_rollback_detallado`] con el transporte inyectado.
+/// Like [`instalar_con_rollback_detallado`], using an injected [`Transportador`].
 pub fn instalar_con_rollback_con<T: Transportador>(
-    instalado: &Instalado,
+    installed: &Instalado,
     manifest: &Manifest,
-    ruta_destino: &Path,
+    dest_path: &Path,
     t: &T,
 ) -> Result<(), ErrorInstalacion> {
-    let asset = match manifest.asset_para(instalado.kind, &instalado.name, "any", "any") {
+    let asset = match manifest.asset_para(installed.kind, &installed.name, "any", "any") {
         Some(a) => a.clone(),
         None => {
             return Err(ErrorInstalacion {
                 mensaje: format!(
                     "el manifiesto no declara el asset '{}' ({})",
-                    instalado.name, instalado.kind
+                    installed.name, installed.kind
                 ),
                 rollback: None,
             })
         }
     };
 
-    // Efficiency: If the destination ALREADY has the correct content, there is nothing
-    // to do (neither a download nor a write).
-    if ruta_destino.exists() {
-        if let Ok((_, sha)) = sha256_de_fichero(ruta_destino) {
+    // Fast path: destination already has the exact expected SHA-256.
+    if dest_path.exists() {
+        if let Ok((_, sha)) = sha256_de_fichero(dest_path) {
             if sha.eq_ignore_ascii_case(&asset.sha256) {
                 return Ok(());
             }
         }
     }
 
-    // Download (resumeable) + verification + atomic change.
-    let parcial = ruta_parcial(ruta_destino);
-    if let Err(e) = descargar_resumible_con(&asset.url, &asset.sha256, ruta_destino, t) {
+    // Resumable download + hash check + atomic swap.
+    let partial = ruta_parcial(dest_path);
+    if let Err(e) = descargar_resumible_con(&asset.url, &asset.sha256, dest_path, t) {
         return Err(ErrorInstalacion {
             mensaje: e,
             rollback: None,
         });
     }
 
-    // Subsequent verification: the installed file must be correct.
-    let verificacion = sha256_de_fichero(ruta_destino);
-    match verificacion {
+    // Post-install verification: ensure the file on disk matches the manifest.
+    let result = match sha256_de_fichero(dest_path) {
         Ok((_, sha)) if sha.eq_ignore_ascii_case(&asset.sha256) => Ok(()),
-        Ok((_, sha)) => {
-            // Contenido incorrecto tras instalar ⇒ a rollback.
-            let restaurado = restaurar_previo(ruta_destino);
-            Err(ErrorInstalacion {
-                mensaje: format!(
-                    "la comprobación posterior falló (sha instalado {sha}, esperado {})",
-                    asset.sha256
-                ),
-                rollback: Some(Rollback {
-                    destino: ruta_destino.to_string_lossy().to_string(),
-                    previo: ruta_previa(ruta_destino).to_string_lossy().to_string(),
-                    restaurado,
-                    motivo: "el contenido instalado no coincide con el manifiesto".to_string(),
-                }),
-            })
-        }
-        Err(e) => {
-            let restaurado = restaurar_previo(ruta_destino);
-            Err(ErrorInstalacion {
-                mensaje: format!("no se pudo comprobar lo instalado: {e}"),
-                rollback: Some(Rollback {
-                    destino: ruta_destino.to_string_lossy().to_string(),
-                    previo: ruta_previa(ruta_destino).to_string_lossy().to_string(),
-                    restaurado,
-                    motivo: "no se pudo leer el fichero instalado".to_string(),
-                }),
-            })
-        }
+        Ok((_, sha)) => Err(rollback_error(
+            dest_path,
+            format!(
+                "la comprobación posterior falló (sha instalado {sha}, esperado {})",
+                asset.sha256
+            ),
+            "el contenido instalado no coincide con el manifiesto",
+        )),
+        Err(e) => Err(rollback_error(
+            dest_path,
+            format!("no se pudo comprobar lo instalado: {e}"),
+            "no se pudo leer el fichero instalado",
+        )),
+    };
+    if result.is_ok() {
+        // Clean up any leftover partial file (normally already renamed away).
+        let _ = fs::remove_file(&partial);
     }
-    .map(|_| {
-        // The partial no longer exists (it was renamed); If it remains, it is cleaned.
-        let _ = fs::remove_file(&parcial);
-    })
+    result
 }
 
-/// Vuelve a poner la versión anterior (`.prev`) en su sitio.
-pub fn restaurar_previo(destino: &Path) -> bool {
-    let previo = ruta_previa(destino);
-    if !previo.exists() {
+/// Restores `<dest>.prev` back over `dest`. Returns `true` on success.
+pub fn restaurar_previo(dest: &Path) -> bool {
+    let prev = ruta_previa(dest);
+    if !prev.exists() {
         return false;
     }
-    fs::rename(&previo, destino).is_ok()
+    fs::rename(&prev, dest).is_ok()
 }
 
 // ========================================================================= //
-// The unified index: installed × available × what is deprecated
+// Unified Package Index: Installed × Available × Outdated Status
 // ========================================================================= //
 
-/// A row of the unified table.
+/// A single row in the unified [`IndicePaquetes`] table.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FilaPaquete {
-    /// Tipo (`apk`, `binary`, `repo`, `font`, `dict`).
+    /// Artifact kind (`apk`, `binary`, `repo`, `font`, `dict`).
     pub kind: String,
-    /// Nombre del artefacto.
+    /// Artifact name.
     pub nombre: String,
-    /// Versión instalada.
+    /// Currently installed version.
     pub instalado_version: String,
-    /// SHA-256 instalado (o vacío).
+    /// Installed SHA-256 (empty if unavailable).
     pub instalado_sha: String,
-    /// Versión disponible.
+    /// Latest available version.
     pub disponible_version: String,
-    /// SHA-256 disponible (o vacío).
+    /// Available SHA-256 (empty if unavailable).
     pub disponible_sha: String,
-    /// What needs to be done.
+    /// Recommended action.
     pub accion: Accion,
-    /// Por qué.
+    /// Reason behind the recommended action.
     pub motivo: Motivo,
-    /// Explicación legible del desfase.
+    /// Human-readable status detail.
     pub detalle: String,
-    /// Tamaño instalado (bytes).
+    /// Installed size in bytes.
     pub instalado_size: u64,
-    /// Tamaño disponible (bytes).
+    /// Available size in bytes.
     pub disponible_size: u64,
-    /// Ruta local de lo instalado.
+    /// Local path of the installed artifact.
     pub ruta: String,
-    /// Supplier from which what is available comes (empty if not known).
+    /// Source provider identifier (empty if unknown).
     pub fuente: String,
 }
 
 impl FilaPaquete {
-    /// Ficha JSON de la fila.
+    /// Serializes this row to its JSON representation.
     pub fn to_json(&self) -> Value {
         json!({
             "kind": self.kind,
@@ -2100,90 +2043,95 @@ impl FilaPaquete {
     }
 }
 
-/// The **unified view** that the user requests: what is installed, what is
-/// available and **what is outdated and why**.
+/// Unified package index joining installed artifacts with available manifests
+/// to show what is outdated and why.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IndicePaquetes {
-    /// The rows (one per artifact).
+    /// Sorted index rows (one per artifact).
     pub filas: Vec<FilaPaquete>,
-    /// Cuándo se generó (ISO-8601).
+    /// Generation timestamp in ISO-8601 UTC format.
     pub generado_en: String,
 }
 
 impl IndicePaquetes {
-    /// Construye el índice a partir de lo instalado y lo disponible.
-    pub fn construir(instalados: &[Instalado], disponibles: &[Manifest]) -> IndicePaquetes {
-        let pares: Vec<(String, Manifest)> = disponibles
+    /// Builds an index from installed artifacts and anonymous manifests.
+    pub fn construir(installed: &[Instalado], available: &[Manifest]) -> IndicePaquetes {
+        let pairs: Vec<(String, Manifest)> = available
             .iter()
             .map(|m| (String::new(), m.clone()))
             .collect();
-        IndicePaquetes::construir_con_fuentes(instalados, &pares)
+        IndicePaquetes::construir_con_fuentes(installed, &pairs)
     }
 
-    /// Igual que [`IndicePaquetes::construir`] pero sabe de qué
-    /// supplier comes every manifest.
+    /// Builds an index while preserving the source provider label for each
+    /// manifest.
     pub fn construir_con_fuentes(
-        instalados: &[Instalado],
-        fuentes: &[(String, Manifest)],
+        installed: &[Instalado],
+        sources: &[(String, Manifest)],
     ) -> IndicePaquetes {
-        // 1) Aplanar lo disponible: (kind, nombre) → (asset, versión, fuente).
-        let mut disponible: BTreeMap<(String, String), (Asset, String, String)> = BTreeMap::new();
-        for (fuente, m) in fuentes {
-            for a in &m.assets {
-                let clave = (a.kind.as_str().to_string(), a.name.clone());
-                let tomar = match disponible.get(&clave) {
+        // 1) Flatten available assets: `(kind, name) -> (asset, version, source)`.
+        let mut available: BTreeMap<(String, String), (Asset, String, String)> = BTreeMap::new();
+        for (source, manifest) in sources {
+            for asset in &manifest.assets {
+                let key = (asset.kind.as_str().to_string(), asset.name.clone());
+                let replace = match available.get(&key) {
                     None => true,
-                    Some((_, v_actual, _)) => {
-                        comparar_version(&m.version, v_actual) == std::cmp::Ordering::Greater
+                    Some((_, current_ver, _)) => {
+                        comparar_version(&manifest.version, current_ver)
+                            == std::cmp::Ordering::Greater
                     }
                 };
-                if tomar {
-                    disponible.insert(clave, (a.clone(), m.version.clone(), fuente.clone()));
+                if replace {
+                    available.insert(
+                        key,
+                        (asset.clone(), manifest.version.clone(), source.clone()),
+                    );
                 }
             }
         }
 
-        // 2) One row per installed device.
-        let mut filas = Vec::new();
-        let mut cubiertos: Vec<(String, String)> = Vec::new();
-        for inst in instalados {
-            let clave = (inst.kind.as_str().to_string(), inst.name.clone());
-            let encontrado = disponible.get(&clave);
-            let (accion, motivo) = match encontrado {
+        // 2) Emit one row per installed artifact.
+        let mut rows = Vec::new();
+        let mut covered: BTreeSet<(String, String)> = BTreeSet::new();
+        for inst in installed {
+            let key = (inst.kind.as_str().to_string(), inst.name.clone());
+            let matched = available.get(&key);
+            let (action, reason) = match matched {
                 Some((asset, version, _)) => evaluar(Some(inst), Some(asset), version),
                 None => (Accion::Desconocido, Motivo::SinFuente),
             };
-            let (disp_version, disp_sha, disp_size) = match encontrado {
+            let (avail_version, avail_sha, avail_size) = match matched {
                 Some((asset, version, _)) => (version.clone(), asset.sha256.clone(), asset.size),
                 None => (String::new(), String::new(), 0),
             };
-            let detalle = detalle_de(&accion, &motivo, inst, encontrado);
-            filas.push(FilaPaquete {
+            let detail = format_detail(&action, &reason, inst, matched);
+            rows.push(FilaPaquete {
                 kind: inst.kind.as_str().to_string(),
                 nombre: inst.name.clone(),
                 instalado_version: inst.version.clone(),
                 instalado_sha: inst.sha256.clone(),
-                disponible_version: disp_version,
-                disponible_sha: disp_sha,
-                accion,
-                motivo,
-                detalle,
+                disponible_version: avail_version,
+                disponible_sha: avail_sha,
+                accion: action,
+                motivo: reason,
+                detalle: detail,
                 instalado_size: inst.size,
-                disponible_size: disp_size,
+                disponible_size: avail_size,
                 ruta: inst.path.clone(),
-                fuente: encontrado.map(|(_, _, f)| f.clone()).unwrap_or_default(),
+                fuente: matched.map(|(_, _, s)| s.clone()).unwrap_or_default(),
             });
-            cubiertos.push(clave);
+            covered.insert(key);
         }
 
-        // 3) What is available and **not** installed.
-        for ((kind, nombre), (asset, version, fuente)) in disponible.iter() {
-            if cubiertos.iter().any(|(k, n)| k == kind && n == nombre) {
+        // 3) Emit rows for available artifacts that are not yet installed.
+        for (key, (asset, version, source)) in &available {
+            if covered.contains(key) {
                 continue;
             }
-            filas.push(FilaPaquete {
+            let (kind, name) = key;
+            rows.push(FilaPaquete {
                 kind: kind.clone(),
-                nombre: nombre.clone(),
+                nombre: name.clone(),
                 instalado_version: String::new(),
                 instalado_sha: String::new(),
                 disponible_version: version.clone(),
@@ -2194,26 +2142,25 @@ impl IndicePaquetes {
                 instalado_size: 0,
                 disponible_size: asset.size,
                 ruta: String::new(),
-                fuente: fuente.clone(),
+                fuente: source.clone(),
             });
         }
 
-        // Stable order: first what needs to be updated.
-        filas.sort_by(|a, b| {
-            let pa = prioridad_accion(a.accion);
-            let pb = prioridad_accion(b.accion);
-            pa.cmp(&pb)
+        // Stable sort: updates first, then by kind and name.
+        rows.sort_by(|a, b| {
+            action_priority(a.accion)
+                .cmp(&action_priority(b.accion))
                 .then_with(|| a.kind.cmp(&b.kind))
                 .then_with(|| a.nombre.cmp(&b.nombre))
         });
 
         IndicePaquetes {
-            filas,
+            filas: rows,
             generado_en: ahora_iso(),
         }
     }
 
-    /// Only the rows that ask for an action.
+    /// Returns only rows requiring installation or update.
     pub fn pendientes(&self) -> Vec<&FilaPaquete> {
         self.filas
             .iter()
@@ -2221,41 +2168,41 @@ impl IndicePaquetes {
             .collect()
     }
 
-    /// Recuento por acción.
+    /// Returns per-action row counts as JSON.
     pub fn resumen(&self) -> Value {
-        let mut cuenta = [0usize; 4];
-        for f in &self.filas {
-            let i = match f.accion {
+        let mut counts = [0usize; 4];
+        for row in &self.filas {
+            let idx = match row.accion {
                 Accion::Actualizar => 0,
                 Accion::YaAlDia => 1,
                 Accion::NoInstalado => 2,
                 Accion::Desconocido => 3,
             };
-            cuenta[i] += 1;
+            counts[idx] += 1;
         }
         json!({
             "total": self.filas.len(),
-            "actualizar": cuenta[0],
-            "ya_al_dia": cuenta[1],
-            "no_instalado": cuenta[2],
-            "desconocido": cuenta[3],
+            "actualizar": counts[0],
+            "ya_al_dia": counts[1],
+            "no_instalado": counts[2],
+            "desconocido": counts[3],
         })
     }
 
-    /// Ficha JSON del índice.
+    /// Serializes the entire index with its summary to JSON.
     pub fn to_json(&self) -> Value {
         json!({
             "ok": true,
             "count": self.filas.len(),
             "generado_en": self.generado_en,
             "resumen": self.resumen(),
-            "filas": self.filas.iter().map(|f| f.to_json()).collect::<Vec<_>>(),
+            "filas": self.filas.iter().map(FilaPaquete::to_json).collect::<Vec<_>>(),
         })
     }
 
-    /// La tabla plana, en texto.
+    /// Renders the index as an aligned plain-text table.
     pub fn tabla(&self) -> String {
-        let cabeceras = [
+        let headers = [
             "KIND",
             "NOMBRE",
             "INSTALADA",
@@ -2263,74 +2210,61 @@ impl IndicePaquetes {
             "ACCION",
             "MOTIVO",
         ];
-        let mut filas: Vec<[String; 6]> = Vec::with_capacity(self.filas.len());
-        for f in &self.filas {
-            filas.push([
-                f.kind.clone(),
-                f.nombre.clone(),
-                if f.instalado_version.is_empty() {
+        let mut cells: Vec<[String; 6]> = Vec::with_capacity(self.filas.len());
+        for row in &self.filas {
+            cells.push([
+                row.kind.clone(),
+                row.nombre.clone(),
+                if row.instalado_version.is_empty() {
                     "-".to_string()
                 } else {
-                    f.instalado_version.clone()
+                    row.instalado_version.clone()
                 },
-                if f.disponible_version.is_empty() {
+                if row.disponible_version.is_empty() {
                     "-".to_string()
                 } else {
-                    f.disponible_version.clone()
+                    row.disponible_version.clone()
                 },
-                f.accion.as_str().to_string(),
-                f.motivo.as_str().to_string(),
+                row.accion.as_str().to_string(),
+                row.motivo.as_str().to_string(),
             ]);
         }
-        let mut anchos = [0usize; 6];
-        for (i, h) in cabeceras.iter().enumerate() {
-            anchos[i] = h.chars().count();
+        let mut widths = [0usize; 6];
+        for (i, h) in headers.iter().enumerate() {
+            widths[i] = h.chars().count();
         }
-        for f in &filas {
-            for (i, c) in f.iter().enumerate() {
-                let n = c.chars().count();
-                if n > anchos[i] {
-                    anchos[i] = n;
+        for row in &cells {
+            for (i, cell) in row.iter().enumerate() {
+                let len = cell.chars().count();
+                if len > widths[i] {
+                    widths[i] = len;
                 }
             }
         }
         let mut out = String::new();
-        let linea = |out: &mut String, celdas: &[String; 6], anchos: &[usize; 6]| {
-            for (i, c) in celdas.iter().enumerate() {
-                if i + 1 == celdas.len() {
-                    out.push_str(c);
-                } else {
-                    out.push_str(c);
-                    let n = c.chars().count();
-                    for _ in n..(anchos[i] + 2) {
+        let write_row = |out: &mut String, cols: &[String; 6], widths: &[usize; 6]| {
+            for (i, cell) in cols.iter().enumerate() {
+                out.push_str(cell);
+                if i + 1 < cols.len() {
+                    let len = cell.chars().count();
+                    for _ in len..(widths[i] + 2) {
                         out.push(' ');
                     }
                 }
             }
             out.push('\n');
         };
-        linea(
-            &mut out,
-            &[
-                cabeceras[0].to_string(),
-                cabeceras[1].to_string(),
-                cabeceras[2].to_string(),
-                cabeceras[3].to_string(),
-                cabeceras[4].to_string(),
-                cabeceras[5].to_string(),
-            ],
-            &anchos,
-        );
-        for f in &filas {
-            linea(&mut out, f, &anchos);
+        write_row(&mut out, &headers.map(str::to_string), &widths);
+        for row in &cells {
+            write_row(&mut out, row, &widths);
         }
         out
     }
 }
 
-/// Priority ordering of actions (what needs to be done first).
-fn prioridad_accion(a: Accion) -> u8 {
-    match a {
+/// Sort priority for [`Accion`] values (actionable items first).
+fn action_priority(action: Accion) -> u8 {
+    match action {
         Accion::Actualizar => 0,
         Accion::NoInstalado => 1,
         Accion::Desconocido => 2,
@@ -2338,32 +2272,32 @@ fn prioridad_accion(a: Accion) -> u8 {
     }
 }
 
-/// Explicación legible del desfase.
-fn detalle_de(
-    accion: &Accion,
-    motivo: &Motivo,
+/// Formats a human-readable explanation of an index row's status.
+fn format_detail(
+    action: &Accion,
+    reason: &Motivo,
     inst: &Instalado,
-    encontrado: Option<&(Asset, String, String)>,
+    matched: Option<&(Asset, String, String)>,
 ) -> String {
-    match accion {
-        Accion::Actualizar => match motivo {
+    match action {
+        Accion::Actualizar => match reason {
             Motivo::ShaDistinto => {
-                let disp = encontrado.map(|e| e.0.sha256.clone()).unwrap_or_default();
+                let avail_sha = matched.map(|e| e.0.sha256.as_str()).unwrap_or("");
                 format!(
                     "sha-256 distinto: instalado {}…, disponible {}…",
-                    corto(&inst.sha256),
-                    corto(&disp)
+                    short_hash(&inst.sha256),
+                    short_hash(avail_sha)
                 )
             }
             Motivo::VersionDistinta => {
-                let disp = encontrado.map(|e| e.1.clone()).unwrap_or_default();
-                format!("versión distinta: {} → {}", inst.version, disp)
+                let avail_ver = matched.map(|e| e.1.as_str()).unwrap_or("");
+                format!("versión distinta: {} → {}", inst.version, avail_ver)
             }
             _ => "hay que actualizar".to_string(),
         },
         Accion::YaAlDia => "el contenido instalado es idéntico al disponible".to_string(),
         Accion::NoInstalado => "disponible pero no instalado".to_string(),
-        Accion::Desconocido => match motivo {
+        Accion::Desconocido => match reason {
             Motivo::SinFuente => "no hay ninguna fuente disponible para este artefacto".to_string(),
             Motivo::SinHash => format!(
                 "no se puede verificar el contenido (sin sha-256 local); versión instalada {}",
@@ -2378,24 +2312,25 @@ fn detalle_de(
     }
 }
 
-/// Compare two semver-ish versions (numerical when possible).
+/// Compares two semver-like version strings numerically by component, falling
+/// back to lexicographic comparison on ties.
 pub fn comparar_version(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
-    let pa = partes_version(a);
-    let pb = partes_version(b);
+    let pa = version_parts(a);
+    let pb = version_parts(b);
     for i in 0..pa.len().max(pb.len()) {
         let x = pa.get(i).copied().unwrap_or(0);
         let y = pb.get(i).copied().unwrap_or(0);
         match x.cmp(&y) {
             Ordering::Equal => continue,
-            o => return o,
+            ord => return ord,
         }
     }
     a.cmp(b)
 }
 
-/// Numerical parts of a version.
-fn partes_version(v: &str) -> Vec<u64> {
+/// Extracts numeric dot-separated components from a version string.
+fn version_parts(v: &str) -> Vec<u64> {
     let s = v.trim();
     let s = s.strip_prefix('v').unwrap_or(s);
     let s = s.split(['-', '+']).next().unwrap_or(s);
@@ -2405,121 +2340,120 @@ fn partes_version(v: &str) -> Vec<u64> {
 }
 
 // ========================================================================= //
-// Cursores por proveedor y cuarentena de fallos
+// Per-Provider Cursors and Failure Quarantine
 // ========================================================================= //
 
-/// Supplier cursor: avoid rereading the entire manifest.
+/// Per-provider HTTP caching cursor avoiding full manifest re-downloads.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CursorProveedor {
-    /// Identificador del proveedor.
+    /// Stable provider identifier.
     pub id: String,
-    /// `ETag` de la última respuesta.
+    /// `ETag` from the last successful response.
     pub etag: Option<String>,
-    /// `Last-Modified` de la última respuesta.
+    /// `Last-Modified` from the last successful response.
     pub last_modified: Option<String>,
-    /// SHA-256 from the manifest document (to see if it changed).
+    /// Combined SHA-256 of the fetched manifest documents.
     pub sha256_manifiesto: String,
-    /// Number of assets from the last manifest.
+    /// Total number of assets in the last fetched manifest set.
     pub assets: usize,
-    /// Epoch del último refresco.
+    /// Unix epoch timestamp of the last refresh.
     pub actualizado_en: u64,
-    /// Descripción de la fuente.
+    /// Human-readable description of the source.
     pub fuente: String,
 }
 
-/// Registro de cursores (uno por proveedor).
+/// Persisted registry of provider cursors keyed by provider ID.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RegistroCursores {
-    /// Cursor por identificador de proveedor.
+    /// Cursor map keyed by provider ID.
     pub cursores: BTreeMap<String, CursorProveedor>,
 }
 
-/// A failure from a provider (so as not to retry what has already failed).
+/// Quarantine record for a provider that recently failed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FalloProveedor {
-    /// Identificador del proveedor.
+    /// Stable provider identifier.
     pub id: String,
-    /// URL attempted.
+    /// Attempted source URL or description.
     pub url: String,
-    /// Número de intentos.
+    /// Consecutive failure count.
     pub intentos: u32,
-    /// Último error.
+    /// Most recent error message.
     pub ultimo_error: String,
-    /// Epoch del último intento.
+    /// Unix epoch timestamp of the last attempt.
     pub ultimo_intento: u64,
-    /// Epoch until which is not retried.
+    /// Unix epoch timestamp before which retries are suppressed.
     pub reintentar_tras: u64,
 }
 
-/// Registro de fallos.
+/// Persisted registry of provider failure records.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RegistroFallos {
-    /// Fallo por proveedor.
+    /// Failure map keyed by provider ID.
     pub fallos: BTreeMap<String, FalloProveedor>,
 }
 
 impl RegistroFallos {
-    /// Is this provider quarantined (no retry)?
-    pub fn en_cuarentena(&self, id: &str, ahora: u64) -> bool {
-        match self.fallos.get(id) {
-            Some(f) => ahora < f.reintentar_tras,
-            None => false,
-        }
+    /// Returns `true` if `id` is currently quarantined at timestamp `now`.
+    pub fn en_cuarentena(&self, id: &str, now: u64) -> bool {
+        self.fallos
+            .get(id)
+            .map_or(false, |f| now < f.reintentar_tras)
     }
 
-    /// Log a fault and calculate the next backoff.
-    pub fn registrar(&mut self, id: &str, url: &str, error: &str, ahora: u64) {
-        let intentos = self.fallos.get(id).map(|f| f.intentos + 1).unwrap_or(1);
+    /// Records a provider failure and computes exponential quarantine backoff.
+    pub fn registrar(&mut self, id: &str, url: &str, error: &str, now: u64) {
+        let attempts = self.fallos.get(id).map(|f| f.intentos + 1).unwrap_or(1);
         let backoff = BACKOFF_BASE_SECS
-            .saturating_mul(1u64 << (intentos.min(6) - 1))
+            .saturating_mul(1u64 << (attempts.min(6) - 1))
             .min(BACKOFF_MAX_SECS);
         self.fallos.insert(
             id.to_string(),
             FalloProveedor {
                 id: id.to_string(),
                 url: url.to_string(),
-                intentos,
+                intentos: attempts,
                 ultimo_error: error.to_string(),
-                ultimo_intento: ahora,
-                reintentar_tras: ahora + backoff,
+                ultimo_intento: now,
+                reintentar_tras: now + backoff,
             },
         );
     }
 
-    /// Borra el fallo (el proveedor volvió a responder).
+    /// Clears a provider's quarantine record once it succeeds again.
     pub fn limpiar(&mut self, id: &str) {
         self.fallos.remove(id);
     }
 }
 
 // ========================================================================= //
-// Estado en disco (cursores, fallos, manifiesto cacheado)
+// On-Disk State (cursors, failures, cached manifests)
 // ========================================================================= //
 
-/// Ruta del directorio de estado de `pkgmgr`.
+/// Returns the `pkgmgr` state directory under `state_dir`.
 pub fn dir_estado(state_dir: &str) -> PathBuf {
     PathBuf::from(state_dir).join(ESTADO_DIR)
 }
 
-/// Cursor file path.
+/// Returns the path to the provider cursors file.
 pub fn ruta_cursores(state_dir: &str) -> PathBuf {
     dir_estado(state_dir).join(CURSORES_FILE)
 }
 
-/// Error file path.
+/// Returns the path to the failure quarantine log file.
 pub fn ruta_fallos(state_dir: &str) -> PathBuf {
     dir_estado(state_dir).join(FALLOS_FILE)
 }
 
-/// Path to a provider's manifest cache.
-pub fn ruta_manifiesto_cache(state_dir: &str, proveedor_id: &str) -> PathBuf {
-    let seguro = sanitize_id(proveedor_id);
+/// Returns the path to a provider's cached manifest JSON file.
+pub fn ruta_manifiesto_cache(state_dir: &str, provider_id: &str) -> PathBuf {
+    let safe_id = sanitize_id(provider_id);
     dir_estado(state_dir)
         .join("manifests")
-        .join(format!("{seguro}.json"))
+        .join(format!("{safe_id}.json"))
 }
 
-/// Converts an identifier to something that can be used as a file name.
+/// Sanitizes an arbitrary provider ID into a safe filename stem (max 120 chars).
 pub fn sanitize_id(id: &str) -> String {
     let s: String = id
         .chars()
@@ -2538,259 +2472,242 @@ pub fn sanitize_id(id: &str) -> String {
     }
 }
 
-/// Reads the cursor register (tolerant: if missing or broken, empty).
+/// Reads the cursor registry from disk (returns an empty registry if missing or corrupt).
 pub fn leer_cursores(state_dir: &str) -> RegistroCursores {
-    leer_json(&ruta_cursores(state_dir)).unwrap_or_default()
+    read_json(&ruta_cursores(state_dir)).unwrap_or_default()
 }
 
-/// Save the cursor log.
+/// Writes the cursor registry to disk.
 pub fn guardar_cursores(state_dir: &str, reg: &RegistroCursores) -> Result<(), String> {
-    escribir_json(&ruta_cursores(state_dir), reg)
+    write_json(&ruta_cursores(state_dir), reg)
 }
 
-/// Lee el registro de fallos (tolerante).
+/// Reads the failure registry from disk (returns an empty registry if missing or corrupt).
 pub fn leer_fallos(state_dir: &str) -> RegistroFallos {
-    leer_json(&ruta_fallos(state_dir)).unwrap_or_default()
+    read_json(&ruta_fallos(state_dir)).unwrap_or_default()
 }
 
-/// Save the crash log.
+/// Writes the failure registry to disk.
 pub fn guardar_fallos(state_dir: &str, reg: &RegistroFallos) -> Result<(), String> {
-    escribir_json(&ruta_fallos(state_dir), reg)
+    write_json(&ruta_fallos(state_dir), reg)
 }
 
-/// Lee un JSON de disco (tolerante).
-fn leer_json<T: for<'de> Deserialize<'de>>(ruta: &Path) -> Option<T> {
-    let texto = fs::read_to_string(ruta).ok()?;
-    serde_json::from_str(&texto).ok()
+/// Reads and deserializes a JSON file, returning `None` on I/O or parse errors.
+fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
+    let text = fs::read_to_string(path).ok()?;
+    serde_json::from_str(&text).ok()
 }
 
-/// Write a disk JSON (creating the directory).
-fn escribir_json<T: Serialize>(ruta: &Path, valor: &T) -> Result<(), String> {
-    if let Some(dir) = ruta.parent() {
+/// Serializes `value` as pretty JSON (with trailing newline), creating parent
+/// directories if needed.
+fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("no se puede crear {}: {e}", dir.display()))?;
     }
-    let mut texto = serde_json::to_string_pretty(valor).unwrap_or_default();
-    texto.push('\n');
-    fs::write(ruta, texto).map_err(|e| format!("no se puede escribir {}: {e}", ruta.display()))
+    let mut text = serde_json::to_string_pretty(value).unwrap_or_default();
+    text.push('\n');
+    fs::write(path, text).map_err(|e| format!("no se puede escribir {}: {e}", path.display()))
 }
 
-/// Result of refreshing a provider with cursor.
+/// Result of refreshing a provider with cursor and cache support.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ManifiestoCacheado {
-    /// The supplier's manifests.
+    /// Manifests returned by the provider (fresh or cached).
     pub manifiestos: Vec<Manifest>,
-    /// El cursor actualizado.
+    /// Updated provider cursor.
     pub cursor: CursorProveedor,
-    /// `true` if the server said "no changes" (nothing was read back).
+    /// `true` if served unchanged from cache (`304 Not Modified` or fallback).
     pub sin_cambios: bool,
-    /// Provider error, if any (cache copy is served).
+    /// Non-fatal provider error when stale cached manifests were served.
     pub error: Option<String>,
 }
 
-/// Saves the local copy of a supplier's manifests.
+/// Persists a provider's manifest list in the local cache.
 pub fn guardar_manifiesto_cache(
     state_dir: &str,
-    proveedor_id: &str,
-    manifiestos: &[Manifest],
+    provider_id: &str,
+    manifests: &[Manifest],
 ) -> Result<(), String> {
-    escribir_json(
-        &ruta_manifiesto_cache(state_dir, proveedor_id),
-        &manifiestos,
+    write_json(
+        &ruta_manifiesto_cache(state_dir, provider_id),
+        &manifests,
     )
 }
 
-/// Read a supplier's cached manifest (with all its manifests).
-pub fn leer_manifiesto_cache(state_dir: &str, proveedor_id: &str) -> Option<Vec<Manifest>> {
-    let texto = fs::read_to_string(ruta_manifiesto_cache(state_dir, proveedor_id)).ok()?;
-    serde_json::from_str(&texto).ok()
+/// Reads a provider's cached manifest list from disk, if present.
+pub fn leer_manifiesto_cache(state_dir: &str, provider_id: &str) -> Option<Vec<Manifest>> {
+    read_json(&ruta_manifiesto_cache(state_dir, provider_id))
 }
 
-/// Refresh a provider **using the cursor** (ETag / Last-Modified).
+/// Refreshes a package source using its cached HTTP cursor (`ETag` /
+/// `Last-Modified`) and failure quarantine.
 ///
-/// * If the cursor has ETag, `If-None-Match` is sent; if you have
-///   `Last-Modified`, `If-Modified-Since`.
-/// * If the server responds `304 Not Modified`, the manifest is returned
-/// **from the cache** ⇒ the entire manifest is not reread (or reviewed).
-/// * If the provider is in **quarantine** (recently failed), this is not attempted.
+/// * Sends `If-None-Match` / `If-Modified-Since` when cached headers exist.
+/// * On `304 Not Modified`, serves manifests directly from disk cache without
+///   re-downloading.
+/// * Skips network calls while the provider is in failure quarantine.
 pub fn refrescar_proveedor<T: Transportador>(
-    fuente: &Fuente,
+    source: &Fuente,
     state_dir: &str,
     t: &T,
 ) -> Result<ManifiestoCacheado, String> {
-    let id = fuente.id();
-    let ahora = ahora_epoch();
-    let mut fallos = leer_fallos(state_dir);
-    if fallos.en_cuarentena(&id, ahora) {
-        let (reintentar, ultimo) = match fallos.fallos.get(&id) {
+    let id = source.id();
+    let now = ahora_epoch();
+    let mut failures = leer_fallos(state_dir);
+    if failures.en_cuarentena(&id, now) {
+        let (retry_after, last_err) = match failures.fallos.get(&id) {
             Some(f) => (f.reintentar_tras, f.ultimo_error.clone()),
             None => (0, String::new()),
         };
         return Err(format!(
             "el proveedor '{}' está en cuarentena hasta {} (último error: {})",
-            id, reintentar, ultimo
+            id, retry_after, last_err
         ));
     }
 
-    let cursores = leer_cursores(state_dir);
-    let cursor_previo = cursores.cursores.get(&id).cloned();
+    let cursors = leer_cursores(state_dir);
+    let prev_cursor = cursors.cursores.get(&id).cloned();
 
-    let mut cabeceras: Vec<(&str, &str)> = Vec::new();
-    if let Some(c) = &cursor_previo {
+    let mut headers: Vec<(&str, &str)> = Vec::new();
+    if let Some(c) = &prev_cursor {
         if let Some(e) = &c.etag {
-            cabeceras.push(("If-None-Match", e.as_str()));
+            headers.push(("If-None-Match", e.as_str()));
         }
         if let Some(lm) = &c.last_modified {
-            cabeceras.push(("If-Modified-Since", lm.as_str()));
+            headers.push(("If-Modified-Since", lm.as_str()));
         }
     }
 
-    match fuente.listar_con_meta(t, &cabeceras) {
-        Ok(listado) => {
-            // 304: Provider says "not changed" ⇒ cache is served
-            // **without rereading anything**.
-            if listado.not_modified {
-                let ms = leer_manifiesto_cache(state_dir, &id).unwrap_or_default();
-                let cursor = cursor_previo.unwrap_or(CursorProveedor {
-                    id: id.clone(),
-                    etag: None,
-                    last_modified: None,
-                    sha256_manifiesto: String::new(),
-                    assets: 0,
-                    actualizado_en: ahora,
-                    fuente: fuente.descripcion(),
-                });
+    let fallback_cursor = || CursorProveedor {
+        id: id.clone(),
+        etag: None,
+        last_modified: None,
+        sha256_manifiesto: String::new(),
+        assets: 0,
+        actualizado_en: now,
+        fuente: source.descripcion(),
+    };
+
+    match source.listar_con_meta(t, &headers) {
+        Ok(listing) => {
+            // 304 Not Modified: serve cached manifests without re-parsing.
+            if listing.not_modified {
+                let cached = leer_manifiesto_cache(state_dir, &id).unwrap_or_default();
                 return Ok(ManifiestoCacheado {
-                    cursor,
-                    manifiestos: ms,
+                    cursor: prev_cursor.unwrap_or_else(fallback_cursor),
+                    manifiestos: cached,
                     sin_cambios: true,
                     error: None,
                 });
             }
-            let mani = listado.manifiestos;
-            fallos.limpiar(&id);
-            let _ = guardar_fallos(state_dir, &fallos);
+            let manifests = listing.manifiestos;
+            failures.limpiar(&id);
+            let _ = guardar_fallos(state_dir, &failures);
             let cursor = CursorProveedor {
                 id: id.clone(),
-                etag: listado.etag.clone(),
-                last_modified: listado.last_modified.clone(),
-                sha256_manifiesto: hash_manifiestos(&mani),
-                assets: mani.iter().map(|m| m.assets.len()).sum(),
-                actualizado_en: ahora,
-                fuente: fuente.descripcion(),
+                etag: listing.etag,
+                last_modified: listing.last_modified,
+                sha256_manifiesto: hash_manifests(&manifests),
+                assets: manifests.iter().map(|m| m.assets.len()).sum(),
+                actualizado_en: now,
+                fuente: source.descripcion(),
             };
-            // The local copy is saved so that it can be served without a network.
-            let _ = guardar_manifiesto_cache(state_dir, &id, &mani);
-            let mut reg = cursores;
-            reg.cursores.insert(id.clone(), cursor.clone());
+            // Save local cache for offline and 304 reuse.
+            let _ = guardar_manifiesto_cache(state_dir, &id, &manifests);
+            let mut reg = cursors;
+            reg.cursores.insert(id, cursor.clone());
             let _ = guardar_cursores(state_dir, &reg);
             Ok(ManifiestoCacheado {
-                manifiestos: mani,
+                manifiestos: manifests,
                 cursor,
                 sin_cambios: false,
                 error: None,
             })
         }
         Err(e) => {
-            // It may be a momentary failure: if the manifest is cached,
-            // It is served without asking again (but it is said that there was an error).
-            if let Some(ms) = leer_manifiesto_cache(state_dir, &id) {
-                if !ms.is_empty() {
-                    let cursor = cursor_previo.unwrap_or(CursorProveedor {
-                        id: id.clone(),
-                        etag: None,
-                        last_modified: None,
-                        sha256_manifiesto: String::new(),
-                        assets: 0,
-                        actualizado_en: ahora,
-                        fuente: fuente.descripcion(),
-                    });
+            // Transient failure: serve cached copy if available and attach error note.
+            if let Some(cached) = leer_manifiesto_cache(state_dir, &id) {
+                if !cached.is_empty() {
                     return Ok(ManifiestoCacheado {
-                        cursor,
-                        manifiestos: ms,
+                        cursor: prev_cursor.unwrap_or_else(fallback_cursor),
+                        manifiestos: cached,
                         sin_cambios: true,
                         error: Some(e),
                     });
                 }
             }
-            fallos.registrar(&id, &fuente.descripcion(), &e, ahora);
-            let _ = guardar_fallos(state_dir, &fallos);
+            failures.registrar(&id, &source.descripcion(), &e, now);
+            let _ = guardar_fallos(state_dir, &failures);
             Err(e)
         }
     }
 }
 
-/// Hash set of some manifests (for the cursor).
-fn hash_manifiestos(ms: &[Manifest]) -> String {
-    let mut h = Sha256::new();
-    for m in ms {
-        h.update(m.a_json_texto().as_bytes());
+/// Computes a combined SHA-256 digest over a slice of manifests for cursor tracking.
+fn hash_manifests(manifests: &[Manifest]) -> String {
+    let mut hasher = Sha256::new();
+    for m in manifests {
+        hasher.update(m.a_json_texto().as_bytes());
     }
-    hex(&h.finalize())
+    hex(&hasher.finalize())
 }
 
 // ========================================================================= //
-// Instalado: de dónde sale cada cosa
+// Installed Artifact Discovery
 // ========================================================================= //
 
-/// APKs instalados (del inventario de `apk_inventory`).
+/// Lists installed Android APKs via `apk_inventory`.
 ///
-/// On a non-Android PC it returns an empty list **honestly** (not
-/// inventa nada).
+/// On non-Android hosts, returns an empty list rather than fabricating entries.
 pub fn instalados_desde_inventario(limit: usize) -> Vec<Instalado> {
     let inv = crate::apk_inventory::inventory(limit);
-    let Some(lista) = inv.get("packages").and_then(|p| p.as_array()) else {
+    let Some(list) = inv.get("packages").and_then(|p| p.as_array()) else {
         return Vec::new();
     };
     let mut out = Vec::new();
-    for p in lista {
-        let Some(nombre) = p.get("package").and_then(|v| v.as_str()) else {
+    for pkg in list {
+        let Some(name) = pkg.get("package").and_then(|v| v.as_str()) else {
             continue;
         };
         let mut inst = Instalado::nuevo(
             TipoAsset::Apk,
-            nombre,
-            p.get("apk_path").and_then(|v| v.as_str()).unwrap_or(""),
+            name,
+            pkg.get("apk_path").and_then(|v| v.as_str()).unwrap_or(""),
         );
-        inst.version = p
+        inst.version = pkg
             .get("version_name")
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        inst.sha256 = p
+        inst.sha256 = pkg
             .get("sha256")
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .to_string();
-        inst.size = p.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+        inst.size = pkg.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
         inst.source = "inventario".to_string();
         out.push(inst);
     }
     out
 }
 
-/// Binaries installed in a directory (with their SHA-256 calculated).
+/// Lists non-hidden binary files installed in `dir` with computed SHA-256 digests.
 pub fn instalados_desde_directorio(dir: &Path) -> Vec<Instalado> {
-    let Ok(rd) = fs::read_dir(dir) else {
+    let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut out = Vec::new();
-    for e in rd.flatten() {
-        let p = e.path();
-        if !p.is_file() {
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
             continue;
         }
-        let nombre = p
-            .file_name()
-            .map(|s| s.to_string_lossy().to_string())
-            .unwrap_or_default();
-        if nombre.starts_with('.') {
+        let name = filename_of(&path);
+        if name.starts_with('.') {
             continue;
         }
-        let (size, sha) = match sha256_de_fichero(&p) {
-            Ok(v) => v,
-            Err(_) => (0, String::new()),
-        };
-        let mut inst = Instalado::nuevo(TipoAsset::Binary, &nombre, &p.to_string_lossy());
+        let (size, sha) = sha256_de_fichero(&path).unwrap_or((0, String::new()));
+        let mut inst = Instalado::nuevo(TipoAsset::Binary, &name, &path.to_string_lossy());
         inst.sha256 = sha;
         inst.size = size;
         inst.source = format!("directorio:{}", dir.display());
@@ -2800,22 +2717,17 @@ pub fn instalados_desde_directorio(dir: &Path) -> Vec<Instalado> {
     out
 }
 
-/// Repos git instalados (del estado de `git_ops`).
+/// Lists installed git repositories discovered via `git_ops`.
 ///
-/// If `git_ops` cannot read the repo (no Android, no repo, no
-/// `git`), se devuelve una lista **vacía**: no se inventa un repo que no
-/// está.
+/// Returns an empty list if no repository is present or `git` is unavailable.
 pub fn instalados_desde_git() -> Vec<Instalado> {
     let st = crate::git_ops::status();
     let ok = st.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
-    let ruta = st.get("repo").and_then(|v| v.as_str()).unwrap_or("");
-    if !ok || ruta.is_empty() {
+    let path = st.get("repo").and_then(|v| v.as_str()).unwrap_or("");
+    if !ok || path.is_empty() || !Path::new(path).exists() {
         return Vec::new();
     }
-    if !Path::new(ruta).exists() {
-        return Vec::new();
-    }
-    let mut inst = Instalado::nuevo(TipoAsset::Repo, "megadaemon", ruta);
+    let mut inst = Instalado::nuevo(TipoAsset::Repo, "megadaemon", path);
     inst.version = st
         .get("branch")
         .and_then(|v| v.as_str())
@@ -2826,16 +2738,17 @@ pub fn instalados_desde_git() -> Vec<Instalado> {
         .and_then(|v| v.as_array())
         .and_then(|a| a.first())
         .and_then(|v| v.as_str())
-        .map(|s| s.split_whitespace().next().unwrap_or("").to_string())
-        .unwrap_or_default();
+        .and_then(|s| s.split_whitespace().next())
+        .unwrap_or("")
+        .to_string();
     inst.signature = if head.is_empty() { None } else { Some(head) };
     inst.source = "git".to_string();
     vec![inst]
 }
 
-/// Everything installed, from the three sources.
-pub fn instalados_completos(state_dir: &str, limit_inventario: usize) -> Vec<Instalado> {
-    let mut out = instalados_desde_inventario(limit_inventario);
+/// Aggregates all installed artifacts from APKs, local binaries, and git repos.
+pub fn instalados_completos(state_dir: &str, inventory_limit: usize) -> Vec<Instalado> {
+    let mut out = instalados_desde_inventario(inventory_limit);
     out.extend(instalados_desde_directorio(
         &dir_estado(state_dir).join("bin"),
     ));
@@ -2844,48 +2757,51 @@ pub fn instalados_completos(state_dir: &str, limit_inventario: usize) -> Vec<Ins
 }
 
 // ========================================================================= //
-// Fonts: default configuration and catalog
+// Sources: Default Catalog and User Configuration
 // ========================================================================= //
 
-/// Configuración de fuentes (fichero `fuentes.json`).
+/// User-configured package sources stored in `fuentes.json`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConfigFuentes {
-    /// Las fuentes configuradas.
+    /// Configured package sources.
     pub fuentes: Vec<Fuente>,
 }
 
-/// Lee la configuración de fuentes (`<state_dir>/pkgmgr/fuentes.json`).
+/// Reads user source configuration from `<state_dir>/pkgmgr/fuentes.json`.
 pub fn leer_fuentes(state_dir: &str) -> ConfigFuentes {
-    leer_json(&dir_estado(state_dir).join(FUENTES_FILE)).unwrap_or_default()
+    read_json(&dir_estado(state_dir).join(FUENTES_FILE)).unwrap_or_default()
 }
 
-/// Save the font settings.
+/// Writes user source configuration to `<state_dir>/pkgmgr/fuentes.json`.
 pub fn guardar_fuentes(state_dir: &str, cfg: &ConfigFuentes) -> Result<(), String> {
-    escribir_json(&dir_estado(state_dir).join(FUENTES_FILE), cfg)
+    write_json(&dir_estado(state_dir).join(FUENTES_FILE), cfg)
 }
 
-/// Catálogo de fuentes por defecto.
-///
-/// * La release del CI (`boolforge/megadaemon`), salvo que se diga otra cosa.
-/// * El canal del daemon (`state/channel.json` publicado).
-/// * The project's git repo (the manifest can live in the repo itself).
-///
-/// Everything is **configurable by environment** and can be expanded with
-/// `<state_dir>/pkgmgr/fuentes.json`.
-pub fn fuentes_por_defecto(state_dir: &str) -> Vec<Fuente> {
-    let mut out = Vec::new();
-
-    let owner_repo = std::env::var("MEGADAEMON_PKG_REPO")
+/// Reads an environment variable, returning `None` if unset or blank.
+fn env_non_empty(key: &str) -> Option<String> {
+    std::env::var(key)
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
+}
+
+/// Builds the default package source catalog from environment variables and
+/// `<state_dir>/pkgmgr/fuentes.json`.
+///
+/// * CI GitHub release (`boolforge/megadaemon` unless overridden via
+///   `MEGADAEMON_PKG_REPO` / `MEGADAEMON_PKG_TAG`).
+/// * Optional channel URL (`MEGADAEMON_PKG_CHANNEL_URL`).
+/// * Optional direct manifest URL (`MEGADAEMON_PKG_MANIFEST_URL`).
+/// * Optional git manifest repository (`MEGADAEMON_PKG_GIT_URL` /
+///   `MEGADAEMON_PKG_GIT_BRANCH`).
+/// * User sources in `fuentes.json` override defaults with the same ID.
+pub fn fuentes_por_defecto(state_dir: &str) -> Vec<Fuente> {
+    let mut out = Vec::new();
+
+    let owner_repo = env_non_empty("MEGADAEMON_PKG_REPO")
         .unwrap_or_else(|| "boolforge/megadaemon".to_string());
     if let Some((owner, repo)) = owner_repo.split_once('/') {
-        let tag = std::env::var("MEGADAEMON_PKG_TAG")
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "latest".to_string());
+        let tag = env_non_empty("MEGADAEMON_PKG_TAG").unwrap_or_else(|| "latest".to_string());
         out.push(Fuente::Release(GitHubRelease {
             owner: owner.to_string(),
             repo: repo.to_string(),
@@ -2893,52 +2809,34 @@ pub fn fuentes_por_defecto(state_dir: &str) -> Vec<Fuente> {
         }));
     }
 
-    if let Ok(url) = std::env::var("MEGADAEMON_PKG_CHANNEL_URL") {
-        let url = url.trim().to_string();
-        if !url.is_empty() {
-            out.push(Fuente::Canal(ChannelJson { url }));
-        }
+    if let Some(url) = env_non_empty("MEGADAEMON_PKG_CHANNEL_URL") {
+        out.push(Fuente::Canal(ChannelJson { url }));
     }
 
-    if let Ok(url) = std::env::var("MEGADAEMON_PKG_MANIFEST_URL") {
-        let url = url.trim().to_string();
-        if !url.is_empty() {
-            out.push(Fuente::Directo { url });
-        }
+    if let Some(url) = env_non_empty("MEGADAEMON_PKG_MANIFEST_URL") {
+        out.push(Fuente::Directo { url });
     }
 
-    if let Ok(url) = std::env::var("MEGADAEMON_PKG_GIT_URL") {
-        let url = url.trim().to_string();
-        if !url.is_empty() {
-            let rama = std::env::var("MEGADAEMON_PKG_GIT_BRANCH")
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| "main".to_string());
-            out.push(Fuente::RepoGit { url, rama });
-        }
+    if let Some(url) = env_non_empty("MEGADAEMON_PKG_GIT_URL") {
+        let branch = env_non_empty("MEGADAEMON_PKG_GIT_BRANCH")
+            .unwrap_or_else(|| "main".to_string());
+        out.push(Fuente::RepoGit { url, rama: branch });
     }
 
-    // The local channel of the daemon itself (if the file exists).
-    let canal_local = PathBuf::from(state_dir).join("channel.json");
-    if canal_local.exists() {
-        // The local channel is not downloaded: it is read from disk.
-    }
-
-    // User fonts (have priority: they replace the default ones
-    // with the same identifier).
+    // Note: local `<state_dir>/channel.json` is read from disk by callers, not fetched.
+    // User-configured sources take priority over default sources with the same ID.
     let cfg = leer_fuentes(state_dir);
-    for f in cfg.fuentes {
-        if let Some(slot) = out.iter_mut().find(|x| x.id() == f.id()) {
-            *slot = f;
+    for source in cfg.fuentes {
+        if let Some(slot) = out.iter_mut().find(|existing| existing.id() == source.id()) {
+            *slot = source;
         } else {
-            out.push(f);
+            out.push(source);
         }
     }
     out
 }
 
-/// Default destination of an artifact according to its type.
+/// Returns the default installation path for an artifact of `kind` and `name`.
 pub fn destino_por_defecto(state_dir: &str, kind: TipoAsset, name: &str) -> PathBuf {
     let base = dir_estado(state_dir);
     match kind {
@@ -2951,10 +2849,10 @@ pub fn destino_por_defecto(state_dir: &str, kind: TipoAsset, name: &str) -> Path
 }
 
 // ========================================================================= //
-// Utilidades
+// Utilities
 // ========================================================================= //
 
-/// Epoch actual (segundos).
+/// Returns the current Unix epoch timestamp in seconds.
 pub fn ahora_epoch() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -2962,7 +2860,7 @@ pub fn ahora_epoch() -> u64 {
         .unwrap_or(0)
 }
 
-/// Instante actual en ISO-8601 (UTC).
+/// Returns the current UTC timestamp formatted as ISO-8601 (`YYYY-MM-DDThh:mm:ssZ`).
 pub fn ahora_iso() -> String {
     let secs = ahora_epoch();
     let days = secs / 86_400;
@@ -2972,7 +2870,7 @@ pub fn ahora_iso() -> String {
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
 }
 
-/// Días desde epoch ⇒ fecha civil (algoritmo de Howard Hinnant).
+/// Converts days since Unix epoch to civil `(year, month, day)` (Howard Hinnant's algorithm).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -2986,11 +2884,13 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// Hexadecimal en minúsculas.
+/// Encodes `bytes` as lowercase hexadecimal.
 fn hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        s.push_str(&format!("{b:02x}"));
+    for &b in bytes {
+        s.push(HEX[(b >> 4) as usize] as char);
+        s.push(HEX[(b & 0x0f) as usize] as char);
     }
     s
 }
@@ -3003,101 +2903,101 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    // ── Utilidades de test ───────────────────────────────────────────────
+    // ── Test helpers ──────────────────────────────────────────────────────
 
-    /// SHA-256 of a test string.
-    fn sha_de(s: &str) -> String {
-        let mut h = Sha256::new();
-        h.update(s.as_bytes());
-        hex(&h.finalize())
+    /// Computes SHA-256 hex digest of a test string.
+    fn sha_of(s: &str) -> String {
+        let mut hasher = Sha256::new();
+        hasher.update(s.as_bytes());
+        hex(&hasher.finalize())
     }
 
-    /// Asset válido de prueba.
-    fn asset_ok(nombre: &str) -> Asset {
+    /// Builds a valid sample asset.
+    fn sample_asset(name: &str) -> Asset {
         Asset::nuevo(
-            nombre,
+            name,
             TipoAsset::Binary,
             "any",
             "any",
-            "https://example.org/descarga",
-            &sha_de(nombre),
+            "https://example.org/download",
+            &sha_of(name),
             1024,
         )
     }
 
-    /// Manifiesto válido de prueba.
-    fn manifiesto_ok() -> Manifest {
+    /// Builds a valid sample manifest.
+    fn sample_manifest() -> Manifest {
         Manifest {
             schema_version: SCHEMA_VERSION,
             version: "1.2.3".to_string(),
             released_at: "2026-11-21T10:00:00Z".to_string(),
-            assets: vec![asset_ok("megadaemon-core")],
+            assets: vec![sample_asset("megadaemon-core")],
         }
     }
 
-    /// Directorio temporal único por test.
-    fn dir_tmp(nombre: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("md_pkgmgr_{nombre}"));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).expect("no se pudo crear el temporal");
-        d
+    /// Creates a clean temporary directory unique to a test case.
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("md_pkgmgr_{name}"));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("failed to create temp dir");
+        dir
     }
 
-    // ── (a) Manifiesto válido / inválido ─────────────────────────────────
+    // ── (a) Manifest validation ───────────────────────────────────────────
 
     #[test]
-    fn un_manifiesto_valido_pasa_la_validacion() {
-        let m = manifiesto_ok();
+    fn valid_manifest_passes_validation() {
+        let m = sample_manifest();
         assert!(m.validar().is_ok(), "{:?}", m.validar());
     }
 
     #[test]
-    fn un_sha256_malo_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
+    fn invalid_sha256_length_fails_validation() {
+        let mut m = sample_manifest();
         m.assets[0].sha256 = "abc123".to_string();
         let e = m.validar().unwrap_err();
         assert!(e.contains("sha256"), "{e}");
     }
 
     #[test]
-    fn un_sha256_con_caracteres_no_hex_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
+    fn non_hex_sha256_fails_validation() {
+        let mut m = sample_manifest();
         m.assets[0].sha256 = "z".repeat(64);
         assert!(m.validar().is_err());
     }
 
     #[test]
-    fn una_url_http_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
-        m.assets[0].url = "http://example.org/descarga".to_string();
+    fn non_https_url_fails_validation() {
+        let mut m = sample_manifest();
+        m.assets[0].url = "http://example.org/download".to_string();
         let e = m.validar().unwrap_err();
         assert!(e.contains("https"), "{e}");
     }
 
     #[test]
-    fn un_tamano_cero_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
+    fn zero_size_fails_validation() {
+        let mut m = sample_manifest();
         m.assets[0].size = 0;
         let e = m.validar().unwrap_err();
         assert!(e.contains("tamaño 0"), "{e}");
     }
 
     #[test]
-    fn un_nombre_con_ruta_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
+    fn asset_name_with_path_traversal_fails_validation() {
+        let mut m = sample_manifest();
         m.assets[0].name = "../etc/passwd".to_string();
         let e = m.validar().unwrap_err();
         assert!(e.contains(".."), "{e}");
 
-        let mut m2 = manifiesto_ok();
-        m2.assets[0].name = "carpeta/fichero".to_string();
+        let mut m2 = sample_manifest();
+        m2.assets[0].name = "folder/file".to_string();
         assert!(m2.validar().is_err());
     }
 
     #[test]
-    fn una_version_no_semver_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
-        m.version = "no-es-una-version".to_string();
+    fn non_semver_version_fails_validation() {
+        let mut m = sample_manifest();
+        m.version = "not-a-version".to_string();
         assert!(m.validar().is_err());
         m.version = "1.2".to_string();
         assert!(m.validar().is_ok());
@@ -3108,75 +3008,75 @@ mod tests {
     }
 
     #[test]
-    fn una_fecha_que_no_es_iso_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
-        m.released_at = "ayer".to_string();
+    fn non_iso_date_fails_validation() {
+        let mut m = sample_manifest();
+        m.released_at = "yesterday".to_string();
         assert!(m.validar().is_err());
     }
 
     #[test]
-    fn un_esquema_distinto_invalida_el_manifiesto() {
-        let mut m = manifiesto_ok();
+    fn unsupported_schema_version_fails_validation() {
+        let mut m = sample_manifest();
         m.schema_version = 99;
         assert!(m.validar().is_err());
     }
 
-    // ── (b) `comprobar_actualizacion` con el mismo SHA ⇒ None ────────────
+    // ── (b) `comprobar_actualizacion` with matching SHA ⇒ None ────────────
 
     #[test]
-    fn con_el_mismo_sha_no_hay_actualizacion_ninguna() {
-        let m = manifiesto_ok();
+    fn matching_sha256_skips_update_even_with_different_version() {
+        let m = sample_manifest();
         let mut inst = Instalado::nuevo(TipoAsset::Binary, "megadaemon-core", "/tmp/x");
         inst.sha256 = m.assets[0].sha256.clone();
-        inst.version = "0.0.1".to_string(); // versión DISTINTA a propósito
+        inst.version = "0.0.1".to_string(); // intentionally different version
         let r = comprobar_actualizacion(&inst, &m);
         assert!(
             r.is_none(),
-            "con el mismo contenido no debe haber actualización (cero descarga): {r:?}"
+            "identical content must not trigger a download: {r:?}"
         );
     }
 
     #[test]
-    fn con_un_sha_distinto_si_hay_actualizacion() {
-        let m = manifiesto_ok();
+    fn different_sha256_requests_update() {
+        let m = sample_manifest();
         let mut inst = Instalado::nuevo(TipoAsset::Binary, "megadaemon-core", "/tmp/x");
-        inst.sha256 = sha_de("otro contenido");
-        let r = comprobar_actualizacion(&inst, &m).expect("debería haber actualización");
+        inst.sha256 = sha_of("different content");
+        let r = comprobar_actualizacion(&inst, &m).expect("expected an update");
         assert_eq!(r.accion, Accion::Actualizar);
         assert_eq!(r.motivo, Motivo::ShaDistinto);
         assert_eq!(r.bytes_a_descargar, m.assets[0].size);
     }
 
     #[test]
-    fn un_asset_que_no_existe_no_pide_actualizacion() {
-        let m = manifiesto_ok();
-        let inst = Instalado::nuevo(TipoAsset::Binary, "otro-cosa", "/tmp/x");
+    fn missing_asset_returns_no_update() {
+        let m = sample_manifest();
+        let inst = Instalado::nuevo(TipoAsset::Binary, "other-binary", "/tmp/x");
         assert!(comprobar_actualizacion(&inst, &m).is_none());
     }
 
     #[test]
-    fn sin_hash_local_la_version_manda() {
-        let mut m = manifiesto_ok();
+    fn missing_local_hash_falls_back_to_version_comparison() {
+        let mut m = sample_manifest();
         m.version = "2.0.0".to_string();
         let mut inst = Instalado::nuevo(TipoAsset::Binary, "megadaemon-core", "/tmp/x");
         inst.version = "1.0.0".to_string();
-        let r = comprobar_actualizacion(&inst, &m).expect("versión distinta ⇒ actualizar");
+        let r = comprobar_actualizacion(&inst, &m).expect("different version must trigger update");
         assert_eq!(r.motivo, Motivo::VersionDistinta);
     }
 
-    // ── (c) Round-trip del manifiesto en JSON ─────────────────────────────
+    // ── (c) Manifest JSON round-trip and legacy adapter ───────────────────
 
     #[test]
-    fn el_manifiesto_sobrevive_a_un_round_trip_de_json() {
-        let m = manifiesto_ok();
-        let texto = m.a_json_texto();
-        let vuelta = Manifest::de_json(&texto).expect("no se pudo volver a leer");
-        assert_eq!(m, vuelta);
-        assert!(vuelta.validar().is_ok());
+    fn manifest_survives_json_round_trip() {
+        let m = sample_manifest();
+        let text = m.a_json_texto();
+        let parsed = Manifest::de_json(&text).expect("failed to re-parse manifest");
+        assert_eq!(m, parsed);
+        assert!(parsed.validar().is_ok());
     }
 
     #[test]
-    fn el_manifesto_heredado_se_adapta_al_esquema_unico() {
+    fn legacy_latest_json_adapts_to_unified_manifest() {
         let doc = json!({
             "version": "c7575420000000000000000000000000000000",
             "short": "c757542",
@@ -3189,12 +3089,12 @@ mod tests {
         let mut digests = BTreeMap::new();
         digests.insert(
             "megadaemon-core-android-arm64-c757542".to_string(),
-            sha_de("binario"),
+            sha_of("binary"),
         );
         let mut sizes = BTreeMap::new();
         sizes.insert("megadaemon-core-android-arm64-c757542".to_string(), 4242u64);
         let m = adaptar_latest_json(&doc, "https://example.org/releases/v1", &digests, &sizes)
-            .expect("no se pudo adaptar");
+            .expect("failed to adapt legacy manifest");
         assert!(m.validar().is_ok());
         assert_eq!(m.assets.len(), 1);
         assert_eq!(m.assets[0].os, "android");
@@ -3203,26 +3103,26 @@ mod tests {
         assert!(m.version.starts_with("0.0.0+"), "{}", m.version);
     }
 
-    // ── (d) Atomic installation leaves the `.prev` ───────────────────────
+    // ── (d) Resumable download, atomic install, and `.prev` backup ────────
 
-    /// Transporte de mentira: sirve un cuerpo fijo.
-    struct TransporteFalso {
-        cuerpo: Vec<u8>,
+    /// Mock transport serving a fixed byte slice with HTTP range support.
+    struct MockTransport {
+        body: Vec<u8>,
     }
 
-    impl TransporteFalso {
-        fn nuevo(cuerpo: &[u8]) -> TransporteFalso {
-            TransporteFalso {
-                cuerpo: cuerpo.to_vec(),
+    impl MockTransport {
+        fn new(body: &[u8]) -> MockTransport {
+            MockTransport {
+                body: body.to_vec(),
             }
         }
     }
 
-    impl Transportador for TransporteFalso {
-        fn get_texto(&self, _url: &str, _cab: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
+    impl Transportador for MockTransport {
+        fn get_texto(&self, _url: &str, _headers: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
             Ok(RespuestaHttp {
                 status: 200,
-                cuerpo: self.cuerpo.clone(),
+                cuerpo: self.body.clone(),
                 ..Default::default()
             })
         }
@@ -3231,67 +3131,65 @@ mod tests {
             &self,
             _url: &str,
             offset: u64,
-            _cab: &[(&str, &str)],
+            _headers: &[(&str, &str)],
         ) -> Result<DescargaBinaria, String> {
-            let trozo = if offset > 0 {
-                let o = offset as usize;
-                self.cuerpo[o.min(self.cuerpo.len())..].to_vec()
+            let chunk = if offset > 0 {
+                let start = (offset as usize).min(self.body.len());
+                self.body[start..].to_vec()
             } else {
-                self.cuerpo.clone()
+                self.body.clone()
             };
             Ok(DescargaBinaria {
                 status: if offset > 0 { 206 } else { 200 },
                 etag: None,
                 last_modified: None,
-                content_length: Some(self.cuerpo.len() as u64),
-                reader: Box::new(std::io::Cursor::new(trozo)),
+                content_length: Some(self.body.len() as u64),
+                reader: Box::new(std::io::Cursor::new(chunk)),
             })
         }
     }
 
     #[test]
-    fn la_descarga_verifica_el_sha_y_no_instala_nada_malo() {
-        let d = dir_tmp("sha_malo");
-        let destino = d.join("binario");
-        let cuerpo = b"contenido nuevo".to_vec();
-        let t = TransporteFalso::nuevo(&cuerpo);
-        let r = descargar_resumible_con("https://example.org/x", &sha_de("otro"), &destino, &t);
-        assert!(r.is_err(), "un sha que no cuadra no debe instalar");
-        assert!(!destino.exists(), "no debe quedar nada instalado");
-        let _ = fs::remove_dir_all(&d);
+    fn download_verifies_sha256_before_installing() {
+        let dir = temp_dir("bad_sha");
+        let dest = dir.join("binary");
+        let body = b"new content".to_vec();
+        let transport = MockTransport::new(&body);
+        let result =
+            descargar_resumible_con("https://example.org/x", &sha_of("other"), &dest, &transport);
+        assert!(result.is_err(), "mismatched SHA-256 must abort install");
+        assert!(!dest.exists(), "destination must not be created on mismatch");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn la_descarga_reanudable_continua_desde_el_parcial() {
-        let d = dir_tmp("reanuda");
-        let destino = d.join("binario");
-        let cuerpo = b"0123456789abcdef".to_vec();
-        // A partial is left with half.
-        let parcial = ruta_parcial(&destino);
-        fs::write(&parcial, &cuerpo[..8]).unwrap();
-        let t = TransporteFalso::nuevo(&cuerpo);
+    fn resumable_download_continues_from_partial_file() {
+        let dir = temp_dir("resume");
+        let dest = dir.join("binary");
+        let body = b"0123456789abcdef".to_vec();
+        // Seed half of the file as an existing partial download.
+        let partial = ruta_parcial(&dest);
+        fs::write(&partial, &body[..8]).unwrap();
+        let transport = MockTransport::new(&body);
         let inst = descargar_resumible_con(
             "https://example.org/x",
-            &sha_de("0123456789abcdef"),
-            &destino,
-            &t,
+            &sha_of("0123456789abcdef"),
+            &dest,
+            &transport,
         )
-        .expect("debía descargar");
+        .expect("resumed download should succeed");
         assert_eq!(inst.size, 16);
-        let contenido = fs::read(&destino).unwrap();
-        assert_eq!(
-            contenido, cuerpo,
-            "la reanudación tiene que respectar el orden"
-        );
-        let _ = fs::remove_dir_all(&d);
+        let contents = fs::read(&dest).unwrap();
+        assert_eq!(contents, body, "resumed bytes must match original order");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn la_instalacion_atomica_deja_el_previo() {
-        let d = dir_tmp("previo");
-        let destino = d.join("megadaemon-core");
-        fs::write(&destino, b"version vieja").unwrap();
-        let cuerpo = b"version nueva".to_vec();
+    fn atomic_install_preserves_prev_backup() {
+        let dir = temp_dir("prev");
+        let dest = dir.join("megadaemon-core");
+        fs::write(&dest, b"old version").unwrap();
+        let body = b"new version".to_vec();
         let m = Manifest {
             schema_version: SCHEMA_VERSION,
             version: "2.0.0".to_string(),
@@ -3302,35 +3200,31 @@ mod tests {
                 "any",
                 "any",
                 "https://example.org/megadaemon-core",
-                &sha_de("version nueva"),
-                12,
+                &sha_of("new version"),
+                11,
             )],
         };
         let inst = Instalado::nuevo(
             TipoAsset::Binary,
             "megadaemon-core",
-            &destino.to_string_lossy(),
+            &dest.to_string_lossy(),
         );
-        let t = TransporteFalso::nuevo(&cuerpo);
-        instalar_con_rollback_con(&inst, &m, &destino, &t).expect("debería instalar");
+        let transport = MockTransport::new(&body);
+        instalar_con_rollback_con(&inst, &m, &dest, &transport).expect("install should succeed");
 
-        assert_eq!(
-            fs::read(&destino).unwrap(),
-            cuerpo,
-            "el nuevo debe estar en su sitio"
-        );
-        let previo = ruta_previa(&destino);
-        assert!(previo.exists(), "debe quedar el .prev");
-        assert_eq!(fs::read(&previo).unwrap(), b"version vieja");
-        let _ = fs::remove_dir_all(&d);
+        assert_eq!(fs::read(&dest).unwrap(), body, "new binary must be in place");
+        let prev = ruta_previa(&dest);
+        assert!(prev.exists(), ".prev backup must exist");
+        assert_eq!(fs::read(&prev).unwrap(), b"old version");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn si_el_destino_ya_tiene_el_sha_no_se_descarga_nada() {
-        let d = dir_tmp("ya_al_dia");
-        let destino = d.join("megadaemon-core");
-        let cuerpo = b"contenido".to_vec();
-        fs::write(&destino, &cuerpo).unwrap();
+    fn matching_destination_sha_performs_zero_downloads() {
+        let dir = temp_dir("up_to_date");
+        let dest = dir.join("megadaemon-core");
+        let body = b"content".to_vec();
+        fs::write(&dest, &body).unwrap();
         let m = Manifest {
             schema_version: SCHEMA_VERSION,
             version: "2.0.0".to_string(),
@@ -3341,20 +3235,20 @@ mod tests {
                 "any",
                 "any",
                 "https://example.org/megadaemon-core",
-                &sha_de("contenido"),
-                8,
+                &sha_of("content"),
+                7,
             )],
         };
         let inst = Instalado::nuevo(
             TipoAsset::Binary,
             "megadaemon-core",
-            &destino.to_string_lossy(),
+            &dest.to_string_lossy(),
         );
-        // The false transport would return error if used: it should not be used.
-        struct TransporteQueFalla;
-        impl Transportador for TransporteQueFalla {
+        // Failing transport guarantees zero HTTP requests are made.
+        struct FailingTransport;
+        impl Transportador for FailingTransport {
             fn get_texto(&self, _u: &str, _c: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
-                Err("no debería llamarse".to_string())
+                Err("must not be called".to_string())
             }
             fn get_binario(
                 &self,
@@ -3362,53 +3256,52 @@ mod tests {
                 _o: u64,
                 _c: &[(&str, &str)],
             ) -> Result<DescargaBinaria, String> {
-                Err("no debería llamarse".to_string())
+                Err("must not be called".to_string())
             }
         }
-        instalar_con_rollback_con(&inst, &m, &destino, &TransporteQueFalla)
-            .expect("con el mismo sha no hay que descargar nada");
-        assert_eq!(fs::read(&destino).unwrap(), cuerpo);
-        let _ = fs::remove_dir_all(&d);
+        instalar_con_rollback_con(&inst, &m, &dest, &FailingTransport)
+            .expect("matching SHA must skip download");
+        assert_eq!(fs::read(&dest).unwrap(), body);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn el_rollback_devuelve_el_previo() {
-        let d = dir_tmp("rollback");
-        let destino = d.join("binario");
-        fs::write(&destino, b"viejo").unwrap();
-        let previo = ruta_previa(&destino);
-        fs::write(&previo, b"viejo").unwrap();
-        let restaurado = restaurar_previo(&destino);
-        assert!(restaurado);
-        assert_eq!(fs::read(&destino).unwrap(), b"viejo");
-        let _ = fs::remove_dir_all(&d);
+    fn rollback_restores_prev_file() {
+        let dir = temp_dir("rollback");
+        let dest = dir.join("binary");
+        fs::write(&dest, b"new").unwrap();
+        let prev = ruta_previa(&dest);
+        fs::write(&prev, b"old").unwrap();
+        assert!(restaurar_previo(&dest));
+        assert_eq!(fs::read(&dest).unwrap(), b"old");
+        let _ = fs::remove_dir_all(&dir);
     }
 
-    // ── (e) La tabla unificada: APK + binario + repo ─────────────────────
+    // ── (e) Unified table: APK + binary + repo ────────────────────────────
 
     #[test]
-    fn la_tabla_unificada_junta_apk_binario_y_repo() {
-        // APK instalada y con versión nueva disponible.
+    fn unified_index_combines_apk_binary_and_repo() {
+        // Installed APK with a newer version available.
         let mut apk = Instalado::nuevo(
             TipoAsset::Apk,
-            "org.ejemplo.app",
-            "/data/app/org.ejemplo.app/base.apk",
+            "org.example.app",
+            "/data/app/org.example.app/base.apk",
         );
         apk.version = "1.0.0".to_string();
-        apk.sha256 = sha_de("apk viejo");
+        apk.sha256 = sha_of("old apk");
         apk.size = 100;
 
-        // Binary already up to date (same sha).
+        // Binary already up to date (matching SHA).
         let mut bin = Instalado::nuevo(
             TipoAsset::Binary,
             "megadaemon-core",
             "/data/local/tmp/megadaemon/megadaemon-core",
         );
         bin.version = "13.4.0".to_string();
-        bin.sha256 = sha_de("binario");
+        bin.sha256 = sha_of("binary");
         bin.size = 200;
 
-        // Repo git con commit distinto.
+        // Git repo on a different commit.
         let mut repo = Instalado::nuevo(TipoAsset::Repo, "megadaemon", "/data/repos/megadaemon");
         repo.version = "main".to_string();
         repo.signature = Some("1111111".to_string());
@@ -3419,12 +3312,12 @@ mod tests {
             released_at: "2026-11-21T10:00:00Z".to_string(),
             assets: vec![
                 Asset::nuevo(
-                    "org.ejemplo.app",
+                    "org.example.app",
                     TipoAsset::Apk,
                     "android",
                     "arm64",
                     "https://example.org/app.apk",
-                    &sha_de("apk nuevo"),
+                    &sha_of("new apk"),
                     150,
                 ),
                 Asset::nuevo(
@@ -3433,7 +3326,7 @@ mod tests {
                     "any",
                     "any",
                     "https://example.org/core",
-                    &sha_de("binario"),
+                    &sha_of("binary"),
                     200,
                 ),
                 {
@@ -3443,7 +3336,7 @@ mod tests {
                         "any",
                         "any",
                         "https://example.org/repo.tar.gz",
-                        &sha_de("repo"),
+                        &sha_of("repo"),
                         300,
                     );
                     a.signature = Some("2222222".to_string());
@@ -3455,63 +3348,62 @@ mod tests {
         let idx = IndicePaquetes::construir(&[apk, bin, repo], &[m]);
         assert_eq!(idx.filas.len(), 3);
 
-        let apk_fila = idx
+        let apk_row = idx
             .filas
             .iter()
-            .find(|f| f.nombre == "org.ejemplo.app")
+            .find(|f| f.nombre == "org.example.app")
             .unwrap();
-        assert_eq!(apk_fila.accion, Accion::Actualizar);
-        assert_eq!(apk_fila.motivo, Motivo::ShaDistinto);
-        assert_eq!(apk_fila.instalado_version, "1.0.0");
-        assert_eq!(apk_fila.disponible_size, 150);
-        assert_eq!(apk_fila.instalado_size, 100);
+        assert_eq!(apk_row.accion, Accion::Actualizar);
+        assert_eq!(apk_row.motivo, Motivo::ShaDistinto);
+        assert_eq!(apk_row.instalado_version, "1.0.0");
+        assert_eq!(apk_row.disponible_size, 150);
+        assert_eq!(apk_row.instalado_size, 100);
 
-        let bin_fila = idx
+        let bin_row = idx
             .filas
             .iter()
             .find(|f| f.nombre == "megadaemon-core")
             .unwrap();
-        assert_eq!(bin_fila.accion, Accion::YaAlDia);
-        assert_eq!(bin_fila.motivo, Motivo::MismoSha);
+        assert_eq!(bin_row.accion, Accion::YaAlDia);
+        assert_eq!(bin_row.motivo, Motivo::MismoSha);
 
-        let repo_fila = idx.filas.iter().find(|f| f.nombre == "megadaemon").unwrap();
-        assert_eq!(repo_fila.accion, Accion::Actualizar);
+        let repo_row = idx.filas.iter().find(|f| f.nombre == "megadaemon").unwrap();
+        assert_eq!(repo_row.accion, Accion::Actualizar);
 
-        // The table must be readable and with the requested columns.
-        let tabla = idx.tabla();
-        assert!(tabla.contains("KIND"));
-        assert!(tabla.contains("org.ejemplo.app"));
-        assert!(tabla.contains("Actualizar"));
-        assert!(tabla.contains("YaAlDia"));
+        // Table renders expected columns and row states.
+        let table = idx.tabla();
+        assert!(table.contains("KIND"));
+        assert!(table.contains("org.example.app"));
+        assert!(table.contains("Actualizar"));
+        assert!(table.contains("YaAlDia"));
     }
 
     #[test]
-    fn lo_que_esta_disponible_y_no_instalado_aparece_como_no_instalado() {
-        let m = manifiesto_ok();
+    fn available_uninstalled_asset_is_marked_not_installed() {
+        let m = sample_manifest();
         let idx = IndicePaquetes::construir(&[], &[m]);
         assert_eq!(idx.filas.len(), 1);
         assert_eq!(idx.filas[0].accion, Accion::NoInstalado);
     }
 
     #[test]
-    fn el_indice_serializa_a_json_con_el_resumen() {
-        let idx = IndicePaquetes::construir(&[], &[manifiesto_ok()]);
+    fn index_serializes_to_json_with_summary() {
+        let idx = IndicePaquetes::construir(&[], &[sample_manifest()]);
         let v = idx.to_json();
         assert_eq!(v["count"], json!(1));
         assert_eq!(v["resumen"]["no_instalado"], json!(1));
         assert_eq!(v["filas"][0]["accion"], json!("NoInstalado"));
     }
 
-    // ── Fuentes ──────────────────────────────────────────────────────────
+    // ── Sources ───────────────────────────────────────────────────────────
 
     #[test]
-    fn las_cuatro_fuentes_dan_manifiestos_con_la_misma_forma() {
-        let doc = serde_json::to_value(manifiesto_ok()).unwrap();
-        let texto = serde_json::to_string(&doc).unwrap();
+    fn all_four_sources_produce_uniform_manifests() {
+        let doc = serde_json::to_value(sample_manifest()).unwrap();
+        let text = serde_json::to_string(&doc).unwrap();
 
-        // Directo.
-        struct T(String);
-        impl Transportador for T {
+        struct StaticTextTransport(String);
+        impl Transportador for StaticTextTransport {
             fn get_texto(&self, _u: &str, _c: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
                 Ok(RespuestaHttp {
                     status: 200,
@@ -3532,25 +3424,25 @@ mod tests {
         let m1 = Fuente::Directo {
             url: "https://example.org/m.json".to_string(),
         }
-        .listar_disponibles_con(&T(texto.clone()))
-        .expect("directo");
+        .listar_disponibles_con(&StaticTextTransport(text.clone()))
+        .expect("direct source");
         assert_eq!(m1.len(), 1);
         assert!(m1[0].validar().is_ok());
 
         let m2 = Fuente::Canal(ChannelJson {
             url: "https://example.org/channel.json".to_string(),
         })
-        .listar_disponibles_con(&T(texto.clone()))
-        .expect("canal");
+        .listar_disponibles_con(&StaticTextTransport(text))
+        .expect("channel source");
         assert_eq!(m2.len(), 1);
 
-        let repo_doc = json!({ "manifests": [manifiesto_ok()] }).to_string();
+        let repo_doc = json!({ "manifests": [sample_manifest()] }).to_string();
         let m3 = Fuente::RepoGit {
             url: "https://github.com/owner/repo".to_string(),
             rama: "main".to_string(),
         }
-        .listar_disponibles_con(&T(repo_doc.clone()))
-        .expect("repo git");
+        .listar_disponibles_con(&StaticTextTransport(repo_doc))
+        .expect("git repo source");
         assert_eq!(m3.len(), 1);
 
         let release_doc = json!({
@@ -3560,7 +3452,7 @@ mod tests {
                 "name": "megadaemon-core-linux-x86_64",
                 "browser_download_url": "https://example.org/core",
                 "size": 1234,
-                "digest": format!("sha256:{}", sha_de("core")),
+                "digest": format!("sha256:{}", sha_of("core")),
             }],
         })
         .to_string();
@@ -3569,8 +3461,8 @@ mod tests {
             repo: "repo".to_string(),
             tag: "latest".to_string(),
         })
-        .listar_disponibles_con(&T(release_doc.clone()))
-        .expect("release");
+        .listar_disponibles_con(&StaticTextTransport(release_doc))
+        .expect("github release source");
         assert_eq!(m4.len(), 1);
         assert_eq!(m4[0].version, "1.2.3");
         assert_eq!(m4[0].assets[0].os, "linux");
@@ -3579,7 +3471,7 @@ mod tests {
     }
 
     #[test]
-    fn la_url_cruda_del_repo_se_deriva_bien() {
+    fn repo_raw_url_derivation_handles_github_urls() {
         assert_eq!(
             url_raw_de_repo("https://github.com/owner/repo", "main").unwrap(),
             "https://raw.githubusercontent.com/owner/repo/main/"
@@ -3588,38 +3480,43 @@ mod tests {
             url_raw_de_repo("https://github.com/owner/repo.git", "v2").unwrap(),
             "https://raw.githubusercontent.com/owner/repo/v2/"
         );
-        assert!(url_raw_de_repo("https://ejemplo.local/repo", "main").is_err());
+        assert!(url_raw_de_repo("https://example.local/repo", "main").is_err());
     }
 
-    // ── Cursores y cuarentena ────────────────────────────────────────────
+    // ── Cursors and failure quarantine ────────────────────────────────────
 
     #[test]
-    fn el_cursor_evita_releer_el_manifiesto() {
-        let d = dir_tmp("cursor");
-        let estado = d.to_string_lossy().to_string();
-        let fuente = Fuente::Directo {
+    fn cursor_avoids_rereading_unchanged_manifest() {
+        let dir = temp_dir("cursor");
+        let state = dir.to_string_lossy().to_string();
+        let source = Fuente::Directo {
             url: "https://example.org/m.json".to_string(),
         };
-        let texto = serde_json::to_string(&manifiesto_ok()).unwrap();
+        let text = serde_json::to_string(&sample_manifest()).unwrap();
 
-        /// Transport that responds 200 the first time and 304 later, and
-        /// **notes** the headers you receive.
-        struct T {
-            cuerpo: String,
-            llamadas: std::cell::RefCell<Vec<Vec<(String, String)>>>,
+        /// Transport returning 200 on the first call and 304 afterward while
+        /// recording received request headers.
+        struct RecordingTransport {
+            body: String,
+            calls: std::cell::RefCell<Vec<Vec<(String, String)>>>,
         }
-        impl Transportador for T {
-            fn get_texto(&self, _u: &str, cab: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
-                self.llamadas.borrow_mut().push(
-                    cab.iter()
+        impl Transportador for RecordingTransport {
+            fn get_texto(
+                &self,
+                _u: &str,
+                headers: &[(&str, &str)],
+            ) -> Result<RespuestaHttp, String> {
+                self.calls.borrow_mut().push(
+                    headers
+                        .iter()
                         .map(|(k, v)| (k.to_string(), v.to_string()))
                         .collect(),
                 );
-                let n = self.llamadas.borrow().len();
+                let n = self.calls.borrow().len();
                 if n == 1 {
                     Ok(RespuestaHttp {
                         status: 200,
-                        cuerpo: self.cuerpo.as_bytes().to_vec(),
+                        cuerpo: self.body.as_bytes().to_vec(),
                         etag: Some("\"v1\"".to_string()),
                         last_modified: Some("Fri, 21 Nov 2026 10:00:00 GMT".to_string()),
                         ..Default::default()
@@ -3641,50 +3538,47 @@ mod tests {
             }
         }
 
-        let t = T {
-            cuerpo: texto.clone(),
-            llamadas: std::cell::RefCell::new(Vec::new()),
+        let transport = RecordingTransport {
+            body: text,
+            calls: std::cell::RefCell::new(Vec::new()),
         };
 
-        let r1 = refrescar_proveedor(&fuente, &estado, &t).expect("primer refresco");
+        let r1 = refrescar_proveedor(&source, &state, &transport).expect("first refresh");
         assert!(!r1.sin_cambios);
         assert_eq!(r1.cursor.etag.as_deref(), Some("\"v1\""));
-        assert!(leer_cursores(&estado).cursores.contains_key(&fuente.id()));
-        assert!(leer_manifiesto_cache(&estado, &fuente.id()).is_some());
+        assert!(leer_cursores(&state).cursores.contains_key(&source.id()));
+        assert!(leer_manifiesto_cache(&state, &source.id()).is_some());
 
-        // Second refresh: server says "no changes" ⇒ no reread.
-        let r2 = refrescar_proveedor(&fuente, &estado, &t).expect("segundo refresco");
-        assert!(
-            r2.sin_cambios,
-            "con el cursor no hay que releer el manifiesto"
-        );
+        // Second refresh: 304 Not Modified serves directly from cache.
+        let r2 = refrescar_proveedor(&source, &state, &transport).expect("second refresh");
+        assert!(r2.sin_cambios, "cursor hit must skip manifest re-parsing");
         assert_eq!(r2.manifiestos.len(), 1);
 
-        // And the second request **takes** the cursor (If-None-Match).
-        let llamadas = t.llamadas.borrow();
-        assert_eq!(llamadas.len(), 2);
+        // Second request must carry the cached ETag via If-None-Match.
+        let calls = transport.calls.borrow();
+        assert_eq!(calls.len(), 2);
         assert!(
-            llamadas[1]
+            calls[1]
                 .iter()
                 .any(|(k, v)| k == "If-None-Match" && v == "\"v1\""),
-            "la segunda petición debe llevar el ETag: {:?}",
-            llamadas[1]
+            "second request must include ETag header: {:?}",
+            calls[1]
         );
-        drop(llamadas);
-        let _ = fs::remove_dir_all(&d);
+        drop(calls);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn un_proveedor_que_falla_no_se_reintenta_enseguida() {
-        let d = dir_tmp("cuarentena");
-        let estado = d.to_string_lossy().to_string();
-        let fuente = Fuente::Directo {
+    fn failing_provider_enters_quarantine_immediately() {
+        let dir = temp_dir("quarantine");
+        let state = dir.to_string_lossy().to_string();
+        let source = Fuente::Directo {
             url: "https://example.org/m.json".to_string(),
         };
-        struct TFallo;
-        impl Transportador for TFallo {
+        struct ErrorTransport;
+        impl Transportador for ErrorTransport {
             fn get_texto(&self, _u: &str, _c: &[(&str, &str)]) -> Result<RespuestaHttp, String> {
-                Err("se cayó la red".to_string())
+                Err("network down".to_string())
             }
             fn get_binario(
                 &self,
@@ -3695,32 +3589,35 @@ mod tests {
                 Err("no".to_string())
             }
         }
-        let e1 = refrescar_proveedor(&fuente, &estado, &TFallo).unwrap_err();
-        assert!(e1.contains("se cayó la red"), "{e1}");
-        let fallos = leer_fallos(&estado);
-        assert_eq!(fallos.fallos.get(&fuente.id()).map(|f| f.intentos), Some(1));
-        // The second attempt no longer goes online: it is in quarantine.
-        let e2 = refrescar_proveedor(&fuente, &estado, &TFallo).unwrap_err();
+        let e1 = refrescar_proveedor(&source, &state, &ErrorTransport).unwrap_err();
+        assert!(e1.contains("network down"), "{e1}");
+        let failures = leer_fallos(&state);
+        assert_eq!(
+            failures.fallos.get(&source.id()).map(|f| f.intentos),
+            Some(1)
+        );
+        // Second attempt is blocked by quarantine without touching the network.
+        let e2 = refrescar_proveedor(&source, &state, &ErrorTransport).unwrap_err();
         assert!(e2.contains("cuarentena"), "{e2}");
-        let _ = fs::remove_dir_all(&d);
+        let _ = fs::remove_dir_all(&dir);
     }
 
-    // ── Utilidades ───────────────────────────────────────────────────────
+    // ── Utilities ─────────────────────────────────────────────────────────
 
     #[test]
-    fn el_sha_de_fichero_coincide_con_el_de_drive_client() {
-        let d = dir_tmp("sha_fichero");
-        let f = d.join("datos");
-        fs::write(&f, b"hola mundo").unwrap();
-        let (_, a) = sha256_de_fichero(&f).unwrap();
-        let mut h = Sha256::new();
-        h.update(b"hola mundo");
-        assert_eq!(a, hex(&h.finalize()));
-        let _ = fs::remove_dir_all(&d);
+    fn file_sha256_matches_direct_sha256() {
+        let dir = temp_dir("sha_file");
+        let file = dir.join("data");
+        fs::write(&file, b"hello world").unwrap();
+        let (_, actual) = sha256_de_fichero(&file).unwrap();
+        let mut hasher = Sha256::new();
+        hasher.update(b"hello world");
+        assert_eq!(actual, hex(&hasher.finalize()));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn las_versiones_se_comparan_de_forma_numerica() {
+    fn versions_compare_numerically() {
         use std::cmp::Ordering;
         assert_eq!(comparar_version("1.2.0", "1.10.0"), Ordering::Less);
         assert_eq!(comparar_version("2.0.0", "1.99.99"), Ordering::Greater);
@@ -3728,12 +3625,12 @@ mod tests {
     }
 
     #[test]
-    fn el_tipo_de_asset_se_interpreta_desde_texto() {
+    fn asset_kind_parses_from_text() {
         assert_eq!(TipoAsset::from_str("apk"), Some(TipoAsset::Apk));
         assert_eq!(TipoAsset::from_str("BINARY"), Some(TipoAsset::Binary));
         assert_eq!(TipoAsset::from_str("repo"), Some(TipoAsset::Repo));
         assert_eq!(TipoAsset::from_str("font"), Some(TipoAsset::Font));
         assert_eq!(TipoAsset::from_str("dict"), Some(TipoAsset::Dict));
-        assert_eq!(TipoAsset::from_str("nada"), None);
+        assert_eq!(TipoAsset::from_str("unknown"), None);
     }
 }

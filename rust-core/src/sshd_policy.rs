@@ -577,7 +577,16 @@ impl KeyFileState {
 /// The file must not be a symbolic link, must not be readable by the group or
 /// by the others, and must belong to root.
 pub fn check_key_file(path: &Path) -> KeyFileState {
-    check_key_file_owned_by(path, 0)
+    #[cfg(unix)]
+    let expected = {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata("/proc/self")
+            .map(|m| m.uid())
+            .unwrap_or(0)
+    };
+    #[cfg(not(unix))]
+    let expected = 0;
+    check_key_file_owned_by(path, expected)
 }
 
 /// Checks the permissions of the authorized keys file for an owner.
