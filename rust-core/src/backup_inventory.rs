@@ -1,40 +1,40 @@
 //! **EXHAUSTIVE INVENTORY Engine** of the mobile (S21 Ultra with root).
 //!
 //! This module implements, in pure Rust, the plan
-//! `docs/INVENTARIO_EXHAUSTIVO.md`: una matriz **P0..P5** de qué se recoge
+//! `docs/INVENTARIO_EXHAUSTIVO.md`: a **P0..P5** matrix of what is collected
 //! and from where, a **batch** scan that does not leave the mobile dumb, a
 //! container encrypted with **AEGIS-256** (separate key for sensitive),
-//! una verificación y un *restore* con `--confirm` obligatorio.
+//! verification, and a *restore* with mandatory `--confirm`.
 //!
-//! ## La regla de oro
+//! ## The golden rule
 //!
 //! **From the secrets only its `sha16` and its size come out.** Neither to the repo, nor to the
 //! chat, nor to the board. The value travels **within the encrypted container** and the
-//! clave se entrega por un canal `0600` (ver [`KeyMaterial`]).
+//! key is delivered over a `0600` channel (see [`KeyMaterial`]).
 //!
 //! ## Anti-freeze (user requirement)
 //!
-//! El escaneo del móvil entero (`/data/user/0` con 1.721 paquetes) **no cabe**
+//! Scanning the entire phone (`/data/user/0` with 1,721 packages) **does not fit**
 //! in a single reasonable pass - measured on the S21 Ultra, a full `du -sk`
-//! de `/data/user/0` tarda **~19 s** y un `find` de ficheros a profundidad 4
-//! tarda **>12 s**. Por eso el motor:
+//! of `/data/user/0` takes **~19 s** and a `find` at depth 4
+//! takes **>12 s**. Therefore the engine:
 //!
-//! * trabaja en **lotes** (`batch_size`) con **pausa** entre lotes
+//! * works in **batches** (`batch_size`) with a **pause** between batches
 //!   (`pause_ms`);
-//! * baja su propia prioridad de I/O (`nice` + `ionice`, ver [`apply_io_limits`]);
+//! * lowers its own I/O priority (`nice` + `ionice`, see [`apply_io_limits`]);
 //! * **shows progress** as it goes;
-//! * tiene `--dry-run` (enumera sin leer contenido).
+//! * supports `--dry-run` (lists without reading content).
 //!
-//! ## Estructura del contenedor `MDBINV1`
+//! ## Structure of the `MDBINV1` container
 //!
 //! ```text
 //! +------------------+ 8 B    magic
 //! | "MDBINV1\n"     |
-//! +------------------+ 4096 B cabecera JSON (sin secretos)
+//! +------------------+ 4096 B JSON header (no secrets)
 //! | streams[] |   payload: tar(zstd) with the manifest + the normal
-//! |                  |   sensitive: tar(zstd) con lo sensible (CLAVE APARTE)
+//! |                  |   sensitive: tar(zstd) with sensitive data (SEPARATE KEY)
 //! +------------------+
-//! | marcos AEGIS-256 |   [u32 len][nonce 32][cifrado][etiqueta 32] ...
+//! | AEGIS-256 frames |   [u32 len][nonce 32][ciphertext][tag 32] ...
 //! +------------------+
 //! ```
 //!
@@ -55,12 +55,12 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // ========================================================================= //
-// Constantes del formato
+// Format constants
 // ========================================================================= //
 
-/// Magic del contenedor de inventario.
+/// Inventory container magic.
 pub const INVENTORY_MAGIC: &[u8; 8] = b"MDBINV1\n";
-/// Versión del formato.
+/// Format version.
 pub const INVENTORY_VERSION: u32 = 1;
 /// JSON header size (fixed ⇒ patchable).
 pub const INVENTORY_HEADER_SIZE: usize = 4096;
@@ -78,28 +78,28 @@ pub const INVENTORY_KEY_ENTRY: &str = "KEYS/sensitive.key";
 pub const INVENTORY_DATA_PREFIX: &str = "data/";
 
 // ========================================================================= //
-// La matriz P0..P5
+// The P0..P5 matrix
 // ========================================================================= //
 
 /// Plan matrix level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Level {
-    /// P0: identidad y acceso.
+    /// P0: identity and access.
     P0,
-    /// P1: navegadores.
+    /// P1: browsers.
     P1,
-    /// P2: apps (APK + datos).
+    /// P2: apps (APK + data).
     P2,
-    /// P3: comunicaciones y multimedia.
+    /// P3: communications and media.
     P3,
-    /// P4: estado del sistema.
+    /// P4: system state.
     P4,
-    /// P5: exclusiones (lo que NO se copia).
+    /// P5: exclusions (what is NOT copied).
     P5,
 }
 
 impl Level {
-    /// Identificador estable (`P0`, `P1`, ...).
+    /// Stable identifier (`P0`, `P1`, ...).
     pub fn id(self) -> &'static str {
         match self {
             Level::P0 => "P0",
@@ -111,7 +111,7 @@ impl Level {
         }
     }
 
-    /// Nombre del perfil de exportación.
+    /// Export profile name.
     pub fn profile(self) -> &'static str {
         match self {
             Level::P0 => "P0-identidad",
@@ -135,7 +135,7 @@ impl Level {
         ]
     }
 
-    /// Parsea un identificador (`P0`, `p0`, `P0-identidad`, ...).
+    /// Parses an identifier (`P0`, `p0`, `P0-identidad`, ...).
     pub fn parse(text: &str) -> Option<Level> {
         let t = text.trim().to_ascii_lowercase();
         for l in Level::all() {
@@ -161,50 +161,50 @@ pub enum HashPolicy {
 /// A rule of the matrix: what is collected, from where and with what care.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Rule {
-    /// Identificador estable de la regla.
+    /// Stable rule identifier.
     pub id: &'static str,
-    /// Nivel al que pertenece.
+    /// Level it belongs to.
     pub level: Level,
-    /// Descripción legible.
+    /// Human-readable description.
     pub label: &'static str,
-    /// Rutas absolutas en el dispositivo.
+    /// Absolute paths on the device.
     pub paths: &'static [&'static str],
     /// Is the content of the directory traversed?
     pub walk: bool,
-    /// Profundidad máxima del recorrido.
+    /// Maximum traversal depth.
     pub max_depth: usize,
-    /// ¿Es **sensible** (clave de cifrado aparte)?
+    /// Is it **sensitive** (separate encryption key)?
     pub sensitive: bool,
-    /// Política de hash.
+    /// Hashing policy.
     pub hash: HashPolicy,
 }
 
 /// A **packet** dependent rule (resolved at scan time).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PackageRule {
-    /// Identificador estable.
+    /// Stable identifier.
     pub id: &'static str,
-    /// Nivel.
+    /// Level.
     pub level: Level,
-    /// Descripción legible.
+    /// Human-readable description.
     pub label: &'static str,
-    /// Prefijo bajo `/data/user/0`.
+    /// Prefix under `/data/user/0`.
     pub data_subdir: &'static str,
-    /// ¿Se excluyen cachés?
+    /// Are caches excluded?
     pub exclude_cache: bool,
-    /// ¿Es sensible?
+    /// Is it sensitive?
     pub sensitive: bool,
 }
 
-/// ACTUAL paths of the daemon on this device (persistent).
+/// REAL daemon paths on this device (persistent).
 ///
-/// MEASURED (2026-11-23): la matriz tenía fijas rutas de `/data/local/tmp/…`,
+/// MEASURED (2026-11-23): the matrix hardcoded `/data/local/tmp/...` paths,
 /// which on Android are VOLATILE and are no longer where the daemon lives
-/// (ahora `/data/adb/megadaemon`).  Sin esto, el inventario de respaldo
+/// (now `/data/adb/megadaemon`). Without this, the P0 backup inventory
 /// P0 was carrying an API key and tunnel URL that no longer exist.
 ///
-/// Se calculan UNA vez (OnceLock) y se filtran con `Box::leak` porque la
-/// estructura de reglas usa `&'static [&'static str]`.
+/// Computed ONCE (OnceLock) and leaked with `Box::leak` because the
+/// rule struct uses `&'static [&'static str]`.
 fn rutas_del_daemon() -> &'static [&'static str] {
     static CACHE: std::sync::OnceLock<&'static [&'static str]> = std::sync::OnceLock::new();
     *CACHE.get_or_init(|| {
@@ -232,7 +232,7 @@ fn rutas_del_daemon() -> &'static [&'static str] {
 /// The complete matrix of the plan.
 pub fn matrix() -> Vec<Rule> {
     vec![
-        // ---------------- P0 · identidad y acceso ----------------
+        // ---------------- P0 · identity and access ----------------
         Rule {
             id: "p0.wifi",
             level: Level::P0,
@@ -351,7 +351,7 @@ pub fn matrix() -> Vec<Rule> {
             level: Level::P0,
             label: "Token de sesión propio de MegaDaemon",
             // The REAL paths of the daemon (the ones now, not the ones from
-            // `/data/local/tmp`, que en Android son volátiles) + las
+            // `/data/local/tmp`, which on Android are volatile) + the
             // legacy in case an older device has them there.
             paths: rutas_del_daemon(),
             walk: false,
@@ -359,7 +359,7 @@ pub fn matrix() -> Vec<Rule> {
             sensitive: true,
             hash: HashPolicy::Full,
         },
-        // ---------------- P1 · navegadores ----------------
+        // ---------------- P1 · browsers ----------------
         Rule {
             id: "p1.chrome",
             level: Level::P1,
@@ -436,7 +436,7 @@ pub fn matrix() -> Vec<Rule> {
             sensitive: true,
             hash: HashPolicy::Small(8 * 1024 * 1024),
         },
-        // ---------------- P3 · comunicaciones ----------------
+        // ---------------- P3 · communications ----------------
         Rule {
             id: "p3.telephony",
             level: Level::P3,
@@ -523,7 +523,7 @@ pub fn matrix() -> Vec<Rule> {
             sensitive: false,
             hash: HashPolicy::None,
         },
-        // ---------------- P4 · sistema ----------------
+        // ---------------- P4 · system ----------------
         Rule {
             id: "p4.settings",
             level: Level::P4,
@@ -594,7 +594,7 @@ pub fn matrix() -> Vec<Rule> {
             sensitive: false,
             hash: HashPolicy::Small(1024 * 1024),
         },
-        // ---------------- P2 (dinámica) · apps ----------------
+        // ---------------- P2 (dynamic) · apps ----------------
         Rule {
             id: "p2.bluetooth",
             level: Level::P2,
@@ -648,7 +648,7 @@ pub fn package_rules() -> Vec<PackageRule> {
     ]
 }
 
-/// Patrones de exclusión (P5): lo regenerable que **no** se copia.
+/// Exclusion patterns (P5): regenerable files that are **not** copied.
 pub const EXCLUSION_PATTERNS: &[&str] = &[
     "/cache/",
     "/code_cache/",
@@ -656,7 +656,7 @@ pub const EXCLUSION_PATTERNS: &[&str] = &[
     "/thumbnails/",
     // MEASURED 2026-11-22: Android names the user's thumbnail folder
     // with a dot in front (".thumbnails"), and the pattern "/thumbnails/" DOES NOT
-    // cubria (test exclusiones_p5).
+    // covered it (test exclusiones_p5).
     ".thumbnails",
     ".tmp",
     ".crdownload",
@@ -669,35 +669,35 @@ pub const EXCLUSION_PATTERNS: &[&str] = &[
 /// Metadata of a device file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FileMeta {
-    /// Ruta absoluta.
+    /// Absolute path.
     pub path: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
     /// mtime (epoch).
     pub mtime: u64,
-    /// ¿Es directorio?
+    /// Is it a directory?
     pub is_dir: bool,
 }
 
-/// Una entrada de directorio.
+/// A directory entry.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DirItem {
-    /// Nombre de la entrada.
+    /// Entry name.
     pub name: String,
-    /// ¿Es directorio?
+    /// Is it a directory?
     pub is_dir: bool,
 }
 
-/// Información de un paquete instalado.
+/// Installed package information.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PackageInfo {
-    /// Nombre del paquete.
+    /// Package name.
     pub package: String,
-    /// ¿Es del sistema?
+    /// Is it a system package?
     pub system: bool,
     /// Is it disabled?
     pub disabled: bool,
-    /// Ruta del APK (si se conoce).
+    /// APK path (if known).
     pub apk: Option<String>,
     /// Private data bytes (measured at scan).
     pub data_bytes: u64,
@@ -706,19 +706,19 @@ pub struct PackageInfo {
 /// The border with the device: the engine does **not** know if it is talking to the mobile
 /// real or with a double of evidence.
 pub trait Device {
-    /// ¿Existe la ruta?
+    /// Does the path exist?
     fn exists(&self, path: &str) -> bool;
-    /// Metadatos (o `None` si no existe).
+    /// Metadata (or `None` if it does not exist).
     fn meta(&self, path: &str) -> Option<FileMeta>;
-    /// Contenido de un directorio.
+    /// Directory contents.
     fn list_dir(&self, path: &str) -> Vec<DirItem>;
     /// Reads an entire file (only for hashing; the engine limits the size).
     fn read_file(&self, path: &str) -> Option<Vec<u8>>;
-    /// Paquetes instalados.
+    /// Installed packages.
     fn packages(&self) -> Vec<PackageInfo>;
     /// APK routes of a package.
     fn apk_paths(&self, package: &str) -> Vec<String>;
-    /// `loadavg` del dispositivo.
+    /// Device `loadavg`.
     fn loadavg(&self) -> String;
 }
 
@@ -729,7 +729,7 @@ pub struct RealDevice {
 }
 
 impl RealDevice {
-    /// Crea el dispositivo real con raíz `/`.
+    /// Creates the real device with root `/`.
     pub fn new() -> RealDevice {
         RealDevice {
             root: "/".to_string(),
@@ -856,7 +856,7 @@ fn run_capture(root: &str, cmd: &[&str]) -> Option<String> {
 }
 
 // ========================================================================= //
-// Anti-congelación: límites de I/O
+// Anti-freeze: I/O limits
 // ========================================================================= //
 
 // The three I/O utilities live in `crate::backup_io` (module without
@@ -866,29 +866,29 @@ fn run_capture(root: &str, cmd: &[&str]) -> Option<String> {
 pub use crate::backup_io::{apply_io_limits, loadavg_tuple, random_bytes};
 
 // ========================================================================= //
-// El escaneo
+// Scanning
 // ========================================================================= //
 
-/// Opciones del escaneo.
+/// Scan options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScanOptions {
-    /// Perfiles a escanear (vacío = todos).
+    /// Profiles to scan (empty = all).
     pub levels: Vec<Level>,
-    /// Entradas por lote.
+    /// Entries per batch.
     pub batch_size: usize,
-    /// Pausa entre lotes (ms).
+    /// Pause between batches (ms).
     pub pause_ms: u64,
-    /// Profundidad máxima de recorrido.
+    /// Maximum traversal depth.
     pub max_depth: usize,
     /// Size limit for hashing the content of a file.
     pub hash_max_bytes: u64,
     /// Just list (without reading content)?
     pub dry_run: bool,
-    /// `nice` a aplicar al proceso.
+    /// `nice` value to apply to the process.
     pub nice: i32,
-    /// Clase de `ionice`.
+    /// `ionice` class.
     pub ionice_class: u8,
-    /// ¿Mostrar progreso?
+    /// Show progress?
     pub progress: bool,
     /// Pause between Packets (ms) in the apps phase.
     pub package_pause_ms: u64,
@@ -914,84 +914,84 @@ impl Default for ScanOptions {
 /// An inventory entry.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InventoryEntry {
-    /// Nivel (`P0`..`P5`).
+    /// Level (`P0`..`P5`).
     pub level: String,
-    /// Regla de la matriz.
+    /// Matrix rule.
     pub rule: String,
-    /// Ruta absoluta en el dispositivo.
+    /// Absolute path on the device.
     pub path: String,
-    /// Ruta dentro del contenedor.
+    /// Path inside the container.
     pub rel_path: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
     /// mtime (epoch).
     pub mtime: u64,
-    /// ¿Es directorio?
+    /// Is it a directory?
     pub is_dir: bool,
-    /// ¿Es sensible (clave aparte)?
+    /// Is it sensitive (separate key)?
     pub sensitive: bool,
     /// `sha16` of the content (only if hashed).
     pub sha16: Option<String>,
-    /// Paquete al que pertenece (si aplica).
+    /// Package it belongs to (if applicable).
     pub package: Option<String>,
 }
 
-/// Informe de una categoría.
+/// Category report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CategoryReport {
-    /// Nivel.
+    /// Level.
     pub level: String,
-    /// Perfil.
+    /// Profile.
     pub profile: String,
     /// Rules that overtlyed something.
     pub rules: Vec<String>,
     /// Was anything found?
     pub exists: bool,
-    /// Número de ficheros.
+    /// Number of files.
     pub files: usize,
-    /// Número de directorios.
+    /// Number of directories.
     pub dirs: usize,
-    /// Bytes totales.
+    /// Total bytes.
     pub total_bytes: u64,
     /// `sha16` from the category manifest.
     pub manifest_sha16: String,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detail: String,
 }
 
-/// Informe completo del escaneo.
+/// Complete scan report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InventoryReport {
-    /// Versión del formato.
+    /// Format version.
     pub version: u32,
-    /// Cuándo se hizo (epoch).
+    /// When it was run (epoch).
     pub created_at: u64,
-    /// Cuánto tardó (ms).
+    /// How long it took (ms).
     pub duration_ms: u64,
-    /// `loadavg` antes.
+    /// `loadavg` before.
     pub loadavg_before: String,
-    /// `loadavg` después.
+    /// `loadavg` after.
     pub loadavg_after: String,
-    /// Lotes ejecutados.
+    /// Batches executed.
     pub batches: usize,
-    /// Pausas aplicadas (ms en total).
+    /// Total pauses applied (ms).
     pub pause_total_ms: u64,
-    /// Notas de los límites de I/O.
+    /// I/O limit notes.
     pub io_limits: String,
     /// Was it just a drill?
     pub dry_run: bool,
-    /// Informe por categoría.
+    /// Per-category report.
     pub categories: Vec<CategoryReport>,
     /// All entries.
     pub entries: Vec<InventoryEntry>,
-    /// Paquetes detectados.
+    /// Detected packages.
     pub packages_total: usize,
-    /// Paquetes con datos privados.
+    /// Packages with private data.
     pub packages_with_data: usize,
 }
 
 impl InventoryReport {
-    /// Informe en JSON.
+    /// Report as JSON.
     pub fn to_json(&self) -> Value {
         json!({
             "version": self.version,
@@ -1044,7 +1044,7 @@ impl InventoryReport {
     }
 }
 
-/// `sha16` de un texto (primeros 16 hex del SHA-256).
+/// `sha16` of text (first 16 hex chars of SHA-256).
 pub fn sha16(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -1056,9 +1056,9 @@ pub fn sha16(data: &[u8]) -> String {
     s
 }
 
-/// Manifiesto canónico de una categoría: `ruta\ttamaño\tmtime\n`, ordenado.
+/// Canonical category manifest: `path\tsize\tmtime\n`, sorted.
 ///
-/// **No contiene valores**: sólo metadatos.
+/// **Contains no secret values**: metadata only.
 pub fn canonical_manifest(entries: &[InventoryEntry]) -> String {
     let mut sorted: Vec<&InventoryEntry> = entries.iter().collect();
     sorted.sort_by(|a, b| a.path.cmp(&b.path));
@@ -1069,20 +1069,20 @@ pub fn canonical_manifest(entries: &[InventoryEntry]) -> String {
     s
 }
 
-/// `sha16` del manifiesto canónico.
+/// `sha16` of the canonical manifest.
 pub fn manifest_sha16(entries: &[InventoryEntry]) -> String {
     sha16(canonical_manifest(entries).as_bytes())
 }
 
-/// Contexto del escaneo (permite pausar y mostrar progreso).
+/// Scan context (allows pausing and reporting progress).
 pub trait ScanObserver {
-    /// Se Called al empezar un lote.
+    /// Called at the start of a batch.
     fn on_batch(&mut self, batch: usize, total: usize, done: usize, level: &str);
-    /// Se llama al terminar.
+    /// Called on completion.
     fn on_done(&mut self);
 }
 
-/// Observador mudo (no imprime nada).
+/// Silent observer (prints nothing).
 pub struct SilentObserver;
 
 impl ScanObserver for SilentObserver {
@@ -1090,7 +1090,7 @@ impl ScanObserver for SilentObserver {
     fn on_done(&mut self) {}
 }
 
-/// Observador que escribe el progreso por `stderr`.
+/// Observer that writes progress to `stderr`.
 pub struct ProgressObserver;
 
 impl ScanObserver for ProgressObserver {
@@ -1110,7 +1110,7 @@ impl ScanObserver for ProgressObserver {
 /// Scan the device according to the matrix.
 ///
 /// Returns the full report. **Never** writes secret values: only
-/// `sha16` y tamaños.
+/// `sha16` and sizes.
 pub fn scan(dev: &dyn Device, opts: &ScanOptions, obs: &mut dyn ScanObserver) -> InventoryReport {
     let t0 = Instant::now();
     let load_before = dev.loadavg();
@@ -1129,7 +1129,7 @@ pub fn scan(dev: &dyn Device, opts: &ScanOptions, obs: &mut dyn ScanObserver) ->
     let mut packages_seen: Vec<PackageInfo> = Vec::new();
 
     for level in &levels {
-        // 1) Reglas fijas de la matriz.
+        // 1) Fixed matrix rules.
         let rules: Vec<Rule> = matrix().into_iter().filter(|r| r.level == *level).collect();
         for rule in rules {
             for path in rule.paths {
@@ -1143,7 +1143,7 @@ pub fn scan(dev: &dyn Device, opts: &ScanOptions, obs: &mut dyn ScanObserver) ->
             }
         }
 
-        // 2) Reglas por paquete (P2).
+        // 2) Per-package rules (P2).
         if *level == Level::P2 {
             let prules = package_rules();
             let mut pkgs = dev.packages();
@@ -1193,7 +1193,7 @@ pub fn scan(dev: &dyn Device, opts: &ScanOptions, obs: &mut dyn ScanObserver) ->
 
     obs.on_done();
 
-    // Informe por categoría.
+    // Per-category report.
     let mut categories = Vec::new();
     for level in &levels {
         let sub: Vec<InventoryEntry> = entries
@@ -1250,7 +1250,7 @@ pub fn scan(dev: &dyn Device, opts: &ScanOptions, obs: &mut dyn ScanObserver) ->
     }
 }
 
-/// Pausa (con `sleep` del sistema).
+/// Pauses (using system `sleep`).
 fn pause(ms: u64) {
     if ms > 0 {
         std::thread::sleep(Duration::from_millis(ms));
@@ -1425,12 +1425,12 @@ fn hash_if_needed(
     Some(sha16(&data))
 }
 
-/// Ruta dentro del contenedor (`data/...`).
+/// Path inside the container (`data/...`).
 pub fn rel_path_for(path: &str) -> String {
     format!("{}{}", INVENTORY_DATA_PREFIX, path.trim_start_matches('/'))
 }
 
-/// Paquete al que pertenece una ruta (`/data/user/0/<pkg>/...`).
+/// Package a path belongs to (`/data/user/0/<pkg>/...`).
 pub fn package_of(path: &str) -> Option<String> {
     let p = path.trim_start_matches('/');
     if let Some(rest) = p.strip_prefix("data/user/0/") {
@@ -1448,7 +1448,7 @@ pub fn package_of(path: &str) -> Option<String> {
     None
 }
 
-/// Epoch actual.
+/// Current epoch.
 pub fn now_epoch() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1457,45 +1457,45 @@ pub fn now_epoch() -> u64 {
 }
 
 // ========================================================================= //
-// Claves
+// Keys
 // ========================================================================= //
 
 /// The key material of the container.
 ///
 /// **The key value NEVER goes to the repo or chat**: it is delivered for a
-/// canal `0600` (fichero con permisos `0600`).
+/// `0600` channel (file with `0600` permissions).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KeyMaterial {
-    /// Clave principal (AEGIS-256, 32 B) en hexadecimal.
+    /// Primary key (AEGIS-256, 32 B) in hex.
     pub main_key: String,
-    /// Clave sensible (AEGIS-256, 32 B) en hexadecimal.
+    /// Sensitive key (AEGIS-256, 32 B) in hex.
     pub sensitive_key: String,
-    /// KDF usado para la clave principal (`argon2id` o `raw`).
+    /// KDF used for the primary key (`argon2id` or `raw`).
     pub main_kdf: String,
     /// `true` if the primary key was derived from a password.
     pub main_from_passphrase: bool,
 }
 
 impl KeyMaterial {
-    /// Bytes de la clave principal.
+    /// Primary key bytes.
     pub fn main_bytes(&self) -> Result<Vec<u8>, String> {
         unhex(&self.main_key)
     }
 
-    /// Bytes de la clave sensible.
+    /// Sensitive key bytes.
     pub fn sensitive_bytes(&self) -> Result<Vec<u8>, String> {
         unhex(&self.sensitive_key)
     }
 
     /// Write the key file with permissions `0600`.
     ///
-    /// MEASURED (2026-11-23, auditoría de quality): antes usaba
+    /// MEASURED (2026-11-23, quality audit): previously used
     /// `fs::write` + `set_permissions(0o600)` ⇒ the file (which contains the
     /// MASTER key and SENSITIVE key in hexadecimal) was created with the mode of the
     /// umask (0644) and only then be restrictive: there is a window in the
     /// that the credential is readable by anyone.  `util_fs::write_atomic`
     /// creates the temporary **with** mode 0600 at the time of creation and
-    /// renombra encima del destino.
+    /// renames over the destination.
     pub fn write_secure(&self, path: &Path) -> Result<(), String> {
         let json = serde_json::to_string_pretty(self)
             .map_err(|e| format!("no se puede serializar el material de claves: {e}"))?;
@@ -1522,15 +1522,15 @@ impl KeyMaterial {
 }
 
 // ========================================================================= //
-// Exportación: contenedor MDBINV1
+// Export: MDBINV1 container
 // ========================================================================= //
 
-/// Opciones de exportación.
+/// Export options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExportOptions {
-    /// Perfil a exportar (`P0`..`P5` o `all`).
+    /// Profile to export (`P0`..`P5` or `all`).
     pub level: Level,
-    /// Directorio de salida.
+    /// Output directory.
     pub out_dir: PathBuf,
     /// Password (optional): the primary key is derived from it.
     pub passphrase: Option<String>,
@@ -1540,9 +1540,9 @@ pub struct ExportOptions {
     pub chunk_size: usize,
     /// Compress the tar with zstd?
     pub compress: bool,
-    /// ¿Subir a Drive al terminar?
+    /// Upload to Drive when done?
     pub upload: bool,
-    /// Carpeta de destino en Drive.
+    /// Destination folder in Drive.
     pub folder_id: String,
     /// State directory (for Google token).
     pub state_dir: Option<String>,
@@ -1570,26 +1570,26 @@ impl Default for ExportOptions {
     }
 }
 
-/// Resultado de la exportación.
+/// Export result.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExportResult {
-    /// Ruta del contenedor.
+    /// Container path.
     pub container: String,
     /// Loose manifest path (JSON, no values).
     pub manifest_path: String,
     /// Path to key file `0600`.
     pub key_path: String,
-    /// Bytes del contenedor.
+    /// Container bytes.
     pub bytes: u64,
-    /// `sha16` del manifiesto.
+    /// Manifest `sha16`.
     pub manifest_sha16: String,
-    /// Ficheros empaquetados.
+    /// Packaged files.
     pub files: usize,
-    /// Bytes de datos empaquetados.
+    /// Packaged data bytes.
     pub data_bytes: u64,
-    /// Ficheros sensibles (clave aparte).
+    /// Sensitive files (separate key).
     pub sensitive_files: usize,
-    /// Bytes sensibles.
+    /// Sensitive bytes.
     pub sensitive_bytes: u64,
     /// File identifier in Drive (if uploaded).
     pub drive_file_id: Option<String>,
@@ -1598,78 +1598,78 @@ pub struct ExportResult {
 /// The manifest of a file within the container.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ManifestFile {
-    /// Ruta dentro del contenedor.
+    /// Path inside the container.
     pub path: String,
-    /// Ruta original en el dispositivo.
+    /// Original path on the device.
     pub device_path: String,
-    /// Tamaño.
+    /// Size.
     pub size: u64,
     /// mtime.
     pub mtime: u64,
-    /// SHA-256 del contenido.
+    /// Content SHA-256.
     pub sha256: String,
-    /// Permisos.
+    /// Permissions.
     pub mode: u32,
-    /// ¿Sensible?
+    /// Sensitive?
     pub sensitive: bool,
-    /// Paquete.
+    /// Package.
     pub package: Option<String>,
-    /// Nivel (`P0`..`P5`).
+    /// Level (`P0`..`P5`).
     pub level: String,
 }
 
 /// The complete manifesto (without values).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExportManifest {
-    /// Versión.
+    /// Version.
     pub version: u32,
-    /// Perfil.
+    /// Profile.
     pub profile: String,
-    /// Creado (epoch).
+    /// Created (epoch).
     pub created_at: u64,
-    /// Ficheros.
+    /// Files.
     pub files: Vec<ManifestFile>,
-    /// `sha16` del propio manifiesto.
+    /// `sha16` of the manifest itself.
     pub sha16: String,
 }
 
 /// Description of an encrypted stream within the container.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamDesc {
-    /// Nombre (`payload` o `sensitive`).
+    /// Name (`payload` or `sensitive`).
     pub name: String,
-    /// Algoritmo.
+    /// Algorithm.
     pub cipher: String,
-    /// Etiqueta del key-check.
+    /// Key-check tag.
     pub key_check: String,
     /// KDF.
     pub kdf: String,
-    /// Número de trozos.
+    /// Number of chunks.
     pub chunks: u64,
-    /// Bytes del flujo.
+    /// Stream bytes.
     pub bytes: u64,
-    /// SHA-256 del flujo cifrado.
+    /// SHA-256 of the encrypted stream.
     pub sha256: String,
 }
 
 /// The header of the container.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InventoryHeader {
-    /// Versión.
+    /// Version.
     pub version: u32,
-    /// Perfil.
+    /// Profile.
     pub profile: String,
-    /// Creado (epoch).
+    /// Created (epoch).
     pub created_at: u64,
-    /// `sha16` del manifiesto.
+    /// Manifest `sha16`.
     pub manifest_sha16: String,
-    /// Flujos.
+    /// Streams.
     pub streams: Vec<StreamDesc>,
     /// Entry where the sensitive key goes.
     pub key_entry: String,
 }
 
-/// Exporta un perfil a un contenedor `MDBINV1`.
+/// Exports a profile to an `MDBINV1` container.
 pub fn export(
     dev: &dyn Device,
     opts: &ExportOptions,
@@ -1678,7 +1678,7 @@ pub fn export(
     std::fs::create_dir_all(&opts.out_dir)
         .map_err(|e| format!("no se puede crear {}: {e}", opts.out_dir.display()))?;
 
-    // 1) Claves.
+    // 1) Keys.
     let (main_key, main_kdf, main_from_pass) = match &opts.passphrase {
         Some(p) => {
             let k = KdfParams::default_params()
@@ -1735,7 +1735,7 @@ pub fn export(
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     let manifest_sha16 = export_manifest_sha16(&files);
-    // MEASURED 2026-11-22: `ExportManifest { files, }` MUEVE el vector, asi que
+    // MEASURED 2026-11-22: `ExportManifest { files, }` MOVES the vector, so
     // The counts are done BEFORE it is built.
     let sensitive_files = files.iter().filter(|f| f.sensitive).count();
     let sensitive_bytes: u64 = files.iter().filter(|f| f.sensitive).map(|f| f.size).sum();
@@ -1751,11 +1751,11 @@ pub fn export(
     let manifest_json = serde_json::to_string(&manifest)
         .map_err(|e| format!("no se puede serializar el manifiesto: {e}"))?;
 
-    // 3) Flujo normal: manifiesto + clave sensible + ficheros normales.
+    // 3) Normal stream: manifest + sensitive key + normal files.
     let normal_tar = build_tar(dev, opts, &normal, Some((&manifest_json, &keys)))?;
     let sensitive_tar = build_tar(dev, opts, &sensitive, None)?;
 
-    // 4) Escribir el contenedor.
+    // 4) Write the container.
     let container_path = opts
         .out_dir
         .join(format!("{}.mdbinv", opts.level.profile()));
@@ -1765,12 +1765,12 @@ pub fn export(
         .map_err(|e| format!("no se puede crear el cifrador sensible: {e}"))?;
 
     // MEASURED (2026-11-23, quality audit): container was written
-    // EN EL SITIO (`File::create(container_path)`) ⇒ si la exportación
-    // fallaba a mitad (disco lleno, proceso muerto), quedaba un contenedor
+    // IN PLACE (`File::create(container_path)`) => if export
+    // failed halfway (disk full, killed process), a CORRUPT container
     // CORRUPT in the final route and the previous one (if there was one) was already
-    // destruido.  Ahora se escribe en `<contenedor>.tmp` y se publica con
+    // destroyed. Now written to `<container>.tmp` and published with
     // an atomic rename: in the final path there is always a container
-    // COMPLETO.
+    // COMPLETE.
     let contenedor_tmp = container_path.with_extension("mdbinv.tmp");
     let mut file = File::create(&contenedor_tmp)
         .map_err(|e| format!("no se puede crear {}: {e}", contenedor_tmp.display()))?;
@@ -1787,9 +1787,9 @@ pub fn export(
             &normal_tar,
             &main_cipher,
             &main_key,
-            // MEASURED 2026-11-22: el array de flujos mezclaba `&String` (main_kdf)
+            // MEASURED 2026-11-22: the streams array mixed `&String` (main_kdf)
             // and `&str` ("raw") in the same position => E0308.  Now both
-            // son &str.
+            // are `&str`.
             main_kdf.as_str(),
             LABEL_MAIN_KEY_CHECK,
         ),
@@ -1821,7 +1821,7 @@ pub fn export(
         profile: opts.level.profile().to_string(),
         created_at: now_epoch(),
         // MEASURED 2026-11-22: it was cloned because the value is used AFTER in the
-        // struct de salida (use of moved value).
+        // output struct (use of moved value).
         manifest_sha16: manifest_sha16.clone(),
         streams: descs,
         key_entry: INVENTORY_KEY_ENTRY.to_string(),
@@ -1841,7 +1841,7 @@ pub fn export(
         .map_err(|e| format!("error volcando el contenedor: {e}"))?;
     // fsync: content must be on disk before publishing
     // final name (if not, a cut may leave the container published and
-    // vacío).
+    // empty).
     file.sync_all()
         .map_err(|e| format!("error sincronizando el contenedor: {e}"))?;
     let bytes = file
@@ -1849,7 +1849,7 @@ pub fn export(
         .map(|m| m.len())
         .map_err(|e| format!("no se puede ver el contenedor: {e}"))?;
     drop(file);
-    // Publicación ATÓMICA del contenedor.
+    // ATOMIC publication of the container.
     std::fs::rename(&contenedor_tmp, &container_path)
         .map_err(|e| format!("no se puede publicar {}: {e}", container_path.display()))?;
 
@@ -1858,11 +1858,11 @@ pub fn export(
     let manifest_path = opts
         .out_dir
         .join(format!("{}.manifest.json", opts.level.profile()));
-    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
-    // `fs::write` el manifiesto se TRUNCABA antes de escribir ⇒ un corte a
+    // ATOMIC write (MEASURED 2026-11-23, quality audit): with
+    // `fs::write` the manifest was TRUNCATED before writing => a crash
     // half left a corrupt JSON, and the manifest is the REFERENCE that
     // use `verify` and restore ("manifest commands"): a manifest to
-    // medias makes the entire backup appear corrupt.
+    // halfway makes the entire backup appear corrupt.
     crate::util_fs::write_atomic(
         &manifest_path,
         &serde_json::to_vec_pretty(&manifest)
@@ -1898,7 +1898,7 @@ pub fn export(
     })
 }
 
-/// `sha16` del manifiesto de exportación: `ruta\ttamaño\tsha256\n`, ordenado.
+/// Export manifest `sha16`: `path\tsize\tsha256\n`, sorted.
 ///
 /// It does not contain values: only metadata and the hash (which is already a summary).
 pub fn export_manifest_sha16(files: &[ManifestFile]) -> String {
@@ -1938,7 +1938,7 @@ fn build_tar(
     }
 }
 
-/// Escribe una entrada de tar (cabecera + contenido + relleno).
+/// Writes a tar entry (header + content + padding).
 fn write_tar_file(w: &mut Vec<u8>, name: &str, data: &[u8]) -> Result<(), String> {
     w.extend_from_slice(&tar_header(name, data.len() as u64, 0o600, 0));
     w.extend_from_slice(data);
@@ -1949,7 +1949,7 @@ fn write_tar_file(w: &mut Vec<u8>, name: &str, data: &[u8]) -> Result<(), String
     Ok(())
 }
 
-/// Cifra un flujo en trozos AEGIS-256.
+/// Encrypts a stream in AEGIS-256 chunks.
 fn seal_stream(
     cipher: &ChunkCipher,
     name: &str,
@@ -1970,27 +1970,27 @@ fn seal_stream(
 }
 
 // ========================================================================= //
-// Verificación
+// Verification
 // ========================================================================= //
 
-/// Informe de verificación.
+/// Verification report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VerifyReport {
-    /// ¿Todo cuadra?
+    /// Does everything match?
     pub ok: bool,
-    /// Perfil.
+    /// Profile.
     pub profile: String,
-    /// Flujos verificados.
+    /// Verified streams.
     pub streams: usize,
-    /// Ficheros re-hasheados.
+    /// Re-hashed files.
     pub files_checked: usize,
-    /// Ficheros que no cuadran.
+    /// Mismatched files.
     pub files_bad: Vec<String>,
-    /// Bytes leídos.
+    /// Bytes read.
     pub bytes: u64,
-    /// `sha16` del manifiesto.
+    /// Manifest `sha16`.
     pub manifest_sha16: String,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detail: String,
 }
 
@@ -2016,7 +2016,7 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
     let mut files_checked = 0usize;
     let mut files_bad: Vec<String> = Vec::new();
     let mut bytes = 0u64;
-    // Hash recalculado por cada entrada del tar: `ruta -> sha256`.
+    // Recomputed hash for each tar entry: `path -> sha256`.
     let mut rehashed: BTreeMap<String, String> = BTreeMap::new();
 
     for desc in &header.streams {
@@ -2033,7 +2033,7 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
             "sensitive" => keys.sensitive_bytes()?,
             other => return Err(format!("flujo desconocido: {other}")),
         };
-        // El key-check decide **sin descifrar**.
+        // Key-check decides **without decrypting**.
         let expected = unhex(&desc.key_check).unwrap_or_default();
         let label = if desc.name == "payload" {
             LABEL_MAIN_KEY_CHECK
@@ -2099,8 +2099,8 @@ pub fn verify_container(path: &Path, keys: &KeyMaterial) -> Result<VerifyReport,
     }
 
     let ok = files_bad.is_empty();
-    // MEASURED 2026-11-22: `files_bad` se mueve al struct de salida y DESPUES se
-    // usaba `.len()` => borrow of moved value.  Se cuenta antes.
+    // MEASURED 2026-11-22: `files_bad` moves into the output struct and THEN
+    // `.len()` was called => borrow of moved value. Counted beforehand.
     let files_bad_count = files_bad.len();
     // MEASURED 2026-11-22: the report detail needs the NAMES of the
     // crashes, but `files_bad` is moved to struct => summary is copied
@@ -2157,7 +2157,7 @@ impl Write for HashSink<'_> {
     }
 }
 
-/// Descifra un flujo (marcos AEGIS-256).
+/// Decrypts a stream (AEGIS-256 frames).
 fn open_stream(cipher: &ChunkCipher, name: &str, frames: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let mut pos = 0usize;
@@ -2238,12 +2238,12 @@ pub fn read_manifest_from_container(
 // Restore
 // ========================================================================= //
 
-/// Qué se restaura.
+/// What to restore.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RestoreSelection {
-    /// Paquetes concretos.
+    /// Specific packages.
     pub packages: Vec<String>,
-    /// Niveles concretos (`P0`..`P5`).
+    /// Specific levels (`P0`..`P5`).
     pub levels: Vec<String>,
 }
 
@@ -2264,18 +2264,18 @@ impl RestoreSelection {
     }
 }
 
-/// Opciones del restore.
+/// Restore options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RestoreOptions {
-    /// Destino.
+    /// Destination.
     pub dest: PathBuf,
-    /// Selección.
+    /// Selection.
     pub selection: RestoreSelection,
-    /// `--confirm` (obligatorio para escribir).
+    /// `--confirm` (required to write).
     pub confirm: bool,
-    /// Sobrescribir.
+    /// Overwrite.
     pub overwrite: bool,
-    /// Re-hashear lo escrito.
+    /// Re-hash written files.
     pub verify_after: bool,
 }
 
@@ -2291,25 +2291,25 @@ impl Default for RestoreOptions {
     }
 }
 
-/// Informe del restore.
+/// Restore report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RestoreReport {
     /// Was it just a drill?
     pub dry_run: bool,
-    /// ¿Terminó bien?
+    /// Did it succeed?
     pub ok: bool,
-    /// Ficheros escritos.
+    /// Written files.
     pub written: Vec<String>,
-    /// Número de ficheros escritos (MEASURED 2026-11-22: se cuenta antes de
+    /// Number of written files (MEASURED 2026-11-22: counted before
     /// move the vector, because it was used after move).
     pub written_count: usize,
-    /// Ficheros saltados.
+    /// Skipped files.
     pub skipped: Vec<String>,
-    /// Ficheros que fallaron.
+    /// Failed files.
     pub failed: Vec<String>,
-    /// Bytes escritos.
+    /// Bytes written.
     pub bytes: u64,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detail: String,
 }
 
@@ -2418,19 +2418,19 @@ pub fn restore(
             stream
                 .copy_data(&mut buf)
                 .map_err(|e| format!("tar: {e}"))?;
-            // Verificación sha256 **antes** de escribir.
+            // SHA-256 verification **before** writing.
             if let Some(m) = mf {
                 if sha256_hex(&buf) != m.sha256 {
                     failed.push(format!("{}: sha256 no cuadra", entry.name));
                     continue;
                 }
             }
-            // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality):
+            // ATOMIC write (MEASURED 2026-11-23, quality audit):
             // `fs::write` TRUNCATE destination before writing ⇒ with
-            // `--overwrite`, un fallo a mitad dejaba un fichero PARCIAL y
+            // `--overwrite`, a mid-write failure left a PARTIAL file and
             // the good one was already destroyed.  With tmp + rename, the destination
             // remains complete or is not touched.  The file starts with 0600: it is
-            // dato privado de la app (bases de datos, tokens).
+            // private app data (databases, tokens).
             crate::util_fs::write_atomic(&target, &buf, 0o600)
                 .map_err(|e| format!("no se puede escribir {}: {e}", target.display()))?;
             bytes += buf.len() as u64;
@@ -2438,8 +2438,8 @@ pub fn restore(
         }
     }
 
-    // MEASURED 2026-11-22: `written` se mueve al struct; el numero se cuenta
-    // ANTES (el campo `written_count` solo vive dentro del literal).
+    // MEASURED 2026-11-22: `written` moves into the struct; count is taken
+    // BEFOREHAND (`written_count` only lives inside the literal).
     let written_count = written.len();
     Ok(RestoreReport {
         dry_run,
@@ -2461,7 +2461,7 @@ pub fn restore(
 }
 
 // ========================================================================= //
-// Consolidación
+// Consolidation
 // ========================================================================= //
 
 /// What can be done with a family of apps.
@@ -2472,30 +2472,30 @@ pub enum Consolidation {
     /// Can be consolidated with Rust work (schedulable).
     RustCandidate,
     /// Licensed commercial apps: **analysis and audit**, never
-    /// cracking de licencias ni bypass de DRM.
+    /// license cracking or DRM bypass.
     AnalysisOnly,
-    /// Se queda.
+    /// Keep as-is.
     Keep,
 }
 
-/// Una familia de apps detectada.
+/// A detected app family.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Family {
-    /// Clave de la familia.
+    /// Family key.
     pub key: &'static str,
-    /// Nombre legible.
+    /// Human-readable name.
     pub title: &'static str,
-    /// Apps de la familia.
+    /// Apps in the family.
     pub packages: Vec<String>,
     /// What can be done.
     pub consolidation: Consolidation,
-    /// Equivalente nativo (si lo hay).
+    /// Native equivalent (if any).
     pub native: Option<&'static str>,
-    /// Nota.
+    /// Note.
     pub note: &'static str,
 }
 
-/// Tabla de familias y su equivalente nativo en Rust.
+/// Table of families and their native Rust equivalents.
 pub fn families() -> Vec<Family> {
     vec![
         Family {
@@ -2729,9 +2729,9 @@ pub fn is_commercial(package: &str) -> bool {
 
 /// Detects the family of a package.
 /// MEASURED 2026-11-22: previous version returned `Option<&'static Family>`
-/// PERO `families()` construye el Vec en el HEAP en cada llamada => era
-/// impossible to return a reference to that temporary (E0515).  Now I know
-/// devuelve una COPIA (`Option<Family>`).
+/// BUT `families()` builds the Vec on the HEAP on each call => it was
+/// impossible to return a reference to that temporary (E0515). Now
+/// returns a COPY (`Option<Family>`).
 pub fn family_of(package: &str) -> Option<Family> {
     let p = package.to_ascii_lowercase();
     let all = families();
@@ -2748,50 +2748,50 @@ pub fn family_of(package: &str) -> Option<Family> {
     None
 }
 
-/// Informe de consolidación.
+/// Consolidation report.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ConsolidationReport {
-    /// Paquetes analizados.
+    /// Analyzed packages.
     pub packages_analyzed: usize,
-    /// Paquetes con familia detectada.
+    /// Packages with a detected family.
     pub packages_classified: usize,
-    /// Familias detectadas.
+    /// Detected families.
     pub families: Vec<Family>,
-    /// Apps de sistema sin datos (candidatas a "?unused?").
+    /// System apps without data (candidates for "?unused?").
     pub system_without_data: Vec<String>,
-    /// Duplicados dentro de una familia.
+    /// Duplicates within a family.
     pub duplicates: Vec<DuplicateGroup>,
-    /// Primer corte propuesto (nombres de paquete; **no se ejecuta nada**).
+    /// Proposed first cut (package names; **nothing is executed**).
     pub first_cut: Vec<FirstCutItem>,
 }
 
 /// A group of apps with the same purpose.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DuplicateGroup {
-    /// Familia.
+    /// Family.
     pub family: String,
-    /// Apps del grupo.
+    /// Apps in the group.
     pub packages: Vec<String>,
-    /// Recomendación.
+    /// Recommendation.
     pub recommendation: Consolidation,
-    /// Motivo.
+    /// Reason.
     pub reason: String,
 }
 
 /// An action from the first cut.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FirstCutItem {
-    /// Paquete afectado.
+    /// Affected package.
     pub package: String,
-    /// Qué se propone.
+    /// What is proposed.
     pub action: String,
-    /// Por qué.
+    /// Why.
     pub reason: String,
-    /// Bytes de datos que ocupa.
+    /// Data bytes used.
     pub data_bytes: u64,
 }
 
-/// Construye el informe de consolidación.
+/// Builds the consolidation report.
 pub fn consolidate(packages: &[PackageInfo], entries: &[InventoryEntry]) -> ConsolidationReport {
     // Bytes per packet (from inventory).
     let mut bytes_by_pkg: BTreeMap<String, u64> = BTreeMap::new();
@@ -2891,7 +2891,7 @@ pub fn consolidate(packages: &[PackageInfo], entries: &[InventoryEntry]) -> Cons
 }
 
 // ========================================================================= //
-// Tests internos
+// Internal tests
 // ========================================================================= //
 
 #[cfg(test)]
@@ -2987,8 +2987,8 @@ mod tests {
             sha16: Some("0123456789abcdef".into()),
             package: None,
         };
-        // MEASURED 2026-11-22: `e` se movia al array temporal y luego se
-        // usaba otra vez (use of moved value).  Se clona.
+        // MEASURED 2026-11-22: `e` was moved into the temp array and then
+        // used again (use of moved value). Cloned instead.
         let m = canonical_manifest(std::slice::from_ref(&e));
         assert!(!m.contains("clave"));
         assert!(m.contains("WifiConfigStore.xml"));
@@ -3121,7 +3121,7 @@ mod tests {
         let rep = verify_container(Path::new(&res.container), &keys).unwrap();
         assert!(rep.ok, "{}", rep.detail);
 
-        // Restore SIN confirmar: no escribe.
+        // Restore WITHOUT confirm: writes nothing.
         let dest = root.join("restore");
         let ropts = RestoreOptions {
             dest: dest.clone(),

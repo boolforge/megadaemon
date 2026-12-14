@@ -1,13 +1,13 @@
-//! MegaDaemon v13.2 — Backend NNAPI REAL (Android Neural Networks API, INT8).
+//! MegaDaemon v13.2 — REAL NNAPI backend (Android Neural Networks API, INT8).
 //!
 //! # Why does this module exist?
 //!
 //! In v13.0 MegaDaemon's "NPU" was TELEMETRY: a string that promised
 //! "Prefill -> Exynos NPU (EDEN/NNAPI)" while no module was invoking
 //! NNAPI, EDEN or VNNI.  This module implements the first REAL path of
-//! offload a acelerador del repo:
+//! accelerator offload in the repo:
 //!
-//! * Se habla **NNAPI** (la API pública de Android, `/system/lib64/libneuralnetworks.so`,
+//! * Speaks **NNAPI** (Android's public API, `/system/lib64/libneuralnetworks.so`,
 //! ABI checked against AOSP header `neural_networks.h`).
 //! * A **INT8 convolutional graph is executed in a fixed way** (CONV_2D 3x3 with
 //! Sobel + RELU + MAX_POOL_2D 2x2 filters) on the SHM frame.
@@ -15,7 +15,7 @@
 //! **reference on CPU with the SAME integer arithmetic**, and telemetry
 //! it says exactly which backend was executed.
 //!
-//! # Qué NO es verdad (y por tanto no se promete)
+//! # What is NOT true (and therefore not promised)
 //!
 //! * The NPU of the Exynos 2100 is **INT8-only** (source: ETH Zürich, "Deep
 //! Learning on Mobile Devices", AIM'21): a float32 graph would NEVER touch the
@@ -24,20 +24,20 @@
 //! supports dynamic shapes; llama.cpp has no Exynos backend; and the
 //! Actual precedent (RK3588, NPU with native MUL_MAT) demonstrates that the
 //! decode of an LLM on NPU is SLOWER than on CPU due to the ping-pong of
-//!   tensores.  Ver `docs/NPU_REAL.md`.
+//!   tensors. See `docs/NPU_REAL.md`.
 //! * There is no Exynos hardware or `libneuralnetworks.so` in this sandbox: the
 //! Tests run here validate the GRAPH, ARITHMETIC,
 //! FALLBACK and TELEMETRY.  Execution on NPU is verified by
-//!   contrato de ABI, no ejecutada.
+//!   ABI contract, not executed here.
 //!
 //! # Arithmetic (exact, no floats on the critical path)
 //!
 //! ```text
 //! q_x   = luma            (u8,  s_in = 1.0,   zp = 0)
-//! q_w   = round(w/s_f)    (i8,  s_f = 1/32,  zp = 0)   -> Sobel exacto: ±32, ±64
-//! acc   = sum(q_x * q_w) + bias            (i32, escala s_in*s_f = 1/32)
+//! q_w   = round(w/s_f)    (i8,  s_f = 1/32,  zp = 0)   -> exact Sobel: ±32, ±64
+//! acc   = sum(q_x * q_w) + bias            (i32, scale s_in*s_f = 1/32)
 //! q_out = clamp(round(acc * (s_in*s_f) / s_out) + zp_out, -128, 127)
-//!         (s_out = 8.0 -> |q_out| <= 127 con luma en [0,255])
+//!         (s_out = 8.0 -> |q_out| <= 127 for luma in [0,255])
 //! relu  = clamp(q_out, 0, 127)
 //! pool  = max 2x2, stride 2, VALID
 //! ```
@@ -45,7 +45,7 @@
 //! The driver calculates the requantization with "nearest" rounding; our
 //! reference uses round-half-away-from-zero.  The possible difference is
 //! ±1 LSB (8 luma units) in one pixel; the test delegates that tolerance
-//! explícitamente (ver `tests/npu_nnapi.rs`).
+//! explicitly (see `tests/npu_nnapi.rs`).
 
 use serde::{Deserialize, Serialize};
 use std::ffi::CStr;
@@ -53,7 +53,7 @@ use std::os::raw::{c_char, c_int, c_uint, c_void};
 use std::ptr;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Constantes NNAPI (valores verificados contra AOSP neural_networks.h)
+// NNAPI constants (values verified against AOSP neural_networks.h)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// OperandCode::TENSOR_QUANT8_ASYMM
@@ -80,13 +80,13 @@ pub const PREFER_FAST_SINGLE_ANSWER: i32 = 1;
 pub const DEVICE_CPU: i32 = 2;
 /// DeviceTypeCode::GPU
 pub const DEVICE_GPU: i32 = 3;
-/// DeviceTypeCode::ACCELERATOR (el NPU de Exynos)
+/// DeviceTypeCode::ACCELERATOR (Exynos NPU)
 pub const DEVICE_ACCELERATOR: i32 = 4;
 
 /// Zero point of **offset-binary** encoding (no offset sign).
 ///
-/// El enum público de operandos de NNAPI (AOSP NeuralNetworks.h, ANEURALNETWORKS_TENSOR_*)
-/// NO define TENSOR_INT8: para transportar pesos firmados en TENSOR_QUANT8_ASYMM
+/// The public NNAPI operand enum (AOSP NeuralNetworks.h, ANEURALNETWORKS_TENSOR_*)
+/// does NOT define TENSOR_INT8: to carry signed weights in TENSOR_QUANT8_ASYMM
 /// the header requires zeroPoint = 128 and the rule
 /// real = (integer_value - zeroPoint) * scale.
 /// (QUANT8_SYMM_PER_CHANNEL is API 29+ and changes the layout of the operand to a
@@ -98,7 +98,7 @@ pub const NNAPI_LIB_PATH: &str = "/system/lib64/libneuralnetworks.so";
 
 /// The paths where `libneuralnetworks.so` may be, in order of attempt.
 ///
-/// MEASURED (2026-12-05): en Android 14 vive en el APEX de Neural Networks;
+/// MEASURED (2026-12-05): on Android 14 it lives in the Neural Networks APEX;
 /// the classic path of `/system/lib64` no longer exists on the device.
 pub const NNAPI_LIB_PATHS: &[&str] = &[
     "/apex/com.android.neuralnetworks/lib64/libneuralnetworks.so",
@@ -111,7 +111,7 @@ pub const NNAPI_LIB_PATHS: &[&str] = &[
 // FFI
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// `ANeuralNetworksOperandType` — layout AOSP:
+/// `ANeuralNetworksOperandType` — AOSP layout:
 /// `int32 type; uint32 dimensionCount; const uint32* dimensions; float scale; int32 zeroPoint;`
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -162,8 +162,8 @@ type FnModelAddOperation =
 type FnModelFinish = extern "C" fn(*mut c_void) -> c_int;
 type FnModelFree = extern "C" fn(*mut c_void);
 type FnCompilationCreate = extern "C" fn(*mut c_void, *mut *mut c_void) -> c_int;
-/// ANeuralNetworksCompilation_createForDevices: numDevices es uint32_t en el
-/// header AOSP (NO size_t). Aqui se corrige la firma.
+/// ANeuralNetworksCompilation_createForDevices: `numDevices` is `uint32_t` in the
+/// AOSP header (NOT `size_t`). Signature fixed here.
 type FnCompilationCreateForDevices =
     extern "C" fn(*mut c_void, *const *mut c_void, c_uint, *mut *mut c_void) -> c_int;
 /// ANeuralNetworksModel_identifyInputsAndOutputs: __INTRODUCED_IN(27).
@@ -186,8 +186,8 @@ type FnExecutionFree = extern "C" fn(*mut c_void);
 /// Wrapper around the NNAPI library loaded with `dlopen`.
 ///
 /// It is loaded in RUNTIME on purpose: the crate must compile on Linux (CI,
-/// sandbox, desktop) sin `libneuralnetworks.so` y sin dependencia de
-/// link-time.  On mobile the route exists and is resolved without a problem.
+/// sandbox, desktop) without `libneuralnetworks.so` and with no link-time
+/// dependency. On the phone the path exists and resolves cleanly.
 pub struct NnapiApi {
     /// The loaded library: stays alive as long as the backend exists
     /// (her `Drop` closes it).  The `_` avoids the "field never read" warning.
@@ -221,31 +221,31 @@ pub struct NnapiApi {
 }
 
 // MEASURED (2026-11-30, integration): here was a **sealed** trait
-// `Simbolo` con una macro `simbolo!` que implementaba `impl Simbolo for FnX`
+// `Simbolo` with a `simbolo!` macro implementing `impl Simbolo for FnX`
 // for each signature alias.  That **DID NOT COMPILE** (E0119): the
-// `type FnX = extern "C" fn(...)` son **aliases estructurales**, así que dos
+// `type FnX = extern "C" fn(...)` are **structural aliases**, so two
 // symbols with the same signature (`ANeuralNetworksModel_free` and
-// `ANeuralNetworksCompilation_free`, p. ex.) are the *same* type for the
-// compilador y sus `impl` chocaban.
+// `ANeuralNetworksCompilation_free`, e.g.) are the *same* type to the
+// compiler and their `impl`s collided.
 //
 // The border (`crate::sys::DynLib`, which wraps `libloading`) resolves the
 // symbol and **checks the size** of the type (`ensure_compatible_types` of
 // `libloading`), so there is no need for any `transmute` of your own or
 // no sealed trait.  Signature aliases (which are
 // executable ABI documentation) and the function pointers that are saved
-// en [`NnapiApi`].
+// in [`NnapiApi`].
 
 impl NnapiApi {
-    /// Carga `libneuralnetworks.so` y resuelve los símbolos requeridos.
+    /// Loads `libneuralnetworks.so` and resolves the required symbols.
     /// Returns `None` if the library does not exist (e.g. on Linux) or is missing
     /// some symbol (newer API than expected).
     ///
-    /// MEASURED (2026-12-05, the boss's cell phone): in Android 14 the library is NOT
-    /// está en `/system/lib64/` sino en el APEX
-    /// `/apex/com.android.neuralnetworks/lib64/`.  Con sólo la ruta clásica el
-    /// daemon said "no NNAPI route on this device" and the vision was
-    /// CPU (5,78 ms) mientras la NPU (`eden-drv`, EdenDriver 1.3) estaba
-    /// disponible y el HAL corriendo.
+    /// MEASURED (2026-12-05, the boss's phone): on Android 14 the library is
+    /// NOT in `/system/lib64/` but in the APEX
+    /// `/apex/com.android.neuralnetworks/lib64/`. With only the classic path,
+    /// the daemon reported "no NNAPI route on this device" and vision fell back
+    /// to CPU (5.78 ms) while the NPU (`eden-drv`, EdenDriver 1.3) was
+    /// available and the HAL was running.
     pub fn open() -> Option<NnapiApi> {
         for ruta in NNAPI_LIB_PATHS {
             if let Some(api) = Self::open_path(ruta) {
@@ -265,7 +265,7 @@ impl NnapiApi {
         let device_get_name: FnDeviceGetName = lib.get("ANeuralNetworksDevice_getName")?;
         let device_get_version: FnDeviceGetVersion = lib.get("ANeuralNetworksDevice_getVersion")?;
         let device_get_type: FnDeviceGetType = lib.get("ANeuralNetworksDevice_getType")?;
-        // API 29+: opcional a proposito.
+        // API 29+: intentionally optional.
         let device_get_feature_level: Option<FnDeviceGetFeatureLevel> =
             lib.get("ANeuralNetworksDevice_getFeatureLevel");
         let model_create: FnModelCreate = lib.get("ANeuralNetworksModel_create")?;
@@ -330,7 +330,7 @@ impl NnapiApi {
         self.device_handles().into_iter().map(|(_, d)| d).collect()
     }
 
-    /// Dispositivos con su handle crudo (necesario para `createForDevices`).
+    /// Devices with their raw handle (needed for `createForDevices`).
     pub fn device_handles(&self) -> Vec<(*mut c_void, NnapiDevice)> {
         let mut out = Vec::new();
         let mut count: c_uint = 0;
@@ -392,7 +392,7 @@ impl NnapiApi {
     }
 }
 
-/// Dispositivo NNAPI.
+/// NNAPI device.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NnapiDevice {
     pub index: u32,
@@ -400,13 +400,13 @@ pub struct NnapiDevice {
     pub version: String,
     pub device_type: i32,
     pub type_label: String,
-    /// false si ANeuralNetworksDevice_getType fallo: entonces device_type NO
+    /// `false` if `ANeuralNetworksDevice_getType` failed: then `device_type` is NOT
     /// It is valid data and cannot be used to choose a device.
     pub type_known: bool,
-    /// ANeuralNetworksDevice_getFeatureLevel (API 29+), si el driver lo da.
+    /// `ANeuralNetworksDevice_getFeatureLevel` (API 29+), if provided by the driver.
     pub feature_level: Option<i32>,
     /// Heuristic based only on the name reported by the driver. Does not confirm
-    /// fabricante, SoC ni identidad del hardware.
+    /// manufacturer, SoC, or hardware identity.
     pub device_name_suggests_exynos_npu: bool,
 }
 
@@ -442,7 +442,7 @@ pub struct OperandDesc {
     pub dims: Vec<u32>,
     pub scale: f32,
     pub zero_point: i32,
-    /// Valor estático (enteros) si el operando es constante.
+    /// Static value (integers) if the operand is constant.
     pub const_i32: Option<Vec<i32>>,
     /// Static value (bytes) if the operand is a constant tensor.
     pub const_bytes: Option<Vec<u8>>,
@@ -456,7 +456,7 @@ pub struct OpDesc {
     pub outputs: Vec<u32>,
 }
 
-/// El grafo completo: conv 3x3 (Sobel X/Y) + relu + maxpool 2x2.
+/// Full graph: 3x3 conv (Sobel X/Y) + relu + 2x2 maxpool.
 #[derive(Debug, Clone)]
 pub struct GraphDesc {
     pub operands: Vec<OperandDesc>,
@@ -464,7 +464,7 @@ pub struct GraphDesc {
     pub input_index: u32,
     pub output_index: u32,
     /// Operand indices declared as INPUT of the model.
-    /// Es lo que se pasa a ANeuralNetworksModel_identifyInputsAndOutputs:
+    /// Passed to `ANeuralNetworksModel_identifyInputsAndOutputs`:
     /// The NDK requires that every operand in the graph be classified.
     pub input_indexes: Vec<u32>,
     /// Operand indices declared as OUTPUT of the model.
@@ -478,12 +478,12 @@ pub struct GraphDesc {
 
 /// Filter scale: 1/32 → Sobel weights (±1, ±2) are exact to int8.
 pub const FILTER_SCALE: f32 = 1.0 / 32.0;
-/// Escala de salida: 8.0 → |q_out| <= 127 para luma en [0,255].
+/// Output scale: 8.0 → |q_out| <= 127 for luma in [0,255].
 pub const OUT_SCALE: f32 = 8.0;
 
-/// Pesos Sobel empaquetados: canal 0 = X, canal 1 = Y.
+/// Packed Sobel weights: channel 0 = X, channel 1 = Y.
 pub fn sobel_filters_i8() -> Vec<i8> {
-    // Layout NHWC del filtro: [depth_out=2][fh=3][fw=3][depth_in=1]
+    // NHWC filter layout: [depth_out=2][fh=3][fw=3][depth_in=1]
     let gx: [i32; 9] = [-1, 0, 1, -2, 0, 2, -1, 0, 1];
     let gy: [i32; 9] = [-1, -2, -1, 0, 0, 0, 1, 2, 1];
     let mut out = Vec::with_capacity(18);
@@ -496,14 +496,14 @@ pub fn sobel_filters_i8() -> Vec<i8> {
     out
 }
 
-/// Construye la descripción del grafo para una imagen de `w`x`h`.
+/// Builds the graph description for a `w`x`h` image.
 ///
 /// The shapes are FIXED (NNAPI requirement: no dynamic shapes), so
 /// so the model is compiled once per resolution and reused.
 pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
     let mut ops: Vec<OperandDesc> = Vec::new();
 
-    // 0: entrada (dinámica)
+    // 0: input (dynamic)
     ops.push(OperandDesc {
         type_: TENSOR_QUANT8_ASYMM,
         dims: vec![1, h, w, 1],
@@ -512,13 +512,13 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
         const_i32: None,
         const_bytes: None,
     });
-    // 1: pesos (constantes).
+    // 1: weights (constant).
     // Sobel weights are SIGNED (-32..+64). The NNAPI public enum does not
     // has TENSOR_INT8, so the only legal mode for a weight tensor
-    // con signo es QUANT8_ASYMM con zeroPoint = 128 (offset-binary):
+    // signed weights is QUANT8_ASYMM with zeroPoint = 128 (offset-binary):
     //     real = (integer - 128) * scale
     // Encoding as u8 with zeroPoint 0 (what was done before) made the
-    // driver interpretase -32 como 224 => +7: el filtro era OTRO kernel.
+    // driver interpret -32 as 224 => +7: the filter became a DIFFERENT kernel.
     ops.push(OperandDesc {
         type_: TENSOR_QUANT8_ASYMM,
         dims: vec![2, 3, 3, 1],
@@ -542,7 +542,7 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
         const_bytes: None,
     });
 
-    // 3..: escalares
+    // 3..: scalars
     let push_scalar = |ops: &mut Vec<OperandDesc>, v: i32| {
         ops.push(OperandDesc {
             type_: TENSOR_INT32,
@@ -553,13 +553,13 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
             const_bytes: None,
         });
     };
-    // conv explícito: padL, padR, padT, padB, strideW, strideH, fused
+    // explicit conv: padL, padR, padT, padB, strideW, strideH, fused
     // Padding VALID (0): with zero-padding the frame frame produces a
     // artificial "edge" that contaminates the energy of the upper band.
     for v in [0, 0, 0, 0, 1, 1, FUSED_NONE] {
         push_scalar(&mut ops, v);
     }
-    // maxpool explícito: padL, padR, padT, padB, strideW, strideH, filtW, filtH, fused
+    // explicit maxpool: padL, padR, padT, padB, strideW, strideH, filtW, filtH, fused
     for v in [0, 0, 0, 0, 2, 2, 2, 2, FUSED_NONE] {
         push_scalar(&mut ops, v);
     }
@@ -568,10 +568,10 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
     const RELU_OUT: u32 = 20;
     const POOL_OUT: u32 = 21;
 
-    // 19: salida conv (cuantizada) — VALID: (h-2)x(w-2)
+    // 19: conv output (quantized) — VALID: (h-2)x(w-2)
     let ch = h.saturating_sub(2).max(1);
     let cw = w.saturating_sub(2).max(1);
-    // 19/20/21: salidas CON VALOR SIGNADO => offset-binary (zeroPoint 128).
+    // 19/20/21: SIGNED outputs => offset-binary (zeroPoint 128).
     // The actual domain is [-128, 127]; encoded in u8 is [0, 255] with 128
     // at the origin, which is exactly what the AOSP header requires.
     ops.push(OperandDesc {
@@ -582,7 +582,7 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
         const_i32: None,
         const_bytes: None,
     });
-    // 20: salida relu
+    // 20: relu output
     ops.push(OperandDesc {
         type_: TENSOR_QUANT8_ASYMM,
         dims: vec![1, ch, cw, 2],
@@ -591,7 +591,7 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
         const_i32: None,
         const_bytes: None,
     });
-    // 21: salida pool
+    // 21: pool output
     let ph = ch.saturating_sub(2) / 2 + 1;
     let pw = cw.saturating_sub(2) / 2 + 1;
     ops.push(OperandDesc {
@@ -628,7 +628,7 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
         ops: op_list,
         input_index: 0,
         output_index: POOL_OUT,
-        // Contrato de identificacion: una entrada, una salida.
+        // Identification contract: one input, one output.
         input_indexes: vec![0],
         output_indexes: vec![POOL_OUT],
         out_h: ph,
@@ -643,7 +643,7 @@ pub fn build_edge_graph(w: u32, h: u32) -> GraphDesc {
 // Reference interpreter (CPU) — same integer arithmetic as the NPU
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Redondeo "nearest, ties away from zero" (equivale a la política de
+/// "Nearest, ties away from zero" rounding (matches TFLite/NNAPI
 /// requantization of TFLite/NNAPI in practice).
 fn round_away(x: f32) -> i32 {
     if x >= 0.0 {
@@ -655,7 +655,7 @@ fn round_away(x: f32) -> i32 {
 
 /// Reference in CPU of the NNAPI graph, calculated on the DESCRIPTION of the
 /// graph (not hardcoded code): if the graph is corrupted, the
-/// referencia y el test lo detectan.
+/// reference and tests catch it.
 pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, String> {
     let w = graph.operands[graph.input_index as usize].dims[2] as usize;
     let h = graph.operands[graph.input_index as usize].dims[1] as usize;
@@ -732,8 +732,8 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                             img.as_ref().unwrap()[(iy as usize) * w + ix as usize]
                                                 as i32
                                         };
-                                    // NNAPI almacena los pesos en QUANT8_ASYMM
-                                    // offset-binary: byte = peso_i8 + 128.
+                                    // NNAPI stores weights in QUANT8_ASYMM
+                                    // offset-binary: byte = weight_i8 + 128.
                                     // The reference must decode the same
                                     // zero point than the fake and the real driver.
                                     let fw = filt_bytes[c * 9 + dy * 3 + dx] as i32
@@ -741,7 +741,7 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                     acc += qx * fw;
                                 }
                             }
-                            // requantización: real = acc*eff ; q = real/out_scale
+                            // requantization: real = acc*eff ; q = real/out_scale
                             let real = acc as f32 * eff;
                             let mut q = round_away(real / out_scale);
                             q = q.clamp(-128, 127);
@@ -794,7 +794,7 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
                                     {
                                         continue;
                                     }
-                                    // Indexación con offset de canal (NHWC):
+                                    // Channel-offset indexing (NHWC):
                                     // the input tensor of the pool has `ch` channels.
                                     let v = src[((iy as usize) * src_w + ix as usize) * ch + c];
                                     best = best.max(v);
@@ -816,7 +816,7 @@ pub fn interpret_graph(graph: &GraphDesc, input: &[u8]) -> Result<Vec<i8>, Strin
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Backend real: NNAPI
+// Real backend: NNAPI
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Execution information: tells the truth about where the job ran.
@@ -828,7 +828,7 @@ pub struct ExecInfo {
     pub device_type: i32,
     pub device_type_label: String,
     pub nnapi_version: String,
-    /// Vacío si no hubo fallback.
+    /// Empty if no fallback occurred.
     pub fallback_reason: String,
     pub latency_ms: f64,
     /// `true` ONLY if the execution was actually on NNAPI hardware.
@@ -836,10 +836,10 @@ pub struct ExecInfo {
     pub nnapi_present: bool,
     pub nnapi_device_count: u32,
     pub nnapi_devices: Vec<NnapiDevice>,
-    /// Dispositivo que se PIDIO (nombre).
+    /// Requested device (name).
     pub requested_device: String,
     /// Device to which the compilation was PINED:
-    /// "device-pinned:<nombre>" o "generic" (el driver elige).
+    /// "device-pinned:<name>" or "generic" (driver chooses).
     pub compiled_device: String,
     /// "device-pinned" | "generic-fallback" | "device-pinned-executed" |
     /// "generic-fallback-executed" | "cpu-reference".
@@ -849,15 +849,15 @@ pub struct ExecInfo {
     pub npu_verified: bool,
 }
 
-/// Backend de detección de bordes/estructura de UI.
+/// UI edge/structure detection backend.
 pub trait EdgeBackend {
-    /// Nombre corto del backend.
+    /// Short backend name.
     fn name(&self) -> &'static str;
     /// Executes the graph on the luma of the frame.
     fn run(&self, graph: &GraphDesc, luma: &[u8]) -> Result<Vec<i8>, String>;
 }
 
-/// Backend de referencia en CPU (aritmética entera idéntica).
+/// CPU reference backend (identical integer arithmetic).
 pub struct CpuBackend;
 
 impl EdgeBackend for CpuBackend {
@@ -869,8 +869,8 @@ impl EdgeBackend for CpuBackend {
     }
 }
 
-/// Backend NNAPI real: compila el grafo y lo ejecuta en el dispositivo
-/// acelerador (NPU) cuando existe.
+/// Real NNAPI backend: compiles the graph and runs it on the accelerator
+/// device (NPU) when available.
 pub struct NnapiBackend {
     api: NnapiApi,
     device: NnapiDevice,
@@ -880,17 +880,17 @@ pub struct NnapiBackend {
 impl NnapiBackend {
     /// Try to create a build on the best device available.
     ///
-    /// Prioridad: ACCELERATOR (NPU) > GPU > CPU.  Para que el NPU acepte el
-    /// trabajo hay que pedir `LOW_POWER` (en Exynos, el NPU sólo se ofrece con
-    /// preferencia de bajo consumo; con `SUSTAINED_SPEED` el driver elige la
-    /// GPU Mali).
+    /// Priority: ACCELERATOR (NPU) > GPU > CPU. For the NPU to accept work,
+    /// request `LOW_POWER` (on Exynos, the NPU only advertises under low-power
+    /// preference; with `SUSTAINED_SPEED` the driver picks the Mali GPU).
+    ///
     pub fn open(api: NnapiApi, graph: &GraphDesc) -> Result<(NnapiBackend, ExecInfo), String> {
         let handles = api.device_handles();
         if handles.is_empty() {
             return Err("NNAPI presente pero sin dispositivos".to_string());
         }
 
-        // Prioridad: ACCELERATOR (NPU real) > GPU > CPU.
+        // Priority: ACCELERATOR (real NPU) > GPU > CPU.
         let mut chosen: Option<(*mut c_void, NnapiDevice)> = None;
         for want in [DEVICE_ACCELERATOR, DEVICE_GPU, DEVICE_CPU] {
             if let Some(d) = handles.iter().find(|d| d.1.device_type == want) {
@@ -916,8 +916,8 @@ impl NnapiBackend {
             return Err(format!("ANeuralNetworksModel_finish rc={}", rc));
         }
 
-        // VINCULACIÓN EXPLÍCITA al dispositivo elegido: con
-        // `createForDevices` el trabajo va al NPU, no al "mejor" que elija el
+        // EXPLICIT PINNING to the chosen device: with `createForDevices`, work
+        // goes to the NPU rather than whatever "best" device the driver picks.
         // driver.  The LOW_POWER preference reinforces this as the throttle.
         let dev_list = [handle];
         let mut compilation: *mut c_void = ptr::null_mut();
@@ -928,9 +928,9 @@ impl NnapiBackend {
             &mut compilation,
         );
         // ANCHORED PATH vs GENERIC PATH: they are DIFFERENT executions and the
-        // telemetria no puede llamarlas igual. Si createForDevices falla,
+        // telemetry cannot label them the same. If `createForDevices` fails,
         // the generic compilation lets the driver choose (it can be GPU or
-        // CPU): se marca como fallback y NO se afirma ejecucion en hardware.
+        // CPU): mark as fallback and do NOT claim hardware execution.
         let mut device_pinned = true;
         let mut compiled_device = format!("device-pinned:{}", device.name);
         let mut fallback_reason = String::new();
@@ -980,7 +980,7 @@ impl NnapiBackend {
             } else {
                 "generic-fallback".to_string()
             },
-            // NNAPI expone tipo, nombre y versión, no una identidad autenticada
+            // NNAPI exposes type, name, and version, not an authenticated SoC
             // of the SoC. A matching name does not prove it is Exynos.
             npu_verified: false,
         };
@@ -1016,7 +1016,7 @@ impl NnapiBackend {
             (api.model_free)(model);
             return Err(format!("model_finish rc={}", rc));
         }
-        // Vinculación explícita al dispositivo (NPU si es acelerador).
+        // Explicit pinning to the device (NPU if accelerator).
         let mut compilation: *mut c_void = ptr::null_mut();
         let handle = api
             .device_handles()
@@ -1098,9 +1098,9 @@ impl EdgeBackend for NnapiBackend {
                 return Err(format!("set_input rc={}", rc));
             }
 
-            // El buffer de salida es UINT8 (QUANT8_ASYMM): el valor real es
+            // Output buffer is UINT8 (QUANT8_ASYMM): actual value is
             // (byte - zeroPoint). It decodes to the signed domain that uses the
-            // referencia CPU.
+            // CPU reference.
             let mut out_buf = vec![0u8; out_len];
             let odims: Vec<u32> = out_desc.dims.clone();
             let out_type = OperandType {
@@ -1136,12 +1136,12 @@ impl EdgeBackend for NnapiBackend {
 
 /// Translates the graph description into real NNAPI calls.
 ///
-/// Es **SEGURA**: cada llamada FFI va en su propio bloque `` con la
+/// **SAFE**: every FFI call sits in its own block with its invariant
 /// invariant to the side, and the caller cannot make the wrong signature.
 fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<(), String> {
-    // Los `dimensions` se copian dentro de `add_operand`, pero mantenemos los
+    // `dimensions` are copied inside `add_operand`, but we keep the vectors
     // live vectors during ALL calls - a dangling pointer here
-    // produciría formas basura en el driver (fallo silencioso).
+    // would produce garbage shapes in the driver (silent failure).
     let dims_store: Vec<Vec<u32>> = graph.operands.iter().map(|o| o.dims.clone()).collect();
     for (idx, od) in graph.operands.iter().enumerate() {
         let dims = &dims_store[idx];
@@ -1156,9 +1156,9 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
             scale: od.scale,
             zero_point: od.zero_point,
         };
-        // Safety: `model` es un modelo NNAPI válido (lo creó `model_create`),
-        // `&optype` vive durante la llamada y `dimensions` apunta a `dims`,
-        // que sigue vivo en `dims_store` hasta el final de esta función.
+        // Safety: `model` is a valid NNAPI model (created by `model_create`),
+        // `&optype` lives for the duration of the call, and `dimensions` points
+        // to `dims`, which stays alive in `dims_store` until this function returns.
         let rc = (api.model_add_operand)(model, &optype);
         if rc != 0 {
             return Err(format!("add_operand rc={}", rc));
@@ -1166,8 +1166,8 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
     }
     // Static values: assigned AFTER all operands are created
     // (the index is the position in the graph).  int32 scalars too
-    // viajan por `set_operand_value` (4 bytes little-endian): sin ellos el
-    // driver no conoce el padding ni el stride.
+    // go through `set_operand_value` (4 bytes little-endian): without them
+    // the driver does not know padding or stride.
     for (idx, od) in graph.operands.iter().enumerate() {
         let payload: Option<Vec<u8>> = match (&od.const_bytes, &od.const_i32) {
             (Some(b), _) => Some(b.clone()),
@@ -1175,8 +1175,8 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
             (None, None) => None,
         };
         if let Some(bytes) = payload {
-            // Safety: `bytes` vive durante la llamada y su longitud se pasa
-            // como `size` ⇒ el driver lee exactamente `bytes.len()` bytes.
+            // Safety: `bytes` lives for the call and its length is passed as `size`
+            // ⇒ the driver reads exactly `bytes.len()` bytes.
             let rc = (api.model_set_operand_value)(
                 model,
                 idx as u32,
@@ -1189,9 +1189,9 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
         }
     }
     for op in &graph.ops {
-        // Safety: `op.inputs` y `op.outputs` son vectores vivos durante la
-        // called, and their lengths are passed ⇒ the driver reads exactly the
-        // elementos indicados.
+        // Safety: `op.inputs` and `op.outputs` stay alive during the call and
+        // their lengths are passed ⇒ the driver reads the exact element counts.
+        //
         let rc = (api.model_add_operation)(
             model,
             op.op,
@@ -1229,7 +1229,7 @@ fn build_model(api: &NnapiApi, model: *mut c_void, graph: &GraphDesc) -> Result<
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Fachada de alto nivel
+// High-level facade
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Result of UI structure analysis (edges per band).
@@ -1241,9 +1241,9 @@ pub struct EdgeResult {
     pub pooled_h: u32,
     /// Total energy (sum of relu values ​​over the 2 bands).
     pub total_energy: i64,
-    /// Energía por banda de altura: [arriba, medio, abajo].
+    /// Energy per height band: `[top, middle, bottom]`.
     pub band_energy: [i64; 3],
-    /// Energía media por celda.
+    /// Mean energy per cell.
     pub mean_energy: f64,
 }
 
@@ -1269,14 +1269,14 @@ impl EdgeResult {
 
 /// Analyze the frame with the best backend available.
 ///
-/// Orden de preferencia:
+/// Preference order:
 /// 1. NNAPI on the accelerator device (real NPU).
 /// 2. Reference on CPU with identical arithmetic (if NNAPI is missing or fails).
 pub fn analyze_edges(luma: &[u8], w: u32, h: u32) -> (EdgeResult, ExecInfo) {
     let graph = build_edge_graph(w, h);
     let t0 = std::time::Instant::now();
 
-    // Intento NNAPI real.
+    // Real NNAPI attempt.
     if let Some(api) = NnapiApi::open() {
         let devices = api.devices();
         let nnapi_present = true;
@@ -1343,7 +1343,7 @@ pub fn analyze_edges(luma: &[u8], w: u32, h: u32) -> (EdgeResult, ExecInfo) {
         }
     }
 
-    // Sin NNAPI: referencia CPU.
+    // No NNAPI: CPU reference.
     let info = ExecInfo {
         backend: "cpu-reference".into(),
         device_name: String::new(),
@@ -1370,7 +1370,7 @@ pub fn analyze_edges(luma: &[u8], w: u32, h: u32) -> (EdgeResult, ExecInfo) {
     (build_result(&graph, pooled), info)
 }
 
-/// Agrega el mapa pooled en bandas y métricas.
+/// Aggregates the pooled map into bands and metrics.
 pub fn build_result(graph: &GraphDesc, pooled: Vec<i8>) -> EdgeResult {
     let pw = graph.out_w as usize;
     let ph = graph.out_h as usize;
@@ -1497,7 +1497,7 @@ mod unit {
                 assert!((*i as usize) < g.operands.len());
             }
         }
-        // Conv VALID (h-2 x w-2) y pool 2x2/stride2 -> (h-4)/2+1
+        // VALID conv (h-2 x w-2) and 2x2/stride2 pool -> (h-4)/2+1
         assert_eq!(g.out_h, 15);
         assert_eq!(g.out_w, 31);
     }
@@ -1518,7 +1518,7 @@ mod unit {
 // Benchmark A/B: NNAPI route vs CPU reference (same frame, same arithmetic)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Tiempos de una serie de ejecuciones.
+/// Timings for a series of runs.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Timings {
     pub iterations: u32,
@@ -1527,18 +1527,18 @@ pub struct Timings {
     pub max_ms: f64,
 }
 
-/// Resultado del benchmark en dispositivo.
+/// On-device benchmark result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BenchResult {
     pub frame_w: u32,
     pub frame_h: u32,
-    /// `true` si la ruta NNAPI estuvo disponible y se ejecutó de verdad.
+    /// `true` if the NNAPI path was available and actually executed.
     pub nnapi_executed: bool,
     pub nnapi: Option<Timings>,
     pub cpu: Timings,
-    /// Comparación de salidas (None si no hubo ruta NNAPI).
+    /// Output comparison (`None` if no NNAPI path ran).
     pub outputs_match: Option<bool>,
-    /// Diferencia absoluta máxima entre ambas salidas (en LSB de int8).
+    /// Maximum absolute difference between both outputs (in int8 LSBs).
     pub max_abs_diff: Option<i32>,
     pub backend_label: String,
     pub fallback_reason: String,
@@ -1554,7 +1554,7 @@ pub fn bench(luma: &[u8], w: u32, h: u32, iterations: u32) -> BenchResult {
     let graph = build_edge_graph(w, h);
     let iters = iterations.clamp(1, 50);
 
-    // Referencia CPU.
+    // CPU reference.
     let mut cpu_ms = Vec::with_capacity(iters as usize);
     let mut cpu_out = Vec::new();
     for _ in 0..iters {
@@ -1566,7 +1566,7 @@ pub fn bench(luma: &[u8], w: u32, h: u32, iterations: u32) -> BenchResult {
         }
     }
 
-    // Ruta NNAPI (compila una vez, ejecuta N).
+    // NNAPI path (compile once, run N times).
     let mut nnapi_ms: Vec<f64> = Vec::new();
     let mut nnapi_out: Vec<i8> = Vec::new();
     let mut fallback = String::new();
@@ -1622,7 +1622,7 @@ pub fn bench(luma: &[u8], w: u32, h: u32, iterations: u32) -> BenchResult {
                     maxd = d;
                 }
                 if d > 1 {
-                    ok = false; // tolerancia de 1 LSB por el redondeo del driver
+                    ok = false; // 1 LSB tolerance due to driver rounding
                 }
             }
         }
@@ -1688,18 +1688,18 @@ fn summarize(samples: &[f64]) -> Timings {
     }
 }
 
-/// Copia una cadena C terminada en NUL a un `String` de Rust.
+/// Copies a NUL-terminated C string into a Rust `String`.
 ///
-/// Es el UNICO sitio de este modulo que desreferencia un `*const c_char`
-/// (the pointer is returned by the NNAPI driver).  Live here, inside the
-/// frontera, porque fuera de ella no puede haber `unsafe`.
+/// The ONLY place in this module that dereferences a `*const c_char`
+/// (returned by the NNAPI driver). Lives here inside the boundary so no
+/// `unsafe` exists outside it.
 fn cstr_a_string(ptr: *const c_char) -> Option<String> {
     if ptr.is_null() {
         return None;
     }
     // SAFETY: the pointer is not null and is delivered by the NNAPI driver, which
-    // garantiza una cadena terminada en NUL; `CStr::from_ptr` lee hasta el
-    // NUL sin pasarse.
+    // guarantees a NUL-terminated string; `CStr::from_ptr` reads up to the
+    // NUL without overrunning.
     Some(
         unsafe { CStr::from_ptr(ptr) }
             .to_string_lossy()

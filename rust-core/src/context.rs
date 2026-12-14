@@ -2,72 +2,72 @@
 //!
 //! ## What this module does
 //!
-//! `construir_contexto(estado, entrada) -> Contexto` **arma el prompt**:
+//! `construir_contexto(estado, entrada) -> Contexto` **builds the prompt**:
 //! returns the **blocks** that compose it and the **metadata** of those
 //! blocks.  It is **pure**: it does not talk to the model, it does not run tools, it does not
 //! does I/O (neither network nor disk).  Everything you need is already resolved in the
-//! `EstadoContexto`; quien habla con el modelo es el "conductor"
-//! (`conducir`), que en MegaDaemon todavía no existe como módulo: hoy el
-//! prompt se arma dentro del bucle (`agent_loop.rs`).
+//! `EstadoContexto`; the "driver" (`conducir`) talks to the model, and
+//! does not yet exist as a separate module in MegaDaemon: today the
+//! prompt is assembled inside the loop (`agent_loop.rs`).
 //!
-//! ## De dónde sale la estructura (MEASURED)
+//! ## Where the structure comes from (MEASURED)
 //!
 //! * **Separation** is measured from the reference product:
-//!   `fx/context.rs` (arma el contexto: reglas, skills, memoria, ficheros) y
-//!   `fx/driver.rs` (conduce la ejecución) — §2.5 de
-//!   `docs/RE_DEVIN_CLI_RUST.md`, y patrón 6 de
+//!   `fx/context.rs` (builds context: rules, skills, memory, files) and
+//!   `fx/driver.rs` (drives execution) — §2.5 of
+//!   `docs/RE_DEVIN_CLI_RUST.md`, and pattern 6 of
 //!   `docs/PATRONES_CLI_RUST_DEFINICION.md`.
 //! * The **blocks** of MegaDaemon come from what is put together today in
-//!   `rust-core/src/agent_loop.rs` (`build_prompt`, líneas 827-856): sistema,
-//!   formatos admitidos, tarea, proveedores y memoria de fallos.
+//!   `rust-core/src/agent_loop.rs` (`build_prompt`, lines 827-856): system,
+//!   supported formats, task, providers, and failure memory.
 //! * **epoch live view** comes from `rust-core/src/compaction_epoch.rs`:
 //! the history that the agent sees is that of the **current** time
-//!   (`Historial::vista_viva`), no el historial entero (que no se borra nunca).
+//!   (`Historial::vista_viva`), not the full history (which is never deleted).
 //!
 //! ## What is NOT measured (and therefore is said, not hidden)
 //!
-//! * El bloque **FICHEROS**: la referencia lo tiene (`fx/context.rs` mete
+//! * **FILES** block: the reference has it (`fx/context.rs` includes
 //! files), but **the MegaDaemon prompt today does not include files**.  He
 //! block exists because the state can bring files already read (here only
 //! are formatted, so that the construction remains pure), but **there is no
 //! no metered prompt that uses it**: its content is a convention of this
-//!   módulo.
-//! * Las **etiquetas** (`[SISTEMA]`, `[REGLAS]`, ...) **no están medidas**: el
-//!   prompt plano de `agent_loop.rs` no lleva etiquetas.  Aquí se ponen para
+//!   module.
+//! * **Tags** (`[SISTEMA]`, `[REGLAS]`, ...) are **not measured**: the
+//!   flat prompt in `agent_loop.rs` has no tags. Added here so each block
 //! that each block is identifiable at the prompt and so that the tests
 //! can check the exact prompt.
 //! * The **order** of the blocks is the canonical one for this module (system,
-//!   reglas, memoria, ficheros, época, historial, entrada); el prompt plano
+//!   rules, memory, files, epoch, history, input); the current flat prompt
 //! current sandwiches "Task" between the rules and the providers.
-//! * El **presupuesto** de caracteres no está medido: `presupuesto_chars` es
+//! * The character **budget** is not measured: `presupuesto_chars` is
 //! `None` by default (no limit ⇒ nothing is cropped).  The threshold for
-//!   modelo vive en `model_catalog::umbral_compactacion` y lo pasa el
+//!   model lives in `model_catalog::umbral_compactacion` and is passed by the
 //! caller, who is the one who knows what model is going to be used.
 //!
-//! ## Contrato de recorte (nada se borra en silencio)
+//! ## Trimming contract (nothing is silently dropped)
 //!
-//! Si el contexto no cabe en el presupuesto, el recorte **se anota**: qué
-//! bloque se ha tocado, cuántas unidades se han quitado y **cuántos
-//! caracteres se han ahorrado** (medidos: largo original - largo final).  El
-//! ahorro se cuenta en **caracteres** (escalares Unicode, como
-//! `compaction_epoch::Mensaje::chars`), nunca en tokens inventados.
+//! If the context exceeds the budget, trimming is **recorded**: which
+//! block was touched, how many units were removed, and **how many
+//! characters were saved** (measured: original length - final length).
+//! Savings are counted in **characters** (Unicode scalar values, like
+//! `compaction_epoch::Mensaje::chars`), never invented tokens.
 
 // ---------------------------------------------------------------------------
 // Lints of this module (boss directive: `unsafe` at MINIMUM, quality at MAXIMUM)
 // ---------------------------------------------------------------------------
 // `forbid(unsafe_code)`: This module is **100% safe by construction** —
-// arma texto en memoria, no toca el sistema (ni ficheros, ni sockets, ni
-// `libc`), y su única dependencia es `compaction_epoch`, que también es puro.
+// builds text in memory, touches no OS resources (no files, sockets, or
+// `libc`), and depends only on `compaction_epoch`, which is also pure.
 // It's `forbid` and not `deny` on purpose: so not even a line of `unsafe` can
 // enter here without breaking the compilation.
 // `warn(missing_docs)`: everything public is documented; if tomorrow it is added
 // something undocumented, the compiler warns.
 // `deny(clippy::unwrap_used)` / `deny(clippy::expect_used)` /
-// `deny(clippy::panic)`: en **producción** ni un `unwrap()`, ni un `expect()`,
-// ni un `panic!` — la construcción no puede fallar: `MetaContexto` y
-// `RecorteContexto` son **datos**, y el recorte se describe, no se propaga.
+// `deny(clippy::panic)`: in **production** zero `unwrap()`, `expect()`,
+// or `panic!` — construction cannot fail: `MetaContexto` and
+// `RecorteContexto` are **data**, and trimming is described, not thrown.
 // Tests can use them (to affirm), and they say it with an `allow`
-// explícito.
+// explicit.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 #![deny(clippy::unwrap_used)]
@@ -86,12 +86,12 @@ pub enum ClaseBloque {
     /// Who is the agent and what does he have to do?
     Sistema,
     /// Supported formats and routing rules (including line of
-    /// proveedores disponibles).
+    /// available providers).
     Reglas,
     /// What has already failed: the agent should not repeat it.
     Memoria,
     /// The files that the agent can see (content already read by the agent)
-    /// llamador).
+    /// caller).
     Ficheros,
     /// The living era of compaction.
     Epoca,
@@ -131,9 +131,9 @@ pub struct FicheroContexto {
 /// A provider that the agent can use.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProveedorContexto {
-    /// Identificador del proveedor.
+    /// Provider identifier.
     pub id: String,
-    /// Si es el proveedor **local** (el último recurso).
+    /// Whether this is the **local** provider (last resort).
     pub local: bool,
 }
 
@@ -145,7 +145,7 @@ pub struct Entrada {
 }
 
 impl Entrada {
-    /// Entrada nueva a partir de un texto.
+    /// New input from text.
     pub fn nueva(texto: impl Into<String>) -> Self {
         Entrada {
             texto: texto.into(),
@@ -162,8 +162,8 @@ impl From<&str> for Entrada {
 /// Everything the context needs, **already resolved**.
 ///
 /// The caller is responsible for reading what is needed (files, memory
-/// fallos, historial) y de traerlo aquí **ya en memoria**: `construir_contexto`
-/// no lee nada de ningún sitio.
+/// failures, history) and passing it here **in memory**: `construir_contexto`
+/// reads nothing from anywhere.
 #[derive(Clone, Debug)]
 pub struct EstadoContexto {
     /// The base instruction of the agent (system).
@@ -214,7 +214,7 @@ impl EstadoContexto {
 /// A prompt block: its class and its final text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BloqueContexto {
-    /// De qué clase es el bloque.
+    /// Block kind.
     pub clase: ClaseBloque,
     /// The text of the block, as it goes to the prompt (includes its label).
     pub texto: String,
@@ -226,9 +226,9 @@ pub struct BloqueContexto {
 /// end.  If the entire block disappeared, the saving is its full length.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecorteContexto {
-    /// El bloque afectado.
+    /// Affected block.
     pub clase: ClaseBloque,
-    /// Caracteres ahorrados (medidos, no estimados).
+    /// Characters saved (measured, not estimated).
     pub chars_ahorrados: usize,
     /// How many units (lines of content) have been removed.
     pub unidades_eliminadas: usize,
@@ -239,16 +239,16 @@ pub struct RecorteContexto {
 }
 
 /// Context metadata: what is measured **at no cost** (without network, without
-/// disco, sin modelo).
+/// disk, without model).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MetaContexto {
-    /// Número de bloques del prompt.
+    /// Number of prompt blocks.
     pub bloques: usize,
     /// Characters from all the blocks together (without the separators).
     pub chars_totales: usize,
-    /// Caracteres por clase de bloque.
+    /// Characters per block kind.
     pub chars_por_clase: BTreeMap<ClaseBloque, usize>,
-    /// El presupuesto que se aplicó (`None` = sin presupuesto).
+    /// Budget applied (`None` = no budget).
     pub presupuesto_chars: Option<usize>,
     /// If the context **fits** in the budget (after the cut).
     pub cabe: bool,
@@ -263,7 +263,7 @@ pub struct MetaContexto {
     /// Live view messages that have fit into the history block.
     pub mensajes_visibles: usize,
     /// Characters that the context had **before** clipping (the reference
-    /// para medir cuánto se ha ahorrado).
+    /// to measure how much was saved).
     pub total_inicial_chars: usize,
 }
 
@@ -272,7 +272,7 @@ pub struct MetaContexto {
 pub struct Contexto {
     /// The blocks, in canonical order.
     pub bloques: Vec<BloqueContexto>,
-    /// Los metadatos de esos bloques.
+    /// Metadata for those blocks.
     pub metadatos: MetaContexto,
 }
 
@@ -280,7 +280,7 @@ impl Contexto {
     /// Assemble the final prompt: the blocks joined by a blank line.
     ///
     /// **Deterministic**: same context ⇒ same prompt, byte by byte.  There is no
-    /// marcas de tiempo, números de tick ni azar en el prompt.
+    /// timestamps, tick numbers, or randomness in the prompt.
     pub fn to_prompt(&self) -> String {
         let partes: Vec<&str> = self.bloques.iter().map(|b| b.texto.as_str()).collect();
         partes.join("\n\n")
@@ -297,12 +297,12 @@ impl Contexto {
     }
 }
 
-/// Construye el contexto: **puro**.
+/// Builds the context: **pure**.
 ///
 /// It doesn't call the model, it doesn't run tools, and it doesn't do I/O.  Return the
 /// prompt blocks and their metadata.  If the context does not fit
 /// budget, it is cut and **it is said what has been cut and how much has been
-/// ahorrado** (en caracteres).
+/// saved** (in characters).
 pub fn construir_contexto(estado: &EstadoContexto, entrada: &Entrada) -> Contexto {
     let mut internos = bloques_internos(estado, entrada);
     let total_inicial = chars_totales(&internos);
@@ -330,7 +330,7 @@ pub fn construir_contexto(estado: &EstadoContexto, entrada: &Entrada) -> Context
 }
 
 // =============================================================================
-// INTERNO
+// INTERNAL
 // =============================================================================
 
 /// A block under construction: the label + its units (lines of
@@ -357,7 +357,7 @@ impl BloqueInterno {
         s
     }
 
-    /// Caracteres del bloque (escalares Unicode).
+    /// Block character count (Unicode scalar values).
     fn chars(&self) -> usize {
         self.texto().chars().count()
     }
@@ -368,7 +368,7 @@ impl BloqueInterno {
 fn bloques_internos(estado: &EstadoContexto, entrada: &Entrada) -> Vec<BloqueInterno> {
     let mut v: Vec<BloqueInterno> = Vec::new();
 
-    // 1) Sistema.
+    // 1) System.
     let sistema = if estado.sistema.is_empty() {
         Vec::new()
     } else {
@@ -399,7 +399,7 @@ fn bloques_internos(estado: &EstadoContexto, entrada: &Entrada) -> Vec<BloqueInt
     v.push(BloqueInterno::nuevo(ClaseBloque::Ficheros, ficheros));
 
     // 5) Living era.  Only if there is history: without messages there is no era that
-    //    anunciar, y el prompt no lleva bloques de adorno.
+    //    announce, and the prompt carries no decorative blocks.
     if !estado.historial.historial_completo().is_empty() {
         v.push(BloqueInterno::nuevo(
             ClaseBloque::Epoca,
@@ -464,9 +464,9 @@ fn chars_totales(bloques: &[BloqueInterno]) -> usize {
 
 /// Trimming order: **first is the one that is trimmed first**.
 ///
-/// `Sistema`, `Epoca` y `Entrada` no se recortan nunca: son la identidad del
+/// `Sistema`, `Epoca`, and `Entrada` are never trimmed: they are the
 /// agent, the state of compaction and the question; without them there is no
-/// prompt que valga.
+/// meaningful prompt.
 const ORDEN_RECORTE: [ClaseBloque; 4] = [
     ClaseBloque::Historial,
     ClaseBloque::Ficheros,
@@ -476,18 +476,18 @@ const ORDEN_RECORTE: [ClaseBloque; 4] = [
 
 /// Cut out the blocks until the total fits in the budget.
 ///
-/// Política (documentada, determinista):
+/// Policy (documented, deterministic):
 ///
-/// 1. Se recorta por **bloque**, en el orden de `ORDEN_RECORTE`.
+/// 1. Trim by **block**, in `ORDEN_RECORTE` order.
 /// 2. Within a block, units are removed **by age**, starting
 /// for the second: the first (the summary of the time) is preserved
 /// as long as the block survives, and what is preserved in the end are the
-///    unidades **más recientes**.
+///    **most recent** units.
 /// 3. If two units still do not fit, remove the first one; yes with one
-///    tampoco, el bloque **desaparece entero** (y se anota).
+///    does not fit, the entire block **is dropped** (and recorded).
 ///
-/// Lo que se quita **se anota**: bloque, unidades quitadas y caracteres
-/// ahorrados (medidos).
+/// Everything removed is **recorded**: block, units removed, and
+/// characters saved (measured).
 fn recortar(
     bloques: &mut Vec<BloqueInterno>,
     presupuesto: usize,
@@ -612,7 +612,7 @@ fn metadatos(
 mod tests {
     use super::*;
 
-    /// Estado de ejemplo: reproduce las piezas que hoy arma `agent_loop.rs`.
+    /// Sample state: reproduces the pieces currently built by `agent_loop.rs`.
     fn estado_demo() -> EstadoContexto {
         let mut historial = Historial::nuevo("s1");
         historial.anadir("user", "hola");
@@ -664,7 +664,7 @@ mod tests {
     }
 
     // -------------------------------------------------------------------------
-    // Criterio de aceptación 1: el prompt exacto es estable.
+    // Acceptance criterion 1: exact prompt is deterministic.
     // -------------------------------------------------------------------------
 
     #[test]
@@ -673,7 +673,7 @@ mod tests {
         let entrada = entrada_demo();
         let c1 = construir_contexto(&e, &entrada);
         let c2 = construir_contexto(&e, &entrada);
-        // Mismo estado => mismo prompt, byte a byte.
+        // Same state => same prompt, byte for byte.
         assert_eq!(c1.to_prompt(), c2.to_prompt());
         // And the prompt is EXACT (compared by hand, without timestamps).
         let esperado = r#"[SISTEMA]
@@ -709,7 +709,7 @@ Tarea: instalar el launcher"#;
     }
 
     // -------------------------------------------------------------------------
-    // Criterio de aceptación 2: no se llama al modelo ni a las tools.
+    // Acceptance criterion 2: neither model nor tools are called.
     // -------------------------------------------------------------------------
 
     #[test]
@@ -719,7 +719,7 @@ Tarea: instalar el launcher"#;
         let codigo = sin_comentarios(include_str!("context.rs"));
         // The prohibited words are built in runtime so that this test
         // do not have them written in the file (otherwise, grep would be found
-        // a sí mismo).
+        // itself).
         let prohibidas: Vec<String> = vec![
             ["provider", "s::"].concat(),
             ["execute_", "chat"].concat(),
@@ -791,17 +791,17 @@ Tarea: instalar el launcher"#;
         assert!(ctx.metadatos.recortado);
         assert!(!ctx.metadatos.recortes.is_empty());
         let r = ctx.metadatos.recortes[0].clone();
-        // Se dice QUÉ bloque.
+        // Reports WHICH block.
         assert_eq!(r.clase, ClaseBloque::Historial);
-        // Se dice CUÁNTOS chars se han ahorrado (medidos, no estimados).
+        // Reports HOW MANY chars were saved (measured, not estimated).
         assert!(r.chars_ahorrados > 0);
         assert!(r.unidades_eliminadas > 0);
         // And it is said WHY.
         assert!(r.motivo.contains("presupuesto"));
-        // El resultado cabe.
+        // Result fits.
         assert!(ctx.metadatos.cabe);
         assert!(ctx.metadatos.chars_totales <= presupuesto);
-        // Y el historial se ha recortado de verdad.
+        // And history was actually trimmed.
         assert!(ctx.metadatos.mensajes_visibles < ctx.metadatos.mensajes_vista_viva);
     }
 
@@ -857,7 +857,7 @@ Tarea: instalar el launcher"#;
         e.historial = historial;
         let ctx = construir_contexto(&e, &entrada_demo());
 
-        // La época viva es la nueva (la 1).
+        // Live epoch is the new one (1).
         assert_eq!(ctx.metadatos.epoch, 1);
         let bloque = ctx.texto_de(ClaseBloque::Historial).unwrap();
         // The living view: the summary + what was said in the current era.
@@ -881,7 +881,7 @@ Tarea: instalar el launcher"#;
         assert!(entrada.texto.contains("Tarea: instalar el launcher"));
         // And it is the last block of the prompt (it is what you have to answer).
         assert_eq!(ctx.bloques.last().unwrap().clase, ClaseBloque::Entrada);
-        // La entrada no se ha colado en otros bloques.
+        // Input did not leak into other blocks.
         assert!(!ctx
             .texto_de(ClaseBloque::Sistema)
             .unwrap()
@@ -909,7 +909,7 @@ Tarea: instalar el launcher"#;
         assert_eq!(ctx.metadatos.chars_totales, suma);
         assert_eq!(ctx.metadatos.bloques, ctx.bloques.len());
         // The chars of the prompt with separators are those of the content + 2 for
-        // separación entre bloques.
+        // block separators.
         assert_eq!(
             ctx.to_prompt().chars().count(),
             ctx.metadatos.chars_totales + 2 * (ctx.bloques.len().saturating_sub(1))
@@ -926,7 +926,7 @@ Tarea: instalar el launcher"#;
         assert!(ctx.bloque(ClaseBloque::Ficheros).is_none());
         assert!(!ctx.to_prompt().contains("[MEMORIA]"));
         assert!(!ctx.to_prompt().contains("[FICHEROS]"));
-        // Los metadatos tampoco los inventan.
+        // Metadata does not invent them either.
         assert!(!ctx
             .metadatos
             .chars_por_clase
@@ -974,13 +974,13 @@ Tarea: instalar el launcher"#;
         );
     }
 
-    /// El módulo **no tiene ni una línea de `unsafe`** (directiva del jefe:
-    /// `unsafe` al mínimo, y aquí el mínimo es cero).
+    /// This module has **zero lines of `unsafe`** (boss directive:
+    /// minimize `unsafe`, and here the minimum is zero).
     ///
     /// It is checked on the **code** of the file (comments are removed
     /// before: if not, the documentation itself would give false positives).  The
     /// needles are built in runtime so that this test does not have to be written
-    /// lo que busca.
+    /// what it searches for.
     #[test]
     fn el_modulo_no_tiene_unsafe() {
         let codigo = sin_comentarios(include_str!("context.rs"));
@@ -998,7 +998,7 @@ Tarea: instalar el launcher"#;
                 needle
             );
         }
-        // Y la garantía está puesta: sin `forbid` esto es sólo una costumbre.
+        // And the guarantee is enforced: without `forbid` this is just convention.
         let garantia = ["forbid(unsafe_", "code)]"].concat();
         assert!(
             codigo.contains(garantia.as_str()),
@@ -1006,9 +1006,9 @@ Tarea: instalar el launcher"#;
         );
     }
 
-    /// En **producción** ni un `unwrap()`, ni un `expect()`, ni un `panic!`:
+    /// In **production** zero `unwrap()`, `expect()`, or `panic!`:
     /// the construction of the context cannot fail (the cuts are
-    /// *describen* en `MetaContexto`, no se propagan como errores).
+    /// *described* in `MetaContexto`, not propagated as errors).
     #[test]
     fn la_produccion_no_tiene_unwrap_ni_panic() {
         let fuente = include_str!("context.rs");
@@ -1036,7 +1036,7 @@ Tarea: instalar el launcher"#;
     /// text strings and character literals.
     ///
     /// It is used to check the **code** and not its documentation.  Limitation
-    /// conocida: las cadenas crudas (`r#"..."#`) con comillas dentro no se
+    /// Known limitation: raw strings (`r#"..."#`) with inner quotes are not
     /// treated as raw strings (this module does not use them).
     fn sin_comentarios(src: &str) -> String {
         let c: Vec<char> = src.chars().collect();
@@ -1044,7 +1044,7 @@ Tarea: instalar el launcher"#;
         let mut i = 0usize;
         while i < c.len() {
             let ch = c[i];
-            // Comentario de línea.
+            // Line comment.
             if ch == '/' && i + 1 < c.len() && c[i + 1] == '/' {
                 i += 2;
                 while i < c.len() && c[i] != '\n' {
@@ -1052,7 +1052,7 @@ Tarea: instalar el launcher"#;
                 }
                 continue;
             }
-            // Comentario de bloque (anidado).
+            // Block comment (nested).
             if ch == '/' && i + 1 < c.len() && c[i + 1] == '*' {
                 let mut nivel = 1usize;
                 i += 2;
@@ -1074,7 +1074,7 @@ Tarea: instalar el launcher"#;
                 }
                 continue;
             }
-            // Cadena de texto o literal de carácter: se copian enteros.
+            // String or character literal: copied verbatim.
             if ch == '"' || ch == '\'' {
                 let delim = ch;
                 out.push(ch);

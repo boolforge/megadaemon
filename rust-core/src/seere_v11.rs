@@ -159,20 +159,20 @@ fn error_snippet_chars() -> usize {
     crate::effective_config::u64_de("modelos.llm_error_snippet_chars", 240) as usize
 }
 
-/// Directorio de estado EFECTIVO de la instancia (`MEGADAEMON_STATE_DIR`).
+/// EFFECTIVE state directory of the instance (`MEGADAEMON_STATE_DIR`).
 ///
-/// MEASURED 2026-11-23 (CI rojo, auditoría S14): la cola de tickets
-/// delegadas se escribía en la ruta FIJA de la app en Android
-/// ([`STATE_DIR`]).  En el CI (y en un escritorio) esa ruta NO existe y no se
-/// can create without root => the `fs::write` was failing and its error was swallowed
-/// (`let _ =`) => **la tarea delegada se perdía en silencio**, que es
-/// exactamente lo que S14 vigila.
+/// MEASURED 2026-11-23 (red CI, S14 audit): the delegated tickets queue
+/// was written to the FIXED Android app path ([`STATE_DIR`]). In CI (and
+/// on desktop) that path does NOT exist and cannot be created without
+/// root => `fs::write` failed and its error was swallowed (`let _ =`) =>
+/// **the delegated task was silently lost**, which is exactly what S14
+/// guards against.
 ///
-/// Now the ticket goes to the CASH status directory: the same one where they live
-/// the supplier vault, dashboard, peers and audit (a single
-/// source of truth).  On mobile it is `/data/local/tmp/megadaemon/state`
-/// (lo exporta el supervisor) y sin `MEGADAEMON_STATE_DIR` es el valor por
-/// defecto de siempre.
+/// Now tickets go to the EFFECTIVE state directory: the same place where
+/// the provider vault, board, peers, and audit live (single source of
+/// truth). On the phone it is `/data/local/tmp/megadaemon/state` (exported
+/// by the supervisor) and without `MEGADAEMON_STATE_DIR` it falls back to
+/// the default.
 pub fn state_dir() -> String {
     crate::state_dir::state_dir()
 }
@@ -362,7 +362,7 @@ pub fn build_opcode_only_grammar() -> String {
 /// Qwen2.5-0.5B) and dirty model decision: measured, correction
 /// 0.5B semantics dropped from 8/12 to 6/12 by including the three RE opcodes.
 ///
-/// Por defecto se ocultan; se activan con `re_opcodes = true`.
+/// Hidden by default; enabled with `re_opcodes = true`.
 pub fn ops_line_with(re_opcodes: bool) -> String {
     OP_SPEC
         .iter()
@@ -798,9 +798,9 @@ pub fn normalize_action(raw: &str) -> (String, String) {
     let mut arg = parts.next().unwrap_or("").trim().to_string();
     let tool = map_opcode(raw_tool);
 
-    // v13.2 (S01): `arg[prefix.len()..]` panicked if the prefix fell into
-    // medio de un carácter multibyte (p. ej. "ISS Iſſ:"), y en release
-    // (panic=abort) killed the entire daemon.  Now the actual ':' is searched.
+    // v13.2 (S01): `arg[prefix.len()..]` panicked if the prefix landed inside
+    // a multibyte character (e.g. "ISS Iff:"), and in release (`panic=abort`)
+    // it killed the entire daemon. Now searches for the actual ':'.
     let prefix = format!("{}:", tool);
     if arg.to_uppercase().starts_with(&prefix) {
         if let Some(pos) = arg.find(':') {
@@ -837,21 +837,21 @@ pub fn normalize_action(raw: &str) -> (String, String) {
 /// v13.2 (S11): Does pair (opcode, arg) respect GBNF grammar?
 ///
 /// The grammar requires argument in all opcodes ("NONE " reason,
-/// "$ " shell, ...).  La única excepción son SHM_OP y MEM_OP, cuyo
-/// sub-operador ("i", "l", ...) es parte de la regla `shm`/`mem` y puede
-/// omitted (default value).  Without this check the parser accepted
+/// "$ " shell, ...). The only exceptions are SHM_OP and MEM_OP, whose
+/// sub-operator ("i", "l", ...) is part of the `shm`/`mem` rule and may
+/// be omitted (default value). Without this check the parser accepted
 /// and DISPATCHED forms that grammar prohibits ("A: NONE", "A: $").
 pub fn opcode_arg_valid(tool: &str, raw_arg: &str) -> bool {
     if !raw_arg.trim().is_empty() {
         return true;
     }
-    // `split_multi` normalizes before returning, so here you can already
-    // aparecer los nombres finales (SHM_INFO/MEM_LIST) o los intermedios
-    // (SHM_OP/MEM_OP).  Todos ellos admiten argumento vacío.
+    // `split_multi` normalizes before returning, so either final names
+    // (SHM_INFO/MEM_LIST) or intermediate ones (SHM_OP/MEM_OP) can appear
+    // here. All of them allow an empty argument.
     matches!(tool, "SHM_OP" | "MEM_OP" | "SHM_INFO" | "MEM_LIST")
 }
 
-/// v13.2 (S11): tools finales que legítimamente no llevan argumento.
+/// v13.2 (S11): final tools that legitimately take no argument.
 pub fn final_tool_accepts_empty(tool: &str) -> bool {
     matches!(tool, "SHM_INFO" | "MEM_LIST")
 }
@@ -873,7 +873,7 @@ pub fn hint_set() -> HashSet<String> {
 /// SmolLM2-360M, Llama-3.2-1B):
 ///   "A: $ shell"                       -> arg == "shell"
 ///   "A: W wiki search"                 -> arg == "wiki search"
-///   "A: $ OPS  $ shell | ? web search" -> arg empieza por "OPS"
+///   "A: $ OPS  $ shell | ? web search" -> arg starts with "OPS"
 ///
 /// False positives: none — with the grammar typed an argument equal to
 /// the track is invalid for its opcode (C requires path#num, G requires rx#path).
@@ -890,7 +890,7 @@ pub fn is_echo_arg(tool: &str, arg: &str) -> bool {
     if hint_set().contains(low.as_str()) {
         return true;
     }
-    // "| <opcode> <pista>" pegado dentro del argumento.  OJO: "| grep error"
+    // "| <opcode> <hint>" pasted inside the argument. NOTE: "| grep error"
     // is a NORMAL shell pipeline, not an echo: it only counts if behind the
     // separator goes an OPCODE followed by its track.
     let hints = [
@@ -923,7 +923,7 @@ pub fn is_echo_arg(tool: &str, arg: &str) -> bool {
 }
 
 /// Normalizes a shell pipeline in which the model repeated the opcode:
-/// "cat x | $ grep y"  ->  "cat x | grep y"  (UN comando válido, no dos).
+/// "cat x | $ grep y"  ->  "cat x | grep y"  (ONE valid command, not two).
 fn normalize_pipe_opcode(tool: &str, arg: &str) -> String {
     if tool != "ROOT_EXEC" {
         return arg.to_string();
@@ -933,8 +933,8 @@ fn normalize_pipe_opcode(tool: &str, arg: &str) -> String {
     let mut i = 0usize;
     while i < bytes.len() {
         if bytes[i] == '|' && i + 1 < bytes.len() && bytes[i + 1].is_whitespace() {
-            // ¿ "| $ x" ? -> quitar el opcode repetido.  Si no hay '$' es un
-            // normal pipeline and you have to CONSERVE the space.
+            // "| $ x"? -> strip the repeated opcode. Without '$', it is a
+            // normal pipeline and the space MUST be preserved.
             let mut j = i + 1;
             while j < bytes.len() && bytes[j].is_whitespace() {
                 j += 1;
@@ -962,7 +962,7 @@ fn normalize_pipe_opcode(tool: &str, arg: &str) -> String {
 ///
 /// It starts when what follows is ANOTHER action or a response.  DOES NOT split
 /// in "|$" because that's a shell pipeline (the model repeated the opcode),
-/// no una segunda acción.
+/// not a second action.
 pub fn split_multi(body: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     let mut rest = body.trim().to_string();
@@ -991,7 +991,7 @@ pub fn split_multi(body: &str) -> Vec<(String, String)> {
 }
 
 /// Locate the "| " separator that introduces ANOTHER action or response.
-/// Devuelve (cabeza, cola).
+/// Returns `(head, tail)`.
 fn find_action_split(s: &str) -> Option<(String, String)> {
     let bytes = s.as_bytes();
     let mut i = 0usize;
@@ -1075,10 +1075,10 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
                     if t == "RESPONSE" {
                         response = Some(a);
                     } else {
-                        // v13.2 (S11): la gramática exige argumento en
-                        // TODOS los opcodes ("NONE reason", "$ shell"...).
-                        // Una acción sin argumento ("A: NONE", "A: $") es
-                        // inválida y no debe llegar al dispatcher.
+                        // v13.2 (S11): grammar requires an argument for ALL opcodes
+                        // ("NONE reason", "$ shell", ...). An action without an argument
+                        // ("A: NONE", "A: $") is invalid and must not reach the dispatcher.
+                        //
                         if !a.trim().is_empty() {
                             actions.push((t, a));
                         }
@@ -1093,7 +1093,7 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
         }
         if line.len() >= 2 && upper.starts_with("R:") {
             let inner = line[2..].trim().to_string();
-            // "R: A: $ ls /tmp" -> el modelo quiere ACTUAR, no responder.
+            // "R: A: $ ls /tmp" -> model wants to ACT, not respond.
             // (measured: 0.5B responds "A: A: W wiki search" when prompted
             // ask for /wiki with the repair prompt)
             let iu = inner.to_uppercase();
@@ -1102,10 +1102,10 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
                     if t == "RESPONSE" {
                         response = Some(a);
                     } else {
-                        // v13.2 (S11): la gramática exige argumento en
-                        // TODOS los opcodes ("NONE reason", "$ shell"...).
-                        // Una acción sin argumento ("A: NONE", "A: $") es
-                        // inválida y no debe llegar al dispatcher.
+                        // v13.2 (S11): grammar requires an argument for ALL opcodes
+                        // ("NONE reason", "$ shell", ...). An action without an argument
+                        // ("A: NONE", "A: $") is invalid and must not reach the dispatcher.
+                        //
                         if !a.trim().is_empty() {
                             actions.push((t, a));
                         }
@@ -1121,9 +1121,9 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
                 if t == "RESPONSE" {
                     response = Some(a);
                 } else if opcode_arg_valid(&t, &a) {
-                    // v13.2 (S11): Grammar requires argument in all
-                    // opcodes salvo SHM_OP/MEM_OP (que llevan sub-op);
-                    // "A: NONE" y "A: $" (sin shell) son inválidos.
+                    // v13.2 (S11): grammar requires an argument for all opcodes except
+                    // SHM_OP/MEM_OP (which carry a sub-op); "A: NONE" and "A: $" (without
+                    // shell command) are invalid.
                     actions.push((t, a));
                 }
             }
@@ -1149,12 +1149,12 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
         }
     }
 
-    // GUARDIÁN ANTI-ECO ---------------------------------------------------
+    // ANTI-ECHO GUARDIAN --------------------------------------------------
     // The DOMINANT failure in the 4 models measured was not choosing the wrong
     // tool: was to COPY the "OPS" line from the prompt as if it were a
-    // orden ("A: $ OPS  $ shell | ? web search | W wiki search | ...").
-    // That is legal for the grammar (shell = [^\n]{1,200}) and the parser does it.
-    // partía en N acciones basura que se ejecutaban de verdad.
+    // command ("A: $ OPS  $ shell | ? web search | W wiki search | ...").
+    // That is valid under the grammar (shell = [^\n]{1,200}) and the parser
+    // split it into N garbage actions that actually executed.
     let mut echo = false;
     let mut kept: Vec<(String, String)> = Vec::new();
     for (t, a) in actions.into_iter() {
@@ -1175,7 +1175,7 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
                 thought
             },
             actions,
-            response, // respuesta prematura conservada (la acción manda)
+            response, // premature answer preserved (action takes precedence)
             echo,
         }
     } else if let Some(r) = response {
@@ -1214,7 +1214,7 @@ pub fn parse_model_output(raw: &str) -> ParsedOutput {
 }
 
 /// The response begins with an opcode -> the model did not respond: it requested a
-/// orden ("R: $ free -m | grep total").  Se devuelve (tool, arg).
+/// command ("R: $ free -m | grep total"). Returns `(tool, arg)`.
 pub fn lead_opcode(text: &str) -> Option<(String, String)> {
     let t = text.trim();
     if t.is_empty() {
@@ -1235,12 +1235,12 @@ pub fn lead_opcode(text: &str) -> Option<(String, String)> {
 
 /// Check that the literals of the answer exist in the OBSERVATIONS.
 ///
-/// v13.1 (correcciones medidas en el E2E multi-modelo):
-///   * la cita `[SRC:n]` DEBE resolver a una observación existente.  Sin esta
+/// v13.1 (fixes measured in multi-model E2E):
+///   * `[SRC:n]` citations MUST resolve to an existing observation. Without
 /// rule, a model that responds from memory ("UID is 0 [SRC:1]") passed
 /// verification because there was nothing to verify.
 /// *without ANY remarks, any number in the answer is
-///     inventado (no hay de dónde sacarlo).
+///     invented (nowhere to get it from).
 /// * numbers with UNIT ("5.10.144 MB", "14.45 s") are always data.
 /// * matching is by word limit: "4" does not match within "pid=1414".
 pub fn verify_grounding(
@@ -1288,7 +1288,7 @@ pub fn verify_grounding(
         }
     }
 
-    // Sin observaciones, CUALQUIER número es inventado.
+    // With no observations, ANY number is invented.
     if obs.is_empty() {
         for token in clean.split(|c: char| c.is_whitespace() || ",;()[]\"'<>#".contains(c)) {
             if token.is_empty() || !token.chars().all(|c| c.is_ascii_digit()) {
@@ -1332,7 +1332,7 @@ pub fn strip_src_citations(ans: &str) -> String {
     out
 }
 
-/// Ids citados en el texto: ["1", "AST_0TOK", ...].
+/// IDs cited in the text: `["1", "AST_0TOK", ...]`.
 pub fn src_citation_ids(ans: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = ans;
@@ -1383,7 +1383,7 @@ fn literal_present(lit: &str, corpus: &str) -> bool {
     false
 }
 
-/// Números con unidad: "5.10.144 MB", "14.45 s", "3.2 GHz".
+/// Numbers with units: "5.10.144 MB", "14.45 s", "3.2 GHz".
 fn extract_unit_numbers(text: &str) -> Vec<String> {
     const UNITS: [&str; 15] = [
         "MB", "GB", "KB", "TB", "ms", "us", "ns", "Hz", "kHz", "MHz", "GHz", "%", "MB/s", "GB/s",
@@ -1483,7 +1483,7 @@ impl Arsenal {
         // and of the cockpit—the tainted context (external or content content)
         // file) could run root.  Python v11 reference blocks it
         // always; here too, unless the operator opens the hatch exhaust
-        // (allow_tainted) de forma explícita.
+        // (`allow_tainted`) explicitly.
         if tainted && (tool == "ROOT_EXEC" || tool == "DELEGATE_LLM") && !self.allow_tainted {
             return "ERR_POLICY:tainted_context (tool follows untrusted content)".into();
         }
@@ -1620,10 +1620,10 @@ impl Arsenal {
         // the agent was left without a shell.
         //
         // v13.2 (S06-bis): stderr text heuristics ("permission
-        // denied", "not found", ...) NO distingue "el runner no arrancó" de
-        // "command failed": a command that fails with "denied" was executed
-        // hasta 3 veces (su -> rish -> sh) duplicando efectos laterales.  Se
-        // comprueba el runner con una SONDA SIN EFECTOS (`exit 0`) antes de
+        // denied", "not found", ...) does NOT distinguish "runner failed to start"
+        // from "command failed": a command failing with "denied" was executed
+        // up to 3 times (su -> rish -> sh), duplicating side effects. Probe the
+        // runner with a NO-OP PROBE (`exit 0`) before issuing the real command:
         // issue the real command: if the probe fails, the runner is useless and
         // move on to the next; if the probe passes, the command is executed ONE time
         // and its ruling is returned as is.
@@ -1643,9 +1643,9 @@ impl Arsenal {
             {
                 Ok(o) => Ok(o),
                 Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-                    // En Android SELinux (`untrusted_app`), `execve()` directo
-                    // sobre un script `#!` en `app_data_file` devuelve EACCES
-                    // (os error 13).  Si es un script, se invoca vía `/system/bin/sh`.
+                    // On Android SELinux (`untrusted_app`), direct `execve()` on a `#!`
+                    // script in `app_data_file` returns EACCES (os error 13). If it is a
+                    // script, invoke it via `/system/bin/sh`.
                     let sh = if std::path::Path::new("/system/bin/sh").exists() {
                         "/system/bin/sh"
                     } else {
@@ -1658,9 +1658,9 @@ impl Arsenal {
         };
         let mut last_fail: Option<String> = None;
         for (prog, flag) in &[("su", "-c"), ("rish", "-c"), ("sh", "-c")] {
-            // Resolver en std::env::var_os("PATH") explícitamente: en Android
-            // Bionic `posix_spawnp`/`execvp` lee `environ` de libc, donde un
-            // Child script (`rish`) can alter the order if the path is not set.
+            // Resolve via `std::env::var_os("PATH")` explicitly: on Android Bionic,
+            // `posix_spawnp`/`execvp` reads libc `environ`, where a child script
+            // (`rish`) can alter search order if the full path is not passed.
             let resolved = std::env::var_os("PATH")
                 .and_then(|paths| {
                     std::env::split_paths(&paths)
@@ -1679,7 +1679,7 @@ impl Arsenal {
                     .trim()
                     .to_string();
                 last_fail = Some(format!("ERR_RUNNER_UNAVAILABLE:{}:{}", prog, p_err));
-                continue; // el runner no arranca (su denegado, rish caído)
+                continue; // runner failed to start (su denied, rish down)
             }
             // `su -c` RESETS the environment (the PATH of root), so the PATH
             // of the engine travels INSIDE the command.  `rish -c` and
@@ -1729,7 +1729,7 @@ impl Arsenal {
                 );
             }
             // The COMMAND failed (not the runner): no retry with another runner
-            // (evita efectos laterales duplicados).
+            // (avoids duplicate side effects).
             return format!(
                 "ERR_RC{}:{}",
                 out.status.code().unwrap_or(1),
@@ -2005,7 +2005,7 @@ impl Arsenal {
             512,
         );
         // v13.2 (S14): The "MODEL WITHDRAWN" notice is NOT a response from
-        // modelo: si llega, se ignora y se pasa al ticket offline.
+        // model response: if it arrives, ignore it and fall back to offline ticket.
         let reply_is_retired_notice = res.reply.to_uppercase().contains("RETIRAD")
             || res.reply.to_uppercase().contains("RETIRADO");
         if res.model_id != "local-seere" && !reply_is_retired_notice && !res.reply.trim().is_empty()
@@ -2018,7 +2018,7 @@ impl Arsenal {
         }
 
         // Offline fallback: queue ticket in delegated_tasks.json
-        // MEASURED 2026-11-23: el ticket va al directorio de estado EFECTIVO
+        // MEASURED 2026-11-23: ticket goes to the EFFECTIVE state directory
         // (the same as the vault), NOT the fixed route of the app on Android:
         // It does not exist there (nor can it be created without root) and the ticket was lost.
         let del_file = format!("{}/delegated_tasks.json", state_dir());
@@ -2039,8 +2039,8 @@ impl Arsenal {
             "origin": "SEERE_V12_RUST_HARNESS"
         }));
         // The delegated task is NOT lost: the DIRECTORY is created before
-        // write and, if the write fails, it is TOLD (before the error was
-        // tragaba con `let _ =` y nadie se enteraba de nada).
+        // writing and any write error is REPORTED (previously swallowed with
+        // `let _ =` so nobody noticed).
         if let Some(parent) = Path::new(&del_file).parent() {
             if let Err(e) = fs::create_dir_all(parent) {
                 return format!("ERR_QUEUE_DIR:{}: {}", parent.display(), e);
@@ -2095,21 +2095,21 @@ fn strip_html_tags(s: &str) -> String {
 // =========================================================================== #
 // RAW TCP HTTP CLIENT TO LLAMA-SERVER (127.0.0.1:8081/v1/chat/completions)
 // =========================================================================== #
-/// Host del LLM local (llama-server).
+/// Local LLM host (`llama-server`).
 pub const LLM_LOCAL_HOST: &str = "127.0.0.1";
-/// Puerto del LLM local (llama-server).
+/// Local LLM port (`llama-server`).
 ///
 /// MEASURED (2026-11-27, mobile capture): the local LLM was at **8080**,
 /// which is the SAME port that the daemon uses as **cockpit alias**
 /// (`deploy/99-megadaemon.sh`: `BRIDGE_CANDIDATES="80 3000 3030 8090 8080"`
-/// y el binario nuevo sirve 3000/3030/8090/8080).  Dos procesos peleando
+/// and the new binary serves 3000/3030/8090/8080). Two processes fighting
 /// through the same port ⇒ EADDRINUSE ⇒ the daemon crashes when booting, and if
 /// the call-server won, the cockpit disappeared from the 8080.
 ///
 /// That is why the local LLM has **its own port (8081)** and 8080 is
-/// libre para la UI.  El supervisor lo arranca (`ensure_llama_server`) y
-/// exporta `SEERE_LLM`; el valor por defecto de aquí es el mismo para que
-/// el daemon funciona también si se arranca a mano.
+/// free for the UI. The supervisor starts it (`ensure_llama_server`) and
+/// exports `SEERE_LLM`; the default here matches so the daemon also works
+/// when started manually.
 pub const LLM_LOCAL_PORT: u16 = 8081;
 
 /// Local LLM endpoint.  Before it was HARDCODED to 127.0.0.1:8080:
@@ -2118,7 +2118,7 @@ pub const LLM_LOCAL_PORT: u16 = 8081;
 ///
 /// MEASURED (2026-11-27): The default was 8080, which **clashes with the alias of the
 /// cockpit**.  Now the default is [`LLM_LOCAL_PORT`] (8081) and the variable
-/// `SEERE_LLM` lo puede cambiar.
+/// `SEERE_LLM` can override it.
 #[derive(Debug, Clone)]
 pub struct LlmEndpoint {
     pub host: String,
@@ -2172,17 +2172,17 @@ pub fn parse_endpoint(base: &str) -> LlmEndpoint {
 
 /// Minimal HTTP client, without external dependencies.
 ///
-/// BUGS QUE ARREGLA (v13.0 -> v13.1):
-///   * host/puerto hardcodeados -> ahora SEERE_LLM.
-///   * `Connection: close` + read_to_end: si el servidor NO cerraba, cada
-/// call ate up the 25 s of the read timeout.  Now it reads
-///     EXACTAMENTE Content-Length (o se decodifica chunked).
+/// BUGS FIXED (v13.0 -> v13.1):
+///   * hardcoded host/port -> now `SEERE_LLM`.
+///   * `Connection: close` + `read_to_end`: if the server did NOT close,
+///     each call burned the full 25 s read timeout. Now reads EXACTLY
+///     `Content-Length` (or decodes chunked transfer).
 /// * the HTTP status was never looked at: a 401/500 was parsed as if it were
 /// an empty response -> the agent returned "" without diagnosis.
 /// * no retries: a single TCP RST killed the episode.
 /// * id_slot=0 was set in ALL requests: serializes the requests
 /// concurrent and prevents the reuse of KV.  llama.cpp already chooses the slot with
-///     mayor prefijo común (`get_common_prefix`), así que no hay que fijarlo.
+///     longest common prefix (`get_common_prefix`), so do not pin it.
 pub fn call_llama_oai(
     messages: &[Value],
     max_tok: u32,
@@ -2256,11 +2256,11 @@ pub fn call_llama_oai_con_esquema(
     let mut presupuesto = usize::MAX;
     let mut last_err = String::from("no attempts yet");
     let mut desborde = false;
-    // MEASURED (2026-12-04, the boss): with 34,757 tokens and n_ctx 4,096, the
-    // CINCO mitades a ciegas no bastaban (140 000 -> 8 750 caracteres) y el
-    // 400 crude oil reached the user.  The error says HOW MUCH it fits: the
-    // presupuesto se calcula con `n_ctx / n_prompt_tokens` y se sigue
-    // trimming until it fits or there is nothing left to trim.
+    // MEASURED (2026-12-04, the boss): with 34,757 tokens and n_ctx 4,096,
+    // FIVE blind halvings were not enough (140,000 -> 8,750 chars) and raw
+    // HTTP 400 reached the user. The error tells us HOW MUCH fits: compute
+    // the budget from `n_ctx / n_prompt_tokens` and keep trimming until it
+    // fits or nothing remains to trim.
     for attempt in 0..intentos_max() {
         let body = if presupuesto == usize::MAX {
             serde_json::to_string(&payload).map_err(|e| e.to_string())?
@@ -2308,9 +2308,9 @@ pub fn call_llama_oai_con_esquema(
     Err(last_err)
 }
 
-/// The budget in characters that FITS, according to what the error itself says
-/// del servidor (`n_prompt_tokens` y `n_ctx`): la fraccion que cabe, con un
-/// margen del 15 % para la respuesta.
+/// Character budget that FITS, based on the server's error message
+/// (`n_prompt_tokens` and `n_ctx`): fitting fraction with a 15% margin
+/// for the response.
 fn presupuesto_del_error(err: &str, chars: usize) -> Option<usize> {
     let n_ctx = numero_del_error(err, "n_ctx")?;
     let n_prompt = numero_del_error(err, "n_prompt_tokens")?;
@@ -2321,7 +2321,7 @@ fn presupuesto_del_error(err: &str, chars: usize) -> Option<usize> {
     Some(((chars as f64) * fraccion * margen_contexto()) as usize)
 }
 
-/// Un numero que aparece en el error como `"clave":1234`.
+/// A number appearing in the error as `"key":1234`.
 fn numero_del_error(err: &str, clave: &str) -> Option<u64> {
     let aguja = format!("\"{clave}\"");
     let i = err.find(&aguja)? + aguja.len();
@@ -2428,7 +2428,7 @@ fn recortar_para_contexto(messages: &[Value], presupuesto: usize) -> Vec<Value> 
     out
 }
 
-/// POST JSON al endpoint del LLM y devuelve (content, finish_reason, tokens).
+/// POSTs JSON to the LLM endpoint and returns `(content, finish_reason, tokens)`.
 fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32), String> {
     let addr = format!("{}:{}", ep.host, ep.port);
     let mut stream =
@@ -2452,7 +2452,7 @@ fn http_post_chat(ep: &LlmEndpoint, body: &str) -> Result<(String, String, u32),
     let mut raw: Vec<u8> = Vec::new();
     let mut buf = vec![0u8; buffer_bytes()];
     let mut header_end: Option<usize> = None;
-    // Fase 1: cabeceras
+    // Phase 1: headers
     loop {
         let n = stream
             .read(&mut buf[..])
@@ -2541,7 +2541,7 @@ fn header_value(head_lower: &str, name: &str) -> Option<String> {
     None
 }
 
-/// Decodifica un cuerpo chunked de HTTP/1.1.
+/// Decodes an HTTP/1.1 chunked response body.
 fn decode_chunked(raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -2565,8 +2565,8 @@ fn decode_chunked(raw: &[u8]) -> Vec<u8> {
 }
 
 /// Agent configuration.  Before there were 7 positional parameters
-/// (`run_seere_v11(p, 4, true, false, false, true, true)`): ilegible y
-/// propenso a errores en las llamadas.
+/// (`run_seere_v11(p, 4, true, false, false, true, true)`): unreadable
+/// and error-prone at call sites.
 #[derive(Debug, Clone)]
 pub struct SeereConfig {
     pub max_turns: usize,
@@ -2576,12 +2576,12 @@ pub struct SeereConfig {
     pub allow_exec: bool,
     pub allow_external: bool,
     /// Publish the RE opcodes (D/F/X) to the OPS line.  MEASURED: keeps
-    /// 0.5B en 6/12 de corrección semántica en vez de 8/12.
+    /// 0.5B at 6/12 semantic accuracy instead of 8/12.
     pub re_opcodes: bool,
     /// Send the host fingerprint to the model.  MEASURED: destroy 0.5B
-    /// (routing 8/12 -> 3/12, corrección semántica 8/12 -> 0/12).  Por
-    /// default is NOT sent: the trace remains on the harness (foundation +
-    /// ruta de 0 tokens).  El modelo pregunta al shell, no adivina.
+    /// (routing 8/12 -> 3/12, semantic accuracy 8/12 -> 0/12). Not sent by
+    /// default: the trace stays in the harness (grounding + 0-token path).
+    /// The model queries the shell instead of guessing.
     pub env_in_prompt: bool,
     /// Allow ROOT_EXEC / DELEGATE_LLM when context is tainted
     /// due to unreliable content (website, file).  By default FALSE (S02):
@@ -2708,7 +2708,7 @@ pub fn seere_messages(prompt: &str, cfg: &SeereConfig, lang: &str) -> Vec<Value>
     // The host fingerprint ONLY travels to the model if explicitly requested.
     // MEASURED: with it, the Qwen2.5-0.5B goes from 8/12 to 3/12 routed and
     // 8/12 to 0/12 in semantic fix: read metadata as "data that
-    // ya tengo" y responde de memoria en vez de preguntar al shell.
+    // already have" and answers from memory instead of querying the shell.
     let user_msg = if cfg.env_in_prompt {
         format!("{}\n<ENV {}>", prompt, host_fingerprint())
     } else {
@@ -2839,10 +2839,10 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
         total_tok += tk;
         fr = finish_r.clone();
 
-        // TRUNCADO EN FASE DE ACCIÓN => el modelo está en bucle de repetición.
+        // TRUNCATED IN ACTION PHASE => model is in a repetition loop.
         // Before, a continuation WITHOUT grammar was added and that degeneration
         // was executed as if it were an order (measured with Llama-3.2-1B:
-        // "A: K s 1.5K.1.1.0.0.1.0.2.0.0.0.8.0").  Ahora se descarta.
+        // "A: K s 1.5K.1.1.0.0.1.0.2.0.0.0.8.0"). Now discarded.
         if finish_r == "length" && !use_final {
             trunc_repairs += 1;
             if cfg.allow_tools && turn < max_turns {
@@ -2915,7 +2915,7 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                 // parse_model_output (an "R:" response already prevents a
                 // loose line becomes order).  The last action
                 // time is maintained in all phases (F06: "R: $ free -m" is
-                // una orden, no una respuesta).
+                // a command, not an answer).
                 // v13.2 (S07): Breaking action also goes through the
                 // anti-echo guardian (if the argument is the opcode hint,
                 // is an echo of the prompt, not an intention).
@@ -2960,7 +2960,7 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
                 }
                 // If the model returns the TEXT of the repair, it is not a
                 // Answer: It is an echo of the repair OBS.  (measured: the
-                // respuesta final era literalmente "Unsupported literals [...]")
+                // final answer was literally "Unsupported literals [...]")
                 if effective
                     .trim_start()
                     .to_lowercase()
@@ -3023,7 +3023,7 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
     // MEASURED (2026-12-04, the phone): the engine delivered the ERROR of a
     // tool (or its output) as if it were the answer of the model.  The
     // rule of the engine: the answer is the TEXT of the model; a failure is a
-    // estado y viaja en su propio campo ("degradado").
+    // state and travels in its own field ("degradado").
     if degradado.is_none() {
         if respuesta_de_herramienta {
             degradado = Some(format!(
@@ -3056,7 +3056,7 @@ pub fn run_seere(prompt: &str, cfg: &SeereConfig) -> Value {
         "last_observation": last_observation,
         // MEASURED (2026-12-04, the phone): the reason of the failure travels with
         // the answer, so the caller does not mistake it for an
-        // respuesta del modelo.
+        // model response.
         "degradado": degradado,
         "tools": audit,
         "tokens": total_tok,

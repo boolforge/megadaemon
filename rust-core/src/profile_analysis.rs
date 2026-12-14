@@ -4,35 +4,35 @@
 //! user (ChatGPT, Claude, Gemini, DeepSeek, Kimi, Perplexity…) in a
 //! NDJSON store inside *state dir*.  This module converts that history
 //! in a **profile** readable by a professional (psychologist, coach, therapist):
-//! intereses, fortalezas, bloqueos, pendientes, patrones de uso y deriva
-//! temática.
+//! interests, strengths, blockers, pending items, usage patterns, and topic
+//! drift.
 //!
-//! Principios de diseño:
+//! Design principles:
 //!
-//! * **100 % local**: sólo `std` + `serde_json`.  Sin red, sin servicios
-//!   externos, sin crates añadidos.
-//! * **Reproducible**: cada evidencia cita `conversation_id` y `ts`, de forma
+//! * **100% local**: only `std` + `serde_json`. No network, no external
+//!   services, no added crates.
+//! * **Reproducible**: every piece of evidence cites `conversation_id` and `ts`, so
 //! that any statement in the report can be found again in the
-//!   texto original.
+//!   original text.
 //! * **Explicit**: it is declared what is heuristic and what is not.  This is
 //! self-observation, **not** a clinical diagnosis.
-//! * **Testeable**: el núcleo (`analyze_conversations`) opera sobre un
-//!   `&[Value]` de conversaciones, así que la suite no depende del *state dir*
-//!   real del dispositivo.
+//! * **Testable**: the core (`analyze_conversations`) operates on a
+//!   `&[Value]` slice of conversations, so the test suite does not depend on the
+//!   device's real *state dir*.
 //!
-//! API pública:
+//! Public API:
 //!
 //! | function | what is it for |
 //! |----------------------------|---------------------------------------------------|
 //! | `analyze()` | full user profile |
-//! | `briefing(markdown)`       | informe listo para un profesional                  |
+//! | `briefing(markdown)`       | report ready for a professional                   |
 //! | `topic_drift(window_days)` | what the user is evolving into |
-//! | `daily_digest(days)`       | resumen por día de la actividad                   |
+//! | `daily_digest(days)`       | daily activity summary                            |
 //!
 //! Dates are calculated in **UTC** (no time zone database
 //! available without dependencies); temporary anchor is always last
 //! corpus message, not the system clock, so that the analysis of a
-//! histórico congelado siga siendo coherente.
+//! frozen history remains consistent.
 
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -43,11 +43,11 @@ use std::sync::OnceLock;
 use crate::util_text::truncate_chars;
 
 // --------------------------------------------------------------------------- //
-// Palabras vacías (stopwords)
+// Stopwords
 // --------------------------------------------------------------------------- //
 
-/// Palabras vacías en español: artículos, preposiciones, conjunciones, verbos
-/// auxiliares, pronombres y sustantivos vacíos de contenido.
+/// Spanish stopwords: articles, prepositions, conjunctions, auxiliary
+/// verbs, pronouns, and content-free nouns.
 const STOPWORDS_ES: &[&str] = &[
     "a", "al", "algo", "algun", "alguna", "algunas", "alguno", "algunos", "ante", "antes", "aquel",
     "aquella", "aquello", "aqui", "asi", "aun", "aunque", "cada", "casi", "como", "con", "contra",
@@ -66,12 +66,12 @@ const STOPWORDS_ES: &[&str] = &[
     "podemos", "decir", "dije", "tampoco", "vez", "vez",
 ];
 
-/// Palabras vacías en inglés: artículos, preposiciones, pronombres, auxiliares
-/// y verbos muy frecuentes.
+/// English stopwords: articles, prepositions, pronouns, auxiliaries,
+/// and very frequent verbs.
 ///
 /// The list is deliberately broad: in a real technical corpus there is a lot
-/// texto en inglés (código, logs, documentación pegada) y, si se colaran
-/// "to", "is", "of", "in"… el ranking de intereses sería basura.
+/// English text (code, logs, pasted docs) and, if words like
+/// "to", "is", "of", "in"… slipped in, the interest ranking would be noise.
 const STOPWORDS_EN: &[&str] = &[
     "a",
     "about",
@@ -298,7 +298,7 @@ const UI_TERMS: &[&str] = &[
     "nada",
 ];
 
-/// Conjunto completo de palabras vacías (ES + EN + UI).
+/// Complete set of stopwords (ES + EN + UI).
 fn stopwords() -> &'static HashSet<&'static str> {
     static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
     SET.get_or_init(|| {
@@ -311,7 +311,7 @@ fn stopwords() -> &'static HashSet<&'static str> {
 }
 
 // --------------------------------------------------------------------------- //
-// Utilidades de texto
+// Text utilities
 // --------------------------------------------------------------------------- //
 
 /// Replaces an accented character with its ASCII equivalent.
@@ -330,7 +330,7 @@ fn fold_accent(c: char) -> char {
 }
 
 /// Normalizes text: lowercase, without accents and with non-alphanumeric separators
-/// convertidos en espacios.  Es la base de la extracción de temas.
+/// converted to spaces. Forms the basis for topic extraction.
 fn normalize_text(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -362,7 +362,7 @@ fn is_numberish(t: &str) -> bool {
 }
 
 /// Generic lexicon that does NOT describe an interest: verbs without content ("do",
-/// "revisar"), nouns de proceso ("error", "problema") y adverbios temporales.
+/// "review"), process nouns ("error", "problem"), and temporal adverbs.
 ///
 /// Applies **only** to topic extraction: slope markers,
 /// achievement and block do need those words to be detected.
@@ -506,7 +506,7 @@ const GENERIC_TERMS: &[&str] = &[
     "siguiente",
     "mismo",
     "misma",
-    // equivalentes en inglés
+    // English equivalents
     "thing",
     "things",
     "stuff",
@@ -577,14 +577,14 @@ fn topic_stopwords() -> &'static HashSet<&'static str> {
 }
 
 /// URL fragments that are not topics: in a technical corpus there are many
-/// enlaces pegados y, sin filtrarlos, "https" o "com" dominan el ranking.
+/// pasted links and, without filtering them, "https" or "com" dominate the ranking.
 const URL_FRAGMENTS: &[&str] = &[
     "http", "https", "www", "com", "org", "net", "html", "htm", "php", "aspx", "ftp", "cdn",
     "href", "src", "index",
 ];
 
 /// Maximum length (in characters) of a message that is considered for
-/// extracción de temas.
+/// topic extraction.
 ///
 /// Reason: the user pastes code, logs and entire documents.  Those blocks
 /// (often tens of KB) do not describe your interests and, told as is,
@@ -626,7 +626,7 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-/// Fragmento de `text` alrededor de la primera aparición de `marker`.
+/// Snippet of `text` around the first occurrence of `marker`.
 fn snippet_around(text: &str, marker: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let lower: Vec<char> = text.to_lowercase().chars().collect();
@@ -652,7 +652,7 @@ fn snippet_around(text: &str, marker: &str) -> String {
 }
 
 // --------------------------------------------------------------------------- //
-// Utilidades de tiempo (sin chrono: aritmética civil propia)
+// Time utilities (no chrono: custom civil-date arithmetic)
 // --------------------------------------------------------------------------- //
 
 /// Calendar date (year, month 1-12, day) from days since epoch.
@@ -699,14 +699,14 @@ const WEEKDAY_LABELS: [&str; 7] = [
     "domingo",
 ];
 
-/// Clave de mes `"YYYY-MM"` de un instante epoch.
+/// Month key `"YYYY-MM"` from an epoch timestamp.
 fn month_key(ts: f64) -> String {
     let days = (ts / 86_400.0).floor() as i64;
     let (y, m, _) = civil_from_days(days);
     format!("{:04}-{:02}", y, m)
 }
 
-/// Fecha `"YYYY-MM-DD"` de un instante epoch.
+/// Date `"YYYY-MM-DD"` from an epoch timestamp.
 fn iso_date(ts: f64) -> String {
     if ts <= 0.0 {
         return String::new();
@@ -716,7 +716,7 @@ fn iso_date(ts: f64) -> String {
     format!("{:04}-{:02}-{:02}", y, m, d)
 }
 
-/// Marca de tiempo ISO-8601 en UTC.
+/// ISO-8601 UTC timestamp.
 fn iso_datetime(ts: f64) -> String {
     if ts <= 0.0 {
         return String::new();
@@ -735,7 +735,7 @@ fn iso_datetime(ts: f64) -> String {
     )
 }
 
-/// Epoch actual en segundos.
+/// Current Unix epoch in seconds.
 fn now_epoch() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -743,7 +743,7 @@ fn now_epoch() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Normaliza una marca de tiempo a epoch en segundos.
+/// Normalize a timestamp to Unix epoch seconds.
 ///
 /// Some sources save milliseconds and others a numeric *string*: here
 /// unify everything to seconds so that the hourly histograms are correct.
@@ -757,7 +757,7 @@ fn ts_of(v: &Value) -> Option<f64> {
         return None;
     }
     if raw.abs() > 1e11 {
-        Some(raw / 1000.0) // venían en milisegundos
+        Some(raw / 1000.0) // came in milliseconds
     } else {
         Some(raw)
     }
@@ -767,7 +767,7 @@ fn ts_of(v: &Value) -> Option<f64> {
 // Marcadores (pendientes, logros, bloqueos)
 // --------------------------------------------------------------------------- //
 
-/// Marcadores de intención pendiente (frases).
+/// Pending-intent markers (phrases).
 const PENDING_PHRASES: &[&str] = &[
     "tengo que",
     "tenemos que",
@@ -785,7 +785,7 @@ const PENDING_PHRASES: &[&str] = &[
     "necesito",
 ];
 
-/// Marcadores de intención pendiente (palabras sueltas).
+/// Pending-intent markers (single words).
 const PENDING_WORDS: &[&str] = &[
     "pendiente",
     "pendientes",
@@ -803,7 +803,7 @@ const PENDING_WORDS: &[&str] = &[
     "aplazado",
 ];
 
-/// Señales de logro (frases de varias palabras).
+/// Achievement signals (multi-word phrases).
 const STRENGTH_PHRASES: &[&str] = &[
     "he conseguido",
     "he logrado",
@@ -818,7 +818,7 @@ const STRENGTH_PHRASES: &[&str] = &[
     "todo listo",
 ];
 
-/// Señales de logro (palabras sueltas).
+/// Achievement signals (single words).
 ///
 /// Note: "works" is **not** here on purpose — alone it is too ambiguous
 /// ("doesn't work" is a crash).  The achievement is detected by the phrase
@@ -835,7 +835,7 @@ const STRENGTH_WORDS: &[&str] = &[
     "perfecto",
 ];
 
-/// Señales de bloqueo (frases).
+/// Blocker signals (phrases).
 const DIFFICULTY_PHRASES: &[&str] = &[
     "no funciona",
     "no me funciona",
@@ -854,7 +854,7 @@ const DIFFICULTY_PHRASES: &[&str] = &[
     "me cuesta",
 ];
 
-/// Señales de bloqueo (palabras sueltas).
+/// Blocker signals (single words).
 const DIFFICULTY_WORDS: &[&str] = &[
     "error",
     "errores",
@@ -883,7 +883,7 @@ fn word_matches(word: &str, marker: &str) -> bool {
 }
 
 /// Negation words: if they precede the marker, the signal is discarded
-/// ("no funciona" no es un logro).
+/// ("no funciona" is not an achievement).
 const NEGATIONS: &[&str] = &[
     "no", "nunca", "jamas", "sin", "todavia", "aun", "tampoco", "nada", "quedo",
 ];
@@ -896,7 +896,7 @@ fn negated_before(words: &[String], idx: usize) -> bool {
         .any(|w| NEGATIONS.contains(&w.as_str()))
 }
 
-/// Localiza la secuencia de palabras de `phrase` dentro de `words`.
+/// Locate the word sequence `phrase` inside `words`.
 fn find_phrase(words: &[String], phrase: &str) -> Option<usize> {
     let pw = raw_words(phrase);
     if pw.is_empty() || pw.len() > words.len() {
@@ -905,18 +905,18 @@ fn find_phrase(words: &[String], phrase: &str) -> Option<usize> {
     (0..=(words.len() - pw.len())).find(|&i| words[i..i + pw.len()] == pw[..])
 }
 
-/// Busca marcadores en un texto.
+/// Search for markers in text.
 ///
 /// * Phrases are searched as **sequence of words** (not as substring):
 /// so "not working" is detected even if the user types "not working," or
 ///   "no  funciona".
 /// * Single words are combined by complete word (so as not to confuse
-///   "fix" con "prefijo") y admiten plural regular.
+///   "fix" with "prefix") and allow regular plurals.
 /// * Every marker goes with **denial check**: "not fixed"
-///   no es un logro, "no he conseguido" tampoco.
+///   is not an achievement, nor is "no he conseguido".
 ///
 /// Phrases are returned first because they are more specific than the word
-/// suelta equivalente.
+/// single-word equivalent.
 fn match_markers(text: &str, phrases: &[&str], words: &[&str]) -> Vec<String> {
     let raw = raw_words(text);
     let mut hits: Vec<String> = Vec::new();
@@ -964,7 +964,7 @@ fn strength_markers(text: &str) -> Vec<String> {
     match_markers(text, STRENGTH_PHRASES, STRENGTH_WORDS)
 }
 
-/// Marcadores de bloqueo.
+/// Blocker markers.
 fn difficulty_markers(text: &str) -> Vec<String> {
     match_markers(text, DIFFICULTY_PHRASES, DIFFICULTY_WORDS)
 }
@@ -1002,7 +1002,7 @@ fn is_question(text: &str) -> bool {
 }
 
 // --------------------------------------------------------------------------- //
-// Almacén de conversaciones
+// Conversation store
 // --------------------------------------------------------------------------- //
 
 /// Directory where the NDJSON conversation store lives.
@@ -1012,7 +1012,7 @@ fn sync_dir() -> PathBuf {
 
 /// Reads all conversations from the NDJSON store (`<state_dir>/sync/*.ndjson`).
 ///
-/// `crate::sync::load_store()` es privada, así que el analizador lee el mismo
+/// `crate::sync::load_store()` is private, so the analyzer reads the same
 /// format directly.  Deduplicated by `service::id` (last line wins)
 /// just like the timing motor does.
 pub fn load_conversations() -> Vec<Value> {
@@ -1059,7 +1059,7 @@ pub fn load_conversations_from(dir: &Path) -> Vec<Value> {
 }
 
 // --------------------------------------------------------------------------- //
-// Aplanado de conversaciones
+// Conversation flattening
 // --------------------------------------------------------------------------- //
 
 /// A flattened message, with the necessary provenance to cite it.
@@ -1188,7 +1188,7 @@ fn topic_units(flat: &[FlatMsg]) -> Vec<(String, String)> {
 }
 
 // --------------------------------------------------------------------------- //
-// Temas (términos y bigramas)
+// Topics (terms and bigrams)
 // --------------------------------------------------------------------------- //
 
 /// A theme detected in the corpus.
@@ -1200,7 +1200,7 @@ struct TopicEntry {
     convs: Vec<String>,
 }
 
-/// Resultado de la extracción de temas.
+/// Result of topic extraction.
 struct Topics {
     terms: Vec<TopicEntry>,
     total_mentions: usize,
@@ -1261,7 +1261,7 @@ fn extract_topics(units: &[(String, String)]) -> Topics {
 }
 
 /// Counts only unigrams (for time windows, where bigrams add
-/// demasiado ruido a la comparación de participaciones).
+/// too much noise to share comparisons).
 fn extract_unigrams(units: &[(String, String)]) -> Topics {
     let mut uni: HashMap<String, (usize, Vec<String>)> = HashMap::new();
     for (cid, text) in units {
@@ -1297,7 +1297,7 @@ fn extract_unigrams(units: &[(String, String)]) -> Topics {
 // Profile Section Builders
 // --------------------------------------------------------------------------- //
 
-/// Metadatos del corpus analizado.
+/// Metadata for the analyzed corpus.
 fn build_corpus(convs: &[Value], flat: &[FlatMsg]) -> Value {
     let mut services: Vec<String> = Vec::new();
     for c in convs {
@@ -1538,7 +1538,7 @@ fn build_themes(flat: &[FlatMsg], units: &[(String, String)], topics: &Topics) -
     themes
 }
 
-/// Temas que se repiten en varias conversaciones (interés sostenido).
+/// Topics recurring across multiple conversations (sustained interest).
 fn build_recurring(topics: &Topics) -> Vec<Value> {
     let mut out: Vec<Value> = topics
         .terms
@@ -1569,7 +1569,7 @@ fn build_recurring(topics: &Topics) -> Vec<Value> {
     out
 }
 
-/// Estadísticas cuantitativas del corpus.
+/// Quantitative corpus statistics.
 fn build_stats(convs: &[Value], flat: &[FlatMsg]) -> Value {
     let n = flat.len();
     let chars: usize = flat.iter().map(|m| m.content.chars().count()).sum();
@@ -1692,7 +1692,7 @@ fn scan_markers(flat: &[FlatMsg]) -> (Vec<Value>, Vec<Value>, Vec<Value>, Vec<Va
 }
 
 // --------------------------------------------------------------------------- //
-// API pública: análisis
+// Public API: analysis
 // --------------------------------------------------------------------------- //
 
 /// Scans **the entire** store and returns the user's profile.
@@ -1763,11 +1763,11 @@ pub fn analyze_conversations(convs: &[Value]) -> Value {
 }
 
 // --------------------------------------------------------------------------- //
-// API pública: deriva temática
+// Public API: topic drift
 // --------------------------------------------------------------------------- //
 
-/// Compare the recent window with the previous one: how is the market evolving?
-/// usuario?
+/// Compare the recent window with the previous one: how is the user
+/// evolving?
 pub fn topic_drift(window_days: u32) -> Value {
     let convs = load_conversations();
     topic_drift_from(&convs, window_days)
@@ -1887,7 +1887,7 @@ pub fn topic_drift_from(convs: &[Value], window_days: u32) -> Value {
     });
     emerging.truncate(15);
 
-    // En desvanecimiento: participación que cae.
+    // Fading: declining share.
     let mut fading: Vec<Value> = Vec::new();
     for t in earlier.terms.iter().take(40) {
         let e_share = if earlier.total_mentions > 0 {
@@ -1931,11 +1931,11 @@ pub fn topic_drift_from(convs: &[Value], window_days: u32) -> Value {
 }
 
 // --------------------------------------------------------------------------- //
-// API pública: resumen diario
+// Public API: daily digest
 // --------------------------------------------------------------------------- //
 
 /// Summary by day of the activity (conversations, messages, topics and
-/// pendientes de cada día).
+/// pending items for each day).
 pub fn daily_digest(days: u32) -> Value {
     let convs = load_conversations();
     daily_digest_from(&convs, days)
@@ -1963,7 +1963,7 @@ pub fn daily_digest_from(convs: &[Value], days: u32) -> Value {
     let anchor_day = (anchor / 86_400.0).floor() as i64;
     let first_day = anchor_day - (d as i64) + 1;
 
-    // Agrupar mensajes por día.
+    // Group messages by day.
     let mut by_day: HashMap<i64, Vec<&FlatMsg>> = HashMap::new();
     for m in flat.iter() {
         if m.ts <= 0.0 {
@@ -1990,7 +1990,7 @@ pub fn daily_digest_from(convs: &[Value], days: u32) -> Value {
             total_convs.insert(c.to_string());
         }
 
-        // Temas dominantes del día (unigramas).
+        // Dominant topics of the day (unigrams).
         let units: Vec<(String, String)> = msgs
             .iter()
             .filter(|m| m.is_user())
@@ -2005,7 +2005,7 @@ pub fn daily_digest_from(convs: &[Value], days: u32) -> Value {
             .map(|t| t.term.clone())
             .collect();
 
-        // Pendientes de ese día.
+        // Pending items for that day.
         let mut pending: Vec<Value> = Vec::new();
         for m in msgs.iter().filter(|m| m.is_user()) {
             let text = m.content.trim();
@@ -2055,7 +2055,7 @@ pub fn daily_digest_from(convs: &[Value], days: u32) -> Value {
 }
 
 // --------------------------------------------------------------------------- //
-// API pública: informe para profesionales
+// Public API: professional briefing
 // --------------------------------------------------------------------------- //
 
 /// Element of a report section.
@@ -2064,7 +2064,7 @@ struct Item {
     citation: Option<String>,
 }
 
-/// Sección del informe.
+/// Report section.
 struct Section {
     id: &'static str,
     title: &'static str,
@@ -2074,14 +2074,14 @@ struct Section {
 
 /// Report ready for a professional (psychologist, coach, therapist).
 ///
-/// Con `markdown = true` devuelve `{ ok, markdown }` con un documento Markdown;
+/// With `markdown = true`, returns `{ ok, markdown }` with a Markdown document;
 /// with `markdown = false` returns the same content as JSON sections.
 pub fn briefing(markdown: bool) -> Value {
     let convs = load_conversations();
     briefing_from(&convs, markdown)
 }
 
-/// Núcleo de `briefing` sobre un conjunto de conversaciones.
+/// Core of `briefing` over a slice of conversations.
 pub fn briefing_from(convs: &[Value], markdown: bool) -> Value {
     let profile = analyze_conversations(convs);
     let drift = topic_drift_from(convs, 14);
@@ -2551,7 +2551,7 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
         items,
     });
 
-    // --- 9. Evolución reciente -------------------------------------------- //
+    // --- 9. Recent evolution --------------------------------------------- //
     let emerging = drift["emerging"].as_array().cloned().unwrap_or_default();
     let fading = drift["fading"].as_array().cloned().unwrap_or_default();
     let mut items = Vec::new();
@@ -2599,7 +2599,7 @@ fn build_sections(profile: &Value, drift: &Value) -> Vec<Section> {
         items: build_recommendations(profile, drift),
     });
 
-    // --- 11. Metodología --------------------------------------------------- //
+    // --- 11. Methodology ------------------------------------------------- //
     sections.push(Section {
         id: "metodologia",
         title: "Notas metodológicas y límites",
@@ -2899,7 +2899,7 @@ mod tests {
     use std::io::Write;
 
     /// Build a synthetic warehouse (3-4 fake conversations) in a
-    /// directorio temporal único.
+    /// unique temporary directory.
     fn synthetic_conversations() -> Vec<Value> {
         let base = days_from_civil(2024, 5, 1) * 86_400; // 2024-05-01T00:00:00Z
         let t = |h: i64| (base + h * 3600) as f64;
@@ -3028,7 +3028,7 @@ mod tests {
         assert!(texts
             .iter()
             .any(|t| t.contains("arreglar el servidor de kubernetes")));
-        // Toda evidencia es reproducible: cita conversación y marca de tiempo.
+        // All evidence is reproducible: cites conversation and timestamp.
         for p0 in pending {
             assert!(!p0["conversation_id"].as_str().unwrap_or("").is_empty());
             assert!(p0["ts"].as_f64().unwrap_or(0.0) > 0.0);
@@ -3285,7 +3285,7 @@ mod tests {
             "falso positivo de logro"
         );
         assert!(!difficulty_markers(texto).is_empty());
-        // Esa frase tampoco expresa ninguna tarea pendiente.
+        // That phrase does not express a pending task either.
         assert!(pending_markers(texto).is_empty());
         // But here there is a task intention, and there is a block.
         let tarea = "no he podido arreglarlo, tengo que revisarlo";

@@ -1,62 +1,62 @@
-//! `procs` — la unidad **nativa** de gestión de procesos de MegaDaemon.
+//! `procs` — MegaDaemon's **native** process-management unit.
 //!
 //! WHY THIS MODULE EXISTS
 //! ---------------------------
 //! The mobile stack had **four** copies of the same shell block
-//! (`>>> BLOQUE PID-FILES`), una por script: `99-megadaemon.sh`,
-//! `97-megadaemon-keeper.sh`, `98-cloudflared.sh` y `tunnel-watchdog.sh`.
-//! Cada copia traía:
+//! (`>>> BLOQUE PID-FILES`), one per script: `99-megadaemon.sh`,
+//! `97-megadaemon-keeper.sh`, `98-cloudflared.sh`, and `tunnel-watchdog.sh`.
+//! Each copy carried:
 //!
-//! * `pid_proc_info` — identidad del proceso SIN cmdline (starttime + estado);
-//! * `pid_escribe` / `pid_estado` — ficheros de PID;
-//! * `lock_estado` / `lock_toma` / `lock_suelta` — cerrojos de exclusión;
-//! * `proc_pids_scan` / `proc_pids` — barrido de `/proc`.
+//! * `pid_proc_info` — process identity WITHOUT cmdline (starttime + state);
+//! * `pid_escribe` / `pid_estado` — PID files;
+//! * `lock_estado` / `lock_toma` / `lock_suelta` — exclusion locks;
+//! * `proc_pids_scan` / `proc_pids` — `/proc` scan.
 //!
 //! MEASURED (2026-11-30, mobile): **that sweep was the cause of the drowning**. The
-//! versión antigua forkeaba **un `tr` por PID** (849 forks por barrido, 4
-//! scripts, cada 60 s) y dejó el móvil con `load1 = 26`, dos `tr` colgados al
-//! 97 % de CPU y **el daemon muerto**. La regla que queda escrita aquí:
-//! **nunca forkear por PID al recorrer `/proc`**.
+//! old version forked **one `tr` per PID** (849 forks per sweep, 4
+//! scripts, every 60 s), leaving the phone at `load1 = 26`, two `tr`
+//! hung at 97% CPU, and **the daemon dead**. The rule enforced here:
+//! **never fork per PID when scanning `/proc`**.
 //!
-//! QUÉ APORTA
+//! WHAT IT PROVIDES
 //! ----------
-//! * Un barrido = **una** lectura de `/proc` y **cero** procesos hijos.
-//! * La lectura del `cmdline` está **acotada** a [`MAX_CMDLINE`] bytes, como
-//!   el `head -c 4096` del shell (un `cmdline` gigante no se lee entero).
+//! * One sweep = **one** `/proc` read and **zero** child processes.
+//! * `cmdline` reads are **bounded** to [`MAX_CMDLINE`] bytes, like
+//!   shell's `head -c 4096` (a huge `cmdline` is never read in full).
 //! * The lock retains **the SAME file format** as the shell
 //! (`"<pid> <starttime>"`, atomic creation) ⇒ the native runtime and the
 //! legacy are respected **mutually** during the transition.
-//! * Matar exige **firma verificada**: [`matar_con`] / [`matar_firmados`].
-//!   Nunca se toca un proceso ajeno (el patrón de `matar_tr_colgados`).
+//! * Killing requires a **verified signature**: [`matar_con`] / [`matar_firmados`].
+//!   Unrelated processes are never touched (the `matar_tr_colgados` pattern).
 //!
-//! Es la **fuente única**: `self_repair::SistemaReal::procesos()` delega
-//! here, and the native runtime (`megadaemon-movil`) will use it instead of repeating
-//! la lógica en shell.
+//! **Single source of truth**: `self_repair::SistemaReal::procesos()` delegates
+//! here, and the native runtime (`megadaemon-movil`) uses it instead of
+//! repeating the logic in shell.
 
 use crate::self_repair::Proceso;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::Path;
 
-/// Tope de bytes leídos de un `cmdline`.
+/// Cap on bytes read from a `cmdline`.
 ///
 /// MEASURED (2026-11-30): shell uses `head -c 4096`; the same cap here
-/// evita leer un `cmdline` desmedido.
+/// prevents reading an oversized `cmdline`.
 pub const MAX_CMDLINE: usize = 4096;
 
-/// `SIGKILL`. El shell mata con `kill -9` (`matar_pid` del one-liner).
+/// `SIGKILL`. The shell kills with `kill -9` (`matar_pid` in the one-liner).
 pub const SIGKILL: i32 = 9;
 /// `SIGTERM`.
 pub const SIGTERM: i32 = 15;
 
 // ---------------------------------------------------------------------------
-// LECTURA DE /proc
+// READING /proc
 // ---------------------------------------------------------------------------
 
-/// Lee un fichero **acotado** a `tope` bytes.
+/// Reads a file **bounded** to `tope` bytes.
 ///
-/// Devuelve `None` si no se puede abrir. Si el fichero es más largo, se
-/// devuelve **el principio** (no un error): es lo que hace `head -c`.
+/// Returns `None` if it cannot be opened. If longer, returns the
+/// **prefix** (not an error), matching `head -c`.
 fn leer_acotado(ruta: &Path, tope: usize) -> Option<Vec<u8>> {
     let mut f = File::open(ruta).ok()?;
     let mut buf: Vec<u8> = Vec::new();
@@ -82,17 +82,17 @@ fn leer_acotado(ruta: &Path, tope: usize) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-/// El `starttime` (campo 22 de `/proc/<pid>/stat`) y el estado (campo 3).
+/// `starttime` (field 22 of `/proc/<pid>/stat`) and state (field 3).
 ///
-/// MEASURED (2026-11-30): el `comm` de un proceso puede llevar paréntesis
-/// dentro, así que hay que quitar **hasta el ÚLTIMO** `") "`, igual que
-/// hacía el shell con `${_pi_s##*) }`.
+/// MEASURED (2026-11-30): a process `comm` may contain parentheses, so
+/// strip **up to the LAST** `") "`, matching shell's `${_pi_s##*) }`.
+///
 pub fn info_proceso(pid: i32) -> Option<(u64, char)> {
     let texto = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let (_, resto) = texto.rsplit_once(") ")?;
     let campos: Vec<&str> = resto.split_whitespace().collect();
     // After removing "pid (comm) " the first field is the STATUS (field 3 of the
-    // stat) ⇒ el starttime (campo 22) es el índice 19.
+    // stat) ⇒ starttime (field 22) is index 19.
     if campos.len() < 20 {
         return None;
     }
@@ -103,8 +103,8 @@ pub fn info_proceso(pid: i32) -> Option<(u64, char)> {
 
 /// The `argv` of a (NUL-separated) process, with the read bounded.
 ///
-/// `None` si no se puede leer (p. ej. por SELinux): eso **NO** significa que
-/// el proceso esté muerto.
+/// `None` if unreadable (e.g. due to SELinux): that does **NOT** mean
+/// the process is dead.
 pub fn cmdline(pid: i32) -> Option<Vec<String>> {
     let bytes = leer_acotado(Path::new(&format!("/proc/{pid}/cmdline")), MAX_CMDLINE)?;
     Some(
@@ -116,7 +116,7 @@ pub fn cmdline(pid: i32) -> Option<Vec<String>> {
     )
 }
 
-/// ¿Existe el proceso? (el directorio `/proc/<pid>`).
+/// Does the process exist? (`/proc/<pid>` directory).
 pub fn existe(pid: i32) -> bool {
     Path::new(&format!("/proc/{pid}")).exists()
 }
@@ -127,27 +127,27 @@ pub fn senal(pid: i32, sig: i32) -> bool {
         return false;
     }
     // The signal is sent by the system border (`sys`): it is the only module
-    // del crate que toca `unsafe`.
+    // in the crate that touches `unsafe`.
     crate::sys::enviar_senal(pid, sig)
 }
 
 /// Is the process alive?
 ///
 /// MEASURED (2026-11-28): with SELinux it may not be possible to signal even if it exists
-/// ⇒ se combina la existencia de `/proc/<pid>` con la señal 0.
+/// ⇒ combine `/proc/<pid>` existence with signal 0.
 pub fn vivo(pid: i32) -> bool {
     existe(pid) && senal(pid, 0)
 }
 
 // ---------------------------------------------------------------------------
-// EL BARRIDO (CERO FORKS)
+// THE SWEEP (ZERO FORKS)
 // ---------------------------------------------------------------------------
 
 /// **A** sweep of `/proc`: all processes, with their `argv`.
 ///
-/// Cero procesos hijos: se lee `/proc` directamente. Los `cmdline` que no se
-/// pueden leer se devuelven como [`Proceso::ilegible`], que **no** significa
-/// "muerto".
+/// Zero child processes: reads `/proc` directly. Unreadable `cmdline`s
+/// are returned as [`Proceso::ilegible`], which does **not** mean "dead".
+///
 pub fn procesos() -> Vec<Proceso> {
     let mut salida: Vec<Proceso> = Vec::new();
     let Ok(entradas) = std::fs::read_dir("/proc") else {
@@ -173,11 +173,11 @@ pub fn procesos() -> Vec<Proceso> {
     salida
 }
 
-/// Los procesos cuyo `argv` contiene `patron` (subcadena, en cualquier
-/// elemento).
+/// Processes whose `argv` contains `patron` (substring in any element).
+///
 ///
 /// It is the native equivalent of the shell's `grep -lsaF`, **without** forking a
-/// `grep` por barrido.
+/// `grep` per sweep.
 pub fn escanear(patron: &str) -> Vec<Proceso> {
     escanear_con(|p| p.argv.iter().any(|a| a.contains(patron)))
 }
@@ -191,7 +191,7 @@ pub fn escanear_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<Proceso> {
 }
 
 // ---------------------------------------------------------------------------
-// FICHEROS DE PID
+// PID FILES
 // ---------------------------------------------------------------------------
 
 /// Status of a PID file.
@@ -211,8 +211,8 @@ pub enum EstadoPid {
 
 /// Write the PID file **atomically** (to `.tmp` and `rename`).
 ///
-/// El contenido es `"<pid> <starttime>"`: el mismo formato que el shell, con
-/// el `starttime` para poder distinguir un PID reciclado de nuestro proceso.
+/// Format is `"<pid> <starttime>"`: same as shell, with `starttime` to
+/// distinguish a recycled PID from our own process.
 pub fn pid_escribe(ruta: &Path, pid: i32) -> Result<(), String> {
     if pid <= 0 {
         return Err(format!("pid invalido: {pid}"));
@@ -222,7 +222,7 @@ pub fn pid_escribe(ruta: &Path, pid: i32) -> Result<(), String> {
     crate::util_fs::write_atomic(ruta, contenido.as_bytes(), 0o644)
 }
 
-/// Lee `(pid, starttime)` de un fichero de PID.
+/// Reads `(pid, starttime)` from a PID file.
 pub fn pid_lee(ruta: &Path) -> Option<(i32, u64)> {
     let texto = std::fs::read_to_string(ruta).ok()?;
     let pid = texto.split_whitespace().next()?.parse::<i32>().ok()?;
@@ -236,9 +236,9 @@ pub fn pid_lee(ruta: &Path) -> Option<(i32, u64)> {
 
 /// The state of what the PID file points to.
 ///
-/// Réplica exacta de `pid_estado` del shell, incluidas sus decisiones:
+/// Exact replica of shell's `pid_estado`, including its decisions:
 /// a zombie counts as dead; an absent `starttime` makes the verdict
-/// **inconcluyente** (no se afirma que esté muerto lo que no se sabe).
+/// **inconclusive** (never claim dead when unknown).
 pub fn pid_estado(ruta: &Path) -> EstadoPid {
     if !ruta.exists() {
         return EstadoPid::SinRegistro;
@@ -282,7 +282,7 @@ pub fn pid_estado(ruta: &Path) -> EstadoPid {
 }
 
 // ---------------------------------------------------------------------------
-// CERROJOS DE EXCLUSIÓN
+// EXCLUSION LOCKS
 // ---------------------------------------------------------------------------
 
 /// State of a lock (same three cases as the shell).
@@ -296,10 +296,10 @@ pub enum EstadoCerrojo {
     Desconocido,
 }
 
-/// Resultado de intentar tomar un cerrojo.
+/// Result of attempting to acquire a lock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Toma {
-    /// Tomado por nosotros.
+    /// Acquired by us.
     Tomado,
     /// Another living actor has it.
     Ocupado,
@@ -307,11 +307,11 @@ pub enum Toma {
     Desconocido,
 }
 
-/// Estado del cerrojo de `ruta`.
+/// Lock status at `ruta`.
 ///
-/// Réplica de `lock_estado` del shell. La regla de oro se conserva: si no se
-/// can tell who has the lock, the verdict is **Unknown**, and a
-/// cerrojo Desconocido **jamás** se roba.
+/// Replica of shell's `lock_estado`. Golden rule preserved: if the lock
+/// holder cannot be determined, verdict is **Unknown**, and an Unknown
+/// lock is **never** stolen.
 pub fn lock_estado(ruta: &Path) -> EstadoCerrojo {
     if !ruta.exists() {
         return EstadoCerrojo::Libre;
@@ -345,15 +345,15 @@ pub fn lock_estado(ruta: &Path) -> EstadoCerrojo {
     }
 }
 
-/// Toma el cerrojo de `ruta`.
+/// Acquires the lock at `ruta`.
 ///
 /// Creation is **atomic** (`O_CREAT|O_EXCL`, equivalent to `set -C` of
 /// shell): two actors cannot take the same position.
 ///
 /// Only a lock that is **free** or contains **junk** is stolen (a
 /// file without valid PID). If the lock has a valid PID and cannot be
-/// comprobar quién lo tiene, se devuelve [`Toma::Desconocido`] y **no se
-/// toca**.
+/// determine who holds it, returns [`Toma::Desconocido`] and **does not
+/// touch it**.
 pub fn lock_toma(ruta: &Path) -> Toma {
     match lock_estado(ruta) {
         EstadoCerrojo::Vivo => return Toma::Ocupado,
@@ -366,11 +366,11 @@ pub fn lock_toma(ruta: &Path) -> Toma {
             if pid_txt.parse::<i32>().is_ok() {
                 return Toma::Desconocido;
             }
-            // basura => se puede robar.
+            // garbage => can be stolen.
         }
         EstadoCerrojo::Libre => {}
     }
-    // El fichero viejo se borra ANTES (el `O_EXCL` no pisa).
+    // Remove the old file FIRST (`O_EXCL` does not overwrite).
     let _ = std::fs::remove_file(ruta);
     let (starttime, _) = info_proceso(std::process::id() as i32).unwrap_or((0, '?'));
     let contenido = format!("{} {starttime}\n", std::process::id());
@@ -411,8 +411,8 @@ pub fn lock_suelta(ruta: &Path) -> bool {
 
 /// Kills (SIGKILL) the processes that satisfy the predicate and returns their PIDs.
 ///
-/// MEASURED (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
-/// one-liner); aquí se replica ese comportamiento.
+/// MEASURED (2026-11-30): shell kills with `kill -9` (`matar_pid` in the
+/// one-liner); replicate that behavior here.
 pub fn matar_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<i32> {
     let mut muertos: Vec<i32> = Vec::new();
     for p in escanear_con(f) {
@@ -423,11 +423,11 @@ pub fn matar_con<F: Fn(&Proceso) -> bool>(f: F) -> Vec<i32> {
     muertos
 }
 
-/// Los procesos cuyo `argv` contiene **todos** los elementos de `firma`.
+/// Processes whose `argv` contains **all** elements of `firma`.
 ///
 /// It is the declarative form of "locate only those in my family": for
-/// ejemplo `seleccionados(&["tr", "\\0"])` encuentra los `tr \0 …` colgados y
-/// **no** un `tr` normal (que no lleva `\0`).
+/// example `seleccionados(&["tr", "\\0"])` finds hung `tr \0 …` and
+/// **not** a normal `tr` (which has no `\0`).
 ///
 /// **pure** selection: it doesn't kill anything. Killing is a separate and explicit step
 /// ([`matar_firmados`]).
@@ -436,10 +436,10 @@ pub fn seleccionados(firma: &[&str]) -> Vec<Proceso> {
 }
 
 /// SIGKILL processes whose `argv` contains **all** elements of
-/// `firma` y devuelve sus PIDs.
+/// `firma` and returns their PIDs.
 ///
-/// MEASURED (2026-11-30): el shell mata con `kill -9` (`matar_pid` del
-/// one-liner); aquí se replica ese comportamiento.
+/// MEASURED (2026-11-30): shell kills with `kill -9` (`matar_pid` in the
+/// one-liner); replicate that behavior here.
 pub fn matar_firmados(firma: &[&str]) -> Vec<i32> {
     let mut muertos: Vec<i32> = Vec::new();
     for p in seleccionados(firma) {
@@ -473,7 +473,7 @@ mod tests {
         dir
     }
 
-    // --- EL BARRIDO -------------------------------------------------------
+    // --- THE SWEEP --------------------------------------------------------
 
     #[test]
     fn el_barrido_encuentra_nuestro_propio_proceso() {
@@ -508,7 +508,7 @@ mod tests {
 
     #[test]
     fn el_barrido_es_consistente_con_el_barrido_manual() {
-        // `escanear_con` debe ser un FILTRO de `procesos()`, no otra lectura.
+        // `escanear_con` must be a FILTER over `procesos()`, not a separate read.
         let total = procesos().len();
         let filtrado = escanear_con(|_| true).len();
         assert_eq!(total, filtrado, "escanear_con debe filtrar el barrido");
@@ -535,7 +535,7 @@ mod tests {
         assert!(!codigo.contains("fork("), "procs.rs no debe forkear");
     }
 
-    // --- LA LECTURA ACOTADA ----------------------------------------------
+    // --- BOUNDED READ -----------------------------------------------------
 
     #[test]
     fn la_lectura_del_cmdline_esta_acotada() {
@@ -561,7 +561,7 @@ mod tests {
         leer_acotado(ruta, MAX_CMDLINE).unwrap_or_default()
     }
 
-    // --- IDENTIDAD --------------------------------------------------------
+    // --- IDENTITY ---------------------------------------------------------
 
     #[test]
     fn info_proceso_lee_el_starttime_y_el_estado() {
@@ -579,7 +579,7 @@ mod tests {
         assert!(info_proceso(999_999_999).is_none());
     }
 
-    // --- FICHEROS DE PID --------------------------------------------------
+    // --- PID FILES --------------------------------------------------------
 
     #[test]
     fn el_fichero_de_pid_se_escribe_y_se_lee() {
@@ -640,7 +640,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // --- CERROJOS ---------------------------------------------------------
+    // --- LOCKS ------------------------------------------------------------
 
     #[test]
     fn el_cerrojo_se_toma_y_se_suelta() {
@@ -660,7 +660,7 @@ mod tests {
     fn soltar_un_cerrojo_ajeno_no_lo_toca() {
         let dir = temporal("cerrojoajeno");
         let ruta = dir.join("lock");
-        // Un PID válido que no existe => cerrojo LIBRE, pero no es nuestro.
+        // A valid PID that does not exist => lock is FREE, but not ours.
         std::fs::write(&ruta, "999999999 12345\n").unwrap();
         assert!(!lock_suelta(&ruta), "no se suelta el cerrojo de otro");
         assert!(ruta.exists(), "el fichero debe seguir ahí");
@@ -727,17 +727,17 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // --- MATAR CON FIRMA --------------------------------------------------
+    // --- KILL BY SIGNATURE ------------------------------------------------
 
     #[test]
     fn la_firma_selecciona_solo_a_sus_propios() {
-        // Un `sleep` con una duración inconfundible: su argv es
+        // A `sleep` with an unmistakable duration: its argv is
         // ["sleep", "987654"], and there is no other like it on the machine.
         let mut hijo = std::process::Command::new("sleep")
             .arg("987654")
             .spawn()
             .expect("debe poder lanzar sleep");
-        // Da tiempo a que aparezca en /proc.
+        // Give it time to appear in /proc.
         std::thread::sleep(std::time::Duration::from_millis(300));
 
         // The exact signature finds him, and only him.
@@ -748,7 +748,7 @@ mod tests {
         // A signature that does not exist does NOT find anything (and does not touch anyone).
         assert!(seleccionados(&["md-marca-que-no-existe"]).is_empty());
 
-        // Y matar con esa firma SÍ lo mata.
+        // And killing with that signature DOES kill it.
         let muertos = matar_firmados(&["sleep", "987654"]);
         assert_eq!(muertos, vec![hijo.id() as i32]);
         let _ = hijo.wait();

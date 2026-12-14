@@ -4,30 +4,30 @@
 #
 # Why does this file exist (measured on 2026-11-21):
 #
-# * The *quick tunnel* **regenerates the hostname on each reboot** ⇒ yes
-#     `cloudflared` es hijo del daemon, **reiniciar el daemon tumba el túnel
-# And change the URL** ⇒ the sandbox becomes blind to the mobile.
-#   * Había **DOS `cloudflared` peleando** (pids 1934 y 7358) ⇒ el que se
-# edge won it was random ⇒ the URL changed by itself and no one knew which one
-# It was the good one.
+# * The *quick tunnel* **regenerates the hostname on each reboot** => if
+#   `cloudflared` is a child of the daemon, **restarting the daemon kills the tunnel
+#   and changes the URL** => the sandbox becomes blind to the phone.
+# * There were **TWO `cloudflared` fighting** (pids 1934 and 7358) => which one
+#   won the edge was random => the URL changed on its own and nobody knew which
+#   one was the real one.
 #
-# What this script does (mobile boot, OUTSIDE daemon):
-#   1. mata TODOS los `cloudflared` y deja **exactamente uno**, lanzado con
-#      `setsid nohup` ⇒ **no es hijo** del daemon ni del supervisor ⇒
-# restarting the daemon does **not** take down the tunnel;
-#   2. lee la URL del log y la escribe en `state/tunnel.url`;
-#   3. lanza `tunnel-watchdog.sh` (el que sondea y relanza cuando toca).
+# What this script does (phone boot, OUTSIDE the daemon):
+#   1. kills ALL `cloudflared` processes and leaves **exactly one**, launched with
+#      `setsid nohup` => **not a child** of the daemon or supervisor =>
+#      restarting the daemon does **not** take down the tunnel;
+#   2. reads the URL from the log and writes it to `state/tunnel.url`;
+#   3. launches `tunnel-watchdog.sh` (which probes and relaunches when needed).
 #
 # Installation: /data/adb/service.d/98-cloudflared.sh (Magisk runs it)
-# Variables:    CFT_TARGET (por defecto http://127.0.0.1:9090)
-# MAX_LOAD (default 8: with the mobile saturated it DOES NOT relaunch)
+# Variables:    CFT_TARGET (default http://127.0.0.1:9090)
+# MAX_LOAD (default 8: with the phone saturated it DOES NOT relaunch)
 # ---------------------------------------------------------------------------
-# MEASURED (2026-11-27, movil SM-G998B): el tunel escribia su `tunnel.log` y su
-# `tunnel.url` en `/data/local/tmp/megadaemon` (VOLATIL: se borra al
-# reiniciar) mientras el one-liner los busca en `/data/adb/megadaemon/state`
-# (PERSISTENTE) => el movil quedaba "sin URL de tunel" y el watchdog
-# It restarted the tunnel every 60s for no reason.  Now the default prefix is
-# the PERSISTENT, with the volatile as plan B.
+# MEASURED (2026-11-27, phone SM-G998B): the tunnel wrote its `tunnel.log` and
+# `tunnel.url` in `/data/local/tmp/megadaemon` (VOLATILE: wiped on reboot)
+# while the one-liner looked for them in `/data/adb/megadaemon/state`
+# (PERSISTENT) => the phone had "no tunnel URL" and the watchdog
+# restarted the tunnel every 60s for no reason. Now the default prefix is
+# PERSISTENT, with volatile as plan B.
 if [ -z "${MEGADAEMON_PREFIX:-}" ]; then
     if [ -d /data/adb/megadaemon ] || [ -d /data/adb ]; then
         MEGADAEMON_PREFIX=/data/adb/megadaemon
@@ -38,9 +38,9 @@ fi
 PREFIX="$MEGADAEMON_PREFIX"
 LOG_DIR="$PREFIX"
 # The tunnel CANNOT depend on Termux (it is an app: if the user closes it
-# or reinstall it, the tunnel falls down and the cell phone is left without a public channel).
-# Ver MEASURED el 2026-11-21.  Orden: prefijo propio -> copia migrada desde
-# Termux -> Termux como ultimo recurso.
+# or reinstalls it, the tunnel goes down and the phone loses its public channel).
+# See MEASURED on 2026-11-21. Order: own prefix -> migrated copy from
+# Termux -> Termux as last resort.
 CF="${CF:-}"
 if [ -z "$CF" ]; then
     for cand in "$PREFIX/cloudflared" \
@@ -62,13 +62,13 @@ fi
 [ -n "$CF" ] || CF=/data/data/com.termux/files/usr/bin/cloudflared
 TARGET="${CFT_TARGET:-http://127.0.0.1:9090}"
 URL_FILE="$LOG_DIR/tunnel.url"
-# ⚠️ El daemon lee su estado de AQUÍ (cockpit_server::state_dir()) ⇒ la URL
-# del túnel tiene que estar en el MISMO directorio o el `quick` del
-# /channel.json is never populated (measured: the script wrote to the log_dir
-# y el daemon leía en otro sitio ⇒ el `quick` salía vacío siempre).
-# ⚠️ Este script lo ejecuta **Magisk** (service.d) => es HERMANO del
-# supervisor, no hijo suyo => NO hereda su entorno => hay que leer el env
-# aquí (sin `set -a`: la API key no se exporta a cloudflared ni al watchdog).
+# The daemon reads its state from HERE (cockpit_server::state_dir()) => the
+# tunnel URL must be in the SAME directory or `quick` in
+# /channel.json is never populated (measured: the script wrote to log_dir
+# and the daemon read elsewhere => `quick` was always empty).
+# This script is run by **Magisk** (service.d) => it is a SIBLING of the
+# supervisor, not its child => it does NOT inherit its environment => read env
+# here (without `set -a`: the API key is not exported to cloudflared or watchdog).
 ENV_FILE="${MEGADAEMON_ENV:-$PREFIX/megadaemon.env}"
 if [ -f "$ENV_FILE" ]; then
     . "$ENV_FILE" 2>/dev/null
@@ -77,26 +77,26 @@ fi
 # script does not need them (and a variable that was already exported in the
 # environment maintains its export attribute when reassigning it).
 unset MEGADAEMON_API_KEY MEGADAEMON_COCKPIT_TOKEN 2>/dev/null
-# El valor por defecto es el del despliegue (`install-phone.sh`): en el móvil
-# the state lives in /data/local/tmp/megadaemon/state.
+# Default value matches deployment (`install-phone.sh`): on the phone
+# state lives in /data/local/tmp/megadaemon/state.
 STATE_DIR="${MEGADAEMON_STATE_DIR:-$PREFIX/state}"
 STATE_URL_FILE="$STATE_DIR/tunnel.url"
-# Channel Publisher (optional): Uploading the tunnel publishes the status
+# Channel Publisher (optional): bringing up the tunnel publishes the status
 # so that the swarm knows the new URL without manual intervention.
 PUBLISH="${MEGADAEMON_PUBLISH:-$PREFIX/channel-publish}"
 TUNNEL_LOG="$LOG_DIR/tunnel.log"
-# MEASURED (2026-12-06, mobile SM-G998B): with MAX_LOAD=8 and load1=22 this
-# script se negaba a relanzar el cloudflared ("movil SATURADO (load1=22 >= 8):
-# "I don't recast cloudflared") JUST when the tunnel was dead (530 at
-# 22:44Z) and the UNREACHABLE cell phone.  The mobile has 8 cores: 32 = 4 x 8.
+# MEASURED (2026-12-06, phone SM-G998B): with MAX_LOAD=8 and load1=22 this
+# script refused to relaunch cloudflared ("movil SATURADO (load1=22 >= 8):
+# no relanzo cloudflared") JUST when the tunnel was dead (530 at
+# 22:44Z) and the phone was UNREACHABLE. The phone has 8 cores: 32 = 4 x 8.
 MAX_LOAD="${MAX_LOAD:-32}"
 
 # --- ficheros de PID y cerrojos -------------------------------------------
-# MEASURED (2026-11-28, mobile): 98, the watchdog and the supervisor were relaunched
-# the tunnel BETWEEN THEM (each relaunch changes the public hostname and leaves
-# blinds the fleet) and also the guardian multiplied the entire stack (load
-# 58).  Now the "does it already exist?" It responds with PID files + locks,
-# que NO dependen de leer /proc/<pid>/cmdline.
+# MEASURED (2026-11-28, phone): 98, the watchdog, and the supervisor relaunched
+# the tunnel AGAINST EACH OTHER (each relaunch changes the public hostname and
+# blinds the fleet) and the keeper multiplied the entire stack (load
+# 58). Now "does it already exist?" is answered with PID files + locks,
+# which do NOT depend on reading /proc/<pid>/cmdline.
 PID_CLOUDFLARED="$PREFIX/cloudflared.pid"
 PID_WATCHDOG="$PREFIX/watchdog.pid"
 LOCK_CLOUDFLARED="$PREFIX/.lock-cloudflared"
@@ -368,17 +368,17 @@ load1() {
 # --- leaves EXACTLY ONE cloudflared ---------------------------------------
 reiniciar_cloudflared() {
     L=$(load1)
-    # MEASURED (2026-12-06): el techo es 32 (4 x 8 nucleos).  Con 8 el movil
-    # saturado (load1=22) se negaba a relanzar el tunel mientras estaba
-    # INALCANZABLE: el techo alto no ahoga el stack (el supervisor baja a
-    # load1=5-9 en reposo) y deja que un proceso nuevo arranque.
+    # MEASURED (2026-12-06): ceiling is 32 (4 x 8 cores). With 8 the saturated
+    # phone (load1=22) refused to relaunch the tunnel while UNREACHABLE:
+    # the higher ceiling does not choke the stack (supervisor settles at
+    # load1=5-9 at idle) and lets a new process start.
     if [ "$L" -ge "$MAX_LOAD" ] 2>/dev/null; then
         log "movil SATURADO (load1=$L >= $MAX_LOAD): no relanzo cloudflared"
         return 1
     fi
     # --- is there already a live cloudflared? (PID file: NOT cmdline) -------
-    # Relanzar el tunel REGENERA el hostname publico => si ya hay uno vivo no
-    # is touched (it is what leaves the fleet blind).
+    # Relaunching the tunnel REGENERATES the public hostname => if one is alive
+    # do not touch it (otherwise the fleet goes blind).
     pid_estado "$PID_CLOUDFLARED"; _cf_e=$?
     if [ "$_cf_e" = "0" ]; then
         log "ya hay un cloudflared vivo: no lo relanzo (el hostname se conserva)"
@@ -390,8 +390,8 @@ reiniciar_cloudflared() {
         1) log "otro actor esta relanzando el tunel: no lo hago"; return 0 ;;
         2) log "no se puede saber si otro actor esta relanzando el tunel: no lo hago"; return 0 ;;
     esac
-    # Inside the bolt: it is checked again (another may have relaunched
-    # while we took the bolt).
+    # Inside the lock: re-check (another actor may have relaunched
+    # while we acquired the lock).
     pid_estado "$PID_CLOUDFLARED"; _cf_e=$?
     if [ "$_cf_e" = "0" ]; then
         lock_suelta "$LOCK_CLOUDFLARED"
@@ -403,7 +403,7 @@ reiniciar_cloudflared() {
         kill -9 "$p" 2>/dev/null
     done
     sleep 1
-    # setsid + nohup => proceso independiente del daemon y del supervisor.
+    # setsid + nohup => process independent of daemon and supervisor.
     setsid nohup "$CF" tunnel --no-autoupdate --url "$TARGET" >> "$TUNNEL_LOG" 2>&1 &
     _cf_pid=$!
     sleep 1
@@ -414,7 +414,7 @@ reiniciar_cloudflared() {
     return 0
 }
 
-# MEASURED (2026-12-01): el regex cogia TAMBIEN "https://api.trycloudflare.com" (la API de Cloudflare, NO un tunel) => el daemon anunciaba a la flota una URL que no era el tunel.  El 99 ya lo filtra.
+# MEASURED (2026-12-01): the regex also matched "https://api.trycloudflare.com" (Cloudflare API, NOT a tunnel) => the daemon advertised a non-tunnel URL to the fleet. 99 already filters it.
 extraer_url() {
     grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" 2>/dev/null | grep -v '^https://api\.' | grep -v '^https://developers\.' | tail -1
 }

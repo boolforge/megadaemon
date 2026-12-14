@@ -1,43 +1,43 @@
-//! MegaDaemon v13.4 — Telecom: llamadas, SMS y lectura del buzón.
+//! MegaDaemon v13.4 — Telecom: calls, SMS, and inbox reading.
 //!
 //! This module defines **abstracted provider layers** for the
 //! harness telephony. The reason is practical: the mobile (Galaxy S21 Ultra,
 //! Exynos 2100, Android 14, Magisk Kitsune) is only available occasionally
 //! when, so the logic to check—retries with backoff,
 //! OTP extraction, anti-spam filter—tested on PC with vendors
-//! **simulados**, sin red y sin dormir de verdad.
+//! **simulated** providers, without network and without actually sleeping.
 //!
 //! ## Scope (of the project, not a moral)
 //!
 //! *This is all for the **user's own device** and their **own
-//!   contactos/consentimiento**: llamadas de prueba, reintento, SMS a números
+//!   contacts/consent**: test calls, retries, SMS to own
 //! own, reading own mailbox, reading OTP of own accounts and a
-//!   **filtro antispam defensivo** (clasificar y bloquear lo que *entra*).
+//!   **defensive anti-spam filter** (classify and block *incoming* items).
 //! * **Not** it is a campaign tool: there is no mass sending to third parties or
 //! automated call to strangers. That is out of reach.
 //!
-//! ## Las tres capas de proveedor
+//! ## The three provider layers
 //!
-//! | Proveedor         | Qué hace                                        | Estado real          |
+//! | Provider          | What it does                                    | Real status          |
 //! |-------------------|-------------------------------------------------|----------------------|
-//! | [`AmTelecom`]     | `am start … CALL` / `SENDTO` (intents de Android) | requiere `CALL_PHONE` |
-//! | [`IsmsTelecom`]   | `service call isms` (root)                      | **NO VERIFICADO** en Android 14 |
+//! | [`AmTelecom`]     | `am start ... CALL` / `SENDTO` (Android intents)| requires `CALL_PHONE`|
+//! | [`IsmsTelecom`]   | `service call isms` (root)                      | **UNVERIFIED** on Android 14 |
 //! | [`ContentTelecom`] | mailbox by `content query` (root) | the way that does work as root |
-//! | [`SimTelecom`]    | proveedor simulado (tests y modo simulación)   | determinista        |
+//! | [`SimTelecom`]    | simulated provider (tests and simulation mode)  | deterministic        |
 //!
-//! ## Regla de oro: NUNCA inventar "enviado"
+//! ## Golden rule: NEVER fabricate "sent"
 //!
 //! An `am start` intent **does not** tell if the SMS went out or if the call was
-//! establishingió: just says that the command was executed. That's why the
-//! resultados llevan `status` (lo que realmente se sabe) y `verified`
+//! connected: it only says the command ran. That is why
+//! results carry `status` (what is actually known) and `verified`
 //! (`false` while no one has measured it on the mobile). The textual detail
 //! Always explain where the information comes from.
 //!
-//! ## Inyección de reloj
+//! ## Clock injection
 //!
-//! La política de reintento usa un [`Clock`] inyectable: en simulación el
-//! [`SimClock`] **no duerme**, sólo anota las esperas. Así los tests son
-//! deterministas y rápidos.
+//! The retry policy uses an injectable [`Clock`]: in simulation
+//! [`SimClock`] **does not sleep**, it only records waits. That makes tests
+//! deterministic and fast.
 
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -55,9 +55,9 @@ pub const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 /// Raw result of running a command line.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CommandOutput {
-    /// Salida estándar.
+    /// Standard output.
     pub stdout: String,
-    /// Salida de error.
+    /// Standard error.
     pub stderr: String,
     /// Exit code (`None` if the process died by signal or did not start).
     pub code: Option<i32>,
@@ -100,23 +100,23 @@ impl CommandOutput {
     }
 }
 
-/// Ejecutor de líneas de comando.
+/// Command-line executor.
 ///
-/// The actual implementation uses `su -mm -c` (Magisk root) or `sh -c` (Magisk user
-/// shell). Los tests usan [`ScriptedRunner`], que devuelve respuestas
+/// Real implementation uses `su -mm -c` (Magisk root) or `sh -c` (user
+/// shell). Tests use [`ScriptedRunner`], which returns prepared
 /// prepared and **saves the executed orders** to be able to affirm them.
 pub trait CommandRunner: std::fmt::Debug {
     /// Run a command line and return stdout/stderr/code.
     fn run(&self, command: &str) -> CommandOutput;
 }
 
-/// Ejecutor real **con root** (`su -mm -c`).
+/// Real executor **with root** (`su -mm -c`).
 ///
-/// `su -mm` (mount namespace completo) es lo que permite tocar
-/// `/data/data/...` y los proveedores de contenido de Android.
+/// `su -mm` (full mount namespace) is what allows touching
+/// `/data/data/...` and Android content providers.
 #[derive(Debug, Clone)]
 pub struct RootShellRunner {
-    /// Timeout por comando (ms).
+    /// Per-command timeout (ms).
     pub timeout_ms: u64,
 }
 
@@ -141,13 +141,13 @@ impl CommandRunner for RootShellRunner {
     }
 }
 
-/// Ejecutor real **sin root** (`sh -c`).
+/// Real executor **without root** (`sh -c`).
 ///
 /// Useful for `am start`: call intents are usually handled by the user
 /// shell, not root (NOT VERIFIED on mobile: you have to measure it).
 #[derive(Debug, Clone)]
 pub struct PlainShellRunner {
-    /// Timeout por comando (ms).
+    /// Per-command timeout (ms).
     pub timeout_ms: u64,
 }
 
@@ -172,14 +172,14 @@ impl CommandRunner for PlainShellRunner {
     }
 }
 
-/// Respuesta preparada del [`ScriptedRunner`].
+/// Prepared response for [`ScriptedRunner`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptedResponse {
-    /// Salida estándar simulada.
+    /// Simulated standard output.
     pub stdout: String,
-    /// Salida de error simulada.
+    /// Simulated standard error.
     pub stderr: String,
-    /// Código de salida simulado.
+    /// Simulated exit code.
     pub code: Option<i32>,
 }
 
@@ -207,7 +207,7 @@ impl ScriptedResponse {
 /// orders**. It is the one used by the tests and the harness simulation mode.
 ///
 /// The registry is a shared `Rc`: the runner can be cloned before
-/// moverlo al proveedor y seguir viendo las órdenes ejecutadas.
+/// moving it into the provider and still inspect executed commands.
 #[derive(Debug, Default, Clone)]
 pub struct ScriptedRunner {
     responses: RefCell<VecDeque<ScriptedResponse>>,
@@ -233,7 +233,7 @@ impl ScriptedRunner {
         self.responses.borrow_mut().push_back(response);
     }
 
-    /// Órdenes ejecutadas, en orden.
+    /// Executed commands, in order.
     pub fn commands(&self) -> Vec<String> {
         self.log.borrow().clone()
     }
@@ -312,19 +312,19 @@ fn run_process(program: &str, args: &[&str], timeout_ms: u64) -> CommandOutput {
 }
 
 // ---------------------------------------------------------------------------
-// Resultados: lo que REALMENTE se sabe
+// Results: what is ACTUALLY known
 // ---------------------------------------------------------------------------
 
-/// Estado real de una llamada.
+/// Actual state of a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CallStatus {
     /// The doorbell is ringing (only the caller knows).
     Ring,
     /// The line is busy.
     Busy,
-    /// Nadie contesta.
+    /// Nobody answers.
     NoAnswer,
-    /// Contestada.
+    /// Answered.
     Answered,
     /// Rejected by the other side.
     Rejected,
@@ -349,26 +349,26 @@ impl CallStatus {
     }
 }
 
-/// Resultado de una llamada.
+/// Result of a call.
 ///
-/// `ok` significa "**la acción se ejecutó sin error técnico**" (el intent se
-/// lanzó). Lo que pasó de verdad va en `status`; y `verified` dice si ese
-/// estado está **medido** (`false` = NO VERIFICADO en el móvil).
+/// `ok` means "**the action ran without a technical error**" (the intent
+/// launched). What actually happened is in `status`; and `verified` says whether
+/// that status is **measured** (`false` = UNVERIFIED on the phone).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CallOutcome {
     /// Number called.
     pub number: String,
-    /// Estado real conocido.
+    /// Known actual status.
     pub status: CallStatus,
     /// The action was executed without technical error.
     pub ok: bool,
     /// Textual explanation (where the state comes from).
     pub detail: String,
-    /// Identificador de transacción, si el backend lo da.
+    /// Transaction identifier, if provided by the backend.
     pub transaction_id: Option<String>,
     /// Measured duration of attempt (ms), if measured.
     pub duration_ms: Option<u64>,
-    /// The status is confirmed by an actual measurement on the device.
+    /// Status is confirmed by a real measurement on the device.
     pub verified: bool,
 }
 
@@ -392,17 +392,17 @@ impl CallOutcome {
         self
     }
 
-    /// Asigna un identificador de transacción.
+    /// Assigns a transaction identifier.
     pub fn with_transaction(mut self, tx: &str) -> Self {
         self.transaction_id = Some(tx.to_string());
         self
     }
 }
 
-/// Estado real de un envío de SMS.
+/// Actual status of an SMS send.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SmsStatus {
-    /// Salió del dispositivo (confirmado, p. ej. apareció en `content://sms/sent`).
+    /// Left the device (confirmed, e.g. appeared in `content://sms/sent`).
     Sent,
     /// Confirmed by the operator (not available with the providers here).
     Delivered,
@@ -410,9 +410,9 @@ pub enum SmsStatus {
     Queued,
     /// **Only composer opened**: message has NOT been sent.
     ComposerOpened,
-    /// Fallo técnico.
+    /// Technical failure.
     Failed,
-    /// **No se sabe**: el backend no expone el resultado.
+    /// **Unknown**: the backend does not expose the result.
     Unknown,
 }
 
@@ -430,23 +430,23 @@ impl SmsStatus {
     }
 }
 
-/// Resultado de un envío de SMS.
+/// Result of an SMS send.
 ///
-/// Igual que en las llamadas: `ok` = "la acción se ejecutó sin error técnico",
-/// `status` = lo que realmente se sabe, `verified` = si está medido.
+/// Same as calls: `ok` = "action ran without a technical error",
+/// `status` = what is actually known, `verified` = whether measured.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SmsOutcome {
-    /// Destino.
+    /// Destination.
     pub number: String,
-    /// Estado real conocido.
+    /// Known actual status.
     pub status: SmsStatus,
     /// The action was executed without technical error.
     pub ok: bool,
-    /// Explicación textual.
+    /// Textual explanation.
     pub detail: String,
     /// Transaction identifier (e.g. the `_id` of the row in `sent`).
     pub transaction_id: Option<String>,
-    /// The condition is confirmed by actual measurement.
+    /// Status is confirmed by real measurement.
     pub verified: bool,
 }
 
@@ -469,7 +469,7 @@ impl SmsOutcome {
         self
     }
 
-    /// Asigna un identificador de transacción.
+    /// Assigns a transaction identifier.
     pub fn with_transaction(mut self, tx: &str) -> Self {
         self.transaction_id = Some(tx.to_string());
         self
@@ -479,13 +479,13 @@ impl SmsOutcome {
 /// A message from the mailbox (text SMS/MMS).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SmsMessage {
-    /// Identificador del mensaje (`_id` del proveedor de contenido).
+    /// Message identifier (`_id` from the content provider).
     pub id: String,
     /// Sender (or recipient, depending on the type of row).
     pub sender: String,
-    /// Cuerpo del mensaje.
+    /// Message body.
     pub body: String,
-    /// Marca de tiempo en **milisegundos** epoch.
+    /// Timestamp in epoch **milliseconds**.
     pub timestamp: i64,
     /// Has the user read it?
     pub read: bool,
@@ -508,31 +508,31 @@ impl SmsMessage {
 }
 
 // ---------------------------------------------------------------------------
-// El trait de proveedor
+// The provider trait
 // ---------------------------------------------------------------------------
 
 /// Provider layer: everything the harness needs from the "phone".
 ///
-/// Implementaciones: [`AmTelecom`] (intents), [`IsmsTelecom`] (root),
-/// [`ContentTelecom`] (content provider) y [`SimTelecom`] (simulado).
+/// Implementations: [`AmTelecom`] (intents), [`IsmsTelecom`] (root),
+/// [`ContentTelecom`] (content provider), and [`SimTelecom`] (simulated).
 pub trait TelecomProvider {
-    /// Marca un número.
+    /// Dials a number.
     fn place_call(&self, numero: &str) -> Result<CallOutcome, String>;
 
-    /// Envía un SMS.
+    /// Sends an SMS.
     fn send_sms(&self, numero: &str, texto: &str) -> Result<SmsOutcome, String>;
 
-    /// Lee el buzón de entrada (los `limite` mensajes más recientes).
+    /// Reads the inbox (the `limite` most recent messages).
     fn read_inbox(&self, limite: usize) -> Result<Vec<SmsMessage>, String>;
 }
 
 // ---------------------------------------------------------------------------
-// Utilidades de número y de shell
+// Number and shell utilities
 // ---------------------------------------------------------------------------
 
 /// Normalizes a number: leaves only digits and a leading `+`.
 ///
-/// `+34 600 11 22 33` → `+34600112233`. Devuelve `None` si el resultado no
+/// `+34 600 11 22 33` -> `+34600112233`. Returns `None` if the result does not
 /// It looks like a telephone (4..=15 digits).
 pub fn normalize_number(numero: &str) -> Option<String> {
     let mut out = String::new();
@@ -555,7 +555,7 @@ pub fn normalize_number(numero: &str) -> Option<String> {
     }
 }
 
-/// Cita una cadena para meterla en una línea de shell (`sh -c`).
+/// Quotes a string for inclusion in a shell command line (`sh -c`).
 pub fn shell_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('\'');
@@ -571,19 +571,19 @@ pub fn shell_quote(s: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// AmTelecom: intents de Android (`am start`)
+// AmTelecom: Android intents (`am start`)
 // ---------------------------------------------------------------------------
 
-/// Proveedor basado en los intents de Android (`am start`).
+/// Provider based on Android intents (`am start`).
 ///
-/// * **Llamar**: `am start -a android.intent.action.CALL -d tel:<num>`.
-///   Requiere el permiso `CALL_PHONE` (sin él, Android 14 denies el intent:
-///   `SecurityException` / `Permission Denial`) y normalmente lo tiene que
+/// * **Call**: `am start -a android.intent.action.CALL -d tel:<num>`.
+///   Requires `CALL_PHONE` permission (without it, Android 14 denies the intent:
+///   `SecurityException` / `Permission Denial`) and normally must be run as
 /// serve the *shell* user, not root.
-/// * **SMS**: `am start -a android.intent.action.SENDTO -d sms:<num>` **abre el
+/// * **SMS**: `am start -a android.intent.action.SENDTO -d sms:<num>` **opens the
 /// composer**: DOES NOT send. Therefore the result is
-///   [`SmsStatus::ComposerOpened`] con `ok = false`. Jamás se reporta "enviado".
-/// * **Buzón**: no lo lee (usa [`ContentTelecom`]).
+///   [`SmsStatus::ComposerOpened`] with `ok = false`. Never reports "sent".
+/// * **Inbox**: does not read it (use [`ContentTelecom`]).
 #[derive(Debug)]
 pub struct AmTelecom {
     runner: Box<dyn CommandRunner>,
@@ -595,12 +595,12 @@ impl AmTelecom {
         AmTelecom { runner }
     }
 
-    /// Proveedor con root (`su -mm -c`).
+    /// Provider with root (`su -mm -c`).
     pub fn root() -> Self {
         AmTelecom::new(Box::new(RootShellRunner::new()))
     }
 
-    /// Proveedor con shell simple (`sh -c`).
+    /// Provider with plain shell (`sh -c`).
     pub fn shell() -> Self {
         AmTelecom::new(Box::new(PlainShellRunner::new()))
     }
@@ -683,24 +683,24 @@ impl TelecomProvider for AmTelecom {
 }
 
 // ---------------------------------------------------------------------------
-// IsmsTelecom: `service call isms` (root) — NO VERIFICADO en Android 14
+// IsmsTelecom: `service call isms` (root) — UNVERIFIED on Android 14
 // ---------------------------------------------------------------------------
 
-/// Proveedor que envía SMS con el Binder `isms` (`service call isms`).
+/// Provider that sends SMS via the `isms` Binder (`service call isms`).
 ///
 /// **NOT VERIFIED on Android 14**: Binder `isms` may not exist, may
 /// have changed transaction number or you can reject the call
-/// (`SecurityException`). El resultado **nunca** se da por bueno: sin
-/// verificación en la carpeta `sent`, el estado es [`SmsStatus::Unknown`] con
+/// (`SecurityException`). The result is **never** assumed good: without
+/// verification in the `sent` folder, status is [`SmsStatus::Unknown`] with
 /// `ok = false`.
 ///
-/// La forma de verificar el envío (si el `service call` funciona) es leer
-/// `content://sms/sent` y buscar la fila con el mismo cuerpo y destinatario:
-/// ese `_id` es el **identificador de transacción real**.
+/// The way to verify sending (if `service call` works) is to read
+/// `content://sms/sent` and find the row with the same body and recipient:
+/// that `_id` is the **real transaction identifier**.
 #[derive(Debug)]
 pub struct IsmsTelecom {
     runner: Box<dyn CommandRunner>,
-    /// Número de transacción del Binder `isms` (NO VERIFICADO: ajustar midiendo).
+    /// Transaction number for the `isms` Binder (UNVERIFIED: adjust by measuring).
     pub transaction: i32,
     /// Verify sending by reading `content://sms/sent` after the `service call`.
     pub verify_with_sent_folder: bool,
@@ -716,17 +716,17 @@ impl IsmsTelecom {
         }
     }
 
-    /// Proveedor con root.
+    /// Provider with root.
     pub fn root() -> Self {
         IsmsTelecom::new(Box::new(RootShellRunner::new()))
     }
 
     /// Exact sending command (to be able to measure it on the mobile).
     ///
-    /// La forma es la de `SmsManager$Icc.sendTextMessage`:
-    /// `service call isms <tx> i32 1 s16 "<texto>" s16 "<numero>" i32 0 i32 0`.
+    /// Format matches `SmsManager$Icc.sendTextMessage`:
+    /// `service call isms <tx> i32 1 s16 "<text>" s16 "<number>" i32 0 i32 0`.
     /// If it doesn't work on your mobile, the transaction number is the first thing you
-    /// hay que cambiar (`IsmsTelecom::transaction`).
+    /// must change (`IsmsTelecom::transaction`).
     pub fn send_command(&self, numero: &str, texto: &str) -> Result<String, String> {
         let n = normalize_number(numero).ok_or_else(|| format!("número inválido: '{numero}'"))?;
         Ok(format!(
@@ -793,13 +793,13 @@ impl TelecomProvider for IsmsTelecom {
     }
 }
 
-/// Comando de consulta de la carpeta de enviados.
+/// Query command for the sent folder.
 pub fn sent_query_command() -> String {
     "content query --uri content://sms/sent --projection _id:address:body:date".to_string()
 }
 
-/// Busca en la salida de `content://sms/sent` la fila con ese destinatario y
-/// ese cuerpo, y devuelve su `_id` (identificador de transacción real).
+/// Searches `content://sms/sent` output for the row with that recipient and
+/// body, and returns its `_id` (real transaction identifier).
 pub fn find_sent_row(raw: &str, numero: &str, texto: &str) -> Option<String> {
     let n = normalize_number(numero);
     for m in parse_content_sms(raw, usize::MAX) {
@@ -820,9 +820,9 @@ pub fn find_sent_row(raw: &str, numero: &str, texto: &str) -> Option<String> {
 
 /// Provider that reads the mailbox with the Android content provider.
 ///
-/// `content query --uri content://sms/inbox` **como root** es la vía que
-/// funciona en este móvil (el daemon ya la usa en `messaging.rs` para
-/// `content://sms`). No marca llamadas ni envía SMS.
+/// `content query --uri content://sms/inbox` **as root** is the path that
+/// works on this phone (the daemon already uses it in `messaging.rs` for
+/// `content://sms`). Does not dial calls or send SMS.
 #[derive(Debug)]
 pub struct ContentTelecom {
     runner: Box<dyn CommandRunner>,
@@ -834,7 +834,7 @@ impl ContentTelecom {
         ContentTelecom { runner }
     }
 
-    /// Proveedor con root (`su -mm -c`).
+    /// Provider with root (`su -mm -c`).
     pub fn root() -> Self {
         ContentTelecom::new(Box::new(RootShellRunner::new()))
     }
@@ -875,14 +875,14 @@ impl TelecomProvider for ContentTelecom {
 
 /// Converts the output of `content query` to mailbox messages.
 ///
-/// Formato real del proveedor:
+/// Real provider format:
 ///
 /// ```text
 /// Row: 0 _id=3, address=+34600111222, body=hola, date=1712345678000, type=1, read=1
 /// ```
 ///
 /// Returns the **most recent** `limite` messages (sorted by date
-/// descendente).
+/// descending).
 pub fn parse_content_sms(raw: &str, limite: usize) -> Vec<SmsMessage> {
     const KEYS: &[&str] = &["_id", "address", "body", "date", "type", "read"];
     let mut starts: Vec<usize> = Vec::new();
@@ -916,7 +916,7 @@ pub fn parse_content_sms(raw: &str, limite: usize) -> Vec<SmsMessage> {
             .get("date")
             .and_then(|d| d.trim().parse::<i64>().ok())
             .unwrap_or(0);
-        // Algunos proveedores dan segundos en vez de milisegundos.
+        // Some providers give seconds instead of milliseconds.
         if date > 0 && date < 100_000_000_000 {
             date *= 1000;
         }
@@ -943,7 +943,7 @@ pub fn parse_content_sms(raw: &str, limite: usize) -> Vec<SmsMessage> {
     out
 }
 
-/// Extrae los campos `clave=valor` de una fila de `content query`.
+/// Extracts `key=value` fields from a `content query` row.
 ///
 /// Robust against bodies with commas: only cuts in known keys.
 fn extract_row_fields(row: &str, keys: &[&str]) -> HashMap<String, String> {
@@ -983,10 +983,10 @@ fn extract_row_fields(row: &str, keys: &[&str]) -> HashMap<String, String> {
 }
 
 // ---------------------------------------------------------------------------
-// SimTelecom: el proveedor simulado
+// SimTelecom: simulated provider
 // ---------------------------------------------------------------------------
 
-/// Proveedor simulado: devuelve resultados guionizados y registra lo que se le
+/// Simulated provider: returns scripted results and records what is
 /// asks. It is the one used by the tests and the harness simulation mode.
 #[derive(Debug, Default)]
 pub struct SimTelecom {
@@ -1003,22 +1003,22 @@ impl SimTelecom {
         SimTelecom::default()
     }
 
-    /// Encola un resultado de llamada.
+    /// Enqueues a call result.
     pub fn push_call(&self, outcome: CallOutcome) {
         self.calls.borrow_mut().push_back(Ok(outcome));
     }
 
-    /// Encola un error permanente de llamada.
+    /// Enqueues a permanent call error.
     pub fn push_call_error(&self, error: &str) {
         self.calls.borrow_mut().push_back(Err(error.to_string()));
     }
 
-    /// Encola un resultado de SMS.
+    /// Enqueues an SMS result.
     pub fn push_sms(&self, outcome: SmsOutcome) {
         self.sms.borrow_mut().push_back(Ok(outcome));
     }
 
-    /// Encola un error permanente de SMS.
+    /// Enqueues a permanent SMS error.
     pub fn push_sms_error(&self, error: &str) {
         self.sms.borrow_mut().push_back(Err(error.to_string()));
     }
@@ -1033,7 +1033,7 @@ impl SimTelecom {
         self.call_log.borrow().clone()
     }
 
-    /// SMS enviados (destino, texto), en orden.
+    /// Sent SMS messages (destination, text), in order.
     pub fn sms_sent(&self) -> Vec<(String, String)> {
         self.sms_log.borrow().clone()
     }
@@ -1068,7 +1068,7 @@ impl TelecomProvider for SimTelecom {
 }
 
 // ---------------------------------------------------------------------------
-// Política de reintento (rellamada automática)
+// Retry policy (automatic redial)
 // ---------------------------------------------------------------------------
 
 /// Reason why a call can be retried.
@@ -1076,14 +1076,14 @@ impl TelecomProvider for SimTelecom {
 pub enum RetryCondition {
     /// The line is busy.
     Busy,
-    /// Nadie contesta.
+    /// Nobody answers.
     NoAnswer,
-    /// Fallo temporal (red, cobertura técnica).
+    /// Temporary failure (network, signal).
     TemporaryFailure,
 }
 
 impl RetryCondition {
-    /// Etiqueta legible.
+    /// Human-readable label.
     pub fn label(&self) -> &'static str {
         match self {
             RetryCondition::Busy => "busy",
@@ -1093,22 +1093,22 @@ impl RetryCondition {
     }
 }
 
-/// Política de reintento con backoff exponencial y tope.
+/// Retry policy with exponential backoff and cap.
 ///
-/// `attempts` cuenta los **intentos totales** (1 = sin reintento). La espera
-/// antes del intento *n* es `initial_delay_ms * backoff_factor^(n-1)`, limitada
-/// por `max_delay_ms`.
+/// `attempts` counts **total attempts** (1 = no retry). Wait before
+/// attempt *n* is `initial_delay_ms * backoff_factor^(n-1)`, capped
+/// at `max_delay_ms`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RetryPolicy {
-    /// Intentos totales, INCLUDING el primero.
+    /// Total attempts, INCLUDING the first.
     pub attempts: u32,
-    /// Espera inicial en ms.
+    /// Initial delay in ms.
     pub initial_delay_ms: u64,
-    /// Tope de espera en ms.
+    /// Maximum delay cap in ms.
     pub max_delay_ms: u64,
     /// Reasons for retrying.
     pub retry_on: Vec<RetryCondition>,
-    /// Factor multiplicativo del backoff (2 = x2, 3 = x3).
+    /// Multiplicative backoff factor (2 = x2, 3 = x3).
     pub backoff_factor: u32,
 }
 
@@ -1137,7 +1137,7 @@ impl RetryPolicy {
         }
     }
 
-    /// Espera (ms) antes del intento `attempt_index + 1` (1 = tras el primero).
+    /// Delay (ms) before attempt `attempt_index + 1` (1 = after the first).
     pub fn delay_ms(&self, attempt_index: u32) -> u64 {
         if attempt_index == 0 {
             return 0;
@@ -1173,10 +1173,10 @@ impl RetryPolicy {
 }
 
 // ---------------------------------------------------------------------------
-// Reloj inyectable
+// Injectable clock
 // ---------------------------------------------------------------------------
 
-/// Reloj inyectable: la simulación **no duerme de verdad**.
+/// Injectable clock: simulation **never actually sleeps**.
 pub trait Clock {
     /// Right now, in epoch milliseconds.
     fn now_ms(&self) -> i64;
@@ -1184,7 +1184,7 @@ pub trait Clock {
     fn sleep_ms(&mut self, ms: u64);
 }
 
-/// Reloj real (`SystemTime` + `thread::sleep`).
+/// Real clock (`SystemTime` + `thread::sleep`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RealClock;
 
@@ -1206,16 +1206,16 @@ impl Clock for RealClock {
 /// Simulated clock: records the waits and adds them to the clock, without sleeping.
 #[derive(Debug, Clone)]
 pub struct SimClock {
-    /// Instante inicial (ms epoch).
+    /// Initial instant (epoch ms).
     pub base: i64,
     /// Current instant (ms epoch), advances with waits.
     pub now: i64,
-    /// esperas registradas, en orden.
+    /// Recorded waits, in order.
     pub sleeps: Vec<u64>,
 }
 
 impl SimClock {
-    /// Reloj simulado que arranca en `base`.
+    /// Simulated clock starting at `base`.
     pub fn new(base: i64) -> Self {
         SimClock {
             base,
@@ -1224,7 +1224,7 @@ impl SimClock {
         }
     }
 
-    /// Total esperado (suma de las esperas).
+    /// Total waited (sum of all waits).
     pub fn total_slept_ms(&self) -> u64 {
         self.sleeps.iter().sum()
     }
@@ -1248,54 +1248,54 @@ impl Clock for SimClock {
 }
 
 // ---------------------------------------------------------------------------
-// Registro de llamadas (CallLog)
+// Call log (CallLog)
 // ---------------------------------------------------------------------------
 
 /// A call attempt, with its retry reason.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CallAttempt {
-    /// Número de intento (1 = el primero).
+    /// Attempt number (1 = first).
     pub attempt: u32,
-    /// Número llamado.
+    /// Number dialed.
     pub number: String,
-    /// Marca de tiempo del intento (ms epoch).
+    /// Attempt timestamp (epoch ms).
     pub timestamp: i64,
-    /// Duración del intento (ms).
+    /// Attempt duration (ms).
     pub duration_ms: u64,
-    /// Estado real del intento.
+    /// Actual status of the attempt.
     pub status: CallStatus,
     /// The action was executed without technical error.
     pub ok: bool,
-    /// Detalle textual del resultado.
+    /// Textual detail of the result.
     pub detail: String,
-    /// Por qué se va a reintentar (si procede).
+    /// Why it will be retried (if applicable).
     pub retry_reason: Option<String>,
-    /// Identificador de transacción, si lo hubo.
+    /// Transaction identifier, if any.
     pub transaction_id: Option<String>,
 }
 
 /// Complete record of a call with retries.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CallLog {
-    /// Número llamado.
+    /// Number dialed.
     pub number: String,
-    /// Intentos, en orden.
+    /// Attempts, in order.
     pub attempts: Vec<CallAttempt>,
-    /// Estado final (último intento).
+    /// Final status (last attempt).
     pub final_status: Option<CallStatus>,
-    /// Espera total acumulada entre intentos (ms).
+    /// Total accumulated wait between attempts (ms).
     pub total_wait_ms: u64,
-    /// ¿Hubo al menos un reintento?
+    /// Was there at least one retry?
     pub retried: bool,
 }
 
 impl CallLog {
-    /// Número de intentos realizados.
+    /// Number of attempts made.
     pub fn attempt_count(&self) -> usize {
         self.attempts.len()
     }
 
-    /// ¿Terminó contestada?
+    /// Did it end answered?
     pub fn answered(&self) -> bool {
         self.final_status == Some(CallStatus::Answered)
     }
@@ -1303,12 +1303,12 @@ impl CallLog {
 
 /// Dial a call and retry according to policy.
 ///
-/// Reglas:
-/// * Un **error del proveedor** (`Err`) es permanente: no se reintenta (p. ej.
-///   número inválido).
+/// Rules:
+/// * A **provider error** (`Err`) is permanent: not retried (e.g.
+///   invalid number).
 /// * It is only retried if the state requests a retry **and** the policy requires it.
-///   permite **y** quedan intentos.
-/// * El estado [`CallStatus::Unknown`] nunca se reintenta: no se sabe qué pasó.
+///   allows it **and** attempts remain.
+/// * [`CallStatus::Unknown`] is never retried: outcome is unknown.
 pub fn call_with_retry(
     provider: &dyn TelecomProvider,
     numero: &str,
@@ -1436,7 +1436,7 @@ mod tests {
         assert_eq!(clock.total_slept_ms(), 7_000);
         assert_eq!(log.total_wait_ms, 7_000);
         assert_eq!(prov.calls_made().len(), 4);
-        // Los tres primeros intentos llevan motivo de reintento.
+        // The first three attempts carry a retry reason.
         assert!(log.attempts[0].retry_reason.is_some());
         assert!(log.attempts[2].retry_reason.is_some());
         assert!(log.attempts[3].retry_reason.is_none());
@@ -1455,7 +1455,7 @@ mod tests {
         assert_eq!(clock.sleeps, vec![1_000, 2_000]);
         assert_eq!(log.final_status, Some(CallStatus::Busy));
         assert!(!log.answered());
-        // La cuarta respuesta (contestada) no se ha tocado.
+        // The fourth response (answered) was not consumed.
         assert_eq!(prov.calls_made().len(), 3);
     }
 

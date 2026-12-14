@@ -2,19 +2,19 @@
 //!
 //! This module generates, byte by byte, the files of a Magisk module
 //! installable** that leaves the daemon running on the mobile without Termux or
-//! sesiones abiertas:
+//! open sessions:
 //!
-//! * `module.prop`     — metadatos del módulo (id, nombre, versión...);
-//! * `post-fs-data.sh` — **antes de zygote**: fija las propiedades que
-//!   delatan root/build de desarrollo y hace el `mount --bind` del tmpfs de
+//! * `module.prop`     — module metadata (id, name, version...);
+//! * `post-fs-data.sh` — **before zygote**: sets properties that
+//!   reveal root/dev builds and runs `mount --bind` for the Magisk
 //!   Magisk;
 //! * `service.sh` — at the end of boot: cockpit + tunnel + sync, with
-//!   fichero de PID y rotación de log;
-//! * `customize.sh`    — instalador de Magisk (`ask_for_assets`, pasos de
-//!   instalación, permisos SELinux con `magisk --sqlite`);
+//!   PID file and log rotation;
+//! * `customize.sh`    — Magisk installer (`ask_for_assets`, install
+//!   steps, SELinux permissions via `magisk --sqlite`);
 //! * `uninstall.sh` — rollback: deletes the fixed props and for the daemon.
 //!
-//! Dispositivo de referencia: Galaxy S21 Ultra SM-G998B, Exynos 2100,
+//! Reference device: Galaxy S21 Ultra SM-G998B, Exynos 2100,
 //! Android 14, **Magisk Kitsune**, root `su -mm -c`.
 //!
 //! ---------------------------------------------------------------------------
@@ -30,21 +30,21 @@
 //! **before zygote**, which is just what matters for concealment
 //! root (props read by the apps) and to leave the environment prepared before
 //! for any app to start.  Cost: low.  Risk: Magisk
-//!    desactualice o se desinstale.
+//!    becomes outdated or uninstalled.
 //! 2. **ROM (system) service `init.rc`** — earliest and cleanest of
 //! everything, but it requires **modifying the /system** (or recompiling the ROM), which
 //! on a Samsung with a locked bootloader means losing the warranty and
-//!    el flash original.  Coste: medio/alto.  Riesgo: alto (brick, warranty).
+//!    original flash. Cost: medium/high. Risk: high (brick, warranty).
 //! 3. **Kernel Module (LKM)** — there is code inside the kernel here:
-//!    hooks de syscalls (`sys_call_table`), `kprobes`/`ftrace`, o un módulo
+//!    syscall hooks (`sys_call_table`), `kprobes`/`ftrace`, or a module
 //! that implements its own hooks.  Allows things that **no one** can
-//!    hacer en userspace (interceptar `openat`, `ptrace`, `mount`, ocultar
+//!    do in userspace (intercept `openat`, `ptrace`, `mount`, hide
 //! processes...).  Cost: **very high**: you must have the kernel of the
-//!    dispositivo (SM-G998B / Exynos 2100), recompilarlo, firmarlo y flashearlo;
+//!    device (SM-G998B / Exynos 2100), recompile, sign, and flash it;
 //! A failure can leave the phone without booting.  Risk: very high.
 //!
-//! **Punto medio honesto**: **eBPF** permite enganchar kprobes/tracepoints
-//! sin recompilar el kernel *si* el kernel lo soporta (`CONFIG_BPF_SYSCALL`).
+//! **Honest middle ground**: **eBPF** allows attaching kprobes/tracepoints
+//! without recompiling the kernel *if* the kernel supports it (`CONFIG_BPF_SYSCALL`).
 //! On the SM-G998B with Samsung kernel **it is not verified** that it is
 //! available or allowed to userspace; therefore it is not recommended as
 //! base, although it is the correct way if one day it is confirmed.
@@ -81,9 +81,9 @@ pub const MODULE_DESCRIPTION: &str = "Gestor de energia avanzado para Android co
 /// Default state directory of the daemon on mobile.
 pub const DEFAULT_STATE_DIR: &str = "/data/local/tmp/megadaemon/state";
 
-/// Convierte una versión `13.4.0` (o `v13.4.0`) en `versionCode` numérico.
+/// Converts a version `13.4.0` (or `v13.4.0`) into numeric `versionCode`.
 ///
-/// Regla: `major * 1000 + minor * 100 + patch` (13.4.0 -> 13400, 1.9.11 -> 1911).
+/// Rule: `major * 1000 + minor * 100 + patch` (13.4.0 -> 13400, 1.9.11 -> 1911).
 /// It is monotonous: a later version always gives a larger `versionCode`.
 pub fn version_code(version: &str) -> i64 {
     let v = version.trim().trim_start_matches('v');
@@ -103,7 +103,7 @@ pub fn version_code(version: &str) -> i64 {
     major * 1000 + minor * 100 + patch
 }
 
-/// Generates the actual `module.prop` of the module.
+/// Generates the module's `module.prop`.
 pub fn module_manifest(version: &str) -> String {
     let v = version.trim();
     let v = if v.starts_with('v') {
@@ -127,7 +127,7 @@ pub fn module_manifest(version: &str) -> String {
     )
 }
 
-/// `post-fs-data.sh`: se ejecuta **antes de zygote**.
+/// `post-fs-data.sh`: runs **before zygote**.
 ///
 /// Do the `mount --bind` of the Magisk tmpfs and set (with `resetprop`) the
 /// properties that give away root or a development build, and delete the
@@ -375,7 +375,7 @@ done
     )
 }
 
-/// `customize.sh`: instalador del módulo (lo ejecuta Magisk al flashear).
+/// `customize.sh`: module installer (run by Magisk when flashing).
 pub fn customize_script() -> String {
     r#"#!/system/bin/sh
 # =====================================================================
@@ -474,11 +474,11 @@ ui_print " "
     .to_string()
 }
 
-/// `uninstall.sh`: revierte lo que el módulo hizo.
+/// `uninstall.sh`: reverts what the module did.
 ///
 /// Clears the set properties and stops the daemon; **does not** delete data from
 /// user (logs, status, conversations), which are in the directory of
-/// estado y se conservan a propósito.
+/// state directory and are kept on purpose.
 pub fn uninstall_script() -> String {
     r#"#!/system/bin/sh
 # =====================================================================
@@ -526,7 +526,7 @@ echo "[megadaemon] desinstalado (datos conservados en $STATE)" > /dev/kmsg 2>/de
 
 /// Honest report on "running in the core".
 ///
-/// Devuelve las tres vías reales (módulo Magisk, `init.rc` del ROM y módulo
+/// Returns the three real paths (Magisk module, ROM `init.rc`, and
 /// of LKM kernel), its cost/benefit/risk and the recommendation.
 pub fn kernel_integration_report() -> Value {
     json!({
@@ -660,17 +660,17 @@ pub fn kernel_integration_report() -> Value {
     })
 }
 
-/// Escribe el módulo completo en `dir` y devuelve la lista de rutas escritas.
+/// Writes the full module to `dir` and returns the list of written paths.
 ///
-/// Ficheros: `module.prop`, `post-fs-data.sh`, `service.sh`, `customize.sh`
-/// y `uninstall.sh` (los scripts con permiso 0755).
+/// Files: `module.prop`, `post-fs-data.sh`, `service.sh`, `customize.sh`,
+/// and `uninstall.sh` (scripts with mode 0755).
 pub fn write_module(dir: &str) -> Result<Vec<String>, String> {
     let root = Path::new(dir);
     fs::create_dir_all(root).map_err(|e| format!("no se pudo crear {}: {}", dir, e))?;
 
     // v15: the module that is installed is the NEW one (install/uninstall with
     // manifest and chmod 755 after the mv).  The inherited is preserved as
-    // `uninstall_script()` para no romper a quien lo use.
+    // `uninstall_script()` to avoid breaking existing callers.
     let files: Vec<(&str, String, u32)> = vec![
         ("module.prop", module_prop(), 0o644),
         ("post-fs-data.sh", module_post_fs_data_script(), 0o755),
@@ -756,7 +756,7 @@ mod tests {
         assert_eq!(version_code("v13.4.0"), 13400);
         assert_eq!(version_code("13.4"), 13400);
         assert_eq!(version_code("1.9.11"), 1911);
-        // Monotonía: una versión posterior => versionCode mayor.
+        // Monotonicity: a later version => larger versionCode.
         assert!(version_code("13.4.1") > version_code("13.4.0"));
         assert!(version_code("13.5.0") > version_code("13.4.9"));
     }
@@ -819,7 +819,7 @@ mod tests {
         assert_eq!(vias[0]["dentro_del_kernel"], json!(false));
         assert_eq!(vias[1]["dentro_del_kernel"], json!(false));
         assert_eq!(vias[2]["dentro_del_kernel"], json!(true));
-        // Tabla comparativa y recomendación.
+        // Comparison table and recommendation.
         assert_eq!(r["tabla"].as_array().unwrap().len(), 3);
         assert_eq!(r["recomendacion"]["plan"], json!("(a) + (b)"));
         assert!(r["recomendacion"]["no_recomendado"]
@@ -880,25 +880,25 @@ mod tests {
 // ASSIGNMENT RULES (and how they are followed in the code):
 //
 // 1. "without panic=abort": the daemon that installs this module is compiled WITHOUT
-//     `panic = "abort"` (ver `rust-core/Cargo.toml`, perfil release).  Con
+//     `panic = "abort"` (see `rust-core/Cargo.toml`, release profile). With
 // abort, ANY panic (for example a poisoned mutex) kills the
-//     proceso entero => el origen del túnel cae => 502/530.  Sin abort, el
+//     entire process => tunnel origin drops => 502/530. Without abort, the
 // panic stays on the connection and the daemon continues serving.
 //
 // 2. "without leaving the mobile without root": this module NEVER touches the Magisk of the
-//     máquina: ni `magisk --remove-modules`, ni `/data/adb/magisk`, ni los
+//     machine: neither `magisk --remove-modules`, nor `/data/adb/magisk`, nor
 // modules from others.  Only writes within YOUR OWN directory
-//     módulo y en `/data/local/tmp/megadaemon`.  El lint de abajo lo verifica.
+//     module directory and `/data/local/tmp/megadaemon`. The lint below verifies it.
 //
 // 3. "the supervisor must be able to relaunch the daemon even if the module
-//     falle": el lanzador real es `/data/adb/service.d/99-megadaemon.sh`, que
+//     fails": the real launcher is `/data/adb/service.d/99-megadaemon.sh`, which
 // Magisk runs on every boot even if there are NO modules installed.
 // The `service.sh` module only checks that the supervisor exists and
 // is healthy; If the module fails, service.d continues to relaunch the daemon.
 //
-//  4. "el `mv` de un binario deja el fichero SIN bit +x => chmod 755 DESPUÉS
-// del `mv`": all installations go through `install_exec()`, which does
-//     `mv` y LUEGO `chmod 755`.  El lint comprueba el ORDEN en el texto
+//  4. "`mv` on a binary leaves the file WITHOUT +x bit => chmod 755 AFTER
+//     `mv`": all installations go through `install_exec()`, which runs
+//     `mv` and THEN `chmod 755`. The lint checks the ORDER in the generated
 // generated, not just that a chmod appears.
 
 /// Module version (numeric code for Magisk).
@@ -907,17 +907,17 @@ pub const MODULE_VERSION_CODE: i64 = 15_00;
 /// Manifest of what was installed: without this you cannot uninstall clean.
 pub const INSTALL_MANIFEST: &str = "/data/adb/modules/megadaemon_energy/installed.manifest";
 
-/// Supervisor path (the actual launcher, from Magisk `service.d`).
+/// Supervisor path (the real launcher, from Magisk `service.d`).
 pub const SUPERVISOR_PATH: &str = "/data/adb/service.d/99-megadaemon.sh";
 
-/// Prefijo de trabajo del daemon.
+/// Daemon working prefix.
 pub const PREFIX_DIR: &str = "/data/local/tmp/megadaemon";
 
 /// Generates the ON-GO installation script of the module payload.
 ///
 /// Install (if they exist) the daemon and supervisor binary, validate the
-/// supervisor con `sh -n` ANTES de moverlo, deja copia del anterior para
-/// rollback y escribe el manifiesto de lo instalado.
+/// supervisor with `sh -n` BEFORE moving it, keeps a copy of the previous one for
+/// rollback, and writes the manifest of what was installed.
 pub fn install_script() -> String {
     r#"#!/system/bin/sh
 # =====================================================================
@@ -1003,7 +1003,7 @@ log "instalación terminada; manifiesto en $MANIFEST"
     .to_string()
 }
 
-/// Genera el script de desinstalación (v15).
+/// Generates the uninstall script (v15).
 ///
 /// Uninstall ONLY what is in the manifest, restore the previous daemon
 /// (it does not delete it: if it were deleted, the mobile would be left without a binary to
@@ -1236,7 +1236,7 @@ mod v15_tests {
                 .find("chmod 755")
                 .expect("debe haber un chmod 755 despues del mv");
         assert!(chmod > mv, "el chmod 755 debe ir después del mv");
-        // y el ejecutable se comprueba al final
+        // and the executable is checked at the end
         assert!(s.contains("[ -x \"$dst\" ]"));
     }
 
@@ -1278,7 +1278,7 @@ mod v15_tests {
         let s = uninstall_script_v15();
         assert!(!s.contains("magisk --remove"));
         // HE MENTIONS it in a comment to say that he doesn't touch it, but no
-        // runs NADA against the Magisk of the machine: it checks line by
+        // runs NOTHING against the machine's Magisk: checked line by
         // line, ignoring the comments.
         for linea in s.lines() {
             let l = linea.trim();
@@ -1330,28 +1330,28 @@ mod v15_tests {
     }
 }
 // ========================================================================= //
-// GESTIÓN REAL DE MÓDULOS MAGISK (instalar, validar, Shamiko)
+// REAL MAGISK MODULE MANAGEMENT (install, validate, Shamiko)
 // ========================================================================= //
 //
 // From here on, the module stops being a "module generator" and becomes
 // be **the manager of the mobile modules**: list, enable, disable,
-// valida un ZIP y lo instala.
+// validates a ZIP and installs it.
 //
 // Rules that this code respects (and that can be verified by reading the
-// fuente, no creyendo un README):
+// source, not trusting a README):
 //
 // 1. **Nothing activates blindly.** Installing a Magisk module requires a reboot.
-//    Por eso `install` tiene un modo `dry_run` (por defecto) que devuelve
-// exactly what it would do, and an actual way that **leaves the module
+//    That is why `install` has a `dry_run` mode (default) that returns
+//    exactly what it would do, and a live mode that **leaves the module
 // disabled** (`disable` file) so that restart is a decision
 // of the person, not the agent.
 // 2. **A ZIP is not a module.** Before installing it is validated: it has
-//    `module.prop` con `id=`, y se anota si trae `zygisk/`, `service.sh`,
-//    `post-fs-data.sh` o `customize.sh`.
+//    `module.prop` with `id=`, and notes whether it ships `zygisk/`, `service.sh`,
+//    `post-fs-data.sh`, or `customize.sh`.
 // 3. **Nothing is deleted.** Like the rest of the manager, the modules are set aside, not
-//    se borran.
+//    deleted.
 // 4. **Everything is measured.** The result includes the SHA-256 of the ZIP, the SHA-256 of the
-// `module.prop` installed and the actual output of the command.
+//    installed `module.prop`, and the command's output.
 
 /// Shamiko official repo (Zygisk module hiding root).
 pub const SHAMIKO_REPO: &str = "https://github.com/LSPosed/Shamiko";
@@ -1394,44 +1394,44 @@ fn shamiko_repo() -> String {
 /// Result of validating a Magisk module ZIP.
 #[derive(Clone, Debug, Default)]
 pub struct ModuleZipInfo {
-    /// Ruta del ZIP.
+    /// ZIP path.
     pub path: String,
     /// ZIP size in bytes.
     pub size: u64,
-    /// SHA-256 del ZIP.
+    /// ZIP SHA-256.
     pub sha256: String,
-    /// Número de entradas del ZIP.
+    /// Number of entries in the ZIP.
     pub entries: usize,
-    /// `id` del `module.prop` (si lo hay).
+    /// `id` from `module.prop` (if present).
     pub module_id: Option<String>,
-    /// `name` del `module.prop`.
+    /// `name` from `module.prop`.
     pub name: Option<String>,
-    /// `version` del `module.prop`.
+    /// `version` from `module.prop`.
     pub version: Option<String>,
-    /// `versionCode` del `module.prop`.
+    /// `versionCode` from `module.prop`.
     pub version_code: Option<String>,
-    /// `author` del `module.prop`.
+    /// `author` from `module.prop`.
     pub author: Option<String>,
     /// Does it come with the Zygisk library?
     pub has_zygisk: bool,
-    /// ABIs de la librería Zygisk encontradas.
+    /// Found Zygisk library ABIs.
     pub zygisk_abis: Vec<String>,
-    /// ¿Trae `post-fs-data.sh`?
+    /// Includes `post-fs-data.sh`?
     pub has_post_fs_data: bool,
-    /// ¿Trae `service.sh`?
+    /// Includes `service.sh`?
     pub has_service: bool,
-    /// ¿Trae `customize.sh`?
+    /// Includes `customize.sh`?
     pub has_customize: bool,
-    /// ¿Trae `uninstall.sh`?
+    /// Includes `uninstall.sh`?
     pub has_uninstall: bool,
     /// Is it a valid Magisk module ZIP?
     pub valid: bool,
-    /// Motivo de la invalidez.
+    /// Reason for invalidity.
     pub error: Option<String>,
 }
 
 impl ModuleZipInfo {
-    /// Serializa a JSON.
+    /// Serializes to JSON.
     pub fn to_json(&self) -> Value {
         json!({
             "path": self.path,
@@ -1455,7 +1455,7 @@ impl ModuleZipInfo {
     }
 }
 
-/// Lee una entrada `clave=valor` de un `module.prop`.
+/// Reads a `key=value` entry from a `module.prop`.
 fn prop_of(module_prop: &str, key: &str) -> Option<String> {
     for line in module_prop.lines() {
         let line = line.trim();
@@ -1472,7 +1472,7 @@ fn prop_of(module_prop: &str, key: &str) -> Option<String> {
 /// Validate a Magisk module ZIP (without installing anything).
 ///
 /// Read the ZIP **on the device** (or locally if the binary runs there) and
-/// comprueba la estructura mínima que exige Magisk: `module.prop` con `id=`.
+/// checks the minimal structure Magisk requires: `module.prop` with `id=`.
 pub fn validate_module_zip(zip_path: &str) -> ModuleZipInfo {
     let mut info = ModuleZipInfo {
         path: zip_path.to_string(),
@@ -1544,11 +1544,11 @@ pub fn validate_module_zip(zip_path: &str) -> ModuleZipInfo {
 
 /// Install (or simulate the installation of) a Magisk module ZIP.
 ///
-/// * `dry_run = true` → no toca el móvil: devuelve el plan y la validación.
-/// * `dry_run = false` → instala de verdad, pero **deja el módulo
-///   deshabilitado** (`disable`) salvo que `enable = true`. Un módulo
+/// * `dry_run = true` -> does not touch the phone: returns plan and validation.
+/// * `dry_run = false` -> installs for real, but **leaves the module
+///   disabled** (`disable`) unless `enable = true`. A disabled module
 /// disabled does not load on next boot: activation is a
-///   decisión explícita de quien reinicia.
+///   explicit decision by whoever reboots.
 pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value {
     let info = validate_module_zip(zip_path);
     if !info.valid {
@@ -1590,7 +1590,7 @@ pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value 
         });
     }
 
-    // --- instalación real --------------------------------------------------
+    // --- real installation ------------------------------------------------
     let stage = format!("{}/{}.zip", stage_dir(), id);
     let script = format!(
         "mkdir -p {stage_dir} && cp -f {zip} {stage} && \
@@ -1634,10 +1634,10 @@ pub fn install_module_zip(zip_path: &str, enable: bool, dry_run: bool) -> Value 
     })
 }
 
-/// Datos de Shamiko: repo oficial, última release y assets de Zygisk.
+/// Shamiko metadata: official repo, latest release, and Zygisk assets.
 ///
 /// It does not download anything: the **PC** is the one that has the network. The device receives the
-/// ZIP ya verificado por `install_module_zip`.
+/// ZIP already verified by `install_module_zip`.
 pub fn shamiko_release_info() -> Value {
     json!({
         "module_id": "shamiko",
@@ -1743,7 +1743,7 @@ pub fn shamiko_prepare(zip_path: &str, enable: bool, dry_run: bool) -> Value {
     if let Some(o) = v.get_mut("zip") {
         let id = o.get("module_id").and_then(|x| x.as_str()).unwrap_or("");
         // MEASURED 2026-11-22: Shamiko's module.prop says id=zygisk_shamiko
-        // (no 'shamiko'). Se aceptan las dos formas.
+        // (not 'shamiko'). Both forms are accepted.
         let valid_id = id == "shamiko" || id == "zygisk_shamiko";
         let o2 = o.clone();
         *o = json!({

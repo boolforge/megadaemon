@@ -1,60 +1,60 @@
 //! **User certificate vault and synchronization between nodes**
 //! (`cert_vault`).
 //!
-//! QUÉ ES:
+//! WHAT IT IS:
 //!
 //! * An **inventory** of the user's certificates: id, tag,
-//!     emisor, sujeto, caducidad, algoritmo, huella SHA-256 del DER y cómo
+//!     issuer, subject, expiration, algorithm, DER SHA-256 fingerprint, and how
 //! the private key is saved.
 //! * Two ways to save the private key, and only two:
 //! (a) **NOT exportable** → only the reference** is saved (alias of the
 //! Android Keystore / TPM / PKCS#11).  The material **does not come out of the
 //! device**: There are no key bytes on the disk, neither encrypted nor
-//!     sin cifrar.
+//!     unencrypted.
 //! (b) **exportable** → the bytes of the key are encrypted with
-//!     **AEGIS-256** (`crate::aegis`) y la clave de cifrado se deriva con
+//!     **AEGIS-256** (`crate::aegis`) and the encryption key is derived with
 //! **Argon2id** (`crate::argon2::derive_key`, the canonical KDF of the
 //! repo) with **random salt by key**.  The file goes with
-//!     permisos 0600.
+//!     permissions 0600.
 //! * **Export/import** with policy: get a private key
 //! **requires explicit `confirm: true`** and leaves **trace in the log
 //! audit** (never the passphrase or the bytes of the key).
 //! * **Synchronization between nodes**: manifest with **SHA-256 by
-//!     elemento**, transferencia en **streaming**, **idempotente**, y por
+//!     item**, **streaming**, **idempotent** transfer, and by
 //! default only **public certificates + key references do not travel
 //! exportable**.  The exportable private key is only replicated if the node
 //! destination requests it **explicitly** and with the **same policy of
 //!     `confirm`**.
 //!
-//! DÓNDE VIVE:
+//! WHERE IT LIVES:
 //!
 //! ```text
 //! <state_dir>/cert_vault/
-//!     inventory.json      metadatos de los certificados (0600)
-//!     manifest.json       manifiesto de sincronización (0600)
-//!     audit.log           traza de exportación / importación / sync (0600)
-//!     certs/<id>.der      certificado público en DER (0600)
-//!     keys/<id>.key       clave privada CIFRADA (AEGIS-256) (0600)
+//!     inventory.json      certificate metadata (0600)
+//!     manifest.json       sync manifest (0600)
+//!     audit.log           export / import / sync trail (0600)
+//!     certs/<id>.der      public certificate in DER (0600)
+//!     keys/<id>.key       ENCRYPTED private key (AEGIS-256) (0600)
 //! ```
 //!
 //! WHY THERE ARE NO NEW CRATES:
 //!
-//! `rust-core/Cargo.toml` **no** trae `x509-parser` (comprobado), así que el
-//! `notAfter` y el resto del X.509 se parsean **a mano** con un lector DER
-//! mínimo de este mismo fichero (`der_tlv`): sin dependencias nuevas y sin
-//! `openssl` en tiempo de ejecución.  El `openssl` del sistema sólo se usó
+//! `rust-core/Cargo.toml` does **not** include `x509-parser` (verified), so
+//! `notAfter` and the rest of X.509 are parsed **by hand** with a minimal DER
+//! reader in this file (`der_tlv`): no new dependencies and no
+//! `openssl` at runtime. System `openssl` was only used
 //! to generate the **frozen** test certificate that lives in the tests.
 //!
-//! LÍMITES HONESTOS (NO VERIFICADO / fuera de alcance):
+//! HONEST LIMITS (UNVERIFIED / out of scope):
 //!
 //! * The ** module does not check that the private key corresponds to the
 //! certificate** (does not validate the public/private pair).  would have to be derived
 //! the public key of the DER and compare it with the `SubjectPublicKeyInfo`.
 //! * The module **does not talk to** any electronic headquarters: there is no mTLS, no
 //! there is PKCS#11, no CRL/OCSP download.  That lives in
-//!     `crate::signing` (OpenSC/PKCS#11) y en el despliegue descrito en
+//!     `crate::signing` (OpenSC/PKCS#11) and in the deployment described in
 //!     `docs/CERT_SYNC_EN_NODOS.md`.
-//!   * El estado de caducidad (`valid` / `expiring` / `expired`) se calcula
+//!   * Expiration state (`valid` / `expiring` / `expired`) is computed
 //! **from the DER's `notAfter`**, with the current instant **injected**
 //! in pure functions ⇒ the tests are deterministic.
 
@@ -66,7 +66,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // ---------------------------------------------------------------------------
-// Constantes
+// Constants
 // ---------------------------------------------------------------------------
 
 /// Name of the vault directory inside the `state_dir`.
@@ -77,41 +77,41 @@ pub const INVENTORY_NAME: &str = "inventory.json";
 pub const MANIFEST_NAME: &str = "manifest.json";
 /// Audit trail file (NDJSON).
 pub const AUDIT_NAME: &str = "audit.log";
-/// Subdirectorio de los certificados públicos (DER).
+/// Subdirectory for public certificates (DER).
 pub const CERTS_DIR: &str = "certs";
-/// Subdirectorio de las claves privadas cifradas.
+/// Subdirectory for encrypted private keys.
 pub const KEYS_DIR: &str = "keys";
 
-/// Versión del formato del inventario.
+/// Inventory format version.
 pub const INVENTORY_VERSION: u32 = 1;
-/// Versión del formato del manifiesto.
+/// Manifest format version.
 pub const MANIFEST_VERSION: u32 = 1;
 
 /// Magic of ONE certificate export package.
 pub const EXPORT_MAGIC: &[u8; 4] = b"MDC1";
 /// Magic of inter-node synchronization package.
 pub const SYNC_MAGIC: &[u8; 4] = b"MDCS";
-/// Magic del blob de clave privada cifrada.
+/// Encrypted private key blob magic.
 pub const KEY_MAGIC: &[u8; 4] = b"MDK1";
 
 /// KDF salt length (Argon2id).
 pub const SALT_LEN: usize = 16;
-/// Longitud del nonce de AEGIS-256.
+/// AEGIS-256 nonce length.
 pub const NONCE_LEN: usize = 32;
-/// Longitud de la etiqueta de AEGIS-256.
+/// AEGIS-256 tag length.
 pub const TAG_LEN: usize = 16;
-/// Longitud de la clave derivada.
+/// Derived key length.
 pub const DERIVED_KEY_LEN: usize = 32;
 
 /// Key Blob Associated Data (AAD): Binds the ciphertext to the `id`.
 pub const KEY_AAD_PREFIX: &[u8] = b"megadaemon-cert-vault/KEY1";
 
-/// Longitud máxima del `id` de un certificado.
+/// Maximum length of a certificate `id`.
 pub const MAX_ID_LEN: usize = 64;
 /// Maximum length of a certificate label.
 pub const MAX_LABEL_LEN: usize = 120;
 
-/// Días de margen por defecto para marcar un certificado como `expiring`.
+/// Default warning window in days to mark a certificate `expiring`.
 pub const DEFAULT_WARN_DAYS: i64 = 30;
 
 /// Streaming window size when copying blobs.
@@ -123,18 +123,18 @@ const CHUNK: usize = 64 * 1024;
 
 /// Parameters of the KDF (Argon2id) with which the private key is encrypted.
 ///
-/// Se guardan **dentro** del blob cifrado (`MDK1`), así que una clave
+/// Stored **inside** the encrypted blob (`MDK1`), so a key
 /// exported to another node can be decrypted even if the destination uses other
 /// default parameters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KdfParams {
-    /// Pases de Argon2id (`t`).
+    /// Argon2id passes (`t`).
     pub iterations: u32,
-    /// Memoria en KiB (`m`).
+    /// Memory in KiB (`m`).
     pub memory_kib: u32,
-    /// Carriles (`p`).
+    /// Lanes (`p`).
     pub parallelism: u32,
-    /// Longitud de la clave derivada en bytes.
+    /// Derived key length in bytes.
     pub key_len: usize,
 }
 
@@ -158,8 +158,8 @@ impl KdfParams {
     /// **Test parameters**: minimum cost (Argon2id needs `m >= 8·p`).
     ///
     /// They serve to make the tests deterministic **and** fast: the
-    /// implementación de Argon2id del repo es de referencia y en *debug*
-    /// 64 MiB × 3 pases tardan minutos.
+    /// repo's Argon2id implementation is a reference one and in *debug*
+    /// 64 MiB x 3 passes take minutes.
     pub fn fast() -> Self {
         KdfParams {
             iterations: 1,
@@ -171,7 +171,7 @@ impl KdfParams {
 }
 
 // ---------------------------------------------------------------------------
-// Inventario
+// Inventory
 // ---------------------------------------------------------------------------
 
 /// How the private key of a certificate is stored.
@@ -180,17 +180,17 @@ impl KdfParams {
 pub enum PrivateKeyRef {
     /// **Not exportable**: only the reference to the warehouse is saved
     /// (Android Keystore / TPM / PKCS#11).  The material **does not come out** of the
-    /// dispositivo y **no existe** en el disco.
+    /// device and **does not exist** on disk.
     NonExportable {
         /// Store where the key lives (`android_keystore`, `tpm`, `pkcs11`…).
         backend: String,
-        /// Referencia opaca dentro del almacén (alias, URI PKCS#11, slot…).
+        /// Opaque reference inside the store (alias, PKCS#11 URI, slot...).
         handle: String,
     },
     /// **Exportable**: Bytes are encrypted with AEGIS-256 on
-    /// `keys/<id>.key`; la clave de cifrado sale de Argon2id + frase de paso.
+    /// `keys/<id>.key`; encryption key comes from Argon2id + passphrase.
     Exportable {
-        /// Almacén/origen de la clave (informativo).
+        /// Key store/origin (informational).
         backend: String,
         /// Name of the file with the encrypted key, relative to the vault.
         file: String,
@@ -199,7 +199,7 @@ pub enum PrivateKeyRef {
     /// here; the key material lives on another node (or was not requested to
     /// will travel).  `sha256`/`len` identify the encrypted blob wherever it is.
     Remote {
-        /// Almacén/origen de la clave (informativo).
+        /// Key store/origin (informational).
         backend: String,
         /// SHA-256 encrypted blob key.
         sha256: String,
@@ -209,7 +209,7 @@ pub enum PrivateKeyRef {
 }
 
 impl PrivateKeyRef {
-    /// ¿Hay material de clave privada **local** y exportable?
+    /// Is there **local**, exportable private key material?
     pub fn is_exportable(&self) -> bool {
         matches!(self, PrivateKeyRef::Exportable { .. })
     }
@@ -234,34 +234,34 @@ impl PrivateKeyRef {
 pub struct CertificateEntry {
     /// Local identifier (unique in the vault).
     pub id: String,
-    /// Etiqueta legible ("FNMT persona física", "DNIe", ...).
+    /// Human-readable label ("FNMT persona fisica", "DNIe", ...).
     pub label: String,
-    /// Emisor (DN del `issuer`), en texto.
+    /// Issuer (`issuer` DN), as text.
     pub issuer: String,
-    /// Sujeto (DN del `subject`), en texto.
+    /// Subject (`subject` DN), as text.
     pub subject: String,
-    /// Número de serie en hexadecimal.
+    /// Serial number in hex.
     pub serial_number: String,
-    /// `notBefore` (epoch, segundos UTC).
+    /// `notBefore` (epoch, UTC seconds).
     pub not_before: i64,
-    /// `notAfter` (epoch, segundos UTC).
+    /// `notAfter` (epoch, UTC seconds).
     pub not_after: i64,
-    /// Algoritmo de firma del certificado (texto legible).
+    /// Certificate signature algorithm (human-readable text).
     pub signature_algorithm: String,
-    /// Algoritmo de la clave pública (texto legible).
+    /// Public key algorithm (human-readable text).
     pub public_key_algorithm: String,
-    /// Huella **SHA-256 del DER** en hexadecimal.
+    /// **DER SHA-256** fingerprint in hex.
     pub fingerprint_sha256: String,
     /// File with the DER of the certificate, related to the vault.
     pub der_file: String,
     /// How the private key is stored.
     pub key: PrivateKeyRef,
-    /// Epoch de alta en la bóveda.
+    /// Vault registration epoch.
     pub added_at: i64,
 }
 
 impl CertificateEntry {
-    /// Estado de caducidad respecto a `now`: `valid` | `expiring` | `expired`.
+    /// Expiration status relative to `now`: `valid` | `expiring` | `expired`.
     pub fn status_at(&self, now: i64, warn_days: i64) -> &'static str {
         expiry_status(self.not_after, now, warn_days)
     }
@@ -269,9 +269,9 @@ impl CertificateEntry {
 
 /// Expiration status calculated from the DER's `notAfter`.
 ///
-/// * `expired`  → ya ha pasado `not_after`.
-/// * `expiring` → caduca dentro de `warn_days`.
-/// * `valid`    → en vigor.
+/// * `expired`  -> `not_after` has passed.
+/// * `expiring` -> expires within `warn_days`.
+/// * `valid`    -> active.
 pub fn expiry_status(not_after: i64, now: i64, warn_days: i64) -> &'static str {
     if now > not_after {
         "expired"
@@ -285,16 +285,16 @@ pub fn expiry_status(not_after: i64, now: i64, warn_days: i64) -> &'static str {
 /// The complete inventory of the vault.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Inventory {
-    /// Versión del formato.
+    /// Format version.
     pub version: u32,
-    /// Epoch de la última escritura.
+    /// Last write epoch.
     pub updated_at: i64,
     /// User certificates.
     pub certificates: Vec<CertificateEntry>,
 }
 
 // ---------------------------------------------------------------------------
-// Manifiesto de sincronización
+// Sync manifest
 // ---------------------------------------------------------------------------
 
 /// How a key appears in the manifest.
@@ -310,21 +310,21 @@ pub enum ManifestKey {
     NonExportable {
         /// Warehouse where the key lives.
         backend: String,
-        /// Referencia opaca dentro del almacén.
+        /// Opaque reference inside the store.
         handle: String,
     },
     /// **exportable** key: the bytes are encrypted on the source node.
     ///
-    /// `sha256` es la huella del blob **cifrado** (nunca de la clave en
-    /// claro) e identifica el material donde esté.  `present` dice si ese
-    /// blob está **en este nodo**: `false` ⇒ el certificado está aquí pero la
-    /// clave vive en otro nodo.
+    /// `sha256` is the fingerprint of the **encrypted** blob (never the plaintext
+    /// key) and identifies the material wherever it lives. `present` says whether that
+    /// blob is **on this node**: `false` => the certificate is here but the
+    /// key lives on another node.
     Exportable {
-        /// Almacén/origen (informativo).
+        /// Store/origin (informational).
         backend: String,
-        /// SHA-256 del blob cifrado.
+        /// Encrypted blob SHA-256.
         sha256: String,
-        /// Longitud del blob cifrado.
+        /// Encrypted blob length.
         len: u64,
         /// Is the encrypted blob on this node?
         present: bool,
@@ -334,30 +334,30 @@ pub enum ManifestKey {
 /// A sync manifest entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestEntry {
-    /// Identificador del certificado.
+    /// Certificate identifier.
     pub id: String,
-    /// Etiqueta legible.
+    /// Human-readable label.
     pub label: String,
-    /// SHA-256 del DER del certificado.
+    /// Certificate DER SHA-256.
     pub der_sha256: String,
-    /// Longitud del DER.
+    /// DER length.
     pub der_len: u64,
     /// `notAfter` (epoch).
     pub not_after: i64,
     /// `notBefore` (epoch).
     pub not_before: i64,
-    /// Clave privada asociada (ver [`ManifestKey`]).
+    /// Associated private key (see [`ManifestKey`]).
     pub key: ManifestKey,
 }
 
 /// The sync manifest: what is on this node and with what footprint.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncManifest {
-    /// Versión del formato.
+    /// Format version.
     pub version: u32,
     /// Identifier of the node that generates the manifest.
     pub node: String,
-    /// Entradas (ordenadas por `id`).
+    /// Entries (sorted by `id`).
     pub entries: Vec<ManifestEntry>,
     /// SHA-256 canonical body (the sorted entries).
     pub digest: String,
@@ -366,7 +366,7 @@ pub struct SyncManifest {
 impl SyncManifest {
     /// Calculates (and sets) the canonical digest of the manifest.
     ///
-    /// El cuerpo canónico es el JSON de las entradas **ordenadas por `id`**:
+    /// Canonical body is the JSON of entries **sorted by `id`**:
     /// does not include timestamps or node name ⇒ two nodes with the
     /// same content give **exactly** the same SHA-256.
     pub fn compute_digest(&mut self) {
@@ -383,56 +383,56 @@ pub struct SyncOptions {
     /// exportables.
     pub include_exportable_keys: bool,
     /// Explicit user confirmation.  **Mandatory** if requested
-    /// material de clave privada.
+    /// private key material.
     pub confirm: bool,
 }
 
-/// Resultado de importar un paquete de sincronización.
+/// Result of importing a sync package.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct SyncReport {
-    /// Entradas importadas de verdad.
+    /// Actually imported entries.
     pub imported: usize,
     /// Entries that were already there (idempotence: they are not rewritten).
     pub unchanged: usize,
-    /// Entradas rechazadas (con motivo en `errors`).
+    /// Rejected entries (with reason in `errors`).
     pub rejected: usize,
-    /// Motivos de rechazo.
+    /// Rejection reasons.
     pub errors: Vec<String>,
     /// Digest the manifest **after** import.
     pub manifest_digest: String,
 }
 
 // ---------------------------------------------------------------------------
-// La bóveda
+// The vault
 // ---------------------------------------------------------------------------
 
 /// Private key material that is delivered to the vault when registering a
-/// certificado.
+/// certificate.
 #[derive(Debug, Clone)]
 pub enum KeyMaterial {
     /// **non-exportable** key: the vault stores **only** the reference.
     NonExportable {
         /// Warehouse where the key lives.
         backend: String,
-        /// Referencia opaca (alias/URI).
+        /// Opaque reference (alias/URI).
         handle: String,
     },
     /// **Exportable** key: Encrypted with AEGIS-256 and saved to disk.
     Exportable {
-        /// Almacén/origen (informativo).
+        /// Store/origin (informational).
         backend: String,
         /// Bytes of the private key (are encrypted; never saved in the clear).
         key_bytes: Vec<u8>,
     },
 }
 
-/// La bóveda de certificados.
+/// The certificate vault.
 pub struct CertVault {
     root: PathBuf,
 }
 
 impl CertVault {
-    /// Abre (o crea) la bóveda bajo `state_dir`.
+    /// Opens (or creates) the vault under `state_dir`.
     ///
     /// Directories with 0700 and files with 0600: they are user secrets.
     pub fn new(state_dir: &Path) -> Result<Self, String> {
@@ -450,24 +450,24 @@ impl CertVault {
         &self.root
     }
 
-    /// Ruta del inventario.
+    /// Inventory path.
     pub fn inventory_path(&self) -> PathBuf {
         self.root.join(INVENTORY_NAME)
     }
 
-    /// Ruta del manifiesto.
+    /// Manifest path.
     pub fn manifest_path(&self) -> PathBuf {
         self.root.join(MANIFEST_NAME)
     }
 
-    /// Ruta del log de auditoría.
+    /// Audit log path.
     pub fn audit_path(&self) -> PathBuf {
         self.root.join(AUDIT_NAME)
     }
 
-    // -- inventario ---------------------------------------------------------
+    // -- inventory ----------------------------------------------------------
 
-    /// Lee el inventario (vacío si no existe).
+    /// Reads the inventory (empty if it does not exist).
     pub fn inventory(&self) -> Result<Inventory, String> {
         let path = self.inventory_path();
         if !path.exists() {
@@ -483,7 +483,7 @@ impl CertVault {
         Ok(inv)
     }
 
-    /// Escribe el inventario (0600, atómico).
+    /// Writes the inventory (0600, atomic).
     pub fn write_inventory(&self, inv: &Inventory) -> Result<(), String> {
         let mut inv = inv.clone();
         inv.version = INVENTORY_VERSION;
@@ -500,7 +500,7 @@ impl CertVault {
         Ok(inv.certificates)
     }
 
-    /// Una entrada del inventario por `id`.
+    /// An inventory entry by `id`.
     pub fn get(&self, id: &str) -> Result<CertificateEntry, String> {
         let safe = sanitize_id(id)?;
         self.list()?
@@ -529,14 +529,14 @@ impl CertVault {
         Ok(data)
     }
 
-    // -- alta de certificados ------------------------------------------------
+    // -- certificate registration -------------------------------------------
 
-    /// Da de alta un certificado.
+    /// Registers a certificate.
     ///
-    /// * Con [`KeyMaterial::NonExportable`] **no se escribe ningún byte de
+    /// * With [`KeyMaterial::NonExportable`], **no key bytes are written**:
     /// key**: reference only.
-    /// * Con [`KeyMaterial::Exportable`] los bytes se cifran con AEGIS-256 y
-    ///   una clave derivada con Argon2id de `passphrase` (sal aleatoria por
+    /// * With [`KeyMaterial::Exportable`], bytes are encrypted with AEGIS-256 and
+    ///   an Argon2id key derived from `passphrase` (random salt per
     /// key) ⇒ on disk there is **never** clear material.
     pub fn add_certificate(
         &self,
@@ -628,11 +628,11 @@ impl CertVault {
         Ok(())
     }
 
-    // -- claves privadas -----------------------------------------------------
+    // -- private keys -------------------------------------------------------
 
     /// Opens (decrypts) the exportable private key of a certificate.
     ///
-    /// El material devuelto **no** se persiste en claro en ningún sitio: es
+    /// Returned material is **never** persisted in plaintext anywhere: it is
     /// to use it in memory (e.g. an mTLS handshake).
     pub fn unlock_private_key(&self, id: &str, passphrase: &str) -> Result<Vec<u8>, String> {
         let entry = self.get(id)?;
@@ -659,17 +659,17 @@ impl CertVault {
         unwrap_private_key(&entry.id, &blob, passphrase)
     }
 
-    // -- exportación / importación -------------------------------------------
+    // -- export / import ----------------------------------------------------
 
-    /// Exporta **un** certificado a un paquete portable.
+    /// Exports **one** certificate to a portable package.
     ///
     /// * If the key is **non-exportable**, the package carries the certificate
     /// public and the **reference** to the warehouse (the material does not leave).
     /// * If the key is **exportable**, the package also contains the material
-    ///   cifrado, y **exige `confirm: true`**: sin confirmación la función
+    ///   encrypted, and **requires `confirm: true`**: without confirmation the function
     /// It fails **before** touching anything and leaves a trace in the audit.
     ///
-    /// La `passphrase` es la misma con la que se cifró la clave: sirve para
+    /// `passphrase` is the same one used to encrypt the key: used to
     /// **decrypt and re-encrypt** the material with new salt, and incidentally
     /// shows that the caller has the passphrase.
     pub fn export_certificate(
@@ -755,12 +755,12 @@ impl CertVault {
         Ok(out)
     }
 
-    /// Importa un paquete de exportación.
+    /// Imports an export package.
     ///
     /// * The SHA-256 of the DER is **verified** before anything is written.
     /// * If the package includes private key material, it is necessary
-    ///   `confirm: true` (misma política que la exportación) y, si se pasa
-    ///   `passphrase`, se **descifra** para comprobar que la frase es correcta
+    ///   `confirm: true` (same policy as export) and, if `passphrase` is
+    ///   provided, it is **decrypted** to verify the passphrase is correct
     ///   (fail-closed).
     pub fn import_certificate(
         &self,
@@ -782,7 +782,7 @@ impl CertVault {
                 ));
             }
             if let Some(p) = passphrase {
-                // Comprobación de la frase de paso: si no descifra, no entra.
+                // Passphrase check: if it fails to decrypt, reject.
                 let _ = unwrap_private_key(&header.cert.id, &wrapped, p)?;
             }
         }
@@ -857,9 +857,9 @@ impl CertVault {
         Ok(entry)
     }
 
-    // -- sincronización entre nodos ------------------------------------------
+    // -- inter-node synchronization -----------------------------------------
 
-    /// Construye el manifiesto de sincronización y lo escribe en disco.
+    /// Builds the sync manifest and writes it to disk.
     pub fn refresh_manifest(&self) -> Result<SyncManifest, String> {
         let manifest = self.build_manifest()?;
         let bytes =
@@ -924,9 +924,9 @@ impl CertVault {
 
     /// Write a sync packet to another node (streaming).
     ///
-    /// Por defecto viajan **certificados públicos + referencias de clave no
+    /// By default, **public certificates + non-exportable key references** travel.
     /// exportable**.  The exportable private key is only replicated if
-    /// `opts.include_exportable_keys` **y** `opts.confirm` son true; en
+    /// `opts.include_exportable_keys` **and** `opts.confirm` are true; in
     /// In any other case the function fails (it is not half replicated).
     pub fn write_sync_bundle<W: Write>(
         &self,
@@ -953,7 +953,7 @@ impl CertVault {
             let include_wrapped = opts.include_exportable_keys && c.key.is_exportable();
             // The hash and length of the encrypted blob are **always** declared
             // (they identify the material), but the bytes only travel if the
-            // destino lo pide con `confirm`.
+            // destination requests them with `confirm`.
             let (wrapped_sha, wrapped_len) = match &c.key {
                 PrivateKeyRef::Exportable { file, .. } => {
                     let blob = fs::read(self.root.join(file))
@@ -1037,13 +1037,13 @@ impl CertVault {
         Ok(manifest)
     }
 
-    /// Lee (importa) un paquete de sincronización (streaming).
+    /// Reads (imports) a sync package (streaming).
     ///
     /// * The SHA-256 of each element is **verified** before writing it
     /// (fail-closed by input: a corrupted element does not touch the disk).
-    /// * Es **idempotente**: si el `id` ya está con el mismo SHA-256, no se
-    ///   reescribe (se cuenta como `unchanged`).
-    /// * Si el `id` existe con **distinto** SHA-256, la entrada se **rechaza**
+    /// * **Idempotent**: if `id` already exists with the same SHA-256, it is not
+    ///   rewritten (counted as `unchanged`).
+    /// * If `id` exists with a **different** SHA-256, the entry is **rejected**
     /// (a certificate that the user already had is not stepped on).
     pub fn read_sync_bundle<R: Read>(&self, r: &mut R) -> Result<SyncReport, String> {
         let mut buf: Vec<u8> = Vec::new();
@@ -1179,12 +1179,12 @@ impl CertVault {
         Ok(Outcome::Imported)
     }
 
-    // -- auditoría -----------------------------------------------------------
+    // -- audit --------------------------------------------------------------
 
     /// Adds a line to the audit log (NDJSON, 0600, *append*).
     ///
     /// The passphrase or bytes of the key are **never** written here:
-    /// sólo el `id`, la huella y una descripción de la acción.
+    /// only `id`, fingerprint, and an action description.
     pub fn audit(&self, event: &str, cert_id: &str, detail: &str) -> Result<(), String> {
         let rec = serde_json::json!({
             "ts": now(),
@@ -1205,7 +1205,7 @@ impl CertVault {
         Ok(())
     }
 
-    /// Lee el log de auditoría.
+    /// Reads the audit log.
     pub fn read_audit(&self) -> Result<Vec<String>, String> {
         let path = self.audit_path();
         if !path.exists() {
@@ -1220,7 +1220,7 @@ impl CertVault {
             .collect())
     }
 
-    /// Certificados caducados o a punto de caducar.
+    /// Expired or soon-to-expire certificates.
     pub fn expiry_warnings(
         &self,
         now_ts: i64,
@@ -1245,7 +1245,7 @@ enum Outcome {
 }
 
 // ---------------------------------------------------------------------------
-// Formatos: paquete de exportación y paquete de sincronización
+// Formats: export package and sync package
 // ---------------------------------------------------------------------------
 
 /// Reference to the key within an export package.
@@ -1312,7 +1312,7 @@ struct SyncHeaderEntry {
     include_wrapped: bool,
 }
 
-/// Cabecera del paquete de sincronización.
+/// Sync package header.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SyncHeader {
     version: u32,
@@ -1355,7 +1355,7 @@ fn sync_key_ref(k: &ManifestKey) -> SyncKeyRef {
         },
     }
 }
-/// Parsea un paquete de exportación: `(cabecera, DER, clave cifrada)`.
+/// Parses an export package: `(header, DER, encrypted key)`.
 fn parse_export_bundle(bundle: &[u8]) -> Result<(ExportHeader, Vec<u8>, Vec<u8>), String> {
     if bundle.len() < 12 {
         return Err("paquete truncado".to_string());
@@ -1389,14 +1389,14 @@ fn parse_export_bundle(bundle: &[u8]) -> Result<(ExportHeader, Vec<u8>, Vec<u8>)
 }
 
 // ---------------------------------------------------------------------------
-// Cifrado de la clave privada (AEGIS-256 + Argon2id)
+// Private key encryption (AEGIS-256 + Argon2id)
 // ---------------------------------------------------------------------------
 
 /// Encrypt the bytes of the private key with AEGIS-256.
 ///
-/// La clave de cifrado sale de `crate::argon2::derive_key` (Argon2id canónico
+/// Encryption key comes from `crate::argon2::derive_key` (canonical Argon2id
 /// from repo) with **16 byte random salt per key**; the nonce is also
-/// aleatorio.  El AAD ata el ciphertext al `id` ⇒ el blob de una clave no se
+/// random. AAD binds the ciphertext to `id` => one key's blob cannot be
 /// can hit another's hole.
 pub fn wrap_private_key(
     id: &str,
@@ -1472,7 +1472,7 @@ pub fn unwrap_private_key(id: &str, blob: &[u8], passphrase: &str) -> Result<Vec
     crate::aegis::decrypt(&dk, nonce, ct, &ad, tag)
 }
 
-/// AAD del blob de clave: prefijo + `id` del certificado.
+/// Key blob AAD: prefix + certificate `id`.
 fn key_aad(id: &str) -> Vec<u8> {
     let mut ad = KEY_AAD_PREFIX.to_vec();
     ad.extend_from_slice(id.as_bytes());
@@ -1480,29 +1480,29 @@ fn key_aad(id: &str) -> Vec<u8> {
 }
 
 // ---------------------------------------------------------------------------
-// Parseo DER mínimo (X.509)
+// Minimal DER parsing (X.509)
 // ---------------------------------------------------------------------------
 
 /// What is extracted from an X.509 certificate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedCertificate {
-    /// Número de serie en hexadecimal.
+    /// Serial number in hex.
     pub serial_number: String,
-    /// Emisor (DN del `issuer`).
+    /// Issuer (`issuer` DN).
     pub issuer: String,
-    /// Sujeto (DN del `subject`).
+    /// Subject (`subject` DN).
     pub subject: String,
-    /// `notBefore` en epoch (UTC).
+    /// `notBefore` as epoch (UTC).
     pub not_before: i64,
-    /// `notAfter` en epoch (UTC).
+    /// `notAfter` as epoch (UTC).
     pub not_after: i64,
-    /// Algoritmo de firma (texto legible).
+    /// Signature algorithm (human-readable text).
     pub signature_algorithm: String,
-    /// Algoritmo de la clave pública (texto legible).
+    /// Public key algorithm (human-readable text).
     pub public_key_algorithm: String,
 }
 
-/// Lee un TLV DER: devuelve `(tag, contenido, posición siguiente)`.
+/// Reads a DER TLV: returns `(tag, content, next position)`.
 fn der_tlv(buf: &[u8], pos: usize) -> Result<(u8, &[u8], usize), String> {
     if pos + 2 > buf.len() {
         return Err("DER truncado".to_string());
@@ -1532,12 +1532,12 @@ fn der_tlv(buf: &[u8], pos: usize) -> Result<(u8, &[u8], usize), String> {
     Ok((tag, &buf[start..end], end))
 }
 
-/// Parsea un certificado X.509 en DER.
+/// Parses a DER-encoded X.509 certificate.
 ///
-/// **A mano** (no hay `x509-parser` en `Cargo.toml`): se recorre
+/// **By hand** (no `x509-parser` in `Cargo.toml`): traverses
 /// `Certificate → TBSCertificate → {version, serial, signature, issuer,
-/// validity, subject, subjectPublicKeyInfo}` y se leen `notBefore`/`notAfter`
-/// como `UTCTime`/`GeneralizedTime`.
+/// validity, subject, subjectPublicKeyInfo}` and reads `notBefore`/`notAfter`
+/// as `UTCTime`/`GeneralizedTime`.
 pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, String> {
     let (tag, cert, _) = der_tlv(der, 0)?;
     if tag != 0x30 {
@@ -1555,7 +1555,7 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, String> {
 
     let mut pos = 0usize;
     let (tag, _version, next) = der_tlv(tbs, pos)?;
-    pos = if tag == 0xA0 { next } else { pos }; // `version` es opcional ([0])
+    pos = if tag == 0xA0 { next } else { pos }; // `version` is optional ([0])
     let (tag, serial, pos2) = der_tlv(tbs, pos)?;
     if tag != 0x02 {
         return Err("número de serie ausente".to_string());
@@ -1590,11 +1590,11 @@ pub fn parse_certificate(der: &[u8]) -> Result<ParsedCertificate, String> {
     })
 }
 
-/// Convierte un `UTCTime` / `GeneralizedTime` DER a epoch (UTC).
+/// Converts a DER `UTCTime` / `GeneralizedTime` to epoch (UTC).
 fn parse_time(tag: u8, content: &[u8]) -> Result<i64, String> {
     let s = std::str::from_utf8(content).map_err(|_| "fecha no UTF-8".to_string())?;
     let (year, rest) = match tag {
-        // UTCTime: YYMMDDHHMMSSZ (dos dígitos de año)
+        // UTCTime: YYMMDDHHMMSSZ (two-digit year)
         0x17 => {
             if s.len() < 11 {
                 return Err("UTCTime demasiado corto".to_string());
@@ -1627,7 +1627,7 @@ fn parse_time(tag: u8, content: &[u8]) -> Result<i64, String> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return Err("fecha fuera de rango".to_string());
     }
-    // Desplazamiento horario: 'Z' (UTC) o ±hhmm.
+    // Timezone offset: 'Z' (UTC) or +-hhmm.
     let tail = &rest[10.min(rest.len())..];
     let offset_secs: i64 = if tail.starts_with('Z') || tail.is_empty() {
         0
@@ -1661,7 +1661,7 @@ fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Nombre legible del algoritmo de una `AlgorithmIdentifier`.
+/// Human-readable algorithm name from an `AlgorithmIdentifier`.
 fn algorithm_name(alg: &[u8]) -> String {
     let Ok((tag, oid_raw, _)) = der_tlv(alg, 0) else {
         return "desconocido".to_string();
@@ -1713,7 +1713,7 @@ fn spki_algorithm(spki: &[u8]) -> String {
     }
 }
 
-/// Decodifica un OID DER a forma "1.2.840.113549".
+/// Decodes a DER OID into "1.2.840.113549" form.
 fn decode_oid(raw: &[u8]) -> String {
     if raw.is_empty() {
         return String::new();
@@ -1740,7 +1740,7 @@ fn decode_oid(raw: &[u8]) -> String {
     parts.join(".")
 }
 
-/// Nombre corto de un OID de atributo (`CN`, `O`, `C`, ...).
+/// Short name for an attribute OID (`CN`, `O`, `C`, ...).
 fn oid_short_name(raw: &[u8]) -> String {
     let oid = decode_oid(raw);
     match oid.as_str() {
@@ -1761,7 +1761,7 @@ fn oid_short_name(raw: &[u8]) -> String {
     }
 }
 
-/// Decodifica un valor de directorio a texto.
+/// Decodes a directory value to text.
 fn decode_string(tag: u8, raw: &[u8]) -> String {
     match tag {
         0x0C | 0x13 | 0x16 | 0x1A | 0x14 => String::from_utf8_lossy(raw).to_string(),
@@ -1782,7 +1782,7 @@ fn decode_string(tag: u8, raw: &[u8]) -> String {
     }
 }
 
-/// Renderiza un `Name` (RDNSequence) como texto `CN=..., O=...`.
+/// Renders a `Name` (RDNSequence) as `CN=..., O=...` text.
 fn render_name(name: &[u8]) -> String {
     let mut parts: Vec<String> = Vec::new();
     let mut pos = 0usize;
@@ -1817,10 +1817,10 @@ fn render_name(name: &[u8]) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Utilidades
+// Utilities
 // ---------------------------------------------------------------------------
 
-/// Bytes a hexadecimal en minúsculas.
+/// Bytes to lowercase hex.
 pub fn hex(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -1831,14 +1831,14 @@ pub fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// SHA-256 en hexadecimal.
+/// SHA-256 in hex.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
     hex(&h.finalize())
 }
 
-/// Epoch actual (segundos).
+/// Current epoch (seconds).
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1859,7 +1859,7 @@ fn node_id() -> String {
     }
 }
 
-/// Bytes aleatorios criptográficos (`/dev/urandom`).
+/// Cryptographic random bytes (`/dev/urandom`).
 fn random_bytes(n: usize) -> Vec<u8> {
     use std::io::Read as _;
     if let Ok(mut f) = fs::File::open("/dev/urandom") {
@@ -1885,7 +1885,7 @@ fn random_bytes(n: usize) -> Vec<u8> {
     out
 }
 
-/// Valida un `id` de certificado (sin rutas ni separadores).
+/// Validates a certificate `id` (no paths or separators).
 pub fn sanitize_id(id: &str) -> Result<String, String> {
     let n = id.trim();
     if n.is_empty() {
@@ -1919,12 +1919,12 @@ pub fn sanitize_label(label: &str) -> Result<String, String> {
     Ok(n)
 }
 
-/// Escribe un fichero de forma atómica con permisos `mode`.
+/// Atomically writes a file with permissions `mode`.
 ///
 /// MEASURED (2026-11-23, quality audit): this function was the ONLY
 /// correct implementation of the "write without truncating the destination" pattern,
 /// but it was **private** in this module ⇒ the other modules that save
-/// estado (cola de tareas, cuota, plan de backup) seguían usando `fs::write`
+/// state (task queue, quota, backup plan) kept using `fs::write`
 /// (which truncates).  Now the canonical implementation lives in
 /// [`crate::util_fs::write_atomic`] and here it is only delegated.
 fn write_atomic(path: &Path, data: &[u8], mode: u32) -> Result<(), String> {
@@ -1943,7 +1943,7 @@ fn stream_out<W: Write>(w: &mut W, data: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// Lee exactamente `len` bytes del flujo (streaming, por trozos).
+/// Reads exactly `len` bytes from the stream (streaming, chunked).
 fn read_exact_streaming<R: Read>(r: &mut R, len: u64) -> Result<Vec<u8>, String> {
     let mut out: Vec<u8> = Vec::with_capacity(std::cmp::min(len as usize, 1024 * 1024));
     let mut left = len;

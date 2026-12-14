@@ -5,80 +5,80 @@
 # It is installed in: /data/adb/service.d/99-megadaemon.sh (chmod 755)
 # Magisk executes everything in service.d when the mobile starts.
 #
-# Garantías:
+# Guarantees:
 # * megadaemon boots as a DECOUPLED daemon (setsid + nohup): does not die
-# when closing Termux nor the shell session that launched it;
+#   when closing Termux or the shell session that launched it;
 # * if the process crashes, it is relaunched (supervisor with backoff);
-#   * log rotativo: 10 MB por fichero, 5 ficheros (=> 50 MB máx.);
-# * the API key and the rest of the secrets are read from a file 600, NEVER
-# from the command line (it would be in /proc/*/cmdline).
+# * rotating log: 10 MB per file, 5 files (=> 50 MB max);
+# * API key and other secrets are read from a 0600 file, NEVER
+#   from the command line (which would expose them in /proc/*/cmdline).
 #
 # v13.2.5 — https://github.com/boolforge/megadaemon
 # =====================================================================
 
-# MEASURED (2026-11-23, movil): `/data/local/tmp` es VOLATIL: al reiniciar el
-# movil desaparece el binario => el supervisor se quedaba relanzando y
-# failing with "megadaemon-core does not exist" (no daemon, no tunnel, no
-# nada).  Ahora todo vive en `/data/adb/megadaemon` (persistente, root).
-# MEASURED (2026-11-28): prefix can be changed by environment (the others
-# stack scripts already do it: 98-cloudflared.sh, tunnel-watchdog.sh and the
-# guardian read MEGADAEMON_PREFIX).  The default value does not change.
+# MEASURED (2026-11-23, phone): `/data/local/tmp` is VOLATILE: on phone
+# reboot the binary disappears => the supervisor kept relaunching and
+# failing with "megadaemon-core does not exist" (no daemon, no tunnel,
+# nothing). Now everything lives in `/data/adb/megadaemon` (persistent, root).
+# MEASURED (2026-11-28): prefix can be overridden via env (the other
+# stack scripts already do it: 98-cloudflared.sh, tunnel-watchdog.sh, and the
+# keeper read MEGADAEMON_PREFIX). Default value does not change.
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
-# If the mobile has the binary in the old path (installed by hand), it will
-# migrates on first boot.
+# If the phone has the binary in the old path (installed manually), it is
+# migrated on first boot.
 LEGACY_PREFIX=/data/local/tmp/megadaemon
 BIN="$PREFIX/megadaemon-core"
 # v15: old known-good binary (for auto-rollback if the new one doesn't boot).
 PREV_BIN="$PREFIX/megadaemon-core.prev"
 ENV_FILE="$PREFIX/megadaemon.env"
-# ⚠️ The environment is read HERE, in the header, and not just before starting the
-# daemon: Sibling scripts that are launched separately (Magisk service.d:
-# 98-cloudflared.sh y su watchdog) son hermanos del supervisor, NO hijos =>
-# no heredan su entorno => leen el env por su cuenta. Y todo hijo del
-# supervisor necesita `MEGADAEMON_STATE_DIR` (tunnel.url, channel.json,
-# peers.json, audit.ndjson, board.sqlite and the key: ALL in the same place).
+# The environment is read HERE, in the header, not just before starting the
+# daemon: sibling scripts launched separately (Magisk service.d:
+# 98-cloudflared.sh and its watchdog) are siblings of the supervisor, NOT
+# children => they do not inherit its env => they read env on their own.
+# Every child of the supervisor needs `MEGADAEMON_STATE_DIR` (tunnel.url,
+# channel.json, peers.json, audit.ndjson, board.sqlite, and key: ALL together).
 if [ -f "$ENV_FILE" ]; then
     . "$ENV_FILE" 2>/dev/null
 fi
-# The defaults are ALWAYS exported, not only when the env file exists.
-# BUG MEASURED (2026-11-21): con el export dentro del `if`, si el móvil no
-# tiene $ENV_FILE el daemon caía al default DEL CRATE RUST
-# (/data/user/0/com.agy/files/megadaemon/state), which does NOT exist on the mobile
-# => la key, tunnel.url, channel.json, peers.json, audit.ndjson y
-# board.sqlite se dispersaban => 403 global y /channel.json sin 'quick'.
+# Defaults are ALWAYS exported, not only when the env file exists.
+# BUG MEASURED (2026-11-21): with export inside the `if`, if the phone lacked
+# $ENV_FILE the daemon fell back to the RUST CRATE DEFAULT
+# (/data/user/0/com.agy/files/megadaemon/state), which does NOT exist on the phone
+# => key, tunnel.url, channel.json, peers.json, audit.ndjson, and
+# board.sqlite scattered => global 403 and /channel.json without 'quick'.
 # Only NON-secret variables are exported to children: the API key is
-# exports below, only to the daemon (same as before).
+# exported below, only to the daemon (same as before).
 export MEGADAEMON_STATE_DIR="${MEGADAEMON_STATE_DIR:-$PREFIX/state}"
-# MEASURED (2026-11-23): the daemon took the binary path of a
-# constante hardcodeada que apuntaba a la ruta VOLATIL /data/local/tmp =>
-# the auto-updater did not find the binary ("could not calculate the
-# sha256") and the phone was NEVER updated. Here the prefix and
-# the true path: a single source of truth for the supervisor, the daemon,
-# the self-updater and the environment repairer.
+# MEASURED (2026-11-23): the daemon took the binary path from a
+# hardcoded constant pointing to VOLATILE /data/local/tmp =>
+# the auto-updater did not find the binary ("could not compute sha256")
+# and the phone NEVER updated. Here prefix and real path are exported:
+# a single source of truth for the supervisor, daemon,
+# self-updater, and environment repairer.
 export MEGADAEMON_PREFIX="$PREFIX"
 export MEGADAEMON_BIN="$PREFIX/megadaemon-core"
 export MEGADAEMON_LISTEN="${MEGADAEMON_LISTEN:-127.0.0.1:9090}"
-# MEASURED (2026-11-27, mobile capture): the local LLM (llama-server) lived
-# on port 8080, which is the SAME port the daemon uses as the cockpit ALIAS
+# MEASURED (2026-11-27, phone capture): local LLM (llama-server) lived
+# on port 8080, which is the SAME port the daemon uses as a cockpit ALIAS
 # (the new binary serves 3000/3030/8090/8080 and the web bridge takes 80/8080).
-# Dos procesos peleando por el mismo puerto => EADDRINUSE => el daemon se
-# fell when starting; and if the llama-server won, the cockpit disappeared from the
-# 8080 (the UI gave ERR_CONNECTION_REFUSED).
-# The local LLM now has ITS OWN port (8081) and this export says which
-# is.  Without it, the daemon uses its default, which is 8081 itself.
+# Two processes fighting over the same port => EADDRINUSE => the daemon
+# crashed on startup; and if llama-server won, cockpit disappeared from
+# 8080 (UI gave ERR_CONNECTION_REFUSED).
+# Local LLM now has ITS OWN port (8081) and this export declares it.
+# Without it, the daemon uses its default, which is also 8081.
 export SEERE_LLM="${SEERE_LLM:-http://127.0.0.1:8081}"
-# The log is configurable (to be able to TEST the supervisor without /sdcard).
+# Log path is configurable (to TEST the supervisor without /sdcard).
 LOG="${MEGADAEMON_LOG:-/sdcard/megadaemon.log}"
 LOG_DIR=/sdcard/megadaemon-logs
 MAX_BYTES=$((10 * 1024 * 1024))
 KEEP=5
-# Cockpit port.  Configurable by MEGADAEMON_COCKPIT_PORT (read from
-# environment file); the default value is the one used by the current deployment.
+# Cockpit port. Configurable via MEGADAEMON_COCKPIT_PORT (read from
+# env file); default matches the current deployment.
 PORT=9090
 URL_FILE="${MEGADAEMON_URL_FILE:-/sdcard/megadaemon.url}"
 STATE_FILE="${MEGADAEMON_STATE_FILE:-/sdcard/megadaemon.state}"
-# Fallos de arranque seguidos => se considera fallo de código y el supervisor
-# stops (before it retried in infinite loop and ate the battery).
+# Consecutive startup failures => treated as a code bug and supervisor
+# backs off (previously retried in a tight loop and drained the battery).
 MAX_FAST_FAILS=3
 fast_fails=0
 
@@ -96,9 +96,9 @@ write_url() {
     } > "$URL_FILE" 2>/dev/null
 }
 
-# System python3 interpreter (Termux or the Antigravity sandbox):
-# they use Antigravity's web bridge and MCP bridge synchronization.
-# It is solved ONE time: the phone runs out of RAM.
+# System python3 interpreter (Termux or Antigravity sandbox):
+# used by the web bridge and Antigravity MCP bridge sync.
+# Resolved ONCE: the phone is tight on RAM.
 PY_BIN=""
 for cand in /data/data/com.termux/files/usr/bin/python3 \
             /data/data/com.agy/files/usr/bin/python3 \
@@ -107,8 +107,8 @@ for cand in /data/data/com.termux/files/usr/bin/python3 \
 done
 URL_FILE="${MEGADAEMON_URL_FILE:-/sdcard/megadaemon.url}"
 STATE_FILE="${MEGADAEMON_STATE_FILE:-/sdcard/megadaemon.state}"
-# Fallos de arranque seguidos => se considera fallo de código y el supervisor
-# stops (before it retried in infinite loop and ate the battery).
+# Consecutive startup failures => treated as a code bug and supervisor
+# backs off (previously retried in a tight loop and drained the battery).
 MAX_FAST_FAILS=3
 fast_fails=0
 
@@ -120,18 +120,18 @@ write_state() {
 # Real cockpit URL: the user does not have to guess the port.
 #
 # NOTE (P0, 2026-11-19): port 9090 is protected by the API key gate
-# y el NAVEGADOR NO PUEDE mandar la cabecera X-API-Key -> en Chrome / sale un
-# 401 with a JSON error, not the interface.  URLs that really work
-# in the browser are the aliases (80/3000/3030/8090/8080): they are served by the
-# web bridge with old binaries and the daemon itself with the new binary.
+# and the BROWSER CANNOT send the X-API-Key header -> in Chrome `/` shows a
+# 401 JSON error, not the UI. URLs that actually work
+# in the browser are the aliases (80/3000/3030/8090/8080): served by the
+# web bridge with old binaries and by the daemon itself with the new binary.
 write_url() {
     {
         echo "# MegaDaemon - cockpit (generado por 99-megadaemon.sh)"
         echo "# ABRE EN EL MOVIL (Chrome) - cualquiera de estos funciona:"
         for p in 80 3000 3030 8090 8080; do
             hp=$(printf '%04X' "$p")
-            # Only those who are really listening (if not, the browser
-            # da ERR_CONNECTION_REFUSED).
+            # Only ports actually listening (otherwise the browser
+            # returns ERR_CONNECTION_REFUSED).
             if grep -qiE ":$hp [0-9a-f]{8}:[0-9a-f]{4} 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
                 echo "UI=http://localhost:$p/"
             fi
@@ -158,7 +158,7 @@ rotate() {
     sz=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
     [ "$sz" -gt "$MAX_BYTES" ] || return 0
     mkdir -p "$LOG_DIR" 2>/dev/null
-    # renombra .4 -> .5, .3 -> .4 ... .1 -> .2 y el actual a .1
+    # Rename .4 -> .5, .3 -> .4 ... .1 -> .2 and current to .1
     i=$((KEEP - 1))
     while [ "$i" -ge 1 ]; do
         [ -f "$LOG_DIR/megadaemon.log.$i" ] && mv -f "$LOG_DIR/megadaemon.log.$i" "$LOG_DIR/megadaemon.log.$((i + 1))"
@@ -169,14 +169,14 @@ rotate() {
 }
 
 # --- PODA DE CACHES (v17) --------------------------------------------------
-# MEASURED on 2026-11-21 on mobile: /data/local/tmp/megadaemon occupied 257 MB,
+# MEASURED on 2026-11-21 on phone: /data/local/tmp/megadaemon used 257 MB,
 # of which 90 MB were REGENERABLE caches:
-#   * dex/       (29 MB) -> DEX decompilados: se regeneran al vuelo;
-#   * sync_snap/ (60 MB) -> snapshots de conversaciones sincronizadas: se
-# They regenerate, and the old ones do not contribute anything.
+#   * dex/       (29 MB) -> decompiled DEX: regenerated on the fly;
+#   * sync_snap/ (60 MB) -> synced conversation snapshots: regenerated,
+#     and old ones add no value.
 #
-# They are pruned by AGE (the recent is not touched) and only once a day:
-# At rest it costs NOTHING.
+# Pruned by AGE (recent files untouched) and at most once per day:
+# at idle it costs NOTHING.
 PRUNE_DIAS_DEX=${MEGADAEMON_PRUNE_DIAS_DEX:-7}
 PRUNE_DIAS_SNAP=${MEGADAEMON_PRUNE_DIAS_SNAP:-14}
 last_prune=0
@@ -192,7 +192,7 @@ prune_caches() {
             *)     dias=$PRUNE_DIAS_SNAP ;;
         esac
         _antes=$(du -sk "$d" 2>/dev/null | cut -f1)
-        # ficheros con mas de $dias de antiguedad
+        # Files older than $dias days
         find "$d" -type f -mtime "+$dias" -delete 2>/dev/null
         _despues=$(du -sk "$d" 2>/dev/null | cut -f1)
         if [ -n "$_antes" ] && [ -n "$_despues" ] && [ "$_antes" -gt "$_despues" ]; then
@@ -205,19 +205,19 @@ prune_caches() {
 }
 
 # --- web interface: template has to exist BEFORE starting -------
-# El cockpit busca la plantilla en $MEGADAEMON_WEB_TEMPLATE, <bin>/web/,
-# ./web/ and in the private path of the app.  On mobile the binary lives in
-# /data/local/tmp/megadaemon and the deployment did NOT leave the template there:
-# el cockpit servía un <h1> de 45 bytes y la UI "no funcionaba" sin que
-# no error came out.  Here it is copied to the first place where it appears.
+# Cockpit looks for the template in $MEGADAEMON_WEB_TEMPLATE, <bin>/web/,
+# ./web/, and the app's private path. On the phone the binary lived in
+# /data/local/tmp/megadaemon and deployment did NOT place the template there:
+# cockpit served a 45-byte <h1> and the UI "didn't work" with no error
+# logged. Here it is copied from the first location where it exists.
 ensure_web_template() {
     # MEASURED (2026-11-23): cockpit_template.html was served (V1: 7 views,
-    # SIN nodos, SIN logs, SIN configuracion) => "la web UI es lo peor del
-    # project". Now the **V2** materializes (cockpit_v2.html: 12
-    # vistas) y la V1 se queda disponible en `/legacy`.
+    # NO nodes, NO logs, NO settings) => "the web UI is the worst part of the
+    # project". Now **V2** is materialized (cockpit_v2.html: 12 views)
+    # and V1 stays available at `/legacy`.
     #
-    # V2 is embedded in the binary, so if there is none on disk it will be
-    # Embedding serves: the UI never falls into the placeholder.
+    # V2 is embedded in the binary, so if none is on disk the embedded one
+    # is served: the UI never falls back to the placeholder.
     if [ -f "$PREFIX/web/cockpit_v2.html" ]; then
         export MEGADAEMON_WEB_TEMPLATE_V2="$PREFIX/web/cockpit_v2.html"
     else
@@ -236,7 +236,7 @@ ensure_web_template() {
             fi
         done
     fi
-    # V1 (legacy) is left where it was: the daemon serves it in /legacy.
+    # V1 (legacy) is left where it was: the daemon serves it at /legacy.
     if [ -f "$PREFIX/web/cockpit_template.html" ]; then
         export MEGADAEMON_WEB_TEMPLATE="$PREFIX/web/cockpit_template.html"
     fi
@@ -246,15 +246,15 @@ ensure_web_template() {
 }
 
 # --- detection of alias ports already served ------------------------------
-# The new binary (v13.4+) listens to the cockpit at 0.0.0.0 and also at
-# alias ports 3000/3030/8090/8080.  If the daemon already serves them, the bridge
-# excess web and starting it would be fighting for the bind (EADDRINUSE), which can
-# tumbar al daemon nuevo al arrancar.  Se lee /proc/net/tcp{,6}: sin forks y
-# without extra processes (the phone uses only RAM).
+# The new binary (v13.4+) listens for cockpit on 0.0.0.0 and also on
+# alias ports 3000/3030/8090/8080. If the daemon already serves them, the web
+# bridge is redundant and starting it would fight over bind (EADDRINUSE),
+# crashing the new daemon on startup. Reads /proc/net/tcp{,6}: zero forks
+# and no extra processes (the phone is tight on RAM).
 #   80=0050  3000=0BB8  3030=0BC6  8080=1F90  8090=1F9A   (hex)
 alias_ports_listening() {
     for hp in 0050 0BB8 0BC6 1F90 1F9A; do
-        # <local>:<puerto> <remoto> 0A   (0A = estado LISTEN)
+        # <local>:<port> <remote> 0A   (0A = LISTEN state)
         if grep -qiE ":$hp [0-9a-f]{8}:[0-9a-f]{4} 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
             return 0
         fi
@@ -263,21 +263,21 @@ alias_ports_listening() {
 }
 
 # --- web bridge (old binaries without alias ports) ---------------------
-# Until a binary is deployed that listens on 3000/3030/8090 (alias),
-# the real cockpit only listens on 9090 and the navigator receives 401 (the gate of
-# API key needs headers which Chrome doesn't send).  This local bridge
-# reenvía 3000/3030/8090/8080 -> 9090 e inyecta la X-API-Key del propio
-# device, so that the UI loads the same on mobile.
+# Until a binary listening on 3000/3030/8090 (aliases) is deployed,
+# the real cockpit only listens on 9090 and browsers get 401 (the API key
+# gate needs headers Chrome does not send). This local bridge
+# forwards 3000/3030/8090/8080 -> 9090 and injects the device's X-API-Key
+# so the UI still loads on the phone.
 BRIDGE="$PREFIX/web_bridge.py"
 
-# Alias ​​ports that the bridge can pick up.  The new daemon serves 3000/3030/
-# 8090 (and 9090); the bridge should only stay with those that the daemon DOES NOT
-# serves (80 and 8080).  Less ports = less threads = less RAM on the phone.
+# Alias ports the bridge may claim. The new daemon serves 3000/3030/8090
+# (and 9090); the bridge should only claim ports the daemon does NOT
+# serve (80 and 8080). Fewer ports = fewer threads = less RAM on the phone.
 BRIDGE_CANDIDATES="80 3000 3030 8090 8080"
 
-# Alias ​​ports that NO ONE is serving yet: these are the ones that the bridge should
-# take.  If the daemon already serves them, it gives them to you (if not, EADDRINUSE and the
-# new daemon crashes on startup).
+# Alias ports NOBODY is serving yet: these are what the bridge should
+# claim. If the daemon already serves them, yield (otherwise EADDRINUSE
+# crashes the new daemon on startup).
 alias_ports_free() {
     out=""
     for p in $BRIDGE_CANDIDATES; do
@@ -290,13 +290,13 @@ alias_ports_free() {
 }
 
 # --- PID FILES AND STACK LOCKS ----------------------------------
-# MEASURED (2026-11-28, movil Samsung+Magisk): el stack se MULTIPLICABA (4
-# supervisors, 5 cloudflared, 4 watchdogs, 6 daemons, load1=58) because the
-# "¿esta vivo?" se contestaba LEYENDO /proc/<pid>/cmdline: con SELinux ese
-# cmdline no se puede leer => el proceso se descartaba => el guardian
-# He believed that the supervisor was dead and relaunched him BEHIND the live one.
-# Ahora: ficheros de PID (pid + starttime) + cerrojos atomicos + `kill -0`
-# (which DO NOT read the cmdline).  See the PID-FILES BLOCK below.
+# MEASURED (2026-11-28, Samsung+Magisk phone): the stack MULTIPLIED (4
+# supervisors, 5 cloudflared, 4 watchdogs, 6 daemons, load1=58) because
+# "is it alive?" was answered by READING /proc/<pid>/cmdline: under SELinux
+# cmdline is unreadable => the process was skipped => the keeper
+# thought the supervisor was dead and relaunched it BEHIND the live one.
+# Now: PID files (pid + starttime) + atomic locks + `kill -0`
+# (none of which read cmdline). See the PID-FILES BLOCK below.
 PID_SUPERVISOR="$PREFIX/supervisor.pid"
 PID_DAEMON="$PREFIX/daemon.pid"
 PID_CLOUDFLARED="$PREFIX/cloudflared.pid"
@@ -589,9 +589,9 @@ daemon_estado() {
     return 2
 }
 
-# Registra el PID del cloudflared recien arrancado.  `setsid` puede hacer
-# fork (entonces $! no es el cloudflared): se comprueba /proc/<pid> y, si no
-# exists, the cloudflared of that port is searched and adopted.
+# Record PID of newly started cloudflared. `setsid` may fork (so $! is not
+# cloudflared): check /proc/<pid> and if missing, find and adopt the
+# cloudflared for that port.
 registrar_cloudflared() {
     _rc_f=$1; _rc_p=$2; _rc_pat=$3
     if [ -d "/proc/$_rc_p" ]; then
@@ -609,8 +609,8 @@ ensure_web_bridge() {
         return 0
     fi
     # If the daemon is ALREADY listening on the alias ports (v13.4+ binary: 3000/3030/
-    # 8090), the bridge is over and also collides with (EADDRINUSE).  It is checked
-    # with ss and, if it does not exist, with a toybox connect().
+    # 8090), the bridge is redundant and collides (EADDRINUSE). Check
+    # with ss and, if unavailable, with a toybox connect().
     if ss -ltn 2>/dev/null | grep -q ":3000"; then
         return 0
     fi
@@ -641,8 +641,8 @@ ensure_web_bridge() {
         log "AVISO: sin python3 no se puede arrancar el puente web ($BRIDGE)"
         return 1
     fi
-    # Keeper: If the bridge dies (killed by an agent shell, OOM, or
-    # reset), gets up again in 5 s.  Before it took up to 60 s and the
+    # Keeper: if the bridge dies (killed by an agent shell, OOM, or
+    # reset), it restarts in 5s. Previously it took up to 60s and the
     # user saw ERR_CONNECTION_REFUSED in the browser.
     setsid nohup sh -c "while true; do '$py' '$BRIDGE' >>'$PREFIX/bridge.log' 2>&1; sleep 5; done" >/dev/null 2>&1 </dev/null &
     log "puente web arrancado (con keeper): 3000/3030/8090/8080/80 -> 127.0.0.1:$PORT (python3: $py)"
@@ -651,21 +651,21 @@ ensure_web_bridge() {
 
 # --- Local LLM (llama-server) ----------------------------------------------
 #
-# MEASURED (2026-11-27, cell phone capture): the chat died with
+# MEASURED (2026-11-27, phone capture): chat died with
 #   ERR_LLM_UNREACHABLE:
-# LLM_UNREACHABLE:127.0.0.1:8080:Connection refused (error 111)
-# because the call-server ** WAS NOT STARTED **: no one picked it up.  He
-# supervisor keeps the daemon, web bridge, and tunnels alive, but
-# llama-server there was no trace (grep "llama" in this script: 0 results
-# real; the 4 hits were the word "call" in comments).
+#   LLM_UNREACHABLE:127.0.0.1:8080:Connection refused (error 111)
+# because llama-server **WAS NOT STARTED**: nobody launched it. The
+# supervisor kept the daemon, web bridge, and tunnels alive, but
+# llama-server was missing (grep "llama" in this script: 0 real hits;
+# the 4 hits were the Spanish word "llama" in comments).
 #
-# With the local LLM down, the waterfall is left WITHOUT CLOUD (all
-# free providers on pause due to quota) and the chat goes dead.
+# With the local LLM down, the waterfall runs out of cloud providers (all
+# free providers paused on quota) and chat goes dead.
 #
-# The local LLM uses port 8081 (NOT 8080: that is the cockpit alias).
+# Local LLM uses port 8081 (NOT 8080: that is the cockpit alias).
 ensure_llama_server() {
     LLM_PORT=8081
-    # If there is already SOMETHING listening on the port, it is not touched (someone else has it).
+    # If something is already listening on the port, do not touch it.
     hp=$(printf '%04X' "$LLM_PORT")
     if grep -qiE ":$hp [0-9a-f]{8}:[0-9a-f]{4} 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
         return 0
@@ -673,7 +673,7 @@ ensure_llama_server() {
     if proc_vivo "llama-server"; then
         return 0
     fi
-    # El binario vive en el sandbox de Antigravity (stub -> binario real).
+    # The binary lives in the Antigravity sandbox (stub -> real binary).
     LLAMA=""
     for cand in /data/data/com.agy/files/runtime/bin/llama-server \
                 /data/data/com.agy/files/usr/bin/llama-server \
@@ -681,9 +681,9 @@ ensure_llama_server() {
         [ -x "$cand" ] && { LLAMA="$cand"; break; }
     done
     if [ -z "$LLAMA" ]; then
-        # There is no llama-server on this mobile: it is NOT a supervisor failure
-        # (cloud waterfall is still the normal path).  ONE is notified
-        # time (marker prevents 5s loop spam).
+        # No llama-server on this phone: NOT a supervisor failure
+        # (cloud waterfall remains the normal path). Warn ONCE
+        # (marker prevents 5s loop spam).
         if [ ! -f "$PREFIX/state/.llama-aviso" ]; then
             mkdir -p "$PREFIX/state" 2>/dev/null
             echo "sin llama-server" > "$PREFIX/state/.llama-aviso" 2>/dev/null
@@ -691,8 +691,8 @@ ensure_llama_server() {
         fi
         return 0
     fi
-    # Local model: the winner of the 2026-12-05 measurement (Qwen3-1.7B), then
-    # Qwen3-0.6B and, if it is not there, the one with 0.5B.  Without model the petaria llama-server.
+    # Local model: winner of the 2026-12-05 benchmark (Qwen3-1.7B), then
+    # Qwen3-0.6B, and if missing, 0.5B. Without a model llama-server crashes.
     MODEL=""
     for cand in /data/data/com.agy/files/models/Qwen3-1.7B-Q4_K_M.gguf /data/data/com.agy/files/models/Qwen3-0.6B-Q4_K_M.gguf /data/data/com.agy/files/models/Qwen2.5-Coder-0.5B-Q4_K_M.gguf \
                 /data/data/com.agy/files/models/*.gguf \
@@ -708,45 +708,44 @@ ensure_llama_server() {
         return 0
     fi
     rm -f "$PREFIX/state/.llama-aviso" 2>/dev/null
-    # Keeper: If the llama-server dies (OOM, restart), it gets back up.
-    # The phone only has RAM: 4 threads, context 4096, without GPU (ngl 0).
+    # Keeper: if llama-server dies (OOM, restart), it comes back up.
+    # Phone is tight on RAM: 4 threads, 4096 context, no GPU (ngl 0).
     setsid nohup sh -c "while true; do '$LLAMA' -m '$MODEL' --host 127.0.0.1 --port $LLM_PORT -c 4096 -t 4 -ngl 0 >>'$PREFIX/llama.log' 2>&1; sleep 5; done" >/dev/null 2>&1 </dev/null &
     log "LLM local arrancado (con keeper): 127.0.0.1:$LLM_PORT (modelo: $MODEL)"
     return 0
 }
 
 # --- túneles públicos (cloudflared) ---------------------------------------
-# The URL of a trycloudflare fast tunnel is EPHEMERAL - it changes every
-# boot.  If the mobile is left without a tunnel, EVERYONE who has the URL
-# hardcoded they drop to 530. That's why:
-# * the supervisor keeps the tunnel alive (watchdog),
-#   * la URL vigente se escribe SIEMPRE en $PREFIX/tunnel.url (y en
-# /sdcard/megadaemon.url), which is the source of truth,
-# * the protocol is the default one (QUIC): MEASURED on this mobile, the
-# legacy 8765 tunnel takes 9 hours with QUIC and 0 cuts, while with
-#     --protocol http2 el de 9090 perdia la conexion con el edge cada
-#     ~50 s (=> 530 para la flota).  Los fallos de QUIC que se vieron eran
-# from the OOM incident (184 MB free), not from the network.
-# CLOUDFLARED: FIRST the own prefix (independent of Termux).
+# A trycloudflare quick tunnel URL is EPHEMERAL: it changes on every
+# boot. If the phone loses its tunnel, everyone with a hardcoded URL
+# hits 530. Therefore:
+#   * supervisor keeps the tunnel alive (watchdog),
+#   * current URL is ALWAYS written to $PREFIX/tunnel.url (and
+#     /sdcard/megadaemon.url), which is the source of truth,
+#   * protocol is default (QUIC): MEASURED on this phone, the legacy
+#     8765 tunnel ran 9h on QUIC with 0 drops, while with
+#     --protocol http2 port 9090 lost edge connection every
+#     ~50s (=> 530 for the fleet). Earlier QUIC failures were
+#     from the OOM incident (184 MB free), not from the network.
+# CLOUDFLARED: FIRST our own prefix (independent of Termux).
 #
-# MEASURED el 2026-11-21: `cloudflared` vivia en el directorio PRIVADO de
-# Termux.  Termux is an app: when the user closes it, they kill it; when
-# reinstall it, it is lost.  With the tunnel inside Termux, the mobile
-# It is left without a PUBLIC channel as soon as Termux is touched.
+# MEASURED on 2026-11-21: `cloudflared` lived in Termux's PRIVATE directory.
+# Termux is an app: closing it kills it; reinstalling wipes it.
+# With the tunnel inside Termux, the phone loses its PUBLIC channel
+# as soon as Termux is touched.
 #
-# Now the binary is COPIED to the prefix (root can read it) and from there
-# It no longer depends on any app.  Termux remains as a last resort.
+# Now the binary is COPIED to the prefix (readable by root) and no longer
+# depends on any app. Termux remains only as a last resort.
 CLOUDFLARED=""
 for cand in "$PREFIX/cloudflared" \
             /data/local/tmp/megadaemon/cloudflared; do
     [ -x "$cand" ] && { CLOUDFLARED="$cand"; break; }
 done
-# MEASURED (2026-11-25, mobile): if cloudflared was on the LEGACY route
-# (/data/local/tmp/megadaemon, VOLATIL) was used from there and was NOT migrated
-# => al reiniciar el movil, /data/local/tmp se limpiava y el movil se
-# was WITHOUT TUNNEL (measured: the process ran from
-# /data/local/tmp/megadaemon/cloudflared).  Now it is MIGRATED to the prefix
-# persistent as soon as it is found.
+# MEASURED (2026-11-25, phone): if cloudflared was in the LEGACY path
+# (/data/local/tmp/megadaemon, VOLATILE) it ran from there without migrating
+# => on phone reboot, /data/local/tmp was wiped and the phone had
+# NO TUNNEL (measured: process ran from /data/local/tmp/megadaemon/cloudflared).
+# Now it is MIGRATED to the persistent prefix as soon as it is found.
 if [ -n "$CLOUDFLARED" ] && [ "$CLOUDFLARED" != "$PREFIX/cloudflared" ]; then
     if cp -f "$CLOUDFLARED" "$PREFIX/cloudflared.new" 2>/dev/null; then
         chmod 755 "$PREFIX/cloudflared.new" 2>/dev/null
@@ -762,8 +761,8 @@ if [ -z "$CLOUDFLARED" ]; then
     for cand in /data/data/com.termux/files/usr/bin/cloudflared \
                 /data/data/com.agy/files/usr/bin/cloudflared; do
         if [ -x "$cand" ]; then
-            # MIGRATION: the prefix is ​​copied and the copy is used.  From
-            # Here, even if Termux dies, the tunnel continues.
+            # MIGRATION: copy to prefix and use the copy. From here on,
+            # even if Termux dies, the tunnel keeps running.
             if cp -f "$cand" "$PREFIX/cloudflared.new" 2>/dev/null; then
                 chmod 755 "$PREFIX/cloudflared.new" 2>/dev/null
                 mv -f "$PREFIX/cloudflared.new" "$PREFIX/cloudflared" 2>/dev/null \
@@ -787,32 +786,31 @@ MCP_TUNNEL_LOG=$PREFIX/mcp_tunnel.log
 MCP_TUNNEL_URL_FILE=$PREFIX/mcp_tunnel.url
 
 tunnel_url_from_log() {
-    # MEASURED (2026-11-23, movil): el grep cogia "https://api.trycloudflare.com"
-    # (la URL de la API que el propio cloudflared escribe en su log) => el
-    # fichero tunnel.url guardaba una URL que NO es el tunel => el movil se
-    # there was "no public URL" and the Web UI was unreachable from the outside.
-    # Now: Only FAST TUNNEL hosts are accepted and the API is excluded.
+    # MEASURED (2026-11-23, phone): grep matched "https://api.trycloudflare.com"
+    # (the API URL cloudflared itself logs) => tunnel.url saved a non-tunnel
+    # URL => phone had "no public URL" and Web UI was unreachable externally.
+    # Now: only QUICK TUNNEL hosts are accepted and API hosts are excluded.
     grep -ao 'https://[a-z0-9-]*\.trycloudflare\.com' "$1" 2>/dev/null \
         | grep -v '^https://api\.' \
         | grep -v '^https://developers\.' \
         | tail -1
 }
 
-# URL of the main log and, if it does not appear, the backup log (the tunnel
-# legacy lo escribe en el home de Termux, no en $PREFIX).
+# URL from main log and, if missing, fallback log (legacy tunnel
+# writes it to Termux home, not $PREFIX).
 tunnel_url_any() {
     u=$(tunnel_url_from_log "$1")
     [ -n "$u" ] || u=$(tunnel_url_from_log "$2")
     echo "$u"
 }
 
-# The process may be alive and the tunnel is DOWN (530): the process alone does not
-# Enough.  The real tunnel is checked (hairpin from the mobile itself).
-# VERY important: on this mobile the network to Cloudflare is UNSTABLE
-# (DNS and UDP timeouts).  That is why the tunnel is ONLY restarted when the
-# response is an EXPLICIT tunnel error (530/502/503/504): a timeout or
-# a failed DNS are NOT touched (otherwise each micro-network outage would change the
-# URL and would leave the entire fleet with a 530).
+# The process may be alive while the tunnel is DOWN (530): process check alone
+# is not enough. Probe the actual tunnel (hairpin from the phone itself).
+# VERY important: on this phone the network to Cloudflare is UNSTABLE
+# (DNS and UDP timeouts). That is why the tunnel is ONLY restarted on an
+# EXPLICIT tunnel error (530/502/503/504): a timeout or failed DNS is NOT
+# touched (otherwise every micro-outage would change the URL and leave the
+# entire fleet with 530).
 tunnel_status() {
     url=$1
     [ -n "$url" ] || { echo "sin-url"; return; }
@@ -823,19 +821,19 @@ tunnel_status() {
 }
 
 # A DOWN tunnel returns 530. A 502/503/504 means something else: the
-# tunel esta bien pero el ORIGEN (el daemon) no responde -> no hay que
-# touch the tunnel (the supervisor already relaunches the daemon).  Restart the tunnel
-# That's why it changes the public URL and leaves the entire fleet with a 530.
+# tunnel is fine but the ORIGIN (the daemon) is not responding -> do not
+# touch the tunnel (the supervisor already relaunches the daemon). Restarting
+# the tunnel changes the public URL and leaves the entire fleet with 530.
 #
-# MEASURED (2026-11-25, mobile): the tunnel was DEAD and no one was relaunching it.
-# The cloudflared process was still alive (pid 28610) but its host was no longer
-# resolvia (NXDOMAIN) => `curl` devolvia 000 => la funcion decia "esta
-# vivo" => el tunel NUNCA se reiniciaba => el movil era inalcanzable desde
-# out until someone relaunched it by hand.
+# MEASURED (2026-11-25, phone): tunnel was DEAD and nobody relaunched it.
+# cloudflared process was still alive (pid 28610) but its host no longer
+# resolved (NXDOMAIN) => `curl` returned 000 => function said "alive"
+# => tunnel NEVER restarted => phone was unreachable externally
+# until someone relaunched it manually.
 #
-# 000 = no hay ni edge ni origen (DNS/TCP caidos) => el tunel esta MUERTO.
-# The reboot still requires TWO checks in a row (tunnel_strikes),
-# so a specific network failure does not change the public URL.
+# 000 = neither edge nor origin reachable (DNS/TCP down) => tunnel is DEAD.
+# Restart still requires TWO consecutive checks (tunnel_strikes),
+# so a transient network glitch does not change the public URL.
 tunnel_is_dead() {
     case "$1" in
         000|530|521|522) return 0 ;;
@@ -843,10 +841,10 @@ tunnel_is_dead() {
     esac
 }
 
-# Active connections to the edge according to cloudflared metrics.  It is the
-# RELIABLE SIGNAL: the process can stay alive without any connection (that is
-# exactly what happened and returned 530 to the entire fleet).  The port of
-# metrics are announced by cloudflared in its own log.
+# Active connections to the edge according to cloudflared metrics. This is the
+# RELIABLE SIGNAL: the process can stay alive with 0 connections (which is
+# exactly what happened and returned 530 to the entire fleet). The metrics
+# port is announced by cloudflared in its own log.
 tunnel_ha_connections() {
     t_mlog=$1
     t_mport=$(grep -ao "Starting metrics server on 127.0.0.1:[0-9]*" "$t_mlog" 2>/dev/null | tail -1 | cut -d: -f2)
@@ -858,33 +856,31 @@ tunnel_ha_connections() {
     return 0
 }
 
-# ensure_tunnel <puerto_origen> <log> <fichero_url> <etiqueta> <dedup>
+# ensure_tunnel <origin_port> <log> <url_file> <tag> <dedup>
 tunnel_strikes=0
 
 # ─────────────────────────────────────────────────────────────────────────────
 # MCP LEGACY tunnel (port 8765): DISABLED by default.
 #
-# MEASURED (2026-11-23, S21): MCP is already served by the daemon on the SAME port
-# que el cockpit ($PORT).  El puerto 8765 no tiene NADIE escuchando => ese
-# tunnel can never work, and yet the supervisor restarted it
-# every ~30 s: the log was filled with "the new URL is NOT responding" and the mobile
-# It was in "thermal" class (53-62 C) due to the consumption of that loop.
+# MEASURED (2026-11-23, S21): MCP is already served by the daemon on the SAME
+# port as cockpit ($PORT). Nobody listens on port 8765 => that tunnel can
+# never work, yet the supervisor restarted it every ~30s: the log filled
+# with "the new URL is NOT responding" and the phone entered "thermal" class
+# (53-62 C) from that loop's load.
 #
-# By default it is turned OFF (and any existing ones are killed), and you can turn it back on.
-# turn on with MD_MCP_LEGACY_TUNNEL=1 (in case any old client is still
-# pointing to 8765).
+# Off by default (and any existing instance is killed); can be re-enabled
+# with MD_MCP_LEGACY_TUNNEL=1 if an old client still points to 8765.
 # ─────────────────────────────────────────────────────────────────────────────
 mcp_legacy_enabled() {
     [ "${MD_MCP_LEGACY_TUNNEL:-0}" = "1" ] || return 1
-    # MEASURED (2026-11-25, mobile): even if MD_MCP_LEGACY_TUNNEL was at 1,
-    # the tunnel for the 8765 may NOT work (the daemon serves the MCP on the
-    # MISMO puerto que el cockpit, $PORT) y el supervisor lo relanzaba cada
-    # ~30 s: cloudflared writing logs, quic, temperature and battery.
-    # El movil estaba al 30 % de bateria descargando por esto.
+    # MEASURED (2026-11-25, phone): even with MD_MCP_LEGACY_TUNNEL=1,
+    # the 8765 tunnel may NOT work (daemon serves MCP on the SAME port
+    # as cockpit, $PORT) and the supervisor relaunched it every ~30s:
+    # cloudflared writing logs, QUIC, heat, and battery drain.
+    # Phone was at 30% battery discharging because of this.
     #
-    # Here you CHECK that 8765 is actually used by someone (it is in
-    # LISTEN).  If no one is listening, the tunnel turns off by itself, even if the
-    # variable say 1.
+    # Verify that someone is actually listening on 8765 (LISTEN state).
+    # If nobody listens, disable the tunnel even if the env var is 1.
     hp=$(printf '%04X' 8765)
     if grep -qiE ":$hp [0-9a-f]{8}:[0-9a-f]{4} 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null; then
         return 0
@@ -897,13 +893,13 @@ mcp_legacy_stop() {
     for p in $pids; do
         kill "$p" 2>/dev/null && log "tunel mcp-legacy: instance obsoleta PID $p eliminada (8765 ya no lo sirve el daemon)"
     done
-    # The URL left was that of the cloudflared API
-    # (https://api.trycloudflare.com): no es un túnel y confundía a la flota.
+    # Leftover URL was the cloudflared API
+    # (https://api.trycloudflare.com): not a tunnel, and confused the fleet.
     _ml_url=$(cat "$MCP_TUNNEL_URL_FILE" 2>/dev/null)
     case "$_ml_url" in
         https://api.*|https://developers.*)
-            # It is only warned if there WAS an obsolete URL: if the file is already
-            # It was empty, the warning is not repeated on each lap (noise).
+            # Only log if an obsolete URL existed: avoid per-tick spam
+            # when the file is already empty.
             : > "$MCP_TUNNEL_URL_FILE" 2>/dev/null
             log "tunel mcp-legacy: URL obsoleta limpiada de $MCP_TUNNEL_URL_FILE"
             ;;
@@ -923,8 +919,8 @@ ensure_tunnel() {
     t_port=$1; t_log=$2; t_urlfile=$3; t_tag=$4; t_dedup=${5:-1}; t_fallback=${6:-}
     [ -x "$CLOUDFLARED" ] || return 0
     t_url=$(cat "$t_urlfile" 2>/dev/null)
-    # The tunnel PID file for this port: the "live?" does NOT depend on
-    # read the cmdline (with SELinux you cannot).
+    # Tunnel PID file for this port: liveness does NOT depend on
+    # reading cmdline (blocked under SELinux).
     if [ "$t_port" = "$PORT" ]; then
         t_pidfile="$PID_CLOUDFLARED"
     else
@@ -935,16 +931,16 @@ ensure_tunnel() {
     for p in $t_pids; do t_n=$((t_n + 1)); done
 
     if [ "$t_n" -eq 0 ]; then
-        # Is there a LIVE cloudflared of this port?  (PID file, without
-        # cmdline).  If there is, it is NOT relaunched: relaunching it changes the hostname
-        # public and leaves the fleet blind.
+        # Is there a LIVE cloudflared for this port? (PID file, no cmdline).
+        # If so, DO NOT relaunch: relaunching changes the public hostname
+        # and blinds the fleet.
         pid_estado "$t_pidfile"; t_pe=$?
         if [ "$t_pe" = "0" ]; then
             log "tunel $t_tag: el cloudflared registrado sigue vivo: no lo relanzo"
         else
-            # The tunnel position is SHARED with the 98 and the watchdog: yes
-            # another actor is relaunching it, nothing is done (if not, the three
-            # They kill the tunnel between them and the public hostname changes).
+            # Tunnel slot is SHARED with 98 and watchdog: if another actor
+            # is relaunching it, do nothing (otherwise all three kill each
+            # other's tunnel and churn the public hostname).
             lock_toma "$LOCK_CLOUDFLARED"
             _tl=$?
             if [ "$_tl" = "1" ]; then
@@ -952,8 +948,8 @@ ensure_tunnel() {
             elif [ "$_tl" = "2" ]; then
                 log "tunel $t_tag: no se puede saber si otro actor esta relanzando el tunel: no lo hago"
             else
-                # Inside the bolt: check again (another may
-                # having relaunched while we were taking it).
+                # Inside the lock: re-check (another actor may have
+                # relaunched while we acquired it).
                 pid_estado "$t_pidfile"; _tl2=$?
                 if [ "$_tl2" = "0" ]; then
                     log "tunel $t_tag: otro actor relanzo el tunel: no lo hago"
@@ -970,10 +966,9 @@ ensure_tunnel() {
             fi
         fi
     elif [ "$t_dedup" -eq 1 ] && [ "$t_n" -gt 1 ]; then
-        # Multiple instances for the SAME origin: more than one and each one
-        # It consumes RAM on a mobile phone that is doing just fine.  The CANONICA remains (that of the
-        # PID file; if not, the oldest) and the others are killed
-        # (checking the cmdline just before the kill).
+        # Multiple instances for the SAME origin waste RAM on a tight phone.
+        # Keep the CANONICAL one (from the PID file; otherwise oldest) and
+        # kill the rest (re-verifying cmdline right before kill).
         t_kl=$(cat "$t_pidfile" 2>/dev/null)
         t_keep=${t_kl%% *}
         t_found=0
@@ -989,8 +984,8 @@ ensure_tunnel() {
         done
     fi
 
-    # The current URL: from the log if it has just started, otherwise from the file.
-    # After booting, wait for cloudflared to publish it (it takes ~10 s).
+    # Current URL: from log if freshly started, otherwise from file.
+    # After launch, wait for cloudflared to emit it (~10s).
     t_wait=0
     while [ "$t_wait" -lt 6 ]; do
         t_new=$(tunnel_url_any "$t_log" "$t_fallback")
@@ -999,11 +994,11 @@ ensure_tunnel() {
         t_wait=$((t_wait + 1))
     done
     if [ -n "$t_new" ] && [ "$t_new" != "$t_url" ]; then
-        # MEASURED (2026-11-23): the URL was published without checking that the
-        # tunel responde => un host equivocado (o un tunel recien salido)
-        # it was saved as "current URL" and the fleet was left out.
-        # Now it is polled: if it responds (200/401/403 = the source is alive),
-        # is published; If not, the previous one is kept and it is said in the log.
+        # MEASURED (2026-11-23): URL was published without checking if the
+        # tunnel responded => a wrong host (or unready tunnel) was saved as
+        # "current URL" and locked out the fleet.
+        # Now probe it first: if it responds (200/401/403 = origin alive),
+        # publish it; otherwise keep the previous one and log it.
         _tc=$(tunnel_status "$t_new")
         case "$_tc" in
             200|401|403)
@@ -1017,21 +1012,21 @@ ensure_tunnel() {
     fi
     t_url=$(cat "$t_urlfile" 2>/dev/null)
 
-    # I live the process but tunnel is down (530 explicit): it restarts, but
-    # only after TWO consecutive checks: with the mobile network
-    # unstable, a single failure can be a false positive and restart the
-    # tunnel changes the public URL (and leaves the fleet with a 530).
+    # Process alive but tunnel down (explicit 530): restart, but only
+    # after TWO consecutive checks: on an unstable mobile network, a single
+    # failure can be a false positive and restarting changes the public URL
+    # (leaving the fleet with 530).
     if [ "$t_n" -gt 0 ]; then
         t_code=$(tunnel_status "$t_url")
         t_ha=$(tunnel_ha_connections "$t_log")
         if [ -n "$t_ha" ] && [ "$t_ha" -gt 0 ] 2>/dev/null; then
-            # There is a connection with the edge: the tunnel is LIVE.  A 530 here
-            # may be a false positive from the hairpin itself (the tunnel
-            # acaba de arrancar y aun no se propagó) -> no se toca nada.
+            # Edge connection active: tunnel is ALIVE. A 530 here may be a
+            # hairpin false positive (tunnel just started and not propagated
+            # yet) -> do not touch anything.
             tunnel_strikes=0
             t_code="edge-ok"
         elif [ -n "$t_ha" ]; then
-            # 0 connections to the edge: the tunnel is really DOWN.
+            # 0 connections to the edge: tunnel is truly DOWN.
             t_code="0-edge"
         fi
         if tunnel_is_dead "$t_code" || [ "$t_code" = "0-edge" ]; then
@@ -1061,15 +1056,14 @@ ensure_tunnel() {
 # --- bridge with Antigravity (MCP client) ---------------------------------
 # Antigravity (package com.agy) is an MCP CLIENT: its config
 # .gemini/config/mcp_config.json can point to a Streamable HTTP server
-# with headers.  The daemon exposes POST /mcp and accepts the SESSION TOKEN
+# with headers. The daemon exposes POST /mcp and accepts the SESSION TOKEN
 # (X-Seere-Auth-Token); the API key alone DOES NOT open /mcp (measured: 403).
 #
-# El token de sesion se materializa al arrancar el daemon => en cada
-# I restart the value that is in the Antigravity config is expired and the
-# bridge breaks in silence.  Therefore, after each startup of the daemon,
-# re-synchronizes the config with the current token.  It is IDEMPOTENT: it is not
-# duplicates nothing, only the local HTTP server header is rewritten, and
-# The rest of the config (providers, other servers) are respected.
+# Session token is regenerated on daemon startup => after every restart,
+# the value in Antigravity's config is expired and the bridge breaks
+# silently. Therefore, after each daemon start, re-sync the config with
+# the current token. IDEMPOTENT: duplicates nothing, only updates the
+# local HTTP server header, leaving the rest of the config untouched.
 ANTIGRAVITY_PKG=com.agy
 ANTIGRAVITY_CFG=/data/user/0/$ANTIGRAVITY_PKG/files/.gemini/config/mcp_config.json
 
@@ -1078,10 +1072,9 @@ sync_antigravity_bridge() {
     [ -x "$PY_BIN" ] || return 0
     tok=$(cat "$PREFIX/state/cockpit_token" 2>/dev/null)
     [ -n "$tok" ] || return 0
-    # Python is only launched when it may be necessary: ​​if the token changes OR if
-    # the config file was modified from the outside (another tool, the IDE,
-    # a deployment).  This way the mobile does not drag a python per minute and the
-    # The bridge also repairs itself.
+    # Only launch Python when needed: if the token changed OR if the config
+    # file was modified externally (another tool, IDE, or deploy).
+    # Avoids spawning python every minute while still self-healing the bridge.
     cur=$(printf "%s" "$tok" | sha256sum 2>/dev/null | cut -c1-16)
     prev=$(cat "$PREFIX/state/agy_bridge.sha16" 2>/dev/null)
     cfg_mtime=$(stat -c %Y "$ANTIGRAVITY_CFG" 2>/dev/null)
@@ -1112,9 +1105,8 @@ for name, spec in servers.items():
         headers["X-Seere-Auth-Token"] = tok
         changed = True
 if not changed:
-    # The token was already fine, but the file can have the mode or the
-    # wrong owner (written by root): the app must be able to read it
-    # y gestionarlo.
+    # Token already matched, but file mode or owner may be wrong
+    # (written by root): the app must be able to read and manage it.
     try:
         st = os.stat("/data/user/0/com.agy")
         os.chown(cfg, st.st_uid, st.st_gid)
@@ -1143,42 +1135,42 @@ PYEOF
 }
 
 # --- instance identity ----------------------------------------------
-# The Samsung mobile is the MASTER instance (primary role): it is the one that distributes
-# tasks, decide and synchronize.  The Linux PC and the rest are workers.
+# The Samsung phone is the MASTER instance (primary role): it distributes
+# tasks, decides, and synchronizes. The Linux PC and the rest are workers.
 export MEGADAEMON_INSTANCE_ROLE="${MEGADAEMON_INSTANCE_ROLE:-primary}"
 export MEGADAEMON_INSTANCE_NAME="${MEGADAEMON_INSTANCE_NAME:-samsung}"
 export MEGADAEMON_INSTANCE_DEVICE="${MEGADAEMON_INSTANCE_DEVICE:-samsung}"
 
 # --- start -------------------------------------------------------------
 # ---------------------------------------------------------------------------
-# v15: RESPONSIVENESS watchdog (not "live").
+# v15: RESPONSIVENESS watchdog (not just "alive").
 #
-# `pgrep` sólo dice que el proceso existe.  Con un mutex envenenado por un
-# panic, el proceso sigue vivo pero CADA petición muere a medias => el
-# Cloudflare tunnel sees 502 and the phone seems "down" without being down.
-# The real question here is: does /health answer for localhost?  With TWO
-# consecutive failures (the mobile network gives false positives) it restarts.
-# The poll is LOCAL (127.0.0.1): exit to the internet and return through the tunnel
-# would give false positives and does not measure what matters.
+# `pgrep` only tells whether the process exists. With a panic-poisoned mutex,
+# the process stays alive while EVERY request fails halfway => Cloudflare
+# tunnel sees 502 and the phone looks "down" even though it is running.
+# The real question is: does /health answer on localhost? After TWO
+# consecutive failures (mobile network has jitter) it restarts.
+# Probe is LOCAL (127.0.0.1): going out to the internet and back via tunnel
+# would cause false positives and does not measure what matters.
 # ---------------------------------------------------------------------------
-# v15: RESPONSIVENESS watchdog (not "live").
+# v15: RESPONSIVENESS watchdog (not just "alive").
 #
-# `pgrep` sólo dice que el proceso existe.  Con un mutex envenenado por un
-# panic, el proceso sigue vivo pero CADA petición muere a medias => el
-# Cloudflare tunnel sees 502 and the phone seems "down" without being down.
+# `pgrep` only tells whether the process exists. With a panic-poisoned mutex,
+# the process stays alive while EVERY request fails halfway => Cloudflare
+# tunnel sees 502 and the phone looks "down" even though it is running.
 #
-# Rules (important, learned hot): polling is LOCAL
-# (127.0.0.1): going out to the internet and returning through the tunnel would give false
-# positive.  NOT polled in fast loop: during a boot /health no
-# contesta y eso NO es un fallo => se exige 1 sondeo cada 30 s y 3 fallos
-# FOLLOWED before restarting, and after restarting it WAITS for it to return
-# (if not, the watchdog itself triggers in a loop and knocks down the phone by itself).
+# Rules (learned the hard way): probe is LOCAL (127.0.0.1): going out to
+# the internet and back via tunnel causes false positives. Do NOT probe in a
+# tight loop: during boot /health does not answer and that is NOT a failure
+# => require 1 probe every 30s and 3 CONSECUTIVE failures before restarting,
+# and after restarting WAIT for it to come back (otherwise the watchdog loops
+# and knocks down the phone itself).
 daemon_unresponsive_streak=0
 last_resp_check=0
-# ONE route probe.  Returns 0 if you answer 200.
-# Use 127.0.0.3 as source IP when possible (rate limit cube
-# own: the tunnel's is 127.0.0.1).  If the bind fails, the normal one is used.
-# Returns the HTTP code of the probe (or "000" if there was no response).
+# Single-route probe. Returns 0 if it answers 200.
+# Uses 127.0.0.3 as source IP when possible (dedicated rate-limit bucket;
+# tunnel uses 127.0.0.1). Falls back to default if bind fails.
+# Returns the HTTP status code of the probe (or "000" if no response).
 probe_code() {
     local port="$1" path="$2" out code
     out=$("$TUNNEL_CURL" -s -m 8 ${PROBE_IFACE:+--interface $PROBE_IFACE} \
@@ -1191,21 +1183,21 @@ probe_code() {
 probe_path() {
     local port="$1" path="$2" code
     code=$(probe_code "$port" "$path")
-    # 200 = OK.  401/403 = el servidor RESPONDIO (pide credencial) => esta
-    # ALIVE: it is not a failure of life.
+    # 200 = OK. 401/403 = server RESPONDED (requires credential) => it is
+    # ALIVE: not a liveness failure.
     #
-    # BUG MEASURED (2026-11-23, mobile): before 200 was required and the probe
-    # usaba /api/power, que con la API key obligatoria responde 401 => el
-    # watchdog contaba "el daemon no responde" 3 veces => lo reiniciaba, y
-    # el proceso nuevo no encontraba los puertos alias => la Web UI
-    # she was dead.  Measured result: 1644 restarts in the log.
+    # BUG MEASURED (2026-11-23, phone): previously 200 was required and the
+    # probe used /api/power, which returns 401 with mandatory API key =>
+    # watchdog counted "daemon unresponsive" 3 times => restarted it, and
+    # the new process failed to bind alias ports => Web UI died.
+    # Measured result: 1,644 restarts in the log.
     case "$code" in
         200|401|403) return 0 ;;
         *) return 1 ;;
     esac
 }
 
-# Detects only once if the own polling interface is available.
+# Detects once whether the dedicated probe interface is available.
 probe_iface_init() {
     [ -n "$PROBE_IFACE" ] && return 0
     [ -x "$TUNNEL_CURL" ] || return 0
@@ -1218,16 +1210,16 @@ probe_iface_init() {
 daemon_responsive() {
     local port="${1:-9090}"
     # TWO probes, not one:
-    #   /health      -> ¿vive el servidor HTTP?
-    #   /api/power   -> ¿responde el ESTADO compartido (mutex/caché)?
-    # A daemon with a poisoned mutex can still reply /health
-    # with 200 while /api/power bursts: that's why you have to look at both.
+    #   /health      -> is the HTTP server alive?
+    #   /api/power   -> does SHARED STATE (mutex/cache) respond?
+    # A daemon with a poisoned mutex can still answer /health with 200
+    # while /api/power panics: both must be checked.
     if [ -x "$TUNNEL_CURL" ]; then
         probe_path "$port" "/health" || return 1
-        # /api/live: MINIMAL and PUBLIC probe (does not require API key) which also
-        # toca el estado compartido => sigue detectando un mutex envenenado
-        # without needing credentials.  If the current binary is older and
-        # It does not have it, it responds 404 and is ignored (it is not a life failure).
+        # /api/live: MINIMAL PUBLIC probe (no API key required) that also
+        # touches shared state => still detects a poisoned mutex without
+        # needing credentials. If the running binary is older and lacks it,
+        # 404 is ignored (not a liveness failure).
         code=$(probe_code "$port" "/api/live")
         case "$code" in
             200|401|403) ;;
@@ -1247,7 +1239,7 @@ except Exception:
     sys.exit(1)" >/dev/null 2>&1 && return 0
         return 1
     fi
-    return 0   # sin sonda: no se puede afirmar nada => no se reinicia
+    return 0   # no probe available: cannot assert anything => do not restart
 }
 
 wait_daemon_responsive() {
@@ -1262,13 +1254,13 @@ wait_daemon_responsive() {
 check_daemon_responsive() {
     local port="${1:-9090}" now
     now=$(date +%s)
-    # At most one check every 30 s.
+    # At most one check every 30s.
     [ $((now - last_resp_check)) -lt 30 ] && return 0
     last_resp_check=$now
     if daemon_responsive "$port"; then
         daemon_unresponsive_streak=0
-        # Tope de RAM: el daemon no puede inflarse (el móvil va al 98 % de
-        # RAM and the OOM killer has already carried the tunnel twice).
+        # RAM cap: daemon must not bloat (phone runs at 98% RAM
+        # and the OOM killer has already killed the tunnel twice).
         rss=$(energy_daemon_rss_kb)
         if [ -n "$rss" ] && [ "$rss" -gt "$ENERGY_DAEMON_RSS_MAX_KB" ]; then
             log "el daemon usa ${rss}kB (tope ${ENERGY_DAEMON_RSS_MAX_KB}kB): lo reinicio para no empujar al OOM killer"
@@ -1285,13 +1277,12 @@ check_daemon_responsive() {
         daemon_unreachable=1
         daemon_unresponsive_streak=0
         log "el daemon esta VIVO pero NO responde /health: lo reinicio (puede ser un mutex envenenado por un panic)"
-        # Immediate death and WAIT for the port to be free.
+        # Immediate kill and WAIT for the port to be released.
         #
-        # BUG MEASURED (2026-11-23): con `pkill` (SIGTERM) + 3 s de espera el
-        # proceso anterior seguia escuchando los puertos alias => el daemon
-        # nuevo no los podia enlazar ("Address already in use") => la Web UI
-        # (3000/3030/8090) was DEAD.  Now: SIGKILL + actual wait for
-        # make /proc/net/tcp stop showing the port in LISTEN.
+        # BUG MEASURED (2026-11-23): with `pkill` (SIGTERM) + 3s wait, the
+        # old process was still listening on alias ports => new daemon failed
+        # to bind ("Address already in use") => Web UI (3000/3030/8090) was
+        # DEAD. Now: SIGKILL + wait until /proc/net/tcp no longer shows LISTEN.
         pkill -9 -x megadaemon-core 2>/dev/null
         i=0
         while [ $i -lt 20 ]; do
@@ -1310,19 +1301,19 @@ check_daemon_responsive() {
 # ---------------------------------------------------------------------------
 # v15 (F3): PERSISTENT root shell for the agentic loop.
 #
-# The agentic loop CANNOT open a 'su' per call: on this mobile each
-# call creates 2+ processes (su -mm -c sh -c ...) and the machine goes to the limit
-# (load 17,65, 876 procesos) => un bucle cerrado tumba el movil.  Con UN
-# live shell per unix socket, calls cost 0 processes.
+# The agentic loop CANNOT spawn a 'su' per call: on this phone each call
+# creates 2+ processes (su -mm -c sh -c ...) and pushes the device to the
+# limit (load 17.65, 876 processes) => a tight loop crashes the phone. With
+# ONE live shell over a unix socket, calls cost 0 processes.
 #
-# The socket goes 0600 (root access) and destructive actions require
-# 'confirm: true' explicit (voice veto policy).
+# Socket is 0600 (root access) and destructive actions require explicit
+# 'confirm: true' (voice veto policy).
 #
-# BUG MEASURED (2026-11-21): esta funcion usaba $P, que NO existe en este
-# script (la variable es $PREFIX).  Con $P vacio => socket en /state/... y
-# el test `[ -x "$P/md-shell-serve" ]` era SIEMPRE falso => el shell root
-# persistente NUNCA se arranco => el bucle agentico seguia abriendo un 'su'
-# per call (the saturation incident that this function avoids).
+# BUG MEASURED (2026-11-21): this function used $P, which does NOT exist in
+# this script (the variable is $PREFIX). With empty $P => socket at /state/...
+# and `[ -x "$P/md-shell-serve" ]` was ALWAYS false => persistent root shell
+# NEVER started => agentic loop kept spawning a 'su' per call (causing the
+# saturation incident this function prevents).
 SHELL_SOCK="$PREFIX/state/shell.sock"
 ensure_shell_service() {
     [ -x "$PREFIX/md-shell-serve" ] || return 0
@@ -1335,13 +1326,11 @@ ensure_shell_service() {
 }
 
 start_daemon() {
-    # v15: si el binario existe pero NO es ejecutable (un `mv` sin `chmod`
-    # leaves it at 644), the daemon never starts and the supervisor says
-    # "does not exist", which sends the diagnosis where it does not belong.  Now I know
-    # SELF-REPAIR and the log tells the truth.
-    # Migration: if the binary is in the old VOLATIL path (installed
-    # by hand) and the new prefix is ​​empty, it is copied (the mobile phone restarted
-    # and took the binary).
+    # v15: if the binary exists but is NOT executable (a `mv` without `chmod`
+    # leaves it 644), the daemon never starts and supervisor logs "does not
+    # exist", misleading diagnostics. Now it SELF-REPAIRS and logs accurately.
+    # Migration: if the binary is in the old VOLATILE path (installed
+    # manually) and the new prefix is empty, copy it over (reboot wipes tmp).
     if [ ! -f "$BIN" ] && [ -f "$LEGACY_PREFIX/megadaemon-core" ]; then
         mkdir -p "$PREFIX" 2>/dev/null
         cp -f "$LEGACY_PREFIX/megadaemon-core" "$BIN.new" 2>/dev/null && \
@@ -1349,14 +1338,13 @@ start_daemon() {
             log "migrado el binario de $LEGACY_PREFIX a $PREFIX (ruta persistente)"
     fi
     if [ ! -f "$BIN" ]; then
-        # v15 (W5): during an installation the binary may be ABSENT
-        # (el `mv` de megadaemon-core.new -> megadaemon-core deja una
-        # seconds window).  Measured on 2026-11-20 02:54: the supervisor
-        # saw "does not exist" 4 times, spent his retries and, as the
-        # The installer restarted ONLY the daemon, the phone was left without a daemon
-        # NI supervisor => 502 (origen caido, no saturacion).
-        # Now: if there is a binary in progress (.new / .restore) it WAITS for
-        # terminate the deployment without counting this as a boot failure.
+        # v15 (W5): during an install the binary may be briefly ABSENT
+        # (moving megadaemon-core.new -> megadaemon-core leaves a brief window).
+        # Measured on 2026-11-20 02:54: supervisor saw "does not exist" 4 times,
+        # exhausted retries, and since the installer restarted ONLY the daemon,
+        # the phone was left with NO daemon AND NO supervisor => 502 (origin down).
+        # Now: if a deployment is in progress (.new / .restore), WAIT for it
+        # to finish without counting it as a boot failure.
         if [ -f "$BIN.new" ] || [ -f "$BIN.restore" ]; then
             log "AVISO: $BIN ausente pero hay un despliegue en curso (.new/.restore): esperando 30 s"
             sleep 30
@@ -1380,52 +1368,50 @@ start_daemon() {
         fi
     fi
     if [ -f "$ENV_FILE" ]; then
-        # set -a to export everything defined and have it read by the children
+        # set -a to export everything defined so children inherit it
         set -a
         . "$ENV_FILE"
         set +a
     else
         log "AVISO: no hay $ENV_FILE (arranque sin secretos externos)"
     fi
-    # La identidad se define antes de exportar el env: `set -a` ya ha
-    # Once the file is exported, these variables are added on top.
+    # Identity defaults applied after sourcing env (`set -a` already exported
+    # the file; these fill in any missing identity variables).
     export MEGADAEMON_INSTANCE_ROLE="${MEGADAEMON_INSTANCE_ROLE:-primary}"
     export MEGADAEMON_INSTANCE_NAME="${MEGADAEMON_INSTANCE_NAME:-samsung}"
     export MEGADAEMON_INSTANCE_DEVICE="${MEGADAEMON_INSTANCE_DEVICE:-samsung}"
     ensure_web_template
     cd "$PREFIX" || return 1
-    # The port can come from the environment file (it is loaded right above).
+    # Port can come from the env file (loaded right above).
     PORT="${MEGADAEMON_COCKPIT_PORT:-$PORT}"
     setsid nohup "$BIN" cockpit "$PORT" >> "$LOG" 2>&1 < /dev/null &
     pid=$!
     log "megadaemon-core arrancado PID $pid (cockpit en 127.0.0.1:$PORT, instancia=$MEGADAEMON_INSTANCE_NAME/$MEGADAEMON_INSTANCE_ROLE)"
-    # MEASURED (2026-11-25): the text log is truncated to 46 lines in the
-    # diagnosis and it was not seen if the daemon restarted in a loop.  This
-    # registry is dedicated and is read by the diagnostic.
-    # MEASURED (2026-11-25): with the sha16 of the binary you know at a glance
-    # which CODE is in service (the build can be on disk and the
-    # process with another: this is how the 7-hour lag was detected).
+    # MEASURED (2026-11-25): text log is truncated to 46 lines in diagnostics,
+    # hiding restart loops. This dedicated log is read by diagnostics.
+    # MEASURED (2026-11-25): binary sha16 shows at a glance which CODE is
+    # running (disk binary can differ from running process: caught 7h lag).
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] arrancado PID $pid puerto=$PORT sha16=$(sha256sum "$BIN" 2>/dev/null | cut -c1-16)" \
         >> "$PREFIX/reinicios.log" 2>/dev/null
 
     # --- lmkd / OOM killer: the daemon should NOT be the first victim -----
-    # MEASURED (2026-11-23): the phone fell deterministically because
-    # lmkd killed the daemon (the one that uses the most RAM) and with it the tunnel fell
-    # (502 = origen caido) => la flota entera se caia.
-    # `oom_score_adj` negativo lo deja como la ULTIMA victima: el kernel
-    # It kills the user's apps before it kills the daemon.
+    # MEASURED (2026-11-23): phone went down deterministically because lmkd
+    # killed the daemon (top RAM user) and took down the tunnel with it
+    # (502 = origin down) => entire fleet lost contact.
+    # Negative `oom_score_adj` makes it the LAST victim: kernel kills
+    # user apps before killing the daemon.
     echo -800 > "/proc/$pid/oom_score_adj" 2>/dev/null \
         && log "daemon con oom_score_adj=-800 (lmkd lo mata el ultimo)"
-    # The supervisor should not die for the same either.
+    # Supervisor should not die from OOM either.
     echo -900 > "/proc/$$/oom_score_adj" 2>/dev/null
-    # glibc (Rust's allocator) retains the freed memory in its cache:
-    # with these limits it returns the pages to the OS before lmkd looks.
+    # glibc (Rust's allocator) caches freed memory: these limits return
+    # pages to the OS before lmkd checks.
     export MALLOC_ARENA_MAX=2
     export MALLOC_TRIM_THRESHOLD_=131072
     export MALLOC_MMAP_THRESHOLD_=131072
 
-    # Is he still alive at 3s?  If it dies immediately it is not a network failure:
-    # it's a boot failure (broken binary, template busting, etc.).
+    # Still alive after 3s? Immediate death is not a network issue:
+    # it is a boot failure (broken binary, template panic, etc.).
     sleep 3
     if ! kill -0 "$pid" 2>/dev/null; then
         fast_fails=$((fast_fails + 1))
@@ -1434,28 +1420,27 @@ start_daemon() {
         tail -n 25 "$LOG" 2>/dev/null | while IFS= read -r l; do log "  | $l"; done
         log "-------------------------------"
         write_state "FALLO_ARRANQUE: el binario muere al arrancar (fallo #$fast_fails/$MAX_FAST_FAILS)"
-        # v15 · AUTO-ROLLBACK: before, after MAX_FAST_FAILS the supervisor toward
-        # `exit 0` => el movil se quedaba SIN daemon Y SIN supervisor y NADIE
-        # I launched it again (the swarm channel died forever).
-        # Now, if there is a previous known-good binary, it is restored and
-        # sigue; el supervisor NUNCA se rinde (ver el `rc -eq 2` del bucle).
+        # v15 · AUTO-ROLLBACK: previously after MAX_FAST_FAILS supervisor ran
+        # `exit 0` => phone was left WITHOUT daemon AND WITHOUT supervisor and
+        # nothing restarted it (swarm channel died permanently).
+        # Now, if a previous known-good binary exists, restore it and continue;
+        # supervisor NEVER gives up (see `rc -eq 2` in the main loop).
         if [ "$fast_fails" -ge "$MAX_FAST_FAILS" ] && [ -f "$PREV_BIN" ]; then
             log "AUTO-ROLLBACK: restaurando el binario anterior ($PREV_BIN)"
             cp -a "$BIN" "$BIN.bad-$(date +%s)" 2>/dev/null || true
-            # MEASURED 2026-11-25 (auto-update WITHOUT loops): when restoring
-            # the previous binary, the auto-updater would reinstall the
-            # MISMO asset (que es el que acaba de morir al arrancar) => bucle
-            # infinite installs and reboots.  The SHA-256 of the
-            # binary that has failed and the auto-updater skips it.
+            # MEASURED 2026-11-25 (loop-free auto-update): after restoring the
+            # previous binary, the auto-updater would reinstall the SAME asset
+            # (which just crashed on boot) => infinite install/reboot loop.
+            # Record SHA-256 of the bad binary so auto-updater skips it.
             _malo=$(sha256sum "$BIN" 2>/dev/null | cut -d' ' -f1)
             if [ -n "$_malo" ]; then
                 mkdir -p "$MEGADAEMON_STATE_DIR" 2>/dev/null
                 echo "$_malo" > "$MEGADAEMON_STATE_DIR/binario_malo.sha256" 2>/dev/null && \
                     log "binario marcado como malo (sha16 ${_malo:0:16}): el auto-actualizador lo saltara"
             fi
-            # MEASURED el 2026-11-21: estos `.bad-*` se acumulaban SIN
-            # limit (12 files, 104 MB on mobile).  The rollback alone
-            # you need the LAST one: all but the most recent are pruned.
+            # MEASURED on 2026-11-21: `.bad-*` files accumulated WITHOUT limit
+            # (12 files, 104 MB on phone). Rollback only needs the LATEST one:
+            # prune all but the most recent.
             _nbad=$(ls -1t "$BIN".bad-* 2>/dev/null | tail -n +3)
             [ -n "$_nbad" ] && echo "$_nbad" | xargs rm -f 2>/dev/null
             cp -a "$PREV_BIN" "$BIN.restore" 2>/dev/null || true
@@ -1478,8 +1463,8 @@ start_daemon() {
         return 1
     fi
     fast_fails=0
-    # The live daemon is registered (PID + starttime): from here,
-    # "does the daemon live?" It does NOT depend on reading your cmdline.
+    # Record live daemon (PID + starttime): from here on,
+    # "is the daemon alive?" does NOT depend on reading its cmdline.
     if [ -d "/proc/$pid" ]; then
         pid_escribe "$PID_DAEMON" "$pid" 2>/dev/null \
             && log "daemon registrado en $PID_DAEMON (PID $pid)"
@@ -1498,15 +1483,15 @@ start_daemon() {
 
 # --- v15: power policy + RAM/disk guards ------------------------
 #
-# THRESHOLDS (measured on this SM-G998B on 2026-11-20; configurable by environment
-# so you don't have to recompile the daemon on mobile):
-#   carga 80 % | aviso térmico 45 °C | crítico 55 °C | techo duro 80 °C
-#   batería < 20 % => SELLAR | brillo máx 60 | suelo de RAM 512 MB
-# disk floor 1 GB | daemon max RSS 200 MB | 2 snapshots are saved
+# THRESHOLDS (measured on SM-G998B on 2026-11-20; configurable via env
+# so the daemon does not need recompiling on the phone):
+#   charge 80% | thermal warn 45 C | crit 55 C | hard cap 80 C
+#   battery < 20% => SEAL | max brightness 60 | RAM floor 512 MB
+#   disk floor 1 GB | daemon max RSS 200 MB | keep 2 snapshots
 #
-# NOTA HONESTA: este kernel NO expone `charge_control_end_threshold`
-# (checked 2026-11-20), so the upload limit CANNOT be forced
-# by sysfs.  It registers as NOT SUPPORTED instead of pretending that it applies.
+# HONEST NOTE: this kernel does NOT expose `charge_control_end_threshold`
+# (checked 2026-11-20), so the charge cap CANNOT be enforced via sysfs.
+# Logged as NOT SUPPORTED instead of pretending it applies.
 ENERGY_CHARGE_LIMIT=${MEGADAEMON_CHARGE_LIMIT_PCT:-80}
 ENERGY_THERMAL_WARN=${MEGADAEMON_THERMAL_WARN_C:-45}
 ENERGY_THERMAL_CRIT=${MEGADAEMON_THERMAL_CRIT_C:-55}
@@ -1516,36 +1501,35 @@ ENERGY_BRIGHTNESS_MAX=${MEGADAEMON_BRIGHTNESS_MAX:-60}
 ENERGY_RAM_FLOOR_KB=${MEGADAEMON_RAM_FLOOR_KB:-524288}
 ENERGY_DISK_FLOOR_KB=${MEGADAEMON_DISK_FLOOR_KB:-1048576}
 #
-# HYSTERESIS of energy class.
+# Energy class HYSTERESIS.
 #
-# MEASURED (2026-11-27, SM-G998B, Android 14): the brightness of the mobile was going
-# 247 -> 60 -> 247 cada ~75 s.  NO era el sensor de luz ambiente (el modo
-# was in MANUAL all the time): it was THIS script.  The energy class
-# flashed between "normal" and a restrictive one (free RAM crossed the
-# suelo de 512 MB un momento, o la temperatura cruzaba los 45 °C) => el
-# daemon set the limit of 60, saved 247, and a minute later he
-# restored.  That zigzag IS the "my brightness is changed to random".
+# MEASURED (2026-11-27, SM-G998B, Android 14): phone brightness oscillated
+# 247 -> 60 -> 247 every ~75s. It was NOT the ambient light sensor (mode
+# was MANUAL the whole time): it was THIS script. The energy class flickered
+# between "normal" and restrictive (free RAM dipped below 512 MB briefly,
+# or temp crossed 45 C) => daemon capped brightness to 60, saved 247, then
+# restored it a minute later. That sawtooth IS "my brightness changes randomly".
 #
-# With hysteresis, to RELAX the class you need a margin: 3 °C, 64 MB
-# de RAM y 5 % de batería.  ESCALAR sigue siendo inmediato (una temperatura
-# criticism takes effect instantly): the margin only goes into relaxation.
+# With hysteresis, RELAXING the class requires a margin: 3 C, 64 MB RAM,
+# and 5% battery. ESCALATING remains immediate (critical temp takes effect
+# instantly): margin only applies to relaxation.
 ENERGY_HYST_C=${MEGADAEMON_ENERGY_HYST_C:-3}
 ENERGY_HYST_RAM_KB=${MEGADAEMON_ENERGY_HYST_RAM_KB:-65536}
 ENERGY_HYST_PCT=${MEGADAEMON_ENERGY_HYST_PCT:-5}
-# Daemon RSS stop.
+# Daemon RSS cap.
 #
-# MEASURED (2026-11-23): the FIXED 200 MB cap was the CAUSE of the death of the
-# mobile.  With the Google Live IDE (language server ~251 MB + app ~156 MB,
-# load average 19.85 and 3.9 GB free) the daemon easily touches that limit,
-# y el propio supervisor lo mata (bloque `check_daemon_responsive`:
+# MEASURED (2026-11-23): a FIXED 200 MB cap caused the phone outage.
+# With Google Live IDE (language server ~251 MB + app ~156 MB,
+# load average 19.85, 3.9 GB free) the daemon easily hit that limit,
+# and the supervisor itself killed it (`check_daemon_responsive`:
 # "el daemon usa <rss>kB (tope ...kB): lo reinicio para no empujar al OOM
-# killer"). With the mobile phone saturated, the relaunch did not prosper: the
-# origen (127.0.0.1:9090) se quedaba MUERTO mientras `cloudflared` seguía
-# vivo => el túnel respondía 502 y la flota veía el móvil "caído".
+# killer"). Under load, relaunch failed: origin (127.0.0.1:9090) stayed
+# DEAD while `cloudflared` stayed alive => tunnel returned 502 and fleet
+# saw the phone as "down".
 #
-# Now the limit is ADAPTIVE: 1/8 of the free RAM, limited to [200 MB,
-# 512 MB].  It can be set with MEGADAEMON_DAEMON_RSS_MAX_KB (environment or
-# $PREFIX/megadaemon.env, que el supervisor carga al arrancar).
+# Now the cap is ADAPTIVE: 1/8 of free RAM, clamped to [200 MB, 512 MB].
+# Can be overridden via MEGADAEMON_DAEMON_RSS_MAX_KB (env or
+# $PREFIX/megadaemon.env, loaded by supervisor at startup).
 if [ -z "${MEGADAEMON_DAEMON_RSS_MAX_KB:-}" ]; then
   _md_mem_free_kb=$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null)
   if [ -n "$_md_mem_free_kb" ] && [ "$_md_mem_free_kb" -gt 0 ]; then
@@ -1560,8 +1544,8 @@ else
 fi
 ENERGY_STATE_KEEP=${MEGADAEMON_STATE_KEEP:-2}
 ENERGY_STATE_FILE="$PREFIX/energy_state"
-# MEASURED (2026-11-27): the brightness cut is carried out by the brightness module
-# (100% manual, sin cambios); aqui solo se informa del techo.
+# MEASURED (2026-11-27): brightness control lives in the brightness module
+# (100% manual, no auto-changes); here only the cap is reported.
 ENERGY_BRIGHT_CAP="$PREFIX/brightness_cap"
 
 # Polling interface: 127.0.0.3 so the watchdog has ITS OWN bucket
@@ -1604,20 +1588,20 @@ energy_daemon_rss_kb() {
     awk '/^VmRSS:/ {print $2}' "/proc/$pid/status" 2>/dev/null
 }
 
-# Classify status: normal | conserve | thermal | signal
-energy_classify() {   # $1=pct $2=temp_c $3=ram_kb $4=charging [$5=clase_anterior]
+# Classify status: normal | conserve | thermal | seal
+energy_classify() {   # $1=pct $2=temp_c $3=ram_kb $4=charging [$5=prev_class]
     [ -n "$1" ] || return 0
     prev=${5:-normal}
     # --- ENTRY thresholds (the usual ones, without margin) -------------------
-    # Scaling is immediate: a critical temperature or a battery in the
-    # The latter are applied instantly, without waiting for any margin.
+    # Escalation is immediate: critical temperature or low battery
+    # takes effect instantly, without waiting for any margin.
     if [ "$1" -lt "$ENERGY_SEAL_BELOW" ]; then echo seal; return 0; fi
     if [ -n "$2" ] && [ "$2" -ge "$ENERGY_THERMAL_HARD" ]; then echo seal; return 0; fi
     if [ -n "$2" ] && [ "$2" -ge "$ENERGY_THERMAL_CRIT" ]; then echo thermal; return 0; fi
     # --- RELAXATION thresholds (with margin if we came from restrictive) ----
-    # MEASURED (2026-11-27): without this margin the class flickered and the brightness
-    # iba 247 -> 60 -> 247 cada ~75 s.  Con margen, sólo se vuelve a
-    # "normal" when the value is CLEARLY okay.
+    # MEASURED (2026-11-27): without this margin the class flickered and brightness
+    # oscillated 247 -> 60 -> 247 every ~75s. With margin, it only returns to
+    # "normal" when values are CLEARLY back in range.
     if [ "$prev" != "normal" ]; then
         t_low=$((ENERGY_THERMAL_WARN - ENERGY_HYST_C))
         ram_low=$((ENERGY_RAM_FLOOR_KB + ENERGY_HYST_RAM_KB))
@@ -1633,7 +1617,7 @@ energy_classify() {   # $1=pct $2=temp_c $3=ram_kb $4=charging [$5=clase_anterio
     echo normal
 }
 
-# Apply the policy.  Each action is VERIFIED and recorded with numbers.
+# Apply the policy. Each action is VERIFIED and logged with numbers.
 apply_energy_policy() {
     pct=$(energy_battery_pct)
     [ -n "$pct" ] || pct=100
@@ -1644,9 +1628,9 @@ apply_energy_policy() {
     disk=$(energy_disk_free_kb)
     prev=""
     [ -f "$ENERGY_STATE_FILE" ] && prev=$(cat "$ENERGY_STATE_FILE" 2>/dev/null)
-    # MEASURED (2026-11-27): PREVIOUS class is passed to the classifier for
-    # that relaxation requires a margin (hysteresis).  Without this the shine
-    # parpadeaba 247 -> 60 -> 247 cada ~75 s en el SM-G998B.
+    # MEASURED (2026-11-27): PREVIOUS class is passed to the classifier so
+    # relaxation requires a margin (hysteresis). Without this, brightness
+    # flickered 247 -> 60 -> 247 every ~75s on SM-G998B.
     cls=$(energy_classify "$pct" "$temp" "$ram" "$status" "$prev")
 
     # --- actions (only if the class has changed: no system hammering) ---
@@ -1665,26 +1649,26 @@ apply_energy_policy() {
                 ;;
             normal)
                 settings put global low_power 0 >/dev/null 2>&1
-                # MEASURED (2026-11-27, SM-G998B): before the
-                # saved brightness.  That, together with the cut below, produced
-                # el serrucho 247 -> 60 -> 247 cada ~75 s (el "brillo se me
-                # changes to random"). The brightness is NO longer touched by the policy of
-                # energy: governed by the brightness module
-                # (rust-core/src/brightness.rs), 100% manual y sin cambios.
+                # MEASURED (2026-11-27, SM-G998B): previously restored saved
+                # brightness here. Together with the cap below, that produced
+                # the 247 -> 60 -> 247 sawtooth every ~75s ("brightness changes
+                # randomly"). Brightness is NO longer touched by energy policy:
+                # governed by the brightness module (rust-core/src/brightness.rs),
+                # 100% manual with no automatic changes.
                 ;;
         esac
         echo "$cls" > "$ENERGY_STATE_FILE" 2>/dev/null
     fi
 
     # --- brightness: energy policy does NOT write it ---
-    # MEASURED (2026-11-27, SM-G998B): the cut to 60 and its restoration
-    # posterior producian el serrucho 247 -> 60 -> 247 cada ~75 s: eso era,
-    # exactly, the "the brightness changes to random" that the
-    # user.  Brightness is a USABILITY decision, not energy.
+    # MEASURED (2026-11-27, SM-G998B): capping to 60 and restoring later
+    # produced the 247 -> 60 -> 247 sawtooth every ~75s: that was
+    # literally the "brightness changes randomly" issue reported by the
+    # user. Brightness is a USABILITY decision, not an energy one.
     #
-    # Ahora: 100% manual (screen_brightness_mode=0, lo gobierna el modulo de
-    # brightness) and WITHOUT changes by the system.  Here only INFORMATION is provided about
-    # ceiling that the policy would have, for the diagnosis to say.
+    # Now: 100% manual (screen_brightness_mode=0, governed by the brightness
+    # module) with NO system overrides. Here we only RECORD the cap that
+    # policy would suggest, for diagnostics to report.
     if [ "$cls" != "normal" ]; then
         cap=$ENERGY_BRIGHTNESS_MAX
         [ "$cls" = "seal" ] && cap=$((ENERGY_BRIGHTNESS_MAX - 20))
@@ -1703,8 +1687,8 @@ apply_energy_policy() {
     log "energia: clase=$cls (antes=$prev) bateria=${pct}% estado=$status temp_sistema=${temp:-?}C temp_bat=${btemp:-?}C ram_disponible=${ram:-?}kB disco_libre=${disk:-?}kB rss_daemon=$(energy_daemon_rss_kb || echo ?)kB carga80=$charge_lim brillo=$(settings get system screen_brightness 2>/dev/null | tr -dc '0-9')"
 }
 
-# Prune the daemon state so that it does NOT grow without limit (measured: sync_snap
-# 59,860 kB + state/inventory 11,170 kB with snapshots of 9,104 kB).
+# Prune daemon state so it does NOT grow unbounded (measured: sync_snap
+# 59,860 kB + state/inventory 11,170 kB with 9,104 kB snapshots).
 prune_state() {
     kept=$ENERGY_STATE_KEEP
     for d in "$PREFIX/state/inventory" "$PREFIX/sync_snap"; do
@@ -1728,15 +1712,15 @@ prune_state() {
 
 # --- supervisor loop --------------------------------------------------
 last_update=0
-# The auto-update is checked every 6 hours (21600 s).  It is done OUT of the way
-# critical: If it fails, the daemon continues serving the previous version.
+# Auto-update runs every 6 hours (21600s), off the critical path:
+# if it fails, the daemon keeps serving the previous version.
 UPDATE_EVERY=${MEGADAEMON_UPDATE_EVERY:-21600}
 
-# MEASURED (2026-12-03, mobile): the NATIVE updater is the only one that can
-# funcionar aquí: el móvil NO tiene `curl` ni `wget` (MEDIDO 2026-11-21) =>
-# el script `auto-update.sh` no podía descargar NADA y el móvil se quedaba en
-# its version forever (measured: it continued in 77303fc with new releases).
-# Now the supervisor calls BINARY: manifest + SHA-256 + self-test.
+# MEASURED (2026-12-03, phone): only the NATIVE updater can work here:
+# the phone has NO `curl` or `wget` (MEASURED 2026-11-21) =>
+# `auto-update.sh` could not download ANYTHING and the phone stayed stuck
+# on its old version forever (measured: stayed on 77303fc despite new releases).
+# Now the supervisor calls the BINARY: manifest + SHA-256 + self-test.
 try_update() {
     now=$(date +%s)
     [ $((now - last_update)) -lt "$UPDATE_EVERY" ] && return 0
@@ -1750,14 +1734,14 @@ try_update() {
 }
 
 mkdir -p "$PREFIX" "$STATE" 2>/dev/null
-# MEASURED (2026-11-28, mobile): Magisk runs EVERYTHING executable
-# `/data/adb/service.d/`, asi que la "copia de seguridad" del supervisor
-# (`99-megadaemon.sh.bak-50k`) era un SEGUNDO supervisor: los dos se
-# fought over the daemon ("daemon not responding /health (failure 3/3)" every
-# ~5 min) y el viejo relanzaba el tunel `mcp-legacy` en bucle (medido: 12
-# reboots/15 min) against a port (8765) that no one was listening to.
-# When starting up, the canonical kills the duplicate and deletes its file:
-# Next Magisk boot will only launch the canonical one.
+# MEASURED (2026-11-28, phone): Magisk runs EVERY executable in
+# `/data/adb/service.d/`, so the supervisor "backup copy"
+# (`99-megadaemon.sh.bak-50k`) ran as a SECOND supervisor: both fought over
+# the daemon ("daemon not responding /health (failure 3/3)" every ~5 min)
+# and the old one relaunched `mcp-legacy` tunnel in a loop (measured: 12
+# restarts/15 min) against port 8765 with nothing listening.
+# On startup, the canonical supervisor kills duplicates and deletes backup
+# files so the next Magisk boot only runs the canonical script.
 _service_d="$(dirname "$PREFIX")/service.d"
 for _pid in $(proc_pids "99-megadaemon.sh.bak"); do
     kill -9 "$_pid" 2>/dev/null && log "supervisor: duplicado obsoleto PID $_pid eliminado"
@@ -1767,17 +1751,17 @@ for _bak in "$_service_d"/99-megadaemon.sh.bak*; do
     rm -f "$_bak" 2>/dev/null && log "supervisor: copia obsoleta borrada ($_bak)"
 done
 # --- the position of the supervisor (ONE only) -----------------------------------
-# MEASURED (2026-11-28, movil): 4 supervisores vivos => 4 daemons + 4
-# cloudflared + 4 watchdogs => load1=58 => el tunel no arranca (HTTP 0) y
-# The cell phone is saturated.  The position is taken with an ATOMIC lock: if another
-# supervisor lo tiene (y vive), este NO arranca => no puede haber pastel.
+# MEASURED (2026-11-28, phone): 4 live supervisors => 4 daemons + 4
+# cloudflared + 4 watchdogs => load1=58 => tunnel fails to start (HTTP 0)
+# and phone saturates. Claim the slot with an ATOMIC lock: if another
+# supervisor holds it (and is alive), this one DOES NOT start.
 lock_toma "$LOCK_SUPERVISOR"
 case $? in
     0) : ;;
     1) log "ya hay un supervisor vivo: no arranco (el canonico manda; para forzar uno nuevo: rm -f $LOCK_SUPERVISOR $PID_SUPERVISOR)"; exit 0 ;;
     2)
-        # It is not possible to know if there is another supervisor: it is only started if the
-        # sweep does NOT find any (and the sweep is conclusive).
+        # Cannot determine if another supervisor exists: only start if the
+        # scan finds none (and the scan is conclusive).
         if otro_supervisor_vivo; then
             log "hay otro supervisor vivo: no arranco (el canonico manda)"
             exit 0
@@ -1798,9 +1782,9 @@ log "supervisor arrancado (PID $$), puesto tomado"
 i=0
 last_update=0
 write_state "ARRANCANDO: supervisor activo, puerto $PORT (prefijo $PREFIX)"
-# Tunnels are raised BEFORE starting the daemon: the public URL (and the
-# of the MCP legacy) do not depend on the cockpit being ready, and thus the tunnel
-# It's done when the daemon takes a few seconds.
+# Bring up tunnels BEFORE starting the daemon: public URL (and legacy MCP)
+# do not depend on cockpit being ready, so the tunnel is already up while
+# the daemon finishes starting.
 ensure_tunnel "$PORT" "$WEB_TUNNEL_LOG" "$WEB_TUNNEL_URL_FILE" "web" 1
 ensure_mcp_legacy_tunnel
 while true; do
@@ -1809,8 +1793,8 @@ while true; do
     daemon_estado
     _da=$?
     if [ "$_da" = "2" ]; then
-        # INCONCLUSIVE: cannot tell if the daemon lives (cmdline
-        # unreadable).  It is NOT relaunched (golden rule) and NOTHING is touched.
+        # INCONCLUSIVE: cannot tell if daemon is alive (unreadable cmdline).
+        # DO NOT relaunch (golden rule) and touch NOTHING.
         log "no se puede comprobar si el daemon vive (cmdline ilegible): no relanzo"
     fi
     if [ "$_da" = "1" ]; then
@@ -1818,11 +1802,10 @@ while true; do
         start_daemon
         rc=$?
         if [ "$rc" -eq 2 ]; then
-            # v15: el supervisor NO se detiene nunca.  Antes `exit 0` dejaba el
-            # movil sin daemon y sin supervisor => nadie relanzaba nunca.
-            # Now wait 5 min and retry (1 attempt/5 min = zero cost in
-            # a cell phone with 390 MB free) and thus the channel returns only when it is
-            # install a good binary.
+            # v15: supervisor NEVER exits. Previously `exit 0` left the phone
+            # with no daemon and no supervisor => nothing ever restarted it.
+            # Now wait 5 min and retry (1 attempt/5 min = zero cost on a phone
+            # with 390 MB free) so the channel recovers once a good binary lands.
             log "fallo de codigo al arrancar: el supervisor espera 5 min y reintenta (ver $LOG y $STATE_FILE)"
             i=0
             sleep 300
@@ -1834,8 +1817,8 @@ while true; do
         sleep "$s"
     else
         i=0
-        # v15: vivo != funcional (mutex envenenado => 502 con el proceso
-        # vivo).  Dos fallos seguidos de /health => se reinicia.
+        # v15: alive != functional (poisoned mutex => 502 while process is
+        # alive). Consecutive /health failures => restart.
         probe_iface_init
         check_daemon_responsive "$PORT" || true
         apply_energy_policy
@@ -1846,9 +1829,9 @@ while true; do
         ensure_mcp_legacy_tunnel
         write_url
         try_update
-        # Watch every 5 s instead of every 60 s: if the daemon or the bridge
-        # die, they are relaunched almost instantly (previously the user could see themselves
-        # ERR_CONNECTION_REFUSED for one full minute).
+        # Check every 5s instead of 60s: if daemon or bridge dies, relaunch
+        # almost immediately (previously users saw ERR_CONNECTION_REFUSED
+        # for a full minute).
         k=0
         while [ $k -lt 12 ]; do
             sleep 5
@@ -1857,27 +1840,23 @@ while true; do
             ensure_llama_server
             daemon_estado
             _dk=$?
-            # The loop is only exited if the daemon is truly DEAD; Yeah
-            # The verification is inconclusive, we are still waiting.
+            # Only exit the wait loop if daemon is proven DEAD; if the check
+            # is inconclusive, keep waiting.
             [ "$_dk" = "1" ] && break
         done
-        # ROBUSTNESS: monitor RESPONSIVENESS, not just the EXISTENCE of the process.
-        # A live but poisoned daemon (panic-poisoned mutex) or
-        # hanging continued giving 502 from the tunnel while the watchdog, which
-        # I only looked at pgrep, I thought it was good. Now you are asked about
-        # true: if /health doesn't respond, it reboots.
-        # MEASURED (2026-11-25, mobile): the probe used PY_BIN (the python3 of
-        # TERMUX).  If Termux is cold, turned off or your python3 crashes, the probe
-        # it gave "no response" and the supervisor KILLED a HEALTHY daemon
-        # (measured: "daemon ALIVE but NOT RESPONSING: restarts" and the daemon
-        # was relaunched, but /health responded well).  Also, if Termux does not
-        # is installed, the probe could NEVER pass and the supervisor
-        # It restarted the daemon without stopping.
+        # ROBUSTNESS: monitor RESPONSIVENESS, not just process EXISTENCE.
+        # A live but poisoned (panic-poisoned mutex) or hung daemon kept
+        # returning 502 over the tunnel while a pgrep-only watchdog thought
+        # it was healthy. Now probe /health and restart if unresponsive.
+        # MEASURED (2026-11-25, phone): probe previously used PY_BIN (Termux
+        # python3). If Termux was cold, stopped, or python3 crashed, probe
+        # reported "no response" and supervisor KILLED a HEALTHY daemon.
+        # Worse, without Termux installed, the probe always failed and
+        # restarted the daemon endlessly.
         #
-        # Now the probe uses NATIVE SYSTEM TOOLS (toybox wget /
-        # busybox wget / curl), without depending on any app.  If there is not
-        # none, /proc/net/tcp is used (the daemon listens even though /health
-        # late): is an indicator of "someone is listening on the port".
+        # Now the probe uses NATIVE SYSTEM TOOLS (toybox wget / busybox wget
+        # / curl), with no app dependency. If none exist, fall back to
+        # /proc/net/tcp (verifying something is listening on the port).
         probe_health() {
             local u="http://127.0.0.1:$PORT/health"
             for cand in /system/bin/toybox /data/adb/megadaemon/busybox \
@@ -1892,7 +1871,7 @@ while true; do
                     */wget)   "$cand" -q -T 4 -O /dev/null "$u" >/dev/null 2>&1 && return 0 ;;
                 esac
             done
-            # Without tools: look at /proc/net/tcp (port at LISTEN = 0A).
+            # Without tools: check /proc/net/tcp (port in LISTEN = 0A).
             local hexport
             hexport=$(printf '%04X' "$PORT")
             if [ -r /proc/net/tcp ] && grep -qi ":$hexport .*0A" /proc/net/tcp 2>/dev/null; then
@@ -1914,9 +1893,9 @@ while true; do
         done
         if [ "$miss" -ge 3 ]; then
             log "daemon VIVO pero NO RESPONDE: se reinicia (antes se quedaba en 502 para siempre)"
-            # First the registered daemon (verified by its starttime) and
-            # then those that appear in the sweep (verified by their
-            # cmdline): You never kill a PID without checking that it is yours.
+            # First the registered daemon (verified by starttime), then any
+            # remaining from scan (verified by cmdline): never kill a PID
+            # without verifying it is ours.
             matar_pid_fichero "$PID_DAEMON" 2>/dev/null
             for p in $(proc_pids "megadaemon-core cockpit"); do
                 matar_pid_barrido "$p" "megadaemon-core" 2>/dev/null

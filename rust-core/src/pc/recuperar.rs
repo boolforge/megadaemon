@@ -1,12 +1,12 @@
-//! `pc/recuperar` — PORT NATIVO de `deploy/phone-recover.sh` (497 líneas) y
-//! `deploy/phone-recover-from-pc.sh` (291 líneas).
+//! `pc/recuperar` — NATIVE PORT of `deploy/phone-recover.sh` (497 lines) and
+//! `deploy/phone-recover-from-pc.sh` (291 lines).
 //!
 //! What does the original script do?
 //! -------------------------
-//! `phone-recover.sh` se ejecuta **en el móvil** (`su -mm -c 'sh ...'`): deja
-//! el móvil recuperado y autocurable (estado, env, `service.d`, daemon sano,
-//! live tunnel, published channel, LAN beacon) **without restarting the mobile** and without
-//! tocar el binario salvo que se le pase `--install`.
+//! `phone-recover.sh` runs **on the phone** (`su -mm -c 'sh ...'`): leaves
+//! the phone recovered and self-healing (state, env, `service.d`, healthy daemon,
+//! live tunnel, published channel, LAN beacon) **without rebooting** and without
+//! touching the binary unless `--install` is passed.
 //!
 //! `phone-recover-from-pc.sh` runs **on the PC** and does the same for
 //! ADB: detect the mobile, upload the DuckDNS installer and token, run the
@@ -17,28 +17,28 @@
 //! mobile by ADB (native client, without the `adb` binary) and verify by network
 //! (native HTTP client, with double testing).
 //!
-//! Modos
+//! Modes
 //! -----
-//! * [`Modo::Recuperar`] — la recuperación completa (el guion por defecto).
-//! * [`Modo::Diagnostico`] — sólo informa: **no toca nada**.
-//! * [`Modo::SoloDaemon`] — el "modo rápido" del guion: relanza **sólo** el
+//! * [`Modo::Recuperar`] — full recovery (default script behavior).
+//! * [`Modo::Diagnostico`] — report only: **touches nothing**.
+//! * [`Modo::SoloDaemon`] — script's "fast mode": relaunches **only** the
 //! daemon (without touching `cloudflared` ⇒ the tunnel hostname does NOT change, which is
 //! which makes the fleet URL still valid).
 //!
 //! Fidelity (bugs in the script that are corrected and documented here)
 //! ---------------------------------------------------------------------
-//! 1. `phone-recover.sh` llamaba a `auto_update` **antes de definirla**
-//!    (línea 257 la llama, la 261 la define) ⇒ con `--auto-update` el shell
-//!    decía `auto_update: not found` y **no pasaba nada** (el guion no usa
-//!    `set -e`).  Aquí la auto-actualización es una función de Rust que
-//!    siempre existe.
-//! 2. `phone-recover-from-pc.sh` usaba `pgrep -f` para saber si el daemon
-//!    vivía: MEASURED (2026-11-27) `pgrep -f` no es de fiar en `toybox` (el
-//! guardian doubled the stack).  Here we use `pidof`/`ps` for PID, which is
-//!    lo que no confunde.
-//! 3. El guion leía la RAM libre con `awk` sobre `/proc/meminfo` dentro de un
-//!    `sh -s` por ADB; aquí se lee con el mismo criterio pero **con el código
-//!    de salida real**, así que un `awk` que falla no se confunde con "0 kB".
+//! 1. `phone-recover.sh` called `auto_update` **before defining it**
+//!    (line 257 calls it, line 261 defines it) ⇒ with `--auto-update`, shell
+//!    printed `auto_update: not found` and **nothing happened** (script does
+//!    not use `set -e`). Here auto-update is a Rust function that always
+//!    exists.
+//! 2. `phone-recover-from-pc.sh` used `pgrep -f` to check if the daemon
+//!    was alive: MEASURED (2026-11-27) `pgrep -f` is unreliable in `toybox`
+//!    (the keeper doubled the stack). Here we use `pidof`/`ps` by PID, which
+//!    avoids false matches.
+//! 3. The script read free RAM via `awk` on `/proc/meminfo` inside an
+//!    `sh -s` over ADB; here we read it with the same logic but **with the
+//!    real exit code**, so a failing `awk` is never mistaken for "0 kB".
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -50,10 +50,10 @@ use super::{
     PREFIX_MOVIL, SERVICE_D, STATE_MOVIL, SUPERVISOR,
 };
 
-/// Modo de la recuperación.
+/// Recovery mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modo {
-    /// Recuperación completa.
+    /// Full recovery.
     Recuperar,
     /// Just report: nothing is touched.
     Diagnostico,
@@ -70,10 +70,10 @@ pub enum Fuente {
     Repo(String),
 }
 
-/// Opciones de la recuperación.
+/// Recovery options.
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// Modo de la operación.
+    /// Operation mode.
     pub modo: Modo,
     /// Mobile series (empty = the one you detect).
     pub serie: Option<String>,
@@ -81,11 +81,11 @@ pub struct Opciones {
     pub ips_lan: Vec<String>,
     /// Canonical installer to upload to mobile.
     pub instalador: Option<Fuente>,
-    /// Token de DuckDNS a subir al móvil (0600).
+    /// DuckDNS token to upload to the phone (0600).
     pub token_ruta: Option<PathBuf>,
-    /// Guardián del supervisor a instalar (`97-megadaemon-keeper.sh`).
+    /// Supervisor keeper to install (`97-megadaemon-keeper.sh`).
     pub keeper: Option<Fuente>,
-    /// Ficheros de `service.d` a desplegar (origen → nombre en `service.d`).
+    /// `service.d` files to deploy (source → name in `service.d`).
     pub servicio_d: Vec<(Fuente, String)>,
     /// Watchdog of the tunnel to be deployed in the `PREFIX`.
     pub watchdog: Option<Fuente>,
@@ -93,11 +93,11 @@ pub struct Opciones {
     pub instalar_binario: Option<PathBuf>,
     /// URL of the tunnel with which it is verified (if not, it is read from the mobile).
     pub tunel: Option<String>,
-    /// Subdominio de DuckDNS.
+    /// DuckDNS subdomain.
     pub ddns: String,
     /// How many tunnel verification attempts.
     pub intentos_tunel: u32,
-    /// Segundos entre intentos.
+    /// Seconds between attempts.
     pub espera_s: u64,
     /// Source repository (to download files that are not on the PC).
     pub repo_raw: String,
@@ -132,39 +132,39 @@ impl Default for Opciones {
 pub struct EstadoMovil {
     /// Are we root on the mobile?
     pub root: bool,
-    /// ¿Vive el daemon (`megadaemon-core`)?
+    /// Is the daemon (`megadaemon-core`) alive?
     pub daemon_vivo: bool,
-    /// ¿Vive el supervisor (`99-megadaemon.sh`)?
+    /// Is the supervisor (`99-megadaemon.sh`) alive?
     pub supervisor_vivo: bool,
-    /// ¿Vive `cloudflared`?
+    /// Is `cloudflared` alive?
     pub cloudflared_vivo: bool,
-    /// RAM libre en kB (0 si no se pudo leer).
+    /// Free RAM in kB (0 if unreadable).
     pub ram_libre_kb: u64,
-    /// RSS del daemon en kB (0 si no se pudo leer).
+    /// Daemon RSS in kB (0 if unreadable).
     pub rss_daemon_kb: u64,
-    /// Ruta del `channel.json` (si existe).
+    /// Path to `channel.json` (if present).
     pub channel_json: Option<String>,
     /// Quick channel URL (the `quick`).
     pub quick: Option<String>,
-    /// Ruta del `tunnel.url`.
+    /// Path to `tunnel.url`.
     pub tunnel_url: Option<String>,
 }
 
-/// Topes del tope adaptativo de RSS del daemon.
+/// Bounds for the daemon's adaptive RSS cap.
 ///
-/// MEASURED (2026-11-23): `99-megadaemon.sh` usa
+/// MEASURED (2026-11-23): `99-megadaemon.sh` uses
 /// `ENERGY_DAEMON_RSS_MAX_KB=${MEGADAEMON_DAEMON_RSS_MAX_KB:-204800}` (200 MB)
-/// y **mata** al daemon si lo pasa; el supervisor CARGA el `megadaemon.env`
-/// ⇒ se sube el tope **ahí** (reversible, sin `sed`).
+/// and **kills** the daemon if exceeded; the supervisor SOURCES `megadaemon.env`
+/// ⇒ raise the cap **there** (reversible, no `sed`).
 pub const RSS_MIN_KB: u64 = 204_800;
-/// Tope máximo del RSS adaptativo (500 MB).
+/// Maximum adaptive RSS cap (500 MB).
 pub const RSS_MAX_KB: u64 = 512_000;
 /// Default cap when free RAM cannot be measured (312 MB).
 pub const RSS_POR_DEFECTO_KB: u64 = 320_000;
 
 /// Calculates the RSS limit from the free RAM.
 ///
-/// Un octavo de la RAM libre, acotado a `[204800, 512000]` kB.
+/// One-eighth of free RAM, clamped to `[204800, 512000]` kB.
 pub fn tope_rss(ram_libre_kb: u64) -> u64 {
     if ram_libre_kb == 0 {
         return RSS_POR_DEFECTO_KB;
@@ -175,7 +175,7 @@ pub fn tope_rss(ram_libre_kb: u64) -> u64 {
 
 /// Detect mobile: USB first, then ADB TCP on LAN.
 ///
-/// Devuelve la serie detectada (`host:puerto` para el ADB TCP).
+/// Returns the detected serial (`host:port` for ADB TCP).
 pub fn detectar_movil(ips_lan: &[String]) -> Resultado<Option<String>> {
     // 1) ADB TCP on the LAN (the mobile with port 5555 open).
     for ip in ips_lan {
@@ -187,7 +187,7 @@ pub fn detectar_movil(ips_lan: &[String]) -> Resultado<Option<String>> {
     Ok(None)
 }
 
-/// ¿Contesta `adbd` en `host:puerto`?
+/// Does `adbd` respond on `host:port`?
 pub fn adb_tcp_contesta(serie: &str) -> bool {
     let Some((h, p)) = serie.rsplit_once(':') else {
         return false;
@@ -206,12 +206,12 @@ pub fn adb_tcp_contesta(serie: &str) -> bool {
 pub fn leer_estado(movil: &mut dyn Movil) -> EstadoMovil {
     let mut st = EstadoMovil::default();
 
-    // Root: `id -u` debe dar 0.
+    // Root: `id -u` must return 0.
     if let Ok(s) = movil.shell("id -u") {
         st.root = s.stdout.trim().lines().any(|l| l.trim() == "0");
     }
 
-    // Procesos: `pidof` (no `pgrep -f`: MEASURED 2026-11-27, no es de fiar en
+    // Processes: `pidof` (not `pgrep -f`: MEASURED 2026-11-27, unreliable in
     // toybox and made the guardian double the stack).
     if let Ok(s) = movil.shell("pidof megadaemon-core") {
         st.daemon_vivo = !s.stdout.trim().is_empty();
@@ -223,16 +223,16 @@ pub fn leer_estado(movil: &mut dyn Movil) -> EstadoMovil {
         st.cloudflared_vivo = !s.stdout.trim().is_empty();
     }
 
-    // RAM libre (`MemAvailable` de /proc/meminfo).
+    // Free RAM (`MemAvailable` from /proc/meminfo).
     if let Ok(s) = movil.shell("awk '/MemAvailable/{print $2}' /proc/meminfo") {
         st.ram_libre_kb = s.stdout.trim().parse().unwrap_or(0);
     }
-    // RSS del daemon.
+    // Daemon RSS.
     if let Ok(s) = movil.shell("awk '/^VmRSS:/{print $2}' /proc/$(pidof megadaemon-core)/status") {
         st.rss_daemon_kb = s.stdout.trim().parse().unwrap_or(0);
     }
 
-    // Canal y túnel.
+    // Channel and tunnel.
     if let Ok(s) = movil.shell(&format!("cat {STATE_MOVIL}/channel.json")) {
         if s.ok() && !s.stdout.trim().is_empty() {
             let texto = s.stdout.clone();
@@ -266,7 +266,7 @@ pub fn extraer_quick(channel_json: &str) -> Option<String> {
 pub fn extraer_url_quick(canal: &str) -> Option<String> {
     let q = extraer_quick(canal)?;
     // Sometimes the `quick` comes as `quick: https://...` (the script parsed it
-    // con `sed`); se admiten las dos formas.
+    // with `sed`); both forms are accepted.
     let limpio = if let Some(rest) = q.split_once(':').map(|(_, r)| r) {
         if rest.contains("://") {
             rest.trim().trim_matches('"').to_string()
@@ -285,7 +285,7 @@ pub fn extraer_url_quick(canal: &str) -> Option<String> {
 
 /// Upload a file to the mobile (from the PC or from the repo) and give it permissions.
 ///
-/// `modo` son los permisos en octal (`755`).
+/// `modo` is octal permissions (`755`).
 pub fn desplegar(
     movil: &mut dyn Movil,
     web: &mut dyn Web,
@@ -317,7 +317,7 @@ pub fn desplegar(
 /// Upload bytes to the mobile (write to a temporary and move it: atomic).
 pub fn subir_bytes(movil: &mut dyn Movil, remoto: &str, datos: &[u8]) -> Resultado<u64> {
     let temporal = format!("{remoto}.mdtmp");
-    // El `push` real va por el trait; aquí se hace con un fichero temporal
+    // Real `push` goes through the trait; here we stage to a temp file
     // so that the mobile applies the permission at the end.
     let dir = super::dir_temporal_exclusivo("md-f5-subida")?;
     let local = super::escribir_exclusivo(&dir, "subida.bin", datos)?;
@@ -338,7 +338,7 @@ pub fn daemon_sano(movil: &mut dyn Movil, puertos: &[u16]) -> Option<u16> {
         // MEASURED (2026-12-01): the ROOT of the port was probed; the daemon
         // serves the status in `/health` (as the shell does: `probe_path
         // "$port" /health`) ⇒ the root can reply 404 and the daemon will
-        // daba por MUERTO.
+        // was marked DEAD.
         let code = movil.http_code(&format!("http://127.0.0.1:{p}/health"));
         if matches!(code, 200 | 401 | 403) {
             return Some(code);
@@ -358,11 +358,11 @@ pub fn tunel_vivo(movil: &mut dyn Movil, url: &str) -> bool {
     )
 }
 
-/// Asegura el `megadaemon.env`: declara `MEGADAEMON_STATE_DIR` y
+/// Ensures `megadaemon.env` declares `MEGADAEMON_STATE_DIR` and
 /// `MEGADAEMON_LISTEN` **without touching existing secrets**.
 ///
 /// The script did it with `grep` + `>>`; here the entire file is read,
-/// comprueba y se reescribe **atómicamente** ( [`crate::util_fs::write_atomic`] ).
+/// checks, and rewrites **atomically** ([`crate::util_fs::write_atomic`]).
 pub fn asegurar_env(movil: &mut dyn Movil) -> Resultado<bool> {
     let actual = movil.leer(ENV_MOVIL).unwrap_or_default();
     let mut lineas: Vec<String> = actual.lines().map(|l| l.to_string()).collect();
@@ -397,7 +397,7 @@ pub fn asegurar_env(movil: &mut dyn Movil) -> Resultado<bool> {
 
 /// Set the daemon's RSS cap to the mobile's `megadaemon.env`.
 ///
-/// Devuelve el tope aplicado.
+/// Returns the applied cap.
 pub fn fijar_tope_rss(movil: &mut dyn Movil, tope_kb: u64) -> Resultado<u64> {
     let actual = movil.leer(ENV_MOVIL).unwrap_or_default();
     let mut lineas: Vec<String> = actual.lines().map(|l| l.to_string()).collect();
@@ -427,7 +427,7 @@ pub fn fijar_tope_rss(movil: &mut dyn Movil, tope_kb: u64) -> Resultado<u64> {
 
 /// Resolves the A record of the subdomain by DoH (Cloudflare, JSON).
 ///
-/// Devuelve la IP o `None` si no resuelve.
+/// Returns the IP or `None` if unresolved.
 pub fn resolver_a_doh(web: &mut dyn Web, dominio: &str) -> Option<String> {
     let url = format!("https://cloudflare-dns.com/dns-query?name={dominio}&type=A");
     let r = web
@@ -476,16 +476,16 @@ pub fn dominio(ddns: &str) -> String {
 }
 
 // ========================================================================= //
-// EL FLUJO
+// THE FLOW
 // ========================================================================= //
 
-/// Ejecuta la recuperación.
+/// Runs recovery.
 ///
-/// * `movil` — el móvil (real o doble).
-/// * `web` — la red (real o doble).
-/// * `opts` — qué hacer.
+/// * `movil` — the phone (real or mock).
+/// * `web` — the network (real or mock).
+/// * `opts` — what to do.
 ///
-/// Devuelve el [`Informe`]: las líneas dicen **qué pasó** y **qué hacer**.
+/// Returns [`Informe`]: lines report **what happened** and **what to do**.
 pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · recuperar el móvil desde el PC");
 
@@ -530,7 +530,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         return solo_daemon(movil, web, opts, &mut inf, estado);
     }
 
-    // --- 3) Estado y entorno --------------------------------------------------
+    // --- 3) State and environment --------------------------------------------
     let _ = movil.shell(&format!("mkdir -p {PREFIX_MOVIL} {STATE_MOVIL}"));
     match asegurar_env(movil) {
         Ok(true) => inf.push(Linea::ok(
@@ -548,7 +548,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         )),
     }
 
-    // --- 4) Despliegue en service.d (sobrevive al reinicio) ------------------
+    // --- 4) Deploy to service.d (survives reboot) ----------------------------
     for (fuente, nombre) in &opts.servicio_d {
         let remoto = format!("{SERVICE_D}/{nombre}");
         match desplegar(movil, web, fuente, &remoto, 0o755, &opts.repo_raw) {
@@ -576,7 +576,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         }
     }
 
-    // --- 5) Instalador y token ------------------------------------------------
+    // --- 5) Installer and token ----------------------------------------------
     if let Some(f) = &opts.instalador {
         let remoto = format!("{PREFIX_MOVIL}/instalador-megadaemon.sh");
         match desplegar(movil, web, f, &remoto, 0o755, &opts.repo_raw) {
@@ -637,7 +637,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         ));
     }
 
-    // --- 6) Binario (opcional) ------------------------------------------------
+    // --- 6) Binary (optional) ------------------------------------------------
     if let Some(bin) = &opts.instalar_binario {
         match instalar_binario_en_movil(movil, bin) {
             Ok((antes, despues)) => {
@@ -663,7 +663,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         }
     }
 
-    // --- 7) Daemon vivo y sano ----------------------------------------------
+    // --- 7) Live and healthy daemon ------------------------------------------
     let sano = daemon_sano(movil, super::PUERTOS_SONDEO);
     match sano {
         Some(code) => inf.push(Linea::ok("daemon", format!("vivo y sano (HTTP {code})"))),
@@ -677,7 +677,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         }
     }
 
-    // --- 8) Túnel -------------------------------------------------------------
+    // --- 8) Tunnel -----------------------------------------------------------
     let tunel = opts.tunel.clone().or_else(|| estado.tunnel_url.clone());
     match tunel {
         Some(u) if tunel_vivo(movil, &u) => inf.push(Linea::ok("túnel", format!("vivo: {u}"))),
@@ -703,7 +703,7 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
         )),
     }
 
-    // --- 9) Canal -------------------------------------------------------------
+    // --- 9) Channel ----------------------------------------------------------
     match (&estado.channel_json, &estado.quick) {
         (Some(_), Some(q)) => inf.push(Linea::ok("canal", format!("publicado: {q}"))),
         (Some(_), None) => inf.push(Linea::aviso(
@@ -765,8 +765,8 @@ pub fn recuperar(movil: &mut dyn Movil, web: &mut dyn Web, opts: &Opciones) -> I
 /// The "fast mode": relaunch **only** the daemon (the tunnel is not touched).
 ///
 /// MEASURED (2026-11-23): the fast tunnel answered **502 Bad Gateway** ⇒
-/// `cloudflared` estaba vivo y lo que estaba caído era el **origin**
-/// (`127.0.0.1:9090` = el daemon).  Relanzar el daemon NO cambia el hostname
+/// `cloudflared` was alive and the **origin** (`127.0.0.1:9090` = daemon)
+/// was down. Relaunching the daemon does NOT change the tunnel hostname
 /// of the tunnel ⇒ the fleet URL is still valid.
 fn solo_daemon(
     movil: &mut dyn Movil,
@@ -775,7 +775,7 @@ fn solo_daemon(
     inf: &mut Informe,
     estado: EstadoMovil,
 ) -> Informe {
-    // 1) Tope de RSS adaptativo.
+    // 1) Adaptive RSS cap.
     let tope = tope_rss(estado.ram_libre_kb);
     match fijar_tope_rss(movil, tope) {
         Ok(_) => inf.push(Linea::ok(
@@ -789,7 +789,7 @@ fn solo_daemon(
         )),
     }
 
-    // 2) Guardián del supervisor.
+    // 2) Supervisor keeper.
     if let Some(f) = &opts.keeper {
         match desplegar(movil, web, f, super::KEEPER, 0o755, &opts.repo_raw) {
             Ok(_) => inf.push(Linea::ok("guardián", "97-megadaemon-keeper.sh instalado")),
@@ -922,9 +922,9 @@ mod tests {
         assert_eq!(tope_rss(8_000_000), RSS_MAX_KB);
         // 1 GB free => 128000 kB, but the minimum is 204800.
         assert_eq!(tope_rss(1_000_000), RSS_MIN_KB);
-        // 4 GB libres (4 GiB = 4.194.304 kB) => 512000 kB (justo el máximo).
+        // 4 GB free (4 GiB = 4,194,304 kB) => 512000 kB (exact cap).
         assert_eq!(tope_rss(4_194_304), RSS_MAX_KB);
-        // Sin medir => el valor por defecto.
+        // Unmeasured => default value.
         assert_eq!(tope_rss(0), RSS_POR_DEFECTO_KB);
     }
 
@@ -984,7 +984,7 @@ mod tests {
             ..Default::default()
         };
         let inf = recuperar(&mut m, &mut w, &opts);
-        // Se recurre al supervisor; cloudflared NO se toca.
+        // Supervisor is used; cloudflared is NOT touched.
         assert!(m.llamo("99-megadaemon.sh"));
         assert!(!m
             .llamadas()

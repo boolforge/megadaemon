@@ -1,37 +1,37 @@
-//! FRENTE 6 — `subir.rs`: SUBIR BINARIOS AL MÓVIL, en nativo.
+//! FRONT 6 — `subir.rs`: native BINARY UPLOAD TO PHONE.
 //!
-//! PORT DE
+//! PORT OF
 //! --------
-//! * `tools/subir_binario_movil.sh` (124 líneas).
-//! * `tools/completar_subida_movil.sh` (159 líneas).
-//! * `deploy/phone_push_arm64.sh` (101 líneas).
-//! * `deploy/install_pending_arm64.sh` (77 líneas).
+//! * `tools/subir_binario_movil.sh` (124 lines).
+//! * `tools/completar_subida_movil.sh` (159 lines).
+//! * `deploy/phone_push_arm64.sh` (101 lines).
+//! * `deploy/install_pending_arm64.sh` (77 lines).
 //!
-//! RESTRICCIONES REALES (MEDIDAS el 2026-11-22 en el S21 Ultra)
+//! REAL CONSTRAINTS (MEASURED 2026-11-22 on the S21 Ultra)
 //! -----------------------------------------------------------
-//! * el móvil **NO** tiene `curl` ni `wget` (`toybox wget` -> rc=127);
-//! * Linux/Android limita cada ARGUMENTO a **128 KB** (`MAX_ARG_STRLEN`) y el
-//!   total a 2 MB (`ARG_MAX`) => ni el shell del sandbox ni el del móvil
-//!   aceptan un argumento de 700 KB;
-//! * `printf %s a b c` concatena sus argumentos => se pueden pasar ~1,4 MB
-//!   de base64 repartidos en trozos de 90 KB;
-//! * el cuerpo HTTP **no** tiene ese límite => `curl --data-binary @fichero`.
+//! * the phone has **NO** `curl` or `wget` (`toybox wget` -> rc=127);
+//! * Linux/Android caps each ARGUMENT at **128 KB** (`MAX_ARG_STRLEN`) and
+//!   total argv at 2 MB (`ARG_MAX`) => neither the sandbox shell nor the
+//!   phone shell accepts a 700 KB argument;
+//! * `printf %s a b c` concatenates its arguments => ~1.4 MB of base64 can
+//!   be passed split into 90 KB chunks;
+//! * the HTTP body has **no** such limit => `curl --data-binary @file`.
 //!
-//! QUÉ CAMBIA RESPECTO AL SHELL
+//! WHAT CHANGED FROM THE SHELL VERSION
 //! -----------------------------
-//! * El transporte MCP (canje de sesión + `tools/call` + desempaquetado del
-//!   `stdout`) pasa a ser **nativo**: el shell lo hacía con `python3` en
-//!   línea (3 heredocs).
+//! * MCP transport (session exchange + `tools/call` + unpacking `stdout`)
+//!   is now **native**: the shell did it with inline `python3` (3 heredocs).
+//!
 //! * The comparison of chunks is still done **INSIDE the mobile** (the
 //! `stdout` from `root_exec` comes truncated to ~4 KB ⇒ list all 147 chunks
-//!   desde fuera no cabe).
+//!   from outside does not fit).
 //! * The assembly uses an **explicit list** of chunks: with a glob they enter
 //! files from previous uploads and the assembly comes out longer than the
 //! original (MEASURED bug of the original script, already corrected in the shell).
 //! * `install_pending` uses `mv` and **never** `cp` on a binary in
-//!   ejecución ("Text file busy").
+//!   running binary ("Text file busy").
 //! * The secret (the API key) is read from a file **0600** and travels in the
-//!   CUERPO HTTP: nunca en `argv` (quedaría en `/proc/*/cmdline`).
+//!   HTTP BODY: never in `argv` (which would appear in `/proc/*/cmdline`).
 
 #![warn(missing_docs)]
 
@@ -48,7 +48,7 @@ pub const DIR_SUBIDA: &str = "/data/local/tmp/megadaemon/.up";
 /// Mobile prefix (the one from the original script).
 pub const PREFIJO_MOVIL: &str = "/data/local/tmp/megadaemon";
 
-/// Divide el binario en trozos de `tam` bytes (como `split -b 80K -d -a 3`).
+/// Splits the binary into `tam`-byte chunks (like `split -b 80K -d -a 3`).
 pub fn trocear(datos: &[u8], tam: usize) -> Vec<Vec<u8>> {
     if tam == 0 {
         return vec![datos.to_vec()];
@@ -56,7 +56,7 @@ pub fn trocear(datos: &[u8], tam: usize) -> Vec<Vec<u8>> {
     datos.chunks(tam).map(|c| c.to_vec()).collect()
 }
 
-/// Nombre de un trozo: `parte_000`, `parte_001`, … (3 dígitos decimales).
+/// Chunk filename: `parte_000`, `parte_001`, ... (3 decimal digits).
 pub fn nombre_trozo(indice: usize) -> String {
     format!("parte_{indice:03}")
 }
@@ -65,7 +65,7 @@ pub fn nombre_trozo(indice: usize) -> String {
 ///
 /// Base64 goes **raw** (without quotes): its alphabet `A-Za-z0-9+/=` is
 /// integer in the shell's safe character list, and add quotes
-/// rompería el `su -mm -c '...'` (un solo argumento).
+/// would break `su -mm -c '...'` (single argument).
 pub fn comando_escribir_parte(dir: &str, indice: usize, datos: &[u8]) -> String {
     let b64 = b64_encode(datos);
     debug_assert!(b64
@@ -80,8 +80,8 @@ pub fn comando_escribir_parte(dir: &str, indice: usize, datos: &[u8]) -> String 
 /// Command that **compares within the mobile** the size of each piece.
 ///
 /// Script replication: the expected sizes are passed and the mobile returns
-/// sólo los que NO cuadran (`MAL <fichero> <real> <esperado>`) y el total de
-/// trozos remotos.
+/// only mismatches (`MAL <file> <actual> <expected>`) and the total
+/// remote chunk count.
 pub fn comando_comparar(dir: &str, tamanos: &[u64]) -> String {
     let lista = tamanos
         .iter()
@@ -115,13 +115,13 @@ pub fn comando_limpiar(dir: &str) -> String {
 pub struct TrozoMalo {
     /// File name (on mobile).
     pub archivo: String,
-    /// Tamaño real.
+    /// Actual size.
     pub real: u64,
-    /// Tamaño esperado.
+    /// Expected size.
     pub esperado: u64,
 }
 
-/// Parsea las líneas `MAL <fichero> <real> <esperado>` de la salida.
+/// Parses `MAL <file> <actual> <expected>` lines from output.
 pub fn parsear_malos(stdout: &str) -> Vec<TrozoMalo> {
     let mut out = Vec::new();
     for linea in stdout.lines() {
@@ -154,12 +154,12 @@ pub fn parsear_total_remoto(stdout: &str) -> Option<usize> {
     None
 }
 
-/// Extrae el `stdout` de una respuesta MCP/root_exec.
+/// Extracts `stdout` from an MCP/`root_exec` response.
 ///
-/// El plugin MCP devuelve el resultado **serializado dentro de
-/// `result.content[0].text`**, y según la versión también aparece en
-/// `result.structuredContent`. Se aceptan todas las formas (MEASURED: el shell
-/// tenía dos guiones distintos, uno para `root_exec` y otro para `md_mcp`).
+/// The MCP plugin returns the result **serialized inside
+/// `result.content[0].text`**, and depending on version also in
+/// `result.structuredContent`. All shapes are accepted (MEASURED: the
+/// shell had two different scripts, one for `root_exec` and one for `md_mcp`).
 pub fn unwrap_stdout(v: &Value) -> Option<String> {
     let r = v.get("result")?;
     // 1) structuredContent.result.stdout
@@ -180,7 +180,7 @@ pub fn unwrap_stdout(v: &Value) -> Option<String> {
     if let Some(s) = r.get("stdout").and_then(|s| s.as_str()) {
         return Some(s.to_string());
     }
-    // 4) result.content[0].text (JSON serializado dentro)
+    // 4) result.content[0].text (serialized JSON inside)
     if let Some(cont) = r.get("content").and_then(|c| c.as_array()) {
         for c in cont {
             let Some(txt) = c.get("text").and_then(|t| t.as_str()) else {
@@ -229,7 +229,7 @@ pub fn canjear_sesion(
     Ok(tok.to_string())
 }
 
-/// Llama a la tool MCP `root_exec` y devuelve su `stdout`.
+/// Calls the MCP `root_exec` tool and returns its `stdout`.
 pub fn root_exec(
     kanal: &mut dyn Canal,
     url_base: &str,
@@ -287,12 +287,12 @@ pub fn leer_secreto(ruta: &Path) -> Result<String, String> {
     Ok(t)
 }
 
-/// Informe de una subida completa.
+/// Report of a completed upload.
 #[derive(Debug, Default)]
 pub struct InformeSubida {
-    /// Nº de trozos enviados.
+    /// Number of chunks sent.
     pub trozos: usize,
-    /// SHA-256 del binario local.
+    /// SHA-256 of the local binary.
     pub sha_local: String,
     /// SHA-256 read on the mobile (if it could be read).
     pub sha_remoto: String,
@@ -300,7 +300,7 @@ pub struct InformeSubida {
     pub bytes_remoto: u64,
     /// Pieces that the mobile declared with incorrect size (when completing).
     pub malos: Vec<TrozoMalo>,
-    /// Trozos que faltaban (al completar).
+    /// Missing chunks (when completing).
     pub faltantes: Vec<String>,
     /// Was SHA-256 verified on mobile?
     pub verificado: bool,
@@ -308,7 +308,7 @@ pub struct InformeSubida {
 
 /// Upload a binary to mobile in chunks (without curl or wget on mobile).
 ///
-/// Flujo: canje de sesión → limpiar → enviar trozo a trozo → ensamblar
+/// Flow: session exchange → clean → send chunk by chunk → assemble
 /// (explicit list) → verify SHA-256 **on mobile**.
 pub fn subir_binario(
     kanal: &mut dyn Canal,
@@ -453,17 +453,17 @@ fn salida_comparada_numero(s: &str) -> String {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// `deploy/install_pending_arm64.sh` — se ejecuta EN el móvil
+// `deploy/install_pending_arm64.sh` — runs ON the phone
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Installs a pending binary **on mobile**, with SHA verification.
 ///
-/// Réplica de `install_one()`:
+/// Replica of `install_one()`:
 /// * if the file is not there ⇒ it is not installed;
 /// * the expected SHA comes out of `<src>.sha256` if it exists (first 16
 /// characters, like the shell), if not the default value;
-/// * si el SHA **discrepa** ⇒ NO se instala;
-/// * se usa **`mv`** y NUNCA `cp` (un binario en ejecución da "Text file busy").
+/// * if the SHA **mismatches** ⇒ do NOT install;
+/// * uses **`mv`** and NEVER `cp` (a running binary gives "Text file busy").
 ///
 /// Returns the SHA-256 (full) of the installed file.
 pub fn install_one(
@@ -504,10 +504,10 @@ pub fn install_one(
     Ok(sha)
 }
 
-/// ¿El daemon ha vuelto a escuchar en el puerto?
+/// Is the daemon listening on the port again?
 ///
 /// MEASURED (2026-11-22): S21 restart takes time ⇒ you have to **wait**, no
-/// asumir. El puerto 9090 es `2382` en hexadecimal.
+/// assume. Port 9090 is `2382` in hex.
 pub fn puerto_escuchando(proc_net: &str, puerto: u16) -> bool {
     !crate::pc::recuperar_movil::puerto_libre(proc_net, puerto)
 }
@@ -519,24 +519,24 @@ pub fn puerto_escuchando(proc_net: &str, puerto: u16) -> bool {
 /// ADB push report.
 #[derive(Debug, Default)]
 pub struct InformePush {
-    /// SHA-256 del binario subido.
+    /// SHA-256 of the uploaded binary.
     pub sha: String,
     /// Was it checked against the `.sha256` next door?
     pub sha_verificado: bool,
-    /// ¿Se puso el modo 755?
+    /// Was mode 755 set?
     pub chmod_ok: bool,
-    /// Código HTTP de `/health` (0 = no respondió).
+    /// HTTP status code of `/health` (0 = no response).
     pub health: u16,
 }
 
 /// Upload the ARM64 binary to the mobile via ADB and check `/health`.
 ///
-/// Réplica de `phone_push_arm64.sh`:
-/// * el binario que sube es el que se midió (`.sha256` al lado);
+/// Replica of `phone_push_arm64.sh`:
+/// * the uploaded binary is the measured one (`.sha256` alongside it);
 /// * backup of previous (`.prev`);
-/// * `chmod 755` **ANTES** de reiniciar (si no, el supervisor se rinde:
+/// * `chmod 755` **BEFORE** restarting (otherwise the supervisor gives up:
 /// cause measure of 502);
-/// * se detiene el daemon (lo relanza el supervisor);
+/// * stops the daemon (the supervisor relaunches it);
 /// * `/health` should return 200: it is not accepted before.
 pub fn phone_push_arm64(
     movil: &mut dyn Movil,
@@ -565,20 +565,20 @@ pub fn phone_push_arm64(
         inf.sha_verificado = true;
     }
 
-    // 2. Copia de seguridad del binario actual.
+    // 2. Backup of the current binary.
     let _ = movil.shell_root(&format!(
         "cp -f {PREFIJO_MOVIL}/megadaemon-core {PREFIJO_MOVIL}/megadaemon-core.prev 2>/dev/null"
     ));
 
-    // 3. Subir y dar permisos.
+    // 3. Upload and set permissions.
     movil.push(&datos, &format!("{PREFIJO_MOVIL}/megadaemon-core"))?;
     let chmod = movil.shell_root(&format!("chmod 755 {PREFIJO_MOVIL}/megadaemon-core"))?;
     inf.chmod_ok = chmod.trim().is_empty() || chmod.contains("megadaemon-core");
 
-    // 4. Parar el daemon: lo relanza el supervisor.
+    // 4. Stop the daemon: supervisor relaunches it.
     let _ = movil.shell_root("pkill -f 'megadaemon-core cockpit'");
 
-    // 5. `/health` == 200 (con reintentos).
+    // 5. `/health` == 200 (with retries).
     let url = format!("http://127.0.0.1:{puerto}/health");
     for _ in 0..intentos {
         if let Ok((200, _)) = kanal.get(&url, &[]) {
@@ -614,7 +614,7 @@ mod tests {
 
     #[test]
     fn el_comando_de_escritura_cabe_en_128_kb() {
-        // MEASURED: Android limita cada ARGUMENTO a 128 KB (MAX_ARG_STRLEN).
+        // MEASURED: Android caps each ARGUMENT at 128 KB (MAX_ARG_STRLEN).
         let trozo = vec![0u8; TAM_TROZO];
         let cmd = comando_escribir_parte(DIR_SUBIDA, 0, &trozo);
         assert!(
@@ -660,19 +660,19 @@ mod tests {
 
     #[test]
     fn el_stdout_se_desempaqueta_de_todas_las_formas() {
-        // Forma 1: content[0].text con JSON serializado dentro.
+        // Form 1: content[0].text with serialized JSON inside.
         let v = json!({"result": {"content": [{"text": "{\"result\": {\"stdout\": \"hola\"}}"}]}});
         assert_eq!(unwrap_stdout(&v).unwrap(), "hola");
-        // Forma 2: structuredContent.result.stdout.
+        // Form 2: structuredContent.result.stdout.
         let v = json!({"result": {"structuredContent": {"result": {"stdout": "hola2"}}}});
         assert_eq!(unwrap_stdout(&v).unwrap(), "hola2");
-        // Forma 3: result.result.stdout.
+        // Form 3: result.result.stdout.
         let v = json!({"result": {"result": {"stdout": "hola3"}}});
         assert_eq!(unwrap_stdout(&v).unwrap(), "hola3");
-        // Forma 4: result.stdout.
+        // Form 4: result.stdout.
         let v = json!({"result": {"stdout": "hola4"}});
         assert_eq!(unwrap_stdout(&v).unwrap(), "hola4");
-        // Nada.
+        // Nothing.
         assert!(unwrap_stdout(&json!({"result": {}})).is_none());
     }
 
@@ -745,17 +745,17 @@ mod tests {
         let r = install_one(&raiz, src, "0000000000000000", &dest);
         assert!(r.is_ok(), "{r:?}");
         assert_eq!(std::fs::read(&dest).unwrap(), b"contenido");
-        // Tras el `mv`, el original ya no está (NUNCA `cp`).
+        // After `mv`, the source is gone (NEVER `cp`).
         assert!(!raiz.join(src).exists());
 
-        // SHA discrepante => no se instala.
+        // Mismatched SHA => not installed.
         std::fs::write(raiz.join(src), b"contenido").unwrap();
         std::fs::write(raiz.join(format!("{src}.sha256")), "deadbeefdeadbeef").unwrap();
         let e = install_one(&raiz, src, "0000000000000000", &dest).unwrap_err();
         assert!(e.contains("SHA DISCREPANTE"), "{e}");
         assert!(raiz.join(src).exists(), "el original no debe moverse");
 
-        // Fichero ausente.
+        // Missing file.
         let e = install_one(&raiz, "no-existe", "0", &dest).unwrap_err();
         assert!(e.contains("FALTA"), "{e}");
         let _ = std::fs::remove_dir_all(&raiz);
@@ -802,7 +802,7 @@ mod tests {
             .subidos
             .contains_key(&format!("{PREFIJO_MOVIL}/megadaemon-core")));
 
-        // Sin /health 200 => error.
+        // Without /health 200 => error.
         let mut canal =
             CanalFalso::nuevo().con_respuesta("GET", "http://127.0.0.1:9090/health", 500, "{}");
         let e = phone_push_arm64(&mut movil, &mut canal, &bin, 9090, 2, &mut salida).unwrap_err();
@@ -832,7 +832,7 @@ mod tests {
 // SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Subcomandos que el root enchufa en `main.rs`.
+/// Subcommands that root wires into `main.rs`.
 ///
 /// ```text
 /// megadaemon-core subir <FICHERO> --url URL --clave <FICHERO 0600> [--dest RUTA]
@@ -842,7 +842,7 @@ mod tests {
 /// ```
 ///
 /// **The key is read from a file 0600** and travels in the HTTP BODY: never
-/// en `argv` (quedaría en `/proc/*/cmdline`) ni en el log.
+/// in `argv` (which would appear in `/proc/*/cmdline`) or in logs.
 pub fn ejecutar(args: &[String]) -> i32 {
     let pos = crate::pc::posicionales(args);
     let sub = pos.first().map(|s| s.as_str()).unwrap_or("");

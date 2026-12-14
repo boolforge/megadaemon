@@ -1,48 +1,48 @@
-//! Motor genérico de deofuscación de APK/DEX — **capas 4 a 7**.
+//! Generic APK/DEX deobfuscation engine — **layers 4 to 7**.
 //!
 //! This module implements the engine section described in
-//! `re_deep_brief/parte_e.md` §E.4.1 que **no** estaba cubierto por
-//! `re_deep.rs` (capas 1-3: ingesta, decodificador auditado y CFG):
+//! `re_deep_brief/parte_e.md` §E.4.1 that was **not** covered by
+//! `re_deep.rs` (layers 1-3: ingest, audited decoder, and CFG):
 //!
-//! * **Capa 4 — folding de constantes / MBA**: propagación de constantes
-//! intra-block, branch detection with constant condition (predicates
-//!   opacos) y consulta del veredicto MBA al motor `re_mba` (ROBDD).
-//! * **Capa 5 — descifrado de strings en masa**:
-////!   5a. detección de stubs (`find_decrypt_stubs`),
-//!   5b. enumeración de *call sites* en **todos** los DEX (`find_call_sites`),
+//! * **Layer 4 — constant folding / MBA**: intra-block constant
+//!   propagation, detection of branches with constant conditions (opaque
+//!   predicates), and MBA verdict queries against the `re_mba` (ROBDD) engine.
+//! * **Layer 5 — bulk string decryption**:
+////!   5a. stub detection (`find_decrypt_stubs`),
+//!   5b. *call site* enumeration across **all** DEXs (`find_call_sites`),
 //! 5c. extracting the key (by running the `<clinit>` class with the
 //! interpreter, which is where the packagers build the table),
 //! 5d. executing the stub with a bounded Dalvik interpreter (`Interpreter`),
 //! 5e. block cipher *fallback* with **key at end of blob**
-//!   (AES/ECB/PKCS5, implementado sin dependencias nuevas).
-//! * **Capa 6 — huella de empaquetador / protector / anti-análisis**:
-//!   loaders dinámicos, entropía de assets, cifrado de strings, anti-debug,
-//!   RASP y, para nativo, UPX / OLLVM / Tigress / VMProtect.
-//! * **Capa 7 — salida**: informe JSON, tabla de strings (CSV/Markdown) y
+//!   (AES/ECB/PKCS5, implemented with no new dependencies).
+//! * **Layer 6 — packer / protector / anti-analysis fingerprint**:
+//!   dynamic loaders, asset entropy, string encryption, anti-debug,
+//!   RASP, and for native code: UPX / OLLVM / Tigress / VMProtect.
+//! * **Layer 7 — output**: JSON report, string table (CSV/Markdown), and
 //! Frida hooks for dynamic mode.
 //!
-//! ## Estado de lo verificado
+//! ## Verified status
 //!
-//! * Las anchuras de instrucción usan [`crate::re_deep::dalvik_width`], que es
+//! * Instruction widths use [`crate::re_deep::dalvik_width`], which is
 //! the **measurement** table of the repo (the `goto` occupies **one** unit).
 //! * Operands are read with the **measure** convention (§E.3.3): index of
-//!   `22c`/`35c` en `unit1`, literal de `22b` en el byte alto, palabra de
-//!   registros de `35c` en `unit2` con el primer argumento en el nibble bajo.
-//! * La tabla de opcodes del repo (`dex_decompile::opcode_info`) se ha
-//!   contrastado contra un APK real: `int-to-char` = `0x8e`, `aget-char` =
-//!   `0x49`, `aput-char` = `0x50` (MEASURED, ver `re_obf` tests).
+//!   `22c`/`35c` in `unit1`, `22b` literal in the high byte, `35c` register
+//!   word in `unit2` with the first argument in the low nibble.
+//! * The repo opcode table (`dex_decompile::opcode_info`) was checked
+//!   against a real APK: `int-to-char` = `0x8e`, `aget-char` =
+//!   `0x49`, `aput-char` = `0x50` (MEASURED, see `re_obf` tests).
 //! * Layer 5e AES/ECB was previously validated in Python against the **three**
 //! FIPS-197 (AES-128/192/256) vectors and is ported here without changes from
-//!   algoritmo.
+//!   algorithm.
 //!
-//! ## Límites honestos (§E.4.3)
+//! ## Honest limits (§E.4.3)
 //!
-//! * No se descifra una clave que dependa del hardware (TEE, `attest`).
+//! * Keys that depend on hardware (TEE, `attest`) are not decrypted.
 //! * A commercial protector is not devirtualized without running the binary.
 //! * The interpreter is **bounded**: if it calls an API that is not emulated, it says so
-//!   (`ExecError`) en vez de inventar el resultado.
+//!   (`ExecError`) instead of inventing a result.
 //! * The DEX rewrite with the clear strings (F5) is **not** here:
-//!   escribir un DEX válido es un encargo aparte.
+//!   writing a valid DEX is a separate task.
 
 use serde::Serialize;
 use serde_json::{json, Value as Json};
@@ -54,28 +54,28 @@ use crate::dex_decompile::{DexCode, DexFile};
 use crate::re_deep::{decode_code, DecodedInsn};
 
 // ========================================================================= //
-// 0. VALORES
+// 0. VALUES
 // ========================================================================= //
 
 /// Value manipulated by the folding (layer 4) and by the interpreter (layer 5d).
 ///
 /// `Unknown` is a first-class value: the engine never invents a piece of information,
-/// marca que no lo ha podido derivar.
-// `Value` NO implementa `Serialize`: los arrays usan `Rc` (copy-on-write)
+/// marks that it could not derive it.
+// `Value` does NOT implement `Serialize`: arrays use `Rc` (copy-on-write)
 // and serde does not serialize `Rc` without the "rc" feature (and the daemon crate does not
 // activates it). Reports use flat types (`Stub`, `CallSite`,
-// `StringEntry`), que sí son serializables.
+// `StringEntry`), which are serializable.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
-    /// No se ha podido derivar el valor.
+    /// Value could not be derived.
     Unknown,
-    /// Referencia nula.
+    /// Null reference.
     Null,
-    /// Entero de 32 bits con signo ( Dalvik `int`).
+    /// Signed 32-bit integer (Dalvik `int`).
     Int(i64),
-    /// Booleano.
+    /// Boolean.
     Bool(bool),
-    /// Cadena de texto.
+    /// Text string.
     Str(String),
     /// `byte[]`.
     Bytes(Rc<RefCell<Vec<u8>>>),
@@ -83,19 +83,19 @@ pub enum Value {
     Chars(Rc<RefCell<Vec<u16>>>),
     /// `int[]`.
     Ints(Rc<RefCell<Vec<i64>>>),
-    /// Arreglo de objetos (`Object[]`, `String[]`…).
+    /// Object array (`Object[]`, `String[]`...).
     Objects(Rc<RefCell<Vec<Value>>>),
-    /// Objeto simple con campos (p. ej. `SecretKeySpec`).
+    /// Simple object with fields (e.g. `SecretKeySpec`).
     Object {
-        /// Descriptor de la clase (`Ljavax/crypto/spec/SecretKeySpec;`).
+        /// Class descriptor (`Ljavax/crypto/spec/SecretKeySpec;`).
         class: String,
-        /// Campos por nombre.
+        /// Fields by name.
         fields: BTreeMap<String, Value>,
     },
 }
 
 impl Value {
-    /// Entero equivalente, si lo hay.
+    /// Equivalent integer, if any.
     pub fn as_int(&self) -> Option<i64> {
         match self {
             Value::Int(i) => Some(*i),
@@ -104,7 +104,7 @@ impl Value {
         }
     }
 
-    /// Texto equivalente, si lo hay.
+    /// Equivalent text, if any.
     pub fn as_text(&self) -> Option<&str> {
         match self {
             Value::Str(s) => Some(s.as_str()),
@@ -112,12 +112,12 @@ impl Value {
         }
     }
 
-    /// `true` si el motor no ha podido derivar el valor.
+    /// `true` if the engine could not derive the value.
     pub fn is_unknown(&self) -> bool {
         matches!(self, Value::Unknown)
     }
 
-    /// Representación textual corta (para informes y tablas).
+    /// Short text representation (for reports and tables).
     pub fn to_text(&self) -> String {
         match self {
             Value::Unknown => "?".to_string(),
@@ -134,7 +134,7 @@ impl Value {
     }
 }
 
-/// Trunca a 32 bits con signo (semántica `int` de Dalvik).
+/// Truncates to signed 32-bit (Dalvik `int` semantics).
 fn wrap32(x: i64) -> i64 {
     x as i32 as i64
 }
@@ -154,13 +154,13 @@ fn as_reg(x: i64) -> u16 {
 // 1. LOCAL DECODING (extends that of the repo to the missing formats)
 // ========================================================================= //
 
-/// Decodificación completa de un `code_item`.
+/// Full decoding of a `code_item`.
 ///
-/// Part of [`crate::re_deep::decode_code`] (which already uses the
-/// medidas) y **parchea los formatos que su tabla no cubre**: `32x`
-/// (`move/16`), `3rc` (invocaciones por rango: la lista de registros no venia
-/// rellena), `45cc`/`4rcc` (invocaciones polimórficas) y sus índices de
-/// método.
+/// Starts from [`crate::re_deep::decode_code`] (which already uses the
+/// measured conventions) and **patches formats its table does not cover**: `32x`
+/// (`move/16`), `3rc` (range invocations: register list was not
+/// populated), `45cc`/`4rcc` (polymorphic invocations), and their method
+/// indices.
 fn decode_all(insns: &[u16]) -> Vec<DecodedInsn> {
     let mut out = decode_code(insns);
     for ins in out.iter_mut() {
@@ -204,7 +204,7 @@ fn decode_all(insns: &[u16]) -> Vec<DecodedInsn> {
     out
 }
 
-/// Conjunto de destinos de salto (para partir en bloques básicos).
+/// Set of jump targets (for splitting into basic blocks).
 pub fn branch_targets(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
     let mut out = BTreeSet::new();
     for ins in decoded {
@@ -218,36 +218,36 @@ pub fn branch_targets(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
 }
 
 // ========================================================================= //
-// 2. CAPA 4 — FOLDING DE CONSTANTES / MBA
+// 2. LAYER 4 — CONSTANT FOLDING / MBA
 // ========================================================================= //
 
 /// Instruction analyzed by the folder.
 #[derive(Debug, Clone)]
 pub struct FoldedInsn {
-    /// Offset en unidades de 16 bits.
+    /// Offset in 16-bit code units.
     pub offset: u32,
-    /// Mnemónico Dalvik.
+    /// Dalvik mnemonic.
     pub mnemonic: String,
-    /// Registro destino (si la instrucción escribe en uno).
+    /// Destination register (if the instruction writes one).
     pub register: Option<u16>,
-    /// Valor constante deducido (`None` si no se pudo).
+    /// Deduced constant value (`None` if unknown).
     pub value: Option<Value>,
-    /// Expresión deducida en texto.
+    /// Deduced expression as text.
     pub expression: String,
     /// `true` if the statement is a branch with constant condition.
     pub opaque: bool,
 }
 
-/// Resumen del plegado de un `code_item`.
+/// Folding summary for a `code_item`.
 #[derive(Debug, Clone, Default)]
 pub struct FoldSummary {
-    /// Instrucciones analizadas (sin payloads).
+    /// Analyzed instructions (excluding payloads).
     pub instructions: usize,
-    /// Instrucciones con valor constante deducido.
+    /// Instructions with a deduced constant value.
     pub folded: usize,
-    /// Ramas con condición constante (predicados opacos).
+    /// Branches with a constant condition (opaque predicates).
     pub opaque_branches: usize,
-    /// Detalle por instrucción.
+    /// Per-instruction details.
     pub items: Vec<FoldedInsn>,
 }
 
@@ -318,7 +318,7 @@ fn compare(op: &str, a: i64, b: i64) -> bool {
     }
 }
 
-/// Plegador de constantes: una pasada lineal, conservadora.
+/// Constant folder: single linear, conservative pass.
 struct Folder<'a> {
     dex: Option<&'a DexFile>,
     regs: HashMap<u16, Value>,
@@ -338,14 +338,14 @@ impl<'a> Folder<'a> {
     }
 }
 
-/// Fold de a single instruction (returns value and destination register).
+/// Folds a single instruction (returns value and destination register).
 fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16>, bool) {
     let m = ins.mnemonic.as_str();
     let dst = Some(as_reg(ins.a));
     let geti = |r: i64| -> Option<i64> { f.regs.get(&as_reg(r)).and_then(|v| v.as_int()) };
     let getv = |r: i64| -> Option<Value> { f.regs.get(&as_reg(r)).cloned() };
 
-    // --- constantes ---------------------------------------------------- //
+    // --- constants ----------------------------------------------------- //
     match m {
         "const/4" | "const/16" | "const" | "const/high16" => {
             return (Some(Value::Int(ins.literal)), dst, false);
@@ -359,7 +359,7 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
         _ => {}
     }
 
-    // --- movimientos --------------------------------------------------- //
+    // --- moves --------------------------------------------------------- //
     if m.starts_with("move")
         && m != "move-result"
         && m != "move-result-object"
@@ -373,7 +373,7 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
         return (None, dst, false);
     }
 
-    // --- aritmética ---------------------------------------------------- //
+    // --- arithmetic ---------------------------------------------------- //
     if let Some(kind) = arith_kind(m) {
         let v = if m.contains("/2addr") {
             eval_bin(kind, geti(ins.a), geti(ins.b))
@@ -392,7 +392,7 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
         return (v.map(Value::Int), dst, false);
     }
 
-    // --- unarios ------------------------------------------------------- //
+    // --- unary --------------------------------------------------------- //
     match m {
         "neg-int" => {
             return (
@@ -426,7 +426,7 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
         _ => {}
     }
 
-    // --- arreglos ------------------------------------------------------ //
+    // --- arrays -------------------------------------------------------- //
     if m == "new-array" {
         let size = match geti(ins.b) {
             Some(n) if n >= 0 => n as usize,
@@ -444,7 +444,7 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
         return (Some(v), dst, false);
     }
     if m.starts_with("aget") {
-        // `aget vAA, vBB, vCC` → vAA = vCC[vBB] (array = vCC, índice = vBB).
+        // `aget vAA, vBB, vCC` -> vAA = vCC[vBB] (array = vCC, index = vBB).
         let arr = getv(ins.c);
         let idx = geti(ins.b);
         if let (Some(arr), Some(idx)) = (arr, idx) {
@@ -456,7 +456,7 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
         return (None, dst, false);
     }
 
-    // --- ramas (predicados opacos) ------------------------------------- //
+    // --- branches (opaque predicates) ---------------------------------- //
     if let Some(op) = branch_op(m) {
         let (lhs, rhs) = if m.ends_with("z") {
             (geti(ins.a), Some(0))
@@ -473,7 +473,7 @@ fn fold_one(ins: &DecodedInsn, f: &mut Folder<'_>) -> (Option<Value>, Option<u16
     (None, None, false)
 }
 
-/// Nombre de la comparación de una rama (`if-eq`…), si lo es.
+/// Comparison name of a branch (`if-eq`...), if it is one.
 fn branch_op(m: &str) -> Option<&'static str> {
     match m {
         "if-eq" => Some("if-eq"),
@@ -492,7 +492,7 @@ fn branch_op(m: &str) -> Option<&'static str> {
     }
 }
 
-/// Lee un elemento de un arreglo Dalvik.
+/// Reads an element from a Dalvik array.
 fn array_get(arr: &Value, idx: i64, mnemonic: &str) -> Option<Value> {
     if idx < 0 {
         return None;
@@ -563,12 +563,12 @@ fn array_set(arr: &mut Value, idx: i64, value: Value, _mnemonic: &str) -> bool {
     }
 }
 
-/// Plega las constantes de un `code_item` (sin resolver `const-string`).
+/// Folds constants of a `code_item` (without resolving `const-string`).
 pub fn fold_constants(insns: &[u16]) -> FoldSummary {
     fold_internal(None, insns)
 }
 
-/// Plega las constantes de un `code_item` resolviendo `const-string`.
+/// Folds constants of a `code_item` resolving `const-string`.
 pub fn fold_constants_dex(dex: &DexFile, insns: &[u16]) -> FoldSummary {
     fold_internal(Some(dex), insns)
 }
@@ -638,15 +638,15 @@ fn fold_internal(dex: Option<&DexFile>, insns: &[u16]) -> FoldSummary {
 /// MBA engine verdict on a textual expression.
 #[derive(Debug, Clone, Serialize)]
 pub struct MbaVerdict {
-    /// `opaca`, `no-opaca`, `constante` o `error`.
+    /// `opaca`, `no-opaca`, `constante`, or `error`.
     pub verdict: String,
-    /// `true` si la expresión se ha demostrado equivalente a cero.
+    /// `true` if the expression was proven equivalent to zero.
     pub always_zero: bool,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detail: String,
 }
 
-/// Consulta el veredicto de predicado opaco al motor `re_mba` (ROBDD).
+/// Queries the `re_mba` (ROBDD) engine for an opaque predicate verdict.
 ///
 /// It is the bridge between textual layer 4 (jadx-string-decrypt) and the engine
 /// algebraic already existing in the repo.
@@ -676,10 +676,10 @@ pub fn mba_verdict(expression: &str) -> MbaVerdict {
 }
 
 // ========================================================================= //
-// 3. CAPA 5e — AES/ECB/PKCS5 (sin dependencias nuevas)
+// 3. LAYER 5e — AES/ECB/PKCS5 (no new dependencies)
 // ========================================================================= //
 
-/// Multiplicación en GF(2^8).
+/// Multiplication in GF(2^8).
 fn gf_mul(mut a: u8, mut b: u8) -> u8 {
     let mut r = 0u8;
     while b != 0 {
@@ -692,7 +692,7 @@ fn gf_mul(mut a: u8, mut b: u8) -> u8 {
     r
 }
 
-/// Multiplicación por `x` en GF(2^8).
+/// Multiplication by `x` in GF(2^8).
 fn xtime(a: u8) -> u8 {
     let v = (a as u16) << 1;
     if v & 0x100 != 0 {
@@ -726,7 +726,7 @@ fn aes_sbox() -> [u8; 256] {
     sbox
 }
 
-/// Expansión de clave de AES (128/192/256).
+/// AES key expansion (128/192/256).
 fn aes_key_expansion(key: &[u8]) -> Option<(Vec<u8>, usize)> {
     if !key.len().is_multiple_of(4) {
         return None;
@@ -767,7 +767,7 @@ fn aes_key_expansion(key: &[u8]) -> Option<(Vec<u8>, usize)> {
     Some((w, nr))
 }
 
-/// `AddRoundKey` del descifrado.
+/// Decryption `AddRoundKey`.
 fn aes_add_round_key(s: &mut [u8; 16], w: &[u8], round: usize) {
     for c in 0..4 {
         for r in 0..4 {
@@ -801,7 +801,7 @@ fn aes_inv_mix_columns(s: &mut [u8; 16]) {
     }
 }
 
-/// Descifra un bloque AES de 16 bytes en modo ECB (InvCipher, FIPS-197).
+/// Decrypts a 16-byte AES block in ECB mode (InvCipher, FIPS-197).
 fn aes_decrypt_block(block: &[u8], w: &[u8], nr: usize, inv_sbox: &[u8; 256]) -> [u8; 16] {
     let mut s = [0u8; 16];
     s.copy_from_slice(&block[..16]);
@@ -824,7 +824,7 @@ fn aes_decrypt_block(block: &[u8], w: &[u8], nr: usize, inv_sbox: &[u8; 256]) ->
     s
 }
 
-/// Descifra en modo ECB (clave de 16, 24 o 32 bytes).
+/// Decrypts in ECB mode (16-, 24-, or 32-byte key).
 pub fn aes_ecb_decrypt(data: &[u8], key: &[u8]) -> Option<Vec<u8>> {
     if !data.len().is_multiple_of(16) || data.is_empty() {
         return None;
@@ -842,7 +842,7 @@ pub fn aes_ecb_decrypt(data: &[u8], key: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// `ShiftRows` del cifrado (rotación a la izquierda de la fila `r`).
+/// Encryption `ShiftRows` (left rotation of row `r`).
 fn aes_shift_rows(s: &mut [u8; 16]) {
     for r in 1..4usize {
         let row: [u8; 4] = [s[r], s[4 + r], s[8 + r], s[12 + r]];
@@ -852,7 +852,7 @@ fn aes_shift_rows(s: &mut [u8; 16]) {
     }
 }
 
-/// `MixColumns` del cifrado.
+/// Encryption `MixColumns`.
 fn aes_mix_columns(s: &mut [u8; 16]) {
     for c in 0..4usize {
         let a = [s[4 * c], s[4 * c + 1], s[4 * c + 2], s[4 * c + 3]];
@@ -863,7 +863,7 @@ fn aes_mix_columns(s: &mut [u8; 16]) {
     }
 }
 
-/// Cifra un bloque AES de 16 bytes en modo ECB.
+/// Encrypts a 16-byte AES block in ECB mode.
 ///
 /// The engine only needs to *decrypt*, but the cipher provides the symmetry to
 /// verify the implementation (round trip) and to build cases of
@@ -897,7 +897,7 @@ pub fn aes_ecb_encrypt(data: &[u8], key: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Quita el relleno PKCS#5/PKCS#7.
+/// Strips PKCS#5/PKCS#7 padding.
 pub fn pkcs5_unpad(data: &[u8]) -> Option<&[u8]> {
     if data.is_empty() {
         return None;
@@ -912,7 +912,7 @@ pub fn pkcs5_unpad(data: &[u8]) -> Option<&[u8]> {
     Some(&data[..data.len() - pad])
 }
 
-/// Descodifica base64 (alfabeto estándar y URL-safe, con o sin `=`).
+/// Decodes base64 (standard and URL-safe alphabet, with or without `=`).
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let mut acc: u32 = 0;
     let mut bits = 0u32;
@@ -952,7 +952,7 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
 
 /// *Layer 5e fallback*: block cipher with **key at the end**.
 ///
-/// Devuelve el texto en claro y cómo se obtuvo.
+/// Returns the plaintext and how it was obtained.
 pub fn aes_fallback(blob: &[u8]) -> Option<(String, String)> {
     // The blob can come in base64 or raw.
     let mut candidatos: Vec<Vec<u8>> = Vec::new();
@@ -995,43 +995,43 @@ pub fn aes_fallback(blob: &[u8]) -> Option<(String, String)> {
 }
 
 // ========================================================================= //
-// 4. CAPA 5a — DETECCIÓN DE STUBS
+// 4. LAYER 5a — STUB DETECTION
 // ========================================================================= //
 
-/// Candidato a descifrador de strings.
+/// String decryptor candidate.
 #[derive(Debug, Clone, Serialize)]
 pub struct Stub {
     /// Class containing the decryptor.
     pub class: String,
-    /// Nombre del método.
+    /// Method name.
     pub method: String,
-    /// Tipo de retorno (`Ljava/lang/String;`).
+    /// Return type (`Ljava/lang/String;`).
     pub return_type: String,
-    /// `true` si el método es estático.
+    /// `true` if the method is static.
     pub is_static: bool,
-    /// Parámetros (descriptores).
+    /// Parameters (descriptors).
     pub params: Vec<String>,
-    /// Tipo de la tabla que usa (`[C`, `[B`…), si se ha detectado.
+    /// Type of table used (`[C`, `[B`...), if detected.
     pub table_type: Option<String>,
-    /// `true` si usa `javax/crypto` o `java/security`.
+    /// `true` if it uses `javax/crypto` or `java/security`.
     pub uses_crypto: bool,
-    /// `true` si usa base64.
+    /// `true` if it uses base64.
     pub uses_base64: bool,
-    /// `true` si usa XOR.
+    /// `true` if it uses XOR.
     pub uses_xor: bool,
-    /// Clasificación: `string_decryptor` o `crypto_material`.
+    /// Classification: `string_decryptor` or `crypto_material`.
     pub kind: String,
-    /// Confianza 0..100.
+    /// Confidence 0..100.
     pub confidence: u32,
-    /// Evidencia textual.
+    /// Textual evidence.
     pub evidence: Vec<String>,
 }
 
-/// Detecta métodos que devuelven un `String` construido a partir de datos
-/// cifrados (capa 5a).
+/// Detects methods that return a `String` constructed from encrypted
+/// data (layer 5a).
 ///
-/// No se limita a un protector: se apoya en **evidencia** (tabla `char[]`
-/// o `byte[]`, XOR, `javax/crypto`, base64 y construcción de `String`).
+/// Not limited to one protector: relies on **evidence** (`char[]` or
+/// `byte[]` table, XOR, `javax/crypto`, base64, and `String` construction).
 pub fn find_decrypt_stubs(dex: &DexFile) -> Vec<Stub> {
     let mut out: Vec<Stub> = Vec::new();
     for class in &dex.classes {
@@ -1150,7 +1150,7 @@ pub fn find_decrypt_stubs(dex: &DexFile) -> Vec<Stub> {
 }
 
 // ========================================================================= //
-// 5. CAPA 5b — SITIOS DE LLAMADA
+// 5. LAYER 5b — CALL SITES
 // ========================================================================= //
 
 /// A site where a decryptor is invoked.
@@ -1158,19 +1158,19 @@ pub fn find_decrypt_stubs(dex: &DexFile) -> Vec<Stub> {
 pub struct CallSite {
     /// DEX where the caller is.
     pub dex: String,
-    /// Clase que llama.
+    /// Calling class.
     pub caller_class: String,
-    /// Método que llama.
+    /// Calling method.
     pub caller_method: String,
-    /// Offset de la invocación (unidades de 16 bits).
+    /// Invocation offset (16-bit code units).
     pub offset: u32,
-    /// Clase del descifrador invocado.
+    /// Invoked decryptor class.
     pub callee_class: String,
-    /// Método del descifrador invocado.
+    /// Invoked decryptor method.
     pub callee_method: String,
     /// Text of the argument (the encrypted blob), if it could be resolved.
     pub argument: Option<String>,
-    /// Registro del primer argumento.
+    /// Register of the first argument.
     pub argument_register: Option<u16>,
     /// Offset of the instruction that defines the argument.
     pub argument_offset: Option<u32>,
@@ -1179,17 +1179,17 @@ pub struct CallSite {
 /// Lists the call sites of a method on **all** DEXs (layer 5b).
 ///
 /// It is the step that requires looking at *all* the files: a decryptor usually
-/// vivir en `classes2.dex` y se llama desde `classes.dex`.
+/// live in `classes2.dex` and be called from `classes.dex`.
 ///
 /// **Cost**: Builds the entire invocation index (one pass per
-/// todos los métodos). Para muchos stubs, usa [`build_call_index`] una sola
-/// vez y [`call_sites_for`].
+/// all methods). For many stubs, call [`build_call_index`] once
+/// and then [`call_sites_for`].
 pub fn find_call_sites(dexes: &[(&str, &DexFile)], class: &str, method: &str) -> Vec<CallSite> {
     let index = build_call_index(dexes);
     call_sites_for(&index, dexes, class, method)
 }
 
-/// Índice de invocaciones: `(dex, índice de método)` → sitios de llamada.
+/// Invocation index: `(dex, method index)` -> call sites.
 ///
 /// It is built in **a single pass** by all the methods of all the
 /// DEX: is what makes the scalable engine (without this, search the sites of
@@ -1201,7 +1201,7 @@ pub fn build_call_index(dexes: &[(&str, &DexFile)]) -> CallIndex {
     let mut index: CallIndex = BTreeMap::new();
     for (dex_idx, (dex_name, dex)) in dexes.iter().enumerate() {
         // Which methods are static (to know if the first record is the
-        // receptor o el primer argumento).
+        // receiver or the first argument).
         let mut static_flags: HashMap<u32, bool> = HashMap::new();
         for cls in &dex.classes {
             for em in cls.direct_methods.iter().chain(cls.virtual_methods.iter()) {
@@ -1224,7 +1224,7 @@ pub fn build_call_index(dexes: &[(&str, &DexFile)]) -> CallIndex {
                     let Some(callee) = dex.methods.get(ins.ref_index as usize) else {
                         continue;
                     };
-                    // Primer argumento: en `invoke-static` es el registro 0 de
+                    // First argument: in `invoke-static` it is register 0 of
                     // the list; in one instance, record 1 (0 is the
                     // receptor).
                     let arg_reg: Option<u16> = if ins.regs.is_empty() {
@@ -1288,19 +1288,19 @@ pub fn call_sites_for(
 }
 
 // ========================================================================= //
-// 6. CAPA 5d — INTÉRPRETE DALVIK ACOTADO
+// 6. LAYER 5d — BOUNDED DALVIK INTERPRETER
 // ========================================================================= //
 
 /// Execution error with the exact point of failure.
 #[derive(Debug, Clone, Serialize)]
 pub struct ExecError {
-    /// Qué pasó.
+    /// What happened.
     pub message: String,
-    /// Clase del método.
+    /// Method class.
     pub class: String,
-    /// Método.
+    /// Method.
     pub method: String,
-    /// Offset de la instrucción.
+    /// Instruction offset.
     pub offset: u32,
 }
 
@@ -1327,7 +1327,7 @@ impl std::fmt::Display for ExecError {
 
 impl std::error::Error for ExecError {}
 
-/// Método localizado en los DEX.
+/// Method located in the DEXs.
 #[derive(Debug, Clone)]
 struct MethodInfo {
     dex_idx: usize,
@@ -1338,22 +1338,22 @@ struct MethodInfo {
     code: DexCode,
 }
 
-/// Resultado de un paso de ejecución.
+/// Result of an execution step.
 enum Step {
-    /// Continúa en el offset indicado.
+    /// Continues at the given offset.
     Next(usize),
-    /// Salta a un offset.
+    /// Jumps to an offset.
     Jump(i64),
-    /// Devuelve un valor.
+    /// Returns a value.
     Return(Value),
-    /// Bifurca: se exploran las dos ramas.
+    /// Forks: both branches are explored.
     Fork(i64, i64),
 }
 
 /// Bounded Dalvik interpreter, with persistent static state.
 pub struct Interpreter<'a> {
     dexes: &'a [&'a DexFile],
-    /// Valores de campos estáticos (`clase.nombre` → valor).
+    /// Static field values (`class.name` -> value).
     pub statics: BTreeMap<String, Value>,
     steps: u32,
     max_steps: u32,
@@ -1362,42 +1362,42 @@ pub struct Interpreter<'a> {
     /// Engine notes (what API was emulated, what was found...).
     pub notes: Vec<String>,
     /// How many times each offset was executed (to diagnose loops and
-    /// puntos calientes del código interpretado).
+    /// hot spots in interpreted code).
     pub visits: HashMap<u32, u64>,
     /// Maximum simultaneous branches (controls the combinatorial explosion of the
-    /// bifurcaciones con predicados indeterminados).
+    /// branches with indeterminate predicates).
     pub max_frames: usize,
-    /// Ramas creadas **en total** (techo del árbol de bifurcaciones).
+    /// Total branches created (ceiling of the branch tree).
     pub max_frames_total: u64,
-    /// Devolver el primer resultado encontrado (modo rápido, el habitual
-    /// para descifrar strings: cualquier texto en claro sirve).
+    /// Return the first result found (fast mode, the usual choice
+    /// for string decryption: any plaintext suffices).
     pub stop_on_first_result: bool,
     /// Record the execution trace (diagnosis).
     pub trace: bool,
-    /// Traza de ejecución (hasta 400 entradas).
+    /// Execution trace (up to 400 entries).
     pub trace_log: Vec<String>,
     /// Plot **each step** (if not, only branches and returns).
     pub trace_steps: bool,
     /// Maximum steps of a **branch** before discarding it (prevents a
-    /// maraña de predicados opacos acapare el presupuesto).
+    /// tangle of opaque predicates from consuming the budget).
     pub max_steps_per_branch: u32,
-    /// Frames creados en total (diagnóstico).
+    /// Total frames created (diagnostic).
     pub frames_created: u64,
     /// Cache of methods located by (class, name).
     ///
     /// Without this cache, each call re-loops through all the DEXs and all their
     /// classes: with 5 DEX and 36,000 classes, a key that is calculated 32,767
     /// times (the Jazztel table construction loop) are thousands of
-    /// millones de comparaciones.
+    /// billions of comparisons.
     cache: HashMap<(String, String), Option<MethodInfo>>,
 }
 
-/// Ramas vivas simultáneas por defecto.
+/// Default maximum simultaneous live branches.
 ///
 /// LOOSE on purpose: a legitimate loop (e.g. the construction of the
-/// tabla `char[32767]` de Jazztel, 32.767 iteraciones) encola una rama por
+/// Jazztel `char[32767]` table, 32,767 iterations) enqueues one branch per
 /// iteration, so with a low stop the loop is cut in half and the key
-/// queda incompleta. El coste real lo acota `max_frames_total`.
+/// comes out incomplete. Real cost is bounded by `max_frames_total`.
 /// Maximum simultaneous branches of the interpreter (`re.obf_max_frames`).
 ///
 /// DELIBERATELY LOOSE: a legitimate loop (for example the construction of
@@ -1409,15 +1409,15 @@ fn max_frames() -> usize {
     crate::effective_config::u64_de("re.obf_max_frames", 4096) as usize
 }
 
-/// Visitas máximas admitidas **por offset**.
+/// Maximum allowed visits **per offset**.
 ///
 /// Safety net for dead-end loops: if an offset is repeated more than
 /// this number of times, the branch is cut.
 ///
-/// El podado **estructural** (`bucle_cerrado`) es el que detecta el código
+/// **Structural** pruning (`bucle_cerrado`) catches obfuscator dead
 /// dead of the obfuscator; This limit only catches what escapes it,
 /// that's why it's loose (a legitimate loop can repeat an offset hundreds of times).
-/// miles de veces: la tabla `char[32767]` de Jazztel son 32.767 iteraciones
+/// thousands of times: Jazztel's `char[32767]` table is 32,767 iterations
 /// by offset, and the same loop can run on multiple branches).
 /// Maximum visits admitted PER OFFSET (`re.obf_max_visits_per_offset`).
 ///
@@ -1521,9 +1521,9 @@ impl<'a> Interpreter<'a> {
     ///
     /// **Multi-DEX**: The method index is local to each DEX, but a
     /// reference *yes* can point to a method implemented in another DEX
-    /// (así se ve MEASURED en el APK de Jazztel: `Lpx;->D` se referencia en
-    /// `classes.dex` y se implementa en `classes4.dex`). Por eso, si el
-    /// índice no resuelve, se busca por `(clase, nombre)` en todos los DEX.
+    /// (as MEASURED in the Jazztel APK: `Lpx;->D` is referenced in
+    /// `classes.dex` and implemented in `classes4.dex`). So if the
+    /// index fails to resolve, search by `(class, name)` across all DEXs.
     fn locate(&self, dex_idx: usize, method_idx: u32) -> Option<MethodInfo> {
         let dex = self.dexes.get(dex_idx)?;
         let m = dex.methods.get(method_idx as usize)?;
@@ -1533,7 +1533,7 @@ impl<'a> Interpreter<'a> {
         if let Some(info) = self.find_in_dex(dex_idx, Some(method_idx), &class_name, &name) {
             return Some(info);
         }
-        // (b) Por (clase, nombre), en cualquier DEX.
+        // (b) By (class, name), in any DEX.
         for i in 0..self.dexes.len() {
             if i == dex_idx {
                 continue;
@@ -1590,10 +1590,10 @@ impl<'a> Interpreter<'a> {
         None
     }
 
-    /// Ejecuta el inicializador estático de una clase (`<clinit>`).
+    /// Runs a class's static initializer (`<clinit>`).
     ///
     /// It's step 5c: many packagers build the key (the table
-    /// `char[]`) en el `<clinit>`,填 en un runtime, no en el DEX.
+    /// `char[]`) in `<clinit>` at runtime, not in the DEX.
     pub fn call_static_init(&mut self, class: &str) -> Result<(), ExecError> {
         let Some(info) = self.find_method(class, "<clinit>") else {
             return Ok(());
@@ -1602,10 +1602,10 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
-    /// Ejecuta un `code_item` suelto, sin DEX.
+    /// Runs a standalone `code_item`, without a DEX.
     ///
     /// Useful for checking the interpreter on synthetic code and for
-    /// modo "intérprete suelto" (sin contexto de DEX).
+    /// standalone interpreter mode (without DEX context).
     pub fn exec_raw(
         &mut self,
         insns: &[u16],
@@ -1660,7 +1660,7 @@ impl<'a> Interpreter<'a> {
         }
         // **DFS** (LIFO stack): the motor goes down the "taken" branch until
         // reach a `return`. In the obfuscated code, the branch leading to
-        // actual code is usually the "take" (the "drop" is the predicate
+        // real code is usually the "taken" branch (the fallthrough is the opaque
         // opaque), so DFS + stopping on the first result is how fast it is.
         // Dead code: offsets that cannot be returned from.
         let con_return = returns_alcanzables(&decoded);
@@ -1824,11 +1824,11 @@ impl<'a> Interpreter<'a> {
         }
     }
 
-    /// Construye el frame inicial (registros + argumentos).
+    /// Builds the initial frame (registers + arguments).
     ///
     /// Convention **measurement**: input parameters occupy the **last**
     /// frame registers (`registers_size - n .. registers_size`), and the
-    /// receptor (`this`) ocupa el primero de ese bloque.
+    /// receiver (`this`) occupies the first slot of that block.
     fn build_frame(&self, info: &MethodInfo, args: &[Value]) -> Frame {
         let total = info.code.registers_size.max(1) as usize;
         let mut regs = vec![Value::Unknown; total];
@@ -1838,7 +1838,7 @@ impl<'a> Interpreter<'a> {
                 regs[total - n + k] = args[k].clone();
             }
         } else {
-            // Bloque de entrada = `this` + parámetros.
+            // Input block = `this` + parameters.
             let n = (info.params.len() + 1).min(total).min(args.len().max(1));
             if n > 0 {
                 regs[total - n] = args.first().cloned().unwrap_or(Value::Unknown);
@@ -1855,7 +1855,7 @@ impl<'a> Interpreter<'a> {
         }
     }
 
-    /// Ejecuta una instrucción.
+    /// Executes a single instruction.
     fn step(
         &mut self,
         info: &MethodInfo,
@@ -1871,7 +1871,7 @@ impl<'a> Interpreter<'a> {
 
         match op {
             0x00 => Ok(Step::Next(next)),
-            // --- movimientos ------------------------------------------- //
+            // --- moves ------------------------------------------------- //
             0x01..=0x09 => {
                 let v = rd(fr, as_reg(ins.b));
                 wr(fr, as_reg(ins.a), v);
@@ -1885,7 +1885,7 @@ impl<'a> Interpreter<'a> {
             0x0d => Ok(Step::Next(next)),
             0x0e => Ok(Step::Return(Value::Null)),
             0x0f | 0x10 | 0x11 => Ok(Step::Return(rd(fr, as_reg(ins.a)))),
-            // --- constantes -------------------------------------------- //
+            // --- constants --------------------------------------------- //
             0x12..=0x15 => {
                 wr(fr, as_reg(ins.a), Value::Int(ins.literal));
                 Ok(Step::Next(next))
@@ -2005,7 +2005,7 @@ impl<'a> Interpreter<'a> {
             }
             0x2d..=0x31 => {
                 // cmp*: result is 0/1 but arithmetic is not modeled
-                // de punto flotante.
+                // floating-point arithmetic.
                 wr(fr, as_reg(ins.a), Value::Int(0));
                 Ok(Step::Next(next))
             }
@@ -2019,9 +2019,9 @@ impl<'a> Interpreter<'a> {
                 self.branch(info, decoded, con_return, ins, fr, a, Some(0), next, true)
             }
             0x44..=0x4a => {
-                // Semántica Dalvik MEDIDA: `aget-char vAA, vBB, vCC` →
-                // vAA = vCC[vBB]. El ARRAY es el último operando (vCC) y el
-                // índice el intermedio (vBB).
+                // MEASURED Dalvik semantics: `aget-char vAA, vBB, vCC` ->
+                // vAA = vCC[vBB]. The ARRAY is the last operand (vCC) and the
+                // index is the middle one (vBB).
                 let arr = rd(fr, as_reg(ins.c));
                 let idx = rd(fr, as_reg(ins.b)).as_int();
                 match array_get(&arr, idx.unwrap_or(-1), m) {
@@ -2054,7 +2054,7 @@ impl<'a> Interpreter<'a> {
                     Some(name) => {
                         let mut obj = rd(fr, as_reg(ins.b));
                         if op <= 0x58 {
-                            // iget*: lectura.
+                            // iget*: read.
                             let v = match &obj {
                                 Value::Object { fields, .. } => {
                                     fields.get(&name).cloned().unwrap_or(Value::Unknown)
@@ -2063,7 +2063,7 @@ impl<'a> Interpreter<'a> {
                             };
                             wr(fr, as_reg(ins.a), v);
                         } else {
-                            // iput*: escritura en el objeto.
+                            // iput*: write to object.
                             let value = rd(fr, as_reg(ins.a));
                             if let Value::Object { fields, .. } = &mut obj {
                                 fields.insert(name, value);
@@ -2081,11 +2081,11 @@ impl<'a> Interpreter<'a> {
                     None => return Err(err("campo estático no encontrado")),
                 };
                 if op <= 0x66 {
-                    // sget*: lectura.
+                    // sget*: read.
                     let v = self.statics.get(&key).cloned().unwrap_or(Value::Unknown);
                     wr(fr, as_reg(ins.a), v);
                 } else {
-                    // sput*: escritura (el valor va en `a`).
+                    // sput*: write (value is in `a`).
                     let v = rd(fr, as_reg(ins.a));
                     self.statics.insert(key, v);
                 }
@@ -2111,7 +2111,7 @@ impl<'a> Interpreter<'a> {
                     .as_ref()
                     .map(|c| c.is_static)
                     .unwrap_or_else(|| api_is_static(&cls, &name));
-                // 1) API de plataforma emulada.
+                // 1) Emulated platform API.
                 if let Some(result) = self.emulate_api(&cls, &name, &args, is_static) {
                     let v = result?;
                     fr.pending = v.clone();
@@ -2147,7 +2147,7 @@ impl<'a> Interpreter<'a> {
                     0x8f => rd(fr, as_reg(ins.b)).as_int().map(|x| x as i16 as i64),
                     _ => None,
                 };
-                // Operando desconocido → resultado desconocido (no es un
+                // Unknown operand -> unknown result (not an
                 // error: predicate will be resolved by branch).
                 let v = v.map(Value::Int).unwrap_or(Value::Unknown);
                 wr(fr, as_reg(ins.a), v);
@@ -2191,7 +2191,7 @@ impl<'a> Interpreter<'a> {
         }
     }
 
-    /// Resuelve una rama condicional.
+    /// Resolves a conditional branch.
     fn branch(
         &mut self,
         info: &MethodInfo,
@@ -2214,14 +2214,14 @@ impl<'a> Interpreter<'a> {
                 let taken = compare(op, x, y);
                 let _ = against_zero;
                 if taken {
-                    // El CFG manda sobre la estructura: `bucle_cerrado` es
-                    // una aproximación barata (no hay `return` dentro del
+                    // CFG governs structure: `bucle_cerrado` is
+                    // a cheap approximation (no `return` inside the
                     // block) and was wrong with the LEGITIMATE loops, whose
-                    // bloque (cuerpo + condicional) no contiene ningún
+                    // block (body + conditional) contains no
                     // return but has its output in the DROP of the conditional.
                     // The CFG graph does say it: if the destination of the branch
-                    // puede alcanzar un `return`, no es código muerto y no
-                    // se poda.
+                    // can reach a `return`, it is not dead code and
+                    // is not pruned.
                     let destino_vivo = con_return.contains(&(target as u32));
                     if !destino_vivo
                         && target < next as i64
@@ -2242,11 +2242,11 @@ impl<'a> Interpreter<'a> {
             _ => {
                 // Indeterminate condition: it is decided with the CFG, not by
                 // taste.  A path that **cannot reach any return**
-                // es código muerto del ofuscador (bloque opaco) y se
+                // is obfuscator dead code (opaque block) and is
                 // discards; If only one of the two is viable, that is the
                 // Well.  MEASURED on Jazztel: at `0x26` the drop is the
                 // dead block `0x28..0xa1` and jump back (`0x0f`)
-                // es el bucle real.
+                // is the real loop.
                 let caida_viva = con_return.contains(&(next as u32));
                 let tomada_viva = con_return.contains(&(target as u32));
                 if tomada_viva && !caida_viva {
@@ -2267,7 +2267,7 @@ impl<'a> Interpreter<'a> {
         }
     }
 
-    /// Destino de un `switch` (empaquetado o disperso).
+    /// Target of a `switch` (packed or sparse).
     fn switch_target(
         &self,
         info: &MethodInfo,
@@ -2304,7 +2304,7 @@ impl<'a> Interpreter<'a> {
         None
     }
 
-    /// Rellena un arreglo con los datos de un payload `fill-array-data`.
+    /// Fills an array with data from a `fill-array-data` payload.
     fn fill_array_data(
         &mut self,
         info: &MethodInfo,
@@ -2330,7 +2330,7 @@ impl<'a> Interpreter<'a> {
         Ok(())
     }
 
-    /// Clave de un campo estático (`clase.nombre`).
+    /// Static field key (`class.name`).
     fn static_key(&self, dex_idx: usize, field_idx: u32) -> Option<String> {
         let dex = self.dexes.get(dex_idx)?;
         let f = dex.fields.get(field_idx as usize)?;
@@ -2339,9 +2339,9 @@ impl<'a> Interpreter<'a> {
 
     /// Emulates the platform APIs most used by decryptors.
     ///
-    /// `args[0]` es el **receptor** en los métodos de instancia y el primer
-    /// argumento real en los estáticos; `p(i)` da el argumento `i` real en
-    /// ambos casos.
+    /// `args[0]` is the **receiver** for instance methods and the first
+    /// real argument for static methods; `p(i)` gives real argument `i` in
+    /// both cases.
     fn emulate_api(
         &mut self,
         class: &str,
@@ -2470,7 +2470,7 @@ impl<'a> Interpreter<'a> {
                 }
                 "init" => {
                     // init(int mode, Key key): The key is saved for the
-                    // `doFinal` siguiente.
+                    // following `doFinal`.
                     if let Value::Object { fields, .. } = &p(1) {
                         if let Some(k) = fields.get("key") {
                             self.statics.insert("__cipher_key__".to_string(), k.clone());
@@ -2546,7 +2546,7 @@ fn api_is_static(class: &str, method: &str) -> bool {
     }
 }
 
-/// Frame de ejecución.
+/// Execution frame.
 #[derive(Clone)]
 struct Frame {
     pc: usize,
@@ -2555,11 +2555,11 @@ struct Frame {
     dex_idx: usize,
 }
 
-/// `true` si el bloque `[inicio, fin]` **no tiene salida**: ningún salto
-/// lleva fuera del rango y no hay ningún `return` dentro.
+/// `true` if the block `[inicio, fin]` **has no exit**: no jump
+/// leaves the range and there is no `return` inside.
 ///
 /// Packagers introduce closed loops (dead code) to exhaust the
-/// presupuesto de cualquier emulador. Detectarlo por estructura (y no por
+/// budget of any emulator. Detecting it structurally (rather than by
 /// time) is what allows them to be pruned on the spot.
 fn bucle_cerrado(decoded: &[DecodedInsn], inicio: u32, fin: u32) -> bool {
     for ins in decoded {
@@ -2568,7 +2568,7 @@ fn bucle_cerrado(decoded: &[DecodedInsn], inicio: u32, fin: u32) -> bool {
         }
         let m = ins.mnemonic.as_str();
         if m.starts_with("return") {
-            return false; // hay salida
+            return false; // has exit
         }
         if let Some(t) = ins.branch_target {
             if t < 0 {
@@ -2576,7 +2576,7 @@ fn bucle_cerrado(decoded: &[DecodedInsn], inicio: u32, fin: u32) -> bool {
             }
             let t = t as u32;
             if t < inicio || t > fin {
-                return false; // hay salida
+                return false; // has exit
             }
         }
     }
@@ -2587,10 +2587,10 @@ fn bucle_cerrado(decoded: &[DecodedInsn], inicio: u32, fin: u32) -> bool {
 ///
 /// CFG parsing above `code_item`. Used to prune the code
 /// dead of the obfuscator: the opaque blocks (jump rings that are
-/// auto-bifurcan) no conductive a ningún `return` ⇒ se descartan de entrada
-/// en vez de gastar el presupuesto explorándolos.
+/// self-branch) lead to no `return` => discarded upfront
+/// instead of spending budget exploring them.
 fn returns_alcanzables(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
-    // 1) Mapa offset -> índice (para saltar en O(1)).
+    // 1) Map offset -> index (for O(1) lookup).
     let mut pos: HashMap<u32, usize> = HashMap::new();
     for (i, ins) in decoded.iter().enumerate() {
         pos.insert(ins.offset, i);
@@ -2613,7 +2613,7 @@ fn returns_alcanzables(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
             }
         }
         if !m.starts_with("goto") && !m.starts_with("throw") {
-            // El fall-through salta los payloads (datos de switch): la
+            // Fall-through skips payloads (switch data): the
             // next *real* instruction is the following.
             let siguiente = decoded.get(i + 1..).and_then(|rest| {
                 rest.iter()
@@ -2643,7 +2643,7 @@ fn returns_alcanzables(decoded: &[DecodedInsn]) -> BTreeSet<u32> {
     alcanzables
 }
 
-/// Lee un registro (fuera de rango → `Unknown`, nunca `panic`).
+/// Reads a register (out of range -> `Unknown`, never `panic`).
 fn rd(fr: &Frame, r: u16) -> Value {
     fr.regs.get(r as usize).cloned().unwrap_or(Value::Unknown)
 }
@@ -2657,7 +2657,7 @@ fn wr(fr: &mut Frame, r: u16, v: Value) {
     fr.regs[i] = v;
 }
 
-/// Lee un entero de 32 bits (dos code units, little endian).
+/// Reads a 32-bit integer (two code units, little-endian).
 fn read_i32(insns: &[u16], at: usize) -> i64 {
     let lo = insns.get(at).copied().unwrap_or(0) as u32;
     let hi = insns.get(at + 1).copied().unwrap_or(0) as u32;
@@ -2665,53 +2665,53 @@ fn read_i32(insns: &[u16], at: usize) -> i64 {
 }
 
 // ========================================================================= //
-// 7. CAPA 5 — TABLA DE STRINGS
+// 7. LAYER 5 — STRING TABLE
 // ========================================================================= //
 
-/// String descifrado.
+/// Decrypted string.
 #[derive(Debug, Clone, Serialize)]
 pub struct StringEntry {
     /// Ciphertext (the DEX blob).
     pub blob: String,
-    /// Texto en claro.
+    /// Plaintext.
     pub plaintext: String,
-    /// Clase del descifrador.
+    /// Decryptor class.
     pub stub_class: String,
-    /// Método del descifrador.
+    /// Decryptor method.
     pub stub_method: String,
     /// DEX where the caller is.
     pub dex: String,
-    /// Clase del llamante.
+    /// Caller class.
     pub caller_class: String,
-    /// Método del llamante.
+    /// Caller method.
     pub caller_method: String,
-    /// Cómo se obtuvo (`intérprete`, `AES/ECB`, …).
+    /// How it was obtained (`interpreter`, `AES/ECB`, ...).
     pub method: String,
-    /// Confianza 0..100.
+    /// Confidence 0..100.
     pub confidence: u32,
 }
 
-/// Tabla de strings descifrados.
+/// Table of decrypted strings.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct StringTable {
-    /// Strings descifrados.
+    /// Decrypted strings.
     pub entries: Vec<StringEntry>,
-    /// Stubs usados.
+    /// Used stubs.
     pub stubs: Vec<Stub>,
-    /// Blobs que no se pudieron descifrar.
+    /// Blobs that could not be decrypted.
     pub unresolved: Vec<String>,
 }
 
-/// Opciones del motor.
+/// Engine options.
 #[derive(Debug, Clone, Serialize)]
 pub struct DeobfOptions {
     /// Maximum steps of the performer.
     pub max_steps: u32,
-    /// Profundidad máxima de llamadas.
+    /// Maximum call depth.
     pub max_depth: u32,
     /// Use *fallback* AES/ECB.
     pub use_aes_fallback: bool,
-    /// Máximo de strings en la tabla.
+    /// Maximum strings in the table.
     pub max_entries: usize,
     /// Maximum stubs to decrypt (they are ordered by number of sites
     /// call: most used first).
@@ -2822,25 +2822,25 @@ pub fn decrypt_strings_with_index(
 }
 
 // ========================================================================= //
-// 8. CAPA 6 — HUELLA DE EMPAQUETADOR / PROTECTOR / ANTI-ANÁLISIS
+// 8. LAYER 6 — PACKER / PROTECTOR / ANTI-ANALYSIS FINGERPRINT
 // ========================================================================= //
 
-/// Hallazgo de la capa 6.
+/// Layer 6 finding.
 #[derive(Debug, Clone, Serialize)]
 pub struct Finding {
-    /// Familia: `packer`, `crypto`, `anti-debug`, `loader`, `native`…
+    /// Family: `packer`, `crypto`, `anti-debug`, `loader`, `native`...
     pub category: String,
     /// Name of the detector that triggers it.
     pub detector: String,
-    /// Severidad: `info`, `low`, `medium`, `high`.
+    /// Severity: `info`, `low`, `medium`, `high`.
     pub severity: String,
-    /// Confianza 0..100.
+    /// Confidence 0..100.
     pub confidence: u32,
-    /// Evidencia concreta.
+    /// Concrete evidence.
     pub evidence: String,
 }
 
-/// Tabla de huellas de empaquetadores conocidos (clases y librerías).
+/// Fingerprint table of known packers (classes and libraries).
 const PACKER_MARKERS: &[&str] = &[
     "com/secshell/",
     "com/shell/",
@@ -2859,7 +2859,7 @@ const PACKER_MARKERS: &[&str] = &[
     "com/diql/",
 ];
 
-/// Librerías nativas de protectores Android conocidas.
+/// Known native libraries of Android protectors.
 const PACKER_LIBS: &[&str] = &[
     "libjiagu",
     "libdexhelper",
@@ -2875,7 +2875,7 @@ const PACKER_LIBS: &[&str] = &[
     "libBugly",
 ];
 
-/// Huellas de APK (capa 6): loaders, cifrado, anti-análisis, assets.
+/// APK fingerprints (layer 6): loaders, encryption, anti-analysis, assets.
 pub fn fingerprint_apk(
     dexes: &[(&str, &DexFile)],
     assets: &[(String, Vec<u8>)],
@@ -2883,7 +2883,7 @@ pub fn fingerprint_apk(
 ) -> Vec<Finding> {
     let mut out: Vec<Finding> = Vec::new();
 
-    // --- loaders dinámicos -------------------------------------------- //
+    // --- dynamic loaders ---------------------------------------------- //
     let mut loader_hits: Vec<String> = Vec::new();
     for (_, dex) in dexes {
         for s in &dex.strings {
@@ -2906,7 +2906,7 @@ pub fn fingerprint_apk(
         });
     }
 
-    // --- clases de empaquetadores conocidos ---------------------------- //
+    // --- known packer classes ----------------------------------------- //
     let mut packer_classes: BTreeSet<String> = BTreeSet::new();
     for (_, dex) in dexes {
         for c in &dex.classes {
@@ -2928,7 +2928,7 @@ pub fn fingerprint_apk(
         });
     }
 
-    // --- librerías nativas de protectores ------------------------------ //
+    // --- protector native libraries ----------------------------------- //
     let mut packer_libs: Vec<String> = Vec::new();
     for (name, _) in native_libs {
         let lower = name.to_lowercase();
@@ -2949,7 +2949,7 @@ pub fn fingerprint_apk(
         });
     }
 
-    // --- cifrado de strings -------------------------------------------- //
+    // --- string encryption -------------------------------------------- //
     let mut crypto_users: Vec<String> = Vec::new();
     for (name, dex) in dexes {
         let n = dex
@@ -3037,7 +3037,7 @@ pub fn fingerprint_apk(
         });
     }
 
-    // --- entropía de assets --------------------------------------------- //
+    // --- asset entropy ------------------------------------------------ //
     for (name, data) in assets {
         if data.len() < 1024 {
             continue;
@@ -3054,7 +3054,7 @@ pub fn fingerprint_apk(
         }
     }
 
-    // --- nativo ---------------------------------------------------------- //
+    // --- native ------------------------------------------------------- //
     for (name, data) in native_libs {
         for f in fingerprint_native(data, name) {
             out.push(f);
@@ -3064,7 +3064,7 @@ pub fn fingerprint_apk(
     out
 }
 
-/// Huellas de un binario nativo (capa 6): UPX, OLLVM, Tigress, VMProtect.
+/// Native binary fingerprints (layer 6): UPX, OLLVM, Tigress, VMProtect.
 pub fn fingerprint_native(data: &[u8], name: &str) -> Vec<Finding> {
     let mut out: Vec<Finding> = Vec::new();
     if data.is_empty() {
@@ -3150,7 +3150,7 @@ pub fn fingerprint_native(data: &[u8], name: &str) -> Vec<Finding> {
 
     // --- OLLVM ----------------------------------------------------------- //
     // OLLVM markers appear in function names
-    // exportadas (`bcf`, `sub`, `upd`, `fla`) o en la tabla de símbolos.
+    // exported (`bcf`, `sub`, `upd`, `fla`) or in the symbol table.
     if data.starts_with(b"\x7fELF") {
         if let Ok(elf) = goblin::elf::Elf::parse(data) {
             let mut hits = 0usize;
@@ -3180,7 +3180,7 @@ pub fn fingerprint_native(data: &[u8], name: &str) -> Vec<Finding> {
         }
     }
 
-    // --- entropía global ------------------------------------------------ //
+    // --- global entropy ----------------------------------------------- //
     let e = crate::re_deep::entropy(data);
     if e > 7.5 && data.len() > 4096 {
         out.push(Finding {
@@ -3205,23 +3205,23 @@ fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 // ========================================================================= //
-// 9. CAPA 7 — SALIDA
+// 9. LAYER 7 — OUTPUT
 // ========================================================================= //
 
-/// Informe completo del motor.
+/// Full engine report.
 #[derive(Debug, Clone, Serialize)]
 pub struct DeobfReport {
     /// Decoding audit (engine gate).
     pub audit: crate::re_deep::DecodeAudit,
-    /// Stubs detectados.
+    /// Detected stubs.
     pub stubs: Vec<Stub>,
-    /// Sitios de llamada (resumen por stub).
+    /// Call sites (summary per stub).
     pub call_sites: Vec<CallSite>,
-    /// Strings descifrados.
+    /// Decrypted strings.
     pub strings: StringTable,
-    /// Hallazgos de la capa 6.
+    /// Layer 6 findings.
     pub findings: Vec<Finding>,
-    /// Avisos y limitaciones.
+    /// Warnings and limitations.
     pub warnings: Vec<String>,
 }
 
@@ -3255,7 +3255,7 @@ pub fn analyze(
     }
 
     // Sort the stubs by number of call sites (the most used
-    // primero) y podar: descifrar 380 stubs con clave propia es carísimo.
+    // first) and prune: decrypting 380 stubs with separate keys is very expensive.
     let mut conteo: HashMap<(String, String), usize> = HashMap::new();
     for c in &call_sites {
         *conteo
@@ -3309,7 +3309,7 @@ pub fn analyze(
     }
 }
 
-/// Convierte el informe en JSON (capa 7).
+/// Converts the report to JSON (layer 7).
 pub fn report_json(report: &DeobfReport) -> Json {
     json!({
         "capa_4_folding": {
@@ -3334,7 +3334,7 @@ pub fn report_json(report: &DeobfReport) -> Json {
     })
 }
 
-/// Tabla de strings en CSV (capa 7).
+/// String table as CSV (layer 7).
 pub fn strings_csv(table: &StringTable) -> String {
     let mut out = String::from("blob,claro,descifrador,metodo,dex,llamante,confianza\n");
     for e in &table.entries {
@@ -3354,7 +3354,7 @@ pub fn strings_csv(table: &StringTable) -> String {
     out
 }
 
-/// Tabla de strings en Markdown (capa 7).
+/// String table as Markdown (layer 7).
 pub fn strings_markdown(table: &StringTable) -> String {
     let mut out = String::from("| Cifrado | Claro | Descifrador | Método | Confianza |\n");
     out.push_str("|---|---|---|---|---|\n");
@@ -3375,7 +3375,7 @@ pub fn strings_markdown(table: &StringTable) -> String {
 /// Frida hooks for dynamic mode (layer 7).
 ///
 /// The `android-security-handbook` §40 trick: every decryptor ends
-/// construyendo un `String`, así que hookeando `String.<init>([B)` y
+/// constructing a `String`, so hooking `String.<init>([B)` and
 /// `String.<init>([C)` 100% of decryptors are captured.
 pub fn frida_hooks() -> Vec<String> {
     vec![
@@ -3447,43 +3447,43 @@ mod unit {
     // Utilities for building synthetic Dalvik code.
     // ---------------------------------------------------------------- //
 
-    /// `const/4 vA, #lit` (formato 11n).
+    /// `const/4 vA, #lit` (format 11n).
     fn const4(a: u16, lit: i8) -> u16 {
         0x12 | ((a as u16 & 0xf) << 8) | (((lit as u16) & 0xf) << 12)
     }
 
-    /// `const/16 vA, #lit` (formato 21s).
+    /// `const/16 vA, #lit` (format 21s).
     fn const16(a: u16, lit: u16) -> [u16; 2] {
         [0x13 | ((a & 0xff) << 8), lit]
     }
 
-    /// `new-array vA, vB, [T]` (formato 22c).
+    /// `new-array vA, vB, [T]` (format 22c).
     fn new_array(a: u16, b: u16, type_idx: u16) -> [u16; 2] {
         [0x23 | ((a & 0xf) << 8) | ((b & 0xf) << 12), type_idx]
     }
 
-    /// `aput-char vA, vB, vC` (formato 23x).
+    /// `aput-char vA, vB, vC` (format 23x).
     fn aput_char(a: u16, b: u16, c: u16) -> [u16; 2] {
         [0x50 | ((a & 0xff) << 8), (b << 8) | c]
     }
 
-    /// `invoke-static {vA…}, meth` (formato 35c, un argumento).
+    /// `invoke-static {vA...}, meth` (format 35c, one argument).
     fn invoke_static1(arg: u16, method_idx: u16) -> [u16; 3] {
         [0x1071, method_idx, arg & 0xf]
     }
 
-    /// `return-object vA` (formato 11x).
+    /// `return-object vA` (format 11x).
     fn return_object(a: u16) -> u16 {
         0x11 | ((a & 0xff) << 8)
     }
 
-    /// `return-void` (formato 10x).
+    /// `return-void` (format 10x).
     fn return_void() -> u16 {
         0x0e
     }
 
     // ---------------------------------------------------------------- //
-    // Capa 4: folding
+    // Layer 4: folding
     // ---------------------------------------------------------------- //
 
     #[test]
@@ -3503,7 +3503,7 @@ mod unit {
 
     #[test]
     fn fold_detecta_rama_opaca() {
-        // v0 = 0; v0 = v0 ^ v0; if-eqz v0 -> rama constante
+        // v0 = 0; v0 = v0 ^ v0; if-eqz v0 -> constant branch
         let insns = vec![const4(0, 0), 0x00b7, 0x0038, 0x0000];
         let s = fold_constants(&insns);
         assert_eq!(s.opaque_branches, 1);
@@ -3527,7 +3527,7 @@ mod unit {
     }
 
     // ---------------------------------------------------------------- //
-    // Capa 5e: AES
+    // Layer 5e: AES
     // ---------------------------------------------------------------- //
 
     fn hex(s: &str) -> Vec<u8> {
@@ -3538,7 +3538,7 @@ mod unit {
 
     #[test]
     fn aes_fips197_descifra() {
-        // Vectores FIPS-197 (C.1, C.2, C.3).
+        // FIPS-197 vectors (C.1, C.2, C.3).
         let casos = [
             (
                 "000102030405060708090a0b0c0d0e0f",
@@ -3575,7 +3575,7 @@ mod unit {
     #[test]
     fn pkcs5_valida_relleno() {
         // PKCS#5: the last byte tells how many bytes of padding there are and ALL
-        // valen ese número.  Texto "123" + 3 bytes de relleno = [1,2,3,3,3,3].
+        // equal that number. Text "123" + 3 padding bytes = [1,2,3,3,3,3].
         assert_eq!(pkcs5_unpad(&[1, 2, 3, 3, 3, 3]), Some(&[1u8, 2, 3][..]));
         // Inconsistent padding (the byte says 4 but there is a 3 inside).
         assert!(pkcs5_unpad(&[1, 2, 3, 4, 4, 4]).is_none());
@@ -3605,12 +3605,12 @@ mod unit {
     }
 
     // ---------------------------------------------------------------- //
-    // Decodificación local
+    // Local decoding
     // ---------------------------------------------------------------- //
 
     #[test]
     fn decode_all_rellena_registros_de_rango() {
-        // invoke-static/range {v0, v1}, metodo#5
+        // invoke-static/range {v0, v1}, method#5
         let insns = vec![0x0277, 0x0005, 0x0000];
         let d = decode_all(&insns);
         assert_eq!(d.len(), 1);
@@ -3620,7 +3620,7 @@ mod unit {
 
     #[test]
     fn decode_all_usa_las_convenciones_medidas() {
-        // const/4 v0, #5 → literal 5 (byte alto con signo)
+        // const/4 v0, #5 -> literal 5 (signed high byte)
         let d = decode_all(&[const4(0, 5)]);
         assert_eq!(d[0].a, 0);
         assert_eq!(d[0].literal, 5);
@@ -3630,7 +3630,7 @@ mod unit {
     }
 
     // ---------------------------------------------------------------- //
-    // Capa 5d: intérprete
+    // Layer 5d: interpreter
     // ---------------------------------------------------------------- //
 
     #[test]
@@ -3644,7 +3644,7 @@ mod unit {
 
     #[test]
     fn interprete_ejecuta_bucle() {
-        // v0 = 3; v1 = 1; v0 -= v1; if-nez v0 -> -1 (vuelve al cuerpo);
+        // v0 = 3; v1 = 1; v0 -= v1; if-nez v0 -> -1 (loops back to body);
         // return v0.
         //
         // MEASURED: the destination of a jump is the branch offset plus the
@@ -3665,10 +3665,10 @@ mod unit {
         // throws an exception: it is dead code (does not reach any
         // `return`).  The fall returns 5. The good path is the fall.
         //
-        // 0000 if-eqz v0, +4  -> 0004 (throw: código muerto)
-        // 0002 const/4 v0, #5 (caída: el camino bueno)
+        // 0000 if-eqz v0, +4  -> 0004 (throw: dead code)
+        // 0002 const/4 v0, #5 (fallthrough: good path)
         // 0003 return v0
-        // 0004 throw v0       (rama: código muerto)
+        // 0004 throw v0       (branch: dead code)
         let insns = vec![0x0038, 0x0004, 0x5012, 0x000f, 0x0027];
         let mut interp = Interpreter::new(&[]);
         let v = interp.exec_raw(&insns, 4, &[]).expect("falló la ejecución");
@@ -3687,7 +3687,7 @@ mod unit {
     }
 
     // ---------------------------------------------------------------- //
-    // Capa 5a/5b: stubs y sitios de llamada
+    // Layer 5a/5b: stubs and call sites
     // ---------------------------------------------------------------- //
 
     /// Synthetic DEX: a class with a decryptor and another that calls it.
@@ -3759,7 +3759,7 @@ mod unit {
             },
         ];
 
-        // Descifrador: tabla char[] + construcción de String.
+        // Decryptor: char[] table + String construction.
         let mut stub_insns: Vec<u16> = Vec::new();
         stub_insns.push(const4(1, 3));
         stub_insns.extend(new_array(0, 1, 1));
@@ -3772,7 +3772,7 @@ mod unit {
         stub_insns.extend([0x2070, 0x0001, 0x0004]);
         stub_insns.push(return_object(4));
 
-        // Llamante: const-string + invoke-static.
+        // Caller: const-string + invoke-static.
         let mut call_insns: Vec<u16> = Vec::new();
         call_insns.extend([0x1a, 0x0000]);
         call_insns.extend(invoke_static1(0, 0));
@@ -3869,7 +3869,7 @@ mod unit {
     }
 
     // ---------------------------------------------------------------- //
-    // Capa 6: huellas
+    // Layer 6: fingerprints
     // ---------------------------------------------------------------- //
 
     #[test]
@@ -3889,7 +3889,7 @@ mod unit {
     }
 
     // ---------------------------------------------------------------- //
-    // Capa 7: salida
+    // Layer 7: output
     // ---------------------------------------------------------------- //
 
     #[test]
@@ -3934,9 +3934,9 @@ mod unit {
         assert!(j.get("capa_5_strings").is_some());
         assert!(j.get("capa_6_huellas").is_some());
         assert!(j.get("auditoria").is_some());
-        // El stub se detecta.
+        // The stub is detected.
         assert_eq!(informe.stubs.len(), 1);
-        // Y el sitio de llamada se encuentra.
+        // And the call site is found.
         assert_eq!(informe.call_sites.len(), 1);
     }
 }

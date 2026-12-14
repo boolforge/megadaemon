@@ -1,40 +1,40 @@
-//! Criptografía y formato de contenedor del **motor de backup nativo**.
+//! Cryptography and container format for the **native backup engine**.
 //!
 //! Three pieces, and an explicit border between what is **measured** and what is **assumed**:
 //!
 //! 1. **KDF**: **Argon2id** (RFC 9106) with **measured ranges** in Swift
-//!    Backup (salt 16 B, iteraciones 1..100, memoria 16384..65536 KiB,
+//!    Backup (16 B salt, 1..100 iterations, 16384..65536 KiB memory,
 //! parallelism 1..8, output 16..128 B). The parameters are **read from
 //! own file**, they are never hardcoded.
-//! 2. **AEAD**: **AEGIS-256** (RFC 10032, implementado en `crate::aegis`)
+//! 2. **AEAD**: **AEGIS-256** (RFC 10032, implemented in `crate::aegis`)
 //! **piecewise**: each chunk carries its nonce and its AAD, derived from the
 //! master key and entry path ⇒ a backup cannot be done
 //! reorder or rename without the label ceasing to fit.
-//! 3. **key-check**: SHA-256 etiquetado + comparación **en tiempo constante**
+//! 3. **key-check**: tagged SHA-256 + **constant-time** comparison
 //! ⇒ the password is verified without decryption (same trick as Swift
 //!    Backup: `SBA1-AEGIS256-key-check-v1`).
 //!
 //! ## The border: measured ≠ assumed
 //!
-//! | Cosa | Estado | Evidencia |
+//! | Item | Status | Evidence |
 //! |---|---|---|
-//! | Argon2id + sus rangos | **medido** | `docs/SWIFT_BACKUP_CRYPTO.md` §2.1 |
-//! | Etiquetas `SBA1-…` | **medido** | idem §2.3 y §3 |
-//! | ids de cifrado (4 = AEGIS-256) y de KDF (1 = Argon2id) | **medido** | idem §4.4 |
-//! | AEGIS-256 (RFC 10032) | **medido y validado** | vectores oficiales, `crate::aegis` |
-//! | Byte-by-byte layout of the info page | **NOT confirmed** | idem §4.3/§4.7 (x86_64 writer only) |
-//! | Fórmula exacta del key-check | **NO confirmada** | idem §5.3 |
-//! | Derivación de nonce/AAD por chunk | **NO confirmada** | idem §5.4 |
+//! | Argon2id + its ranges | **measured** | `docs/SWIFT_BACKUP_CRYPTO.md` §2.1 |
+//! | `SBA1-…` tags | **measured** | ibid. §2.3 and §3 |
+//! | cipher IDs (4 = AEGIS-256) and KDF IDs (1 = Argon2id) | **measured** | ibid. §4.4 |
+//! | AEGIS-256 (RFC 10032) | **measured & validated** | official vectors, `crate::aegis` |
+//! | Byte-by-byte layout of the info page | **NOT confirmed** | ibid. §4.3/§4.7 (x86_64 writer only) |
+//! | Exact key-check formula | **NOT confirmed** | ibid. §5.3 |
+//! | Per-chunk nonce/AAD derivation | **NOT confirmed** | ibid. §5.4 |
 //!
 //! ⇒ That's why interoperability with Swift Backup is checked
-//! **EXPERIMENTAL** en [`read_swift_backup`] y [`write_swift_backup`]: el
+//! **EXPERIMENTAL** in [`read_swift_backup`] and [`write_swift_backup`]: the
 //! reader **searches** among a **bounded and measured** set of candidates and
 //! **only accepts as good** what the *key-check* confirms (the key-check is the
 //! oracle: if the password and layout are correct, the label fits;
 //! If not, it says exactly what was tested and fails cleanly).
 //!
-//! El contenedor **propio** de MegaDaemon ([`CONTAINER_MAGIC`]) **no** usa
-//! esas etiquetas: usa las suyas (`MDBK1-…`) para que un fichero nuestro
+//! MegaDaemon's **own** container ([`CONTAINER_MAGIC`]) does **not** use
+//! those tags: it uses its own (`MDBK1-…`) so one of our files can
 //! never be confused with one of Swift Backup.
 
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -43,16 +43,16 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 
 // ---------------------------------------------------------------------------
-// Contrato de formato: contenedor propio
+// Format contract: native container
 // ---------------------------------------------------------------------------
 
-/// Magic del contenedor propio de MegaDaemon (`MDBK1`).
+/// Magic bytes for MegaDaemon's native container (`MDBK1`).
 pub const CONTAINER_MAGIC: &[u8; 5] = b"MDBK1";
-/// Versión del contenedor propio.
+/// Native container format version.
 pub const CONTAINER_VERSION: u8 = 1;
-/// Etiqueta del key-check del contenedor propio.
+/// Key-check tag for the native container.
 pub const LABEL_KEY_CHECK: &str = "MDBK1-aegis256-key-check-v1";
-/// Etiqueta de la derivación de la clave de nonce.
+/// Nonce-key derivation tag.
 pub const LABEL_NONCE_KEY: &str = "MDBK1-aegis256-nonce-key-v1";
 /// AAD label per piece.
 pub const LABEL_CHUNK_AAD: &str = "MDBK1-aegis256-chunk-aad-v1";
@@ -62,7 +62,7 @@ pub const LABEL_CHUNK_NONCE: &str = "MDBK1-aegis256-chunk-nonce-v1";
 pub const DEFAULT_CHUNK_SIZE: usize = 1024 * 1024;
 
 // ---------------------------------------------------------------------------
-// Contrato de formato: Swift Backup (medido)
+// Format contract: Swift Backup (measured)
 // ---------------------------------------------------------------------------
 
 /// Swift Backup key-check label (**measurement**).
@@ -76,7 +76,7 @@ pub const SBA_MAGIC: &[u8; 4] = b"SBA1";
 /// Swift Backup info page size (**measured**: 128 B).
 pub const SBA_INFO_PAGE_LEN: usize = 128;
 
-/// ids de método de cifrado de Swift Backup (**medidos**).
+/// Swift Backup cipher method IDs (**measured**).
 pub const SBA_CIPHER_NONE: u32 = 0;
 /// SevenZip AES.
 pub const SBA_CIPHER_SEVENZIP_AES: u32 = 1;
@@ -89,42 +89,42 @@ pub const SBA_CIPHER_AEGIS256: u32 = 4;
 /// AEGIS-128X2.
 pub const SBA_CIPHER_AEGIS128X2: u32 = 5;
 
-/// ids de método de KDF de Swift Backup (**medidos**).
+/// Swift Backup KDF method IDs (**measured**).
 pub const SBA_KDF_NONE: u32 = 0;
 /// Argon2id (the one we are interested in).
 pub const SBA_KDF_ARGON2ID: u32 = 1;
 
 // ---------------------------------------------------------------------------
-// Rangos medidos del KDF de Swift Backup
+// Measured Swift Backup KDF ranges
 // ---------------------------------------------------------------------------
 
 /// Swift Backup salt length (**measurement**: 16 B).
 pub const SBA_SALT_LEN: usize = 16;
-/// Iteraciones mínima (**medida**).
+/// Minimum iterations (**measured**).
 pub const SBA_ITER_MIN: u32 = 1;
-/// Iteraciones máxima (**medida**).
+/// Maximum iterations (**measured**).
 pub const SBA_ITER_MAX: u32 = 100;
-/// Memoria mínima en KiB (**medida**).
+/// Minimum memory in KiB (**measured**).
 pub const SBA_MEM_MIN_KIB: u32 = 16384;
-/// Memoria máxima en KiB (**medida**).
+/// Maximum memory in KiB (**measured**).
 pub const SBA_MEM_MAX_KIB: u32 = 65536;
-/// Paralelismo mínimo (**medido**).
+/// Minimum parallelism (**measured**).
 pub const SBA_PAR_MIN: u32 = 1;
-/// Paralelismo máximo (**medido**).
+/// Maximum parallelism (**measured**).
 pub const SBA_PAR_MAX: u32 = 8;
 /// Minimum outlet length (**measurement**).
 pub const SBA_OUT_MIN: usize = 16;
 /// Maximum outlet length (**measurement**).
 pub const SBA_OUT_MAX: usize = 128;
 
-/// Longitud de la clave de AEGIS-256 (256 bits).
+/// AEGIS-256 key length (256 bits).
 pub const AEGIS_KEY_LEN: usize = 32;
-/// Longitud del nonce de AEGIS-256 (256 bits, RFC 10032).
+/// AEGIS-256 nonce length (256 bits, RFC 10032).
 pub const AEGIS_NONCE_LEN: usize = 32;
-/// Longitud de la etiqueta de AEGIS-256 (256 bits).
+/// AEGIS-256 tag length (256 bits).
 pub const AEGIS_TAG_LEN: usize = 32;
 
-/// Bytes en hexadecimal en minúsculas.
+/// Encode bytes as lowercase hex.
 pub fn hex(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -133,7 +133,7 @@ pub fn hex(bytes: &[u8]) -> String {
     s
 }
 
-/// Bytes desde hexadecimal en minúsculas.
+/// Decode bytes from lowercase hex.
 pub fn unhex(s: &str) -> Result<Vec<u8>, String> {
     if !s.len().is_multiple_of(2) {
         return Err("hexadecimal de longitud impar".to_string());
@@ -152,7 +152,7 @@ pub fn unhex(s: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// SHA-256 en hexadecimal de un bloque en memoria.
+/// Lowercase hex SHA-256 of an in-memory slice.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -184,17 +184,17 @@ pub fn sha256_file(path: &std::path::Path) -> Result<(u64, String), String> {
 // KDF: Argon2id
 // ---------------------------------------------------------------------------
 
-/// Método de derivación de clave.
+/// Key derivation method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum KdfMethod {
-    /// Sin cifrado.
+    /// No encryption.
     None,
-    /// Argon2id (RFC 9106) — el de Swift Backup.
+    /// Argon2id (RFC 9106) — used by Swift Backup.
     Argon2id,
 }
 
 impl KdfMethod {
-    /// id numérico (los de Swift Backup: 0 = none, 1 = Argon2id).
+    /// Numeric ID (Swift Backup's: 0 = none, 1 = Argon2id).
     pub fn id(self) -> u32 {
         match self {
             KdfMethod::None => SBA_KDF_NONE,
@@ -202,7 +202,7 @@ impl KdfMethod {
         }
     }
 
-    /// id numérico ⇒ método.
+    /// Numeric ID ⇒ method.
     pub fn from_id(id: u32) -> Option<KdfMethod> {
         match id {
             SBA_KDF_NONE => Some(KdfMethod::None),
@@ -215,19 +215,19 @@ impl KdfMethod {
 /// KDF parameters.
 ///
 /// The ranges are **measured** in Swift Backup; that's why
-/// [`KdfParams::validate`] reproduce sus mensajes de error exactos: un
+/// [`KdfParams::validate`] reproduces its exact error messages: a
 /// container with parameters out of range would **not** have been created by the app.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KdfParams {
-    /// Método de derivación.
+    /// Key derivation method.
     pub method: KdfMethod,
     /// Iteraciones (`t`).
     pub iterations: u32,
-    /// Memoria en KiB (`m`).
+    /// Memory in KiB (`m`).
     pub memory_kib: u32,
     /// Paralelismo (`p`).
     pub parallelism: u32,
-    /// Longitud de la salida en bytes.
+    /// Output length in bytes.
     pub output_len: usize,
     /// Salt (16 B en Swift Backup).
     pub salt: Vec<u8>,
@@ -338,14 +338,14 @@ pub fn key_check(key: &[u8], label: &str, cipher_ordinal: u32) -> [u8; 32] {
     out
 }
 
-/// Compara dos key-checks **en tiempo constante**.
+/// Compare two key-checks in **constant time**.
 pub fn key_check_eq(a: &[u8], b: &[u8]) -> bool {
     crate::aegis::ct_eq(a, b)
 }
 
 /// Verifies the password against a stored key-check.
 ///
-/// Devuelve `false` (no un error) si no cuadra: el llamante decide si es
+/// Returns `false` (not an error) on mismatch: the caller decides whether it is
 /// "wrong password" or "the layout is not what we think."
 pub fn verify_key_check(key: &[u8], label: &str, cipher_ordinal: u32, expected_hex: &str) -> bool {
     let expected = match unhex(expected_hex) {
@@ -357,13 +357,13 @@ pub fn verify_key_check(key: &[u8], label: &str, cipher_ordinal: u32, expected_h
 }
 
 // ---------------------------------------------------------------------------
-// AEAD por trozos: AEGIS-256
+// Chunked AEAD: AEGIS-256
 // ---------------------------------------------------------------------------
 
 /// AEAD encryptor **piecewise** with AEGIS-256.
 ///
-/// Each piece has its **nonce** and its **AAD**:
-/// * nonce = `HMAC-SHA256(nonce_key, etiqueta_nonce || índice || ruta)`
+/// * nonce = `HMAC-SHA256(nonce_key, nonce_tag || index || path)`
+/// * AAD   = `aad_tag || index || length || path || total_index`
 /// * AAD   = `etiqueta_aad || índice || longitud || ruta || índice_total`
 ///
 /// ⇒ the tag ties each chunk to **its position** and **its input**: reorder,
@@ -382,12 +382,12 @@ impl ChunkCipher {
     /// The AEGIS-256 master key is **exactly** 32 bytes: it is what
     /// requires `crate::aegis` (`if key.len() != KEY_LEN`).  Before this
     /// check was "at least 32", so a key of 33..N bytes
-    /// passed the validation and the first `seal_chunk` **panicaba** (the
-    /// `.expect()` del error de AEGIS) en vez de devolver un error.
+    /// passed validation and the first `seal_chunk` **panicked** (via
+    /// `.expect()` on the AEGIS error) instead of returning an error.
     ///
-    /// MEASURED (2026-11-23, auditoría de quality): `backup_apps` reanuda
+    /// MEASURED (2026-11-23, quality audit): `backup_apps` resumes
     /// reading the master key from the key file **without validating it**
-    /// (`unhex` ⇒ cualquier longitud) ⇒ un fichero de claves corrupto
+    /// (`unhex` ⇒ any length) ⇒ a corrupted key file
     /// crashed the daemon with a panic instead of a clear error.
     pub fn new(master: &[u8], label_nonce: &str, label_aad: &str) -> Result<ChunkCipher, String> {
         if master.len() != AEGIS_KEY_LEN {
@@ -416,15 +416,15 @@ impl ChunkCipher {
 
     /// Encryptor with Swift Backup **measurements** tags.
     ///
-    /// ⚠️ The specific **derivation** (what is mixed with the label) **no
-    /// está confirmada**: ver `docs/SWIFT_BACKUP_CRYPTO.md` §5.4.
+    /// ⚠️ The exact **derivation** (what is mixed with the tag) is **not
+    /// confirmed**: see `docs/SWIFT_BACKUP_CRYPTO.md` §5.4.
     pub fn swift(master: &[u8]) -> Result<ChunkCipher, String> {
         ChunkCipher::new(master, SBA_LABEL_CHUNK_NONCE, SBA_LABEL_CHUNK_AAD)
     }
 
-    /// Nonce del trozo.
+    /// Chunk nonce.
     ///
-    /// `nonce = HMAC-SHA256(nonce_key, etiqueta || índice || ruta)`.
+    /// `nonce = HMAC-SHA256(nonce_key, tag || index || path)`.
     pub fn nonce(&self, entry: &str, index: u64) -> [u8; AEGIS_NONCE_LEN] {
         let mut data = Vec::new();
         data.extend_from_slice(self.label_nonce.as_bytes());
@@ -436,14 +436,14 @@ impl ChunkCipher {
         out
     }
 
-    /// AAD del trozo.
+    /// Chunk AAD.
     ///
-    /// `aad = etiqueta || índice || longitud || ruta`.
+    /// `aad = tag || index || length || path`.
     ///
-    /// El AAD **no** incluye el número total de trozos: el total no se
+    /// The AAD does **not** include the total chunk count: the total is not
     /// knows when it is encrypted (the payload is compressed in streaming) ⇒
     /// Tying it to the index and the length of each piece is what ties the
-    /// marco a su sitio.
+    /// frame to its position.
     pub fn aad(&self, entry: &str, index: u64, plain_len: u64) -> Vec<u8> {
         let mut v = Vec::new();
         v.extend_from_slice(self.label_aad.as_bytes());
@@ -455,15 +455,15 @@ impl ChunkCipher {
 
     /// Encrypts a chunk and returns the **frame** (frame).
     ///
-    /// Layout del marco: `[u32 LE longitud][nonce 32 B][cifrado][etiqueta 32 B]`.
+    /// Frame layout: `[u32 LE length][nonce 32 B][ciphertext][tag 32 B]`.
     pub fn seal_chunk(&self, entry: &str, index: u64, plaintext: &[u8]) -> Vec<u8> {
         let nonce = self.nonce(entry, index);
         let aad = self.aad(entry, index, plaintext.len() as u64);
         // The `expect` is UNCATCHABLE: `ChunkCipher::new` already guarantees a
         // key of exactly `AEGIS_KEY_LEN` bytes and the nonce always
-        // mide `AEGIS_NONCE_LEN` (MEASURED 2026-11-23: antes bastaba con que
+        // has length `AEGIS_NONCE_LEN` (MEASURED 2026-11-23: previously only
         // the key was "at least" 32 bytes ⇒ a longer key
-        // provocaba este PANIC en producción).
+        // caused this PANIC in production).
         let (ct, tag) = crate::aegis::encrypt(&self.master, &nonce, plaintext, &aad, AEGIS_TAG_LEN)
             .expect("AEGIS-256 con clave y nonce de longitudes válidas");
         let mut frame = Vec::with_capacity(4 + AEGIS_NONCE_LEN + ct.len() + AEGIS_TAG_LEN);
@@ -499,7 +499,7 @@ impl ChunkCipher {
     }
 }
 
-/// Longitud de la clave maestra de AEGIS-256.
+/// AEGIS-256 master key length.
 pub fn aegis_key_len() -> usize {
     AEGIS_KEY_LEN
 }
@@ -511,19 +511,19 @@ pub fn aegis_key_len() -> usize {
 /// A manifest entry: a file within the backup.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ManifestEntry {
-    /// Ruta dentro del contenedor (separador `/`, relativa).
+    /// Path inside the container (`/` separator, relative).
     pub path: String,
-    /// Paquete al que pertenece.
+    /// Owning package.
     pub package: String,
-    /// Origen del dato (`apk`, `data`, `external`, `media`, …).
+    /// Data source (`apk`, `data`, `external`, `media`, …).
     pub source: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
-    /// SHA-256 en hexadecimal minúsculas.
+    /// Lowercase hex SHA-256.
     pub sha256: String,
-    /// mtime (epoch, segundos).
+    /// mtime (epoch, seconds).
     pub mtime: u64,
-    /// Permisos.
+    /// Permissions.
     pub mode: u32,
 }
 
@@ -531,20 +531,20 @@ pub struct ManifestEntry {
 /// hash. This is what allows you to **verify** without relying on transportation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Versión del formato de manifiesto.
+    /// Manifest format version.
     pub version: u32,
-    /// Qué lo produjo.
+    /// Producer.
     pub tool: String,
-    /// Cuándo (epoch, segundos).
+    /// Timestamp (epoch, seconds).
     pub created_at: u64,
-    /// Entradas, **ordenadas por ruta** (orden reproducible).
+    /// Entries, **sorted by path** (reproducible order).
     pub entries: Vec<ManifestEntry>,
-    /// Suma de los tamaños.
+    /// Sum of sizes.
     pub total_bytes: u64,
 }
 
 impl Manifest {
-    /// Manifiesto vacío.
+    /// Empty manifest.
     pub fn new() -> Manifest {
         Manifest {
             version: 1,
@@ -561,7 +561,7 @@ impl Manifest {
         serde_json::to_string(self).unwrap_or_else(|_| "{}".to_string())
     }
 
-    /// SHA-256 del manifiesto canónico.
+    /// SHA-256 of the canonical manifest.
     pub fn hash(&self) -> String {
         sha256_hex(self.canonical_json().as_bytes())
     }
@@ -606,7 +606,7 @@ pub fn manifest_entry(
     })
 }
 
-/// Permisos POSIX de un `metadata`.
+/// POSIX permissions from `metadata`.
 pub fn unix_mode(meta: &std::fs::Metadata) -> u32 {
     #[cfg(unix)]
     {
@@ -620,7 +620,7 @@ pub fn unix_mode(meta: &std::fs::Metadata) -> u32 {
     }
 }
 
-/// Epoch actual en segundos.
+/// Current Unix epoch in seconds.
 pub fn now_epoch() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -629,13 +629,13 @@ pub fn now_epoch() -> u64 {
 }
 
 // ---------------------------------------------------------------------------
-// Cabecera del contenedor propio
+// Native container header
 // ---------------------------------------------------------------------------
 
-/// Cabecera del contenedor propio de MegaDaemon.
+/// Header of MegaDaemon's native container.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ContainerHeader {
-    /// Versión del formato.
+    /// Format version.
     pub version: u8,
     /// Flags (bit 0 = payload cifrado).
     pub flags: u8,
@@ -647,13 +647,13 @@ pub struct ContainerHeader {
     pub key_check: String,
     /// Piece size.
     pub chunk_size: u32,
-    /// SHA-256 del manifiesto (hex).
+    /// Manifest SHA-256 (hex).
     pub manifest_sha256: String,
-    /// Longitud del payload (bytes).
+    /// Payload length (bytes).
     pub payload_len: u64,
-    /// SHA-256 del payload (hex).
+    /// Payload SHA-256 (hex).
     pub payload_sha256: String,
-    /// Cuándo se creó (epoch, segundos).
+    /// Creation timestamp (epoch, seconds).
     pub created_at: u64,
 }
 
@@ -665,14 +665,14 @@ pub const FLAG_ENCRYPTED: u8 = 0x01;
 /// Fixed on purpose: allows **patching** the header (manifest hash and
 /// of the payload) **after** having written the streaming payload ⇒ no
 /// A temporary copy of the backup is needed (which on a mobile phone with 5 GB free
-/// sería imposible).
+/// would be impossible).
 pub const CONTAINER_HEADER_SIZE: usize = 512;
 
 /// Serialize the container header: **exactly** [`CONTAINER_HEADER_SIZE`]
 /// bytes.
 ///
-/// Layout: `[5 B "MDBK1"][1 B versión][1 B flags][2 B u16 LE long_json][JSON UTF-8
-/// relleno con espacios hasta 512 B]`.
+/// Layout: `[5 B "MDBK1"][1 B version][1 B flags][2 B u16 LE json_len][UTF-8 JSON
+/// space-padded to 512 B]`.
 pub fn encode_container_header(header: &ContainerHeader) -> Vec<u8> {
     let json = serde_json::to_vec(header).unwrap_or_else(|_| b"{}".to_vec());
     let mut out = Vec::with_capacity(CONTAINER_HEADER_SIZE);
@@ -681,8 +681,8 @@ pub fn encode_container_header(header: &ContainerHeader) -> Vec<u8> {
     out.push(header.flags);
     out.extend_from_slice(&(json.len() as u16).to_le_bytes());
     out.extend_from_slice(&json);
-    // Padding with spaces: the JSON is still valid (the spaces
-    // finales son separadores legítimos en JSON).
+    // Space padding: JSON remains valid (trailing spaces
+    // are valid whitespace in JSON).
     while out.len() < CONTAINER_HEADER_SIZE {
         out.push(b' ');
     }
@@ -691,7 +691,7 @@ pub fn encode_container_header(header: &ContainerHeader) -> Vec<u8> {
 }
 
 /// Reads the container header and returns **the payload offset**
-/// (siempre [`CONTAINER_HEADER_SIZE`]).
+/// (always [`CONTAINER_HEADER_SIZE`]).
 pub fn decode_container_header(bytes: &[u8]) -> Result<(ContainerHeader, usize), String> {
     if bytes.len() < CONTAINER_HEADER_SIZE {
         return Err("contenedor demasiado corto para una cabecera".to_string());
@@ -722,7 +722,7 @@ pub fn decode_container_header(bytes: &[u8]) -> Result<(ContainerHeader, usize),
 }
 
 // ---------------------------------------------------------------------------
-// Interoperabilidad con Swift Backup — EXPERIMENTAL
+// Swift Backup interoperability — EXPERIMENTAL
 // ---------------------------------------------------------------------------
 
 /// Status of the interoperability path with Swift Backup.
@@ -734,7 +734,7 @@ pub enum InteropLevel {
     /// Confirmed by measurement (or by official vectors).
     Measured,
     /// Implemented on a **limited** hypothesis: it works if the
-    /// hipótesis es correcta, y falla limpio si no lo es.
+    /// hypothesis holds, and fails cleanly if not.
     Experimental,
     /// No implementado.
     Unsupported,
@@ -790,21 +790,21 @@ pub fn swift_interop_status() -> Vec<(&'static str, InteropLevel, &'static str)>
 /// lector experimental.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SwiftInfoPage {
-    /// ¿Empieza por el magic `SBA1`?
+    /// Does it start with the `SBA1` magic?
     pub magic_ok: bool,
     /// Flags.
     pub flags: u16,
     /// Declared header size (96 or 144 as measured).
     pub header_size: u16,
-    /// id del método de cifrado.
+    /// Cipher method ID.
     pub method_id: u32,
-    /// Timestamp de creación (ms).
+    /// Creation timestamp (ms).
     pub created_at_ms: u64,
     /// KDF method id (0 or 1).
     pub kdf_method_id: u16,
     /// Candidates for `kdfIterations` (the u16/u32 of the page in range 1..100).
     pub iteration_candidates: Vec<u32>,
-    /// Bloques de longitud variable hallados en la página.
+    /// Variable-length blocks found on the page.
     pub blocks: Vec<Vec<u8>>,
     /// All u16 read (for candidates).
     pub u16s: Vec<u16>,
@@ -840,12 +840,12 @@ fn rd_u64(b: &[u8], off: usize) -> Option<u64> {
     Some(u64::from_le_bytes(a))
 }
 
-/// Parsea una info page de Swift Backup.
+/// Parse a Swift Backup info page.
 ///
 /// ⚠️ **Experimental**: field order comes from native x86_64 writer
-/// (`docs/SWIFT_BACKUP_CRYPTO.md` §4.7). Lo que no cuadra con lo medido
-/// (magic, `header_size` en {96, 144}, ids en rango) se **rechaza**, no se
-/// adivina.
+/// (`docs/SWIFT_BACKUP_CRYPTO.md` §4.7). Anything that does not match
+/// measured values (magic, `header_size` in {96, 144}, in-range IDs) is **rejected**, not
+/// guessed.
 pub fn parse_swift_info_page(bytes: &[u8]) -> Result<SwiftInfoPage, String> {
     if bytes.len() < SBA_INFO_PAGE_LEN {
         return Err("info page incompleta".to_string());
@@ -869,7 +869,7 @@ pub fn parse_swift_info_page(bytes: &[u8]) -> Result<SwiftInfoPage, String> {
     let created_at_ms = rd_u64(page, 12).unwrap_or(0);
 
     // Scroll through the page looking for variable length blocks
-    // (`u16 len` + bytes) y recogiendo los u16/u32 sueltos.
+    // (`u16 len` + bytes) and collecting loose u16/u32 values.
     let mut blocks: Vec<Vec<u8>> = Vec::new();
     let mut u16s: Vec<u16> = Vec::new();
     let mut u32s: Vec<u32> = Vec::new();
@@ -934,7 +934,7 @@ pub fn parse_swift_info_page(bytes: &[u8]) -> Result<SwiftInfoPage, String> {
 ///
 /// The 32B block is the natural candidate (Swift Backup's KDF carries the
 /// salt in the header and the salt are 16 B). It cannot be confirmed which of the
-/// bloques es ⇒ se prueban **todos** y decide el key-check.
+/// blocks it is ⇒ **all** are tried and the key-check decides.
 fn swift_salt_candidates(page: &SwiftInfoPage) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = Vec::new();
     for b in &page.blocks {
@@ -963,7 +963,7 @@ fn swift_key_check_candidates(page: &SwiftInfoPage) -> Vec<Vec<u8>> {
 /// Candidate key-check formulas (all with SHA-256 + label + ordinal).
 ///
 /// The exact formula **is not confirmed** (`docs/SWIFT_BACKUP_CRYPTO.md`
-/// §5.3) ⇒ se prueban variantes acotadas y **el key-checkStored decide**.
+/// §5.3) ⇒ bounded variants are tried and **the stored key-check decides**.
 fn swift_key_check_formulas(label: &str, cipher_ordinal: u32, key: &[u8]) -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = Vec::new();
     let ord_le = cipher_ordinal.to_le_bytes();
@@ -1019,16 +1019,16 @@ fn swift_key_check_formulas(label: &str, cipher_ordinal: u32, key: &[u8]) -> Vec
     out
 }
 
-/// Resultado de intentar leer un backup de Swift Backup.
+/// Result of attempting to read a Swift Backup archive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SwiftReadReport {
-    /// ¿Se pudo?
+    /// Did it succeed?
     pub ok: bool,
-    /// Nivel de confianza del camino.
+    /// Confidence level of this path.
     pub support: InteropLevel,
     /// Explanation (includes **what was tested** when it fails).
     pub detail: String,
-    /// Datos de la info page raíz.
+    /// Root info page data.
     pub header: Option<SwiftInfoPage>,
     /// Entries found (with their info page).
     pub entries: Vec<SwiftEntryInfo>,
@@ -1039,27 +1039,27 @@ pub struct SwiftReadReport {
 pub struct SwiftEntryInfo {
     /// Offset of your info page within the file.
     pub offset: u64,
-    /// Tamaño de cabecera declarado.
+    /// Declared header size.
     pub header_size: u16,
-    /// id del método de cifrado.
+    /// Cipher method ID.
     pub method_id: u32,
-    /// Timestamp de creación (ms).
+    /// Creation timestamp (ms).
     pub created_at_ms: u64,
-    /// ¿Se pudo descifrar?
+    /// Was decryption successful?
     pub decrypted: bool,
-    /// Detalle (por qué no, si no).
+    /// Detail (reason for failure, if any).
     pub detail: String,
 }
 
-/// **Lee** un archivo de Swift Backup (`.dat`, `.med`, …).
+/// **Read** a Swift Backup file (`.dat`, `.med`, …).
 ///
-/// ⚠️ **CAMINO EXPERIMENTAL**.
+/// ⚠️ **EXPERIMENTAL PATH**.
 ///
 /// What it does and what it doesn't:
 ///
 /// * **Measured and reliable**: the KDF is Argon2id with the app ranges; the
 /// tags `SBA1-…` are those of the app; the key-check is compared **in
-///   tiempo constante**.
+///   constant time**.
 /// * **Limited hypothesis**: the byte-by-byte layout of the info page and the
 /// key-check formula. To compensate, the reader **searches** among the
 /// measured candidates and **only accepts** what the key-check confirms.
@@ -1202,7 +1202,7 @@ pub fn read_swift_backup(path: &str, passphrase: &str) -> Result<serde_json::Val
 pub struct SwiftWriteOptions {
     /// KDF parameters.
     pub kdf: KdfParams,
-    /// Etiqueta del key-check.
+    /// Key-check tag.
     pub key_check_label: String,
 }
 
@@ -1221,7 +1221,7 @@ impl Default for SwiftWriteOptions {
 /// confirmed** (only the field order of the x86_64 writer was measured). This
 /// function writes something **structurally** similar, but **cannot be
 /// ensure** that the Swift Backup app reads it. It is used, above all, for
-/// poder probar el lector de ida y vuelta.
+/// testing the reader round-trip.
 ///
 /// Returns the report: what was written and **what cannot be promised**.
 pub fn write_swift_backup(
@@ -1238,11 +1238,11 @@ pub fn write_swift_backup(
     let mut page = Vec::with_capacity(SBA_INFO_PAGE_LEN);
     page.extend_from_slice(SBA_MAGIC);
     page.extend_from_slice(&0u16.to_le_bytes()); // flags
-    page.extend_from_slice(&144u16.to_le_bytes()); // headerSize (variante raíz)
+    page.extend_from_slice(&144u16.to_le_bytes()); // headerSize (root variant)
     page.extend_from_slice(&SBA_CIPHER_AEGIS256.to_le_bytes());
     page.extend_from_slice(&now_epoch().saturating_mul(1000).to_le_bytes());
-    page.extend_from_slice(&0u16.to_le_bytes()); // campo A
-    page.extend_from_slice(&0u16.to_le_bytes()); // campo B
+    page.extend_from_slice(&0u16.to_le_bytes()); // field A
+    page.extend_from_slice(&0u16.to_le_bytes()); // field B
     page.extend_from_slice(&0u16.to_le_bytes()); // struct[0x04]
     page.extend_from_slice(&0u16.to_le_bytes()); // struct[0x08]
     page.extend_from_slice(&0u16.to_le_bytes()); // struct[0x0c]
@@ -1263,8 +1263,8 @@ pub fn write_swift_backup(
     let mut out_bytes = Vec::new();
     out_bytes.extend_from_slice(page);
     out_bytes.extend_from_slice(&compressed);
-    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
-    // `fs::write` el fichero de backup se TRUNCABA antes de escribir ⇒ un
+    // ATOMIC write (MEASURED 2026-11-23, quality audit): with
+    // `fs::write` the backup file was TRUNCATED before writing ⇒ a
     // cut in half left a corrupt .dat in the final path (and the good
     // (if there was one, it was already destroyed).
     crate::util_fs::write_atomic(std::path::Path::new(out), &out_bytes, 0o600)
@@ -1287,7 +1287,7 @@ pub fn write_swift_backup(
 
 /// Writes a **deterministic TAR ustar** with the contents of a directory.
 ///
-/// Reproducible: rutas ordenadas, mtime real (va en el manifiesto), uid/gid a
+/// Reproducible: sorted paths, real mtime (stored in manifest), uid/gid set to
 /// 0 and normalized mode. Two screenshots of the same content give **the same
 /// tar** ⇒ the container hash is stable.
 pub fn build_tar_from_dir(dir: &str) -> Result<Vec<u8>, String> {
@@ -1312,12 +1312,12 @@ pub fn build_tar_from_dir(dir: &str) -> Result<Vec<u8>, String> {
         let pad = (512 - (data.len() % 512)) % 512;
         out.extend(std::iter::repeat_n(0u8, pad));
     }
-    // Dos bloques nulos = fin.
+    // Two zero blocks = EOF.
     out.extend(std::iter::repeat_n(0u8, 1024));
     Ok(out)
 }
 
-/// Cabecera de una entrada de tar (ustar, 512 B).
+/// Tar entry header (ustar, 512 B).
 pub fn tar_header(name: &str, size: u64, mode: u32, mtime: u64) -> [u8; 512] {
     let mut h = [0u8; 512];
     let nb = name.as_bytes();
@@ -1328,8 +1328,8 @@ pub fn tar_header(name: &str, size: u64, mode: u32, mtime: u64) -> [u8; 512] {
     write_octal(&mut h[116..124], 0, 7); // gid
     write_octal(&mut h[124..136], size, 11);
     write_octal(&mut h[136..148], mtime, 11);
-    h[148..156].copy_from_slice(b"        "); // checksum: se rellena luego
-    h[156] = b'0'; // fichero regular
+    h[148..156].copy_from_slice(b"        "); // checksum: filled in later
+    h[156] = b'0'; // regular file
     h[257..262].copy_from_slice(b"ustar");
     h[263..265].copy_from_slice(b"00");
     // checksum: sum of all bytes with the field set to zero.
@@ -1378,7 +1378,7 @@ fn collect_files(
             continue;
         }
         if !meta.is_file() {
-            continue; // ni symlinks ni devices
+            continue; // neither symlinks nor devices
         }
         out.push((rel, path));
     }
@@ -1386,7 +1386,7 @@ fn collect_files(
 }
 
 // ---------------------------------------------------------------------------
-// Pruebas
+// Tests
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -1406,8 +1406,8 @@ mod tests {
 
     #[test]
     fn argon2id_coincide_con_el_vector_de_la_rfc_9106() {
-        // Vector taken de `docs/argon2id_vectors.json` (implementación de
-        // referencia P-H-C, RFC 9106, tipo id).
+        // Vector taken from `docs/argon2id_vectors.json` (P-H-C reference
+        // implementation, RFC 9106, type id).
         let p = KdfParams {
             method: KdfMethod::Argon2id,
             iterations: 3,
@@ -1631,7 +1631,7 @@ mod tests {
         assert!(parse_swift_info_page(&page)
             .unwrap_err()
             .contains("headerSizeDeclared"));
-        // headerSize válido y método AEGIS-256 => se acepta
+        // valid headerSize and AEGIS-256 method => accepted
         page[6..8].copy_from_slice(&96u16.to_le_bytes());
         page[8..12].copy_from_slice(&SBA_CIPHER_AEGIS256.to_le_bytes());
         let p = parse_swift_info_page(&page).unwrap();

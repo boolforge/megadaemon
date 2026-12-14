@@ -1,4 +1,4 @@
-//! **Respaldo de PERFIL** (segunda pieza del respaldo masivo).
+//! **PROFILE backup** (second piece of the full backup).
 //!
 //! The first piece (the APKs) is made by another module; This one takes care of **everything
 //! what is not an APK** and which, however, is what makes a mobile
@@ -6,32 +6,32 @@
 //!
 //! | Cube | What's in | Where you live (measured on the S21 Ultra) |
 //! |---|---|---|
-//! | `AppSharedPrefs` | preferencias de cada app | `/data/user/0/<pkg>/shared_prefs` (**928** apps) |
-//! | `AppFiles` | ficheros de datos de cada app | `/data/user/0/<pkg>/files` |
-//! | `SystemConfig` | configuración del sistema | `/data/system` (**583 MiB** medidos: `blobstore` 400 MiB + `package_cache` 81 MiB + …) |
-//! | `Certificates` | keychain, keystore y los `.p12`/`.cer` del usuario | `/data/misc/keychain`, `/data/misc/keystore`, `*.p12` bajo `/data/user/0` |
-//! | `Browser` | marcadores, contraseñas, cookies, historial, preferencias, extensiones | `/data/user/0/<pkg>/app_chrome/…`, `files/mozilla/…` |
-//! | `Misc` | KDE Connect, notificaciones, ajustes del sistema | `/data/user/0/org.kde.kdeconnect_tp`, `/data/system/users/0/settings_*` |
-//! | `Sdcard` | lo que hay en `/sdcard` | `/data/media/0` (225 GB: **P2**, aparte) |
+//! | `AppSharedPrefs` | per-app preferences | `/data/user/0/<pkg>/shared_prefs` (**928** apps) |
+//! | `AppFiles` | per-app data files | `/data/user/0/<pkg>/files` |
+//! | `SystemConfig` | system configuration | `/data/system` (**583 MiB** measured: `blobstore` 400 MiB + `package_cache` 81 MiB + …) |
+//! | `Certificates` | keychain, keystore, and user `.p12`/`.cer` | `/data/misc/keychain`, `/data/misc/keystore`, `*.p12` under `/data/user/0` |
+//! | `Browser` | bookmarks, passwords, cookies, history, preferences, extensions | `/data/user/0/<pkg>/app_chrome/…`, `files/mozilla/…` |
+//! | `Misc` | KDE Connect, notifications, system settings | `/data/user/0/org.kde.kdeconnect_tp`, `/data/system/users/0/settings_*` |
+//! | `Sdcard` | contents of `/sdcard` | `/data/media/0` (225 GB: **P2**, separate) |
 //!
-//! ## Requisito previo: root
+//! ## Prerequisite: root
 //!
-//! Sin root, `/data/user/0` es inaccesible (el sandbox de cada app). Con
-//! root (Magisk) el daemon lee `/data/user/0` directamente: es la **premisa**
+//! Without root, `/data/user/0` is inaccessible (each app's sandbox). With
+//! root (Magisk), the daemon reads `/data/user/0` directly: this is the **premise**
 //! of this entire module, and the plan says so if it cannot be read.
 //!
-//! ## Dos caminos de salida, un solo motor
+//! ## Two output paths, one engine
 //!
-//! * **Contenedor local** ([`capture_to_container`]): reutiliza
-//!   [`crate::backup_engine::capture`] (MDBK1: TAR + zstd + manifiesto +
-//!   cifrado opcional). Es el camino "bonito" y verificado.
-//! * **Subida en streaming** ([`stream_to_drive`]): el mismo plan se
+//! * **Local container** ([`capture_to_container`]): reuses
+//!   [`crate::backup_engine::capture`] (MDBK1: TAR + zstd + manifest +
+//!   optional encryption). This is the clean, verified path.
+//! * **Streaming upload** ([`stream_to_drive`]): the same plan
 //! becomes a TAR that is **pushed to Drive while writing**, without
 //! touch the mobile disk (which only has 10 GB free). In the end it
 //! Upload the manifest with the SHA-256 of each file and each chunk.
 //!
 //! There are not two drivers: the **plan** (what comes in and why) is the same, and the
-//! motor de subida es [`crate::backup_stream`].
+//! upload engine is [`crate::backup_stream`].
 
 use crate::backup_engine::{BackupPlan, BackupPolicy, BackupSource, CaptureOptions, EntryKind};
 use crate::backup_stream::{ChunkRecord, Pipeline};
@@ -48,17 +48,17 @@ use std::path::{Path, PathBuf};
 /// A profile data cube.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Bucket {
-    /// Preferencias de las apps (`shared_prefs`).
+    /// App preferences (`shared_prefs`).
     AppSharedPrefs,
-    /// Ficheros de datos de las apps (`files`).
+    /// App data files (`files`).
     AppFiles,
     /// System configuration (`/data/system`).
     SystemConfig,
     /// User certificates and cryptographic material.
     Certificates,
-    /// Perfiles de los navegadores.
+    /// Browser profiles.
     Browser,
-    /// Misceláneos (KDE Connect, notificaciones, ajustes).
+    /// Miscellaneous (KDE Connect, notifications, settings).
     Misc,
     /// `/sdcard` (user media).
     Sdcard,
@@ -92,16 +92,16 @@ impl Bucket {
     }
 }
 
-/// Los cuatro perfiles de prioridad.
+/// The four priority profiles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BackupProfile {
     /// **P0**: apps + data (which can no longer be reinstalled).
     P0AppsData,
-    /// **P1**: perfil (configuración, certificados, navegadores, varios).
+    /// **P1**: profile (configuration, certificates, browsers, misc).
     P1Profile,
     /// **P2**: `/sdcard` (multimedia).
     P2Sdcard,
-    /// **P3**: raw de particiones (forense). Lo hace [`crate::backup_raw`].
+    /// **P3**: raw partitions (forensics). Handled by [`crate::backup_raw`].
     P3Raw,
 }
 
@@ -142,7 +142,7 @@ impl BackupProfile {
         }
     }
 
-    /// Los cuatro perfiles.
+    /// The four profiles.
     pub fn all() -> [BackupProfile; 4] {
         [
             BackupProfile::P0AppsData,
@@ -155,26 +155,26 @@ impl BackupProfile {
 
 /// Reasons for exclusion (constant: the report says **why**).
 pub mod reason {
-    /// Fuera: caché regenerable.
+    /// Excluded: regenerable cache.
     pub const CACHE: &str = "caché regenerable: excluida por política";
-    /// Fuera: patrón de ruta.
+    /// Excluded: path pattern.
     pub const PATTERN: &str = "excluido por patrón de ruta";
-    /// Fuera: paquete excluido.
+    /// Excluded: excluded package.
     pub const PACKAGE: &str = "paquete excluido por política";
     /// Out: Not on the white list.
     pub const NOT_WHITELISTED: &str = "paquete no está en la lista blanca";
     /// Out: exceeds the limit per file.
     pub const TOO_BIG: &str = "supera el tope por fichero";
-    /// Fuera: no cabe en el tope total.
+    /// Excluded: exceeds total cap.
     pub const NO_ROOM: &str = "no cabe en el tope total de bytes";
-    /// Fuera: se agotó el tope de ficheros.
+    /// Excluded: file cap reached.
     pub const TOO_MANY: &str = "se agotó el tope de ficheros";
 }
 
 /// Default exclusion patterns (regenerable caches).
 ///
-/// Son los que hacen que un backup de 583 MiB de `/data/system` no se
-/// convierta en un backup de 583 MiB de *basura*.
+/// These prevent a 583 MiB `/data/system` backup from
+/// turning into 583 MiB of *junk*.
 pub fn default_exclude_patterns() -> Vec<String> {
     vec![
         "/cache/".to_string(),
@@ -200,11 +200,11 @@ pub fn default_exclude_patterns() -> Vec<String> {
     ]
 }
 
-/// Exclusiones propias de `/data/system` (regenerables o gigantes).
+/// Exclusions specific to `/data/system` (regenerable or huge).
 ///
-/// Medido en este móvil: `blobstore` 400 MiB (copia de los blobs de las apps
-/// para la nube), `package_cache` 81 MiB (APKs ya instalados), `thanos_*`
-/// 41 MiB, `procstats` 3 MiB. Todos se regeneran solos.
+/// Measured on this phone: `blobstore` 400 MiB (cloud copies of app
+/// blobs), `package_cache` 81 MiB (already-installed APKs), `thanos_*`
+/// 41 MiB, `procstats` 3 MiB. All regenerate automatically.
 pub fn system_exclusions() -> Vec<(String, String)> {
     vec![
         ("blobstore".to_string(), "blobstore: copia de los blobs de las apps (400 MiB medidos); los datos vivos están en /data/user/0".to_string()),
@@ -217,14 +217,14 @@ pub fn system_exclusions() -> Vec<(String, String)> {
 /// A well-known browser and its interesting files.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BrowserSpec {
-    /// Paquete Android.
+    /// Android package.
     pub package: String,
-    /// Nombre legible.
+    /// Human-readable name.
     pub label: String,
-    /// Motor del navegador.
+    /// Browser engine.
     pub engine: &'static str,
-    /// Rutas (relativas a `/data/user/0/<pkg>`) que se copian.
-    /// Las que acaban en `/` se copian **entero** (directorios).
+    /// Paths (relative to `/data/user/0/<pkg>`) to copy.
+    /// Paths ending with `/` are copied **in full** (directories).
     pub paths: Vec<String>,
 }
 
@@ -348,7 +348,7 @@ fn gecko_paths() -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// Política
+// Policy
 // ---------------------------------------------------------------------------
 
 /// What goes into the profile backup.
@@ -358,21 +358,21 @@ pub struct ProfilePolicy {
     pub profile: BackupProfile,
     /// Concrete cubes (if empty, those in the profile).
     pub buckets: Vec<Bucket>,
-    /// Lista blanca de paquetes (vacía = todos).
+    /// Package whitelist (empty = all).
     pub include_packages: Vec<String>,
     /// Packages excluded (win over white).
     pub exclude_packages: Vec<String>,
-    /// Patrones de ruta excluidos (`*` y `?`).
+    /// Excluded path patterns (`*` and `?`).
     pub exclude_patterns: Vec<String>,
-    /// Incluir cachés (regenerables: fuera por defecto).
+    /// Include caches (regenerable: off by default).
     pub include_cache: bool,
-    /// Incluir los ficheros gigantes de `/data/system` (`blobstore`…).
+    /// Include huge `/data/system` files (`blobstore`…).
     pub include_system_blobs: bool,
-    /// Tope total en bytes (0 = sin tope).
+    /// Total byte cap (0 = uncapped).
     pub max_total_bytes: u64,
     /// Limit per file in bytes (0 = no limit).
     pub max_entry_bytes: u64,
-    /// Tope de ficheros (0 = sin tope).
+    /// File cap (0 = uncapped).
     pub max_files: usize,
 }
 
@@ -394,7 +394,7 @@ impl Default for ProfilePolicy {
 }
 
 impl ProfilePolicy {
-    /// Política de un perfil.
+    /// Policy for a profile.
     pub fn for_profile(p: BackupProfile) -> ProfilePolicy {
         ProfilePolicy {
             profile: p,
@@ -427,28 +427,28 @@ impl ProfilePolicy {
 /// A plan entry (a candidate file).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfileEntry {
-    /// Cubo al que pertenece.
+    /// Bucket it belongs to.
     pub bucket: Bucket,
-    /// Paquete (o `*` si no es de ninguna app).
+    /// Package (or `*` if not tied to any app).
     pub package: String,
-    /// Ruta **absoluta** en el dispositivo.
+    /// **Absolute** path on the device.
     pub path: String,
-    /// Ruta dentro del contenedor/TAR.
+    /// Path inside the container/TAR.
     pub rel_path: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
     /// mtime (epoch).
     pub mtime: u64,
-    /// ¿Entra?
+    /// Included?
     pub included: bool,
-    /// **Por qué** entra o no entra.
+    /// **Why** it is included or excluded.
     pub reason: String,
 }
 
 /// The profile plan: what goes in, what doesn't and why.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProfilePlan {
-    /// La política aplicada.
+    /// Applied policy.
     pub policy: ProfilePolicy,
     /// All candidate entries.
     pub entries: Vec<ProfileEntry>,
@@ -456,13 +456,13 @@ pub struct ProfilePlan {
     pub packages: usize,
     /// Bytes vistos.
     pub total_bytes: u64,
-    /// Bytes que entran.
+    /// Bytes included.
     pub included_bytes: u64,
-    /// Bytes que se quedan fuera.
+    /// Bytes excluded.
     pub excluded_bytes: u64,
-    /// Resumen por cubo: nombre → (ficheros, bytes).
+    /// Per-bucket summary: name → (files, bytes).
     pub by_bucket: BTreeMap<String, (usize, u64)>,
-    /// Avisos (root ausente, cachés excluidas, etc.).
+    /// Warnings (missing root, excluded caches, etc.).
     pub warnings: Vec<String>,
 }
 
@@ -496,7 +496,7 @@ impl ProfilePlan {
 }
 
 // ---------------------------------------------------------------------------
-// Construcción del plan
+// Plan construction
 // ---------------------------------------------------------------------------
 
 /// Builds the profile plan on a root (`/` on mobile).
@@ -528,7 +528,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     }
     packages.sort();
 
-    // 1) shared_prefs y files de cada app.
+    // 1) Each app's `shared_prefs` and `files`.
     if buckets.contains(&Bucket::AppSharedPrefs) {
         for (pkg, dir) in &package_dirs {
             let base = dir.join("shared_prefs");
@@ -581,7 +581,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
     // plan is the REPORT of what is entered and what is not (with its reason);
     // leaving the cache invisible made the user not see why
     // was missing.  It is looped ALWAYS when the apps are listed (although the bucket
-    // `AppFiles` no esté en el perfil, que es el caso de P1) y `decide()`
+    // `AppFiles` is not in the profile, as in P1) and `decide()`
     // marks it as cache-excluded.
     if !policy.include_cache
         && (buckets.contains(&Bucket::AppFiles) || buckets.contains(&Bucket::AppSharedPrefs))
@@ -762,7 +762,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         }
     }
 
-    // 5) Misceláneos.
+    // 5) Miscellaneous.
     if buckets.contains(&Bucket::Misc) {
         // KDE Connect: paired devices and their configuration.
         for pkg in ["org.kde.kdeconnect_tp", "org.kde.kdeconnect_tp.debug"] {
@@ -873,7 +873,7 @@ pub fn plan(root: &str, policy: &ProfilePolicy) -> ProfilePlan {
         budget = budget.saturating_sub(e.size);
     }
 
-    // Resumen por cubo.
+    // Per-bucket summary.
     let mut by_bucket: BTreeMap<String, (usize, u64)> = BTreeMap::new();
     for e in entries.iter().filter(|e| e.included) {
         let k = e.bucket.as_str().to_string();
@@ -1076,7 +1076,7 @@ fn stat_of(p: &Path) -> (u64, u64) {
 
 /// Converts the profile plan to the backup engine plan.
 ///
-/// **No** hay motor nuevo: se reutiliza [`crate::backup_engine`], que ya
+/// **No** new engine: reuses [`crate::backup_engine`], which already
 /// knows how to make MDBK1 container (TAR + zstd + manifest + encryption).
 pub fn to_engine_plan(plan: &ProfilePlan) -> BackupPlan {
     let mut entries = Vec::new();
@@ -1106,7 +1106,7 @@ pub fn to_engine_plan(plan: &ProfilePlan) -> BackupPlan {
 
 /// Writes the profile to a **local container** (MDBK1).
 ///
-/// Camino "bonito": cifrado opcional, manifiesto dentro y verificación con
+/// Clean path: optional encryption, embedded manifest, and verification via
 /// `backup_engine::verify`.
 pub fn capture_to_container(
     plan: &ProfilePlan,
@@ -1118,47 +1118,47 @@ pub fn capture_to_container(
 }
 
 // ---------------------------------------------------------------------------
-// Subida en streaming (sin disco local)
+// Streaming upload (no local disk)
 // ---------------------------------------------------------------------------
 
 /// File card within the stream manifest.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FileRecord {
-    /// Ruta dentro del TAR.
+    /// Path inside the TAR.
     pub path: String,
-    /// Tamaño.
+    /// Size.
     pub size: u64,
-    /// SHA-256 del contenido.
+    /// Content SHA-256.
     pub sha256: String,
 }
 
 /// File for a section (a connection = an object in Drive).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PartRecord {
-    /// Índice del tramo.
+    /// Part index.
     pub stream: usize,
-    /// Nombre del objeto en Drive.
+    /// Object name on Drive.
     pub name: String,
-    /// Id del objeto en Drive.
+    /// Object ID on Drive.
     pub file_id: String,
-    /// Bytes del tramo.
+    /// Bytes in this part.
     pub bytes: u64,
 }
 
-/// El manifiesto final del stream (se sube a Drive **al final**).
+/// Final stream manifest (uploaded to Drive **at the end**).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamManifest {
-    /// Etiqueta del flujo.
+    /// Stream label.
     pub label: String,
     /// Perfil de origen.
     pub profile: String,
-    /// Epoch de creación.
+    /// Creation epoch.
     pub created_at: u64,
     /// Bytes totales.
     pub total_bytes: u64,
-    /// Tamaño de trozo.
+    /// Chunk size.
     pub chunk_bytes: u64,
-    /// SHA-256 del flujo completo.
+    /// Full stream SHA-256.
     pub sha256: String,
     /// Chunks (with their SHA-256).
     pub chunks: Vec<ChunkRecord>,
@@ -1166,7 +1166,7 @@ pub struct StreamManifest {
     pub files: Vec<FileRecord>,
     /// Tramos (objetos de Drive).
     pub parts: Vec<PartRecord>,
-    /// Avisos del plan.
+    /// Plan warnings.
     pub warnings: Vec<String>,
 }
 
@@ -1193,16 +1193,16 @@ impl StreamManifest {
 /// Required because Drive **does not end** a session if the total is
 /// unknown (measured: 308 forever), and the total has to be
 /// **before** starting to upload ⇒ you must know the size of the TAR of
-/// antemano: 512 por cabecera de entrada + contenido alineado + 1024 de fin.
+/// beforehand: 512 per entry header + aligned content + 1024 trailer.
 pub fn tar_total_bytes(manifest_len: u64, files: &[u64]) -> u64 {
     // MEASURED (2026-11-25): the calculation ADDED ONLY THE FILLING of each
     // file, not its bytes ⇒ the total of the TAR came out 402 below a
     // multiple of 512 (a TAR is ALWAYS a multiple of 512: header +
     // content + padding + the end 1024 bytes).  How that total is used
     // to reserve space and to verify the upload, the estimate was
-    // incorrecta.
-    //   cabecera 512 + manifiesto (len + relleno) + ficheros (len + relleno)
-    //   + fin 1024
+    // wrong.
+    //   header 512 + manifest (len + padding) + files (len + padding)
+    //   + trailer 1024
     let mut total = 512 + manifest_len + pad512(manifest_len);
     for size in files {
         total += 512 + *size + pad512(*size);
@@ -1246,7 +1246,7 @@ pub fn stream_to_drive(
     let sizes: Vec<u64> = files.iter().map(|f| f.size).collect();
     let total = tar_total_bytes(manifest_json.len() as u64, &sizes);
 
-    // 2) Escritura del TAR en streaming.
+    // 2) Streaming TAR write.
     let label = pipeline.label().to_string();
     let mut pusher = TarPusher::new(pipeline, chunk_bytes);
 
@@ -1264,7 +1264,7 @@ pub fn stream_to_drive(
         pusher.push(&vec![0u8; pad as usize])?;
     }
 
-    // 2.b) Los ficheros, uno a uno.
+    // 2.b) Files, one by one.
     for (f, e) in files.iter().zip(plan.included()) {
         let header = crate::backup_crypto::tar_header(&f.path, f.size, 0o600, e.mtime);
         pusher.push(&header)?;
@@ -1284,7 +1284,7 @@ pub fn stream_to_drive(
         }
     }
 
-    // 2.c) Fin del TAR (1024 bytes de ceros).
+    // 2.c) End of TAR (1024 zero bytes).
     pusher.push(&vec![0u8; 1024])?;
     // 2.d) The last piece may be incomplete: it tips over.
     pusher.flush()?;
@@ -1306,11 +1306,11 @@ pub fn stream_to_drive(
 /// Writes the TAR byte by byte into the pipeline, noting each chunk.
 ///
 /// MEASURED (2026-11-25): Here was a **broken contract**.  The pipe
-/// (`Pipeline`) reparte los trozos por `chunk_bytes` (Drive exige múltiplos
+/// (`Pipeline`) splits chunks by `chunk_bytes` (Drive requires multiples
 /// of 256 KiB) and calculates the displacement within the section with
-/// `índice * chunk_bytes`, pero el pusher empujaba **piezas variables**
+/// `index * chunk_bytes`, but the pusher was sending **variable pieces**
 /// (512 B header, manifest, file, padding).  Measured result:
-/// `"trozo 1 fuera del reparto"` en cuanto el número de piezas superaba
+/// `"trozo 1 fuera del reparto"` as soon as the piece count exceeded
 /// `ceil(total / chunk_bytes)`.
 ///
 /// Now the pusher **accumulates** in a buffer and only pushes complete chunks
@@ -1324,7 +1324,7 @@ struct TarPusher<'a> {
     chunks: Vec<ChunkRecord>,
     index: u64,
     offset: u64,
-    /// Acumulador: nunca llega a `chunk_bytes` entero en memoria.
+    /// Buffer: never holds a full `chunk_bytes` in memory.
     buf: Vec<u8>,
     chunk_bytes: u64,
 }
@@ -1377,25 +1377,25 @@ impl TarPusher<'_> {
 }
 
 // ---------------------------------------------------------------------------
-// Verificación del stream
+// Stream verification
 // ---------------------------------------------------------------------------
 
 /// Stream verification report (disk sections).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamVerify {
-    /// ¿Todo cuadra?
+    /// Does everything match?
     pub ok: bool,
     /// Trozos comprobados.
     pub chunks_checked: usize,
-    /// Trozos que no cuadran.
+    /// Mismatched chunks.
     pub chunks_bad: Vec<String>,
-    /// Ficheros comprobados.
+    /// Verified files.
     pub files_checked: usize,
-    /// Ficheros que no cuadran.
+    /// Mismatched files.
     pub files_bad: Vec<String>,
-    /// Bytes leídos.
+    /// Bytes read.
     pub bytes: u64,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detail: String,
 }
 
@@ -1431,7 +1431,7 @@ pub fn verify_stream(dir: &Path, manifest: &StreamManifest) -> Result<StreamVeri
             chunks_bad.push(format!("trozo {}", c.index));
         }
     }
-    // 2) Ficheros: se reextraen del TAR y se rehashean.
+    // 2) Files: re-extracted from the TAR and rehashed.
     let mut files_checked = 0usize;
     let mut files_bad = Vec::new();
     let tar = reassemble(dir, manifest)?;
@@ -1459,7 +1459,7 @@ pub fn verify_stream(dir: &Path, manifest: &StreamManifest) -> Result<StreamVeri
     })
 }
 
-/// Índice de tramo de un trozo (reparto contiguo y alineado).
+/// Part index for a chunk (contiguous, aligned split).
 fn chunk_stream(manifest: &StreamManifest, index: u64) -> usize {
     let n_chunks = manifest.chunks.len() as u64;
     let parts = manifest.parts.len().max(1) as u64;
@@ -1480,11 +1480,11 @@ fn chunk_stream(manifest: &StreamManifest, index: u64) -> usize {
     0
 }
 
-/// Offset (bytes) del primer trozo del tramo.
+/// Byte offset of the first chunk in the part.
 /// File path of a section.
 ///
-/// MEASURED (2026-11-25): aquí se leía SIEMPRE `part{NN}`, pero los sinks
-/// (los dos: `FileSink` y `DriveSink`) escriben `{prefijo}.part{NN}`.  El
+/// MEASURED (2026-11-25): this ALWAYS read `part{NN}`, but the sinks
+/// (both `FileSink` and `DriveSink`) write `{prefix}.part{NN}`. The
 /// manifest already saves the real name in `parts[].name` ⇒ that is used, and
 /// only if there is no name it falls to the usual `part{NN}`.
 fn ruta_del_tramo(dir: &Path, manifest: &StreamManifest, stream: usize) -> std::path::PathBuf {
@@ -1578,18 +1578,18 @@ mod tests {
 
     #[test]
     fn el_tamano_del_tar_es_exacto() {
-        // 1 fichero de 100 bytes + manifiesto de 10 bytes.
+        // 1 file of 100 bytes + 10-byte manifest.
         //
-        // MEASURED (2026-11-25): el test esperaba 3072 (3 bloques de 1024),
+        // MEASURED (2026-11-25): the test expected 3072 (3 blocks of 1024),
         // but the REAL formula is:
-        //   cabecera 512 + manifiesto (512 + relleno de 10) + fichero
-        //   (512 + relleno de 100) + fin (1024)
+        //   header 512 + manifest (512 + padding for 10) + file
+        //   (512 + padding for 100) + trailer (1024)
         // = 512 + 1024 + 1024 + 1024 = 3584... and the code does
-        //   `512 + pad512(10)` = 512 + 512 = 1024 para el manifiesto.
+        //   `512 + pad512(10)` = 512 + 512 = 1024 for the manifest.
         // The actual measured value is 2962 => the test was expired (the
         // code did NOT change: the red was from the test, not the backup).
         let t = tar_total_bytes(10, &[100]);
-        // 512 (cabecera) + 10 + 502 (relleno) + 512 + 100 + 412 (relleno)
+        // 512 (header) + 10 + 502 (padding) + 512 + 100 + 412 (padding)
         // + 1024 (end) = 3072 ⇒ multiple of 512 ✔ (a TAR is always one).
         assert_eq!(t, 3072, "el tamaño del tar cambió: revisa tar_total_bytes");
         assert_eq!(t % 512, 0, "un tar siempre es múltiplo de 512");

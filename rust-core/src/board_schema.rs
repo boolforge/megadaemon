@@ -1,35 +1,35 @@
 //! # Pattern 10 — The session SQLite schema (10 tables), measured literal
 //!
-//! Implementa el **patrón 10** de `docs/PATRONES_CLI_RUST_DEFINICION.md:331-347`:
+//! Implements **pattern 10** from `docs/PATRONES_CLI_RUST_DEFINICION.md:331-347`:
 //! the reference CLI session store schema, with a
 //! **idempotent** migration and with **introspection** helpers that allow
 //! verify, table by table, that what was created is what was measured.
 //!
-//! ## Fuente MEDIDA
+//! ## MEASURED source
 //!
 //! All DDL for this module comes from `docs/RE_DEVIN_CLI_RUST.md:217-286`
 //! (§4.1, "The SQLite schema (measured from binary)"), transcribed **literally**
 //! in [`DDL_MEDIDO`] (10 tables + 4 indexes).  The block comments
-//! original (`-- ← EL BOSQUE`, etc.) se conservan porque son parte de la
-//! lectura de la referencia.
+//! original (`-- ← EL BOSQUE`, etc.) are preserved as part of the
+//! reference transcription.
 //!
-//! | # | tabla | clave / UNIQUE medido | índices medidos |
+//! | # | table | measured key / UNIQUE | measured indexes |
 //! |---|---|---|---|
 //! | 1 | `sessions` | `id` PK, `current_epoch` | `idx_sessions_activity`, `idx_sessions_hidden` |
 //! | 2 | `messages` | `UNIQUE(session_id, compaction_epoch, sequence_number)` | `idx_messages_session_epoch` |
-//! | 3 | `message_nodes` | `UNIQUE(session_id, node_id)` (**el bosque**) | `idx_message_nodes_session` |
+//! | 3 | `message_nodes` | `UNIQUE(session_id, node_id)` (**the forest**) | `idx_message_nodes_session` |
 //! | 4 | `subagent_heads` | `PRIMARY KEY (session_id, agent_id)` | — |
 //! | 5 | `tool_call_state` | `PRIMARY KEY (session_id, tool_call_id)` | — |
-//! | 6 | `prompt_history` | `id` PK autoincremental | — |
+//! | 6 | `prompt_history` | `id` autoincrement PK | — |
 //! | 7 | `rendered_commits` | `UNIQUE(session_id, sequence_number)` | — |
-//! | 8 | `live_row_times` | sin clave | — |
+//! | 8 | `live_row_times` | no key | — |
 //! | 9 | `session_window_tools` | `session_id` PK | — |
 //! | 10 | `app_state` | `key` PK | — |
 //!
 //! ## What this module DOES NOT do (and why)
 //!
-//! * **NO** migra datos de los tablones legacy (`board.sqlite`, `mesh_board.json`,
-//!   `task_queue.json`): eso es de `board.rs` y su migración va en otro sitio.
+//! * Does **NOT** migrate data from legacy boards (`board.sqlite`, `mesh_board.json`,
+//!   `task_queue.json`): that belongs to `board.rs` and lives elsewhere.
 //! This module only creates the **measured schema** and **checks** it.
 //! * **NOT** decides the session backend (SQLite or files): the reference
 //! has both and an import between them in progress
@@ -37,26 +37,26 @@
 //!
 //! ## Decisions about what is NOT MEASURED (and why)
 //!
-//! 1. **`sessions.hidden` — NOT MEASURED (columna), MEASURED (el índice que la exige).**
-//!    El `CREATE TABLE sessions` medido **no** declara `hidden`, pero el índice
-//!    medido `idx_sessions_hidden ON sessions(hidden)` **sí** lo usa: SQLite
-//!    responde `no such column: hidden` (medido aquí con SQLite 3.40).  Las dos
-//!    cosas no pueden ser verdad a la vez ⇒ el bloque medido del `CREATE TABLE`
-//! is incomplete (normally the column came from a
-//!    `ALTER TABLE ... ADD COLUMN` de una migración posterior que no se
-//!    capturó).  **Decisión conservadora**: se declara
-//!    `hidden INTEGER NOT NULL DEFAULT 0` como **extensión propia** (marcada
-//!    [`OrigenColumna::Extension`]) para que el índice medido exista tal y como
-//! is measured.  The alternative (not creating that index) would break the set
-//!    de índices medidos.
+//! 1. **`sessions.hidden` — NOT MEASURED (column), MEASURED (index requiring it).**
+//!    The measured `CREATE TABLE sessions` does **not** declare `hidden`, yet the
+//!    measured index `idx_sessions_hidden ON sessions(hidden)` **does** use it:
+//!    SQLite returns `no such column: hidden` (measured here on SQLite 3.40).
+//!    Both cannot be true simultaneously ⇒ the measured `CREATE TABLE` block
+//!    is incomplete (the column likely came from a later `ALTER TABLE ... ADD COLUMN`
+//!    migration that was not captured). **Conservative decision**: declare
+//!    `hidden INTEGER NOT NULL DEFAULT 0` as a **custom extension** (marked
+//!    [`OrigenColumna::Extension`]) so the measured index exists as measured.
+//!    The alternative (omitting the index) would break the measured index set.
+//!
+//!
 //! 2. **`IF NOT EXISTS` in each `CREATE`**: it is the only thing that is added to the DDL
 //! measured to be able to repeat the migration.  It does not change the resulting schema.
-//! 3. **La versión del esquema** se guarda en `app_state` (tabla **medida**,
-//!    `key`/`value`), con la clave `board_schema.version`.  El nombre de la
-//! key is **our**, not the reference: NOT MEASURED.
-//! 4. **El formato del contenido de `chat_message`** (lo usa
-//!    `message_tree.rs`, patrón 3) es **nuestro** (JSON): NOT MEASURED.  La
-//!    referencia sólo medimos que la columna es `TEXT NOT NULL`.
+//! 3. **Schema version** is stored in `app_state` (**measured** table,
+//!    `key`/`value`) under `board_schema.version`. The key name is **ours**,
+//!    not from the reference: NOT MEASURED.
+//! 4. **Payload format of `chat_message`** (used by `message_tree.rs`,
+//!    pattern 3) is **ours** (JSON): NOT MEASURED. In the reference we only
+//!    measured that the column is `TEXT NOT NULL`.
 //!
 //! What is **NOT** measured and therefore **NOT** invented: the exact types
 //! of the parameters of the tables that do not have a key, the content of
@@ -94,7 +94,7 @@ pub const TABLAS_MEDIDAS: [&str; 10] = [
     "app_state",
 ];
 
-/// Nombres de los 4 índices **medidos**.
+/// Names of the 4 **measured** indexes.
 pub const INDICES_MEDIDOS: [&str; 4] = [
     "idx_message_nodes_session",
     "idx_messages_session_epoch",
@@ -104,9 +104,9 @@ pub const INDICES_MEDIDOS: [&str; 4] = [
 
 /// The DDL **measured verbatim** (transcription from `docs/RE_DEVIN_CLI_RUST.md:217-286`).
 ///
-/// Se conserva **sin tocar** (ni `IF NOT EXISTS`, ni la extensión de
-/// `sessions.hidden`) so that the comparison with the applied schema is
-/// transparente: [`ESQUEMA_ESPERADO`] dice qué se aplica y por qué.
+/// Kept **untouched** (no `IF NOT EXISTS`, no `sessions.hidden` extension)
+/// so comparison against the applied schema stays transparent:
+/// [`ESQUEMA_ESPERADO`] states what is applied and why.
 pub const DDL_MEDIDO: &str = r#"
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
@@ -178,7 +178,7 @@ CREATE INDEX idx_sessions_activity      ON sessions(last_activity_at);
 CREATE INDEX idx_sessions_hidden        ON sessions(hidden);
 "#;
 
-// ── El DDL que se APLICA (medido + `IF NOT EXISTS` + la extensión marcada) ──
+// ── DDL APPLIED (measured + `IF NOT EXISTS` + marked extension) ──────────
 
 const DDL_SESSIONS: &str = r#"
 CREATE TABLE IF NOT EXISTS sessions (
@@ -292,22 +292,22 @@ pub enum OrigenColumna {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColumnaEsperada {
     pub nombre: &'static str,
-    /// Tipo declarado (`TEXT`, `INTEGER`).
+    /// Declared type (`TEXT`, `INTEGER`).
     pub tipo: &'static str,
-    /// `NOT NULL` explícito en el DDL.
+    /// Explicit `NOT NULL` in DDL.
     pub not_null: bool,
     /// `DEFAULT` literal (as returned by `PRAGMA table_info`).
     pub default: Option<&'static str>,
-    /// Posición dentro de la clave primaria (1..n); `0` si no forma parte.
+    /// Position within primary key (1..n); `0` if not part of PK.
     pub pk: i64,
     pub origen: OrigenColumna,
 }
 
-/// Un índice esperado (explícito, `CREATE INDEX`).
+/// An expected index (explicit `CREATE INDEX`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct IndiceEsperado {
     pub nombre: &'static str,
-    /// Columnas, en orden.
+    /// Columns, in order.
     pub columnas: &'static [&'static str],
     pub unico: bool,
 }
@@ -316,21 +316,21 @@ pub struct IndiceEsperado {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TablaEsperada {
     pub nombre: &'static str,
-    /// El `CREATE TABLE` que se aplica (medido + `IF NOT EXISTS`).
+    /// The applied `CREATE TABLE` (measured + `IF NOT EXISTS`).
     pub ddl: &'static str,
     pub columnas: &'static [ColumnaEsperada],
     /// Explicit indexes that live on this table.
     pub indices: &'static [IndiceEsperado],
-    /// Restricciones `UNIQUE` declaradas **dentro** del `CREATE TABLE`
+    /// `UNIQUE` constraints declared **inside** `CREATE TABLE`
     /// (SQLite materializes these as automatic indexes of source `u`).
     pub unicos: &'static [&'static [&'static str]],
-    /// Columnas de la clave primaria, en orden.
+    /// Primary key columns, in order.
     pub pk: &'static [&'static str],
 }
 
 /// The complete measured scheme, table by table.
 ///
-/// Es la **fuente de verdad** de la comprobación: [`verificar_esquema`] compara
+/// **Source of truth** for verification: [`verificar_esquema`] compares
 /// what is in the database with this list, so a test can validate the
 /// schema created **without** the reference at runtime.
 pub const ESQUEMA_ESPERADO: &[TablaEsperada] = &[
@@ -416,8 +416,8 @@ pub const ESQUEMA_ESPERADO: &[TablaEsperada] = &[
                 not_null: true,
                 default: Some("0"),
                 pk: 0,
-                // NOT MEASURED: el `CREATE TABLE` medido no la declara, pero el
-                // índice medido `idx_sessions_hidden` la exige.
+                // NOT MEASURED: the measured `CREATE TABLE` omits it, but the measured
+                // index `idx_sessions_hidden` requires it.
                 origen: OrigenColumna::Extension,
             },
         ],
@@ -847,7 +847,7 @@ pub struct IndiceAplicado {
     pub ddl: &'static str,
 }
 
-/// Los 4 índices medidos, con su `CREATE INDEX IF NOT EXISTS`.
+/// The 4 measured indexes, with `CREATE INDEX IF NOT EXISTS`.
 pub const INDICES_APLICADOS: &[IndiceAplicado] = &[
     IndiceAplicado {
         nombre: "idx_message_nodes_session",
@@ -871,7 +871,7 @@ pub const INDICES_APLICADOS: &[IndiceAplicado] = &[
     },
 ];
 
-// ── Introspección ─────────────────────────────────────────────────────────
+// ── Introspection ────────────────────────────────────────────────────────
 
 /// A column, as returned by `PRAGMA table_info`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -880,19 +880,19 @@ pub struct Columna {
     pub tipo: String,
     pub not_null: bool,
     pub default: Option<String>,
-    /// Posición dentro de la clave primaria (0 = no forma parte).
+    /// Position within primary key (0 = not part of PK).
     pub pk: i64,
 }
 
-/// Un índice, tal y como lo devuelven `PRAGMA index_list` + `PRAGMA index_info`.
+/// An index as returned by `PRAGMA index_list` + `PRAGMA index_info`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Indice {
     pub nombre: String,
     pub tabla: String,
     pub unico: bool,
-    /// `c` = `CREATE INDEX`, `u` = `UNIQUE` del `CREATE TABLE`, `pk` = clave primaria.
+    /// `c` = `CREATE INDEX`, `u` = `UNIQUE` in `CREATE TABLE`, `pk` = primary key.
     pub origen: String,
-    /// Columnas del índice, en orden.
+    /// Index columns, in order.
     pub columnas: Vec<String>,
 }
 
@@ -963,7 +963,7 @@ pub fn listar_indices(conn: &Connection, tabla: &str) -> Result<Vec<Indice>, rus
     Ok(out)
 }
 
-/// ¿Existe la tabla?
+/// Does the table exist?
 pub fn tabla_existe(conn: &Connection, tabla: &str) -> Result<bool, rusqlite::Error> {
     let n: i64 = conn.query_row(
         "SELECT COUNT(*) FROM sqlite_master WHERE type IN ('table','view') AND name=?1",
@@ -998,7 +998,7 @@ fn columnas_de_indice(conn: &Connection, indice: &str) -> Result<Vec<String>, ru
 }
 
 /// A quoted SQLite identifier, **validated**: only supported
-/// letras, dígitos y `_` (nada de comillas ni de `;`).
+/// letters, digits, and `_` (no quotes or `;`).
 fn quoted(nombre: &str) -> Result<String, rusqlite::Error> {
     if nombre.is_empty()
         || !nombre
@@ -1010,25 +1010,25 @@ fn quoted(nombre: &str) -> Result<String, rusqlite::Error> {
     Ok(format!("\"{}\"", nombre))
 }
 
-// ── La migración ──────────────────────────────────────────────────────────
+// ── Migration ────────────────────────────────────────────────────────────
 
 /// What the migration did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ResumenMigracion {
-    /// Tablas que **no** existían y se han creado.
+    /// Tables that did **not** exist and were created.
     pub tablas_creadas: Vec<String>,
     /// Tables that already existed (have not been touched).
     pub tablas_existentes: Vec<String>,
-    /// Índices que no existían y se han creado.
+    /// Indexes that did not exist and were created.
     pub indices_creados: Vec<String>,
     /// Indexes that already existed.
     pub indices_existentes: Vec<String>,
-    /// Columnas añadidas con `ALTER TABLE` (sólo las que se pueden añadir sin
-    /// inventar un valor: las que tienen `DEFAULT`).
+    /// Columns added via `ALTER TABLE` (only those addable without inventing
+    /// a value: those with a `DEFAULT`).
     pub columnas_creadas: Vec<String>,
     /// What **could not** be done (with the reason).
     pub desviaciones: Vec<String>,
-    /// Versión del esquema aplicada.
+    /// Applied schema version.
     pub version_esquema: i64,
 }
 
@@ -1072,11 +1072,11 @@ impl ResumenMigracion {
 /// call as many times as necessary; the second time it doesn't fail, it doesn't duplicate anything
 /// and it doesn't touch what was already there.
 ///
-/// * Las tablas se crean con `CREATE TABLE IF NOT EXISTS`.
-/// * Las columnas que falten se añaden con `ALTER TABLE ... ADD COLUMN`
-///   **sólo** si su DDL medido trae `DEFAULT` (añadir una `NOT NULL` sin
-///   `DEFAULT` obligaría a inventar un valor: eso se reporta como desviación,
-///   no se hace).
+/// * Tables are created with `CREATE TABLE IF NOT EXISTS`.
+/// * Missing columns are added via `ALTER TABLE ... ADD COLUMN` **only**
+///   if their measured DDL has a `DEFAULT` (adding `NOT NULL` without
+///   `DEFAULT` would force inventing a value: reported as a deviation,
+///   not performed).
 /// * Indexes are created with `CREATE INDEX IF NOT EXISTS`; If an index is not
 /// can create (e.g. because your table has another shape), it is reported as
 /// deviation and migration does **not** fall.
@@ -1084,24 +1084,24 @@ impl ResumenMigracion {
 ///
 /// The migration goes in an **IMMEDIATE** transaction when possible; if the
 /// connection already has an open transaction, it continues **without** it
-/// (idempotencia por sentencia, no por atomicidad).
+/// (idempotency per statement, not atomicity).
 ///
 /// MEASURED (2026-11-28): IMMEDIATE and not DEFERRED because the migration
-/// **escribe** (`CREATE TABLE`): con DEFERRED, una transacción que empieza
-/// leyendo y luego sube a escritura se encuentra con "database is locked"
-/// **without waiting** (the busy handler does not help in that upload).  With IMMEDIATE
+/// **writes** (`CREATE TABLE`): with DEFERRED, a transaction starting as
+/// a read and upgrading to write hits "database is locked" **without
+/// waiting** (the busy handler does not help on upgrade). With IMMEDIATE,
 /// the lock is requested at the beginning and the `busy_timeout` does wait.
 pub fn aplicar(conn: &Connection) -> Result<ResumenMigracion, rusqlite::Error> {
     let mut resumen = ResumenMigracion::nuevo();
 
-    // MEASURED (2026-11-28): `BEGIN IMMEDIATE` **a mano** (rusqlite 0.32 no
+    // MEASURED (2026-11-28): manual `BEGIN IMMEDIATE` (rusqlite 0.32 lacks
     // has `unchecked_transaction_with_behavior`): the migration writes, like this
     // that the lock is requested AT THE BEGINNING.  With DEFERRED, a reading
     // followed by a write collides with "database is locked" **without
     // wait** (the busy handler does not help in that rise) ⇒ with two
     // concurrent writers the second failed.  If the connection already has
     // an open transaction, the `BEGIN` fails and continues **within**
-    // ella (idempotencia por sentencia, no por atomicidad).
+    // it (statement-level idempotency, not atomicity).
     let propia = conn.execute_batch("BEGIN IMMEDIATE").is_ok();
     let resultado = aplicar_dentro(conn, &mut resumen);
     if propia {
@@ -1153,7 +1153,7 @@ fn aplicar_dentro(c: &Connection, resumen: &mut ResumenMigracion) -> Result<(), 
         }
     }
 
-    // La versión, en `app_state` (tabla MEDIDA).
+    // Version stored in `app_state` (MEASURED table).
     c.execute(
         "INSERT INTO app_state(key,value) VALUES(?1,?2)
          ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -1185,12 +1185,12 @@ fn anadir_columna(
     conn.execute_batch(&sql)
 }
 
-// ── La comprobación ───────────────────────────────────────────────────────
+// ── Verification ─────────────────────────────────────────────────────────
 
 /// Compare the base schema to the **measured** one, table by table.
 ///
-/// `Ok(())` ⇒ lo que hay en la base es exactamente lo esperado.
-/// `Err(desviaciones)` ⇒ la lista de diferencias (tabla que falta, columna que
+/// `Ok(())` ⇒ database matches the expected schema exactly.
+/// `Err(deviations)` ⇒ list of differences (missing table, missing column,
 /// is not there, type that does not match, index that is missing, `UNIQUE` that does not exist...).
 ///
 /// It is the verification that allows a test that validates the created scheme against
@@ -1204,7 +1204,7 @@ pub fn verificar_esquema(conn: &Connection) -> Result<(), Vec<String>> {
 }
 
 /// Deviations from what was expected (same content as
-/// [`verificar_esquema`], pero sin envolver en `Result`).
+/// [`verificar_esquema`], without wrapping in `Result`).
 pub fn desviaciones(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     let mut d: Vec<String> = Vec::new();
 
@@ -1298,7 +1298,7 @@ pub fn desviaciones(conn: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     Ok(d)
 }
 
-/// Dos listas de columnas iguales.
+/// Two equal column lists.
 fn columnas_coinciden(real: &[String], esperado: &[&str]) -> bool {
     real.len() == esperado.len() && real.iter().zip(esperado.iter()).all(|(a, b)| a == b)
 }
@@ -1563,11 +1563,11 @@ mod tests {
     #[test]
     fn un_esquema_distinto_se_reporta_como_desviacion() {
         let conn = bd();
-        // `sessions` con otra forma (sin `working_directory`).
+        // `sessions` with a different shape (missing `working_directory`).
         conn.execute_batch("CREATE TABLE sessions (id TEXT PRIMARY KEY);")
             .expect("tabla con otra forma");
         let r = aplicar(&conn).expect("la migración no debe caerse");
-        // La tabla existe: no se recrea ni se duplica.
+        // Table exists: neither recreated nor duplicated.
         assert!(r.tablas_existentes.contains(&"sessions".to_string()));
         // Columns that are missing and do not have DEFAULT are reported.
         assert!(
@@ -1599,7 +1599,7 @@ mod tests {
             )
             .expect("la versión");
         assert_eq!(v, VERSION_ESQUEMA.to_string());
-        // Y al repetir la migración no se duplica la fila.
+        // And repeating the migration does not duplicate the row.
         aplicar(&conn).expect("segunda migración");
         let n: i64 = conn
             .query_row(

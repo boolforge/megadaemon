@@ -1,17 +1,17 @@
-//! **Motor de backup nativo** de MegaDaemon.
+//! MegaDaemon **native backup engine**.
 //!
 //! It unifies what was previously an assembly of loose parts: a **plan** that
 //! decides what goes in and why, a **catch** that produces a container
-//! **reproducible y verificable** (TAR + zstd + MANIFEST), una **verificación**
+//! **reproducible and verifiable** (TAR + zstd + MANIFEST), a **verification**
 //! which recalculates hashes, a **selective restore** with mandatory *dry-run*
 //! and **rollback**, a **summarizable upload** to Drive and a **planner** that
 //! It only fires when the charge and battery allow it.
 //!
-//! ## El contenedor propio
+//! ## Native container
 //!
 //! ```
-//! +--------+  512 B  cabecera de tamaño FIJO (JSON + relleno)
-//! | MDBK1 |  payload: TAR(zstd)  [+ AEGIS-256 por trozos]
+//! +--------+  512 B  FIXED-size header (JSON + padding)
+//! | MDBK1 |  payload: TAR(zstd)  [+ chunked AEGIS-256]
 //! +--------+
 //! ```
 //!
@@ -20,16 +20,16 @@
 //! (impossible with 5 GB free on the mobile).
 //! * The **MANIFEST** (SHA-256 + size + path + mtime per entry) travels
 //! **inside** the container ⇒ `verify` can redo everything and detect
-//!   corrupción.
+//!   corruption.
 //! * The encryption is **AEGIS-256 piecewise**: each piece binds its nonce and its
-//!   AAD a su posición y a su entrada.
+//!   AAD to its position and entry.
 //!
-//! ## Interoperabilidad
+//! ## Interoperability
 //!
 //! The **own** container is not from Swift Backup (nor is it intended to be): it uses
-//! magic and different labels (`MDBK1`) so that they are never confused. He
-//! camino de interoperabilidad con Swift Backup vive en
-//! [`crate::backup_crypto::read_swift_backup`] y está marcado **EXPERIMENTAL**
+//! different magic and tags (`MDBK1`) so they are never confused. The
+//! Swift Backup interoperability path lives in
+//! [`crate::backup_crypto::read_swift_backup`] and is marked **EXPERIMENTAL**
 //! (the byte-by-byte layout of your info page is not confirmed).
 
 use crate::backup_crypto::{
@@ -49,21 +49,21 @@ use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::path::Path;
 
-/// Ruta del manifiesto dentro del tar del contenedor.
+/// Path of the manifest inside the container tar.
 pub const MANIFEST_ENTRY: &str = "manifest.json";
 /// Prefix of the data within the container tar.
 pub const PAYLOAD_PREFIX: &str = "payload/";
 
 // ---------------------------------------------------------------------------
-// Política
+// Policy
 // ---------------------------------------------------------------------------
 
-/// De dónde sale un dato.
+/// Where a piece of data originates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BackupSource {
     /// El APK instalado.
     Apk,
-    /// Datos privados de la app (`/data/user/0/<pkg>`).
+    /// App private data (`/data/user/0/<pkg>`).
     Data,
     /// Datos externos (`/sdcard/Android/data/<pkg>`).
     External,
@@ -92,7 +92,7 @@ pub enum EntryKind {
     SharedPrefs,
     /// Base de datos (SQLite).
     Database,
-    /// Caché (regenerable).
+    /// Cache (regenerable).
     Cache,
     /// Any other file.
     File,
@@ -116,13 +116,13 @@ impl EntryKind {
 /// Everything is parameterizable: no hardcoded exceptions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BackupPolicy {
-    /// Lista blanca de paquetes (vacía = todos).
+    /// Package whitelist (empty = all).
     pub include_packages: Vec<String>,
     /// Excluded packages (win over whitelist).
     pub exclude_packages: Vec<String>,
-    /// Patrones de ruta excluidos. `*` es un comodín simple.
+    /// Excluded path patterns. `*` is a simple wildcard.
     pub exclude_patterns: Vec<String>,
-    /// Incluir cachés y `code_cache` (regenerables: fuera por defecto).
+    /// Include caches and `code_cache` (regenerable: off by default).
     pub include_cache: bool,
     /// Include the APK of the app.
     pub include_apk: bool,
@@ -130,13 +130,13 @@ pub struct BackupPolicy {
     pub include_data: bool,
     /// Incluir `/sdcard/Android/data/<pkg>`.
     pub include_external: bool,
-    /// Incluir fotos y vídeos (enorme: fuera por defecto).
+    /// Include photos and videos (huge: off by default).
     pub include_media: bool,
-    /// Tope total en bytes (0 = sin tope).
+    /// Total byte cap (0 = uncapped).
     pub max_total_bytes: u64,
     /// Limit per file in bytes (0 = no limit).
     pub max_entry_bytes: u64,
-    /// Tope de paquetes (0 = sin tope).
+    /// Package cap (0 = uncapped).
     pub max_packages: usize,
 }
 
@@ -191,7 +191,7 @@ impl BackupPolicy {
 
 // The wildcard function lives in `crate::backup_glob` (module without
 // dependencies) ⇒ here it is re-exported so that the public API of this module
-// NO cambie. Ver `backup_glob.rs` para el porqué.
+// does NOT change. See `backup_glob.rs` for why.
 pub use crate::backup_glob::glob_match;
 
 // ---------------------------------------------------------------------------
@@ -201,21 +201,21 @@ pub use crate::backup_glob::glob_match;
 /// A plan entry: a candidate file or directory.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlanEntry {
-    /// Paquete al que pertenece.
+    /// Owning package.
     pub package: String,
-    /// De dónde sale.
+    /// Origin.
     pub source: BackupSource,
-    /// Qué clase de fichero es.
+    /// File class.
     pub kind: EntryKind,
-    /// Ruta **absoluta** en el dispositivo.
+    /// **Absolute** path on the device.
     pub path: String,
-    /// Ruta **dentro** del contenedor.
+    /// Path **inside** the container.
     pub rel_path: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
     /// mtime (epoch).
     pub mtime: u64,
-    /// ¿Entra en el backup?
+    /// Included in the backup?
     pub included: bool,
     /// **Why**: the reason for including or excluding it.
     pub reason: String,
@@ -224,7 +224,7 @@ pub struct PlanEntry {
 /// The complete plan: what to support and why.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BackupPlan {
-    /// La política aplicada.
+    /// Applied policy.
     pub policy: BackupPolicy,
     /// All candidate entries.
     pub entries: Vec<PlanEntry>,
@@ -232,9 +232,9 @@ pub struct BackupPlan {
     pub packages: usize,
     /// Bytes totales vistos.
     pub total_bytes: u64,
-    /// Bytes que entran.
+    /// Bytes included.
     pub included_bytes: u64,
-    /// Bytes que se quedan fuera.
+    /// Bytes excluded.
     pub excluded_bytes: u64,
     /// Was something cut around the stops?
     pub truncated: bool,
@@ -264,11 +264,11 @@ impl BackupPlan {
 
 /// Reasons for exclusion (constant: the report says **why**).
 pub mod reason {
-    /// Entra: datos privados de la app.
+    /// Included: app private data.
     pub const DATA: &str = "datos privados de la app";
     /// Entra: APK instalado.
     pub const APK: &str = "APK instalado";
-    /// Entra: datos externos de la app.
+    /// Included: app external data.
     pub const EXTERNAL: &str = "datos externos de la app";
     /// Enter: user multimedia.
     pub const MEDIA: &str = "multimedia del usuario";
@@ -276,21 +276,21 @@ pub mod reason {
     pub const EXCLUDED_PACKAGE: &str = "paquete excluido por política";
     /// Out: The app is not on the whitelist.
     pub const NOT_WHITELISTED: &str = "paquete no está en la lista blanca";
-    /// Fuera: caché regenerable.
+    /// Excluded: regenerable cache.
     pub const CACHE: &str = "caché regenerable: excluida por política";
     /// Out: The data type is disabled.
     pub const SOURCE_DISABLED: &str = "tipo de dato desactivado por política";
-    /// Fuera: patrón de ruta.
+    /// Excluded: path pattern.
     pub const PATTERN: &str = "excluido por patrón de ruta";
     /// Out: exceeds the limit per file.
     pub const TOO_BIG: &str = "supera el tope por fichero";
-    /// Fuera: no cabe en el tope total.
+    /// Excluded: exceeds total cap.
     pub const NO_ROOM: &str = "no cabe en el tope total de bytes";
-    /// Fuera: se agotó el tope de paquetes.
+    /// Excluded: package cap reached.
     pub const TOO_MANY_PACKAGES: &str = "se agotó el tope de paquetes";
 }
 
-/// Construye el **plan** de backup.
+/// Build the backup **plan**.
 ///
 /// `root` is the root of the device (`/` on mobile; a directory of
 /// tests in tests). Everything that is decided is noted down with its
@@ -489,7 +489,7 @@ pub fn plan(root: &str, policy: &BackupPolicy) -> BackupPlan {
         );
         files.sort_by(|a, b| a.0.cmp(&b.0));
         for (rel, path) in files {
-            // `/Android/data` ya se ha tocado como "external".
+            // `/Android/data` was already covered as "external".
             if rel.contains("/Android/data/") {
                 continue;
             }
@@ -671,10 +671,10 @@ fn collect_files(
 // Captura
 // ---------------------------------------------------------------------------
 
-/// Opciones de la captura.
+/// Capture options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CaptureOptions {
-    /// Contraseña: `None` = contenedor **sin cifrar**.
+    /// Password: `None` = **unencrypted** container.
     pub passphrase: Option<String>,
     /// KDF parameters (Argon2id).
     pub kdf: KdfParams,
@@ -701,16 +701,16 @@ impl Default for CaptureOptions {
     }
 }
 
-/// Resultado de la captura.
+/// Capture result.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CaptureResult {
-    /// Ruta del contenedor escrito.
+    /// Path of the written container.
     pub container: String,
     /// Container size in bytes.
     pub bytes: u64,
     /// The manifesto of what's inside.
     pub manifest: Manifest,
-    /// ¿Va cifrado?
+    /// Is it encrypted?
     pub encrypted: bool,
     /// SHA-256 of the **payload** (what's after the header).
     pub payload_sha256: String,
@@ -747,7 +747,7 @@ pub fn capture(
     let manifest_json = manifest.canonical_json();
     let manifest_hash = sha256_hex_bytes(manifest_json.as_bytes());
 
-    // 2) Clave y key-check.
+    // 2) Key and key-check.
     let encrypted = opts.passphrase.is_some();
     let mut key: Vec<u8> = Vec::new();
     let mut check_hex = String::new();
@@ -860,7 +860,7 @@ pub fn capture(
     })
 }
 
-/// Escribe una entrada de tar (cabecera + contenido + relleno).
+/// Write a tar entry (header + content + padding).
 fn write_tar_entry<W: Write>(w: &mut W, name: &str, size: u64, data: &[u8]) -> Result<(), String> {
     let mtime = 0u64;
     let mode = 0o644u32;
@@ -909,7 +909,7 @@ fn copy_file_into_tar<W: Write>(
     Ok(())
 }
 
-/// SHA-256 de un bloque.
+/// SHA-256 of a block.
 pub fn sha256_hex_bytes(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -940,10 +940,10 @@ impl<W: Write> HashingWriter<W> {
     }
     /// Reset the hash (the payload hash should NOT include the header).
     ///
-    /// MEASURED 2026-11-22 (bug REAL): `capture` escribia la cabecera y el
-    /// payload por el mismo `HashingWriter`, asi que `payload_sha256` era el
-    /// hash de **cabecera + payload**, mientras que `verify` hashea **solo el
-    /// payload** => `payload_ok=false` siempre.
+    /// MEASURED 2026-11-22 (REAL bug): `capture` wrote both header and
+    /// payload through the same `HashingWriter`, so `payload_sha256` was the
+    /// hash of **header + payload**, whereas `verify` hashes **only the
+    /// payload** => `payload_ok=false` always.
     fn reset_hash(&mut self) {
         self.hash = Sha256::new();
     }
@@ -1038,15 +1038,15 @@ impl<W: Write> Write for ChunkSink<W> {
 }
 
 // ---------------------------------------------------------------------------
-// Verificación
+// Verification
 // ---------------------------------------------------------------------------
 
-/// Informe de la verificación.
+/// Verification report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VerifyReport {
-    /// ¿Todo cuadra?
+    /// Does everything match?
     pub ok: bool,
-    /// ¿El contenedor va cifrado?
+    /// Is the container encrypted?
     pub encrypted: bool,
     /// Does the payload hash add up?
     pub payload_ok: bool,
@@ -1056,14 +1056,14 @@ pub struct VerifyReport {
     pub entries_checked: usize,
     /// Entradas whose hash **no** cuadra.
     pub entries_bad: Vec<String>,
-    /// Bytes leídos.
+    /// Bytes read.
     pub bytes: u64,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detail: String,
 }
 
 /// **Verifies** a container: recalculates the hashes and compares them with the
-/// MANIFEST. Detecta corrupción (de transporte o de disco).
+/// MANIFEST. Detects corruption (transport or disk).
 pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport, String> {
     let mut file = std::fs::File::open(container)
         .map_err(|e| format!("no se puede abrir {container}: {e}"))?;
@@ -1149,7 +1149,7 @@ pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport,
         .hash()
         .eq_ignore_ascii_case(&header.manifest_sha256);
 
-    // 5) Comparar entrada a entrada.
+    // 5) Compare entry by entry.
     let mut entries_checked = 0usize;
     let mut entries_bad: Vec<String> = Vec::new();
     for m in &manifest.entries {
@@ -1169,7 +1169,7 @@ pub fn verify(container: &str, passphrase: Option<&str>) -> Result<VerifyReport,
     }
 
     let ok = payload_ok && manifest_ok && entries_bad.is_empty();
-    // El detalle se calcula ANTES de mover `entries_bad` al informe.
+    // Compute detail BEFORE moving `entries_bad` into the report.
     let bad_len = entries_bad.len();
     Ok(VerifyReport {
         ok,
@@ -1204,11 +1204,11 @@ impl Write for HashSink<'_> {
     }
 }
 
-/// Lee el payload: descifra (si toca) y lo devuelve **plano**.
+/// Read the payload: decrypt (if needed) and return it **plain**.
 ///
 /// Hashing and decryption in the same pass ⇒ the disk is not reread.
 ///
-/// `stream` es el "nombre lógico" del payload: ata cada trozo a **el
+/// `stream` is the payload's "logical name": binds each chunk to **the
 /// manifest** that describes what it contains (if someone changes the manifest
 /// without changing the payload, the pieces stop adding up).
 fn read_payload(
@@ -1240,7 +1240,7 @@ fn read_payload(
             Ok(out)
         }
         Some(c) => {
-            // Formato de los marcos: [u32 len][nonce 32][cifrado][etiqueta 32]
+            // Frame format: [u32 len][nonce 32][ciphertext][tag 32]
             let mut out = Vec::new();
             let mut index = 0u64;
             loop {
@@ -1253,8 +1253,8 @@ fn read_payload(
                 let mut frame = vec![0u8; 4 + 32 + len + 32];
                 // MEASURED 2026-11-22 (ROOT CAUSE of the 4 red tests of the
                 // backup engine): the length of the piece was read in
-                // `len_buf` pero NUNCA se copiaba al frame => los 4 primeros
-                // bytes del marco quedaban a CERO => `open_chunk` calculaba
+                // `len_buf` but was NEVER copied into the frame => the first 4
+                // bytes of the frame stayed ZERO => `open_chunk` computed
                 // the AAD with lengths 0 and the AEAD rejected the frame with
                 // 'the label doesn't fit'.  The engine was FINE: the reader
                 // You will lose the header of the frame.
@@ -1298,21 +1298,21 @@ fn read_full(file: &mut std::fs::File, buf: &mut [u8]) -> Result<usize, String> 
 // Restore selectivo
 // ---------------------------------------------------------------------------
 
-/// Qué se restaura.
+/// What to restore.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct RestoreSelector {
-    /// Paquetes concretos (vacío = todos).
+    /// Specific packages (empty = all).
     pub packages: Vec<String>,
-    /// Rutas concretas (coincidencia exacta o prefijo de directorio).
+    /// Specific paths (exact match or directory prefix).
     pub entries: Vec<String>,
 }
 
 impl RestoreSelector {
-    /// Todo.
+    /// Everything.
     pub fn all() -> RestoreSelector {
         RestoreSelector::default()
     }
-    /// Un paquete.
+    /// One package.
     pub fn package(pkg: &str) -> RestoreSelector {
         RestoreSelector {
             packages: vec![pkg.to_string()],
@@ -1336,10 +1336,10 @@ impl RestoreSelector {
     }
 }
 
-/// Opciones del restore.
+/// Restore options.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RestoreOptions {
-    /// **Obligatorio**: si es `false`, se exige `confirm_write`.
+    /// **Mandatory**: if `false`, `confirm_write` is required.
     pub dry_run: bool,
     /// Explicit confirmation to write.
     pub confirm_write: bool,
@@ -1360,30 +1360,30 @@ impl Default for RestoreOptions {
     }
 }
 
-/// Informe del restore.
+/// Restore report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RestoreReport {
     /// Was it just a drill?
     pub dry_run: bool,
-    /// ¿Terminó bien?
+    /// Succeeded?
     pub ok: bool,
-    /// Ficheros escritos.
+    /// Files written.
     pub written: Vec<String>,
-    /// Ficheros saltados (noSelected).
+    /// Files skipped (unselected).
     pub skipped: Vec<String>,
-    /// Ficheros que fallaron.
+    /// Files that failed.
     pub failed: Vec<String>,
     /// Did you have to turn back?
     pub rolled_back: bool,
     /// Bytes escritos.
     pub bytes: u64,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detail: String,
 }
 
-/// Restaura **selectivamente** un contenedor.
+/// **Selectively** restore a container.
 ///
-/// * El **dry-run es obligatorio**: sin `confirm_write` no se escribe nada.
+/// * **dry-run is mandatory**: nothing is written without `confirm_write`.
 /// * If something fails in the middle ⇒ **rollback**: the files are put back
 /// originals (or the new ones are deleted) and the report is returned.
 pub fn restore(
@@ -1432,7 +1432,7 @@ pub fn restore(
         &mut nbytes,
     )?;
 
-    // 2) Recorrer el tar y restaurar lo seleccionado.
+    // 2) Walk the tar and restore selected entries.
     let mut dec = zstd::stream::read::Decoder::new(std::io::Cursor::new(plain))
         .map_err(|e| format!("zstd: {e}"))?;
     let mut tar_stream = TarStream::new(&mut dec);
@@ -1515,7 +1515,7 @@ pub fn restore(
             if let Some(parent) = bpath.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            // `undone` guarda la RUTA del backup (no el numero de bytes):
+            // `undone` stores the backup PATH (not the byte count):
             // When replacing you have to know where it was copied from.
             std::fs::copy(&target, &bpath).ok().map(|_| bpath)
         } else {
@@ -1582,7 +1582,7 @@ pub fn restore(
         written.push(rel.to_string_lossy().to_string());
     }
 
-    // 3) Rollback si algo falló.
+    // 3) Rollback if anything failed.
     let ok = failed.is_empty();
     if !ok && !options.dry_run {
         rolled_back = true;
@@ -1673,12 +1673,12 @@ impl<W: Write> Write for HashingFileSink<W> {
 // Subida a Drive (resumible)
 // ---------------------------------------------------------------------------
 
-/// Plan de subida de un contenedor a Drive.
+/// Plan to upload a container to Drive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UploadPlan {
-    /// Ruta del contenedor local.
+    /// Local container path.
     pub container: String,
-    /// Tamaño total en bytes.
+    /// Total size in bytes.
     pub total: u64,
     /// SHA-256 of the payload (to verify after download).
     pub payload_sha256: String,
@@ -1690,8 +1690,8 @@ pub struct UploadPlan {
 
 /// Prepare the **summarizable upload** of a container to Drive.
 ///
-/// Usa [`crate::drive_client`]: la sesión se abre con un POST (que devuelve
-/// el `Location:`) y cada trozo va en un PUT con `Content-Range`.
+/// Uses [`crate::drive_client`]: session opens with a POST (returning
+/// `Location:`) and each chunk goes in a PUT with `Content-Range`.
 pub fn upload_plan(
     container: &str,
     creds: &DriveCredentials,
@@ -1736,7 +1736,7 @@ pub fn upload_chunk_requests(
 // Planificador
 // ---------------------------------------------------------------------------
 
-/// ¿Es buen momento para respaldar?
+/// Is it a good time to run a backup?
 ///
 /// At night, with enough battery and no heat: a backup of gigabytes in a
 /// Mobile phone with 8% battery is a dead mobile phone.
@@ -1808,11 +1808,11 @@ fn chrono_hour() -> u32 {
     }
 }
 
-/// Encola el backup nocturno en el [`crate::task_scheduler`].
+/// Enqueue the nightly backup in [`crate::task_scheduler`].
 ///
 /// Returns the id of the task. The task is **heavy** (gigs) ⇒ the
 /// Launch the scheduler only when the battery and policy
-/// permiten.
+/// allow it.
 pub fn schedule_backup(policy: BackupPolicy, out_path: &str) -> String {
     let payload = json!({
         "policy": policy,
@@ -1855,19 +1855,19 @@ pub fn run_scheduled_backup(payload: &Value) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// Pruebas
+// Tests
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Monta un árbol de dispositivo falso.
-    /// MEASURED 2026-11-22 (CAUSA RAIZ de 5 tests rojos): `fake_device()`
-    /// usaba SIEMPRE el mismo directorio (`md-eng-<pid>`), asi que los tests
+    /// Build a fake device tree.
+    /// MEASURED 2026-11-22 (ROOT CAUSE of 5 red tests): `fake_device()`
+    /// ALWAYS used the same directory (`md-eng-<pid>`), so parallel tests
     /// They stepped on each other: the one who ran in parallel ERASEED the tree of
     /// another (`remove_dir_all`) and the corruption test altered the
-    /// contenedor del vecino (`data[pos] ^= 0xff`), haciendo fallar al verify
+    /// neighbor's container (`data[pos] ^= 0xff`), making verify fail
     /// with 'the label does not fit' even though the engine is fine.
     /// Now each call uses a UNIQUE directory.
     fn fake_device() -> std::path::PathBuf {
@@ -1932,7 +1932,7 @@ mod tests {
         let p = plan(root.to_str().unwrap(), &pol);
         // MEASURED 2026-11-22: the original assertion required that ALL entries
         // were from "com.foo", but the design is to also list those of others
-        // paquetes marcadas como NO incluidas (razon NOT_WHITELISTED).
+        // packages marked as NOT included (reason NOT_WHITELISTED).
         assert!(p
             .entries
             .iter()
@@ -2023,7 +2023,7 @@ mod tests {
         std::fs::write(&out, &data).unwrap();
 
         // MEASURED 2026-11-22: when corrupting a byte of the LABEL of the last
-        // marco, el AEAD lo rechaza y `verify` devuelve Err (no un informe
+        // frame, AEAD rejects it and `verify` returns Err (not a report
         // with ok=false).  The two ways are "corruption is detected."
         match verify(out.to_str().unwrap(), Some("k")) {
             Ok(v) => {
@@ -2048,7 +2048,7 @@ mod tests {
         capture(&p, out.to_str().unwrap(), &opts).unwrap();
 
         let dest = root.join("restaurado");
-        // sin dry-run y sin confirmar => error
+        // neither dry-run nor confirm => error
         let r = restore(
             out.to_str().unwrap(),
             Some("k"),
@@ -2063,7 +2063,7 @@ mod tests {
         );
         assert!(r.is_err());
 
-        // dry-run => no escribe nada
+        // dry-run => writes nothing
         let r = restore(
             out.to_str().unwrap(),
             Some("k"),
@@ -2076,7 +2076,7 @@ mod tests {
         assert!(!r.written.is_empty());
         assert!(!dest.exists() || std::fs::read_dir(&dest).unwrap().count() == 0);
 
-        // con confirmación => escribe
+        // with confirmation => writes
         let r = restore(
             out.to_str().unwrap(),
             Some("k"),

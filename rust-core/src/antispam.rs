@@ -1,15 +1,15 @@
-//! MegaDaemon v13.4 — Filtro antispam **entrante** (SMS y llamadas).
+//! MegaDaemon v13.4 — **Incoming** antispam filter (SMS and calls).
 //!
 //! This is **defensive**: it classifies and blocks **what comes** into the mailbox and
 //! in the user's own call log. Does not send anything to third parties.
 //!
-//! ## Lo que decide
+//! ## Decisions
 //!
-//! | Decisión    | Qué significa                                              |
+//! | Decision    | Meaning                                                    |
 //! |-------------|------------------------------------------------------------|
-//! | `Accept`    | mensaje normal: se deja pasar                              |
-//! | `Quarantine`| dudoso: se aparta (carpeta de cuarentena) pero no se tira  |
-//! | `Block`     | fraude/spam: se bloquea                                    |
+//! | `Accept`    | normal message: allow through                              |
+//! | `Quarantine`| suspicious: move to quarantine folder without discarding   |
+//! | `Block`     | fraud/spam: block                                          |
 //!
 //! ## Scoring is NOT a black box
 //!
@@ -17,37 +17,37 @@
 //! jumped**, **how much it weighed** and **why** (with the detail: what keyword,
 //! what URL, what contact it looked like). The total is the sum of the weights.
 //!
-//! ## Reglas
+//! ## Rules
 //!
-//! * remitente en la **lista negra** (peso alto) o en la **lista blanca**;
-//! * **número corto** o **prefijo premium**;
-//! * **plantilla de phishing** ("premio", "ganaste", "haz clic", "verifica tu
-//!   cuenta", "WhatsApp"…) y **urgencia con amenazas** ("urgente",
-//!   "suspender", "última hora");
-//! * **enlaces acortados** (bit.ly, tinyurl…);
-//! * **abnormal frequency**: many messages from the same sender in a short time
-//!   tiempo;
+//! * sender on the **blacklist** (high weight) or **whitelist**;
+//! * **short code** or **premium-rate prefix**;
+//! * **phishing template** ("premio", "ganaste", "haz clic", "verifica tu
+//!   cuenta", "WhatsApp", ...) and **threatening urgency** ("urgente",
+//!   "suspender", "ultima hora");
+//! * **shortened links** (bit.ly, tinyurl, ...);
+//! * **abnormal frequency**: many messages from the same sender in a short
+//!   time window;
 //! * **confusing number**: Levenshtein against the user's contacts
 //!   (0/O, 1/l, 5/S, rn/m…);
-//! * **low coherence**: message or voice transcription with very little
-//!   variedad de palabras.
+//! * **low coherence**: message or voice transcript with very low
+//!   word variety.
 //!
-//! ## Listas persistentes
+//! ## Persistent lists
 //!
-//! Viven en `<state_dir>/antispam_lists.json` con permisos **0600**, y cada
-//! entry saves **the reason** for the decision (so you can review it later).
+//! Stored in `<state_dir>/antispam_lists.json` with **0600** permissions; each
+//! entry records **the reason** for the decision (for later review).
 //!
-//! ## Dependencias
+//! ## Dependencies
 //!
 //! This module is **self-contained** (it does not depend on `telecom` or `otp`):
-//! normalize and compare numbers on your own so you can wire it up and
-//! probarlo solo.
+//! normalizes and compares numbers on its own so it can be wired and
+//! tested standalone.
 
 use serde::{Deserialize, Serialize};
 use std::fs;
 
 // ---------------------------------------------------------------------------
-// Puntuación
+// Scoring
 // ---------------------------------------------------------------------------
 
 /// A signal that has jumped out in the analysis.
@@ -62,7 +62,7 @@ pub struct Signal {
 }
 
 impl Signal {
-    /// Constructor de una señal.
+    /// Signal constructor.
     pub fn new(rule: &str, weight: f32, detail: &str) -> Self {
         Signal {
             rule: rule.to_string(),
@@ -77,12 +77,12 @@ impl Signal {
 pub struct SpamScore {
     /// Total: the sum of the signal weights.
     pub total: f32,
-    /// Señales que han saltado.
+    /// Triggered signals.
     pub signals: Vec<Signal>,
 }
 
 impl SpamScore {
-    /// Puntuación vacía.
+    /// Empty score.
     pub fn empty() -> Self {
         SpamScore {
             total: 0.0,
@@ -101,7 +101,7 @@ impl SpamScore {
         self.signals.iter().any(|s| s.rule == rule)
     }
 
-    /// Peso acumulado de una regla.
+    /// Accumulated weight for a rule.
     pub fn rule_weight(&self, rule: &str) -> f32 {
         self.signals
             .iter()
@@ -126,11 +126,11 @@ impl SpamScore {
 /// Decision on an incoming message or call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Decision {
-    /// Se deja pasar.
+    /// Allow through.
     Accept,
-    /// Se aparta (cuarentena), sin tirarlo.
+    /// Quarantine without discarding.
     Quarantine,
-    /// Se bloquea.
+    /// Block.
     Block,
 }
 
@@ -150,49 +150,49 @@ impl Decision {
     }
 }
 
-/// Puntuación + decisión.
+/// Score + decision.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpamVerdict {
-    /// Puntuación con desglose.
+    /// Score with breakdown.
     pub score: SpamScore,
-    /// Decisión tomada.
+    /// Decision made.
     pub decision: Decision,
 }
 
 // ---------------------------------------------------------------------------
-// Pesos y umbrales
+// Weights and thresholds
 // ---------------------------------------------------------------------------
 
-/// Peso de cada regla (configurable).
+/// Per-rule weights (configurable).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SignalWeights {
-    /// Remitente en la lista negra.
+    /// Sender on blacklist.
     pub blacklist: f32,
-    /// Remitente en la lista blanca (peso negativo).
+    /// Sender on whitelist (negative weight).
     pub whitelist: f32,
-    /// Número corto (centro de mensajes / premium corto).
+    /// Short code (SMS center / short premium number).
     pub short_code: f32,
-    /// Prefijo de tarificación especial.
+    /// Premium-rate prefix.
     pub premium_prefix: f32,
-    /// Cada palabra clave de plantilla de phishing.
+    /// Each phishing template keyword.
     pub phishing_keyword: f32,
-    /// Tope del bloque de "plantilla de phishing".
+    /// Cap for the "phishing template" block.
     pub phishing_cap: f32,
-    /// Cada palabra de urgencia/amenaza.
+    /// Each urgency/threat keyword.
     pub urgency_threat: f32,
-    /// Tope del bloque de urgencia.
+    /// Cap for the urgency block.
     pub urgency_cap: f32,
-    /// Enlace acortado.
+    /// Shortened URL.
     pub shortened_url: f32,
-    /// Cualquier URL.
+    /// Any URL.
     pub generic_url: f32,
-    /// Tope del bloque de URLs.
+    /// Cap for the URL block.
     pub url_cap: f32,
-    /// Frecuencia anómala.
+    /// Abnormal frequency.
     pub frequency: f32,
     /// Number confusing with a contact.
     pub confusable: f32,
-    /// Coherencia baja (voz o mensaje).
+    /// Low coherence (voice or message).
     pub low_coherence: f32,
 }
 
@@ -220,17 +220,17 @@ impl Default for SignalWeights {
 /// Thresholds and filter parameters.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpamConfig {
-    /// A partir de este total: cuarentena.
+    /// Total at or above this value: quarantine.
     pub quarantine_threshold: f32,
-    /// A partir de este total: bloqueo.
+    /// Total at or above this value: block.
     pub block_threshold: f32,
-    /// Ventana de la frecuencia anómala (ms).
+    /// Abnormal frequency window (ms).
     pub frequency_window_ms: i64,
     /// Messages from the same sender in the window to consider it abnormal.
     pub frequency_threshold: usize,
-    /// Distancia máxima de Levenshtein para considerarlo "confundible".
+    /// Maximum Levenshtein distance to consider a number lookalike.
     pub confusable_max_distance: usize,
-    /// Pesos por regla.
+    /// Per-rule weights.
     pub weights: SignalWeights,
 }
 
@@ -248,19 +248,19 @@ impl Default for SpamConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Mensajes y llamadas entrantes
+// Incoming messages and calls
 // ---------------------------------------------------------------------------
 
-/// Un SMS entrante.
+/// An incoming SMS.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InboundSms {
-    /// Remitente.
+    /// Sender.
     pub sender: String,
-    /// Cuerpo del mensaje.
+    /// Message body.
     pub body: String,
-    /// Marca de tiempo (ms epoch).
+    /// Timestamp (epoch ms).
     pub timestamp: i64,
-    /// Identificador del mensaje (opcional).
+    /// Message identifier (optional).
     pub message_id: String,
 }
 
@@ -279,13 +279,13 @@ impl InboundSms {
 /// An incoming call (with optional transcription).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InboundCall {
-    /// Número que llama.
+    /// Caller number.
     pub number: String,
     /// Voice transcription, if available.
     pub transcript: Option<String>,
-    /// Marca de tiempo (ms epoch).
+    /// Timestamp (epoch ms).
     pub timestamp: i64,
-    /// Duración de la llamada (ms), si se sabe.
+    /// Call duration (ms), if known.
     pub duration_ms: Option<u64>,
 }
 
@@ -302,7 +302,7 @@ impl InboundCall {
 }
 
 // ---------------------------------------------------------------------------
-// Listas persistentes
+// Persistent lists
 // ---------------------------------------------------------------------------
 
 /// A list entry, with its reason.
@@ -312,20 +312,20 @@ pub struct ListEntry {
     pub number: String,
     /// Reason for entry (mandatory: to be able to review it).
     pub reason: String,
-    /// Cuándo se añadió (ms epoch).
+    /// When it was added (epoch ms).
     pub added_at: i64,
 }
 
 /// User black and white lists.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SpamLists {
-    /// Lista negra.
+    /// Blacklist.
     pub blacklist: Vec<ListEntry>,
-    /// Lista blanca.
+    /// Whitelist.
     pub whitelist: Vec<ListEntry>,
 }
 
-/// Nombre del fichero de listas dentro del `state_dir`.
+/// List filename inside `state_dir`.
 pub const SPAM_LISTS_FILE: &str = "antispam_lists.json";
 
 impl SpamLists {
@@ -334,7 +334,7 @@ impl SpamLists {
         format!("{state_dir}/{SPAM_LISTS_FILE}")
     }
 
-    /// Carga las listas del `state_dir` (si no hay fichero, listas vacías).
+    /// Loads lists from `state_dir` (empty lists if file does not exist).
     ///
     /// If the file is corrupt, empty lists are returned (preferably a
     /// filter without lists than a daemon that does not start).
@@ -346,14 +346,14 @@ impl SpamLists {
         }
     }
 
-    /// Guarda las listas en el `state_dir` con permisos **0600**.
+    /// Saves lists to `state_dir` with **0600** permissions.
     ///
-    /// MEASURED (2026-11-23, auditoría de quality): antes usaba
-    /// `fs::write` + `set_mode_600` (que además ignoraba el error del
-    /// chmod) ⇒ the file was created with umask mode (0644) and only
-    /// then it becomes restrictive: there is a window in which the lists (numbers
-    /// blocked, filter rules) are readable by anyone.  Now
-    /// the temporary is created WITH mode 0600 and renamed.
+    /// MEASURED (2026-11-23, quality audit): previously used `fs::write` +
+    /// `set_mode_600` (which also ignored chmod errors) ⇒ the file was created
+    /// with umask mode (0644) and only tightened afterward, leaving a window
+    /// where lists (blocked numbers, filter rules) were world-readable. Now
+    /// the temp file is created WITH mode 0600 and atomically renamed.
+    ///
     pub fn save(&self, state_dir: &str) -> Result<(), String> {
         fs::create_dir_all(state_dir).map_err(|e| format!("mkdir {state_dir}: {e}"))?;
         let path = SpamLists::path(state_dir);
@@ -365,7 +365,7 @@ impl SpamLists {
 
     /// Add a number to the blacklist (memory only).
     ///
-    /// Para que además se guarde, usa [`SpamLists::add_blacklist_in`].
+    /// To also persist, use [`SpamLists::add_blacklist_in`].
     pub fn add_blacklist(&mut self, number: &str, reason: &str) {
         let key = national_key(number);
         self.blacklist.retain(|e| national_key(&e.number) != key);
@@ -386,7 +386,7 @@ impl SpamLists {
 
     /// Add a number to the whitelist (memory only).
     ///
-    /// Para que además se guarde, usa [`SpamLists::add_whitelist_in`].
+    /// To also persist, use [`SpamLists::add_whitelist_in`].
     pub fn add_whitelist(&mut self, number: &str, reason: &str) {
         let key = national_key(number);
         self.whitelist.retain(|e| national_key(&e.number) != key);
@@ -431,7 +431,7 @@ impl SpamLists {
             .map(|e| e.reason.clone())
     }
 
-    /// Añade a la lista negra indicando el `state_dir` (persiste).
+    /// Adds to blacklist and persists in `state_dir`.
     pub fn add_blacklist_in(
         &mut self,
         state_dir: &str,
@@ -442,7 +442,7 @@ impl SpamLists {
         self.save(state_dir)
     }
 
-    /// Añade a la lista blanca indicando el `state_dir` (persiste).
+    /// Adds to whitelist and persists in `state_dir`.
     pub fn add_whitelist_in(
         &mut self,
         state_dir: &str,
@@ -472,10 +472,10 @@ impl SpamLists {
     }
 }
 
-/// Nota: el guardado usa `util_fs::write_atomic` (tmp + 0600 + rename), así
-/// que ya no hace falta un `set_mode_600` aparte: el fichero nace con el
-/// correct mode and there is no window in which the content is readable.
-/// Right now, in more time.
+/// Note: saving uses `util_fs::write_atomic` (tmp + 0600 + rename), so
+/// no separate `set_mode_600` is needed: the file is born with the
+/// right mode and there is no readable window.
+/// Current time in epoch ms.
 fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -484,19 +484,19 @@ fn now_ms() -> i64 {
 }
 
 // ---------------------------------------------------------------------------
-// Contexto de análisis
+// Analysis context
 // ---------------------------------------------------------------------------
 
 /// Everything the scanner needs to know apart from the message.
 #[derive(Debug, Clone, Default)]
 pub struct ScanContext {
-    /// Listas negra/blanca.
+    /// Blacklist/whitelist.
     pub lists: SpamLists,
     /// User contacts (to detect confusing numbers).
     pub contacts: Vec<String>,
-    /// Mensajes recientes (para detectar frecuencia anómala).
+    /// Recent messages (for abnormal frequency detection).
     pub history: Vec<InboundSms>,
-    /// Umbrales y pesos.
+    /// Thresholds and weights.
     pub config: SpamConfig,
 }
 
@@ -526,10 +526,10 @@ impl ScanContext {
 }
 
 // ---------------------------------------------------------------------------
-// Reglas: palabras clave, URLs, números, coherencia
+// Rules: keywords, URLs, numbers, coherence
 // ---------------------------------------------------------------------------
 
-/// Plantillas de phishing (texto normalizado, sin acentos).
+/// Phishing templates (normalized text, accent-stripped).
 pub const PHISHING_KEYWORDS: &[&str] = &[
     "premio",
     "ganaste",
@@ -558,7 +558,7 @@ pub const PHISHING_KEYWORDS: &[&str] = &[
     "transferencia inmediata",
 ];
 
-/// Palabras de urgencia con amenaza.
+/// Threatening urgency keywords.
 pub const URGENCY_KEYWORDS: &[&str] = &[
     "urgente",
     "actua ahora",
@@ -574,7 +574,7 @@ pub const URGENCY_KEYWORDS: &[&str] = &[
     "inmediatamente",
 ];
 
-/// Dominios de acortadores de enlaces ( phishing: el destino no se ve ).
+/// URL shortener domains (phishing: destination is hidden).
 pub const SHORTENED_HOSTS: &[&str] = &[
     "bit.ly",
     "tinyurl.com",
@@ -595,22 +595,22 @@ pub const SHORTENED_HOSTS: &[&str] = &[
     "shorte.st",
 ];
 
-/// Prefijos de tarificación especial en España.
+/// Premium-rate prefixes in Spain.
 pub const PREMIUM_PREFIXES: &[&str] = &[
     "803", "805", "806", "807", "809", "900", "902", "903", "904", "905", "906",
 ];
 
-/// Normaliza texto a ASCII "plano" (minúsculas, sin acentos, sin espacios
-/// raros, dígitos de ancho completo a ASCII).
+/// Normalizes text to plain ASCII (lowercase, accent-stripped, unusual
+/// spaces collapsed, fullwidth digits to ASCII).
 ///
-/// Es una copia **intencionada** de la normalización de `otp.rs`: este módulo
-/// se mantiene autocontenido para poder cablearlo y probarlo solo.
+/// **Intentional** copy of `otp.rs` normalization: this module stays
+/// self-contained so it can be wired and tested standalone.
 pub fn normalize_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
             '\u{ff10}'..='\u{ff19}' => out.push((b'0' + (c as u32 - 0xff10) as u8) as char),
-            // Letras de ancho completo → ASCII.
+            // Fullwidth letters → ASCII.
             '\u{ff21}'..='\u{ff3a}' => out.push((b'A' + (c as u32 - 0xff21) as u8) as char),
             '\u{ff41}'..='\u{ff5a}' => out.push((b'a' + (c as u32 - 0xff41) as u8) as char),
             '\u{0660}'..='\u{0669}' => out.push((b'0' + (c as u32 - 0x0660) as u8) as char),
@@ -637,8 +637,8 @@ pub fn normalize_text(text: &str) -> String {
 
 /// Find a list of words in a standardized text.
 ///
-/// Devuelve las palabras encontradas (en orden de aparición). Las palabras
-/// cortas no se enganchan dentro de otras (`code` no casa con `barcode`).
+/// Returns matched words (in order of appearance). Short words do not
+/// match inside longer words (`code` does not match `barcode`).
 fn find_words(text: &str, words: &[&str]) -> Vec<String> {
     let chars: Vec<char> = text.chars().collect();
     let mut found: Vec<String> = Vec::new();
@@ -684,7 +684,7 @@ fn is_word_char(c: char) -> bool {
     c.is_alphanumeric()
 }
 
-/// Extrae los **hosts** de las URLs de un texto (con o sin `http://`).
+/// Extracts URL **hosts** from text (with or without `http://`).
 pub fn find_url_hosts(text: &str) -> Vec<String> {
     let mut hosts = Vec::new();
     for raw in text.split_whitespace() {
@@ -725,7 +725,7 @@ pub fn find_url_hosts(text: &str) -> Vec<String> {
     hosts
 }
 
-/// ¿Es un acortador de enlaces?
+/// Is this host a URL shortener?
 pub fn is_shortened_host(host: &str) -> bool {
     let h = host.trim_start_matches("www.").to_lowercase();
     SHORTENED_HOSTS
@@ -750,7 +750,7 @@ pub fn national_length(number: &str) -> usize {
     national_key(number).len()
 }
 
-/// Distancia de Levenshtein entre dos cadenas.
+/// Levenshtein edit distance between two strings.
 pub fn levenshtein(a: &str, b: &str) -> usize {
     let ac: Vec<char> = a.chars().collect();
     let bc: Vec<char> = b.chars().collect();
@@ -775,8 +775,8 @@ pub fn levenshtein(a: &str, b: &str) -> usize {
 
 /// Canonizes confusing characters to a common class.
 ///
-/// `0/O`→`0`, `1/l/I`→`1`, `5/S`→`5`, `2/Z`→`2`, `8/B`→`8`, `6/G`→`6` y
-/// `rn/m`→`m` (el "rn" tecleado en lugar de "m").
+/// `0/O`→`0`, `1/l/I`→`1`, `5/S`→`5`, `2/Z`→`2`, `8/B`→`8`, `6/G`→`6`, and
+/// `rn/m`→`m` ("rn" typed in place of "m").
 pub fn canonicalize_confusables(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
@@ -815,7 +815,7 @@ pub fn canonicalize_confusables(text: &str) -> String {
 pub struct ConfusableMatch {
     /// Contact with the one who resembles.
     pub contact: String,
-    /// Distancia mínima encontrada.
+    /// Minimum distance found.
     pub distance: usize,
     /// Coincidence used canonization of confusing?
     pub canonical: bool,
@@ -880,7 +880,7 @@ pub fn confusable_match(
     best
 }
 
-/// Coherencia de un texto:CCN palabras distintas / palabras totales.
+/// Text coherence: distinct words / total words.
 ///
 /// 1.0 = all different; 0.0 = the same word is repeated.
 pub fn coherence(text: &str) -> f32 {
@@ -914,7 +914,7 @@ pub fn word_count(text: &str) -> usize {
 }
 
 // ---------------------------------------------------------------------------
-// Escaneo
+// Scanning
 // ---------------------------------------------------------------------------
 
 /// Analyzes an incoming SMS and returns the score with its breakdown.
@@ -985,7 +985,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
         ));
     }
 
-    // 2. Forma del número: corto / premium.
+    // 2. Number shape: short code / premium-rate.
     let digits: String = sender.chars().filter(|c| c.is_ascii_digit()).collect();
     let alphanumeric = sender.chars().any(|c| c.is_alphabetic());
     if !alphanumeric && !digits.is_empty() {
@@ -1011,7 +1011,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
 
     let norm = normalize_text(body);
 
-    // 3. Plantillas de phishing (con tope).
+    // 3. Phishing templates (capped).
     let phishing = find_words(&norm, PHISHING_KEYWORDS);
     let mut phishing_weight = 0.0f32;
     for (i, p) in phishing.iter().enumerate() {
@@ -1034,7 +1034,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
         phishing_weight += w.phishing_keyword;
     }
 
-    // 4. Urgencia con amenazas (con tope).
+    // 4. Threatening urgency (capped).
     let urgency = find_words(&norm, URGENCY_KEYWORDS);
     let mut urgency_weight = 0.0f32;
     for (i, u) in urgency.iter().enumerate() {
@@ -1053,7 +1053,7 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
         urgency_weight += w.urgency_threat;
     }
 
-    // 5. URLs (acortados y genéricas).
+    // 5. URLs (shortened and generic).
     let hosts = find_url_hosts(&norm);
     let mut url_weight = 0.0f32;
     for h in &hosts {
@@ -1138,9 +1138,9 @@ fn scan_into(score: &mut SpamScore, sender: &str, body: &str, timestamp: i64, ct
 /// Decide based on score and lists.
 ///
 /// * Whitelist → `Accept` **always** (takes priority).
-/// * Lista negra → `Block` **siempre**.
-/// * Si no, por umbrales: `>= block_threshold` bloquea, `>= quarantine_threshold`
-///   aparta, y por debajo acepta.
+/// * Blacklist → `Block` **always**.
+/// * Otherwise, by thresholds: `>= block_threshold` blocks, `>= quarantine_threshold`
+///   quarantines, and below accepts.
 pub fn decide(sender: &str, score: &SpamScore, ctx: &ScanContext) -> Decision {
     if ctx.lists.is_whitelisted(sender) {
         return Decision::Accept;
@@ -1433,7 +1433,7 @@ mod tests {
         assert_eq!(cargadas.whitelist.len(), 1);
         assert_eq!(cargadas.blacklist[0].reason, "spam de premios");
 
-        // Y se pueden quitar.
+        // And they can be removed.
         let mut cargadas = cargadas;
         assert!(cargadas.remove_blacklist("+34600111222"));
         assert!(!cargadas.is_blacklisted("34600111222"));

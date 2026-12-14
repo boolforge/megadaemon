@@ -1,63 +1,63 @@
 //! Pattern 1 — The agent loop as **effects handler**.
 //!
-//! **Fuente medida**: `affogato/agent/effects/{handler,inference,tasks,tools}.rs`
-//! (el crate `affogato` del CLI Devin en Rust, medido en
-//! `docs/RE_DEVIN_CLI_RUST.md` §2.1) y el contrato del
-//! `docs/PATRONES_CLI_RUST_DEFINICION.md` §"Patrón 1" (líneas 15-53).
+//! **Measured source**: `affogato/agent/effects/{handler,inference,tasks,tools}.rs`
+//! (the `affogato` crate of the Devin Rust CLI, documented in
+//! `docs/RE_DEVIN_CLI_RUST.md` §2.1) and the contract in
+//! `docs/PATRONES_CLI_RUST_DEFINICION.md` §"Patrón 1" (lines 15-53).
 //!
-//! **Contrato**
-//! * Entrada: un **evento** (`UserInput`, `ToolResult`, `TaskDone`, `Tick`).
-//! * Salida: `(estado', efectos[])` — el reductor **NO ejecuta nada**.
-//! * Each effect is dispatched by **a handler**, which returns the event
-//!   siguiente.
+//! **Contract**
+//! * Input: an **event** (`UserInput`, `ToolResult`, `TaskDone`, `Tick`).
+//! * Output: `(state', effects[])` — the reducer **executes NOTHING**.
+//! * Each effect is dispatched by **a handler**, which returns the next
+//!   event.
 //!
 //! ```text
-//! bucle(state, evento):
-//!     (state, efectos) = reducir(state, evento)
-//!     for e in efectos:
-//!         evento' = manejar(e)      # inferencia | herramientas | tareas
-//!         state = bucle(state, evento')
+//! bucle(state, event):
+//!     (state, effects) = reducir(state, event)
+//!     for e in effects:
+//!         event' = manejar(e)       # inference | tools | tasks
+//!         state = bucle(state, event')
 //! ```
 //!
-//! Aquí la recursión del pseudocódigo es una **pila explícita** (`bucle`):
+//! Here the pseudocode recursion is an **explicit stack** (`bucle`):
 //! same order (depth, effect by effect) without overflowing the stack of the
 //! process, and with a **hard event cap** that guarantees that it ends.
 //!
-//! **Reglas duras**
-//! * [`reducir`] es **PURO**: no llama al modelo, no llama a las tools y no
-//! does I/O.  It only returns the list of effects.
-//! * Quien llama al modelo es [`manejar_inferencia`]; quien llama a las tools
-//!   es [`manejar_herramientas`]; quien lanza trabajo asíncrono (y consulta el
-//!   criterio fijo) es [`manejar_tareas`].
+//! **Hard rules**
+//! * [`reducir`] is **PURE**: it does not call the model, call tools, or
+//!   perform I/O. It only returns the list of effects.
+//! * [`manejar_inferencia`] calls the model; [`manejar_herramientas`] calls
+//!   tools; [`manejar_tareas`] launches async work (and checks the fixed
+//!   criterion).
 //! * The same loop is used for the **interactive** agent, the **programmatic** agent
-//!   y el **subagente**: lo único que cambia es el [`Perfil`] (el "modo").
-//! * La E/S del diario de fallos la hace el **driver** ([`bucle`]) a través
+//!   and the **subagent**: only the [`Perfil`] ("mode") changes.
+//! * Failure log I/O is performed by the **driver** ([`bucle`]) through
 //! of [`Diario`], never the reducer.
 //!
 //! **Dependencies**: this module uses **only** types from the crate itself
-//! (`crate::`), concretamente de `crate::agent_loop` ([`Action`], [`Cost`],
-//! [`PriceBook`], [`ChatBackend`], [`ToolExecutor`], [`Router`], …): son los
-//! data that the loop already handled before the refactor.  **It doesn't** matter at all
+//! (`crate::`), specifically `crate::agent_loop` ([`Action`], [`Cost`],
+//! [`PriceBook`], [`ChatBackend`], [`ToolExecutor`], [`Router`], ...): the
+//! same types the loop used before the refactor. It imports **nothing**
 //! of `providers.rs` nor of any tool: the model and the tools enter through the
 //! traits injected, so the module can be tested alone.
 //!
-//! **Punto de cableado** (medido 2026-11-28, refactor aplicado):
-//! `rust-core/src/agent_loop.rs:935` (`AgentLoop::tick`) es el único punto
-//! that plays the loop.  Before the refactor that method called the model
-//! (`backend.chat(...)`, entonces en `agent_loop.rs:941`) y a las tools
-//! (`executor.call(...)`, entonces en `agent_loop.rs:1131`) **en línea**.
-//! Ahora `AgentLoop::tick` sólo:
-//!   1. construye el [`Estado`] puro (`agent_loop.rs:946`),
-//!   2. llama a [`bucle`] (`agent_loop.rs:962`),
-//!   3. vuelca el estado y devuelve el [`Informe`] (`agent_loop.rs:971`,
+//! **Wiring point** (measured 2026-11-28, refactor applied):
+//! `rust-core/src/agent_loop.rs:935` (`AgentLoop::tick`) is the only entry
+//! point into the loop. Before the refactor that method called the model
+//! (`backend.chat(...)`, formerly `agent_loop.rs:941`) and tools
+//! (`executor.call(...)`, formerly `agent_loop.rs:1131`) **inline**.
+//! Now `AgentLoop::tick` only:
+//!   1. builds the pure [`Estado`] (`agent_loop.rs:946`),
+//!   2. calls [`bucle`] (`agent_loop.rs:962`),
+//!   3. flushes state and returns [`Informe`] (`agent_loop.rs:971`,
 //!      `agent_loop.rs:975`).
 //! Model and tool calls are **only** in
-//! [`manejar_inferencia`] (`efectos.rs:957`) y [`manejar_herramientas`]
+//! [`manejar_inferencia`] (`efectos.rs:957`) and [`manejar_herramientas`]
 //! (`efectos.rs:980`).
 //!
 //! **INTEGRATION REQUIREMENT**: this module has to be declared in
-//! `rust-core/src/lib.rs` (`pub mod efectos;`), junto a `pub mod agent_loop;`.
-//! Sin esa línea el crate no compila (`agent_loop.rs` usa `crate::efectos`).
+//! `rust-core/src/lib.rs` (`pub mod efectos;`), next to `pub mod agent_loop;`.
+//! Without that line the crate will not compile (`agent_loop.rs` uses `crate::efectos`).
 
 use std::collections::HashMap;
 
@@ -69,7 +69,7 @@ use crate::agent_loop::{
 };
 
 /// Agent mode.  The **same** loop serves all three: the only thing that
-/// cambia es el [`Perfil`] (topes y permisos).
+/// changes is [`Perfil`] (caps and permissions).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Modo {
     /// Console/Chat Agent: Talks to the person and can delegate.
@@ -81,7 +81,7 @@ pub enum Modo {
 }
 
 impl Modo {
-    /// Nombre estable (informes y logs).
+    /// Stable name (reports and logs).
     pub fn as_str(&self) -> &'static str {
         match self {
             Modo::Interactivo => "interactivo",
@@ -96,7 +96,7 @@ impl Modo {
 pub struct Perfil {
     /// Mode (informative: the stops are the ones who rule).
     pub modo: Modo,
-    /// Tope duro de llamadas al modelo por tick.
+    /// Hard cap on model calls per tick.
     pub max_calls_per_tick: u32,
     /// Hard cap on events processed per loop (prevents crashes).
     pub max_eventos: u32,
@@ -108,7 +108,7 @@ pub struct Perfil {
     pub permite_delegar: bool,
     /// Can the agent speak (bus broadcast)?
     pub permite_hablar: bool,
-    /// ¿Se persiste el diario de fallos en disco?
+    /// Whether the failure log is persisted to disk.
     pub persiste_fallos: bool,
 }
 
@@ -160,13 +160,13 @@ impl Perfil {
     }
 }
 
-/// Evento de entrada del bucle.
+/// Loop input event.
 #[derive(Clone, Debug)]
 pub enum Evento {
     /// Person (or shift task) entry: Opens a new tick.
     UserInput { texto: String, now: u64 },
     /// Planner heartbeat: pending work continues; if **no** there is
-    /// nada pendiente no produce ningún efecto.
+    /// nothing is pending, produces no effect.
     Tick { now: u64 },
     /// The model responded (or failed).
     InferenciaTerminada {
@@ -174,7 +174,7 @@ pub enum Evento {
         resultado: Result<ChatOutcome, String>,
         now: u64,
     },
-    /// Una tool terminó.
+    /// A tool finished.
     ToolResult {
         accion: Action,
         ok: bool,
@@ -205,7 +205,7 @@ pub enum Evento {
 }
 
 impl Evento {
-    /// Reloj lógico del evento (epoch en segundos).
+    /// Logical clock of the event (epoch seconds).
     pub fn now(&self) -> u64 {
         match self {
             Evento::UserInput { now, .. }
@@ -220,7 +220,7 @@ impl Evento {
         }
     }
 
-    /// Nombre estable del evento (informes y logs).
+    /// Stable event name (reports and logs).
     pub fn as_str(&self) -> &'static str {
         match self {
             Evento::UserInput { .. } => "user_input",
@@ -248,7 +248,7 @@ pub enum Efecto {
     },
     /// Run a tool (or talk on the bus).
     Herramientas { accion: Action, tick: u32, now: u64 },
-    /// Lanzar trabajo asíncrono.
+    /// Launch async work.
     Tareas { tarea: Tarea, now: u64 },
 }
 
@@ -271,52 +271,52 @@ pub enum Tarea {
 /// tools or disk.  Everything the reducer needs is here.
 #[derive(Clone, Debug)]
 pub struct Estado {
-    /// Topes y permisos del modo.
+    /// Mode caps and permissions.
     pub perfil: Perfil,
-    /// Presupuesto por hora (ventana rodante).
+    /// Hourly budget (rolling window).
     pub presupuesto: HourBudget,
-    /// Libro de precios (con fuente; sin fuente ⇒ `NO VERIFICADO`).
+    /// Price book (with source; unsourced ⇒ `NO VERIFICADO`).
     pub precios: PriceBook,
     /// Swarm suppliers (the local is the last resort).
     pub proveedores: Vec<ProviderRef>,
-    /// Circuit breakers (uno por proveedor).
+    /// Circuit breakers (one per provider).
     pub breakers: HashMap<String, CircuitBreaker>,
     /// Failure log **in memory** (the reducer only reads and writes it).
     pub fallos: Vec<FailureEntry>,
-    /// Tope de entradas del diario en memoria.
+    /// Cap on in-memory journal entries.
     pub max_registros: usize,
     /// Entries decided by the reducer and **pending to persist**
     /// (the driver empties them).
     pub pendientes: Vec<FailureEntry>,
-    /// Número de tick.
+    /// Tick number.
     pub tick: u32,
-    /// Reloj lógico del evento en curso.
+    /// Logical clock of the current event.
     pub now: u64,
-    /// Tarea/prompt activo.
+    /// Active task/prompt.
     pub tarea: String,
     /// Is there any work left (for the `Tick` beat)?
     pub trabajo_pendiente: bool,
-    /// Llamadas al modelo en este tick.
+    /// Model calls in this tick.
     pub llamadas: u32,
-    /// Tokens gastados en este tick.
+    /// Tokens spent in this tick.
     pub tokens: u64,
-    /// Coste real del último turno (con su fuente o `NO VERIFICADO`).
+    /// Actual cost of the last turn (with source, or `NO VERIFICADO`).
     pub coste: Option<Cost>,
     /// Narration of the tick (what the person sees).
     pub acciones: Vec<String>,
-    /// Última acción ejecutada.
+    /// Last executed action.
     pub ultima_accion: Option<Action>,
-    /// Proveedor usado en este tick.
+    /// Provider used in this tick.
     pub proveedor_usado: Option<String>,
     /// Did the model return garbage and had to be downgraded?
     pub degradado: bool,
-    /// Motivo de parada (si lo hay).
+    /// Stop reason (if any).
     pub detenido: Option<String>,
     /// Last error of the tick (used as `stopped_reason` if there is no other one).
     pub ultimo_error: Option<String>,
     /// Providers already tried in this tick (they are not repeated).
     pub probados: Vec<String>,
-    /// Procesos de shell gastados en este tick.
+    /// Shell processes spawned in this tick.
     pub shells: u32,
     /// Processes created by each call (reported by the executor).
     pub spawns_por_llamada: u32,
@@ -379,7 +379,7 @@ impl Estado {
     }
 
     /// Resets the one-tick counters (the global state — breakers,
-    /// presupuesto, diario — **no** se reinicia).
+    /// budget, journal — is **not** reset).
     fn reiniciar_tick(&mut self) {
         self.llamadas = 0;
         self.tokens = 0;
@@ -401,7 +401,7 @@ impl Estado {
     }
 
     /// Logs a failure to the **in-memory** journal (pure).  The writing in
-    /// disco la hace el driver (`bucle`) a través del [`Diario`].
+    /// disk is handled by the driver (`bucle`) via [`Diario`].
     fn registrar_fallo(&mut self, entrada: FailureEntry) {
         self.pendientes.push(entrada.clone());
         self.fallos.push(entrada);
@@ -415,25 +415,25 @@ impl Estado {
 /// Report a loop turn.
 #[derive(Clone, Debug, Default)]
 pub struct Informe {
-    /// Número de tick.
+    /// Tick number.
     pub tick: u32,
-    /// Llamadas al modelo.
+    /// Model calls.
     pub llamadas: u32,
-    /// Tokens gastados.
+    /// Tokens spent.
     pub tokens: u64,
-    /// Coste real del último turno.
+    /// Actual cost of the last turn.
     pub coste: Option<Cost>,
-    /// Narración del tick.
+    /// Tick narration.
     pub acciones: Vec<String>,
-    /// Última acción ejecutada.
+    /// Last executed action.
     pub ultima_accion: Option<Action>,
     /// Was there degradation (the model did not return a usable action)?
     pub degradado: bool,
     /// State of the breakers at the beginning of the tick.
     pub breakers: Vec<(String, BreakerState)>,
-    /// Proveedor usado.
+    /// Provider used.
     pub proveedor_usado: Option<String>,
-    /// Motivo de parada.
+    /// Stop reason.
     pub detenido: Option<String>,
 }
 
@@ -448,11 +448,11 @@ pub trait Diario {
 
 /// Injected dependencies of the loop: the model, the tools and the router.
 pub struct Deps<'a> {
-    /// Backend de chat (el modelo).  Lo invoca **sólo** [`manejar_inferencia`].
+    /// Chat backend (the model). Invoked **only** by [`manejar_inferencia`].
     pub backend: &'a mut dyn ChatBackend,
-    /// Ejecutor de tools.  Lo invoca **sólo** [`manejar_herramientas`].
+    /// Tool executor. Invoked **only** by [`manejar_herramientas`].
     pub executor: &'a mut dyn ToolExecutor,
-    /// Router del meta-agente.  Lo invoca **sólo** [`manejar_tareas`].
+    /// Meta-agent router. Invoked **only** by [`manejar_tareas`].
     pub router: &'a mut dyn Router,
     /// Crash log sink (`None` = memory only).
     pub diario: Option<&'a mut dyn Diario>,
@@ -466,10 +466,10 @@ enum Paso {
 }
 
 // ---------------------------------------------------------------------------
-// El reductor (PURO)
+// The reducer (PURE)
 // ---------------------------------------------------------------------------
 
-/// **El reductor**: `(estado, evento) -> (estado, efectos)`.
+/// **The reducer**: `(state, event) -> (state, effects)`.
 ///
 /// Pure: **does not** call the model, **does not** call the tools and **does not** do I/O.
 /// It only decides which effects must be dispatched and with what data.
@@ -525,7 +525,7 @@ pub fn reducir(estado: Estado, evento: Evento) -> (Estado, Vec<Efecto>) {
                     if let Some(br) = estado.breakers.get_mut(&provider.id) {
                         br.on_success(now);
                     }
-                    // Coste real: tokens medidos + precio **con fuente**.
+                    // Actual cost: measured tokens + **sourced** price.
                     let cost = estado.precios.cost_of(
                         &outcome.model_id,
                         outcome.prompt_tokens,
@@ -535,7 +535,7 @@ pub fn reducir(estado: Estado, evento: Evento) -> (Estado, Vec<Efecto>) {
                     estado.tokens = estado.tokens.saturating_add(outcome.tokens_used);
                     estado.coste = Some(cost);
                     match parse_decision(&outcome.reply) {
-                        // No interpretable ⇒ **criterio fijo** (nunca inventar).
+                        // Unparseable ⇒ **fixed criterion** (never invent).
                         None => {
                             estado.degradado = true;
                             estado.registrar_fallo(FailureEntry {
@@ -547,8 +547,8 @@ pub fn reducir(estado: Estado, evento: Evento) -> (Estado, Vec<Efecto>) {
                                 ok: false,
                                 detail: outcome.reply.chars().take(120).collect::<String>(),
                             });
-                            // El criterio fijo lo consulta el manejador de
-                            // tareas: el reductor no pregunta al router.
+                            // Fixed criterion is queried by the task handler:
+                            // the reducer never calls the router.
                             (
                                 estado,
                                 vec![Efecto::Tareas {
@@ -647,7 +647,7 @@ pub fn reducir(estado: Estado, evento: Evento) -> (Estado, Vec<Efecto>) {
             estado.ultima_accion = Some(accion);
             if !ok {
                 if estado.degradado {
-                    // El criterio fijo manda: el tick termina igual.
+                    // Fixed criterion wins: tick ends anyway.
                     estado.fin_del_tick = true;
                     return (estado, Vec::new());
                 }
@@ -765,12 +765,12 @@ fn continuar_o_parar(estado: &mut Estado, now: u64) -> Vec<Efecto> {
     planificar_inferencia(estado, now)
 }
 
-/// Planea la llamada al modelo: presupuesto ⇒ prompt ⇒ proveedor.
+/// Plans the model call: budget ⇒ prompt ⇒ provider.
 ///
-/// `None` = no se puede llamar (presupuesto o cadena de proveedores
-/// exhausted): the tick stops with its reason.
+/// `None` = cannot call (budget or provider chain exhausted): tick stops
+/// with its reason.
 fn planificar_inferencia(estado: &mut Estado, now: u64) -> Vec<Efecto> {
-    // 0) Tope duro de llamadas por tick.
+    // 0) Hard cap on calls per tick.
     if estado.llamadas >= estado.perfil.max_calls_per_tick {
         estado.fin_del_tick = true;
         return Vec::new();
@@ -829,11 +829,11 @@ fn elegir_proveedor(estado: &mut Estado, now: u64) -> Option<ProviderRef> {
     None
 }
 
-/// Decides how an action is executed: applies the **shell hard stop** and
-/// devuelve el efecto.  `None` = la acción se descarta (tope o permiso).
+/// Decides how an action runs: enforces the **shell hard cap** and
+/// returns the effect. `None` = action rejected (cap or permission).
 fn plan_accion(estado: &mut Estado, accion: Action, now: u64) -> Option<Efecto> {
     // Hard cap on shell processes per tick (mobile is the scarce resource:
-    // cada `su` son 2+ procesos).
+    // each `su` spawns 2+ processes).
     let spawns = estado.spawns_por_llamada;
     if estado.shells.saturating_add(spawns) > estado.perfil.max_shell_spawns_per_tick {
         estado.acciones.push(format!(
@@ -888,7 +888,7 @@ fn plan_accion(estado: &mut Estado, accion: Action, now: u64) -> Option<Efecto> 
     }
 }
 
-/// Una acción **no** se pudo ejecutar (tope de shell o permiso): se registra
+/// An action **could not** run (shell cap or permission): recorded as
 /// as failed and the tick continues (the model is corrected).
 fn accion_descartada(estado: &mut Estado, accion: &Action, now: u64) -> Vec<Efecto> {
     estado.ultima_accion = Some(accion.clone());
@@ -918,11 +918,11 @@ const ULTIMO_RECURSO: &str =
 /// The status of the meta-agent context, **already resolved**.
 ///
 /// MEASURED (2026-11-28, pattern 6): The prompt is **not** handwritten here:
-/// se le pide al módulo de contexto (`crate::context`) que lo arme.  Esta
-/// function only **translates** what the loop has (the task, the
-/// providers, fault memory) to the context model; the module
-/// `contexto` es el que decide el orden de los bloques, los recorta si
-/// a quote arrives and returns the metadata (chars per block).
+/// it delegates to the context module (`crate::context`). This function
+/// only **translates** loop state (task, providers, failure memory) into
+/// the context model; `context` decides block ordering, trims on budget,
+/// and returns metadata (chars per block).
+///
 fn estado_de_contexto(
     _tarea: &str,
     proveedores: &[ProviderRef],
@@ -944,7 +944,7 @@ fn estado_de_contexto(
         memoria,
         ficheros: Vec::new(),
         // The effects loop has no compaction history: the
-        // memoria de fallos va en su propio bloque.
+        // failure memory goes in its own block.
         historial: crate::compaction_epoch::Historial::nuevo("metaagente"),
         proveedores: proveedores
             .iter()
@@ -960,13 +960,13 @@ fn estado_de_contexto(
 }
 
 /// Build the prompt.  **Never** carries API key, token or secrets: only
-/// la tarea, la memoria de fallos y la lista de proveedores.
+/// the task, failure memory, and provider list.
 ///
-/// MEASURED (2026-11-28, patrón 6): el prompt sale de
-/// `crate::context::construir_contexto` (puro: sin red, sin disco, sin
-/// modelo) ⇒ los bloques son los canónicos (`[SISTEMA]`, `[REGLAS]`,
-/// `[MEMORIA]`, `[ENTRADA]`) y el prompt es **determinista** (mismo estado
-/// ⇒ mismo prompt, byte a byte).
+/// MEASURED (2026-11-28, pattern 6): the prompt comes from
+/// `crate::context::construir_contexto` (pure: no network, no disk, no
+/// model) ⇒ blocks are canonical (`[SISTEMA]`, `[REGLAS]`, `[MEMORIA]`,
+/// `[ENTRADA]`) and the prompt is **deterministic** (same state ⇒ same
+/// prompt, byte for byte).
 pub fn construir_prompt(tarea: &str, proveedores: &[ProviderRef], fallos: &[String]) -> String {
     let estado = estado_de_contexto(tarea, proveedores, fallos);
     let entrada = crate::context::Entrada::nueva(format!("Tarea: {}", tarea));
@@ -987,10 +987,10 @@ fn resumen_fallos(estado: &Estado) -> Vec<String> {
 // ---------------------------------------------------------------------------
 
 /// **inference** effect handler: ask for the next turn
-/// modelo.  Devuelve el evento siguiente (`InferenciaTerminada`).
+/// model. Returns the next event (`InferenciaTerminada`).
 ///
 /// State is not needed here: the handler just **returns** the event;
-/// el reductor es quien actualiza el estado.
+/// the reducer updates state.
 pub fn manejar_inferencia(_estado: &mut Estado, efecto: &Efecto, deps: &mut Deps<'_>) -> Evento {
     match efecto {
         Efecto::Inferencia {
@@ -1010,10 +1010,10 @@ pub fn manejar_inferencia(_estado: &mut Estado, efecto: &Efecto, deps: &mut Deps
 }
 
 /// **tools** effect handler: runs the tool.  Return the
-/// evento siguiente (`ToolResult`).
+/// next event (`ToolResult`).
 ///
 /// State is not needed here: the handler just **returns** the event;
-/// el reductor es quien actualiza el estado.
+/// the reducer updates state.
 pub fn manejar_herramientas(_estado: &mut Estado, efecto: &Efecto, deps: &mut Deps<'_>) -> Evento {
     match efecto {
         Efecto::Herramientas { accion, tick, now } => {
@@ -1041,7 +1041,7 @@ pub fn manejar_herramientas(_estado: &mut Estado, efecto: &Efecto, deps: &mut De
 
 /// **Tasks** Effect Handler: Route to another node, query the
 /// fixed criterion or integrates the result of a completed task.  Return the
-/// evento siguiente.
+/// next event.
 pub fn manejar_tareas(estado: &mut Estado, efecto: &Efecto, deps: &mut Deps<'_>) -> Evento {
     match efecto {
         Efecto::Tareas {
@@ -1106,11 +1106,11 @@ fn despachar(estado: &mut Estado, efecto: &Efecto, deps: &mut Deps<'_>) -> Event
 }
 
 // ---------------------------------------------------------------------------
-// El bucle (driver)
+// The loop (driver)
 // ---------------------------------------------------------------------------
 
 /// **The loop**: reduces, dispatches each effect to its handler and inserts the
-/// evento siguiente de vuelta.  Es **iterativo** (pila explícita, no
+/// next event back in. It is **iterative** (explicit stack, not
 /// recursion) and has a hard cap on events ⇒ **always terminates**.
 pub fn bucle(estado: Estado, evento_inicial: Evento, deps: &mut Deps<'_>) -> (Estado, Informe) {
     let mut estado = estado;
@@ -1134,7 +1134,7 @@ pub fn bucle(estado: Estado, evento_inicial: Evento, deps: &mut Deps<'_>) -> (Es
                 procesados += 1;
                 // The executor reports how many processes each call creates:
                 // the reducer needs it for the hard stop (reading, not
-                // efecto: no se ejecuta ninguna tool aquí).
+                // effect: no tool is executed here).
                 estado.spawns_por_llamada = deps.executor.spawns_per_call();
                 let (nuevo, efectos) = reducir(estado, evento);
                 estado = nuevo;
@@ -1146,7 +1146,7 @@ pub fn bucle(estado: Estado, evento_inicial: Evento, deps: &mut Deps<'_>) -> (Es
                 if let Some(efecto) = efectos.pop() {
                     let evento = despachar(&mut estado, &efecto, deps);
                     // The handler event is processed **before** the
-                    // resto de efectos (orden del pseudocódigo).
+                    // remaining effects (matching pseudocode order).
                     pila.push(Paso::Efectos(efectos));
                     pila.push(Paso::Evento(evento));
                 }
@@ -1191,7 +1191,7 @@ pub fn bucle(estado: Estado, evento_inicial: Evento, deps: &mut Deps<'_>) -> (Es
 mod tests {
     use super::*;
 
-    /// Backend falso: cuenta las llamadas al modelo.
+    /// Mock backend: counts model calls.
     struct FakeBackend {
         replies: Vec<Result<String, String>>,
         prompts: Vec<String>,
@@ -1226,7 +1226,7 @@ mod tests {
         }
     }
 
-    /// Ejecutor falso: cuenta las llamadas a las tools.
+    /// Mock executor: counts tool calls.
     struct FakeExecutor {
         calls: Vec<String>,
         spawns: u32,
@@ -1268,7 +1268,7 @@ mod tests {
         }
     }
 
-    /// Router falso.
+    /// Mock router.
     struct FakeRouter {
         fallback: Option<String>,
     }
@@ -1283,7 +1283,7 @@ mod tests {
         }
     }
 
-    /// Diario en memoria (implementa [`Diario`] sin tocar el disco).
+    /// In-memory journal (implements [`Diario`] without touching disk).
     #[derive(Default)]
     struct FakeDiario {
         entradas: Vec<FailureEntry>,
@@ -1382,7 +1382,7 @@ mod tests {
         assert_eq!(efectos.len(), 1);
         assert!(matches!(efectos[0], Efecto::Inferencia { .. }));
 
-        // Nadie se ha ejecutado: ni modelo, ni tools, ni disco.
+        // Nothing ran: no model, no tools, no disk.
         assert_eq!(backend.calls, 0);
         assert!(executor.calls.is_empty());
         assert!(diario.entradas.is_empty());
@@ -1509,7 +1509,7 @@ mod tests {
             otro => panic!("se esperaba tool result, obtuve {:?}", otro),
         }
 
-        // 3) El `ToolResult` vuelve al bucle: el reductor decide el siguiente
+        // 3) `ToolResult` returns to the loop: the reducer decides the next
         // effect.  With the **OK** tool the tick ends (0 effects); with the
         // tool **failed** the loop is corrected and asks again.
         let (estado, efectos) = reducir(estado, evento);
@@ -1643,7 +1643,7 @@ mod tests {
         );
         assert_eq!(informe.llamadas, 3);
         // The tool that fails is not repeated (fault memory) and the journal is
-        // escribió (el driver, no el reductor).
+        // written (by the driver, not the reducer).
         assert_eq!(executor.calls, vec!["tool:ls".to_string()]);
         assert!(!diario.entradas.is_empty());
         assert!(informe
@@ -1717,7 +1717,7 @@ mod tests {
 
     #[test]
     fn el_subagente_no_delega_y_el_interactivo_si() {
-        // Delegación en modo interactivo: el router decide el destino.
+        // Delegation in interactive mode: router decides destination.
         let mut backend = FakeBackend::new(vec![Ok(
             "{\"action\":\"delegate\",\"provider\":\"seere\",\"task_type\":\"build\"}".to_string(),
         )]);
@@ -1831,7 +1831,7 @@ mod tests {
     #[test]
     fn el_prompt_lo_arma_el_modulo_de_contexto() {
         // MEASURED (2026-11-28, pattern 6): meta-agent prompt exits
-        // `context::construir_contexto` => los bloques son los canónicos.
+        // `context::construir_contexto` => blocks are canonical.
         let p = construir_prompt("la tarea", &[prov("seere", true)], &[]);
         assert!(p.contains("[SISTEMA]"), "{}", p);
         assert!(p.contains("[REGLAS]"), "{}", p);
@@ -1870,8 +1870,8 @@ mod tests {
 
     #[test]
     fn el_prompt_es_determinista_byte_a_byte() {
-        // MEASURED (2026-11-28): mismo estado => mismo prompt (el módulo de
-        // contexto no mete el reloj ni el azar).
+        // MEASURED (2026-11-28): same state => same prompt (context module
+        // injects neither clock nor randomness).
         let a = construir_prompt("la tarea", &[prov("seere", true)], &["x".to_string()]);
         let b = construir_prompt("la tarea", &[prov("seere", true)], &["x".to_string()]);
         assert_eq!(a, b);
@@ -1896,7 +1896,7 @@ mod tests {
     fn el_prompt_y_el_contexto_coinciden_byte_a_byte() {
         // MEASURED (2026-11-28): the prompt **is** the context (there are not two
         // sources of truth): can be compared with the exact prompt that
-        // arma `context::construir_contexto` sin red.
+        // built by `context::construir_contexto` offline.
         let proveedores = [prov("seere", true)];
         let fallos = vec!["x".to_string()];
         let p = construir_prompt("la tarea", &proveedores, &fallos);

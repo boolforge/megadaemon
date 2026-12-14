@@ -8,22 +8,22 @@
 //! Module honesty rules:
 //!
 //! * Each profile carries `verified`: `true` only if **every** profile data is
-//!   ha comprobado contra documentación o un listing de Play Store; `false` si
-//!   alguna parte es de oídas (se marca en `notes`).
+//!   verified against official docs or a Play Store listing; `false` if
+//!   any part is unverified (flagged in `notes`).
 //! * Tokens that are detected are **never** displayed integers: only prefix and
 //! suffix (`sk-a…mn`). A `StorageScan` cannot filter a credential.
-//! * Los endpoints que no he podido confirmar llevan `endpoint_source:
-//!   inferred` en `features`.
+//! * Unconfirmed endpoints carry `endpoint_source:
+//!   inferred` in `features`.
 //!
-//! API pública:
+//! Public API:
 //!
 //! | Function | What does it do |
 //! |---|---|
-//! | `known_profiles()` | Catálogo de perfiles de apps (escritorio + Android) |
-//! | `scan_local_storage(root)` | Barrido recursivo con límites + URLs + tokens redactados |
-//! | `extract_endpoints(text)` | Extrae URLs de un bundle/config |
-//! | `data_exchange_plan(profile, root)` | Plan de exportación/importación idempotente a NDJSON |
-//! | `interop_notes(id)` | Notas de interoperación por app |
+//! | `known_profiles()` | Catalog of app profiles (desktop + Android) |
+//! | `scan_local_storage(root)` | Bounded recursive scan + URLs + redacted tokens |
+//! | `extract_endpoints(text)` | Extract URLs from a bundle/config |
+//! | `data_exchange_plan(profile, root)` | Idempotent export/import plan to NDJSON |
+//! | `interop_notes(id)` | Per-app interop notes |
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 // ========================================================================= //
-// Límites del barrido
+// Scan limits
 // ========================================================================= //
 
 /// Maximum sweep recursion depth.
@@ -60,7 +60,7 @@ pub struct AppProfile {
     pub id: String,
     /// `desktop-linux` | `desktop-macos` | `desktop-windows` | `android` | `cli`.
     pub platform: String,
-    /// Paquete Android (vacío si la app no existe en Android).
+    /// Android package (empty if the app does not exist on Android).
     pub package: String,
     /// Paths where the app saves its data (with `~` as home).
     pub data_paths: Vec<String>,
@@ -78,11 +78,11 @@ pub struct AppProfile {
     pub notes: String,
 }
 
-/// Catálogo de perfiles.
+/// Profile catalog.
 ///
 /// Each entry says where the data comes from: `verified: true` means that the
 /// path, format and package have been checked against documentation
-/// oficial o el listing de Play Store.
+/// official docs or the Play Store listing.
 pub fn known_profiles() -> Vec<AppProfile> {
     vec![
         // ---------------------------------------------------------- CLI ---
@@ -656,7 +656,7 @@ pub fn known_profiles() -> Vec<AppProfile> {
             id: "lucky-patcher".to_string(),
             platform: "android".to_string(),
             package: "ru.drjmwdme.cgwbfzijr".to_string(),
-            // Sin rutas de datos medidas: no se inventan.
+            // No measured data paths: none invented.
             data_paths: vec![],
             storage_formats: vec![],
             auth_storage: vec![],
@@ -710,16 +710,16 @@ pub fn known_profiles() -> Vec<AppProfile> {
     ]
 }
 
-/// Perfil por id.
+/// Profile by ID.
 pub fn profile_by_id(id: &str) -> Option<AppProfile> {
     known_profiles().into_iter().find(|p| p.id == id)
 }
 
 // ========================================================================= //
-// Extracción de endpoints y tokens
+// Endpoint and token extraction
 // ========================================================================= //
 
-/// ¿Es delimitador de una URL?
+/// Is this a URL delimiter?
 fn is_url_delimiter(c: u8) -> bool {
     matches!(
         c,
@@ -741,12 +741,12 @@ fn is_url_delimiter(c: u8) -> bool {
     )
 }
 
-/// Extrae URLs de un texto (bundle JS, config, log…).
+/// Extract URLs from text (JS bundle, config, log…).
 ///
 /// Without `regex` and without copying the rest of the text at each position (which makes it
 /// converted into O(n²) on files of several MB): working on the
 /// bytes and consumes the URL up to a delimiter. It is deduplicated while preserving
-/// el orden de aparición.
+/// order of appearance.
 pub fn extract_endpoints(text: &str) -> Vec<String> {
     let b = text.as_bytes();
     let mut out: Vec<String> = Vec::new();
@@ -825,8 +825,8 @@ const SECRET_KEYS: &[&str] = &[
 
 /// Extracts values ​​that look like credentials from text.
 ///
-/// Devuelve pares `(clave, valor redactado)`. El valor **nunca** aparece
-/// entero: sólo prefijo y sufijo.
+/// Returns `(key, redacted_value)` pairs. The value **never** appears
+/// in full: only prefix and suffix.
 pub fn extract_secrets(text: &str) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     let lower = text.to_ascii_lowercase();
@@ -837,7 +837,7 @@ pub fn extract_secrets(text: &str) -> Vec<(String, String)> {
             let pos = from + idx;
             from = pos + key.len();
             // A separator is required before the value. The key may come
-            // entrecomillada (JSON: `"api_key": "valor"`), así que se salta
+            // quoted (JSON: `"api_key": "value"`), so skip
             // the closing quote before searching for `:` or `=`.
             let after = text[pos + key.len()..].trim_start();
             let after = after
@@ -871,19 +871,19 @@ pub fn extract_secrets(text: &str) -> Vec<(String, String)> {
 }
 
 // ========================================================================= //
-// Barrido del almacenamiento local
+// Local storage scan
 // ========================================================================= //
 
 /// A file found in the sweep.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct ScannedFile {
-    /// Ruta absoluta en el sistema de ficheros.
+    /// Absolute filesystem path.
     pub path: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
-    /// Clasificación (`sqlite`, `leveldb`, `jsonl`, `json`, `cookies`, `log`…).
+    /// Classification (`sqlite`, `leveldb`, `jsonl`, `json`, `cookies`, `log`…).
     pub kind: String,
-    /// Fecha de modificación en ISO-8601 (`Z`).
+    /// Modification timestamp in ISO-8601 (`Z`).
     pub mtime: String,
     /// SHA-256 of the content (empty if the file exceeds `MAX_HASH_BYTES`).
     pub sha256: String,
@@ -893,10 +893,10 @@ pub struct ScannedFile {
     pub redacted_tokens: Vec<String>,
 }
 
-/// Resultado de un barrido.
+/// Scan result.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct StorageScan {
-    /// Ficheros encontrados.
+    /// Files found.
     pub files: Vec<ScannedFile>,
     /// Resumen (JSON libre): recuentos, URLs y tokens redactados.
     pub summary: Value,
@@ -954,13 +954,13 @@ pub fn classify_file(path: &Path) -> String {
     "other".to_string()
 }
 
-/// Convierte un timestamp UNIX a una fecha ISO-8601 (`YYYY-MM-DDTHH:MM:SSZ`).
+/// Convert a Unix timestamp to an ISO-8601 date (`YYYY-MM-DDTHH:MM:SSZ`).
 fn format_mtime(secs: i64) -> String {
     let days = secs.div_euclid(86_400);
     let rem = secs.rem_euclid(86_400);
     let (h, mi, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
 
-    // Algoritmo civil de Howard Hinnant (days → y/m/d).
+    // Howard Hinnant civil-date algorithm (days → y/m/d).
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -986,9 +986,9 @@ fn sha256_hex(data: &[u8]) -> String {
     s
 }
 
-/// Escanea un directorio recursivamente.
+/// Scan a directory recursively.
 ///
-/// Límites: [`MAX_SCAN_DEPTH`], [`MAX_SCAN_FILES`], [`MAX_HASH_BYTES`] y
+/// Limits: [`MAX_SCAN_DEPTH`], [`MAX_SCAN_FILES`], [`MAX_HASH_BYTES`], and
 /// [`MAX_TEXT_BYTES`]. It never follows symbolic links (avoids cycles).
 pub fn scan_local_storage(root: &str) -> StorageScan {
     let mut files: Vec<ScannedFile> = Vec::new();
@@ -1096,7 +1096,7 @@ fn walk(
         }
     };
 
-    // Orden estable: primero directorios, luego ficheros, por nombre.
+    // Stable order: directories first, then files, by name.
     let mut sorted: Vec<PathBuf> = Vec::new();
     for entry in entries.flatten() {
         sorted.push(entry.path());
@@ -1109,7 +1109,7 @@ fn walk(
             Err(_) => continue,
         };
         if meta.file_type().is_symlink() {
-            continue; // No se siguen enlaces: pueden crear ciclos.
+            continue; // Symlinks are not followed: they can create cycles.
         }
         if meta.is_dir() {
             walk(
@@ -1206,7 +1206,7 @@ fn is_textual(kind: &str) -> bool {
 }
 
 // ========================================================================= //
-// Plan de intercambio de datos
+// Data exchange plan
 // ========================================================================= //
 
 /// A file to export.
@@ -1214,30 +1214,30 @@ fn is_textual(kind: &str) -> bool {
 pub struct ExportItem {
     /// Source path (on the computer where the app lives).
     pub source: String,
-    /// Ruta de destino canónica (NDJSON).
+    /// Canonical destination path (NDJSON).
     pub target: String,
     /// Size in bytes of the source (or the generated NDJSON).
     pub bytes: u64,
-    /// Formato del origen (`jsonl`, `sqlite`, `json`…).
+    /// Source format (`jsonl`, `sqlite`, `json`…).
     pub kind: String,
-    /// SHA-256 del contenido de origen (vacío si no se pudo calcular).
+    /// Source content SHA-256 (empty if it could not be computed).
     pub sha256: String,
-    /// ¿Va cifrado en reposo?
+    /// Encrypted at rest?
     pub encrypted: bool,
 }
 
-/// Plan de exportación/importación.
+/// Export/import plan.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct ExportPlan {
-    /// Ficheros a exportar.
+    /// Files to export.
     pub items: Vec<ExportItem>,
-    /// Total de bytes del plan.
+    /// Total bytes in the plan.
     pub total_bytes: u64,
     /// Notices: what cannot be exported, what must be reviewed by hand...
     pub warnings: Vec<String>,
-    /// Hash del plan completo: sirve de ancla de idempotencia.
+    /// Hash of the full plan: serves as an idempotency anchor.
     pub plan_hash: String,
-    /// Formato canónico de destino.
+    /// Canonical destination format.
     pub canonical_format: String,
 }
 
@@ -1314,7 +1314,7 @@ pub fn data_exchange_plan(profile: &AppProfile, source_root: &str) -> ExportPlan
         }
     }
 
-    // Credenciales: se listan pero **no** se copian al destino canónico.
+    // Credentials: listed, but **not** copied to the canonical destination.
     if !profile.auth_storage.is_empty() {
         warnings.push(format!(
             "credenciales detectadas (NO se exportan, sólo se listan): {}",
@@ -1409,7 +1409,7 @@ fn plan_item(source: &Path, original: &Path, base: &str) -> Vec<ExportItem> {
     }]
 }
 
-/// Recorre un directorio buscando ficheros de datos.
+/// Walk a directory searching for data files.
 #[allow(clippy::too_many_arguments)]
 fn collect_dir(
     dir: &Path,
@@ -1498,7 +1498,7 @@ fn collect_dir(
 /// Converts a SQLite base to NDJSON (one JSON line per row).
 ///
 /// If the database cannot be opened (encrypted with the OS keyring, corrupted or
-/// otra app), devuelve `None`: es preferible no exportar a exportar basura.
+/// another app), returns `None`: better to export nothing than garbage.
 pub fn sqlite_to_ndjson(path: &Path) -> Option<(String, usize)> {
     let conn =
         rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
@@ -1562,7 +1562,7 @@ pub fn sqlite_to_ndjson(path: &Path) -> Option<(String, usize)> {
 }
 
 // ========================================================================= //
-// Notas de interoperación
+// Interoperability notes
 // ========================================================================= //
 
 /// Notes on how to interoperate with an app **without API key**.
@@ -1791,23 +1791,23 @@ pub fn interop_notes(profile_id: &str) -> Vec<String> {
 // ========================================================================= //
 
 /// Markers that betray a **repackaged patching toolkit** within a
-/// APK (DEX o AXML del manifiesto).
+/// APK (DEX or manifest AXML).
 ///
-/// Hechos medidos en el caso C2 (MarinaPatcher, `ru.drjmwdme.cgwbfzijr`, que
-/// es Lucky Patcher reempaquetado; su `classes.dex` coincide byte a byte con
+/// Measured facts in case C2 (MarinaPatcher, `ru.drjmwdme.cgwbfzijr`, which
+/// is repackaged Lucky Patcher; its `classes.dex` matches byte-for-byte
 /// that of the app installed on the mobile - see `docs/MARINA_PATCHER_ANALYSIS.md`):
 ///
 /// * **package** and **name** are the hiding; within the DEX
-///   identificadores **no** estan ofuscados (sin ProGuard/R8);
+///   identifiers are **not** obfuscated (no ProGuard/R8);
 /// * the APK carries **AOSP signing keys** (`testkey.*`, `media.*`,
-///   `platform.*`, `shared.*`, `keystore.ks`), el **apksigner** embebido y el
-///   servicio de **licencias de Play** (`ITestServiceInterface`) => puede
-///   re-firmar APKs y saltarse la verificacion de licencia;
-/// * es un **modulo Xposed/LSPosed** (`com.xposed.XSupport`);
-/// * **sube el APK que parchea** a un tercero (`patch.chelpus.com/submit`) y
+///   `platform.*`, `shared.*`, `keystore.ks`), embedded **apksigner**, and
+///   the **Play licensing** service (`ITestServiceInterface`) => can
+///   re-sign APKs and bypass license verification;
+/// * is an **Xposed/LSPosed module** (`com.xposed.XSupport`);
+/// * **uploads patched APKs** to a third party (`patch.chelpus.com/submit`) and
 /// use **non-TLS** endpoints and **raw IPs**.
 ///
-/// Formato de cada entrada: `(id, clase, severidad, marcador literal)`.
+/// Format of each entry: `(id, class, severity, literal marker)`.
 pub const PATCHER_TOOLKIT_MARKERS: &[(&str, &str, &str, &str)] = &[
     (
         "aosp-testkey-material",
@@ -1866,7 +1866,7 @@ pub const PATCHER_TOOLKIT_MARKERS: &[(&str, &str, &str, &str)] = &[
         "com.android.vending",
     ),
     // In the DEX the class goes with slashes ("Lcom/xposed/XSupport;"); with dots
-    // aparece en el manifiesto y en `assets/xposed_init`.
+    // appears in the manifest and in `assets/xposed_init`.
     ("xposed-module", "hook", "critical", "com.xposed.XSupport"),
     ("xposed-module", "hook", "critical", "com/xposed/XSupport"),
     ("xposed-metadata", "hook", "high", "xposedminversion"),
@@ -1927,7 +1927,7 @@ pub fn detect_patcher_toolkit_detail(text: &str) -> Vec<Value> {
 
 /// Real impact of a patching toolkit on a mobile with the bootloader
 /// **closed**: AOSP test keys **do not** pass AVB verification
-/// (particiones firmadas por Samsung) => no puede parchear apps de sistema.
+/// (Samsung-signed partitions) => cannot patch system apps.
 /// What remains is to ask for root, hook with Xposed, upload the target APK to
 /// a third party and speak over unencrypted HTTP.
 pub fn patcher_toolkit_impact_notes() -> Vec<&'static str> {
@@ -1947,18 +1947,18 @@ pub fn patcher_toolkit_impact_notes() -> Vec<&'static str> {
 //
 // The verdict **is not an opinion**: it comes from measured rules.
 //
-// * `DESINSTALAR`      — hay evidencia medida (permisos que la app no
+// * `DESINSTALAR`      — measured evidence against it (permissions the app
 // need, repackaged APK that uploads the APK to a third party, relict
 // disabled that occupies space, a duplicate whose function already covers the
-//   mega-binario Rust).
-// * `REIMPLEMENTAR EN RUST` — la función cabe en un módulo concreto del
+//   Rust mega-binary).
+// * `REIMPLEMENTAR EN RUST` — functionality fits in a specific module of the
 // mega-binary: the verdict **names the target module** so that the
-//   lista sea accionable.
-// * `KEEP`             — no hay evidencia medida en contra.  Las apps de
-//   sistema (Samsung, Google, AOSP) **no se desinstalan**: viven en
-//   `/system`, `/product` o `/vendor` y sólo se quitan con una partición.
+//   list is actionable.
+// * `KEEP`             — no measured evidence against it. System apps
+//   (Samsung, Google, AOSP) are **never uninstalled**: they live in
+//   `/system`, `/product`, or `/vendor` and require partition changes.
 //
-// Un módulo de destino marcado `nuevo:` todavía **no existe** en el repo:
+// A target module marked `nuevo:` does **not exist yet** in the repo:
 // It is the piece that must be written.
 
 /// Verdict: the app stays.
@@ -1970,9 +1970,9 @@ pub const VERDICT_REIMPLEMENTAR: &str = "REIMPLEMENTAR EN RUST";
 /// Verdict: the app is removed from the mobile.
 pub const VERDICT_DESINSTALAR: &str = "DESINSTALAR";
 
-/// Módulos destino del mega-binario: `(id, categoría, módulo, qué hace)`.
+/// Target modules of the mega-binary: `(id, category, module, what it does)`.
 ///
-/// El campo `módulo` es el **destino exacto**: lo que hay que escribir (o lo
+/// The `module` field is the **exact target**: what must be written (or what
 /// that already exists) so that the app can disappear.
 pub const RUST_TARGETS: &[(&str, &str, &str, &str)] = &[
     (
@@ -2067,19 +2067,19 @@ pub const RUST_TARGETS: &[(&str, &str, &str, &str)] = &[
     ),
 ];
 
-/// Catálogo curado de apps instaladas y su veredicto.
+/// Curated catalog of installed apps and their verdicts.
 ///
-/// Campos: `(paquete, nombre, categoría, veredicto, módulo Rust, motivo)`.
+/// Fields: `(package, name, category, verdict, Rust module, reason)`.
 ///
 /// The reason is **cut** on purpose: the measured detail (permissions,
 /// signature, status) is provided by the scanner at runtime; here goes the
-/// "por qué" qualitatively verificable.
-/// Catalogo curado de apps instaladas y su veredicto.
+/// qualitatively verifiable "why".
+/// Curated catalog of installed apps and their verdicts.
 ///
-/// Campos: `(paquete, nombre, categoria, veredicto, modulo Rust, motivo)`.
+/// Fields: `(package, name, category, verdict, Rust module, reason)`.
 ///
 /// The reason is **cut** on purpose: the measured detail (permissions,
-/// firma, estado) lo aporta el escaner en tiempo de ejecucion; aqui va el
+/// signature, status) is provided by the scanner at runtime; here goes the
 /// "why" qualitatively verifiable.
 pub const VERDICT_CATALOG: &[(&str, &str, &str, &str, &str, &str)] = &[
     (
@@ -2654,15 +2654,15 @@ pub const VERDICT_CATALOG: &[(&str, &str, &str, &str, &str, &str)] = &[
 
 /// Catalog file for a package.
 pub struct CatalogEntry {
-    /// Nombre legible de la app.
+    /// Human-readable app name.
     pub name: String,
-    /// Categoría funcional.
+    /// Functional category.
     pub category: String,
     /// Veredicto (`KEEP`, `REIMPLEMENTAR EN RUST`, `DESINSTALAR`).
     pub verdict: String,
     /// Target Rust module (empty if not applicable).
     pub rust_module: String,
-    /// Motivo (texto corto y verificable).
+    /// Reason (short, verifiable text).
     pub reason: String,
 }
 
@@ -2693,8 +2693,8 @@ pub fn is_system_app(apk_path: &str) -> bool {
 
 /// Verdict of an installed app, based on its **measurement** file.
 ///
-/// La ficha es la que devuelve `crate::apk_inventory::scan_installed`.
-/// Devuelve `{ verdict, reason, rust_module, source }`.
+/// The record comes from `crate::apk_inventory::scan_installed`.
+/// Returns `{ verdict, reason, rust_module, source }`.
 pub fn verdict_for(record: &Value) -> Value {
     let package = record["package"].as_str().unwrap_or("").to_string();
     let apk_path = record["apk_path"].as_str().unwrap_or("");
@@ -2768,7 +2768,7 @@ pub fn verdict_for(record: &Value) -> Value {
             "source": "medido",
         });
     }
-    // 2.b2) App heredada (targetSdk < 26) con permisos peligrosos: el
+    // 2.b2) Legacy app (targetSdk < 26) with dangerous permissions: the
     // installer grants them without asking, so the risk is real.
     if target > 0 && target < 26 && dangerous >= 3 {
         return json!({
@@ -2790,7 +2790,7 @@ pub fn verdict_for(record: &Value) -> Value {
             "source": "medido",
         });
     }
-    // 2.d) Empaquetador o framework de parche: es material de RE, no de uso diario.
+    // 2.d) Packer or patch framework: RE material, not for daily use.
     if !packs.is_empty() || !frameworks.is_empty() {
         let mut what = packs.clone();
         what.extend(frameworks.clone());
@@ -2813,7 +2813,7 @@ pub fn verdict_for(record: &Value) -> Value {
     })
 }
 
-/// Resumen de veredictos de un conjunto de fichas.
+/// Verdict summary for a set of app records.
 pub fn verdict_summary(records: &[Value]) -> Value {
     let mut keep = 0usize;
     let mut reimplementar = 0usize;
@@ -2977,7 +2977,7 @@ mod tests {
         assert!(urls.contains(&"https://api.example.com/v1?x=1".to_string()));
         assert!(urls.contains(&"https://chatgpt.com/backend-api/conversation".to_string()));
         assert_eq!(urls.len(), 4, "urls duplicadas o de más: {:?}", urls);
-        // Sin duplicados.
+        // No duplicates.
         let mut dedup = urls.clone();
         dedup.sort();
         dedup.dedup();
@@ -3244,7 +3244,7 @@ mod tests {
 
     #[test]
     fn detecta_toolkit_de_parcheo_reampaquetado() {
-        // Marcadores medidos en el caso C2 (MarinaPatcher / Lucky Patcher).
+        // Markers measured in case C2 (MarinaPatcher / Lucky Patcher).
         let dex =
             "Lcom/android/apksigner/ApkSignerTool;Lcom/android/vending/ITestServiceInterface;\
                    Lcom/xposed/XSupport;testkey.pk8;keystore.ks;http://patch.chelpus.com/submit;\
@@ -3293,7 +3293,7 @@ mod tests {
     }
 
     // ================================================================= //
-    // Tests del motor de veredictos
+    // Verdict engine tests
     // ================================================================= //
 
     #[test]
@@ -3309,7 +3309,7 @@ mod tests {
 
     #[test]
     fn el_veredicto_medido_saca_los_relictos_y_deja_el_sistema() {
-        // Relicto deshabilitado con permisos peligrosos.
+        // Disabled relic with dangerous permissions.
         let rec = json!({
             "package": "com.relicto",
             "apk_path": "/data/app/~~x==/com.relicto/base.apk",
@@ -3329,7 +3329,7 @@ mod tests {
         assert_eq!(v["source"], json!("medido"));
         assert!(v["reason"].as_str().unwrap_or("").contains("deshabilitada"));
 
-        // App de sistema: nunca se desinstala.
+        // System app: never uninstalled.
         let sistema = json!({
             "package": "com.samsung.android.foo",
             "apk_path": "/system/priv-app/foo/foo.apk",
