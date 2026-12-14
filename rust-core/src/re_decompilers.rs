@@ -1,22 +1,22 @@
-//! MegaDaemon — registro de motores de decompilación (multi-motor).
+//! MegaDaemon — decompilation engine registry (multi-engine).
 //!
-//! A **same input and output contract** for several engines, so
-//! that can be launched separately, compared and then merged:
+//! A **shared input and output contract** for multiple engines, so
+//! they can be launched separately, compared, and then merged:
 //!
-//! * **Entrada**: un TSV de anclas `0xADDR \t nombre \t simbolo_original \t loc \t tag`
-//! (the same one that consumes the GhidraScript embedded in `crate::ghidra`).
-//! * **Salida**: un `.c` por función en `<out>/<tag>__<nombre>.c`, con la misma
-//! `//` header that Ghidra writes, plus a `_decompile_report.tsv` with the
-//! same columns ⇒ `crate::re_fusion` can merge either.
+//! * **Input**: an anchors TSV `0xADDR \t nombre \t simbolo_original \t loc \t tag`
+//!   (the same one consumed by the GhidraScript embedded in `crate::ghidra`).
+//! * **Output**: one `.c` per function in `<out>/<tag>__<nombre>.c`, with the same
+//!   `//` header that Ghidra writes, plus a `_decompile_report.tsv` with the
+//!   same columns ⇒ `crate::re_fusion` can merge either.
 //!
-//! Motores:
-//! * [`Backend::Ghidra`] — el motor propio: Ghidra headless + `MdGhidra.java`.
+//! Engines:
+//! * [`Backend::Ghidra`] — our own engine: headless Ghidra + `MdGhidra.java`.
 //! * [`Backend::RizinGhidra`] — radare2 + the **r2ghidra** plugin: the *same*
-//! Ghidra decompiler compiled to C++, without JVM. Measured in this repo:
-//! ~5.6 functions/s vs. ~1.2 functions/s of the JVM (same machine).
+//!   Ghidra decompiler compiled to C++, without JVM. Measured in this repo:
+//!   ~5.6 functions/s vs. ~1.2 functions/s for the JVM (same machine).
 //!
 //! None of this replaces `crate::ghidra`: it is the second engine for
-//! **contrastar** el resultado (doctrina de `docs/RECONSTRUCCION_MULTI_METODO.md`).
+//! **cross-checking** the result (doctrine of `docs/RECONSTRUCCION_MULTI_METODO.md`).
 
 use crate::ghidra::{Anchor, DecompileOutcome, DecompileRow, GhidraReport};
 use serde::{Deserialize, Serialize};
@@ -27,12 +27,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-/// Error del registro de motores.
+/// Engine registry error.
 #[derive(Debug)]
 pub enum DeError {
     /// A tool is missing or a path is incorrectly set.
     Config(String),
-    /// Fallo de E/S.
+    /// I/O failure.
     Io(String),
     /// The tool ran but ended badly.
     Exec(String),
@@ -60,11 +60,11 @@ fn decompiler_precision() -> f64 {
     crate::effective_config::f64_de("re.decompiler_precision", 1000.0)
 }
 
-/// Motor de decompilación.
+/// Decompilation engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Backend {
-    /// Ghidra headless con el GhidraScript embebido (`crate::ghidra`).
+    /// Headless Ghidra with the embedded GhidraScript (`crate::ghidra`).
     Ghidra,
     /// radare2 with the r2ghidra plugin.
     RizinGhidra,
@@ -82,7 +82,7 @@ impl Backend {
         }
     }
 
-    /// Interpreta el nombre de un motor (`ghidra`, `rizin-ghidra`, `r2ghidra`…).
+    /// Parses an engine name (`ghidra`, `rizin-ghidra`, `r2ghidra`…).
     pub fn parse(s: &str) -> Option<Backend> {
         match s.trim().to_ascii_lowercase().as_str() {
             "ghidra" => Some(Backend::Ghidra),
@@ -102,26 +102,26 @@ impl fmt::Display for Backend {
 // r2ghidra engine configuration
 // ---------------------------------------------------------------------------
 
-/// Where is radare2, the r2ghidra plugin and how to launch it.
+/// Where radare2 and the r2ghidra plugin are, and how to launch it.
 ///
-/// The default routes are **the ones measured in this sandbox** (2026-11-27):
-/// el plugin exige `GLIBC_2.38` y `GLIBCXX_3.4.32`, así que hay que correr
+/// The default paths are **the ones measured in this sandbox** (2026-11-27):
+/// the plugin requires `GLIBC_2.38` and `GLIBCXX_3.4.32`, so it must run
 /// under a newer glibc using the explicit loader.
 #[derive(Debug, Clone)]
 pub struct RizinGhidraConfig {
     /// radare2 binary (or the loader that wraps it).
     pub r2_bin: PathBuf,
-    /// Cargador ELF (`ld-linux-x86-64.so.2`) si hace falta otra glibc.
+    /// ELF loader (`ld-linux-x86-64.so.2`) if another glibc is needed.
     pub loader: Option<PathBuf>,
     /// Library paths for the loader.
     pub library_path: Option<String>,
-    /// Directorio con los `.sla`/`.pspec` de r2ghidra (`SLEIGHHOME`).
+    /// Directory with r2ghidra's `.sla`/`.pspec` files (`SLEIGHHOME`).
     pub sleigh_home: Option<PathBuf>,
-    /// Segundos máximos por lote.
+    /// Maximum seconds per batch.
     pub timeout_secs: u64,
-    /// Functions by invocation of radare2 (amortizes the startup).
+    /// Functions per radare2 invocation (amortizes startup).
     pub chunk: usize,
-    /// Cap on the size of a function when estimated by the following VA.
+    /// Cap on the size of a function when estimated by the next VA.
     pub max_func_bytes: u64,
 }
 
@@ -209,12 +209,12 @@ pub fn detect_rizin_ghidra(cfg: &RizinGhidraConfig) -> DeResult<PathBuf> {
 }
 
 // ---------------------------------------------------------------------------
-// Utilidades compartidas
+// Shared utilities
 // ---------------------------------------------------------------------------
 
-/// Converts a symbol name to a secure file name.
+/// Converts a symbol name to a safe file name.
 ///
-/// Misma regla que el GhidraScript embebido: `[A-Za-z0-9._-]` y 150 caracteres.
+/// Same rule as the embedded GhidraScript: `[A-Za-z0-9._-]` and 150 characters.
 pub fn sanitize_symbol(name: &str) -> String {
     let mut out: String = name
         .chars()
@@ -232,12 +232,12 @@ pub fn sanitize_symbol(name: &str) -> String {
     out
 }
 
-/// Estimate the size of each function: the difference with the next VA.
+/// Estimates the size of each function: the difference with the next VA.
 ///
-/// Las fronteras **no se adivinan**: salen de la tabla del `pclntab` de Go
-/// (`go.funcs.tsv`), donde las funciones van en orden de dirección. El tope
-/// `max_func_bytes` evita que un hueco enorme (datos entre funciones) se
-/// interprete como cuerpo.
+/// Boundaries are **not guessed**: they come from Go's `pclntab` table
+/// (`go.funcs.tsv`), where functions are sorted by address. The
+/// `max_func_bytes` cap prevents a huge gap (data between functions) from being
+/// interpreted as a function body.
 pub fn sizes_por_frontera(
     anchors: &[Anchor],
     max_func_bytes: u64,
@@ -261,14 +261,14 @@ pub fn sizes_por_frontera(
     mapa
 }
 
-/// Build the radare2 script for a batch of anchors.
+/// Builds the radare2 script for a batch of anchors.
 ///
-/// Receta **medida** (2026-11-27) contra `liblanguage_server.so`:
+/// **Measured** recipe (2026-11-27) against `liblanguage_server.so`:
 /// `af+ addr nombre; afb+ addr addr tamano; pdg @ addr > fichero`
 ///
 /// * The name must be **unique**: if repeated, radare2 says "dupped function".
-/// * `afb+` toma `<fcn_at> <bbat> <bbsz>`: con el orden equivocado, radare2
-///   avisa "Unaligned function" y el resultado es basura.
+/// * `afb+` takes `<fcn_at> <bbat> <bbsz>`: in the wrong order, radare2
+///   warns "Unaligned function" and the result is garbage.
 pub fn build_r2_script(
     anchors: &[Anchor],
     sizes: &std::collections::BTreeMap<u64, u64>,
@@ -282,10 +282,10 @@ pub fn build_r2_script(
         if !usados.insert(nombre.clone()) {
             nombre = format!("{}_{:x}", nombre, a.addr);
         }
-        // MEASURED 2026-11-27: el `tag` es la ruta del paquete Go y lleva "/" (p.ej.
-        // "third_party/go"); the Ghidra script used it as is in the name
-        // file and failed with FileNotFoundException at 351 of 400
-        // functions. Here it is cleaned the same as in the own engine.
+        // MEASURED 2026-11-27: `tag` is the Go package path and contains "/" (e.g.
+        // "third_party/go"); the Ghidra script used it as-is in the file
+        // name and failed with FileNotFoundException on 351 of 400
+        // functions. Here it is sanitized the same way as in our own engine.
         let safe_tag = sanitize_symbol(&a.tag);
         let destino = out_dir.join(format!("{}__{}.c", safe_tag, nombre));
         script.push_str(&format!(
@@ -302,7 +302,7 @@ pub fn build_r2_script(
     script
 }
 
-/// Cabecera `//` que escribe Ghidra: la misma, para que la fusión no distinga.
+/// `//` header written by Ghidra: the same one, so fusion does not distinguish.
 fn cabecera_comentario(a: &Anchor, motor: &str) -> String {
     format!(
         "// {}\n// original Go symbol : {}\n// source location    : {}\n// entry address      : {:#x}\n// decompiler         : {}\n\n",
@@ -311,13 +311,13 @@ fn cabecera_comentario(a: &Anchor, motor: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// El motor r2ghidra
+// The r2ghidra engine
 // ---------------------------------------------------------------------------
 
-/// Launch radare2 with the r2ghidra plugin and decompile the anchors.
+/// Launches radare2 with the r2ghidra plugin and decompiles the anchors.
 ///
-/// Devuelve el mismo `DecompileOutcome` que el motor de Ghidra ⇒ quien llama
-/// no distingue el motor salvo por `report.stage`.
+/// Returns the same `DecompileOutcome` as the Ghidra engine ⇒ callers
+/// cannot tell the engines apart except by `report.stage`.
 pub fn decompile_anchors_rizin(
     binario: &Path,
     cfg: &RizinGhidraConfig,
@@ -426,9 +426,9 @@ fn decompile_lote(
     sizes: &std::collections::BTreeMap<u64, u64>,
     out_dir: &Path,
 ) -> DeResult<(Vec<DecompileRow>, Vec<String>)> {
-    // MEASURED (2026-11-27): `lote` es `&[&Anchor]` (el lote se arma con
+    // MEASURED (2026-11-27): `lote` is `&[&Anchor]` (the batch is built with
     // references so as not to copy the anchors) but `build_r2_script` takes
-    // `&[Anchor]` => E0308.  Se desreferencia el lote aqui.
+    // `&[Anchor]` => E0308. The batch is dereferenced here.
     let lote_plano: Vec<Anchor> = lote.iter().map(|a| (*a).clone()).collect();
     let script = build_r2_script(&lote_plano, sizes, out_dir);
     let ruta_script = out_dir.join("_lote.r2");
@@ -510,12 +510,12 @@ fn decompile_lote(
 }
 
 // ---------------------------------------------------------------------------
-// Comparativa entre motores
+// Comparison between engines
 // ---------------------------------------------------------------------------
 
 /// Result of comparing the pseudocode of two engines on the same
 /// functions. It is the *measurable* form of the multi-engine doctrine: it does not trust
-/// "It seems that the second one is better," he says.
+/// "it seems the second one is better", it measures it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ComparacionFila {
     pub addr: String,
@@ -526,7 +526,7 @@ pub struct ComparacionFila {
     pub jaccard_llamadas: f64,
 }
 
-/// Resumen de la comparación.
+/// Comparison summary.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ComparacionResumen {
     pub muestra: usize,
@@ -597,7 +597,7 @@ pub fn identificadores(texto: &str) -> BTreeSet<String> {
     out
 }
 
-/// Nombres de función que aparecen llamados (`nombre(`).
+/// Function names that appear as calls (`name(`).
 pub fn llamadas(texto: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let bytes: Vec<char> = texto.chars().collect();
@@ -608,17 +608,17 @@ pub fn llamadas(texto: &str) -> BTreeSet<String> {
             while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == '_') {
                 i += 1;
             }
-            // look at the next non-white character
+            // look at the next non-whitespace character
             let mut j = i;
             while j < bytes.len() && bytes[j].is_whitespace() {
                 j += 1;
             }
             if j < bytes.len() && bytes[j] == '(' && j > inicio {
-                // MEASURED (2026-11-27): `nombre()` seguido de `{` es la
-                // DEFINICION de una funcion, no una llamada: si se contaba,
+                // MEASURED (2026-11-27): `name()` followed by `{` is the
+                // DEFINITION of a function, not a call: if counted,
                 // each function was listed as if it were calling itself (and the
                 // function name is not similarity information between
-                // dos ficheros).
+                // two files).
                 let mut k = j + 1;
                 while k < bytes.len() && bytes[k].is_whitespace() {
                     k += 1;
@@ -641,7 +641,7 @@ pub fn llamadas(texto: &str) -> BTreeSet<String> {
     out
 }
 
-/// Jaccard de dos conjuntos.
+/// Jaccard index of two sets.
 pub fn jaccard(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
     if a.is_empty() && b.is_empty() {
         return 1.0;
@@ -658,9 +658,9 @@ pub fn jaccard(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
     }
 }
 
-/// Compara dos conjuntos de pseudocódigo (motor A frente a motor B).
+/// Compares two sets of pseudocode (engine A vs. engine B).
 ///
-/// `a` y `b` van emparejados por índice: cada elemento es `(nombre, texto)`.
+/// `a` and `b` are paired by index: each element is `(name, text)`.
 pub fn comparar_pseudocodigo(
     motor_a: &str,
     motor_b: &str,
@@ -725,7 +725,7 @@ fn mediana(v: &[f64]) -> f64 {
 }
 
 /// Reads a `_decompile_report.tsv` (the one written by Ghidra and the one written by this
-/// módulo): `addr name orig loc tag ghidra_name sig body dec_ok dec_err out`.
+/// module): `addr name orig loc tag ghidra_name sig body dec_ok dec_err out`.
 pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
     let raw = fs::read_to_string(path)
         .map_err(|e| DeError::Io(format!("no se pudo leer {}: {}", path.display(), e)))?;
@@ -739,9 +739,9 @@ pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
             continue;
         }
         // MEASURED (2026-11-27): the first line of Ghidra's report is the
-        // CABECERA ("addr\tname\torig\tloc\t..."), no una fila: se leia
-        // as if it were just another function (and with 11 columns, the filter
-        // "p.len() < 11" no la descartaba).
+        // HEADER ("addr\tname\torig\tloc\t..."), not a row: it was being read
+        // as if it were just another function (and with 11 columns, the
+        // "p.len() < 11" filter did not discard it).
         if p[0] == "addr" {
             continue;
         }
@@ -764,8 +764,8 @@ pub fn leer_informe(path: &Path) -> DeResult<Vec<DecompileRow>> {
 
 /// Compare the pseudocode left by **two engines** in two directories.
 ///
-/// Matches by function name (not by position) ⇒ the result is not
-/// It depends on the order in which each engine wrote its report.
+/// Matches by function name (not by position) ⇒ the result does not
+/// depend on the order in which each engine wrote its report.
 pub fn comparar_con_pseudocodigo(
     dir_a: &Path,
     dir_b: &Path,
@@ -791,7 +791,7 @@ pub fn comparar_con_pseudocodigo(
         nombres.push(r.name.clone());
         pares.push((r.name.clone(), format!("{}\u{1}{}", ta, tb)));
     }
-    // separamos los dos textos
+    // split the two texts
     let mut a_txt: Vec<(String, String)> = Vec::with_capacity(pares.len());
     let mut b_txt: Vec<(String, String)> = Vec::with_capacity(pares.len());
     for (i, (_n, t)) in pares.into_iter().enumerate() {

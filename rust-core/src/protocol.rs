@@ -1,44 +1,44 @@
-//! MegaDaemon v16 — PROTOCOLO del «app-server» (JSON-RPC 2.0).
+//! MegaDaemon v16 — "app-server" PROTOCOL (JSON-RPC 2.0).
 //!
 //! ## Why this module
 //!
-//! MegaDaemon ya expone endpoints HTTP ad-hoc (`/v1/chat/completions`,
-//! `/api/chat`, `/api/providers`, Gemini dialect `/v1internal:*`).  But
+//! MegaDaemon already exposes ad-hoc HTTP endpoints (`/v1/chat/completions`,
+//! `/api/chat`, `/api/providers`, Gemini dialect `/v1internal:*`). However,
 //! a client (the cockpit web GUI, the Antigravity client, an IDE, a
-//! mobile) does not have a stable CONTRACT: each endpoint is a different JSON and
-//! no one declares their version.  In `openai/codex` that problem is solved
-//! con un `app-server` y su protocolo tipado
+//! mobile device) does not have a stable CONTRACT: each endpoint has a different JSON shape and
+//! none declares its version. In `openai/codex` that problem is solved
+//! with an `app-server` and its typed protocol
 //! (`app-server-protocol`, `app-server-transport`, `app-server-client`,
 //! `app-server-daemon`, `app-server-remote-client`).
 //!
 //! This module is the contract: **types + version + method names**, without
-//! business logic.  The transport (HTTP or stdio) and the dispatcher go hand in hand
-//! another site; here is only what the client and the server have to do
-//! SHARE to be able to evolve without breaking.
+//! business logic. The transport (HTTP or stdio) and the dispatcher live
+//! elsewhere; here is only what the client and server must
+//! SHARE in order to evolve without breaking.
 //!
-//! ## Reglas del protocolo
+//! ## Protocol rules
 //!
-//! * Todo mensaje es un objeto JSON con `jsonrpc: "2.0"`.
-//! * `id` es `null` en las notificaciones (sin respuesta) y un valor
-//!   cualquiera en las peticiones.
-//! * El error va en `error` (objeto con `code`, `message` y `data`
-//!   opcional) y NUNCA junto a `result`.
-//! * `protocol_version` is set to the handshake (`initialize`) and both
-//! parties must say the same; if not, the server responds with an error
-//! and log out.
+//! * Every message is a JSON object with `jsonrpc: "2.0"`.
+//! * `id` is `null` in notifications (no response) and any value
+//!   in requests.
+//! * Errors go in `error` (object with `code`, `message`, and optional
+//!   `data`) and NEVER alongside `result`.
+//! * `protocol_version` is negotiated in the handshake (`initialize`) and both
+//!   sides must agree; otherwise, the server responds with an error
+//!   and closes the session.
 //!
-//! ## Métodos (v1)
+//! ## Methods (v1)
 //!
-//! | method | for what |
+//! | method | purpose |
 //! |---|---|
-//! | `initialize` | handshake: protocol version, capabilities and method list |
-//! | `session/create` | abre una sesión de chat (modelo, system prompt) |
-//! | `session/list` | lista las sesiones abiertas |
-//! | `session/message` | send messages to a session and receive the response |
-//! | `session/abort` | corta una sesión en curso |
-//! | `tool/list` | herramientas MCP que el daemon expone |
-//! | `tool/call` | ejecuta una herramienta MCP |
-//! | `shutdown` | log out protocol |
+//! | `initialize` | handshake: protocol version, capabilities, and method list |
+//! | `session/create` | opens a chat session (model, system prompt) |
+//! | `session/list` | lists open sessions |
+//! | `session/message` | sends messages to a session and receives the response |
+//! | `session/abort` | aborts an in-progress session |
+//! | `tool/list` | MCP tools exposed by the daemon |
+//! | `tool/call` | executes an MCP tool |
+//! | `shutdown` | protocol shutdown |
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -74,15 +74,15 @@ pub fn metodos() -> Vec<String> {
 
 /// Protocol error codes (JSON-RPC + MegaDaemon's own).
 pub mod error_code {
-    /// JSON inválido.
+    /// Invalid JSON.
     pub const PARSE_ERROR: i64 = -32700;
     /// The envelope is not a valid JSON-RPC object.
     pub const INVALID_REQUEST: i64 = -32600;
-    /// El método no existe.
+    /// Method does not exist.
     pub const METHOD_NOT_FOUND: i64 = -32601;
     /// The parameters are not valid.
     pub const INVALID_PARAMS: i64 = -32602;
-    /// Error interno del daemon.
+    /// Internal daemon error.
     pub const INTERNAL: i64 = -32000;
 
     /// The code of the invalid request error (the configuration decides).
@@ -92,20 +92,20 @@ pub mod error_code {
     }
 }
 
-/// Una petición (JSON-RPC 2.0).
+/// A request (JSON-RPC 2.0).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Request {
-    /// `jsonrpc` siempre vale "2.0".
+    /// `jsonrpc` is always "2.0".
     #[serde(default = "jsonrpc_version")]
     pub jsonrpc: String,
     /// Request identifier; `null` = notification (no response).
     ///
-    /// OJO: si se serializa como `null` el cliente lo lee como "hay id".
-    /// En las notificaciones el campo se OMITE (`skip_serializing_if`), que
-    /// This is what distinguishes a notification from a request.
+    /// NOTE: if serialized as `null`, the client reads it as "has id".
+    /// In notifications the field is OMITTED (`skip_serializing_if`), which
+    /// is what distinguishes a notification from a request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<Value>,
-    /// Nombre del método.
+    /// Method name.
     pub method: String,
     /// Method parameters.
     #[serde(default)]
@@ -117,7 +117,7 @@ fn jsonrpc_version() -> String {
 }
 
 impl Request {
-    /// Petición normal (con `id`).
+    /// Normal request (with `id`).
     pub fn new(id: Value, method: &str, params: Value) -> Self {
         Request {
             jsonrpc: jsonrpc_version(),
@@ -127,7 +127,7 @@ impl Request {
         }
     }
 
-    /// Notificación (sin `id` ⇒ sin respuesta).
+    /// Notification (without `id` ⇒ no response).
     pub fn notification(method: &str, params: Value) -> Self {
         Request {
             jsonrpc: jsonrpc_version(),
@@ -156,7 +156,7 @@ pub struct Response {
     pub error: Option<Error>,
 }
 
-/// Un error de protocolo.
+/// A protocol error.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Error {
     pub code: i64,
@@ -184,7 +184,7 @@ impl Error {
 }
 
 impl Response {
-    /// Respuesta correcta.
+    /// Success response.
     pub fn ok(id: Option<Value>, result: Value) -> Self {
         Response {
             jsonrpc: jsonrpc_version(),
@@ -194,7 +194,7 @@ impl Response {
         }
     }
 
-    /// Respuesta de error.
+    /// Error response.
     pub fn err(id: Option<Value>, code: i64, message: &str) -> Self {
         Response {
             jsonrpc: jsonrpc_version(),
@@ -211,15 +211,15 @@ pub struct InitializeParams {
     /// Version that the client speaks.
     #[serde(default)]
     pub protocol_version: String,
-    /// Customer name (for registration).
+    /// Client name (for logging).
     #[serde(default)]
     pub client: String,
-    /// Client capabilities (free: `Value`).
+    /// Client capabilities (free-form: `Value`).
     #[serde(default)]
     pub capabilities: Value,
 }
 
-/// Respuesta del handshake `initialize`.
+/// Response to the `initialize` handshake.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InitializeResult {
     pub protocol_version: String,
@@ -235,7 +235,7 @@ pub struct ServerInfo {
     pub version: String,
 }
 
-/// Parámetros de `session/create`.
+/// Parameters for `session/create`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SessionCreateParams {
     /// Requested model (`None` = the default one in the vault).
@@ -252,7 +252,7 @@ pub struct Session {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    /// Marca de tiempo de creación (epoch, segundos).
+    /// Creation timestamp (epoch, seconds).
     pub created_at: i64,
 }
 
@@ -263,7 +263,7 @@ pub struct Message {
     pub content: String,
 }
 
-/// Parámetros de `session/message`.
+/// Parameters for `session/message`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SessionMessageParams {
     pub session_id: String,
@@ -271,22 +271,22 @@ pub struct SessionMessageParams {
     pub messages: Vec<Message>,
 }
 
-/// Parámetros de `tool/call`.
+/// Parameters for `tool/call`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ToolCallParams {
-    /// Nombre de la herramienta MCP.
+    /// Name of the MCP tool.
     pub name: String,
-    /// Argumentos de la llamada.
+    /// Call arguments.
     #[serde(default)]
     pub arguments: Value,
 }
 
-/// Resultado de una herramienta.
+/// Result of a tool call.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolCallResult {
-    /// `true` si la herramienta terminó bien.
+    /// `true` if the tool succeeded.
     pub ok: bool,
-    /// Salida de la herramienta.
+    /// Tool output.
     #[serde(default)]
     pub content: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]

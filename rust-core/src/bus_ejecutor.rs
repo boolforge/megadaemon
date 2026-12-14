@@ -1,48 +1,47 @@
-//! Bus command executor: **control the mobile without direct connection**.
+//! Bus command executor: **control the mobile device without a direct connection**.
 //!
-//! POR QUÉ
-//! -------
-//! MEASURED (2026-11-26): swarm goes blind when mobile tunnel
-//! goes down (the *quick tunnel* changes hostname and the canonical relay goes down).  The
-//! respuesta long-term no es "conectar mejor", es **invertir el sentido**:
-//! Instead of the root pushing commands to the mobile, the mobile **pulls** a
-//! bus y ejecuta lo que encuentra ahí.
+//! WHY
+//! ---
+//! MEASURED (2026-11-26): the swarm goes blind when the mobile tunnel
+//! goes down (the *quick tunnel* changes hostname and the canonical relay goes down). The
+//! long-term answer is not "connect better", it is **inverting the direction**:
+//! instead of root pushing commands to the mobile device, the mobile device **pulls** from a
+//! bus and executes what it finds there.
 //!
 //! This module is the "worker" that:
 //!
-//!   1. **sincroniza** el tablón de `resonance.rs` (el bus P2P por Drive que
-//!      ya existe: cartas firmadas Ed25519, `id = sha256(canonico)`, CRDT
-//! LWW with `epoca`+`seq`) ⇒ bring others' letters;
-//!   2. **selecciona** las que son órdenes para este nodo (`tipo == "orden"`
-//!      y `cuerpo.destino` == este nodo o `"*"`), ignorando las suyas;
-//! 3. **executes them** with the daemon's tools registry (`android::dispatch`),
-//! which is the SAME path that the API uses ⇒ there are not two implementations;
-//!   4. **responde** con una carta `tipo == "respuesta"` que lleva el
-//! result and the `idem_key` of the order (so that the issuer can
-//!      empareje).
+//!   1. **syncs** the `resonance.rs` board (the P2P bus over Drive that
+//!      already exists: Ed25519-signed letters, `id = sha256(canonico)`, LWW
+//!      CRDT with `epoca`+`seq`) ⇒ brings in other nodes' letters;
+//!   2. **selects** those that are commands for this node (`tipo == "orden"`
+//!      and `cuerpo.destino` == this node or `"*"`), ignoring its own;
+//!   3. **executes them** with the daemon's tools registry (`android::dispatch`),
+//!      which is the SAME path that the API uses ⇒ there are not two implementations;
+//!   4. **responds** with a `tipo == "respuesta"` letter carrying the
+//!      result and the command's `idem_key` (so the issuer can match it).
 //!
-//! IDEMPOTENCIA (lo importante)
-//! --------------------------
-//! A command takes `idem_key`.  The executor saves the keys **already
-//! executed** in state dir ⇒ repeat the deposit (for example, because
-//! two nodes synchronized the same card, or because the bus retries) **no**
-//! execute the order again.  Without this, an `am force-stop` would be repeated
+//! IDEMPOTENCY (the important part)
+//! --------------------------------
+//! A command carries an `idem_key`. The executor saves the **already
+//! executed** keys in the state dir ⇒ repeating delivery (for example, because
+//! two nodes synced the same letter, or because the bus retries) does **not**
+//! execute the command again. Without this, an `am force-stop` would be repeated
 //! every time it re-syncs.
 //!
-//! SEGURIDAD
-//! ---------
-//! * The letter must be **signed** by an issuer whose public key
-//!   conocemos; si no, se ignora y se cuenta como `sin_verificar`.
+//! SECURITY
+//! --------
+//! * The letter must be **signed** by an issuer whose public key we
+//!   know; otherwise, it is ignored and counted as `sin_verificar`.
 //! * Destructive commands require `confirm: true` in the body (same as
-//! the API): the executor does **not** execute them without it.
-//! * The executor has a **budget**: maximum number of orders per cycle and
-//! no heavy lifting if the battery is low (same criteria as the
-//!   resto del daemon: `battery_advanced::modo_ahorro_activo`).
+//!   the API): the executor does **not** execute them without it.
+//! * The executor has a **budget**: maximum number of commands per cycle and
+//!   no heavy work if the battery is low (same criteria as the
+//!   rest of the daemon: `battery_advanced::modo_ahorro_activo`).
 //!
-//! THIS MODULE IS OWN
-//! ---------------------
-//! It doesn't touch `lib.rs`, `main.rs`, `Cargo.toml` or any foreign modules: it uses the
-//! API pública de `resonance`, `android`, `battery_advanced` y `state_dir`.
+//! THIS MODULE IS SELF-CONTAINED
+//! -----------------------------
+//! It doesn't touch `lib.rs`, `main.rs`, `Cargo.toml`, or any foreign modules: it uses the
+//! public API of `resonance`, `android`, `battery_advanced`, and `state_dir`.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -80,7 +79,7 @@ pub fn max_por_ciclo() -> usize {
 pub struct Opciones {
     /// Node recipient of the orders (empty = the current one).
     pub nodo: String,
-    /// Presupuesto de órdenes en este ciclo.
+    /// Command budget for this cycle.
     pub maximo: usize,
     /// Run even if the battery is low (by default, no).
     pub forzar: bool,
@@ -151,11 +150,11 @@ pub fn guardar_ejecutadas(claves: &[String], state_dir: Option<&str>) -> Result<
 
 /// Is this letter an order for this node?
 ///
-/// Reglas:
-/// * el tipo debe ser `orden`;
-/// * `cuerpo.destino` debe ser el nodo, `"*"` o `"todos"`;
-/// * a **own** card is not executed (the node does not give orders to itself
-/// via the bus: that's a direct call).
+/// Rules:
+/// * `tipo` must be `orden`;
+/// * `cuerpo.destino` must be this node, `"*"`, or `"todos"`;
+/// * a node's **own** letter is not executed (the node does not give orders to itself
+///   via the bus: that is a direct call).
 pub fn es_para(carta: &crate::resonance::Carta, nodo: &str) -> bool {
     if carta.tipo != TIPO_ORDEN {
         return false;
@@ -169,8 +168,8 @@ pub fn es_para(carta: &crate::resonance::Carta, nodo: &str) -> bool {
 
 /// Is this letter a TASK for this node?
 ///
-/// Same rules as [`es_para`] but for task cards
-/// (`peticion`): no se ejecutan las propias.
+/// Same rules as [`es_para`] but for task letters
+/// (`peticion`): a node's own letters are not executed.
 pub fn es_para_tarea(carta: &crate::resonance::Carta, nodo: &str) -> bool {
     if carta.tipo != TIPO_PETICION {
         return false;
@@ -182,11 +181,11 @@ pub fn es_para_tarea(carta: &crate::resonance::Carta, nodo: &str) -> bool {
     destino.is_empty() || destino == "*" || destino == "todos" || destino == nodo
 }
 
-/// Extrae el `idem_key` de una orden.
+/// Extracts the `idem_key` from an order.
 ///
-/// If it does not come with it, it is derived from the `id` of the letter (which is the hash of the
-/// content) ⇒ **always** there is idempotence, even with emitters that do not
-/// la ponen.
+/// If it does not come with one, it is derived from the letter's `id` (which is the hash of the
+/// content) ⇒ there is **always** idempotency, even with issuers that do not
+/// set it.
 pub fn idem_key(carta: &crate::resonance::Carta) -> String {
     let k = carta.cuerpo["idem_key"].as_str().unwrap_or("").trim();
     if !k.is_empty() {
@@ -197,14 +196,14 @@ pub fn idem_key(carta: &crate::resonance::Carta) -> String {
 
 /// Does the order need explicit confirmation?
 ///
-/// Las acciones destructivas (`root_exec` con `confirm_destructive`, o las
-/// which the daemon itself marks as irreversible) require `confirm: true`.
+/// Destructive actions (`root_exec` with `confirm_destructive`, or those
+/// that the daemon itself marks as irreversible) require `confirm: true`.
 ///
 /// ⚠️ MEASURED (CI 2026-11-26): the first version required confirmation
-/// only if the sender himself marked `confirm_destructive` in the args ⇒ a
-/// orden `rm -rf /data` **sin** esa marca pasaba sin confirmar.  Ahora se
-/// see **content**: a potentially destructive shell command
-/// (detectada con el mismo criterio que `android::is_destructive`) SIEMPRE
+/// only if the sender itself marked `confirm_destructive` in the args ⇒ an
+/// `rm -rf /data` order **without** that flag passed unconfirmed. Now the
+/// **content** is inspected: a potentially destructive shell command
+/// (detected with the same criteria as `android::is_destructive`) ALWAYS
 /// requires confirmation, whether the issuer marks it or not.
 pub fn exige_confirmacion(cuerpo: &Value) -> bool {
     if cuerpo["confirm"].as_bool().unwrap_or(false) {
@@ -247,12 +246,12 @@ pub fn ejecutar_orden(cuerpo: &Value) -> Value {
     crate::android::dispatch(&tool, &args)
 }
 
-/// Ejecuta una TAREA (carta tipo `peticion`) de verdad.
+/// Actually executes a TASK (letter of type `peticion`).
 ///
-/// MEASURED (2026-12-03): UI tasks were posted where no one can see them
-/// leia (local board) and the only executor (this one) only knew how to execute
-/// android tools.  There is now one execution per task type and, when
-/// type is not known, ANSWERED is not known (garbage is not processed).
+/// MEASURED (2026-12-03): UI tasks were posted where no one read them
+/// (local board) and the only executor (this one) only knew how to execute
+/// Android tools. Now there is execution per task kind and, when the
+/// kind is unknown, it replies that it is unknown (garbage is not processed).
 pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
     let kind = cuerpo["kind"].as_str().unwrap_or("").trim().to_string();
     match kind.as_str() {
@@ -285,8 +284,8 @@ pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
         }
         "sync.local" => crate::sync::run_sync(None, false),
         "" => {
-            // Compatibilidad: una carta sin `kind` pero con `tool` es una
-            // orden de tool (el camino antiguo).
+            // Compatibility: a letter without `kind` but with `tool` is a
+            // tool command (the legacy path).
             let tool = cuerpo["tool"].as_str().unwrap_or("").trim();
             if tool.is_empty() {
                 return json!({"ok": false, "error": "falta_kind", "hint": "the task needs 'kind'"});
@@ -305,19 +304,19 @@ pub fn ejecutar_tarea(cuerpo: &Value, state: &str) -> Value {
 /// Result of a worker cycle.
 #[derive(Debug, Default)]
 pub struct Informe {
-    /// Órdenes ejecutadas.
+    /// Commands executed.
     pub ejecutadas: usize,
-    /// Órdenes saltadas por idempotencia.
+    /// Commands skipped due to idempotency.
     pub saltadas: usize,
-    /// Orders that required confirmation and did not bring it.
+    /// Commands that required confirmation and did not include it.
     pub sin_confirmar: usize,
-    /// Orders for another node (informational).
+    /// Commands for another node (informational).
     pub ajenas: usize,
-    /// Cartas sin firma válida (informativo).
+    /// Letters without a valid signature (informational).
     pub sin_verificar: usize,
-    /// Detalle por orden.
+    /// Per-command details.
     pub detalle: Vec<Value>,
-    /// El bus se sincronizó bien.
+    /// Whether the bus synced cleanly.
     pub bus_ok: bool,
     /// Reason why nothing was executed (if applicable).
     pub motivo: Option<String>,
@@ -392,7 +391,7 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
         }
     };
 
-    // 3) Seleccionar y ejecutar.
+    // 3) Select and execute.
     let mut ejecutadas = claves_ejecutadas(state_dir);
     let mut nuevas = Vec::new();
     let maximo = if opts.maximo == 0 {
@@ -418,8 +417,8 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
         }
         if opts.verificar_firmas && !carta.firma.is_empty() {
             // The signature is verified against the issuer's public key, which
-            // lives next to the state.  If it cannot be verified, the order will be
-            // salta (fail-closed).
+            // lives next to the state. If it cannot be verified, the order is
+            // skipped (fail-closed).
             let pub_ruta = PathBuf::from(&state).join(format!("clave-{}.ed25519.pub", carta.nodo));
             match std::fs::read_to_string(&pub_ruta) {
                 Ok(pub_hex) => {
@@ -515,12 +514,12 @@ pub fn ciclo(opts: &Opciones, state_dir: Option<&str>) -> Informe {
     inf
 }
 
-/// Hilo del worker: cicla cada `minutos`.
+/// Worker thread: cycles every `minutos`.
 ///
-/// The period is doubled in savings mode (same as telemetry).
+/// The period is doubled in power-saving mode (same as telemetry).
 pub fn bucle(minutos: u64, state_dir: Option<&str>) -> std::thread::JoinHandle<()> {
-    // El `state_dir` se convierte a `String` ANTES de moverlo al hilo: si
-    // were a reference, the thread could not outlive the borrower.
+    // `state_dir` is converted to `String` BEFORE moving it into the thread: if it
+    // were a reference, the thread could not outlive the borrow.
     let sd = state_dir.map(|s| s.to_string());
     std::thread::Builder::new()
         .name("bus-worker".to_string())
@@ -619,7 +618,7 @@ mod tests {
     fn lo_destructivo_exige_confirmacion() {
         // ⚠️ Regression (IC of 2026-11-26): a destructive order without the
         // sender's `confirm_destructive` flag should NOT pass without
-        // confirm.  Look at the CONTENT of the command.
+        // confirm. Look at the CONTENT of the command.
         assert!(exige_confirmacion(&json!({
             "tool": "root_exec", "args": {"command": "rm -rf /data"}
         })));
@@ -670,11 +669,11 @@ mod tests {
     }
 
     /// AGENTIC PROOF: the worker EXECUTES the task that another node publishes
-    /// (and delivers the message to your mailbox).
+    /// (and delivers the message to its mailbox).
     ///
     /// MEASURED (2026-12-03): tasks were published where no one read them
-    /// (tablón local) y el ejecutor no tenia rama para ellas => el
-    /// task subsystem did nothing.  This test closes it.
+    /// (local board) and the executor had no branch for them => the
+    /// task subsystem did nothing. This test closes it.
     #[test]
     fn el_worker_ejecuta_la_tarea_publicada() {
         let dir = std::env::temp_dir().join(format!("md-bus-tarea-{}", std::process::id()));

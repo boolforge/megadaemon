@@ -1,48 +1,48 @@
-//! Gestor de las grabaciones de llamada (estilo BCR-GUI) en Rust.
+//! Call recording manager (BCR-GUI style) in Rust.
 //!
-//! **Legal scope (important):** this module **does not record**. The recording
-//! makes the **native Samsung** recorder, which in Europe **notifies the
-//! otra parte** (obligatorio: art. 197 CP + GDPR en España). Grabar en
-//! Silence to a third party without their consent is a crime. What we do do is
-//! **gestionar** lo ya grabado:
+//! **Legal scope (important):** this module **does not record**. Recording
+//! is done by the **native Samsung** recorder, which in Europe **notifies the
+//! other party** (mandatory: Art. 197 CP + GDPR in Spain). Silently recording
+//! a third party without their consent is a crime. What we do is
+//! **manage** what is already recorded:
 //!
-//! 1. **Inventory**: List recordings with size, date and SHA-256.
-//! 2. **Package**: Prepare the encrypted *pack* for the vault (AES-256-GCM).
+//! 1. **Inventory**: list recordings with size, date, and SHA-256.
+//! 2. **Package**: prepare the encrypted *pack* for the vault (AES-256-GCM).
 //! 3. **Transcribe**: leave the *hook* toward an ASR (the audio is sent to a
-//! configurable external service; The module does not have an ASR motor).
-//! 4. **Subir**: plan de subida a Drive por trozos (resumible, sin copias
-//! local) by reusing the streaming client.
+//!    configurable external service; the module does not have an ASR engine).
+//! 4. **Upload**: chunked Drive upload plan (resumable, without local
+//!    copies) by reusing the streaming client.
 //!
-//! Nota de interoperabilidad: **no** se integra con BCR (grabador open-source)
-//! because they are separate systems and they collide with each other (the BCR itself warns about this):
-//! or the native Samsung recorder, or BCR, never both.
+//! Interoperability note: it does **not** integrate with BCR (open-source recorder)
+//! because they are separate systems and collide with each other (BCR itself warns about this):
+//! either the native Samsung recorder or BCR, never both.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::drive_client::{chunk_plan, DriveChunkRange, DriveTarget};
 
-/// Metadatos de una grabación.
+/// Metadata for a recording.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordingMeta {
-    /// Absolute route on mobile.
+    /// Absolute path on mobile.
     pub path: String,
     /// File name.
     pub name: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
-    /// SHA-256 del contenido (clave del MANIFEST).
+    /// SHA-256 of the content (MANIFEST key).
     pub sha256: String,
-    /// Fecha de modificación (epoch, segundos).
+    /// Modification timestamp (epoch, seconds).
     pub modified: Option<i64>,
-    /// Transcripción si hay un `.txt`/`srt`/`vtt` al lado.
+    /// Transcript if there is a `.txt`/`srt`/`vtt` alongside it.
     pub transcript: Option<String>,
 }
 
-/// Extensiones de transcripción que se buscan junto al audio.
+/// Transcript extensions looked for alongside the audio.
 pub const TRANSCRIPT_EXTENSIONS: [&str; 3] = ["txt", "srt", "vtt"];
 
-/// Extensiones de audio que se consideran grabaciones.
+/// Audio extensions considered recordings.
 pub const AUDIO_EXTENSIONS: [&str; 6] = ["m4a", "mp4", "aac", "amr", "3gp", "ogg"];
 
 /// Is it a recording audio file?
@@ -83,9 +83,9 @@ fn hex(bytes: &[u8]) -> String {
     s
 }
 
-/// I would invent the recordings of a directory (recursive, read-only).
+/// Inventories the recordings in a directory (recursive, read-only).
 ///
-/// Busca también transcripciones junto al audio y las associates.
+/// Also looks for transcripts alongside the audio and associates them.
 pub fn scan_recordings(dir: &str) -> Result<Vec<RecordingMeta>, String> {
     let mut out: Vec<RecordingMeta> = Vec::new();
     scan_dir(dir, dir, &mut out, 0)?;
@@ -156,22 +156,22 @@ fn scan_dir(
 /// An entry from the vault *pack*.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VaultEntry {
-    /// Fichero de origen.
+    /// Source file.
     pub source: String,
-    /// Ruta dentro del pack cifrado.
+    /// Path inside the encrypted pack.
     pub dest: String,
-    /// SHA-256 (clave del MANIFEST).
+    /// SHA-256 (MANIFEST key).
     pub sha256: String,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub size: u64,
 }
 
-/// Prepare the vault *pack* for recordings.
+/// Prepares the vault *pack* for recordings.
 ///
-/// Estructura: `grabaciones/<AAAAMMDD>/<nombre>.m4a` + `grabaciones/<AAAAMMDD>/<nombre>.txt`
+/// Layout: `grabaciones/<YYYYMMDD>/<name>.m4a` + `grabaciones/<YYYYMMDD>/<name>.txt`
 /// (the transcript if it exists). **The pack is encrypted** with AES-256-GCM
-/// (`backup_vault::seal_dir_streaming`), so the content leaves the mobile
-/// sólo cifrado.
+/// (`backup_vault::seal_dir_streaming`), so content leaves the mobile device
+/// only in encrypted form.
 pub fn vault_pack(recordings: &[RecordingMeta]) -> Vec<VaultEntry> {
     let mut out = Vec::new();
     for r in recordings {
@@ -204,7 +204,7 @@ fn stem(name: &str) -> String {
 }
 
 fn day_stamp(epoch: i64) -> String {
-    // UTC simple (días desde la época) => AAAA-MM-DD
+    // Simple UTC (days since epoch) => YYYY-MM-DD
     let days = epoch.div_euclid(86_400);
     let (y, m, d) = civil_from_days(days);
     format!("{y:04}-{m:02}-{d:02}")
@@ -229,24 +229,24 @@ fn sha256_text(t: &str) -> String {
     hex(&h.finalize())
 }
 
-/// Backend de transcripción.
+/// Transcription backend.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TranscriptionBackend {
-    /// No transcription (only the encrypted audio is left in the vault).
+    /// No transcription (only the encrypted audio is kept in the vault).
     None,
-    /// Servicio compatible con la API de OpenAI (`/v1/audio/transcriptions`).
+    /// OpenAI API-compatible service (`/v1/audio/transcriptions`).
     OpenAiCompat {
-        /// URL base del servicio.
+        /// Service base URL.
         endpoint: String,
-        /// Nombre del modelo.
+        /// Model name.
         model: String,
     },
 }
 
-/// Plan de transcripción: qué enviar a qué sitio.
+/// Transcription plan: what to send and where.
 ///
-/// The module **does not** have an ASR engine: it prepares the request and returns what
-/// you have to send (file + endpoint + model). The network call is made by
+/// The module does **not** have an ASR engine: it prepares the request and returns what
+/// must be sent (file + endpoint + model). The network call is made by the
 /// executor (the daemon), with the credential in the secret store.
 pub fn transcription_plan(rec: &RecordingMeta, backend: &TranscriptionBackend) -> Vec<String> {
     match backend {
@@ -264,23 +264,23 @@ pub fn transcription_plan(rec: &RecordingMeta, backend: &TranscriptionBackend) -
     }
 }
 
-/// Plan for uploading recordings to Drive (in pieces, without local copies).
+/// Plan for uploading recordings to Drive (in chunks, without local copies).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveUploadItem {
-    /// Fichero local.
+    /// Local file.
     pub source: String,
-    /// Nombre en Drive.
+    /// Name in Drive.
     pub name: String,
-    /// Tamaño total.
+    /// Total size.
     pub size: u64,
-    /// Trozos a subir.
+    /// Chunks to upload.
     pub chunks: Vec<DriveChunkRange>,
 }
 
-/// Prepare to upload the recordings to Drive.
+/// Prepares to upload the recordings to Drive.
 ///
-/// Reuse the streaming client's chunk plan (256 KiB multiples), like this
-/// that the **resumable** upload and the SHA-256 verification are the same.
+/// Reuses the streaming client's chunk plan (256 KiB multiples), so
+/// the **resumable** upload and SHA-256 verification are the same.
 pub fn drive_upload_plan(
     recordings: &[RecordingMeta],
     folder_id: &str,
@@ -301,11 +301,11 @@ pub fn drive_upload_plan(
 /// Summary for the block report.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VaultReport {
-    /// Número de grabaciones.
+    /// Number of recordings.
     pub count: usize,
-    /// Bytes totales.
+    /// Total bytes.
     pub total_bytes: u64,
-    /// Grabaciones con transcripción.
+    /// Recordings with a transcript.
     pub with_transcript: usize,
     /// MANIFEST SHA-256 (hash of the hashes, in order).
     pub manifest_sha256: String,

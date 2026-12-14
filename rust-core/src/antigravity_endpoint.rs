@@ -1,66 +1,66 @@
-//! Endpoint Bridge: Make Antigravity Language Server (LS)
-//! talk **always** to the canonical MegaDaemon, and that the selector of the
-//! GUI ofrezca el modelo `megadaemon`.
+//! Endpoint Bridge: make Antigravity Language Server (LS)
+//! **always** talk to the canonical MegaDaemon, and make the GUI selector
+//! offer the `megadaemon` model.
 //!
 //! # What is measured (mobile S21, `com.agy` 2.11.0, 2026-11-22)
 //!
-//! 1. `runtime/bin/liblanguage_server.so` (ELF aarch64, 181.358.800 B) contiene
-//!    **una** vez la cadena `https://daily-cloudcode-pa.googleapis.com`
-//!    (42 B) → es el endpoint de Cloud Code. El LS llama
+//! 1. `runtime/bin/liblanguage_server.so` (ELF aarch64, 181,358,800 B) contains
+//!    the string `https://daily-cloudcode-pa.googleapis.com` **once**
+//!    (42 B) → this is the Cloud Code endpoint. The LS calls
 //!    `<base>/v1internal:generateContent` (MEASURED: strings
-//!    `/v1internal:generateContent` y `/v1internal:streamGenerateContent`).
+//!    `/v1internal:generateContent` and `/v1internal:streamGenerateContent`).
 //! 2. `web/generated/main.js` contains the model selector condition:
-//!    `osName==="linux"&&k.isGoogleInternal` ⇒ en Android los modelos
-//!    personalizados se marcan `disabled=true` y **la GUI no los ofrece**
-//!    (aunque el BYOM esté registrado en `antigravity_state.pbtxt`).
+//!    `osName==="linux"&&k.isGoogleInternal` ⇒ on Android, custom models
+//!    are marked `disabled=true` and **the GUI does not offer them**
+//!    (even if BYOM is registered in `antigravity_state.pbtxt`).
 //!
-//! # Referencia externa
+//! # External reference
 //!
-//! Proyecto `vahapogut/antigravity-add-model` (Apache-2.0), encontrado en el
-//! mobile in `/data/user/0/com.agy/files/antigravity-add-model`. does the same
-//! than here but with **your** proxy:
-//!   - `scripts/language-server-binary-patch.mjs`: sustituye la URL de Cloud
-//!     Code por `http://localhost:50999/v1internal/xxxxxxx` (42 B ⇒ el
-//! replacement **preserves the length**, so it works for any OS).
-//!   - `scripts/ide.mjs`: el IDE lee el ajuste oculto
-//!     `jetski.cloudCodeUrl` y lo inyecta como `CLOUD_CODE_URL` (o
-//!     `AGY_LLM_GATEWAY_URL`, que **sustituye la lista de modelos** nativa).
+//! Project `vahapogut/antigravity-add-model` (Apache-2.0), found on the
+//! mobile device at `/data/user/0/com.agy/files/antigravity-add-model`. Does the same
+//! as here, but with **its own** proxy:
+//!   - `scripts/language-server-binary-patch.mjs`: replaces the Cloud Code URL
+//!     with `http://localhost:50999/v1internal/xxxxxxx` (42 B ⇒ the
+//!     replacement **preserves the length**, so it works for any OS).
+//!   - `scripts/ide.mjs`: the IDE reads the hidden setting
+//!     `jetski.cloudCodeUrl` and injects it as `CLOUD_CODE_URL` (or
+//!     `AGY_LLM_GATEWAY_URL`, which **replaces the native model list**).
 //!
-//! This proxy is not reimplemented here: the **canonical gateway** of the
-//! MegaDaemon (dialecto Gemini ya implementado en `llm_gateway.rs`), de modo
-//! that there is no third inference engine.
+//! That proxy is not reimplemented here: the **canonical gateway** of
+//! MegaDaemon (Gemini dialect already implemented in `llm_gateway.rs`) is used, so
+//! there is no third inference engine.
 //!
-//! # Reglas
+//! # Rules
 //!
-//! * All patches are **reversible**: copy `.bak-megadaemon` before playing.
-//! * The binary patch **preserves the length** ⇒ does not change the layout
-//! of the ELF and the sha256 of the manifest is updated afterwards.
-//! * Nada se escribe sin `confirm=true` (MCP) / `--confirm` (CLI).
+//! * All patches are **reversible**: copy `.bak-megadaemon` before modifying.
+//! * The binary patch **preserves the length** ⇒ does not change the ELF
+//!   layout, and the manifest sha256 is updated afterward.
+//! * Nothing is written without `confirm=true` (MCP) / `--confirm` (CLI).
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// Endpoint de Cloud Code presente en el LS de Antigravity (42 bytes).
+/// Cloud Code endpoint present in the Antigravity LS (42 bytes).
 pub const CLOUCODE_URL: &str = "https://daily-cloudcode-pa.googleapis.com";
 
 /// Condition that the GUI uses to enable custom models.
 pub const GATE_CONDICION: &str = "osName===\"linux\"&&k.isGoogleInternal";
 
-/// Default port of the MegaDaemon gateway (cockpit) on the mobile.
+/// Default port of the MegaDaemon gateway (cockpit) on mobile.
 pub const PUERTO_GATEWAY: u16 = 9090;
 
 /// Ports that the daemon **actually listens on** (main + alias).
 ///
 /// MEASURED (2026-11-28, boss capture on mobile): the patch of the
 /// language server was applied with port **8080** and the daemon **was not
-/// I was listening** there ⇒ the Antigravity app responded
+/// listening** there ⇒ the Antigravity app responded
 /// `ERR_LLM_UNREACHABLE: LLM_UNREACHABLE:127.0.0.1:8080: Connection
 /// refused (error 111)` and the model never arrived.
 ///
-/// 8080 es un **alias** del cockpit (ver `cockpit_server::ALIAS_PORTS`):
-/// serves the SAME instance, so the Gemini dialect routes (which
-/// in loopback they are token-free) they respond there the same as in 9090.
+/// 8080 is an **alias** of the cockpit (see `cockpit_server::ALIAS_PORTS`):
+/// it serves the SAME instance, so the Gemini dialect routes (which
+/// on loopback are token-free) respond there the same as on 9090.
 pub const PUERTOS_SERVIDOS: &[u16] = &[8080, 9090];
 
 /// The endpoint of Cloud Code inside the language server.
@@ -130,19 +130,19 @@ pub fn fichero_secreto() -> String {
     crate::effective_config::string_de("seguridad.agy_fichero_secreto", "agy_proxy.secret")
 }
 
-/// ¿El daemon escucha en ese puerto?
+/// Does the daemon listen on this port?
 pub fn puerto_servido(p: u16) -> bool {
     puertos_servidos().contains(&p)
 }
 
-/// ¿Hay **algo** escuchando en `127.0.0.1:p` AHORA?
+/// Is there **something** listening on `127.0.0.1:p` RIGHT NOW?
 ///
-/// MEASURED (2026-11-28, mobile telemetry): 8080 is served by **web
-/// bridge** (`web_bridge.py`, un proceso de Termux) que reenvía al 9090 del
-/// daemon; and if the bridge is not there, it is served by the daemon itself with its alias.
+/// MEASURED (2026-11-28, mobile telemetry): 8080 is served by the **web
+/// bridge** (`web_bridge.py`, a Termux process) that forwards to the daemon's
+/// 9090; and if the bridge is not there, the daemon itself serves it with its alias.
 /// That is: "daemon port" and "port with listener" are NOT the same, and
 /// what decides whether the agent reaches the model is that there **is** someone
-/// escuchando.
+/// listening.
 pub fn puerto_con_listener(p: u16) -> bool {
     use std::net::{SocketAddr, TcpStream};
     use std::time::Duration;
@@ -152,11 +152,11 @@ pub fn puerto_con_listener(p: u16) -> bool {
 
 /// Does it make sense to patch the language server to this port?
 ///
-/// * el daemon lo sirve (alias o principal) ⇒ sí; o
+/// * the daemon serves it (alias or main) ⇒ yes; or
 /// * there is someone listening right now (the mobile web bridge).
 ///
 /// MEASURED (2026-11-28): patching to a port without a listener leaves the agent
-/// apuntando a un puerto muerto ⇒ `ERR_LLM_UNREACHABLE:127.0.0.1:8080`.
+/// pointing at a dead port ⇒ `ERR_LLM_UNREACHABLE:127.0.0.1:8080`.
 pub fn puerto_usable(p: u16) -> bool {
     puerto_servido(p) || puerto_con_listener(p)
 }
@@ -183,7 +183,7 @@ fn error_puerto_muerto(p: u16) -> String {
     )
 }
 
-/// Root of the app data on the mobile.
+/// Root of the app data on mobile.
 pub const RAIZ_APP: &str = "/data/user/0/com.agy/files";
 
 fn sha256_hex(datos: &[u8]) -> String {
@@ -195,15 +195,15 @@ fn sha256_de(p: &Path) -> Option<String> {
     Some(sha256_hex(&datos))
 }
 
-/// Candidatas del binario del language server.
+/// Language server binary candidates.
 ///
-/// MEASURED (2026-11-23): la ruta estaba HARDCODEADA y Antigravity, al
-/// update, you moved your runtime: the `.so` is no longer in
-/// `runtime/bin/liblanguage_server.so` sino en
-/// `standalone_runtime/bin/language_server`, y en `agy_standalone/bin` hay
-/// a **broken symlink** to the old path.  With the fixed route, the
+/// MEASURED (2026-11-23): the path was HARDCODED and when Antigravity
+/// updated, it moved its runtime: the `.so` is no longer at
+/// `runtime/bin/liblanguage_server.so` but at
+/// `standalone_runtime/bin/language_server`, and in `agy_standalone/bin` there is
+/// a **broken symlink** to the old path. With the fixed path,
 /// instrumentation failed with "No such file or directory" and the user
-/// He saw that "nothing was happening."
+/// saw that "nothing was happening."
 const CANDIDATAS_LS: &[&str] = &[
     "runtime/bin/liblanguage_server.so",
     "standalone_runtime/bin/liblanguage_server.so",
@@ -212,11 +212,11 @@ const CANDIDATAS_LS: &[&str] = &[
     "agy_standalone/bin/language_server",
 ];
 
-/// Ruta del binario del language server.
+/// Path of the language server binary.
 ///
-/// Se prueban las candidatas conocidas y, si ninguna existe, se **descubre**
-/// in the app tree (with limited and cached budget: the app tree
-/// la app es enorme).
+/// Known candidates are tried and, if none exist, it is **discovered**
+/// in the app tree (with a limited and cached budget: the app tree
+/// is huge).
 pub fn ruta_ls() -> PathBuf {
     let candidatas = candidatas_ls();
     for rel in &candidatas {
@@ -271,7 +271,7 @@ fn descubrir_ls() -> Option<PathBuf> {
             };
             let tam = meta.len();
             // The actual language server is ~180 MB: a symlink or stub will not
-            // sirve.  A igualdad de tamano, gana el mas reciente.
+            // do. On equal size, the most recent one wins.
             let fecha = meta
                 .modified()
                 .ok()
@@ -313,43 +313,43 @@ pub fn ruta_gate() -> PathBuf {
     PathBuf::from(raiz_app()).join("web/generated/main.js")
 }
 
-/// Longitud del secreto local del agente (hex).
+/// Length of the agent's local secret (hex).
 ///
-/// MEASURED (2026-11-23): la URL original (`https://daily-cloudcode-pa.googleapis.com`)
-/// measures **41** bytes, not 42 ⇒ with the prefix "/mda/" (5) the secret must
-/// measure 15 (21 + 5 + 15 = 41) or the URL does not fit and the patch is rejected.
+/// MEASURED (2026-11-23): the original URL (`https://daily-cloudcode-pa.googleapis.com`)
+/// is **41** bytes, not 42 ⇒ with the prefix "/mda/" (5) the secret must
+/// be 15 (21 + 5 + 15 = 41) or the URL does not fit and the patch is rejected.
 pub const LARGO_SECRETO: usize = 15;
 
 /// Prefix of the route that the **language server** uses to talk to the
 /// gateway.
 ///
 /// MEASURED (2026-11-23): with the previous prefix (`/v1internal/xxxx…`) the
-/// LS requests to the gateway ended in **403 "header missing"
-/// X-Seere-Auth-Token»**: The LS does not carry our session token (it cannot
-/// know) and the gate rejected it before reaching the shim ⇒ the app does not
-/// I could use the MegaDaemon model.
+/// LS requests to the gateway ended in **403 "missing header
+/// X-Seere-Auth-Token"**: the LS does not carry our session token (it cannot
+/// know it) and the gate rejected it before reaching the shim ⇒ the app could not
+/// use the MegaDaemon model.
 ///
-/// Now the prefix carries a **local secret**: `/mda/<16 hex>`.  He
-/// daemon validates the secret, considers the request authenticated and removes the
-/// prefix for the shim to route it like a normal Gemini request.
-/// El secreto vive en `<state>/agy_proxy.secret` (0600) y en el binario
-/// of the app (which only read the app and root) ⇒ the public tunnel cannot
-/// adivinarlo.
+/// Now the prefix carries a **local secret**: `/mda/<16 hex>`. The
+/// daemon validates the secret, considers the request authenticated, and strips the
+/// prefix so the shim routes it like a normal Gemini request.
+/// The secret lives in `<state>/agy_proxy.secret` (0600) and in the app's
+/// binary (which only the app and root can read) ⇒ the public tunnel cannot
+/// guess it.
 pub const PREFIJO_AGENTE: &str = "/mda";
 
-/// Secreto local del proxy del agente (15 hex, 0600, estable).
+/// Local secret of the agent proxy (15 hex, 0600, stable).
 ///
 /// It is created the first time and does not change: if it changed, the patched binary
-/// it would stop validating (and the 181 MB would have to be re-patched).
+/// would stop validating (and the 181 MB would have to be re-patched).
 pub fn secreto_agente() -> String {
     // Cache: it is consulted in EVERY request from the agent (the gate calls it) and
-    // The file is 16 bytes: it is not necessary to read it every time.
+    // the file is 16 bytes: it is not necessary to read it every time.
     //
-    // MEASURED (2026-11-23): con `get` + `set` dos hilos podían inicializar a
-    // at the same time and obtain **DIFFERENT secrets** (plan B used the watch) ⇒ the
-    // Patched URL and gate secret did not match (and the file
-    // acababa con otro valor).  `get_or_init` garantiza una sola
-    // inicialización.
+    // MEASURED (2026-11-23): with `get` + `set` two threads could initialize at
+    // the same time and obtain **DIFFERENT secrets** (plan B used the clock) ⇒ the
+    // patched URL and gate secret did not match (and the file
+    // ended up with another value). `get_or_init` guarantees a single
+    // initialization.
     static CACHE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     CACHE.get_or_init(secreto_agente_real).clone()
 }
@@ -363,7 +363,7 @@ fn secreto_agente_real() -> String {
             return t;
         }
     }
-    // 8 bytes de /dev/urandom en hexadecimal (16 caracteres).
+    // 8 bytes from /dev/urandom in hex (16 characters).
     let mut buf = [0u8; 8];
     let nuevo = match std::fs::File::open("/dev/urandom") {
         Ok(mut f) => {
@@ -381,7 +381,7 @@ fn secreto_agente_real() -> String {
             .collect::<String>()
     } else {
         // Plan B (without /dev/urandom): the kernel UUID (Linux and Android
-        // tienen) => 32 hex de verdad aleatorios.
+        // have it) => 32 truly random hex characters.
         //
         // MEASURED (2026-12-06, the forensic audit): the OLD plan B derived
         // the secret from the COMMIT of the build, and that commit is PUBLIC
@@ -416,7 +416,7 @@ fn secreto_agente_real() -> String {
 
 /// Destination URL for the LS, **same length** as [`CLOUCODE_URL`].
 ///
-/// `http://127.0.0.1:<puerto>/mda/<15 hex>` → 41 bytes exactos con un
+/// `http://127.0.0.1:<port>/mda/<15 hex>` → exact 41 bytes with a
 /// 4-digit port (21 + 5 + 15), the same as the original URL.
 pub fn url_destino(puerto: u16) -> String {
     let base = format!("http://127.0.0.1:{puerto}{}/", prefijo_agente());
@@ -433,14 +433,14 @@ pub fn url_destino(puerto: u16) -> String {
 
 /// Does this path come from the instrumented language server (correct secret)?
 ///
-/// If so, the request is authenticated by the secret and must be
-/// **remove prefix** before routing.
+/// If so, the request is authenticated by the secret and must have the
+/// **prefix removed** before routing.
 pub fn quitar_prefijo_agente(path: &str) -> Option<String> {
     let p = path.trim();
     let pref = format!("{}/", prefijo_agente());
     let resto = p.strip_prefix(pref.as_str())?;
-    // `get(..16)` devuelve None si no hay 16 bytes o si el 16 no cae en un
-    // character border (no `split_at`, which panics).
+    // `get(..16)` returns None if there are fewer than 16 bytes or if byte 16 does not fall on a
+    // character boundary (unlike `split_at`, which panics).
     let largo = largo_secreto();
     let secreto = resto.get(..largo)?;
     let cola = &resto[largo..];
@@ -485,7 +485,7 @@ pub fn es_ruta_del_agente(ruta: &str) -> bool {
     crate::agyshim::es_ruta_proxy(&p)
 }
 
-/// ¿La URL destino conserva la longitud exacta de la original?
+/// Does the destination URL preserve the exact length of the original?
 pub fn url_destino_valido(puerto: u16) -> bool {
     let u = url_destino(puerto);
     // MEASURED (2026-12-06): with an EMPTY secret (no entropy at all) the
@@ -496,11 +496,11 @@ pub fn url_destino_valido(puerto: u16) -> bool {
         && u.contains(&secreto_agente())
 }
 
-/// Catálogo de modelos en formato Gemini (`GET /v1beta/models`).
+/// Model catalog in Gemini format (`GET /v1beta/models`).
 ///
-/// Consumed by Antigravity LS when your endpoint points to the gateway
-/// (modo "LLM gateway"): la lista **sustituye** a la nativa de Google, así
-/// that here comes the `megadaemon` model and the vault providers.
+/// Consumed by Antigravity LS when its endpoint points to the gateway
+/// ("LLM gateway" mode): the list **replaces** Google's native list, so
+/// here come the `megadaemon` model and the vault providers.
 pub fn catalogo_gemini() -> Value {
     let vault = crate::providers::load_vault();
     let mut models: Vec<Value> = Vec::new();
@@ -547,10 +547,10 @@ pub fn estado() -> Value {
             let original_url = cloudcode_url();
             let original = original_url.as_bytes();
             let occ = d.windows(original.len()).filter(|w| *w == original).count();
-            // MEASURED (2026-11-28): The patch may have been applied with
-            // ANY of the ports served (8080 or 9090).  just look
-            // the default one gave "patched: false" with the binary
-            // parcheado de verdad ⇒ el Web UI no podía ni mostrar el estado.
+            // MEASURED (2026-11-28): the patch may have been applied with
+            // ANY of the served ports (8080 or 9090). Only checking
+            // the default one gave "patched: false" even with the binary
+            // actually patched ⇒ the Web UI could not even show the status.
             let mut parcheado = false;
             let mut url_en_disco: Option<String> = None;
             for p in puertos_servidos() {
@@ -708,9 +708,9 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
 
     if !respaldo.exists() {
         std::fs::copy(&ruta, &respaldo).map_err(|e| format!("backup: {e}"))?;
-        // MEASURED (2026-11-23): the copy is created by ROOT ⇒ if it is within the
-        // runtime of the app, the app cannot delete it when unpacking and
-        // NO ARRANCA.  Se devuelve al dueño de la app.
+        // MEASURED (2026-11-23): the copy is created by ROOT ⇒ if it is inside the
+        // app's runtime, the app cannot delete it when unpacking and
+        // DOES NOT START. It is returned to the app's owner.
         crate::antigravity_clone::devolver_al_dueno_de_la_app(&respaldo);
     }
     std::fs::write(&ruta, &datos).map_err(|e| format!("write: {e}"))?;
@@ -729,23 +729,23 @@ pub fn aplicar_endpoint(puerto: u16, confirmar: bool) -> Result<Value, String> {
     }))
 }
 
-/// Update the LS sha256 in `runtime/manifest.json` (exposed for
-/// que el módulo del "falso" (`antigravity_fake_so`) reutilice ESTA
-/// function and do not duplicate the manifest logic).
+/// Update the LS sha256 in `runtime/manifest.json` (exposed so that
+/// the "fake" module (`antigravity_fake_so`) reuses THIS
+/// function and does not duplicate the manifest logic).
 pub fn actualizar_manifesto_publico(sha: &str) -> bool {
     actualizar_manifesto(sha)
 }
 
 /// Update the LS sha256 in the runtime manifest.
 ///
-/// MEASURED (2026-11-23): el manifiesto declara `bin/liblanguage_server.so`,
+/// MEASURED (2026-11-23): the manifest declares `bin/liblanguage_server.so`,
 /// but after updating the app the file is called `language_server` and
-/// lives in another directory.  If the manifest does not match, the app **restores
-/// its runtime** and the instrumentation is lost (and the cycle starts again).
-/// aplicarla: un bucle).
+/// lives in another directory. If the manifest does not match, the app **restores
+/// its runtime** and instrumentation is lost (and the cycle starts again
+/// applying it: a loop).
 ///
-/// That is why ALL the keys that talk about "language_server" are updated,
-/// in addition to the real name of the file.
+/// That is why ALL keys that mention "language_server" are updated,
+/// in addition to the real file name.
 fn actualizar_manifesto(sha: &str) -> bool {
     let nombre_real = ruta_ls()
         .file_name()
@@ -957,10 +957,10 @@ mod tests {
 
     #[test]
     fn url_destino_conserva_longitud() {
-        // The agent prefix with its secret occupies 21 bytes: with one port
-        // of 4 digits the URL fits EXACTLY (42 bytes, like the original). With
-        // 5 dígitos NO cabe el secreto ⇒ `url_destino_valido` lo dice (y el
-        // patch refuses, instead writing a broken URL to the binary).
+        // The agent prefix with its secret occupies 21 bytes: with a 4-digit
+        // port the URL fits EXACTLY (42 bytes, like the original). With
+        // 5 digits the secret does NOT fit ⇒ `url_destino_valido` says so (and the
+        // patch refuses, instead of writing a broken URL to the binary).
         for p in [9090u16, 8080, 443] {
             assert_eq!(url_destino(p).len(), CLOUCODE_URL.len(), "puerto {p}");
             assert!(url_destino_valido(p), "puerto {p}");
@@ -1008,14 +1008,14 @@ mod tests {
             quitar_prefijo_agente(&ruta_x),
             Some("/v1internal:streamGenerateContent".to_string())
         );
-        // Un secreto equivocado NO autentica.
+        // A wrong secret does NOT authenticate.
         let falsa = if sec == "0123456789abcde" {
             "0123456789abcde0".to_string()
         } else {
             "0123456789abcde".to_string()
         };
         assert!(quitar_prefijo_agente(&format!("/mda/{falsa}/v1internal:x")).is_none());
-        // Y una ruta normal, tampoco.
+        // And a normal route does not either.
         assert!(quitar_prefijo_agente("/api/v2/dashboard").is_none());
     }
 
@@ -1037,8 +1037,8 @@ mod tests {
     }
     #[test]
     fn solo_se_puede_parchear_a_un_puerto_que_el_daemon_escucha() {
-        // MEASURED (2026-11-28): the patch was applied with the 8080 and the daemon did not
-        // lo escuchaba => la app: ERR_LLM_UNREACHABLE:127.0.0.1:8080.
+        // MEASURED (2026-11-28): the patch was applied with 8080 and the daemon was not
+        // listening on it => the app: ERR_LLM_UNREACHABLE:127.0.0.1:8080.
         assert!(puerto_servido(8080), "8080 is an alias of the cockpit");
         assert!(puerto_servido(9090), "9090 is the main port");
         assert!(!puerto_servido(50999), "with 5 digits the URL does not fit");

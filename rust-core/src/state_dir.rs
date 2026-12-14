@@ -1,43 +1,43 @@
 //! Instance state directory: **single source of truth**.
 //!
-//! ¿POR QUÉ?
-//! ---------
-//! `cockpit_server::state_dir()` es la ruta que usan el daemon, la bóveda de
-//! proveedores (`providers.rs`), el cliente de Drive (`google_auth.rs`) y el
-//! motor de backup. Al estar dentro de `cockpit_server` (un módulo de 107 KB
-//! which drags half a crate), any binary that wants to use the vault
-//! you have to compile the entire daemon.
+//! WHY?
+//! ----
+//! `cockpit_server::state_dir()` is the path used by the daemon, the provider
+//! vault (`providers.rs`), the Drive client (`google_auth.rs`), and the
+//! backup engine. Being inside `cockpit_server` (a 107 KB module
+//! that drags in half a crate), any binary that wants to use the vault
+//! has to compile the entire daemon.
 //!
-//! MEASURED 2026-11-22: el binario `md-backup` ARM64 pedía ~2,2 GB al rustc y
-//! the OOM killer killed it (6 SIGKILL) in a 3 GB container ⇒ the module
+//! MEASURED 2026-11-22: the ARM64 `md-backup` binary asked rustc for ~2.2 GB and
+//! the OOM killer killed it (6 SIGKILLs) in a 3 GB container ⇒ the module
 //! is extracted here and `cockpit_server::state_dir()` **delegates** to it ⇒ a single
-//! definición, dos usuarios.
+//! definition, two users.
 
-/// Default state directory (that of the app on the mobile).
+/// Default state directory (that of the app on mobile).
 pub const STATE_DIR: &str = "/data/user/0/com.agy/files/megadaemon/state";
 
 /// Default state directory OFF mobile (desktop and CI).
 ///
-/// MEASURED 2026-11-28 (CI run 46106444833): the default was the app path
-/// **ANDROID** for all hosts.  In the CI (Linux) that route does not exist and does not
-/// es escribible, y los **arneses de integración** (`rust-core/tests/`) enlazan
-/// the library **without** `cfg(test)` ⇒ `state_dir()` returned them
-/// `/data/user/0/com.agy/...` ⇒ "Permission denied (os error 13)" al guardar
-/// the quota status.  Outside of the mobile, the state goes to the user's home.
+/// MEASURED 2026-11-28 (CI run 46106444833): the default was the **ANDROID** app path
+/// for all hosts. In CI (Linux) that path does not exist and is not
+/// writable, and the **integration harnesses** (`rust-core/tests/`) link
+/// the library **without** `cfg(test)` ⇒ `state_dir()` returned
+/// `/data/user/0/com.agy/...` ⇒ "Permission denied (os error 13)" when saving
+/// quota state. Outside mobile, state goes to the user's home directory.
 pub const STATE_DIR_ESCRITORIO: &str = ".local/share/megadaemon/state";
 
-/// Directorio de estado de la instancia.
+/// Instance state directory.
 ///
 /// * `MEGADAEMON_STATE_DIR` if set (and not empty);
-/// * si no, [`STATE_DIR`].
+/// * otherwise, [`STATE_DIR`].
 pub fn state_dir() -> String {
-    // MEASURED 2026-11-25 (red CI, 3rd time): in the TESTS the status is the
-    // temporal por hilo (abajo).  Antes, `devlog::ruta()` usaba esta
-    // function ⇒ wrote in the mobile path (`/data/user/0/...`), which in
-    // el CI no es escribible ⇒ `append()` fallaba en silencio y el test
-    // leía 0 entradas.  En local pasaba (root) y en CI no.
+    // MEASURED 2026-11-25 (red CI, 3rd time): in TESTS the state is the
+    // per-thread temp directory (below). Previously, `devlog::ruta()` used this
+    // function ⇒ wrote to the mobile path (`/data/user/0/...`), which in
+    // CI is not writable ⇒ `append()` failed silently and the test
+    // read 0 entries. Locally it passed (root) and in CI it failed.
     // MEASURED (2026-12-06, CI): with a `return` inside the `cfg(test)`
-    // block, the `state_dir_real()` below was UNREACHABLE code in the test
+    // block, the `state_dir_real()` below was UNREACHABLE code in test
     // builds (warning `unreachable expression`) and the compiler did not
     // prove that the function returned `String` in both configurations.
     // Now each configuration has its own block as the LAST
@@ -52,21 +52,21 @@ pub fn state_dir() -> String {
     }
 }
 
-/// The REAL state (production): the env var if it is set, if not the host.
+/// The REAL state (production): the env var if it is set, otherwise the host default.
 ///
-/// MEASURED 2026-11-28 (CI run 46106444833): on Android (mobile) the status
-/// It is the one of the app; on any other host (desktop, CI) is the one on the
-/// user, because the app path **does not exist** there.
+/// MEASURED 2026-11-28 (CI run 46106444833): on Android (mobile) the state
+/// is the app's; on any other host (desktop, CI) it is the user's,
+/// because the app path **does not exist** there.
 fn state_dir_real() -> String {
     resolver(std::env::var("MEGADAEMON_STATE_DIR").ok().as_deref())
 }
 
-/// State resolution: **pure** (does not read the environment inside), so that
-/// can test without touching global variables (which in tests are of the
-/// proceso entero y los tests corren en paralelo).
+/// State resolution: **pure** (does not read the environment inside), so it
+/// can be tested without touching global variables (which in tests are
+/// process-wide and tests run in parallel).
 ///
-/// MEASURED 2026-11-28: env var commands; if it is not there (or is blank), the
-/// default depende del host.
+/// MEASURED 2026-11-28: env var takes precedence; if it is missing (or blank), the
+/// default depends on the host.
 pub fn resolver(env: Option<&str>) -> String {
     if let Some(d) = env {
         let d = d.trim();
@@ -77,12 +77,12 @@ pub fn resolver(env: Option<&str>) -> String {
     default_del_host()
 }
 
-/// The host's default: the app on Android, the user's on the rest.
+/// The host's default: the app's on Android, the user's on all other hosts.
 fn default_del_host() -> String {
     if cfg!(target_os = "android") {
         return STATE_DIR.to_string();
     }
-    // MEASURED 2026-11-28: sin `$HOME` no hay dónde escribir ⇒ se cae a la
+    // MEASURED 2026-11-28: without `$HOME` there is nowhere to write ⇒ fall back to the
     // app path (which at least is what the rest of the code expects).
     match std::env::var("HOME") {
         Ok(h) if !h.trim().is_empty() => {
@@ -93,36 +93,36 @@ fn default_del_host() -> String {
     }
 }
 
-/// TESTS status: one directory **per test thread**.
+/// TESTS state: one directory **per test thread**.
 ///
-/// MEASURED 2026-11-25 (CI rojo, run 0d74b89): los tests de Rust corren en
+/// MEASURED 2026-11-25 (red CI, run 0d74b89): Rust tests run in
 /// parallel within the same process and ALL share the same
-/// `state_dir` ⇒ are stepped on.  Measured red: `devlog` read the entry that
-/// había escrito otro test (`left: String("masa")`, `right: "prueba"`) y
+/// `state_dir` ⇒ they step on each other. Measured failure: `devlog` read the entry that
+/// another test had written (`left: String("masa")`, `right: "prueba"`) and
 /// `task_scheduler` saw the task claimed by another test.
 ///
 /// Here the directory is derived from the **thread name**, which in Rust is the
 /// test name ⇒ each test has its own state (files, queue,
-/// bitácora) y los tests que fijan `MEGADAEMON_STATE_DIR` siguen mandando
-/// (esa variable tiene prioridad).
+/// log) and tests that set `MEGADAEMON_STATE_DIR` still take precedence
+/// (that variable has priority).
 #[cfg(test)]
 pub fn state_dir_de_test() -> String {
-    // MEASURED 2026-11-25 (CI rojo, dos veces): la env var
-    // `MEGADAEMON_STATE_DIR` es GLOBAL AL PROCESO y los tests corren en
-    // PARALELO => el test que la fijaba se la quitaba al otro de al lado
-    // (`devlog` read 0 entries, `task_scheduler` saw task
-    // claimed).  Here the env var is NOT looked at: the status of each test is
-    // its temporal, derived from the thread.
+    // MEASURED 2026-11-25 (red CI, twice): the env var
+    // `MEGADAEMON_STATE_DIR` is PROCESS-GLOBAL and tests run in
+    // PARALLEL => the test setting it stole it from the test next to it
+    // (`devlog` read 0 entries, `task_scheduler` saw the task
+    // claimed). Here the env var is NOT checked: each test's state is
+    // its temp dir, derived from the thread.
     //
-    // MEASURED 2026-11-25 (red CI): the DEFAULT state dir is the path of the
-    // mobile (`/data/user/0/com.agy/files/megadaemon/state`), which in the CI does not
-    // es escribible => "Permission denied (os error 13)".  Los tests viven
-    // in a storm, by thread.
+    // MEASURED 2026-11-25 (red CI): the DEFAULT state dir is the mobile
+    // path (`/data/user/0/com.agy/files/megadaemon/state`), which in CI is not
+    // writable => "Permission denied (os error 13)". Tests live
+    // in a temp dir, per thread.
     let base = std::env::temp_dir().join(format!("megadaemon-test-{}", std::process::id()));
-    // The key is the **ThreadId**, not the name: MEASURED (red CI, 3rd time) the
-    // devlog kept crashing intermittently because two threads with the
-    // SAME name (or no name) shared the same directory.  He
-    // ThreadId is unique; The name is just so that the route is understood.
+    // The key is the **ThreadId**, not the name: MEASURED (red CI, 3rd time)
+    // devlog kept failing intermittently because two threads with the
+    // SAME name (or no name) shared the same directory. The
+    // ThreadId is unique; the name is only so the path is readable.
     let tid = format!("{:?}", std::thread::current().id());
     let tid_limpio: String = tid
         .chars()
@@ -156,13 +156,13 @@ mod tests {
 
     #[test]
     fn el_default_es_el_de_la_app_en_android_y_el_del_usuario_en_el_resto() {
-        // Sin `MEGADAEMON_STATE_DIR`, EN PRODUCCIÓN el valor es el del móvil.
-        // MEASURED 2026-11-25: not in the TESTS (the mobile route is not
-        // writeable in the IC and the tests would step on each other) ⇒ the state
-        // of a test is its time per thread.
-        // MEASURED 2026-11-28 (CI run 46106444833): the default was the path
-        // Android for ALL hosts; in Linux (CI) it does not exist ⇒ the
-        // arneses de integración fallaban con "Permission denied".
+        // Without `MEGADAEMON_STATE_DIR`, IN PRODUCTION the value is the mobile one.
+        // MEASURED 2026-11-25: not in TESTS (the mobile path is not
+        // writable in CI and tests would step on each other) ⇒ the state
+        // of a test is its temp dir per thread.
+        // MEASURED 2026-11-28 (CI run 46106444833): the default was the Android
+        // path for ALL hosts; on Linux (CI) it does not exist ⇒ the
+        // integration harnesses failed with "Permission denied".
         if cfg!(target_os = "android") {
             assert_eq!(state_dir_real(), STATE_DIR);
         } else {
@@ -182,9 +182,9 @@ mod tests {
         assert!(s.contains("megadaemon-test-"), "{s}");
     }
 
-    /// MEASURED (CI run 46106444833): the env var commands any default,
-    /// also outside the mobile.  The resolution PURE FUNCTION is tested
-    /// (the environment is not touched: in the tests it is global to the process).
+    /// MEASURED (CI run 46106444833): the env var overrides any default,
+    /// also outside mobile. The PURE resolution function is tested
+    /// (the environment is not touched: in tests it is process-global).
     #[test]
     fn la_env_var_manda_sobre_el_default_del_host() {
         assert_eq!(resolver(Some("/tmp/x")), "/tmp/x");
@@ -195,8 +195,8 @@ mod tests {
     }
 
     /// MEASURED (red CI, 3rd time): two threads with the SAME name shared
-    /// the state ⇒ the test read what the other person had written.  With the
-    /// ThreadId la clave es única.
+    /// state ⇒ the test read what the other thread had written. With
+    /// ThreadId the key is unique.
     #[test]
     fn el_estado_es_distinto_por_hilo() {
         let a = state_dir();

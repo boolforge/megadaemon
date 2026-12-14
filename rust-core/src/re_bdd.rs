@@ -1,43 +1,43 @@
-//! MegaDaemon v13.4 — Forma canónica BDD para vectores de bits.
+//! MegaDaemon v13.4 — BDD canonical form for bit vectors.
 //!
-//! ## Por qué BDD y no polinomios
+//! ## Why BDD and not polynomials
 //!
 //! The first version of the MBA engine (`re_mba`, historical) used integer polynomials
-//! on boolean variables.  It worked **halfway**: two expressions with the same
-//! function could give different polynomials, because carry arithmetic
-//! depende de **cómo** se descomponga la suma.  Concretamente, la identidad
-//! clásica
+//! over boolean variables. It worked **halfway**: two expressions with the same
+//! function could yield different polynomials, because carry arithmetic
+//! depends on **how** the sum is decomposed. Specifically, the classic
+//! identity
 //!
 //! ```text
 //! (x ^ y) + 2*(x & y)  ==  x + y
 //! ```
 //!
-//! es cierta como enteros, pero el polinomio de `x + y` (que arrastra la cadena de
-//! acarreos) **no** coincide con el de `(x^y) + 2*(x&y)` (que arrastra otra cadena
-//! of hauling).  The comparison of polynomials gave "non-equivalents" for a
-//! manual identity ⇒ the engine had to resort to sampling and the test no longer
-//! era total.
+//! holds over integers, but the polynomial of `x + y` (which carries one carry
+//! chain) does **not** match that of `(x^y) + 2*(x&y)` (which carries a different
+//! carry chain). Polynomial comparison returned "not equivalent" for a
+//! textbook identity ⇒ the engine had to resort to sampling and the proof was no longer
+//! total.
 //!
-//! The correct canonical form here is the **Reduced and Ordered BDD** (ROBDD) of the
+//! The right canonical form here is the **Reduced Ordered BDD** (ROBDD) of the
 //! function of each bit: the ROBDD of a Boolean function is **unique** (given a
-//! ordering of variables), so two expressions are equivalent as vectors
-//! of bits **if and only if** their BDDs match.  That's a complete decision, no
+//! variable ordering), so two expressions are equivalent as bit
+//! vectors **if and only if** their BDDs match. That is a complete decision, not
 //! a heuristic, and the canonical node also serves as a "summary" of the expression.
 //!
-//! ## Ordenación de variables
+//! ## Variable ordering
 //!
-//! Las variables son los **bits de entrada** de cada operando: `(operando, bit)`.
-//! Se ordenan **por bit primero** (`bit * nº_operandos + índice_operando`) para que el
-//! bit `i` of the result depends only on variables with a lower index: thus BDDs
-//! del sumador salen lineales en `n` en vez de exponenciales.
+//! The variables are the **input bits** of each operand: `(operand, bit)`.
+//! They are ordered **by bit first** (`bit * num_operands + operand_index`) so that
+//! bit `i` of the result depends only on variables with a lower index: thus adder
+//! BDDs grow linearly in `n` instead of exponentially.
 //!
-//! ## Límites
+//! ## Limits
 //!
-//! * `re.bdd_max_nodes` acota el tamaño del BDD: si una función patológica lo revienta,
-//!   la canonicalización devuelve `None` y el motor lo declara en el informe
-//! (never "approves" without being able to verify).
-//! * `MUL` between two **non-constant** operands does not have bit decomposition
-//! polynomial: canonicalization fails and semantic verification falls.
+//! * `re.bdd_max_nodes` bounds the BDD size: if a pathological function blows past it,
+//!   canonicalization returns `None` and the engine reports it in the report
+//!   (it never "approves" without being able to verify).
+//! * `MUL` between two **non-constant** operands does not have a polynomial bit
+//!   decomposition: canonicalization fails and semantic verification falls back.
 
 #![allow(dead_code)]
 
@@ -51,37 +51,37 @@ fn max_nodes() -> usize {
     crate::effective_config::u64_de("re.bdd_max_nodes", 400_000) as usize
 }
 
-/// Identificador de nodo BDD.  `0` = FALSO, `1` = VERDADERO.
+/// BDD node identifier. `0` = FALSE, `1` = TRUE.
 pub type BddId = u32;
 
-/// Variable = bit de un operando.  Identificador = `bit * names.len() + idx_operando`.
+/// Variable = bit of an operand. Identifier = `bit * names.len() + operand_idx`.
 pub type VarId = u32;
 
-/// Sorting of variables shared by the expressions being compared.
+/// Variable ordering shared by the expressions being compared.
 #[derive(Clone, Debug, Default)]
 pub struct VarOrder {
-    /// Nombres de los operandos, ordenados.
+    /// Operand names, sorted.
     pub names: Vec<String>,
-    /// Anchura máxima en bits.
+    /// Maximum width in bits.
     pub max_width: u32,
 }
 
 impl VarOrder {
-    /// Constructs the sort from a set of names.
+    /// Constructs the ordering from a set of names.
     pub fn new(mut names: Vec<String>, max_width: u32) -> Self {
         names.sort();
         names.dedup();
         VarOrder { names, max_width }
     }
 
-    /// Identificador de la variable `(name, bit)`.
+    /// Identifier of the variable `(name, bit)`.
     pub fn id(&self, name: &str, bit: u32) -> Option<VarId> {
         let idx = self.names.iter().position(|n| n == name)?;
         Some(bit * self.names.len() as u32 + idx as u32)
     }
 }
 
-/// Nodo BDD: variable y sus dos cofactores.
+/// BDD node: variable and its two cofactors.
 #[derive(Clone, Copy, Debug)]
 struct Node {
     var: VarId,
@@ -89,7 +89,7 @@ struct Node {
     high: BddId,
 }
 
-/// Gestor de BDDs con tabla única y caché de `ite`.
+/// BDD manager with unique table and `ite` cache.
 #[derive(Debug)]
 pub struct Bdd {
     nodes: Vec<Node>,
@@ -113,7 +113,7 @@ impl Bdd {
             ite_cache: HashMap::new(),
             hash_cache: HashMap::new(),
         };
-        // 0 = FALSO, 1 = VERDADERO (terminales sin variable).
+        // 0 = FALSE, 1 = TRUE (terminals without a variable).
         b.nodes.push(Node {
             var: u32::MAX,
             low: 0,
@@ -127,12 +127,12 @@ impl Bdd {
         b
     }
 
-    /// Número de nodos vivos.
+    /// Number of live nodes.
     pub fn node_count(&self) -> usize {
         self.nodes.len()
     }
 
-    /// Variable del nodo (`u32::MAX` si es terminal).
+    /// Node variable (`u32::MAX` if terminal).
     pub fn var_of(&self, n: BddId) -> VarId {
         self.nodes[n as usize].var
     }
@@ -164,7 +164,7 @@ impl Bdd {
         Some(id)
     }
 
-    /// Variable (terminal o no).
+    /// Variable (terminal or not).
     pub fn var_node(&mut self, v: VarId) -> BddId {
         self.mk(v, 0, 1).unwrap_or(0)
     }
@@ -178,7 +178,7 @@ impl Bdd {
         }
     }
 
-    /// `ite(f, g, h)`: si `f` entonces `g` si no `h`.
+    /// `ite(f, g, h)`: if `f` then `g` else `h`.
     pub fn ite(&mut self, f: BddId, g: BddId, h: BddId) -> BddId {
         if f == 1 {
             return g;
@@ -206,7 +206,7 @@ impl Bdd {
         r
     }
 
-    /// Complemento.
+    /// Complement.
     pub fn not(&mut self, f: BddId) -> BddId {
         self.ite(f, 0, 1)
     }
@@ -227,7 +227,7 @@ impl Bdd {
         self.ite(f, ng, g)
     }
 
-    /// Mayoría (carry de un sumador completo).
+    /// Majority (carry of a full adder).
     pub fn maj(&mut self, a: BddId, b: BddId, c: BddId) -> BddId {
         let ab = self.and(a, b);
         let ac = self.and(a, c);
@@ -264,9 +264,9 @@ impl Bdd {
 
 /// Canonical form of an expression: one structural hash per bit.
 ///
-/// Two expressions with the **same** `VarOrder` are equivalent as vectors of
-/// bits **if and only if** their bit hashes match (the ROBDD of a function
-/// booleana es único).
+/// Two expressions with the **same** `VarOrder` are equivalent as bit
+/// vectors **if and only if** their bit hashes match (the ROBDD of a Boolean
+/// function is unique).
 pub use self::canonical::Canonical;
 
 mod canonical {
@@ -274,8 +274,8 @@ mod canonical {
     /// Canonical form of an expression: one structural hash per bit.
     ///
     /// Equality **ignores** `nodes` on purpose: the number of nodes in the BDD
-    /// It depends on the manager (and the order in which it was built), not the function.
-    /// Comparar por `nodes` daría "distintas" dos expresiones equivalentes.
+    /// depends on the manager (and the order in which it was built), not on the function.
+    /// Comparing by `nodes` would report two equivalent expressions as "different".
     #[derive(Clone, Debug, Eq)]
     pub struct Canonical {
         pub width: u32,
@@ -290,13 +290,13 @@ mod canonical {
     }
 
     impl Canonical {
-        /// Does the expression equal 0 for **all** input?
+        /// Does the expression equal 0 for **all** inputs?
         pub fn is_zero(&self) -> bool {
             !self.bit_hashes.is_empty()
                 && self.bit_hashes.iter().all(|h| *h == 0x243f_6a88_85a3_08d3)
         }
 
-        /// Is the expression worth a constant? Returns the value if it is.
+        /// Does the expression evaluate to a constant? Returns the value if it does.
         pub fn as_constant(&self) -> Option<u64> {
             if self.bit_hashes.is_empty() {
                 return None;
@@ -307,7 +307,7 @@ mod canonical {
                     continue; // bit 0
                 }
                 if *h != 0x1319_8a2e_0370_7344 {
-                    return None; // no es constante
+                    return None; // not a constant
                 }
                 if i >= 64 {
                     return None;
@@ -319,10 +319,10 @@ mod canonical {
     }
 }
 
-/// Calculates the BDDs of the bits of an expression.
+/// Computes the BDDs of the bits of an expression.
 ///
-/// `None` if the expression does not have bit decomposition (multiplication by
-/// dos operandos no constantes) o si el BDD revienta el tope de nodos.
+/// `None` if the expression does not have a bit decomposition (multiplication of
+/// two non-constant operands) or if the BDD exceeds the node limit.
 pub fn bits_of(
     bdd: &mut Bdd,
     expr: &crate::re_mba::MbaExpr,
@@ -469,7 +469,7 @@ fn zext(v: &[BddId], to: u32) -> Vec<BddId> {
     r
 }
 
-/// Suma de dos vectores de bits con acarreo (opcionalmente con acarreo de entrada).
+/// Addition of two bit vectors with carry (optionally with carry-in).
 fn add_bits(bdd: &mut Bdd, a: &[BddId], b: &[BddId], w: u32, carry_in: BddId) -> Vec<BddId> {
     let mut out = Vec::with_capacity(w as usize);
     let mut carry = carry_in;
