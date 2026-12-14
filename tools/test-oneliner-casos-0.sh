@@ -2,16 +2,16 @@
 # =============================================================================
 # test-oneliner-casos-0.sh — BASE SCENARIOS of the mobile installer.
 #
-# Los 10 escenarios originales, PORTADOS al harness v2 y REFUERZADOS:
-# Before, the TEXT of the script (grep) was looked at to "test" things that only
-# they can be tested by running it; now RUN the installer on a
-# laboratorio falso y se comprueba el EFECTO real.
+# The original 10 scenarios, PORTED to harness v2 and STRENGTHENED:
+# Previously, the script TEXT (grep) was inspected to "test" things that can
+# only be tested by running it; now we RUN the installer in a
+# fake laboratory and check the real EFFECT.
 #
 # These 10 are the historical minimum (they are not removed: they are the regression of the
 # bugs seen in the SM-G998B, MEASURED 2026-11-27).
 # =============================================================================
 
-# --- 1) instalación limpia --------------------------------------------------
+# --- 1) clean install -------------------------------------------------------
 caso_base_01_instalacion_limpia() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -113,7 +113,7 @@ caso_base_08_sha_distinto() {
   comprobar "NO instaló el binario" [ ! -f "$PRE/megadaemon-core" ]
 }
 
-# --- 9) el modo PC se detecta ----------------------------------------------
+# --- 9) PC mode is detected ------------------------------------------------
 caso_base_09_modo_pc() {
   preparar_lab
   correr_instalador --pc
@@ -154,9 +154,9 @@ caso_base_11_los_4_bugs_del_movil() {
   no_salida_mensaje "autoreparar no se busca como comando externo" 'autoreparar: not found'
   contiene "la autoreparación se ejecutó" "$L/fase_a.salida" 'autorreparaci'
 
-  # (b) "daemon DOES NOT RUN" with the SANO daemon: /proc/*/cmdline was read as
-  # normal user.  With ONE living fictional daemon, the diagnosis CANNOT
-  #     decir "NO CORRE".
+  # (b) "daemon DOES NOT RUN" with a HEALTHY daemon: /proc/*/cmdline was read as
+  # a normal user. With ONE living fictional daemon, the diagnostic CANNOT
+  # say "NO CORRE".
   DAEMONS=1; HEALTH=ok; TUNEL=ok
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -164,8 +164,8 @@ caso_base_11_los_4_bugs_del_movil() {
   no_salida_mensaje "el diagnóstico NO dice 'NO CORRE' con el daemon vivo" 'NO CORRE'
   contiene "el diagnóstico cuenta el daemon vivo" "$L/fase_b.salida" 'daemons en el sistema: 1'
 
-  # (c) "Permission denied" en gdrive_credentials.json (0600 de root): el
-  # `wc -c <` was requested as a normal user.
+  # (c) "Permission denied" on gdrive_credentials.json (root 0600):
+  # `wc -c <` was run as a normal user.
   DAEMONS=1
   preparar_lab
   printf '{"installed":{"client_id":"x"}}' > "$ST/gdrive_credentials.json"
@@ -179,10 +179,10 @@ caso_base_11_los_4_bugs_del_movil() {
     mal "el tamaño de las credenciales salió vacío: se leyó sin root"
   fi
 
-  # (e) "cannot open /proc/cmdline/cmdline": `grep -l` devuelve la RUTA del
-  #     fichero que casa ("/proc/1234/cmdline"); con `sed 's#.*/##'` salía
-  #     "cmdline" (no el PID) => el diagnóstico no podía NI leer el cmdline
-  # Nor check that the binary in service is the new one.
+  # (e) "cannot open /proc/cmdline/cmdline": `grep -l` returns the PATH of the
+  #     matching file ("/proc/1234/cmdline"); with `sed 's#.*/##'` it output
+  #     "cmdline" (not the PID) => the diagnostic could NEITHER read the cmdline
+  #     nor check that the running binary is the new one.
   DAEMONS=1
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -195,49 +195,49 @@ caso_base_11_los_4_bugs_del_movil() {
   fi
 
   # (d) the tunnel without log or URL: cloudflared and the watchdog wrote to the
-  #     prefijo VOLÁTIL y el instalador buscaba en el PERSISTENTE.
+  #     VOLATILE prefix and the installer looked in the PERSISTENT one.
   contiene "cloudflared usa el prefijo persistente" "$RAIZ/deploy/98-cloudflared.sh" 'MEGADAEMON_PREFIX=/data/adb/megadaemon'
 }
 
 # =============================================================================
 # PID-FILES BLOCK SCENARIOS (MEASURED 2026-11-28, Samsung+Magisk mobile)
 #
-# The mobile "pie" (live: supervisor=4 watchdog=4 cloudflared=5,
-# daemons=6, load1=58) lo causaba el GUARDIÁN: decidía si el supervisor
-# vivía LEYENDO /proc/<pid>/cmdline y, con SELinux, ese cmdline NO se puede
-# read => the process was silently discarded => the guardian believed that the
-# supervisor was DEAD and was relaunched BEHIND the one who was already alive.
+# The phone's mess (live: supervisor=4 watchdog=4 cloudflared=5,
+# daemons=6, load1=58) was caused by the KEEPER: it decided whether the supervisor
+# was alive by READING /proc/<pid>/cmdline and, with SELinux, that cmdline CANNOT
+# be read => the process was silently discarded => the keeper believed that the
+# supervisor was DEAD and relaunched it BEHIND the one that was already alive.
 #
-# Here we test BY EFFECT (the guardian has PROC_DIR as a knob):
-#   * cmdline ILEGIBLE            => NO se relanza (regla de oro)
-#   * fichero de PID del supervisor=> el supervisor VIVO se respeta
-#   * supervisor MUERTO            => se relanza (el guardián sigue valiendo)
-# * two keepers at a time => only one remains with the position
-# * two supervisors at the same time => only one starts
-# * the 3 copies of the block => are identical (they do not diverge)
+# Here we test BY EFFECT (the keeper has PROC_DIR as a knob):
+#   * UNREADABLE cmdline           => NOT relaunched (golden rule)
+#   * supervisor PID file          => LIVE supervisor is respected
+#   * DEAD supervisor              => relaunched (the keeper still works)
+#   * two keepers at a time        => only one keeps the slot
+#   * two supervisors at a time    => only one starts
+#   * the 3 copies of the block    => are identical (they do not diverge)
 # =============================================================================
 
-# --- a fake /proc with the ILLEGIBLE cmdline ---------------------------
-# The cmdline is a DIRECTORY: `tr` cannot read it => the same path
-# code that when SELinux prohibits it (read failed => "could not read",
+# --- a fake /proc with an UNREADABLE cmdline ---------------------------
+# The cmdline is a DIRECTORY: `tr` cannot read it => the same code path
+# as when SELinux forbids it (read failed => "could not read",
 # which is NOT the same as "does not exist").
 proc_falso_ilegible() {
     rm -rf "$1"
     mkdir -p "$1/424242/cmdline"
 }
 
-# --- an EMPTY lie /proc (conclusive sweep: no one there) --------
+# --- an EMPTY fake /proc (conclusive sweep: no one there) --------
 proc_falso_vacio() {
     rm -rf "$1"
     mkdir -p "$1"
 }
 
-# --- the lying supervisor: he records that they throw him -----------
+# --- the fake supervisor: records that it was launched -----------
 supervisor_falso() {
     cat > "$1" <<'EOF'
 #!/bin/sh
-# Lie supervisor: scores the throw and stays alive for a while (if not,
-# the guardian would relaunch it in a loop and the test would not distinguish the cases).
+# Fake supervisor: records the launch and stays alive for a while (otherwise,
+# the keeper would relaunch it in a loop and the test would not distinguish the cases).
 echo "lanzado $$" >> "${MD_LANZAMIENTOS:-/dev/null}"
 if [ -n "${MD_PREFIX:-}" ]; then
     echo "$$ 100" > "$MD_PREFIX/supervisor.pid"
@@ -248,7 +248,7 @@ EOF
     chmod 755 "$1"
 }
 
-# --- 1) cmdline ILEGIBLE => NO se relanza (la regla de oro) ---------------
+# --- 1) UNREADABLE cmdline => NOT relaunched (the golden rule) ------------
 caso_pf_01_cmdline_ilegible_no_relanza() {
     preparar_lab
     proc_falso_ilegible "$L/proc-real"
@@ -309,7 +309,7 @@ caso_pf_03_supervisor_muerto_si_relanza() {
     proc_falso_vacio "$L/proc-real"
     supervisor_falso "$L/sup-falso.sh"
     : > "$L/lanzamientos.log"
-    # El PID del supervisor ya no existe => está muerto (prueba SIN cmdline).
+    # The supervisor PID no longer exists => it is dead (test WITHOUT cmdline).
     echo "999999 100" > "$PRE/supervisor.pid"
     MD_LANZAMIENTOS="$L/lanzamientos.log" MD_PREFIX="$PRE" \
     MEGADAEMON_PREFIX="$PRE" MEGADAEMON_LOG="$L/keeper.log" \
@@ -379,12 +379,12 @@ caso_pf_05_bloques_identicos() {
     fi
 }
 
-# --- 7) el barrido NO forkea un `tr` por PID (MEASURED 2026-11-30, movil) ----
-# En el movil, el barrido leia el cmdline de LOS 849 procesos con un `tr` POR
-# CADA UNO, y lo hacian 4 scripts del stack cada 60 s => el movil se ahogaba
+# --- 7) the sweep does NOT fork a `tr` per PID (MEASURED 2026-11-30, mobile) -
+# On the phone, the sweep read the cmdline of ALL 849 processes with one `tr`
+# PER PROCESS, and 4 stack scripts did it every 60 s => the phone choked
 # (load1=26, two `tr` with 3 hours of CPU each) and the daemon did not start.
-# Ahora: UN `grep` da los candidatos y solo se lee el cmdline de esos.
-# Este caso FALLA con el codigo viejo (300 `tr` por barrido).
+# Now: ONE `grep` yields the candidates and only their cmdlines are read.
+# This case FAILS with the old code (300 `tr` per sweep).
 caso_pf_07_barrido_sin_forks() {
     preparar_lab
     # fake /proc with 300 processes that are NOT on the stack.
@@ -396,7 +396,7 @@ caso_pf_07_barrido_sin_forks() {
         printf 'sleep\0001000\0' > "$L/proc-real/$_i/cmdline"
         _i=$((_i + 1))
     done
-    # Un `tr` de mentira que CUENTA las veces que lo llaman.
+    # A fake `tr` that COUNTS how many times it is called.
     _REAL_TR=$(command -v tr)
     mkdir -p "$L/bin"
     {
@@ -431,7 +431,7 @@ caso_pf_06_dos_supervisores_uno_solo() {
     cp "$SB/megadaemon-core" "$PRE/megadaemon-core"
     chmod 755 "$PRE/megadaemon-core"
     : > "$LOG"
-    # /proc de mentira vacío: el barrido es CONCLUYENTE y no encuentra a
+    # Empty fake /proc: the sweep is CONCLUSIVE and finds
     # no one (so the supervisor thinks the daemon is dead and starts it).
     proc_falso_vacio "$L/proc-real"
     MEGADAEMON_LOG="$L/sup.log" MEGADAEMON_PREFIX="$PRE" \

@@ -2,40 +2,40 @@
 # =============================================================================
 # install-phone.sh — deployment and REPAIR of the cockpit on the mobile (Android)
 #
-# POR QUÉ EXISTE
-#   El usuario abría http://localhost:3000 / :8090 / :8080 en el móvil y le
-# ERR_CONNECTION_REFUSED came out: there were NO processes on the phone
-# listening.  This is not a UI bug: it's that the daemon was not
-# booted (either it was running an old binary, or the boot was stuck).
-# This script leaves the cockpit serving the actual UI and TELLS you the exact URL.
+# WHY IT EXISTS
+#   The user opened http://localhost:3000 / :8090 / :8080 on the phone and
+#   got ERR_CONNECTION_REFUSED: there were NO processes on the phone
+#   listening. This is not a UI bug: it's that the daemon was not
+#   started (either it was running an old binary, or startup was stuck).
+#   This script leaves the cockpit serving the actual UI and TELLS you the exact URL.
 #
-# USO
-# From a PC with adb (recommended):
-# ./deploy/install-phone.sh # find the phone and deploy
-# ./deploy/install-phone.sh --no-push # diagnostic only, doesn't touch anything
-#       ./deploy/install-phone.sh --device SERIAL
+# USAGE
+#   From a PC with adb (recommended):
+#     ./deploy/install-phone.sh               # find the phone and deploy
+#     ./deploy/install-phone.sh --no-push     # diagnostic only, doesn't touch anything
+#     ./deploy/install-phone.sh --device SERIAL
 #
-# From the mobile itself (Termux, with root):
-#       su -c sh install-phone.sh
+#   From the phone itself (Termux, with root):
+#     su -c sh install-phone.sh
 #
 # WHAT IT DOES (idempotent, can be repeated)
-#   1. Diagnóstico previo: proceso, puertos, plantilla, token, API key y log.
-# 2. Locate the ARM64 binary and calculate its SHA-256.
-# 3. Copy the binary (save the previous one as .bak) and VERIFY the SHA-256
-# on the mobile: if it doesn't match, it aborts and doesn't touch anything.
-#   4. Copia la plantilla web a <prefix>/web/ y al directorio privado de la app.
-#   5. Instala el supervisor en /data/adb/service.d/99-megadaemon.sh (755).
-# 6. Restart the daemon and WAIT for /health to return 200 (timeout + retries).
-# 7. If it does not boot within the deadline: ROLLBACK to the previous binary, leave the reason
-# in the log and exits with code != 0.
-# 8. Print the exact URL to open and the session token.
+#   1. Prior diagnostic: process, ports, template, token, API key, and log.
+#   2. Locate the ARM64 binary and calculate its SHA-256.
+#   3. Copy the binary (save the previous one as .bak) and VERIFY the SHA-256
+#      on the phone: if it doesn't match, it aborts and doesn't touch anything.
+#   4. Copy the web template to <prefix>/web/ and to the app's private directory.
+#   5. Install the supervisor at /data/adb/service.d/99-megadaemon.sh (755).
+#   6. Restart the daemon and WAIT for /health to return 200 (timeout + retries).
+#   7. If it does not boot within the deadline: ROLLBACK to the previous binary, leave the reason
+#      in the log and exit with code != 0.
+#   8. Print the exact URL to open and the session token.
 #
-# NOTAS
-#   * NO toca $PREFIX/megadaemon.env (tus claves): sólo lo crea si falta,
-#     a partir del ejemplo.
-# * Does not delete anything: the previous binary is saved as .bak.
-# * The main port is 9090 (the supervisor's) and the cockpit listens
-#     además en los alias 3000/3030/8090.
+# NOTES
+#   * Does NOT touch $PREFIX/megadaemon.env (your keys): only creates it if missing,
+#     from the example.
+#   * Does not delete anything: the previous binary is saved as .bak.
+#   * The main port is 9090 (the supervisor's) and the cockpit also listens
+#     on the aliases 3000/3030/8090.
 # =============================================================================
 
 set -u
@@ -47,12 +47,12 @@ WEB_DIR="$PREFIX/web"
 TEMPLATE="$WEB_DIR/cockpit_template.html"
 APP_TEMPLATE_DIR="/data/user/0/com.agy/files/megadaemon/web"
 SERVICE="/data/adb/service.d/99-megadaemon.sh"
-# Canal: cloudflared UNICO e independiente del daemon (Magisk service.d).
+# Channel: SINGLE cloudflared independent of the daemon (Magisk service.d).
 CFT_SERVICE="/data/adb/service.d/98-cloudflared.sh"
 LOG=/sdcard/megadaemon.log
-# El cockpit escucha en el puerto pedido + alias (AUDIT-WEB-04).
+# The cockpit listens on the requested port + aliases (AUDIT-WEB-04).
 PORTS="9090 3000 3030 8090 8080"
-HEALTH_TIMEOUT=45   # segundos que se espera a /health
+HEALTH_TIMEOUT=45   # seconds to wait for /health
 HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 REPO_ROOT=$(cd "$HERE/.." 2>/dev/null && pwd)
 PUSH_ONLY=0
@@ -87,7 +87,7 @@ as_root() {
     fi
 }
 
-# ── 1. Diagnóstico ───────────────────────────────────────────────────────────
+# ── 1. Diagnostics ───────────────────────────────────────────────────────────
 diagnose() {
     say "DIAGNÓSTICO (PREFIX=$PREFIX)"
     as_root 'echo "--- procesos megadaemon ---"; pgrep -af megadaemon-core || echo "(ninguno: el daemon NO está corriendo)"' 2>/dev/null
@@ -100,7 +100,7 @@ diagnose() {
     as_root "echo '--- últimas líneas del log ---'; tail -n 12 $LOG 2>/dev/null || echo '(sin log)'" 2>/dev/null
 }
 
-# ── 2. Binario + SHA-256 ─────────────────────────────────────────────────────
+# ── 2. Binary + SHA-256 ──────────────────────────────────────────────────────
 find_binary() {
     if [ -n "${MEGADAEMON_BIN:-}" ] && [ -f "${MEGADAEMON_BIN}" ]; then
         echo "${MEGADAEMON_BIN}"; return 0
@@ -129,7 +129,7 @@ remote_sha256() {
     as_root "sha256sum '$1' 2>/dev/null | awk '{print \$1}' || shasum -a 256 '$1' 2>/dev/null | awk '{print \$1}'" 2>/dev/null | tr -d '\r\n'
 }
 
-# ── 3. Despliegue ────────────────────────────────────────────────────────────
+# ── 3. Deployment ────────────────────────────────────────────────────────────
 deploy_files() {
     SRC_BIN=$(find_binary) || { fail "no encuentro el binario ARM64; compílalo con:
   cd rust-core && \\
@@ -150,18 +150,18 @@ deploy_files() {
         cp -f "$SRC_BIN" "$BIN" || { fail "no se pudo copiar el binario"; return 1; }
         chmod 755 "$BIN" 2>/dev/null
         [ -f "$REPO_ROOT/web/cockpit_template.html" ] && cp -f "$REPO_ROOT/web/cockpit_template.html" "$TEMPLATE"
-        # La V2 (la que se sirve ahora) va tambien a $WEB_DIR: es el primer
-        # place where the supervisor looks.  MEASURED (2026-11-23): without this, the
-        # mobile stays with V1 on disk and uses the old UI.
+        # V2 (the one served now) also goes to $WEB_DIR: it is the first
+        # place where the supervisor looks. MEASURED (2026-11-23): without this, the
+        # phone stays with V1 on disk and uses the old UI.
         [ -f "$REPO_ROOT/web/cockpit_v2.html" ] && cp -f "$REPO_ROOT/web/cockpit_v2.html" "$WEB_DIR/cockpit_v2.html" 2>/dev/null
         [ -f "$REPO_ROOT/web/webui_v2.css" ]  && cp -f "$REPO_ROOT/web/webui_v2.css"  "$WEB_DIR/webui_v2.css" 2>/dev/null
         mkdir -p "$APP_TEMPLATE_DIR" 2>/dev/null
         [ -f "$REPO_ROOT/web/cockpit_template.html" ] && cp -f "$REPO_ROOT/web/cockpit_template.html" "$APP_TEMPLATE_DIR/cockpit_template.html" 2>/dev/null
-        # La UI v2 (/v2 y /webui_v2.css) se sirve de disco si existe (y si no,
-        # el daemon sirve la copia embebida) => se puede actualizar en el
-        # mobile WITHOUT recompiling the binary (like v1).
-        # OJO: van al MISMO directorio que la v1 ($APP_TEMPLATE_DIR = el
-        # <base_dir>/web que busca el daemon), NO a $WEB_DIR.
+        # UI v2 (/v2 and /webui_v2.css) is served from disk if present (otherwise,
+        # the daemon serves the embedded copy) => it can be updated on the
+        # phone WITHOUT recompiling the binary (like v1).
+        # NOTE: they go to the SAME directory as v1 ($APP_TEMPLATE_DIR = the
+        # <base_dir>/web that the daemon looks for), NOT to $WEB_DIR.
         [ -f "$REPO_ROOT/web/cockpit_v2.html" ] && cp -f "$REPO_ROOT/web/cockpit_v2.html" "$APP_TEMPLATE_DIR/cockpit_v2.html" 2>/dev/null
         [ -f "$REPO_ROOT/web/webui_v2.css" ]  && cp -f "$REPO_ROOT/web/webui_v2.css"  "$APP_TEMPLATE_DIR/webui_v2.css" 2>/dev/null
         [ -f "$REPO_ROOT/deploy/99-megadaemon.sh" ] && { cp -f "$REPO_ROOT/deploy/99-megadaemon.sh" "$SERVICE"; chmod 755 "$SERVICE"; }
@@ -180,8 +180,8 @@ deploy_files() {
             adb_ shell "mkdir -p $APP_TEMPLATE_DIR" >/dev/null 2>&1 || true
             adb_ push "$REPO_ROOT/web/cockpit_template.html" "$APP_TEMPLATE_DIR/cockpit_template.html" >/dev/null 2>&1 || true
         fi
-        # UI v2 from disk (without recompiling): if they are not there, the daemon uses the
-        # copia embebida => no se rompe nada.
+        # UI v2 from disk (without recompiling): if not present, the daemon uses the
+        # embedded copy => nothing breaks.
         if [ -f "$REPO_ROOT/web/cockpit_v2.html" ]; then
             adb_ shell "mkdir -p $APP_TEMPLATE_DIR" >/dev/null 2>&1 || true
             adb_ push "$REPO_ROOT/web/cockpit_v2.html" "$APP_TEMPLATE_DIR/cockpit_v2.html" >/dev/null 2>&1 || true
@@ -190,8 +190,8 @@ deploy_files() {
             adb_ shell "mkdir -p $APP_TEMPLATE_DIR" >/dev/null 2>&1 || true
             adb_ push "$REPO_ROOT/web/webui_v2.css" "$APP_TEMPLATE_DIR/webui_v2.css" >/dev/null 2>&1 || true
         fi
-        # UI v2 from disk (without recompiling): if they are not there, the daemon uses the
-        # copia embebida => no se rompe nada.
+        # UI v2 from disk (without recompiling): if not present, the daemon uses the
+        # embedded copy => nothing breaks.
         if [ -f "$REPO_ROOT/deploy/99-megadaemon.sh" ]; then
             adb_ push "$REPO_ROOT/deploy/99-megadaemon.sh" "$SERVICE" >/dev/null || true
             adb_ shell "chmod 755 $SERVICE" || true
@@ -202,14 +202,14 @@ deploy_files() {
     return 0
 }
 
-# ── 3b. Canal: watchdog + publicación + sonda VS4L ───────────────────────────
-# El watchdog necesita `channel-publish` (el móvil NO tiene curl: el sondeo y
-# la publicación los hace ese binario) y `98-cloudflared.sh` (un solo
-# cloudflared, independiente del daemon).
+# ── 3b. Channel: watchdog + publishing + VS4L probe ──────────────────────────
+# The watchdog needs `channel-publish` (the phone has NO curl: probing and
+# publishing are done by that binary) and `98-cloudflared.sh` (a single
+# cloudflared, independent of the daemon).
 install_extras() {
     src_dir=$(dirname "$SRC_BIN")
-    # `md-clipboard` (portapapeles) y `md-dict` (diccionarios del teclado)
-    # They are CLIs that are used directly on the mobile.
+    # `md-clipboard` (clipboard) and `md-dict` (keyboard dictionaries)
+    # are CLIs used directly on the phone.
     for b in channel-publish duckdns-updater npu-probe md-lan-listen md-clipboard md-dict md-drive-oauth; do
         [ -f "$src_dir/$b" ] || continue
         if [ "$ON_PHONE" = "1" ]; then
@@ -242,7 +242,7 @@ install_extras() {
     say "extras del canal instalados (watchdog + channel-publish + 98-cloudflared)"
 }
 
-# ── 4. Reinicio ──────────────────────────────────────────────────────────────
+# ── 4. Restart ───────────────────────────────────────────────────────────────
 restart() {
     say "reiniciando el daemon"
     as_root 'killall megadaemon-core 2>/dev/null; sleep 1' >/dev/null 2>&1
@@ -253,7 +253,7 @@ restart() {
     fi
 }
 
-# ── 5. Verificación con espera activa ───────────────────────────────────────
+# ── 5. Verification with active wait ────────────────────────────────────────
 health_on_port() {
     p=$1
     if [ "$ON_PHONE" = "1" ]; then
@@ -268,9 +268,9 @@ health_on_port() {
 }
 
 # UI probe (UI-16): the deploy is NOT successful if the UI cannot
-# authenticate.  With v14 the server no longer embeds the token in the page and
+# authenticate. With v14 the server no longer embeds the token in the page and
 # POST /api/session/exchange requires a session token that the browser still
-# no tiene => la pagina carga y TODAS las llamadas de datos devuelven 403.
+# doesn't have => the page loads and ALL data calls return 403.
 # If the page has an empty token AND the exchange does not return a real token, the
 # deployment is a "live cockpit but dead UI": it is rolled back.
 ui_probe() {

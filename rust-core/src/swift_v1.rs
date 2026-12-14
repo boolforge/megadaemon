@@ -1,47 +1,47 @@
 //! Swift Backup Container Format **`v1:::`** (measured 2026-11-21).
 //!
-//! # Qué es
+//! # What it is
 //!
-//! Swift Backup (`org.swiftapps.swiftbackup`) saves each piece of a copy
-//! security as a text file with this form:
+//! Swift Backup (`org.swiftapps.swiftbackup`) saves each piece of a backup
+//! as a text file with this form:
 //!
 //! ```text
-//! v1:::<base64 bloque 1>:::<base64 bloque 2>
+//! v1:::<base64 block 1>:::<base64 block 2>
 //! ```
 //!
 //! Measured on mobile (account `fcf724b2ae9147c8`), in
 //! `apps/cloud/com.samsung.android.mtp/20261119-063712-BY/`:
 //!
-//! | Fichero | Bytes | Contenido |
+//! | File | Bytes | Content |
 //! |---|---|---|
-//! | `com.samsung.android.mtp.xml`  | 374 | metadatos de la copia MTP |
-//! | `com.samsung.android.mtp.extra`| 788 | datos de la copia MTP |
+//! | `com.samsung.android.mtp.xml`  | 374 | MTP backup metadata |
+//! | `com.samsung.android.mtp.extra`| 788 | MTP backup data |
 //!
 //! # What is known (measured, not assumed)
 //!
-//! * El prefijo textual es exactamente `v1:::` (dos bloques separados por
+//! * The text prefix is exactly `v1:::` (two blocks separated by
 //!   `:::`).
-//! * Blocks are in **base64 standard** with line breaks (76
-//!   caracteres), como `MimeEncoder`/`Base64.encodeToString` de Java.
-//! * **Los dos bloques empiezan por los mismos dos bytes: `01 02`.**
-//! ⇒ there is a common 2-byte binary header before the content.
+//! * Blocks are in **standard base64** with line breaks (76
+//!   characters), like Java's `MimeEncoder`/`Base64.encodeToString`.
+//! * **Both blocks start with the same two bytes: `01 02`.**
+//!   ⇒ there is a common 2-byte binary header before the content.
 //! * From there, the bytes are **high entropy** (encrypted or
-//!   comprimidos): no son texto ni XML.
-//! * El `base64` **no** empieza con un `SBA1`: este contenedor es
-//!   **distinto** del formato de exportación `.dat`/`SBA1` que ya
-//!   documenta `swift_archive.rs`.
+//!   compressed): they are not text or XML.
+//! * The `base64` does **not** start with `SBA1`: this container is
+//!   **distinct** from the `.dat`/`SBA1` export format already
+//!   documented in `swift_archive.rs`.
 //!
-//! # Lo que NO se sabe (y no se inventa)
+//! # What is NOT known (and not invented)
 //!
-//! * Qué significan exactamente `01 02` (versión + tipo, o flags).
+//! * What `01 02` means exactly (version + type, or flags).
 //! * What encryption is used (not even if there is one: it could just be compression).
 //! * How `01 02` is related to the `SBA1` of the export.
 //!
-//! That's why this module **does not decipher anything**: **parses, separates, measures and
-//! reports**. When the complete file (or the APK) is brought, you can
-//! close the form with evidence.
+//! That's why this module **does not decrypt anything**: it **parses, separates, measures, and
+//! reports**. When the complete file (or the APK) is brought in, we can
+//! close the format with evidence.
 //!
-//! # Uso
+//! # Usage
 //!
 //! ```no_run
 //! let v = swift_v1::parse_bytes(b"v1:::AAAA\n:::\nBBBB").unwrap();
@@ -51,10 +51,10 @@
 
 use serde_json::{json, Value};
 
-/// Prefijo textual del contenedor.
+/// Text prefix of the container.
 pub const PREFIJO: &str = "v1:::";
 
-/// Separador entre bloques.
+/// Separator between blocks.
 pub const SEPARADOR: &str = ":::";
 
 /// Bytes preceding the content in each block (measured: `01 02`).
@@ -63,14 +63,14 @@ pub const CABECERA_COMUN: [u8; 2] = [0x01, 0x02];
 /// A binary block inside the container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bloque {
-    /// Posición (0 = primero).
+    /// Position (0 = first).
     pub indice: usize,
-    /// Bytes decodificados.
+    /// Decoded bytes.
     pub datos: Vec<u8>,
 }
 
 impl Bloque {
-    /// Longitud en bytes.
+    /// Length in bytes.
     pub fn len(&self) -> usize {
         self.datos.len()
     }
@@ -103,13 +103,13 @@ impl Bloque {
 
     /// Shannon entropy (bits per byte, maximum 8).
     ///
-    /// Sirve para distinguir "cifrado/comprimido" (≈8) de "texto/estructura"
+    /// Used to distinguish "encrypted/compressed" (≈8) from "text/structure"
     /// (much less) **without guessing the algorithm**.
     pub fn entropia(&self) -> f64 {
         entropia(&self.datos)
     }
 
-    /// ¿El cuerpo parece texto plano imprimible?
+    /// Does the body look like printable plain text?
     pub fn parece_texto(&self) -> bool {
         let c = self.cuerpo();
         if c.is_empty() {
@@ -123,7 +123,7 @@ impl Bloque {
     }
 }
 
-/// Entropía de Shannon en bits por byte.
+/// Shannon entropy in bits per byte.
 pub fn entropia(datos: &[u8]) -> f64 {
     if datos.is_empty() {
         return 0.0;
@@ -143,12 +143,12 @@ pub fn entropia(datos: &[u8]) -> f64 {
     h
 }
 
-/// Contenedor `v1:::` parseado.
+/// Parsed `v1:::` container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Contenedor {
-    /// Bloques decodificados.
+    /// Decoded blocks.
     pub bloques: Vec<Bloque>,
-    /// Longitud del texto original.
+    /// Length of the original text.
     pub longitud_texto: usize,
 }
 
@@ -158,7 +158,7 @@ impl Contenedor {
         !self.bloques.is_empty() && self.bloques.iter().all(|b| b.empieza_con_0102())
     }
 
-    /// Informe en JSON (para documentar y comparar versiones).
+    /// JSON report (for documenting and comparing versions).
     pub fn informe(&self) -> Value {
         json!({
             "formato": "v1:::",
@@ -176,14 +176,14 @@ impl Contenedor {
     }
 }
 
-/// Error al parsear el contenedor.
+/// Error while parsing the container.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
-    /// No empieza por `v1:::`.
+    /// Does not start with `v1:::`.
     PrefijoInvalido,
     /// invalid base64.
     Base64Invalido(String),
-    /// Menos de dos bloques.
+    /// Fewer than two blocks.
     BloquesInsuficientes,
 }
 
@@ -199,8 +199,8 @@ impl std::fmt::Display for Error {
 
 /// Parses the container text.
 ///
-/// Acepta saltos de línea dentro del base64 (los mete `Base64.encodeToString`
-/// de Java con `BASE64` normal, que corta a 76 caracteres).
+/// Accepts line breaks inside base64 (inserted by Java's `Base64.encodeToString`
+/// with standard `BASE64`, which wraps at 76 characters).
 pub fn parse_texto(texto: &str) -> Result<Contenedor, Error> {
     let t = texto.trim();
     if !t.starts_with(PREFIJO) {
@@ -229,13 +229,13 @@ pub fn parse_texto(texto: &str) -> Result<Contenedor, Error> {
     })
 }
 
-/// Parsea desde bytes.
+/// Parses from bytes.
 pub fn parse_bytes(datos: &[u8]) -> Result<Contenedor, Error> {
     let texto = String::from_utf8_lossy(datos);
     parse_texto(&texto)
 }
 
-/// Base64 estándar (con `+` y `/`), sin relleno `=` opcional.
+/// Standard Base64 (with `+` and `/`), optional `=` padding.
 fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
     const TABLA: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut rev = [255u8; 256];
@@ -249,7 +249,7 @@ fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
         if c == b'=' {
             break;
         }
-        // El base64 de Java mete saltos de linea: se ignoran.
+        // Java's base64 inserts line breaks: ignore them.
         if c.is_ascii_whitespace() {
             continue;
         }
@@ -288,7 +288,7 @@ pub fn base64_encode(datos: &[u8]) -> String {
         } else {
             '='
         });
-        // Saltos de línea cada 76 caracteres (como `Base64.encodeToString`).
+        // Line breaks every 76 characters (like `Base64.encodeToString`).
         if (i + 1) % 19 == 0 && i + 1 < datos.len().div_ceil(3) {
             out.push('\n');
         }
@@ -321,10 +321,10 @@ mod tests {
 
     #[test]
     fn el_cuerpo_es_de_alta_entropia() {
-        // NOTE: the maximum entropy of a sample of n bytes is log2(n).  With
-        // 58 bytes el techo es 5,86 bits/byte: pedir >7 seria imposible.
-        // What is checked is that the body is close to the ceiling, that is
-        // decir: distribution uniforme, no texto ni estructura.
+        // NOTE: the maximum entropy of a sample of n bytes is log2(n). With
+        // 58 bytes the ceiling is 5.86 bits/byte: requiring >7 would be impossible.
+        // What is checked is that the body is close to the ceiling, that is:
+        // uniform distribution, not text or structure.
         let c = parse_texto(MUESTRA_XML).unwrap();
         for b in &c.bloques {
             let techo = (b.len() as f64).log2();
@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn el_base64_de_java_usa_saltos_de_76() {
-        // 57 bytes -> 76 caracteres -> un salto de linea.
+        // 57 bytes -> 76 characters -> one line break.
         let datos = vec![0xABu8; 57];
         let s = base64_encode(&datos);
         let primera = s.lines().next().unwrap();

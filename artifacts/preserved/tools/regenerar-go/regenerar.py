@@ -1,52 +1,52 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""regenerar.py — convierte el binario Go en CÓDIGO GO REGENERADO y navegable.
+"""regenerar.py — converts the Go binary into REGENERATED, navigable GO CODE.
 
-ENTRADA (la que YA produce el pipeline existente del repo; aqui NO se
-re-decompila nada, no se duplica ningun motor):
+INPUT (already produced by the repo's existing pipeline; nothing is
+re-decompiled here, no engine is duplicated):
 
-  * ``--tsv``    export del pclntab (``go.funcs.tsv``), 161.682 funciones.
-                Formato: ``direccion_hex \\t nombre_go \\t origen``  donde
-                ``origen`` = ``go: <firma> | <ruta/fichero.go>:<linea>``.
-                Lo produce el motor Rust de RE (``rust-core/src/gobook.rs`` +
-                ``go-retool``); su parser es ``gobook::parsear_linea`` y aqui
-                se replica EXACTAMENTE la misma semantica.
-  * ``--pseudo`` pseudocodigo de Ghidra escrito por
-                ``tools/ghidra-scripts/MdGhidra.java`` (modo ``all``): un
-                ``.c`` por fichero Go original, en el MISMO arbol de
-                directorios, mas un ``_index.tsv`` con
+  * ``--tsv``    pclntab export (``go.funcs.tsv``), 161,682 functions.
+                Format: ``hex_address \\t go_name \\t origin`` where
+                ``origin`` = ``go: <signature> | <path/file.go>:<line>``.
+                Produced by the Rust RE engine (``rust-core/src/gobook.rs`` +
+                ``go-retool``); its parser is ``gobook::parsear_linea`` and
+                here the EXACT same semantics are replicated.
+  * ``--pseudo`` Ghidra pseudocode written by
+                ``tools/ghidra-scripts/MdGhidra.java`` (``all`` mode): one
+                ``.c`` per original Go file, in the SAME directory tree,
+                plus an ``_index.tsv`` with
                 ``addr / name / file / line / bytes / ok / err``.
 
-SALIDA:
+OUTPUT:
 
-  * ``codigo/<paquete>/README.md``     indice del paquete (nombre, linea
-    original, direccion, tamano).
-  * ``codigo/<paquete>/<fichero>.c``   pseudocodigo de Ghidra con la linea
-    original ya asociada y las funciones ordenadas por linea.
-  * ``gomodulo/go.mod`` + ``gomodulo/<paquete>/<fichero>.go``  modulo Go
-    COMPILABLE de stubs (el cuerpo real se sustituye por
-    ``panic("pseudocodigo: ver <fichero>")``), navegable con ``gopls``/
-    ``go doc`` como si fuera el repositorio original.
-  * ``RESUMEN.md``                      cifras medidas + funciones que NO se
-    pudieron decompilar.
-  * ``NO-DECOMPIADAS.tsv``             listado completo de esas funciones.
+  * ``codigo/<package>/README.md``     package index (name, original line,
+    address, size).
+  * ``codigo/<package>/<file>.c``      Ghidra pseudocode with the original
+    line already associated and functions sorted by line.
+  * ``gomodulo/go.mod`` + ``gomodulo/<package>/<file>.go``  COMPILABLE Go
+    stub module (the real body is replaced by
+    ``panic("pseudocodigo: ver <file>")``), navigable with ``gopls``/
+    ``go doc`` as if it were the original repository.
+  * ``RESUMEN.md``                     measured figures + functions that could
+    NOT be decompiled.
+  * ``NO-DECOMPIADAS.tsv``             full list of those functions.
 
-CRITERIO DE AGRUPADO (el del repo, ver ``gobook.rs::mapa``): el paquete es el
-DIRECTORIO del fichero Go original; dentro del paquete se ordena por fichero
-y luego por numero de linea (ver ``gobook.rs::esqueleto``).
+GROUPING CRITERION (repo standard, see ``gobook.rs::mapa``): the package is the
+DIRECTORY of the original Go file; within the package, entries are sorted by file
+and then by line number (see ``gobook.rs::esqueleto``).
 
-GARANTIAS:
+GUARANTEES:
 
-  * idempotente: dos ejecuciones con la misma entrada dan el mismo byte a byte
-    (no se escribe ninguna marca de tiempo en la salida);
-  * streaming: los 161.682 registros se ordenan con un sort EXTERNO por trozos
-    (``OrdenadorExterno``), de modo que nunca hace falta el TSV entero en
-    memoria; la salida se escribe incrementalmente y solo se mantiene en
-    memoria el pseudocodigo de UN fichero original a la vez;
-  * tolera un directorio de pseudocodigo incompleto: sigue, dice cuanto ha
-    encontrado y lo refleja en ``RESUMEN.md``.
+  * idempotent: two runs with the same input produce byte-for-byte identical
+    output (no timestamps are written to the output);
+  * streaming: the 161,682 records are sorted with an EXTERNAL chunked sort
+    (``OrdenadorExterno``), so the entire TSV never needs to fit in memory;
+    output is written incrementally and only the pseudocode of ONE original
+    file is kept in memory at a time;
+  * tolerates an incomplete pseudocode directory: continues, reports how much
+    was found, and reflects it in ``RESUMEN.md``.
 
-uso:
+usage:
   tools/regenerar-go/regenerar.py [--tsv F] [--pseudo DIR] [--out DIR]
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 # ---------------------------------------------------------------------------
-# constantes
+# constants
 # ---------------------------------------------------------------------------
 
 VERSION = "1.0.0"
@@ -76,7 +76,7 @@ GO_PALABRAS_CLAVE = frozenset(
     var""".split()
 )
 
-#: Identificadores predefinidos de Go: shadowearlos confunde al lector.
+#: Go predeclared identifiers: shadowing them confuses the reader.
 GO_PREDEFINIDOS = frozenset(
     """bool byte complex64 complex128 error float32 float64 int int8 int16 int32
     int64 rune string uint uint8 uint16 uint32 uint64 uintptr any true false
@@ -84,7 +84,7 @@ GO_PREDEFINIDOS = frozenset(
     print println real recover""".split()
 )
 
-#: Tipo de C de Ghidra -> tipo de Go ("" = sin valor de retorno).
+#: Ghidra C type -> Go type ("" = no return value).
 TIPO_C_A_GO = {
     "void": "",
     "undefined": "uint8",
@@ -104,8 +104,8 @@ TIPO_C_A_GO = {
     "double": "float64",
     "bool": "bool",
     "code": "func()",
-    # tipos que emite r2ghidra (C99) y que Ghidra escribe con su propio
-    # nombre: sin esta tabla un `int64_t` se traduciria a uint64.
+    # types emitted by r2ghidra (C99) that Ghidra writes under its own
+    # name: without this table an `int64_t` would translate to uint64.
     "int8_t": "int8",
     "uint8_t": "uint8",
     "int16_t": "int16",
@@ -147,8 +147,8 @@ PREFIJOS_IGNORADOS_POR_GO = ("_", ".")
 # : Name of the Go package when the original file is in the root.
 NOMBRE_PAQ_RAIZ = "raiz"
 
-#: Desglose por categoria del codigo de ORIGEN (medido sobre el TSV real).
-#: El orden es el que sale en el RESUMEN.
+#: Breakdown by source code category (measured on the real TSV).
+#: The order is the one shown in RESUMEN.
 CATEGORIAS = (
     "generado (blaze/protobuf)",
     "autogenerado (compilador)",
@@ -161,16 +161,16 @@ CATEGORIAS = (
 
 
 def categoria_de(fichero: str) -> str:
-    """Clasifica un fichero Go original en su categoria de codigo.
+    """Classifies an original Go file into its code category.
 
-    Se deduce de la RUTA del fichero original (que es lo unico que el
-    pclntab conserva), no de una lista escrita a mano:
+    Inferred from the PATH of the original file (which is all that pclntab
+    preserves), not from a hand-written list:
 
-      * ``blaze-out/...``      codigo GENERADO por Blaze/protobuf
-      * ``<autogenerated>``    wrappers que genera el COMPILADOR
-      * ``third_party/jetski`` codigo PROPIO de Antigravity
-      * ``third_party/go/gc``  el RUNTIME de Go
-      * ``third_party/golang``_LIBRERIAS publicas
+      * ``blaze-out/...``      code GENERATED by Blaze/protobuf
+      * ``<autogenerated>``    wrappers generated by the COMPILER
+      * ``third_party/jetski`` Antigravity's OWN code
+      * ``third_party/go/gc``  the Go RUNTIME
+      * ``third_party/golang`` public LIBRARIES
     """
     f = fichero or ""
     if f.startswith("blaze-out/"):
@@ -189,12 +189,12 @@ def categoria_de(fichero: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# utilidades pequenas
+# small utilities
 # ---------------------------------------------------------------------------
 
 
 def esc(s: str) -> str:
-    """Escapa un campo para poder escribirlo en un TSV temporal."""
+    """Escapes a field so it can be written to a temporary TSV."""
     return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
 
 
@@ -214,7 +214,7 @@ def sha256_de(path: Path, bloque: int = 1 << 20) -> str:
 
 
 def sanear_ident(nombre: str) -> str:
-    """Convierte cualquier texto en un identificador de Go valido."""
+    """Converts any text into a valid Go identifier."""
     s = re.sub(r"[^A-Za-z0-9_]", "_", nombre or "")
     s = re.sub(r"_+", "_", s).strip("_")
     if not s:
@@ -227,12 +227,12 @@ def sanear_ident(nombre: str) -> str:
 
 
 def sanitize_ruta(ruta: str) -> str:
-    """Ruta segura para el arbol de salida (mismo criterio en los dos arboles).
+    """Safe path for the output tree (same criterion in both trees).
 
-    * cada elemento que empieza por ``_`` o ``.`` se renombra con el prefijo
-      ``x`` (el toolchain de Go ignora esos directorios);
-    * los caracteres no permitidos se sustituyen por ``_``;
-    * los elementos vacios se eliminan.
+    * each segment starting with ``_`` or ``.`` is renamed with the prefix
+      ``x`` (the Go toolchain ignores those directories);
+    * disallowed characters are replaced with ``_``;
+    * empty segments are dropped.
     """
     partes = []
     for elem in (ruta or "").split("/"):
@@ -248,7 +248,7 @@ def sanitize_ruta(ruta: str) -> str:
 
 
 def sanitize_fichero(nombre: str) -> str:
-    """Nombre de fichero seguro (mismo criterio en los dos arboles)."""
+    """Safe filename (same criterion in both trees)."""
     n = re.sub(r"[^A-Za-z0-9._-]", "_", nombre or "")
     n = n.rstrip("_")
     if not n:
@@ -259,7 +259,7 @@ def sanitize_fichero(nombre: str) -> str:
 
 
 def nombre_paquete_go(paquete_dir: str) -> str:
-    """Nombre de paquete Go a partir del directorio del fichero original."""
+    """Go package name derived from the original file's directory."""
     if not paquete_dir:
         return NOMBRE_PAQ_RAIZ
     elem = sanitize_ruta(paquete_dir).split("/")[-1]
@@ -279,7 +279,7 @@ def nombre_paquete_go(paquete_dir: str) -> str:
 
 
 class Funcion:
-    """Una fila del export del pclntab."""
+    """One row from the pclntab export."""
 
     __slots__ = ("addr", "addr_hex", "simbolo", "fichero", "linea", "paquete_go", "nombre_go")
 
@@ -303,18 +303,18 @@ class Funcion:
 
     @property
     def paquete_dir(self) -> str:
-        """El 'paquete' segun el criterio del repo: el DIRECTORIO del fichero."""
+        """The 'package' per repo convention: the file's DIRECTORY."""
         return os.path.dirname(self.fichero)
 
 
 def parsear_linea(linea: str) -> Optional[Funcion]:
-    """Parsea una linea del TSV. Devuelve ``None`` si no es interpretable.
+    """Parses a TSV line. Returns ``None`` if it cannot be parsed.
 
-    Espejo exacto de ``gobook.rs::parsear_linea``:
+    Exact mirror of ``gobook.rs::parsear_linea``:
       ``0x4d06cb8  internal_abi.__RegArgs_.Dump  go: internal/abi.(*RegArgs).Dump
        | third_party/go/gc/src/internal/abi/abi.go:47``
-      -> addr 0x4d06cb8, fichero ``.../abi.go``, linea 47, paquete Go
-      ``internal/abi``, nombre Go ``(*RegArgs).Dump``.
+      -> addr 0x4d06cb8, file ``.../abi.go``, line 47, Go package
+      ``internal/abi``, Go name ``(*RegArgs).Dump``.
     """
     partes = linea.rstrip("\n").split("\t")
     if len(partes) < 2:
@@ -356,7 +356,7 @@ def parsear_linea(linea: str) -> Optional[Funcion]:
 
 
 # ---------------------------------------------------------------------------
-# nombres e identificadores Go
+# Go names and identifiers
 # ---------------------------------------------------------------------------
 
 
@@ -367,17 +367,17 @@ def _sanear_pieza(texto: str) -> str:
 
 
 def ident_go_desde_simbolo(simbolo_mangled: str) -> str:
-    """Traduce el simbolo Go mangled a un identificador Go valido.
+    """Translates a mangled Go symbol into a valid Go identifier.
 
     ``internal_abi.__RegArgs_.Dump`` -> ``Internal_abi_RegArgs_Dump``
     ``runtime.main``                   -> ``Runtime_main``
     ``main.main.func1``                -> ``Main_main_func1``
 
-    Regla: se separa el simbolo en ``<paquete>.<resto>`` por el PRIMER punto
-    (igual que ``gobook.rs``), cada parte se sanea (los caracteres no
-    alfanumericos pasan a ``_``, se colapsan las rachas y se recortan los
-    guiones bajos sobrantes) y se unen con ``_``.  Si el resultado es una
-    palabra reservada (o un predefinido) de Go se le anade ``_``.
+    Rule: split the symbol into ``<package>.<rest>`` on the FIRST dot
+    (same as ``gobook.rs``), sanitize each part (non-alphanumeric characters
+    become ``_``, runs are collapsed, and trailing underscores are trimmed),
+    and join with ``_``. If the result is a Go keyword (or predeclared
+    identifier), append ``_``.
     """
     simbolo = simbolo_mangled or ""
     if "." in simbolo:
@@ -397,12 +397,12 @@ def ident_go_desde_simbolo(simbolo_mangled: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# firmas: de C (Ghidra) a Go
+# signatures: from C (Ghidra) to Go
 # ---------------------------------------------------------------------------
 
 
 def tipo_go(tipo_c: str) -> str:
-    """Traduce un tipo de C de Ghidra a un tipo de Go."""
+    """Translates a Ghidra C type into a Go type."""
     t = (tipo_c or "").strip()
     if not t:
         return "uint64"
@@ -419,7 +419,7 @@ def tipo_go(tipo_c: str) -> str:
 
 
 def partir_params(texto: str) -> List[str]:
-    """Parte la lista de parametros de C por comas de nivel 0."""
+    """Splits a C parameter list by top-level commas."""
     salida: List[str] = []
     prof = 0
     actual: List[str] = []
@@ -440,10 +440,10 @@ def partir_params(texto: str) -> List[str]:
 
 
 def partir_param(bruto: str) -> Tuple[str, str]:
-    """Parte un parametro de C en ``(tipo, nombre)``.
+    """Splits a C parameter into ``(type, name)``.
 
-    Ghidra escribe los punteros como ``undefined1 *param_2`` (asterisco pegado
-    al nombre) o ``undefined *`` (sin nombre).
+    Ghidra writes pointers as ``undefined1 *param_2`` (asterisk attached
+    to the name) or ``undefined *`` (unnamed).
     """
     tokens = bruto.split()
     if not tokens:
@@ -460,10 +460,10 @@ def partir_param(bruto: str) -> Tuple[str, str]:
 
 
 def parsear_prototipo(prototipo: str) -> Tuple[Optional[str], List[Tuple[str, str]]]:
-    """Extrae ``(tipo_retorno, [(tipo, nombre), ...])`` de un prototipo de C.
+    """Extracts ``(return_type, [(type, name), ...])`` from a C prototype.
 
-    Acepta el formato que emite Ghidra: ``undefined4 *f(undefined8 a,long b);``
-    Si no encaja devuelve ``(None, [])``.
+    Accepts the format emitted by Ghidra: ``undefined4 *f(undefined8 a,long b);``
+    If it does not match, returns ``(None, [])``.
     """
     p = (prototipo or "").strip().rstrip(";").strip()
     if not p:
@@ -476,7 +476,7 @@ def parsear_prototipo(prototipo: str) -> Tuple[Optional[str], List[Tuple[str, st
     for bruto in partir_params(m.group("params")):
         bruto = bruto.strip()
         if bruto == "void":
-            continue  # `f(void)` en C = sin parametros
+            continue  # `f(void)` in C = no parameters
         tipo_c, nombre_c = partir_param(bruto)
         params.append((tipo_c, nombre_c))
     return ret, params
@@ -485,11 +485,10 @@ def parsear_prototipo(prototipo: str) -> Tuple[Optional[str], List[Tuple[str, st
 def firma_go(
     ret_c: Optional[str], params: List[Tuple[str, str]]
 ) -> Tuple[str, str, bool]:
-    """Construye la firma Go a partir de la firma de C.
+    """Builds the Go signature from the C signature.
 
-    Devuelve ``(parametros, retorno, necesita_unsafe)``; los parametros ya
-    vienen renombrados a identificadores Go validos y unicos dentro de la
-    funcion.
+    Returns ``(params, return_type, needs_unsafe)``; parameters are already
+    renamed to valid Go identifiers that are unique within the function.
     """
     partes: List[str] = []
     necesita_unsafe = False
@@ -522,10 +521,10 @@ def firma_go(
 
 
 class OrdenadorExterno:
-    """Ordena registros por trozos en disco y los fusiona con heapq.
+    """Sorts records in chunks on disk and merges them with heapq.
 
-    Se usa para no meter los 161.682 registros en memoria de una vez: el
-    consumo queda acotado por ``trozo`` registros.
+    Used to avoid loading all 161,682 records into memory at once:
+    memory usage stays bounded by ``trozo`` records.
     """
 
     def __init__(self, tmpdir: Path, nombre: str, clave, trozo: int = 40000) -> None:
@@ -581,12 +580,12 @@ class OrdenadorExterno:
 
 
 # ---------------------------------------------------------------------------
-# indice del arbol de pseudocodigo
+# pseudocode tree index
 # ---------------------------------------------------------------------------
 
 
 class Bloque:
-    """Un bloque de pseudocodigo de Ghidra (una funcion)."""
+    """A block of Ghidra pseudocode (one function)."""
 
     __slots__ = ("nombre", "bytes", "texto", "simbolo_go", "fichero_go", "linea_go")
 
@@ -605,12 +604,12 @@ class Bloque:
 
 
 def _indexar_por_cabecera(raiz: Path) -> Dict[str, List[Path]]:
-    """Indice LENTO: lee la cabecera de cada fichero de pseudocodigo.
+    """SLOW index: reads the header of each pseudocode file.
 
-    Lee las 4 KiB iniciales de cada ``.c`` para sacar el ``/* <ruta.go> -- ... */``
-    y usa esa ruta como clave.  Es la fuente de verdad, pero abrir 11.000
-    ficheros en un NAS saturado cuesta **horas** (medido: ~0,8 ficheros/s =>
-    ~3,7 h para 11.104 ficheros).  Se deja por si hay que verificar.
+    Reads the first 4 KiB of each ``.c`` to extract ``/* <path.go> -- ... */``
+    and uses that path as the key. It is the source of truth, but opening 11,000
+    files on a saturated NAS takes **hours** (measured: ~0.8 files/s =>
+    ~3.7 h for 11,104 files). Kept in case verification is needed.
     """
     mapa: Dict[str, List[Path]] = {}
     if not raiz.is_dir():
@@ -636,21 +635,21 @@ def _indexar_por_cabecera(raiz: Path) -> Dict[str, List[Path]]:
 
 
 def clave_de_pseudocodigo(rel: str) -> str:
-    """Clave (fichero Go original) de un `.c` de pseudocodigo, por su RUTA.
+    """Key (original Go file) of a pseudocode `.c` file, derived from its PATH.
 
-    Hay DOS layouts en el arbol:
+    There are TWO layouts in the tree:
 
-    * **Ghidra** (shards ``s0``/``s1``/``s2``): un `.c` por fichero Go
-      original, con el mismo nombre que el fichero Go:
-      ``base/go/flush.c`` -> clave ``base/go/flush.go``.
+    * **Ghidra** (shards ``s0``/``s1``/``s2``): one `.c` per original Go file,
+      with the same name as the Go file:
+      ``base/go/flush.c`` -> key ``base/go/flush.go``.
 
-    * **r2ghidra** (shard ``rz0``): un `.c` POR FUNCION, dentro del
-      directorio del fichero Go original y con el nombre del simbolo:
+    * **r2ghidra** (shard ``rz0``): one `.c` PER FUNCTION, inside the
+      original Go file's directory and named after the symbol:
       ``base/go/flush.c/Google3_base_go_google.Flush.c`` ->
-      clave ``base/go/flush.c``; y los wrappers del compilador van a
-      ``<autogenerated>/<simbolo>.c`` -> clave ``<autogenerated>``.
+      key ``base/go/flush.c``; and compiler wrappers go into
+      ``<autogenerated>/<symbol>.c`` -> key ``<autogenerated>``.
 
-    Se decide solo por la ruta (no hace falta abrir ningun fichero).
+    Decided by path alone (no need to open any file).
     """
     partes = rel.split(os.sep)
     padre = os.sep.join(partes[:-1])
@@ -665,23 +664,22 @@ def clave_de_pseudocodigo(rel: str) -> str:
 
 
 def _indexar_por_ruta(raiz: Path) -> Tuple[Dict[str, List[Path]], List[Path]]:
-    """Indice RAPIDO: deduce el fichero Go original de la RUTA del ``.c``.
+    """FAST index: infers the original Go file from the PATH of the ``.c``.
 
-    El arbol de pseudocodigo de Ghidra replica la ruta del fichero Go
-    original (``todo/sN/<ruta_go_del_fichero>.c``), asi que la ruta ES la
-    clave: no hace falta abrir NADA para indexar.
+    The Ghidra pseudocode tree replicates the path of the original Go file
+    (``todo/sN/<go_file_path>.c``), so the path IS the key: no need to open
+    ANYTHING to index.
 
-    Medido sobre el corpus real (11.104 ficheros): el 60/60 de la muestra
-    tiene la MISMA ruta deducida que la cabecera, y el barrido sin abrir
-    ficheros tarda 72 s frente a ~3,7 h abriendo cada fichero.
+    Measured on the real corpus (11,104 files): 60/60 in the sample have
+    the SAME inferred path as the header, and scanning without opening
+    files takes 72 s vs ~3.7 h opening each file.
 
-    Puede haber VARIOS ficheros para el mismo original: la decompilacion se
-    reparte en shards (slices) y cada shard escribe los bloques que le
-    tocaron del mismo fichero Go.  Por eso el valor es una lista.
+    There can be MULTIPLE files for the same original: decompilation is
+    split into shards (slices) and each shard writes the blocks it got
+    from the same Go file. That is why the value is a list.
 
-    Devuelve ademas la lista de los ``_index.tsv`` encontrados (un shard cada
-    uno): el mismo barrido los localiza, asi que no hace falta un SEGUNDO
-    recorrido del arbol.
+    Also returns the list of ``_index.tsv`` files found (one per shard):
+    the same scan locates them, so a SECOND tree traversal is not needed.
     """
     mapa: Dict[str, List[Path]] = {}
     indices: List[Path] = []
@@ -693,8 +691,8 @@ def _indexar_por_ruta(raiz: Path) -> Tuple[Dict[str, List[Path]], List[Path]]:
             entradas = list(os.scandir(d))
         except OSError:
             return
-        # un directorio que contiene _index.tsv es la raiz de un shard: a
-        # partir de ahi las rutas son relativas al shard, no al arbol
+        # a directory containing _index.tsv is the root of a shard: from
+        # there on, paths are relative to the shard, not the tree
         if any(e.name == "_index.tsv" for e in entradas):
             base = d
             indices.append(Path(d) / "_index.tsv")
@@ -710,8 +708,8 @@ def _indexar_por_ruta(raiz: Path) -> Tuple[Dict[str, List[Path]], List[Path]]:
                 mapa.setdefault(clave_de_pseudocodigo(rel), []).append(Path(e.path))
 
     rec(str(raiz), None)
-    # The lists are ordered: the path of the tree is not deterministic and the
-    # generador promete idempotencia (mismo byte a byte).
+    # Lists are sorted: tree traversal order is not deterministic and the
+    # generator promises idempotence (byte-for-byte identical).
     for clave in mapa:
         mapa[clave] = sorted(mapa[clave])
     return mapa, sorted(indices)
@@ -720,12 +718,12 @@ def _indexar_por_ruta(raiz: Path) -> Tuple[Dict[str, List[Path]], List[Path]]:
 def indexar_pseudocodigo(
     raiz: Path, modo: str = "ruta"
 ) -> Tuple[Dict[str, List[Path]], List[Path]]:
-    """Mapa ``fichero Go original -> ficheros de pseudocodigo`` que lo contienen.
+    """Map ``original Go file -> pseudocode files`` that contain it.
 
-    ``modo='ruta'``    deduce la clave de la ruta (rapido, por defecto).
-    ``modo='cabecera'`` lee la cabecera de cada fichero (lento, verificable).
+    ``modo='ruta'``     infers the key from the path (fast, default).
+    ``modo='cabecera'`` reads each file's header (slow, verifiable).
 
-    Devuelve tambien la lista de ``_index.tsv`` (uno por shard).
+    Also returns the list of ``_index.tsv`` files (one per shard).
     """
     if modo == "cabecera":
         return _indexar_por_cabecera(raiz), buscar_indices_ghidra(raiz)
@@ -733,7 +731,7 @@ def indexar_pseudocodigo(
 
 
 def buscar_indices_ghidra(raiz: Path) -> List[Path]:
-    """Todos los ``_index.tsv`` del arbol de pseudocodigo (uno por shard)."""
+    """All ``_index.tsv`` files in the pseudocode tree (one per shard)."""
     encontrados: List[Path] = []
     if not raiz.is_dir():
         return encontrados
@@ -744,17 +742,17 @@ def buscar_indices_ghidra(raiz: Path) -> List[Path]:
 
 
 def cuerpo_r2ghidra(texto: str) -> str:
-    """Cuerpo de la funcion en el formato de r2ghidra (o de r2dec).
+    """Function body in r2ghidra (or r2dec) format.
 
-    Un fichero de r2ghidra es UNA funcion: despues de la cabecera y del
-    comentario ``/* go: <simbolo> */`` viene la definicion (una linea con el
-    prototipo) y su cuerpo.  Se devuelve desde el prototipo (que es la linea
-    que `Bloque.prototipo` necesita para traducir la firma a Go).
+    An r2ghidra file is ONE function: after the header and the
+    ``/* go: <symbol> */`` comment comes the definition (a line with the
+    prototype) and its body. Returned starting from the prototype (which is
+    the line `Bloque.prototipo` needs to translate the signature to Go).
 
-    El pseudo-C de **r2dec** (el decompilador propio de radare2) tiene otra
-    forma: ``// callconv: ...`` y luego ``void f1 (void) {`` — la definicion
-    ACABA en ``{``, no en ``)``.  Se acepta cualquiera de las dos formas y se
-    recorta la definicion hasta el parentesis que cierra la lista de args.
+    **r2dec** pseudo-C (radare2's own decompiler) has another shape:
+    ``// callconv: ...`` and then ``void f1 (void) {`` — the definition
+    ENDS in ``{``, not ``)``. Either form is accepted and the definition is
+    trimmed up to the parenthesis closing the argument list.
     """
     lineas = texto.splitlines()
     for i, ln in enumerate(lineas):
@@ -778,7 +776,7 @@ def cuerpo_r2ghidra(texto: str) -> str:
             continue
         if s[:corte].rstrip().endswith(")") and (" " in s[:corte] or s[:corte].startswith("void")):
             # complete prototype: returned as is (r2ghidra) or with the
-            # cuerpo a partir de la llave (r2dec)
+            # body starting at the brace (r2dec)
             return "\n".join(lineas[i:]).strip("\n")
     return ""
 
@@ -786,13 +784,13 @@ def cuerpo_r2ghidra(texto: str) -> str:
 def parsear_bloques(
     path: Path, cabeceras: Optional[Dict[Path, str]] = None
 ) -> Dict[str, List[Bloque]]:
-    """Trocea un ``.c`` de Ghidra en bloques, indexados por nombre.
+    """Splits a Ghidra ``.c`` file into blocks, indexed by name.
 
-    Si se pasa ``cabeceras``, se rellena con la ruta Go que declara la
-    cabecera del fichero (``/* <ruta.go> -- pseudocodigo ... */``).  Sale
-    GRATIS: la cabecera es la primera linea del texto que ya se ha leido.
-    Sirve para VERIFICAR que la ruta deducida por el indice coincide con la
-    que declara Ghidra (si no, se cuenta y se avisa).
+    If ``cabeceras`` is passed, it is populated with the Go path declared by
+    the file header (``/* <path.go> -- pseudocodigo ... */``). This comes for
+    FREE: the header is the first line of the text already read.
+    Used to VERIFY that the path inferred by the index matches what Ghidra
+    declares (otherwise it is counted and warned about).
     """
     try:
         texto = path.read_text(encoding="utf-8", errors="replace")
@@ -805,7 +803,7 @@ def parsear_bloques(
     marcas = list(RE_MARCA_FUNCION.finditer(texto))
     salida: Dict[str, List[Bloque]] = {}
     if not marcas:
-        # ---- formato r2ghidra: un fichero POR FUNCION --------------------
+        # ---- r2ghidra format: one file PER FUNCTION ----------------------
         # No markers `/* ==== ... ==== */`; the function name is
         # the one in the file (r2ghidra calls it by the Go symbol).
         if cabeceras is not None:
@@ -843,12 +841,12 @@ def _todos_los_bloques(bloques: Dict[str, List[Bloque]]) -> Iterator[Bloque]:
 
 
 # ---------------------------------------------------------------------------
-# lectura de las entradas
+# reading inputs
 # ---------------------------------------------------------------------------
 
 
 def leer_tsv(ruta: Path) -> Iterator[Funcion]:
-    """Lee el TSV de funciones linea a linea (nunca entero en memoria)."""
+    """Reads the functions TSV line by line (never loaded whole into memory)."""
     with open(ruta, encoding="utf-8", errors="replace") as f:
         for linea in f:
             if not linea.strip():
@@ -859,12 +857,12 @@ def leer_tsv(ruta: Path) -> Iterator[Funcion]:
 
 
 def rutas_indice(pseudo: Path) -> List[Path]:
-    """Todos los ``_index.tsv`` del árbol de pseudocodigo.
+    """All ``_index.tsv`` files in the pseudocode tree.
 
-    MEASURED (2026-11-23): el árbol de Ghidra está REPARTIDO en subdirectorios
-    (``todo/s0``, ``todo/s1``, ``todo/s2``), cada uno con su ``_index.tsv``.
-    La herramienta sólo miraba en la raíz ⇒ «indice Ghidra: 0 filas» ⇒
-    ninguna función heredaba su origen Go.
+    MEASURED (2026-11-23): the Ghidra tree is SPLIT across subdirectories
+    (``todo/s0``, ``todo/s1``, ``todo/s2``), each with its own ``_index.tsv``.
+    The tool only looked at the root => "indice Ghidra: 0 filas" =>
+    no function inherited its Go origin.
     """
     out: List[Path] = []
     raiz = pseudo / "_index.tsv"
@@ -882,7 +880,7 @@ def rutas_indice(pseudo: Path) -> List[Path]:
 
 
 def leer_indice_ghidra(ruta: Path) -> Iterator[Tuple[str, str, str, str, str, str, str]]:
-    """Lee el ``_index.tsv`` de Ghidra: addr, name, file, line, bytes, ok, err."""
+    """Reads Ghidra's ``_index.tsv``: addr, name, file, line, bytes, ok, err."""
     with open(ruta, encoding="utf-8", errors="replace") as f:
         cabecera = f.readline()
         if not cabecera:
@@ -897,20 +895,19 @@ def leer_indice_ghidra(ruta: Path) -> Iterator[Tuple[str, str, str, str, str, st
 
 
 # ---------------------------------------------------------------------------
-# union (merge-join) de las dos fuentes
+# merge-join of the two sources
 # ---------------------------------------------------------------------------
 
 
 def unir_tsv_indice(
     tsv: Iterator[tuple], idx: Iterator[tuple]
 ) -> Iterator[Tuple[Optional[tuple], Optional[tuple]]]:
-    """Une el TSV de funciones con el indice de Ghidra por (fichero, linea,
-    nombre).
+    """Joins the functions TSV with the Ghidra index by (file, line, name).
 
-    Ambas entradas llegan ordenadas por esa clave, asi que es un merge lineal.
-    Devuelve pares ``(registro_tsv, registro_indice_o_None)``; cuando el
-    registro del TSV es ``None`` es una funcion que solo Ghidra conoce (no
-    tiene origen Go y no se regenera, pero se cuenta).
+    Both inputs arrive sorted by that key, so it is a linear merge.
+    Yields ``(tsv_record, index_record_or_None)`` pairs; when the TSV record
+    is ``None``, it is a function only Ghidra knows about (no Go origin,
+    not regenerated, but counted).
     """
     t = next(tsv, None)
     i = next(idx, None)
@@ -938,12 +935,12 @@ def unir_tsv_indice(
 
 
 # ---------------------------------------------------------------------------
-# escritura de la salida
+# writing output
 # ---------------------------------------------------------------------------
 
 
 class EscritorPaquete:
-    """Acumula las filas del indice de un paquete y escribe su README.md."""
+    """Accumulates index rows for a package and writes its README.md."""
 
     def __init__(self, dir_paquete: str, ruta_readme: Path) -> None:
         self.dir_paquete = dir_paquete
@@ -1004,7 +1001,7 @@ class EscritorPaquete:
 
 
 # ---------------------------------------------------------------------------
-# motor principal
+# main engine
 # ---------------------------------------------------------------------------
 
 
@@ -1040,9 +1037,9 @@ def run(o: Opciones) -> int:
         log("AVISO: no existe el directorio de pseudocodigo %s (se seguira igualmente)" % o.pseudo)
 
     if o.limpiar and o.out.exists():
-        # rmtree can fail if the tree is touching (NAS, another
-        # ejecucion): se reintenta y, si sigue fallando, se sigue adelante
-        # (las ficheros se sobrescriben).
+        # rmtree can fail if the tree is being touched (NAS, another
+        # run): retry and, if it still fails, move on
+        # (files will be overwritten).
         for _intento in range(3):
             try:
                 shutil.rmtree(o.out)
@@ -1061,8 +1058,8 @@ def run(o: Opciones) -> int:
 
 
 def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
-    # ---------------- 1. indice del arbol de pseudocodigo -----------------
-    # `indexar_pseudocodigo` devuelve una PAREJA (mapa, indices): el mapa
+    # ---------------- 1. pseudocode tree index ----------------------------
+    # `indexar_pseudocodigo` returns a PAIR (map, indices): the map
     # associates each original Go file with the `.c` that contains it and
     # `indices` are the `_index.tsv` found when traversing the tree.
     mapa_pseudo, indices = indexar_pseudocodigo(o.pseudo)
@@ -1078,9 +1075,9 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
     )
 
     # ---------------- 2. sort the TSV by (file, line, name) ------
-    # The order key is (directory, file, line, symbol): so the
-    # ficheros de un mismo PAQUETE quedan juntos aunque su ruta completa no
-    # sea contigua (p.ej. `runtime/debug/x.go` ordena antes que
+    # The sort key is (directory, file, line, symbol): so the
+    # files of the same PACKAGE stay together even if their full path is not
+    # contiguous (e.g., `runtime/debug/x.go` sorts before
     # `runtime/mgc.go`, even though both are from the `runtime` package).
     ord_tsv = OrdenadorExterno(tmpdir, "tsv", lambda r: (r[0], r[1], r[2], r[3]), o.chunk)
     n_func = 0
@@ -1100,9 +1097,9 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
         base_paq = os.path.basename(fn.fichero)
         ord_tsv.add(
             (
-                # la RUTA COMPLETA es el primer campo porque es la clave con
-                # the one that joins against the Ghidra index (file, line,
-                # simbolo); `dir_paq`/`base_paq` se guardan para agrupar.
+                # the FULL PATH is the first field because it is the key
+                # joined against the Ghidra index (file, line,
+                # symbol); `dir_paq`/`base_paq` are kept for grouping.
                 fn.fichero,
                 "%012d" % fn.linea,
                 fn.simbolo,
@@ -1117,7 +1114,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
         n_func += 1
     log("TSV: %d funciones leidas (%d sin fichero original)" % (n_func, n_sin_fichero))
 
-    # ---------------- 3. ordenar el indice de Ghidra ---------------------
+    # ---------------- 3. sort the Ghidra index ---------------------------
     ord_idx = OrdenadorExterno(tmpdir, "idx", lambda r: (r[0], r[1], r[2], r[3], r[4]), o.chunk)
     n_idx = 0
     n_idx_sin_go = 0
@@ -1148,7 +1145,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
                 n_idx += 1
     log("indice Ghidra: %d filas (%d sin origen Go, no regeneradas)" % (n_idx, n_idx_sin_go))
 
-    # ---------------- 4. unir y ordenar por (fichero, linea, addr) -------
+    # ---------------- 4. join and sort by (file, line, addr) -------------
     unidos = OrdenadorExterno(tmpdir, "join", lambda r: (r[0], r[1], r[2]), o.chunk)
     n_join_tsv = 0
     n_join_solo_idx = 0
@@ -1177,7 +1174,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
             idx_nombre = simbolo
         else:
             # the index record is (file, line, symbol, addr,
-            # bytes, ok, err): son 7 campos.
+            # bytes, ok, err): 7 fields.
             _if, _il, idx_nombre, _ia, bytes_, ok, err = reg_i
             n_con_indice += 1
         try:
@@ -1203,7 +1200,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
         n_join_tsv += 1
     log("union: %d funciones del TSV (%d solo de Ghidra)" % (n_join_tsv, n_join_solo_idx))
 
-    # ---------------- 5. escribir el arbol --------------------------------
+    # ---------------- 5. write the tree -----------------------------------
     dir_codigo = o.out / "codigo"
     dir_modulo = o.out / "gomodulo"
     if not o.sin_codigo:
@@ -1223,7 +1220,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
     fichero_bloques = ""
     c_fh = None
     go_buf: List[str] = []
-    #: nº de ficheros `.go` que llevan `import "unsafe"` (se cuenta al volcar)
+    #: number of `.go` files that have `import "unsafe"` (counted on flush)
     n_ficheros_con_unsafe = [0]
     # : number of functions whose Go signature uses `unsafe.Pointer`
     n_funciones_con_unsafe = [0]
@@ -1246,7 +1243,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
     n_cabecera_sin_leer = 0
 
     def cerrar_fichero() -> None:
-        """Cierra el .c y vuelca el .go (con el import que corresponda)."""
+        """Closes the .c and flushes the .go (with the appropriate import)."""
         nonlocal c_fh
         if c_fh is not None:
             c_fh.close()
@@ -1260,13 +1257,13 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
                 )
                 fh.write("// Paquete Go original: %s\n\n" % (nombre_pkg_go or NOMBRE_PAQ_RAIZ))
                 fh.write("package %s\n\n" % nombre_pkg_go)
-                # El `import "unsafe"` se DERIVA DEL CONTENIDO: se escribe solo
-                # si alguna firma de ESTE fichero usa `unsafe.Pointer`.
+                # `import "unsafe"` is DERIVED FROM CONTENT: written only
+                # if any signature in THIS file uses `unsafe.Pointer`.
                 #
-                # Before, it was decided by a flag dragged between files, which was
-                # desynchronized from the real content: the module emitted
-                # `import "unsafe"` en ficheros que no lo usaban y Go
-                # rechazaba el paquete con "unsafe imported and not used".
+                # Previously, it was decided by a flag carried between files, which
+                # drifted out of sync with the real content: the module emitted
+                # `import "unsafe"` in files that didn't use it and Go
+                # rejected the package with "unsafe imported and not used".
                 if "unsafe.Pointer" in texto:
                     fh.write('import "unsafe"\n\n')
                     n_ficheros_con_unsafe[0] += 1
@@ -1337,9 +1334,9 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
             ident_usados = set()
             fichero_actual = ""
         if fichero != fichero_actual:
-            # solo se mantiene en memoria el pseudocodigo de UN fichero; si
-            # The Go file is divided into several shards, their
-            # bloques (se agrupan por nombre de funcion).
+            # only keep the pseudocode of ONE file in memory; if
+            # the Go file is split across several shards, merge their
+            # blocks (grouped by function name).
             bloques_fichero = {}
             for pseudo in mapa_pseudo.get(fichero, []):
                 for nombre_b, lista in parsear_bloques(pseudo, cabeceras).items():
@@ -1350,19 +1347,19 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
                 if cab is None:
                     n_cabecera_sin_leer += 1
                 elif cab.rsplit(":", 1)[0] != fichero:
-                    # r2ghidra escribe la cabecera como `<fichero>:<linea>`
+                    # r2ghidra writes the header as `<file>:<line>`
                     n_cabecera_distinta += 1
             fichero_bloques = fichero
             abrir_fichero(fichero, bloques_fichero)
             fichero_actual = fichero
 
-        # --- pseudocodigo -------------------------------------------------
+        # --- pseudocode ---------------------------------------------------
         bloque = None
         for cand in (idx_nombre, simbolo):
             cola = bloques_fichero.get(cand)
             if not cola:
                 continue
-            # se prefiere el bloque cuyo comentario `go:` coincide con el
+            # prefer the block whose `go:` comment matches the
             # original file and line (breaks a tie when the same
             # name appears several times in the same file)
             elegido = None
@@ -1379,7 +1376,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
         addr = int(addr_ord, 16)
         bytes_ = int(bytes_s) if str(bytes_s).isdigit() else 0
 
-        # --- cabecera en el .c --------------------------------------------
+        # --- header in the .c ---------------------------------------------
         if c_fh is not None:
             c_fh.write("/* ==== %s  [%d bytes] ==== */\n" % (simbolo, bytes_))
             c_fh.write("/* linea original : %d */\n" % linea)
@@ -1400,7 +1397,7 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
             c_fh.write("\n")
             n_funciones_c += 1
 
-        # --- stub en Go ----------------------------------------------------
+        # --- Go stub -------------------------------------------------------
         if True:
             ident = ident_go_desde_simbolo(simbolo)
             if ident in ident_usados:
@@ -1442,19 +1439,19 @@ def _run(o: Opciones, tmpdir: Path, t0: float) -> int:
             escritor_pkg.anadir(simbolo, linea, addr, bytes_, base_paquete, pkg_go)
         funcs_por_paquete[dir_paquete] = funcs_por_paquete.get(dir_paquete, 0) + 1
         if bloque is None:
-            # No hay bloque de pseudocodigo para esta funcion: es un stub
-            # puro (el cuerpo no existe en ninguna forma).
+            # No pseudocode block for this function: it is a pure
+            # stub (the body does not exist in any form).
             no_decompiladas.append((simbolo, fichero, linea, addr, err or "sin-pseudocodigo"))
         elif ok != "1":
-            # Hay bloque, pero Ghidra lo dejo marcado con error ("Low-level
+            # Block exists, but Ghidra marked it with an error ("Low-level
             # Error:..."): the body may be partial, so it is counted
-            # APARTE y no como "sin pseudocodigo".
+            # SEPARATELY and not as "no pseudocode".
             n_con_error_indice += 1
 
     cerrar_fichero()
     cerrar_paquete()
 
-    # ---------------- 6. resumen -----------------------------------------
+    # ---------------- 6. summary ------------------------------------------
     n_paquetes = 0
     for _root, _dirs, files in os.walk(dir_codigo):
         if "README.md" in files:

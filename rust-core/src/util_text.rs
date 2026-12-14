@@ -1,17 +1,17 @@
-//! Utilidades de texto seguras (v13.2 — hallazgo S13).
+//! Safe text utilities (v13.2 — finding S13).
 //!
-//! `&str[..n]` corta por BYTES: si el corte cae dentro de un carácter
-//! multibyte (p. ej. 'é' = 2 bytes) Rust entra en panic
-//! ("byte index is not a char boundary"). Con `panic = "abort"` en release
+//! `&str[..n]` slices by BYTES: if the cut falls inside a multibyte
+//! character (e.g., 'é' = 2 bytes), Rust panics
+//! ("byte index is not a char boundary"). With `panic = "abort"` in release
 //! that brings down the entire process: a UTF-8 text truncated to 65536 bytes
-//! causes a trivial local DoS (and remote if the text comes from a
-//! response from LLM or an uploaded file).
+//! causes a trivial local DoS (and remote if the text comes from an
+//! LLM response or an uploaded file).
 //!
-//! `truncate_chars` corta por PUNTOS DE CARACTER y nunca entra en panic.
+//! `truncate_chars` slices by CHARACTER CODE POINTS and never panics.
 
-/// Trunca `s` a un máximo de `max_chars` CARACTERES (no bytes).
-/// Devuelve un `String` (copia). Si el corte cae dentro de un carácter
-/// multibyte, rolls back to the previous character boundary.
+/// Truncates `s` to a maximum of `max_chars` CHARACTERS (not bytes).
+/// Returns a `String` (copy). If the cut falls inside a multibyte
+/// character, rolls back to the previous character boundary.
 pub fn truncate_chars(s: &str, max_chars: usize) -> String {
     match s.char_indices().nth(max_chars) {
         Some((idx, _)) => s[..idx].to_string(),
@@ -19,8 +19,8 @@ pub fn truncate_chars(s: &str, max_chars: usize) -> String {
     }
 }
 
-/// Trunca `s` a un máximo de `max_bytes` BYTES sin partir caracteres
-/// (leave the last integer multibyte character out if it doesn't fit).
+/// Truncates `s` to a maximum of `max_bytes` BYTES without splitting characters
+/// (leaves the last whole multibyte character out if it doesn't fit).
 pub fn truncate_bytes(s: &str, max_bytes: usize) -> String {
     if s.len() <= max_bytes {
         return s.to_string();
@@ -53,7 +53,7 @@ mod tests {
     }
 }
 
-/// Bytes a hexadecimal en minúsculas.
+/// Bytes to lowercase hexadecimal.
 pub fn hex(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -65,7 +65,7 @@ pub fn hex(bytes: &[u8]) -> String {
 }
 
 /// Days since epoch (1970-01-01) → (year, month, day) in UTC.
-/// Algoritmo de Hinnant: aritmética entera pura, sin dependencias ni `chrono`.
+/// Hinnant's algorithm: pure integer arithmetic, no dependencies or `chrono`.
 pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -79,7 +79,7 @@ pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// Marca de tiempo ISO-8601 en UTC (`2026-11-19T19:30:00Z`).
+/// ISO-8601 timestamp in UTC (`2026-11-19T19:30:00Z`).
 pub fn format_iso8601(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
@@ -95,7 +95,7 @@ pub fn format_iso8601(secs: u64) -> String {
     )
 }
 
-/// Hora actual en ISO-8601 UTC (sin dependencias: días → fecha civil).
+/// Current time in ISO-8601 UTC (no dependencies: days → civil date).
 pub fn now_iso() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -128,12 +128,12 @@ mod tests_iso {
 
     #[test]
     fn iso8601_de_una_epoch_conocida() {
-        // MEASURED el 2026-11-22 (oráculo independiente: `datetime.datetime
+        // MEASURED on 2026-11-22 (independent oracle: `datetime.datetime
         // .fromtimestamp(1795138200, timezone.utc)` => 2026-11-20T01:30:00Z):
-        // el epoch 1_795_138_200 es el 2026-11-20T01:30:00Z.  El test
-        // esperaba "2026-11-19T19:30:00Z" => el MISMO instante con un
-        // desplazamiento de -6 h => el test estaba escrito con hora local y
-        // la IMPLEMENTACIÓN era correcta.
+        // epoch 1_795_138_200 is 2026-11-20T01:30:00Z. The test
+        // expected "2026-11-19T19:30:00Z" => the SAME instant with a
+        // -6 h offset => the test was written in local time and
+        // the IMPLEMENTATION was correct.
         assert_eq!(format_iso8601(1_795_138_200), "2026-11-20T01:30:00Z");
         assert_eq!(format_iso8601(0), "1970-01-01T00:00:00Z");
         // the same instant with the offset of -6 h => same UTC mark

@@ -3,30 +3,30 @@
 # INSTALLER BENCH — H SERIES: the execution mechanism and self-containment
 # ===========================================================================
 # What this series proves: that the installer does NOT depend on the shell being able to
-# ejecutar una ORDEN EN UNA CADENA (`eval` / `sh -c`), y que el paquete
-# self-contained (the one that has everything inside) installs WITHOUT NETWORK.
+# execute a COMMAND IN A STRING (`eval` / `sh -c`), and that the self-contained
+# package (the one that has everything inside) installs WITHOUT NETWORK.
 #
-# Why it matters: MEASURED (2026-11-29 and 2026-11-30, mobile) than in the
+# Why it matters: MEASURED (2026-11-29 and 2026-11-30, mobile) that on the
 # phone NEITHER of the two mechanisms responded:
 # * 2026-11-29: Commands passing through `sh -c` failed (empty `df`,
-#     `cp` que no copiaba, `tar` que no extraía);
+#   `cp` that didn't copy, `tar` that didn't extract);
 # * 2026-11-30: those that passed through `eval` failed the same (the search for
-# binary in the bundle returned empty => "the bundle does not contain the binary",
-# with the CORRECT bundle in front: 13,643,622 B and sha256 OK);
-#   * pero la orden DIRECTA sí funcionaba (escribir, `tar -xzf`, `cp`).
-# => El instalador tiene que poder instalar por la vía DIRECTA y MEDIR qué
-#    mecanismo funciona, en vez de suponerlo.
+#   the binary in the bundle returned empty => "the bundle does not contain the binary",
+#   with the CORRECT bundle right in front: 13,643,622 B and sha256 OK);
+# * but the DIRECT command did work (writing, `tar -xzf`, `cp`).
+# => The installer must be able to install via the DIRECT path and MEASURE which
+#    mechanism works, instead of assuming it.
 #
 # FIDELITY: every case in this series fails with the code from before the fix
-# (the one that went all for `r`).  That's what makes them useful.
+# (the one that went all for `r`). That's what makes them useful.
 #
 # MEASURED/NOT MEASURED: MEASURED in the fake bank laboratory (2026-11-30).
 # ===========================================================================
 
 # --- H01 ---------------------------------------------------------------------
-# What proof: with the CHAIN ​​mechanism broken (like in the mobile, where not even
-#            `eval` ni `sh -c` respondían), el instalador INSTALA igual
-# (because the binary search and the copy go DIRECT).
+# What it tests: with the STRING mechanism broken (like on the phone, where neither
+#            `eval` nor `sh -c` responded), the installer STILL INSTALLS
+#            (because the binary search and copy go DIRECT).
 # Why it matters: It's EXACTLY the boss's 6th turn glitch.
 # ("the bundle does not include the binary" with the bundle in front).
 # With the old code this case fails: the binary is NOT installed.
@@ -41,10 +41,10 @@ caso_h_01_eval_roto_el_binario_se_instala_igual() {
 }
 
 # --- H02 ---------------------------------------------------------------------
-# Qué prueba: con los DOS mecanismos rotos (el por cadena y el `sh -c`),
-#            el instalador INSTALA igual.
-# Why it matters: the two mechanisms down at the same time CANNOT leave the
-# mobile without daemon: the direct route is the one that decides.
+# What it tests: with BOTH mechanisms broken (the string one and `sh -c`),
+#            the installer STILL INSTALLS.
+# Why it matters: both mechanisms down at the same time CANNOT leave the
+# phone without a daemon: the direct route is the one that decides.
 caso_h_02_los_dos_mecanismos_roto_aun_instala() {
   R_ROTO=1
   ROMPER_SH=1
@@ -58,7 +58,7 @@ caso_h_02_los_dos_mecanismos_roto_aun_instala() {
 }
 
 # --- H03 ---------------------------------------------------------------------
-# What a test: the installer MEASURES what execution mechanism it uses and TELLS it
+# What it tests: the installer MEASURES what execution mechanism it uses and TELLS it
 # (does not swallow the error): the log has to say so.
 # Why it matters: the boss asks to stop guessing: the log has to say
 # the literal error of each attempt and what mechanism they end up using.
@@ -70,12 +70,12 @@ caso_h_03_el_instalador_dice_que_mecanismo_usa() {
 }
 
 # --- H04 ---------------------------------------------------------------------
-# Qué prueba: con el `eval` roto, el instalador NO se ARRASTRA: instala el
-# new binary and does not undo it (before, the check
-#            "test -x" via `r` daba FALSO => ROLLBACK => el móvil se
-# was left with the OLD binary).
+# What it tests: with `eval` broken, the installer does NOT ROLL BACK: it installs the
+# new binary and does not undo it (previously, the check
+#            "test -x" via `r` returned FALSE => ROLLBACK => the phone was
+#            left with the OLD binary).
 # Why it matters: rollback was the reason why, even when installing, the
-#            móvil no cambiaba de version.
+#            phone did not change versions.
 caso_h_04_no_hay_rollback_del_binario_nuevo() {
   R_ROTO=1
   preparar_lab
@@ -88,12 +88,12 @@ caso_h_04_no_hay_rollback_del_binario_nuevo() {
 }
 
 # --- H05 ---------------------------------------------------------------------
-# What test: if the installed version is NOT the version of the release, the installer
-# UPDATE even if the tunnel responds (and without touching the tunnel).
+# What it tests: if the installed version is NOT the release version, the installer
+# UPDATES even if the tunnel responds (and without touching the tunnel).
 # Why it matters: MEASURED (2026-11-30, mobile) the old idempotence shortcut
-# (binary + live tunnel) PREVENTED the update: the mobile was
-# It stayed in the previous version forever.  It's just what
-# It happened to the boss on the 6th lap (old binary, living tunnel).
+# (binary + live tunnel) PREVENTED the update: the phone stayed
+# on the previous version forever. That's exactly what
+# happened to the boss on the 6th lap (old binary, living tunnel).
 # With the old code this case fails: the installer says "I don't touch anything".
 caso_h_05_version_antigua_se_actualiza_aunque_el_tunel_responda() {
   preparar_lab
@@ -113,13 +113,13 @@ caso_h_05_version_antigua_se_actualiza_aunque_el_tunel_responda() {
 }
 
 # --- H06 ---------------------------------------------------------------------
-# What proof: the SELF-CONTAINED one-liner (the package goes INSIDE, like the
+# What it tests: the SELF-CONTAINED one-liner (the package goes INSIDE, like the
 # NVIDIA drivers .run installer) installs WITHOUT NETWORK.
 # Why it matters: Normal installation is THREE network steps (the script,
-# the bundle and its sha256).  With any of the three down, the
-# mobile runs out of daemon.  With self-contained: ONE download
-#            y CERO red después.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-30 (laboratorio falso del banco).
+# the bundle and its sha256). With any of the three down, the
+# phone is left without a daemon. With self-contained: ONE download
+#            and ZERO network afterwards.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-30 (fake bank laboratory).
 caso_h_06_el_autocontenido_instala_sin_red() {
   local D="$L/h6"
   rm -rf "$D"; mkdir -p "$D"
@@ -135,8 +135,8 @@ caso_h_06_el_autocontenido_instala_sin_red() {
     return 0
   fi
   ok "el autocontenido se construyo"
-  # The package goes INSIDE: the file is heavier than the header (that is: there is
-  # payload pegado detras).
+  # The package goes INSIDE: the file is larger than the header (i.e., there is
+  # a payload appended behind it).
   _cab=$(wc -c < "$D/auto.sh" | tr -d ' ')
   _pb=$(grep -a '^#PAYLOAD_BYTES=' "$D/auto.sh" | cut -d= -f2 | tr -d ' \r')
   case "$_pb" in ''|*[!0-9]*) _pb=0 ;; esac
@@ -152,9 +152,9 @@ caso_h_06_el_autocontenido_instala_sin_red() {
     PATH="$SB:$TBR" HOME="$HOME" TMPDIR="$TMPDIR" MD_LOG="$LOG" \
     sh "$D/auto.sh" > "$D/salida.log" 2>&1
   _rc=$?
-  # The final verdict of the laboratory is NOT that of a real cell phone (not here
+  # The final verdict of the laboratory is NOT that of a real cell phone (here
   # there is no daemon listening or real tunnel): what is verified is that the
-  # INSTALACION (la fase 1/5) salio bien.
+  # INSTALLATION (phase 1/5) succeeded.
   if grep -q "binario instalado" "$D/salida.log"; then
     ok "la fase 1/5 instalo el binario"
   else
@@ -183,14 +183,14 @@ caso_h_06_el_autocontenido_instala_sin_red() {
 }
 
 # --- H07 ---------------------------------------------------------------------
-# Qué prueba: la sonda del mecanismo mide la FORMA EXACTA que usa `r` (una
-# order with its redirection, inside a function with the output
-# redirected).  If I measured another way, I would choose a mechanism that
-# then it doesn't work and the cell phone would be left without data (tunnel, report).
+# What it tests: the mechanism probe measures the EXACT FORM used by `r` (one
+# command with its redirection, inside a function with output
+# redirected). If it measured another way, it would pick a mechanism that
+# later doesn't work and the phone would be left without data (tunnel, report).
 # Why it matters: MEASURED (2026-11-30, mobile) the previous probe said
-# "eval works" (because of the way with `&& cat`) while `r`
-# (single order form) did NOT work: the chosen mechanism was the
-#            equivocado.  Aqui se simula justo ese `sh`.
+# "eval works" (because of the `&& cat` form) while `r`
+# (single command form) did NOT work: the chosen mechanism was the
+#            wrong one. Here we simulate that exact `sh`.
 # With the old code this case fails: the installer remains uninstalled.
 caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
   PREFIX_0700=1
@@ -201,9 +201,9 @@ caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
     return
   fi
   correr_instalador_como_usuario --instalar --sin-telemetria
-  # La escalada (`su`) de mentira solo admite la forma "orden && cat" (la de
-  # la sonda VIEJA).  La sonda nueva, que mide la forma EXACTA de `r`, tiene
-  # than saying that it does NOT work (with the literal error) instead of accepting it as good.
+  # The fake escalation (`su`) only supports the "cmd && cat" form (that of
+  # the OLD probe). The new probe, which measures the EXACT form of `r`, must
+  # report that it does NOT work (with the literal error) instead of accepting it.
   salida_mensaje "la sonda dice que la escalada NO sirve (la sonda mide la forma exacta)" \
     'no soporta la forma de una sola orden'
   no_salida_mensaje "la sonda NO dice que la escalada funciona" \
@@ -211,13 +211,13 @@ caso_h_07_la_sonda_mide_la_forma_que_usa_r() {
 }
 
 # --- H08 ---------------------------------------------------------------------
-# Qué prueba: el instalador MATA los `tr` COLGADOS que dejaron las versiones
-#            viejas del stack.
+# What it tests: the installer KILLS the HUNG `tr` processes left behind by
+#            older versions of the stack.
 # Why it matters: MEASURED (2026-11-30, mobile): those versions read the
-# cmdline de LOS 849 procesos con un `tr` POR CADA UNO, y lo hacian 4 scripts
-# every 60 s => the `tr` queue accumulated (2 processes with 3 h of CPU each
-# uno) => load1=26 y el daemon NO arrancaba (el verificador daba 5 FALLA).
-# With the old stack, reinstalling did NOT fix it: the `tr` were still there.
+# cmdline of ALL 849 processes with one `tr` PER PROCESS, and 4 scripts did it
+# every 60 s => the `tr` queue piled up (2 processes with 3 h of CPU each)
+# => load1=26 and the daemon did NOT start (the verifier returned 5 FAIL).
+# With the old stack, reinstalling did NOT fix it: the `tr` processes were still there.
 # With this code, the installer kills them (argv signature: tr, "\0", " ").
 caso_h_08_mata_los_tr_colgados() {
   preparar_lab
@@ -233,10 +233,10 @@ caso_h_08_mata_los_tr_colgados() {
     omitir "el sandbox no deja crear un tr de prueba"
     return 0
   fi
-  # El `grep` del laboratorio es de mentira: intercepta cualquier busqueda en
-  # /proc/*/cmdline and returns the FICTA list that sets the scenario (the key
-  # is the pattern with the non-alphanumeric characters changed to "_": the
-  # pattern "\0" => "_0").  The REAL PID of the `tr` is noted.
+  # The lab's `grep` is fake: it intercepts any search in
+  # /proc/*/cmdline and returns the FAKE list set by the scenario (the key
+  # is the pattern with non-alphanumeric characters changed to "_": the
+  # pattern "\0" => "_0"). The REAL PID of the `tr` is recorded.
   mkdir -p "$LAB_PROC"
   printf '%s\n' "$_real" > "$LAB_PROC/_0.pids"
   correr_instalador --instalar --sin-telemetria
@@ -255,18 +255,18 @@ caso_h_08_mata_los_tr_colgados() {
 }
 
 # --- H09 ---------------------------------------------------------------------
-# What a test: the daemon diagnostic is NEVER passed by argv to a command
-# external: ALWAYS goes through a file.
-# Why it matters: MEASURED (2026-11-30, mobile) that the `printf '%s' "$_djson"`
-# returned "Argument list too long" (E2BIG: the ARG_MAX of that mobile
-#            es ~64 KB y el diagnóstico pesa ~61 KB) => las TRES comprobaciones
-# The diagnosis came out "without data" and the verdict lied.
-# ⚠️ In the lab the `printf` is the bash BUILTIN (the
-# builtins don't execve => there is no E2BIG here), so the bug
-# dynamic cannot be reproduced on the bench: that is why the case
+# What it tests: the daemon diagnostic is NEVER passed by argv to an external
+# command: it ALWAYS goes through a file.
+# Why it matters: MEASURED (2026-11-30, mobile) that `printf '%s' "$_djson"`
+# returned "Argument list too long" (E2BIG: that phone's ARG_MAX
+#            is ~64 KB and the diagnostic weighs ~61 KB) => ALL THREE diagnostic
+# checks came out "without data" and the verdict lied.
+# ⚠️ In the lab `printf` is the bash BUILTIN (builtins
+# don't execve => there is no E2BIG here), so the dynamic bug
+# cannot be reproduced on the bench: that is why the case
 # checks the STRUCTURE (the blob is per file) and, furthermore, that
-# the installer continues to extract the data well with a diagnostic
-#            gigante (de ~192 KB).
+# the installer continues to extract the data well with a giant
+#            diagnostic (~192 KB).
 # With the old code this case fails: the blob went through argv.
 caso_h_09_el_diagnostico_no_pasa_por_argv() {
   preparar_lab

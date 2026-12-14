@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Ensambla el corpus indexable de conversaciones de todos los agentes.
+"""Assembles the indexable conversation corpus across all agents.
 
-Entrada: artefactos JSONL externalizados por el harness (session_messages) en
-/workspace/.mavis/tool-results/<sesion>/*.readable.v1.jsonl
-        + tabla de sesiones SESSIONS_INDEX.tsv
-Salida : docs/corpus/{sessions/*.md, MESSAGES.jsonl, INDEX.md, KEYWORDS.tsv, FACTS.md}
+Input : JSONL artifacts externalized by the harness (session_messages) in
+        /workspace/.mavis/tool-results/<session>/*.readable.v1.jsonl
+        + session table SESSIONS_INDEX.tsv
+Output: docs/corpus/{sessions/*.md, MESSAGES.jsonl, INDEX.md, KEYWORDS.tsv, FACTS.md}
 """
 from __future__ import annotations
 import csv
@@ -26,11 +26,11 @@ the of to in and or is are was were be been it this that with from not but you y
 
 
 def extract_messages(raw: str):
-    """Extrae la lista `messages` de un JSON de respuesta, tolerando
-    truncado. Los artefactos `call_*/chunks` usan la estrategia
-    `global_head_tail`: conservan cabeza y cola y cortan por el medio, así
-    que el JSON no siempre parsea entero. Se recuperan los objetos
-    individually balanceando llaves y respetando cadenas.
+    """Extracts the `messages` list from a response JSON, tolerating
+    truncation. `call_*/chunks` artifacts use the `global_head_tail` strategy:
+    they keep head and tail and cut the middle, so the JSON does not always
+    parse as a whole. Objects are recovered individually by balancing braces
+    and respecting strings.
     """
     key = '"messages"'
     i = raw.find(key)
@@ -79,8 +79,8 @@ def extract_messages(raw: str):
 
 
 def load_raw_artifacts():
-    """Devuelve [(origen, mensajes, has_more)] desde los artefactos crudos
-    `call_*/chunks/*.txt` (respuestas crudas de herramientas previas)."""
+    """Returns [(source, messages, has_more)] from raw `call_*/chunks/*.txt`
+    artifacts (raw responses from previous tools)."""
     out = []
     for mf in sorted(glob.glob(os.path.join(ART, "*", "call_*", "manifest.json"))):
         try:
@@ -105,8 +105,8 @@ def load_raw_artifacts():
 
 
 def load_inline_supplements():
-    """Respuestas pequeñas que el harness dejó en línea (no persistidas).
-    Se guardan a mano en `docs/corpus/inline/*.json`."""
+    """Small responses that the harness left inline (not persisted).
+    Saved manually in `docs/corpus/inline/*.json`."""
     out = []
     for p in sorted(glob.glob(os.path.join(ROOT, "inline", "*.json"))):
         try:
@@ -121,9 +121,9 @@ def load_inline_supplements():
 
 
 def empty_supplement_sessions():
-    """Sesiones con respuesta vacía (messages=[] y has_more=false): el
-    backend confirma que no tienen ningún mensaje. Se marcan como cubiertas
-    con 0 mensajes para que no figuren como huecos del corpus."""
+    """Sessions with an empty response (messages=[] and has_more=false): the
+    backend confirms they have no messages. Marked as covered with 0 messages
+    so they do not show up as gaps in the corpus."""
     out = {}
     for p in sorted(glob.glob(os.path.join(ROOT, "inline", "*.json"))):
         try:
@@ -139,11 +139,11 @@ def empty_supplement_sessions():
 
 
 def load_artifacts():
-    """Devuelve [(artifact_path, messages, has_more)] para artefactos con mensajes.
+    """Returns [(artifact_path, messages, has_more)] for artifacts with messages.
 
-    Deduplica por hash del contenido: la misma página se archiva varias
-    veces (cada llamada MCP genera un artefacto). Sin esta deduplicación la
-    misma página se adjudica a sesiones distintas y la cobertura sale falsa.
+    Deduplicates by content hash: the same page is archived multiple times
+    (each MCP call generates an artifact). Without this deduplication, the same
+    page gets assigned to different sessions and coverage is wrong.
     """
     out = []
     seen = {}
@@ -189,7 +189,7 @@ def load_artifacts():
         rec = [path, msgs, hm]
         seen[digest] = rec
         out.append(rec)
-    # fuentes adicionales: artefactos crudos y suplementos en línea
+    # additional sources: raw artifacts and inline supplements
     for path, msgs, hm in load_raw_artifacts() + load_inline_supplements():
         h = hashlib.sha256()
         for m in msgs:
@@ -223,21 +223,21 @@ def slug(text: str, n: int = 48) -> str:
 
 
 def assign_pages(artifacts, sessions):
-    """Asigna cada página (artefacto) a su sesión, independiente del orden.
+    """Assigns each page (artifact) to its session, independent of order.
 
-    Regla: una página pertenece a la sesión S si su intervalo [lo,hi] cae
-    dentro de la ventana temporal de S [created_at, updated_at] con margen,
-    y no solapa con ninguna página ya asignada a S. Entre candidatos gana el
-    de menor hueco (la página que empieza más pegada al inicio de la sesión).
+    Rule: a page belongs to session S if its interval [lo,hi] falls
+    within S's time window [created_at, updated_at] with margin,
+    and does not overlap with any page already assigned to S. Among candidates,
+    the one with the smallest gap wins (the page starting closest to the session start).
 
-    Antes el mapeo era secuencial (bounds crecientes) y por eso fallaba con
-    los artefactos ordenados por hash de ruta: una página intermedia se
-    adjudicaba a otra sesión. Ahora se resuelve globalmente.
+    Previously the mapping was sequential (monotonically increasing bounds) and
+    therefore failed with artifacts ordered by path hash: an intermediate page
+    was assigned to another session. Now it is solved globally.
 
-    LIMITACIÓN MEDIDA: `session_messages` puede devolver la misma ventana de
-    mensajes para sesiones distintas cuando una es subagente de la otra
-    (el backend devuelve el contexto compartido del padre). En ese caso el
-    mapeo por tiempo es ambiguo por construcción y queda como NO VERIFICADO.
+    MEASURED LIMITATION: `session_messages` can return the same message window
+    for different sessions when one is a subagent of the other (the backend
+    returns the parent's shared context). In that case time-based mapping is
+    ambiguous by construction and remains UNVERIFIED.
     """
     pages = []
     for path, msgs, hm in artifacts:
@@ -248,19 +248,19 @@ def assign_pages(artifacts, sessions):
         pages.append({"path": path, "msgs": msgs, "hm": hm,
                       "lo": min(ts), "hi": max(ts), "n": len(msgs), "sid": None})
 
-    spans = {sid: [] for sid in sessions}          # sesión -> [(lo,hi)]
+    spans = {sid: [] for sid in sessions}          # session -> [(lo,hi)]
 
     # ------------------------------------------------------------------
     # MEASURED: `session_messages` ignores `before` (test: same call
-    # con `before` distinto devuelve la MISMA ventana, mismo hash) y
+    # with different `before` returns the SAME window, same hash) and
     # returns at most the last 100 messages in the session.
-    # Por tanto cada sesión aporta COMO MUCHO UNA página, y el reparto
-    # page→session is a 1:1 bijection, not an overlapping match.
+    # Therefore each session contributes AT MOST ONE page, and the
+    # page→session mapping is a 1:1 bijection, not an overlapping match.
     # ------------------------------------------------------------------
-    # 1) descartar subventanas de OTRA llamada a la MISMA sesión: comparten
-    #    inicio o fin y traen menos mensajes (mismo límite distinto).
-    # You cannot use "contained in" simply: two different sessions
-    #    (padre e hijo) tienen ventanas de tiempo anidadas legítimamente.
+    # 1) discard sub-windows from ANOTHER call to the SAME session: they share
+    #    start or end and carry fewer messages (same session, different limit).
+    #    You cannot use "contained in" alone: two different sessions
+    #    (parent and child) legitimately have nested time windows.
     pages.sort(key=lambda p: (p["hi"] - p["lo"]), reverse=True)
     kept = []
     for p in pages:
@@ -278,10 +278,10 @@ def assign_pages(artifacts, sessions):
         kept.append(p)
     pages = kept
 
-    # 2) puntuación de cada par (página, sesión): desajuste en AMBOS
-    # ends (start of page vs created_at, end of page vs
-    #    updated_at). Una página completa arranca exactamente en created_at
-    # and ends in the last message of the session.
+    # 2) score each (page, session) pair: mismatch on BOTH
+    #    ends (start of page vs created_at, end of page vs
+    #    updated_at). A complete page starts right at created_at
+    #    and ends at the last message of the session.
     edges = []
     for i, p in enumerate(pages):
         for sid, r in sessions.items():
@@ -299,8 +299,8 @@ def assign_pages(artifacts, sessions):
     edges.sort()
 
     # 3) strict bijection: each page to a single session and vice versa.
-    #    (Cada sesión produce como mucho UNA página porque `before` no
-    # page: always returns the last N messages.)
+    #    (Each session produces at most ONE page because `before` does not
+    #    paginate: it always returns the last N messages.)
     used_sid = set()
     for score, i, sid in edges:
         p = pages[i]
@@ -333,7 +333,7 @@ def assign_pages(artifacts, sessions):
 
 
 def flatten(msgs):
-    """Aplana un mensaje a texto indexable."""
+    """Flattens a message to indexable text."""
     parts = []
     if msgs.get("msg_content"):
         parts.append(str(msgs["msg_content"]))
@@ -365,8 +365,8 @@ def main() -> int:
             continue
         assigned.setdefault(sid, []).extend(p["msgs"])
 
-    # ---------- cobertura real por sesión ----------
-    # Una sesión está COMPLETA si el has_more de su página más reciente es
+    # ---------- real coverage per session ----------
+    # A session is COMPLETE if the has_more of its most recent page is
     # False (the backend no longer returns messages).
     by_sid = {}
     for p in pages:
@@ -424,14 +424,14 @@ def main() -> int:
         for sid, (hi, hm) in sorted(last_has_more.items(), key=lambda kv: kv[1][0]):
             fh.write(f"{sid}\t{hi}\t{0 if hm else 1}\n")
 
-    # ---------- cursores de paginación ----------
+    # ---------- pagination cursors ----------
     with open(os.path.join(ROOT, "CURSORS.tsv"), "w", encoding="utf-8") as fh:
         fh.write("session_id\tcursor_ts\tpaginas_completas\n")
         for c in sorted(coverage, key=lambda x: x["hi"]):
             if c["hi"]:
                 fh.write(f"{c['sid']}\t{c['hi']}\t{0 if c['completa'] is False else 1}\n")
 
-    # ---------- corpus por sesión ----------
+    # ---------- corpus per session ----------
     rows_out = []
     msg_index = []
     for sid, msgs in sorted(assigned.items(), key=lambda kv: int(sessions.get(kv[0], {}).get("created_at") or 0)):
@@ -489,7 +489,7 @@ def main() -> int:
         for m in msg_index:
             fh.write(json.dumps(m, ensure_ascii=False) + "\n")
 
-    # ---------- índice invertido ----------
+    # ---------- inverted index ----------
     df = Counter()
     per_term = defaultdict(set)
     for m in msg_index:
