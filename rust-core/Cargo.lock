@@ -1830,6 +1830,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "megadaemon-canal-guard"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "megadaemon-core"
 version = "13.4.0"
 dependencies = [
