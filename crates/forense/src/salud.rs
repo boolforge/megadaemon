@@ -1,11 +1,11 @@
-//! SALUD DEL MÓVIL: `estado-movil.sh` + `verificar-movil.sh` en Rust.
+//! PHONE HEALTH: `estado-movil.sh` + `verificar-movil.sh` in Rust.
 //!
-// ! WHY IN RUST AND NOT IN SHELL
+//! WHY IN RUST AND NOT IN SHELL
 //! -----------------------------
 //! MEASURED: The Android shell does NOT have `curl` or `wget`.  The scripts of
-//! estado tenían que traer `toybox wget` o resignarse a no mirar `/health`.
+//! status had to bring `toybox wget` or resign themselves to not checking `/health`.
 //! Here the HTTP check goes with POSIX sockets: without `curl`, without `wget`, without
-// ! external binary.
+//! external binary.
 //!
 //! MEASURED: `tunnel.log` can fetch `api.trycloudflare.com`, which is NOT
 //! a tunnel (it's the Cloudflare API).  Here it is filtered in code.
@@ -22,10 +22,10 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// La URL REAL del túnel: la última del `tunnel.log` que NO sea `api.*`, y
-/// si no hay, el fichero `tunnel.url`.
+/// The REAL tunnel URL: the last one in `tunnel.log` that is NOT `api.*`, and
+/// if there is none, the `tunnel.url` file.
 ///
-/// Es lo que pedía `estado-movil.sh`.
+/// It is what `estado-movil.sh` asked for.
 pub fn leer_tunel(cfg: &Config) -> String {
     let prefs = [cfg.prefijo.as_str(), "/data/adb/megadaemon"];
     let mut mejor = String::new();
@@ -67,7 +67,7 @@ pub fn leer_tunel(cfg: &Config) -> String {
         if let Some(b) = util::leer(&u) {
             let b = util::trim(&b).to_string();
             // MEASURED (2026-12-01, boss's mobile): the file became valid
-            // "https://api.trycloudflare.com" (la API de Cloudflare, NO un
+            // "https://api.trycloudflare.com" (the Cloudflare API, NOT a
             // tunnel) and the coroner considered it okay.
             if !b.is_empty() && util::url_tunel_valida(&b) {
                 return b.chars().take(400).collect();
@@ -77,11 +77,11 @@ pub fn leer_tunel(cfg: &Config) -> String {
     String::new()
 }
 
-/// Los procesos de MegaDaemon, leídos de `/proc` (sin `pgrep`: `pgrep` no
-// / exists on all Androids).
+/// MegaDaemon's processes, read from `/proc` (without `pgrep`: `pgrep` does not
+/// exists on all Androids).
 ///
 /// The text is `"<pid> <argv0>"` per line (like C).  MEASURED: C
-/// leía el `cmdline` CRUDO y lo imprimía con `%.400s`, que corta en el
+/// read the RAW `cmdline` and printed it with `%.400s`, which cuts at the
 /// first NUL ⇒ only the `argv[0]` is output.  Here it is the same.
 pub fn procesos_megadaemon() -> String {
     let mut out = String::new();
@@ -111,13 +111,13 @@ pub fn procesos_megadaemon() -> String {
     }
 }
 
-/// Cuántos procesos vivos hay cuyo `argv[0]` contiene `patron`.
+/// How many live processes have an `argv[0]` containing `patron`.
 ///
-// / MEASURED (2026-11-30, mobile): mddoctor relaunched the supervisor
-// / UNCONDITIONALLY ⇒ with one already alive there were TWO left, the second could not
-// / catch the daemon port (EADDRINUSE) and the mobile was left WITHOUT
-// /daemon (the checker: "supervisor: 2 processes" and "daemon: NONE
-// / process"). Before relaunching you have to ask if there is already one.
+/// MEASURED (2026-11-30, mobile): mddoctor relaunched the supervisor
+/// UNCONDITIONALLY ⇒ with one already alive there were TWO left, the second could not
+/// catch the daemon port (EADDRINUSE) and the mobile was left WITHOUT
+/// daemon (the checker: "supervisor: 2 processes" and "daemon: NONE
+/// process"). Before relaunching you have to ask if there is already one.
 pub fn vivos_con(patron: &str) -> usize {
     let self_pid = sys::getpid();
     let mut n = 0usize;
@@ -134,14 +134,14 @@ pub fn vivos_con(patron: &str) -> usize {
     n
 }
 
-/// Termina los procesos cuyo `argv[0]` contiene `patron`.
+/// Terminates the processes whose `argv[0]` contains `patron`.
 ///
 /// `SIGTERM` first and `SIGKILL` if necessary.  Returns how many
-// / finished.
+/// finished.
 ///
-// / ZERO FORKS: the PIDs are cycled and signals are sent; does not launch
-// / no child process (the bug that brought down the mobile on 11-30-2026 was
-// / just forge in the sweep).
+/// ZERO FORKS: the PIDs are cycled and signals are sent; does not launch
+/// no child process (the bug that brought down the mobile on 11-30-2026 was
+/// just forge in the sweep).
 pub fn matar(patron: &str, espera_ms: i32) -> i32 {
     let self_pid = sys::getpid();
     let mut pids: Vec<i32> = Vec::new();
@@ -175,7 +175,7 @@ pub fn matar(patron: &str, espera_ms: i32) -> i32 {
     n
 }
 
-/// Duerme `ms` milisegundos.
+/// Sleeps `ms` milliseconds.
 pub fn nanosleep(ms: i32) {
     sys::dormir_ms(ms);
 }
@@ -183,8 +183,8 @@ pub fn nanosleep(ms: i32) {
 /// The last `n` lines of a file.
 ///
 /// C used a static window of 16 lines × 256 bytes (without `malloc`);
-// / here the file is read and the last lines are taken, with the same stop
-// / 16 lines and 255 bytes per line.
+/// here the file is read and the last lines are taken, with the same stop
+/// 16 lines and 255 bytes per line.
 pub fn tail_file(path: &str, n: usize) -> String {
     let mut out = String::new();
     if n == 0 {
@@ -209,7 +209,7 @@ pub fn tail_file(path: &str, n: usize) -> String {
     out
 }
 
-// / The binary in service: is it a valid ELF and what architecture.
+/// The binary in service: is it a valid ELF and what architecture.
 pub fn elf_info(path: &str) -> String {
     let Some(h) = util::leer_acotado(path, 20) else {
         return "no se puede leer".to_string();
@@ -234,7 +234,7 @@ pub fn elf_info(path: &str) -> String {
     format!("ELF {clase} {arch}")
 }
 
-// / The binary in service (the first one that exists).
+/// The binary in service (the first one that exists).
 pub fn binario_en_servicio(cfg: &Config) -> Option<String> {
     let candidatos = [
         format!("{}/megadaemon-core", cfg.prefijo),
@@ -243,11 +243,11 @@ pub fn binario_en_servicio(cfg: &Config) -> Option<String> {
     candidatos.into_iter().find(|c| util::existe(c))
 }
 
-/// El estado del móvil (la función `salud` del C).
+/// The phone's status (C's `salud` function).
 ///
-/// `espera` son segundos de espera por `/health` (el bucle de espera de
-/// `verificar-movil.sh`, contra el ORIGEN local: la parte que funciona
-// / without TLS).
+/// `espera` is seconds to wait for `/health` (the wait loop of
+/// `verificar-movil.sh`, against the local ORIGIN: the part that works
+/// without TLS).
 pub fn salud(cfg: &Config, informe: &mut Informe, espera: i32) {
     let url = leer_tunel(cfg);
     if !url.is_empty() {
@@ -413,13 +413,13 @@ pub fn salud(cfg: &Config, informe: &mut Informe, espera: i32) {
     }
 }
 
-// /The body of the HTTP buffer as text.
+/// The body of the HTTP buffer as text.
 fn cuerpo_de(buf: &[u8]) -> String {
     let fin = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
     String::from_utf8_lossy(&buf[..fin]).into_owned()
 }
 
-// / Health mode extra text (text mode only): log queues.
+/// Health mode extra text (text mode only): log queues.
 pub fn salud_tails(cfg: &Config) -> String {
     let mut s = String::new();
     let autolog = format!("{}/state/auto_update.log", cfg.prefijo);
@@ -438,11 +438,11 @@ pub fn salud_tails(cfg: &Config) -> String {
     s
 }
 
-// / THE SELF-TEST: the diagnosis itself tests itself.
+/// THE SELF-TEST: the diagnosis itself tests itself.
 ///
-// / Check that the probes used by this binary respond.
-// / The self-test probes (public: the bank uses them to know how many
-// / SHOULD fail on a platform that doesn't have that probe).
+/// Check that the probes used by this binary respond.
+/// The self-test probes (public: the bank uses them to know how many
+/// SHOULD fail on a platform that doesn't have that probe).
 pub const SONDAS: [(&str, &str); 10] = [
         ("meminfo", "/proc/meminfo"),
         ("loadavg", "/proc/loadavg"),
@@ -465,7 +465,7 @@ pub fn autotest() -> (usize, usize, usize) {
         total += 1;
         // MEASURED: C opened DIRECTORIES (/sys/class/thermal,
         // /sys/class/net, /sys/class/power_supply) with open+read; in a
-        // directorio `read` falla con EISDIR => declaraba 3 sondas
+        // directory `read` fails with EISDIR => it declared 3 probes
         // ALWAYS "broken" on a real mobile.  A directory EXISTS; which
         // It has to be readable, it is a FILE.
         let bien = if crate::sys::es_dir(r) {

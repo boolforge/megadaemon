@@ -1,17 +1,17 @@
 //! **daemon → mobile** bridge for instrumentation by hooks.
 //!
-//! Expone la tool MCP `inject_hooks` con cuatro acciones:
+//! Exposes the MCP tool `inject_hooks` with four actions:
 //!
 //! | action | what does it do |
 //! |------------|-----------------------------------------------------------------|
-//! | `estado`   | ¿hay payload? ¿hay inyector? ¿hay `frida-server`? ¿SELinux?      |
-//! | `instalar` | mete el payload (y el inyector) en el móvil, listos para usar    |
-//! | `inyectar` | adjunta al proceso indicado y devuelve el informe del inyector   |
-//! | `leer`     | lee las últimas líneas del NDJSON de hooks                       |
+//! | `estado`   | is there a payload? an injector? a `frida-server`? SELinux?      |
+//! | `instalar` | puts the payload (and the injector) on the mobile, ready to use  |
+//! | `inyectar` | attaches to the given process and returns the injector's report  |
+//! | `leer`     | reads the last lines of the hooks NDJSON                         |
 //!
-//! TODO lo que necesita root se hace con `root_exec` (que ya usa
+//! EVERYTHING that needs root is done with `root_exec` (which already uses
 //! `su -mm -c` ⇒ domain `magisk`): the injector **has** to run as
-//! root porque `ptrace` a una app de terceros lo exige.
+//! root because `ptrace` on a third-party app requires it.
 //!
 //! RULES of the repo that are respected here:
 //! * no `unwrap()`: every error is a JSON with `ok:false` and the reason;
@@ -23,19 +23,19 @@
 use crate::android::{audit, fs_write, root_exec, sh_quote};
 use serde_json::{json, Value};
 
-/// Directorio de trabajo LEGADO en el móvil (VOLÁTIL: `/data/local/tmp`).
+/// LEGACY working directory on the mobile (VOLATILE: `/data/local/tmp`).
 ///
-/// MEASURED (2026-11-23): `/data/local/tmp` se borra al reiniciar Android ⇒ el
+/// MEASURED (2026-11-23): `/data/local/tmp` is wiped when Android restarts ⇒ the
 /// hooks payload, injector and event NDJSON were lost on each
 /// restart the mobile.  The **base directory of the instance** is now used
 /// (on mobile, `/data/adb/megadaemon`, which is persistent) and the state dir
-/// canonical for the data.
+/// canonical state dir for the data.
 pub const DIR_REMOTO_LEGADO: &str = "/data/local/tmp/megadaemon";
-/// Payload (la `.so` de hooks) LEGADO.
+/// LEGACY payload (the hooks `.so`).
 pub const PAYLOAD_REMOTO_LEGADO: &str = "/data/local/tmp/megadaemon/hooks-payload-arm64.so";
-/// Inyector (`md-inject`) LEGADO.
+/// LEGACY injector (`md-inject`).
 pub const INYECTOR_REMOTO_LEGADO: &str = "/data/local/tmp/megadaemon/md-inject";
-/// NDJSON de hooks LEGADO.
+/// LEGACY hooks NDJSON.
 pub const NDJSON_REMOTO_LEGADO: &str = "/data/local/tmp/megadaemon/state/hooks.ndjson";
 
 /// Work directory on mobile (persistent).
@@ -43,7 +43,7 @@ pub fn dir_remoto() -> String {
     crate::cockpit_server::instance_dir()
 }
 
-/// Payload (la `.so` de hooks) en su ruta de referencia.
+/// Payload (the hooks `.so`) at its reference path.
 pub fn payload_remoto() -> String {
     format!("{}/hooks-payload-arm64.so", dir_remoto())
 }
@@ -52,16 +52,16 @@ pub fn payload_remoto() -> String {
 ///
 /// MEASURED (2026-11-26, mobile): Antigravity LS does NOT use the libc
 /// Bionic: runs with its own **GLIBC** runtime
-/// (`/data/user/0/com.agy/files/runtime/lib/libc.so.6`, confirmado en
-/// `/proc/<pid>/maps`).  Un payload enlazado contra Bionic (NEEDED
+/// (`/data/user/0/com.agy/files/runtime/lib/libc.so.6`, confirmed in
+/// `/proc/<pid>/maps`).  A payload linked against Bionic (NEEDED
 /// `libc.so`, `libdl.so`, `liblog.so`) **cannot** be loaded there: the
 /// glibc linker does not find those libraries.  That's why there are two
 /// variants of the payload: one for Bionic (Android) and another for glibc.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum VariantePayload {
-    /// Enlazada contra Bionic (`libc.so`, `libdl.so`, `liblog.so`).
+    /// Linked against Bionic (`libc.so`, `libdl.so`, `liblog.so`).
     Bionic,
-    /// Enlazada contra glibc (`libc.so.6`, `libm.so.6`).
+    /// Linked against glibc (`libc.so.6`, `libm.so.6`).
     Glibc,
 }
 
@@ -151,7 +151,7 @@ fn hooks_pm_max_chars() -> usize {
     crate::effective_config::u64_de("forense.hooks_pm_max_chars", 1024) as usize
 }
 
-/// Definición MCP de la tool.
+/// MCP definition of the tool.
 pub fn tool_definition() -> Value {
     json!({
         "name": "inject_hooks",
@@ -195,7 +195,7 @@ pub fn tool_definition() -> Value {
     })
 }
 
-/// Despacha la tool.
+/// Dispatches the tool.
 pub fn dispatch(args: &Value) -> Value {
     let s = |k: &str| {
         args.get(k)
@@ -221,7 +221,7 @@ pub fn dispatch(args: &Value) -> Value {
     }
 }
 
-/// Error estructurado.
+/// Structured error.
 fn error(codigo: &str, motivo: &str) -> Value {
     json!({"ok": false, "error": codigo, "hint": motivo})
 }
@@ -232,7 +232,7 @@ fn descubrir_paquete(paquete: &str) -> String {
         return paquete.to_string();
     }
     // MEASURED (2026-11-26, mobile): Antigravity app is called `com.agy`
-    // (NO `com.google.antigravity`) ⇒ el grep por "antigravity" no
+    // (NOT `com.google.antigravity`) ⇒ the grep for "antigravity"
     // found nothing and everything went to the default package (which does not exist in
     // the mobile) ⇒ the payload was installed in a non-existent directory.
     let r = root_exec(
@@ -248,7 +248,7 @@ fn descubrir_paquete(paquete: &str) -> String {
     }
 }
 
-/// `estado`: qué hay puesto en el móvil.
+/// `estado`: what is installed on the mobile.
 fn estado(paquete: &str) -> Value {
     let script = format!(
         r#"echo '--- PAQUETES ---'
@@ -302,18 +302,18 @@ ps -A -o PID,NAME 2>/dev/null | grep -i antigravity | head -5
     })
 }
 
-/// `instalar`: deja el payload (y el inyector) listos en el móvil.
+/// `instalar`: leaves the payload (and the injector) ready on the mobile.
 fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
     let pkg = descubrir_paquete(paquete);
 
     // 1) The payload: it has to be on the mobile in a place **readable by the
     // app process** (the app's private directory: tag
-    //    `app_data_file`; en `/data/local/tmp` la etiqueta es
-    //    `shell_data_file` y `untrusted_app` no puede leerla).
+    //       `app_data_file`; in `/data/local/tmp` the label is
+    //       `shell_data_file` and `untrusted_app` cannot read it).
     //
     // BOTH VARIANTS (Bionic and glibc) are installed: the target can
-    //    ser un proceso de cualquiera de los dos runtimes, y `inyectar`
-    //    elige la que corresponda (ver [`detectar_variante`]).
+    //       be a process of either runtime, and `inyectar`
+    //       picks the matching one (see [`detectar_variante`]).
     let mut pasos: Vec<Value> = Vec::new();
 
     for variante in [VariantePayload::Bionic, VariantePayload::Glibc] {
@@ -355,7 +355,7 @@ fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
                 // NEEDED `libgcc_s.so.1`, which is in the LS runtime but
                 // the process does NOT have DT_RPATH (its glibc `--library-path`
                 // is not translated to an ELF RPATH) ⇒ it is copied next to the
-                // payload, que la busca con `$ORIGIN`.
+                // payload, which looks it up with `$ORIGIN`.
                 if variante == VariantePayload::Glibc {
                     let runtime = format!("/data/user/0/{}/files/runtime/lib", pkg);
                     let dir = format!("/data/data/{}/files/megadaemon", pkg);
@@ -377,9 +377,9 @@ fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
         }
     }
 
-    // 2) El inyector (`md-inject`): lo ejecuta root.
+    // 2) The injector (`md-inject`): run by root.
     // MEASURED (2026-11-26): if it is not local, it is DOWNLOADED from the release
-    //    (ver [`asegurar_inyector_local`]): sin inyector no hay carga.
+    //       (see [`asegurar_inyector_local`]): without an injector there is no load.
     match asegurar_inyector_local(bin_path) {
         Ok((base64, origen)) => {
             let r = fs_write(&inyector_remoto(), &base64, true, &perm_inyector(), false);
@@ -410,7 +410,7 @@ fn instalar(paquete: &str, lib_path: &str, bin_path: &str) -> Value {
     })
 }
 
-/// `inyectar`: el inyector hace su trabajo y devuelve su informe.
+/// `inyectar`: the injector does its job and returns its report.
 fn inyectar(paquete: &str, pid: i64, via: &str) -> Value {
     let pkg = descubrir_paquete(paquete);
 
@@ -443,14 +443,14 @@ fn inyectar(paquete: &str, pid: i64, via: &str) -> Value {
     }
 
     // The payload is searched AFTER knowing the PID: the variant depends on the
-    // libc del proceso objetivo (ver [`detectar_variante`]).
+    // libc of the target process (see [`detectar_variante`]).
 
     // The PID: explicit or searched by the process name.
     let pid_real = if pid > 0 {
         pid
     } else {
         // MEASURED (2026-11-26, mobile): Antigravity's LS is NOT named what
-        // el paquete: el proceso es `libloader.so` (que carga
+        // the package: the process is `libloader.so` (which loads
         // `liblanguage_server.so`).  Search by package name
         // injected into the APP process, not into the LS ⇒ the probes
         // (LS pclntab addresses) didn't hook anything.
@@ -490,7 +490,7 @@ fn inyectar(paquete: &str, pid: i64, via: &str) -> Value {
     // Is the payload there?  The VARIANT depends on the target's libc:
     // MEASURED (2026-11-26, mobile): Antigravity LS uses a runtime of
     // **glibc** (`libc.so.6`), not Bionic's ⇒ you have to load the
-    // payload de glibc, no el de Android.
+    // glibc payload, not the Android one.
     let variante = detectar_variante(pid_real);
     let ruta_payload = match payload_para_inyectar(&pkg, variante) {
         Ok(p) => p,
@@ -593,11 +593,11 @@ fn payload_para_inyectar(pkg: &str, variante: VariantePayload) -> Result<String,
 /// Hooks NDJSON candidates: those from the payload + the live measurements.
 ///
 /// MEASURED (2026-11-26, mobile, REAL injection in the LS of Antigravity): the
-/// payload acabó escribiendo en
-/// `/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson` — el `tmp_dir`
+/// payload ended up writing to
+/// `/data/user/0/com.agy/cache/megadaemon-hooks-11573.ndjson` — the `tmp_dir`
 /// that frida-gum sees **within** the app process, with the UID in the
 /// name.  The READER candidates did not include that name ⇒, with the
-/// payload volcando datos en vivo, `leer` respondía "sin_ndjson".
+/// payload dumping live data, `leer` answered "sin_ndjson".
 ///
 /// The list replicates `hooks_payload::candidatas_ndjson` (the one with the payload) more
 /// the variants with UID that the payload uses when the process runs as the
@@ -620,7 +620,7 @@ pub fn candidatas_hooks(pkg: &str, uid: &str) -> Vec<String> {
     ]
 }
 
-/// `leer`: las últimas líneas del NDJSON de hooks.
+/// `leer`: the last lines of the hooks NDJSON.
 fn leer(paquete: &str, lineas: usize) -> Value {
     let pkg = descubrir_paquete(paquete);
     let uid = uid_de(&pkg);
@@ -643,8 +643,8 @@ fn leer(paquete: &str, lineas: usize) -> Value {
             break;
         }
     }
-    // Red de seguridad: si ninguna candidata exacta existe, se BARREN los
-    // directorios plausibles buscando cualquier `*hooks*.ndjson`.  MEASURED
+    // Safety net: if no exact candidate exists, the plausible
+    // directories are SWEPT looking for any `*hooks*.ndjson`.  MEASURED
     // (2026-11-26): The name that the payload chooses depends on the `tmp_dir` that
     // sees frida-gum within the process ⇒ it cannot be guessed a priori.
     if encontrado.is_none() {
@@ -705,7 +705,7 @@ fn leer(paquete: &str, lineas: usize) -> Value {
 /// An explicit path is accepted; if not, the state directory is searched
 /// of the daemon with **all** possible names: the release publishes them with
 /// the asset suffix (`hooks-payload-arm64`, `md-inject-arm64`) and the
-/// operador puede haberlos renombrado.
+/// operator may have renamed them.
 fn rutas_lib_local(lib_path: &str, nombres: &[&str]) -> Vec<std::path::PathBuf> {
     let mut out = Vec::new();
     if !lib_path.trim().is_empty() {
@@ -722,7 +722,7 @@ fn rutas_lib_local(lib_path: &str, nombres: &[&str]) -> Vec<std::path::PathBuf> 
 
 /// Loads a local file and returns it in base64.
 ///
-/// `extra` son rutas ADICIONALES donde se busca ese binario concreto
+/// `extra` are ADDITIONAL paths where that specific binary is searched for
 /// (They do NOT mix between binaries: the payload and the injector have names
 /// different and one cannot end up installed in the other's place).
 fn bin_local(
@@ -745,14 +745,14 @@ fn bin_local(
     ))
 }
 
-/// El payload (`.so` de hooks).
+/// The payload (the hooks `.so`).
 ///
 /// MEASURED (2026-11-26, mobile): the payload was NOT in the `state_dir` (the
-/// daemon lo instala EMBEBIDO en
-/// `/data/local/tmp/megadaemon/hooks-payload.so`, ver
-/// `hooks_payload::RUTA_PAYLOAD`) ⇒ la búsqueda fallaba con "no se
-/// encuentra hooks-payload-arm64.so localmente" y la instrumentación no se
-/// could install.  Now it is also searched there.
+/// daemon installs it EMBEDDED at
+/// `/data/local/tmp/megadaemon/hooks-payload.so`, see
+/// `hooks_payload::RUTA_PAYLOAD`) ⇒ the search failed with "no se
+/// encuentra hooks-payload-arm64.so localmente" and the instrumentation could not be
+/// installed.  Now it is also searched there.
 fn lib_local(ruta: &str) -> Result<(String, String), String> {
     bin_local(
         ruta,
@@ -764,7 +764,7 @@ fn lib_local(ruta: &str) -> Result<(String, String), String> {
     )
 }
 
-/// El inyector (`md-inject`).
+/// The injector (`md-inject`).
 fn injector_local(ruta: &str) -> Result<(String, String), String> {
     bin_local(
         ruta,
@@ -832,7 +832,7 @@ fn asegurar_payload_local(
             }
         }
     }
-    // 3) Descargar del release y verificar.
+    // 3) Download from the release and verify.
     let bytes =
         crate::self_update::descargar_bytes(&url).map_err(|e| format!("descargar {url}: {e}"))?;
     let real = sha256_hex(&bytes);
@@ -856,12 +856,12 @@ fn asegurar_payload_local(
 }
 
 /// Ensure there is a local injector, **unloading it from the release** if
-/// falta.
+/// is missing.
 ///
-/// MEASURED (2026-11-26, mobile): the injector did NOT come in the release (the IC
-/// publicaba `channel-publish`, `md-clipboard`… pero no `md-inject`) ⇒ en
-/// There was no charger on the mobile: no `frida` client, nor `frida-server`
-/// booted, no Zygisk module ⇒ **the hooks payload could not be
+/// MEASURED (2026-11-26, mobile): the injector did NOT come in the release (the CI
+/// published `channel-publish`, `md-clipboard`… but not `md-inject`) ⇒ in
+/// the mobile there was no injector: no `frida` client, no `frida-server`
+/// running, no Zygisk module ⇒ **the hooks payload could not be
 /// inject** and there was not a single line of live data.
 ///
 /// The `md-inject-arm64` asset is checked against its `.sha256` before
@@ -874,11 +874,11 @@ fn asegurar_inyector_local(ruta: &str) -> Result<(String, String), String> {
         .map_err(|e| format!("descargar {url_sha}: {e}"))?;
     let esperado = crate::self_update::parsear_sha256(&texto_sha)
         .ok_or_else(|| format!("{url_sha} no trae un sha256 legible"))?;
-    // MEASURED (2026-11-26, mobile): Injector discharged ONE time and no longer
-    // was touched again ⇒ it was left with the bugs of that release (the one from
-    // read `/proc/<pid>/maps` as text, e.g. e.g.) even if the daemon was already
-    // new.  Now your sha256 is compared with that of the CURRENT release and, if not
-    // coincide, se vuelve a descargar.
+    // MEASURED (2026-11-26, mobile): the injector was downloaded ONCE and never
+    // touched again ⇒ it stayed with the bugs of that release (the one that
+    // read `/proc/<pid>/maps` as text, e.g.) even if the daemon was already
+    // newer.  Now its sha256 is compared with that of the CURRENT release and, if it does not
+    // match, it is downloaded again.
     if let Ok((b64, origen)) = injector_local(ruta) {
         if let Ok(bytes) = std::fs::read(&origen) {
             let sha_local = sha256_hex(&bytes);
@@ -908,7 +908,7 @@ fn asegurar_inyector_local(ruta: &str) -> Result<(String, String), String> {
     ))
 }
 
-/// sha256 en hexadecimal de un buffer.
+/// sha256 in hexadecimal of a buffer.
 fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
     let mut h = sha2::Sha256::new();
@@ -945,7 +945,7 @@ pub(crate) fn uid_de(paquete: &str) -> String {
     }
 }
 
-/// GID del paquete.
+/// GID of the package.
 fn gid_de(paquete: &str) -> String {
     let r = root_exec(
         &format!(

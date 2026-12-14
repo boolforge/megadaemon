@@ -1,32 +1,32 @@
 //! Google Drive client **streaming** for absolute backup.
 //!
 //! The mobile has 225 GB with 98% used and **5.7 GB free**: a dump
-//! local es imposible (79 GB de `/data/media` + 84 GB de `/data/app` con fotos
+//! local is impossible (79 GB of `/data/media` + 84 GB of `/data/app` with photos
 //! and user videos). Therefore **the entire backup goes to Drive in pieces**,
 //! reading the file from disk in blocks and uploading it without copying the entire file
-//! al móvil ni al sandbox.
+//! to the phone or the sandbox.
 //!
-//! Diseño (coherente con `backup_vault::drive_chunk_command`):
+//! Design (consistent with `backup_vault::drive_chunk_command`):
 //! * The module does **not** speak HTTP: it produces the exact *request* (method, URL,
-//!   cabeceras y cuerpo) y el comando `curl` que la ejecuta. Así el mismo
-//!   código sirve desde el daemon (que tiene `root_exec`) y desde un script,
-//!   y **es comprobable sin red**.
+//!   headers and body) and the `curl` command that executes it. This way the same
+//!   code works from the daemon (which has `root_exec`) and from a script,
+//!   and **is testable without a network**.
 //! * **Summable upload**: a POST opens the session and returns a
 //! `Location:`; then each chunk goes into a PUT with `Content-Range`.
 //! Google requires that the chunk size be a multiple of 256 KiB (minus the
-//!   último) ⇒ `chunk_plan()` lo garantiza.
+//!   last one) ⇒ `chunk_plan()` guarantees it.
 //! * **Download with hash in the same step**: the file is written while
 //! calculates the SHA-256, without keeping the content in memory.
 //!
 //! The credential is **never** in the repo: it is received by the caller from the
-//! almacén de secretos.
+//! secret store.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// Endpoint de la API de Drive.
+/// Drive API endpoint.
 pub const DRIVE_API: &str = "https://www.googleapis.com/drive/v3/files";
-/// Endpoint de subida resumible.
+/// Resumable upload endpoint.
 pub const DRIVE_UPLOAD_API: &str = "https://www.googleapis.com/upload/drive/v3/files";
 /// Minimum chunk size (Google requires multiples of 256 KiB).
 pub const DRIVE_CHUNK_GRANULARITY: u64 = 256 * 1024;
@@ -34,12 +34,12 @@ pub const DRIVE_CHUNK_GRANULARITY: u64 = 256 * 1024;
 /// Drive credentials (the token comes from the secret store).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveCredentials {
-    /// Token OAuth de acceso (`yayy`).
+    /// OAuth access token (`yayy`).
     pub access_token: String,
 }
 
 impl DriveCredentials {
-    /// Cabecera `Authorization`.
+    /// `Authorization` header.
     pub fn auth_header(&self) -> (String, String) {
         (
             "Authorization".to_string(),
@@ -48,7 +48,7 @@ impl DriveCredentials {
     }
 }
 
-/// Destino en Drive.
+/// Destination in Drive.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveTarget {
     /// Parent folder (`folder_id`). If it is empty, it goes to "My Drive".
@@ -56,14 +56,14 @@ pub struct DriveTarget {
 }
 
 impl DriveTarget {
-    /// Carpeta concreta.
+    /// Specific folder.
     pub fn folder(id: &str) -> DriveTarget {
         DriveTarget {
             folder_id: id.to_string(),
         }
     }
 
-    /// Raíz de "Mi Drive".
+    /// Root of "My Drive".
     pub fn root() -> DriveTarget {
         DriveTarget {
             folder_id: String::new(),
@@ -71,17 +71,17 @@ impl DriveTarget {
     }
 }
 
-/// Rango de un trozo a subir.
+/// Range of a chunk to upload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DriveChunkRange {
-    /// Primer byte (inclusive).
+    /// First byte (inclusive).
     pub start: u64,
-    /// Último byte (inclusive).
+    /// Last byte (inclusive).
     pub end: u64,
 }
 
 impl DriveChunkRange {
-    /// Longitud del trozo en bytes.
+    /// Length of the chunk in bytes.
     pub fn len(&self) -> u64 {
         self.end - self.start + 1
     }
@@ -92,23 +92,23 @@ impl DriveChunkRange {
     }
 }
 
-/// Una petición HTTP descrita, con su comando `curl` equivalente.
+/// A described HTTP request, with its equivalent `curl` command.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveRequest {
-    /// Método HTTP.
+    /// HTTP method.
     pub method: String,
-    /// URL completa.
+    /// Full URL.
     pub url: String,
-    /// Cabeceras (nombre, valor).
+    /// Headers (name, value).
     pub headers: Vec<(String, String)>,
-    /// Cuerpo textual (opcional).
+    /// Textual body (optional).
     pub body: Option<String>,
 }
 
 impl DriveRequest {
     /// The `curl` command that executes this request.
     ///
-    /// `read_from` permite_pipear el cuerpo desde un fichero con `dd`
+    /// `read_from` allows piping the body from a file with `dd`
     /// (streaming upload) without ever writing the entire file somewhere else.
     pub fn curl_command(&self, read_from: Option<&str>) -> String {
         let mut parts: Vec<String> = vec![
@@ -143,9 +143,9 @@ impl DriveRequest {
 /// Divides a file into valid chunks for summarizable upload.
 ///
 /// - The chunk size **adjusts** to the multiple of 256 KiB required by Google
-///   (salvo el último).
+///   (except the last one).
 /// - Does not leave gaps or overlaps: the pieces are contiguous and cover the file
-///   entero.
+///   entire file.
 /// - An empty file ⇒ **no** chunk (no session is opened).
 pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     if file_size == 0 {
@@ -161,7 +161,7 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
     // core of the phone.  The size is capped and the arithmetic is checked.
     const MAX_CHUNK: u64 = 64 * 1024 * 1024;
     let mut size = chunk_size.max(gran).min(MAX_CHUNK);
-    // Ajustar a múltiplo de la granularidad (Google lo exige).
+    // Adjust to a multiple of the granularity (Google requires it).
     size = (size / gran) * gran;
     if size == 0 {
         size = gran;
@@ -186,11 +186,11 @@ pub fn chunk_plan(file_size: u64, chunk_size: u64) -> Vec<DriveChunkRange> {
 /// File metadata for the summarizable upload session.
 ///
 /// REAL BUG (measured on 2026-11-22 on mobile): the JSON had `"size"` ⇒
-/// Google Drive respondía **HTTP 403 "The resource body includes fields
-/// which are not directly writable"** ⇒ **ninguna** subida nativa funcionaba
-/// (ni la del motor de backup ni la tool `drive_backup` del daemon).
-/// El tamaño va **sólo** en la cabecera `X-Upload-Content-Length` (que ya se
-/// manda): en el cuerpo sólo van los campos escribibles (`name`, `mimeType`,
+/// Google Drive responded with **HTTP 403 "The resource body includes fields
+/// which are not directly writable"** ⇒ **no** native upload worked
+/// (neither the backup engine's nor the daemon's `drive_backup` tool).
+/// The size goes **only** in the `X-Upload-Content-Length` header (which is already
+/// sent): the body carries only the writable fields (`name`, `mimeType`,
 /// `parents`).
 pub fn file_metadata(name: &str, size: u64, target: &DriveTarget) -> String {
     let mut parents = String::new();
@@ -267,7 +267,7 @@ pub fn download_request(creds: &DriveCredentials, file_id: &str) -> DriveRequest
     }
 }
 
-/// Petición de **creación de carpeta**.
+/// Request to **create a folder**.
 pub fn create_folder_request(
     creds: &DriveCredentials,
     name: &str,
@@ -331,22 +331,22 @@ fn hex(bytes: &[u8]) -> String {
 /// Result of a streaming download.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DownloadResult {
-    /// Bytes escritos en disco.
+    /// Bytes written to disk.
     pub bytes: u64,
     /// SHA-256 calculated **during** the download.
     pub sha256: String,
 }
 
 /// Streaming download: writes to disk **and** calculates SHA-256 on the
-/// misma pasada.
+/// same pass.
 ///
 /// The content is not saved in memory (it is stored in blocks of 1 MiB) ⇒ it works
 /// for files of any size with just the right amount of RAM on your phone.
 ///
 /// MEASURED (2026-11-23, quality audit): wrote DIRECTLY in the
-/// destino (`File::create` trunca) ⇒ una descarga interrumpida dejaba un
-/// file halfway in the final path and destroyed the one that was there.  Now
-/// escribe en `<dest>.part` y **publica** con un rename al terminar (el
+/// destination (`File::create` truncates) ⇒ an interrupted download left a
+/// file halfway in the final path and destroyed the one that was there.
+/// It now writes to `<dest>.part` and **publishes** with a rename when finished (the
 /// same pattern that `repo_updates` uses for APKs): the final destination
 /// always contains a complete file.
 pub fn download_to_file<R: std::io::Read>(
@@ -382,7 +382,7 @@ pub fn download_to_file<R: std::io::Read>(
         .map_err(|e| format!("no se pudo sincronizar {}: {e}", parcial.display()))?;
     drop(f);
     // Atomic publishing: the final destination appears only with the file
-    // completo.
+    // complete.
     std::fs::rename(&parcial, dest).map_err(|e| {
         format!(
             "no se pudo publicar {} -> {}: {e}",
@@ -417,9 +417,9 @@ pub fn sha256_reader<R: std::io::Read>(mut reader: R) -> Result<(u64, String), S
 
 /// Request that **queries the status** of an upload session.
 ///
-/// Es la llamada oficial para reanudar: `PUT <session-uri>` con
+/// It is the official call to resume: `PUT <session-uri>` with
 /// `Content-Range: bytes */<total>` ⇒ Drive responds with the range it already
-/// tiene guardado (`206` + `Range: bytes=0-<n>`).
+/// stored (`206` + `Range: bytes=0-<n>`).
 ///
 /// **Rule**: the session URL (`Location:`) must be **persisted** (along
 /// to the MANIFEST) as soon as it opens; Without it you cannot resume and you have to
@@ -446,7 +446,7 @@ pub fn query_session_status(
 /// `query_session_status()`.
 ///
 /// The header `Range: bytes=0-<n>` ⇒ there are already `<n>+1` bytes ⇒ the following
-/// bloque empieza en `<n>+1`.
+/// block starts at `<n>+1`.
 pub fn resume_offset_from_range(range_header: &str) -> u64 {
     // "bytes=0-1048575" => 1048576
     if let Some(rest) = range_header.trim().strip_prefix("bytes=") {

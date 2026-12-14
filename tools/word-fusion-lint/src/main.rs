@@ -1,7 +1,7 @@
-//! P2-13 · Lint de fusiones de palabras en comentarios y documentación.
+//! P2-13 · Lint for word fusions in comments and documentation.
 //!
 //! A model that writes mixed ES/EN prose leaves artifacts such as
-//! `no es unydployer` (= "un" + "deployer").  Un comentario así se propaga a
+//! `no es unydployer` (= "un" + "deployer").  A comment like that propagates to
 //! all agents that read the repo, so it is detected in CI.
 //!
 //! Rules (calibrated against the actual repo corpus, not by eye):
@@ -10,11 +10,11 @@
 //! ASCII letter or digit (without space) ⇒ always error.  Zero false positives.
 //! * **R2 · Spanish connector attached to an English-only word**: a token that does NOT
 //! is in the ES lexicon, neither in English, nor in the project vocabulary, and
-//!   que se puede partir en `conector_español` + `palabra_inglesa` (≥4 letras)
+//!   that can be split into `spanish_connector` + `english_word` (≥4 letters)
 //! ⇒ error **only if it appears only once in the entire corpus** (hapax): a
-//!   artefacto de fusión aparece una vez; una palabra real aparece varias.
+//!   fusion artifact appears once; a real word appears several times.
 //! The "English-only" filter is what prevents the ~289 false positives of the
-//!   enfoque ingenuo ("aportas" = a+portas, "determina" = de+termina, ...).
+//!   naive approach ("aportas" = a+portas, "determina" = de+termina, ...).
 //!
 //! Design decisions (so as not to break the other agents):
 //!
@@ -81,7 +81,7 @@ struct Lint {
     /// Erasure Neighborhood: Every English word with one less letter.
     /// Allows you to detect "unydployer" (= "un" + "dployer", to "deployer" with the
     /// 'e' food): without this, a fusion with a missing letter will NOT
-    /// detecta ni el mejor diccionario.
+    /// is not caught even by the best dictionary.
     del1: HashSet<String>,
 }
 
@@ -129,12 +129,12 @@ impl Lint {
     /// `freq` = occurrences of the token in the corpus (only the hapax are judged).
     ///
     /// The prefix can be a connector **plus a letter**: the actual artifact is
-    /// `unydployer` (= "un" + "y" + "deployer"), no "undeployer".  Se exige que
+    /// `unydployer` (= "un" + "y" + "deployer"), not "undeployer".  It is required that
     /// the token is lowercase in the original: thus the identifiers in
-    /// mayúsculas (`NOFOLLOW`) quedan fuera.
+    /// uppercase (`NOFOLLOW`) are left out.
     fn is_fusion(&self, token: &str, freq: usize) -> Option<(String, String)> {
         if token.chars().any(|c| c.is_ascii_uppercase()) {
-            return None; // identificador, no prosa
+            return None; // identifier, not prose
         }
         let w = norm(token);
         if w.len() < 4 || freq != 1 || self.known(&w) {
@@ -158,8 +158,8 @@ impl Lint {
                 }
                 // R3 · the pasted word has had a letter removed ("dployer" is
                 // "deployer" without the 'e').  Only with connector+vowel and words
-                // largas: si no, cualquier palabra española terminada cerca de
-                // una inglesa ("dependa", "deducen") salta.
+                // long words: otherwise, any Spanish word ending close to
+                // an English one ("dependa", "deducen") triggers.
                 if extra == 1 && suffix.len() >= 6 && self.del1.contains(suffix) && !self.es.contains(suffix) {
                     return Some((
                         format!("{}{}", c, &w[c.len()..cut]),
@@ -171,7 +171,7 @@ impl Lint {
         None
     }
 
-    /// R1: ideograma CJK pegado a ASCII.
+    /// R1: CJK ideogram glued to ASCII.
     fn has_cjk_glue(&self, line: &str) -> bool {
         let chars: Vec<char> = line.chars().collect();
         for i in 0..chars.len() {
@@ -190,8 +190,8 @@ impl Lint {
     }
 }
 
-/// Vocabulario del propio proyecto: identificadores del código (enteros y
-/// partes de snake_case / camelCase).  Así "megadaemon" o "ndjson" no se
+/// The project's own vocabulary: identifiers from the code (whole and
+/// parts of snake_case / camelCase).  This way "megadaemon" or "ndjson" are not
 /// confused with a merger.
 fn project_vocab(root: &Path) -> HashSet<String> {
     let mut set = HashSet::new();
@@ -312,7 +312,7 @@ fn rel(root: &Path, p: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// Ficheros modificados en el working tree (git) ⇒ se saltan.
+/// Files modified in the working tree (git) ⇒ skipped.
 fn dirty_files(root: &Path) -> HashSet<String> {
     if std::env::var("MD_LINT_SKIP_DIRTY").ok().as_deref() == Some("1") {
         return HashSet::new();
@@ -371,7 +371,7 @@ fn tokens(line: &str) -> Vec<(usize, String)> {
 }
 
 /// Returns the code part of a line: without comments and without literals
-/// de cadena.
+/// string literals.
 fn code_part(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut quote: Option<char> = None;
@@ -434,7 +434,7 @@ pub fn analizar(root: &Path) -> Vec<String> {
     let mut findings: Vec<(String, String)> = Vec::new();
     for (path, line, text) in &corpus {
         if dirty.contains(path) {
-            continue; // trabajo en vuelo de otro agente: no lo juzgamos
+            continue; // another agent's work in flight: we do not judge it
         }
         if lint.has_cjk_glue(text) {
             let frag = cjk_fragment(text);

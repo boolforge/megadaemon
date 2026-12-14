@@ -1,49 +1,49 @@
 #!/usr/bin/env sh
 # =============================================================================
-# verificar-arm64.sh — VERIFICAR UN BINARIO ARM64 EJECUTÁNDOLO DE VERDAD
+# verificar-arm64.sh — VERIFY AN ARM64 BINARY BY ACTUALLY RUNNING IT
 # =============================================================================
 #
-#   POR QUÉ EXISTE
+#   WHY IT EXISTS
 #   -------------
-#   El sandbox es x86_64 con 3 GB de RAM: el enlazado de `megadaemon-core` en
+#   The sandbox is x86_64 with 3 GB of RAM: linking `megadaemon-core`
 # local KILLS the process by OOM (measured: SIGKILL during lib link).
 # That is why the daemon tests are done in the CI. But the ARM64 binary
 # **yes** you can run it here with `qemu-aarch64-static` (emulation of
 # user, no virtual machine): that turns "compiles" into "works".
 #
-#   QUÉ HACE
+#   WHAT IT DOES
 #   --------
 # 1. Locates an ARM64 binary (or receives it as an argument).
-#   2. Lo ejecuta bajo `qemu-aarch64-static` con una batería de subcomandos.
+#   2. Runs it under `qemu-aarch64-static` with a battery of subcommands.
 # 3. Returns a compact TABLE (one line per command: exit + summary) and
 # Leave the complete output in a file to consult it on demand.
 #
-#   POR QUÉ SALIDA COMPACTA
-#   -----------------------
-#   Imperativo de eficiencia de tokens (docs/ORDEN_IMPERATIVA_GLOBAL.md §2):
+#   WHY COMPACT OUTPUT
+#   -------------------
+#   Token-efficiency imperative (docs/ORDEN_IMPERATIVA_GLOBAL.md §2):
 # the agent reads 20 lines, not 4,000. The detail goes to the file.
 #
 #   USO
 #   ---
-#     tools/verificar-arm64.sh                       # busca el binario solo
-#     tools/verificar-arm64.sh /ruta/binario-arm64   # binario explícito
+#     tools/verificar-arm64.sh                       # finds the binary itself
+#     tools/verificar-arm64.sh /path/binary-arm64    # explicit binary
 #     MEGADAEMON_VER_ARM64_OUT=/tmp/detalle.txt tools/verificar-arm64.sh
 #
-#   SALIDA
+#   OUTPUT
 #   ------
 # exit 0 = all attendus commands in green
 # exit 1 = some in red (details are in the output file)
 #
-#   ESTADO (honesto)
-#   -----------------
-#   `NO VERIFICADO` el camino feliz: en el sandbox no hay ningun binario
-#   aarch64 **glibc** (el `bin-arm64` que hay es Android/bionic: necesita
-#   /system/bin/linker64, que no existe aqui).  Lo verificado de verdad:
+#   STATUS (honest)
+#   ---------------
+#   `NOT VERIFIED` happy path: the sandbox has no aarch64 **glibc**
+#   binary (the existing `bin-arm64` is Android/bionic: it needs
+#   /system/bin/linker64, which does not exist here).  Truly verified:
 # * correctly reject a non-aarch64 binary;
-#     * detecta y rechaza un binario Android/bionic;
+#     * detects and rejects an Android/bionic binary;
 #     * `sh -n` pasa.
 # The happy path closes with the IC artifact
-#   (`megadaemon-core-linux-arm64`, que es glibc) descargado y pasado por
+#   (`megadaemon-core-linux-arm64`, which is glibc) downloaded and run through
 # here.  The output file allows you to know this without rereading anything.
 # =============================================================================
 
@@ -55,7 +55,7 @@ QEMU="qemu-aarch64-static"
 
 die() { echo "verificar-arm64: $*" >&2; exit 2; }
 
-# --- 1) localizar el binario ------------------------------------------------
+# --- 1) locate the binary ---------------------------------------------------
 BIN="${1:-}"
 if [ -z "$BIN" ]; then
     for cand in \
@@ -81,11 +81,11 @@ mkdir -p "$STATE" || die "no se pudo crear el estado: $STATE"
 : > "$OUT" || die "no se pudo escribir: $OUT"
 
 # --- 1b) sysroot ------------------------------------------------------------
-# Un binario aarch64 **glibc** (el que produce el CI: `megadaemon-core-linux-arm64`)
-# necesita su cargador dinamico: `qemu-aarch64 -L <sysroot>`.  El toolchain
-# cross de Debian lo deja en /usr/aarch64-linux-gnu.
+# An aarch64 **glibc** binary (the one the CI produces: `megadaemon-core-linux-arm64`)
+# needs its dynamic loader: `qemu-aarch64 -L <sysroot>`.  Debian's cross
+# toolchain places it in /usr/aarch64-linux-gnu.
 # An **Android/bionic** binary (the one on the mobile) CANNOT be run here:
-# necesita /system/bin/linker64 y las libs de bionic.
+# needs /system/bin/linker64 and the bionic libs.
 SYSROOT=""
 if [ -d /usr/aarch64-linux-gnu ] && [ -f /usr/aarch64-linux-gnu/lib/ld-linux-aarch64.so.1 ]; then
     SYSROOT="/usr/aarch64-linux-gnu"
@@ -93,10 +93,10 @@ fi
 QEMU_CMD="$QEMU"
 [ -n "$SYSROOT" ] && QEMU_CMD="$QEMU -L $SYSROOT"
 
-# --- 2) bateria de comprobaciones -------------------------------------------
+# --- 2) battery of checks ---------------------------------------------------
 # Each line: "<tag>|<subcommand>"
 #
-# `espera` marca los que deben terminar con un código concreto: si el comando
+# `espera` marks the ones that must end with a specific code: if the command
 # does not exist in the binary, the daemon returns a parsing error and flags
 # as "ABSENT" (which is NOT red: the binary may be older).
 run() {

@@ -116,7 +116,7 @@ def main() -> int:
             real = min(hits, key=lambda h: abs(h - l1))
             if real == l1:
                 continue
-            # reescribir SOLO la primera aparicion de esa cita en el informe
+            # rewrite ONLY the first occurrence of that citation in the report
             patron = re.compile(re.escape(f) + ":" + str(l1) + (r"-" + str(l2) if l2 else ""))
             m = patron.search(nuevo)
             if not m:

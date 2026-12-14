@@ -1,16 +1,15 @@
-// ! Minimum JSON for the NDJSON of the payload.
+//! Minimal JSON for the payload's NDJSON.
 //!
-//! El payload **no** arrastra `serde`/`serde_json` a propósito: se carga en
-// ! the process of a third-party app and each dependency is weight and surface
-// ! of attack.  Here you only need to escape chains and assemble pairs
-//! `"clave":"valor"`.
+//! The payload does **not** pull in `serde`/`serde_json`, on purpose: it is loaded into
+//! the process of a third-party app and every dependency is weight and attack surface.
+//! Here you only need to escape strings and assemble `"key":"value"` pairs.
 
-// / Escapes a string to JSON and returns it **without** quotes.
+/// Escapes a string to JSON and returns it **without** quotes.
 ///
-/// Reglas (RFC 8259): `"` → `\"`, `\` → `\\`, control (< 0x20) → `\u00XX`.
-// / Invalid UTF-8 bytes are lost (hooks text is ASCII or
-// / valid UTF-8; if it is not, it is degraded to plain text instead of breaking the
-/// línea).
+/// Rules (RFC 8259): `"` → `\"`, `\` → `\\`, control (< 0x20) → `\u00XX`.
+/// Invalid UTF-8 bytes are lost (hooks text is ASCII or
+/// valid UTF-8; if it is not, it is degraded to plain text instead of breaking the
+/// line).
 pub fn escapa(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     for c in s.chars() {
@@ -31,17 +30,17 @@ pub fn escapa(s: &str) -> String {
     out
 }
 
-/// Devuelve el par `"clave":"valor"` (escapado) listo para un objeto JSON.
+/// Returns the `"key":"value"` pair (escaped) ready for a JSON object.
 pub fn campo(clave: &str, valor: &str) -> String {
     format!("\"{}\":\"{}\"", escapa(clave), escapa(valor))
 }
 
-/// Devuelve el par `"clave":<numero>` listo para un objeto JSON.
+/// Returns the `"key":<number>` pair ready for a JSON object.
 pub fn campo_num(clave: &str, valor: u64) -> String {
     format!("\"{}\":{}", escapa(clave), valor)
 }
 
-// / Join the fields of a JSON object (without curly braces) with commas.
+/// Joins the fields of a JSON object (without curly braces) with commas.
 pub fn une(campos: &[String]) -> String {
     campos.join(",")
 }

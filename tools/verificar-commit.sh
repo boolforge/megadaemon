@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
 # Gate FAST and DIRECTED: checks ONLY the files of a commit.
 #
-# POR QUÉ EXISTE (MEASURED 2026-11-30)
+# WHY IT EXISTS (MEASURED 2026-11-30)
 # ---------------------------------
-# `tools/check-sintaxis.sh` barre TODO el repo con `find` + un `rustfmt` por
+# `tools/check-sintaxis.sh` sweeps the WHOLE repo with `find` + one `rustfmt` per
 # file.  With NFS saturated that is **minutes** of I/O and a load of
 # dozens of formatters ⇒ kill the box (load 47-72 on 2 CPUs).  As
 # integrator I need a gate that is fast and covers exactly what I need
-# voy a commitear.
+# I am about to commit.
 #
-# QUÉ COMPRUEBA (y qué NO)
-# -------------------------
+# WHAT IT CHECKS (and what it does NOT)
+# --------------------------------------
 # * `rustfmt --edition 2021 --check` on the given `.rs`: detect NO
 # PARSEAN (which is what the syntax gate is really looking for) and, incidentally,
 # that are formatted.
-#  * `md-gates modulos` (Rust) si el commit toca `lib.rs` o cualquier padre
+#  * `md-gates modulos` (Rust) if the commit touches `lib.rs` or any module
 # of modules: EVERY declaration must resolve to a file (this is what
 #    `rustfmt` NO ve: veredicto FALSO y E0583 en el crate).
-#  * `tools/check-nativo.sh` si el commit toca shell de producto (el ratchet
-#    de nativización).
+#  * `tools/check-nativo.sh` if the commit touches product shell (the
+#    nativization ratchet).
 #
-# Uso:
-#   bash tools/verificar-commit.sh <ruta> [<ruta>...]
+# Usage:
+#   bash tools/verificar-commit.sh <path> [<path>...]
 # bash tools/verify-commit.sh --staged (what's in the index)
 set -uo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
@@ -40,7 +40,7 @@ else
   for f in "$@"; do
     if [ -d "$f" ]; then
       # A directory: its files are expanded (the gate looks at what is
-      # commitea, no el directorio entero).
+      # commits, not the whole directory).
       while IFS= read -r g; do
         ARCHIVOS+=("$g")
       done < <(find "$f" -type f -not -path '*/target/*' | sort)
@@ -83,7 +83,7 @@ if [ "$RUSTFMT" -eq 1 ]; then
           MAL=$((MAL + 1))
           continue
         fi
-        # AVISO (NO bloqueante): el formato es estilo, no sintaxis.  El gate
+        # WARNING (NON-blocking): formatting is style, not syntax.  The
         # global doesn't block it either; Here it is notified so that it remains visible.
         if ! rustfmt --edition 2021 --check "$f" >/dev/null 2>&1; then
           echo "AVISO: $f no esta formateado (no bloquea)"

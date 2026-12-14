@@ -1,10 +1,10 @@
-// ! RECOVERY: safe and explicit actions.
+//! RECOVERY: safe and explicit actions.
 //!
-// ! THREE MODES, like C:
-//! * [`recuperar`] — el plan de recuperación (temporales viejos, locks
-//!   rancios, túnel).
-//! * [`reparar`] — lo que se puede arreglar SIN el daemon.
-//! * [`reconectar`] — devolver el control cuando el móvil se ha ido.
+//! THREE MODES, like C:
+//! * [`recuperar`] — the recovery plan (old temp files, stale locks,
+//!   tunnel).
+//! * [`reparar`] — what can be fixed WITHOUT the daemon.
+//! * [`reconectar`] — regain control when the phone is gone.
 
 extern crate alloc;
 
@@ -16,12 +16,12 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// ¿Es esta ruta segura para meterla en un `system()`?
+/// Is this path safe to put in a `system()` call?
 ///
-// / MEASURED (on C, 2026-11-27): the routes arrive from the ENVIRONMENT and the mode
-/// `repair` las mete en `system()`.  Una ruta con comillas o `;` sería una
-// /command injection, so it is rejected: **the binary does not execute what
-// / that they put** him.
+/// MEASURED (on C, 2026-11-27): the routes arrive from the ENVIRONMENT and the mode
+/// `repair` mode puts into `system()`.  A path with quotes or `;` would be a
+/// command injection, so it is rejected: **the binary does not execute what
+/// that they put** him.
 pub fn ruta_segura(p: &str) -> bool {
     if p.is_empty() {
         return false;
@@ -35,7 +35,7 @@ pub fn ruta_segura(p: &str) -> bool {
 /// Returns how many you deleted (`-1` if the directory does not exist).
 ///
 /// C skipped the hidden files (`.` at the beginning) and only touched the
-// /regular.
+/// regular.
 pub fn rm_older(dir: &str, dias: i64) -> i32 {
     if !util::existe(dir) {
         return -1;
@@ -63,10 +63,10 @@ pub fn rm_older(dir: &str, dias: i64) -> i32 {
     n
 }
 
-/// El plan de recuperación (`mddoctor recover`).
+/// The recovery plan (`mddoctor recover`).
 ///
-// / Returns the number of planned actions (0 = nothing to do) and
-/// escribe el informe en `out`.
+/// Returns the number of planned actions (0 = nothing to do) and
+/// writes the report to `out`.
 pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     let sd = cfg.state_dir.as_str();
     let mut borrados = 0i32;
@@ -124,7 +124,7 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     // 3) the tunnel: if there is a URL but the daemon is not alive, it must be relaunched
     let f = format!("{sd}/tunnel.url");
     // MEASURED (2026-12-01, boss's mobile): the file may be valid
-    // "https://api.trycloudflare.com" (la API de Cloudflare, NO un túnel) =>
+    // "https://api.trycloudflare.com" (the Cloudflare API, NOT a tunnel) =>
     // the plan said "there is a tunnel URL: root can enter the mobile" and no
     // relaunched nothing.  Now look at the CONTENT.
     let url = util::leer(&f).map(|t| util::trim(&t).to_string()).unwrap_or_default();
@@ -150,9 +150,9 @@ pub fn recuperar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     acciones
 }
 
-/// La recuperación que se puede hacer SIN el daemon (`mddoctor repair`).
+/// The recovery that can be done WITHOUT the daemon (`mddoctor repair`).
 ///
-// / Returns 0 if there are no problems, 1 if there are.
+/// Returns 0 if there are no problems, 1 if there are.
 pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     let sd = cfg.state_dir.as_str();
     let bin = format!("{}/megadaemon-core", cfg.prefijo);
@@ -235,11 +235,11 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     // daemon ALWAYS, even if the doctor had just said "daemon: alive" and
     // "/health: 200".  That's not repairing: it's rebooting, and on a mobile
     // saturated (load1=58) pulls the stack down for a moment.  Now:
-    //   * binario roto (no existe o no es ejecutable) -> se mata: está
+    //   * broken binary (does not exist or is not executable) -> killed: it is
     // running something broken;
-    //   * el daemon no responde a /health -> se mata: está COLGADO (el
+    //   * the daemon does not respond to /health -> killed: it is HUNG (the
     // measured mobile defect: 68 times in 49 h);
-    //   * el daemon responde -> NO se toca.
+    //   * the daemon responds -> NOT touched.
     let procs = salud::procesos_megadaemon();
     let hay = procs != "ninguno";
     let bin_roto = !util::existe(&bin) || !es_ejecutable(&bin);
@@ -304,11 +304,11 @@ pub fn reparar(cfg: &Config, aplicar: bool, out: &mut String) -> i32 {
     }
 }
 
-/// Devolver el control cuando el movil se ha ido (`mddoctor reconectar`).
+/// Regain control when the phone is gone (`mddoctor reconectar`).
 ///
-// / It is the most valuable action when the daemon is dead: it relaunches what
-/// falte (tunel, daemon), espera a que `/health` vuelva y DICE la URL
-// / new.
+/// It is the most valuable action when the daemon is dead: it relaunches what
+/// is missing (tunnel, daemon), waits for `/health` to return and REPORTS the
+/// new.
 pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) -> i32 {
     let procs = salud::procesos_megadaemon();
     let hay_daemon = procs.contains("megadaemon-core");
@@ -342,7 +342,7 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
         return 0;
     }
 
-    // 1) el tunel
+    // 1) the tunnel
     if !hay_tunel {
         if util::existe(&cloud) {
             let cmd = format!("sh '{}' >/dev/null 2>&1 &", &cloud[..cloud.len().min(240)]);
@@ -361,7 +361,7 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
         salud::nanosleep(5000);
     }
 
-    // 2) el daemon
+    // 2) the daemon
     if !hay_daemon {
         if util::existe(&sup) {
             let cmd = format!("sh '{}' >/dev/null 2>&1 &", &sup[..sup.len().min(240)]);
@@ -426,7 +426,7 @@ pub fn reconectar(cfg: &Config, aplicar: bool, espera: i32, out: &mut String) ->
     }
 }
 
-// /The body of the HTTP buffer as text.
+/// The body of the HTTP buffer as text.
 fn cuerpo_a_texto(buf: &[u8]) -> String {
     let fin = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
     String::from_utf8_lossy(&buf[..fin]).into_owned()
@@ -437,15 +437,15 @@ pub fn es_ejecutable(ruta: &str) -> bool {
     sys::acceso_x(ruta)
 }
 
-/// Ejecuta una orden por el shell (`system()`).
+/// Runs a command through the shell (`system()`).
 ///
 /// C used `system()`; the same here, but **only** with routes that have
-/// pasado [`ruta_segura`].
+/// passed [`ruta_segura`].
 pub fn system(cmd: &str) -> i32 {
     sys::system(cmd)
 }
 
-/// El texto de uso (el `uso()` del C).
+/// The usage text (C's `uso()`).
 pub fn uso(version: &str, schema: &str) -> String {
     format!(
         "mddoctor — diagnostico, salud y recuperacion de MegaDaemon (v{version})\n\

@@ -1,8 +1,8 @@
-// ! COLLECTION: battery, thermal, memory, disk, network, processes and device status
+//! COLLECTION: battery, thermal, memory, disk, network, processes and device status
 //! daemon.
 //!
-//! TODO sale de `/proc` y `/sys`: no hay `curl`, ni `jq`, ni `top`, ni
-//! `df` (que en Androidusybox trae otro formato).
+//! EVERYTHING comes from `/proc` and `/sys`: there is no `curl`, `jq`, `top`, or
+//! `df` (which on Android busybox has a different format).
 
 extern crate alloc;
 
@@ -13,9 +13,9 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-/// El porcentaje de batería (`None` si no hay sensor).
+/// The battery percentage (`None` if there is no sensor).
 ///
-/// Devuelve `(porcentaje, detalle)`, donde el detalle es `"37% discharging"`.
+/// Returns `(percentage, detail)`, where the detail is `"37% discharging"`.
 pub fn bateria() -> Option<(i32, String)> {
     for e in util::listar("/sys/class/power_supply") {
         let tipo = util::leer(&format!("/sys/class/power_supply/{e}/type"))?;
@@ -30,9 +30,9 @@ pub fn bateria() -> Option<(i32, String)> {
     None
 }
 
-/// La temperatura máxima en mili-grados (`None` si no hay sensor).
+/// The maximum temperature in milli-degrees (`None` if there is no sensor).
 ///
-/// Devuelve `(milis, tipo)`.
+/// Returns `(millis, type)`.
 pub fn temp_max() -> Option<(i64, String)> {
     let mut max: i64 = -1;
     let mut tipo = String::new();
@@ -56,7 +56,7 @@ pub fn temp_max() -> Option<(i64, String)> {
     }
 }
 
-// / CPU load (1, 5 and 15 minutes).
+/// CPU load (1, 5 and 15 minutes).
 pub fn loadavg() -> Option<(f64, f64, f64)> {
     let la = util::leer("/proc/loadavg")?;
     let mut nums: Vec<f64> = Vec::new();
@@ -72,9 +72,9 @@ pub fn loadavg() -> Option<(f64, f64, f64)> {
     Some((nums[0], nums[1], nums[2]))
 }
 
-// / CPU pressure (PSI): the fine indicator of "I'm going to die".
+/// CPU pressure (PSI): the fine indicator of "I'm going to die".
 ///
-/// Devuelve el `some avg10` en tanto por ciento.
+/// Returns `some avg10` as a percentage.
 pub fn presion_cpu() -> Option<f64> {
     let psi = util::leer("/proc/pressure/cpu")?;
     let some = psi.split("some").nth(1)?;
@@ -86,10 +86,10 @@ pub fn presion_cpu() -> Option<f64> {
     numero.parse::<f64>().ok()
 }
 
-/// El estado de un proceso por su `/proc/<pid>/stat`.
+/// The state of a process from its `/proc/<pid>/stat`.
 ///
 /// C looked for the **LAST** `)` (the `comm` can have parentheses
-// / inside) and looked at the character behind.
+/// inside) and looked at the character behind.
 pub fn estado_proceso(pid: i32) -> Option<char> {
     let texto = util::leer_acotado(&format!("/proc/{pid}/stat"), 4096)?;
     let p = texto.rfind(')')?;
@@ -101,12 +101,12 @@ pub fn estado_proceso(pid: i32) -> Option<char> {
     ch.next()
 }
 
-/// El `comm` de un proceso (el nombre corto).
+/// A process's `comm` (the short name).
 pub fn comm(pid: i32) -> Option<String> {
     util::leer(&format!("/proc/{pid}/comm"))
 }
 
-/// El recuento de procesos: `(total, zombies, en_D, de_megadaemon)`.
+/// The process count: `(total, zombies, in_D, megadaemon)`.
 pub fn recuento_procesos() -> (usize, usize, usize, usize) {
     let mut total = 0usize;
     let mut zomb = 0usize;
@@ -128,7 +128,7 @@ pub fn recuento_procesos() -> (usize, usize, usize, usize) {
     (total, zomb, dstat, md)
 }
 
-/// Las interfaces de red: `(cuántas, cuántas arriba, lista)`.
+/// The network interfaces: `(how many, how many up, list)`.
 ///
 /// `lo` is skipped (loopback does not count as "there is network").
 pub fn interfaces_red() -> (usize, usize, String) {
@@ -152,10 +152,10 @@ pub fn interfaces_red() -> (usize, usize, String) {
     (ifaces, arriba, lista)
 }
 
-/// Los hallazgos del sistema (la parte de `clasificar` que NO es del
-// / environment or the state of the daemon).
+/// The system findings (the part of `clasificar` that is NOT about the
+/// environment or the state of the daemon).
 pub fn hallazgos_sistema(informe: &mut Informe) {
-    // --- batería -------------------------------------------------------
+    // --- battery ---------------------------------------------------
     match bateria() {
         None => {
             informe.add(
@@ -186,7 +186,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
         }
     }
 
-    // --- térmica --------------------------------------------------------
+    // --- thermal ----------------------------------------------------
     match temp_max() {
         None => {
             informe.add("termica", "sin sensores", Veredicto::Ok, "no aplica");
@@ -263,7 +263,7 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
         }
     }
 
-    // --- presión de CPU (PSI) -------------------------------------------
+    // --- CPU pressure (PSI) ---------------------------------------
     if let Some(a10) = presion_cpu() {
         let v = format!("cpu some avg10={a10:.1}%");
         if a10 >= 40.0 {
@@ -380,8 +380,8 @@ pub fn hallazgos_sistema(informe: &mut Informe) {
     }
 }
 
-/// Los hallazgos del ESTADO del daemon (`instance.json`, canal, forense de
-// /disk and tunnel URL).
+/// The findings about the daemon's STATE (`instance.json`, channel, forensics of
+/// disk and tunnel URL).
 pub fn hallazgos_estado(informe: &mut Informe, state_dir: &str) {
     if !util::existe(state_dir) {
         informe.add(

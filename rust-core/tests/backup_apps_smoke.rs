@@ -1,7 +1,7 @@
-//! Tests del motor de **backup nativo de apps** (`md-backup`).
+//! Tests for the **native app backup** engine (`md-backup`).
 //!
 //! They are all deterministic, **networkless** and **deviceless**: a double is used
-//! de móvil (un directorio + un `pm` falso en el `PATH`).
+//! of a phone (a directory + a fake `pm` on the `PATH`).
 
 use megadaemon_core::backup_apps::{
     self, CreateOptions, Governor, InventoryOptions, RestoreOptions, SegmentSink,
@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// El doble de móvil (raíz + `pm` falso). Compartido por todos los tests.
+/// The phone double (root + fake `pm`). Shared by all tests.
 struct FakePhone {
     root: PathBuf,
     base: PathBuf,
@@ -24,21 +24,21 @@ fn phone() -> &'static FakePhone {
         let _ = fs::remove_dir_all(&base);
         let root = base.join("root");
         // The 'pm' of the double goes INSIDE the root (like /system/bin in the
-        // dispositivo): el motor lo busca en `<root>/bin/<cmd>` cuando la
+        // device): the engine looks for it in `<root>/bin/<cmd>` when the
         // root is not "/" (measured on 2026-11-23: with the 'pm' outside the root
-        // el inventario salia vacio y el contenedor se creaba vacio).
+        // the inventory came out empty and the container was created empty).
         let bin = root.join("bin");
         fs::create_dir_all(&root).unwrap();
         fs::create_dir_all(&bin).unwrap();
 
-        // `pm` falso: responde como el del S21 Ultra (formato medido
+        // fake `pm`: replies like the S21 Ultra's (format measured
         // `package:<apk>=<pkg> uid:<uid>`).
-        // El `pm` real imprime la RUTA DE DISPOSITIVO (medido en el S21:
+        // The real `pm` prints the DEVICE PATH (measured on the S21:
         // 'package:/data/app/~~abc==/com.x-y==/base.apk=com.x uid:10342') y
         // It is the engine that puts the root before it.  This double did the same thing.
         // MEASURED (2026-11-23): printed the route already prefixed with the root of the
-        // doble => el motor la prefijaba otra vez y no encontraba nada
-        // (contenedor vacio).
+        // double => the engine prefixed it again and found nothing
+        // (empty container).
         let pm = r#"#!/bin/sh
 if [ "$1" = "list" ] && [ "$2" = "packages" ]; then
   case "$3" in
@@ -70,7 +70,7 @@ exit 1
             fs::set_permissions(&pm_path, p).unwrap();
         }
 
-        // Datos de las apps.
+        // App data.
         let write = |rel: &str, body: &[u8]| {
             let p = root.join(rel.trim_start_matches('/'));
             fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -97,7 +97,7 @@ exit 1
             "/data/user/0/com.test.other/files/other.txt",
             b"contenido-other",
         );
-        // Un fichero grande (> 256 KiB = el minimo de segmento de Drive)
+        // A large file (> 256 KiB = Drive's minimum segment size)
         // so that the double produces SEVERAL segments: without it, the
         // pipelining and "cutting" cannot be observed (measured 2026-11-23).
         write(
@@ -107,7 +107,7 @@ exit 1
         write("/data/app/com.test.app/base.apk", b"APK-FALSO-1");
         write("/data/app/com.test.other/base.apk", b"APK-FALSO-2");
 
-        // El `PATH` apunta al `pm` falso (proceso entero: todos los tests
+        // The `PATH` points to the fake `pm` (whole process: all tests
         // they share the same double).
         let old = std::env::var("PATH").unwrap_or_default();
         std::env::set_var("PATH", format!("{}:{}", bin.display(), old));
@@ -179,10 +179,10 @@ fn base_options(out: &Path) -> CreateOptions {
 fn el_ultimo_segmento_que_rota_no_panea() {
     // REAL BUG (measured on 2026-11-22 on mobile): if the LAST file does
     // rotate the segment (that is: the tar is left without a file in progress), the
-    // `finish()`aba con `unwrap()` sobre un `None` ⇒ **panic** ⇒ el backup
+    // `finish()` did `unwrap()` on a `None` ⇒ **panic** ⇒ the backup
     // entire thing was lost (with the segments already going up to Drive for the
-    // pipelining). Aquí se fuerza ese caso: segmento de 1 KiB y ficheros
-    // que lo rebasan.
+    // pipelining). Here that case is forced: 1 KiB segment and files
+    // that overflow it.
     let out = work_dir("rota");
     let ph = phone();
     let opts = CreateOptions {
@@ -217,7 +217,7 @@ fn el_ultimo_segmento_que_rota_no_panea() {
 }
 
 // ---------------------------------------------------------------------------
-// Inventario
+// Inventory
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -234,10 +234,10 @@ fn el_inventario_no_escribe_nada_en_disco() {
     assert_eq!(before, after, "el inventario escribió algo en el móvil");
     assert!(apps.iter().any(|a| a.package == "com.test.app"));
     let app = apps.iter().find(|a| a.package == "com.test.app").unwrap();
-    // La medición excluye lo regenerable (cache, code_cache, no_backup).
+    // The measurement excludes regenerable data (cache, code_cache, no_backup).
     let measured = app.data_bytes.unwrap();
     // The double includes a large file (700 KiB) so that the engine
-    // produzca varios segmentos (pipelining y reanudar) => también cuenta.
+    // produces several segments (pipelining and resume) => it also counts.
     let solo_datos = "contenido-db-1".len() + "<prefs/>".len() + 700 * 1024;
     assert_eq!(
         measured, solo_datos as u64,
@@ -449,7 +449,7 @@ fn el_restore_con_confirm_escribe_y_el_sha256_cuadra() {
     let _ = fs::remove_dir_all(&dest);
 }
 
-/// REGRESIÓN del bug REAL del 22/11 (medido en el móvil): el `restore`
+/// REGRESSION of the REAL bug of 11/22 (measured on the phone): `restore`
 /// reported "968 written, 0 mismatches" but the files were
 /// **EMPTY** (580 kB on disk) because the bytes were hashed and **not**
 /// they wrote. This test fails with that bug.
@@ -493,7 +493,7 @@ fn el_restore_no_deja_ficheros_vacios_ni_contenido_distinto() {
         }
     }
     assert!(n >= 3, "ficheros restaurados: {n}");
-    // Y el contenido es el **original**, byte a byte.
+    // And the content is the **original**, byte for byte.
     let db = dest.join("data/user/0/com.test.app/databases/app.db");
     assert_eq!(fs::read(&db).unwrap(), b"contenido-db-1");
     let _ = fs::remove_dir_all(&out);
@@ -501,7 +501,7 @@ fn el_restore_no_deja_ficheros_vacios_ni_contenido_distinto() {
 }
 
 /// REGRESSION from the REAL bug of 11/22: the APK was **not** backed up when the
-/// `root` no era `/` (la ruta se componía dos veces) ⇒ el motor respaldaba
+/// `root` was not `/` (the path was composed twice) ⇒ the engine backed up
 /// the data but not the APK. This test fails with that bug.
 #[test]
 fn el_apk_tambien_se_respalda_y_se_restaura() {
@@ -603,7 +603,7 @@ impl SegmentSink for RecordingSink {
 fn el_pipelining_entrega_cada_segmento_antes_de_terminar() {
     let out = work_dir("pipelining");
     let mut opts = base_options(&out);
-    // Segmentos pequeños ⇒ varios segmentos ⇒ varias entregas.
+    // Small segments ⇒ several segments ⇒ several deliveries.
     opts.segment_bytes = 1024;
     let received = Arc::new(Mutex::new(Vec::new()));
     let present = Arc::new(Mutex::new(Vec::new()));
@@ -664,7 +664,7 @@ fn el_manifiesto_se_escribe_al_final() {
 }
 
 // ---------------------------------------------------------------------------
-// Reanudación
+// Resume
 // ---------------------------------------------------------------------------
 
 /// Consumer that fails in the second segment (simulates an outage).
@@ -695,7 +695,7 @@ fn tras_un_corte_el_backup_continua_y_verifica() {
     let mut sink = FailingSink { fail_at: 1 };
     let e = backup_apps::create(&opts, &mut sink).unwrap_err();
     assert!(e.contains("corte simulado"), "mensaje: {e}");
-    // El primer segmento se quedó escrito y journaleado.
+    // The first segment was left written and journaled.
     let segs: Vec<_> = fs::read_dir(out.join("segments"))
         .unwrap()
         .filter_map(|x| x.ok())
@@ -703,7 +703,7 @@ fn tras_un_corte_el_backup_continua_y_verifica() {
         .collect();
     assert!(!segs.is_empty(), "no quedó ningún segmento");
 
-    // Segunda pasada: continúa y termina.
+    // Second pass: continues and finishes.
     let mut sink2 = backup_apps::NullSink;
     let rep = backup_apps::create(&opts, &mut sink2).unwrap();
     assert!(rep.files >= 3);
@@ -714,7 +714,7 @@ fn tras_un_corte_el_backup_continua_y_verifica() {
 }
 
 // ---------------------------------------------------------------------------
-// Anti-congelación
+// Anti-freeze
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -789,16 +789,16 @@ fn list_los_contenedores() {
 }
 
 // ---------------------------------------------------------------------------
-// Paridad: MCP y agent_coding
+// Parity: MCP and agent_coding
 //
-// Estos 3 tests necesitan `mcp_ext` y `agent_coding`, que **sólo existen en
-// el crate principal** (`megadaemon-core`). El crate delgado
-// (`md-backup-crate`, el que compila para ARM64 con 400 MB de pico) NO los
-// incluye ⇒ ahí se saltan (`paridad_mcp` no está en su `default`).
+// These 3 tests need `mcp_ext` and `agent_coding`, which **only exist in
+// the main crate** (`megadaemon-core`). The thin crate
+// (`md-backup-crate`, the one that compiles for ARM64 with a 400 MB peak) does NOT
+// include them ⇒ they are skipped there (`paridad_mcp` is not in its `default`).
 //
 // MEASURED 2026-11-22: the thin crate compiled the test but **failed** with
-// `E0432: unresolved import megadaemon_core::mcp_ext` ⇒ el error era
-// real, no del código del backup.
+// `E0432: unresolved import megadaemon_core::mcp_ext` ⇒ the error was
+// real, not from the backup code.
 // ---------------------------------------------------------------------------
 
 #[cfg(feature = "paridad_mcp")]
