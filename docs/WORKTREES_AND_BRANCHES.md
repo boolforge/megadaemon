@@ -29,3 +29,20 @@ audited on 2026-12-14.  The branches that were only local were PUSHED to
 | `libart.so` | 15012408 | `51615f0851ae09bb` | the ART runtime, which on this device carries the optimizing compiler |
 | `libdexfile.so` | 266760 | `3299bdc3ec1d89be` | the DEX reader |
 | `libartbase.so` | 402096 | `70958ac49f90f257` | the base runtime |
+
+## Where the corpus lives (2026-12-14)
+
+The binaries are NOT in the repository: they are in **Google Drive**, folder
+`MegaDaemon/re-otadexopt` (folder id `17BadDJ-e1djhrwFgkWVkd4y712bVHIDp`).  Every
+upload was verified: the size Drive reports equals the local size and the md5
+checksum matches.
+
+| file | drive file id |
+|---|---|
+| `md-re-otadexopt.tar.gz` | `1f47SRyrwz-gI6wcvk9zUJ4AGHlVWxWYR` |
+| `md-re-boot.tar.gz` | `1J_IaNr1EnZBbby33J55rgHXY_TbEBbnW` |
+| `services.jar` | `1lpKTa-2zyJAo5qdXqmrWWEmVjpeglzKF` |
+| `dex2oat64` | `1gP2Qah1bcPQdhMefaFw1LxmvHZJ_rv54` |
+| `libart.so` | `1IrzOuoMbRLS_SPiPWjfV0TP1gKt8oMF0` |
+| `libdexfile.so` | `1tWyDu-C8ZCH4UaIzm0Hj8YtPzBdt7rkY` |
+| `libartbase.so` | `1w5BGsimN_1C14bm_o58HfV8XA44dcvwU` |
