@@ -3,10 +3,10 @@
 //!
 //! WHY IT EXISTS (measured on 2026-11-25 on the user's mobile phone)
 //! -----------------------------------------------------------
-//! The binary was updated, but **the rest of the stack was not**.  He
-//! supervisor installed on the mobile was still an old version whose
+//! The binary was updated, but **the rest of the stack was not**. The
+//! supervisor installed on the phone was still an old version whose
 //! prefix was the VOLATILE path (`/data/local/tmp/megadaemon`), while the
-//! binario canónico vive en `/data/adb/megadaemon`:
+//! canonical binary lives in `/data/adb/megadaemon`:
 //!
 //! ```text
 //! [2026-11-25 12:00:57] ERROR: /data/local/tmp/megadaemon/megadaemon-core does not exist
@@ -22,10 +22,10 @@
 //! --------------------
 //! 1. An **embedded** table of the stack files (supervisor,
 //! keeper, cloudflared, ADB-TCP, Antigravity scripts and the Web UI).
-//! 2. [`reconciliar`]: compara el SHA-256 de lo que hay en disco con lo
-//! embedded and rewrites **only what differs**.  It is idempotent and
-//!    escritura es atómica (`.tmp` + `rename`).
-//! 3. [`estado`]: el veredicto, para la Web UI, el tablón y el log.
+//! 2. [`reconciliar`]: compares the SHA-256 of what is on disk with the
+//!    embedded copy and rewrites **only what differs**. It is idempotent and
+//!    writes atomically (`.tmp` + `rename`).
+//! 3. [`estado`]: the verdict, for the Web UI, dashboard, and log.
 //!
 //! GOLDEN RULE
 //! ------------
@@ -47,9 +47,9 @@ pub const PREFIJO: &str = "/data/adb/megadaemon";
 pub enum Destino {
     /// Absolute path (does not depend on the prefix).
     Absoluta(&'static str),
-    /// Dentro del prefijo persistente: `<prefijo>/<resto>`.
+    /// Inside the persistent prefix: `<prefix>/<rest>`.
     Prefijo(&'static str),
-    /// En el directorio de servicios de Magisk: `<padre del prefijo>/service.d/<resto>`.
+    /// In the Magisk services directory: `<prefix parent>/service.d/<rest>`.
     Servicio(&'static str),
 }
 
@@ -58,7 +58,7 @@ pub enum Destino {
 pub struct Entrada {
     /// Where does it come from (in the repo), to be able to audit.
     pub origen: &'static str,
-    /// Dónde se instala.
+    /// Installation target.
     pub destino: Destino,
     /// Permissions of the installed file.
     pub modo: u32,
@@ -90,12 +90,12 @@ impl Entrada {
 /// embedded) ⇒ keeping it up to date avoids returning to V1.
 pub const STACK: &[Entrada] = &[
     // MEASURED (2026-12-04, the boss: "replace the shell with Rust and
-    // integrate it into MegaDaemon»): the supervisor, the keeper and the tunnel now
-    // they were WRITTEN in Rust inside the binary and were not reachable; he
-    // mobile continued with 1,927 + 460 + 528 shell lines.  Now the service
-    // instala un LANZADOR (que exec `megadaemon-core supervisor|keeper|tunel`)
-    // and leave the entire script in the prefix as BACKUP: if the binary
-    // It is not there or the shell is requested (MD_*_SHELL=1), the usual one is used.
+    // integrate it into MegaDaemon"): the supervisor, keeper, and tunnel were
+    // already WRITTEN in Rust inside the binary and were unreachable; the
+    // phone kept running 1,927 + 460 + 528 lines of shell. Now the service
+    // installs a LAUNCHER (which execs `megadaemon-core supervisor|keeper|tunel`)
+    // and leaves the full script in the prefix as BACKUP: if the binary
+    // is missing or shell mode is requested (MD_*_SHELL=1), the fallback is used.
     Entrada {
         origen: "deploy/99-megadaemon.rust.sh",
         destino: Destino::Servicio("99-megadaemon.sh"),
@@ -175,12 +175,12 @@ pub const STACK: &[Entrada] = &[
 pub struct Config {
     /// Installation prefix.
     pub prefijo: String,
-    /// ¿Estamos en Android?  (en un PC no se toca `/data/adb`).
+    /// Are we on Android? (On a PC, `/data/adb` is not touched.)
     pub android: bool,
 }
 
 impl Config {
-    /// Configuración autodetectada.
+    /// Auto-detected configuration.
     pub fn del_entorno() -> Config {
         let android = crate::supervisor::es_android();
         let prefijo = std::env::var("MEGADAEMON_PREFIX")
@@ -192,7 +192,7 @@ impl Config {
     }
 }
 
-/// SHA-256 de un fichero (o `None` si no existe).
+/// SHA-256 of a file (or `None` if missing).
 pub fn hash_de(ruta: &Path) -> Option<String> {
     // MEASURED (2026-12-05): this read the WHOLE file into memory (43 MB for
     // the binary of the phone) and hashed it on every publication.  Now it is
@@ -263,19 +263,19 @@ pub struct EstadoFichero {
 /// The verdict of a reconciliation.
 #[derive(Debug, Clone, Default)]
 pub struct Informe {
-    /// Ficheros reescritos.
+    /// Rewritten files.
     pub escritos: Vec<String>,
     /// Files that were already good.
     pub correctos: Vec<String>,
-    /// (route, reason) of which could not be written.
+    /// `(path, reason)` for files that could not be written.
     pub fallidos: Vec<(String, String)>,
-    /// Ficheros **sobrantes** que se han borrado (copias `.bak` del
-    /// supervisor en `service.d`).
+    /// **Leftover** files that were deleted (`.bak` copies of the
+    /// supervisor in `service.d`).
     ///
-    /// MEASURED 2026-11-28 (móvil): una copia `.bak-50k` del supervisor se
-    /// quedó en `/data/adb/service.d/` ⇒ **Magisk la ejecutaba en cada
-    /// boot** ⇒ two supervisors fighting over the daemon and a tunnel
-    /// `mcp-legacy` relanzado en bucle (12 reinicios/15 min medidos).
+    /// MEASURED 2026-11-28 (phone): a `.bak-50k` copy of the supervisor was
+    /// left in `/data/adb/service.d/` ⇒ **Magisk executed it on every
+    /// boot** ⇒ two supervisors fighting over the daemon and an `mcp-legacy`
+    /// tunnel relaunched in a loop (12 restarts/15 min measured).
     pub borrados: Vec<String>,
     /// Did the supervisor change?  (then you have to restart it)
     pub supervisor_cambiado: bool,
@@ -316,9 +316,9 @@ impl Informe {
     }
 }
 
-/// Escribe bytes de forma ATÓMICA (`.tmp` + `rename`) y con permisos.
+/// Writes bytes ATOMICALLY (`.tmp` + `rename`) with permissions.
 ///
-/// Es la versión binaria de [`escribir_atomico`] (la del bundle meta).
+/// Binary version of [`escribir_atomico`] (used for the meta bundle).
 pub fn escribir_atomico_bytes(destino: &Path, datos: &[u8], modo: u32) -> Result<(), String> {
     if let Some(p) = destino.parent() {
         std::fs::create_dir_all(p).map_err(|e| format!("no se pudo crear {}: {e}", p.display()))?;
@@ -333,7 +333,7 @@ pub fn escribir_atomico_bytes(destino: &Path, datos: &[u8], modo: u32) -> Result
     Ok(())
 }
 
-/// Escribe un fichero de forma ATÓMICA (`.tmp` + `rename`) y con permisos.
+/// Writes a file ATOMICALLY (`.tmp` + `rename`) with permissions.
 ///
 /// MEASURED: a direct `cp` leaves the file halfway if the system stops
 /// no battery in half ⇒ the supervisor can read a truncated shell.
@@ -391,7 +391,7 @@ pub fn reconciliar(cfg: &Config) -> Informe {
     inf
 }
 
-/// Nombres canónicos del stack que viven en `service.d` (Magisk).
+/// Canonical stack names that live in `service.d` (Magisk).
 fn nombres_de_servicio() -> Vec<String> {
     STACK
         .iter()
@@ -404,17 +404,17 @@ fn nombres_de_servicio() -> Vec<String> {
 
 /// **Delete leftovers** from the Magisk services directory.
 ///
-/// MEASURED 2026-11-28 (mobile): The supervisor's `.bak` (the copy of
-/// security that is done when updating) stayed **within**
-/// `/data/adb/service.d/` ⇒ Magisk lo ejecutaba igual que al canónico
+/// MEASURED 2026-11-28 (phone): the supervisor's `.bak` (backup copy
+/// created during updates) stayed **inside**
+/// `/data/adb/service.d/` ⇒ Magisk executed it just like the canonical one
 /// (Magisk runs everything executable in that directory) ⇒ two
-/// supervisores, y el viejo relanzaba el túnel `mcp-legacy` en bucle
-/// (measured: 12 reboots/15 min) against a port (8765) that no one
-/// I listened.
+/// supervisors, and the old one relaunched the `mcp-legacy` tunnel in a loop
+/// (measured: 12 restarts/15 min) against a port (8765) nobody was
+/// listening on.
 ///
-/// Only **our** files are deleted (those that start with
-/// canonical name of a stack file): those of other apps are not
-/// they touch  Neither do directories.
+/// Only **our** files are deleted (those starting with the
+/// canonical name of a stack file); other apps' files are untouched.
+/// Directories are not touched either.
 fn limpiar_servicios_sobrantes(cfg: &Config, inf: &mut Informe) {
     let dir = Path::new(&cfg.prefijo)
         .parent()
@@ -502,14 +502,14 @@ pub const RUTA_SUPERVISOR_CANONICO: &str = "/data/adb/service.d/99-megadaemon.sh
 /// 4823 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
 /// ```
 ///
-/// El segundo es una COPIA del supervisor (el `.bak` que se hace al
-/// install).  With two supervisors, one restarts the daemon while the
-/// another kills it ⇒ reboot loop (measured: "the daemon is not responding
-/// /health nor /api/power (failure 3/3)" again and again).
+/// The second is a COPY of the supervisor (the `.bak` created on
+/// install). With two supervisors, one restarts the daemon while the
+/// other kills it ⇒ reboot loop (measured: "the daemon is not responding
+/// /health nor /api/power (failure 3/3)" repeatedly).
 ///
-/// The `pkill -f` pattern is a SUBSTRING, so it also takes the
-/// `.bak-50k` (que contiene la ruta canónica) ⇒ aquí se matan TODOS y se
-/// relaunches the canonical, so as not to depend on the keeper (which takes up to 60 s).
+/// The `pkill -f` pattern is a SUBSTRING, so it also matches
+/// `.bak-50k` (which contains the canonical path) ⇒ kill ALL of them here and
+/// relaunch the canonical one, without depending on the keeper (up to 60 s).
 ///
 /// Bracketed pattern: The command itself does not kill itself.
 pub fn reiniciar_supervisor() -> bool {
@@ -536,8 +536,8 @@ pub fn reiniciar_supervisor() -> bool {
             .stderr(std::process::Stdio::null())
             .spawn()
         {
-            // MEASURED (2026-12-05): without this each re-release left a
-            // zombi.  `setsid` sale enseguida: esperarle lo recoge.
+            // MEASURED (2026-12-05): without this, each relaunch left a
+            // zombie. `setsid` exits immediately; waiting on it reaps it.
             let _ = h.wait();
         }
     }
@@ -546,10 +546,10 @@ pub fn reiniciar_supervisor() -> bool {
 
 /// Deletes the supervisor's `.bak*` copies in `service.d`.
 ///
-/// MEASURED 2026-11-28 (mobile): Magisk runs **all** executable file
+/// MEASURED 2026-11-28 (phone): Magisk runs **every** executable file in
 /// `/data/adb/service.d/`, so the supervisor "backup"
-/// (`99-megadaemon.sh.bak-50k`) era un **segundo supervisor** ⇒ bucle de
-/// reinicios del daemon y del túnel `mcp-legacy`.
+/// (`99-megadaemon.sh.bak-50k`) was a **second supervisor** ⇒ restart loop
+/// for both the daemon and the `mcp-legacy` tunnel.
 fn borrar_copias_de_servicio() {
     let dir = Path::new(RUTA_SUPERVISOR_CANONICO)
         .parent()
@@ -584,26 +584,26 @@ pub struct SupervisorVivo {
 /// COMPLETE status of the supervisors: those who are canonical, those who are not,
 /// and what **could not be read**.
 ///
-/// MEASURED (2026-11-28, real mobile, build 4a51e82): the daemon diagnosis
-/// decía `"supervisores": 0` mientras el instalador (shell, root, en el mismo
-/// cell phone and at the same minute) said "4 supervisors alive."  **Both
-/// figures lied**, and for different reasons:
+/// MEASURED (2026-11-28, real phone, build 4a51e82): the daemon diagnostics
+/// reported `"supervisores": 0` while the installer (shell, root, on the same
+/// phone at the same minute) reported "4 supervisors alive." **Both
+/// numbers lied**, for different reasons:
 ///
-/// * El instalador cuenta con `grep -lsa '99-megadaemon.sh' /proc/[0-9]*/cmdline`
-///   ⇒ **el comando se cuenta a SÍ MISMO**: su propio `cmdline` contiene el
-/// pattern, and the wrapper one (`su -mm -c ...`) as well.  MEASURED (2026-11-28,
-///   sandbox): con UN solo supervisor real, ese `grep | wc -l` devuelve **3**
-/// (1 real + the `grep` + its wrapper); on the mobile, with the packaging of the
-/// Magisk provider on top, there are **4** ⇒ the "4" on the mobile was FOUR
-/// false positives and ZERO supervisors.
-/// * El daemon contaba por SUBSTRING (`cmd.contains("99-megadaemon.sh")`) ⇒
-/// the same false positive: the time it was measured (diagnosis published at
-/// 11:50:38, build 4a51e82) counted **1**, and that "1" was the command itself
-///   `grep -lsa 99-megadaemon.sh /proc/[0-9]*/cmdline` del instalador, NO un
-/// supervisor.  When that command had already finished (11:52:01) the daemon
-/// counted 0.
-/// * Y lo peor: `unwrap_or_default()` **se tragaba el error** de lectura ⇒
-/// "could not read" was INDISTIGIBLE from "there are no supervisors."
+/// * The installer counts with `grep -lsa '99-megadaemon.sh' /proc/[0-9]*/cmdline`
+///   ⇒ **the command counts ITSELF**: its own `cmdline` contains the
+///   pattern, and its wrapper (`su -mm -c ...`) does too. MEASURED (2026-11-28,
+///   sandbox): with ONE real supervisor, that `grep | wc -l` returns **3**
+///   (1 real + `grep` + its wrapper); on the phone, with the Magisk wrapper
+///   on top, it returns **4** ⇒ the "4" on the phone was FOUR false
+///   positives and ZERO supervisors.
+/// * The daemon counted by SUBSTRING (`cmd.contains("99-megadaemon.sh")`) ⇒
+///   same false positive: when measured (diagnostics published at
+///   11:50:38, build 4a51e82) it counted **1**, and that "1" was the installer's
+///   own `grep -lsa 99-megadaemon.sh /proc/[0-9]*/cmdline` command, NOT a
+///   supervisor. Once that command finished (11:52:01) the daemon
+///   counted 0.
+/// * Worst of all: `unwrap_or_default()` **swallowed the read error** ⇒
+///   "could not read" was INDISTINGUISHABLE from "no supervisors."
 ///
 /// That is why now the state says three things: how many canons there are,
 /// how many non-canonical ones, and whether it has been possible to read everything.
@@ -611,10 +611,10 @@ pub struct SupervisorVivo {
 pub struct EstadoSupervisores {
     /// Those that are **the** canonical supervisor (`/data/adb/service.d/99-megadaemon.sh`).
     pub canonicos: Vec<SupervisorVivo>,
-    /// Supervisores que **NO** son el canónico (copias `.bak*`, prefijo viejo...).
+    /// Supervisors that are **NOT** canonical (`.bak*` copies, old prefix, ...).
     pub no_canonicos: Vec<SupervisorVivo>,
-    /// PIDs cuyo `cmdline` **no se ha podido leer**: de ellos no se puede
-    /// affirm nothing (neither that there is a supervisor nor that there is not one).
+    /// PIDs whose `cmdline` **could not be read**: nothing can be concluded
+    /// about them (neither that a supervisor exists nor that it does not).
     pub ilegibles: Vec<i32>,
     /// Error listing `/proc`: if present, the count is NOT conclusive.
     pub error: Option<String>,
@@ -662,17 +662,17 @@ fn elementos_cmdline(bytes: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// ¿Es este elemento del `argv` la RUTA de un supervisor?
+/// Is this `argv` element the PATH of a supervisor?
 ///
-/// MEASURED (2026-11-28, móvil): tiene que ser una RUTA (con `/`) y **sin
+/// MEASURED (2026-11-28, phone): it must be a PATH (containing `/`) with **no
 /// spaces**:
 ///
-/// * el comando que cuenta los supervisores (`grep -lsa 99-megadaemon.sh ...`)
-///   tiene el patrón como argumento suelto (`"99-megadaemon.sh"`, sin `/`)
-/// ⇒ It is NOT a supervisor (it was what the daemon counted as such);
-/// * el envoltorio (`su -mm -c "sh /data/.../99-megadaemon.sh"`) lo lleva
-/// like A string with spaces ⇒ NOT a supervisor;
-/// * el supervisor de verdad: `sh /data/adb/service.d/99-megadaemon.sh` ⇒ sí.
+/// * the counting command (`grep -lsa 99-megadaemon.sh ...`) has the pattern
+///   as a bare argument (`"99-megadaemon.sh"`, no `/`) ⇒ NOT a supervisor
+///   (that was what the daemon mistakenly counted);
+/// * the wrapper (`su -mm -c "sh /data/.../99-megadaemon.sh"`) carries it
+///   inside a string with spaces ⇒ NOT a supervisor;
+/// * the real supervisor: `sh /data/adb/service.d/99-megadaemon.sh` ⇒ yes.
 fn es_ruta_de_supervisor(elemento: &str) -> bool {
     if !elemento.contains('/') || elemento.chars().any(char::is_whitespace) {
         return false;
@@ -696,14 +696,14 @@ pub fn es_supervisor(argv: &[String]) -> bool {
     argv.iter().any(|a| es_ruta_de_supervisor(a))
 }
 
-/// Estado de los supervisores vivos, leyendo `/proc`.
+/// Live supervisor status, read from `/proc`.
 pub fn estado_supervisores() -> EstadoSupervisores {
     estado_supervisores_en(Path::new("/proc"))
 }
 
-/// Igual que [`estado_supervisores`] pero con la raíz de `/proc`
-/// parameterizable (to be able to test with fake directories; the same
-/// patrón que [`crate::inject::listar_procesos_en`]).
+/// Same as [`estado_supervisores`] but with a configurable `/proc` root
+/// (for testing with mock directories; same pattern as
+/// [`crate::inject::listar_procesos_en`]).
 pub fn estado_supervisores_en(raiz: &Path) -> EstadoSupervisores {
     let mut st = EstadoSupervisores::default();
     let entradas = match std::fs::read_dir(raiz) {
@@ -761,14 +761,14 @@ pub fn estado_supervisores_en(raiz: &Path) -> EstadoSupervisores {
 
 /// How many supervisors are there alive?  (canonical + copies)
 ///
-/// MEASURED (2026-11-28, mobile): before it counted by SUBSTRING ⇒ it counted the
-/// comando que cuenta (`grep -lsa 99-megadaemon.sh ...`) y las copias
-/// `.bak*` indistinguishable from the canonical.  Now it's the real total.
+/// MEASURED (2026-11-28, phone): previously counted by SUBSTRING ⇒ counted
+/// the counting command (`grep -lsa 99-megadaemon.sh ...`) and `.bak*`
+/// copies as indistinguishable from canonical. Now returns the real total.
 pub fn numero_supervisores() -> usize {
     estado_supervisores().total()
 }
 
-/// Igual que [`numero_supervisores`] con la raíz de `/proc` parametrizable.
+/// Same as [`numero_supervisores`] with a configurable `/proc` root.
 pub fn numero_supervisores_en(raiz: &Path) -> usize {
     estado_supervisores_en(raiz).total()
 }
@@ -781,7 +781,7 @@ pub fn supervisor_vivo() -> bool {
     estado_supervisores().hay_canonico()
 }
 
-/// Igual que [`supervisor_vivo`] con la raíz de `/proc` parametrizable.
+/// Same as [`supervisor_vivo`] with a configurable `/proc` root.
 pub fn supervisor_vivo_en(raiz: &Path) -> bool {
     estado_supervisores_en(raiz).hay_canonico()
 }
@@ -791,8 +791,8 @@ pub fn estado_supervisores_json() -> Value {
     estado_supervisores_json_de(&estado_supervisores())
 }
 
-/// Igual que [`estado_supervisores_json`] pero sobre un estado ya calculado
-/// (para no barrer `/proc` dos veces).
+/// Same as [`estado_supervisores_json`] over an already-computed state
+/// (to avoid scanning `/proc` twice).
 pub fn estado_supervisores_json_de(st: &EstadoSupervisores) -> Value {
     json!({
         "canonicos": st.canonicos.len(),
@@ -814,12 +814,12 @@ mod tests {
 
     /// Temporary prefix **unique per thread**, with its own parent.
     ///
-    /// MEASURED (2026-11-25, CI): los destinos `servicio/` caen en
-    /// `<padre del prefijo>/service.d/`.  Con el prefijo directamente en
-    /// /tmp, TODOS los hilos compartian `/tmp/service.d` => los tests se
-    /// stepped (one wrote, another saw the hash already correct and counted 5 of
-    /// 9) and one DELETED the other's directory.  Now each thread has its
-    /// own tree
+    /// MEASURED (2026-11-25, CI): `Servicio` targets land in
+    /// `<prefix parent>/service.d/`. With the prefix directly under `/tmp`,
+    /// ALL threads shared `/tmp/service.d` => tests stepped on each other
+    /// (one wrote, another saw the hash already matched and counted 5 of 9)
+    /// and one DELETED the other's directory. Now each thread gets its
+    /// own tree.
     fn prefijo_temporal() -> String {
         let raiz = std::env::temp_dir().join(format!(
             "megadaemon-stack-test-{}-{:?}",
@@ -835,8 +835,8 @@ mod tests {
     //
     // MEASURED (2026-11-28, real mobile, build 4a51e82): the diagnosis said
     // "supervisors: 0" and the installer "4".  The two figures were
-    // FALSOS POSITIVOS del comando que cuenta (su propio `cmdline` contiene
-    // the boss) and no supervisor was really alive.
+    // FALSE POSITIVES from the counting command (its own `cmdline` contains
+    // the pattern) and no supervisor was actually alive.
 
     /// Write a fake `cmdline` (the elements are separated by `\0`).
     fn escribir_cmdline(dir: &Path, pid: i32, argv: &[&str]) {
@@ -850,7 +850,7 @@ mod tests {
         let _ = std::fs::write(d.join("cmdline"), &bytes);
     }
 
-    /// Un `/proc` de mentira, único por prueba.
+    /// A mock `/proc` directory, unique per test.
     fn proc_de_mentira(nombre: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
             "megadaemon-sup-{nombre}-{}-{:?}",
@@ -862,9 +862,9 @@ mod tests {
         dir
     }
 
-    /// MEASURED (2026-11-28, mobile): the actual argv of the supervisor is
-    /// `busybox\0sh\0/data/adb/service.d/99-megadaemon.sh\0` ⇒ el
-    /// canonical is recognized ELEMENT BY ELEMENT.
+    /// MEASURED (2026-11-28, phone): the supervisor's real argv is
+    /// `busybox\0sh\0/data/adb/service.d/99-megadaemon.sh\0` ⇒ the
+    /// canonical one is recognized ELEMENT BY ELEMENT.
     #[test]
     fn el_supervisor_canonico_se_reconoce_elemento_a_elemento() {
         let dir = proc_de_mentira("canonico");
@@ -921,10 +921,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEASURED (2026-11-28, mobile): the command that counts the supervisors
-    /// tiene el patron en SU PROPIO `cmdline` ⇒ se contaba a si mismo.  El
-    /// diagnosis at 11:50:38 (build 4a51e82) said "1" and that "1" was
-    /// the `grep -lsa 99-megadaemon.sh ...` of the installer.
+    /// MEASURED (2026-11-28, phone): the counting command has the pattern in
+    /// ITS OWN `cmdline` ⇒ it counted itself. The diagnostics at 11:50:38
+    /// (build 4a51e82) reported "1", and that "1" was the installer's
+    /// `grep -lsa 99-megadaemon.sh ...`.
     #[test]
     fn el_comando_que_cuenta_no_cuenta_a_si_mismo() {
         let dir = proc_de_mentira("autoconteo");
@@ -963,8 +963,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// MEASURED (2026-11-28, movil): `unwrap_or_default()` se tragaba el error
-    /// of reading ⇒ "could not be read" was INDISTIGIBLE from "there is no".
+    /// MEASURED (2026-11-28, phone): `unwrap_or_default()` swallowed the read
+    /// error ⇒ "could not read" was INDISTINGUISHABLE from "none present".
     #[test]
     fn un_cmdline_ilegible_no_es_cero_supervisores() {
         let dir = proc_de_mentira("ilegible");
@@ -1007,8 +1007,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Si `/proc` no se puede listar, el estado lo DICE (no inventa un cero
-    /// clean).
+    /// If `/proc` cannot be listed, the state REPORTS it (does not invent a
+    /// clean zero).
     #[test]
     fn si_no_se_puede_listar_proc_no_se_inventa_un_cero() {
         let dir = proc_de_mentira("nopro");
@@ -1022,7 +1022,7 @@ mod tests {
             "resumen: {}",
             st.resumen()
         );
-        // Y `supervisor_vivo` NO puede dar un "si" falso: da "no" => se relanza.
+        // And `supervisor_vivo` CANNOT return a false "yes": returns "no" => relaunch.
         assert!(!supervisor_vivo_en(&dir));
     }
 
@@ -1077,13 +1077,13 @@ mod tests {
     /// of the daemon never refreshed him.
     #[test]
     fn el_watchdog_del_tunel_ya_NO_es_shell() {
-        // MEASURED (2026-12-07): the tunnel guard is NATIVE (crate
-        // megadaemon-tunnel-watchdog, inside the daemon: carried by the
-        // guardian with LIVE/DEAD/UNFINISHED, consecutive failures and
-        // cloudflared stop BY PID).  The shell was deleted from the repo:
-        // include_str! was what kept it alive, and the native binary
-        // publica el CI (dist/md-watchdog-tunel-arm64) y lo instala el
-        // instalador en el prefijo PERSISTENTE.
+        // MEASURED (2026-12-07): the tunnel watchdog is NATIVE (crate
+        // megadaemon-tunnel-watchdog, inside the daemon: managed by the
+        // guardian with LIVE/DEAD/INCONCLUSIVE, consecutive failures, and
+        // cloudflared stop BY PID). The shell script was removed from the repo:
+        // `include_str!` kept it alive, and CI now publishes the native binary
+        // (`dist/md-watchdog-tunel-arm64`), which the installer places in the
+        // PERSISTENT prefix.
         assert!(
             !STACK
                 .iter()
@@ -1094,20 +1094,20 @@ mod tests {
 
     /// The embedded supervisor MUST use the persistent prefix.
     ///
-    /// MEASURED (2026-11-25): the REAL mobile bug was an old supervisor
-    /// con `PREFIX=/data/local/tmp/megadaemon` ⇒ no encontraba el binario
-    /// and couldn't relaunch the daemon.  This test is the safety net.
+    /// MEASURED (2026-11-25): the REAL phone bug was an old supervisor
+    /// with `PREFIX=/data/local/tmp/megadaemon` ⇒ could not find the binary
+    /// and could not relaunch the daemon. This test is the safety net.
     #[test]
     fn el_supervisor_embebido_usa_el_prefijo_persistente() {
         let sup = STACK
             .iter()
             .find(|e| e.origen == "deploy/99-megadaemon.sh")
             .expect("el supervisor esta en el stack");
-        // MEASURED (2026-11-25, CI): assert search for substring
-        // "PREFIX=/data/local/tmp/megadaemon" was jumping because the supervisor
-        // tiene `LEGACY_PREFIX=/data/local/tmp/megadaemon` (que es
-        // CORRECT: it is the route that is migrated).  The line is checked
-        // complete, at the beginning of the line.
+        // MEASURED (2026-11-25, CI): substring assert for
+        // "PREFIX=/data/local/tmp/megadaemon" tripped because the supervisor
+        // has `LEGACY_PREFIX=/data/local/tmp/megadaemon` (which is CORRECT:
+        // it is the path being migrated). Check the full line from column 0.
+        //
         //
         // MEASURED (2026-11-25, CI run 46145859102): commit fb07dab made
         // CONFIGURABLE the prefix => the line becomes
@@ -1146,7 +1146,7 @@ mod tests {
             let r = e.ruta(&p);
             let s = r.to_string_lossy().to_string();
             match e.destino {
-                // Magisk services live in the FATHER of the prefix
+                // Magisk services live in the PARENT of the prefix
                 // (/data/adb/service.d), not within the prefix.
                 Destino::Servicio(_) => {
                     assert!(
@@ -1221,9 +1221,9 @@ mod tests {
 
     #[test]
     fn reconciliar_borra_las_copias_bak_del_service_d() {
-        // MEASURED (2026-11-28, mobile): the supervisor's `.bak` within
-        // `service.d/` era un SEGUNDO supervisor (Magisk ejecuta todo lo
-        // ejecutable de ahi) => bucle de reinicios y tunel mcp-legacy
+        // MEASURED (2026-11-28, phone): the supervisor's `.bak` inside
+        // `service.d/` was a SECOND supervisor (Magisk runs everything
+        // executable there) => restart loop and `mcp-legacy` tunnel
         // relaunched non-stop.
         let p = prefijo_temporal();
         let cfg = Config {

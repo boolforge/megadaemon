@@ -1,33 +1,33 @@
-//! MegaDaemon v13.4 — Extractores de mensajería y de citas médicas.
+//! MegaDaemon v13.4 — Messaging and medical appointment extractors.
 //!
-//! This module outputs the user's real conversation (Telegram, WhatsApp,
-//! SMS/MMS) and your medical appointments (Salud Responde de Andalucía + SMS from the
-//! own hospital) of the rooted Android device, and normalizes it to
-//! **mismo esquema que usa el motor de sync de IA** (`src/sync.rs`):
+//! This module extracts the user's real conversations (Telegram, WhatsApp,
+//! SMS/MMS) and medical appointments (Andalusian Salud Responde + hospital
+//! SMS) from the rooted Android device, normalizing them to the
+//! **same schema used by the AI sync engine** (`src/sync.rs`):
 //!
 //! ```json
 //! {"service":"telegram","id":"chat_42","title":"Ana","updated_at":1712345678.0,
 //!  "messages":[{"role":"user","content":"hola","ts":1712345678.0}]}
 //! ```
 //!
-//! Reglas de diseño (importantes):
+//! Design rules (important):
 //!
-//! * **Pure logic separated from the device.** All parsing (rows of
-//!    `content query`, esquema real de Telegram, texto de WhatsApp, palabras
-//! medical key, dates in Spanish) lives in pure, testable functions
-//! no cell phone  The only thing that talks to the device are
-//!    `crate::android::root_exec` y `crate::android::fs_read`.
-//! * **Nothing invented.** If a store is encrypted (WhatsApp) it is said
-//! explicitly why; not a single word of text is written
-//!    no venga literalmente del dispositivo.
-//! * **Copy before reading.** Apps write hot: each BD is
-//!    copia (con su `-wal` y su `-shm`) a un snapshot antes de abrirse.
+//! * **Pure logic separated from the device.** All parsing (`content query`
+//!   rows, real Telegram schema, WhatsApp text, medical keywords, Spanish
+//!   dates) lives in pure functions testable without a phone. The only
+//!   device I/O goes through `crate::android::root_exec` and
+//!   `crate::android::fs_read`.
+//! * **Nothing invented.** If a store is encrypted (WhatsApp), state
+//!   explicitly why; not a single word of text is written unless it comes
+//!   literally from the device.
+//! * **Copy before reading.** Apps write live: each DB is copied (with its
+//!   `-wal` and `-shm`) to a snapshot before opening.
 //!
-//! Roles (the same ones used by the AI ​​sync engine):
+//! Roles (same as the AI sync engine):
 //!
-//!  * `user`      → mensaje **saliente** (lo escribió el usuario)
-//!  * `peer`      → mensaje **entrante** (lo escribió el otro)
-//!  * `assistant` → reservado para el motor de IA
+//!  * `user`      → **outgoing** message (written by the user)
+//!  * `peer`      → **incoming** message (written by the other party)
+//!  * `assistant` → reserved for the AI engine
 
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -37,30 +37,30 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // ========================================================================= //
-// Constantes
+// Constants
 // ========================================================================= //
 
-/// Paquete de Telegram (oficial).
+/// Official Telegram package.
 pub const TELEGRAM_PACKAGE: &str = "org.telegram.messenger";
-/// Paquete de WhatsApp principal.
+/// Main WhatsApp package.
 pub const WHATSAPP_PACKAGE: &str = "com.whatsapp";
 /// WhatsApp Business.
 pub const WHATSAPP_W4B_PACKAGE: &str = "com.whatsapp.w4b";
-/// Proveedor de SMS/MMS de AOSP.
+/// AOSP SMS/MMS provider.
 pub const SMS_PACKAGE: &str = "com.google.android.apps.messaging";
-/// Paquete real de "Salud Responde" (Servicio Andaluz de Salud).
+/// Real package of "Salud Responde" (Andalusian Health Service).
 pub const SALUD_RESPONDE_PACKAGE: &str = "citamovil.saludresponde";
 /// Official app of the Andalusian Health Service (the one that replaces Salud Responde).
 pub const SALUD_ANDALUCIA_PACKAGE: &str = "es.juntadeandalucia.msspa.saludandalucia";
 
-/// Snapshot directory on the device (same criteria as the
-/// extractor Python de `sync.rs`: global y legible por el proceso).
+/// Snapshot directory on the device (same convention as the
+/// Python extractor in `sync.rs`: world-accessible and readable by this process).
 const SNAPSHOT_DIR: &str = "/data/local/tmp/megadaemon/messaging_snap";
 
-/// Keywords that reveal a quote or medical issue in a message.
+/// Keywords that indicate a medical appointment or health topic in a message.
 ///
-/// They are compared **without accents and by token**, so that "analysis" and
-/// "analytics" are the same word and "citation" is NOT a quote.
+/// Compared **accent-insensitively and by token**, so "analisis" and
+/// "analitica" match while "citacion" is NOT an appointment.
 pub const MEDICAL_KEYWORDS: &[&str] = &[
     "cita",
     "citas",
@@ -104,7 +104,7 @@ pub const MEDICAL_KEYWORDS: &[&str] = &[
 /// WhatsApp cannot be read without injecting itself into the process.
 pub const WHATSAPP_ENCRYPTION_REASON: &str = "El almacen de mensajes de WhatsApp (msgstore.db y su variante cifrada .crypt15) esta cifrado con una clave AES que vive en el AndroidKeyStore y no es exportable: sin root en el keystore, o sin inyectarse en el proceso de WhatsApp (Frida) no se puede descifrar. Si solo se lee wa.db se obtiene la metadata (contactos, chats, no leidos) y el texto visible de las notificaciones push, que no van cifrados.";
 
-/// Candidate data files per app (exact routes on the device).
+/// Candidate data files per app (exact paths on the device).
 struct AppSpec {
     service: &'static str,
     package: &'static str,
@@ -151,7 +151,7 @@ const APP_SPECS: &[AppSpec] = &[
         service: "salud_responde",
         package: SALUD_RESPONDE_PACKAGE,
         candidates: &[
-            // On the real mobile phone the DB is called "CitaMovilDB" (without extension).
+            // On the real phone the DB is called "CitaMovilDB" (without extension).
             "/data/data/citamovil.saludresponde/databases/CitaMovilDB",
             "/data/data/citamovil.saludresponde/databases/saludresponde.db",
             "/data/data/citamovil.saludresponde/databases/citas.db",
@@ -169,13 +169,13 @@ const APP_SPECS: &[AppSpec] = &[
 ];
 
 // ========================================================================= //
-// 1. Utilidades de texto (puro)
+// 1. Text utilities (pure)
 // ========================================================================= //
 
-/// Normalize to compare: lowercase and without accents.
+/// Normalizes text for comparison: lowercase and accent-stripped.
 ///
-/// Thus "analysis" and "analytics" are the same word and the comparison is not
-/// It depends on the encoding of the message.
+/// Ensures "analisis" and "analitica" normalize consistently regardless
+/// of message encoding.
 pub fn normalize_for_match(s: &str) -> String {
     s.chars()
         .map(|c| match c {
@@ -192,7 +192,7 @@ pub fn normalize_for_match(s: &str) -> String {
         .collect()
 }
 
-/// Trocea el texto normalizado en palabras (secuencias alfanuméricas).
+/// Splits normalized text into words (alphanumeric sequences).
 pub fn tokenize_match(s: &str) -> Vec<String> {
     normalize_for_match(s)
         .split(|c: char| !c.is_alphanumeric())
@@ -201,7 +201,7 @@ pub fn tokenize_match(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// ¿Aparece `needle` como secuencia contigua de tokens dentro de `tokens`?
+/// Returns whether `needle` appears as a contiguous token sequence in `tokens`.
 fn contains_subsequence(tokens: &[String], needle: &[String]) -> bool {
     if needle.is_empty() || needle.len() > tokens.len() {
         return false;
@@ -211,8 +211,8 @@ fn contains_subsequence(tokens: &[String], needle: &[String]) -> bool {
 
 /// Returns medical keywords that appear in the text.
 ///
-/// The comparison is by token and without accents: "You have an appointment with the doctor"
-/// devuelve `["cita", "medico"]`.
+/// Compared by token without accents: "Tiene cita con el medico"
+/// returns `["cita", "medico"]`.
 pub fn detect_medical_keywords(text: &str) -> Vec<String> {
     let tokens = tokenize_match(text);
     let mut found: Vec<String> = Vec::new();
@@ -228,12 +228,12 @@ pub fn detect_medical_keywords(text: &str) -> Vec<String> {
     found
 }
 
-/// Does the text talk about a date or a medical issue?
+/// Does the text mention a medical appointment or health issue?
 pub fn is_medical_text(text: &str) -> bool {
     !detect_medical_keywords(text).is_empty()
 }
 
-/// Clears some text to use as a title (one line, noTrim).
+/// Cleans text for use as a title (single line, trimmed).
 pub fn title_from_text(text: &str, max: usize) -> String {
     let t: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if t.chars().count() > max {
@@ -245,15 +245,15 @@ pub fn title_from_text(text: &str, max: usize) -> String {
 }
 
 // ========================================================================= //
-// 2. Fechas (puro)
+// 2. Dates (pure)
 // ========================================================================= //
 
-/// Fecha parseada dentro de un texto.
+/// Date parsed from text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParsedDate {
-    /// Segundos desde epoch (UTC).
+    /// Seconds since epoch (UTC).
     pub epoch: i64,
-    /// Fecha y hora en ISO corto: "2025-03-12 09:00:00".
+    /// Short ISO date-time: "2025-03-12 09:00:00".
     pub iso: String,
     /// Original text used for the date.
     pub raw: String,
@@ -261,7 +261,7 @@ pub struct ParsedDate {
     pub precision: String,
 }
 
-/// Días → fecha civil (algoritmo de Hinnant, sin dependencias).
+/// Days → civil date (Hinnant algorithm, zero dependencies).
 pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let zz = z + 719_468;
     let era = if zz >= 0 { zz } else { zz - 146_096 } / 146_097;
@@ -276,7 +276,7 @@ pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (year, m as u32, d as u32)
 }
 
-/// Fecha civil → días desde epoch.
+/// Civil date → days since epoch.
 pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -287,7 +287,7 @@ pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Epoch (segundos) → "YYYY-MM-DD HH:MM:SS" (UTC).
+/// Epoch (seconds) → "YYYY-MM-DD HH:MM:SS" (UTC).
 pub fn format_epoch(epoch: i64) -> String {
     let days = epoch.div_euclid(86_400);
     let secs = epoch.rem_euclid(86_400);
@@ -303,13 +303,13 @@ pub fn format_epoch(epoch: i64) -> String {
     )
 }
 
-/// Epoch (segundos) → "YYYY-MM-DD".
+/// Epoch (seconds) → "YYYY-MM-DD".
 pub fn format_date(epoch: i64) -> String {
     let (y, m, d) = civil_from_days(epoch.div_euclid(86_400));
     format!("{:04}-{:02}-{:02}", y, m, d)
 }
 
-/// Epoch actual en segundos.
+/// Current epoch in seconds.
 pub fn now_epoch() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -317,12 +317,12 @@ pub fn now_epoch() -> i64 {
         .unwrap_or(0)
 }
 
-/// Inicio del día (00:00 UTC) del epoch dado.
+/// Start of day (00:00 UTC) for the given epoch.
 pub fn start_of_day(epoch: i64) -> i64 {
     epoch.div_euclid(86_400) * 86_400
 }
 
-/// Meses en español (normalizados, sin acentos).
+/// Spanish month names (normalized, without accents).
 const MONTHS_ES: &[&str] = &[
     "enero",
     "febrero",
@@ -339,7 +339,7 @@ const MONTHS_ES: &[&str] = &[
     "diciembre",
 ];
 
-/// Días de la semana (normalizados).
+/// Spanish weekday names (normalized).
 const WEEKDAYS_ES: &[&str] = &[
     "lunes",
     "martes",
@@ -350,14 +350,14 @@ const WEEKDAYS_ES: &[&str] = &[
     "domingo",
 ];
 
-/// Token simple del texto: número o palabra.
+/// Simple text token: number or word.
 #[derive(Debug, Clone, PartialEq)]
 enum Tok {
     Num(i64, usize),
     Word(String, usize),
 }
 
-/// Trocea el texto en números y palabras normalizadas.
+/// Splits text into numbers and normalized words.
 fn scan_tokens(text: &str) -> Vec<Tok> {
     let norm = normalize_for_match(text);
     let mut out = Vec::new();
@@ -437,7 +437,7 @@ fn is_time_separator(text: &str, from: usize, to: usize) -> bool {
     !mid.is_empty() && mid.chars().all(|c| c == ':' || c == '.')
 }
 
-/// Construye una fecha-hora a partir de día civil + hora.
+/// Builds a date-time from civil date + time.
 fn make_epoch(y: i64, m: u32, d: u32, hour: u32, min: u32) -> i64 {
     let mut days = days_from_civil(y, m, d);
     // If the day does not exist (February 31), the 1st day of the month is used.
@@ -460,7 +460,7 @@ fn resolve_year(month: u32, day: u32, now: i64) -> i64 {
     year
 }
 
-/// Busca una fecha numérica (`dd/mm/aaaa`, `aaaa-mm-dd`, con hora opcional).
+/// Finds a numeric date (`dd/mm/yyyy`, `yyyy-mm-dd`, with optional time).
 fn parse_numeric_date(text: &str, _now: i64) -> Option<ParsedDate> {
     let runs = digit_runs(text);
     if runs.len() < 3 {
@@ -555,7 +555,7 @@ fn parse_long_date(text: &str, now: i64) -> Option<ParsedDate> {
                 }
             }
         }
-        // "marzo de 12" (raro, pero se soporta)
+        // "marzo de 12" (rare, but supported)
         if i >= 1 && i + 1 < toks.len() {
             if let (Tok::Word(mw, _), Tok::Num(day, _)) = (&toks[i - 1], &toks[i + 1]) {
                 if let Some(mi) = MONTHS_ES.iter().position(|m| *m == mw.as_str()) {
@@ -610,7 +610,7 @@ fn parse_relative_date(text: &str, now: i64) -> Option<ParsedDate> {
     // "Monday", "next week", "next week"
     for (i, wd) in WEEKDAYS_ES.iter().enumerate() {
         if tokens.iter().any(|t| t == wd) {
-            let current = (now.div_euclid(86_400) + 3) % 7; // 0 = lunes
+            let current = (now.div_euclid(86_400) + 3) % 7; // 0 = Monday
             let target = i as i64;
             let mut delta = (target - current + 7) % 7;
             if delta == 0 {
@@ -647,7 +647,7 @@ pub const EJEMPLO_RECORDATORIO_CITA: &str = "D./Dña. JOSE FRANCISCO CARRASCO: T
 consulta de medicina de familia el día 15/01/2025 a las 09:04 horas en el centro de salud Ciudad Jardín \
 (Guadalmedina) en la CONSULTA 2";
 
-/// Extracts the service (consultation) from a quote text: "family medicine consultation".
+/// Extracts the service (consultation) from appointment text: "consulta de medicina de familia".
 pub fn extract_service(text: &str) -> Option<String> {
     let toks = tokenize_match(text);
     let mut best: Option<String> = None;
@@ -678,7 +678,7 @@ pub fn extract_service(text: &str) -> Option<String> {
     best
 }
 
-/// Extracts the place from a quote: "Ciudad Jardin health center (Guadalmedina)".
+/// Extracts the location from an appointment: "centro de salud Ciudad Jardin (Guadalmedina)".
 ///
 /// We work on normalized text (without accents, in lower case) to
 /// be able to cut by "(" and discard the municipality in parentheses.
@@ -715,8 +715,8 @@ pub fn extract_place(text: &str) -> Option<String> {
 
 /// Constructs an appointment from a text ("Appointment Reminder" notification).
 ///
-/// Returns `None` if the text does not talk about a quote.  The date is parsed with
-/// the date parser in Spanish (dd/mm/yyyy, "01/15/2025 at 09:04").
+/// Returns `None` if the text is not about an appointment. The date is parsed with
+/// the Spanish date parser (dd/mm/yyyy, "15/01/2025 a las 09:04").
 pub fn appointment_from_text(text: &str, now: i64) -> Option<Value> {
     let kws = detect_medical_keywords(text);
     if !kws.iter().any(|k| k == "cita") {
@@ -740,10 +740,10 @@ pub fn appointment_from_text(text: &str, now: i64) -> Option<Value> {
     }))
 }
 
-/// Extract the date from a message in Spanish.
+/// Extracts the date from a Spanish message.
 ///
-/// Acepta `dd/mm/aaaa`, `aaaa-mm-dd`, `12 de marzo de 2025`, `mañana`,
-/// `el lunes`…  `now` es el epoch de referencia (para el año implícito).
+/// Accepts `dd/mm/yyyy`, `yyyy-mm-dd`, `12 de marzo de 2025`, `manana`,
+/// `el lunes`, ... `now` is the reference epoch (for implicit year).
 pub fn parse_appointment_date(text: &str, now: i64) -> Option<ParsedDate> {
     parse_numeric_date(text, now)
         .or_else(|| parse_long_date(text, now))
@@ -751,10 +751,10 @@ pub fn parse_appointment_date(text: &str, now: i64) -> Option<ParsedDate> {
 }
 
 // ========================================================================= //
-// 3. Base64 (puro)
+// 3. Base64 (pure)
 // ========================================================================= //
 
-/// Decodifica base64 (sin dependencias externas).
+/// Decodes base64 (zero external dependencies).
 pub fn decode_base64(input: &str) -> Option<Vec<u8>> {
     let mut out: Vec<u8> = Vec::with_capacity(input.len() / 4 * 3 + 3);
     let mut buf: u32 = 0;
@@ -781,7 +781,7 @@ pub fn decode_base64(input: &str) -> Option<Vec<u8>> {
 }
 
 // ========================================================================= //
-// 4. SMS / MMS (puro)
+// 4. SMS / MMS (pure)
 // ========================================================================= //
 
 /// An SMS (or part of MMS) already parsed.
@@ -790,9 +790,9 @@ pub struct SmsRecord {
     pub id: i64,
     pub address: String,
     pub body: String,
-    /// Fecha en milisegundos desde epoch.
+    /// Date in milliseconds since epoch.
     pub date_ms: i64,
-    /// Tipo del proveedor: 1 = bandeja de entrada, 2 = enviado, 3 = borrador…
+    /// Provider type: 1 = inbox, 2 = sent, 3 = draft, ...
     pub sms_type: i64,
     pub read: bool,
     pub thread_id: Option<i64>,
@@ -804,7 +804,7 @@ impl SmsRecord {
         self.date_ms as f64 / 1000.0
     }
 
-    /// `peer` si el mensaje es entrante, `user` si es saliente.
+    /// `peer` if incoming, `user` if outgoing.
     pub fn role(&self) -> &'static str {
         if self.sms_type == 1 {
             "peer"
@@ -814,10 +814,10 @@ impl SmsRecord {
     }
 }
 
-/// Extrae los campos `clave=valor` de una fila de `content query`.
+/// Extracts `key=value` fields from a `content query` row.
 ///
-/// Robust against bodies with commas and line breaks: only cuts in
-/// the known keys, never in a comma of the text.
+/// Robust against bodies containing commas and newlines: only splits on
+/// known keys, never on commas inside the text.
 fn extract_fields(row: &str, keys: &[&str]) -> HashMap<String, String> {
     let mut positions: Vec<(usize, &str)> = Vec::new();
     for key in keys {
@@ -854,9 +854,9 @@ fn extract_fields(row: &str, keys: &[&str]) -> HashMap<String, String> {
     out
 }
 
-/// Convierte la salida de `content query` en registros de SMS.
+/// Converts `content query` output into SMS records.
 ///
-/// Formato esperado del proveedor:
+/// Expected provider format:
 ///
 /// ```text
 /// Row: 0 _id=3, address=+34600111222, body=hola, date=1712345678000, type=1, read=1
@@ -899,7 +899,7 @@ pub fn parse_sms_rows(raw: &str) -> Vec<SmsRecord> {
             .get("date")
             .and_then(|d| d.trim().parse::<i64>().ok())
             .unwrap_or(0);
-        // Algunos proveedores dan segundos en vez de milisegundos.
+        // Some providers report seconds instead of milliseconds.
         if date_ms > 0 && date_ms < 100_000_000_000 {
             date_ms *= 1000;
         }
@@ -932,9 +932,9 @@ pub fn parse_sms_rows(raw: &str) -> Vec<SmsRecord> {
     out
 }
 
-/// Agrupa los SMS por hilo (`address` + `thread_id`) y normaliza.
+/// Groups SMS by thread (`address` + `thread_id`) and normalizes.
 ///
-/// Devuelve una conversación por hilo con el esquema de `sync.rs`.
+/// Returns one conversation per thread using the `sync.rs` schema.
 pub fn sms_conversations(
     records: Vec<SmsRecord>,
     limit: usize,
@@ -1027,9 +1027,9 @@ pub fn sms_conversations(
     out
 }
 
-/// Extrae las partes de texto de los MMS (`content://mms/part`).
+/// Extracts text parts from MMS (`content://mms/part`).
 ///
-/// `mid` es el identificador del mensaje al que pertenece la parte.
+/// `mid` is the message ID that the part belongs to.
 pub fn parse_mms_parts(raw: &str) -> HashMap<i64, String> {
     const KEYS: &[&str] = &["mid", "seq", "ct", "text", "_id"];
     let mut starts: Vec<usize> = Vec::new();
@@ -1068,10 +1068,10 @@ pub fn parse_mms_parts(raw: &str) -> HashMap<i64, String> {
 }
 
 // ========================================================================= //
-// 5. SQLite: utilidades compartidas
+// 5. SQLite: shared utilities
 // ========================================================================= //
 
-/// Cita un identificador (tabla o columna) de forma segura.
+/// Safely quotes an identifier (table or column).
 fn ident(name: &str) -> String {
     let clean: String = name
         .chars()
@@ -1097,7 +1097,7 @@ fn open_snapshot(path: &Path) -> Result<(Connection, String), String> {
     }
 }
 
-/// Tablas (y vistas) de una BD.
+/// Tables (and views) of a DB.
 pub fn table_names(conn: &Connection) -> Vec<String> {
     let sql = "SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'";
     let Ok(mut st) = conn.prepare(sql) else {
@@ -1109,7 +1109,7 @@ pub fn table_names(conn: &Connection) -> Vec<String> {
     rows.flatten().collect()
 }
 
-/// Columnas de una tabla.
+/// Columns of a table.
 pub fn table_columns(conn: &Connection, table: &str) -> Vec<String> {
     let sql = format!("PRAGMA table_info({})", ident(table));
     let Ok(mut st) = conn.prepare(&sql) else {
@@ -1170,7 +1170,7 @@ fn ref_i64(v: rusqlite::types::ValueRef<'_>) -> Option<i64> {
     }
 }
 
-/// ¿El texto parece texto legible (y no bytes arbitrarios)?
+/// Does the text look like readable text (rather than arbitrary bytes)?
 pub fn is_probably_text(s: &str) -> bool {
     if s.trim().is_empty() {
         return false;
@@ -1186,11 +1186,11 @@ pub fn is_probably_text(s: &str) -> bool {
 
 /// Decodes the text of a message stored as a blob.
 ///
-/// Official clients save the serialized message in TL (binary).
-/// Se intenta primero UTF-8 plano; si no, se recorre el blob buscando
-/// strings with length prefix (TL format) and choose the longest
-/// plausible.  It is a **heuristic**: it can fail, and that is why the extractor
-/// informa del `text_source` usado.
+/// Official clients store serialized messages in TL (binary).
+/// Tries plain UTF-8 first; otherwise scans the blob for length-prefixed
+/// strings (TL format) and picks the longest plausible one. This is a
+/// **heuristic** and can fail, so the extractor reports the `text_source`
+/// used.
 pub fn decode_message_blob(blob: &[u8]) -> Option<String> {
     if blob.is_empty() {
         return None;
@@ -1201,7 +1201,7 @@ pub fn decode_message_blob(blob: &[u8]) -> Option<String> {
             return Some(clean.trim().to_string());
         }
     }
-    // Barrido TL: longitud en 1 byte (1..253) o 254 + 3 bytes.
+    // TL scan: 1-byte length (1..253) or 254 + 3 bytes.
     let mut candidates: Vec<String> = Vec::new();
     let mut i = 0usize;
     while i < blob.len() {
@@ -1236,10 +1236,10 @@ pub fn decode_message_blob(blob: &[u8]) -> Option<String> {
 }
 
 // ========================================================================= //
-// 6. Telegram (puro: lee una BD local)
+// 6. Telegram (pure: reads a local DB)
 // ========================================================================= //
 
-/// Esquema detectado de la BD de Telegram.
+/// Detected Telegram DB schema.
 #[derive(Debug, Clone, Default)]
 pub struct TelegramSchema {
     pub tables: Vec<String>,
@@ -1257,7 +1257,7 @@ pub struct TelegramSchema {
     pub title_col: Option<String>,
 }
 
-/// Detecta el esquema real de la BD de Telegram (`sqlite_master` + PRAGMA).
+/// Detects the actual Telegram DB schema (`sqlite_master` + PRAGMA).
 pub fn detect_telegram_schema(conn: &Connection) -> TelegramSchema {
     let tables = table_names(conn);
     let find = |cands: &[&str]| -> Option<String> {
@@ -1381,16 +1381,16 @@ pub fn detect_telegram_schema(conn: &Connection) -> TelegramSchema {
     }
 }
 
-/// Busca el identificador del propio usuario en la tabla `info`.
+/// Looks up the user's own ID in the `info` table.
 ///
-/// La tabla `info` guarda pares clave/valor (`user_id`, `self_id`…).
+/// The `info` table stores key/value pairs (`user_id`, `self_id`, ...).
 pub fn self_id_from_info(conn: &Connection, schema: &TelegramSchema) -> Option<i64> {
     let table = schema.info_table.as_ref()?;
     let cols = table_columns(conn, table);
     if cols.is_empty() {
         return None;
     }
-    // Formato clave/valor.
+    // Key/value format.
     if let (Some(k), Some(v)) = (
         pick_col(&cols, &["key", "name", "k"]),
         pick_col(&cols, &["value", "val", "v"]),
@@ -1427,7 +1427,7 @@ pub fn self_id_from_info(conn: &Connection, schema: &TelegramSchema) -> Option<i
     None
 }
 
-/// Busca el identificador del propio usuario en la tabla `users`.
+/// Looks up the user's own ID in the `users` table.
 pub fn self_id_from_users(conn: &Connection, schema: &TelegramSchema) -> Option<i64> {
     let table = schema.users_table.as_ref()?;
     let cols = table_columns(conn, table);
@@ -1463,7 +1463,7 @@ struct RawMessage {
 
 /// Extract messages from a Telegram DB (local copy).
 ///
-/// Devuelve el mismo esquema de conversación que usa `sync.rs`.
+/// Returns the same conversation schema used by `sync.rs`.
 pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
     let limit = limit.clamp(
         1,
@@ -1512,8 +1512,8 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
         );
         if let Ok(mut st) = conn.prepare(&sql) {
             if let Ok(mut rows) = st.query_map([], |row| {
-                // Los valores se convierten aquí: `ValueRef` no puede salir
-                // of the closure (borrowing of the row).
+                // Values are converted here: `ValueRef` cannot escape
+                // the closure (borrows from the row).
                 let k = row.get_ref(0).ok().and_then(ref_i64);
                 let t = row.get_ref(1).ok().and_then(ref_text);
                 Ok::<(Option<i64>, Option<String>), rusqlite::Error>((k, t))
@@ -1529,7 +1529,7 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
         }
     }
 
-    // Filas de mensajes.
+    // Message rows.
     let id_expr = schema
         .id_col
         .as_ref()
@@ -1593,9 +1593,9 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
         }
     }
 
-    // Identificador propio: primero la tabla `info`, luego `users`, y si no
-    // it is inferred by pattern (the most frequent sender is the user:
-    // is the one that sends the most messages).
+    // Own user ID: check `info` table first, then `users`, and otherwise
+    // infer by frequency (the most frequent sender is the user).
+    //
     let (self_id, self_source) = match self_id_from_info(&conn, &schema) {
         Some(v) => (Some(v), "info".to_string()),
         None => match self_id_from_users(&conn, &schema) {
@@ -1616,7 +1616,7 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
         },
     };
 
-    // Agrupar por chat.
+    // Group by chat.
     let mut order: Vec<i64> = Vec::new();
     let mut groups: HashMap<i64, Vec<&RawMessage>> = HashMap::new();
     for r in rows_raw.iter() {
@@ -1698,13 +1698,13 @@ pub fn extract_telegram_db(path: &Path, limit: usize) -> Value {
 }
 
 // ========================================================================= //
-// 7. WhatsApp (puro)
+// 7. WhatsApp (pure)
 // ========================================================================= //
 
-/// Extrae contactos y chats de `wa.db` (que **no** está cifrado).
+/// Extracts contacts and chats from `wa.db` (which is **not** encrypted).
 ///
-/// El esquema de `wa.db` cambia entre versiones de WhatsApp, así que se
-/// They detect tables by column name and report the actual schema.
+/// The `wa.db` schema varies across WhatsApp versions, so tables are
+/// detected by column names and the actual schema is reported.
 pub fn extract_whatsapp_db(path: &Path, limit: usize) -> Value {
     let limit = limit.clamp(
         1,
@@ -1819,7 +1819,7 @@ fn extract_rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Val
     out
 }
 
-/// Notificación del sistema (visible, **no** cifrada).
+/// System notification (visible, **not** encrypted).
 #[derive(Debug, Clone, Default)]
 pub struct NotificationRecord {
     pub package: String,
@@ -1828,7 +1828,7 @@ pub struct NotificationRecord {
     pub ts: Option<i64>,
 }
 
-/// Extrae las notificaciones push de `dumpsys notification --noredact`.
+/// Extracts push notifications from `dumpsys notification --noredact`.
 ///
 /// The text of a push notification is **not** encrypted (it travels from the
 /// WhatsApp server to the system), so it is readable without being injected.
@@ -1890,7 +1890,7 @@ pub fn parse_notification_dump(text: &str, packages: &[&str]) -> Vec<Notificatio
         .collect()
 }
 
-/// Limpia el valor de un extra de `dumpsys` (`String (texto)` → `texto`).
+/// Cleans a `dumpsys` extra value (`String (text)` → `text`).
 fn clean_dumpsys_value(v: &str) -> String {
     let v = v.trim();
     if let Some(rest) = v.strip_prefix("String (") {
@@ -1902,7 +1902,7 @@ fn clean_dumpsys_value(v: &str) -> String {
     v.trim_end_matches(')').trim().to_string()
 }
 
-/// Extrae el texto entre `pre` y el carácter `stop`.
+/// Extracts text between `pre` and the `stop` character.
 fn extract_between(s: &str, pre: &str, stop: char) -> Option<String> {
     let p = s.find(pre)? + pre.len();
     let rest = &s[p..];
@@ -1910,7 +1910,7 @@ fn extract_between(s: &str, pre: &str, stop: char) -> Option<String> {
     Some(rest[..end].trim().to_string())
 }
 
-/// Interpreta `postTime=09-15 12:34:56.789` (año actual, UTC).
+/// Parses `postTime=09-15 12:34:56.789` (current year, UTC).
 fn parse_dumpsys_posttime(raw: &str) -> Option<i64> {
     let raw = raw.trim();
     let (date_part, time_part) = match raw.find(' ') {
@@ -1933,7 +1933,7 @@ fn parse_dumpsys_posttime(raw: &str) -> Option<i64> {
 }
 
 // ========================================================================= //
-// 8. Capa de dispositivo (root_exec / fs_read)
+// 8. Device layer (root_exec / fs_read)
 // ========================================================================= //
 
 /// Run a command as root on the device.
@@ -1948,7 +1948,7 @@ fn exec(command: &str, timeout_ms: u64) -> crate::android::ExecResult {
     )
 }
 
-/// Si la llamada al dispositivo falló (sin root, sin `su`, sin permiso),
+/// If the device call failed (no root, no `su`, no permission),
 /// returns the structured error instead of an empty result.
 fn device_error(r: &crate::android::ExecResult) -> Option<Value> {
     let err = r.stderr.trim();
@@ -1967,7 +1967,7 @@ fn device_error(r: &crate::android::ExecResult) -> Option<Value> {
     None
 }
 
-/// Lee un fichero del dispositivo en binario (vía `fs_read` + base64).
+/// Reads a binary file from the device (via `fs_read` + base64).
 fn read_remote_bytes(path: &str, max_bytes: usize) -> Option<Vec<u8>> {
     let r = crate::android::fs_read(path, true, max_bytes);
     if r.get("ok").and_then(|v| v.as_bool()) != Some(true) {
@@ -2000,7 +2000,7 @@ fn snapshot_dir() -> String {
     crate::effective_config::string_de("conversations.snapshot_dir", SNAPSHOT_DIR)
 }
 
-/// Copia una BD del dispositivo (con su `-wal` y su `-shm`) a un snapshot.
+/// Copies a device DB (with its `-wal` and `-shm`) to a snapshot.
 ///
 /// It is copied because the apps write hot: read the original live
 /// can give an inconsistent snapshot (or a "database is locked").
@@ -2083,7 +2083,7 @@ fn device_list_dir(dir: &str) -> Vec<(String, i64)> {
     out
 }
 
-/// Lista un directorio y sus subdirectorios (hasta `depth` niveles).
+/// Lists a directory and its subdirectories (up to `depth` levels).
 fn device_list_tree(dir: &str, depth: usize) -> Vec<(String, i64)> {
     let mut out = Vec::new();
     let mut queue: Vec<(String, usize)> = vec![(dir.to_string(), 0)];
@@ -2106,7 +2106,7 @@ fn device_list_tree(dir: &str, depth: usize) -> Vec<(String, i64)> {
     out
 }
 
-/// Paquetes instalados que parecen de salud (Salud Responde,IMARY, …).
+/// Installed packages that look like health apps (Salud Responde, SAS, ...).
 fn find_health_packages(installed: &[String]) -> Vec<String> {
     installed
         .iter()
@@ -2122,7 +2122,7 @@ fn find_health_packages(installed: &[String]) -> Vec<String> {
 }
 
 // ========================================================================= //
-// 9. API pública
+// 9. Public API
 // ========================================================================= //
 
 /// Inventory: what messaging apps there are and what warehouses there are.
@@ -2249,7 +2249,7 @@ pub fn inventory() -> Value {
     })
 }
 
-/// Extrae los mensajes de Telegram.
+/// Extracts Telegram messages.
 pub fn telegram(limit: usize) -> Value {
     let limit = limit.clamp(
         1,
@@ -2376,9 +2376,9 @@ fn collect_sms_records() -> (Vec<SmsRecord>, Value) {
     (records, meta)
 }
 
-/// Nombres de contacto (opcional; mejora los títulos de los hilos).
+/// Contact names (optional; improves thread titles).
 ///
-/// Se indexa por **número**, que es como aparece el `address` en los SMS.
+/// Indexed by **number**, matching how `address` appears in SMS.
 fn contact_names() -> HashMap<String, String> {
     let mut map = HashMap::new();
     let r = exec(
@@ -2411,7 +2411,7 @@ fn contact_names() -> HashMap<String, String> {
     map
 }
 
-/// Extrae los SMS/MMS y los normaliza al esquema de `sync.rs`.
+/// Extracts SMS/MMS and normalizes them to the `sync.rs` schema.
 pub fn sms(limit: usize) -> Value {
     let limit = limit.clamp(
         1,
@@ -2441,8 +2441,8 @@ pub fn sms(limit: usize) -> Value {
     })
 }
 
-/// Extrae lo legible de WhatsApp: `wa.db`, notificaciones y el estado del
-/// almacén cifrado.
+/// Extracts readable WhatsApp data: `wa.db`, notifications, and the status
+/// of the encrypted store.
 pub fn whatsapp(limit: usize) -> Value {
     let limit = limit.clamp(
         1,
@@ -2474,7 +2474,7 @@ pub fn whatsapp(limit: usize) -> Value {
 
     for pkg in &packages {
         let data = format!("/data/data/{}", pkg);
-        // wa.db: metadata de contactos y chats (NO está cifrado).
+        // wa.db: contacts and chats metadata (NOT encrypted).
         let wa = format!("{}/databases/wa.db", data);
         if let Some((snap, _)) = snapshot_remote(&wa, "wa") {
             let ext = extract_whatsapp_db(&snap, limit);
@@ -2528,7 +2528,7 @@ pub fn whatsapp(limit: usize) -> Value {
         db_info["msgstore"] = entry;
     }
 
-    // Notificaciones: el texto push NO va cifrado.
+    // Notifications: push text is NOT encrypted.
     let notifications_raw = exec("dumpsys notification --noredact 2>/dev/null", 60_000);
     let notifs = parse_notification_dump(&notifications_raw.stdout, &packages);
     let notifications: Vec<Value> = notifs
@@ -2575,8 +2575,8 @@ pub fn whatsapp(limit: usize) -> Value {
 
 /// Extract medical appointments from the database of a health app (Salud Responde).
 ///
-/// If the schema does not fit, the actual detected schema is reported instead
-/// de inventar datos.
+/// If the schema does not match, reports the actual detected schema instead
+/// of inventing data.
 pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
     let limit = limit.clamp(
         1,
@@ -2661,9 +2661,9 @@ pub fn extract_appointments_db(path: &Path, limit: usize) -> Value {
             ],
         )
         .or_else(|| pick_col_loose(&cols, &["nota", "observ", "descri", "comentario"]));
-        // Second strategy: NOTIFICATION tables (this is where the app
-        // of the Andalusian Health Service keeps the "Appointment Reminders":
-        // tabla `notifications` con title/description/date).
+        // Second strategy: NOTIFICATION tables (where the Andalusian Health
+        // Service app stores "Appointment Reminders":
+        // `notifications` table with title/description/date).
         let title_col = pick_col(
             &cols,
             &["title", "titulo", "subject", "asunto", "header", "headline"],
@@ -2816,7 +2816,7 @@ pub fn medical(limit: usize) -> Value {
     );
     let now = now_epoch();
 
-    // (a) Citas detectadas en los SMS.
+    // (a) Appointments detected in SMS.
     let (records, meta) = collect_sms_records();
     let mut appointments: Vec<Value> = Vec::new();
     for r in &records {
@@ -2840,7 +2840,7 @@ pub fn medical(limit: usize) -> Value {
     }
     let sms_count = appointments.len();
 
-    // (b) Salud Responde (u otra app de salud instalada).
+    // (b) Salud Responde (or another installed health app).
     let pm = exec("pm list packages 2>/dev/null", 60_000);
     if let Some(e) = device_error(&pm) {
         return e;
@@ -2927,11 +2927,11 @@ pub fn medical(limit: usize) -> Value {
     })
 }
 
-/// Run all extractors and inject the result into the storage store.
-/// conversaciones (`crate::sync::ingest_conversations`).
+/// Runs all extractors and ingests the results into the conversation store
+/// (`crate::sync::ingest_conversations`).
 ///
-/// Es **idempotente**: el almacén fusiona por `service` + `id`, así que
-/// repetir la ingesta actualiza en lugar de duplicar.
+/// **Idempotent**: the store merges by `service` + `id`, so repeating
+/// ingestion updates rather than duplicates.
 pub fn ingest_all() -> Value {
     let mut conversations: Vec<Value> = Vec::new();
     let mut per_source = serde_json::Map::new();
@@ -3002,8 +3002,8 @@ pub fn ingest_all() -> Value {
     })
 }
 
-/// Lists pending messages related to medical appointments or a
-/// fecha próxima (semilla del sistema de alertas).
+/// Lists pending messages related to medical appointments or an upcoming
+/// date (seed for the alert system).
 pub fn alert_candidates() -> Value {
     let now = now_epoch();
     let mut candidates: Vec<Value> = Vec::new();
@@ -3030,7 +3030,7 @@ pub fn alert_candidates() -> Value {
         }));
     }
 
-    // Notificaciones de WhatsApp (texto visible, no cifrado).
+    // WhatsApp notifications (visible text, unencrypted).
     let pm = exec("pm list packages 2>/dev/null", 60_000);
     if let Some(e) = device_error(&pm) {
         return e;
@@ -3081,7 +3081,7 @@ pub fn alert_candidates() -> Value {
 }
 
 // ========================================================================= //
-// 9-bis. Adjuntos binarios de las apps (P2.3)
+// 9-bis. Binary app attachments (P2.3)
 // ========================================================================= //
 
 /// A media file found on the device.
@@ -3091,7 +3091,7 @@ pub struct MediaCandidate {
     pub path: String,
     pub size: i64,
     pub kind: String,
-    /// `true` si el fichero está cifrado (WhatsApp: clave del keystore).
+    /// `true` if the file is encrypted (WhatsApp: keystore key).
     pub encrypted: bool,
 }
 
@@ -3121,8 +3121,8 @@ pub fn is_encrypted_media(path: &str) -> bool {
         || lower.contains(".enc.")
 }
 
-/// Filter and sort the attachments: first those that contribute, and at most
-/// `limit` (los ficheros diminutos son iconos y caché, no adjuntos).
+/// Filters and sorts attachments: meaningful files first, at most
+/// `limit` (tiny files are icons and cache, not attachments).
 pub fn rank_media(items: Vec<MediaCandidate>, limit: usize) -> Vec<MediaCandidate> {
     let limit = limit.clamp(
         1,
@@ -3137,7 +3137,7 @@ pub fn rank_media(items: Vec<MediaCandidate>, limit: usize) -> Vec<MediaCandidat
     out
 }
 
-/// SHA-256 de un buffer (hex).
+/// SHA-256 of a buffer (hex).
 pub fn sha256_bytes(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -3163,8 +3163,8 @@ fn media_dirs() -> Vec<(&'static str, &'static str)> {
 
 /// Lists attachments on the device.
 ///
-/// Nothing is invented: real routes are listed with their actual size.  The
-/// ficheros cifrados se marcan como tales (no se abren).
+/// Nothing is invented: real paths are listed with their actual size.
+/// Encrypted files are marked as such (never opened).
 pub fn attachments(limit: usize) -> Value {
     let limit = limit.clamp(
         1,
@@ -3204,15 +3204,15 @@ pub fn attachments(limit: usize) -> Value {
     })
 }
 
-/// Vault de adjuntos en el estado de MegaDaemon.
+/// Attachments vault inside MegaDaemon state.
 pub fn attachments_vault_dir() -> String {
     format!("{}/attachments", crate::cockpit_server::state_dir())
 }
 
 /// Copy the attachments to the local vault and generate the manifest with its SHA-256.
 ///
-/// El hash se calcula **en el dispositivo** (`sha256sum`) para no bajar el
-/// file through the tunnel just to hash it.
+/// The hash is computed **on the device** (`sha256sum`) to avoid pulling
+/// the file over the tunnel just to hash it.
 pub fn copy_attachments(limit: usize) -> Value {
     let limit = limit.clamp(1, 200);
     let listing = attachments(limit);
@@ -3275,7 +3275,7 @@ pub fn copy_attachments(limit: usize) -> Value {
 // 10. MCP Definitions (to wire the module to the server)
 // ========================================================================= //
 
-/// Definiciones de las herramientas de mensajería.
+/// Messaging tool definitions.
 pub fn tool_definitions() -> Value {
     json!([
         {
@@ -3344,7 +3344,7 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-/// Despacha las herramientas de mensajería.
+/// Dispatches messaging tools.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(200) as usize;
     Some(match name {
@@ -3362,7 +3362,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
 }
 
 // ========================================================================= //
-// 11. Tests (sin dispositivo)
+// 11. Tests (no device)
 // ========================================================================= //
 
 #[cfg(test)]
@@ -3371,17 +3371,17 @@ mod tests {
 
     /// Create a temporary SQLite DB with the simplified Telegram schema.
     fn temp_telegram_db(with_info: bool, self_id: i64) -> (PathBuf, Connection) {
-        // MEASURED (2026-11-30, CI): The route was indexed ONLY by the PID (and
-        // por el par with_info/self_id) => TRES tests usaban a la vez la MISMA
-        // base (`temp_telegram_db(true, 42)` on lines 3439, 3490 and 3650)
-        // and the tests run IN PARALLEL: one deleted the file with
-        // `remove_file` mientras otro lo tenía abierto => "attempt to write a
-        // readonly database" y "disk I/O error" => el job `quality` de `main`
-        // caía en rojo (MEASURED en el run 46424406020).
+        // MEASURED (2026-11-30, CI): the path was keyed ONLY by PID (and
+        // the with_info/self_id pair) => THREE tests simultaneously used the SAME
+        // DB (`temp_telegram_db(true, 42)` on lines 3439, 3490, and 3650)
+        // while running IN PARALLEL: one deleted the file with `remove_file`
+        // while another had it open => "attempt to write a readonly database"
+        // and "disk I/O error" => `quality` job on `main` failed
+        // (MEASURED in run 46424406020).
         //
-        // Now each call has its OWN route (atomic counter): it is the
-        // same criteria that `state_dir.rs` already applies (isolate by thread, not
-        // por proceso).
+        // Now each call gets its OWN path (atomic counter): same rule as
+        // `state_dir.rs` (isolate by thread/call, not by process).
+        //
         static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir =
@@ -3426,7 +3426,7 @@ mod tests {
         .expect("se inserta el mensaje");
     }
 
-    // ---------------------------------------------------------------- texto --
+    // ---------------------------------------------------------------- text --
 
     #[test]
     fn detecta_las_palabras_clave_medicas() {
@@ -3458,7 +3458,7 @@ mod tests {
         assert!(is_medical_text("Revision medica en la clinica"));
     }
 
-    // -------------------------------------------------------------- fechas --
+    // --------------------------------------------------------------- dates --
 
     #[test]
     fn formatea_el_epoch_a_fecha_legible() {
@@ -3563,7 +3563,7 @@ mod tests {
         assert_eq!(first["service"], json!("sms"));
         assert_eq!(first["id"], json!("sms:thread_9"));
         assert_eq!(first["messages"].as_array().unwrap().len(), 2);
-        // Orden ascendente por fecha.
+        // Ascending order by date.
         assert_eq!(
             first["messages"][0]["content"],
             json!("hola"),
@@ -3678,7 +3678,7 @@ mod tests {
     #[test]
     fn infiere_el_usuario_por_patron_si_no_hay_tabla_info() {
         let (path, conn) = temp_telegram_db(false, 0);
-        // Tres mensajes salientes (from_id 0) y uno entrante.
+        // Three outgoing messages (from_id 0) and one incoming.
         insert_tg(&conn, 1, 100, 0, 10, "uno");
         insert_tg(&conn, 2, 100, 0, 20, "dos");
         insert_tg(&conn, 3, 100, 0, 30, "tres");
@@ -3736,7 +3736,7 @@ mod tests {
 
     #[test]
     fn decodifica_el_texto_serializado_al_estilo_tl() {
-        // TL: longitud en 1 byte + texto.
+        // TL: 1-byte length + text.
         let mut blob = vec![0x2b, 0x00, 0x00, 0x00];
         blob.push(15u8);
         blob.extend_from_slice("Cita en el hospital".as_bytes());
@@ -3862,7 +3862,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    // ---------------------------------------------------------- esquema API --
+    // ---------------------------------------------------------- API schema --
 
     #[test]
     fn las_conversaciones_cumplen_el_esquema_de_sync() {
@@ -3912,8 +3912,8 @@ mod tests {
         let path = dir.join("variante.db");
         let _ = std::fs::remove_file(&path);
         let conn = Connection::open(&path).unwrap();
-        // Nombres de columna distintos: los habituales en forks y en
-        // clientes viejos.
+        // Alternate column names: common in forks and older clients.
+        //
         conn.execute_batch(
             "CREATE TABLE message (id INTEGER PRIMARY KEY, dialog_id INTEGER,
                                    sender_id INTEGER, timestamp INTEGER, text TEXT);

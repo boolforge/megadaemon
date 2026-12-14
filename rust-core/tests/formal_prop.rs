@@ -278,6 +278,9 @@ fn un_zombi_cuenta_como_muerto() {
 
 // ----------------------------------------------------------------- the ssh
 
+/// Serialize tests that mutate `MEGADAEMON_STATE_DIR` and `authorized_keys`.
+static STATE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The state directory of the daemon (the env var wins over the knob).
 fn dir_estado() -> PathBuf {
     let d = std::env::current_dir()
@@ -291,6 +294,7 @@ fn dir_estado() -> PathBuf {
 
 #[test]
 fn el_analizador_de_claves_acepta_una_clave_valida_y_ignora_el_resto() {
+    let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = dir_estado();
     let claves = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB2xJ8uY1m0Q9kZ1nJ5t0Yk3nJ5t0Yk3nJ5t0Yk3n user@host",
@@ -315,6 +319,7 @@ fn el_analizador_de_claves_acepta_una_clave_valida_y_ignora_el_resto() {
 
 #[test]
 fn el_analizador_de_claves_acepta_una_linea_con_opciones() {
+    let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = dir_estado();
     let linea = concat!(
         "command=\"/bin/ssh -t\",no-pty ssh-ed25519 ",

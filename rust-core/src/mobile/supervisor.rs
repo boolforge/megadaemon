@@ -1,5 +1,5 @@
 //! `supervisor` — the **supervisor loop** and **tunnel management
-//! fusionada** (el replacement de `99-megadaemon.sh` + `98-cloudflared.sh`
+//! merged** (the replacement for `99-megadaemon.sh` + `98-cloudflared.sh`
 //! + `tunnel-watchdog.sh`).
 //!
 //! WHY THE SUPERVISOR AND THE WATCHDOG FUSE
@@ -8,10 +8,10 @@
 //! watchdog of the tunnel **relaunched the tunnel BETWEEN THEM** (each
 //! relaunch regenerates the public Cloudflare hostname and blinds
 //! the entire fleet) and the guardian multiplied the entire stack (4
-//! supervisores, 5 `cloudflared`, 4 watchdogs, 6 daemons, `load1=58`).
+//! supervisors, 5 `cloudflared`, 4 watchdogs, 6 daemons, `load1=58`).
 //!
 //! Here there is **a single actor** in the tunnel, with **a single bolt**
-//! ([`Config::lock_cloudflared`]), y el "túnel" y el "watchdog" son el
+//! ([`Config::lock_cloudflared`]), and the "tunnel" and "watchdog" are the
 //! same loop.  The `98-cloudflared.sh` and `tunnel-watchdog.sh` are
 //! **remove** from the stack (your Magisk scripts are the *front-end*; the logic
 //! lives here).
@@ -19,21 +19,21 @@
 //! THE SWEEP: ZERO FORKS
 //! -----------------------
 //! MEASURED (2026-11-30, mobile): shell sweep read `cmdline` from
-//! 849 procesos con **un `tr` POR CADA UNO** ⇒ ~850 forks por barrido × 4
-//! scripts × cada 60 s ⇒ `load1=26`, dos `tr` colgados al 97 % de CPU y
-//! **el daemon muerto**.  Aquí el barrido es [`crate::procs::procesos`]:
-//! **una** lectura de `/proc` y **cero** procesos hijos.
+//! 849 processes with **one `tr` FOR EACH** => ~850 forks per sweep x 4
+//! scripts x every 60 s => `load1=26`, two `tr` hung at 97% CPU, and
+//! **the daemon dead**. Here the sweep is [`crate::procs::procesos`]:
+//! **one** read of `/proc` and **zero** child processes.
 //!
 //! OUTPUT CONTRACT (what root plugs into the CLI)
 //! -----------------------------------------------------
-//! * [`correr`] — el bucle completo del supervisor (`megadaemon-movil
-//!   supervise`).  **No returns**: termina el proceso.
+//! * [`correr`] — the full supervisor loop (`megadaemon-movil
+//!   supervise`). **Never returns**: terminates the process.
 //! * [`correr_tunel`] — only the tunnel loop (`megadaemon-movil tunnel`),
 //! for when the tunnel wants to separate from the supervisor.
-//! * [`estado_daemon`] — el estado del daemon (3 estados).
-//! * [`arrancar_daemon`] — arranca el daemon y devuelve su PID.
-//! * [`asegurar_tunel`] — una vuelta del gestor del túnel.
-//! * [`write_url`] / [`write_state`] — los ficheros que lee el usuario.
+//! * [`estado_daemon`] — daemon state (3 states).
+//! * [`arrancar_daemon`] — starts the daemon and returns its PID.
+//! * [`asegurar_tunel`] — one iteration of the tunnel manager.
+//! * [`write_url`] / [`write_state`] — files read by the user.
 
 use super::{roles, Config, Sonda, SondaReal};
 use crate::procs;
@@ -56,7 +56,7 @@ pub const INCONCLUYENTE: EstadoActor = procs::EstadoPid::Inconcluyente;
 pub const SIN_REGISTRO: EstadoActor = procs::EstadoPid::SinRegistro;
 
 // ---------------------------------------------------------------------------
-// EL DAEMON
+// THE DAEMON
 // ---------------------------------------------------------------------------
 
 /// The result of starting the daemon.
@@ -74,9 +74,9 @@ pub enum Arranque {
 /// The state of the daemon (three states, like the shell).
 ///
 /// MEASURED (2026-11-28): the "is he alive?" was answered by reading the
-/// `cmdline`; con SELinux no se puede leer ⇒ falso negativo ⇒ el guardián
-/// relanzaba el supervisor DETRÁS del vivo (4 supervisores, `load1=58`).
-/// Ahora: **fichero de PID + cerrojo** (sin `/proc`) y, sólo como segunda
+/// `cmdline`; under SELinux it cannot be read => false negative => the guardian
+/// relaunched the supervisor BEHIND the live one (4 supervisors, `load1=58`).
+/// Now: **PID file + lock** (no `/proc`) and, only as a second
 /// opinion, a **native sweep** (zero forks).
 pub fn estado_daemon(cfg: &Config) -> EstadoActor {
     match procs::pid_estado(&cfg.pid_daemon) {
@@ -102,21 +102,21 @@ pub fn estado_daemon(cfg: &Config) -> EstadoActor {
     }
 }
 
-/// Arranca el daemon (`megadaemon-core cockpit <puerto>`).
+/// Starts the daemon (`megadaemon-core cockpit <port>`).
 ///
-/// MEASURED (2026-11-23): el daemon se lanzaba **desacoplado** (`setsid
+/// MEASURED (2026-11-23): the daemon was launched **detached** (`setsid
 /// nohup`) so that it would not die when closing Termux or the shell session that
 /// he threw it.  Here we do the same with `setsid()` in the child (a `fork`
 /// **by bootstrap**, not by polling).
 ///
 /// MEASURED (2026-11-21): the API key and the rest of the secrets are read from a
-/// fichero `600`, **NUNCA** de la línea de comandos (quedaría en
+/// `600` file, **NEVER** from the command line (it would appear in
 /// `/proc/*/cmdline`).  That is why the child's environment keeps the file of
 /// environment and the command line **does not** carry any secrets.
 pub fn arrancar_daemon(cfg: &Config) -> Arranque {
-    // --- el binario -------------------------------------------------------
+    // --- the binary -------------------------------------------------------
     if !cfg.bin.exists() {
-        // MEASURED (2026-11-23): `/data/local/tmp` es VOLATIL; si el binario
+        // MEASURED (2026-11-23): `/data/local/tmp` is VOLATILE; if the binary
         // is there, it is migrated to the persistent prefix.
         let legacy = Path::new("/data/local/tmp/megadaemon/megadaemon-core");
         if legacy.exists() {
@@ -135,7 +135,7 @@ pub fn arrancar_daemon(cfg: &Config) -> Arranque {
     }
     if !cfg.bin.exists() {
         // MEASURED (2026-11-20): during an installation the binary can
-        // estar AUSENTE (la ventana del `mv`); eso NO es un fallo de
+        // be ABSENT (the `mv` window); that is NOT a boot failure => wait
         // boot ⇒ wait for deployment.
         let en_curso =
             cfg.bin.with_extension("new").exists() || cfg.bin.with_extension("restore").exists();
@@ -192,9 +192,9 @@ pub fn arrancar_daemon(cfg: &Config) -> Arranque {
     // terminal).
     //
     // MEASURED (2026-12-06, mobile): the comment here said that the
-    // daemon "NO es hijo del supervisor" => FALSO.  `setsid` no cambia la
+    // daemon is "NOT a child of the supervisor" => FALSE. `setsid` does not change the
     // parent-child relationship (session and process group only): the daemon
-    // He is STILL the supervisor's son, so if no one expects him, every
+    // is STILL the supervisor's child, so if nobody waits for it, every
     // Dead daemon leaves a ZOMBIE (207 measured).
     desensillar_publica(&mut cmd);
     let mut hijo = match cmd.spawn() {
@@ -202,9 +202,9 @@ pub fn arrancar_daemon(cfg: &Config) -> Arranque {
         Err(e) => return Arranque::Reintentar(format!("arrancar el daemon: {e}")),
     };
     let pid = hijo.id() as i32;
-    // A thread waits for the son: this is how it is reaped and does not leave zombies.
+    // A thread waits for the child: this reaps it and avoids zombies.
     // It is the same pattern that the local engine already uses (further down in this
-    // fichero).
+    // file).
     std::thread::spawn(move || {
         let _ = hijo.wait();
     });
@@ -311,7 +311,7 @@ pub fn auto_rollback(cfg: &Config) -> bool {
     }
 }
 
-/// Deja sólo los `--cuantos` ficheros `.bad-*` más recientes.
+/// Keeps only the `--cuantos` most recent `.bad-*` files.
 fn podar_bad(bin: &Path, cuantos: usize) {
     let dir = bin.parent().unwrap_or_else(|| Path::new("."));
     let nombre = bin
@@ -345,7 +345,7 @@ fn podar_bad(bin: &Path, cuantos: usize) {
 /// Write the **URL** of the cockpit (what the user opens in the browser).
 ///
 /// MEASURED (2026-11-19, P0): port 9090 is protected by the gate
-/// API key y el NAVEGADOR NO PUEDE mandar la cabecera `X-API-Key` ⇒ en
+/// API key and the BROWSER CANNOT send the `X-API-Key` header => in
 /// Chrome gets a 401 with a JSON error, not the interface.  The URLs that
 /// really work are the aliases (80/3000/3030/8090/8080) ⇒ here
 /// list **only those that are listening** (if not, the browser gives
@@ -386,7 +386,7 @@ pub fn write_state(cfg: &Config, mensaje: &str) {
 
 /// Main log byte limit (10 MB).
 pub const MAX_BYTES_LOG: u64 = 10 * 1024 * 1024;
-/// Cuántos logs rotados se conservan (5 ⇒ 50 MB máx.).
+/// How many rotated logs are kept (5 => 50 MB max).
 pub const KEEP_LOGS: usize = 5;
 
 /// The cap of the size of the main log (bytes).
@@ -539,7 +539,7 @@ pub fn rotar_log(cfg: &Config) {
         return;
     }
     let _ = std::fs::create_dir_all(&cfg.log_dir);
-    // .4 -> .5, .3 -> .4 … .1 -> .2, y el actual a .1
+    // .4 -> .5, .3 -> .4 ... .1 -> .2, and current to .1
     let mut i = keep_logs().saturating_sub(1);
     while i >= 1 {
         let origen = cfg.log_dir.join(format!("megadaemon.log.{i}"));
@@ -558,8 +558,8 @@ pub fn rotar_log(cfg: &Config) {
 
 /// Prune **regenerable** caches by age (once per day).
 ///
-/// MEASURED (2026-11-21): `/data/local/tmp/megadaemon` ocupaba 257 MB, de los
-/// que 90 MB eran cachés REGENERABLES (`dex/` 29 MB, `sync_snap/` 60 MB).
+/// MEASURED (2026-11-21): `/data/local/tmp/megadaemon` took 257 MB, of which
+/// 90 MB were REGENERABLE caches (`dex/` 29 MB, `sync_snap/` 60 MB).
 /// They are pruned by **age** (the recentness is not touched) and **only once a
 /// day**: at rest it costs NOTHING.
 pub fn podar_caches(cfg: &Config, ahora: i64) -> bool {
@@ -584,7 +584,7 @@ pub fn podar_caches(cfg: &Config, ahora: i64) -> bool {
     true
 }
 
-/// Borra los ficheros más antiguos de `dir` que tengan más de `dias` días.
+/// Deletes files in `dir` older than `dias` days.
 fn podar_por_antiguedad(dir: &Path, dias: i64) {
     let Ok(entradas) = std::fs::read_dir(dir) else {
         return;
@@ -609,7 +609,7 @@ fn podar_por_antiguedad(dir: &Path, dias: i64) {
 }
 
 // ---------------------------------------------------------------------------
-// LA POLÍTICA DE ENERGÍA
+// THE ENERGY POLICY
 // ---------------------------------------------------------------------------
 
 /// The energy class of the mobile.
@@ -621,7 +621,7 @@ pub enum ClaseEnergia {
     Conserve,
     /// Heat: the list of CPUs is lowered.
     Thermal,
-    /// Crítico: se sella.
+    /// Critical: sealed.
     Seal,
 }
 
@@ -635,7 +635,7 @@ impl ClaseEnergia {
             ClaseEnergia::Seal => "seal",
         }
     }
-    /// ¿Es restrictiva?
+    /// Is it restrictive?
     pub fn es_restrictiva(&self) -> bool {
         !matches!(self, ClaseEnergia::Normal)
     }
@@ -643,17 +643,17 @@ impl ClaseEnergia {
 
 /// The thresholds of energy policy.
 ///
-/// MEASURED (2026-11-20, SM-G998B): carga 80 % | aviso térmico 45 °C |
-/// crítico 55 °C | techo duro 80 °C | batería < 20 % ⇒ SELLAR | RAM 512 MB
+/// MEASURED (2026-11-20, SM-G998B): load 80% | thermal warning 45 C |
+/// critical 55 C | hard ceiling 80 C | battery < 20% => SEAL | RAM 512 MB
 /// | 1 GB disk.
 ///
 /// MEASURED (2026-11-27): **HYSTERESIS**.  The brightness went 247 → 60 → 247 each
 /// ~75 s because the power class was flashing between "normal" and a
 /// restrictive.  With hysteresis, RELAX requires a margin (3 °C, 64 MB of
-/// RAM y 5 % de batería); **escalar** sigue siendo inmediato.
+/// RAM and 5% battery); **escalating** remains immediate.
 #[derive(Debug, Clone, Copy)]
 pub struct Umbrales {
-    /// Batería por debajo de la cual se sella (%).
+    /// Battery level below which sealing triggers (%).
     pub seal_below_pct: i64,
     /// Warning temperature (°C).
     pub thermal_warn_c: i64,
@@ -667,7 +667,7 @@ pub struct Umbrales {
     pub hyst_ram_kb: i64,
     /// Thermal margin to relax (°C).
     pub hyst_c: i64,
-    /// Margen de batería para relajar (%).
+    /// Battery margin to relax (%).
     pub hyst_pct: i64,
     /// Disk floor (kB).
     pub disk_floor_kb: i64,
@@ -716,10 +716,10 @@ impl Umbrales {
     }
 }
 
-/// Clasifica el estado de energía (función **pura**: sin `sysfs`, sin
+/// Classifies energy state (**pure** function: no `sysfs`, no
 /// processes ⇒ can be tested).
 ///
-/// `prev` es la clase ANTERIOR (para la histéresis).
+/// `prev` is the PREVIOUS class (for hysteresis).
 pub fn energy_classify(
     u: &Umbrales,
     pct: Option<i64>,
@@ -772,12 +772,12 @@ pub fn energy_classify(
     ClaseEnergia::Normal
 }
 
-/// Las medidas de energía del móvil (lecturas de `sysfs`, **cero forks**).
+/// Mobile energy measurements (reads from `sysfs`, **zero forks**).
 #[derive(Debug, Clone, Default)]
 pub struct Medidas {
-    /// Batería (%).
+    /// Battery (%).
     pub pct: Option<i64>,
-    /// Estado de la batería (`Charging`…).
+    /// Battery state (`Charging`...).
     pub estado: String,
     /// Battery temperature (°C).
     ///
@@ -797,9 +797,9 @@ pub struct Medidas {
     pub brillo: Option<u8>,
 }
 
-/// Lee las medidas de energía (todo de `sysfs`/`procfs`: **cero forks**).
+/// Reads energy measurements (all from `sysfs`/`procfs`: **zero forks**).
 ///
-/// MEASURED (2026-11-30): el shell leía todo con `cat | tr | awk | df` ⇒
+/// MEASURED (2026-11-30): the shell read everything with `cat | tr | awk | df` =>
 /// **6-8 forks per turn** from the supervisor.  Here are direct readings.
 pub fn medidas_energia(cfg: &Config) -> Medidas {
     let mut m = Medidas::default();
@@ -822,8 +822,8 @@ pub fn medidas_energia(cfg: &Config) -> Medidas {
     m.disco_kb = disco_libre_kb();
     m.rss_daemon_kb = rss_del_daemon(cfg);
     // MEASURED (2026-11-27): energy policy **does not** touch the shine
-    // (lo gobierna `brightness.rs`, 100 % manual).  Sólo se lee para
-    // informarlo.
+    // (governed by `brightness.rs`, 100% manual). Only read to
+    // report it.
     m.brillo = crate::brightness::leer_ajustes_xml().and_then(|l| l.brillo_255());
     m
 }
@@ -850,7 +850,7 @@ pub fn aplicar_politica_energia(cfg: &Config) -> ClaseEnergia {
     if prev != Some(cls) {
         match cls {
             ClaseEnergia::Seal | ClaseEnergia::Thermal => {
-                // `appops` y `settings` son comandos de Android: 2 forks, y
+                // `appops` and `settings` are Android commands: 2 forks, and
                 // only in the TRANSITION (not in each turn).
                 comando_android(
                     "appops",
@@ -955,7 +955,7 @@ pub fn podar_estado(cfg: &Config, keep: usize) {
     }
 }
 
-/// Pone el gobernador de CPU en `powersave` (escritura a `sysfs`: 0 forks).
+/// Sets the CPU governor to `powersave` (write to `sysfs`: 0 forks).
 fn poner_governor_powersave() {
     let Ok(entradas) = std::fs::read_dir("/sys/devices/system/cpu") else {
         return;
@@ -968,7 +968,7 @@ fn poner_governor_powersave() {
     }
 }
 
-/// Un comando de Android (`settings`, `appops`…).  Sólo en transiciones.
+/// An Android command (`settings`, `appops`...). Only on transitions.
 fn comando_android(programa: &str, args: &[&str]) {
     let _ = std::process::Command::new(programa).args(args).output();
 }
@@ -980,9 +980,9 @@ fn comando_android(programa: &str, args: &[&str]) {
 /// The state of the tunnel between two turns.
 #[derive(Debug, Clone, Default)]
 pub struct EstadoTunel {
-    /// La URL vigente.
+    /// Current URL.
     pub url: Option<String>,
-    /// El PID del `cloudflared` registrado.
+    /// Registered `cloudflared` PID.
     pub pid: Option<i32>,
     /// Consecutive failures (⇒ 2 ⇒ restart).
     pub strikes: u32,
@@ -995,11 +995,11 @@ pub struct EstadoTunel {
 
 /// The *quick tunnel* URLs that are in a text.
 ///
-/// MEASURED (2026-11-23, móvil): el `grep` del shell cogía
-/// `https://api.trycloudflare.com` (la URL de la **API** que el propio
-/// `cloudflared` escribe en su log) ⇒ el fichero `tunnel.url` guardaba una
+/// MEASURED (2026-11-23, mobile): shell `grep` matched
+/// `https://api.trycloudflare.com` (the **API** URL that `cloudflared`
+/// itself writes to its log) => `tunnel.url` saved a
 /// URL that was **not** the tunnel ⇒ the mobile phone was left with "no public URL".
-/// Aquí sólo se aceptan los hosts de túnel rápido y se excluyen `api.` y
+/// Here only quick tunnel hosts are accepted, excluding `api.` and
 /// `developers.`.
 pub fn extraer_urls_trycloudflare(texto: &str) -> Vec<String> {
     let mut salida: Vec<String> = Vec::new();
@@ -1025,7 +1025,7 @@ pub fn extraer_urls_trycloudflare(texto: &str) -> Vec<String> {
     salida
 }
 
-/// La **última** URL de túnel rápido del log (`None` si no hay).
+/// The **last** quick tunnel URL from the log (`None` if none).
 pub fn url_del_tunel(log: &Path) -> Option<String> {
     let texto = std::fs::read_to_string(log).ok()?;
     extraer_urls_trycloudflare(&texto).pop()
@@ -1165,12 +1165,12 @@ pub fn veredicto_tunel(
     VeredictoTunel::Vivo
 }
 
-/// Las conexiones con el edge, según las **métricas** del `cloudflared`.
+/// Edge connections, according to `cloudflared` **metrics**.
 ///
 /// It is the RELIABLE SIGNAL: the process can remain alive without any connection
 /// (that's exactly what happened and returned 530 to the entire fleet).
 ///
-/// MEASURED: el shell lo hacía con `grep` + `curl` + `awk` ⇒ **3 forks** por
+/// MEASURED: shell did this with `grep` + `curl` + `awk` => **3 forks** per
 /// testing.  Here: a `grep` replaced by a `parse` and a request
 /// Raw HTTP (0 forks).
 pub fn conexiones_con_el_edge(log: &Path) -> Option<u64> {
@@ -1191,10 +1191,10 @@ pub fn conexiones_con_el_edge(log: &Path) -> Option<u64> {
     None
 }
 
-/// El puerto de métricas que el `cloudflared` anuncia en su log.
+/// Metrics port announced by `cloudflared` in its log.
 ///
-/// MEASURED (2026-11-21): el `cloudflared` escribe "Starting metrics server on
-/// 127.0.0.1:<puerto>" en su propio log.
+/// MEASURED (2026-11-21): `cloudflared` writes "Starting metrics server on
+/// 127.0.0.1:<port>" in its own log.
 pub fn puerto_de_metricas(log: &Path) -> Option<u16> {
     let texto = std::fs::read_to_string(log).ok()?;
     let mut encontrado: Option<u16> = None;
@@ -1214,7 +1214,7 @@ pub fn puerto_de_metricas(log: &Path) -> Option<u16> {
 
 /// The `cloudflared` prefix (migrating it if necessary).
 ///
-/// MEASURED (2026-11-21): el `cloudflared` vivía en el directorio PRIVADO de
+/// MEASURED (2026-11-21): `cloudflared` lived in Termux's PRIVATE directory
 /// Termux (an app: if the user closes it, they kill it) ⇒ the mobile is
 /// There was no public channel as soon as Termux was played.  Now it is copied to
 /// prefix (root can read it) and from there it does not depend on any app.
@@ -1261,7 +1261,7 @@ pub fn resolver_cloudflared(cfg: &Config) -> Option<PathBuf> {
 ///
 /// The algorithm (faithful to the shell, but with a single actor):
 ///
-/// 1. ¿Hay un `cloudflared` **vivo**?  (fichero de PID ⇒ sin `/proc`; y, si
+/// 1. Is there a **live** `cloudflared`? (PID file => no `/proc`; and, if
 /// no, a native sweep).  If there is **it is not relaunched**: relaunch
 /// regenerates the public hostname and blinds the fleet.
 /// 2. If there is none: the **tunnel lock** is taken (shared with the
@@ -1271,7 +1271,7 @@ pub fn resolver_cloudflared(cfg: &Config) -> Option<PathBuf> {
 /// 3. The URL: it is read from the log; if it is **new**, it is **polled** and only
 /// Post if you respond (200/401/403).  If not, the previous one is kept.
 /// 4. If the process lives but the tunnel is **down**, **TWO** are required
-///    fallos seguidos (`strikes`) para reiniciar ⇒ un micro-corte de red no
+///    consecutive failures (`strikes`) to restart => a brief network blip does not
 /// change the public URL.  And if the `cloudflared` has **connections with
 /// the edge**, nothing is touched (false positive of the *hairpin* itself).
 ///
@@ -1387,7 +1387,7 @@ pub fn asegurar_tunel(
         }
     }
 
-    // --- 3) la URL vigente ----------------------------------------------
+    // --- 3) current URL ------------------------------------------------
     let anterior = leer_url_tunel(cfg);
     if let Some(nueva) = url_del_tunel(&cfg.tunnel_log) {
         if anterior.as_deref() != Some(nueva.as_str()) {
@@ -1435,8 +1435,8 @@ pub fn asegurar_tunel(
         return Ok(());
     };
     let codigo = sonda.codigo(&format!("{url}/health"));
-    // Las conexiones con el edge (the metrics of the cloudflared) y el estado
-    // del ORIGIN local (the daemon) decide who is to blame.
+    // Edge connections (`cloudflared` metrics) and local ORIGIN state
+    // (the daemon) decide who is to blame.
     let conexiones = conexiones_con_el_edge(&cfg.tunnel_log);
     let origen = estado_origen(cfg.port);
     match veredicto_tunel(codigo, origen, conexiones) {
@@ -1589,7 +1589,7 @@ fn reiniciar_tunel(cfg: &Config, estado: &mut EstadoTunel) {
 /// Start the `cloudflared` from the quick tunnel (decoupled from the daemon).
 pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
     let bin = resolver_cloudflared(cfg).ok_or_else(|| "no hay cloudflared".to_string())?;
-    // MEASURED (2026-11-28): el `98` mataba TODOS los `cloudflared` y dejaba
+    // MEASURED (2026-11-28): `98` killed ALL `cloudflared` processes and left
     // **exactly one** ⇒ there were not two fighting for the edge.
     let muertos = procs::matar_firmados(&["cloudflared", "tunnel"]);
     if !muertos.is_empty() {
@@ -1607,7 +1607,7 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
         cmd.env(k, v);
     }
     // Neither the key nor the session token travel to the `cloudflared` (the shell
-    // hacía `unset MEGADAEMON_API_KEY MEGADAEMON_COCKPIT_TOKEN`).
+    // ran `unset MEGADAEMON_API_KEY MEGADAEMON_COCKPIT_TOKEN`).
     cmd.env_remove("MEGADAEMON_API_KEY");
     cmd.env_remove("MEGADAEMON_COCKPIT_TOKEN");
     cmd.env("PATH", "/system/bin:/system/xbin");
@@ -1628,9 +1628,9 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
         }
     }
     desensillar_publica(&mut cmd);
-    // MEASURED (2026-12-06, el movil): igual que el daemon, el `cloudflared`
-    // se soltaba SIN esperar => cada tunnel muerto dejaba un zombie del
-    // supervisor.  A thread picks it up (the same pattern as the local motor).
+    // MEASURED (2026-12-06, mobile): just like the daemon, `cloudflared`
+    // was detached WITHOUT waiting => every dead tunnel left a supervisor
+    // zombie. A thread reaps it (same pattern as the local engine).
     let mut hijo = cmd
         .spawn()
         .map_err(|e| format!("arrancar cloudflared: {e}"))?;
@@ -1644,13 +1644,13 @@ pub fn arrancar_cloudflared(cfg: &Config) -> Result<i32, String> {
 }
 
 // ---------------------------------------------------------------------------
-// EL BACKOFF
+// BACKOFF
 // ---------------------------------------------------------------------------
 
 /// Supervisor backoff: 10 s, 20 s, 40 s… up to 300 s.
 ///
 /// MEASURED (2026-11-21): before it retried in infinite loop and ate the
-/// batería ⇒ se corta tras `MAX_FAST_FAILS`.
+/// battery => stops after `MAX_FAST_FAILS`.
 pub fn backoff(intentos: u32) -> u64 {
     let exp = intentos.min(backoff_max_exp());
     backoff_base_s()
@@ -1667,7 +1667,7 @@ pub fn backoff(intentos: u32) -> u64 {
 /// repeat the warning on each turn of the loop).
 #[derive(Debug, Clone, Default)]
 pub struct EstadoMotor {
-    /// La ultima decision tomada (super::motor_local::Decision).
+    /// Last decision taken (super::motor_local::Decision).
     pub decision: Option<super::motor_local::Decision>,
     /// If there is already a warning that there is no engine (the warning is said ONCE).
     pub avisado: bool,
@@ -1685,7 +1685,7 @@ pub struct EstadoMotor {
 }
 
 /// The seconds to wait before starting the engine again after
-/// `fallos` fallos seguidos: 30 s, 1 min, 2 min, 5 min y 15 min (el tope).
+/// `fallos` consecutive failures: 30 s, 1 min, 2 min, 5 min, and 15 min (cap).
 ///
 /// MEASURED (2026-12-05, mobile): an engine that dies when starting is
 /// relaunched on EVERY turn of the loop (5 s): 159 zombies in 15 minutes.
@@ -1957,7 +1957,7 @@ pub struct EstadoSecretos {
 
 /// Installs (if applicable) providers that live in Drive.
 ///
-/// Devuelve `true` cuando se instalo algo.  El log NUNCA lleva una key:
+/// Returns `true` when something was installed. The log NEVER contains a key:
 /// just the supplier id.
 pub fn asegurar_secretos(cfg: &Config, estado: &mut EstadoSecretos, turno: u64) -> bool {
     if turno.saturating_sub(estado.ultimo_intento) < cada_cuantos_secretos() {
@@ -2014,7 +2014,7 @@ pub struct Estado {
     pub tunel: EstadoTunel,
     /// Time of the last auto-update.
     pub ultimo_update: i64,
-    /// Fallos seguidos de `responsivo`.
+    /// Consecutive `responsivo` failures.
     pub unresponsive_streak: u32,
     /// The state of the agent's local engine (SEERE/llama-server).
     pub motor: EstadoMotor,
@@ -2222,8 +2222,8 @@ pub fn remove_obsolete_supervisors(cfg: &Config) {
 
 /// Take the **position** of the supervisor (single supervisor on mobile).
 ///
-/// MEASURED (2026-11-28): 4 supervisores vivos ⇒ 4 daemons + 4 `cloudflared`
-/// + 4 watchdogs ⇒ `load1=58`.  El puesto se toma con un cerrojo ATÓMICO.
+/// MEASURED (2026-11-28): 4 live supervisors => 4 daemons + 4 `cloudflared`
+/// + 4 watchdogs => `load1=58`. The slot is claimed with an ATOMIC lock.
 pub fn tomar_puesto(cfg: &Config) -> bool {
     match procs::lock_toma(&cfg.lock_supervisor) {
         procs::Toma::Tomado => return true,
@@ -2261,7 +2261,7 @@ pub fn tomar_puesto(cfg: &Config) -> bool {
 
 /// Materialize the V2 web template in the prefix BEFORE starting the daemon.
 ///
-/// MEASURED (2026-11-23): se servía `cockpit_template.html` (la V1) ⇒ «la
+/// MEASURED (2026-11-23): `cockpit_template.html` (V1) was served => "the
 /// "web UI is the worst thing about the project."  V2 is embedded in the binary, so
 /// If there is none on disk, the embedded one is served: the UI never falls into the
 /// placeholder.  This is the `ensure_web_template` shell, in Rust.
@@ -2289,7 +2289,7 @@ pub fn asegurar_plantilla_web(cfg: &Config) {
 /// Synchronize the session token in the Antigravity MCP config.
 ///
 /// MEASURED (2026-12-04, the boss: "replace the shell with Rust"): this
-/// hacía `sync_antigravity_bridge`, que lanzaba PYTHON cada minuto para
+/// was done by `sync_antigravity_bridge`, which launched PYTHON every minute to
 /// write the token to `mcp_config.json`.  Here it is native: the JSON is read,
 /// the header of the servers that point to the MCP of the daemon is updated
 /// and is written atomically, with the owner and mode of the app (what
@@ -2464,7 +2464,7 @@ pub fn correr(cfg: &Config) -> ! {
     );
 
     // The Antigravity web template and bridge, BEFORE launching (the
-    // shell lo hacía en `ensure_web_template` y `sync_antigravity_bridge`).
+    // shell did this in `ensure_web_template` and `sync_antigravity_bridge`).
     asegurar_plantilla_web(&cfg);
     sincronizar_puente_antigravity(&cfg);
     // The obsolete supervisors (`.bak`) of `service.d`: Magisk would run
@@ -2490,7 +2490,7 @@ pub fn correr(cfg: &Config) -> ! {
         }
         // The disk binary may have changed (auto-update): if so,
         // This process is re-executed with the new one (the PID and the lock
-        // siguen siendo válidos).
+        // remain valid).
         let _ = reejecutar_si_el_binario_cambio(&cfg, firma_binario);
         rotar_log(&cfg);
         podar_caches(&cfg, super::ahora());
@@ -2654,7 +2654,7 @@ pub fn correr(cfg: &Config) -> ! {
                 }
                 aplicar_politica_energia(&cfg);
                 // MEASURED (2026-12-03): The agent's local engine
-                // supervisaba el shell y no Rust => en el movil el agente
+                // was supervised by the shell and not Rust => on mobile the agent
                 // was left without its own engine (and without a voice with the cloud in
                 // pause).  Now Rust's supervisor also raises it.
                 let _ = asegurar_motor_local(&cfg, &mut estado.motor);
@@ -2704,7 +2704,7 @@ const VERIFICAR_CADA_S: u64 = 300;
 static ULTIMA_PUBLICACION: std::sync::Mutex<Option<(String, std::time::Instant)>> =
     std::sync::Mutex::new(None);
 
-/// Publica el canal: el estado local (`channel.json` + el paste) y, si hay
+/// Publishes the channel: local state (`channel.json` + paste) and, if there is a
 /// GitHub token, the `state/channel.json` of the repo (what fleet uses
 /// to rediscover the mobile when the tunnel regenerates its hostname).
 ///
@@ -2808,8 +2808,8 @@ fn token_de_github(sd: &str) -> Option<String> {
 
 /// Is the daemon **responsive**?  (not just if he is alive).
 ///
-/// MEASURED (2026-11-23): con la API key obligatoria, `/api/power` responde
-/// `401` ⇒ el watchdog contaba "el daemon no responde" 3 veces ⇒ lo
+/// MEASURED (2026-11-23): with mandatory API key, `/api/power` responds
+/// `401` => watchdog counted "daemon not responding" 3 times =>
 /// restarted ⇒ **1644 restarts** in the log.  Here `200`, `401` and `403`
 /// mean "**answered**" ⇒ is alive.
 pub fn daemon_responsivo(cfg: &Config, sonda: &dyn Sonda) -> bool {
@@ -2824,13 +2824,13 @@ pub fn daemon_responsivo(cfg: &Config, sonda: &dyn Sonda) -> bool {
 
 /// Restart the daemon (SIGKILL + wait for the port to become free).
 ///
-/// MEASURED (2026-11-23): con `pkill` (SIGTERM) + 3 s de espera el proceso
+/// MEASURED (2026-11-23): with `pkill` (SIGTERM) + 3 s wait the old process
 /// old one kept listening to the alias ports ⇒ the new daemon did not listen to them
 /// could link ("Address already in use") ⇒ the Web UI was DEAD.
 /// Now: SIGKILL + actual wait for `/proc/net/tcp` to stop displaying the
 /// port in LISTEN.
 pub fn reiniciar_daemon(cfg: &Config) {
-    // Primero el daemon registrado (verificado por su `starttime`) y luego
+    // First the registered daemon (verified by its `starttime`) and then
     // those that appear in the scan (verified by their `argv`): they will never be
     // kills a PID without checking that it is yours.
     let mut objetivos: Vec<i32> = Vec::new();
@@ -2888,7 +2888,7 @@ pub fn reiniciar_daemon(cfg: &Config) {
 }
 
 // ---------------------------------------------------------------------------
-// UTILIDADES
+// UTILITIES
 // ---------------------------------------------------------------------------
 
 /// Open the log in "append" mode (for children's `stdout`/`stderr`).
@@ -2911,7 +2911,7 @@ pub fn abrir_log(ruta: &Path) -> Option<std::fs::File> {
         Ok(f) => Some(f),
         Err(e) => {
             // It may be a symlink (ELOOP) or another error.  It is retried without
-            // `O_NOFOLLOW` para no perder el log.
+            // `O_NOFOLLOW` so we do not lose the log.
             let plano = std::fs::OpenOptions::new()
                 .create(true)
                 .append(true)
@@ -2934,10 +2934,10 @@ pub fn abrir_log(ruta: &Path) -> Option<std::fs::File> {
     }
 }
 
-/// The son **`setsid`** (he is not the overseer's son ⇒ he does not die with him).
+/// Child **`setsid`** (not in the supervisor's session => does not die with it).
 ///
-/// The `unsafe` lives in [`crate::mobile::sys`] (the border): there is no
-/// una línea de `libc`.
+/// `unsafe` lives in [`crate::mobile::sys`] (the boundary): there is not
+/// a single line of `libc` here.
 pub fn desensillar_publica(cmd: &mut std::process::Command) {
     crate::mobile::sys::desensillar(cmd);
 }
@@ -2982,7 +2982,7 @@ pub fn sha256_hex(ruta: &Path) -> Option<String> {
     Some(crate::util_text::hex(&h.finalize()))
 }
 
-/// Lee un número de un fichero de `sysfs` (sin `cat | tr`: 0 forks).
+/// Reads a number from a `sysfs` file (without `cat | tr`: 0 forks).
 fn leer_numero(ruta: &Path) -> Option<i64> {
     let texto = std::fs::read_to_string(ruta).ok()?;
     let digitos: String = texto.chars().filter(|c| c.is_ascii_digit()).collect();
@@ -2992,14 +2992,14 @@ fn leer_numero(ruta: &Path) -> Option<i64> {
     digitos.parse::<i64>().ok()
 }
 
-/// Lee un texto de `sysfs` (sin `cat`: 0 forks).
+/// Reads text from `sysfs` (without `cat`: 0 forks).
 fn leer_texto(ruta: &Path) -> String {
     std::fs::read_to_string(ruta)
         .map(|s| s.trim().to_string())
         .unwrap_or_default()
 }
 
-/// La RAM disponible (kB), leída de `/proc/meminfo` (sin `awk`: 0 forks).
+/// Available RAM (kB), read from `/proc/meminfo` (without `awk`: 0 forks).
 fn leer_meminfo_disponible() -> Option<i64> {
     let texto = std::fs::read_to_string("/proc/meminfo").ok()?;
     for linea in texto.lines() {
@@ -3320,7 +3320,7 @@ mod tests {
 
     #[test]
     fn la_url_del_tunel_ignora_la_de_la_api() {
-        // MEASURED (2026-11-23): el `grep` cogía `https://api.trycloudflare.com`
+        // MEASURED (2026-11-23): `grep` matched `https://api.trycloudflare.com`
         // ⇒ the `tunnel.url` file saved a URL that was NOT the tunnel.
         let texto = "INF Starting metrics server on 127.0.0.1:20241\n\
                      INF |  https://api.trycloudflare.com/dns-query\n\
@@ -3350,7 +3350,7 @@ mod tests {
             ClaseEnergia::Seal
         );
         // Relaxing requires margin if we came from restrictive (MEASURED 2026-11-27:
-        // el brillo parpadeaba 247 -> 60 -> 247).
+        // brightness flickered 247 -> 60 -> 247).
         assert_eq!(
             energy_classify(
                 &u,
@@ -3404,8 +3404,8 @@ mod tests {
     ///
     /// MEASURED (2026-12-01): the previous guard took **everything that came
     /// after** the signature (until the end of the file), so I saw
-    /// los `Command` de las funciones de ARRANQUE (`arrancar_cloudflared`,
-    /// `desensillar_publica`), que sí deben arrancar procesos.
+    /// the `Command` calls from the START functions (`arrancar_cloudflared`,
+    /// `desensillar_publica`), which are supposed to spawn processes.
     fn cuerpo_de<'a>(codigo: &'a str, firma: &str) -> &'a str {
         let resto = codigo.split(firma).nth(1).unwrap_or("");
         match resto.find("\n}") {
@@ -3417,7 +3417,7 @@ mod tests {
     #[test]
     fn el_barrido_de_los_modulos_no_lanza_procesos() {
         // GUARD: the polling loop can NEVER be forked (the bug
-        // 2026-11-30).  Sólo se permite `Command` en los `arrancar_*`.
+        // 2026-11-30). `Command` is only allowed inside `arrancar_*`.
         let src = include_str!("supervisor.rs");
         let codigo = src.split("#[cfg(test)]").next().unwrap_or(src);
         for (firma, que) in [
@@ -3470,29 +3470,29 @@ mod tests {
     }
 }
 
-    /// La gracia del arranque: un /health que falla nada mas arrancar el
-    /// daemon NO es un fallo (si lo fuera, el supervisor mataba a un daemon
-    /// sano con la carga medida en el movil).
+    /// Startup grace: a `/health` failure right after starting the
+    /// daemon is NOT a failure (otherwise the supervisor would kill a
+    /// healthy daemon under measured mobile load).
     #[test]
     fn la_gracia_cubre_el_arranque() {
         let ahora = std::time::Instant::now();
-        // Sin arranque no hay gracia (el daemon lleva tiempo vivo).
+        // Without a startup timestamp there is no grace (daemon has been alive a while).
         assert!(!en_gracia_arranque(None, ahora, 60));
-        // Recien arrancado: hay gracia.
+        // Just started: within grace.
         assert!(en_gracia_arranque(Some(ahora), ahora, 60));
-        // Arrancado hace mas de la gracia: no hay gracia.
+        // Started longer ago than the grace window: no grace.
         let viejo = ahora - Duration::from_secs(61);
         assert!(!en_gracia_arranque(Some(viejo), ahora, 60));
     }
 
-    /// El umbral de fallos tiene que ser MAYOR que 3 (el valor viejo): con
-    /// load1=22 un /health lento puede fallar varias vueltas seguidas.
+    /// The failure threshold must be GREATER than 3 (the old value): with
+    /// load1=22 a slow `/health` can fail several rounds in a row.
     #[test]
     fn el_umbral_es_mayor_que_tres() {
         assert!(fallos_sin_respuesta() >= 12);
     }
 
-    /// El backoff del reinicio crece y no baja de un minuto.
+    /// The restart backoff grows and does not drop below one minute.
     #[test]
     fn el_backoff_crece() {
         let primero = backoff(1);

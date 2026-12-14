@@ -4,44 +4,44 @@
 //! IDEA (decided by user, 2026-11-22)
 //! ----------------------------------------------------
 //! * The client (Antigravity or other) talks to **a** model: `megadaemon`.
-//! * **MegaDaemon enruta**: elige proveedor, hace fallback real y devuelve
-//! the response with traceability (which supplier served, if there was
-//!   fallback, latencia, tokens).
+//! * **MegaDaemon routes**: picks a provider, performs real fallback, and returns
+//!   the response with traceability (which provider served it, whether there was
+//!   fallback, latency, tokens).
 //! * **MegaDaemon powers with tools**: the tools that arrive in the
 //! request are passed to the provider when it supports them, and those that
-//!   usa quedan en `tools_used`.
-//! * **MegaDaemon se auto-actualiza** (ver `self_update`).
+//!   it uses are recorded in `tools_used`.
+//! * **MegaDaemon self-updates** (see `self_update`).
 //!
-//! POR QUÉ EXISTE
+//! WHY IT EXISTS
 //! -------------
-//! * `providers::execute_chat` YA hace la cascada (pedido → otros cloud
-//!   habilitados → SEERE local) con **fallback real** y presupuesto.
+//! * `providers::execute_chat` ALREADY handles the cascade (requested -> other enabled
+//!   cloud providers -> local SEERE) with **real fallback** and budget.
 //! * What was missing was the **HTTP wrapper** in OpenAI format, so that
 //! any client (the Antigravity GUI among others) can point to
 //! `http://127.0.0.1:9090/v1/chat/completions` and talk to **all** the
 //! fleet (models + tools) instead of with a loose supplier.
 //!
-//! MEASURED 2026-11-22 (móvil S21 Ultra, build v13.1):
+//! MEASURED 2026-11-22 (S21 Ultra phone, build v13.1):
 //! * `megadaemon-core chat minimax-m3.1-flash "..."` ⇒ `{"vendor":"MiniMax",
-//!   "latency_ms":1232, "fallback_used":false, "reply":"MINIMAX_OK"}` ⇒ el
-//!   camino a MiniMax funciona y **no** hay fallback.
-//! * La GUI de Antigravity (language server en `127.0.0.1:45157`, gRPC) NO
-//! you can call a third-party provider directly: your catalog of
-//!   modelos es cerrado y sus ids vienen ofuscados (`MODEL_PLACEHOLDER_*`).
+//!   "latency_ms":1232, "fallback_used":false, "reply":"MINIMAX_OK"}` => the
+//!   path to MiniMax works and there is **no** fallback.
+//! * The Antigravity GUI (language server on `127.0.0.1:45157`, gRPC) CANNOT
+//!   call a third-party provider directly: its model catalog is
+//!   closed and its IDs are obfuscated (`MODEL_PLACEHOLDER_*`).
 //! A BYOK that points to this gateway is the clean way.
 //!
-//! v16 —endurecimiento (AUDIT_LLM_V16)
+//! v16 — hardening (AUDIT_LLM_V16)
 //! ------------------------------------
 //! * The response has **EXACTLY** the form OpenAI (`id`, `object`,
-//!   `created`, `model`, `choices`, `usage`).  La trazabilidad de MegaDaemon
-//!   va en `"megadaemon"` **sólo si el cliente la pide**
-//!   (`"include_trace": true`), y el razonamiento **sólo** si pide
-//!   `"include_reasoning": true` (antes el CoT del modelo sefiltraba al
+//!   `created`, `model`, `choices`, `usage`). MegaDaemon traceability
+//!   goes in `"megadaemon"` **only if the client requests it**
+//!   (`"include_trace": true`), and reasoning **only** if it requests
+//!   `"include_reasoning": true` (previously the model's CoT leaked to the
 //! client in the message).
-//! * `messages` vacíos / inválidos ⇒ **400** (no 200 con cuerpo de error).
-//! * `model: "megadaemon"` ⇒ routing COMPLETO: **no** se llama a un
-//! specific provider, the default model of the vault is used and its
-//!   cascada.
+//! * empty / invalid `messages` => **400** (not 200 with an error body).
+//! * `model: "megadaemon"` => FULL routing: **no** specific provider is
+//!   requested; the vault's default model and its cascade are used.
+//!   
 //! * All routing is **injectable** (`chat_completions_with`) so that
 //! the suite is deterministic and **networkless**.
 
@@ -65,16 +65,16 @@ pub fn es_alias_megadaemon(m: &str) -> bool {
 /// **MODEL Traceability**: what the client asked for and what they really answered.
 ///
 /// MEASURED (2026-11-23): the response said WHICH provider served
-/// (`provider_id`) pero no decía qué pidió el cliente ⇒ con el alias
-/// `megadaemon` el cliente creía estar hablando con "megadaemon" y de
-/// MiniMax had actually spoken to him, without anyone knowing.
+/// (`provider_id`) but did not say what the client requested => with the
+/// `megadaemon` alias the client thought it was talking to "megadaemon" when
+/// MiniMax had actually answered, without anyone knowing.
 ///
-/// Añade al bloque `megadaemon`:
-/// * `requested_model`: lo que pidió el cliente.
-/// * `real_model`: el id del modelo que contestó.
-/// * `substituted`: `true` si el que contestar **no** era el pedido
-///   (con el alias `megadaemon` SIEMPRE es `true`: el alias no es un
-///   modelo real, es el router).
+/// Adds to the `megadaemon` block:
+/// * `requested_model`: what the client asked for.
+/// * `real_model`: the ID of the model that answered.
+/// * `substituted`: `true` if the one that answered was **not** the requested one
+///   (with the `megadaemon` alias it is ALWAYS `true`: the alias is not a
+///   real model, it is the router).
 pub fn anotar_traza(v: &mut Value, requested_model: &str) {
     let req = requested_model.trim();
     let real = v
@@ -102,7 +102,7 @@ pub fn anotar_traza(v: &mut Value, requested_model: &str) {
 pub struct GatewayError {
     pub status: u16,
     pub message: String,
-    /// Etiqueta estable (`invalid_request`, `upstream`, …).
+    /// Stable tag (`invalid_request`, `upstream`, ...).
     pub kind: String,
 }
 
@@ -116,7 +116,7 @@ impl GatewayError {
         }
     }
 
-    /// Error 502 (el proveedor falló).
+    /// Error 502 (the provider failed).
     pub fn upstream(msg: impl Into<String>) -> Self {
         GatewayError {
             status: 502,
@@ -145,32 +145,32 @@ impl std::fmt::Display for GatewayError {
 
 /// Conversation already parsed from an OpenAI request.
 ///
-/// MEASURED (2026-11-28): el snapshot v16 (`da1cf89`) cambió `parse_messages`
-/// to return this STRUCTURE instead of a tuple, but **never
-/// definió**: el crate no compilaba (E0412, "cannot find type
-/// `ParsedConversation`").  Aquí se define con los campos que los propios
-/// tests del fichero ya exigían (`user_text`, `system`, `messages`).
+/// MEASURED (2026-11-28): the v16 snapshot (`da1cf89`) changed `parse_messages`
+/// to return this STRUCT instead of a tuple, but **never
+/// defined it**: the crate failed to compile (E0412, "cannot find type
+/// `ParsedConversation`"). Defined here with the fields that this file's
+/// own tests already required (`user_text`, `system`, `messages`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ParsedConversation {
-    /// El prompt de sistema, si el cliente lo mandó (`role` = system/developer).
+    /// The system prompt, if sent by the client (`role` = system/developer).
     pub system: Option<String>,
     /// NORMALIZED messages, preserving the exchange of tools
-    /// OpenAI (`assistant.tool_calls` + `tool_call_id`). El contenido
-    /// multimodal se aplana a texto.
+    /// OpenAI (`assistant.tool_calls` + `tool_call_id`). Multimodal content
+    /// is flattened to text.
     pub messages: Vec<Value>,
-    /// El texto del usuario (los trozos de usuario unidos con `\n\n`).
+    /// User text (user chunks joined with `\n\n`).
     ///
     /// It is what goes to the provider as a prompt: MEASURED, the previous version
-    /// (`parse_messages` → tupla) mandaba exactamente estos trozos.
+    /// (`parse_messages` -> tuple) sent these exact chunks.
     pub user_text: String,
 }
 
 /// Extracts the prompt and system prompt from an OpenAI request.
 ///
-/// Acepta:
-/// * `content` como **string**;
-/// * `content` como **array** de partes (`{"type":"text","text":"…"}`);
-/// * roles `system`, `developer`, `user` y `assistant`.
+/// Accepts:
+/// * `content` as a **string**;
+/// * `content` as an **array** of parts (`{"type":"text","text":"..."}`);
+/// * roles `system`, `developer`, `user`, and `assistant`.
 ///
 /// v16: before the assistant was concatenated with the user and the model received
 /// your own previous answer as if it had been said by the user.
@@ -240,9 +240,9 @@ pub fn parse_messages(messages: &Value) -> Result<ParsedConversation, GatewayErr
     })
 }
 
-/// Convierte el `content` de un mensaje a texto plano.
+/// Converts a message's `content` to plain text.
 ///
-/// Acepta string y array de partes (multimodal).
+/// Accepts a string or an array of parts (multimodal).
 pub fn content_to_text(content: Option<&Value>) -> String {
     match content {
         Some(Value::String(s)) => s.clone(),
@@ -266,29 +266,29 @@ pub fn content_to_text(content: Option<&Value>) -> String {
 }
 
 /// Translates an OpenAI request to the MegaDaemon call and returns the
-/// respuesta en **formato OpenAI**.
+/// response in **OpenAI format**.
 ///
 /// `model`:
 ///
-/// * `"megadaemon"` (o alias) ⇒ **routing completo**: se pide el proveedor
-/// default of the vault and, if it fails, it falls to the next one (the fallback already
-///   lo hace `providers::execute_chat`).  **No** se llama a un proveedor
-///   concreto.
-/// * un id concreto (`"minimax-m3.1-flash"`, `"groq-free"`, ...) ⇒ ese
+/// * `"megadaemon"` (or alias) => **full routing**: uses the vault's default
+///   provider and, if it fails, falls back to the next one (fallback is already
+///   handled by `providers::execute_chat`). **No** specific provider is
+///   called directly.
+/// * a specific ID (`"minimax-m3.1-flash"`, `"groq-free"`, ...) => tries that
 /// provider first, with the same backup cascade.
 ///
-/// `tools`: se acepta y se registra; su ejecución la hace el proveedor si
-/// lo soporta y, si no, la respuesta lo dice en `tools_used` (nunca se
-/// finge que se usaron).
+/// `tools`: accepted and recorded; execution is done by the provider if
+/// supported and, if not, the response reports it in `tools_used` (never
+/// pretending they were used).
 pub fn chat_completions(body: &Value) -> Result<Value, GatewayError> {
-    // v16: la variante de producción (vault de disco + transporte real).
+    // v16: production variant (disk vault + real transport).
     let vault = crate::providers::load_vault();
     let transport = crate::providers::UreqTransport::default();
     let deps = crate::providers::ChatDeps::new(&vault, &transport);
     chat_completions_with(body, &deps)
 }
 
-/// Variante **inyectable** de [`chat_completions`].
+/// **Injectable** variant of [`chat_completions`].
 ///
 /// v16: the gateway is tested without a network (same format, different vault).
 /// The tools the CHAT offers the model (in OpenAI format), from the daemon's
@@ -423,10 +423,10 @@ pub fn chat_completions_with(
         .trim()
         .to_string();
     let conv = parse_messages(body.get("messages").unwrap_or(&Value::Null))?;
-    // MEASURED (2026-11-28): `parse_messages` devuelve una ESTRUCTURA
-    // (`ParsedConversation`), no una tupla como antes ⇒ el prompt y el
-    // system salen de sus campos.  `user_text` es EXACTAMENTE lo que antes
-    // devolvía la tupla (los trozos de usuario unidos con "\n\n"), así que
+    // MEASURED (2026-11-28): `parse_messages` returns a STRUCT
+    // (`ParsedConversation`), not a tuple as before => prompt and
+    // system come from its fields. `user_text` is EXACTLY what the tuple
+    // returned before (user chunks joined with "\n\n"), so
     // behavior toward the supplier does NOT change.
     let prompt = conv.user_text;
     let system = conv.system;
@@ -440,7 +440,7 @@ pub fn chat_completions_with(
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
 
-    // v16: `"megadaemon"` (y sus alias) ⇒ routing COMPLETO.  No se pide un
+    // v16: `"megadaemon"` (and its aliases) => FULL routing. No specific
     // specific provider: let the waterfall decide.
     let requested = if MEGADAEMON_ALIASES
         .iter()
@@ -448,20 +448,20 @@ pub fn chat_completions_with(
     {
         None
     } else {
-        // MEASURED (2026-11-28): `execute_chat_with` pide `Option<&str>`, no
-        // `Option<String>` ⇒ `Some(model.clone())` no compila (E0308).
+        // MEASURED (2026-11-28): `execute_chat_with` takes `Option<&str>`, not
+        // `Option<String>` => `Some(model.clone())` does not compile (E0308).
         Some(model.as_str())
     };
 
     // MEASURED 2026-11-28 (CI run 46106444833, test `acepta_system_user_assistant`):
-    // este camino mandaba al proveedor SÓLO `[system, user_text]` ⇒ el
+    // this path sent the provider ONLY `[system, user_text]` => the
     // assistant history was **LOST**: v16 stopped pasting it to the user
     // (good: the model no longer received its own response as if it had
     // said the user) but he did not keep it as his own turn either.  A
     // OpenAI client that sends 5 shifts expected the provider to see them.
     //
     // Now the **complete normalized** conversation is sent, just like before
-    // hacía la ruta Gemini (`gemini_generate_content_con_modelo_with`): el
+    // the Gemini route (`gemini_generate_content_con_modelo_with`) did: the
     // system goes first (the client's or, if not sent, the daemon's) and
     // Behind them are the turns with their role.
     let mut msgs: Vec<Value> = Vec::new();
@@ -472,7 +472,7 @@ pub fn chat_completions_with(
             .unwrap_or_else(|| crate::providers::default_re_system_prompt().to_string())
     }));
     for m in conv.messages.iter() {
-        // `parse_messages` ya metió el system en `conv.messages` ⇒ no se
+        // `parse_messages` already put system into `conv.messages` => do not
         // duplicate (the one above is the same).
         if m.get("role").and_then(|r| r.as_str()) == Some("system") {
             continue;
@@ -490,7 +490,7 @@ pub fn chat_completions_with(
     // MEASURED (2026-12-04, the boss: "the chat and the agent should be the same
     // same"): the chat did NOT pass any tools to the model, so it said
     // "I can't send messages" and the "tools" that the UI painted were prose
-    // suya.  Con `usar_tools: true` el chat le da las tools del daemon (las
+    // of its own. With `usar_tools: true` the chat gives it the daemon's tools
     // of the MCP, in OpenAI format) and EXECUTES the ones you request, returning the
     // result so that you answer with the real data.
     let quiere_tools = body
@@ -507,8 +507,8 @@ pub fn chat_completions_with(
     } else {
         &tools_chat
     };
-    // MEASURED (2026-12-04, el jefe: "estaba en espanol y luego se tradujo
-    // solo"): the model answered in the language of whatever message it got,
+    // MEASURED (2026-12-04, user: "it was in Spanish and then translated
+    // itself"): the model answered in the language of whatever message it got,
     // so the same conversation changed language when a suggestion chip (in
     // English) was sent.  The rule is now explicit: answer in the language of
     // the LAST message of the user.
@@ -628,8 +628,8 @@ pub fn chat_completions_with(
         );
     }
 
-    // MEASURED (2026-11-27): el proveedor reporta tokens de entrada y de salida
-    // por separado (`res.prompt_tokens`/`res.completion_tokens`); `tokens_used`
+    // MEASURED (2026-11-27): the provider reports input and output tokens
+    // separately (`res.prompt_tokens`/`res.completion_tokens`); `tokens_used`
     // is the exit counter of LOCAL roads (SEERE), where
     // `completion_tokens` is set to 0 because there is no provider `usage`.
     // That is why whichever of the two is used: 0 = "does not say" (it is not
@@ -698,7 +698,7 @@ pub fn chat_completions_with(
         // HONESTY (2026-11-22/23): 'model' says the model that **really**
         // answered, NOT the one the customer requested (before he returned the order and the
         // client would think he was talking to someone else).  The order travels in
-        // 'megadaemon.requested_model' y 'megadaemon.substituted'.
+        // 'megadaemon.requested_model' and 'megadaemon.substituted'.
         "model": if res.model_name.trim().is_empty() {
             model.clone()
         } else {
@@ -717,14 +717,14 @@ pub fn chat_completions_with(
 
     if include_trace {
         // MegaDaemon's own traceability (opt-in: by default the
-        // respuesta es OpenAI *pura*).
+        // response is *pure* OpenAI).
         out["megadaemon"] = json!({
             "provider_id": res.model_id,
             "provider_name": res.model_name,
             "vendor": res.vendor,
             "latency_ms": res.latency_ms,
             // What the customer requested and whether it was replaced (the gateway NOT
-            // suplanta a nadie).
+            // impersonates nobody).
             "requested_model": model.clone(),
             "substituted": !res.model_id.eq_ignore_ascii_case(&model)
                 && !MEGADAEMON_ALIASES
@@ -732,14 +732,14 @@ pub fn chat_completions_with(
                     .any(|a| a.eq_ignore_ascii_case(&model)),
             "fallback_used": res.fallback_used,
             "tokens_used": res.tokens_used,
-            // v16: quién respondió y a quién se saltó (retirado, cuota en
+            // v16: who answered and who was skipped (retired, quota
             // pause, no credential).  Without this the `fallback_used` will not
             // It explained NOTHING of what happened.
             "provider_trace": res.provider_trace,
             // v16: quota status travels INSIDE the response.
             "quota": res.quota,
             // MEASURED (2026-11-28): how many standardized messages did the
-            // petición (el `messages` de `ParsedConversation`).
+            // request (the `messages` of `ParsedConversation`).
             "mensajes": conv.messages.len(),
         });
     }
@@ -748,7 +748,7 @@ pub fn chat_completions_with(
 }
 
 /// The same answer from [`chat_completions_with`] but with the
-/// **trazabilidad del modelo** escrita (`requested_model`/`real_model`/
+/// **model traceability** written (`requested_model`/`real_model`/
 /// `substituted`).
 pub fn chat_completions_con_traza(body: &Value) -> Result<Value, GatewayError> {
     let mut v = chat_completions(body)?;
@@ -772,32 +772,32 @@ pub fn chat_completions_con_traza(body: &Value) -> Result<Value, GatewayError> {
 // =========================================================================
 //
 // MEASURED 2026-11-22 (Samsung from user, binary `liblanguage_server.so`
-// de 181.358.800 B, strings del binario):
+// of 181,358,800 B, binary strings):
 //
 //   * `google3/third_party/jetski/models/model_config/model_config.WithAllowBYOM`
 // ⇒ "Bring Your Own Model" is the way of personalized models.
 //   * `google3/third_party/golang/google_golang_org/genai/v/v0/google/genai/genai.Models.generateContent`
-//     ⇒ el language server habla el **protocolo Gemini** (`genai` SDK de Google),
-//       NO el de OpenAI.
-//   * `/v1internal:generateContent` y `/v1internal:streamGenerateContent`
+//     => the language server speaks the **Gemini protocol** (Google's `genai` SDK),
+//       NOT OpenAI's.
+//   * `/v1internal:generateContent` and `/v1internal:streamGenerateContent`
 // ⇒ the specific routes used by the provider `API_PROVIDER_GOOGLE_EVERGREEN`
 // (the one that the GUI assigns to custom models).
-//   * La GUI construye el modelo así (`main.js`, 9.902.890 B):
+//   * The GUI builds the model like this (`main.js`, 9,902,890 B):
 //     `{modelId: GOOGLE_GEMINI_INTERNAL_BYOM (=326),
 //       apiProvider: API_PROVIDER_GOOGLE_EVERGREEN (=30),
-//       chatModelName: <etiqueta>, modelName: <URL base>, maxTokens, modelFeatures}`
-//     y lo manda al servidor con `JetboxWriteState`.
+//       chatModelName: <label>, modelName: <base URL>, maxTokens, modelFeatures}`
+//     and sends it to the server via `JetboxWriteState`.
 //
 // ⇒ For Antigravity to **ALWAYS** use MegaDaemon, the gateway must
-//   hablar ALSO el idioma de Antigravity.  OpenAI (`/v1/chat/completions`) se
+//   ALSO speak Antigravity's language. OpenAI (`/v1/chat/completions`)
 // remains as is (it is what the rest of the clients use) and the
-//   dialecto Gemini.
+//   Gemini dialect is added.
 
 /// Gemini dialect routes that the gateway understands.
 pub const GEMINI_GENERATE_PATH: &str = "/v1internal:generateContent";
-/// Ruta del dialecto Gemini en modo *streaming* (SSE).
+/// Gemini dialect route in *streaming* (SSE) mode.
 pub const GEMINI_STREAM_PATH: &str = "/v1internal:streamGenerateContent";
-/// Prefijo `v1beta` (variante pública del SDK `genai`).
+/// `v1beta` prefix (public variant of the `genai` SDK).
 pub const GEMINI_V1BETA_PREFIX: &str = "/v1beta/models/";
 
 /// Which Gemini route the customer has requested.
@@ -805,13 +805,13 @@ pub const GEMINI_V1BETA_PREFIX: &str = "/v1beta/models/";
 pub struct GeminiRoute {
     /// The requested model (empty ⇒ "whatever", is decided by the router).
     pub model: String,
-    /// ¿Es la variante de streaming (SSE)?
+    /// Is this the streaming (SSE) variant?
     pub stream: bool,
 }
 
 /// Recognizes a Gemini path and returns the model and mode.
 ///
-/// Acepta:
+/// Accepts:
 /// * `/v1internal:generateContent`
 /// * `/v1internal:streamGenerateContent`
 /// * `/v1beta/models/{model}:generateContent`
@@ -821,10 +821,10 @@ pub struct GeminiRoute {
 /// MEASURED (2026-11-24, S21 Ultra): Antigravity language server asks
 /// the Gemini routes **with slash** (`/v1internal/generateContent`) and our
 /// shim only recognized the shape with two dots ⇒ returned
-/// `404 {"error":"the shim does not serve the path /v1internal/"}` ⇒ el LS se
+/// `404 {"error":"the shim does not serve the path /v1internal/"}` => the LS
 /// gave up and the core exited with **exit 135**.
 ///
-/// Normaliza:
+/// Normalizes:
 /// * `/v1internal/generateContent`        ⇒ `/v1internal:generateContent`
 /// * `/v1internal/streamGenerateContent`  ⇒ `/v1internal:streamGenerateContent`
 /// * `/v1beta/models/<m>/generateContent` ⇒ `/v1beta/models/<m>:generateContent`
@@ -866,29 +866,29 @@ pub fn gemini_route(path: &str) -> Option<GeminiRoute> {
     Some(GeminiRoute { model, stream })
 }
 
-/// Petición Gemini ya entendida.
+/// Parsed Gemini request.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GeminiPrompt {
     /// User text (concatenated text parts).
     pub prompt: String,
-    /// `systemInstruction` (si lo hay).
+    /// `systemInstruction` (if present).
     pub system: Option<String>,
-    /// `generationConfig.maxOutputTokens` (acotado).
+    /// `generationConfig.maxOutputTokens` (bounded).
     pub max_tokens: u32,
     /// Number of function declarations requested by the client (informative).
     pub tools_requested: usize,
     /// The client tools, already translated into OpenAI format.
     ///
-    /// MEASURED (2026-11-26, móvil): el LS manda 18 `functionDeclarations`
-    /// (`view_file`, `run_command`, …) y el proveedor SÓLO devuelve tool
-    /// calls estructuradas si la petición lleva `tools`.
+    /// MEASURED (2026-11-26, mobile): the LS sends 18 `functionDeclarations`
+    /// (`view_file`, `run_command`, ...) and the provider ONLY returns structured
+    /// tool calls if the request includes `tools`.
     pub tools: Vec<Value>,
     /// The customer's conversation, in OpenAI format (messages).
     ///
     /// MEASURED (2026-11-26, mobile): so the agent can CONTINUE
     /// after running a tool you have to call it back
     /// (`assistant.tool_calls`) and the result (`role:"tool"`), not just the
-    /// texto.
+    /// text.
     pub mensajes: Vec<Value>,
     /// ORIGINAL size of the prompt (before cropping).
     pub bytes_prompt: usize,
@@ -899,10 +899,10 @@ pub struct GeminiPrompt {
 /// Top of the prompt that leaves the gateway toward the provider.
 ///
 /// MEASURED (2026-11-26, mobile): the language server sends the context
-/// COMPLETO de la conversación: 758 KB en un solo POST (`b937b` bytes de
-/// chunk).  Ningún proveedor aguanta eso (y el motor local SEERE tampoco):
+/// FULL conversation context: 758 KB in a single POST (`b937b` bytes
+/// chunk). No provider handles that (nor the local SEERE engine):
 /// you have to narrow it down.  The **tail** is preserved (the most recent is what
-/// importa) y se deja constancia en la traza (`prompt_truncado`).
+/// matters) and it is recorded in the trace (`prompt_truncado`).
 pub const MAX_PROMPT_CHARS: usize = 120_000;
 
 /// The EFFECTIVE prompt budget of the gateway (characters).
@@ -922,7 +922,7 @@ pub fn max_output_tokens() -> u32 {
 }
 
 // ==================================================================
-// ENVOLTORIO v1internal (MEASURED 2026-11-26, móvil)
+// v1internal WRAPPER (MEASURED 2026-11-26, mobile)
 // ==================================================================
 //
 // MEASURED (2026-11-26, mobile): REAL capture of language server traffic
@@ -939,8 +939,8 @@ pub fn max_output_tokens() -> u32 {
 //  "request":{"contents":[{"role":"user","parts":[{"text":"…"}]}]}}
 // ```
 //
-// Y el esquema extraído del PROPIO `.so`
-// (`tools/proto-schema/extraer_esquema.py`) confirma la forma:
+// And the schema extracted from the `.so` ITSELF
+// (`tools/proto-schema/extraer_esquema.py`) confirms the shape:
 //
 // ```proto
 // // google/internal/cloud/code/v1internal/prediction_service.proto
@@ -959,15 +959,15 @@ pub fn max_output_tokens() -> u32 {
 // ```
 //
 // ⇒ LS **NOT** sends the bare `GenerateContentRequest`: sends it
-// ENVUELTO en `request`.  Antes el gateway leía `contents` en la raíz, no
-// lo encontraba y devolvía 502:
+// WRAPPED in `request`. Previously the gateway read `contents` at the root,
+// did not find it, and returned 502:
 //
 // ```text
 // Run: attempt 1 failed (SHIM_PROXY_ERROR (code 502):
 // Gemini gateway: 'contents' must be a list), retrying in 4s
 // ```
 
-/// ¿El cuerpo es el ENVOLTORIO v1internal (`GenerateContentRequest`)?
+/// Is the body the v1internal WRAPPER (`GenerateContentRequest`)?
 ///
 /// MEASURED (2026-11-26, mobile): LS sends `{"project":…,"request":{…}}`.
 pub fn es_envoltorio_v1internal(body: &Value) -> bool {
@@ -988,8 +988,8 @@ pub fn cuerpo_gemini(body: &Value) -> &Value {
 /// The model requested by the BODY (the LS does not put it on the route).
 ///
 /// MEASURED (2026-11-26, mobile): with `/v1internal:streamGenerateContent` the
-/// ruta no nombra ningún modelo; el modelo va en `model` (envoltorio) o en
-/// `request.model` (el interior).
+/// route names no model; the model is in `model` (wrapper) or
+/// `request.model` (inner).
 pub fn modelo_del_cuerpo(body: &Value) -> Option<String> {
     let g = cuerpo_gemini(body);
     body.get("model")
@@ -1003,7 +1003,7 @@ pub fn modelo_del_cuerpo(body: &Value) -> Option<String> {
 ///
 /// MEASURED (2026-11-26): Go protojson **fails** before a field
 /// unknown ("unknown field") ⇒ our `megadaemon` block (the
-/// trazabilidad propia) NO puede viajar dentro de `response`.
+/// own traceability) CANNOT travel inside `response`.
 pub fn gemini_solo_proto(v: &Value) -> Value {
     let mut out = json!({});
     for campo in [
@@ -1030,12 +1030,12 @@ pub fn envolver_v1internal(gemini: &Value, trace_id: &str) -> Value {
     })
 }
 
-/// Convierte una petición Gemini (`genai`) en prompt + sistema.
+/// Converts a Gemini (`genai`) request into prompt + system.
 ///
 /// It is **pure**: it does not touch the network (testable without anything).
 pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
     // MEASURED (2026-11-26, mobile): LS sends ENVELOPE v1internal ⇒
-    // `contents` de verdad está en `request.contents`.
+    // actual `contents` is in `request.contents`.
     let body = cuerpo_gemini(body);
     let contents = body
         .get("contents")
@@ -1047,7 +1047,7 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
         // MEASURED (2026-11-26, mobile): the parts of a tool (the
         // call and its result) are also CONTENT: if they are only copied
         // the text ones, the local engine is left without knowing what the
-        // herramienta.
+        // tool returned.
         let texto = gemini_partes_completas(c.get("parts"));
         if texto.trim().is_empty() {
             continue;
@@ -1075,11 +1075,11 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
         .and_then(|v| v.as_u64())
         // MEASURED (2026-11-27): The default was 2,048 tokens.  with a model
         // that "thinks" (thinking), the budget is eaten up by reasoning
-        // y la respuesta se corta A MEDIA FRASE ("The model cut off early in
+        // and the response cuts off MID-SENTENCE ("The model cut off early in
         // its thinking — stopped mid-sentence"). Now the defect is the
         // same as the rest of the daemon uses (4.096) and, if the client does NOT
         // sends `maxOutputTokens`, it is warned in the trace (it is not pretended that the
-        // modelo terminó bien).
+        // model finished normally).
         .unwrap_or(crate::providers::default_max_tokens_efectivo() as u64)
         .clamp(1, max_output_tokens().max(1) as u64) as u32;
     let tools_requested = body
@@ -1100,15 +1100,15 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
     // MEASURED (2026-11-26, mobile): LS tools translated into
     // OpenAI format (without them the provider does NOT return tool calls).
     let tools = tools_gemini_a_openai(body.get("tools"));
-    // La conversación en formato OpenAI (con `assistant.tool_calls` y
-    // `role:"tool"`), acotada al mismo tope.
+    // Conversation in OpenAI format (with `assistant.tool_calls` and
+    // `role:"tool"`), bounded to the same limit.
     let mensajes = acotar_mensajes(
         gemini_a_mensajes_openai(&Value::Array(contents.clone())),
         max_prompt_chars(),
     );
-    // MEASURED (2026-11-26, mobile): LS sends 758 KB of context.  HE
-    // acota a [`MAX_PROMPT_CHARS`] conservando la COLA (lo más reciente) y
-    // se deja constancia (`truncado`).
+    // MEASURED (2026-11-26, mobile): LS sends 758 KB of context. It is
+    // bounded to [`MAX_PROMPT_CHARS`] keeping the TAIL (most recent) and
+    // recorded (`truncado`).
     let completo = parts_out.join("\n\n");
     let bytes_prompt = completo.chars().count();
     let (recortado, truncado) = if bytes_prompt > max_prompt_chars() {
@@ -1133,7 +1133,7 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
 }
 
 // ==================================================================
-// HERRAMIENTAS (MEASURED 2026-11-26, móvil)
+// TOOLS (MEASURED 2026-11-26, mobile)
 // ==================================================================
 //
 // MEASURED (2026-11-26, mobile): Antigravity's LS sends its tools
@@ -1148,14 +1148,14 @@ pub fn gemini_prompt(body: &Value) -> Result<GeminiPrompt, GatewayError> {
 // ```
 //
 // The enum `master.Type` (extracted from `.so` itself) is
-// `TYPE_UNSPECIFIED|STRING|NUMBER|INTEGER|BOOLEAN|ARRAY|OBJECT|NULL` ⇒ los
+// `TYPE_UNSPECIFIED|STRING|NUMBER|INTEGER|BOOLEAN|ARRAY|OBJECT|NULL` =>
 // Types arrive in CAPITAL LETTERS and must be lowered for JSON Schema.
 //
 // And the LS expects the call back as `functionCall` (the descriptor
 // The binary's `master.FunctionCall` defines `name` + `args`, with `args` as
-// `google.protobuf.Struct` ⇒ un objeto JSON plano):
+// `google.protobuf.Struct` => flat JSON object):
 
-/// Normaliza el tipo de `master.Type` a JSON Schema (minúsculas).
+/// Normalizes a `master.Type` value to JSON Schema (lowercase).
 fn tipo_master_a_json_schema(t: &str) -> Option<&'static str> {
     match t.trim().to_ascii_uppercase().as_str() {
         "STRING" => Some("string"),
@@ -1169,8 +1169,8 @@ fn tipo_master_a_json_schema(t: &str) -> Option<&'static str> {
     }
 }
 
-/// Traduce un `master.Schema` a **JSON Schema** (el dialecto que entiende
-/// un proveedor OpenAI-compatible).
+/// Translates a `master.Schema` to **JSON Schema** (the dialect understood
+/// by an OpenAI-compatible provider).
 ///
 /// **PURE** function (⇒ testable without anything).
 pub fn schema_master_a_json_schema(v: &Value) -> Value {
@@ -1232,7 +1232,7 @@ pub fn schema_master_a_json_schema(v: &Value) -> Value {
                 out.insert("not".to_string(), schema_master_a_json_schema(val));
             }
             "additionalProperties" | "additional_properties" => {
-                // En `master.Schema` es un Schema; en JSON Schema suele ser
+                // In `master.Schema` it is a Schema; in JSON Schema it is usually
                 // a boolean.  If it is boolean, it is copied as is.
                 if val.is_boolean() {
                     out.insert("additionalProperties".to_string(), val.clone());
@@ -1292,11 +1292,11 @@ pub fn schema_master_a_json_schema(v: &Value) -> Value {
 }
 
 /// Translates client tools (Gemini `master` dialect) into
-/// formato **OpenAI** (`{type:"function",function:{…}}`).
+/// **OpenAI** format (`{type:"function",function:{...}}`).
 ///
 /// MEASURED (2026-11-26, mobile): Provider ONLY returns tool calls
-/// estructuradas si la petición lleva `tools`; sin ellas responde con su
-/// protocolo de texto.  Función **PURO**.
+/// structured tool calls if the request carries `tools`; without them it answers
+/// with its text protocol. **PURE** function.
 pub fn tools_gemini_a_openai(tools: Option<&Value>) -> Vec<Value> {
     let arr = match tools.and_then(|t| t.as_array()) {
         Some(a) => a,
@@ -1325,7 +1325,7 @@ pub fn tools_gemini_a_openai(tools: Option<&Value>) -> Vec<Value> {
                 .unwrap_or("")
                 .to_string();
             // `parametersJsonSchema` is already JSON Schema; `parameters` is the
-            // dialecto `master.Schema` y hay que bajarlo.
+            // `master.Schema` dialect and must be lowered.
             let params = fd
                 .get("parametersJsonSchema")
                 .or_else(|| fd.get("parameters_json_schema"))
@@ -1345,19 +1345,19 @@ pub fn tools_gemini_a_openai(tools: Option<&Value>) -> Vec<Value> {
 /// The customer conversation in **OpenAI** format.
 ///
 /// MEASURED (2026-11-26, mobile): for the agent to CONTINUE after executing
-/// una herramienta hay que devolverle su llamada (`assistant.tool_calls`) y
+/// a tool, we must send back its call (`assistant.tool_calls`) and
 /// the result (`role:"tool"`); If only the text is flattened, the agent
 /// It remains unknown what the tool returned.
 ///
-/// Función **PURO**.
+/// **PURE** function.
 pub fn gemini_a_mensajes_openai(contents: &Value) -> Vec<Value> {
     let arr = match contents.as_array() {
         Some(a) => a,
         None => return Vec::new(),
     };
     let mut out: Vec<Value> = Vec::new();
-    // Último `id` de tool call por nombre: si el LS no devuelve el `id` en
-    // el `functionResponse`, se empareja por nombre.
+    // Last tool call `id` by name: if the LS omits `id` in
+    // `functionResponse`, match by name.
     let mut ultimo_id: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for c in arr {
         let role = c.get("role").and_then(|r| r.as_str()).unwrap_or("user");
@@ -1431,8 +1431,8 @@ pub fn gemini_a_mensajes_openai(contents: &Value) -> Vec<Value> {
             }
         }
         // OpenAI order: the model message with its `tool_calls` goes
-        // ANTES que los resultados (`role:"tool"`), y el texto del usuario
-        // después.
+        // BEFORE the results (`role:"tool"`), and user text
+        // after.
         let hay_calls = !calls.is_empty();
         if hay_calls {
             let mut m = json!({
@@ -1460,7 +1460,7 @@ pub fn gemini_a_mensajes_openai(contents: &Value) -> Vec<Value> {
 ///
 /// MEASURED (2026-11-26, mobile): LS sends 750 KB of context.  It is cut
 /// in FRONT of older messages (same as flat prompt)
-/// y se limpian los `role:"tool"` que se quedan sin su `assistant`.
+/// and orphan `role:"tool"` messages without their `assistant` are cleaned up.
 pub fn acotar_mensajes(mensajes: Vec<Value>, tope: usize) -> Vec<Value> {
     fn largo(m: &Value) -> usize {
         m.get("content")
@@ -1494,7 +1494,7 @@ pub fn acotar_mensajes(mensajes: Vec<Value>, tope: usize) -> Vec<Value> {
     limpiar_mensajes_huerfanos(ms)
 }
 
-/// Quita los mensajes `role:"tool"` cuyo `tool_call_id` no corresponde a
+/// Removes `role:"tool"` messages whose `tool_call_id` matches no
 /// no live calls (⇒ the provider would reject them).
 fn limpiar_mensajes_huerfanos(mensajes: Vec<Value>) -> Vec<Value> {
     let mut vivas: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -1527,7 +1527,7 @@ fn limpiar_mensajes_huerfanos(mensajes: Vec<Value>) -> Vec<Value> {
 
 /// Concatenates the parts of a Gemini content, INCLUDING the tool calls and
 /// your results (as text) ⇒ the local engine (SEERE) also sees the
-/// intercambio de herramientas.
+/// tool exchange.
 fn gemini_partes_completas(parts: Option<&Value>) -> String {
     let arr = match parts.and_then(|p| p.as_array()) {
         Some(a) => a,
@@ -1581,19 +1581,19 @@ fn gemini_partes(parts: Option<&Value>) -> String {
             }
         }
     }
-    // Las partes de un MISMO content se CONCATENAN (no se unen con '\n'):
+    // Parts of the SAME content are CONCATENATED (not joined with '\n'):
     // Gemini API treats `parts` as consecutive chunks of the same
     // text, and each piece carries its own punctuation ('hello' + 'world' =
     // 'hola mundo').
-    // MEASURED (2026-11-23): con '\n' el prompt salia 'hola \nmundo' y el
-    // user's text arrived split into the model (red test
+    // MEASURED (2026-11-23): with '\n' the prompt became 'hola \nmundo' and the
+    // user's text arrived split at the model (red test
     // gemini_prompt_une_el_texto_y_separa_el_sistema).
     out.concat()
 }
 
 /// The model requested by the ROUTE (if the route names it).
 ///
-/// `/v1internal:generateContent` ⇒ `None` (el router decide).
+/// `/v1internal:generateContent` => `None` (router decides).
 /// `/v1beta/models/gemini-2.5-pro:generateContent` ⇒ `Some("gemini-2.5-pro")`.
 pub fn modelo_de_la_ruta(path: &str) -> Option<String> {
     let r = gemini_route(path)?;
@@ -1606,22 +1606,22 @@ pub fn modelo_de_la_ruta(path: &str) -> Option<String> {
 }
 
 /// Executes a Gemini request against MegaDaemon's router and returns
-/// la respuesta **en formato Gemini** (`candidates`/`usageMetadata`).
+/// the response **in Gemini format** (`candidates`/`usageMetadata`).
 pub fn gemini_generate_content(body: &Value) -> Result<Value, GatewayError> {
-    // v16: la variante de producción (vault de disco + transporte real).
+    // v16: production variant (disk vault + real transport).
     let vault = crate::providers::load_vault();
     let transport = crate::providers::UreqTransport::default();
     let deps = crate::providers::ChatDeps::new(&vault, &transport);
     gemini_generate_content_with(body, &deps)
 }
 
-/// Variante de [`gemini_generate_content`] que acepta la ruta Gemini (`.../models/<model>:generateContent`).
+/// Variant of [`gemini_generate_content`] accepting the Gemini path (`.../models/<model>:generateContent`).
 pub fn gemini_generate_content_for(path: &str, body: &Value) -> Result<Value, GatewayError> {
     let modelo = modelo_de_la_ruta(path);
     gemini_generate_content_con_modelo_for(path, body, modelo.as_deref())
 }
 
-/// Variante de [`gemini_stream_sse`] que acepta la ruta Gemini (`.../models/<model>:streamGenerateContent`).
+/// Variant of [`gemini_stream_sse`] accepting the Gemini path (`.../models/<model>:streamGenerateContent`).
 pub fn gemini_stream_sse_for(path: &str, body: &Value) -> Result<String, GatewayError> {
     let modelo = modelo_de_la_ruta(path);
     gemini_stream_sse_con_modelo(path, body, modelo.as_deref())
@@ -1629,8 +1629,8 @@ pub fn gemini_stream_sse_for(path: &str, body: &Value) -> Result<String, Gateway
 
 /// Production variant with explicit **ordered model**.
 ///
-/// `modelo = None` ⇒ decide el router (el alias canónico).
-/// `modelo = Some("gemini-2.5-pro")` ⇒ ese modelo va PRIMERO en la
+/// `modelo = None` => router decides (canonical alias).
+/// `modelo = Some("gemini-2.5-pro")` => that model goes FIRST in the
 /// waterfall (with the same real *fallback*).
 pub fn gemini_generate_content_con_modelo_for(
     path: &str,
@@ -1650,13 +1650,13 @@ pub fn gemini_generate_content_con_modelo_for(
 /// If they are passed as is to the waterfall, it ignores them and starts through the
 /// FIRST provider enabled (not by the canonical one) ⇒ the "canonical gateway"
 /// It stopped being so.  An unknown model ⇒ canonical routing (and it remains
-/// registrado igual en `requested_model`).
+/// still recorded in `requested_model`).
 fn es_modelo_del_vault(vault: &crate::providers::ProviderVault, m: &str) -> bool {
     let t = m.trim();
     !t.is_empty() && vault.providers.iter().any(|p| p.id == t || p.model == t)
 }
 
-/// Variante **inyectable** de [`gemini_generate_content_con_modelo_for`].
+/// **Injectable** variant of [`gemini_generate_content_con_modelo_for`].
 pub fn gemini_generate_content_con_modelo_with(
     _path: &str,
     body: &Value,
@@ -1673,7 +1673,7 @@ pub fn gemini_generate_content_con_modelo_with(
         .filter(|m| es_modelo_del_vault(deps.vault, m));
     // MEASURED (2026-11-26, mobile): the conversation is passed ALREADY mounted (with the
     // system in front) so that the tool loop reaches the
-    // proveedor: sin `tools` NO devuelve tool calls, y sin la conversación
+    // provider: without `tools` it does NOT return tool calls, and without the conversation
     // the agent cannot CONTINUE after executing one.
     let mut msgs: Vec<Value> = Vec::new();
     if let Some(s) = g.system.as_deref() {
@@ -1708,7 +1708,7 @@ pub fn gemini_generate_content_con_modelo_with(
     Ok(v)
 }
 
-/// Variante **inyectable** de [`gemini_generate_content`].
+/// **Injectable** variant of [`gemini_generate_content`].
 pub fn gemini_generate_content_with(
     body: &Value,
     deps: &crate::providers::ChatDeps<'_>,
@@ -1716,7 +1716,7 @@ pub fn gemini_generate_content_with(
     gemini_generate_content_con_modelo_with("", body, None, deps)
 }
 
-/// Envoltorio de la respuesta de `providers::execute_chat` en forma Gemini.
+/// Wraps `providers::execute_chat` response in Gemini format.
 fn gemini_response(res: &crate::providers::ChatResult, tools_requested: usize) -> Value {
     let mut parts: Vec<Value> = Vec::new();
     if !res.reply.trim().is_empty() || res.tool_calls.is_empty() {
@@ -1726,7 +1726,7 @@ fn gemini_response(res: &crate::providers::ChatResult, tools_requested: usize) -
     // It does NOT run the tool: it displays it as text.  The dialect is
     // from the `master` proto (`FunctionCall{name, args}` with `args` as
     // `google.protobuf.Struct` ⇒ objeto JSON plano), NO el `args`/`arguments`
-    // de los dialectos públicos.
+    // from public dialects).
     for tc in &res.tool_calls {
         let mut fc = json!({"name": tc.name, "args": tc.arguments});
         if !tc.id.is_empty() {
@@ -1744,10 +1744,10 @@ fn gemini_response(res: &crate::providers::ChatResult, tools_requested: usize) -
                 "parts": parts,
             },
             // MEASURED (2026-11-27): This was FIXED "STOP".  When the
-            // proveedor cortaba la respuesta a media frase (por `max_tokens`,
+            // provider cut off the response mid-sentence (due to `max_tokens`,
             // by filter or by stream cut) the client received "STOP" and
             // there was no way to know why the ending was missing.  Now it comes out
-            // el motivo REAL, traducido al vocabulario de Gemini.
+            // the REAL reason, translated to Gemini vocabulary.
             "finishReason": gemini_finish_reason(&res.finish_reason),
             "index": 0,
         }],
@@ -1756,13 +1756,13 @@ fn gemini_response(res: &crate::providers::ChatResult, tools_requested: usize) -
             "candidatesTokenCount": res.tokens_used,
             "totalTokenCount": res.tokens_used,
         },
-        // HONESTIDAD: `modelVersion` dice el modelo REAL que contestó.
+        // HONESTY: `modelVersion` reports the REAL model that answered.
         "modelVersion": if res.model_name.trim().is_empty() {
             "megadaemon".to_string()
         } else {
             res.model_name.clone()
         },
-        // Trazabilidad propia (no rompe el formato Gemini).
+        // Own traceability (does not break Gemini format).
         "megadaemon": {
             "provider_id": res.model_id,
             "provider_name": res.model_name,
@@ -1779,16 +1779,16 @@ fn gemini_response(res: &crate::providers::ChatResult, tools_requested: usize) -
     })
 }
 
-/// Traduce el `finish_reason` de OpenAI al vocabulario de Gemini.
+/// Translates OpenAI `finish_reason` to Gemini vocabulary.
 ///
-/// MEASURED (2026-11-27): el dialecto Gemini **fijaba `STOP` a pelo**, así que
-/// una respuesta cortada a media frase ("The model cut off early in its
+/// MEASURED (2026-11-27): the Gemini dialect **hardcoded `STOP`**, so
+/// a response cut off mid-sentence ("The model cut off early in its
 /// thinking — stopped mid-sentence") was announced as finished with
 /// normal and the client had no idea of ​​the cause.
 ///
-/// * `length` ⇒ `MAX_TOKENS` (se agotó `max_tokens`: el corte es del límite).
-/// * `content_filter` ⇒ `SAFETY` (lo cortó el filtro del proveedor).
-/// * `tool_calls` ⇒ `STOP` (terminó pidiendo herramientas, no es un corte).
+/// * `length` => `MAX_TOKENS` (`max_tokens` exhausted: hit the limit).
+/// * `content_filter` => `SAFETY` (cut off by the provider's filter).
+/// * `tool_calls` => `STOP` (ended requesting tools, not a cutoff).
 /// * empty / unknown ⇒ `STOP` (the provider did not say it: it is not invented).
 pub fn gemini_finish_reason(finish_reason: &str) -> &'static str {
     match finish_reason.trim().to_ascii_lowercase().as_str() {
@@ -1819,7 +1819,7 @@ pub fn gemini_stream_sse_con_modelo(
 /// The frame (chunk) that is sent within a Gemini response.
 fn gemini_chunk(v: &Value) -> Value {
     // MEASURED (2026-11-26, mobile): the plot was left ONLY with the text ⇒
-    // las `functionCall` se perdían en el camino (el LS usa SSE).
+    // `functionCall` parts were lost along the way (the LS uses SSE).
     let parts = v["candidates"][0]["content"]["parts"]
         .as_array()
         .cloned()
@@ -1828,7 +1828,7 @@ fn gemini_chunk(v: &Value) -> Value {
         "candidates": [{
             "content": { "role": "model", "parts": parts },
             // The REAL reason for the end (not bareback "STOP"): if the provider
-            // cortó por `max_tokens`, el cliente lo ve en el stream.
+            // cut off due to `max_tokens`, the client sees it in the stream.
             "finishReason": v["candidates"][0]["finishReason"]
                 .as_str()
                 .unwrap_or("STOP"),
@@ -1841,20 +1841,20 @@ fn gemini_chunk(v: &Value) -> Value {
 
 /// Converts a full Gemini response to the SSE body.
 ///
-/// MEASURED (2026-11-23): el chunk SSE **no** llevaba la trazabilidad => en
-/// streaming nadie sabia que modelo habia contestado.
+/// MEASURED (2026-11-23): the SSE chunk did **not** carry traceability => in
+/// streaming nobody knew which model had answered.
 pub fn gemini_a_sse(v: &Value) -> String {
     format!("data: {}\n\ndata: [DONE]\n\n", gemini_chunk(v))
 }
 
 /// SSE **with v1internal wrapper**: each frame is a
-/// `GenerateContentResponse` de `v1internal` (con `response` dentro).
+/// `v1internal` `GenerateContentResponse` (with `response` inside).
 ///
-/// MEASURED (2026-11-26, móvil): el LS pide `?alt=sse` ⇒ espera tramas SSE
+/// MEASURED (2026-11-26, mobile): the LS requests `?alt=sse` => expects SSE frames
 /// `data: {json}`.
 ///
-/// **NO** se manda `data: [DONE]`: el backend real de Google con `alt=sse`
-/// termina el flujo cerrando la conexión, y `[DONE]` no es un JSON válido ⇒ el
+/// `data: [DONE]` is **NOT** sent: Google's real backend with `alt=sse`
+/// ends the stream by closing the connection, and `[DONE]` is not valid JSON =>
 /// The client's protojson decoder would reject it.
 pub fn gemini_a_sse_v1internal(v: &Value) -> String {
     let trama = envolver_v1internal(&gemini_chunk(v), "");
@@ -1924,7 +1924,7 @@ mod tests {
 
     #[test]
     fn reconoce_las_rutas_gemini_del_language_server() {
-        // MEASURED 2026-11-22: strings de `liblanguage_server.so`.
+        // MEASURED 2026-11-22: strings from `liblanguage_server.so`.
         let r = gemini_route("/v1internal:generateContent").unwrap();
         assert_eq!(r.model, "");
         assert!(!r.stream);
@@ -2011,9 +2011,9 @@ mod tests {
             vendor: "MiniMax".to_string(),
             latency_ms: 12.0,
             tokens_used: 7,
-            // MEASURED (2026-11-27, CI 46074791216): faltaban los dos campos
-            // que el proveedor parsea (E0063) => el build de TEST no
-            // it compiled (the lib did).  Consistent with 'tokens_used'.
+            // MEASURED (2026-11-27, CI 46074791216): missing the two fields
+            // parsed by the provider (E0063) => the TEST build failed
+            // to compile (the lib did). Consistent with 'tokens_used'.
             prompt_tokens: 0,
             completion_tokens: 7,
             tools_used: Vec::new(),
@@ -2033,11 +2033,11 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // ENVOLTORIO v1internal (MEASURED 2026-11-26, móvil)
+    // v1internal WRAPPER (MEASURED 2026-11-26, mobile)
     // -----------------------------------------------------------------
 
-    /// MEASURED (2026-11-26, mobile, actual capture of LS traffic with
-    /// `tcpdump`): el LS manda la petición ENVUELTA en `request`.
+    /// MEASURED (2026-11-26, mobile, real capture of LS traffic with
+    /// `tcpdump`): the LS sends the request WRAPPED in `request`.
     const CUERPO_V1INTERNAL: &str = r#"{
         "project": "aicode-consumers",
         "requestId": "agent/9dfa200c/1795662565867",
@@ -2061,8 +2061,8 @@ mod tests {
             "hola"
         );
         // MEASURED (2026-11-26, mobile): Previously this failed with
-        // "'contents' must be a list" (the actual `contents` is in
-        // `request.contents`) ⇒ el LS veía un 502 y reintentaba 9 veces.
+        // "'contents' must be a list" (actual `contents` is in
+        // `request.contents`) => the LS saw a 502 and retried 9 times.
         let g = gemini_prompt(&body).unwrap();
         assert_eq!(g.prompt, "hola");
         assert_eq!(g.system.as_deref(), Some("eres un agente"));
@@ -2096,9 +2096,9 @@ mod tests {
             vendor: "MiniMax".to_string(),
             latency_ms: 12.0,
             tokens_used: 7,
-            // MEASURED (2026-11-27, CI 46074791216): faltaban los dos campos
-            // que el proveedor parsea (E0063) => el build de TEST no
-            // it compiled (the lib did).  Consistent with 'tokens_used'.
+            // MEASURED (2026-11-27, CI 46074791216): missing the two fields
+            // parsed by the provider (E0063) => the TEST build failed
+            // to compile (the lib did). Consistent with 'tokens_used'.
             prompt_tokens: 0,
             completion_tokens: 7,
             tools_used: Vec::new(),
@@ -2118,7 +2118,7 @@ mod tests {
         assert_eq!(env["response"]["usageMetadata"]["candidatesTokenCount"], 7);
         // MEASURED (2026-11-26): Go protojson fails with a field
         // unknown ⇒ the `megadaemon` block CANNOT go inside
-        // `response` (el LS lo rechazaría).
+        // `response` (the LS would reject it).
         assert!(env["response"].get("megadaemon").is_none());
     }
 
@@ -2132,9 +2132,9 @@ mod tests {
             vendor: "MiniMax".to_string(),
             latency_ms: 12.0,
             tokens_used: 7,
-            // MEASURED (2026-11-27, CI 46074791216): faltaban los dos campos
-            // que el proveedor parsea (E0063) => el build de TEST no
-            // it compiled (the lib did).  Consistent with 'tokens_used'.
+            // MEASURED (2026-11-27, CI 46074791216): missing the two fields
+            // parsed by the provider (E0063) => the TEST build failed
+            // to compile (the lib did). Consistent with 'tokens_used'.
             prompt_tokens: 0,
             completion_tokens: 7,
             tools_used: Vec::new(),
@@ -2193,9 +2193,9 @@ mod tests {
         assert!(g.truncado, "un prompt de 125k debe recortarse");
         assert_eq!(g.bytes_prompt, enorme.chars().count());
         assert!(g.prompt.chars().count() <= max_prompt_chars());
-        // The COLA is preserved: the most recent.
+        // The TAIL is preserved: the most recent.
         assert!(g.prompt.ends_with("FINAL"));
-        // Un prompt normal NO se toca.
+        // A normal prompt is NOT touched.
         let g2 = gemini_prompt(&json!({
             "contents": [{"role": "user", "parts": [{"text": "hola"}]}]
         }))
@@ -2252,7 +2252,7 @@ mod tests {
     }
 
     // ==================================================================
-    // HERRAMIENTAS (MEASURED 2026-11-26, móvil)
+    // TOOLS (MEASURED 2026-11-26, mobile)
     // ==================================================================
 
     /// The REAL dialect that the LS commands (captured from the mobile).
@@ -2275,7 +2275,7 @@ mod tests {
     ]"#;
 
     /// The previous example, already parsed (a `&str` with `json!` would be a
-    /// *string*, no el array de herramientas).
+    /// *string*, not the tools array).
     fn tools_del_ls() -> Value {
         serde_json::from_str::<Value>(TOOLS_DEL_LS).expect("el ejemplo es JSON valido")
     }
@@ -2286,7 +2286,7 @@ mod tests {
         assert_eq!(tools.len(), 2);
         assert_eq!(tools[0]["type"], "function");
         assert_eq!(tools[0]["function"]["name"], "view_file");
-        // Los tipos de `master.Type` (MAYÚSCULAS) bajan a JSON Schema.
+        // `master.Type` types (UPPERCASE) lower to JSON Schema.
         assert_eq!(tools[0]["function"]["parameters"]["type"], "object");
         assert_eq!(
             tools[0]["function"]["parameters"]["properties"]["AbsolutePath"]["type"],
@@ -2357,7 +2357,7 @@ mod tests {
             {"role":"user","parts":[{"text":"z".repeat(500)}]},
         ]);
         let ms = acotar_mensajes(gemini_a_mensajes_openai(&contents), 600);
-        // El total de texto cabe en el tope.
+        // Total text fits within the cap.
         let total: usize = ms
             .iter()
             .map(|m| {
@@ -2369,7 +2369,7 @@ mod tests {
             })
             .sum();
         assert!(total <= 600, "total={}", total);
-        // Ningún `role:"tool"` sin su `assistant`.
+        // No `role:"tool"` without its `assistant`.
         for m in &ms {
             if m["role"] == "tool" {
                 let id = m["tool_call_id"].as_str().unwrap();
@@ -2396,9 +2396,9 @@ mod tests {
             vendor: "MiniMax".to_string(),
             latency_ms: 12.0,
             tokens_used: 7,
-            // MEASURED (2026-11-27, CI 46074791216): faltaban los dos campos
-            // que el proveedor parsea (E0063) => el build de TEST no
-            // it compiled (the lib did).  Consistent with 'tokens_used'.
+            // MEASURED (2026-11-27, CI 46074791216): missing the two fields
+            // parsed by the provider (E0063) => the TEST build failed
+            // to compile (the lib did). Consistent with 'tokens_used'.
             prompt_tokens: 0,
             completion_tokens: 7,
             tools_used: vec!["provider_tool:view_file".to_string()],
@@ -2417,7 +2417,7 @@ mod tests {
         // The text is still there...
         assert_eq!(parts[0]["text"], "voy a leerlo");
         // ...and the call travels as `functionCall` with `args` (the dialect
-        // `master.FunctionCall` del proto del LS: `name` + `args`).
+        // `master.FunctionCall` from the LS proto: `name` + `args`).
         let fc = parts
             .iter()
             .find(|p| p.get("functionCall").is_some())

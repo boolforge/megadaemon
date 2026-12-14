@@ -1,21 +1,21 @@
-//! MITM de SQLite: MegaDaemon **no** escribe en la base de datos de
-//! Antigravity, but **sees** it, **replicates** it in his own (which is more
-//! efficient and robust) and you can use an altered one.
+//! SQLite MITM: MegaDaemon does **not** write to Antigravity's database,
+//! but **observes** it, **replicates** it into its own (which is more
+//! efficient and robust), and can serve an altered copy.
 //!
 //! DESIGN (decided with the user, 2026-11-22):
 //!
-//! * La DB de Antigravity se abre **SOLO EN LECTURA** (`SQLITE_OPEN_READ_ONLY`
-//!   + `busy_timeout`) ⇒ **Antigravity puede seguir escribiendo** en ella
-//! while MegaDaemon watches her. We never blocked it or touched it.
-//! * Las **escrituras de MegaDaemon** van a **su propia base** (`sesiones.db`),
+//! * Antigravity's DB is opened **READ-ONLY** (`SQLITE_OPEN_READ_ONLY`
+//!   + `busy_timeout`) => **Antigravity can keep writing** to it
+//!   while MegaDaemon watches it. We never block or touch it.
+//! * **MegaDaemon writes** go to **its own DB** (`sesiones.db`),
 //! with normalized schema, indexes and WAL ⇒ faster and more robust than
-//!   la de Antigravity.
+//!   Antigravity's.
 //! * The **replica** copies the Antigravity DB to ours so
-//!   incremental (por `updated_at`/id), tolerando que cambie mientras tanto.
+//!   incrementally (by `updated_at`/id), tolerating concurrent changes.
 //! * The **DB served** (the "liar one") is a copy with the rows that the
 //! MITM decides (leaked or altered).  With root it is mounted on top of the
-//!   original con `mount --bind` ⇒ Antigravity lee/escribe **lo que nosotros
-//! we want**.  It can be reversed in one command.
+//!   original with `mount --bind` => Antigravity reads/writes **what we
+//!   want**. Reversible with a single command.
 //!
 //! It is the "MITM for SQLite" that is needed for Antigravity to stop
 //! own your own data.
@@ -29,11 +29,11 @@ pub fn ruta_db_propia() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("sesiones.db")
 }
 
-/// Directorio de datos de Antigravity.
+/// Antigravity data directory.
 ///
 /// Accepts the **two** variable names used by the repo modules
 /// (`MEGADAEMON_AGY_DIR` and `MEGADAEMON_ANTIGRAVITY_DIR`): before each module
-/// leía el suyo y apuntaban a sitios distintos.
+/// read its own and pointed to different places.
 pub fn dir_antigravity() -> PathBuf {
     for var in ["MEGADAEMON_AGY_DIR", "MEGADAEMON_ANTIGRAVITY_DIR"] {
         if let Ok(v) = std::env::var(var) {
@@ -46,13 +46,13 @@ pub fn dir_antigravity() -> PathBuf {
     PathBuf::from("/data/user/0/com.agy/files/.gemini/antigravity-app")
 }
 
-/// Candidatas a la DB de Antigravity, en orden de preferencia.
+/// Candidates for Antigravity's DB, in order of preference.
 ///
-/// MEASURED (2026-11-22, S21 Ultra) + **conflicto real del repo**:
-/// `antigravity_sessions.rs` leía `…/antigravity-app/conversation_summaries.db`
-/// y `sqlite_mitm.rs` leía `…/antigravity-app/conversations/conversation_summaries.db`.
+/// MEASURED (2026-11-22, S21 Ultra) + **real repo conflict**:
+/// `antigravity_sessions.rs` read `.../antigravity-app/conversation_summaries.db`
+/// and `sqlite_mitm.rs` read `.../antigravity-app/conversations/conversation_summaries.db`.
 /// With MITM active, mount the wrong file = **do not mount anything**:
-/// por eso se **detecta** cuál existe en vez de suponerlo.
+/// so we **detect** which one exists instead of guessing.
 pub fn candidatas_db_antigravity() -> Vec<PathBuf> {
     let dir = dir_antigravity();
     vec![
@@ -73,7 +73,7 @@ pub fn ruta_db_antigravity() -> PathBuf {
 /// Path to the MITM **helper** (the script that does the bind-mount).
 ///
 /// On mobile: the Magisk module (`/data/adb/modules/megadaemon_mitm_sqlite/`).
-/// En el repo: `deploy/magisk-mitm-sqlite/mitm-sqlite.sh` (desarrollo).
+/// In the repo: `deploy/magisk-mitm-sqlite/mitm-sqlite.sh` (development).
 pub fn ruta_helper_mitm() -> Option<PathBuf> {
     if let Ok(v) = std::env::var("MEGADAEMON_MITM_HELPER") {
         let t = v.trim();
@@ -94,7 +94,7 @@ pub fn ruta_helper_mitm() -> Option<PathBuf> {
             return Some(p);
         }
     }
-    // En el repo: <raiz>/deploy/magisk-mitm-sqlite/mitm-sqlite.sh
+    // In the repo: <root>/deploy/magisk-mitm-sqlite/mitm-sqlite.sh
     let raiz = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .map(|p| p.to_path_buf())
@@ -106,7 +106,7 @@ pub fn ruta_helper_mitm() -> Option<PathBuf> {
     None
 }
 
-/// Directorio de trabajo del MITM (dentro del `state_dir`).
+/// MITM working directory (inside `state_dir`).
 pub fn dir_mitm() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("mitm")
 }
@@ -126,11 +126,11 @@ pub fn ruta_estado_mitm() -> PathBuf {
 /// MEASURED: The Antigravity DB is read-only for us; ours
 /// It can be indexed and vacuumed without touching theirs.
 ///
-/// MEASURED (2026-11-30): los PRAGMAs (`journal_mode`, `synchronous`,
-/// `foreign_keys`) **no** van aqui: se aplican en [`abrir_db_propia`] con
-/// `pragma_update`.  Motivo: `PRAGMA foreign_keys` es un *no-op* dentro de
-/// una transaccion (lo documenta SQLite) y `execute_batch` no garantiza
-/// estar fuera de una => la integridad referencial podia no estar activa.
+/// MEASURED (2026-11-30): PRAGMAs (`journal_mode`, `synchronous`,
+/// `foreign_keys`) do **not** go here: they are applied in [`abrir_db_propia`] via
+/// `pragma_update`. Reason: `PRAGMA foreign_keys` is a *no-op* inside
+/// a transaction (documented by SQLite) and `execute_batch` does not guarantee
+/// running outside one => referential integrity might not be active.
 pub fn esquema_propio() -> &'static str {
     r#"
     CREATE TABLE IF NOT EXISTS conversaciones (
@@ -174,15 +174,15 @@ pub fn esquema_propio() -> &'static str {
     "#
 }
 
-/// Abre (crea) la DB propia.
+/// Opens (or creates) our own DB.
 ///
-/// MEASURED (2026-11-30): ahora con `busy_timeout` (2 s, el mismo que la DB
-/// of Antigravity) and the PRAGMAs placed **explicitly** with
-/// `pragma_update`.  Antes no habia `busy_timeout`: dos procesos (el
-/// daemon, cockpit and MCP tool) would crash with "database is
-/// locked"; y los PRAGMAs iban dentro del `execute_batch` del esquema,
-/// donde `PRAGMA foreign_keys` es un *no-op* si hay una transaccion
-/// abierta => la integridad referencial no estaba garantizada.
+/// MEASURED (2026-11-30): now with `busy_timeout` (2 s, same as Antigravity's
+/// DB) and PRAGMAs set **explicitly** with
+/// `pragma_update`. Previously there was no `busy_timeout`: two processes (the
+/// daemon, cockpit, and MCP tool) would collide with "database is
+/// locked"; and PRAGMAs were inside the schema's `execute_batch`,
+/// where `PRAGMA foreign_keys` is a *no-op* if a transaction is
+/// open => referential integrity was not guaranteed.
 pub fn abrir_db_propia() -> Result<Connection, String> {
     let ruta = ruta_db_propia();
     if let Some(p) = ruta.parent() {
@@ -191,8 +191,8 @@ pub fn abrir_db_propia() -> Result<Connection, String> {
     let con = Connection::open(&ruta).map_err(|e| format!("abrir {}: {e}", ruta.display()))?;
     con.busy_timeout(std::time::Duration::from_millis(2000))
         .map_err(|e| format!("busy_timeout: {e}"))?;
-    // `journal_mode` devuelve una fila ("wal"); con `pragma_update` el
-    // valor se aplica y se ignora la fila (rusqlite lo permite).
+    // `journal_mode` returns a row ("wal"); with `pragma_update` the
+    // value is applied and the row is ignored (rusqlite allows this).
     let _ = con.pragma_update(None, "journal_mode", "WAL");
     let _ = con.pragma_update(None, "synchronous", "NORMAL");
     let _ = con.pragma_update(None, "foreign_keys", "ON");
@@ -201,7 +201,7 @@ pub fn abrir_db_propia() -> Result<Connection, String> {
     Ok(con)
 }
 
-/// Abre la DB de Antigravity **en sólo lectura** con `busy_timeout`.
+/// Opens Antigravity's DB **read-only** with `busy_timeout`.
 ///
 /// Antigravity never crashes: if it's writing, we retry for a while and
 /// If not, we return the error (without touching it).
@@ -219,11 +219,11 @@ pub fn abrir_antigravity_ro() -> Result<Connection, String> {
 }
 
 /// Normalizes an identifier: the empty string (or with spaces) is **not** a
-/// identificador válido ⇒ `None`.
+/// valid identifier => `None`.
 ///
-/// MEASURED: en la DB de Antigravity `parent_conversation_id` tiene default
-/// `''` (cadena vacía) en vez de NULL ⇒ contarlo como "tiene padre" da
-/// recuentos **incorrectos**.
+/// MEASURED: in Antigravity's DB `parent_conversation_id` defaults to
+/// `''` (empty string) instead of NULL => counting it as "has parent" gives
+/// **wrong** counts.
 pub fn normaliza_id(v: Option<&str>) -> Option<String> {
     let s = v?.trim();
     if s.is_empty() {
@@ -242,20 +242,20 @@ pub struct Conversacion {
     pub creada: i64,
     pub actualizada: i64,
     pub pasos: i64,
-    /// Copia **fiel** de la fila de origen (mismas claves y valores).
+    /// **Faithful** copy of the source row (same keys and values).
     ///
     /// NO synthetic keys are added: the `meta` is also used as
     /// column list when writing the served DB and when re-merging, and a
     /// key that does not exist in the real table causes the INSERT to fail
     /// (`table conversation_summaries has no column named battle_id`).
     pub meta: Value,
-    /// `battle_id` normalizado (campo propio de Antigravity, opcional).
+    /// Normalized `battle_id` (Antigravity-specific field, optional).
     pub battle_id: Option<String>,
-    /// `winning_conversation_id` normalizado (opcional).
+    /// Normalized `winning_conversation_id` (optional).
     pub winning_conversation_id: Option<String>,
 }
 
-/// Columnas **reales** de una tabla (MEASURED: `PRAGMA table_info`).
+/// **Actual** columns of a table (MEASURED: `PRAGMA table_info`).
 ///
 /// It's the real list: the `meta` of a row can bring keys
 /// synthetics, but the destination table only accepts yours.
@@ -274,7 +274,7 @@ fn columnas_reales(con: &Connection, tabla: &str) -> Vec<String> {
 
 /// The Antigravity table (same environment variable on all three sites
 /// that use it: MEASURED, reading it in three places was a way to
-/// desincronizaran).
+/// get out of sync).
 pub fn tabla_antigravity() -> String {
     std::env::var("MEGADAEMON_AGY_TABLE").unwrap_or_else(|_| "conversation_summaries".to_string())
 }
@@ -296,7 +296,7 @@ pub fn huella(s: &str) -> String {
 /// The schema of **all** tables in the source (`sqlite_master`).
 ///
 /// MEASURED (2026-11-30): Previously the schema of **a** table was copied.  The
-/// DB servida se montaba encima de la original con `mount --bind`: si la
+/// served DB was mounted over the original with `mount --bind`: if the
 /// app asked for another table, found "no such table" ⇒ MITM broke the
 /// app instead of lying to him.  Copy the entire schema (and the data only
 /// from the main table) is the difference between "lying" and "breaking up".
@@ -307,8 +307,8 @@ pub fn esquemas_todas(con: &Connection) -> Vec<(String, String)> {
         Ok(s) => s,
         Err(_) => return Vec::new(),
     };
-    // MEASURED (2026-11-30): el iterador de `query_map` PRESTA de `st`; si el
-    // `match` devuelve el iterador vivo, `st` muere antes => "does not live
+    // MEASURED (2026-11-30): `query_map`'s iterator BORROWS from `st`; if the
+    // `match` returns the live iterator, `st` dies first => "does not live
     // long enough". The result is linked in its own sentence.
     let salida: Vec<(String, String)> =
         match st.query_map([], |r| -> rusqlite::Result<(String, String)> {
@@ -320,12 +320,12 @@ pub fn esquemas_todas(con: &Connection) -> Vec<(String, String)> {
     salida
 }
 
-/// Convierte un valor de SQLite al tipo de `rusqlite` **sin perder el BLOB**.
+/// Converts a SQLite value to `rusqlite`'s type **without losing BLOBs**.
 ///
 /// MEASURED (2026-11-30): previously the BLOB came out as hexadecimal TEXT (the
-/// camino viejo: `ValueRef::Blob` -> hex -> `Value::String` -> TEXT) ⇒ la
+/// old path: `ValueRef::Blob` -> hex -> `Value::String` -> TEXT) => the
 /// DB served was not a clone of the original but a translation, and a
-/// columna BLOB acababa siendo TEXT.
+/// BLOB column ended up as TEXT.
 pub fn valor_ref_a_sql(v: rusqlite::types::ValueRef<'_>) -> rusqlite::types::Value {
     use rusqlite::types::ValueRef;
     match v {
@@ -339,17 +339,17 @@ pub fn valor_ref_a_sql(v: rusqlite::types::ValueRef<'_>) -> rusqlite::types::Val
     }
 }
 
-/// Copia las filas de una tabla a otra, aplicando `ocultar` y `reescribir`.
+/// Copies rows from one table to another, applying `ocultar` and `reescribir`.
 ///
 /// A **single** implementation for the served DB and for the re-merge: before
 /// each had their own loop and their own conversion ⇒ they could
 /// diverge (and they diverged: the re-merge lost the BLOB).
 ///
-/// * `origen` y `destino` son conexiones distintas (el destino se escribe).
-/// * `columnas` = las columnas reales de la tabla de origen.
-/// * `reescribir` = mapa `valor viejo -> valor nuevo` (sustituye el
-///   contenido de una celda de texto).
-/// * `modo` = `REPLACE` (DB servida: la fila mandada) o `IGNORE` (re-merge:
+/// * `origen` and `destino` are separate connections (destino is written to).
+/// * `columnas` = the actual columns of the source table.
+/// * `reescribir` = map `old value -> new value` (replaces the
+///   content of a text cell).
+/// * `modo` = `REPLACE` (served DB: the supplied row wins) or `IGNORE` (re-merge:
 /// the row that was already in the original wins).
 pub fn copiar_filas(
     origen: &Connection,
@@ -376,16 +376,16 @@ pub fn copiar_filas(
     let mut st = origen
         .prepare(&consulta)
         .map_err(|e| format!("prepare: {e}"))?;
-    // MEASURED (2026-11-30): las filas se LEEN EN CRUDO (streaming) y se
+    // MEASURED (2026-11-30): rows are READ RAW (streaming) and
     // They write as is.  Before, they all materialized as
-    // `serde_json::Value` (un objeto JSON por fila) y luego se convertían
-    // otra vez a SQL => dos conversiones por celda y la tabla entera en
-    // memoria.
+    // `serde_json::Value` (one JSON object per row) and then converted
+    // back to SQL => two conversions per cell and the whole table in
+    // memory.
     let mut filas = st.query([]).map_err(|e| format!("query: {e}"))?;
     let mut n = 0usize;
     loop {
-        // MEASURED (2026-11-30): en rusqlite 0.32 `Rows::next()` devuelve
-        // `Result<Option<&Row>>` (el Result POR FUERA del Option).
+        // MEASURED (2026-11-30): in rusqlite 0.32 `Rows::next()` returns
+        // `Result<Option<&Row>>` (`Result` OUTSIDE `Option`).
         let fila = match filas.next() {
             Ok(Some(f)) => f,
             Ok(None) => break,
@@ -402,8 +402,8 @@ pub fn copiar_filas(
             }
             vals.push(v);
         }
-        // El `id` de la fila (para `ocultar`): la primera columna que se
-        // llame `conversation_id` o `id`, si la hay.
+        // The row's `id` (for `ocultar`): the first column named
+        // `conversation_id` or `id`, if present.
         let id = columnas
             .iter()
             .position(|c| c == "conversation_id" || c == "id")
@@ -431,7 +431,7 @@ pub fn copiar_filas(
 
 /// Read Antigravity DB conversations (read-only).
 ///
-/// `tabla` = el nombre real de la tabla (medido: `conversation_summaries`).
+/// `tabla` = the actual table name (measured: `conversation_summaries`).
 pub fn leer_conversaciones(
     con: &Connection,
     tabla: &str,
@@ -497,7 +497,7 @@ pub fn leer_conversaciones(
             .and_then(|v| v.as_i64())
             .unwrap_or(0);
         let pasos = f.get("steps").and_then(|v| v.as_i64()).unwrap_or(0);
-        // El `meta` es la copia FIEL de la fila (sin claves sintéticas):
+        // `meta` is the FAITHFUL copy of the row (no synthetic keys):
         // It is used as a list of columns when writing the served DB.
         let meta = f.clone();
         out.push(Conversacion {
@@ -515,15 +515,15 @@ pub fn leer_conversaciones(
     Ok(out)
 }
 
-/// Parsea las reglas de reescritura ("viejo" -> "nuevo").
+/// Parses rewrite rules ("old" -> "new").
 ///
-/// MEASURED (2026-11-30): el MCP las daba como `"viejo=nuevo"` y **cada**
-/// superficie las parseaba por su cuenta => podian divergir (y el
-/// `reescribir` de la web UI no existia todavia).  Ahora hay UNA funcion
+/// MEASURED (2026-11-30): MCP passed them as `"old=new"` and **each**
+/// surface parsed them on its own => they could diverge (and the
+/// web UI's `reescribir` did not exist yet). Now there is ONE function
 /// and both surfaces use it.
 ///
-/// Acepta las dos formas: `["viejo=nuevo"]` (la del MCP) y
-/// `[["viejo","nuevo"]]` (la natural del JSON de la web UI).
+/// Accepts both forms: `["old=new"]` (MCP) and
+/// `[["old","new"]]` (natural JSON from the web UI).
 pub fn parsear_reescrituras(v: Option<&Value>) -> Vec<(String, String)> {
     let Some(a) = v.and_then(|x| x.as_array()) else {
         return Vec::new();
@@ -545,19 +545,19 @@ pub fn parsear_reescrituras(v: Option<&Value>) -> Vec<(String, String)> {
     out
 }
 
-/// Replica de la DB de Antigravity a la DB propia de MegaDaemon.
+/// Replicates Antigravity's DB into MegaDaemon's own DB.
 ///
 /// * Does not touch Antigravity (read only).
 /// * Insert/update in ours (upsert).
 /// * Detects **orphans** (children whose father does not exist) ⇒ data that the
-///   esquema de Antigravity no expresa bien (cadena vacía en vez de NULL).
+///   Antigravity schema does not express well (empty string instead of NULL).
 ///
 /// MEASURED (2026-11-30), the three defects it had:
-/// * `huerfanos` se devolvía con la fórmula `ids - ins`, que da **0**
+/// * `huerfanos` was returned with the formula `ids - ins`, which is **0**
 /// always (the actual counter was calculated and not returned).
-/// * `actualizadas` era **siempre 0** (`let upd = 0u64;` y nunca se
-///   tocaba).
-/// * los huérfanos se buscaban con **un `SELECT` por fila** (N+1).
+/// * `actualizadas` was **always 0** (`let upd = 0u64;` and never
+///   touched).
+/// * orphans were checked with **one `SELECT` per row** (N+1).
 ///
 /// Now: one query for existing ids and another for fingerprints ⇒
 /// **2 queries**, not N+1; and the metrics are true.
@@ -572,7 +572,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
 
     // MEASURED (2026-11-30): the ids that are ALREADY in our DB (A
     // query) and the saved fingerprints (ANOTHER query).  Before: a
-    // `SELECT COUNT(*)` POR FILA para los huérfanos.
+    // `SELECT COUNT(*)` PER ROW for orphans.
     let existentes: std::collections::HashSet<String> = {
         let mut st = dst
             .prepare("SELECT id FROM conversaciones")
@@ -604,7 +604,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
     // The parents that exist: those that were already there + those of this lot (which
     // are inserted above, in the same transaction).  MEASURED: the calculation
     // old (one SELECT per row) looked at the table AFTER the upsert, like this
-    // que un padre de este lote ya estaba => esta es la misma semántica.
+    // a parent from this batch was already present => same semantics.
     let mut conocidos: std::collections::HashSet<String> = existentes.clone();
     conocidos.extend(ids.iter().cloned());
 
@@ -613,7 +613,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
         let tx = dst.transaction().map_err(|e| format!("tx: {e}"))?;
         for f in &filas {
             // In the OWN DB if we put the normalized keys
-            // (`battle_id`, `winning_conversation_id`): alli son datos
+            // (`battle_id`, `winning_conversation_id`): there they are useful
             // useful and there is no risk of collision with the scheme.
             let mut m = f.meta.as_object().cloned().unwrap_or_default();
             if !m.contains_key("battle_id") {
@@ -626,13 +626,13 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
                 );
             }
             let meta = serde_json::to_string(&Value::Object(m)).unwrap_or_default();
-            // MEASURED (2026-11-30): la huella va sobre el `meta_json` EXACTO
+            // MEASURED (2026-11-30): the fingerprint is over the EXACT `meta_json`
             // that is written, so compare what was compared.
             let h = huella(&meta);
             let previa = guardadas.get(&f.id);
             if previa == Some(&h) {
                 // The row has not changed: it is not rewritten (it was the cost
-                // dominante: serializar + upsert + tres índices).
+                // dominant cost: serialize + upsert + three indexes).
                 sin_cambios += 1;
                 continue;
             }
@@ -648,9 +648,9 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
                 )
                 .map_err(|e| format!("upsert: {e}"))?;
             if n > 0 {
-                // MEASURED (2026-11-30): `insertadas`/`actualizadas` se
-                // cuentan de verdad (antes `actualizadas` era 0 siempre y
-                // `insertadas_o_actualizadas` era el número de filas).
+                // MEASURED (2026-11-30): `insertadas`/`actualizadas` are
+                // actually counted (previously `actualizadas` was always 0 and
+                // `insertadas_o_actualizadas` was just the row count).
                 if existentes.contains(&f.id) {
                     upd += 1;
                 } else {
@@ -664,7 +664,7 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
             .map_err(|e| format!("huella: {e}"))?;
         }
         // Orphans: those who have a father but the father is not in the table.
-        // MEASURED (2026-11-30): con el conjunto `conocidos` (una consulta
+        // MEASURED (2026-11-30): using the `conocidos` set (one query
         // instead of one per row).
         for f in &filas {
             if let Some(p) = &f.parent_id {
@@ -702,10 +702,10 @@ pub fn replicar(limite: usize) -> Result<Value, String> {
 }
 
 /// **The "lying" DB**: a copy of the Antigravity one with the rows that
-/// decidamos.  Se sirve con `mount --bind` (root) sobre la original.
+/// we decide. Served via `mount --bind` (root) over the original.
 ///
-/// `ocultar`: ids de conversaciones que NO deben aparecer.
-/// `reescribir`: sustitucion de texto en la columna `state` (para mentir sobre el
+/// `ocultar`: conversation IDs that must NOT appear.
+/// `reescribir`: text replacement in the `state` column (to lie about a
 /// status of a session).
 pub fn generar_db_servida(
     ocultar: &[String],
@@ -716,15 +716,15 @@ pub fn generar_db_servida(
     generar_db_servida_desde(&src_path, ocultar, reescribir, destino)
 }
 
-/// Igual que [`generar_db_servida`] pero con la **DB de origen** explicita
+/// Same as [`generar_db_servida`] but with an explicit **source DB**
 /// (testable without the cell phone).
 ///
-/// MEASURED (2026-11-30), los cuatro arreglos:
+/// MEASURED (2026-11-30), the four fixes:
 /// * the source was opened **TWO** times (once for reading, once for the schema):
 /// now a single connection.
-/// * las filas se materializaban TODAS como `serde_json::Value` (un objeto
+/// * rows were ALL materialized as `serde_json::Value` (one JSON
 /// JSON per row) and then converted back to SQL: now they are read
-///   **en crudo** y en **crudo** (streaming) se escriben.
+///   **raw** and written **raw** (streaming).
 /// * a BLOB came out as hexadecimal TEXT: now it comes out as BLOB.
 /// * the schema of **one** table was copied: now the schema of **all** is copied
 /// (if not, the app requested a table that did not exist and MITM would break it).
@@ -741,28 +741,28 @@ pub fn generar_db_servida_desde(
         .map_err(|e| format!("busy_timeout: {e}"))?;
     let tabla = tabla_antigravity();
     // MEASURED (2026-11-23): INSERT columns are taken from SCHEMA
-    // REAL de la tabla, no de las claves del `meta` (que pueden traer
-    // claves sinteticas que la tabla no tiene: `battle_id`, ...).
+    // REAL schema of the table, not from `meta` keys (which may contain
+    // synthetic keys the table does not have: `battle_id`, ...).
     let nombres: Vec<String> = columnas_reales(&src, &tabla);
     if nombres.is_empty() {
         return Err(format!("no encuentro la tabla {tabla}"));
     }
     // MEASURED (2026-11-30): the schema for ALL tables, not just the
-    // la principal.  La DB servida se monta encima de la original: si la
-    // app abre otra tabla, "no such table" => el MITM rompia la app.
+    // main one. The served DB is mounted over the original: if the
+    // app opens another table, "no such table" => MITM broke the app.
     let esquemas = esquemas_todas(&src);
     if !esquemas.iter().any(|(n, _)| n == &tabla) {
         return Err(format!("no encuentro la tabla {tabla}"));
     }
 
-    // MEASURED (2026-11-23): se escribe en un TEMPORAL y se renombra al
-    // final => la DB servida solo se sustituye cuando la nueva esta
+    // MEASURED (2026-11-23): written to a TEMP file and renamed at the
+    // end => the served DB is only replaced once the new one is
     // COMPLETE (if cut in half, the destination retains the previous one).
     let temporal = destino.with_extension("tmp");
     let _ = std::fs::remove_file(&temporal);
     let mut dst = Connection::open(&temporal).map_err(|e| format!("abrir destino: {e}"))?;
     for (nombre, sql) in &esquemas {
-        // Las tablas internas de SQLite (`sqlite_sequence`) no se crean a
+        // SQLite internal tables (`sqlite_sequence`) are not created by
         // hand: SQLite creates them when necessary.
         if nombre.starts_with("sqlite_") {
             continue;
@@ -772,7 +772,7 @@ pub fn generar_db_servida_desde(
     }
     // MEASURED (2026-11-30): the rewrite goes in a MAP (O(1) per cell);
     // Before, the list of rules was traversed for each cell
-    // (O(filas x columnas x reglas)) con un `clone` de `String` cada vez.
+    // (O(rows x columns x rules)) with a `String` `clone` each time.
     let mapa: std::collections::HashMap<String, String> = reescribir
         .iter()
         .map(|(de, a)| (de.clone(), a.clone()))
@@ -780,11 +780,11 @@ pub fn generar_db_servida_desde(
     let insertadas = copiar_filas(&src, &mut dst, &tabla, &nombres, ocultar, &mapa, "REPLACE")?;
     // The DB served goes in **WAL**: the daemon reader (which replicates it)
     // and the writer (the app, through bind-mount) is NOT blocked
-    // mutuamente.  En rollback-journal un lector SI bloquea al escritor
-    // => la app se quedaria colgada, que es justo lo que hay que evitar.
+    // each other. In rollback-journal mode a reader DOES block the writer
+    // => the app would hang, which is exactly what we must avoid.
     let _ = dst.pragma_update(None, "journal_mode", "WAL");
     let _ = dst.pragma_update(None, "synchronous", "NORMAL");
-    // Publicacion ATOMICA: soltar el WAL y renombrar el temporal.
+    // ATOMIC publication: release WAL and rename temp file.
     drop(dst);
     std::fs::rename(&temporal, destino)
         .map_err(|e| format!("publicar {}: {e}", destino.display()))?;
@@ -802,7 +802,7 @@ pub fn generar_db_servida_desde(
 /// The EXACT command to serve the lying DB (root) and to roll back.
 ///
 /// **Not executed here**: Text is returned for the user or the
-/// supervisor lo apliquen (los montajes necesitan root).
+/// supervisor to apply (mounts require root).
 pub fn plan_montaje(destino: &Path) -> Value {
     let original = ruta_db_antigravity();
     json!({
@@ -819,25 +819,25 @@ pub fn plan_montaje(destino: &Path) -> Value {
 }
 
 // =========================================================================
-// MITM REAL: activar / desactivar / estado / capturar
+// REAL MITM: activate / deactivate / status / capture
 // =========================================================================
 //
 // MITM **really** is three pieces that fit together:
 //
-//   1. `generar_db_servida`  -> la DB "mentirosa" (WAL, filtrada).
-//   2. `mount -o bind`       -> la app (com.agy) escribe en la mentirosa;
+//   1. `generar_db_servida`  -> the "lying" DB (WAL, filtered).
+//   2. `mount -o bind`       -> the app (com.agy) writes to the lying one;
 // the original remains INTACT on its partition.
-//   3. `replicar`            -> el motor de réplica (SOLO LECTURA +
+//   3. `replicar`            -> the replication engine (READ-ONLY +
 // busy_timeout 2000 ms) read along the route
 // mounted ⇒ captures what the app writes.
 //
 // Step 3 is the one that fulfills "without blocking the original": the replica does not
 // never writes to the app's DB, and the served DB is in WAL (reader
-// y escritor conviven).  Al reactivar, `desactivar` re-mergea las filas
-// servidas en la original ⇒ Antigravity no pierde conversaciones.
+// and writer coexist). On deactivation, `desactivar` re-merges the served
+// rows into the original => Antigravity does not lose conversations.
 //
 // WHY A HELPER IN SHELL AND NOT EVERYTHING IN RUST?
-//   El montaje necesita el **namespace de montaje de Magisk** (`su -mm`),
+//   Mounting needs the **Magisk mount namespace** (`su -mm`),
 // and that namespace is *by invocation*: if the daemon were to mount on
 // one invocation and the umount in another, would not be the same namespace.
 // That's why the ENTIRE privileged sequence (mount/unmount/state)
@@ -850,8 +850,8 @@ fn shell_quote(s: &str) -> String {
 
 /// Run the MITM helper as root and return its JSON.
 ///
-/// `accion` ∈ {activar, desactivar, estado}.  `extra` son argumentos
-/// extra (`--original RUTA`, `--served RUTA`).
+/// `accion` in {activar, desactivar, estado}. `extra` are extra
+/// arguments (`--original PATH`, `--served PATH`).
 fn ejecutar_helper_mitm(accion: &str, extra: &[String]) -> Result<Value, String> {
     let helper =
         ruta_helper_mitm().ok_or_else(|| "no encuentro el helper del MITM (mitm-sqlite.sh). Sube el modulo Magisk o exporta MEGADAEMON_MITM_HELPER".to_string())?;
@@ -942,14 +942,14 @@ pub fn leer_estado_mitm_de(p: &Path) -> Option<Value> {
 
 /// **Activates** the MITM: prepares the served DB and mounts the bind-mount.
 ///
-/// Efectos (exactos):
-/// * Se genera `<state>/mitm/antigravity_servida.db` con las filas
-///   filtradas/reescritas, en modo **WAL**.
-/// * Se hace `checkpoint` del WAL de la original (para que la copia esté
-///   completa) y se **apartan** (copiando) sus ficheros `-wal`/`-shm`:
+/// Exact effects:
+/// * Generates `<state>/mitm/antigravity_servida.db` with the
+///   filtered/rewritten rows, in **WAL** mode.
+/// * Runs `checkpoint` on the original's WAL (so the copy is
+///   complete) and **moves aside** (copying) its `-wal`/`-shm` files:
 /// If the app found them, it would try to reproduce transactions from the
 /// Original DB over the served DB ⇒ "database disk image is malformed".
-/// * `mount -o bind <servida> <original>` ⇒ la app escribe en la servida.
+/// * `mount -o bind <served> <original>` => the app writes to the served DB.
 /// * The status is saved (0600).
 ///
 /// Returns the JSON of the helper + what the daemon did.
@@ -975,7 +975,7 @@ pub fn activar(ocultar: &[String], reescribir: &[(String, String)]) -> Result<Va
     // incomplete.  If it is not possible (app writing), let us know and continue.
     let (checkpoint_ok, checkpoint_motivo) = checkpoint_original(&original);
 
-    // 2) La DB servida (WAL, filtrada).
+    // 2) The served DB (WAL, filtered).
     let gen = generar_db_servida(ocultar, reescribir, &servida)?;
 
     // 3) Mounting (root).  The entire privileged block goes in ONE
@@ -1015,9 +1015,9 @@ pub fn activar(ocultar: &[String], reescribir: &[(String, String)]) -> Result<Va
     }))
 }
 
-/// `PRAGMA wal_checkpoint(TRUNCATE)` sobre la original.
+/// `PRAGMA wal_checkpoint(TRUNCATE)` on the original.
 ///
-/// Devuelve `(ok, motivo)`.  NUNCA bloquea más de 2 s (busy_timeout).
+/// Returns `(ok, reason)`. NEVER blocks more than 2 s (busy_timeout).
 fn checkpoint_original(original: &Path) -> (bool, String) {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let con = match Connection::open_with_flags(original, flags) {
@@ -1031,8 +1031,8 @@ fn checkpoint_original(original: &Path) -> (bool, String) {
         return (false, "no se pudo fijar busy_timeout".to_string());
     }
     match con.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
-        // MEASURED (2026-11-23): el cierre de `query_row` debe devolver un
-        // Result => E0308 con `unwrap_or(-1)` a pelo.
+        // MEASURED (2026-11-23): the `query_row` closure must return a
+        // Result => E0308 with raw `unwrap_or(-1)`.
         Ok(r.get::<_, i64>(0).unwrap_or(-1))
     }) {
         Ok(v) => {
@@ -1049,13 +1049,13 @@ fn checkpoint_original(original: &Path) -> (bool, String) {
     }
 }
 
-/// **Desactiva** el MITM: desmonta y **re-mergea**.
+/// **Deactivates** MITM: unmounts and **re-merges**.
 ///
-/// Efectos (exactos):
-/// * `umount <original>` ⇒ la ruta vuelve a ser el **fichero real**.
+/// Exact effects:
+/// * `umount <original>` => the path becomes the **real file** again.
 /// * The DB rows served in the original are re-merged ⇒
 /// Antigravity preserves the conversations you created with the active MITM.
-/// * Se borra la DB servida y sus `-wal`/`-shm`.
+/// * Deletes the served DB and its `-wal`/`-shm`.
 pub fn desactivar() -> Result<Value, String> {
     let original = ruta_db_antigravity();
     let servida = ruta_db_servida();
@@ -1116,24 +1116,24 @@ pub fn desactivar() -> Result<Value, String> {
 /// her), so the re-merge is an upsert by primary key.
 ///
 /// MEASURED (2026-11-30): now uses the SAME copy of rows as the DB
-/// servida ([`copiar_filas`]).  Antes cada uno tenia su propio bucle y su
-/// propia conversion de tipos => podian divergir, y divergian (el
-/// re-merge perdia el BLOB).
+/// served DB ([`copiar_filas`]). Previously each had its own loop and its
+/// own type conversion => they could diverge, and did (the
+/// re-merge lost BLOBs).
 fn remergear_servida_en_original(servida: &Path, original: &Path) -> Result<Value, String> {
     let tabla = tabla_antigravity();
 
-    // 1) Leer la servida (solo lectura + busy_timeout: no bloquea a nadie).
+    // 1) Read the served DB (read-only + busy_timeout: blocks nobody).
     let flags_s = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let src = Connection::open_with_flags(servida, flags_s)
         .map_err(|e| format!("abrir servida RO {}: {e}", servida.display()))?;
     src.busy_timeout(std::time::Duration::from_millis(2000))
         .map_err(|e| format!("busy_timeout servida: {e}"))?;
     // MEASURED (2026-11-23): columns of the REAL SCHEME of the DB served (the
-    // original tiene el mismo esquema), no de las claves del `meta`
+    // original has the same schema), not from `meta` keys
     // (which can bring synthetic keys that the table does not have).
     let nombres: Vec<String> = columnas_reales(&src, &tabla);
 
-    // 2) Escribir en la original (ya desmontada => es el fichero real).
+    // 2) Write to the original (already unmounted => it is the real file).
     let flags_o = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let mut dst = Connection::open_with_flags(original, flags_o)
         .map_err(|e| format!("abrir original RW {}: {e}", original.display()))?;
@@ -1147,16 +1147,16 @@ fn remergear_servida_en_original(servida: &Path, original: &Path) -> Result<Valu
             "motivo": "the served DB has no rows to re-merge",
         }));
     }
-    // `INSERT OR IGNORE` (NO `OR REPLACE`): las filas que ya estan en la
-    // original se **conservan tal cual** => las conversaciones ocultas o
+    // `INSERT OR IGNORE` (NOT `OR REPLACE`): rows already in the
+    // original are **preserved as-is** => conversations hidden or
     // with the state rewritten by the MITM they continue "lying" after
     // restore.  Only the conversations that the app created are ADDED
     // during MITM (which did not exist in the original).
     //
-    // MEASURED (2026-11-23): `INSERT OR IGNORE` devuelve 0 cuando OMITE la
+    // MEASURED (2026-11-23): `INSERT OR IGNORE` returns 0 when it SKIPS the
     // row (already exists). Before it was counted the same and the metric
     // "rows_re_merged" said "inserted" when in reality they were
-    // "leidas".
+    // "read".
     let mapa = std::collections::HashMap::new();
     let n = copiar_filas(&src, &mut dst, &tabla, &nombres, &[], &mapa, "IGNORE")?;
     Ok(json!({
@@ -1185,7 +1185,7 @@ pub fn estado_mitm() -> Result<Value, String> {
         Err(e) => json!({ "ok": false, "error": e }),
     };
 
-    // Última captura (la tabla `replicacion` de la DB propia).
+    // Last capture (the `replicacion` table of our own DB).
     let ultima = abrir_db_propia()
         .ok()
         .and_then(|c| {
@@ -1229,11 +1229,11 @@ pub fn estado_mitm() -> Result<Value, String> {
 
 /// **Captures** the app's writes to the canonical DB.
 ///
-/// Es el motor de réplica ya existente (`replicar`), que:
-/// * lee la DB de Antigravity en **SOLO LECTURA** con `busy_timeout` 2000 ms
+/// Uses the existing replication engine (`replicar`), which:
+/// * reads Antigravity's DB **READ-ONLY** with `busy_timeout` 2000 ms
 /// ⇒ does not block the app (and with the DB served in WAL, reader and writer
-///   conviven);
-/// * vuelca en la DB propia (`sesiones.db`, WAL, indexada) con upsert.
+///   coexist);
+/// * dumps into our own DB (`sesiones.db`, WAL, indexed) via upsert.
 pub fn capturar(limite: usize) -> Result<Value, String> {
     let r = replicar(limite)?;
     Ok(json!({
@@ -1312,7 +1312,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // MITM real (activar / desactivar / estado / capturar)
+    // Real MITM (activate / deactivate / status / capture)
     // -----------------------------------------------------------------
 
     #[test]

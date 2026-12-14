@@ -3,75 +3,75 @@
 //! WHAT IS THIS MODULE
 //! ------------------
 //! Antigravity (the Google IDE/agent installed on the user's phone)
-//! levanta su *language server* en `127.0.0.1:45157` (**HTTPS con
-//! certificado autofirmado**).  Ese language server habla **Connect RPC**
+//! starts its *language server* on `127.0.0.1:45157` (**HTTPS with a
+//! self-signed certificate**). That language server speaks **Connect RPC**
 //! (protobuf over JSON) with a single service:
 //!
 //! ```text
-//! POST https://127.0.0.1:45157/exa.language_server_pb.LanguageServerService/<Metodo>
+//! POST https://127.0.0.1:45157/exa.language_server_pb.LanguageServerService/<Method>
 //! Content-Type: application/json
 //! Connect-Protocol-Version: 1
-//! x-codeium-csrf-token: <csrfToken del __APP_CONFIG__ del SPA>
+//! x-codeium-csrf-token: <csrfToken from SPA's __APP_CONFIG__>
 //! ```
 //!
-//! The token exits `GET /` (the SPA serves `window.__APP_CONFIG__ = {...}`) and
-//! **it is never** written in the repo, in the log or in the chat: it is only
-//! publica su `sha16` (identificador, no reversible).
+//! The token comes from `GET /` (the SPA serves `window.__APP_CONFIG__ = {...}`) and
+//! is **never** written to the repo, logs, or chat: only its
+//! `sha16` (non-reversible identifier) is published.
 //!
 //! ACTUAL MEASUREMENTS (user's Samsung S21 Ultra, 2026-11-22 14:0x)
 //! -----------------------------------------------------------
-//! **Authentication (measured, not inferred)**: the language server **does not** request
-//! Google OAuth for your local API. Requests **a single CSRF token** that the
-//! propio SPA publica en `window.__APP_CONFIG__.csrfToken`, y lo exige en la
-//! cabecera **`x-codeium-csrf-token`** (nombre EXACTO: `X-CSRF-Token` o
-//! `Authorization` **no** valen).
+//! **Authentication (measured, not inferred)**: the language server **does not** require
+//! Google OAuth for its local API. It requires **a single CSRF token** that the
+//! SPA itself publishes in `window.__APP_CONFIG__.csrfToken`, passed in the
+//! **`x-codeium-csrf-token`** header (EXACT name: `X-CSRF-Token` or
+//! `Authorization` do **not** work).
 //!
-//! | petición | resultado medido |
+//! | request | measured result |
 //! |---|---|
-//! | sin cabecera | **401** `{"code":"unauthenticated","message":"unauthenticated: missing CSRF token"}` |
-//! | `x-codeium-csrf-token: <csrf del SPA>` | **200** + JSON del método |
+//! | no header | **401** `{"code":"unauthenticated","message":"unauthenticated: missing CSRF token"}` |
+//! | `x-codeium-csrf-token: <SPA csrf>` | **200** + method JSON |
 //!
 //! The Google session **does** exist and is something else: `GetAuthStatus` → **200**
-//! `{"authResult":{"hasValidAuth":true,…}}`, y el token OAuth vive en
+//! `{"authResult":{"hasValidAuth":true,…}}`, and the OAuth token lives at
 //! `/data/user/0/com.agy/files/.gemini/jetski-standalone-oauth-token`
-//! (1740 B, sha16 `1028cbc50fe6b8db`). Ese token **no** es lo que abre la API
-//! local del language server.
+//! (1740 B, sha16 `1028cbc50fe6b8db`). That token is **not** what unlocks the
+//! local language server API.
 //!
 //! * `GetStatus` → **200** `{}`; `GetCapabilities` → **200**
 //!   `{"supportsHookResultProtoBytes":true}`.
-//! * `GetAvailableModels {}` → **200** con **36 modelos** reales (Claude Opus
-//!   5.5, Claude Sonnet 5.5, Gemini 3.x/4.x, GPT-OSS 120B…) y su
+//! * `GetAvailableModels {}` → **200** with **36 real models** (Claude Opus
+//!   5.5, Claude Sonnet 5.5, Gemini 3.x/4.x, GPT-OSS 120B…) and its
 //!   `defaultAgentModelId=gemini-4-neon-high`.
-//! * `GetCascadeModelConfigData {}` → **200** con `clientModelConfigs`.
-//! * `GetUserSettings {}` → **501** `unimplemented` (no existe en este build).
+//! * `GetCascadeModelConfigData {}` → **200** with `clientModelConfigs`.
+//! * `GetUserSettings {}` → **501** `unimplemented` (does not exist in this build).
 //! * `SetUserSettings {}` → **501** `unimplemented` (cannot write the
-//!   catálogo por RPC).
-//! * `SearchConversations {"query":"README","limit":3}` → **200** con
+//!   catalog over RPC).
+//! * `SearchConversations {"query":"README","limit":3}` → **200** with
 //!   `{"results":[{"cascadeId":…,"title":…,"workspaceName":…,"snippet":…}]}`.
 //! * `GetAllCascadeTrajectories {"exclude_subtrajectories":true}` → **200**
-//!   con `{"trajectorySummaries":{"<cascadeId>":{…}}}`.
-//! * `GetCascadeTrajectory {"cascadeId":…}` → **200** con la trayectoria y
-//!   sus `steps`.
-//! * `GetMcpServerStates {}` → **200** con `{"states":[{"spec":{…},"status":…}]}`.
+//!   with `{"trajectorySummaries":{"<cascadeId>":{…}}}`.
+//! * `GetCascadeTrajectory {"cascadeId":…}` → **200** with the trajectory and
+//!   its `steps`.
+//! * `GetMcpServerStates {}` → **200** with `{"states":[{"spec":{…},"status":…}]}`.
 //! * `StartCascade {"source":"CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT"}` →
 //!   **200** `{"cascadeId":"…"}`.
 //! * `SendUserCascadeMessage {"cascadeId":…,"items":[{"text":…}]}` → **200** `{}`.
 //! * `GetConversationMetadata {}` → **400**
-//!   `invalid_argument: conversation_id is required` (error Connect real).
+//!   `invalid_argument: conversation_id is required` (real Connect error).
 //!
-//! **Traducción de ids**: el catálogo trae el id real (`gemini-4-hydrogen-medium`)
-//! y, dentro, el `model` ofuscado (`MODEL_PLACEHOLDER_M526`). El estado del
-//! móvil guarda el **ofuscado** (`last_selected_agent_model`), así que este
-//! module solves both senses with the live catalog (see
+//! **ID translation**: the catalog carries the real ID (`gemini-4-hydrogen-medium`)
+//! and, inside it, the obfuscated `model` (`MODEL_PLACEHOLDER_M526`). The mobile
+//! state stores the **obfuscated** ID (`last_selected_agent_model`), so this
+//! module resolves both directions using the live catalog (see
 //! [`model_catalog_from`]).
 //!
-//! REGLAS
+//! RULES
 //! ------
-//! * **Ningún secreto sale del módulo**: el CSRF sólo se expone como `sha16`.
-//! * Todo el parseo es **puro y testeable**: las funciones `*_from_*` reciben
-//!   el texto y no tocan la red; la red vive sólo en [`AntigravityBridge`].
-//! * Always limited times (no infinite waits) and errors that
-//!   dicen **exactamente** qué pasó.
+//! * **No secret leaves the module**: the CSRF token is only exposed as `sha16`.
+//! * All parsing is **pure and testable**: `*_from_*` functions take
+//!   text and never touch the network; networking lives only in [`AntigravityBridge`].
+//! * Always bounded timeouts (no infinite waits) and errors that
+//!   state **exactly** what happened.
 
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -82,26 +82,26 @@ use std::time::Duration;
 pub const DEFAULT_PORT: u16 = 45157;
 /// Default host: the language server only listens in loopback.
 pub const DEFAULT_HOST: &str = "127.0.0.1";
-/// Servicio Connect RPC con **331 métodos** (descubierto en `main.js`).
+/// Connect RPC service with **331 methods** (discovered in `main.js`).
 pub const SERVICE: &str = "exa.language_server_pb.LanguageServerService";
 /// CSRF token header (accepted by the Antigravity language server).
 pub const CSRF_HEADER: &str = "x-codeium-csrf-token";
-/// Versión del protocolo Connect.
+/// Connect protocol version.
 pub const CONNECT_VERSION: &str = "1";
 /// SPA path that carries the `__APP_CONFIG__` with the CSRF.
 pub const SPA_PATH: &str = "/";
 /// `source` from `StartCascade` for a cascade launched by the client.
 pub const SOURCE_CASCADE_CLIENT: &str = "CORTEX_TRAJECTORY_SOURCE_CASCADE_CLIENT";
-/// `trajectory_type` de `StartCascade` para una conversación de usuario.
+/// `trajectory_type` of `StartCascade` for a user conversation.
 pub const TRAJECTORY_USER_MAINLINE: &str = "CORTEX_TRAJECTORY_TYPE_USER_MAINLINE";
 /// Default model if the device says nothing (Antigravity BYOM).
 pub const DEFAULT_MODEL: &str = "MODEL_PLACEHOLDER_M319";
-/// Estado de Antigravity (de ahí se saca el modelo seleccionado).
+/// Antigravity state file (the selected model is read from here).
 pub const AGY_STATE: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity-app/antigravity_state.pbtxt";
 /// Directory with the MCP tool definitions that Antigravity exposes.
 pub const AGY_MCP_DIR: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/mcp";
-/// Cola de tareas del daemon de Antigravity.
+/// Antigravity daemon task queue.
 pub const AGY_TASKS: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
 /// Default timeout of an RPC call (seconds).
 pub const DEFAULT_TIMEOUT_SECS: u64 = 25;
@@ -178,7 +178,7 @@ pub fn trajectory_mainline() -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Errores
+// Errors
 // ---------------------------------------------------------------------------
 
 /// Bridge Bug: It always says **what** happened and **where**.
@@ -190,11 +190,11 @@ pub enum BridgeError {
         code: String,
         message: String,
     },
-    /// Fallo de transporte (timeout, TLS, conexión rechazada).
+    /// Transport failure (timeout, TLS, connection refused).
     Transport(String),
-    /// El SPA no trajo `__APP_CONFIG__.csrfToken`.
+    /// The SPA did not include `__APP_CONFIG__.csrfToken`.
     NoCsrfToken,
-    /// El cuerpo no es JSON válido.
+    /// The body is not valid JSON.
     BadJson(String),
     /// The method exists but the response does not bring what was expected.
     Unexpected(String),
@@ -221,11 +221,11 @@ impl std::fmt::Display for BridgeError {
 
 impl std::error::Error for BridgeError {}
 
-/// Resultado del puente.
+/// Bridge result type.
 pub type BridgeResult<T> = Result<T, BridgeError>;
 
 // ---------------------------------------------------------------------------
-// Configuración
+// Configuration
 // ---------------------------------------------------------------------------
 
 /// Bridge configuration.
@@ -233,9 +233,9 @@ pub type BridgeResult<T> = Result<T, BridgeError>;
 pub struct BridgeConfig {
     pub host: String,
     pub port: u16,
-    /// Timeout global de cada llamada.
+    /// Global timeout for each call.
     pub timeout_secs: u64,
-    /// Modelo con el que se lanza el agente (`None` ⇒ [`DEFAULT_MODEL`]).
+    /// Model used to launch the agent (`None` ⇒ [`DEFAULT_MODEL`]).
     pub model: Option<String>,
     /// Prefix of the workspace that is passed to the agent when enqueuing (optional).
     pub workspace_uris: Vec<String>,
@@ -254,25 +254,25 @@ impl Default for BridgeConfig {
 }
 
 impl BridgeConfig {
-    /// Base HTTPS del language server.
+    /// HTTPS base URL of the language server.
     pub fn base(&self) -> String {
         format!("https://{}:{}", self.host, self.port)
     }
 }
 
 // ---------------------------------------------------------------------------
-// Parseo puro (testeable sin red)
+// Pure parsing (testable without network)
 // ---------------------------------------------------------------------------
 
-/// Saca el objeto `__APP_CONFIG__` del HTML del SPA.
+/// Extract the `__APP_CONFIG__` object from the SPA HTML.
 ///
-/// Returns the JSON of the object, not the entire text: so the caller can
-/// pedir lo que quiera (p. ej. `csrfToken`) sin que el token se cuele en
-/// logs por accidente.
+/// Returns the parsed JSON object, not the full HTML: so the caller can
+/// read what it needs (e.g., `csrfToken`) without the token leaking into
+/// logs by accident.
 pub fn app_config_from_html(html: &str) -> Option<Value> {
     let start = html.find("__APP_CONFIG__")?;
     let obj_start = html[start..].find('{')? + start;
-    // Escaneo de llaves respetando comillas y escapes.
+    // Brace scan respecting string quotes and escapes.
     let bytes: Vec<char> = html[obj_start..].chars().collect();
     let mut depth = 0i32;
     let mut in_str = false;
@@ -306,7 +306,7 @@ pub fn app_config_from_html(html: &str) -> Option<Value> {
     serde_json::from_str(&html[obj_start..end]).ok()
 }
 
-/// El token CSRF del SPA (`__APP_CONFIG__.csrfToken`).
+/// The SPA CSRF token (`__APP_CONFIG__.csrfToken`).
 pub fn csrf_from_html(html: &str) -> Option<String> {
     app_config_from_html(html)?
         .get("csrfToken")?
@@ -314,7 +314,7 @@ pub fn csrf_from_html(html: &str) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-/// Interpreta un error Connect (`{"code":…,"message":…}`).
+/// Parse a Connect error (`{"code":…,"message":…}`).
 pub fn parse_connect_error(body: &str) -> Option<(String, String)> {
     let v: Value = serde_json::from_str(body).ok()?;
     let code = v.get("code")?.as_str()?.to_string();
@@ -326,9 +326,9 @@ pub fn parse_connect_error(body: &str) -> Option<(String, String)> {
     Some((code, msg))
 }
 
-/// Saca `last_selected_agent_model` del `antigravity_state.pbtxt`.
+/// Extract `last_selected_agent_model` from `antigravity_state.pbtxt`.
 ///
-/// The state is a proto-text; The key that interests you is a loose line.
+/// The state is proto-text; the target key is a standalone line.
 pub fn model_from_state(text: &str) -> Option<String> {
     for line in text.lines() {
         let l = line.trim();
@@ -347,15 +347,15 @@ pub fn model_from_state(text: &str) -> Option<String> {
 pub struct McpToolInfo {
     /// Name of the MCP server to which it belongs (folder).
     pub server: String,
-    /// Nombre de la tool.
+    /// Tool name.
     pub name: String,
     /// Short description (the first line).
     pub description: String,
-    /// Nº de parámetros declarados.
+    /// Number of declared parameters.
     pub params: usize,
 }
 
-/// Parsea una definición de tool MCP (`{"name","description","parameters"}`).
+/// Parse an MCP tool definition (`{"name","description","parameters"}`).
 pub fn parse_tool_definition(server: &str, body: &str) -> Option<McpToolInfo> {
     let v: Value = serde_json::from_str(body).ok()?;
     let name = v.get("name")?.as_str()?.to_string();
@@ -383,7 +383,7 @@ pub fn parse_tool_definition(server: &str, body: &str) -> Option<McpToolInfo> {
 
 /// Read the catalog of MCP tools that Antigravity exposes from the disk.
 ///
-/// Cada subdirectorio es un servidor MCP y cada `*.json` una tool.
+/// Each subdirectory is an MCP server and each `*.json` file is a tool.
 pub fn tool_catalog_from_dir(dir: &Path) -> Vec<McpToolInfo> {
     let mut out = Vec::new();
     let entries = match fs::read_dir(dir) {
@@ -422,7 +422,7 @@ pub fn tool_catalog_from_dir(dir: &Path) -> Vec<McpToolInfo> {
     out
 }
 
-/// Resumen de una conversación (una entrada de `GetAllCascadeTrajectories`).
+/// Summary of a conversation (one entry from `GetAllCascadeTrajectories`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ConversationSummary {
     pub cascade_id: String,
@@ -434,37 +434,37 @@ pub struct ConversationSummary {
     pub workspaces: Vec<String>,
 }
 
-/// Convierte la respuesta de `GetAllCascadeTrajectories` en resúmenes.
+/// Convert the `GetAllCascadeTrajectories` response into summaries.
 ///
-/// La respuesta real es un **mapa** `cascadeId → resumen`; se acepta
-/// also a list in case the server changes its shape.
+/// The actual response is a **map** `cascadeId → summary`; a list is also
+/// accepted in case the server changes shape.
 pub fn conversation_summaries_from(v: &Value) -> Vec<ConversationSummary> {
     let mut out = Vec::new();
-    // UNION (2026-11-23) de dos arreglos:
+    // MERGE (2026-11-23) of two fixes:
     //
-    // (a) BUG MEASURED (CI `antigravity_bridge_smoke`): la cadena era
+    // (a) MEASURED BUG (CI `antigravity_bridge_smoke`): the chain was
     //     `.get("trajectorySummaries").unwrap_or(v).get("trajectorySummaries").unwrap_or(v)`
-    //     =>, cuando la respuesta SÍ trae "trajectorySummaries", el segundo
-    //     `.get()` (sobre el mapa INTERIOR) devolvia None y el `.unwrap_or(v)`
-    //     caia al objeto **EXTERIOR** => se iteraba una clave que se llama
-    // "trajectorySummaries" as if it were a cascade_id:
+    //     => when the response DID contain "trajectorySummaries", the second
+    //     `.get()` (on the INNER map) returned None and `.unwrap_or(v)`
+    //     fell back to the **OUTER** object => a key named
+    //     "trajectorySummaries" was iterated as if it were a cascade_id:
     //         assertion `left == right` failed
     //           left: "trajectorySummaries"
     //          right: "9dfa200c-b4cf-408f-9f67-d9bee2bd61a4"
     //
-    // (b) MEASURED (peer `cc584b2`): el servidor también envuelve la
-    //     respuesta en `{"response":{…}}` => hay que DESEMPAQUETAR
-    //     `response` ANTES de mirar `trajectorySummaries`, porque si no
-    // the map (or the "response" key) was taken for a conversation
-    //     entera.
+    // (b) MEASURED (peer `cc584b2`): the server also wraps the
+    //     response in `{"response":{…}}` => we must UNWRAP
+    //     `response` BEFORE checking `trajectorySummaries`, otherwise
+    //     the map (or the "response" key) was treated as a whole
+    //     conversation.
     //
     // Now the keys are chosen IN ORDER and the value inside is dropped:
-    //   1) doble envuelto  {"trajectorySummaries":{"trajectorySummaries":{…}}}
-    //   2) forma real      {"trajectorySummaries":{…}}        (medido 2026-11-22)
-    //   3) mapa suelto     {…}
-    //   4) con `response`  {"response":{"trajectorySummaries":{…}}}
+    //   1) double-wrapped  {"trajectorySummaries":{"trajectorySummaries":{…}}}
+    //   2) actual shape    {"trajectorySummaries":{…}}        (measured 2026-11-22)
+    //   3) bare map        {…}
+    //   4) with `response` {"response":{"trajectorySummaries":{…}}}
     // VERIFIED with a standalone program (rustc, free of charge): all 5
-    // formas (real, doble, suelta, vacia y envuelta) eligen el mapa correcto.
+    // shapes (actual, double, bare, empty, and wrapped) select the right map.
     let resp = v.get("response").unwrap_or(v);
     let src = resp
         .get("trajectorySummaries")
@@ -535,25 +535,25 @@ fn summary_from(cid: &str, s: &Value) -> ConversationSummary {
     }
 }
 
-/// Un modelo del catálogo **real** de Antigravity (`GetAvailableModels`).
+/// A model from Antigravity's **real** catalog (`GetAvailableModels`).
 ///
-/// El servidor manda dos identificadores: la **clave** del mapa `models`
-/// (el id real, `gemini-4-hydrogen-medium`) y dentro el campo `model`
-/// (el id **ofuscado** por Google, `MODEL_PLACEHOLDER_M526`). El estado del
-/// mobile saves the obfuscated ⇒ it is necessary to translate in both directions.
+/// The server sends two identifiers: the **key** of the `models` map
+/// (the real ID, `gemini-4-hydrogen-medium`) and inside it the `model` field
+/// (the Google-**obfuscated** ID, `MODEL_PLACEHOLDER_M526`). The mobile state
+/// stores the obfuscated ID ⇒ translation is needed in both directions.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ModelEntry {
-    /// Id real (clave del mapa `models`).
+    /// Real ID (key in the `models` map).
     pub id: String,
     /// Name displayed by the UI.
     pub display_name: String,
-    /// Id ofuscado (`MODEL_PLACEHOLDER_M526`).
+    /// Obfuscated ID (`MODEL_PLACEHOLDER_M526`).
     pub placeholder: String,
     /// `MODEL_PROVIDER_GOOGLE`, `MODEL_PROVIDER_ANTHROPIC`…
     pub provider: String,
-    /// `apiProvider` del catálogo (a veces distinto de `provider`).
+    /// Catalog `apiProvider` (sometimes differs from `provider`).
     pub api_provider: String,
-    /// Id del modelo en Vertex (`claude-opus-5-5@default`).
+    /// Model ID in Vertex (`claude-opus-5-5@default`).
     pub vertex_model_id: String,
     /// The catalog marks it as recommended.
     pub recommended: bool,
@@ -567,10 +567,10 @@ pub struct ModelEntry {
     pub quota_reset_time: String,
 }
 
-/// Convierte la respuesta de `GetAvailableModels` en la lista de modelos.
+/// Convert the `GetAvailableModels` response into a list of models.
 ///
-/// Acepta las dos envolturas que usa el servidor (`{"response":{…}}` y el
-/// flat object) so as not to depend on a specific shape.
+/// Accepts both wrappers used by the server (`{"response":{…}}` and the
+/// flat object) so it does not depend on a specific shape.
 pub fn model_catalog_from(v: &Value) -> Vec<ModelEntry> {
     let resp = v.get("response").unwrap_or(v);
     let models = resp.get("models").and_then(|m| m.as_object());
@@ -638,7 +638,7 @@ pub fn model_catalog_from(v: &Value) -> Vec<ModelEntry> {
     out
 }
 
-/// El modelo por defecto que declara el catálogo (`defaultAgentModelId`).
+/// Default model declared by the catalog (`defaultAgentModelId`).
 pub fn default_model_from(v: &Value) -> Option<String> {
     let resp = v.get("response").unwrap_or(v);
     resp.get("defaultAgentModelId")
@@ -646,8 +646,8 @@ pub fn default_model_from(v: &Value) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-/// Traduce un id **ofuscado** (`MODEL_PLACEHOLDER_M526`) al id **real**
-/// (`gemini-4-hydrogen-medium`) usando el catálogo vivo.
+/// Translate an **obfuscated** ID (`MODEL_PLACEHOLDER_M526`) to the **real** ID
+/// (`gemini-4-hydrogen-medium`) using the live catalog.
 pub fn real_id_for_placeholder(catalog: &[ModelEntry], placeholder: &str) -> Option<String> {
     catalog
         .iter()
@@ -655,7 +655,7 @@ pub fn real_id_for_placeholder(catalog: &[ModelEntry], placeholder: &str) -> Opt
         .map(|m| m.id.clone())
 }
 
-/// Traduce un id **real** al **ofuscado** (lo que entiende `StartCascade`).
+/// Translate a **real** ID to the **obfuscated** ID (what `StartCascade` expects).
 pub fn placeholder_for_real_id(catalog: &[ModelEntry], real_id: &str) -> Option<String> {
     catalog
         .iter()
@@ -671,11 +671,11 @@ pub struct StepSummary {
     pub status: String,
     /// Text of the step (the one that can be extracted without inventing anything).
     pub text: String,
-    /// Mensaje de error, si el paso falló.
+    /// Error message, if the step failed.
     pub error: String,
 }
 
-/// Resume los pasos de `GetCascadeTrajectory`.
+/// Summarize the steps of `GetCascadeTrajectory`.
 pub fn step_summaries_from(v: &Value) -> Vec<StepSummary> {
     let mut out = Vec::new();
     let steps = v
@@ -744,7 +744,7 @@ fn extract_text(v: &Value) -> Option<String> {
                     return Some(s.clone());
                 }
             }
-            // Un item de `TextOrScopeItem` trae `{"text": "..."}`.
+            // A `TextOrScopeItem` entry carries `{"text": "..."}`.
             if let Some(Value::String(s)) = v.get("text") {
                 return Some(s.clone());
             }
@@ -755,13 +755,13 @@ fn extract_text(v: &Value) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// Cliente
+// Client
 // ---------------------------------------------------------------------------
 
 /// Antigravity language server client.
 ///
 /// The certificate is **self-signed** ⇒ TLS verification is disabled
-/// (el canal es loopback: `127.0.0.1`, el mismo proceso del usuario).
+/// (the channel is loopback: `127.0.0.1`, the same user process).
 #[derive(Debug)]
 pub struct AntigravityBridge {
     base: String,
@@ -799,7 +799,7 @@ impl AntigravityBridge {
         })
     }
 
-    /// `sha16` del token CSRF (identificador; **nunca** el token).
+    /// `sha16` of the CSRF token (identifier; **never** the token itself).
     pub fn csrf_sha16(&self) -> String {
         crate::antigravity_intel::sha16(self.csrf.as_bytes())
     }
@@ -809,16 +809,16 @@ impl AntigravityBridge {
         &self.model
     }
 
-    /// URL completa de un método Connect.
+    /// Full URL for a Connect method.
     pub fn method_url(&self, method: &str) -> String {
         format!("{}/{}/{}", self.base, servicio(), method)
     }
 
     /// Calls a Connect RPC method and returns the JSON of the response.
     ///
-    /// Un 4xx/5xx con cuerpo Connect (`{"code":…,"message":…}`) se
-    /// convierte en [`BridgeError::Http`] con el **código y el mensaje
-    /// server literals**.
+    /// A 4xx/5xx with a Connect body (`{"code":…,"message":…}`) is
+    /// converted into [`BridgeError::Http`] with the **verbatim server code
+    /// and message**.
     pub fn rpc(&self, method: &str, body: &Value) -> BridgeResult<Value> {
         let url = self.method_url(method);
         let payload =
@@ -861,7 +861,7 @@ impl AntigravityBridge {
         })
     }
 
-    /// `GetStatus`: el language server está vivo.
+    /// `GetStatus`: check if the language server is alive.
     pub fn status(&self) -> BridgeResult<Value> {
         self.rpc("GetStatus", &json!({}))
     }
@@ -871,7 +871,7 @@ impl AntigravityBridge {
         self.rpc("GetCapabilities", &json!({}))
     }
 
-    /// `GetAvailableModels`: el catálogo **real** de modelos (medido: 36).
+    /// `GetAvailableModels`: the **real** model catalog (measured: 36).
     ///
     /// It is the only way to know what models exist and with what real ids:
     /// the rest of the app only saves the **obfuscated** id.
@@ -879,7 +879,7 @@ impl AntigravityBridge {
         self.rpc("GetAvailableModels", &json!({}))
     }
 
-    /// El catálogo ya parseado en [`ModelEntry`].
+    /// Catalog already parsed into [`ModelEntry`].
     pub fn models(&self) -> BridgeResult<Vec<ModelEntry>> {
         Ok(model_catalog_from(&self.model_catalog()?))
     }
@@ -889,24 +889,24 @@ impl AntigravityBridge {
         Ok(default_model_from(&self.model_catalog()?))
     }
 
-    /// `GetCascadeModelConfigData`: la configuración de modelo por cascada
-    /// (etiqueta, modelo, tiers permitidos y cuota).
+    /// `GetCascadeModelConfigData`: per-cascade model configuration
+    /// (label, model, allowed tiers, and quota).
     pub fn cascade_model_configs(&self) -> BridgeResult<Value> {
         self.rpc("GetCascadeModelConfigData", &json!({}))
     }
 
-    /// `GetAuthStatus`: si la sesión de Google del móvil es válida.
+    /// `GetAuthStatus`: whether the device's Google session is valid.
     pub fn auth_status(&self) -> BridgeResult<Value> {
         self.rpc("GetAuthStatus", &json!({}))
     }
 
-    /// `GetMcpServerStates`: los servidores MCP que Antigravity tiene
+    /// `GetMcpServerStates`: the MCP servers Antigravity currently has
     /// loaded, with their live status and their error (if they have one).
     pub fn catalog(&self) -> BridgeResult<Value> {
         self.rpc("GetMcpServerStates", &json!({}))
     }
 
-    /// `GetAllCascadeTrajectories`: todas las conversaciones/agentes.
+    /// `GetAllCascadeTrajectories`: all conversations/agents.
     pub fn conversations(&self) -> BridgeResult<Vec<ConversationSummary>> {
         let v = self.rpc(
             "GetAllCascadeTrajectories",
@@ -915,7 +915,7 @@ impl AntigravityBridge {
         Ok(conversation_summaries_from(&v))
     }
 
-    /// `SearchConversations`: busca en el historial por texto.
+    /// `SearchConversations`: full-text search over history.
     pub fn search(&self, query: &str, limit: u32) -> BridgeResult<Value> {
         self.rpc(
             "SearchConversations",
@@ -923,12 +923,12 @@ impl AntigravityBridge {
         )
     }
 
-    /// `GetCascadeTrajectory`: lee una conversación entera.
+    /// `GetCascadeTrajectory`: read an entire conversation.
     pub fn conversation(&self, cascade_id: &str) -> BridgeResult<Value> {
         self.rpc("GetCascadeTrajectory", &json!({ "cascadeId": cascade_id }))
     }
 
-    /// `GetUserTrajectory`: lee una trayectoria por su `trajectoryId`.
+    /// `GetUserTrajectory`: read a trajectory by its `trajectoryId`.
     pub fn user_trajectory(&self, trajectory_id: &str) -> BridgeResult<Value> {
         self.rpc(
             "GetUserTrajectory",
@@ -936,13 +936,13 @@ impl AntigravityBridge {
         )
     }
 
-    /// Encola trabajo en el agente de Antigravity.
+    /// Enqueue work in the Antigravity agent.
     ///
-    /// Hace **dos** llamadas (medidas):
-    ///   1. `StartCascade` ⇒ devuelve el `cascadeId` de la conversación;
-    ///   2. `SendUserCascadeMessage` ⇒ mete el texto como paso de usuario.
+    /// Makes **two** calls (measured):
+    ///   1. `StartCascade` ⇒ returns the conversation's `cascadeId`;
+    ///   2. `SendUserCascadeMessage` ⇒ submits the text as a user step.
     ///
-    /// El `cascadeConfig` lleva el modelo: sin él el agente responde
+    /// `cascadeConfig` carries the model: without it the agent replies
     /// `failed to construct executor: plan model not specified`.
     pub fn enqueue(&self, prompt: &str, workspace_uris: &[String]) -> BridgeResult<String> {
         let mut start = json!({
@@ -999,7 +999,7 @@ impl AntigravityBridge {
         )
     }
 
-    /// Estado del agente: `GetStatus` + `GetUserStatus` + nº de
+    /// Agent status: `GetStatus` + `GetUserStatus` + number of
     /// conversations (everything measured, nothing invented).
     pub fn agent_status(&self) -> BridgeResult<Value> {
         let status = self.status()?;
@@ -1022,7 +1022,7 @@ impl AntigravityBridge {
         }))
     }
 
-    /// La cola de tareas del daemon de Antigravity (`daemon/tasks.json`).
+    /// Antigravity daemon task queue (`daemon/tasks.json`).
     ///
     /// It's **disk**, not API: the scheduler daemon stores its hooks there.
     /// The fields come from the same parse that the inventory uses
@@ -1114,10 +1114,10 @@ fn fetch_text(agent: &ureq::Agent, url: &str) -> BridgeResult<String> {
     Ok(text)
 }
 
-/// Traduce el error de `ureq` a un mensaje entendible.
+/// Translate a `ureq` error into a readable message.
 ///
-/// `ureq` 3.x no tiene variante `Transport`: el transporte se descompone en
-/// `Io`, `Protocol`, `Timeout`, `Tls`… (medido al compilar contra 3.5.2).
+/// `ureq` 3.x has no `Transport` variant: transport errors are split into
+/// `Io`, `Protocol`, `Timeout`, `Tls`… (measured when compiling against 3.5.2).
 fn describe_ureq(e: &ureq::Error) -> String {
     match e {
         ureq::Error::StatusCode(c) => format!("código HTTP {c}"),
@@ -1159,7 +1159,7 @@ mod tests {
 
     #[test]
     fn el_csrf_va_en_la_cabecera_correcta() {
-        // MEASURED: `X-CSRF-Token` NO vale; `x-codeium-csrf-token` SÍ.
+        // MEASURED: `X-CSRF-Token` does NOT work; `x-codeium-csrf-token` DOES.
         assert_eq!(CSRF_HEADER, "x-codeium-csrf-token");
     }
 
@@ -1189,7 +1189,7 @@ mod tests {
         );
     }
 
-    /// Catálogo con la forma REAL medida (`GetAvailableModels`).
+    /// Catalog in the REAL measured shape (`GetAvailableModels`).
     const CATALOG: &str = r#"{"response":{"models":{
         "gemini-4-hydrogen-medium":{"displayName":"Gemini 4 Hydrogen (Medium)","model":"MODEL_PLACEHOLDER_M526","modelProvider":"MODEL_PROVIDER_GOOGLE","apiProvider":"MODEL_PROVIDER_GOOGLE","recommended":true,"supportsImages":true,"supportsThinking":true,"maxTokens":1048576,"maxOutputTokens":65536,"quotaInfo":{"remainingFraction":0.6177,"resetTime":"2026-11-22T15:37:22Z"}},
         "claude-opus-5-5-high":{"displayName":"Claude Opus 5.5 (High)","model":"MODEL_PLACEHOLDER_M402","modelProvider":"MODEL_PROVIDER_ANTHROPIC","apiProvider":"MODEL_PROVIDER_ANTHROPIC","vertexModelId":"claude-opus-5-5@default","maxTokens":1000000,"maxOutputTokens":128000}
@@ -1250,8 +1250,8 @@ mod tests {
 
     #[test]
     fn el_mapa_de_conversaciones_se_elige_bien() {
-        // MEASURED (2026-11-22): la forma real es
-        // {"trajectorySummaries": {"<uuid>": {…}}}  (un MAPA, no una lista).
+        // MEASURED (2026-11-22): the actual shape is
+        // {"trajectorySummaries": {"<uuid>": {…}}}  (a MAP, not a list).
         // BUG MEASURED (2026-11-23): with the previous key chain,
         // took the OUTER key ("trajectorySummaries") as cascade_id.
         let v = json!({"trajectorySummaries": {
@@ -1268,17 +1268,17 @@ mod tests {
         assert_eq!(cs[0].cascade_id, "9dfa200c-b4cf-408f-9f67-d9bee2bd61a4");
         assert_eq!(cs[0].step_count, 20560);
         assert_eq!(cs[0].workspaces.len(), 1);
-        // Doble envuelto: tambien vale.
+        // Double-wrapped: also valid.
         let d = json!({"trajectorySummaries": {"trajectorySummaries": v.get("trajectorySummaries").cloned().unwrap_or_default()}});
         assert_eq!(conversation_summaries_from(&d).len(), 1);
-        // Mapa suelto (sin envoltorio): tambien vale.
+        // Bare map (unwrapped): also valid.
         let s = json!({"9dfa200c-b4cf-408f-9f67-d9bee2bd61a4": {"stepCount": 1}});
         assert_eq!(conversation_summaries_from(&s).len(), 1);
-        // Vacio: ninguna conversacion.
+        // Empty: no conversations.
         assert!(conversation_summaries_from(&json!({})).is_empty());
-        // MEASURED (peer `cc584b2`, 2026-11-23): the server too
-        // envuelve la respuesta en {"response":{…}} => hay que
-        // desenvolver `response` antes de mirar `trajectorySummaries`.
+        // MEASURED (peer `cc584b2`, 2026-11-23): the server also
+        // wraps the response in {"response":{…}} => we must
+        // unwrap `response` before inspecting `trajectorySummaries`.
         let envuelto = json!({"response": v});
         let ce = conversation_summaries_from(&envuelto);
         assert_eq!(ce.len(), 1);

@@ -1,36 +1,36 @@
 //! MegaDaemon — **AUTOMATIC SELF-REPAIR**: The daemon fixes itself.
 //!
-//! QUÉ ES
-//!   `reparar_entorno` sabe **reparar el entorno** (ficheros, binario, key,
-//! template) but you have to **call it**.  This module converts that
-//! capacity in an **automatic cycle**: the daemon **detects** failures,
-//! **heals itself** without anyone launching a script by hand, and **lets
-//! trace** of what he did.
+//! WHAT IT IS
+//!   `reparar_entorno` knows how to **repair the environment** (files, binary, key,
+//!   template), but it has to be **called**. This module turns that
+//!   capability into an **automatic cycle**: the daemon **detects** failures,
+//!   **heals itself** without anyone running a script by hand, and **leaves
+//!   a trace** of what it did.
 //!
 //! THE PROCESS THAT IS AUTOMATED
-//!   El guion es el de `tools/restaurar-movil.sh` (el script de referencia):
-//! **STOP** the entire stack (reverse order of start: keeper → watchdog
-//!   → supervisor → cloudflared → daemon) → **LIMPIAR** (copias `.bak*` en
-//!   `service.d`, URLs de túnel reseteadas) → **ARRANCAR** uno de cada →
-//! **VERIFY**.  The same thing is done here, but **from within** and with a
-//! Budget to avoid going into a loop.
+//!   The playbook comes from `tools/restaurar-movil.sh` (the reference script):
+//!   **STOP** the entire stack (reverse start order: keeper → watchdog
+//!   → supervisor → cloudflared → daemon) → **CLEAN** (`.bak*` copies in
+//!   `service.d`, reset tunnel URLs) → **START** one of each →
+//!   **VERIFY**. The same thing happens here, but **from within** and with a
+//!   budget to avoid looping.
 //!
 //! MEASURED (2026-11-28, mobile): the process "pie" (4 supervisors, 4
 //! watchdogs, 5 cloudflared, 6 daemons, load1=58) **not a residual: it
 //! relaunches**.  The cause is in the keeper: `[ -r /proc/<pid>/cmdline ] ||
-//!   continue` ⇒ si el cmdline no es legible el proceso se cuenta como MUERTO
-//! ⇒ the guardian relaunches the supervisor behind the one who is already alive.
+//!   continue` ⇒ if cmdline is unreadable, the process is counted as DEAD
+//!   ⇒ the keeper relaunches the supervisor behind the one that is already alive.
 //!
 //! THE TWO RULES THAT CHANGE EVERYTHING
 //! 1. **PID files, do not read cmdlines.** The live check is
-//!      **PID + `/proc/<pid>` + señal 0**.  "No se pudo leer" **NO** puede
+//!      **PID + `/proc/<pid>` + signal 0**. "Could not read" must **NOT**
 //! count as "does not exist": if not, the repair engine would be the
 //! following that multiplies the processes.
 //! 2. **Identify the canonical by comparing the argv ELEMENT to ELEMENT.**
-//!      La copia `.bak-50k` tiene la ruta canónica como **prefijo**: un
-//!      `contains` la tomaría por la canónica (y la dejaría duplicando).
+//!      The `.bak-50k` copy has the canonical path as a **prefix**: a
+//!      `contains` check would mistake it for the canonical one (and leave it duplicating).
 //!
-//! IDEMPOTENCIA
+//! IDEMPOTENCY
 //! Restoring twice in a row doesn't break anything or kill what's healthy:
 //! the disinfection phase only kills **duplicates**, never the canonical one.
 //!
@@ -76,8 +76,8 @@ pub const NOMBRE_ADB_TCP: &str = "91-adb-tcp.sh";
 /// margin (45 min) before suspecting.
 pub const TELEMETRIA_MAX_VIEJA_S: i64 = 45 * 60;
 
-/// Ficheros de `service.d` cuya copia `.bak*` es **un segundo servicio**
-/// (Magisk ejecuta TODO lo ejecutable de `service.d`).
+/// `service.d` files whose `.bak*` copy becomes **a second service**
+/// (Magisk runs EVERY executable in `service.d`).
 pub const FICHEROS_SERVICE_D: &[&str] = &[
     "99-megadaemon.sh",
     "97-megadaemon-keeper.sh",
@@ -136,16 +136,16 @@ fn ficheros_service_d() -> Vec<String> {
 
 /// A system process, with its argv **element by element**.
 ///
-/// `legible == false` significa que **no se pudo leer** el `cmdline`
-/// (SELinux).  That does **NOT** mean that the process is dead: life is
-/// comprueba por PID + `/proc/<pid>` + señal 0.
+/// `legible == false` means `cmdline` **could not be read**
+/// (SELinux). That does **NOT** mean the process is dead: liveness is
+/// checked via PID + `/proc/<pid>` + signal 0.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Proceso {
     /// PID.
     pub pid: i32,
     /// argv split by NUL (empty if could not be read).
     pub argv: Vec<String>,
-    /// ¿Se pudo leer el `cmdline`?
+    /// Was `cmdline` readable?
     pub legible: bool,
 }
 
@@ -190,7 +190,7 @@ impl Proceso {
 /// A role of the mobile stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rol {
-    /// El supervisor de Magisk (`99-megadaemon.sh`).
+    /// The Magisk supervisor (`99-megadaemon.sh`).
     Supervisor,
     /// The overseer's keeper (`97-megadaemon-keeper.sh`).
     Keeper,
@@ -214,7 +214,7 @@ impl Rol {
         }
     }
 
-    /// **Orden INVERSO al de arranque** (el de `restaurar-movil.sh`):
+    /// **REVERSE of start order** (matching `restaurar-movil.sh`):
     /// keeper → watchdog → supervisor → cloudflared → daemon.
     ///
     /// It stops backwards because the keeper is the one who **relaunches** the
@@ -248,10 +248,10 @@ pub trait Sistema {
     /// List the system processes.
     fn procesos(&self) -> Vec<Proceso>;
 
-    /// ¿Existe `/proc/<pid>`?
+    /// Does `/proc/<pid>` exist?
     fn proc_existe(&self, pid: i32) -> bool;
 
-    /// Envía una señal (0 = "¿existe?").  `true` = entregada.
+    /// Send a signal (0 = "exists?"). `true` = delivered.
     fn senal(&self, pid: i32, sig: i32) -> bool;
 
     /// Read a text file.
@@ -275,10 +275,10 @@ pub trait Sistema {
     /// Names of directory entries.
     fn listar(&self, dir: &str) -> Vec<String>;
 
-    /// Modo de un fichero (`0o7777`).
+    /// File mode (`0o7777`).
     fn modo(&self, ruta: &str) -> Option<u32>;
 
-    /// Puertos con **listener** (leídos de `/proc/net/tcp`).
+    /// Ports with a **listener** (read from `/proc/net/tcp`).
     fn puertos_listen(&self) -> Vec<u16>;
 
     /// HTTP probe: returns the response code (0 = no response).
@@ -320,10 +320,10 @@ pub trait Sistema {
     /// SHA-256 binary **in service** (boot photo).
     fn sha_de_arranque(&self) -> String;
 
-    /// Candidatas donde puede vivir `board.sqlite`.
+    /// Candidate directories where `board.sqlite` may live.
     fn dirs_tablero(&self) -> Vec<String>;
 
-    /// Los **eslabones** del motor base (`reparar_entorno`: prefijo,
+    /// Base engine **links** (`reparar_entorno`: prefix,
     /// binary in service, supervisor, keeper, API key, credentials,
     /// template).  They go to the same report as the symptoms.
     fn eslabones_entorno(&self) -> Vec<Value>;
@@ -336,19 +336,19 @@ pub trait Sistema {
 }
 
 // ---------------------------------------------------------------------------
-// CONFIGURACIÓN
+// CONFIGURATION
 // ---------------------------------------------------------------------------
 
 /// Recloser configuration.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// La configuración del motor base (`reparar_entorno`).
+    /// Base engine configuration (`reparar_entorno`).
     ///
-    /// OJO: el **binario en servicio** lo manda `Config::binario()` (que es
-    /// `repair_environment::Config::binario()`): `/data/local/tmp` es VOLÁTIL
-    /// y el móvil usa `/data/adb/megadaemon/`.
+    /// NOTE: the **active binary** is determined by `Config::binario()` (which is
+    /// `repair_environment::Config::binario()`): `/data/local/tmp` is VOLATILE
+    /// and the phone uses `/data/adb/megadaemon/`.
     pub entorno: crate::repair_environment::Config,
-    /// Directorio de los scripts de Magisk (`service.d`).
+    /// Magisk scripts directory (`service.d`).
     pub service_d: String,
     /// Tunnel script path.
     pub ruta_cloudflared: String,
@@ -356,7 +356,7 @@ pub struct Config {
     pub ruta_watchdog: String,
     /// ADB Bridge Route.
     pub ruta_adb_tcp: String,
-    /// Puerto del cockpit (el que sirve `/health`).
+    /// Cockpit port (the one serving `/health`).
     pub puerto: u16,
     /// Maximum restorations **per hour**.
     pub max_por_hora: u32,
@@ -369,9 +369,9 @@ pub struct Config {
 }
 
 impl Config {
-    /// Configuración autodetectada.
+    /// Auto-detected configuration.
     pub fn del_entorno() -> Config {
-        // Las rutas vienen del motor base (`repair_environment::Config`): una
+        // Paths come from the base engine (`repair_environment::Config`): a
         // single source of truth (none is repeated here).
         let entorno = crate::repair_environment::Config::del_entorno();
         let service_d = entorno.service_d.clone();
@@ -435,7 +435,7 @@ impl Config {
 }
 
 // ---------------------------------------------------------------------------
-// SÍNTOMAS
+// SYMPTOMS
 // ---------------------------------------------------------------------------
 
 /// A measured symptom of the mobile phone (2026-11-28) with its action.
@@ -443,13 +443,13 @@ impl Config {
 pub enum Sintoma {
     /// More than one supervisor/watchdog/cloudflared/daemon.
     MultiplicacionProcesos,
-    /// `tunnel.url` es la URL de la API (o está vacía).
+    /// `tunnel.url` is the API URL (or is empty).
     UrlTunelInvalida,
     /// The tunnel is not responding (HTTP probe 0).
     TunelCaido,
     /// The 8765 (legacy) has plenty of listener ⇒.
     PuertoLegacyVivo,
-    /// El daemon no responde en `/health`.
+    /// The daemon is not responding on `/health`.
     DaemonSinHealth,
     /// The binary in service ≠ the one on disk (outdated build).
     BinarioDesfasado,
@@ -457,11 +457,11 @@ pub enum Sintoma {
     TelemetriaNoPublicada,
     /// Channel is not published (repo/relay/paste/Drive).
     CanalNoPublicado,
-    /// La base de la instancia no existe (`board.sqlite`).
+    /// The instance database does not exist (`board.sqlite`).
     BaseInstanciaAusente,
-    /// El stack está desfasado (`stack --json` con `desfasados > 0`).
+    /// The stack is outdated (`stack --json` with `desfasados > 0`).
     StackDesfasado,
-    /// Faltan ficheros del stack en `service.d` (o el watchdog/guardián).
+    /// Stack files are missing from `service.d` (or watchdog/keeper).
     FicherosStackAusentes,
 }
 
@@ -548,7 +548,7 @@ impl Sintoma {
 /// The verdict of a symptom.
 #[derive(Debug, Clone)]
 pub struct Diagnostico {
-    /// Qué síntoma.
+    /// Which symptom.
     pub sintoma: Sintoma,
     /// Is it present?
     pub presente: bool,
@@ -556,7 +556,7 @@ pub struct Diagnostico {
     ///
     /// Not all faults can be fixed without a person: if they are missing
     /// Drive credentials, the daemon **cannot invent them**
-    /// (`reparar_entorno` lo dice: "el daemon no puede inventarlas").
+    /// (`reparar_entorno` says: "the daemon cannot invent them").
     /// That symptom is REPORTED but does not trigger a restore ⇒ no
     /// consumes budget or enters a loop.
     pub accionable: bool,
@@ -608,8 +608,8 @@ impl Diagnostico {
 /// file `tunnel.url` saved a URL that is **not** the tunnel ⇒ the mobile
 /// was left with "no public URL".
 ///
-/// Criterio (el de `deploy/99-megadaemon.sh:500-511`): host `*.trycloudflare.com`
-/// que **no** sea `api.` ni `developers.`.
+/// Criterion (from `deploy/99-megadaemon.sh:500-511`): `*.trycloudflare.com` host
+/// that is **neither** `api.` nor `developers.`.
 pub fn url_tunel_valida(url: &str) -> bool {
     motivo_url_tunel(url).is_empty()
 }
@@ -658,8 +658,8 @@ fn host_de(url: &str) -> Option<String> {
 
 /// Is this process the **canonical supervisor**?
 ///
-/// Se compara el argv **elemento a elemento**: la copia `.bak-50k` tiene la
-/// ruta canónica como **prefijo**, así que `contains` la tomaría por la
+/// Compares argv **element by element**: the `.bak-50k` copy has the
+/// canonical path as a **prefix**, so `contains` would mistake it for the
 /// canonical (and would leave the supervisor pie).
 pub fn es_supervisor_canonico(p: &Proceso, ruta_canonica: &str) -> bool {
     p.tiene_elemento(ruta_canonica)
@@ -735,15 +735,15 @@ pub struct Estado {
 /// A restore (a registry entry).
 #[derive(Debug, Clone)]
 pub struct Restauracion {
-    /// Cuándo.
+    /// When.
     pub ts: i64,
     /// What are the symptoms of Propagation?
     pub sintomas: Vec<String>,
     /// What was done.
     pub acciones: Vec<String>,
-    /// Resultado: `ok` | `fallo` | `presupuesto`.
+    /// Result: `ok` | `fallo` | `presupuesto`.
     pub resultado: String,
-    /// Cuánto tardó.
+    /// How long it took.
     pub duracion_s: i64,
 }
 
@@ -868,7 +868,7 @@ pub fn motivo_bloqueo(
         );
     }
 
-    // 2) presupuesto por hora (el tope que `forzar` NO salta).
+    // 2) hourly budget (the cap that `forzar` does NOT bypass).
     let tope = motivo_presupuesto_hora(cfg, e, ahora);
     if !tope.is_empty() {
         return tope;
@@ -904,7 +904,7 @@ pub fn motivo_bloqueo(
 }
 
 // ---------------------------------------------------------------------------
-// EL DIAGNÓSTICO
+// DIAGNOSIS
 // ---------------------------------------------------------------------------
 
 /// Diagnoses **all** measured symptoms.
@@ -1082,13 +1082,13 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
     v.push(diag_telemetria);
 
     // --- 7) THE CHANNEL IS NOT PUBLISHED -----------------------------------
-    // MEASURED (2026-11-28, CI): esto leía con `channel::read_channel_json`,
-    // which goes to the REAL FILE SYSTEM.  In the bank (and in any
-    // try with the `Fake`) the `channel.json` of the fake environment is not
-    // veía => el síntoma salía SIEMPRE presente (falso positivo) y rompía
-    // `un_entorno_sano_no_tiene_sintomas` y
+    // MEASURED (2026-11-28, CI): this used `channel::read_channel_json`,
+    // which hits the REAL FILESYSTEM. In the test harness (and in any
+    // test using `Fake`), the fake environment's `channel.json` was not
+    // visible => the symptom was ALWAYS present (false positive) and broke
+    // `un_entorno_sano_no_tiene_sintomas` and
     // `el_ciclo_no_hace_nada_si_no_hay_sintomas`.
-    // Ahora se lee por el MISMO `sis` que el resto del diagnóstico (igual que
+    // Now read via the SAME `sis` as the rest of diagnosis (just like
     // telemetry, just above).
     let canal_path =
         crate::channel::channel_path(Some(&cfg.state_dir()), crate::channel::CHANNEL_JSON)
@@ -1112,7 +1112,7 @@ pub fn diagnosticar(sis: &dyn Sistema, cfg: &Config) -> Vec<Diagnostico> {
                 .to_string();
             // MEASURED: the *quick tunnel* is REGENERATED on every reboot => if the
             // state does not have it merged yet, it is filled with the `tunnel.url`
-            // vivo (igual que hacía `channel::read_channel_json`).
+            // live file (same as `channel::read_channel_json` did).
             if quick.is_empty() {
                 let u = leer_url_tunel(sis, cfg);
                 if !u.is_empty() {
@@ -1215,19 +1215,19 @@ pub fn leer_url_tunel(sis: &dyn Sistema, cfg: &Config) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// LA RESTAURACIÓN
+// RESTORATION
 // ---------------------------------------------------------------------------
 
 /// How a restoration ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Resultado {
-    /// Se arregló.
+    /// Fixed.
     Ok,
     /// Failed (⇒ increasing backoff).
     Fallo,
     /// Nothing was touched due to the budget/marking of "already restored".
     Presupuesto,
-    /// No había ningún síntoma.
+    /// No symptoms were present.
     SinSintomas,
 }
 
@@ -1245,7 +1245,7 @@ impl Resultado {
 /// The report of a restoration.
 #[derive(Debug, Clone)]
 pub struct Informe {
-    /// Cómo terminó.
+    /// How it ended.
     pub resultado: Resultado,
     /// What symptoms triggered it.
     pub sintomas: Vec<String>,
@@ -1257,7 +1257,7 @@ pub struct Informe {
     pub motivo: Option<String>,
     /// Instant.
     pub ts: i64,
-    /// Duración.
+    /// Duration.
     pub duracion_s: i64,
 }
 
@@ -1467,19 +1467,19 @@ pub fn restaurar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma], forzar: 
 /// **STOP** the stack in the **reverse order of starting**
 /// (keeper → watchdog → supervisor → cloudflared → daemon).
 ///
-/// MEASURED (2026-11-28): ese orden es el de `tools/restaurar-movil.sh` y
+/// MEASURED (2026-11-28): this order comes from `tools/restaurar-movil.sh` and
 /// It is not a coincidence: the keeper goes **first** because he is the one who **relaunches**
 /// to the supervisor (if the supervisor is stopped before, the keeper revives him and
 /// we once again have two supervisors: the "cake" of processes).
 ///
 /// The tough rules (and why):
 /// * the **canonical** supervisor is never killed: he is the one who knows how to relaunch
-///     el daemon y el túnel;
+///     the daemon and the tunnel;
 /// * the daemon **never** kills itself (it is a suicide): if the
 /// duplicate is **we**, be warned and followed;
 /// * **ONE** is left for each role: the canonical one, or the oldest.
-///   * con el túnel **caído** el `cloudflared` se para **entero** (arranque
-/// cold): it is the only case in which the one who stayed stops.
+///   * when the tunnel is **down**, `cloudflared` is stopped **completely** (cold
+///     start): this is the only case where the remaining instance is stopped.
 /// Stops a process with grace: SIGTERM first and SIGKILL only if it does not
 /// die.
 ///
@@ -1533,7 +1533,7 @@ pub fn parar(sis: &dyn Sistema, cfg: &Config, sintomas: &[Sintoma]) -> Vec<Strin
                 continue;
             }
             if !frio && p.pid == se_queda.pid {
-                continue; // se queda UNO de cada
+                continue; // keep ONE of each
             }
             let ok = parar_proceso(sis, p.pid);
             acciones.push(format!(
@@ -1566,14 +1566,14 @@ pub fn limpiar_urls(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     acciones
 }
 
-/// Borra las **copias `.bak*`** de `service.d` (Magisk ejecuta TODO lo
-/// ejecutable de `service.d`: una copia es un segundo servicio).
+/// Delete `.bak*` copies in `service.d` (Magisk executes EVERY
+/// executable in `service.d`: a backup copy is a second service).
 pub fn limpiar_copias_service_d(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
     let mut acciones = Vec::new();
     let entradas = sis.listar(&cfg.service_d);
     for nombre in entradas {
-        // La copia de cualquier script de service.d (`.bak*`) es un SEGUNDO
-        // servicio: Magisk ejecuta todo lo ejecutable de `service.d`.
+        // A `.bak*` copy of any `service.d` script is a SECOND
+        // service: Magisk runs every executable in `service.d`.
         let es_copia = ficheros_service_d()
             .iter()
             .any(|f| nombre.starts_with(f.as_str()) && nombre.len() > f.len());
@@ -1616,7 +1616,7 @@ pub fn arrancar_supervisor_y_keeper(sis: &dyn Sistema, cfg: &Config) -> Vec<Stri
     // The NATIVE watchdog goes inside the daemon (the guardian, mobile/keeper.rs,
     // with the state machine and the cloudflared stop BY PID) and the
     // shell script remains BACKUP legacy, and is launched by
-    // `98-cloudflared.sh`.  Si el daemon lo arrancara tambien, habria DOS
+    // `98-cloudflared.sh`. If the daemon also started it, there would be TWO
     // watchmen fighting through the tunnel (each relaunching and changing the
     // hostname every 60s: fleet goes blind).
     if vivos_del_rol(sis, cfg, Rol::Supervisor).is_empty() {
@@ -1802,7 +1802,7 @@ pub fn verificar(sis: &dyn Sistema, cfg: &Config) -> Vec<String> {
 
 /// One cycle: diagnose and, if there are symptoms, restore.
 ///
-/// Devuelve el informe (o `None` si no había nada que hacer).
+/// Returns the report (or `None` if there was nothing to do).
 pub fn ciclo(sis: &dyn Sistema, cfg: &Config) -> Option<Informe> {
     let (presentes, _diagnostico) = sintomas_presentes(sis, cfg);
     if presentes.is_empty() {
@@ -1841,7 +1841,7 @@ pub fn bucle(minutos: u64) -> Result<std::thread::JoinHandle<()>, String> {
 // THE ACTUAL IMPLEMENTATION
 // ---------------------------------------------------------------------------
 
-/// El sistema real (disco + `/proc` + red).
+/// The real system (disk + `/proc` + network).
 pub struct SistemaReal;
 
 impl Sistema for SistemaReal {
@@ -1853,13 +1853,13 @@ impl Sistema for SistemaReal {
     }
 
     fn procesos(&self) -> Vec<Proceso> {
-        // MEASURED (2026-11-30): la lectura de `/proc` vive en `crate::procs`,
+        // MEASURED (2026-11-30): `/proc` reading lives in `crate::procs`,
         // the **single source** (the same module that the native runtime will use
-        // `megadaemon-movil`). Aquí sólo se delega: no puede haber dos
+        // `megadaemon-movil`). Here we only delegate: there cannot be two
         // sweep implementations.
         //
-        // La lectura del `cmdline` está **acotada** a 4.096 B (antes se leía
-        // entero): es el mismo tope que usa el shell con `head -c 4096`.
+        // `cmdline` reading is **bounded** to 4,096 B (previously read
+        // in full): same cap used by the shell with `head -c 4096`.
         crate::procs::procesos()
     }
 
@@ -1871,8 +1871,8 @@ impl Sistema for SistemaReal {
         if pid <= 0 {
             return false;
         }
-        // La señal la manda la frontera de sistema (`sys`): es el único
-        // módulo del crate que toca `unsafe`.
+        // Signals are sent by the system boundary (`sys`): it is the only
+        // module in the crate that touches `unsafe`.
         crate::sys::enviar_senal(pid, sig)
     }
 
@@ -1964,8 +1964,8 @@ impl Sistema for SistemaReal {
         if argv.is_empty() {
             return Err("argv vacio".to_string());
         }
-        // `setsid nohup` ⇒ el proceso NO es hijo del daemon (no muere con
-        // él).  Es lo que usan los scripts de `deploy/`.
+        // `setsid nohup` ⇒ the process is NOT a child of the daemon (does not die with
+        // it). Same approach used by the scripts in `deploy/`.
         let mut c = std::process::Command::new("setsid");
         c.arg("nohup");
         for a in argv {
@@ -1975,10 +1975,10 @@ impl Sistema for SistemaReal {
             .stderr(std::process::Stdio::null())
             .stdin(std::process::Stdio::null())
             .spawn()
-            // MEASURED (2026-12-05, el móvil): el `Child` se soltaba sin
-            // wait for him and each relaunch left a zombie of
-            // `megadaemon-core` (más de 20 en el móvil).  `setsid` sale
-            // right away, so waiting for him is immediate and he picks it up.
+            // MEASURED (2026-12-05, mobile): the `Child` was dropped without
+            // waiting for it, and each relaunch left a zombie
+            // `megadaemon-core` (more than 20 on the phone). `setsid` exits
+            // right away, so waiting on it is immediate and reaps it.
             .and_then(|mut h| h.wait().map(|_| ()))
             .map_err(|e| format!("lanzar {argv:?}: {e}"))
     }
@@ -2166,7 +2166,7 @@ pub fn reparar_ahora() -> Value {
     v
 }
 
-/// La tool MCP `autorreparar` (`accion`: diagnostico | restaurar | estado).
+/// The `autorreparar` MCP tool (`accion`: diagnostico | restaurar | estado).
 pub fn tool_dispatch(args: &Value) -> Value {
     let accion = args
         .get("accion")
@@ -2291,7 +2291,7 @@ mod tests {
         assert!(bloqueo.contains("presupuesto"), "el tope avisa: {bloqueo}");
     }
 
-    /// Sistema de mentira: sin disco, sin `/proc`, sin red.
+    /// Mock system: no disk, no `/proc`, no network.
     #[derive(Default)]
     struct Fake {
         procs: RefCell<Vec<Proceso>>,
@@ -2315,7 +2315,7 @@ mod tests {
                 ahora: RefCell::new(1_700_000_000),
                 // By default the disk binary is the SAME as the one on
                 // service (healthy environment); a test separates it for him
-                // build desfasado.
+                // outdated build.
                 sha_disco: RefCell::new("sha-en-servicio".to_string()),
                 ..Default::default()
             }
@@ -2612,7 +2612,7 @@ mod tests {
     #[test]
     fn el_canonico_se_reconoce_elemento_a_elemento() {
         // MEASURED (2026-11-28): The .bak-50k copy has the canonical path as
-        // PREFIJO => un `contains` la tomaria por la canonica.
+        // PREFIX => `contains` would mistake it for the canonical one.
         let canonica = "/data/adb/service.d/99-megadaemon.sh";
         let p = Proceso::nuevo(11, &["sh", "/data/adb/service.d/99-megadaemon.sh.bak-50k"]);
         assert!(!es_supervisor_canonico(&p, canonica));
@@ -2624,9 +2624,9 @@ mod tests {
 
     #[test]
     fn no_se_puede_leer_el_cmdline_no_cuenta_como_muerto() {
-        // MEASURED (2026-11-28): `[ -r /proc/<pid>/cmdline ]` falla cuando
-        // SELinux no deja leer => "no se puede leer" se confundia con
-        // "esta muerto" => el guardian relanzaba el supervisor en bucle.
+        // MEASURED (2026-11-28): `[ -r /proc/<pid>/cmdline ]` fails when
+        // SELinux blocks reading => "unreadable" was confused with
+        // "dead" => the keeper kept relaunching the supervisor in a loop.
         let mut f = Fake::nuevo();
         f.con_proceso(Proceso::ilegible(77));
         assert!(
@@ -2730,13 +2730,13 @@ mod tests {
             ultimo_exito: 0,
             proximo_permitido: proximo,
         };
-        // 1 fallo => 5 min
+        // 1 failure => 5 min
         let e = mk(1, ahora + 5 * 60);
         assert!(motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora).contains("backoff"));
-        // 2 fallos => 15 min
+        // 2 failures => 15 min
         let e = mk(2, ahora + 15 * 60);
         assert!(motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora).contains("backoff"));
-        // 4 fallos => 120 min
+        // 4 failures => 120 min
         let e = mk(4, ahora + 120 * 60);
         assert!(motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora).contains("backoff"));
         // after the backoff, you can
@@ -2791,7 +2791,7 @@ mod tests {
         // Backoff blocks (recent bug)...
         let bloqueo = motivo_bloqueo(&f, &cfg, &e, &[Sintoma::TunelCaido], ahora);
         assert!(bloqueo.contains("backoff"), "{bloqueo}");
-        // ...y el estado se PERSISTE (es el que lee `restaurar`).
+        // ...and state is PERSISTED (read by `restaurar`).
         guardar_estado(&f, &cfg.ruta_estado(), &e).unwrap();
         // The report does NOT carry over old actions.
         let informe = restaurar(&f, &cfg, &[Sintoma::TunelCaido], false);
@@ -2811,7 +2811,7 @@ mod tests {
         assert_eq!(leido.fallos_consecutivos, 1);
     }
 
-    // --- el diagnóstico ---------------------------------------------------
+    // --- diagnosis --------------------------------------------------------
 
     #[test]
     fn un_entorno_sano_no_tiene_sintomas() {
@@ -2877,8 +2877,8 @@ mod tests {
     #[test]
     fn el_build_desfasado_se_detecta() {
         let f = entorno_sano();
-        // The IN SERVICE binary is the boot one; DISCO's is another
-        // => el proceso lleva un build viejo (MEASURED 2026-11-25: 7 h de
+        // The IN-SERVICE binary is the boot one; ON-DISK is a different one
+        // => the process is running an old build (MEASURED 2026-11-25: 7 h of
         // mismatch between /health and the real code).
         f.sha_disco.replace("sha-nuevo-en-disco".to_string());
         let cfg = cfg_de_prueba();
@@ -2888,12 +2888,12 @@ mod tests {
 
     #[test]
     fn el_binario_en_servicio_lo_manda_el_motor_base() {
-        // NO es una ruta hardcodeada: `/data/local/tmp` es VOLATIL.
+        // NOT a hardcoded path: `/data/local/tmp` is VOLATILE.
         let cfg = cfg_de_prueba();
         assert_eq!(cfg.binario(), "/data/adb/megadaemon/megadaemon-core");
     }
 
-    // --- la restauración --------------------------------------------------
+    // --- restoration ------------------------------------------------------
 
     #[test]
     fn restaurar_es_idempotente() {

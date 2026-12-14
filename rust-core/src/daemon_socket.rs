@@ -1,38 +1,38 @@
-//! MegaDaemon — **Patrón 7**: el daemon (socket Unix + lock de instancia +
-//! handshake fail-closed + RPC de cola).
+//! MegaDaemon — **Pattern 7**: the daemon (Unix socket + instance lock +
+//! fail-closed handshake + queue RPC).
 //!
 //! # WHAT THIS MODULE COPIES
 //!
 //! The "Unix socket + lock + handshake + RPC queue" pattern of the
-//! referencia (`chisel-server`), documentado en
-//! `docs/PATRONES_CLI_RUST_DEFINICION.md` §"Patrón 7" y con la fuente
-//! medida en `docs/RE_DEVIN_CLI_RUST.md` §5.
+//! reference (`chisel-server`), documented in
+//! `docs/PATRONES_CLI_RUST_DEFINICION.md` §"Patrón 7" with the measured source
+//! in `docs/RE_DEVIN_CLI_RUST.md` §5.
 //!
 //! The idea: **one daemon per state directory**, which talks over a socket
 //! Unix and only obeys whoever **shows up** with the state credential.
 //! The handshake goes **before** obeying anything: a client without a credential is
 //! is left without API (acceptance criterion 2), and two daemons on the same
-//! `state_dir` no pueden convivir (criterio 1).
+//! `state_dir` cannot coexist (criterion 1).
 //!
 //! # MEASURED SOURCE (what is verified in the reference)
 //!
-//! * `daemon.lock` y `daemon.sock` en el directorio de sesiones
-//!   (`docs/RE_DEVIN_CLI_RUST.md` §5, y su §11 "Trazabilidad": las cadenas
-//!   `daemon.lock`, `daemon.sock`, `list claimed sessions` y
+//! * `daemon.lock` and `daemon.sock` in the sessions directory
+//!   (`docs/RE_DEVIN_CLI_RUST.md` §5, and its §11 "Traceability": the strings
+//!   `daemon.lock`, `daemon.sock`, `list claimed sessions`, and
 //! `list queued sessions` are **literally** in the measured binary).
 //! * The daemon **verifies that the person connecting is its own protocol** before
 //! to obey: the measured chain is
 //!   `"the process at the daemon socket is not a devin daemon"` ⇒ handshake
 //! before touching anything.
-//! * Los tres nombres de RPC medidos: `list claimed sessions`,
-//!   `list queued sessions`, `list outposts` (y además `create outpost` y
-//!   `SSH forward supervisor`, que **NO** se implementan aquí: ver abajo).
+//! * The three measured RPC names: `list claimed sessions`,
+//!   `list queued sessions`, `list outposts` (plus `create outpost` and
+//!   `SSH forward supervisor`, which are **NOT** implemented here: see below).
 //! * The **queue** that is consulted is the real one from the repo, `task_scheduler.rs`
-//!   (MEASURED): estados `Pending`, `Running`, `Paused`, `Done`, `Failed`,
-//!   `Canceled`; y por tarea `node` (a quién se asignó), `lease_expira`
-//!   (lease), `resume_after` (pausa), `attempts`/`max_attempts`.
+//!   (MEASURED): states `Pending`, `Running`, `Paused`, `Done`, `Failed`,
+//!   `Canceled`; and per task `node` (who it was assigned to), `lease_expira`
+//!   (lease), `resume_after` (pause), `attempts`/`max_attempts`.
 //! * **fail-closed authentication pattern** already exists in the repo
-//!   (`cockpit_server.rs`): token 0600 en `<state_dir>/cockpit_token` ⇒ aquí
+//!   (`cockpit_server.rs`): 0600 token at `<state_dir>/cockpit_token` ⇒ here
 //! it is replicated as is, with the SAME credential source.
 //!
 //! # WHAT IS **NOT** MEASURED (and therefore NOT faked)
@@ -41,14 +41,14 @@
 //! publishes the format of its frames (neither its framing, nor the JSON, nor the
 //! greeting). What is here is its own protocol, documented and
 //! consistent** with the measured idea (handshake first, then RPC), not a
-//!   reimplementación byte a byte de `chisel-server`.
-//! * **Qué es exactamente un "outpost".** §5 enumera el RPC `list outposts`
-//!   y `create outpost` pero **NO define** el concepto. Por eso
+//!   byte-for-byte reimplementation of `chisel-server`.
+//! * **What exactly an "outpost" is.** §5 lists the `list outposts` RPC
+//!   and `create outpost` but **does NOT define** the concept. Therefore
 //! `list outposts` is marked here as **NOT MEASURED** and is implemented with
 //! a **conservative and reasoned** interpretation (the "positions of
 //! advanced": the nodes that **have work in flight**), declared
-//!   explícitamente en la propia respuesta (`result.definition`) para que el
-//!   consumidor sepa qué está leyendo. `create outpost` **no** se implementa:
+//!   explicitly in the response itself (`result.definition`) so the
+//!   consumer knows what it is reading. `create outpost` is **not** implemented:
 //! There is nothing measured to create.
 //! * **The "SSH forward supervisor"** of the reference: they are SSH tunnels, another
 //! history; There is no SSH server or tunnel supervisor here.
@@ -58,17 +58,17 @@
 //! of this repo, not a measurement.
 //! * **The persistence of the lock** between reboots: the `daemon.lock` file
 //! of the reference could not be inspected ⇒ the
-//!   comportamiento exacto (ver [`InstanceLock::acquire`]).
+//!   exact behavior (see [`InstanceLock::acquire`]).
 //!
-//! # PROTOCOLO (documentado, estable)
+//! # PROTOCOL (documented, stable)
 //!
-//! Transporte: **socket Unix** (`std::os::unix::net`), tramas **JSON
-//! línea a línea** (NDJSON: un objeto JSON por línea, `\n` como separador,
-//! UTF-8). Se eligió NDJSON porque `serde_json` ya es dependencia del crate y
-//! porque una línea = una trama hace el protocolo auditable con `nc -U`.
+//! Transport: **Unix socket** (`std::os::unix::net`), **line-delimited JSON**
+//! frames (NDJSON: one JSON object per line, `\n` separator,
+//! UTF-8). NDJSON was chosen because `serde_json` is already a crate dependency
+//! and one line = one frame makes the protocol inspectable with `nc -U`.
 //!
 //! ```text
-//! C -> D   {"auth":"<credencial>"}\n
+//! C -> D   {"auth":"<credential>"}\n
 //! D -> C   {"ok":true,"event":"handshake","protocol":"megadaemon-daemon-socket/1"}\n
 //! C -> D   {"command":"list queued sessions"}\n
 //! D -> C   {"ok":true,"command":"list queued sessions","result":{...}}\n
@@ -76,59 +76,59 @@
 //!
 //! * The **handshake is mandatory and comes first**: without it (or with credential
 //! incorrect) the daemon responds with a **generic** error and **closes**; No
-//!   se sirve ninguna RPC.
-//! * Petición desconocida ⇒ error **tipado** (`error.code =
-//!   "unknown_command"`), nunca un pánico.
-//! * Credenciales: se comparan en **tiempo constante** y **no** se registran
-//!   en ningún log.
+//!   no RPC is served.
+//! * Unknown request ⇒ **typed** error (`error.code =
+//!   "unknown_command"`), never a panic.
+//! * Credentials: compared in **constant time** and **never** written
+//!   to any log.
 //!
 //! # I/O SEPARATION ↔ DECISION (to be able to test without network)
 //!
-//! * **E/S** (abstraído): [`DaemonSocket::bind`], [`DaemonSocket::serve`],
+//! * **I/O** (abstracted): [`DaemonSocket::bind`], [`DaemonSocket::serve`],
 //!   [`DaemonSocket::serve_once`], [`DaemonSocket::handle`],
 //!   [`DaemonClient`], [`InstanceLock`].
-//! * **Decisión pura** (testeable sin abrir nada): [`Comando::parse`],
+//! * **Pure decision** (testable without opening anything): [`Comando::parse`],
 //!   [`token_valido`], [`claimed_sessions`], [`queued_sessions`],
 //!   [`outposts`], [`construir_respuesta`].
 //!
-//! Los tests usan un socket Unix en un temporal de `std::env::temp_dir()`
-//! (nunca puertos de red) y `std::env::temp_dir()` con nombre único por
+//! Tests use a Unix socket in a temp dir under `std::env::temp_dir()`
+//! (never network ports) with a unique name per
 //! test (`tempfile` is not used, which is not a dependency of the crate).
 //!
 //! # QUALITY / ROBUSTNESS (manager's directive, applied to this module)
 //!
 //! * **`unsafe` minimal and confined**: this module **does not have a single
-//!   `unsafe`**. La única llamada al sistema que necesita (`kill(pid, 0)`,
-//! to find out if the owner of the lock is still alive) delegate to the **border
-//! del crate** ([`crate::sys`]): The API above is 100% secure and the
-//!   `unsafe` vive abajo, en un único sitio, con su `# Safety` al lado.
-//!   Este módulo entero va con `#![deny(unsafe_op_in_unsafe_fn)]`.
-//! * **Nada de `unwrap()`/`expect()` en producción**: los fallos son
-//!   [`DaemonError`] tipados. (Los `expect()` que hay están en los tests.)
-//! * **Disco**: todo fichero que se crea se crea con `O_EXCL` (exclusivo),
-//!   `O_NOFOLLOW` (no se siguen enlaces simbólicos), `O_CLOEXEC` (no se
-//! inherit the descriptors) and **mode 0600 at the time of creation** (nothing
-//! of a window with 0644). When reading a credential, a symbolic link
-//!   **no** se sigue: se rechaza.
+//!   `unsafe`**. The only syscall it needs (`kill(pid, 0)`,
+//!   to check if the lock owner is still alive) delegates to the **crate
+//!   boundary** ([`crate::sys`]): the API above is 100% safe and the
+//!   `unsafe` lives below, in a single place, with its `# Safety` next to it.
+//!   This entire module uses `#![deny(unsafe_op_in_unsafe_fn)]`.
+//! * **No `unwrap()`/`expect()` in production**: failures are typed
+//!   [`DaemonError`] values. (Any `expect()` calls are in tests.)
+//! * **Disk**: every created file uses `O_EXCL` (exclusive),
+//!   `O_NOFOLLOW` (no symlinks followed), `O_CLOEXEC` (descriptors not
+//!   inherited), and **mode 0600 at creation time** (no
+//!   0644 window). When reading a credential, a symbolic link
+//!   is **not** followed: it is rejected.
 //! * **Socket**: binds to a **temporary** name, leaves it at 0600 and
 //! rename to final name ⇒ the socket is **never** visible with
-//!   permisos abiertos (ni una ventana de microsegundos).
+//!   open permissions (not even for a microsecond window).
 //! * **No infinite waiting**: each reading of a connection has a
-//!   timeout ([`TIMEOUT_LECTURA`]); si el peer no manda nada, la conexión se
+//!   timeout ([`TIMEOUT_LECTURA`]); if the peer sends nothing, the connection
 //! exits with a typed error [`DaemonError::Timeout`]. Only the `accept`
 //! The daemon loop waits indefinitely, which is what **is** a
 //!   daemon.
-//! * **Cero pánicos en producción**: ni `unwrap`, ni `expect`, ni
-//!   indexaciones que puedan fallar, ni `panic!`.
+//! * **Zero panics in production**: no `unwrap`, no `expect`, no
+//!   fallible indexing, no `panic!`.
 //!
 //! # CAVILLO MEASURED IN THE TESTS (important for whoever reads them)
 //!
-//! `crate::state_dir::state_dir_de_test()` aísla el estado **por hilo**
+//! `crate::state_dir::state_dir_de_test()` isolates state **per thread**
 //! (MEASURED 2026-11-25: parallel tests were on the back foot). That's why
 //! the thread serving the socket would see **another, empty queue**. The source of
 //! the queue is therefore **injectable** ([`DaemonSocket::bind_con_cola`]) and the
 //! provider **default** is the actual queue of the process
-//! ([`fuente_cola_real`] ⇒ [`crate::task_scheduler::list`]). En producción
+//! ([`fuente_cola_real`] ⇒ [`crate::task_scheduler::list`]). In production
 //! there is no injection: the daemon ALWAYS serves the real queue.
 
 #![warn(missing_docs)]
@@ -160,7 +160,7 @@ pub const DAEMON_TOKEN_FILE: &str = "daemon_token";
 /// Measured RPC: Sessions already claimed by a node.
 pub const CMD_CLAIMED: &str = "list claimed sessions";
 
-/// RPC medido: sesiones en cola de espera.
+/// Measured RPC: queued sessions.
 pub const CMD_QUEUED: &str = "list queued sessions";
 
 /// Measured RPC: "outposts" (**NOT MEASURED concept**, see header).
@@ -176,7 +176,7 @@ pub const MAX_LINEA: usize = 64 * 1024;
 /// infinite). An inactive peer does not retain the daemon longer than this time.
 pub const TIMEOUT_LECTURA: Duration = Duration::from_secs(25);
 
-/// Nodo sintético para el trabajo que se ejecuta en LOCAL (sin `node`).
+/// Synthetic node for work running LOCALLY (without a `node`).
 pub const NODO_LOCAL: &str = "local";
 
 /// The name of the file of the instance lock.
@@ -231,19 +231,19 @@ pub fn fuente_cola_real() -> FuenteCola {
 }
 
 // ---------------------------------------------------------------------------
-// FRONTERA DE SISTEMA: aquí vive TODO el `unsafe` del módulo
+// SYSTEM BOUNDARY: ALL `unsafe` in this module lives here
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-// FRONTERA DE SISTEMA
+// SYSTEM BOUNDARY
 // ---------------------------------------------------------------------------
 
 /// Is the pid still alive?
 ///
-/// Delega en la **frontera del crate** ([`crate::sys`]): allí vive el único
-/// `unsafe` del crate y la regla es que **ningún** módulo toque el sistema
-/// por su cuenta.  Aquí no hay ni un `unsafe`.
+/// Delegates to the **crate boundary** ([`crate::sys`]): the crate's only
+/// `unsafe` lives there and the rule is that **no** module touches the OS
+/// directly. There is not a single `unsafe` here.
 ///
-/// Fail-closed: un pid que no cabe en `i32` (o que no es positivo) no puede
+/// Fail-closed: a pid that does not fit in `i32` (or is not positive) cannot
 /// be a real process ⇒ it is considered dead; a kernel `EPERM` (exists
 /// but it is from another user) is counted as **alive**.
 fn pid_vivo(pid: u32) -> bool {
@@ -254,7 +254,7 @@ fn pid_vivo(pid: u32) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// ERRORES
+// ERRORS
 // ---------------------------------------------------------------------------
 
 /// Daemon errors (typed: the caller can decide with them).
@@ -264,10 +264,10 @@ pub enum DaemonError {
     LockTaken {
         /// Lock file path.
         path: PathBuf,
-        /// Pid que lo tomó (si se pudo leer).
+        /// PID that holds it (if readable).
         pid: Option<u32>,
     },
-    /// Fallo de E/S.
+    /// I/O failure.
     Io {
         /// Affected route (if any).
         path: Option<PathBuf>,
@@ -278,7 +278,7 @@ pub enum DaemonError {
     Unauthorized,
     /// Malformed frame (broken JSON, huge line, empty required field).
     Malformed(String),
-    /// RPC que no existe.
+    /// Non-existent RPC.
     UnknownCommand(String),
     /// The peer closed the connection.
     Closed,
@@ -287,11 +287,11 @@ pub enum DaemonError {
     Timeout {
         /// Bytes read before timeout.
         leidos: usize,
-        /// Tiempo que se estaba esperando.
+        /// Elapsed wait time.
         limite: Duration,
     },
     /// The state credential exists but is not usable (empty,
-    /// demasiado corta o ilegible).
+    /// too short, or unreadable).
     CredencialInvalida {
         /// Credential file path.
         path: PathBuf,
@@ -347,7 +347,7 @@ impl std::error::Error for DaemonError {
 }
 
 impl DaemonError {
-    /// Error de E/S con ruta.
+    /// I/O error with path.
     fn io(path: Option<&Path>, source: std::io::Error) -> Self {
         DaemonError::Io {
             path: path.map(|p| p.to_path_buf()),
@@ -357,17 +357,17 @@ impl DaemonError {
 }
 
 // ---------------------------------------------------------------------------
-// COMANDOS (puro)
+// COMMANDS (pure)
 // ---------------------------------------------------------------------------
 
 /// The three tail RPCs of pattern 7 (names are MEASURED).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Comando {
-    /// `list claimed sessions`: tareas ya asignadas a un nodo (`node`).
+    /// `list claimed sessions`: tasks already assigned to a node (`node`).
     ListClaimedSessions,
-    /// `list queued sessions`: tareas pendientes de ejecutar, sin dueño.
+    /// `list queued sessions`: pending tasks without an owner.
     ListQueuedSessions,
-    /// `list outposts`: puestos con trabajo en vuelo (**concepto NOT MEASURED**).
+    /// `list outposts`: nodes with work in flight (**NOT MEASURED concept**).
     ListOutposts,
 }
 
@@ -381,10 +381,10 @@ impl Comando {
         }
     }
 
-    /// Clasifica una petición (Puro). Error **tipado** si no existe.
+    /// Classify a request (pure). **Typed** error if unknown.
     ///
-    /// The spaces are normalized (the followed ones are collapsed) and the
-    /// caso: `"list  claimed   sessions"` es la misma RPC que
+    /// Whitespace is normalized (consecutive spaces collapsed) and
+    /// case-folded: `"list  claimed   sessions"` is the same RPC as
     /// `"list claimed sessions"`.
     pub fn parse(s: &str) -> Result<Comando, DaemonError> {
         let norm = normalizar(s);
@@ -397,7 +397,7 @@ impl Comando {
     }
 }
 
-/// Colapsa espacios y pasa a minúsculas (para clasificar peticiones).
+/// Collapse whitespace and lowercase (for classifying requests).
 fn normalizar(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut espacio = false;
@@ -445,19 +445,19 @@ pub fn token_valido(esperado: &str, presentado: &str) -> bool {
 /// The state credential for the socket.
 ///
 /// Order (MEASURED in repo, replicated from cockpit):
-/// 1. `<state_dir>/cockpit_token` si ya existe ⇒ **esa** es la credencial
+/// 1. `<state_dir>/cockpit_token` if it exists ⇒ **that** is the credential
 /// (same file 0600 that the HTTP cockpit uses).
-/// 2. `<state_dir>/daemon_token` si ya existe ⇒ credencial propia ya
-///    materializada.
+/// 2. `<state_dir>/daemon_token` if it exists ⇒ own credential already
+///    materialized.
 /// 3. If there is none ⇒ your own is **generated** and saved **0600**
-///    (con `O_EXCL`, en el momento de crearlo: nunca hay una ventana con
-///    permisos abiertos).
+///    (with `O_EXCL` at creation time: never a window with
+///    open permissions).
 ///
 /// NOTICE (this repo decision, not measurement): reuse token from
 /// cockpit extends the circle of trust of the socket (the cockpit token
 /// It is also carried by the embedded UI). This is what pattern 7 asks for, as
 /// is defined in the repo; whoever wants to separate the two domains can
-/// borrar `cockpit_token` y dejar que el socket use `daemon_token`.
+/// delete `cockpit_token` and let the socket use `daemon_token`.
 pub fn credencial_del_estado(state_dir: &Path) -> Result<String, DaemonError> {
     for nombre in [fichero_token_cockpit(), fichero_token_daemon()] {
         let ruta = state_dir.join(nombre);
@@ -491,13 +491,13 @@ pub fn credencial_del_estado(state_dir: &Path) -> Result<String, DaemonError> {
 
 /// Open a file to write it **exclusively** and with mode 0600.
 ///
-/// * `create_new(true)` ⇒ `O_CREAT | O_EXCL`: falla si ya existe (nadie
+/// * `create_new(true)` ⇒ `O_CREAT | O_EXCL`: fails if it already exists (nobody
 /// overwrites another's lock).
-/// * `mode(0o600)` ⇒ el modo se fija **al crear**: no hay ninguna ventana
+/// * `mode(0o600)` ⇒ mode is set **at creation**: no window
 /// with umask permissions.
 /// * `O_NOFOLLOW` ⇒ if path is a symbolic link, `open` fails
 /// (the link is not followed: no one can "hijack" the lock with a symlink).
-/// * `O_CLOEXEC` ⇒ el descriptor no se hereda al ejecutar otros programas.
+/// * `O_CLOEXEC` ⇒ descriptor is not inherited across exec.
 fn abrir_exclusivo_0600(ruta: &Path) -> Result<File, std::io::Error> {
     OpenOptions::new()
         .write(true)
@@ -541,7 +541,7 @@ fn leer_token(ruta: &Path) -> Result<Option<String>, DaemonError> {
     }
 }
 
-/// Hex aleatorio de `nbytes` bytes ( `/dev/urandom`, con respaldo).
+/// Random hex of `nbytes` bytes (`/dev/urandom`, with fallback).
 fn hex_aleatorio(nbytes: usize) -> String {
     let mut buf = vec![0u8; nbytes];
     if let Ok(mut f) = fs::File::open("/dev/urandom") {
@@ -562,7 +562,7 @@ fn hex_aleatorio(nbytes: usize) -> String {
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Epoch en segundos.
+/// Epoch in seconds.
 fn ahora() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -571,17 +571,17 @@ fn ahora() -> u64 {
 }
 
 // ---------------------------------------------------------------------------
-// LOCK DE INSTANCIA
+// INSTANCE LOCK
 // ---------------------------------------------------------------------------
 
-/// El lock de instancia: **un solo daemon por `state_dir`**.
+/// Instance lock: **one daemon per `state_dir`**.
 ///
-/// Se implementa con un fichero (`daemon.lock`, el nombre MEASURED) creado en
-/// exclusiva (`O_EXCL`, sin dependencias externas). El fichero guarda el pid
+/// Implemented with a file (`daemon.lock`, the MEASURED name) created
+/// exclusively (`O_EXCL`, no external dependencies). The file stores the owner's
 /// of the owner to be able to distinguish "live daemon" from "dead daemon":
 ///
 /// * if the lock exists and its pid **is still alive** ⇒ `LockTaken` (the second
-///   daemon **no arranca**, criterio de aceptación 1);
+///   daemon **does not start**, acceptance criterion 1);
 /// * if the lock exists but its pid is **dead** ⇒ the lock is **expired**
 /// (previous daemon died) ⇒ takes over;
 /// * if the lock exists but **its pid cannot be read** ⇒ **fail-closed**:
@@ -596,7 +596,7 @@ pub struct InstanceLock {
 }
 
 impl InstanceLock {
-    /// Toma el lock de instancia de un `state_dir`.
+    /// Acquire the instance lock for a `state_dir`.
     pub fn acquire(state_dir: &Path) -> Result<InstanceLock, DaemonError> {
         fs::create_dir_all(state_dir).map_err(|e| DaemonError::io(Some(state_dir), e))?;
         let path = state_dir.join(fichero_lock());
@@ -608,7 +608,7 @@ impl InstanceLock {
                 }
                 let pid = leer_pid(&path);
                 match pid {
-                    // Lock CADUCADO: el dueño está muerto => se toma el relevo.
+                    // STALE lock: owner is dead => take over.
                     Some(p) if p != std::process::id() && !pid_vivo(p) => {
                         let _ = fs::remove_file(&path);
                         Self::crear(&path).map_err(|e2| {
@@ -622,7 +622,7 @@ impl InstanceLock {
                             }
                         })
                     }
-                    // Lock VIVO (o ilegible) => fail-closed.
+                    // LIVE (or unreadable) lock => fail-closed.
                     _ => Err(DaemonError::LockTaken { path, pid }),
                 }
             }
@@ -657,7 +657,7 @@ impl InstanceLock {
         &self.path
     }
 
-    /// Pid del dueño del lock.
+    /// PID of the lock owner.
     pub fn pid(&self) -> u32 {
         self.pid
     }
@@ -685,7 +685,7 @@ fn leer_pid(path: &Path) -> Option<u32> {
 }
 
 // ---------------------------------------------------------------------------
-// LA COLA REAL -> RESPUESTAS (puro)
+// REAL QUEUE -> RESPONSES (pure)
 // ---------------------------------------------------------------------------
 
 /// Task in JSON (the REAL queue, without inventing fields).
@@ -710,16 +710,16 @@ fn tarea_json(t: &Task) -> Value {
     })
 }
 
-/// Definición textual de `list claimed sessions` (va en la respuesta).
+/// Textual definition of `list claimed sessions` (included in response).
 const DEF_CLAIMED: &str = "Tareas de la cola real con 'node' no vacio: ya estan asignadas a un nodo. Es la columna 'node' tal cual (MEASURED en task_scheduler), sin filtrar por estado: una tarea terminada conserva su nodo, asi que tambien aparece aqui. Las que estan 'pending' sin nodo estan en 'list queued sessions'.";
 
-/// Definición textual de `list queued sessions` (va en la respuesta).
+/// Textual definition of `list queued sessions` (included in response).
 const DEF_QUEUED: &str = "Tareas de la cola real en estado 'pending' y sin nodo asignado: la cola de espera, lo que todavia no ha separado nadie (nadie las ha reclamado). Las tareas 'paused' NO estan aqui (esperan a 'resume_after').";
 
-/// Definición textual de `list outposts` (va en la respuesta).
+/// Textual definition of `list outposts` (included in response).
 const DEF_OUTPOSTS: &str = "NOT MEASURED en la referencia: §5 enumera el RPC 'list outposts' pero no define que es un outpost. Interpretacion conservadora de este repo: los puestos con trabajo EN VUELO, es decir los nodos que tienen alguna tarea 'running' o con un lease vivo ('lease_expira' en el futuro). Las tareas sin 'node' se agrupan bajo el nodo sintetico 'local' (se ejecutan en esta maquina).";
 
-/// `list claimed sessions`: lo ya asignado a un nodo (columna `node`).
+/// `list claimed sessions`: tasks already assigned to a node (`node` column).
 pub fn claimed_sessions(cola: &[Task]) -> Vec<Value> {
     cola.iter()
         .filter(|t| !t.node.trim().is_empty())
@@ -727,7 +727,7 @@ pub fn claimed_sessions(cola: &[Task]) -> Vec<Value> {
         .collect()
 }
 
-/// `list queued sessions`: lo pendiente de ejecutar y sin dueño.
+/// `list queued sessions`: pending tasks without an owner.
 pub fn queued_sessions(cola: &[Task]) -> Vec<Value> {
     cola.iter()
         .filter(|t| t.state == State::Pending && t.node.trim().is_empty())
@@ -735,14 +735,14 @@ pub fn queued_sessions(cola: &[Task]) -> Vec<Value> {
         .collect()
 }
 
-/// `list outposts`: los puestos con trabajo en vuelo (**concepto NOT MEASURED**).
+/// `list outposts`: nodes with work in flight (**NOT MEASURED concept**).
 ///
 /// Conservative interpretation (see module header): an "outpost" is
 /// a node that **has work in flight**:
-/// * tareas en estado `running`, o
-/// * tareas con un **lease vivo** (`lease_expira` en el futuro).
+/// * tasks in `running` state, or
+/// * tasks with a **live lease** (`lease_expira` in the future).
 ///
-/// Las tareas sin `node` se agrupan bajo el nodo sintético [`NODO_LOCAL`].
+/// Tasks without a `node` are grouped under the synthetic node [`NODO_LOCAL`].
 pub fn outposts(cola: &[Task]) -> Vec<Value> {
     let t0 = ahora();
     let mut grupos: BTreeMap<String, Vec<&Task>> = BTreeMap::new();
@@ -830,9 +830,9 @@ pub fn construir_respuesta(comando: Comando, cola: &[Task]) -> Value {
 
 /// Reads a line (without the `\n`), with a size cap. `None` = EOF.
 ///
-/// Acepta `EINTR` (se reintenta: una señal no es un error) y convierte el
-/// end of time allotted in [`DaemonError::Timeout`] (never a wait
-/// infinita).
+/// Handles `EINTR` (retries: a signal is not an error) and turns timeout
+/// expiry into [`DaemonError::Timeout`] (never an infinite
+/// wait).
 fn leer_linea(
     r: &mut impl BufRead,
     max: usize,
@@ -942,10 +942,10 @@ impl DaemonSocket {
         Self::bind_con_fuente(state_dir, Arc::new(fuente))
     }
 
-    /// Implementación común (la cola ya viene como `FuenteCola`).
+    /// Shared implementation (queue already wrapped as `FuenteCola`).
     fn bind_con_fuente(state_dir: &Path, cola: FuenteCola) -> Result<DaemonSocket, DaemonError> {
         fs::create_dir_all(state_dir).map_err(|e| DaemonError::io(Some(state_dir), e))?;
-        // 1) Lock de instancia (si falla, no se abre el socket).
+        // 1) Instance lock (if it fails, the socket is not opened).
         let lock = InstanceLock::acquire(state_dir)?;
         // 2) State credential (if it fails, the lock releases itself).
         let credencial = credencial_del_estado(state_dir)?;
@@ -976,17 +976,17 @@ impl DaemonSocket {
         })
     }
 
-    /// Ruta del socket.
+    /// Socket path.
     pub fn socket_path(&self) -> &Path {
         &self.socket_path
     }
 
-    /// Ruta del lock.
+    /// Lock path.
     pub fn lock_path(&self) -> &Path {
         self.lock.path()
     }
 
-    /// `state_dir` del daemon.
+    /// Daemon `state_dir`.
     pub fn state_dir(&self) -> &Path {
         &self.state_dir
     }
@@ -994,7 +994,7 @@ impl DaemonSocket {
     /// The credential that must be presented in the handshake.
     ///
     /// It is not recorded in any log: it is delivered to the client by the means
-    /// el llamante elija (mismo `state_dir`, permisos 0600).
+    /// the caller chooses (same `state_dir`, 0600 permissions).
     pub fn credencial(&self) -> &str {
         &self.credencial
     }
@@ -1004,7 +1004,7 @@ impl DaemonSocket {
         &self.listener
     }
 
-    /// Timeout de lectura por conexión (25 s por defecto).
+    /// Per-connection read timeout (25 s by default).
     ///
     /// Bounding time is what prevents an inactive peer from retaining the
     /// daemon forever: upon expiration, the connection is severed with
@@ -1045,7 +1045,7 @@ impl DaemonSocket {
         self.handle(stream)
     }
 
-    /// Atiende una conexión: handshake y luego RPC en bucle.
+    /// Handle a connection: handshake followed by an RPC loop.
     pub fn handle(&self, stream: UnixStream) -> Result<(), DaemonError> {
         let limite = self.timeout_lectura;
         let _ = stream.set_nonblocking(false);
@@ -1088,10 +1088,10 @@ impl DaemonSocket {
             escribir_json(&mut escritor, &resp)?;
         }
 
-        // --- 2) RPC en bucle -------------------------------------------------
+        // --- 2) RPC loop -----------------------------------------------------
         loop {
             let Some(linea) = leer_linea(&mut lector, max_linea(), limite)? else {
-                break; // EOF: el cliente se fue.
+                break; // EOF: client disconnected.
             };
             if linea.is_empty() {
                 continue;
@@ -1136,8 +1136,8 @@ impl Drop for DaemonSocket {
     }
 }
 
-/// `Debug` **manual**: la credencial es un secreto y **no** se imprime
-/// (un `derive(Debug)` la volcaría en cualquier log de un `{:?}`).
+/// Manual `Debug`: the credential is a secret and is **not** printed
+/// (a `derive(Debug)` would dump it into any `{:?}` log).
 impl std::fmt::Debug for DaemonSocket {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DaemonSocket")
@@ -1187,7 +1187,7 @@ pub struct DaemonClient {
 }
 
 impl DaemonClient {
-    /// Conecta al socket (aún sin autenticar).
+    /// Connect to the socket (unauthenticated yet).
     pub fn connect(socket_path: &Path) -> Result<DaemonClient, DaemonError> {
         let s =
             UnixStream::connect(socket_path).map_err(|e| DaemonError::io(Some(socket_path), e))?;
@@ -1226,13 +1226,13 @@ impl DaemonClient {
         self.leer()
     }
 
-    /// Escribe una trama.
+    /// Write a frame.
     fn escribir(&mut self, v: &Value) -> Result<(), DaemonError> {
         writeln!(self.escritor, "{v}").map_err(|e| DaemonError::io(None, e))?;
         self.escritor.flush().map_err(|e| DaemonError::io(None, e))
     }
 
-    /// Lee una trama.
+    /// Read a frame.
     fn leer(&mut self) -> Result<Value, DaemonError> {
         let mut linea = String::new();
         let n = self
@@ -1259,7 +1259,7 @@ mod tests {
 
     static CONTADOR: AtomicU64 = AtomicU64::new(0);
 
-    /// Directorio temporal ÚNICO por test (sin `tempfile`).
+    /// UNIQUE temporary directory per test (no `tempfile`).
     fn dir_de_test(nombre: &str) -> PathBuf {
         let n = CONTADOR.fetch_add(1, Ordering::SeqCst);
         let dir = std::env::temp_dir().join(format!(
@@ -1273,7 +1273,7 @@ mod tests {
         dir
     }
 
-    /// Borra el temporal al terminar el test.
+    /// Delete the temp dir when the test finishes.
     struct Limpiador(PathBuf);
 
     impl Drop for Limpiador {
@@ -1316,7 +1316,7 @@ mod tests {
 
     /// Raise a daemon with the REAL queue captured in this thread.
     ///
-    /// `state_dir::state_dir_de_test()` aísla la cola **por hilo** ⇒ el hilo
+    /// `state_dir::state_dir_de_test()` isolates the queue **per thread** ⇒ the thread
     /// serving the socket would see an empty queue. That is why it is injected here
     /// the actual queue (same `task_scheduler` API) as the provider.
     fn daemon_con_cola_real(dir: &Path) -> Arc<DaemonSocket> {
@@ -1385,7 +1385,7 @@ mod tests {
         assert_eq!(l.pid(), std::process::id());
     }
 
-    // --- El socket se limpia ---------------------------------------------
+    // --- Socket is cleaned up --------------------------------------------
 
     #[test]
     fn el_socket_se_limpia_al_soltar_el_daemon() {
@@ -1514,7 +1514,7 @@ mod tests {
         let dir = dir_de_test("claimed");
         let _limpieza = Limpiador(dir.clone());
 
-        // Cola real: se encola y se reparte (nodo asignado => "claimed").
+        // Real queue: enqueued and dispatched (assigned node => "claimed").
         let id = crate::task_scheduler::submit(
             "test.daemon.claimed",
             json!({ "n": 1 }),
@@ -1727,7 +1727,7 @@ mod tests {
         let ruta = dir.join(DAEMON_TOKEN_FILE);
         assert!(ruta.exists(), "la credencial propia debe guardarse");
         assert_eq!(modo(&ruta), 0o600, "la credencial propia debe ser 0600");
-        // Y es estable entre llamadas.
+        // And it is stable across calls.
         assert_eq!(credencial_del_estado(&dir).expect("credencial"), c);
     }
 
@@ -1740,7 +1740,7 @@ mod tests {
         assert!(!token_valido("", ""));
     }
 
-    // --- CALIDAD: disco, permisos y symlinks (directiva del jefe) ----------
+    // --- QUALITY: disk, permissions, and symlinks (boss directive) --------
 
     #[test]
     fn el_lock_se_crea_en_0600_y_sin_ventana() {

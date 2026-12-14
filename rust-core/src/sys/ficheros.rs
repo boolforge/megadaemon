@@ -4,26 +4,26 @@
 //! ----------------------------------------------
 //! Opening and creating files is where security flaws creep in: a
 //! `O_CREAT` without `O_EXCL` steps on another's file, an `open` without
-//! `O_NOFOLLOW` sigue un enlace simbólico que alguien ha puesto en medio, y
+//! `O_NOFOLLOW` follows a symbolic link placed in between, and
 //! a file created with the `umask` of the process remains with permissions
 //! wrong.  Here the semantics are **one** for the entire crate:
 //!
 //! * **a symbolic link is never** followed (neither on creation nor on opening);
-//! * **nunca** se pisa un fichero existente al crear (`O_EXCL`);
-//! * lo que se crea nace **0600** (o el modo que se pida) y con `O_CLOEXEC`;//! * la escritura es **atómica** (temporal + `fsync` + `rename` + `fsync` del
-//! directory) when the file is ours;
-//! * los errores son **tipados** (`Error::Inseguro` para un enlace, `Error::NoUtf8`
-//!   para un contenido que no es UTF-8) y **nunca** hay `unwrap()`.
+//! * **never** overwrites an existing file on creation (`O_EXCL`);
+//! * newly created files get mode **0600** (or requested mode) with `O_CLOEXEC`; writes are **atomic** (temp + `fsync` + `rename` + directory `fsync`)
+//!   when the file is ours;
+//! * errors are **typed** (`Error::Inseguro` for a symlink, `Error::NoUtf8`
+//!   for non-UTF-8 content) and there is **never** an `unwrap()`.
 //!
 //! DECISION THAT IS OUT OF HERE
 //! --------------------------------
-//! [`escribir_atomico`] **sustituye** el fichero (y con él cambia el
-//! owner).  There are modules that need to be written **on site** (truncating)
-//! to not change the owner of a file that belongs to another `uid`
-//! (on the mobile, an app file).  Those modules use
-//! [`abrir_para_escribir_sin_seguir`] + [`sincronizar`] y NO esta función: la
-//! decision "in situ" vs "rename" is the module that knows the file; which
-//! se comparte es la seguridad (`O_NOFOLLOW`) y la durabilidad (`fsync`).
+//! [`escribir_atomico`] **replaces** the file (and changes its
+//! owner). Some modules need to write **in place** (truncating)
+//! to preserve the owner of a file belonging to another `uid`
+//! (on mobile, an app file). Those modules use
+//! [`abrir_para_escribir_sin_seguir`] + [`sincronizar`] and NOT this function: the
+//! "in-place" vs "rename" decision belongs to the module that owns the file; what
+//! is shared is safety (`O_NOFOLLOW`) and durability (`fsync`).
 
 use super::{Error, Result};
 use std::fs::{self, File, OpenOptions};
@@ -36,8 +36,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static CONTADOR_TMP: AtomicU64 = AtomicU64::new(0);
 
 /// Convert a system error into a typed error **unifying** the case
-/// "la ruta es un enlace simbólico": el kernel lo reporta como `EEXIST` al
-/// crear (`O_EXCL`) y como `ELOOP` al abrir (`O_NOFOLLOW`), pero el
+/// "path is a symbolic link": the kernel reports it as `EEXIST` on
+/// creation (`O_EXCL`) and as `ELOOP` on open (`O_NOFOLLOW`), but the
 /// diagnosis for the caller must always be the same.
 fn clasificar_ruta(path: &Path, operacion: &'static str, causa: io::Error) -> Error {
     if es_enlace_simbolico(path) {
@@ -63,13 +63,13 @@ pub fn es_enlace_simbolico(path: &Path) -> bool {
     }
 }
 
-/// Crea el fichero **en exclusiva**: `O_CREAT|O_EXCL|O_CLOEXEC`.
+/// Create the file **exclusively**: `O_CREAT|O_EXCL|O_CLOEXEC`.
 ///
-/// * Si ya existe ⇒ error (`EEXIST`): **nunca** pisa un fichero.
-/// * Si la ruta es un enlace simbólico ⇒ [`Error::Inseguro`]: **nunca** se
-/// follow a link.
-/// * El modo se aplica **sólo al crear**; como el `umask` puede recortarlo,
-///   se corrige con `fchmod` para que sea exacto.
+/// * If it already exists ⇒ error (`EEXIST`): **never** overwrites a file.
+/// * If the path is a symbolic link ⇒ [`Error::Inseguro`]: **never**
+///   follows a link.
+/// * The mode is applied **only on creation**; since `umask` may mask bits,
+///   `fchmod` corrects it so the mode is exact.
 pub fn crear_exclusivo(path: &Path, modo: u32) -> Result<()> {
     if es_enlace_simbolico(path) {
         return Err(Error::Inseguro {
@@ -95,12 +95,12 @@ pub fn crear_exclusivo(path: &Path, modo: u32) -> Result<()> {
     }
 }
 
-/// Crea el fichero en exclusiva con modo **privado** (`0600`).
+/// Create the file exclusively with **private** mode (`0600`).
 pub fn crear_exclusivo_privado(path: &Path) -> Result<()> {
     crear_exclusivo(path, 0o600)
 }
 
-/// Abre el fichero **sin seguir enlaces**: `O_NOFOLLOW|O_CLOEXEC|O_RDONLY`.
+/// Open the file **without following links**: `O_NOFOLLOW|O_CLOEXEC|O_RDONLY`.
 pub fn abrir_sin_seguir_enlaces(path: &Path) -> Result<File> {
     if es_enlace_simbolico(path) {
         return Err(Error::Inseguro {
@@ -117,10 +117,10 @@ pub fn abrir_sin_seguir_enlaces(path: &Path) -> Result<File> {
 }
 
 /// Open to **write** without following links:
-/// `O_WRONLY|O_CREAT|O_NOFOLLOW|O_CLOEXEC`, con modo `0600` si se crea.
+/// `O_WRONLY|O_CREAT|O_NOFOLLOW|O_CLOEXEC`, with mode `0600` if created.
 ///
-/// If the file **already exists**, it retains its mode (only the one it is in is changed).
-/// se crea).
+/// If the file **already exists**, it retains its mode (mode is only set
+/// when created).
 pub fn abrir_para_escribir_sin_seguir(path: &Path) -> Result<File> {
     if es_enlace_simbolico(path) {
         return Err(Error::Inseguro {
@@ -147,13 +147,13 @@ pub fn abrir_para_escribir_sin_seguir(path: &Path) -> Result<File> {
     Ok(f)
 }
 
-/// Escribe **atómicamente**: temporal `O_EXCL|O_CLOEXEC` en el **mismo
-/// directorio** + `fsync` + `rename` + `fsync` del directorio.
+/// Write **atomically**: `O_EXCL|O_CLOEXEC` temp file in the **same
+/// directory** + `fsync` + `rename` + directory `fsync`.
 ///
-/// * Si el destino es un enlace simbólico ⇒ [`Error::Inseguro`]: **no** se
-///   sustituye.
-/// * If something fails, the temporary is deleted (best-effort) and the destination is
-///   **intacto**.
+/// * If the target is a symbolic link ⇒ [`Error::Inseguro`]: **not**
+///   replaced.
+/// * If anything fails, the temp file is deleted (best-effort) and the target stays
+///   **intact**.
 pub fn escribir_atomico_con_modo(path: &Path, datos: &[u8], modo: u32) -> Result<()> {
     if es_enlace_simbolico(path) {
         return Err(Error::Inseguro {
@@ -200,7 +200,7 @@ pub fn escribir_atomico_con_modo(path: &Path, datos: &[u8], modo: u32) -> Result
             operacion: "escribir_atomico (rename)",
             causa: e,
         })?;
-        // El `fsync` del directorio deja la entrada durable.
+        // Directory `fsync` makes the rename durable.
         if let Ok(d) = abrir_directorio(directorio) {
             let _ = d.sync_all();
         }
@@ -212,16 +212,16 @@ pub fn escribir_atomico_con_modo(path: &Path, datos: &[u8], modo: u32) -> Result
     resultado
 }
 
-/// Escribe atómicamente con modo **privado** (`0600`).
+/// Write atomically with **private** mode (`0600`).
 pub fn escribir_atomico(path: &Path, datos: &[u8]) -> Result<()> {
     escribir_atomico_con_modo(path, datos, 0o600)
 }
 
 /// Reads a text with **size limit** (does not load a huge file in memory).
 ///
-/// * Si el fichero supera `max_bytes` ⇒ error tipado.
-/// * Si el contenido no es UTF-8 ⇒ [`Error::NoUtf8`] (no se mezcla con el
-///   error de tamaño).
+/// * If the file exceeds `max_bytes` ⇒ typed error.
+/// * If the content is not UTF-8 ⇒ [`Error::NoUtf8`] (kept separate from the
+///   size error).
 pub fn leer_texto_con_tope(path: &Path, max_bytes: u64) -> Result<String> {
     let f = abrir_sin_seguir_enlaces(path)?;
     let meta = f.metadata().map_err(|e| Error::Sys {
@@ -262,7 +262,7 @@ pub fn leer_texto_con_tope(path: &Path, max_bytes: u64) -> Result<String> {
     })
 }
 
-/// Abre un directorio (`O_DIRECTORY|O_CLOEXEC`) para `fsync` y `openat`.
+/// Open a directory (`O_DIRECTORY|O_CLOEXEC`) for `fsync` and `openat`.
 pub fn abrir_directorio(path: &Path) -> Result<File> {
     let mut opciones = OpenOptions::new();
     opciones
@@ -274,11 +274,11 @@ pub fn abrir_directorio(path: &Path) -> Result<File> {
     })
 }
 
-/// Sincroniza un fichero ya abierto (`fsync`): los datos pasan a disco.
+/// Sync an already-open file (`fsync`) so data reaches disk.
 ///
-/// Va aparte de [`escribir_atomico`] a propósito (ver el módulo): hay módulos
-/// that they need to write **on the site** so as not to change the owner of the
-/// fichero.
+/// Kept separate from [`escribir_atomico`] on purpose (see module docs): some modules
+/// need to write **in place** to avoid changing the owner of the
+/// file.
 pub fn sincronizar(f: &File) -> Result<()> {
     f.sync_all().map_err(|e| Error::Sys {
         operacion: "sincronizar (fsync)",
@@ -286,9 +286,9 @@ pub fn sincronizar(f: &File) -> Result<()> {
     })
 }
 
-/// Cambia el modo de un fichero existente a `0600` (best-effort, tipado).
+/// Change an existing file's mode to `0600` (best-effort, typed).
 ///
-/// Si la ruta es un enlace simbólico ⇒ [`Error::Inseguro`]: **no** se sigue.
+/// If the path is a symbolic link ⇒ [`Error::Inseguro`]: **not** followed.
 pub fn endurecer_fichero(path: &Path) -> Result<()> {
     let f = abrir_sin_seguir_enlaces(path)?;
     f.set_permissions(fs::Permissions::from_mode(0o600))
@@ -299,10 +299,10 @@ pub fn endurecer_fichero(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Borra el fichero si existe (**idempotente**: `Ok(false)` si no estaba).
+/// Delete the file if it exists (**idempotent**: `Ok(false)` if absent).
 ///
-/// Si la ruta es un enlace simbólico ⇒ [`Error::Inseguro`] (no se borra ni se
-/// follows: the caller decides).
+/// If the path is a symbolic link ⇒ [`Error::Inseguro`] (neither deleted nor
+/// followed: the caller decides).
 pub fn eliminar_si_existe(path: &Path) -> Result<bool> {
     match std::fs::symlink_metadata(path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -334,7 +334,7 @@ pub fn eliminar_si_existe(path: &Path) -> Result<bool> {
     }
 }
 
-/// Crea un directorio **privado** (`0700`) de forma idempotente.
+/// Create a **private** directory (`0700`) idempotently.
 pub fn crear_directorio_privado(path: &Path) -> Result<()> {
     let mut constructor = fs::DirBuilder::new();
     constructor.recursive(true).mode(0o700);
@@ -354,7 +354,7 @@ mod pruebas {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
-    /// Directorio temporal propio de cada test (nada de `/tmp` compartido).
+    /// Private temporary directory per test (no shared `/tmp`).
     fn dir_de_test(nombre: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!(
             "md-sys-ficheros-{}-{}-{}",
@@ -371,9 +371,9 @@ mod pruebas {
         let d = dir_de_test("exclusivo");
         let f = d.join("datos.bin");
         crear_exclusivo_privado(&f).expect("crear");
-        // Segundo intento: error (nunca pisa).
+        // Second attempt: error (never overwrites).
         assert!(crear_exclusivo_privado(&f).is_err(), "no debe pisar");
-        // Modo exacto 0600 (el `umask` no lo recortar).
+        // Exact mode 0600 (`umask` does not mask it).
         let md = std::fs::symlink_metadata(&f).expect("stat");
         assert_eq!(md.permissions().mode() & 0o777, 0o600);
         let _ = fs::remove_dir_all(&d);
@@ -447,15 +447,15 @@ mod pruebas {
 
 /// A memory-mapped, **READ-ONLY** file.
 ///
-/// MEASURED (2026-11-30): se implementa con `libc::mmap` y NO con el crate
-/// `memmap2`, por dos razones medidas:
-/// * el **banco de tipos** (`md-gates tipos`) compila este fichero
-///   con `rustc --emit=metadata` y SIN cargo: sólo tiene el rlib de `libc`,
-///   así que una dependencia externa más (como `memmap2`) lo dejaba sin
-/// be able to validate this file (which is exactly what needs to be validated);
-/// * `libc` ya es dependencia del crate ⇒ **cero** dependencias nuevas.
+/// MEASURED (2026-11-30): implemented with `libc::mmap` rather than the
+/// `memmap2` crate, for two measured reasons:
+/// * the **type bench** (`md-gates tipos`) compiles this file
+///   with `rustc --emit=metadata` and WITHOUT cargo: it only has the `libc` rlib,
+///   so an extra external dependency (like `memmap2`) would prevent it from
+///   validating this file (which is exactly what needs to be validated);
+/// * `libc` is already a crate dependency ⇒ **zero** new dependencies.
 ///
-/// El `unsafe` vive aquí (en la frontera) y el resto del crate recibe un
+/// The `unsafe` lives here (at the boundary) and the rest of the crate receives a
 /// `&[u8]`.
 pub struct Mapa {
     ptr: *mut u8,
@@ -465,23 +465,23 @@ pub struct Mapa {
 impl Mapa {
     /// Maps a file in memory to read it **without copying it**.
     ///
-    /// `None` si el fichero está vacío (un `mmap` de 0 bytes falla) o si el
-    /// kernel does not allow it to be mapped (the caller has to read it with
+    /// Returns `None` if the file is empty (a 0-byte `mmap` fails) or if the
+    /// kernel disallows mapping it (the caller must fall back to
     /// [`std::fs::read`]).
     ///
-    /// # Contrato
+    /// # Contract
     ///
-    /// The map is **READ ONLY** and the file **is not mutated** while
-    /// vive el mapa (el llamante no expone `&mut File`).
+    /// The mapping is **READ-ONLY** and the file **is not mutated** while
+    /// the mapping is alive (the caller does not expose `&mut File`).
     pub fn mapear(f: &File) -> Option<Mapa> {
         let len = f.metadata().ok()?.len() as usize;
         if len == 0 {
             return None;
         }
-        // SAFETY: `fd` es un descriptor válido y ABIERTO (el mapa sólo puede
-        // existir mientras el fichero esté abierto); `PROT_READ` con
-        // `MAP_PRIVATE` ⇒ el mapa es de SOLO LECTURA y las escrituras del
-        // process does not touch the file (nor the other way around).
+        // SAFETY: `fd` is a valid, OPEN file descriptor (the mapping can only
+        // exist while the file is open); `PROT_READ` with
+        // `MAP_PRIVATE` ⇒ the mapping is READ-ONLY and process writes
+        // do not modify the file (nor vice versa).
         let ptr = unsafe {
             libc::mmap(
                 std::ptr::null_mut(),
@@ -501,10 +501,10 @@ impl Mapa {
         })
     }
 
-    /// Los bytes mapeados.
+    /// The mapped bytes.
     pub fn as_slice(&self) -> &[u8] {
-        // SAFETY: el puntero y la longitud los puso `mmap` (que garantiza
-        // `len` bytes mapped) y el mapa sigue vivo mientras existe `self`.
+        // SAFETY: pointer and length came from `mmap` (which guarantees
+        // `len` mapped bytes) and the mapping remains live for the lifetime of `self`.
         unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
     }
 }
@@ -519,8 +519,8 @@ impl std::ops::Deref for Mapa {
 impl Drop for Mapa {
     fn drop(&mut self) {
         if !self.ptr.is_null() {
-            // SAFETY: `self.ptr`/`self.len` son los que devolvió `mmap` y el
-            // mapa no se ha liberado antes (sólo lo libera este `Drop`).
+            // SAFETY: `self.ptr`/`self.len` were returned by `mmap` and the
+            // mapping has not been freed before (only this `Drop` frees it).
             unsafe {
                 libc::munmap(self.ptr as *mut libc::c_void, self.len);
             }

@@ -1,48 +1,48 @@
-//! MegaDaemon v13.5 — Motor de sincronización de **CHATS** (WhatsApp,
-//! Telegram, Signal, Discord) and expansion of the SaaS services catalog
-//! agénticos (Grok).
+//! MegaDaemon v13.5 — **CHAT** sync engine (WhatsApp,
+//! Telegram, Signal, Discord) and expansion of the agentic SaaS
+//! catalog (Grok).
 //!
-//! What do you think about [`crate::sync`] (which already synchronizes ChatGPT, Claude,
-//! Gemini, DeepSeek, Kimi, Perplexity, Mistral, Copilot y Poe):
+//! What this adds on top of [`crate::sync`] (which already syncs ChatGPT, Claude,
+//! Gemini, DeepSeek, Kimi, Perplexity, Mistral, Copilot, and Poe):
 //!
 //! 1. **Adapters per service**, each with its **actual data source**,
 //! your **measured schema** and your declared **access level**.  There is not a
 //! generic extractor that "guesses": each service tells where it gets the
 //! data and how far it can go.
-//! 2. **Modelo unificado** de conversación/mensaje, con `origen`
-//!    (`local_db` | `web_api` | `export` | `notificaciones`) y **nivel de
-//!    acceso** (`completo` | `metadatos` | `cifrado_no_descifrado`).  La web
-//! and the MCP can distinguish a REAL message from a notification or a
-//! encrypted gap: a "message" that does not exist is never shown.
-//! 3. **Merge idempotente** por `servicio::conversation_id::message_id` (a
-//!    nivel de **mensaje**, no de conversación) e **incremental**: cada
-//! service saves your cursor and only downloads the new thing.
+//! 2. **Unified model** for conversation/message, with `origin`
+//!    (`local_db` | `web_api` | `export` | `notificaciones`) and **access
+//!    level** (`completo` | `metadatos` | `cifrado_no_descifrado`). The web UI
+//!    and MCP can distinguish a REAL message from a notification or an
+//!    encrypted gap: a nonexistent "message" is never shown.
+//! 3. **Idempotent merge** by `service::conversation_id::message_id` (at
+//!    the **message** level, not conversation) and **incremental**: each
+//!    service saves its cursor and only pulls new messages.
 //! 4. **Without inventing data**: If WhatsApp or Signal are encrypted with
-//!    SQLCipher, el estado es `cifrado_no_descifrado` y la lista de mensajes
+//!    SQLCipher, status is `cifrado_no_descifrado` and the message list
 //! remains EMPTY.  There is no attempt to break Signal or WhatsApp encryption.
 //!
 //! Relationship with the rest of the repo:
 //!
-//! * `crate::sync` → motor de sync de las apps de IA (local + web).  Este
-//! module **consumes it** (does not duplicate it): for AI services it calls
-//!   `sync::run_sync` / `sync_web::web_pull` y convierte su salida al modelo
-//! unified.  Grok is the only **new** AI service and that is why it has
-//! its own web connector (same pattern as `sync_web.rs`: `curl` del
-//!   dispositivo + cookies).
+//! * `crate::sync` → AI app sync engine (local + web). This module
+//!   **consumes it** (does not duplicate it): for AI services it calls
+//!   `sync::run_sync` / `sync_web::web_pull` and converts its output to the
+//!   unified model. Grok is the only **new** AI service, so it has its own
+//!   web connector (same pattern as `sync_web.rs`: device `curl` + cookies).
+//!
 //! * `crate::messaging` → you already know how to read Telegram and WhatsApp.  This module
-//!   **reutiliza** su detección de esquema, su decodificador de blobs y su
-//! notifications parser, and adds the incremental cursor and the model
-//!   unificado.
+//!   **reuses** its schema detection, blob decoder, and notifications
+//!   parser, adding the incremental cursor and unified model.
+//!
 //! * `crate::sync_web` → device `curl` (Cloudflare rejects the
-//!   huella TLS de Rust) y decodificador base64.  También se reutiliza.
+//!   Rust's TLS fingerprint) and base64 decoder. Also reused.
 //!
-//! Reglas del arnés:
+//! Harness rules:
 //!
-//! * Rust puro, identificadores en inglés, comentarios en español.
+//! * Pure Rust, English identifiers, English comments.
 //! * No network in tests: all fixtures are local (temporary SQLite,
-//!   JSON y volcados de `dumpsys`).
+//!   JSON, and `dumpsys` dumps).
 //! * No secret in the repo: the Discord token lives in a file `0600`
-//!   dentro del `state_dir`.
+//!   inside `state_dir`.
 
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
@@ -53,16 +53,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 // ========================================================================= //
-// 1. Modelo unificado
+// 1. Unified model
 // ========================================================================= //
 
-/// De dónde procede el dato.
+/// Where the data comes from.
 ///
-/// - `local_db`: base de datos privada de la app en el dispositivo.
-/// - `web_api`: API del servicio (token/cookie de la sesión del usuario).
-/// - `export`: exportación oficial del servicio.
-/// - `notificaciones`: capa de notificaciones del sistema (lo único que se
-/// can read without deciphering anything).
+/// - `local_db`: app's private database on the device.
+/// - `web_api`: service API (user session token/cookie).
+/// - `export`: official service export.
+/// - `notificaciones`: system notification layer (the only part readable
+///   without decrypting anything).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Origin {
     #[serde(rename = "local_db")]
@@ -92,7 +92,7 @@ impl Origin {
         }
     }
 
-    /// Parsea el nombre estable (`None` si no es ninguno de los cuatro).
+    /// Parses the stable name (`None` if not one of the four).
     pub fn parse(s: &str) -> Option<Origin> {
         match s {
             "local_db" => Some(Origin::LocalDb),
@@ -104,18 +104,18 @@ impl Origin {
     }
 }
 
-/// Cuánto del contenido real se ha podido leer.
+/// How much of the actual content could be read.
 ///
-/// El orden importa (`Ord`): `max()` se usa al fusionar, de modo que una
-/// conversación que pasa de `metadatos` a `completo` **sube** de nivel y una
-/// que ya era `completo` no baja por un pull parcial.
+/// Order matters (`Ord`): `max()` is used when merging, so a conversation
+/// upgrading from `metadatos` to `completo` **rises** in level, while one
+/// already at `completo` is never downgraded by a partial pull.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum AccessLevel {
     /// The store is encrypted and has not been decrypted (WhatsApp, Signal).
     #[serde(rename = "cifrado_no_descifrado")]
     CifradoNoDescifrado,
-    /// Sólo se han podido leer metadatos (contactos, chats, lista de
-    /// conversaciones, notificaciones).
+    /// Only metadata could be read (contacts, chats, conversation list,
+    /// notifications).
     #[serde(rename = "metadatos")]
     Metadatos,
     /// Complete conversation (all messages).
@@ -153,10 +153,10 @@ impl AccessLevel {
 pub struct ChatMessage {
     /// Stable identifier of the message **within the conversation**.
     ///
-    /// Es la tercera parte de la clave de merge
-    /// (`servicio::conversation_id::message_id`).  Si el esquema de origen no
-    /// da un id, se sintetiza uno determinista a partir de (ts, autor, texto)
-    /// so that re-synchronization does not duplicate anything.
+    /// Third part of the merge key (`service::conversation_id::message_id`).
+    /// If the source schema lacks an ID, a deterministic one is synthesized
+    /// from `(ts, author, text)` so re-syncing never duplicates messages.
+    ///
     #[serde(default)]
     pub id: String,
     /// Seconds since epoch (UTC).  `0` if the origin does not give it.
@@ -165,11 +165,11 @@ pub struct ChatMessage {
     /// Who wrote: `"user"`, `"peer"` or real name if known.
     #[serde(default)]
     pub author: String,
-    /// Texto literal (nunca inventado).
+    /// Literal text (never invented).
     #[serde(default)]
     pub text: String,
-    /// Tipo de entrada: `texto`, `notificacion`, `sistema`, `adjunto`,
-    /// `imagen`.
+    /// Entry kind: `texto`, `notificacion`, `sistema`, `adjunto`, `imagen`.
+    ///
     #[serde(default)]
     pub kind: String,
     /// `false` = **NOT VERIFIED**: content is not from the actual schema
@@ -186,7 +186,7 @@ fn verified_default() -> bool {
 /// A normalized conversation (the same scheme for all services).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Conversation {
-    /// Servicio (`whatsapp`, `telegram`, `signal`, `discord`, `grok`, ...).
+    /// Service (`whatsapp`, `telegram`, `signal`, `discord`, `grok`, ...).
     pub service: String,
     /// Conversation identifier **within the service**.
     pub conversation_id: String,
@@ -199,17 +199,17 @@ pub struct Conversation {
     /// stored).
     #[serde(default)]
     pub account: String,
-    /// Título legible (nombre del chat, del canal, ...).
+    /// Human-readable title (chat name, channel name, ...).
     #[serde(default)]
     pub title: String,
-    /// Mensajes (ordenados por `(ts, id)`).
+    /// Messages (sorted by `(ts, id)`).
     #[serde(default)]
     pub messages: Vec<ChatMessage>,
-    /// De dónde han salido los datos.
+    /// Where the data came from.
     pub origin: Origin,
-    /// Cuánto se ha podido leer.
+    /// How much could be read.
     pub access: AccessLevel,
-    /// Última actividad conocida (epoch).
+    /// Last known activity (epoch).
     #[serde(default)]
     pub updated_at: i64,
     /// Exact path or endpoint from which everything came.
@@ -221,38 +221,38 @@ pub struct Conversation {
 }
 
 impl Conversation {
-    /// Clave de almacenamiento de la conversación.
+    /// Storage key for the conversation.
     pub fn key(&self) -> String {
         conversation_key_of(&self.service, &self.account, &self.conversation_id)
     }
 
-    /// Número de mensajes **verificados** (los no verificados no cuentan).
+    /// Count of **verified** messages (unverified ones do not count).
     pub fn verified_messages(&self) -> usize {
         self.messages.iter().filter(|m| m.verified).count()
     }
 }
 
-/// Cursor incremental de un servicio.
+/// Incremental cursor for a service.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Cursor {
-    /// Servicio al que pertenece.
+    /// Service it belongs to.
     #[serde(default)]
     pub service: String,
-    /// `ts` del último mensaje consumido.
+    /// `ts` of the last consumed message.
     #[serde(default)]
     pub last_ts: i64,
-    /// Id del último mensaje consumido (desempata a igual `ts`).
+    /// ID of the last consumed message (tie-breaker for equal `ts`).
     #[serde(default)]
     pub last_id: String,
     /// Epoch of the last cursor update.
     #[serde(default)]
     pub updated_at: i64,
-    /// Huella del origen (p. ej. `tamaño:mtime` de una exportación).
+    /// Source fingerprint (e.g. `size:mtime` of an export).
     #[serde(default)]
     pub fingerprint: String,
 }
 
-/// Clave idempotente de una conversación.
+/// Idempotent key for a conversation.
 pub fn conversation_key(service: &str, conversation_id: &str) -> String {
     format!("{}::{}", service, conversation_id)
 }
@@ -271,29 +271,29 @@ pub fn conversation_key_of(service: &str, account: &str, conversation_id: &str) 
     }
 }
 
-/// Clave idempotente de un mensaje.
+/// Idempotent key for a message.
 pub fn message_key(service: &str, conversation_id: &str, message_id: &str) -> String {
     format!("{}::{}::{}", service, conversation_id, message_id)
 }
 
 // ========================================================================= //
-// 2. Catálogo de servicios
+// 2. Service catalog
 // ========================================================================= //
 
-/// Cómo se llega al dato de cada servicio.
+/// How data is fetched for each service.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ServiceKind {
     /// Local device database (with root).
     LocalDb,
-    /// Capa de notificaciones del sistema.
+    /// System notification layer.
     Notifications,
     /// Service API with the user session.
     WebApi,
-    /// Exportación oficial (fichero en disco).
+    /// Official export (file on disk).
     Export,
-    /// Motor de sync de IA existente (`crate::sync`), ruta local.
+    /// Existing AI sync engine (`crate::sync`), local path.
     AiLocal,
-    /// Motor de sync de IA existente (`crate::sync_web`), ruta web.
+    /// Existing AI sync engine (`crate::sync_web`), web path.
     AiWeb,
 }
 
@@ -301,13 +301,13 @@ pub enum ServiceKind {
 /// where to go and what is missing.
 #[derive(Clone, Copy, Debug)]
 pub struct ServiceSpec {
-    /// Identificador del servicio.
+    /// Service identifier.
     pub service: &'static str,
     /// Name for the UI.
     pub label: &'static str,
-    /// Vía de acceso.
+    /// Access path.
     pub kind: ServiceKind,
-    /// Origen de los datos.
+    /// Data origin.
     pub origin: Origin,
     /// **Maximum** access level achievable with what is measured today.
     pub access: AccessLevel,
@@ -315,7 +315,7 @@ pub struct ServiceSpec {
     pub data_source: &'static str,
     /// Actual measured schema (tables/columns or JSON form).
     pub schema: &'static str,
-    /// Cómo se accede.
+    /// How it is accessed.
     pub route: &'static str,
     /// What is missing to reach the full level.
     pub missing: &'static str,
@@ -323,11 +323,11 @@ pub struct ServiceSpec {
     pub measure: &'static [&'static str],
 }
 
-/// Catálogo de servicios.
+/// Service catalog.
 ///
-/// Los servicios de IA que ya existen en `crate::sync` **no se duplican**:
-/// here only your token and its level are declared, and the pull is done by calling
-/// `sync::run_sync` / `sync_web::web_pull`.  Grok es el único añadido.
+/// AI services already in `crate::sync` are **not duplicated**: only their
+/// spec and level are declared here, and pulling delegates to
+/// `sync::run_sync` / `sync_web::web_pull`. Grok is the only addition.
 pub fn catalog() -> &'static [ServiceSpec] {
     &[
         // ------------------------------------------------------------- chat --
@@ -457,7 +457,7 @@ pub fn catalog() -> &'static [ServiceSpec] {
                 "su -mm -c 'curl -s -o /dev/null -w \"%{http_code}\" https://grok.com/'",
             ],
         },
-        // ------------------------------------------------------- apps de IA --
+        // ---------------------------------------------------------- AI apps --
         ServiceSpec {
             service: "chatgpt",
             label: "ChatGPT",
@@ -585,15 +585,15 @@ pub fn service_names() -> Vec<&'static str> {
 }
 
 // ========================================================================= //
-// 3. Almacén, cursores y merge
+// 3. Store, cursors, and merge
 // ========================================================================= //
 
-/// Directorio del almacén de chats (independiente del de `sync.rs`).
+/// Chat store directory (independent of `sync.rs`).
 pub fn store_dir() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("sync_chats")
 }
 
-/// Fichero de cursores.
+/// Cursors file.
 pub fn cursor_path() -> PathBuf {
     store_dir().join("cursors.json")
 }
@@ -610,7 +610,7 @@ fn now_epoch() -> i64 {
         .unwrap_or(0)
 }
 
-/// Carga el almacén (clave `servicio::conversation_id` → conversación).
+/// Loads the store (key `service::conversation_id` → conversation).
 pub fn load_store() -> BTreeMap<String, Conversation> {
     let mut map: BTreeMap<String, Conversation> = BTreeMap::new();
     let dir = store_dir();
@@ -666,9 +666,9 @@ pub fn save_store(store: &BTreeMap<String, Conversation>) -> Result<(), String> 
 
 /// Merge an incoming conversation with one already in the store.
 ///
-/// Idempotencia a nivel de **mensaje**: la clave es
-/// `servicio::conversation_id::message_id`.  Un mensaje repetido se cuenta
-/// Once; the new text replaces the old one (same key).
+/// **Message-level** idempotency: key is `service::conversation_id::message_id`.
+/// A repeated message is counted once; newer text replaces older text
+/// (same key).
 pub fn merge_conversation(existing: Option<Conversation>, incoming: Conversation) -> Conversation {
     let Some(mut prev) = existing else {
         let mut c = incoming;
@@ -714,21 +714,21 @@ pub fn merge_conversation(existing: Option<Conversation>, incoming: Conversation
     prev
 }
 
-/// Ordena los mensajes por `(ts, id)`.
+/// Sorts messages by `(ts, id)`.
 fn sort_messages(msgs: &mut [ChatMessage]) {
     msgs.sort_by(|a, b| a.ts.cmp(&b.ts).then_with(|| a.id.cmp(&b.id)));
 }
 
-/// Resultado de un merge.
+/// Result of a merge.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MergeStats {
-    /// Conversaciones nuevas.
+    /// New conversations.
     pub added: usize,
-    /// Conversaciones ya existentes.
+    /// Existing conversations updated.
     pub updated: usize,
-    /// Mensajes nuevos (ids que no estaban).
+    /// New messages (IDs not previously present).
     pub new_messages: usize,
-    /// Mensajes repetidos (idempotencia).
+    /// Repeated messages (idempotency).
     pub repeated_messages: usize,
 }
 
@@ -809,7 +809,7 @@ pub fn save_cursor(cursor: &Cursor) -> Result<(), String> {
     Ok(())
 }
 
-/// ¿Es un mensaje nuevo frente al cursor? (incremental)
+/// Is a message newer than the cursor? (incremental)
 pub fn is_newer_than_cursor(ts: i64, id: &str, cursor: &Cursor) -> bool {
     if cursor.last_ts == 0 && cursor.last_id.is_empty() {
         return true;
@@ -834,7 +834,7 @@ pub fn advance_cursor(service: &str, cursor: &Cursor, messages: &[ChatMessage]) 
     next
 }
 
-/// Hash corto y determinista (para ids de mensaje sintetizados).
+/// Short deterministic hash (for synthesized message IDs).
 pub fn short_hash(s: &str) -> String {
     let mut h = Sha256::new();
     h.update(s.as_bytes());
@@ -848,26 +848,26 @@ pub fn synthetic_message_id(ts: i64, author: &str, text: &str) -> String {
 }
 
 // ========================================================================= //
-// 4. Clasificación de bases de datos (cifrado honesto)
+// 4. Database classification (honest encryption reporting)
 // ========================================================================= //
 
 /// State of a database file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DbState {
-    /// SQLite en claro: se puede leer.
+    /// Plaintext SQLite: readable.
     Plain,
-    /// Cifrado (SQLCipher) o corrupto: **no** se puede leer.
+    /// Encrypted (SQLCipher) or corrupt: **cannot** be read.
     Encrypted,
-    /// Fichero vacío.
+    /// Empty file.
     Empty,
 }
 
 /// Classifies a DB file by its header.
 ///
-/// Un SQLite en claro empieza por `SQLite format 3\0`.  Un fichero cifrado
-/// with SQLCipher **does not** have that header: it is exactly the case
-/// `msgstore.db` (WhatsApp) y `signal.db` (Signal).  En ese caso el estado
-/// honesto es `cifrado_no_descifrado` y **no** se inventa ningún mensaje.
+/// Plaintext SQLite starts with `SQLite format 3\0`. A SQLCipher-encrypted
+/// file does **not** have that header: this is the exact case of
+/// `msgstore.db` (WhatsApp) and `signal.db` (Signal). In that case the
+/// honest state is `cifrado_no_descifrado` and **no** messages are invented.
 pub fn classify_db(bytes: &[u8]) -> DbState {
     if bytes.is_empty() {
         return DbState::Empty;
@@ -884,33 +884,33 @@ pub const ENCRYPTION_REASON: &str = "El almacén está cifrado (SQLCipher): la c
     en el AndroidKeyStore y no es exportable, ni siquiera con root. NO se intenta descifrar: \
     el nivel de acceso es `cifrado_no_descifrado` y la lista de mensajes queda vacía.";
 
-/// Resultado de un adaptador.
+/// Result of an adapter.
 #[derive(Clone, Debug, Default)]
 pub struct AdapterReport {
-    /// Servicio.
+    /// Service.
     pub service: String,
-    /// Origen de los datos.
+    /// Data origin.
     pub origin: Origin,
-    /// Nivel de acceso alcanzado.
+    /// Achieved access level.
     pub access: AccessLevel,
-    /// Estado: `ok`, `sin_acceso`, `cifrado`, `parcial`, `error`.
+    /// Status: `ok`, `sin_acceso`, `cifrado`, `parcial`, `error`.
     pub status: String,
-    /// Conversaciones encontradas.
+    /// Conversations found.
     pub conversations: Vec<Conversation>,
-    /// Esquema real detectado (JSON).
+    /// Actual detected schema (JSON).
     pub schema: Value,
     /// Notes (what's missing, why you can't do more).
     pub notes: Vec<String>,
     /// Actual errors (as is).
     pub errors: Vec<String>,
-    /// Origen exacto (ruta/endpoint).
+    /// Exact source (path/endpoint).
     pub source: String,
-    /// Datos extra REALES del servicio (contactos, chats, ...).
+    /// Extra REAL service data (contacts, chats, ...).
     pub data: Value,
 }
 
 impl AdapterReport {
-    /// Reporte de error honesto (nada inventado).
+    /// Honest error report (nothing invented).
     pub fn error(service: &str, msg: &str) -> AdapterReport {
         AdapterReport {
             service: service.to_string(),
@@ -942,7 +942,7 @@ impl AdapterReport {
         }
     }
 
-    /// Reporte de almacén cifrado.
+    /// Encrypted store report.
     pub fn cifrado(service: &str, origin: Origin, source: &str) -> AdapterReport {
         AdapterReport {
             service: service.to_string(),
@@ -958,7 +958,7 @@ impl AdapterReport {
         }
     }
 
-    /// Número de mensajes verificados.
+    /// Number of verified messages.
     pub fn messages(&self) -> usize {
         self.conversations
             .iter()
@@ -986,15 +986,15 @@ impl AdapterReport {
 }
 
 // ========================================================================= //
-// 5. Utilidades de SQLite y de texto
+// 5. SQLite and text utilities
 // ========================================================================= //
 
 /// Open a DB read-only.
 ///
-/// Si la BD está en modo WAL y no se puede crear el `-shm`, se reintenta en
-/// lectura-escritura (mismo criterio que `crate::messaging`).  OJO: sólo es
-/// harmless because it **always** opens on a local copy (the one on the
-/// device is copied to a temporary one before).
+/// If the DB is in WAL mode and `-shm` cannot be created, retries in
+/// read-write mode (same policy as `crate::messaging`). NOTE: safe only
+/// because it **always** opens a local copy (the device DB is copied to
+/// a temp file first).
 fn open_ro(path: &Path) -> Result<Connection, String> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI;
     match Connection::open_with_flags(path, flags) {
@@ -1006,8 +1006,8 @@ fn open_ro(path: &Path) -> Result<Connection, String> {
     }
 }
 
-/// Writes some bytes to a temporary and returns the path (to open a DB
-/// copiada del dispositivo).
+/// Writes bytes to a temp file and returns its path (to open a DB copied
+/// from the device).
 ///
 /// MEASURED (2026-12-04, RE bell fleet): the name bore the
 /// hash of the **LENGTH** of the bytes, not their content.  Two bases of
@@ -1025,18 +1025,18 @@ pub fn temp_db_file(bytes: &[u8], tag: &str) -> Result<PathBuf, String> {
         short_hash_bytes(bytes),
         crate::util_fs::nonce()
     ));
-    // MEASURED (2026-12-04, la tanda 1, con su propio banco): `fs::write`
-    // A symbolic link FOLLOWS: with a symlink planted in the temporary, the
-    // daemon wrote on top of the victim's file.  `create_new` fails
-    // if the name already exists (also as a link), so the copy does not
-    // pisa nada.
+    // MEASURED (2026-12-04, batch 1, with its own harness): `fs::write`
+    // FOLLOWS symlinks: with a symlink planted in the temp path, the
+    // daemon overwrote the victim's file. `create_new` fails if the name
+    // already exists (including as a symlink), so the copy never clobbers
+    // anything.
     escribe_nuevo(&p, bytes)?;
     Ok(p)
 }
 
 /// Writes the bytes to a file that **does not yet exist**.
 ///
-/// MEASURED (2026-12-04): `fs::write` sigue un enlace simbolico: plantado un
+/// MEASURED (2026-12-04): `fs::write` follows symlinks; with a symlink
 /// symlink in the temporary, the daemon wrote over the file of the
 /// victim.  `create_new` refuses to open the name if it already exists (also
 /// if it's a link), so the copy can't step on anything.
@@ -1069,7 +1069,7 @@ fn pick_col(cols: &[String], candidates: &[&str]) -> Option<String> {
     None
 }
 
-/// Identificador SQL seguro.
+/// Safe SQL identifier.
 fn ident(name: &str) -> String {
     let clean: String = name
         .chars()
@@ -1079,7 +1079,7 @@ fn ident(name: &str) -> String {
 }
 
 /// Cell value as text (blobs pass through the cell decoder
-/// `messaging`, que conoce el formato binario de Telegram).
+/// `messaging`, which knows Telegram's binary format).
 fn cell_text(row: &rusqlite::Row<'_>, idx: usize) -> Option<String> {
     use rusqlite::types::ValueRef;
     match row.get_ref(idx) {
@@ -1092,7 +1092,7 @@ fn cell_text(row: &rusqlite::Row<'_>, idx: usize) -> Option<String> {
     }
 }
 
-/// Valor de celda como entero.
+/// Cell value as integer.
 fn cell_i64(row: &rusqlite::Row<'_>, idx: usize) -> Option<i64> {
     use rusqlite::types::ValueRef;
     match row.get_ref(idx) {
@@ -1103,9 +1103,9 @@ fn cell_i64(row: &rusqlite::Row<'_>, idx: usize) -> Option<i64> {
     }
 }
 
-/// Convierte una marca ISO-8601 a epoch (UTC).
+/// Converts an ISO-8601 timestamp to epoch (UTC).
 ///
-/// Discord usa `2024-01-02T03:04:05.123+00:00`.  No hay dependencia de
+/// Discord uses `2024-01-02T03:04:05.123+00:00`. No date crate is
 /// date in the crate, so the civil `messaging` calculation is used.
 pub fn parse_iso8601(s: &str) -> Option<i64> {
     let s = s.trim();
@@ -1137,7 +1137,7 @@ pub fn parse_iso8601(s: &str) -> Option<i64> {
 }
 
 // ========================================================================= //
-// 6. Adaptador: Telegram (BD local SIN cifrar)
+// 6. Adapter: Telegram (unencrypted local DB)
 // ========================================================================= //
 
 /// Read the conversations of a Telegram DB.
@@ -1204,7 +1204,7 @@ fn telegram_from_conn(
         return r;
     };
 
-    // Nombres de los chats (tabla chats/dialogs).
+    // Chat names (`chats`/`dialogs` table).
     let mut titles: BTreeMap<i64, String> = BTreeMap::new();
     if let Some(chats_table) = schema.chats_table.as_ref() {
         let key_col = pick_col(
@@ -1379,7 +1379,7 @@ fn telegram_from_conn(
         }
     };
 
-    // Agrupar por chat.
+    // Group by chat.
     let mut order: Vec<i64> = vec![];
     let mut groups: BTreeMap<i64, Vec<(Option<i64>, Option<i64>, Option<i64>, Option<String>)>> =
         BTreeMap::new();
@@ -1410,7 +1410,7 @@ fn telegram_from_conn(
                 Some(i) => i.to_string(),
                 None => synthetic_message_id(ts, &from.unwrap_or(0).to_string(), &body),
             };
-            // Incremental también en Rust (por si el `date` no se pudo filtrar).
+            // Also filter incrementally in Rust (in case `date` could not be filtered in SQL).
             if !is_newer_than_cursor(ts, &mid, cursor) {
                 continue;
             }
@@ -1474,10 +1474,10 @@ fn telegram_from_conn(
 }
 
 // ========================================================================= //
-// 7. Adaptador: WhatsApp (metadatos + notificaciones)
+// 7. Adapter: WhatsApp (metadata + notifications)
 // ========================================================================= //
 
-/// Extrae contactos y chats de `wa.db` (que **no** va cifrado).
+/// Extracts contacts and chats from `wa.db` (which is **not** encrypted).
 ///
 /// They are real metadata: who the user has in the agenda and what chats
 /// There are how many unread ones.  The **text** of the messages DOES NOT come from here.
@@ -1494,7 +1494,7 @@ pub fn whatsapp_metadata_from_bytes(bytes: &[u8], limit: usize) -> AdapterReport
     out
 }
 
-/// Extrae contactos y chats de `wa.db` desde una ruta.
+/// Extracts contacts and chats from `wa.db` at a given path.
 pub fn whatsapp_metadata_from_path(path: &Path, limit: usize) -> AdapterReport {
     let conn = match open_ro(path) {
         Ok(c) => c,
@@ -1576,7 +1576,7 @@ pub fn whatsapp_metadata_from_path(path: &Path, limit: usize) -> AdapterReport {
                 text: format!("{} mensajes sin leer", unread),
                 kind: "sistema".to_string(),
                 // NOT VERIFIED: This is NOT the text of a message, it is a
-                // contador leído de la tabla de chats.
+                // counter read from the chats table.
                 verified: false,
             });
         }
@@ -1617,9 +1617,9 @@ pub fn whatsapp_metadata_from_path(path: &Path, limit: usize) -> AdapterReport {
 
 /// Actual contacts of `wa.db` (jid + name), as they are in the table.
 ///
-/// `wa.db` **no** va cifrado: los contactos son metadatos legibles.  Lo que
-/// What doesn't come out of here is the text of the messages (that lives in `msgstore.db`,
-/// cifrado con SQLCipher).
+/// `wa.db` is **not** encrypted: contacts are readable metadata. Message
+/// text does not come from here (it lives in `msgstore.db`, encrypted
+/// with SQLCipher).
 pub fn whatsapp_contacts(path: &Path, limit: usize) -> Vec<Value> {
     let Ok(conn) = open_ro(path) else {
         return vec![];
@@ -1694,11 +1694,11 @@ fn rows_as_json(conn: &Connection, table: &str, limit: usize) -> Vec<Value> {
     out
 }
 
-/// Convierte un volcado de `dumpsys notification` en conversaciones.
+/// Converts a `dumpsys notification` dump into conversations.
 ///
 /// What comes out of here is **real** (the text that the system already displayed) but
-/// NO es el historial del chat: por eso el origen es `notificaciones` y el
-/// nivel `metadatos`.
+/// NOT the full chat history: hence origin `notificaciones` and level
+/// `metadatos`.
 pub fn notifications_conversations(
     service: &str,
     package: &str,
@@ -1777,10 +1777,10 @@ pub fn notifications_conversations(
 }
 
 // ========================================================================= //
-// 8. Adaptador: Signal (cifrado, sólo metadatos)
+// 8. Adapter: Signal (encrypted, metadata only)
 // ========================================================================= //
 
-/// Estado del almacén de Signal.
+/// Signal store status.
 ///
 /// Signal saves EVERYTHING in SQLCipher.  This reader does **not** try to decipher:
 /// checks the header and returns the honest state.
@@ -1808,7 +1808,7 @@ pub fn signal_db_state(bytes: &[u8], source: &str) -> AdapterReport {
 }
 
 // ========================================================================= //
-// 9. Adaptador: Discord (API con token + exportación oficial)
+// 9. Adapter: Discord (API with token + official export)
 // ========================================================================= //
 
 /// Discord token from file `0600` in `state_dir`.
@@ -1857,10 +1857,10 @@ pub fn discord_messages_url(channel_id: &str, after: &str) -> String {
     url
 }
 
-/// Parsea la exportación oficial de Discord (`messages.json`).
+/// Parses an official Discord export (`messages.json`).
 ///
-/// La exportación trae `{"channels":[{...,"messages":[...]}]}`; algunos
-/// ficheros traen el array directamente.  Se aceptan ambos.
+/// Exports carry `{"channels":[{...,"messages":[...]}]}`; some files
+/// carry the array directly. Both are accepted.
 pub fn parse_discord_export(text: &str, cursor: &Cursor, limit: usize) -> AdapterReport {
     let Ok(v) = serde_json::from_str::<Value>(text) else {
         return AdapterReport::error("discord", "el JSON de la exportación no se puede leer");
@@ -1936,7 +1936,7 @@ pub fn parse_discord_export(text: &str, cursor: &Cursor, limit: usize) -> Adapte
     }
 }
 
-/// Parsea la respuesta de la API de Discord (`/channels/{id}/messages`).
+/// Parses the Discord API response (`/channels/{id}/messages`).
 pub fn parse_discord_api_messages(
     body: &str,
     channel_id: &str,
@@ -1987,7 +1987,7 @@ pub fn parse_discord_api_messages(
     }
 }
 
-/// Convierte el array de mensajes de Discord en mensajes unificados.
+/// Converts Discord's message array into unified messages.
 fn discord_messages_from_array(
     arr: Option<&Vec<Value>>,
     channel_id: &str,
@@ -2057,7 +2057,7 @@ fn discord_messages_from_array(
 // 10. Adapter: Grok (web, like the rest of web services)
 // ========================================================================= //
 
-/// Endpoints de Grok.
+/// Grok endpoints.
 ///
 /// **NOT VERIFIED**: These are the internal endpoints used by the Grok website; there is
 /// You have to measure them on your mobile (see `measure` in the catalog).  If the service
@@ -2070,9 +2070,9 @@ pub const GROK_ENDPOINTS: &[(&str, &str)] = &[
     ),
 ];
 
-/// Parsea una exportación de Grok (JSON tolerante).
+/// Parses a Grok export (tolerant JSON).
 ///
-/// Acepta `{"conversations":[...]}` o un array de conversaciones con
+/// Accepts `{"conversations":[...]}` or an array of conversations with
 /// `messages[{role|author, content|text, timestamp|created_at}]`.
 pub fn parse_grok_export(text: &str, cursor: &Cursor, limit: usize) -> AdapterReport {
     let Ok(v) = serde_json::from_str::<Value>(text) else {
@@ -2190,10 +2190,10 @@ pub fn parse_grok_export(text: &str, cursor: &Cursor, limit: usize) -> AdapterRe
 }
 
 // ========================================================================= //
-// 11. Conversión desde el motor de IA existente (`crate::sync`)
+// 11. Conversion from the existing AI engine (`crate::sync`)
 // ========================================================================= //
 
-/// Convierte una conversación del esquema de `sync.rs` al modelo unificado.
+/// Converts a conversation from the `sync.rs` schema to the unified model.
 pub fn from_sync_conversation(v: &Value, service: &str, origin: Origin) -> Option<Conversation> {
     let id = v.get("id").and_then(|x| x.as_str())?;
     if id.is_empty() {
@@ -2266,10 +2266,10 @@ pub fn from_sync_conversation(v: &Value, service: &str, origin: Origin) -> Optio
     })
 }
 
-/// Ejecuta el extractor embebido (`assets/sync_extract.py`) en el dispositivo.
+/// Runs the embedded extractor (`assets/sync_extract.py`) on the device.
 ///
 /// This is the same extractor used by `crate::sync` (NOT duplicated): here only
-/// convierte su salida al modelo unificado.
+/// converts its output to the unified model.
 fn run_extractor(service: &str) -> Result<Vec<Value>, String> {
     let Some(cmd) = crate::sync::extractor_cmd(&[service]) else {
         return Err("no se pudo preparar el extractor embebido".to_string());
@@ -2301,7 +2301,7 @@ fn run_extractor(service: &str) -> Result<Vec<Value>, String> {
 }
 
 // ========================================================================= //
-// 12. Capa de dispositivo
+// 12. Device layer
 // ========================================================================= //
 
 /// Run a command as root on the device.
@@ -2318,8 +2318,8 @@ fn device_shell(cmd: &str, timeout_ms: u64) -> crate::android::ExecResult {
 ///
 /// It is read **in pieces** (`tail -c +N | head -c M | base64`) because the DBs
 /// of messaging apps can outweigh the top of a single
-/// llamada, y `base64` es lo único que hay en el PATH de `su -mm -c` (no hay
-/// python3, ni curl, ni sqlite3).
+/// call, and `base64` is the only tool in `su -mm -c`'s PATH (no
+/// python3, curl, or sqlite3).
 fn device_read_bytes(path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
     let quoted = crate::android::sh_quote(path);
     let stat = device_shell(
@@ -2372,7 +2372,7 @@ fn device_read_bytes(path: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Decodifica base64 estándar a bytes.
+/// Decodes standard base64 into bytes.
 pub fn decode_base64_bytes(s: &str) -> Option<Vec<u8>> {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut rev = [255u8; 256];
@@ -2433,7 +2433,7 @@ fn device_list_dir(dir: &str) -> Vec<String> {
         .collect()
 }
 
-/// Volcado de notificaciones del sistema.
+/// System notification dump.
 fn device_notifications() -> Option<String> {
     let r = device_shell("dumpsys notification --noredact", 60_000);
     if r.stdout.trim().is_empty() {
@@ -2443,7 +2443,7 @@ fn device_notifications() -> Option<String> {
 }
 
 /// HTTP GET request with the device `curl` (same pattern as
-/// `sync_web.rs`: Cloudflare rechaza la huella TLS de Rust).
+/// `sync_web.rs`: Cloudflare rejects Rust's TLS fingerprint).
 fn device_curl(url: &str, headers: &[(&str, &str)]) -> (u16, String) {
     let Some(curl) = crate::sync::curl_path() else {
         return (0, "no hay curl en el dispositivo".to_string());
@@ -2476,7 +2476,7 @@ fn device_curl(url: &str, headers: &[(&str, &str)]) -> (u16, String) {
 }
 
 // ========================================================================= //
-// 13. Pull por servicio (capa de dispositivo)
+// 13. Per-service pull (device layer)
 // ========================================================================= //
 
 const TELEGRAM_DB_DIR: &str = "/data/data/org.telegram.messenger/databases";
@@ -2516,7 +2516,7 @@ fn user_agent() -> String {
     crate::effective_config::string_de("conversations.user_agent", UA)
 }
 
-/// Pull de Telegram (BD local sin cifrar).
+/// Telegram pull (unencrypted local DB).
 pub fn pull_telegram(cursor: &Cursor, limit: usize) -> AdapterReport {
     let files = device_list_dir(&telegram_db_dir());
     if files.is_empty() {
@@ -2565,7 +2565,7 @@ pub fn pull_telegram(cursor: &Cursor, limit: usize) -> AdapterReport {
     merged
 }
 
-/// Pull de WhatsApp: metadatos (`wa.db`) + notificaciones.
+/// WhatsApp pull: metadata (`wa.db`) + notifications.
 pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
     let mut merged = AdapterReport {
         service: "whatsapp".to_string(),
@@ -2575,7 +2575,7 @@ pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
         ..Default::default()
     };
 
-    // 1) wa.db (metadatos, sin cifrar).
+    // 1) wa.db (metadata, unencrypted).
     let wa_candidates = [
         format!("{}/wa.db", whatsapp_db_dir()),
         format!("{}/wa.db", whatsapp_w4b_db_dir()),
@@ -2592,7 +2592,7 @@ pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
         }
     }
 
-    // 2) msgstore.db: cifrado (SQLCipher) → estado honesto, sin mensajes.
+    // 2) msgstore.db: encrypted (SQLCipher) → honest status, no messages.
     let msg_candidates = [
         format!("{}/msgstore.db", whatsapp_db_dir()),
         format!("{}/msgstore.db.crypt15", whatsapp_db_dir()),
@@ -2623,7 +2623,7 @@ pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
         }
     }
 
-    // 3) Notificaciones: texto realmente visible.
+    // 3) Notifications: actually visible text.
     if let Some(dump) = device_notifications() {
         let convs = notifications_conversations("whatsapp", "com.whatsapp", &dump, cursor);
         merged.conversations.extend(convs);
@@ -2640,7 +2640,7 @@ pub fn pull_whatsapp(cursor: &Cursor, limit: usize) -> AdapterReport {
     merged
 }
 
-/// Pull de Signal: cifrado + notificaciones (metadatos).
+/// Signal pull: encrypted + notifications (metadata).
 pub fn pull_signal(cursor: &Cursor, _limit: usize) -> AdapterReport {
     let mut merged = AdapterReport {
         service: "signal".to_string(),
@@ -2672,7 +2672,7 @@ pub fn pull_signal(cursor: &Cursor, _limit: usize) -> AdapterReport {
             .push("no se encuentra la base de datos de Signal".to_string());
     }
 
-    // 2) Notificaciones: la lista de conversaciones sí es legible.
+    // 2) Notifications: conversation list is readable.
     if let Some(dump) = device_notifications() {
         let convs =
             notifications_conversations("signal", "org.thoughtcrime.securesms", &dump, cursor);
@@ -2774,7 +2774,7 @@ pub fn pull_discord(cursor: &Cursor, limit: usize) -> AdapterReport {
     merged
 }
 
-/// Pull de Grok por web (mismo patrón que `sync_web.rs`).
+/// Grok web pull (same pattern as `sync_web.rs`).
 pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
     let mut merged = AdapterReport {
         service: "grok".to_string(),
@@ -2796,7 +2796,7 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
         return merged;
     };
 
-    // NO VERIFICADO: endpoint interno de grok.com (ver catálogo).
+    // UNVERIFIED: internal grok.com endpoint (see catalog).
     let (status, body) = device_curl(
         GROK_ENDPOINTS[0].1,
         &[
@@ -2905,7 +2905,7 @@ pub fn pull_grok(cursor: &Cursor, limit: usize) -> AdapterReport {
     merged
 }
 
-/// Cookies en claro de la WebView de la app de Grok.
+/// Plaintext cookies from the Grok app WebView.
 ///
 /// It is the same criterion as `sync_web.rs`: only cookies are valid **in
 /// clear**; those encrypted by the AndroidKeyStore need the Frida hook.
@@ -2925,7 +2925,7 @@ fn grok_session_cookie() -> Option<String> {
     }
 }
 
-/// Extracts EN CLARO cookies from a Chromium DB.
+/// Extracts PLAINTEXT cookies from a Chromium DB.
 pub fn chromium_cookies(path: &Path) -> Vec<String> {
     let Ok(conn) = open_ro(path) else {
         return vec![];
@@ -2950,7 +2950,7 @@ pub fn chromium_cookies(path: &Path) -> Vec<String> {
     out
 }
 
-/// Pull de un servicio de IA por su motor local (`crate::sync`).
+/// Pull of an AI service via its local engine (`crate::sync`).
 fn pull_ai_local(service: &str, cursor: &Cursor) -> AdapterReport {
     match run_extractor(service) {
         Ok(items) => {
@@ -2995,7 +2995,7 @@ fn pull_ai_local(service: &str, cursor: &Cursor) -> AdapterReport {
     }
 }
 
-/// Pull de un servicio de IA por su motor web (`crate::sync_web`).
+/// Pull of an AI service via its web engine (`crate::sync_web`).
 fn pull_ai_web(service: &str, cursor: &Cursor) -> AdapterReport {
     let res = crate::sync_web::web_pull(Some(vec![service.to_string()]));
     let errors: Vec<String> = res
@@ -3014,7 +3014,7 @@ fn pull_ai_web(service: &str, cursor: &Cursor) -> AdapterReport {
         })
         .unwrap_or_default();
     // `web_pull` saves to `sync.rs` store; here you read it back to
-    // convertirlo al modelo unificado (así NO se duplica el extractor).
+    // convert it to the unified model (so the extractor is NOT duplicated).
     let mut convs: Vec<Conversation> = vec![];
     let listing = crate::sync::list_conversations(Some(service), None, 1000);
     if let Some(items) = listing.get("conversations").and_then(|c| c.as_array()) {
@@ -3069,10 +3069,10 @@ fn pull_ai_web(service: &str, cursor: &Cursor) -> AdapterReport {
 }
 
 // ========================================================================= //
-// 14. API de alto nivel
+// 14. High-level API
 // ========================================================================= //
 
-/// Lista el catálogo de servicios (para `list` y para el MCP).
+/// Lists the service catalog (for `list` and MCP).
 pub fn list_services() -> Value {
     let items: Vec<Value> = catalog()
         .iter()
@@ -3130,12 +3130,12 @@ pub fn pull(service: &str) -> Value {
         ServiceKind::AiWeb => pull_ai_web(service, &cursor),
     };
 
-    // Merge idempotente por `servicio::conversation_id::message_id`.
+    // Idempotent merge by `service::conversation_id::message_id`.
     let mut store = load_store();
     let stats = merge_all(&mut store, report.conversations.clone());
     let _ = save_store(&store);
 
-    // Cursor: se avanza con lo realmente consumido.
+    // Cursor: advance with what was actually consumed.
     let all_msgs: Vec<ChatMessage> = report
         .conversations
         .iter()
@@ -3168,13 +3168,13 @@ pub fn pull(service: &str) -> Value {
     })
 }
 
-/// Ingesta una exportación oficial (Discord, Grok, ChatGPT, ...).
+/// Ingests an official export (Discord, Grok, ChatGPT, ...).
 ///
 /// Format detection is the same as that used by `sync_web.rs`; here it is
-/// añade el modelo unificado (con `origen` y `nivel`).
+/// wraps it in the unified model (with `origin` and `access`).
 ///
 /// The file can be on the system where the binary runs **or** on the
-/// dispositivo (si no está local, se lee por `root_exec`).
+/// device (if not local, read via `root_exec`).
 pub fn ingest_export(path: &str) -> Value {
     let text = match fs::read_to_string(path) {
         Ok(t) => t,
@@ -3267,7 +3267,7 @@ fn read_device_file(path: &str) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-/// Estado del almacén de chats.
+/// Chat store status.
 pub fn status() -> Value {
     let store = load_store();
     let cursors = load_cursors();
@@ -3407,14 +3407,14 @@ pub fn migrate_legacy() -> Value {
 }
 
 // ========================================================================= //
-// 15. Definiciones MCP
+// 15. MCP definitions
 // ========================================================================= //
 
-/// Herramientas MCP del motor de chats.
+/// MCP tools for the chat engine.
 ///
-/// La web y el MCP reciben SIEMPRE `origin` y `access` en cada
-/// conversation, to be able to distinguish a real message from a notification or
-/// de un hueco cifrado.
+/// Web and MCP ALWAYS receive `origin` and `access` on every conversation
+/// so they can distinguish a real message from a notification or an
+/// encrypted gap.
 pub fn tool_definitions() -> Value {
     let services: Vec<&str> = service_names();
     json!([
@@ -3475,7 +3475,7 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-/// Despacha las herramientas de chats.
+/// Dispatches chat tools.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     let s = |k: &str| {
         args.get(k)
@@ -3515,7 +3515,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
 // 16. Documentation generated from the catalog
 // ========================================================================= //
 
-/// Genera la tabla de la documentación (`docs/SYNC_CHATS_POR_SERVICIO.md`).
+/// Generates the documentation table (`docs/SYNC_CHATS_POR_SERVICIO.md`).
 ///
 /// It is generated from the catalog so that the doc and the code are not separated.
 pub fn catalog_markdown() -> String {
@@ -3555,12 +3555,12 @@ pub fn measure_markdown() -> String {
 mod tests {
     use super::*;
 
-    /// MEASURED (2026-12-04, la flota de la campana de RE): the name of the
+    /// MEASURED (2026-12-04, RE campaign fleet): the temp filename carried
     /// temporary carried the hash of the LENGTH of the bytes, so two
     /// DIFFERENT databases of the same size (and the same tag) shared ONE
     /// file: one could read the data of the other, or overwrite it while the
     /// other still had it open.
-    /// MEASURED (2026-12-04, la tanda 1): with a symlink planted at the
+    /// MEASURED (2026-12-04, batch 1): with a symlink planted at the temp
     /// name of the temporary, the old `fs::write` wrote OVER the victim.  Now
     /// the copy refuses to open the name and the victim stays intact.
     #[test]
@@ -3669,7 +3669,7 @@ mod tests {
         p
     }
 
-    /// Crea una `wa.db` mínima (NO va cifrada): contactos + chats.
+    /// Creates a minimal `wa.db` (unencrypted): contacts + chats.
     fn fixture_whatsapp_db(path: &Path) {
         let conn = Connection::open(path).expect("debe abrir la BD de prueba");
         conn.execute_batch(
@@ -3683,7 +3683,7 @@ mod tests {
         .expect("debe crear el esquema");
     }
 
-    /// Volcado de `dumpsys notification` mínimo (formato real).
+    /// Minimal `dumpsys notification` dump (real format).
     const DUMPSYS_FIXTURE: &str = r#"NotificationRecord(0x1234: pkg=com.whatsapp user=android uid=10123)
     extras={
       android.title=String (Ana)
@@ -3715,7 +3715,7 @@ mod tests {
       ]
     }"#;
 
-    // ------------------------------------------------------------- modelo --
+    // --------------------------------------------------------------- model --
 
     #[test]
     fn los_nombres_de_origen_y_nivel_son_los_establecidos() {
@@ -3825,7 +3825,7 @@ mod tests {
         assert!(is_newer_than_cursor(100, "6", &cursor));
         assert!(!is_newer_than_cursor(99, "9", &cursor));
 
-        // Cursor vacío: todo es nuevo.
+        // Empty cursor: everything is new.
         let empty = Cursor::default();
         assert!(is_newer_than_cursor(0, "", &empty));
     }
@@ -3888,7 +3888,7 @@ mod tests {
         let _ = fs::remove_file(&path);
         fixture_telegram_db(&path);
 
-        // Primera pasada: todo.
+        // First pass: everything.
         let rep = telegram_from_path(&path, &Cursor::default(), 100);
         assert_eq!(rep.messages(), 3);
 
@@ -3948,7 +3948,7 @@ mod tests {
         assert_eq!(rep.status, "parcial");
         assert_eq!(rep.access, AccessLevel::Metadatos);
 
-        // Contactos REALES (la tabla de contactos de wa.db).
+        // REAL contacts (wa.db contacts table).
         let contacts = rep.data["contacts"].as_array().unwrap();
         assert_eq!(contacts.len(), 2);
         assert_eq!(contacts[0]["display_name"], json!("Ana"));
@@ -4060,11 +4060,11 @@ mod tests {
 
     #[test]
     fn el_token_de_discord_se_guarda_en_un_fichero_0600() {
-        // MEASURED 2026-11-25 (CI rojo, 2ª vez): este test FIJABA
-        // `MEGADAEMON_STATE_DIR`, que es GLOBAL al proceso ⇒ en paralelo
-        // another test read or deleted this same directory.  Now it is not touched
-        // no environment variable: test state is temporary
-        // por hilo (`state_dir::state_dir_de_test()`).
+        // MEASURED 2026-11-25 (red CI, 2nd time): this test SET
+        // `MEGADAEMON_STATE_DIR`, which is process-GLOBAL ⇒ in parallel
+        // another test read or deleted this same directory. Now no env var is
+        // touched: test state uses per-thread temp dirs
+        // (`state_dir::state_dir_de_test()`).
         let dir = std::path::PathBuf::from(crate::cockpit_server::state_dir());
         let _ = fs::remove_dir_all(&dir);
 
@@ -4115,7 +4115,7 @@ mod tests {
         assert!(spec.schema.contains("NO VERIFICADO"));
     }
 
-    // ------------------------------------------------------ catalogo --
+    // ------------------------------------------------------------- catalog --
 
     #[test]
     fn el_catalogo_cubre_los_cuatro_chats_y_grok() {
@@ -4166,7 +4166,7 @@ mod tests {
         assert!(meas.contains("dumpsys notification --noredact"));
     }
 
-    // --------------------------------------------------------- varios --
+    // ---------------------------------------------------------------- misc --
 
     #[test]
     fn una_conversacion_legacy_se_convierte_al_modelo_unificado() {

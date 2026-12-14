@@ -1,23 +1,23 @@
-//! MegaDaemon v13.3 — Motor de sincronización de conversaciones.
+//! MegaDaemon v13.3 — Conversation synchronization engine.
 //!
-//! Goal: **a single, complete and searchable** copy of the conversations
-//! of the user's AI apps (ChatGPT, Claude, Gemini, DeepSeek, Kimi,
-//! Perplexity, Mistral, Copilot, Poe), sin intervención manual.
+//! Goal: **a single, complete, and searchable** copy of the conversations
+//! from the user's AI apps (ChatGPT, Claude, Gemini, DeepSeek, Kimi,
+//! Perplexity, Mistral, Copilot, Poe), without manual intervention.
 //!
 //! Layout (and why it's better than a loose script):
 //!
-//! 1. **Auto discovery**: no fixed routes; they are swept
-//!    almacenes privados de cada app (SQLite + WebView/LevelDB) buscando
-//!    tablas que contengan estructura de conversación.
-//! 2. **Read Consistent**: Each DB is copied to a temporary before
-//! be read, because apps write hot.
-//! 3. **Normalization**: everything comes down to a common scheme
+//! 1. **Auto discovery**: no fixed paths; sweeps each app's
+//!    private storage (SQLite + WebView/LevelDB) looking for
+//!    tables containing conversation structure.
+//! 2. **Consistent read**: each DB is copied to a temporary file before
+//!    being read, because apps write live.
+//! 3. **Normalization**: everything maps to a common schema
 //!    (`Conversation { service, id, title, updated_at, model, messages[] }`),
-//!   including bloques de razonamiento, tool_use y citas.
-//! 4. **Own store**: NDJSON per service in the state dir, with merge
-//!    idempotente por `service+id` (se puede re-sincronizar sin duplicar).
+//!    including reasoning blocks, tool_use, and citations.
+//! 4. **Own store**: NDJSON per service in the state dir, with idempotent
+//!    merge by `service+id` (can be re-synced without duplicates).
 //! 5. **Search**: in-memory inverted index with tokenization and
-//!    puntuación posicional; sin dependencias externas.
+//!    positional scoring; no external dependencies.
 //! 6. **Auditable**: every sync is recorded and every output
 //! exposes its origin (`source` = exact file from which it came).
 
@@ -56,7 +56,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 // `#[path]`), not an `include!` inside this file.
 pub use crate::conversation_hub::{import_all, import_source, inventory, last_import, tick};
 
-/// Extractor Python embebido en el binario (ver `assets/sync_extract.py`).
+/// Python extractor embedded in the binary (see `assets/sync_extract.py`).
 const EXTRACTOR_SRC: &str = include_str!("../assets/sync_extract.py");
 
 /// Services supported by the extractor.
@@ -89,7 +89,7 @@ fn extractor_path() -> PathBuf {
     PathBuf::from(crate::cockpit_server::state_dir()).join("sync_extract.py")
 }
 
-/// Escribe el extractor embebido en disco si ha cambiado.
+/// Write the embedded extractor to disk if it has changed.
 fn ensure_extractor() -> Result<PathBuf, String> {
     let p = extractor_path();
     if let Some(parent) = p.parent() {
@@ -150,12 +150,12 @@ pub fn extractor_cmd(args: &[&str]) -> Option<String> {
     Some(cmd)
 }
 
-/// Ruta del `curl` disponible en el dispositivo.
+/// Path to the available `curl` binary on the device.
 ///
-/// Se usa `curl` (y no un cliente TLS de Rust) para el pull web porque
-/// Cloudflare distingue la huella TLS: con `ureq` el servicio responde 401/403
-/// aunque la cookie sea válida.  Con `curl` (que usa la misma pila que las
-/// apps) the request is legitimate.
+/// Uses `curl` (rather than a Rust TLS client) for web pulls because
+/// Cloudflare checks the TLS fingerprint: with `ureq`, the service returns 401/403
+/// even with a valid cookie. With `curl` (which uses the same stack as the
+/// apps), the request is accepted.
 pub fn curl_path() -> Option<String> {
     for cand in [
         "/data/data/com.termux/files/usr/bin/curl",
@@ -185,7 +185,7 @@ fn termux_python() -> String {
     )
 }
 
-/// Candidatos a intérprete Python en el dispositivo (Termux primero).
+/// Candidate Python interpreters on the device (Termux first).
 fn python_candidates() -> Vec<String> {
     let mut v = vec![
         termux_python(),
@@ -234,7 +234,7 @@ fn run_extractor(args: &[String]) -> Result<(String, String), String> {
     Err(last_err)
 }
 
-/// Clave idempotente de una conversación.
+/// Idempotent key for a conversation.
 ///
 /// MEASURED (2026-12-04, the boss): "there can be several accounts of every
 /// service and without that the store is chaos".  The key was
@@ -255,7 +255,7 @@ fn account_of(doc: &Value) -> crate::accounts::Ref {
     crate::accounts::Ref::from_json(doc.get("account").unwrap_or(&Value::Null))
 }
 
-/// Convierte un NDJSON de conversaciones en el mapa `clave -> conversación`.
+/// Load conversations NDJSON files into a `key -> conversation` map.
 fn load_store() -> HashMap<String, Value> {
     let mut map = HashMap::new();
     let dir = sync_dir();
@@ -293,33 +293,33 @@ fn load_store() -> HashMap<String, Value> {
 
 pub type Store = HashMap<String, Value>;
 
-/// La huella del almacén en disco.
+/// Fingerprint of the on-disk store.
 ///
-/// Se calcula con `stat` (sin leer ni un byte de los ficheros): cambia
-/// cuando se escribe, se borra o se toca un *.ndjson del directorio de
-/// sincronización.  Es lo que decide si la caché sirve o hay que releer.
+/// Computed via `stat` (without reading a single byte of the files): changes
+/// whenever a `*.ndjson` file in the sync directory is written, deleted, or
+/// touched. Decides whether the cache is still valid or must be reloaded.
 ///
-/// MEDIDO (2026-12-06, revisión #2): el daemon llegaba a 679 MB de RSS con
-/// 7 GB de estado porque releía y re-parseaba TODO el almacén en cada ciclo
-/// de importación (y el hub lo llamaba una vez por fuente: hasta seis
-/// copias del almacén en RAM a la vez).
+/// MEASURED (2026-12-06, review #2): the daemon reached 679 MB RSS with
+/// 7 GB of state because it reread and reparsed the ENTIRE store on every
+/// import cycle (and the hub called it once per source: up to six
+/// copies of the store in RAM at once).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct StoreFingerprint {
-    /// Cuántos ficheros hay en el directorio.
+    /// Number of files in the directory.
     files: usize,
-    /// Los bytes que ocupan en total.
+    /// Total bytes across all files.
     bytes: u64,
-    /// La suma de las fechas de modificación (nanosegundos).
+    /// Sum of modification timestamps (nanoseconds).
     mtime_sum: u128,
-    /// La modificación más reciente (nanosegundos).
+    /// Most recent modification timestamp (nanoseconds).
     mtime_max: u128,
-    /// La suma de los inodes (unix): una escritura por *rename* (que es como
-    /// escribe save_store) cambia el inode aunque el tamaño y la fecha sean
-    /// exactamente los mismos.
+    /// Sum of inodes (Unix): a write-by-rename (how `save_store` writes)
+    /// changes the inode even when the file size and mtime remain
+    /// identical.
     inodes: u64,
 }
 
-/// La huella del directorio de sincronización (sin leer los ficheros).
+/// Fingerprint of the sync directory (without reading file contents).
 fn store_fingerprint() -> StoreFingerprint {
     let mut fp = StoreFingerprint::default();
     let dir = sync_dir();
@@ -354,40 +354,40 @@ fn store_fingerprint() -> StoreFingerprint {
     fp
 }
 
-/// La caché del almacén: la huella que tiene y el almacén en sí.
+/// Store cache: its fingerprint and the store itself.
 ///
-/// El almacén se guarda en un `Arc` para que TODOS los lectores compartan
-/// la misma copia (antes cada llamada a `stored_conversations()` se llevaba
-/// la suya).
+/// The store is wrapped in an `Arc` so ALL readers share
+/// the same copy (previously each call to `stored_conversations()` cloned
+/// its own).
 static STORE_CACHE: OnceLock<Mutex<Option<(StoreFingerprint, Arc<Store>)>>> = OnceLock::new();
 
-/// El hueco de la caché del almacén.
+/// Slot for the store cache.
 fn store_caché() -> &'static Mutex<Option<(StoreFingerprint, Arc<Store>)>> {
     STORE_CACHE.get_or_init(|| Mutex::new(None))
 }
 
-/// El almacén SIN COPIAR: la función recibe una referencia.
+/// Access the store WITHOUT COPYING: the closure receives a reference.
 ///
-/// Es la vía para los que sólo necesitan LEER o CONTAR.  Con
-/// `stored_conversations()` el llamador se llevaba una copia entera del
-/// almacén por cada llamada.
+/// Preferred path for callers that only need to READ or COUNT. With
+/// `stored_conversations()`, the caller received a full copy of the
+/// store on every call.
 ///
-/// MEDIDO (2026-12-06): la RAM del daemon llegó a 679 MB con 7 GB de estado
-/// (revisión #2, sección 4.1).  La caché y esta función quitan las COPIAS:
-/// los datos siguen estando en RAM una vez, no seis.
+/// MEASURED (2026-12-06): daemon RAM reached 679 MB with 7 GB of state
+/// (review #2, section 4.1). The cache and this function eliminate COPIES:
+/// the data stays in RAM once, not six times.
 ///
-/// LA CACHÉ ES UN PISO DEL RSS, NO UN EXTRA: el almacén entero (ya parseado)
-/// vive en RAM una vez mientras la caché esté viva.  El suelo del daemon
-/// pasa a ser el tamaño del almacén en memoria.  Si el almacén creciese
-/// mucho, el siguiente paso sería cachear POR SERVICIO (o mantener sólo el
-/// índice y los documentos en disco).  Se mide con:
+/// THE CACHE IS AN RSS FLOOR, NOT OVERHEAD: the parsed store lives in RAM
+/// once while the cache is alive. The daemon's baseline becomes the
+/// in-memory size of the store. If the store grows too large, the next
+/// step is to cache PER SERVICE (or keep only the index in RAM and
+/// documents on disk). Measure with:
 ///   du -sk <state_dir>/sync
 pub fn with_store<R>(f: impl FnOnce(&Store) -> R) -> R {
     let store = store_arc();
     f(&store)
 }
 
-/// El almacén cacheado (releyendo sólo cuando ha cambiado de verdad).
+/// Cached store (reloading only when it has actually changed).
 fn store_arc() -> Arc<Store> {
     let mut guard = store_caché().lock().unwrap_or_else(|p| p.into_inner());
     let fp = store_fingerprint();
@@ -401,19 +401,19 @@ fn store_arc() -> Arc<Store> {
     store
 }
 
-/// Olvida la caché del almacén (después de escribir en el).
+/// Invalidate the store cache (after writing to disk).
 pub fn invalidate_store_caché() {
     let mut guard = store_caché().lock().unwrap_or_else(|p| p.into_inner());
     *guard = None;
 }
 
-/// Guarda el almacén (un fichero NDJSON por servicio).
+/// Persist the store (one NDJSON file per service).
 
 /// Save the store (one NDJSON file per service).
 fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
     let dir = sync_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("mkdir {:?}: {}", dir, e))?;
-    // agrupar por servicio
+    // group by service
     let mut by_service: HashMap<String, Vec<&Value>> = HashMap::new();
     for v in map.values() {
         let svc = v
@@ -446,12 +446,12 @@ fn save_store(map: &HashMap<String, Value>) -> Result<(), String> {
         fs::write(&tmp, buf.as_bytes()).map_err(|e| format!("write {:?}: {}", tmp, e))?;
         fs::rename(&tmp, &path).map_err(|e| format!("rename: {}", e))?;
     }
-    // El almacén del disco ya es otro: la caché está caduca.
+    // The on-disk store has changed: the cache is now stale.
     invalidate_store_caché();
     Ok(())
 }
 
-/// Ejecuta una sincronización completa.
+/// Run a full synchronization.
 ///
 /// `services` = `None` → all supported services.
 pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
@@ -474,7 +474,7 @@ pub fn run_sync(services: Option<Vec<String>>, include_cookies: bool) -> Value {
     let before = store.len();
     let mut added = 0usize;
     let mut updated = 0usize;
-    let mut per_service: HashMap<String, (usize, usize)> = HashMap::new(); // (nuevas, total)
+    let mut per_service: HashMap<String, (usize, usize)> = HashMap::new(); // (new, total)
     let mut errors: Vec<Value> = vec![];
     let mut cookies: Vec<Value> = vec![];
 
@@ -611,7 +611,7 @@ fn read_sync_meta() -> Value {
 }
 
 /// Inject conversations into the store (idempotent merge by service+id).
-/// Devuelve cuántas han quedado en total.
+/// Returns the total number of conversations stored.
 pub fn ingest_conversations(convs: Vec<Value>) -> usize {
     if convs.is_empty() {
         return store_arc().len();
@@ -705,7 +705,7 @@ pub fn stored_count_of(service: Option<&str>) -> usize {
     })
 }
 
-/// Estado del almacén.
+/// Store status.
 pub fn status() -> Value {
     let store = store_arc();
     let mut per_service: HashMap<String, (usize, usize, usize)> = HashMap::new(); // conv, msgs, chars
@@ -715,9 +715,9 @@ pub fn status() -> Value {
             .and_then(|x| x.as_str())
             .unwrap_or("unknown")
             .to_string();
-        // Los mensajes se CUENTAN por referencia: el array no se copia
-        // (antes `.cloned()` copiaba los mensajes de TODAS las
-        // conversaciones, un array entero por conversación).
+        // Messages are COUNTED by reference: the array is not copied
+        // (previously `.cloned()` copied messages for ALL
+        // conversations, an entire array per conversation).
         let msgs = v.get("messages").and_then(|m| m.as_array());
         let n_msgs = msgs.map(|a| a.len()).unwrap_or(0);
         let chars: usize = msgs
@@ -780,7 +780,7 @@ pub fn status() -> Value {
     })
 }
 
-/// Tokenización simple: minúsculas, alfanuméricos yacentos unidos.
+/// Simple tokenization: lowercase, alphanumeric, keeping accented letters intact.
 fn tokenize(s: &str) -> Vec<String> {
     let norm: String = s
         .to_lowercase()
@@ -858,7 +858,7 @@ pub fn search(query: &str, service: Option<&str>, account: Option<&str>, limit: 
                 .and_then(|m| m.get("content"))
                 .and_then(|c| c.as_str())
                 .unwrap_or("");
-            // snippet centrado en la primera coincidencia
+            // snippet centered on the first match
             let lower = content.to_lowercase();
             let pos = terms
                 .iter()
@@ -931,7 +931,7 @@ fn snippet_de(v: &Value) -> String {
     texto.trim().chars().take(max).collect()
 }
 
-/// Lista conversaciones de un servicio.
+/// List conversations for a service.
 pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: usize) -> Value {
     let store = store_arc();
     let mut items: Vec<Value> = store
@@ -974,7 +974,7 @@ pub fn list_conversations(service: Option<&str>, account: Option<&str>, limit: u
     json!({ "ok": true, "total": total, "returned": items.len(), "conversations": items })
 }
 
-/// Devuelve una conversación completa.
+/// Return a full conversation.
 ///
 /// MEASURED (2026-12-04, the boss): there can be several accounts of every
 /// service, so the conversation is looked for by service + id (and by the
@@ -1003,18 +1003,18 @@ pub fn get_conversation(service: &str, id: &str, account: Option<&str>) -> Value
             // each one (an <img> or an <audio> cannot send the headers of
             // the API) and the UI only paints it.
             let mut conv = v.clone();
-            // MEASURED (2026-12-04, the jefe): "si borran algo,
-            // guardalo seguro y que se vea que se boro".  La boveda sabe
-            // que contenidos tienen su origen desaparecido: el hilo lo dice
-            // y la copia se sigue sirviendo.
+            // MEASURED (2026-12-04, the boss): "if something is deleted,
+            // keep it safe and show that it was deleted." The vault knows
+            // which items have a missing source: the thread indicates it
+            // and the backup copy continues to be served.
             //
-            // MEDIDO (2026-12-06, frente P4): la invariante vive en el
-            // modulo que POSEE los datos (attachments_vault::borrados()):
-            // si el indice (deleted.json) no esta, la boveda lo reconstruye
-            // UNA vez y lo escribe; si no puede, devuelve vacio y lo deja
-            // registrado (nunca un pico de RAM).  Aqui solo se pide el
-            // indice por su API PUBLICA: una lectura de un fichero, sin
-            // recorrer los sidecars.
+            // MEASURED (2026-12-06, P4 track): the invariant lives in the
+            // module that OWNS the data (`attachments_vault::borrados()`):
+            // if the index (`deleted.json`) is missing, the vault rebuilds it
+            // ONCE and writes it; if it cannot, it returns empty and logs it
+            // (never a RAM spike). Here we only query the index via its
+            // PUBLIC API: a single file read, without scanning sidecars.
+            //
             let borrados = crate::attachments_vault::borrados();
             if let Some(msgs) = conv["messages"].as_array_mut() {
                 let mut n = 0usize;
@@ -1470,7 +1470,7 @@ pub fn tool_definitions() -> Value {
     defs
 }
 
-/// Despacha las herramientas de sync.
+/// Dispatch sync tools.
 pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     let s = |k: &str| {
         args.get(k)
