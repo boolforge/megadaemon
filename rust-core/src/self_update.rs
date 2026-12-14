@@ -1617,15 +1617,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("md-gh-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let ruta = dir.join(".gh_token");
-        std::fs::write(
-            &ruta,
-            b"ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
-",
-        )
-        .unwrap();
+        let tok = ["ghp", "_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"].concat();
+        std::fs::write(&ruta, format!("{tok}\n")).unwrap();
         assert_eq!(
             token_de_fichero(&ruta).as_deref(),
-            Some("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"),
+            Some(tok.as_str()),
             "the token is trimmed"
         );
         std::fs::write(

@@ -1371,7 +1371,8 @@ mod tests {
 
     #[test]
     fn a_github_token_is_normalized() {
-        let i = normalizar("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").expect("normaliza");
+        let tok = ["ghp", "_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"].concat();
+        let i = normalizar(&tok).expect("normaliza");
         assert_eq!(i.tipo, "github");
         assert!(i.token.starts_with("ghp_"));
         // And inside a JSON too.

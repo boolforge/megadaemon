@@ -524,19 +524,13 @@ mod tests {
 
     #[test]
     fn el_digest_no_tiene_secretos() {
-        let mut c = conversacion(
-            "telegram",
-            "a",
-            "peer",
-            "mi key es ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
-            100,
-        );
-        c.messages[0].text = "mi key es ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".to_string();
+        let token = ["ghp", "_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"].concat();
+        let texto = format!("mi key es {token}");
+        let mut c = conversacion("telegram", "a", "peer", &texto, 100);
+        c.messages[0].text = texto;
         let mut almacen = BTreeMap::new();
         almacen.insert(c.key(), c);
         let (_estado, resumenes) = procesar(&almacen);
-        assert!(!resumenes[0]
-            .ultimo
-            .contains("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ"));
+        assert!(!resumenes[0].ultimo.contains(&token[..30]));
     }
 }

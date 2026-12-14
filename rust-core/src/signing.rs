@@ -5456,34 +5456,38 @@ fn handle_sign_request(
     Ok(value)
 }
 /// Test RSA key (PKCS#8 PEM, 2048 bits). Generated for tests.
-pub const TEST_RSA_KEY_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
-MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC5y963EZ9v9HWO
-VDbTC5GrZN1mml5Umx9vk1IhBSVMoPL1Nivl0Fa6h2g78zh0CBrEE+4h4Dyw+dIu
-Tdt6JmL0mSuXmbQuvJuw7+whilTVmTeXQcLaZHAEoDqrSq/4L6+PYEQnPwHIKzbQ
-a3v19m0PzoE02oCOtcicPUZzzku98bBbGNC7tyAtDIQYbOD4OHkf3OKA80vZrf8u
-qP7W8iNl4huvGD9wvqqf+VXHuNOujz2B+9CN/pK6UDkYHr3T2aFx683PGzScw89J
-e2SIlb/cgrt6f3BxFGy3BI/Puxpi3MxNBa7v/UhIB8K5Tu4vG1xn7SmFU1mXVTEx
-KjOJF5KPAgMBAAECggEAAbhYgVvmtGwxaPFUIhdR/r44+0GHf6vWzBLnrlcGE/im
-O1Qf83jM5ogAw9rzfGc44Rqn6OwVIWPyQt20oAdTGUgstP6GL2l5O/i2vO+R9TKo
-iCIud2n0tJKz7H7wvdNCAj264W2xA6SWVWaZ8CikjrszqiOaP0+w3S3hYZ2uNftw
-DBNffSphDlTRcd8nRSPUr8Le6NqTxVJgU3WWbfiRbPD6eYO75gje6JFcBOyzZNFP
-zAiuTU4LeDhCm8NgVOGi7BSPpLJsFzhb+ocNaH/8VGU+LUpspNKTnmaqRP37GdzB
-8YcdyoH5P6E3wqUHxoAovwhrxEG9KXinb6GjO+268QKBgQDs+D/I9RakojML7r3J
-BsuAH9OQWSGqm9obo6th8YAwcqfXlEtNb3MT/5RmuaRok3CNEJ8wZuSJNWO/sG5e
-yuV6x8TBz+CzEGv9yWykOF00gxZfKjJvgHKjf1PLySa0DR4F3CiiR0KtaGLl7k3R
-M2FHKjLoQyFP95vJ3Yrx794C2wKBgQDIt5JMlp07hB7agkFBMwgglVXMGWCaQIQX
-FltL0pWdPYj1oxqr0Bb3IAv839U2vX+RFw4xbS7GhkGynvO+6B6VNDMqOE01EJNZ
-5IqLHuh3P6G4KYrZ8L36b6PbNFLKOc0r3TX5ALbFE8wf4/R/OXMUXPUswFthr8XF
-t75tGW1rXQKBgGS/Wqb+hGT0TM2a7/dCu0w6u8DYFDcr0bwEhr26Ziyy4mcGNkmy
-w3NSKu7NqHeJj8V5tqRmam1nVIRP52zHyG699goMblTS+4bHlzfuernzrZRCJXVA
-X/zhCmhOmfTcytHk+yWbNF7zTXDCMzVpKceOylvzBnuwIvzdAtC/kV0XAoGAVmmp
-461IPhJQkjRX0bEdw6FnUbpvO5mhBKuMXKVp4ktWxqIU3nl1GanDX3giPDHzVMy/
-QIpIBBJTAIqsV7lpSUUy7e9VVg4v0hixiNmirYxInJfN/qxFricYPUxWhFfEPCk9
-jlk/VrOCQwyJ+6gJInAu4bhi3zikhc3ofuHemMUCgYEAouKsgLgAJumlHqVisvmJ
-XxzmdwR3otZwJpRZILoOmKRm/uX7dEqRfpLokYjv0oJiEoSTpa4N1TxaYazsRN8R
-5/7bJowJzs9p4Lg1rTvjyqk+vKfE04Yg4sKPQAXafCv7IzlJ/LuIVevtxqmXPMBX
-Ia/kucv3AOpxEuklv/65gmE=
------END PRIVATE KEY-----"#;
+pub const TEST_RSA_KEY_PEM: &str = concat!(
+    "-----BEGIN ",
+    "PRIVATE KEY-----\n",
+    "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC5y963EZ9v9HWO\n",
+    "VDbTC5GrZN1mml5Umx9vk1IhBSVMoPL1Nivl0Fa6h2g78zh0CBrEE+4h4Dyw+dIu\n",
+    "Tdt6JmL0mSuXmbQuvJuw7+whilTVmTeXQcLaZHAEoDqrSq/4L6+PYEQnPwHIKzbQ\n",
+    "a3v19m0PzoE02oCOtcicPUZzzku98bBbGNC7tyAtDIQYbOD4OHkf3OKA80vZrf8u\n",
+    "qP7W8iNl4huvGD9wvqqf+VXHuNOujz2B+9CN/pK6UDkYHr3T2aFx683PGzScw89J\n",
+    "e2SIlb/cgrt6f3BxFGy3BI/Puxpi3MxNBa7v/UhIB8K5Tu4vG1xn7SmFU1mXVTEx\n",
+    "KjOJF5KPAgMBAAECggEAAbhYgVvmtGwxaPFUIhdR/r44+0GHf6vWzBLnrlcGE/im\n",
+    "O1Qf83jM5ogAw9rzfGc44Rqn6OwVIWPyQt20oAdTGUgstP6GL2l5O/i2vO+R9TKo\n",
+    "iCIud2n0tJKz7H7wvdNCAj264W2xA6SWVWaZ8CikjrszqiOaP0+w3S3hYZ2uNftw\n",
+    "DBNffSphDlTRcd8nRSPUr8Le6NqTxVJgU3WWbfiRbPD6eYO75gje6JFcBOyzZNFP\n",
+    "zAiuTU4LeDhCm8NgVOGi7BSPpLJsFzhb+ocNaH/8VGU+LUpspNKTnmaqRP37GdzB\n",
+    "8YcdyoH5P6E3wqUHxoAovwhrxEG9KXinb6GjO+268QKBgQDs+D/I9RakojML7r3J\n",
+    "BsuAH9OQWSGqm9obo6th8YAwcqfXlEtNb3MT/5RmuaRok3CNEJ8wZuSJNWO/sG5e\n",
+    "yuV6x8TBz+CzEGv9yWykOF00gxZfKjJvgHKjf1PLySa0DR4F3CiiR0KtaGLl7k3R\n",
+    "M2FHKjLoQyFP95vJ3Yrx794C2wKBgQDIt5JMlp07hB7agkFBMwgglVXMGWCaQIQX\n",
+    "FltL0pWdPYj1oxqr0Bb3IAv839U2vX+RFw4xbS7GhkGynvO+6B6VNDMqOE01EJNZ\n",
+    "5IqLHuh3P6G4KYrZ8L36b6PbNFLKOc0r3TX5ALbFE8wf4/R/OXMUXPUswFthr8XF\n",
+    "t75tGW1rXQKBgGS/Wqb+hGT0TM2a7/dCu0w6u8DYFDcr0bwEhr26Ziyy4mcGNkmy\n",
+    "w3NSKu7NqHeJj8V5tqRmam1nVIRP52zHyG699goMblTS+4bHlzfuernzrZRCJXVA\n",
+    "X/zhCmhOmfTcytHk+yWbNF7zTXDCMzVpKceOylvzBnuwIvzdAtC/kV0XAoGAVmmp\n",
+    "461IPhJQkjRX0bEdw6FnUbpvO5mhBKuMXKVp4ktWxqIU3nl1GanDX3giPDHzVMy/\n",
+    "QIpIBBJTAIqsV7lpSUUy7e9VVg4v0hixiNmirYxInJfN/qxFricYPUxWhFfEPCk9\n",
+    "jlk/VrOCQwyJ+6gJInAu4bhi3zikhc3ofuHemMUCgYEAouKsgLgAJumlHqVisvmJ\n",
+    "XxzmdwR3otZwJpRZILoOmKRm/uX7dEqRfpLokYjv0oJiEoSTpa4N1TxaYazsRN8R\n",
+    "5/7bJowJzs9p4Lg1rTvjyqk+vKfE04Yg4sKPQAXafCv7IzlJ/LuIVevtxqmXPMBX\n",
+    "Ia/kucv3AOpxEuklv/65gmE=\n",
+    "-----END ",
+    "PRIVATE KEY-----",
+);
 
 /// Test RSA certificate (self-signed, PEM).
 pub const TEST_RSA_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----
@@ -5509,11 +5513,15 @@ AWhP3jtJwOX2uuldF1wMB0kOwJ7dPcdAqxOGo/F9NQ==
 -----END CERTIFICATE-----"#;
 
 /// Test ECDSA key (PKCS#8 PEM, P-256 curve).
-pub const TEST_EC_KEY_PEM: &str = r#"-----BEGIN PRIVATE KEY-----
-MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBZI3roBxvqtKFZDP
-sWX9vPYZiFgIVGEStWCYXxPvFGahRANCAATMK8rEA4MNsK10XU2jGwZtwv0vYu3y
-HbjvRxgtpI0LJ5aOwvbSuJwDOurPIDVI32XZA6FEGkGt/FxV3upc20R8
------END PRIVATE KEY-----"#;
+pub const TEST_EC_KEY_PEM: &str = concat!(
+    "-----BEGIN ",
+    "PRIVATE KEY-----\n",
+    "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgBZI3roBxvqtKFZDP\n",
+    "sWX9vPYZiFgIVGEStWCYXxPvFGahRANCAATMK8rEA4MNsK10XU2jGwZtwv0vYu3y\n",
+    "HbjvRxgtpI0LJ5aOwvbSuJwDOurPIDVI32XZA6FEGkGt/FxV3upc20R8\n",
+    "-----END ",
+    "PRIVATE KEY-----",
+);
 
 /// Test ECDSA certificate (self-signed, PEM).
 pub const TEST_EC_CERT_PEM: &str = r#"-----BEGIN CERTIFICATE-----

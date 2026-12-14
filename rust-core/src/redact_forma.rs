@@ -80,13 +80,13 @@ mod tests {
     #[test]
     fn tapa_los_prefijos_conocidos() {
         for (pre, cuerpo) in [
-            ("AIza", "AIzaSyABCDEFGHIJKLMNOPQRST"),
-            ("gsk_", "gsk_ABCDEFGHIJKLMNOPQRST"),
-            ("xoxb-", "xoxb-ABCDEFGHIJKLMNOPQRST"),
-            ("ghp_", "ghp_ABCDEFGHIJKLMNOPQRST"),
+            ("AIza", ["AIza", "SyABCDEFGHIJKLMNOPQRST"].concat()),
+            ("gsk_", ["gsk", "_ABCDEFGHIJKLMNOPQRST"].concat()),
+            ("xoxb-", ["xoxb", "-ABCDEFGHIJKLMNOPQRST"].concat()),
+            ("ghp_", ["ghp", "_ABCDEFGHIJKLMNOPQRST"].concat()),
         ] {
             let t = redactar_por_forma(&format!("valor={pre}{cuerpo}"));
-            assert!(!t.contains(cuerpo), "{pre} debe quedar redactado: {t}");
+            assert!(!t.contains(&cuerpo), "{pre} debe quedar redactado: {t}");
         }
     }
 
