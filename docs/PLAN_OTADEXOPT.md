@@ -87,3 +87,41 @@ The three open questions were answered by the owner:
    native pass, on the device, with the four axes of the table.
 3. The installer hook: the own pass after the install, the original as the
    fallback, and the replacement of the original executable.
+
+## Step 0 (ASAP): reverse-engineer the original executable
+
+MEASURED (2026-12-14): there is NO copy of the original in the repository or in
+the archive of the 99 worktrees (`git ls-tree` over both: zero hits for
+`dex2oat`, `otadexopt`, `IOtaDexopt`).  It lives on the device, and it has two
+halves:
+
+| half | artifact on the device | our tool |
+|---|---|---|
+| the native optimizer | `/apex/com.android.art/bin/dex2oat64` (and `lib64/libart*.so`) | Ghidra (`tools/ghidra-resume/ghidra-resume.py` resumes a session) + `core_pointers` / `core_dump` |
+| the Java service | `services.jar` → `com.android.server.pm.IOtaDexopt` and `ArtOatDexOptimizer` | `apk_deobfuscator` (the DEX parser) + `dex_decompile` (the decompiler) + `dex_rewrite` (the rebuilder) |
+
+### How to obtain them (the owner, on the phone, as root)
+
+    adb pull /apex/com.android.art/bin/dex2oat64 /sdcard/dex2oat64
+    adb pull /system/framework/services.jar /sdcard/services.jar
+
+or, without ADB, the daemon's own inventory: `megadaemon-core apk_inventory`
+and the Drive tube (`drive_tube`) to bring them to the workspace.  The artifact
+rule applies: they land in `artifacts/` with their MANIFEST lines (path,
+sha256, producer, timestamp, reason, forensic), never overwritten.
+
+### What the RE has to answer (the acceptance of step 0)
+
+1. What the original READS and WRITES (the `.odex`/`.vdex`/`.art` files, the
+   oat header, the verification metadata).
+2. What it OPTIMIZES and how (the passes, their order, their cost).
+3. What it does when it FAILS (this is what the fallback has to reproduce).
+4. Where it is invoked from (the install path, the OTA path, the `cmd package
+   otadexopt` entry) so the installer can replace it.
+
+### The readable original, in parallel
+
+The AOSP source of the same code (`art/dex2oat/` and
+`frameworks/base/services/core/java/com/android/server/pm/dex/`) is public and
+is the authoritative description of the algorithm; the binary RE is what tells
+us what the DEVICE actually runs (versions, vendor patches, flags).
