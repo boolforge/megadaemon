@@ -1235,7 +1235,11 @@ pub fn podar_antiguos() -> Poda {
             it.flatten()
                 .filter(|e| {
                     let n = e.file_name().to_string_lossy().to_string();
-                    !n.starts_with('.') && n.ends_with(".json")
+                    if n.starts_with('.') || !n.ends_with(".json") {
+                        return false;
+                    }
+                    let stem = n.trim_end_matches(".json");
+                    stem.len() == 64 && stem.chars().all(|c| c.is_ascii_hexdigit())
                 })
                 .count()
         })

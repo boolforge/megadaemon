@@ -209,24 +209,33 @@ pub fn reconstruir(dex: &DexFile, original: &[u8]) -> Reconstruccion {
     }
 
     // --- map_list --------------------------------------------------------- //
-    let map_off = out.len() as u32;
-    put32(&mut out, dex.map_items.len() as u32);
-    for &(item_type, count, offset) in &dex.map_items {
-        put16(&mut out, item_type);
-        put16(&mut out, 0); // unused
-        put32(&mut out, count);
-        put32(&mut out, offset);
-    }
+    let map_off = if dex.map_items.is_empty() {
+        0
+    } else {
+        let off = out.len() as u32;
+        put32(&mut out, dex.map_items.len() as u32);
+        for &(item_type, count, offset) in &dex.map_items {
+            put16(&mut out, item_type);
+            put16(&mut out, 0); // unused
+            put32(&mut out, count);
+            put32(&mut out, offset);
+        }
+        off
+    };
 
     // --- verbatim data section and header offset backfill ----------------- //
-    let data_start = dex.data_off as usize;
-    let data_end = data_start
-        .saturating_add(dex.data_size as usize)
-        .min(original.len());
-    let data_slice = if data_start <= original.len() {
-        &original[data_start..data_end]
+    let data_slice = if dex.data_off == 0 && dex.data_size == 0 {
+        original.get(out.len()..).unwrap_or(&[])
     } else {
-        &[]
+        let data_start = dex.data_off as usize;
+        let data_end = data_start
+            .saturating_add(dex.data_size as usize)
+            .min(original.len());
+        if data_start <= original.len() {
+            &original[data_start..data_end]
+        } else {
+            &[]
+        }
     };
     let file_size = (out.len() + data_slice.len()) as u32;
     for (off, val) in [
@@ -467,9 +476,21 @@ mod tests {
     use super::*;
     use crate::apk_deobfuscator::DexFile;
 
-    /// Minimal valid DEX (shared builder from `apk_deobfuscator`).
+    /// Minimal valid DEX (shared builder from `apk_deobfuscator`, signed with
+    /// raw 20-byte SHA-1 and Adler-32 checksum per the DEX header spec).
     fn minimal_dex() -> Vec<u8> {
-        crate::apk_deobfuscator::testutil::build_min_dex()
+        let mut d = crate::apk_deobfuscator::testutil::build_min_dex();
+        let sig_hex = sha1_hex(&d[32..]);
+        let mut sig_raw = [0u8; 20];
+        for (i, slot) in sig_raw.iter_mut().enumerate() {
+            if let Some(pair) = sig_hex.get(i * 2..i * 2 + 2) {
+                *slot = u8::from_str_radix(pair, 16).unwrap_or(0);
+            }
+        }
+        d[12..32].copy_from_slice(&sig_raw);
+        let sum = adler32(&d[12..]);
+        d[8..12].copy_from_slice(&sum.to_le_bytes());
+        d
     }
 
     #[test]
