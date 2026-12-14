@@ -1,7 +1,7 @@
 //! MegaDaemon — **SELF-REPAIR OF THE ENVIRONMENT** with a single command.
 //!
-//! QUÉ ES
-//!   Hasta ahora el entorno se reparaba desde FUERA (`tools/recuperar-movil.sh`,
+//! WHAT IT IS
+//!   Previously the environment was repaired from OUTSIDE (`tools/recuperar-movil.sh`,
 //! `deploy/bootstrap-movil.sh`, `tools/md-repair-entorno.sh`) ⇒ if the mobile
 //! It broke and there was no PC, no one fixed it.  This module puts the
 //! repair INSIDE the daemon: the process itself that is broken is the
@@ -9,28 +9,28 @@
 //!
 //! WHY A VERDICT AND NOT AN "OK"
 //! Each link says three things, like the repo shell fixer:
-//!     * `que`   — qué pasa (o qué pasaba antes de reparar);
-//!     * `toca`  — qué se ha hecho (o qué hay que hacer a mano);
-//!     * `bloquea` — si esto deja al nodo inservible.
+//!     * `que`     — what is wrong (or was wrong before repairing);
+//!     * `toca`    — what was done (or must be done manually);
+//!     * `bloquea` — whether this leaves the node unusable.
 //! An `ok: true` without details is of no use when it half fails.
 //!
-//! DISEÑO (puro y testeable)
-//!   Toda la lógica pasa por el trait [`Entorno`], así que el mismo código
-//!   que corre en el móvil se testea en un PC con un [`Entorno`] de mentira.
+//! DESIGN (pure and testable)
+//!   All logic goes through the [`Entorno`] trait, so the exact same code
+//!   that runs on mobile is tested on a PC with a mock [`Entorno`].
 //! Engines that already exist are reused (NOT reimplemented):
 //!     * [`crate::supervisor::WATCHDOG_SH`] / [`crate::supervisor::KEEPER_SH`]
-//!       — fuente única del watchdog y del keeper;
-//!     * [`crate::api_key::ApiKeyConfig::generate_and_store`] — acuñar la API key;
-//!     * [`crate::cockpit_server::EMBEDDED_TEMPLATE`] — plantilla web.
+//!       — single source for watchdog and keeper;
+//!     * [`crate::api_key::ApiKeyConfig::generate_and_store`] — mint the API key;
+//!     * [`crate::cockpit_server::EMBEDDED_TEMPLATE`] — web template.
 //!
 //! MEASURED (2026-11-23, S21 Ultra): the 4 causes why the mobile phone crashes
 //! left without daemon were, in order of frequency:
 //! 1. the binary lived in `/data/local/tmp` (volatile) and the reboot
-//!      borraba ⇒ el supervisor entraba en bucle;
+//!      wiped it ⇒ supervisor entered a loop;
 //! 2. the supervisor was not installed (or was from an older version);
 //! 3. API key was missing ⇒ EVERYTHING responded 403;
 //! 4. Drive credentials were missing ⇒ the board and backups
-//!      fallaban con 401.
+//!      failed with 401.
 //! All four are covered here.
 //!
 //! Author: MegaDaemon root session (2026-11-23).
@@ -40,21 +40,21 @@ use std::path::Path;
 
 /// **Persistent** installation prefix on Android.
 ///
-/// MEASURED (2026-11-23): `/data/local/tmp` es VOLÁTIL (lo limpia el sistema) ⇒
+/// MEASURED (2026-11-23): `/data/local/tmp` is VOLATILE (wiped by the OS) ⇒
 /// the binary and the state CANNOT live there.  `/data/adb` survives
 /// reboots and is the directory that Magisk uses.
 pub const PREFIJO_PERSISTENTE: &str = "/data/adb/megadaemon";
 
-/// Prefijo LEGACY (volátil).  Se migra, no se usa.
+/// LEGACY (volatile) prefix. Migrated away from, not used.
 pub const PREFIJO_LEGACY: &str = "/data/local/tmp/megadaemon";
 
-/// Watchdog de arranque (Magisk `service.d`).
+/// Boot watchdog (Magisk `service.d`).
 pub const RUTA_SUPERVISOR: &str = "/data/adb/service.d/99-megadaemon.sh";
 
 /// Supervisor's Guardian (prevents the watchdog from going into a loop).
 pub const RUTA_KEEPER: &str = "/data/adb/service.d/97-megadaemon-keeper.sh";
 
-/// Nombre del binario del daemon.
+/// Daemon binary name.
 pub const NOMBRE_BINARIO: &str = "megadaemon-core";
 
 /// State of a link in the environment.
@@ -62,7 +62,7 @@ pub const NOMBRE_BINARIO: &str = "megadaemon-core";
 pub enum Estado {
     /// It was fine and nothing had to be touched.
     Ok,
-    /// Estaba roto y **se ha reparado**.
+    /// Was broken and **has been repaired**.
     Reparado,
     /// Warning: it is not a bug, but it is worth knowing (and there is something that
     /// do that the daemon cannot do alone).
@@ -120,11 +120,11 @@ impl Eslabon {
     }
 }
 
-/// El veredicto completo.
+/// Complete verdict.
 #[derive(Debug, Clone)]
 pub struct Veredicto {
     pub eslabones: Vec<Eslabon>,
-    /// ¿Se ha reparado algo?
+    /// Was anything repaired?
     pub reparado: bool,
 }
 
@@ -134,7 +134,7 @@ impl Veredicto {
         !self.eslabones.iter().any(|e| e.bloquea)
     }
 
-    /// Número de eslabones con problema.
+    /// Number of links with issues.
     pub fn con_problemas(&self) -> usize {
         self.eslabones
             .iter()
@@ -190,7 +190,7 @@ impl Veredicto {
         ]
     }
 
-    /// JSON del veredicto.
+    /// Verdict as JSON.
     pub fn a_json(&self) -> Value {
         json!({
             "ok": self.ok(),
@@ -217,11 +217,11 @@ pub trait Entorno {
     fn chmod(&self, ruta: &str, modo: u32) -> Result<(), String>;
     fn modo(&self, ruta: &str) -> Option<u32>;
     fn remover(&self, ruta: &str) -> Result<(), String>;
-    /// Acuña una API key nueva en el `state_dir` (0600).
+    /// Mint a new API key in `state_dir` (0600).
     ///
     /// It goes through the trait (and not through a direct call) so that the module
     /// be truly testable: the real implementation delegates to the engine
-    /// que YA existe ([`crate::api_key::ApiKeyConfig::generate_and_store`]).
+    /// that ALREADY exists ([`crate::api_key::ApiKeyConfig::generate_and_store`]).
     fn acunar_api_key(&self, state_dir: &str) -> Result<(), String>;
 }
 
@@ -262,7 +262,7 @@ impl Entorno for FsEntorno {
         std::fs::remove_file(ruta).map_err(|e| format!("borrar {ruta}: {e}"))
     }
     fn acunar_api_key(&self, state_dir: &str) -> Result<(), String> {
-        // Motor EXISTENTE: no se reimplementa la acuñacion de la key.
+        // EXISTING engine: key minting is not reimplemented.
         crate::api_key::ApiKeyConfig::generate_and_store(state_dir).map(|_| ())
     }
 }
@@ -272,34 +272,34 @@ impl Entorno for FsEntorno {
 pub struct Config {
     /// Persistent installation prefix.
     pub prefijo: String,
-    /// Prefijo legacy (volátil): se migra.
+    /// Legacy (volatile) prefix: migrated away from.
     pub prefijo_legacy: String,
-    /// Directorio de estado.
+    /// State directory.
     pub state_dir: String,
-    /// Ruta del watchdog.
+    /// Watchdog path.
     pub ruta_supervisor: String,
-    /// Ruta del keeper.
+    /// Keeper path.
     pub ruta_keeper: String,
-    /// Directorio de los scripts de Magisk (`service.d`).
+    /// Magisk scripts directory (`service.d`).
     ///
-    /// MEASURED (2026-11-28): Magisk ejecuta **TODO** lo ejecutable de
-    /// `service.d` ⇒ una copia `.bak*` de un script es un SEGUNDO
-    /// servicio (y de ahí el "pastel" de procesos).
+    /// MEASURED (2026-11-28): Magisk executes **EVERY** executable in
+    /// `service.d` ⇒ a `.bak*` copy of a script becomes a SECOND
+    /// service (causing process multiplication).
     pub service_d: String,
-    /// Ruta del script del túnel (`98-cloudflared.sh`).
+    /// Tunnel script path (`98-cloudflared.sh`).
     pub ruta_cloudflared: String,
-    /// Ruta del watchdog del túnel (`tunnel-watchdog.sh`).
+    /// Tunnel watchdog path (`tunnel-watchdog.sh`).
     pub ruta_watchdog: String,
-    /// Ruta del puente ADB (`91-adb-tcp.sh`).
+    /// ADB bridge path (`91-adb-tcp.sh`).
     pub ruta_adb_tcp: String,
-    /// Puerto del cockpit (el que sirve `/health`).
+    /// Cockpit port (serving `/health`).
     pub puerto: u16,
-    /// ¿Estamos en Android?  (en un PC no se tocan `/data/adb`).
+    /// Are we on Android? (on a PC `/data/adb` is not touched).
     pub android: bool,
 }
 
 impl Config {
-    /// Configuración autodetectada.
+    /// Auto-detected configuration.
     pub fn del_entorno() -> Config {
         let android = crate::supervisor::es_android();
         let prefijo = std::env::var("MEGADAEMON_PREFIX")
@@ -309,7 +309,7 @@ impl Config {
             .unwrap_or_else(|| PREFIJO_PERSISTENTE.to_string());
         let state_dir = crate::cockpit_server::state_dir();
         // Stack paths: **single source of truth** (used by
-        // motor de autorreparacion, que no repite ninguna).
+        // self-repair engine, which repeats none of them).
         let service_d = std::path::Path::new(RUTA_SUPERVISOR)
             .parent()
             .map(|p| p.display().to_string())
@@ -346,29 +346,29 @@ impl Config {
         format!("{}/{}", self.prefijo_legacy, NOMBRE_BINARIO)
     }
 
-    /// Ruta de la copia anterior del binario (`.prev`).
+    /// Path of the previous binary copy (`.prev`).
     pub fn binario_prev(&self) -> String {
         format!("{}.prev", self.binario())
     }
 
-    /// Ruta de la API key.
+    /// API key path.
     pub fn api_key(&self) -> String {
         format!("{}/megadaemon_api.key", self.state_dir)
     }
 
-    /// Ruta de las credenciales de Drive.
+    /// Drive credentials path.
     pub fn credenciales_drive(&self) -> String {
         format!("{}/gdrive_credentials.json", self.state_dir)
     }
 
-    /// Ruta de la plantilla web.
+    /// Web template path.
     pub fn plantilla(&self) -> String {
         format!("{}/web/cockpit_template.html", self.prefijo)
     }
 }
 
 // ---------------------------------------------------------------------------
-// DIAGNÓSTICO
+// DIAGNOSIS
 // ---------------------------------------------------------------------------
 
 /// **DIAGNOSIS** the environment.  It doesn't touch anything.
@@ -394,7 +394,7 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
         ));
     }
 
-    // 2) directorio de estado
+    // 2) state directory
     if env.es_dir(&cfg.state_dir) {
         v.push(Eslabon::nuevo(
             "state_dir",
@@ -413,7 +413,7 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
         ));
     }
 
-    // 3) binario en servicio
+    // 3) active binary
     let bin = cfg.binario();
     if env.existe(&bin) {
         let modo = env.modo(&bin).unwrap_or(0);
@@ -599,7 +599,7 @@ pub fn verificar(env: &dyn Entorno, cfg: &Config) -> Vec<Eslabon> {
 }
 
 // ---------------------------------------------------------------------------
-// Reparación
+// Repair
 // ---------------------------------------------------------------------------
 
 /// **REPAIR** the environment.  Return the verdict (with what was done).
@@ -610,7 +610,7 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
     let mut v: Vec<Eslabon> = Vec::new();
     let mut reparado = false;
 
-    // --- 1) directorios -------------------------------------------------
+    // --- 1) directories -------------------------------------------------
     let d_pre = env.es_dir(&cfg.prefijo);
     let d_est = env.es_dir(&cfg.state_dir);
     if !d_pre {
@@ -672,8 +672,8 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
         ));
     }
 
-    // --- 2) binario -----------------------------------------------------
-    // Orden de preferencia: el `.prev` (última build buena), luego el
+    // --- 2) binary ------------------------------------------------------
+    // Preference order: `.prev` (last good build), then
     // legacy (same build, volatile path).  If there is none, you CANNOT
     // fabricate the binary: it is said precisely what is missing.
     let bin = cfg.binario();
@@ -743,7 +743,7 @@ pub fn reparar(env: &dyn Entorno, cfg: &Config) -> Veredicto {
         }
     }
 
-    // --- 3) binario legacy: migrar y limpiar ---------------------------
+    // --- 3) legacy binary: migrate and clean ----------------------------
     if env.existe(&legacy) {
         if env.existe(&bin) {
             v.push(Eslabon::nuevo(
@@ -1004,7 +1004,7 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    /// Entorno de mentira: un mapa en memoria.
+    /// Mock environment: an in-memory map.
     #[derive(Default)]
     struct Fake {
         ficheros: RefCell<std::collections::BTreeMap<String, String>>,

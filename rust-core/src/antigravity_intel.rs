@@ -7,53 +7,53 @@
 //! its binary embeds the official MCP SDK into Google's Go
 //! (`google3/third_party/golang/github.com/modelcontextprotocol/go_sdk`).
 //! Your configuration (`~/.gemini/config/mcp_config.json`) has a map
-//! `mcpServers` con los **dos** transportes que documenta su propio SDK:
-//! `types.McpStdioServer(name, command, args)` y
+//! `mcpServers` with the **two** transports documented by its own SDK:
+//! `types.McpStdioServer(name, command, args)` and
 //! `types.McpStreamableHttpServer(name, url, headers)`.
 //!
 //! This module:
 //!
 //! 1. **Scans** the actual installation (`.gemini/`) and returns an inventory
 //! with types: MCP servers, plugins, skills, conversations, hooks
-//!      daemon, credenciales (**sólo estructura**) y hashes.
+//!      daemon, credentials (**structure only**) and hashes.
 //! 2. **Detects broken MCP servers** (they point to a binary that does not
-//!      existe) — el caso real de `megadaemon-minimax`.
+//!      exist) — the real case of `megadaemon-minimax`.
 //! 3. **Maps** Antigravity models/vendors to the vendors that
 //! MegaDaemon **already has** (`minimax` → `minimax-m3.1-flash`, …) for no
-//!      duplicar nada.
-//!   4. **Genera** la entrada `mcpServers` que convierte a Antigravity en
+//!      duplicate anything.
+//!   4. **Generates** the `mcpServers` entry that turns Antigravity into
 //! This mobile's `/mcp` client (Direct HTTP Streamable, no binary
-//!      duplicado) y la **receta** de cableado en texto.
+//!      binary) and the wiring **recipe** in plain text.
 //! 5. **Projects** Antigravity's own tasks to the board format
-//!      (`state/mesh_board.json`) y al catálogo `service_bus` de W6.
+//!      (`state/mesh_board.json`) and to the W6 `service_bus` catalog.
 //!
-//! REGLAS
+//! RULES
 //! ------
 //! * **No secret leaves the module**: a credential is saved
 //! **field name**, its **length** and the **sha16**; never the value.
 //! * Everything is **pure and testable**: `scan_gemini_root` receives the root, not the
-//!   busca; nadie toca la red.
+//!   search for it; nothing touches the network.
 //!
 //! REAL MEASUREMENTS (user's Samsung mobile, 2026-11-20)
 //! -------------------------------------------------------
-//! * `POST http://127.0.0.1:9090/mcp` → **403** sin cabecera, **403** con
+//! * `POST http://127.0.0.1:9090/mcp` → **403** without header, **403** with
 //! only `X-API-Key`, **200** with only `X-Seere-Auth-Token` ⇒ the token
 //! session is what opens the MCP; the API key is not enough (it is documented in
 //!   `bridge_recommendation`).
-//! * La respuesta es **JSON plano** (`Content-Type: application/json`), **sin**
+//! * The response is **plain JSON** (`Content-Type: application/json`), **without**
 //! `Mcp-Session-Id` header ⇒ the server is **stateless**.
 //! * `custom_models.json` → `{provider:"minimax", modelId:"MiniMax-M3.1-Flash"}`
-//!   ⇒ mapeo directo al proveedor `minimax-m3.1-flash` de `providers.rs`.
-//! * `mcp_config.json` → `megadaemon-minimax` apunta a
-//!   `.../megadaemon/rust-core/target/release/megadaemon-core`, que **no
-//!   existe** ⇒ ese servidor MCP no arranca.
+//!   ⇒ direct mapping to the `minimax-m3.1-flash` provider in `providers.rs`.
+//! * `mcp_config.json` → `megadaemon-minimax` points to
+//!   `.../megadaemon/rust-core/target/release/megadaemon-core`, which **does not
+//!   exist** ⇒ that MCP server fails to start.
 
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Raíz del sandbox POSIX de Antigravity en Android (`com.agy`).
+/// Root of Antigravity's POSIX sandbox on Android (`com.agy`).
 pub const AGY_SANDBOX: &str = "/data/user/0/com.agy/files";
 /// Root of the Antigravity `.gemini` configuration.
 pub const AGY_GEMINI: &str = "/data/user/0/com.agy/files/.gemini";
@@ -64,28 +64,28 @@ pub const AGY_CUSTOM_MODELS: &str =
     "/data/user/0/com.agy/files/.gemini/antigravity/custom_models.json";
 /// Plugins + client permissions.
 pub const AGY_CONFIG: &str = "/data/user/0/com.agy/files/.gemini/config/config.json";
-/// Tareas del daemon de Antigravity.
+/// Antigravity daemon tasks.
 pub const AGY_TASKS: &str = "/data/user/0/com.agy/files/.gemini/antigravity-app/daemon/tasks.json";
 
-/// Transporte stdio (`command` + `args` + `env`).
+/// Stdio transport (`command` + `args` + `env`).
 pub const TRANSPORT_STDIO: &str = "stdio";
-/// Transporte Streamable HTTP (`url` + `headers`).
+/// Streamable HTTP transport (`url` + `headers`).
 pub const TRANSPORT_HTTP: &str = "http";
 
 /// Session token header that the daemon accepts in `/mcp`.
 pub const AUTH_HEADER: &str = "X-Seere-Auth-Token";
-/// Cabecera de API key (acepta GETs y rutas de API, **no** abre `/mcp`).
+/// API key header (accepted by GETs and API routes, does **not** open `/mcp`).
 pub const API_KEY_HEADER: &str = "X-API-Key";
 
 // ---------------------------------------------------------------------------
-// Tipos
+// Types
 // ---------------------------------------------------------------------------
 
-/// Un servidor MCP declarado en `mcp_config.json`.
+/// An MCP server declared in `mcp_config.json`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct McpServerInfo {
     pub name: String,
-    /// `stdio` | `http` | `desconocido`
+    /// `stdio` | `http` | `unknown`
     pub transport: String,
     pub command: String,
     pub args: Vec<String>,
@@ -106,7 +106,7 @@ pub struct ProviderCredential {
     pub fields: Vec<String>,
     /// Total length of the credential value (not its content).
     pub value_len: usize,
-    /// `(campo, sha16)` de cada campo sensible.
+    /// `(field, sha16)` for each sensitive field.
     pub value_sha16: Vec<(String, String)>,
     /// Is there any credential in this entry?
     pub has_credential: bool,
@@ -121,7 +121,7 @@ pub struct HookInfo {
     pub trigger_type: String,
     pub interval_sec: Option<u64>,
     pub enabled: bool,
-    /// Comando (previsualizado, recortado) — sin credenciales.
+    /// Command (previewed, truncated) — no credentials.
     pub command_preview: String,
     pub command_len: usize,
     pub project: String,
@@ -131,7 +131,7 @@ pub struct HookInfo {
     pub last_run_duration: Option<u64>,
 }
 
-/// Un modelo BYOK configurado en Antigravity.
+/// A BYOK model configured in Antigravity.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AgyProvider {
     pub provider: String,
@@ -157,14 +157,14 @@ pub struct Inventory {
     pub stdio_binary_present: bool,
     pub providers: Vec<ProviderCredential>,
     pub hooks: Vec<HookInfo>,
-    /// Rutas de ficheros de credenciales (**rutas**, nunca contenido).
+    /// Paths to credential files (**paths**, never content).
     pub credential_paths: Vec<String>,
-    /// Modelos BYOK (del `custom_models.json`).
+    /// BYOK models (from `custom_models.json`).
     pub custom_models: Vec<AgyProvider>,
 }
 
 // ---------------------------------------------------------------------------
-// Utilidades
+// Utilities
 // ---------------------------------------------------------------------------
 
 /// Write a secret leaving only prefix and suffix.
@@ -181,7 +181,7 @@ pub fn redact_secret(s: &str) -> String {
     format!("{}…{} (len={})", head, tail, n)
 }
 
-/// sha256 en hexadecimal.
+/// Hex-encoded sha256.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -231,10 +231,10 @@ fn file_sha256(path: &Path) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// Parseo (puro: sólo `&str` -> estructura)
+// Parsing (pure: only `&str` -> struct)
 // ---------------------------------------------------------------------------
 
-/// Parsea `mcp_config.json` → servidores MCP.  JSON inválido ⇒ vector vacío.
+/// Parses `mcp_config.json` → MCP servers. Invalid JSON ⇒ empty vec.
 pub fn parse_mcp_config(raw: &str) -> Vec<McpServerInfo> {
     let v: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
@@ -273,7 +273,7 @@ pub fn parse_mcp_config(raw: &str) -> Vec<McpServerInfo> {
         out.push(McpServerInfo {
             name: name.clone(),
             transport,
-            command_exists: false, // lo rellena scan_gemini_root (necesita el disco)
+            command_exists: false, // populated by scan_gemini_root (needs disk)
             command,
             args,
             env_names,
@@ -284,8 +284,8 @@ pub fn parse_mcp_config(raw: &str) -> Vec<McpServerInfo> {
     out
 }
 
-/// Parsea credenciales de proveedor de un JSON (`providers` de
-/// `mcp_config.json` o de `config.json`).  JSON inválido ⇒ vector vacío.
+/// Parses provider credentials from JSON (`providers` from
+/// `mcp_config.json` or `config.json`). Invalid JSON ⇒ empty vec.
 pub fn parse_provider_credentials(raw: &str) -> Vec<ProviderCredential> {
     let v: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
@@ -327,7 +327,7 @@ pub fn parse_provider_credentials(raw: &str) -> Vec<ProviderCredential> {
     out
 }
 
-/// Parsea `daemon/tasks.json` → hooks/tareas.  JSON inválido ⇒ vector vacío.
+/// Parses `daemon/tasks.json` → hooks/tasks. Invalid JSON ⇒ empty vec.
 pub fn parse_daemon_tasks(raw: &str) -> Vec<HookInfo> {
     let v: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
@@ -408,7 +408,7 @@ pub fn parse_custom_models(raw: &str) -> Vec<AgyProvider> {
 }
 
 // ---------------------------------------------------------------------------
-// Escaneo del disco
+// Disk scanning
 // ---------------------------------------------------------------------------
 
 fn dir_names(path: &Path) -> Vec<String> {
@@ -424,7 +424,7 @@ fn dir_names(path: &Path) -> Vec<String> {
     out
 }
 
-/// Rutas (relativas) de ficheros que **parecen** credenciales.
+/// Relative paths of files that **look like** credentials.
 fn credential_paths(root: &Path) -> Vec<String> {
     let mut out = Vec::new();
     fn walk(dir: &Path, root: &Path, depth: usize, out: &mut Vec<String>) {
@@ -496,7 +496,7 @@ pub fn scan_gemini_root(root: &Path) -> Result<Inventory, String> {
         .iter()
         .any(|s| s.transport == TRANSPORT_STDIO && s.command_exists);
 
-    // Proveedores: unión de `mcp_config.json` y `config.json`.
+    // Providers: union of `mcp_config.json` and `config.json`.
     let mut providers = parse_provider_credentials(&mcp_raw);
     for p in parse_provider_credentials(&cfg_raw) {
         if !providers.iter().any(|e| e.provider == p.provider) {
@@ -536,7 +536,7 @@ pub fn scan_gemini_root(root: &Path) -> Result<Inventory, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Salida
+// Output
 // ---------------------------------------------------------------------------
 
 /// Serialize inventory.  **Never** contains credential values.
@@ -624,8 +624,8 @@ pub fn inventory_to_json(inv: &Inventory) -> String {
     serde_json::to_string_pretty(&v).unwrap_or_else(|_| "{}".to_string())
 }
 
-/// Receta de cableado en texto plano.  **Nunca** incluye valores de
-/// credenciales: sólo nombres de campo, cabeceras y rutas.
+/// Plain-text wiring recipe. **Never** includes credential
+/// values: only field names, headers, and paths.
 pub fn bridge_recommendation(inv: &Inventory, endpoint: &str) -> String {
     let mut s = String::new();
     s.push_str("== Puente Antigravity -> MegaDaemon ==\n");
@@ -675,7 +675,7 @@ pub fn bridge_recommendation(inv: &Inventory, endpoint: &str) -> String {
 // ---------------------------------------------------------------------------
 
 /// Translates (vendor, model) from Antigravity to the **provider id that is already
-/// existe en `providers.rs`**.  `None` = no hay equivalente (no inventar).
+/// exists in `providers.rs`**. `None` = no equivalent (do not invent).
 pub fn map_provider(provider: &str, model_id: &str) -> Option<&'static str> {
     let p = provider.to_ascii_lowercase();
     let m = model_id.to_ascii_lowercase();
@@ -769,8 +769,8 @@ pub fn provider_map_table() -> Vec<(&'static str, &'static str, &'static str)> {
 // Bridge: the input that is written to the client
 // ---------------------------------------------------------------------------
 
-/// Entrada `mcpServers` de **Streamable HTTP** (el transporte que el propio
-/// SDK de Antigravity documenta: `McpStreamableHttpServer(name, url, headers)`).
+/// **Streamable HTTP** `mcpServers` entry (the transport that Antigravity's
+/// own SDK documents: `McpStreamableHttpServer(name, url, headers)`).
 ///
 /// The value of the header is injected by whoever writes it, reading the token from the
 /// file 0600: This module **does not** know any secrets.
@@ -785,8 +785,8 @@ pub fn build_http_mcp_entry(id: &str, endpoint: &str, header_value: &str) -> Val
     })
 }
 
-/// Fusiona una entrada de servidor en un `mcp_config.json` existente **sin
-/// tocar el resto** (conserva `providers` y los otros servidores).
+/// Merges a server entry into an existing `mcp_config.json` **without
+/// touching the rest** (preserves `providers` and the other servers).
 pub fn merge_server_entry(existing_raw: &str, entry: &Value) -> Result<String, String> {
     let mut root: Value = serde_json::from_str(existing_raw)
         .map_err(|e| format!("mcp_config.json no es JSON: {}", e))?;
@@ -811,8 +811,8 @@ pub fn merge_server_entry(existing_raw: &str, entry: &Value) -> Result<String, S
 // DoD 4: Antigravity tasks on the board and on the service_bus
 // ---------------------------------------------------------------------------
 
-/// Proyecta los hooks/tareas de Antigravity al formato de
-/// `state/mesh_board.json` (el tablón del enjambre).
+/// Projects Antigravity hooks/tasks to the
+/// `state/mesh_board.json` (swarm board) format.
 pub fn tasks_to_board_tasks(hooks: &[HookInfo]) -> Vec<Value> {
     hooks
         .iter()
@@ -841,10 +841,10 @@ pub fn tasks_to_board_tasks(hooks: &[HookInfo]) -> Vec<Value> {
         .collect()
 }
 
-/// Entrada de `service_bus` (W6) para Antigravity como **cliente MCP**.
+/// `service_bus` (W6) entry for Antigravity as an **MCP client**.
 ///
-/// `health` y `healthy` los pasa quien lo llama con el **valor medido**: esta
-/// función no inventa estados.
+/// `health` and `healthy` are passed by the caller with the **measured value**: this
+/// function does not invent states.
 pub fn service_bus_entry(
     endpoint: &str,
     transport: &str,
@@ -869,7 +869,7 @@ pub fn service_bus_entry(
     })
 }
 
-/// Ruta de la raíz `.gemini` en Android (para callers que no la conocen).
+/// Path to the `.gemini` root on Android (for callers that don't know it).
 pub fn default_gemini_root() -> PathBuf {
     PathBuf::from(AGY_GEMINI)
 }

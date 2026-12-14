@@ -1,10 +1,10 @@
-//! MegaDaemon — AUDITORÍA ADVERSARIAL DEL "HARDWARE" (scout)
+//! MegaDaemon — ADVERSARIAL AUDIT OF "HARDWARE" (scout)
 //!
-//! Suite **independiente** de `audit_v13.rs` y `npu_nnapi.rs`: NO repite ninguno
+//! **Independent** suite from `audit_v13.rs` and `npu_nnapi.rs`: repeats NONE
 //! of the 38 defects already documented (audit v13.1 + addendum v13.2).  Seeks
-//! lo que se ESCAPABA.
+//! what SLIPPED THROUGH.
 //!
-//! Ejecutar:
+//! Run:
 //!   export PATH="$HOME/.cargo/bin:$PATH"
 //!   cd /workspace/megadaemon/rust-core
 //!   cargo test --test audit_scout_hw -- --nocapture
@@ -12,7 +12,7 @@
 //! Each test reproduces a REAL defect and fails with the current code.
 //! Tests that touch global state (SHM, providers.json, cockpit) are
 //! serialized with a mutex so that the order of execution does not alter the
-//! resultado.
+//! result.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -32,11 +32,11 @@ const APP_USR_LIB: &str = "/data/user/0/com.agy/files/usr/lib";
 /// TESTS status directory (not the mobile one).
 ///
 /// MEASURED 2026-11-23: the route was FIXED on the mobile
-/// (`/data/user/0/com.agy/files/megadaemon/state`), que en el runner del CI
-/// no existe y no se puede crear sin root => la bóveda y el fichero de
+/// (`/data/user/0/com.agy/files/megadaemon/state`), which on the CI runner
+/// does not exist and cannot be created without root => the vault and status
 /// status could not be written and these tests died because of the ENVIRONMENT, not because of
 /// the defect they audit.  Now the state lives in a temporary directory
-/// propio y el daemon lo encuentra por `MEGADAEMON_STATE_DIR` (la misma
+/// of its own and the daemon finds it via `MEGADAEMON_STATE_DIR` (the same
 /// variable that the daemon uses on the mobile).
 fn state_dir() -> String {
     static DIR: OnceLock<String> = OnceLock::new();
@@ -57,15 +57,15 @@ fn providers_path() -> String {
 }
 
 /// Can the device's SHM be used?  The daemon has its route FIXED
-/// (`shm::SHM_PATH`): en un runner sin root no existe y no se puede crear
-/// => los tests que lo necesitan se SALTAN (con su motivo) en vez de
+/// (`shm::SHM_PATH`): on a non-root runner it does not exist and cannot be created
+/// => tests that need it are SKIPPED (with a reason) instead of
 /// fail because of the environment.
 fn shm_disponible() -> bool {
     std::path::Path::new(SHM_PATH).exists()
 }
 
 /// Does the app's library directory exist?  It also has the route
-/// FIJA (`npu_bridge` la usa para el KleidiAI).
+/// FIXED (`npu_bridge` uses it for KleidiAI).
 fn librerias_app_disponibles() -> bool {
     std::path::Path::new(APP_USR_LIB).is_dir()
 }
@@ -101,8 +101,8 @@ fn write_shm(width: u16, height: u16, frame_byte: u8) {
     buf[26..28].copy_from_slice(&1u16.to_le_bytes());
     buf[32..37].copy_from_slice(b"SCOUT");
     // The frame is filled as far as it will fit; If it doesn't fit in its entirety, at least it
-    // marca un byte no nulo (si no, `is_active` sería false y el daemon ni
-    // miraría la cabecera).
+    // marks a non-zero byte (otherwise `is_active` would be false and the daemon
+    // would not even inspect the header).
     let start = FRAME_OFFSET;
     let end = std::cmp::min(start + width as usize * height as usize * 3, buf.len());
     for b in buf[start..end].iter_mut() {
@@ -143,7 +143,7 @@ fn http_raw(port: u16, method: &str, path: &str, body: Option<&str>) -> (String,
 }
 
 /// v13.2.3: cockpit is fail-closed (all /api/* requires token).  With
-/// `with_token` se manda `X-Seere-Auth-Token` para poder ejercitar los
+/// `with_token` sends `X-Seere-Auth-Token` to exercise the
 /// handlers; Without it, it is verified that the endpoint REJECTS the call.
 fn http_raw_auth(
     port: u16,
@@ -184,8 +184,8 @@ fn http_raw_auth(
 
 /// Start the cockpit in a thread and wait for it to accept connections.
 fn start_cockpit(port: u16) {
-    // ANTES de arrancar: el daemon lee `MEGADAEMON_STATE_DIR` al arrancar
-    // (de ahí sale el token y la bóveda) => hay que fijarlo antes.
+    // BEFORE starting: the daemon reads `MEGADAEMON_STATE_DIR` on startup
+    // (where the token and vault live) => must be set beforehand.
     let _ = state_dir();
     std::thread::spawn(move || {
         let _ = megadaemon_core::cockpit_server::run_server(port);
@@ -199,7 +199,7 @@ fn start_cockpit(port: u16) {
     panic!("el cockpit no arrancó en el puerto {}", port);
 }
 
-/// Proveedor HTTP falso: captura las peticiones completas (cabeceras + cuerpo).
+/// Mock HTTP provider: captures full requests (headers + body).
 struct FakeProvider {
     port: u16,
     requests: Arc<Mutex<Vec<String>>>,
@@ -219,7 +219,7 @@ fn start_fake_provider() -> FakeProvider {
             let _ = sock.set_read_timeout(Some(Duration::from_secs(10)));
             let mut raw = Vec::new();
             let mut chunk = [0u8; 8192];
-            // Lee cabecera + cuerpo (hasta Content-Length).
+            // Read headers + body (up to Content-Length).
             let mut header_end = None;
             let mut content_length = 0usize;
             loop {
@@ -270,7 +270,7 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     (0..=hay.len() - needle.len()).find(|&i| &hay[i..i + needle.len()] == needle)
 }
 
-/// Escribe un vault de providers con un único proveedor que apunta a `port`.
+/// Write a providers vault with a single provider pointing to `port`.
 fn write_vault(endpoint: &str, api_key: &str) -> Backup {
     std::fs::create_dir_all(state_dir()).unwrap();
     let backup = Backup::take(&providers_path());
@@ -349,15 +349,15 @@ fn run_child(
 }
 
 // ========================================================================= //
-// HW-01 · cockpit_server.rs · PANIC en un handler => el servidor MUERE
+// HW-01 · cockpit_server.rs · PANIC in a handler => server DIES
 // ========================================================================= //
 //
-// `read_json_file_fallback` devuelve el JSON TAL CUAL (puede ser un array, un
+// `read_json_file_fallback` returns the JSON AS IS (may be an array, a
 // number or a string if the status file is corrupt but is JSON
-// válido).  `/api/status` hace `st["cockpit_engine"] = ...` sobre ese valor:
-// el `IndexMut<&str>` de serde_json PANIQUE si el valor no es un objeto.
+// valid). `/api/status` does `st["cockpit_engine"] = ...` on that value:
+// serde_json's `IndexMut<&str>` PANICS if the value is not an object.
 //
-// El perfil release usa `panic = "unwind"` (v15, a proposito en Cargo.toml):
+// Release profile uses `panic = "unwind"` (v15, on purpose in Cargo.toml):
 // A panic does NOT kill the entire process, only the handler thread.  That's why this
 // test checks BOTH things: that the handler responds (500/err) and that the
 // daemon is STILL ALIVE after the panic.  (The 134 that was seen on the mobile in another
@@ -388,7 +388,7 @@ fn hw01_status_handler_no_debe_panicar_con_estado_corrupto() {
 }
 
 // ========================================================================= //
-// HW-02 · cockpit_server.rs · ESCRITURA ARBITRARIA DE FICHEROS vía
+// HW-02 · cockpit_server.rs · ARBITRARY FILE WRITE via
 // /api/memory_freeze (and the cockpit has no authentication + CORS *)
 // ========================================================================= //
 
@@ -430,7 +430,7 @@ fn hw02_memory_freeze_no_escribe_fuera_del_sandbox() {
 
 // ========================================================================= //
 // HW-03 providers.rs SSRF + API KEY EXFILTRATION ON SAVE
-//         EL `endpoint` de un proveedor existente
+//         THE `endpoint` of an existing provider
 // ========================================================================= //
 
 #[test]
@@ -443,7 +443,7 @@ fn hw03_endpoint_de_proveedor_no_puede_redirigir_la_key() {
     );
 
     // POST client /api/providers repoints a provider endpoint
-    // que YA tiene key guardada.  `update_provider` no toca `api_key`.
+    // that ALREADY has a saved key. `update_provider` does not touch `api_key`.
     let r = megadaemon_core::providers::update_provider(
         "scout-p1",
         None,
@@ -475,7 +475,7 @@ fn hw03_endpoint_de_proveedor_no_puede_redirigir_la_key() {
 
 // ========================================================================= //
 // HW-04 · providers.rs · the attachment can be ANY local file and its
-//         contenido se sube al proveedor (fuga de datos del dispositivo)
+//         content is uploaded to the provider (device data exfiltration)
 // ========================================================================= //
 
 #[test]
@@ -515,7 +515,7 @@ fn hw04_adjunto_no_filtra_contenido_de_ficheros_locales() {
 }
 
 // ========================================================================= //
-// HW-05 · cockpit_server.rs · `Content-Length` sin límite razonable =>
+// HW-05 · cockpit_server.rs · `Content-Length` with no reasonable cap =>
 // 100 MB of RAM per connection (and there is one thread per connection)
 // ========================================================================= //
 
@@ -549,7 +549,7 @@ fn hw05_content_length_no_reserva_100mb_por_conexion() {
 }
 
 // ========================================================================= //
-// HW-06 · npu_bridge.rs · `su -c` SIN timeout: la sonda NPU se cuelga para
+// HW-06 · npu_bridge.rs · `su -c` WITHOUT timeout: NPU probe hangs
 // always and is thrown on EVERY probe (npu_status, brain_status, ...)
 // ========================================================================= //
 
@@ -558,15 +558,15 @@ fn hw06_su_sin_timeout_no_cuelga_la_sonda() {
     let _g = lock_guard();
 
     if std::env::var("SCOUT_CHILD").is_ok() {
-        // Hijo: corre como nobody y con un `su` falso que no devuelve nunca
-        // (equivale al prompt de root de Android).
+        // Child: runs as nobody with a fake `su` that never returns
+        // (equivalent to Android's root prompt).
         let t = Instant::now();
         let _ = megadaemon_core::npu_bridge::probe_exynos_npu();
         println!("[HW-06] la sonda volvió en {} ms", t.elapsed().as_millis());
         return;
     }
 
-    // `su` falso: se queda colgado para siempre.
+    // fake `su`: hangs forever.
     let dir = std::env::temp_dir().join("scout_fake_su_hw06");
     std::fs::create_dir_all(&dir).unwrap();
     {
@@ -632,7 +632,7 @@ fn hw06_su_sin_timeout_no_cuelga_la_sonda() {
 
 // ========================================================================= //
 // HW-07 · npu_cv.rs / shm.rs · SHM header (28 bytes) controls a
-//         asignación de hasta 12,9 GB => SIGABRT del proceso
+//         allocation up to 12.9 GB => process SIGABRT
 // ========================================================================= //
 
 #[test]
@@ -650,11 +650,11 @@ fn hw07_cabecera_shm_no_puede_forzar_12gb() {
     }
 
     if std::env::var("SCOUT_CHILD").is_ok() {
-        // Hijo: limita el segmento de datos/heap a 1 GiB (en Android Bionic,
-        // Scudo reserva ~64 GiB de espacio de direcciones virtual no-residente
-        // durante execve, por lo que `ulimit -v` hace fallar `exec: Out of space`
+        // Child: caps data/heap segment to 1 GiB (on Android Bionic,
+        // Scudo reserves ~64 GiB of non-resident virtual address space
+        // during execve, so `ulimit -v` makes `exec: Out of space` fail
         // before main(); RLIMIT_DATA / RLIMIT_AS after starting hunt
-        // reserva real de 12,9 GB sin impedir execve).
+        // real 12.9 GB reservation without blocking execve).
         #[cfg(unix)]
         unsafe {
             let lim = libc::rlimit {
@@ -701,7 +701,7 @@ fn hw07_cabecera_shm_no_puede_forzar_12gb() {
 }
 
 // ========================================================================= //
-// HW-08 · main.rs · `shm-frame-bmp` PANICA con una cabecera incoherente
+// HW-08 · main.rs · `shm-frame-bmp` PANICS on an inconsistent header
 // ========================================================================= //
 
 #[test]
@@ -739,7 +739,7 @@ fn hw08_shm_frame_bmp_no_panea() {
 }
 
 // ========================================================================= //
-// HW-09 · main.rs · `--max-turns N` (con espacio) no se parsea: el número se
+// HW-09 · main.rs · `--max-turns N` (with space) not parsed: the number
 // sneaks into the user's query
 // ========================================================================= //
 
@@ -754,7 +754,7 @@ fn hw09_max_turns_no_altera_la_consulta() {
         .args(["seere", "--max-turns", "8", "$ echo SCOUT_PROOF_HW09"])
         .output()
         .unwrap();
-    // Se compara el CONTENIDO (respuesta + modo), no el JSON entero: el campo
+    // Compare CONTENT (answer + mode), not raw JSON: the "ms" field
     // "ms" changes between runs and is not what you want to compare.
     let key = |out: &[u8]| -> String {
         let v: serde_json::Value =
@@ -778,7 +778,7 @@ fn hw09_max_turns_no_altera_la_consulta() {
 }
 
 // ========================================================================= //
-// HW-10 · npu_bridge.rs · telemetría FALSA: se declara KleidiAI/dotprod
+// HW-10 · npu_bridge.rs · FAKE telemetry: reports KleidiAI/dotprod
 // active (and EDEN "ELF-verified" symbols) when the upload FAILED
 // ========================================================================= //
 
@@ -841,8 +841,8 @@ fn hw11_primer_frame_no_inventa_movimiento() {
     }
 
     if std::env::var("SCOUT_CHILD").is_ok() {
-        // Hijo: estado limpio (PREV_LUMA vacío).
-        write_shm(320, 224, 0x20); // frame estático
+        // Child: clean state (empty PREV_LUMA).
+        write_shm(320, 224, 0x20); // static frame
         let r1 = megadaemon_core::npu_cv::analyze_vla_frame_and_accel();
         let r2 = megadaemon_core::npu_cv::analyze_vla_frame_and_accel();
         println!(
@@ -892,7 +892,7 @@ fn hw11_primer_frame_no_inventa_movimiento() {
 }
 
 // ========================================================================= //
-// HW-12 · providers.rs · `mask_key` filtra casi toda una key corta
+// HW-12 · providers.rs · `mask_key` leaks almost all of a short key
 // ========================================================================= //
 
 #[test]
@@ -925,8 +925,8 @@ fn hw12_mascara_de_key_no_filtra_casi_toda_la_key() {
 }
 
 // ========================================================================= //
-// HW-13 · providers.rs · pedir un modelo RETIRADO lo sustituye en silencio
-//         por otro proveedor y devuelve `fallback_used: false`
+// HW-13 · providers.rs · requesting a RETIRED model silently substitutes
+//         another provider and returns `fallback_used: false`
 // ========================================================================= //
 
 #[test]
@@ -940,7 +940,7 @@ fn hw13_modelo_retirado_no_se_sustituye_en_silencio() {
 
     let res = megadaemon_core::providers::execute_chat(
         "hola",
-        Some("minimax-m2.7"), // RETIRADO el 2026-11-18 según provider_catalog
+        Some("minimax-m2.7"), // RETIRED on 2026-11-18 per provider_catalog
         None,
         None,
         32,
@@ -964,7 +964,7 @@ fn hw13_modelo_retirado_no_se_sustituye_en_silencio() {
 
 // ========================================================================= //
 // HW-14 · hw_mapper.rs · "inferred_structs" are constants (ideal for
-//         cualquier plataforma) y su `total_size_est` contradice los campos
+//         any platform) and their `total_size_est` contradicts the fields
 // ========================================================================= //
 
 #[test]
@@ -1018,7 +1018,7 @@ fn hw14_structs_inferidos_no_pueden_ser_contradicitorios() {
         );
     }
 
-    // 2) "Inferidos" ≠ constantes: dos plataformas distintas no pueden dar
+    // 2) "Inferred" ≠ constants: two distinct platforms cannot yield
     // exactly the same structure as a platform-specific.
     let sa: Vec<(String, String, usize)> = a
         .inferred_structs
@@ -1049,7 +1049,7 @@ fn hw15_thermal_no_se_reporta_como_ahorro() {
     use megadaemon_core::power_policy::{policy_for, PowerState};
 
     // Real status of an Android mobile: policy0 (little) in "powersave" — what
-    // normal —, cargando, al 100 % y con la CPU a 70 °C.
+    // normal —, charging, at 100% and CPU at 70 °C.
     let st = PowerState {
         charging: true,
         capacity_pct: Some(100),
@@ -1079,8 +1079,8 @@ fn hw15_thermal_no_se_reporta_como_ahorro() {
 }
 
 // ========================================================================= //
-// HW-16 · npu_bridge.rs · temperaturas FABRICADAS (32,0 / 35,0) presentadas
-//         como si fueran medidas
+// HW-16 · npu_bridge.rs · FABRICATED temperatures (32.0 / 35.0) presented
+//         as if they were measured
 // ========================================================================= //
 
 #[test]

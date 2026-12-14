@@ -4,9 +4,9 @@
 #
 # WHAT THIS FILE COVERS
 # ----------------------
-# El one-liner (`deploy/megadaemon-oneliner.sh`) es LA PUERTA DE ENTRADA del
-# user: a line pasted into Termux.  This block is 36 scenarios about
-# seis familias:
+# The one-liner (`deploy/megadaemon-oneliner.sh`) is the user's ENTRY
+# POINT: one line pasted in Termux. This block has 36 scenarios across
+# six families:
 #
 # * SECRETS (C01-C03): GitHub token and Drive credentials NEVER
 # They are not printed or included in the installation report.
@@ -22,25 +22,25 @@
 # * PORTABILITY (C33-C36): compatible with dash (the Android shell), without
 # bash-isms, without CRLF or tabs, and clears its temp on exit.
 #
-# CÓMO ESTÁ ESCRITO
+# HOW IT IS WRITTEN
 # -----------------
-# * Each scenario has a 3-line comment (what proof, why
-# matter, MEASURED/NOT MEASURED) and use the bank's fake lab
-#     (`tools/test-oneliner.sh`): NADA de red real, NADA de procesos reales.
+#   * Each scenario has a 3-line comment (what it tests, why it matters,
+#     MEASURED/NOT MEASURED) and uses the bench's fake lab
+#     (`tools/test-oneliner.sh`): NO real network, NO real processes.
 # * Secrets are checked FOR EFFECT (a recognizable content in a
 # fake file and its search in the output), never reading the source.
 # * The installer source is only seen in the portability family
 # (C33-C35), which is just what you CANNOT see running.
 # * Scenarios that require a step to FAIL use doubles of the
-#     herramientas de la caja ($SB/cp, $SB/curl, $SB/adb): así se comprueba
-# that it is SELF-REPAIR that replenishes and not the installation step.
+#     toolbox doubles ($SB/cp, $SB/curl, $SB/adb) to verify it is
+#     SELF-REPAIR that restores them and not the install step.
 #
-# CÓMO SE EJECUTA
+# HOW TO RUN
 # ---------------
 #   MD_LAB_BASE=/tmp/md-lab-agente-c bash tools/test-oneliner.sh \
 #     --fichero=tools/test-oneliner-casos-c.sh
 #
-# BUGS REALES DETECTADOS POR ESTOS ESCENARIOS: ninguno (MEASURED 2026-11-27).
+# REAL BUGS CAUGHT BY THESE SCENARIOS: none (MEASURED 2026-11-27).
 # All 36 scenarios happen against the actual installer: neither the GitHub token nor
 # Drive credentials are not printed or make it to the report; the report is
 # Valid JSON with its fields and steps; --without-telemetry and --without-publishing
@@ -49,25 +49,25 @@
 # self-repair resets service.d and watchdog, warns if kernel is missing
 # forensic, relaunch the stack and poll again; and the installer is
 # compatible with dash, no bash-isms, no CRLF or tabs, and cleans your
-#   temporal.
+#   temp directory.
 #
 # NOTICE FOR THE ROOT (this is NOT a bug from the installer, it is from the BANK):
-#   tools/test-oneliner.sh:503 escribe el `df` de mentira con
+#   tools/test-oneliner.sh:503 wrote fake `df` with `cat > "$TBR/df"`,
 # `cat > "$TBR/df"`, but $TBR/df is a SYMLINK to the HOST's /usr/bin/df
 # (the toolbox is created with `ln -sf`): each run of the bank
 # REPLACES the real df of the machine with the false one (MEASURED 2026-11-27:
 # /usr/bin/df remained the fake script; restored by hand with
 # coreutils from /tmp/coreutils.deb).  Fix: `rm -f "$TBR/df"` before
 #   heredoc.
-#   Por eso los dobles de este fichero van SIEMPRE en $SB (los fakes, lo
-#   PRIMERO del PATH) y NUNCA en $TBR: en $TBR/cp hay un symlink al
-# /usr/bin/cp of the host and writing there would burst it (MEASURED 2026-11-27: a
-# infinite recursive exec).  Same care with any tool
-#   caja.
+#   Therefore doubles in this file ALWAYS go in $SB (fakes, FIRST in
+#   PATH) and NEVER in $TBR: $TBR/cp is a symlink to host /usr/bin/cp
+#   and writing there would overwrite it (MEASURED 2026-11-27: infinite
+#   recursive exec). Same care applies to any toolbox tool.
+#
 # =============================================================================
 
 # =============================================================================
-# SECRETOS (C01-C03)
+# SECRETS (C01-C03)
 # =============================================================================
 
 # --- C01: GitHub token is NEVER printed -------------------------------
@@ -75,7 +75,7 @@
 # It does NOT appear in the output, nor in the disk log, nor in the report.
 # Why it matters: The token gives access to the repo; If the installer releases it for
 # the screen or upload it to Drive, you give it to anyone who looks at your phone.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_01_no_imprime_el_token_github() {
   preparar_lab
   printf 'ghp_MARCADOR_FALSO_TOKEN_1234\n' > "$PRE/.gh_token"
@@ -92,7 +92,7 @@ caso_c_01_no_imprime_el_token_github() {
 # does not appear in the output or the report; The diagnosis only says the SIZE.
 # Why it matters: Drive's refresh token gives access to the device's telemetry.
 # user; With it you can read (and write) everything that your mobile uploads.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_02_no_imprime_las_credenciales_drive() {
   preparar_lab
   printf '{"client_id":"MARCADOR_CLIENTE_DRIVE_9999","secret":"MARCADOR_CLIENTE_DRIVE_9999"}' \
@@ -106,10 +106,10 @@ caso_c_02_no_imprime_las_credenciales_drive() {
 
 # --- C03: the installation report does not carry secrets ----------------------
 # What proof: with fake token AND credentials present, the report that goes up
-#   a Drive no contiene ninguno de los dos marcadores.
+#   to Drive contains neither marker.
 # Why it matters: The report is uploaded as an artifact to Drive: if you have the
 # token inside, the secret travels to the user's Drive (and to whoever reads it).
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_03_el_informe_no_lleva_secretos() {
   preparar_lab
   printf 'ghp_MARCADOR_INFORME_TOKEN_7777\n' > "$PRE/.gh_token"
@@ -122,15 +122,15 @@ caso_c_03_el_informe_no_lleva_secretos() {
 }
 
 # =============================================================================
-# INFORME Y TELEMETRÍA (C04-C13)
+# REPORT AND TELEMETRY (C04-C13)
 # =============================================================================
 
-# --- C04: el informe vive en el directorio de estado ------------------------
+# --- C04: report lives in state directory ----------------------------------
 # What proof: after installing, the report is in $STATE/installation.json (and not
 # in a temporary that is lost when restarting).
 # Why it matters: root reads the report from Drive without opening ADB; if he
 # report stays in /tmp, root sees nothing and the phone seems silent.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_04_el_informe_vive_en_el_directorio_de_estado() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -138,11 +138,11 @@ caso_c_04_el_informe_vive_en_el_directorio_de_estado() {
   comprobar "el informe NO se quedó en un temporal" [ ! -f "$TMPDIR/instalacion.json" ]
 }
 
-# --- C05: el informe es JSON válido ---------------------------------------
+# --- C05: report is valid JSON ---------------------------------------------
 # What test: json_valido() on the installation report.
 # Why it matters: root parses it with jq/python: a JSON with a comma of
 # It cannot be read anymore => the mobile seems to have not installed anything.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_05_el_informe_es_json_valido() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -155,7 +155,7 @@ caso_c_05_el_informe_es_json_valido() {
 #   diagnostico.
 # Why it matters: These are the fields that root reads from Drive to know if the
 # installation went well and against what version.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_06_el_informe_tiene_los_campos_esperados() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -167,7 +167,7 @@ caso_c_06_el_informe_tiene_los_campos_esperados() {
 #   instalar_binario y health_check.
 # Why it matters: The report is the DAILY of the installation - without the steps
 # You can't know at what point it broke when something fails.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_07_el_informe_registra_los_pasos() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -176,10 +176,10 @@ caso_c_07_el_informe_registra_los_pasos() {
 
 # --- C08: --without-telemetry does not publish anything ---------------------------------
 # What proof: with --without-telemetry the installer says it and does NOT call
-#   `telemetria publicar` ni sube el informe como artefacto.
+#   `telemetria publicar` nor upload the report as an artifact.
 # Why it matters: It's the "don't spend data" mode; If you publish the same, the user
 # You pay data accidentally and the mode is a lie.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_08_sin_telemetria_no_publica_nada() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -190,10 +190,10 @@ caso_c_08_sin_telemetria_no_publica_nada() {
 
 # --- C09: --unpublished does not publish anything ----------------------------------
 # What proof: with --without-publishing the installer says so and does NOT publish the
-#   telemetría.
+#   telemetry.
 # Why it matters: it is the "install but don't say anything" mode: it is used to
 # install without the mobile appearing in the fleet channel.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_09_sin_publicar_no_publica_nada() {
   preparar_lab
   correr_instalador --instalar --sin-publicar
@@ -206,7 +206,7 @@ caso_c_09_sin_publicar_no_publica_nada() {
 # warns "no daemon: nothing to publish" and doesn't die with an ERROR.
 # Why it matters: publishing without a daemon is NORMAL in a diagnosis: the
 # script should warn, not burst (an "ERROR:" simply frightens the user).
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_10_sin_daemon_no_revierta_al_publicar() {
   preparar_lab
   correr_instalador --diagnostico
@@ -216,10 +216,10 @@ caso_c_10_sin_daemon_no_revierta_al_publicar() {
 }
 
 # --- C11: the report is uploaded as ARTIFACT to Drive ------------------------
-# Qué prueba: el daemon recibe `telemetria artefacto <informe>`.
+# What it tests: the daemon receives `telemetria artefacto <report>`.
 # Why it matters: The repo is public; the report (with mobile data) only
 # ok in the PRIVATE Drive folder: that is the channel back to root.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_11_el_informe_se_sube_como_artefacto() {
   preparar_lab
   correr_instalador --instalar
@@ -228,11 +228,11 @@ caso_c_11_el_informe_se_sube_como_artefacto() {
   salida_mensaje "el instalador lo dice" 'subido a Drive'
 }
 
-# --- C12: el diagnóstico se publica ---------------------------------------
-# Qué prueba: el daemon recibe `diagnostico --publicar`.
+# --- C12: diagnostics are published ----------------------------------------
+# What it tests: the daemon receives `diagnostico --publicar`.
 # Why it matters: The published diagnostic is what allows root to see the
 # mobile WITHOUT opening ADB (if the tunnel is dead, ADB is also useless).
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_12_el_diagnostico_se_publica() {
   preparar_lab
   correr_instalador --instalar
@@ -243,7 +243,7 @@ caso_c_12_el_diagnostico_se_publica() {
 # What proof: there is neither installation.json.entries nor .steps nor .final.
 # Why it matters: if they stay, the mobile accumulates remains in /data/adb and the
 # old report can be confused with the new one (or be half-read).
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_13_los_temporales_del_informe_se_borran() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -251,15 +251,15 @@ caso_c_13_los_temporales_del_informe_se_borran() {
 }
 
 # =============================================================================
-# CANAL Y MODO PC (C14-C21)
+# CHANNEL AND PC MODE (C14-C21)
 # =============================================================================
 
-# --- C14: --solo-telemetria sin daemon instalado muere --------------------
+# --- C14: --solo-telemetria without installed daemon fails -----------------
 # What a test: without daemon installed, --solo-telemetry dies saying "the
 # daemon is not installed" (code != 0).
 # Why it matters: it's a USER error (not the mobile one): you have to say it
 # Of course, don't continue as if nothing had happened and leave your cell phone halfway.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_14_solo_telemetria_sin_daemon_muere() {
   preparar_lab
   correr_instalador --solo-telemetria
@@ -272,7 +272,7 @@ caso_c_14_solo_telemetria_sin_daemon_muere() {
 #   `telemetria publicar` y a `telemetria conexion`.
 # Why it matters: it is the "reconnect the mobile with the fleet without reinstalling":
 # If you don't publish, the node remains invisible even if the tunnel works.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_15_solo_telemetria_con_daemon_publica() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -288,12 +288,12 @@ caso_c_15_solo_telemetria_con_daemon_publica() {
 # --repo-publish and --token-file (the token FILE, never the token).
 # Why it matters: The repo is the canonical discovery point: without this,
 # When the hostname of the quick tunnel changes, the fleet goes blind.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_16_con_token_el_canal_va_al_repo() {
   preparar_lab
   cat > "$PRE/channel-publish" <<'EOF'
 #!/bin/sh
-# channel-publish de mentira: REGISTRA con qué lo llaman y sale bien.
+# Fake channel-publish: LOGS its arguments and succeeds.
 { echo "--- channel-publish $*"; } >> "${MD_LOG:-/dev/null}"
 echo '{"ok":true,"verificado":true}'
 exit 0
@@ -311,8 +311,8 @@ EOF
 # What proof: without token, the installer warns "the channel could NOT be published to
 # the repo" and notes it in the report as a failure.
 # Why it matters: Without warning, the user thinks the fleet sees him when in
-#   realidad nadie lo ve: el peor fallo es el silencioso.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+#   nobody actually sees it: a silent failure is the worst kind.
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_17_sin_token_el_canal_no_va_al_repo() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -320,12 +320,12 @@ caso_c_17_sin_token_el_canal_no_va_al_repo() {
   comprobar "el informe lo registra como fallo" python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if any(p.get("nombre")=="canal_repo" and p.get("ok") is False for p in d.get("pasos",[])) else 1)' "$ST/instalacion.json"
 }
 
-# --- C18: sin channel-publish, avisa ---------------------------------------
+# --- C18: without channel-publish, warns -----------------------------------
 # What proof: If the channel publisher cannot be downloaded, the
 # installer warns "channel-publish is missing" and does not pretend that it is.
 # Why it matters: The repo channel is the fleet's avenue of discovery:
 # Without warning, the node becomes silent and no one misses it.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_18_sin_channel_publish_avisa() {
   preparar_lab
   # the bank curl, but the channel publisher asset is NOT downloaded:
@@ -335,7 +335,7 @@ caso_c_18_sin_channel_publish_avisa() {
   cat > "$SB/curl" <<'EOF'
 #!/bin/sh
 # lying curl (bank variant): everything the same, but the asset
-# channel-publish-arm64 NO se puede descargar.
+# channel-publish-arm64 CANNOT be downloaded.
 for a in "$@"; do
   case "$a" in
     *channel-publish-arm64*) exit 7 ;;
@@ -349,11 +349,11 @@ EOF
   salida_mensaje "avisa de que falta channel-publish" 'falta channel-publish'
 }
 
-# --- C19: --pc sin adb muere ----------------------------------------------
+# --- C19: --pc without adb fails -------------------------------------------
 # What a test: --pc without adb in the PATH dies with "no adb on the PC".
 # Why it matters: It's the dumbest possible mistake in PC mode (90% of
 # users don't have adb): you have to say what's missing, not fail silently.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_19_pc_sin_adb_muere() {
   preparar_lab
   correr_instalador --pc
@@ -362,11 +362,11 @@ caso_c_19_pc_sin_adb_muere() {
 }
 
 # --- C20: --pc with adb upload the script to the mobile and execute it there -----------
-# Qué prueba: con un adb de mentira, el instalador hace `push` del script y
+# What it tests: with a fake adb, installer pushes the script and
 # `shell` to run it on the mobile.
 # Why it matters: PC mode is the way for users without Termux-root:
 # The script is executed ON THE MOBILE (there is root and network there), not on the PC.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_20_pc_con_adb_sube_y_ejecuta_en_el_movil() {
   preparar_lab
   rm -f "$SB/adb"
@@ -387,10 +387,10 @@ EOF
 }
 
 # --- C21: --pc with MD_SERIAL use -s with serial ---------------------------
-# Qué prueba: con MD_SERIAL=..., todas las llamadas al adb llevan `-s <serie>`.
+# What it tests: with MD_SERIAL=..., all adb calls include `-s <serial>`.
 # Why it matters: with several mobiles connected, without `-s` the installer
 # can install on the wrong phone (the user's, not yours).
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_21_pc_con_md_serial_usa_menos_s() {
   preparar_lab
   rm -f "$SB/adb"
@@ -411,15 +411,15 @@ EOF
 }
 
 # =============================================================================
-# NÚCLEO FORENSE (C22-C25)
+# FORENSIC CORE (C22-C25)
 # =============================================================================
 
 # --- C22: --doctor without mddoctor warns and exits with code != 0 --------------
 # What test: no mddoctor executable, --doctor warns "no mddoctor
-#   ejecutable" y devuelve un código de error.
+#   executable" and returns a non-zero exit code.
 # Why it matters: --doctor is used when the daemon is DEAD: if the
 # installer says "everything fine" and comes out with 0, the user is left without knowing.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_22_doctor_sin_mddoctor_avisa_y_falla() {
   preparar_lab
   correr_instalador --doctor
@@ -429,15 +429,15 @@ caso_c_22_doctor_sin_mddoctor_avisa_y_falla() {
 
 # --- C23: --doctor with mddoctor runs his diagnosis --------------------
 # What a test: with mddoctor installed, --doctor runs it (sub-commands
-#   "salud" y "entorno") y sale con 0.
+#   "salud" and "entorno") and exits 0.
 # Why it matters: The forensic core is the only one that can diagnose the
 # mobile when the daemon does not start: if --doctor does not call it, it is useless.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_23_doctor_con_mddoctor_diagnostica() {
   preparar_lab
   cat > "$PRE/mddoctor" <<'EOF'
 #!/bin/sh
-# mddoctor de mentira: dice qué sub-comando le piden.
+# Fake mddoctor: logs which subcommand is requested.
 echo "mddoctor $*"
 exit 0
 EOF
@@ -449,15 +449,15 @@ EOF
 }
 
 # --- C24: --reconectar le pide reconectar --apply a mddoctor --------------
-# Qué prueba: --reconectar invoca mddoctor con `reconectar --apply`.
+# What it tests: --reconectar invokes mddoctor with `reconectar --apply`.
 # Why it matters: it is what relaunches tunnel and daemon when the mobile was
 # blind; without --apply the forensic core only reports and does not fix anything.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_24_reconectar_pide_reconectar_apply() {
   preparar_lab
   cat > "$PRE/mddoctor" <<'EOF'
 #!/bin/sh
-# mddoctor de mentira: dice qué sub-comando le piden.
+# Fake mddoctor: logs which subcommand is requested.
 echo "mddoctor $*"
 exit 0
 EOF
@@ -466,18 +466,18 @@ EOF
   salida_mensaje "le pide reconectar con --apply" 'mddoctor reconectar --apply'
 }
 
-# --- C25: --reconectar propaga el código de salida de mddoctor ------------
+# --- C25: --reconectar propagates mddoctor exit code -----------------------
 # What a test: if mddoctor comes out with 3, the installer comes out with 3.
 # Why it matters: Exit code is what a repair script is
 # looks to decide whether to retry: if the installer always exits with 0, the
 # system thinks everything was fine when the forensic core failed.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_25_reconectar_propaga_el_codigo_de_mddoctor() {
   preparar_lab
   cat > "$PRE/mddoctor" <<'EOF'
 #!/bin/sh
 # mddoctor lie: fails on 3 (like the forensic core when it can't
-# reconectar el túnel).
+# reconnect the tunnel).
 echo "mddoctor $*"
 exit 3
 EOF
@@ -487,30 +487,30 @@ EOF
 }
 
 # =============================================================================
-# AUTOREPARACIÓN (C26-C32)
+# SELF-REPAIR (C26-C32)
 # =============================================================================
 
 # --- C26: Self-repair resets service.d scripts --------------
-# Qué prueba: un `cp` de mentira hace FALLAR el primer copiado a service.d;
+# What it tests: a fake `cp` FAILS the first copy to service.d;
 # the installer warns ".../91-adb-tcp.sh is missing" and at the end the script
 # it is back (reset by self-repair, not the installation step).
 # Why it matters: /data/adb/service.d is what Magisk runs on each
 # boot: if a script is missing, the phone does not start AT ALL after a reboot.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_26_autorreparacion_repone_service_d() {
   TUNEL=caido; HEALTH=ko
   preparar_lab
-  # `cp` de mentira: el PRIMER copiado a 91-adb-tcp.sh falla (prefijo
+  # Fake `cp`: FIRST copy to 91-adb-tcp.sh fails (prefix
   # busy); the following work.  Thus it is seen that the one who replenishes is the
   # self-repair (which comes after) and not the installation step.
-  # OJO: el doble va en $SB (los fakes, lo PRIMERO del PATH), NO en $TBR:
-  # en $TBR/cp hay un symlink al /usr/bin/cp del HOST y escribir ahí lo
+  # NOTE: double goes in $SB (fakes, FIRST in PATH), NOT $TBR:
+  # $TBR/cp is a symlink to host /usr/bin/cp and writing there would
   # would replace (and the actual executable would be destroyed).
   REAL_CP="$(readlink -f "$TBR/cp")"
   rm -f "$SB/cp"
   cat > "$SB/cp" <<EOF
 #!/bin/sh
-# cp de mentira: el primer cp a 91-adb-tcp.sh (en service.d) falla.
+# Fake cp: first cp to 91-adb-tcp.sh (in service.d) fails.
 dest=""
 for a in "\$@"; do dest="\$a"; done
 case "\$dest" in
@@ -533,10 +533,10 @@ EOF
 
 # --- C28: Self-heal warns if forensic core is missing --------------
 # What proof: with a bundle WITHOUT mddoctor, the self-repair warns "the
-#   nucleo forense".
+#   forensic core".
 # Why it matters: without a forensic core, there is no Who can reconnect the mobile
 # when the daemon is dead: it must be said, not go unnoticed.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_28_autorreparacion_avisa_si_falta_el_nucleo_forense() {
   SIN_MDOCTOR=1; TUNEL=caido; HEALTH=ko
   preparar_lab
@@ -549,7 +549,7 @@ caso_c_28_autorreparacion_avisa_si_falta_el_nucleo_forense() {
 # responds: relaunching the stack with the forensic core" and calls mddoctor.
 # Why it matters: it is the way that turns on the cell phone when it is left halfway
 # (what happened on the SM-G998B: it installed "ok" and it died).
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_29_autorreparacion_relanza_el_stack_con_el_nucleo_forense() {
   TUNEL=caido; HEALTH=ko
   preparar_lab
@@ -565,7 +565,7 @@ caso_c_29_autorreparacion_relanza_el_stack_con_el_nucleo_forense() {
 #   autorreparacion".
 # Why it matters: repairing and NOT rechecking is only half of it: if the
 # Tunnel remains dead, the report must say so (and the cell phone, Stay dead).
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_30_tras_reparar_vuelve_a_sondear() {
   preparar_lab
   # Fake bundle: the daemon only responds to the "fixed" URL and the
@@ -621,7 +621,7 @@ EOF
 # still not responding."
 # Why it matters: It's the warning that prevents the false "installed and all good":
 # The cell phone is dead and the user has to know it.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_31_si_sigue_caido_avisa() {
   TUNEL=caido; HEALTH=ko
   preparar_lab
@@ -629,12 +629,12 @@ caso_c_31_si_sigue_caido_avisa() {
   salida_mensaje "avisa de que el túnel sigue caído" 'tras la autorreparacion el tunel sigue sin responder'
 }
 
-# --- C32: el informe registra el paso "autorreparacion" -------------------
+# --- C32: report records "autorreparacion" step ----------------------------
 # What test: The installation report includes a step called
 #   "autorreparacion".
 # Why it matters: root reads it from Drive: without that step you don't know if the
 # phone had to be repaired or with what result.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_32_el_informe_registra_la_autorreparacion() {
   TUNEL=caido; HEALTH=ko
   preparar_lab
@@ -647,7 +647,7 @@ caso_c_32_el_informe_registra_la_autorreparacion() {
 # =============================================================================
 
 # --- C33: Installer supports dash ----------------------------
-# Qué prueba: `dash -n deploy/megadaemon-oneliner.sh` no dice NADA y sale 0.
+# What it tests: `dash -n deploy/megadaemon-oneliner.sh` prints NOTHING and exits 0.
 # Why it matters: on mobile the script is executed with the Android shell
 # (dash): A bash-ista syntax error leaves the user with a
 # on-screen syntax instead of a daemon.
@@ -665,8 +665,8 @@ caso_c_33_el_instalador_es_compatible_con_dash() {
 
 # --- C34: Installer does not use bash-isms ---------------------------------
 # What proof: in the source there is no [[ ]], local, declare -a, arrays (=(), nor
-#   source, ni read -a, ni echo -e.
-# Por qué importa: aunque `dash -n` pase, un bash-ismo dentro de una
+#   source, read -a, or echo -e.
+# Why it matters: even if `dash -n` passes, a bash-ism inside a
 # branch can crash on mobile (which runs the Android shell, not bash).
 # MEASURED: 2026-11-27 (grep on the actual installer source).
 caso_c_34_el_instalador_no_usa_bashismos() {
@@ -699,7 +699,7 @@ caso_c_35_el_instalador_no_tiene_crlf_ni_tabs() {
 # There are NO prefixes left, and the laboratory's TMPDIR is empty.
 # Why it matters: on mobile the temporary one is /data/local/tmp: 13 MB of
 # bundle and stage for each attempt fill the disk if they are not cleaned.
-# MEASURED: 2026-11-27 (instalador real en el laboratorio falso).
+# MEASURED: 2026-11-27 (real installer in fake lab).
 caso_c_36_el_instalador_limpia_su_temporal() {
   HEALTH=ko
   preparar_lab

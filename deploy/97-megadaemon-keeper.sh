@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# 97-megadaemon-keeper.sh — GUARDIÁN del supervisor (Magisk service.d)
+# 97-megadaemon-keeper.sh -- supervisor KEEPER (Magisk service.d)
 #
 # Se instala en: /data/adb/service.d/97-megadaemon-keeper.sh (chmod 755)
 #
@@ -10,51 +10,51 @@
 # service.d script) but it responds 502 forever, and there is no one
 # reinstall anything.  MEASURED: 1644 daemon restarts due to false positive
 # of the watchdog, and then the supervisor died without leaving ANYONE to
-#   resucitara => móvil inalcanzable hasta un reinicio manual.
+#   revive it => phone unreachable until manual reboot.
 #
 # This script is the watchdog's watchdog: every 60s it checks that the
-#   supervisor siga vivo y, si no, lo relanza.  Es un script hermano de
-# service.d (not a child of the supervisor), so it does not inherit its environment or
-#   muere con él.
+#   supervisor stays alive and relaunches it if not. Sibling script in
+#   service.d (not a child of the supervisor), so it does not inherit its
+#   environment or die with it.
 #
-# MEASURED (2026-11-28, Samsung+Magisk mobile): THIS GUARDIAN WAS THE ONE WHO
-# I MULTIPLIED THE MOBILE.  I decided if the supervisor lived by READING the cmdline:
+# MEASURED (2026-11-28, Samsung+Magisk phone): THIS KEEPER WAS WHAT
+# MULTIPLIED THE STACK. It checked if the supervisor was alive by reading
 #       [ -r "$_pp/cmdline" ] || continue        <-- FALSO NEGATIVO
 # With SELinux the cmdline of a process from another domain/UID CANNOT be
-#   leer => el proceso se descartaba en silencio => el guardián creía que el
-# supervisor was DEAD and was relaunched BEHIND the one who was already alive.
+#   fail => process silently skipped => keeper thought the supervisor
+#   was DEAD and launched another BEHIND the live one.
 #   Cascada: N supervisores => N cloudflared + N daemons + N watchdogs =>
-#   load1=58 => "movil SATURADO (load1=58 >= 8): no relanzo" y "tunel MUERTO
-# (HTTP 0)". MEASURED in BOTH executions of the one-liner: supervisor=4
-#   watchdog=4 cloudflared=5, daemons=6 y load1=58 (idéntico en las dos).
+#   load1=58 => "phone SATURATED (load1=58 >= 8): skipping" and "tunnel
+#   DEAD (HTTP 0)". MEASURED in BOTH one-liner runs: supervisor=4,
+#   watchdog=4, cloudflared=5, daemons=6, load1=58 (identical in both).
 #
 # NOW the check does NOT depend on the cmdline: it uses the PID FILE of the
-# supervisor and his LOCK (PID-FILES BLOCK below) and, when necessary
-#   mirar /proc, el barrido es TRIVIAL ("no se pudo leer" NO es "no existe").
+#   supervisor and its LOCK (PID-FILES BLOCK below), and when scanning
+#   /proc, the sweep is THREE-STATE ("unreadable" is NOT "missing").
 #
 # REGLAS:
-#   * NO reinicia el daemon directamente: de eso se encarga el supervisor.
+#   * Does NOT restart the daemon directly: the supervisor handles that.
 # * Wait for the system to settle (boot) before acting.
 # * It is idempotent: if there is already a supervisor, it does nothing.
 # * If the check is INCONCLUSIVE, DO NOT repeat ANYTHING (golden rule:
-#     es preferible quedarse sin supervisor a tener seis).
+#     better to be without a supervisor than to have six).
 # * Writes to /sdcard/megadaemon.log (same log as the supervisor).
 #
-# IF A FORCE RESTART NEEDS TO BE FORCED (by hand): the supervisor's position is
-# guarda en $PREFIX/.lock-supervisor y su PID en $PREFIX/supervisor.pid.
-# With the supervisor alive but STUCK, a new one does not start (there can be no
-# two): the two files are deleted and the supervisor is launched by hand.
+# TO FORCE A RESTART (manually): supervisor's slot is stored in
+# $PREFIX/.lock-supervisor and its PID in $PREFIX/supervisor.pid.
+# If the supervisor is alive but STUCK, a new one won't start (never two):
+# delete both files and start the supervisor manually.
 
 LOG="${MEGADAEMON_LOG:-/sdcard/megadaemon.log}"
 SUPERVISOR="${MEGADAEMON_SUPERVISOR:-/data/adb/service.d/99-megadaemon.sh}"
-# MEASURED (2026-11-23): ruta PERSISTENTE (la vieja, /data/local/tmp, es
+# MEASURED (2026-11-23): PERSISTENT path (old /data/local/tmp is
 # volatile and restarting the phone took away the binary).
 PREFIX="${MEGADAEMON_PREFIX:-/data/adb/megadaemon}"
 # Configurable times (to be able to TEST the script without waiting minutes).
 START_WAIT="${KEEPER_START_WAIT:-90}"
 INTERVAL="${KEEPER_INTERVAL:-60}"
 RETRY_WAIT="${KEEPER_RETRY_WAIT:-20}"
-# Ficheros de PID y cerrojos (prefijo PERSISTENTE).
+# PID files and locks (PERSISTENT prefix).
 PID_SUPERVISOR="$PREFIX/supervisor.pid"
 PID_KEEPER="$PREFIX/keeper.pid"
 LOCK_KEEPER="$PREFIX/.lock-keeper"
@@ -307,7 +307,7 @@ matar_pid_barrido() {
 
 
 # --- is the supervisor alive? (THREE states) ---------------------------
-#   0 = VIVO   1 = MUERTO   2 = INCONCLUYENTE
+#   0 = ALIVE   1 = DEAD   2 = INCONCLUSIVE
 supervisor_estado() {
     # The signals WITHOUT cmdline command: the lock (who has the position) and
     # the PID file (pid + starttime).
@@ -315,8 +315,8 @@ supervisor_estado() {
     pid_estado "$PID_SUPERVISOR"; _se_p=$?
     [ "$_se_l" = "0" ] && return 0
     [ "$_se_p" = "0" ] && return 0
-    # El cerrojo libre Y el PID registrado ya no existe => muerto (prueba
-    # without cmdline: every supervisor takes the lock on boot).
+    # Lock free AND recorded PID gone => dead (cmdline-free proof:
+    # every supervisor takes the lock on startup).
     if [ "$_se_l" = "1" ] && [ "$_se_p" = "1" ]; then
         return 1
     fi
@@ -411,11 +411,11 @@ while true; do
             fi
             ;;
         2)
-            # REGLA DE ORO: comprobación INCONCLUYENTE (no se pudo leer el
-            # cmdline de un proceso que podría ser el supervisor) => NO se
-            # relaunches NOTHING.  We prefer to be left without a supervisor than to have
-            # seis: un falso positivo se cura solo, un falso negativo
-            # multiplica.
+            # GOLDEN RULE: INCONCLUSIVE check (could not read cmdline of
+            # a process that might be the supervisor) => relaunch NOTHING.
+            # Better to be without a supervisor than to have six: a false
+            # positive self-heals, a false negative multiplies.
+            #
             log "no se puede comprobar si el supervisor vive (cmdline ilegible): NO relanzo"
             ;;
     esac

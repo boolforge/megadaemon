@@ -1,41 +1,41 @@
 //! **Backup of user certificates from Android** (`cert_android`).
 //!
-//! QUÉ ES:
+//! WHAT IT IS:
 //!
 //! Inventory the **certificates** that exist on an Android mobile and
-//! meterlos en la [`crate::cert_vault`] **sin que salga ni un byte de clave
-//! privada**.
+//! import them into [`crate::cert_vault`] **without a single byte of
+//! private key ever leaving**.
 //!
 //! * The **public part** (DER) of each certificate is saved ⇒ it is public
 //! by definition and can be replicated to the other nodes.
 //! * The **reference** of the key is saved (Keystore alias, path of the
 //! credential store) ⇒ the material is still attached to the TEE/TPM and **is not
-//!   copia**.
-//! * Los ficheros que contienen **material privado** (`.p12`, `.pfx`, `.jks`,
-//!   PEM `PRIVATE KEY`) **no se leen**: se listan como referencia y se marcan
-//!   como "no extraído".
+//!   copied**.
+//! * Files containing **private material** (`.p12`, `.pfx`, `.jks`,
+//!   PEM `PRIVATE KEY`) are **never read**: listed by reference and marked
+//!   as "not extracted".
 //!
 //! ⇒ This is **the same** as the repo backup plan says
 //! ([`crate::backup_full::keystore2_plan`]): keystore data "is not
 //! portable (they are tied to the TEE) and do not leave the device: only their
-//! inventario (alias y huellas)".
+//! inventory (aliases and fingerprints)".
 //!
-//! DÓNDE BUSCA (raíces por defecto, **configurables**):
+//! WHERE IT SEARCHES (default roots, **configurable**):
 //!
-//! | Fuente | Ruta | Qué es | ¿Privado? |
+//! | Source | Path | What it is | Private? |
 //! |---|---|---|---|
-//! | CA del sistema | `/system/etc/security/cacerts` | Confianza del sistema (PEM) | No |
-//! | CA del usuario | `/data/misc/keychain/cacerts-added` | CAs que instaló el usuario (PEM) | No |
-//! | Credenciales de usuario | `/data/misc/keychain` | Pares usuario/certificado | **Sí** (sólo referencia) |
-//! | Keystore del usuario | `/data/misc/keystore/user_0` | Aliases y blobs cifrados | **Sí** (sólo referencia) |
+//! | System CA | `/system/etc/security/cacerts` | System trust (PEM) | No |
+//! | User CA | `/data/misc/keychain/cacerts-added` | User-installed CAs (PEM) | No |
+//! | User credentials | `/data/misc/keychain` | User/cert pairs | **Yes** (reference only) |
+//! | User keystore | `/data/misc/keystore/user_0` | Aliases and encrypted blobs | **Yes** (reference only) |
 //!
 //! **HONESTY**: The paths above are **standard Android**, but
 //! **I have not measured them on the S21 in this session** (the mobile phone did not even have ADB
-//! ni puertos abiertos el 2026-11-21) ⇒ el escaneo es **parametrizable** y
+//! or open ports on 2026-11-21) ⇒ scanning is **configurable** and a
 //! a route that does not exist simply yields an empty source, never a wrong
 //! backup.  The agent with the mobile channel confirms the routes and sets them.
 //!
-//! CÓMO SE USA:
+//! HOW TO USE:
 //!
 //! ```rust
 //! let certs = cert_android::scan_certificates(&cert_android::default_sources())?;
@@ -52,7 +52,7 @@ use std::path::Path;
 use crate::cert_vault::{parse_certificate, sha256_hex, CertVault, KdfParams, KeyMaterial};
 
 // ---------------------------------------------------------------------------
-// Rutas por defecto
+// Default paths
 // ---------------------------------------------------------------------------
 
 /// Store of user credentials (user/certificate pairs).
@@ -70,15 +70,15 @@ pub const BACKEND_KEYSTORE: &str = "android_keystore";
 pub const BACKEND_KEYCHAIN: &str = "android_keychain";
 
 // ---------------------------------------------------------------------------
-// Inventario
+// Inventory
 // ---------------------------------------------------------------------------
 
-/// Una fuente de certificados a inventariar.
+/// A certificate source to inventory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AndroidCertSource {
-    /// Etiqueta legible (`system_ca`, `user_ca`, `keychain`, `keystore`).
+    /// Human-readable label (`system_ca`, `user_ca`, `keychain`, `keystore`).
     pub label: String,
-    /// Ruta raíz en el dispositivo.
+    /// Root path on the device.
     pub dir: String,
     /// Backend that will be noted in the vault.
     pub backend: String,
@@ -120,32 +120,32 @@ pub fn default_sources() -> Vec<AndroidCertSource> {
 /// A **public** certificate found on the device.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AndroidCert {
-    /// Identificador estable para la bóveda (`android-<label>-<sha16>`).
+    /// Stable identifier for the vault (`android-<label>-<sha16>`).
     pub id: String,
-    /// Etiqueta legible.
+    /// Human-readable label.
     pub label: String,
-    /// Certificado en DER (parte **pública**).
+    /// DER-encoded certificate (**public** part).
     pub der: Vec<u8>,
-    /// Fuente de la que salió (`system_ca`, `user_ca`, `keychain`…).
+    /// Source it came from (`system_ca`, `user_ca`, `keychain`, ...).
     pub source: String,
     /// Private key reference (alias or path): **never** the material.
     pub handle: String,
-    /// SHA-256 del DER.
+    /// SHA-256 of the DER.
     pub sha256: String,
-    /// Sujeto (DN).
+    /// Subject (DN).
     pub subject: String,
-    /// Emisor (DN).
+    /// Issuer (DN).
     pub issuer: String,
     /// `notAfter` (epoch).
     pub not_after: i64,
-    /// ¿Es autofirmado (sujeto == emisor)?
+    /// Is it self-signed (`subject == issuer`)?
     pub self_signed: bool,
 }
 
 /// A file with **private material**: it is listed, **it is not read**.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrivateRef {
-    /// Ruta completa en el dispositivo.
+    /// Full path on the device.
     pub path: String,
     /// Size in bytes (metadata only).
     pub size: u64,
@@ -156,9 +156,9 @@ pub struct PrivateRef {
 /// The result of a device scan.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AndroidScan {
-    /// Certificados públicos encontrados.
+    /// Public certificates found.
     pub certs: Vec<AndroidCert>,
-    /// Ficheros con material privado: listados, **no leídos**.
+    /// Files with private material: listed, **never read**.
     pub private_refs: Vec<PrivateRef>,
     /// Files that could not be interpreted as certificates.
     pub skipped: Vec<String>,
@@ -167,7 +167,7 @@ pub struct AndroidScan {
 }
 
 impl AndroidScan {
-    /// Número de certificados públicos encontrados.
+    /// Number of public certificates found.
     pub fn cert_count(&self) -> usize {
         self.certs.len()
     }
@@ -179,13 +179,13 @@ impl AndroidScan {
 }
 
 // ---------------------------------------------------------------------------
-// Escaneo
+// Scanning
 // ---------------------------------------------------------------------------
 
 /// Scans the given sources and returns the inventory.
 ///
 /// **Never** read private material: the files containing it are listed in
-/// [`AndroidScan::private_refs`] y su contenido **no** se toca.
+/// [`AndroidScan::private_refs`] and their contents are **never** touched.
 pub fn scan_certificates(sources: &[AndroidCertSource]) -> Result<AndroidScan, String> {
     let mut out = AndroidScan::default();
     for src in sources {
@@ -206,7 +206,7 @@ pub fn scan_certificates(sources: &[AndroidCertSource]) -> Result<AndroidScan, S
             .flatten()
             .map(|e| e.file_name().to_string_lossy().to_string())
             .collect();
-        names.sort(); // determinista
+        names.sort(); // deterministic
         for name in names {
             let path = dir.join(&name);
             let md = match fs::metadata(&path) {
@@ -222,7 +222,7 @@ pub fn scan_certificates(sources: &[AndroidCertSource]) -> Result<AndroidScan, S
             let size = md.len();
 
             // 1) Is it private material by **name**?  ⇒ It is NOT read, it is only
-            //    referencia.
+            //    referenced.
             if looks_private(&name) {
                 if src.private {
                     out.private_refs.push(PrivateRef {
@@ -305,12 +305,12 @@ pub fn scan_certificates(sources: &[AndroidCertSource]) -> Result<AndroidScan, S
         }
     }
     out.certs.sort_by(|a, b| a.id.cmp(&b.id));
-    // MEASURED (2026-11-25): el dedup era por `id`, que lleva la ETIQUETA de
+    // MEASURED (2026-11-25): dedup keyed by `id`, which includes the source
     // the source ("android-keychain-…", "android-keystore-…") ⇒ the SAME
     // certificate present in three sources counted as three.  The vault
     // saves CERTIFICATES, not files: it is deduplicated by the SHA-256 of the
     // DER (content rules), and the survivor's `id` is the smallest
-    // ⇒ determinista.
+    // ⇒ deterministic.
     out.certs.dedup_by(|a, b| a.sha256 == b.sha256);
     Ok(out)
 }
@@ -318,7 +318,7 @@ pub fn scan_certificates(sources: &[AndroidCertSource]) -> Result<AndroidScan, S
 /// Does the file name suggest private material?
 fn looks_private(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    // `.der` **no** se marca: un certificado DER es público; el contenido
+    // `.der` is **not** flagged: a DER certificate is public; content
     // decides (if it is not a certificate, it is listed as "skipped").
     n.ends_with(".p12")
         || n.ends_with(".pfx")
@@ -351,11 +351,11 @@ fn sniff_private_header(path: &Path) -> bool {
 
 /// Extracts the certificates (DER) from a PEM or DER file.
 ///
-/// * PEM: se separa por bloques `-----BEGIN CERTIFICATE-----` … `-----END
+/// * PEM: split on `-----BEGIN CERTIFICATE-----` … `-----END
 /// CERTIFICATE-----` and the base64 of each one is decoded.
 /// * DER: if the file starts with `0x30` (SEQUENCE), it is taken as is.
 /// * A PEM with `PRIVATE KEY` **does not** return anything (and the caller doesn't even read it:
-///   `looks_private` lo filtra antes).
+///   `looks_private` filters it out first).
 pub fn extract_der_certs(data: &[u8]) -> Vec<Vec<u8>> {
     if data.is_empty() {
         return Vec::new();
@@ -415,13 +415,13 @@ pub fn extract_der_certs(data: &[u8]) -> Vec<Vec<u8>> {
 /// Result of putting the cell phone inventory in the vault.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AndroidImportReport {
-    /// Certificados importados.
+    /// Imported certificates.
     pub imported: usize,
     /// Certificates that were already there (same fingerprint) ⇒ they are not touched.
     pub unchanged: usize,
-    /// Rechazos (con motivo).
+    /// Rejections (with reason).
     pub rejected: usize,
-    /// Detalle de los rechazos.
+    /// Rejection details.
     pub errors: Vec<String>,
     /// Registered private key references (never the material).
     pub private_refs: usize,
@@ -434,7 +434,7 @@ pub struct AndroidImportReport {
 /// **alias** (or the path) for reference.
 ///
 /// It is **idempotent**: if the `id` is already with the same fingerprint, it is not
-/// reescribe nada.
+/// rewritten.
 pub fn import_into_vault(
     vault: &CertVault,
     scan: &AndroidScan,
@@ -484,13 +484,13 @@ fn backend_of(source: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Referencias de clave (sin material)
+// Key references (no key material)
 // ---------------------------------------------------------------------------
 
 /// Keystore alias of the user **without** material: just the name.
 ///
 /// In `keystore2`/`keystore` the user files are called
-/// `USRSKEY_<alias>` (clave privada) y `USRPKEY_<alias>` (pública).
+/// `USRSKEY_<alias>` (private key) and `USRPKEY_<alias>` (public).
 pub fn keystore_aliases(dir: &str) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     let rd = match fs::read_dir(dir) {

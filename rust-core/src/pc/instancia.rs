@@ -1,15 +1,15 @@
-//! FRENTE 6 — `instancia.rs`: DEJAR LA INSTANCIA EN PIE, en nativo.
+//! FRONT 6 — `instancia.rs`: BRINGING THE INSTANCE UP, natively.
 //!
-//! PORT DE
+//! PORT OF
 //! --------
-//! * `tools/levantar_instancia.sh` (169 líneas) — `diagnostico` / `movil` /
+//! * `tools/levantar_instancia.sh` (169 lines) — `diagnostico` / `movil` /
 //!   `relay`.
-//! * `tools/reconstruir.sh` (160 líneas) — reconstrucción multi-motor.
+//! * `tools/reconstruir.sh` (160 lines) — multi-engine reconstruction.
 //! * `tools/estado.sh` (133 lines) — the swarm board.
 //!
 //! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
-//! * La **fusión multi-motor** ya es nativa: `re_fusion::ejecutar` (lo invoca
+//! * **Multi-engine fusion** is already native: `re_fusion::ejecutar` (called
 //! the `md-re fusion` binary). This module carries the ORCHESTRATION that was
 //! shell (Ghidra/JDK detection, anchor generation, the plan) and leave the
 //! fusion to the engine that is already Rust.
@@ -19,9 +19,9 @@
 //! WHAT CANNOT BE CARRIED (and why)
 //! -------------------------------------
 //! * `tools/acceptance_release.sh` (109 lines) is whitelisted as
-//!   «infraestructura del CI» ⇒ se queda como paso externo (el `pub fn` lo
-//!   llama, no lo reimplementa).
-//! * `deploy/relay-pc.sh` (304) es de OTRO frente ⇒ aquí sólo se expone su
+//!   "CI infrastructure" => stays as an external step (the `pub fn` calls
+//!   it, does not reimplement it).
+//! * `deploy/relay-pc.sh` (304) belongs to ANOTHER front => here only its
 //! diagnostic as text (root plugs it in).
 
 #![warn(missing_docs)]
@@ -32,7 +32,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// API de releases de GitHub.
+/// GitHub releases API.
 pub const RELEASES_API: &str = "https://api.github.com/repos/boolforge/megadaemon/releases/latest";
 
 /// Asset ARM64 (the one that lives in the mobile).
@@ -44,7 +44,7 @@ pub const ASSET_ARM64: &str = "megadaemon-core-android-arm64";
 
 /// Remove the `tag_name` from the releases API response.
 ///
-/// Réplica de `latest_tag()`: `grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"'`
+/// Replica of `latest_tag()`: `grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"'`
 /// and then it is left with the `v...`.
 pub fn ultimo_tag(cuerpo: &str) -> Option<String> {
     let v: Value = serde_json::from_str(cuerpo).ok()?;
@@ -55,7 +55,7 @@ pub fn ultimo_tag(cuerpo: &str) -> Option<String> {
     Some(tag)
 }
 
-/// URLs del artefacto y de su `.sha256` para un tag dado.
+/// Artifact and `.sha256` URLs for a given tag.
 pub fn urls_del_artefacto(tag: &str, asset: &str) -> (String, String) {
     let base = format!("https://github.com/boolforge/megadaemon/releases/download/{tag}");
     (format!("{base}/{asset}"), format!("{base}/{asset}.sha256"))
@@ -64,17 +64,17 @@ pub fn urls_del_artefacto(tag: &str, asset: &str) -> (String, String) {
 /// What the instance diagnosis discovers.
 #[derive(Debug, Default)]
 pub struct InformeInstancia {
-    /// Último release publicado.
+    /// Latest published release.
     pub tag: Option<String>,
-    /// URL del artefacto ARM64.
+    /// ARM64 artifact URL.
     pub artefacto: String,
-    /// SHA-256 del artefacto (si se pudo descargar).
+    /// Artifact SHA-256 (if downloadable).
     pub sha256: Option<String>,
     /// Mobile channel (tunnel) URL.
     pub canal_url: Option<String>,
-    /// Código HTTP del canal.
+    /// Channel HTTP status code.
     pub canal_code: u16,
-    /// ¿El canal responde?
+    /// Is the channel responding?
     pub canal_vivo: bool,
     /// ADB serials that the PC sees.
     pub adb: Vec<String>,
@@ -108,7 +108,7 @@ pub fn diagnostico_instancia(
         _ => salida.linea("  ! no se pudo consultar la API de GitHub"),
     }
 
-    // 2) artefacto + sha256
+    // 2) artifact + sha256
     if let Some(tag) = inf.tag.clone() {
         let (_b, url_sha) = urls_del_artefacto(&tag, ASSET_ARM64);
         if let Ok((200, cuerpo)) = kanal.get(&url_sha, &[]) {
@@ -144,7 +144,7 @@ pub fn diagnostico_instancia(
         salida.linea("  ! no se encontró la URL del túnel (state/tunnel.url en el móvil)");
     }
 
-    // 4) adb y móvil
+    // 4) adb and phone
     if let Some(m) = movil {
         let d = m.shell("echo listo").unwrap_or_default();
         if !d.trim().is_empty() {
@@ -171,30 +171,30 @@ pub fn diagnostico_instancia(
     inf
 }
 
-/// Opciones de `reconstruir.sh`.
+/// Options for `reconstruir.sh`.
 #[derive(Debug, Clone)]
 pub struct OpcionesReconstruir {
-    /// Binario a reconstruir.
+    /// Binary to rebuild.
     pub binario: PathBuf,
-    /// Dónde escribir.
+    /// Where to write.
     pub out: PathBuf,
-    /// Directorio del proyecto Ghidra.
+    /// Ghidra project directory.
     pub project_dir: PathBuf,
-    /// Nombre del proyecto Ghidra.
+    /// Ghidra project name.
     pub project: String,
-    /// TSV de símbolos.
+    /// Symbols TSV.
     pub simbolos: Option<PathBuf>,
-    /// TSV de anclas.
+    /// Anchors TSV.
     pub anclas: Option<PathBuf>,
-    /// Instalación de Ghidra.
+    /// Ghidra installation.
     pub ghidra_dir: Option<PathBuf>,
     /// `JAVA_HOME`.
     pub java_home: Option<PathBuf>,
     /// Batch functions.
     pub batch: usize,
-    /// ¿Saltarse Ghidra?
+    /// Skip Ghidra?
     pub skip_ghidra: bool,
-    /// ¿No reimportar?
+    /// Do not reimport?
     pub skip_import: bool,
 }
 
@@ -216,7 +216,7 @@ impl Default for OpcionesReconstruir {
     }
 }
 
-/// Parsea las opciones de `reconstruir.sh`.
+/// Parses `reconstruir.sh` options.
 ///
 /// Exact replica of the shell's `while [ $# -gt 0 ]` (including the error
 /// unknown option, which comes out with code 2).
@@ -253,7 +253,7 @@ pub fn parsear_opciones_reconstruir(args: &[String]) -> Result<OpcionesReconstru
 
 /// Detects the Ghidra installation (the one with `support/analyzeHeadless`).
 ///
-/// Réplica del bucle del shell.
+/// Replica of the shell loop.
 pub fn detectar_ghidra(candidatos: &[PathBuf]) -> Option<PathBuf> {
     candidatos
         .iter()
@@ -261,7 +261,7 @@ pub fn detectar_ghidra(candidatos: &[PathBuf]) -> Option<PathBuf> {
         .cloned()
 }
 
-/// Detecta el JDK 21 (el que tenga `bin/javac`).
+/// Detects JDK 21 (the one with `bin/javac`).
 pub fn detectar_java(candidatos: &[PathBuf]) -> Option<PathBuf> {
     candidatos
         .iter()
@@ -271,11 +271,11 @@ pub fn detectar_java(candidatos: &[PathBuf]) -> Option<PathBuf> {
 
 /// Generates the anchor TSV from the symbol TSV.
 ///
-/// Réplica del `awk` del shell:
+/// Replica of the shell `awk`:
 /// `awk -F'\t' '{ print $1 "\t" $2 "\t" $3 "\t" $3 "\tauto" }' | head -n 200000`
 ///
-/// El TSV de símbolos es `0xADDR \t nombre \t fichero:línea`
-/// (ver `re_fusion::leer_simbolos`).
+/// Symbols TSV format is `0xADDR \t name \t file:line`
+/// (see `re_fusion::leer_simbolos`).
 pub fn generar_anclas(tsv: &str) -> String {
     let mut out = String::new();
     let mut n = 0usize;
@@ -297,15 +297,15 @@ pub fn generar_anclas(tsv: &str) -> String {
 /// A step in the reconstruction plan.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Paso {
-    /// Crear el directorio de salida.
+    /// Create output directory.
     Crear(String),
     /// Screen warning.
     Aviso(String),
-    /// Generar las anclas.
+    /// Generate anchors.
     Anclas(PathBuf),
-    /// Ejecutar Ghidra (importar / símbolos / decompilar).
+    /// Run Ghidra (import / symbols / decompile).
     Ghidra(String),
-    /// Lanzar la fusión nativa (`md-re fusion`).
+    /// Run native fusion (`md-re fusion`).
     Fusion(Vec<String>),
 }
 
@@ -398,19 +398,19 @@ pub fn plan_reconstruir(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// `tools/estado.sh` — el tablón
+// `tools/estado.sh` — the board
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Repo status (what the shell output with `git`).
 #[derive(Debug, Default, Clone)]
 pub struct InfoGit {
-    /// SHA corto.
+    /// Short SHA.
     pub sha: String,
-    /// Rama.
+    /// Branch.
     pub rama: String,
-    /// Nº de ficheros modificados.
+    /// Number of modified files.
     pub sucios: usize,
-    /// Nº de commits sin pushear.
+    /// Number of unpushed commits.
     pub sin_push: usize,
 }
 
@@ -450,22 +450,22 @@ pub fn info_git(repo: &Path) -> InfoGit {
 /// Summary of the backlog (the `IDEAS_BACKLOG.md`).
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct ResumenBacklog {
-    /// Nº de items.
+    /// Number of items.
     pub items: usize,
-    /// Hechos (`✅`).
+    /// Done (`✅`).
     pub hecho: usize,
-    /// Pendientes (`⛔`).
+    /// Pending (`⛔`).
     pub pendiente: usize,
-    /// En curso (`🔄` o `🚧`).
+    /// In progress (`🔄` or `🚧`).
     pub en_curso: usize,
-    /// Sin marcar.
+    /// Unmarked.
     pub sin_marcar: usize,
 }
 
-/// Parsea el `IDEAS_BACKLOG.md`.
+/// Parses `IDEAS_BACKLOG.md`.
 ///
 /// Shell Python Replication: A row is a line that starts with `|` and
-/// cuya segunda celda es `LETRA+DIGITOS` (`| A1 | ...`).
+/// whose second cell is `LETTER+DIGITS` (`| A1 | ...`).
 pub fn backlog_desde_md(texto: &str) -> ResumenBacklog {
     let mut r = ResumenBacklog::default();
     for linea in texto.lines() {
@@ -473,8 +473,8 @@ pub fn backlog_desde_md(texto: &str) -> ResumenBacklog {
             continue;
         }
         let celdas: Vec<&str> = linea.split('|').collect();
-        // `celdas[0]` es "" (antes del primer `|`); `celdas[1]` es la primera
-        // celda real.
+        // `celdas[0]` is "" (before the first `|`); `celdas[1]` is the first
+        // real cell.
         let Some(primera) = celdas.get(1) else {
             continue;
         };
@@ -506,11 +506,11 @@ pub fn backlog_desde_md(texto: &str) -> ResumenBacklog {
 /// An IC run.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RunCi {
-    /// Nº de run.
+    /// Run number.
     pub numero: u64,
-    /// `conclusion` (o `status` si no hay).
+    /// `conclusion` (or `status` if absent).
     pub resultado: String,
-    /// SHA de la cabecera.
+    /// Head SHA.
     pub sha: String,
 }
 
@@ -571,9 +571,9 @@ pub fn minutos_de_jobs(cuerpo: &str) -> (u64, usize) {
     (total.round() as u64, n)
 }
 
-/// Epoch de una fecha ISO-8601 (`2026-11-30T13:22:59Z`).
+/// Epoch of an ISO-8601 date (`2026-11-30T13:22:59Z`).
 pub fn parsear_iso8601(s: &str) -> Option<i64> {
-    // Formato fijo del API de GitHub: `YYYY-MM-DDTHH:MM:SSZ`.
+    // Fixed GitHub API format: `YYYY-MM-DDTHH:MM:SSZ`.
     let b = s.as_bytes();
     if b.len() < 19 {
         return None;
@@ -592,10 +592,10 @@ pub fn parsear_iso8601(s: &str) -> Option<i64> {
     Some(dias * 86400 + h * 3600 + mi * 60 + se)
 }
 
-/// El tablón completo (el `estado.sh` en texto).
+/// Full board (`estado.sh` as text).
 ///
 /// MEASURED: The script existed so that each new session would **not** reread the
-/// repo entero: menos de 30 líneas y menos de 15 segundos.
+/// entire repo: under 30 lines and under 15 seconds.
 pub fn tablon(
     _repo: &Path,
     git: &InfoGit,
@@ -784,7 +784,7 @@ mod tests {
         // Unknown option => error (the shell exited with 2).
         let args = vec!["b".to_string(), "--inventada".to_string()];
         assert!(parsear_opciones_reconstruir(&args).is_err());
-        // Sin binario => error de uso.
+        // No binary => usage error.
         assert!(parsear_opciones_reconstruir(&[]).is_err());
     }
 
@@ -814,7 +814,7 @@ mod tests {
             Some(ghidra.clone())
         );
         assert_eq!(detectar_java(&[raiz.join("no"), jdk.clone()]), Some(jdk));
-        // Si no hay nada, `None`.
+        // If nothing, `None`.
         assert!(detectar_ghidra(&[raiz.join("no")]).is_none());
         let _ = std::fs::remove_dir_all(&raiz);
     }
@@ -857,7 +857,7 @@ mod tests {
         assert_eq!(runs.len(), 2);
         assert_eq!(runs[0].numero, 12);
         assert_eq!(runs[0].resultado, "success");
-        // El shell truncaba a 9 caracteres: `(r.get('conclusion') or r.get('status'))[:9]`.
+        // Shell truncated to 9 chars: `(r.get('conclusion') or r.get('status'))[:9]`.
         assert_eq!(runs[1].resultado, "in_progre");
     }
 
@@ -871,7 +871,7 @@ mod tests {
 
     #[test]
     fn la_fecha_iso_se_convierte_a_epoch() {
-        // MEASURED (python, zona UTC): 2026-11-30T00:00:00Z son 1795996800 s.
+        // MEASURED (python, UTC): 2026-11-30T00:00:00Z is 1795996800 s.
         assert_eq!(parsear_iso8601("2026-11-30T00:00:00Z"), Some(1_795_996_800));
         assert_eq!(parsear_iso8601("basura"), None);
     }
@@ -911,13 +911,13 @@ mod tests {
 // SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Subcomandos que el root enchufa en `main.rs`.
+/// Subcommands wired into `main.rs`.
 ///
 /// ```text
 /// megadaemon-core instancia diagnostico [--tunel URL]
 /// megadaemon-core instancia release
 /// megadaemon-core instancia tablon [--repo DIR] [--json]
-/// megadaemon-core instancia reconstruir <BINARIO> [opciones de reconstruir.sh]
+/// megadaemon-core instancia reconstruir <BINARY> [reconstruir.sh options]
 /// ```
 pub fn ejecutar(args: &[String]) -> i32 {
     let pos = crate::pc::posicionales(args);

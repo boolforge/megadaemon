@@ -1,9 +1,9 @@
-//! MegaDaemon v16 — CAPA DE DISPOSITIVO DE LA AUTOMATIZACIÓN.
+//! MegaDaemon v16 — AUTOMATION DEVICE LAYER.
 //!
 //! The five automation modules (`automation`, `cron`,
-//! `energy_automation`, `comms_automation`, `automation_bridge`) son **puros**:
+//! `energy_automation`, `comms_automation`, `automation_bridge`) are **pure**:
 //! They don't talk on their cell phones. This file is the one that connects them with the
-//! dispositivo real: mide, ejecuta y persiste.
+//! real device: measures, executes, and persists.
 //!
 //! All commands are launched by `su -mm -c` (real root), which is like the
 //! daemon already runs everything else on the S21 Ultra.
@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Epoch actual en segundos.
+/// Current epoch in seconds.
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -25,7 +25,7 @@ pub fn now() -> i64 {
 }
 
 // ========================================================================= //
-// Rutas de estado
+// State paths
 // ========================================================================= //
 
 fn state_dir() -> String {
@@ -64,7 +64,7 @@ pub fn bridge_dir() -> String {
 // Effector: executes the actions of a rule against the mobile
 // ========================================================================= //
 
-/// Ejecutor real de acciones.
+/// Real action executor.
 pub struct DeviceEffector {
     /// If `true` it does not touch the device: it only describes what it would do.
     pub dry_run: bool,
@@ -205,7 +205,7 @@ pub fn http_request(
     let agent = ureq::Agent::new_with_config(cfg);
     let m = method.to_ascii_uppercase();
     // `ureq` 3.x uses two types of builder (with and without body), so each
-    // metodo se construye por separado en vez de un `match` comun.
+    // method is built separately instead of sharing a common `match`.
     let resp = match m.as_str() {
         "GET" => {
             let mut req = agent.get(url);
@@ -256,7 +256,7 @@ pub fn http_request(
 }
 
 // ========================================================================= //
-// Sondeos del dispositivo
+// Device probes
 // ========================================================================= //
 
 fn sh(cmd: &str, timeout_ms: u64) -> String {
@@ -267,8 +267,8 @@ fn sh(cmd: &str, timeout_ms: u64) -> String {
     android::root_exec(cmd, timeout_ms, max_bytes).stdout
 }
 
-/// Mide el estado de energía/thermal y lo devuelve en formato `clave=valor`
-/// (el que entiende `energy_automation::parse_snapshot`).
+/// Measures energy/thermal state and returns `key=value` format
+/// (understood by `energy_automation::parse_snapshot`).
 pub fn probe_energy_text() -> String {
     let mut out = String::new();
 
@@ -293,7 +293,7 @@ pub fn probe_energy_text() -> String {
     out.push_str(&format!("charging={}\n", if charging { 1 } else { 0 }));
     out.push_str(&format!("usb={}\n", if usb { 1 } else { 0 }));
 
-    // Temperaturas: las zonas térmicas de sysfs.
+    // Temperatures: sysfs thermal zones.
     let zones = sh(
         "for z in /sys/class/thermal/thermal_zone*; do [ -d \"$z\" ] || continue; \
          printf '%s %s\\n' \"$(cat $z/type 2>/dev/null)\" \"$(cat $z/temp 2>/dev/null)\"; done",
@@ -321,7 +321,7 @@ pub fn probe_energy_text() -> String {
     out.push_str(&format!("battery_temp_c={}\n", battery_temp.unwrap_or(0.0)));
     out.push_str(&format!("cpu_temp_c={}\n", max_cpu));
 
-    // Ahorro del sistema y gobernador.
+    // System battery saver and CPU governor.
     let low_power = sh("settings get global low_power", 10_000);
     out.push_str(&format!(
         "power_save={}\n",
@@ -333,7 +333,7 @@ pub fn probe_energy_text() -> String {
     );
     out.push_str(&format!("governor={}\n", gov.trim()));
 
-    // Límite de carga de Samsung (`mProtectionThreshold` en dumpsys battery).
+    // Samsung charge limit (`mProtectionThreshold` in dumpsys battery).
     let limit = bat
         .lines()
         .find(|l| l.contains("mProtectionThreshold"))
@@ -347,7 +347,7 @@ pub fn probe_energy_text() -> String {
         if limit.is_some() { 1 } else { 0 }
     ));
 
-    // Xtreme Battery Saver (módulo Magisk).
+    // Xtreme Battery Saver (Magisk module).
     let xbs_dir = "/data/adb/modules/XtremeBS";
     let xbs_prop = sh(&format!("cat {}/module.prop 2>/dev/null", xbs_dir), 10_000);
     let present = xbs_prop.contains("id=XtremeBS");
@@ -377,7 +377,7 @@ pub fn probe_energy_text() -> String {
             }
         ));
     }
-    // La app Xtreme Battery Saver (XBS de ryangconrad).
+    // Xtreme Battery Saver app (XBS by ryangconrad).
     for pkg in crate::battery_saver::XBS_PACKAGES {
         if std::path::Path::new(&format!("/data/data/{}", pkg)).exists() {
             out.push_str("xbs_app=1\n");
@@ -387,12 +387,12 @@ pub fn probe_energy_text() -> String {
     out
 }
 
-/// Estado de energía ya parseado.
+/// Parsed energy state.
 pub fn energy_snapshot() -> Snapshot {
     crate::energy_automation::parse_snapshot(&probe_energy_text())
 }
 
-/// Apps de automatización instaladas: `paquete -> versión`.
+/// Installed automation apps: `package -> version`.
 pub fn probe_installed_automation_apps() -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let pkgs: Vec<String> = crate::automation_bridge::known_apps()
@@ -430,16 +430,16 @@ pub fn automation_app_configured(package: &str) -> Option<bool> {
 }
 
 // ========================================================================= //
-// Eventos del sistema
+// System events
 // ========================================================================= //
 
 /// Polls the device and returns events that have occurred since the
-/// última llamada (los persistentes en `<state>/automation_seen.json`).
+/// last call (persisted in `<state>/automation_seen.json`).
 pub fn poll_events() -> Vec<Event> {
     let mut evs: Vec<Event> = Vec::new();
     let ts = now();
 
-    // Batería.
+    // Battery.
     let bat = sh("dumpsys battery", 15_000);
     let level = bat
         .lines()
@@ -460,7 +460,7 @@ pub fn poll_events() -> Vec<Event> {
         );
     }
 
-    // Red (LTE/WiFi).
+    // Network (LTE/WiFi).
     let net = sh(
         "dumpsys connectivity 2>/dev/null | grep -m1 -o 'MOBILE\\[[A-Z0-9]*\\]\\|WIFI' | head -1",
         15_000,
@@ -474,7 +474,7 @@ pub fn poll_events() -> Vec<Event> {
         );
     }
 
-    // SSID de WiFi.
+    // WiFi SSID.
     let ssid = sh(
         "dumpsys wifi 2>/dev/null | grep -m1 -o 'SSID: \"[^\"]*\"' | head -1 | cut -d'\"' -f2",
         15_000,
@@ -488,7 +488,7 @@ pub fn poll_events() -> Vec<Event> {
         );
     }
 
-    // App en primer plano.
+    // Foreground app.
     let fg = sh(
         "dumpsys activity activities 2>/dev/null | grep -m1 -o 'topResumedActivity=ActivityRecord{[^}]*}' | head -1",
         15_000,
@@ -533,7 +533,7 @@ pub fn poll_events() -> Vec<Event> {
     // Call in progress (detection is done by the recording module).
     let audio = sh("dumpsys audio 2>/dev/null | head -400", 20_000);
     if let Some(call) = crate::call_recorder::detect_active_call(&audio) {
-        // `ActiveCall` no lleva el numero (Android no lo expone sin
+        // `ActiveCall` does not carry the phone number (Android omits it without
         // registration permissions): client/package is used as a reference.
         let peer = call
             .package
@@ -656,7 +656,7 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
         EnergyAction::StopCharging => {
             // `cmd battery unplug` freezes the "unplugged" state: the mobile
             // It stops charging even though the cable is still in place. It is the mechanism that
-            // existe en ESTE build (medido: `cmd battery` lista unplug).
+            // exists on THIS build (measured: `cmd battery` lists unplug).
             let cmd = "dumpsys battery unplug";
             // MEASURED (2026-12-04): the timeout and the size of the
             // output were constants; now the knobs decide.
@@ -687,7 +687,7 @@ pub fn apply_energy_action(a: &EnergyAction) -> Result<String, String> {
 }
 
 // ========================================================================= //
-// Comunicaciones: ejecutar una decisión
+// Communications: execute a decision
 // ========================================================================= //
 
 /// Make a real communication decision.
@@ -709,13 +709,13 @@ pub fn execute_comms(d: &CommsDecision, consent: &Consent) -> Result<String, Str
     }
 }
 
-/// Envía un SMS.
+/// Sends an SMS.
 ///
 /// The ways that really exist in Android 13 with root are tested; HE
 /// returns the one that worked. If none, say which one was tried and why.
 /// failed (a shipment is not faked).
 pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
-    // 1) `service call isms`: vía clásica con root (sin GUI).
+    // 1) `service call isms`: classic root path (no GUI).
     let num = android::sh_quote(to);
     let txt = android::sh_quote(body);
     let cmd = format!(
@@ -767,7 +767,7 @@ pub fn send_sms(to: &str, body: &str) -> Result<String, String> {
 }
 
 // ========================================================================= //
-// Perfiles de energía
+// Energy profiles
 // ========================================================================= //
 
 /// Load the energy profiles (user ones; if none exist, standard ones).
@@ -784,7 +784,7 @@ pub fn save_profiles(p: &[Profile]) -> Result<(), String> {
 // High-level API (used by the CLI, MCP tool, and agent)
 // ========================================================================= //
 
-/// Perfil de energía activo (persistido).
+/// Active energy profile (persisted).
 pub fn active_profile_path() -> String {
     format!("{}/energy_active.json", state_dir())
 }
@@ -809,7 +809,7 @@ pub fn save_active_profile(name: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Lista las reglas de automatización.
+/// Lists automation rules.
 pub fn automation_list() -> Value {
     let rules = crate::automation::load_rules(&rules_path());
     json!({
@@ -838,7 +838,7 @@ pub fn automation_add(rule_json: &Value) -> Result<Value, String> {
     }))
 }
 
-/// Activa o desactiva una regla.
+/// Enables or disables a rule.
 pub fn automation_toggle(rule_id: &str, enabled: bool) -> Result<Value, String> {
     let mut rules = crate::automation::load_rules(&rules_path());
     let mut found = false;
@@ -855,7 +855,7 @@ pub fn automation_toggle(rule_id: &str, enabled: bool) -> Result<Value, String> 
     Ok(json!({"ok": true, "id": rule_id, "enabled": enabled}))
 }
 
-/// Borra una regla.
+/// Deletes a rule.
 pub fn automation_remove(rule_id: &str) -> Result<Value, String> {
     let mut rules = crate::automation::load_rules(&rules_path());
     let before = rules.len();
@@ -921,7 +921,7 @@ pub fn automation_fire(
     }))
 }
 
-/// Últimas entradas del journal de automatización.
+/// Latest entries from the automation journal.
 pub fn automation_journal(limit: usize) -> Value {
     json!({
         "ok": true,
@@ -931,7 +931,7 @@ pub fn automation_journal(limit: usize) -> Value {
 
 // ------------------------------ cron ------------------------------------- //
 
-/// Lista las tareas cron.
+/// Lists cron tasks.
 pub fn cron_list() -> Value {
     let st = crate::cron::load(&cron_state_path());
     json!({
@@ -973,7 +973,7 @@ pub fn cron_add(job_json: &Value) -> Result<Value, String> {
     Ok(json!({"ok": true, "id": id, "jobs": st.jobs.len()}))
 }
 
-/// Borra una tarea cron.
+/// Deletes a cron task.
 pub fn cron_remove(job_id: &str) -> Result<Value, String> {
     let mut st = crate::cron::load(&cron_state_path());
     let before = st.jobs.len();
@@ -986,7 +986,7 @@ pub fn cron_remove(job_id: &str) -> Result<Value, String> {
     Ok(json!({"ok": true, "id": job_id, "jobs": st.jobs.len()}))
 }
 
-/// Plan de ejecuciones pendientes (sin ejecutar).
+/// Plan of pending executions (dry-run).
 pub fn cron_plan() -> Value {
     let st = crate::cron::load(&cron_state_path());
     let plan = crate::cron::plan(&st, now());
@@ -998,7 +998,7 @@ pub fn cron_plan() -> Value {
     })
 }
 
-/// Ejecuta el plan pendiente (y devuelve qué se ha ejecutado).
+/// Executes the pending plan (and returns what ran).
 pub fn cron_tick(dry_run: bool) -> Value {
     let mut st = crate::cron::load(&cron_state_path());
     let ts = now();
@@ -1055,7 +1055,7 @@ pub fn cron_resume() -> Value {
     json!({"ok": true, "resumed": inter, "count": inter.len()})
 }
 
-// ------------------------------ energía ---------------------------------- //
+// ------------------------------ energy ---------------------------------- //
 
 /// Energy state + decision that would be made.
 pub fn energy_status() -> Value {
@@ -1110,7 +1110,7 @@ pub fn energy_apply(profile: &str) -> Value {
     })
 }
 
-/// Fija el perfil de energía activo.
+/// Sets the active energy profile.
 pub fn energy_set_profile(name: &str) -> Result<Value, String> {
     let profiles = load_profiles();
     if !profiles.iter().any(|p| p.name == name) {
@@ -1130,9 +1130,9 @@ pub fn energy_profiles() -> Value {
     })
 }
 
-// ------------------------------ comunicaciones ---------------------------- //
+// ------------------------------ communications -------------------------- //
 
-/// Estado del consentimiento + bitácora.
+/// Consent status + log.
 pub fn comms_status() -> Value {
     let c = crate::comms_automation::load_consent(&consent_path());
     json!({
@@ -1188,7 +1188,7 @@ pub fn comms_handle(kind: &str, peer: &str, body: &str) -> Result<Value, String>
     Ok(json!({"ok": true, "results": results}))
 }
 
-/// Bitácora de comunicaciones.
+/// Communications log.
 pub fn comms_journal(limit: usize) -> Value {
     json!({
         "ok": true,
@@ -1196,9 +1196,9 @@ pub fn comms_journal(limit: usize) -> Value {
     })
 }
 
-// ------------------------------ puente ------------------------------------ //
+// ------------------------------ bridge ---------------------------------- //
 
-/// Apps de automatización instaladas.
+/// Installed automation apps.
 pub fn bridge_detect() -> Value {
     let installed = probe_installed_automation_apps();
     let mut targets = crate::automation_bridge::detect(&installed);
@@ -1254,7 +1254,7 @@ pub fn bridge_fire(
     }))
 }
 
-/// Bandeja de entrada de eventos venidos de otras apps.
+/// Inbox for events coming from other apps.
 pub fn bridge_inbox() -> Value {
     let evs = crate::automation_bridge::inbox_read(&bridge_dir());
     json!({"ok": true, "count": evs.len(), "events": evs})

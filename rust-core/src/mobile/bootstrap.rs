@@ -1,20 +1,20 @@
 //! **Native Bootstrap** of the mobile (ports `deploy/bootstrap_megadaemon.sh` and
 //! `deploy/bootstrap-movil.sh`).
 //!
-//! QUÉ HACÍAN LOS DOS SHELL
+//! WHAT THE TWO SHELL SCRIPTS DID
 //! ------------------------
 //! `bootstrap_megadaemon.sh` (239 lines) leaves the mobile **installed, with URL
-//! fija y vivo**:
+//! fixed URL and alive**:
 //!
-//! 1. previo: root, directorios, binario, DuckDNS, supervisor;
-//! 2. **green**: DOES NOT install if the `main` CI is not green (`--force` lo
-//!    salta);
+//! 1. preflight: root, directories, binary, DuckDNS, supervisor;
+//! 2. **green**: does NOT install if `main` CI is not green (`--force`
+//!    skips it);
 //! 3. install: the latest Android build, with sha256 verified and
 //! atomic facility;
 //! 4. Sticky URL: Canonical DuckDNS + channel post;
 //! 5. ultra robust: always active supervisor + probe with backoff (3 faults
 //! CONTINUED, 30 s) and hot standby on restart (45 s): never a loop
-//!    reinicios;
+//!    restarts;
 //! 6. rollback: if the new build does not respond, the previous one is restored.
 //!
 //! `bootstrap-movil.sh` (145 lines) is the same path but **without PC or adb**:
@@ -22,21 +22,21 @@
 //! 30 min, boot, and the **API key** (without it the daemon starts "healthy" but
 //! everything remains in 403).
 //!
-//! QUÉ CAMBIA AL PORTARLO
+//! WHAT CHANGES IN THE PORT
 //! ----------------------
 //! * Binary download and verification is **delegated** to
-//!   [`crate::self_update::aplicar`] (que ya verifica el sha256, ejecuta
+//!   [`crate::self_update::aplicar`] (which already checks sha256, runs
 //! `self-test` before installing and leave the `.prev`).
 //! * The API key is minted with the engine that already exists
-//!   ([`crate::api_key::ApiKeyConfig::generate_and_store`]), no con un
-//!   `head -c 32 /dev/urandom | base64` del shell.
+//!   ([`crate::api_key::ApiKeyConfig::generate_and_store`]), not with a
+//!   shell `head -c 32 /dev/urandom | base64`.
 //! * The environment (`.env`) is written **idempotently and atomic**: the
 //! key is never duplicated and the file is not touched if it is already good.
-//! * El supervisor y el keeper se instalan desde [`crate::stack::STACK`].
-//! * La sonda del shell (`/dev/tcp` de bash, que **no existe** en el `sh` de
-//!   Android) se hace leyendo `/proc/net/tcp` ([`super::puerto_escuchando`]).
+//! * Supervisor and keeper are installed from [`crate::stack::STACK`].
+//! * Shell probe (bash `/dev/tcp`, which **does not exist** in Android
+//!   `sh`) is done by reading `/proc/net/tcp` ([`super::puerto_escuchando`]).
 //!
-//! Autor: sesión root de MegaDaemon (2026-11-30).
+//! Author: MegaDaemon root session (2026-11-30).
 
 use std::path::Path;
 use std::time::Duration;
@@ -45,7 +45,7 @@ use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
-/// Dominio canónico (DuckDNS) por defecto.
+/// Default canonical (DuckDNS) domain.
 pub const DOMINIO_POR_DEFECTO: &str = "mdtmfnc.duckdns.org";
 
 // ---------------------------------------------------------------------------
@@ -79,13 +79,13 @@ pub struct Opciones {
     pub check_only: bool,
     /// `--force`: install even if the CI is not green.
     pub force: bool,
-    /// `--no-restart`: no reinicia el daemon al final.
+    /// `--no-restart`: do not restart the daemon at the end.
     pub no_restart: bool,
     /// Is the binary touched?  (false = diagnosis and tests)
     pub actualizar_binario: bool,
-    /// Espera entre sondas.
+    /// Wait between probes.
     pub intervalo_sonda: Duration,
-    /// Nº de sondas como máximo.
+    /// Maximum number of probes.
     pub esperas: u32,
     /// FOLLOWING failures that cause the probe to abort (never 1: a slow start
     /// would be read as "fallen").
@@ -99,9 +99,9 @@ impl Default for Opciones {
             force: false,
             no_restart: false,
             actualizar_binario: true,
-            // MEASURED (2026-11-23): 3 fallos SEGUIDOS y 30 s entre sondas
+            // MEASURED (2026-11-23): 3 CONSECUTIVE failures and 30 s between probes
             // (never 5 s: a slow start would be read as "dropped" and
-            // reiniciaría el daemon sano).
+            // restart a healthy daemon).
             intervalo_sonda: Duration::from_secs(intervalo_sonda_s()),
             esperas: esperas(),
             fallos_seguidos: fallos_seguidos(),
@@ -112,11 +112,11 @@ impl Default for Opciones {
 /// The status of the `main` CI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EstadoCi {
-    /// En verde: se puede instalar.
+    /// Green: safe to install.
     Verde,
-    /// En rojo: NO se instala (salvo `--force`).
+    /// Red: do NOT install (unless `--force`).
     Rojo,
-    /// No se pudo consultar (sin red): se avisa y se continúa.
+    /// Could not query (no network): warn and continue.
     Desconocido,
 }
 
@@ -131,8 +131,8 @@ impl EstadoCi {
     }
 }
 
-/// El dominio canónico efectivo (`MEGADAEMON_DUCKDNS_DOMAIN` o el de por
-/// defecto).
+/// Effective canonical domain (`MEGADAEMON_DUCKDNS_DOMAIN` or
+/// default).
 pub fn dominio_canonico() -> String {
     std::env::var("MEGADAEMON_DUCKDNS_DOMAIN")
         .ok()
@@ -146,9 +146,9 @@ pub fn url_canonica() -> String {
     format!("https://{}", dominio_canonico())
 }
 
-/// Consulta el CI de `main`.
+/// Queries `main` CI status.
 ///
-/// Sin GitHub API (o sin red) no se puede comprobar ⇒ [`EstadoCi::Desconocido`]
+/// Without GitHub API (or no network) cannot check => [`EstadoCi::Desconocido`]
 /// (the gate is a HELP, not a dead-end condition: the shell continued).
 pub fn estado_ci(repo: &str) -> EstadoCi {
     let url = format!("https://api.github.com/repos/{repo}/actions/runs?branch=main&per_page=1");
@@ -177,10 +177,10 @@ pub fn estado_ci(repo: &str) -> EstadoCi {
 pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     let mut eslabones = Vec::new();
 
-    // --- 0) modo `--check`: SÓLO LECTURA ----------------------------------
+    // --- 0) `--check` mode: READ-ONLY ------------------------------------
     //
-    // MEASURED: el shell creaba los directorios ANTES de mirar el `--check`
-    // (`mkdir -p '$PREFIX' '$STATE'` estaba en el "previo"), así que su
+    // MEASURED: shell created directories BEFORE checking `--check`
+    // (`mkdir -p '$PREFIX' '$STATE'` was in preflight), so its
     // "diagnosis" he wrote on his cell phone.  Here the check mode does not work
     // nothing**: it is limited to saying what there is.
     if opts.check_only {
@@ -227,12 +227,12 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         return veredicto(eslabones);
     }
 
-    // --- 1) previo ---------------------------------------------------------
+    // --- 1) preflight ----------------------------------------------------
     eslabones.push(paso_directorios(cfg));
 
     // --- 2) the IC must be green ---------------------------------
     //
-    // MEASURED (el shell): con `--force` el CI **no se consulta siquiera**
+    // MEASURED (shell): with `--force`, CI is **not even queried**
     // (`if [ "$FORCE" = "0" ] && [ "$CHECK_ONLY" = "0" ]`).
     if opts.force {
         eslabones.push(eslabon(
@@ -272,7 +272,7 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         }
     }
 
-    // --- 3) el binario ------------------------------------------------------
+    // --- 3) binary -------------------------------------------------------
     if opts.actualizar_binario {
         eslabones.push(paso_binario(cfg));
     } else {
@@ -288,13 +288,13 @@ pub fn bootstrap(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     // --- 3) the credential (without it EVERYTHING is 403) ----------------------
     eslabones.push(paso_credencial(cfg));
 
-    // --- 4) el entorno (idempotente) ---------------------------------------
+    // --- 4) environment (idempotent) -------------------------------------
     eslabones.push(paso_entorno(cfg));
 
     // --- 5) the supervisor and the keeper (from STACK) ------------------------
     eslabones.push(paso_stack(cfg));
 
-    // --- 6) URL fija + publicación del canal --------------------------------
+    // --- 6) fixed URL + channel publish ----------------------------------
     eslabones.push(paso_url_fija(cfg));
 
     // --- 7) ALWAYS ALIVE: probe with backoff + rollback ----------------------
@@ -318,7 +318,7 @@ pub fn repo_por_defecto() -> String {
     crate::self_update::repo()
 }
 
-/// Paso 0: los directorios (prefijo y estado, 0700).
+/// Step 0: directories (prefix and state, 0700).
 fn paso_directorios(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let mut fallos: Vec<String> = Vec::new();
     for d in [&cfg.prefijo, &cfg.state_dir] {
@@ -347,16 +347,16 @@ fn paso_directorios(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     }
 }
 
-/// Paso 2: el binario (delegado en `self_update`).
+/// Step 2: binary (delegated to `self_update`).
 fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
-    // MEASURED (2026-11-23): el shell delegaba en `megadaemon-core update`
+    // MEASURED (2026-11-23): shell delegated to `megadaemon-core update`
     // (which checks the sha256 of the manifest).  Here the motor is called
-    // nativo directamente: `self_update::aplicar` hace exactamente eso (y
-    // además ejecuta `self-test` antes de instalar).
+    // native engine directly: `self_update::aplicar` does exactly that (and
+    // also runs `self-test` before installing).
     match crate::self_update::aplicar(&bin) {
         Ok(r) => {
-            // El anterior queda en `.prev` para el rollback (lo hace
+            // Previous binary is saved to `.prev` for rollback (handled by
             // `self_update::aplicar`).
             eslabon(
                 "binario",
@@ -381,7 +381,7 @@ fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 }
 
 /// Step 3: the credential.  Without it the daemon starts "healthy" but EVERYTHING remains
-/// en 403.
+/// at 403.
 fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let key = cfg.ruta_api_key();
     if key.is_file() {
@@ -397,8 +397,8 @@ fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
             );
         }
     }
-    // No hay key: se acuña una con el motor que YA existe (`api_key`), que la
-    // deja en `<state_dir>/megadaemon_api.key` con modo 0600.
+    // No key: mint one with the EXISTING engine (`api_key`), which writes
+    // it to `<state_dir>/megadaemon_api.key` with mode 0600.
     match crate::api_key::ApiKeyConfig::generate_and_store(&cfg.state_dir) {
         Ok(k) => eslabon(
             "credencial",
@@ -417,7 +417,7 @@ fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     }
 }
 
-/// Paso 4: el entorno (`.env`).
+/// Step 4: environment (`.env`).
 ///
 /// IDEMPOTENT: each key is written **once** and the file is not touched if
 /// that's fine (not even the mtime).
@@ -494,7 +494,7 @@ fn paso_stack(cfg: &super::Config) -> crate::repair_environment::Eslabon {
             true,
         );
     }
-    // En un móvil de verdad, el keeper se ARRANCA (Magisk `service.d` sólo lo
+    // On a real phone, keeper is STARTED (Magisk `service.d` only
     // lanza al boot).
     if cfg.android {
         let _ = crate::supervisor::instalar_keeper();
@@ -534,7 +534,7 @@ fn paso_url_fija(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 
 /// Step 7: the probe with backoff and the rollback.
 fn paso_sonda(cfg: &super::Config, opts: &Opciones) -> crate::repair_environment::Eslabon {
-    // El reinicio: el supervisor se relanza (él relanza el daemon).
+    // Restart: supervisor is relaunched (it relaunches the daemon).
     crate::stack::reiniciar_supervisor();
 
     let mut fallos = 0u32;
@@ -563,7 +563,7 @@ fn paso_sonda(cfg: &super::Config, opts: &Opciones) -> crate::repair_environment
         );
     }
 
-    // No responde: ROLLBACK (si hay build anterior).
+    // Not responding: ROLLBACK (if previous build exists).
     let prev = cfg.binario_prev();
     if prev.is_file() {
         let bin = cfg.binario();
@@ -594,7 +594,7 @@ fn paso_sonda(cfg: &super::Config, opts: &Opciones) -> crate::repair_environment
 #[cfg(test)]
 mod tests {
     use super::*;
-    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    // `pruebas` hangs off the parent (`instalador`), not `movil`.
     use super::super::pruebas::{foto, nombres, temporal};
 
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {
@@ -605,11 +605,11 @@ mod tests {
 
     fn opciones_de_prueba() -> Opciones {
         Opciones {
-            // `--force`: el CI no se consulta (ni hay red en el test).
+            // `--force`: CI is not queried (and there is no network in tests).
             force: true,
             // The binary is not touched (network is required).
             actualizar_binario: false,
-            // La sonda no espera.
+            // Probe does not wait.
             intervalo_sonda: Duration::from_millis(0),
             esperas: 1,
             fallos_seguidos: 1,
@@ -618,13 +618,13 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // IDEMPOTENCIA
+    // IDEMPOTENCY
     // ------------------------------------------------------------------
 
     /// The bootstrap has to be **idempotent**: two passes leave the
-    /// mismo estado.  Con el shell el `.env` crecía (cada clave se
-    /// comprobaba con `grep -q` pero el fichero se reescribía entero) y el
-    /// `state/channel.json` se duplicaba.
+    /// same state. With shell, `.env` grew (each key was checked with
+    /// `grep -q` but the file was rewritten in full) and
+    /// `state/channel.json` was duplicated.
     #[test]
     fn el_bootstrap_dos_veces_no_cambia_nada() {
         let (raiz, cfg) = movil_falso("bootstrap-idem");
@@ -670,10 +670,10 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // `--check` NO TOCA NADA
+    // `--check` TOUCHES NOTHING
     // ------------------------------------------------------------------
 
-    /// El shell creaba los directorios ANTES de mirar el `--check` ⇒ su
+    /// Shell created directories BEFORE checking `--check` => its
     /// "diagnosis" he wrote on his cell phone.  The native **does not touch anything**.
     #[test]
     fn el_check_no_toca_nada() {
@@ -694,11 +694,11 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // La URL fija
+    // Fixed URL
     // ------------------------------------------------------------------
 
     /// The canonical URL **does not expire** (unlike the quick tunnel, which
-    /// cambia en cada reinicio).
+    /// changes on every restart).
     #[test]
     fn la_url_fija_es_la_canonica() {
         let u = url_canonica();
@@ -710,7 +710,7 @@ mod tests {
         );
     }
 
-    /// El `.env` y el `channel.url` quedan en el sitio y con el modo bueno.
+    /// `.env` and `channel.url` are placed correctly with proper mode.
     #[test]
     fn el_entorno_y_el_canal_quedan_con_el_modo_bueno() {
         let (raiz, cfg) = movil_falso("bootstrap-modos");
@@ -732,7 +732,7 @@ mod tests {
     }
 
     /// The API key is minted with the engine that already exists (0600) and **not** with
-    /// un `head -c 32 /dev/urandom` del shell.
+    /// shell `head -c 32 /dev/urandom`.
     #[test]
     fn la_credencial_se_acuna_con_el_motor_existente() {
         let (raiz, cfg) = movil_falso("bootstrap-key");

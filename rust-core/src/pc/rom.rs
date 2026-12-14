@@ -1,33 +1,33 @@
-//! `pc/rom` — PORT NATIVO de `deploy/rom_migrate.sh` (329 líneas) y
-//! `deploy/migrate_to_un1ca.sh` (190 líneas).
+//! `pc/rom` — NATIVE PORT of `deploy/rom_migrate.sh` (329 lines) and
+//! `deploy/migrate_to_un1ca.sh` (190 lines).
 //!
 //! `rom_migrate.sh` is the **supervised and anti-brick** migration script
 //! of ROM.  Its rules (non-negotiable) are:
 //!
 //! 1. By default it is **DRY-RUN**: it does not write anything on the mobile.
 //! 2. To write you need `--confirm` **and** a human terminal.
-//! 3. "Erase Download" (borrado de datos) exige **además** `--wipe-confirm`
+//! 3. "Erase Download" (data wipe) **also** requires `--wipe-confirm`
 //! and a secure world copy **verified by SHA-256**.
 //! 4. **Never** writes directly to a block of partitions: flash
-//!    lo hace `heimdall` (Linux) u Odin (Windows, manual y supervisado).
+//!    flashing is done by `heimdall` (Linux) or Odin (Windows, manual and supervised).
 //! 5. Before touching anything, the "safe world" (7 partitions) is copied with its
 //! SHA-256 and is checked against the hash calculated on the mobile itself.
 //!
-//! `migrate_to_un1ca.sh` es la migración **automatizada y reversible** a
-//! UN1CA: inventario → backup → verificación → (flash manual) → post-flash →
-//! verificación.
+//! `migrate_to_un1ca.sh` is the **automated, reversible** migration to
+//! UN1CA: inventory → backup → verification → (manual flash) → post-flash →
+//! verification.
 //!
-//! Fidelidad
+//! Fidelity
 //! ---------
-//! * El guion generaba el plan con `cargo run --example rom_plan` ⇒ en el PC
+//! * The script generated the plan via `cargo run --example rom_plan` ⇒ on
 //! from the boss that **compiled the entire crate in each run** (minutes and
 //! RAM).  Here the plan comes out of [`crate::rom_migration::plan_json`], which is
 //! **the same logic** but in process.
 //! * The script measured the facts with `getprop | tr -d '\r\n'` chaining
 //! `awk`; here it is measured with the **actual exit code** of each command.
-//! * El guion copiaba las particiones con `adb exec-out su -c "dd ..."`
+//! * The script copied partitions via `adb exec-out su -c "dd ..."`
 //! (binary by ADB shell).  Here the shell is **not** used for binary:
-//!   se lee por bloques con `dd | base64` (texto ⇒ seguro) y se decodifica
+//!   chunks are read via `dd | base64` (text ⇒ safe) and decoded here,
 //! here, and it is **verified** against the hash calculated by the mobile itself.
 
 use std::collections::BTreeMap;
@@ -44,10 +44,10 @@ use super::{ErrorPc, Informe, Linea, Resultado};
 /// this device: the ROM module constant says so.)
 pub use crate::rom_migration::EFS_SAFE_WORLD;
 
-/// Etapa del flash.
+/// Flash stage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Etapa {
-    /// Borrado de datos ("Erase Download").
+    /// Data wipe ("Erase Download").
     Wipe,
     /// Bootloader.
     Bootloader,
@@ -58,7 +58,7 @@ pub enum Etapa {
 }
 
 impl Etapa {
-    /// El nombre que usaba el guion (`--stage`).
+    /// Name used by the script (`--stage`).
     pub fn nombre(self) -> &'static str {
         match self {
             Etapa::Wipe => "wipe",
@@ -80,12 +80,12 @@ impl Etapa {
     }
 }
 
-/// Backend del flash.
+/// Flash backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
-    /// `heimdall` (Linux): se puede ejecutar.
+    /// `heimdall` (Linux): executable directly.
     Heimdall,
-    /// Odin (Windows): **manual** y supervisado.
+    /// Odin (Windows): **manual** and supervised.
     Odin,
 }
 
@@ -99,7 +99,7 @@ impl Backend {
     }
 }
 
-/// Opciones de la migración de ROM.
+/// ROM migration options.
 #[derive(Debug, Clone)]
 pub struct Opciones {
     /// Directory with ROM artifacts.
@@ -114,13 +114,13 @@ pub struct Opciones {
     pub plan_out: PathBuf,
     /// Where the copy of the safe world is kept.
     pub efs_dir: Option<PathBuf>,
-    /// Etapa a ejecutar (vacío = dry-run).
+    /// Stage to execute (empty = dry-run).
     pub etapa: Option<Etapa>,
-    /// Backend del flash.
+    /// Flash backend.
     pub backend: Backend,
-    /// Ejecutar de verdad (implica terminal humano).
+    /// Actually execute (requires a human terminal).
     pub confirm: bool,
-    /// Autorizar "Erase Download".
+    /// Authorize "Erase Download".
     pub wipe_confirm: bool,
     /// The operator declares that the FRP is removed.
     pub frp_unlocked: bool,
@@ -128,7 +128,7 @@ pub struct Opciones {
     pub omi_unlocked: bool,
     /// The operator declares that the bootloader is open (service path).
     pub unlock_service: bool,
-    /// Espacio libre exigido (MiB).
+    /// Required free space (MiB).
     pub required_space_mb: u64,
     /// Modem region.
     pub modem_region: String,
@@ -156,7 +156,7 @@ impl Default for Opciones {
     }
 }
 
-/// El valor de una `getprop`.
+/// Value of a `getprop`.
 pub fn getprop(movil: &mut dyn Movil, prop: &str) -> String {
     match movil.shell(&format!("getprop {prop}")) {
         Ok(s) => s.stdout.trim().to_string(),
@@ -167,7 +167,7 @@ pub fn getprop(movil: &mut dyn Movil, prop: &str) -> String {
 /// Collect the **measured facts** of the mobile.
 ///
 /// It is the exact equivalent of the "2) Measured Facts" block of the script, but
-/// con el código de salida real (el guion encadenaba `awk` y un fallo se
+/// with the real exit code (the script chained `awk` and a failure was
 /// confused with an empty value).
 pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migration::DeviceFacts {
     use crate::rom_migration::{AvbState, DeviceFacts};
@@ -206,11 +206,11 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
     };
     let flash_locked = getprop(movil, "ro.boot.flash.locked") == "1";
 
-    // Batería: `dumpsys battery` (nivel y temperatura).
+    // Battery: `dumpsys battery` (level and temperature).
     //
     // MEASURED (2026-11-30): the REAL `dumpsys battery` indents its lines
     // ("level: 62", "temperature: 340") and the code did
-    // `strip_prefix("level:")` SIN quitar la sangría => **el porcentaje de
+    // `strip_prefix("level:")` WITHOUT stripping indentation => **battery
     // battery was ALWAYS 0** and the temperature dropped to the default value
     // (99.0).  The line is now trimmed before searching for the prefix.
     let (battery_pct, battery_temp_c) = match movil.shell("dumpsys battery") {
@@ -238,13 +238,13 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
         Err(_) => (0, 99.0),
     };
 
-    // Espacio libre en /data (MiB).
+    // Free space on /data (MiB).
     let free_space_mb = match movil.shell("df -k /data") {
         Ok(s) => {
             // `df -k` => Filesystem 1K-blocks Used Available Capacity Mounted
             //
             // MEASURED (2026-12-01): The column is searched by NAME in the
-            // cabecera.  En Android la "Capacity" es un porcentaje ("20%"),
+            // header. On Android, "Capacity" is a percentage ("20%"),
             // not a number: counting numbers ALWAYS left the space free
             // at 0 (and the mobile "full" with 4 GB free).
             let lineas = s.lineas();
@@ -314,7 +314,7 @@ pub fn recoger_hechos(movil: &mut dyn Movil, opts: &Opciones) -> crate::rom_migr
 /// Calculates the SHA-256 of the ROM artifacts.
 ///
 /// Equivalent to the block "3) Hashes of the artifacts" of the script (the python
-/// embebido), pero con [`crate::rom_migration::sha256_file`].
+/// embedded), using [`crate::rom_migration::sha256_file`].
 pub fn hashes_artefactos(rom_dir: &Path, manifiesto: &Path) -> Resultado<BTreeMap<String, String>> {
     let texto = std::fs::read_to_string(manifiesto)
         .map_err(|e| ErrorPc::Io(format!("no se pudo leer {}: {e}", manifiesto.display())))?;
@@ -351,7 +351,7 @@ pub fn hashes_artefactos(rom_dir: &Path, manifiesto: &Path) -> Resultado<BTreeMa
     Ok(salida)
 }
 
-/// Decodifica base64 estándar (sin dependencias extra).
+/// Decodes standard base64 (no extra dependencies).
 pub fn base64_decode(texto: &str) -> Option<Vec<u8>> {
     fn valor(b: u8) -> Option<u8> {
         match b {
@@ -384,7 +384,7 @@ pub fn base64_decode(texto: &str) -> Option<Vec<u8>> {
 
 /// Read bytes from the mobile with `dd | base64` (ADB shell is not binary-safe).
 ///
-/// `fuente` es una ruta del móvil (p. ej. `/dev/block/by-name/sec_efs`).
+/// `fuente` is a path on the phone (e.g. `/dev/block/by-name/sec_efs`).
 pub fn leer_binario(
     movil: &mut dyn Movil,
     fuente: &str,
@@ -394,7 +394,7 @@ pub fn leer_binario(
     let mut salida: Vec<u8> = Vec::new();
     let mut indice: u64 = 0;
     while (salida.len() as u64) < max_bytes {
-        // `base64` de toybox; si no está, `toybox base64`.
+        // toybox `base64`; falls back to `toybox base64`.
         let cmd = format!(
             "dd if={fuente} bs={bloque} skip={indice} count=1 2>/dev/null | base64 || \
              dd if={fuente} bs={bloque} skip={indice} count=1 2>/dev/null | toybox base64"
@@ -471,11 +471,11 @@ pub fn copiar_mundo_seguro(
     Ok(hashes)
 }
 
-/// La migración de ROM completa (supervisada y anti-brick).
+/// Complete ROM migration (supervised and anti-brick).
 pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · migración de ROM (supervisada)");
 
-    // --- 1) Hechos medidos ---------------------------------------------------
+    // --- 1) Measured facts --------------------------------------------------
     let facts = recoger_hechos(movil, opts);
     inf.push(Linea::ok(
         "hechos",
@@ -523,7 +523,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
         "decláralos con --frp-unlocked / --omi-unlocked / --unlock-service",
     ));
 
-    // --- 2) Hashes de los artefactos ----------------------------------------
+    // --- 2) Artifact hashes -------------------------------------------------
     let hashes = match hashes_artefactos(&opts.rom_dir, &opts.rom_manifest) {
         Ok(h) => h,
         Err(e) => {
@@ -554,7 +554,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
         ));
     }
 
-    // --- 3) Plan canónico (la MISMA lógica, sin `cargo run`) ------------------
+    // --- 3) Canonical plan (SAME logic, without `cargo run`) ----------------
     let manifiesto = match leer_rom_package(&opts.rom_manifest) {
         Ok(r) => r,
         Err(e) => {
@@ -593,7 +593,7 @@ pub fn migrar_rom(movil: &mut dyn Movil, opts: &Opciones) -> Informe {
     }
     inf.push(Linea::ok("pre-flight", "sin bloqueos: el flash es viable"));
 
-    // --- 4) Copia del mundo seguro (anti-brick) ------------------------------
+    // --- 4) Safe world backup (anti-brick) ----------------------------------
     let mut efs_verified = false;
     match &opts.efs_dir {
         Some(dir) => match copiar_mundo_seguro(movil, dir, &facts.efs_partitions) {
@@ -812,13 +812,13 @@ pub fn verificar(movil: &mut dyn Movil) -> Informe {
     inf
 }
 
-/// Las particiones que `migrate_to_un1ca.sh` respaldaba por defecto.
+/// Partitions that `migrate_to_un1ca.sh` backed up by default.
 pub const PARTICIONES_UN1CA: &[&str] = &["boot", "init_boot", "vendor_boot", "dtbo"];
 
 /// Back up critical partitions with its SHA-256 (anti-brick).
 ///
-/// El guion lo hacía **en el móvil** (`dd ... of=$BK/partitions/x.img`) y luego
-/// subía el directorio a Drive con `rclone`.  Aquí la copia se hace desde el
+/// The script did it **on the phone** (`dd ... of=$BK/partitions/x.img`)
+/// and uploaded the folder to Drive via `rclone`. Here backup runs from
 /// PC (the mobile phone has no space: 5.9 GB free) and is verified by hash.
 pub fn respaldar_particiones(
     movil: &mut dyn Movil,
@@ -903,7 +903,7 @@ mod tests {
     fn el_base64_se_decodifica_bien() {
         assert_eq!(base64_decode("aGVsbG8=").as_deref(), Some(&b"hello"[..]));
         assert_eq!(base64_decode("aGVsbG8h").as_deref(), Some(&b"hello!"[..]));
-        // Con saltos de línea (es lo que devuelve `base64` en Android).
+        // With newlines (as returned by `base64` on Android).
         assert_eq!(
             base64_decode("aGVs\nbG8h\n").as_deref(),
             Some(&b"hello!"[..])
@@ -966,9 +966,9 @@ mod tests {
         // Base64 of "data-partition" (with the mobile phone returning something).
         let b64 = "ZGF0b3MtcGFydGljaW9u";
         // MEASURED (2026-12-01): the fake mobile wins by PREFIX and wins the
-        // PRIMERA regla: la del `dd` se comía también el comando del
+        // FIRST rule: the `dd` rule also matched the `sha256sum` command
         // `sha256sum` ⇒ copy would hang ("partition changed") without
-        // motivo.  Ahora la regla del hash va ANTES que la del `dd`.
+        // reason. Hash rule now goes BEFORE `dd`.
         let hash = crate::rom_migration::sha256_hex(b"datos-particion");
         let mut m = MovilFalso::nuevo()
             .responde(
@@ -990,7 +990,7 @@ mod tests {
     fn una_copia_que_no_cuadra_bloquea() {
         // The mobile returns a hash that is NOT that of the local copy.
         //
-        // MEASURED (2026-12-01): la regla del `sha256sum` tiene que ir ANTES
+        // MEASURED (2026-12-01): the `sha256sum` rule must go BEFORE
         // than that of `dd` (the fake mobile matches by prefix and wins the
         // first): if not, the `dd` responded to the hash command.
         let mut m = MovilFalso::nuevo()
@@ -1006,7 +1006,7 @@ mod tests {
         let e =
             copiar_mundo_seguro(&mut m, &dir, &["sec_efs".to_string()]).expect_err("debe fallar");
         assert!(e.to_string().contains("cambió"));
-        // La copia sospechosa se borra.
+        // Suspicious copy is deleted.
         assert!(!dir.join("sec_efs.img").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }

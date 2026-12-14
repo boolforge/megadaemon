@@ -1,10 +1,10 @@
 //! **Backup plan**: the LLM *proposes* what to backup and what to exclude; he
 //! **code validates** the proposal and **AI is never trusted**.
 //!
-//! QUÉ ES Y POR QUÉ
+//! WHAT IT IS AND WHY
 //! ----------------
-//! El gateway `megadaemon` (`crate::llm_gateway`, commit `855380e`) expone
-//! `chat_completions(&Value) -> Result<Value, GatewayError>`: un endpoint
+//! The `megadaemon` gateway (`crate::llm_gateway`, commit `855380e`) exposes
+//! `chat_completions(&Value) -> Result<Value, GatewayError>`: an
 //! OpenAI-compatible that routes to the default provider with real *fallback*.
 //! This allows **LLM to propose a backup plan** (which packages
 //! back up, what to exclude) from the **actual inventory** of the mobile.
@@ -12,31 +12,31 @@
 //! But a model can:
 //!
 //! * invent a package that is not installed;
-//! * proponer excluir `/data/user/0/com.WhatsApp` (justo lo que hay que
-//!   respaldar);
+//! * propose excluding `/data/user/0/com.WhatsApp` (the exact app that
+//!   must be backed up);
 //! * request the **gate** `Android/media` / `Android/data` (the framework
-//!   está usando: copiarlos en caliente da ficheros inconsistentes);
-//! * proponer tocar el **CSC** de Samsung (`/data/misc/keystore`, `keychain`,
-//!   `credstore`, `knoxcore`, `fabric_crypto`): material criptográfico vivo.
+//!   is actively using them: hot-copying produces inconsistent files);
+//! * propose touching Samsung's **CSC** (`/data/misc/keystore`, `keychain`,
+//!   `credstore`, `knoxcore`, `fabric_crypto`): live cryptographic material.
 //!
 //! That is why the proposal **is validated in code, with fixed rules**, and the
 //! The decision that is applied is the **validated** one, not the one requested by the model. The
 //! original proposal (with its raw text) **is recorded** in the plan to
 //! Let the audit remain: what the AI ​​requested, what was accepted and what was rejected.
 //!
-//! REGLAS DURAS (en código, no en el prompt)
+//! HARD RULES (in code, not in the prompt)
 //! -----------------------------------------
 //!
-//! | # | Regla | Motivo |
+//! | # | Rule | Reason |
 //! |---|-------|--------|
-//! | 1 | `allow_live_framework` **siempre `false`** | sólo el humano abre esa puerta |
-//! | 2 | `include_media` / `include_external` sólo si el humano la abrió | el framework está en uso |
+//! | 1 | `allow_live_framework` **always `false`** | only a human opens that gate |
+//! | 2 | `include_media` / `include_external` only if human opened it | framework is live |
 //! | 3 | a package is only valid if it **exists on the mobile** | AI does not invent inventory |
 //! | 4 | exclusion patterns cannot contain `..`, absolute paths, or `\0` | does not leave the container |
 //! | 5 | employers cannot target the CSC | the CSC is not touched or "excluded": it is prohibited |
-//! | 6 | tope de paquetes propuestos (200) | una propuesta absurda no se aplica entera |
+//! | 6 | cap on proposed packages (200) | an absurd proposal is never applied wholesale |
 //!
-//! USO
+//! USAGE
 //! ---
 //!
 //! ```text
@@ -44,10 +44,10 @@
 //! md-backup create --out DIR --plan DIR/plan.json ...
 //! ```
 //!
-//! `plan` escribe `plan.json` (la **decisión validada** + la propuesta cruda).
-//! `create --plan` **no** vuelve a preguntar al modelo: aplica el plan ya
+//! `plan` writes `plan.json` (**validated decision** + raw proposal).
+//! `create --plan` does **not** re-query the model: it applies the already
 //! validated and leaves it registered in the container (`plan.json` + SHA-256 in
-//! la cabecera).
+//! the header).
 
 use crate::backup_apps::{is_forbidden_path, AppEntry};
 use serde::{Deserialize, Serialize};
@@ -88,10 +88,10 @@ pub struct PlanProposal {
     /// Globs that the model wants to exclude.
     #[serde(default, alias = "exclude")]
     pub exclude_patterns: Vec<String>,
-    /// ¿Quiere incluir `Android/media`?
+    /// Does it want to include `Android/media`?
     #[serde(default)]
     pub include_media: bool,
-    /// ¿Quiere incluir `Android/data`?
+    /// Does it want to include `Android/data`?
     #[serde(default)]
     pub include_external: bool,
     /// Does the gate ask for `allow_live_framework`?
@@ -112,9 +112,9 @@ pub struct PlanProposal {
 /// A reason for rejection (remains in the plan).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rejection {
-    /// Qué se rechazó (paquete o patrón).
+    /// What was rejected (package or pattern).
     pub what: String,
-    /// Por qué.
+    /// Why.
     pub reason: String,
 }
 
@@ -125,17 +125,17 @@ pub struct PlanDecision {
     pub proposal: PlanProposal,
     /// Packages **accepted** (exist on mobile).
     pub packages: Vec<String>,
-    /// Patrones de exclusión **aceptados**.
+    /// **Accepted** exclusion patterns.
     pub exclude_patterns: Vec<String>,
     /// Is `Android/media` included? (only if the human opened the door).
     pub include_media: bool,
     /// Is `Android/data` included? (only if the human opened the door).
     pub include_external: bool,
-    /// **Siempre `false`**: la IA no abre esa puerta.
+    /// **Always `false`**: AI never opens this gate.
     pub allow_live_framework: bool,
     /// What was rejected and why.
     pub rejections: Vec<Rejection>,
-    /// Cuándo se validó (epoch).
+    /// When it was validated (epoch).
     pub validated_at: u64,
 }
 
@@ -165,7 +165,7 @@ impl PlanDecision {
             "validated_at": self.validated_at,
         });
         // Stable key order: `serde_json` with `BTreeMap` is missing
-        // garantizado, así que se serializa a texto y se hashea.
+        // guaranteed, so serialize to text and hash.
         let text = serde_json::to_string(&v).unwrap_or_default();
         v = Value::Null;
         let _ = v;
@@ -179,9 +179,9 @@ impl PlanDecision {
 
 /// Validates a proposal against the **real inventory** of the mobile.
 ///
-/// `human_gate` es la puerta que abre **el humano** (`--allow-live-framework`
-/// en la CLI): sin ella, ni la IA ni el plan tocan `Android/media` ni
-/// `Android/data`.
+/// `human_gate` is the gate opened by **the human** (`--allow-live-framework`
+/// on the CLI): without it, neither AI nor the plan touches `Android/media`
+/// or `Android/data`.
 pub fn validate(
     proposal: &PlanProposal,
     real_packages: &[String],
@@ -247,7 +247,7 @@ pub fn validate(
         // any unsafe pattern: it is always prohibited).
         // MEASURED (2026-11-23, red test el_csc_no_se_trabajo_excluir_ni_tocar):
         // '/data/misc/keystore' starts with '/' => was previously rejected as
-        // 'patrón inseguro' y el motivo no mencionaba el CSC.
+        // 'unsafe pattern' and the reason did not mention CSC.
         if is_forbidden_path(pat) {
             rejections.push(Rejection {
                 what: pat.to_string(),
@@ -310,7 +310,7 @@ pub fn validate(
 // ========================================================================= //
 
 /// Gets the first balanced JSON object from a text (the model sometimes
-/// mete prosa o vallas ```` ```json ```` alrededor).
+/// wraps it in prose or ```` ```json ```` fences).
 pub fn extract_json_object(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let start = text.find('{')?;
@@ -401,13 +401,13 @@ pub fn parse_proposal(text: &str) -> Result<PlanProposal, String> {
 }
 
 // ========================================================================= //
-// 5. La llamada al LLM
+// 5. LLM call
 // ========================================================================= //
 
 /// Build the prompt with the **measured** inventory of the mobile.
 ///
 /// The prompt is short on purpose: the cell phone rules, the model decides, the
-/// código manda de verdad.
+/// code is truly in charge.
 pub fn build_prompt(inventory: &[AppEntry], max_apps: usize) -> String {
     let mut s = String::new();
     s.push_str(
@@ -450,7 +450,7 @@ pub fn build_prompt(inventory: &[AppEntry], max_apps: usize) -> String {
     s
 }
 
-/// Llama al gateway `megadaemon` y devuelve la propuesta **sin validar**.
+/// Calls the `megadaemon` gateway and returns the **unvalidated** proposal.
 ///
 /// The model does **not** decide: this is just the proposal. Who is in charge is
 /// [`validate`].
@@ -482,10 +482,10 @@ pub fn propose_with_llm(
 }
 
 // ========================================================================= //
-// 6. Persistencia del plan
+// 6. Plan persistence
 // ========================================================================= //
 
-/// Escribe el plan (decisión + propuesta) en `path`.
+/// Writes the plan (decision + proposal) to `path`.
 pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
@@ -496,12 +496,12 @@ pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
         "decision": decision,
         "hash": decision.hash(),
     });
-    // Escritura ATÓMICA (MEASURED 2026-11-23, auditoría de quality): con
-    // `fs::write` el fichero del plan se TRUNCABA antes de escribir ⇒ un
-    // corte a mitad dejaba un plan corrupto y `read_plan` fallaba con
-    // "plan inválido" (el plan decide QUÉ se respalda: perderlo es perder
-    // the decision).  With tmp + rename, the plan on disk is always the
-    // último completo.
+    // ATOMIC write (MEASURED 2026-11-23, quality audit): with `fs::write`,
+    // the plan file was TRUNCATED before writing ⇒ a crash mid-write left
+    // a corrupt plan and `read_plan` failed with "invalid plan" (the plan
+    // decides WHAT gets backed up: losing it loses the decision). With
+    // tmp + rename, the plan on disk is always the last complete one.
+    //
     crate::util_fs::write_atomic(
         path,
         &serde_json::to_vec_pretty(&doc).unwrap_or_default(),
@@ -510,7 +510,7 @@ pub fn write_plan(path: &Path, decision: &PlanDecision) -> Result<(), String> {
     .map_err(|e| format!("no se puede escribir {}: {e}", path.display()))
 }
 
-/// Lee un plan validado de `path`.
+/// Reads a validated plan from `path`.
 pub fn read_plan(path: &Path) -> Result<PlanDecision, String> {
     let data = std::fs::read_to_string(path)
         .map_err(|e| format!("no se puede leer {}: {e}", path.display()))?;
@@ -528,7 +528,7 @@ pub fn plan_path(container: &Path) -> PathBuf {
     container.join(PLAN_FILE)
 }
 
-/// Epoch actual.
+/// Current epoch.
 pub fn now_epoch() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

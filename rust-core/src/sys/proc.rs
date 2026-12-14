@@ -2,27 +2,27 @@
 //!
 //! WHY THIS MODULE
 //! -------------------
-//! Leer y escribir la memoria de otro proceso es `unsafe` de verdad: son
+//! Reading and writing another process's memory is genuinely `unsafe`: these are
 //! pointers that the kernel validates against the **ABI** of the target process
-//! (`user_pt_regs` en ARM64, `user_regs_struct` en x86_64).  Aquí vive
+//! (`user_pt_regs` on ARM64, `user_regs_struct` on x86_64). It lives
 //! confined; The API above is **100% secure** and whoever uses it never sees a
-//! puntero.
+//! pointer.
 //!
 //! THE TWO WAYS (and why they can be switched)
 //! -------------------------------------------
 //! * [`ViaMemoria::Ptrace`]: `PTRACE_PEEKDATA`/`POKEDATA`.  It doesn't open anything:
-//!   permiso lo da el propio `PTRACE_ATTACH`.
-//! * [`ViaMemoria::ProcMem`]: `read(2)`/`write(2)` sobre `/proc/<pid>/mem`.
-//!   Exige `PTRACE_MODE_ATTACH` para **abrir** el fichero (el mismo permiso
-//!   y el mismo `SELinux` que `ptrace`), pero escribe **a byte**.
+//!   permission is granted by `PTRACE_ATTACH` itself.
+//! * [`ViaMemoria::ProcMem`]: `read(2)`/`write(2)` on `/proc/<pid>/mem`.
+//!   Requires `PTRACE_MODE_ATTACH` to **open** the file (same permission
+//!   and same `SELinux` check as `ptrace`), but writes **byte-granularly**.
 //!
-//! En el móvil (Android) la vía `/proc/<pid>/mem` es la que funciona con el
-//! `SELinux` de Magisk; la de `ptrace` es la que funciona cuando el proceso
-//! ya está parado por otro `ptrace`.  Por eso las dos, conmutables.
+//! On mobile (Android), `/proc/<pid>/mem` works under Magisk's
+//! `SELinux`; `ptrace` works when the process is
+//! already stopped by another `ptrace`. Hence both are switchable.
 //!
-//! `PTRACE_PEEKDATA` **devuelve el valor leído**, y ese valor puede ser
-//! legítimamente `-1` ⇒ el único indicador de error real es `errno`.  Por eso
-//! toda la lectura pasa por [`super::ptrace_con_errno`], que pone `errno` a 0
+//! `PTRACE_PEEKDATA` **returns the read value**, which may legitimately be
+//! `-1` ⇒ the only real error indicator is `errno`. Therefore
+//! all reads go through [`super::ptrace_con_errno`], which clears `errno` to 0
 //! before the call.
 
 use super::{Error, Result};
@@ -34,42 +34,42 @@ use std::time::{Duration, Instant};
 const PTRACE_PEEKDATA: i32 = 5;
 /// `PTRACE_POKEDATA`: Write a word to the target's memory.
 const PTRACE_POKEDATA: i32 = 2;
-/// `PTRACE_ATTACH`: se adjunta al objetivo (y lo para).
+/// `PTRACE_ATTACH`: attach to target (and stop it).
 const PTRACE_ATTACH: i32 = 16;
-/// `PTRACE_DETACH`: se suelta el objetivo.
+/// `PTRACE_DETACH`: detach from target.
 const PTRACE_DETACH: i32 = 17;
 /// `PTRACE_CONT`: se reanuda el objetivo.
 const PTRACE_CONT: i32 = 7;
-/// `PTRACE_GETREGSET`: lee el juego de registros.
+/// `PTRACE_GETREGSET`: read register set.
 const PTRACE_GETREGSET: i32 = 0x4204;
-/// `PTRACE_SETREGSET`: escribe el juego de registros.
+/// `PTRACE_SETREGSET`: write register set.
 const PTRACE_SETREGSET: i32 = 0x4205;
-/// Tipo de nota de `ptrace` con los registros generales.
+/// `ptrace` note type for general-purpose registers.
 const NT_PRSTATUS: i32 = 1;
 
 // ========================================================================= //
-// Registros del proceso objetivo
+// Target process registers
 // ========================================================================= //
 
 /// General registers of a process (the layout is **kernel ABI**).
 ///
-/// `arm64`: `struct user_pt_regs` (31 registros + `sp` + `pc` + `pstate`).
+/// `arm64`: `struct user_pt_regs` (31 registers + `sp` + `pc` + `pstate`).
 /// `x86_64`: `struct user_regs_struct` (all 17 64-bit fields, in the
-/// orden exacto del kernel: `PTRACE_GETREGSET` copia bytes crudos).
+/// exact kernel order: `PTRACE_GETREGSET` copies raw bytes).
 #[cfg(target_arch = "aarch64")]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Registros {
-    /// Los 31 registros de propósito general (`x0`..`x30`).
+    /// The 31 general-purpose registers (`x0`..`x30`).
     pub x: [u64; 31],
-    /// Puntero de pila.
+    /// Stack pointer.
     pub sp: u64,
     /// Contador de programa.
     pub pc: u64,
-    /// Estado del proceso (`pstate`).
+    /// Process state (`pstate`).
     pub pstate: u64,
 }
 
-/// Registros generales de un proceso (x86_64).
+/// General-purpose registers of a process (x86_64).
 #[cfg(target_arch = "x86_64")]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Registros {
@@ -111,31 +111,31 @@ pub struct Registros {
     pub cs: u64,
     /// `eflags`.
     pub eflags: u64,
-    /// `rsp` (puntero de pila).
+    /// `rsp` (stack pointer).
     pub rsp: u64,
     /// `ss`.
     pub ss: u64,
 }
 
-/// Puntero de pila (`sp` en ARM64, `rsp` en x86_64).
+/// Stack pointer (`sp` on ARM64, `rsp` on x86_64).
 #[cfg(target_arch = "aarch64")]
 pub fn sp_actual(r: &Registros) -> u64 {
     r.sp
 }
 
-/// Puntero de pila (`sp` en ARM64, `rsp` en x86_64).
+/// Stack pointer (`sp` on ARM64, `rsp` on x86_64).
 #[cfg(target_arch = "x86_64")]
 pub fn sp_actual(r: &Registros) -> u64 {
     r.rsp
 }
 
-/// Contador de programa (`pc` en ARM64, `rip` en x86_64).
+/// Program counter (`pc` on ARM64, `rip` on x86_64).
 #[cfg(target_arch = "aarch64")]
 pub fn pc_actual(r: &Registros) -> u64 {
     r.pc
 }
 
-/// Contador de programa (`pc` en ARM64, `rip` en x86_64).
+/// Program counter (`pc` on ARM64, `rip` on x86_64).
 #[cfg(target_arch = "x86_64")]
 pub fn pc_actual(r: &Registros) -> u64 {
     r.rip
@@ -161,8 +161,8 @@ pub fn leer_registros(pid: i32) -> Result<Registros> {
         iov_len: std::mem::size_of::<Registros>(),
     };
     // `iov` describes a valid buffer of the exact size expected by the kernel
-    // (`user_pt_regs` / `user_regs_struct`) y `pid` está parado por `ptrace`
-    // (obligatorio para `PTRACE_GETREGSET`).
+    // (`user_pt_regs` / `user_regs_struct`) and `pid` is stopped by `ptrace`
+    // (required for `PTRACE_GETREGSET`).
     let (_, errno) = super::ptrace_con_errno(
         PTRACE_GETREGSET,
         pid,
@@ -185,7 +185,7 @@ pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<()> {
         iov_len: std::mem::size_of::<Registros>(),
     };
     // `iov` describes a valid buffer of the exact size expected by the kernel
-    // y `pid` está parado por `ptrace`.
+    // and `pid` is stopped by `ptrace`.
     let (_, errno) = super::ptrace_con_errno(
         PTRACE_SETREGSET,
         pid,
@@ -202,7 +202,7 @@ pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<()> {
 }
 
 // ========================================================================= //
-// Memoria de otro proceso
+// Memory of another process
 // ========================================================================= //
 
 /// Writing path in the memory of another process.
@@ -210,7 +210,7 @@ pub fn escribir_registros(pid: i32, regs: &Registros) -> Result<()> {
 pub enum ViaMemoria {
     /// `PTRACE_PEEKDATA`/`POKEDATA` (la principal).
     Ptrace,
-    /// `read(2)`/`write(2)` sobre `/proc/<pid>/mem` (la alternativa).
+    /// `read(2)`/`write(2)` on `/proc/<pid>/mem` (the alternative).
     ProcMem,
 }
 
@@ -223,7 +223,7 @@ impl ViaMemoria {
         }
     }
 
-    /// Convierte el texto de la opción `--mem`.
+    /// Parse the `--mem` option text.
     pub fn desde_texto(t: &str) -> Option<ViaMemoria> {
         match t.trim().to_lowercase().as_str() {
             "" | "ptrace" | "pokedata" => Some(ViaMemoria::Ptrace),
@@ -243,14 +243,14 @@ pub struct Memoria {
 }
 
 impl Memoria {
-    /// Abre la vía de escritura indicada.
+    /// Open the specified memory access path.
     pub fn abrir(pid: i32, via: ViaMemoria) -> Result<Self> {
         let fd = match via {
             ViaMemoria::Ptrace => None,
             ViaMemoria::ProcMem => {
                 let ruta = format!("/proc/{}/mem", pid);
-                // `O_CLOEXEC`: el descriptor no se hereda si el proceso
-                // objetivo hace `exec` (y no queremos eso).
+                // `O_CLOEXEC`: descriptor is not inherited if the target
+                // process calls `exec` (which we do not want).
                 let f = std::fs::OpenOptions::new()
                     .read(true)
                     .write(true)
@@ -266,12 +266,12 @@ impl Memoria {
         Ok(Memoria { pid, via, fd })
     }
 
-    /// La vía usada.
+    /// The path used.
     pub fn via(&self) -> ViaMemoria {
         self.via
     }
 
-    /// Lee `len` bytes de la memoria del objetivo.
+    /// Read `len` bytes from target memory.
     pub fn leer(&mut self, addr: u64, len: usize) -> Result<Vec<u8>> {
         if len == 0 {
             return Ok(Vec::new());
@@ -308,7 +308,7 @@ impl Memoria {
         }
     }
 
-    /// Escribe `datos` en la memoria del objetivo.
+    /// Write `datos` to target memory.
     pub fn escribir(&mut self, addr: u64, datos: &[u8]) -> Result<()> {
         if datos.is_empty() {
             return Ok(());
@@ -351,11 +351,11 @@ impl Memoria {
     }
 }
 
-/// Lee una palabra (8 bytes) de la memoria del objetivo con `PTRACE_PEEKDATA`.
+/// Read one word (8 bytes) from target memory via `PTRACE_PEEKDATA`.
 fn leer_palabra(pid: i32, addr: u64) -> Result<u64> {
-    // El proceso tiene que estar **parado** por `ptrace` (obligatorio para
-    // `PTRACE_PEEKDATA`); el valor devuelto puede ser `-1` legítimamente ⇒
-    // el error real es el `errno`.
+    // Target must be **stopped** by `ptrace` (required for
+    // `PTRACE_PEEKDATA`); returned value may legitimately be `-1` ⇒
+    // actual error is `errno`.
     let (valor, errno) = super::ptrace_con_errno(PTRACE_PEEKDATA, pid, addr, 0)?;
     if errno != 0 {
         return Err(Error::Sys {
@@ -366,7 +366,7 @@ fn leer_palabra(pid: i32, addr: u64) -> Result<u64> {
     Ok(valor as u64)
 }
 
-/// Escribe una palabra en la memoria del objetivo con `PTRACE_POKEDATA`.
+/// Write one word to target memory via `PTRACE_POKEDATA`.
 fn escribir_palabra(pid: i32, addr: u64, valor: u64) -> Result<()> {
     let (_, errno) = super::ptrace_con_errno(PTRACE_POKEDATA, pid, addr, valor)?;
     if errno != 0 {
@@ -410,7 +410,7 @@ pub fn ptrace_continuar(pid: i32) -> Result<()> {
     Ok(())
 }
 
-/// Suelta el proceso (deja de estar en modo `ptrace`).
+/// Detach the process (leave `ptrace` mode).
 ///
 /// If the process has already finished, it is not an error: there is nothing to drop.
 pub fn ptrace_soltar(pid: i32) {
@@ -431,7 +431,7 @@ pub enum Estado {
 
 /// Waits for a process to stop, with **timeout**.
 ///
-/// Devuelve el estado con el que paró (o `Terminado`/`Señal` si murió).
+/// Returns the stop state (or `Terminado`/`Señal` if it exited).
 pub fn esperar_parado(pid: i32, timeout_ms: u64) -> Result<Estado> {
     let limite = Instant::now() + Duration::from_millis(timeout_ms);
     loop {
@@ -453,7 +453,7 @@ pub fn esperar_parado(pid: i32, timeout_ms: u64) -> Result<Estado> {
     }
 }
 
-/// Traduce el `status` de `waitpid` a [`Estado`].
+/// Translate `waitpid` `status` into [`Estado`].
 fn interpretar_estado(status: i32) -> Estado {
     if libc::WIFSTOPPED(status) {
         Estado::Parado {
@@ -493,16 +493,16 @@ mod pruebas {
 
     #[test]
     fn los_registros_ocupan_el_tamano_del_abi() {
-        // ARM64: 31 registros + sp + pc + pstate = 34 u64 (el
-        // `user_pt_regs` del kernel, EXACTO).  x86_64: 16 GPR (los 15 + el
-        // `orig_rax`) + rip + cs + eflags + rsp + ss = 21 u64 (los 168 bytes
-        // del `user_regs_struct` del kernel, EXACTO).
+        // ARM64: 31 registers + sp + pc + pstate = 34 u64 (exact kernel
+        // `user_pt_regs`). x86_64: 16 GPRs (15 +
+        // `orig_rax`) + rip + cs + eflags + rsp + ss = 21 u64 (exact 168 bytes
+        // of kernel `user_regs_struct`).
         //
         // MEASURED (2026-11-30): the test said 17 because the struct had 17
-        // campos ⇒ `leer_registros` pasaba a ptrace 136 bytes de los 168 que
+        // fields ⇒ `leer_registros` passed ptrace 136 of the 168 bytes
         // the kernel writes ⇒ the latest registers (rip, cs, eflags, rsp,
         // ss) came out UNREAD.  The struct already has 21; the one who was
-        // caducado era el test.
+        // outdated was the test.
         let esperado = if cfg!(target_arch = "aarch64") {
             34
         } else {

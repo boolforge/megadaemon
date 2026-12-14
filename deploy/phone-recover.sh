@@ -9,26 +9,26 @@
 # What it does (and what it does NOT do):
 # * DO NOT restart the mobile.
 # * DOES NOT restart the daemon if it is alive and healthy (only relaunches it if not
-#     responde) => re-executarlo nunca deja el móvil peor.
-#   * NO toca el binario salvo que se le pase --install <ruta>.
+#     responding) => re-running never leaves the phone worse.
+#   * Does NOT touch the binary unless --install <path> is passed.
 # * DOES NOT touch the API key or the token: it only creates what is missing.
 #
 # Leave the phone in this state:
 # 1. /data/local/tmp/megadaemon/state exists (the REAL state of the daemon);
-#   2. megadaemon.env declara MEGADAEMON_STATE_DIR y MEGADAEMON_LISTEN;
-#   3. supervisor + cloudflared + watchdog instalados en /data/adb/service.d
-#      (=> sobreviven a un reinicio del móvil);
+#   2. megadaemon.env declares MEGADAEMON_STATE_DIR and MEGADAEMON_LISTEN;
+#   3. supervisor + cloudflared + watchdog installed in /data/adb/service.d
+#      (=> survive a phone reboot);
 # 4. the daemon is alive and with /health responding;
 # 5. a LIVE tunnel with its URL in state/tunnel.url;
 # 6. the published channel (state/channel.json with the correct 'quick');
 # 7. the LAN beacon issued (discovery without internet).
 #
-# Uso:
-#     phone-recover.sh                 # recuperar y verificar
-# phone-recover.sh --diagnosis # only report, nothing changes
+# Usage:
+#     phone-recover.sh                 # recover and verify
+#     phone-recover.sh --diagnostico   # report only, changes nothing
 #     phone-recover.sh --install /sdcard/Download/megadaemon-core
-#     phone-recover.sh --auto-update   # baja la última release y verifica su SHA-256
-#     phone-recover.sh --no-tunnel     # recuperación sin internet
+#     phone-recover.sh --auto-update   # download latest release & verify SHA-256
+#     phone-recover.sh --no-tunnel     # offline recovery
 # =====================================================================
 
 PREFIX=/data/local/tmp/megadaemon
@@ -43,17 +43,17 @@ CF=/data/data/com.termux/files/usr/bin/cloudflared
 PUB="$PREFIX/channel-publish"
 
 # The mobile does NOT have curl (measured).  The reliable probe is the binary itself
-# (`channel-publish --probe` imprime el código HTTP en stdout); como
-# respaldo, `toybox wget` (que sí trae Android) y `curl` si estuviera.
-# MEASURED el 2026-11-21 en el S21 (Android 14):
-#   * `toybox wget` -> "Unknown command" (rc=127).  El movil NO tiene wget.
-#   * `curl` tampoco esta (salvo en Termux, y no como root).
-#   * `channel-publish` NO se puede descargar (su descarga usaba wget).
-# Result: the probe ALWAYS gave 0 and the script declared a daemon dead
-# que estaba vivo -> "el daemon sigue sin responder" con el daemon sano.
+# (`channel-publish --probe` prints the HTTP code to stdout); fallback:
+# `toybox wget` (ships with Android) and `curl` if available.
+# MEASURED 2026-11-21 on S21 (Android 14):
+#   * `toybox wget` -> "Unknown command" (rc=127). Phone has NO wget.
+#   * `curl` is also missing (except in Termux, and not as root).
+#   * `channel-publish` CANNOT be downloaded (download used wget).
+# Result: probe ALWAYS returned 0 and declared a live daemon dead ->
+# "daemon still not responding" even while healthy.
 #
-# Polling is now done by the MAIN binary of the daemon (always
-# instalado): `megadaemon-core probe <url>` imprime el codigo HTTP.
+# Probing now uses the MAIN daemon binary (always installed):
+# `megadaemon-core probe <url>` prints the HTTP status code.
 http_code() {
     _u="$1"
     if [ -x "$BIN" ]; then
@@ -92,7 +92,7 @@ log() {
 }
 step() { log "── $* ──"; }
 
-# Parser con `while` (un `for` con `shift` dentro no es fiable).
+# `while` parser (a `for` loop with `shift` inside is unreliable).
 while [ $# -gt 0 ]; do
     case "$1" in
         --diagnostico) MODE=diagnostico ;;
@@ -116,21 +116,21 @@ mkdir -p "$PREFIX" "$STATE" 2>/dev/null
 REPO_RAW=https://raw.githubusercontent.com/boolforge/megadaemon/main
 REPO_API=https://api.github.com/repos/boolforge/megadaemon
 # NOTE: the API and the download are DIFFERENT hosts.  The API serves the JSON of the
-# release en api.github.com; los ficheros se descargan de
-# github.com/<owner>/<repo>/releases/download/<tag>/<asset>.  Usar
-# api.github.com/.../releases/download/... devuelve 404 (medido).
+# release on api.github.com; files download from
+# github.com/<owner>/<repo>/releases/download/<tag>/<asset>. Using
+# api.github.com/.../releases/download/... returns 404 (measured).
 REPO_DL=https://github.com/boolforge/megadaemon/releases/download
 
 # The mobile has several download routes and NOT all of them work for HTTPS:
-#   * `curl` de Termux (si está) => el mejor;
-#   * `wget` de Termux;
-#   * `toybox wget` => puede ir sin TLS según la build;
+#   * Termux `curl` (if present) => best;
+#   * Termux `wget`;
+#   * `toybox wget` => may lack TLS depending on build;
 #   * `busybox wget`.
 # They are tested IN ORDER and the first one that works is used.
 TERMUX_BIN=/data/data/com.termux/files/usr/bin
 
 fetch() {
-    # $1 = url  $2 = destino.  Devuelve 0 si se descargó.
+    # $1 = url  $2 = dest. Returns 0 on success.
     _u="$1"; _d="$2"
     for c in curl wget; do
         if command -v "$c" >/dev/null 2>&1; then
@@ -152,7 +152,7 @@ fetch() {
 }
 
 sha256_de() {
-    # $1 = fichero.  Imprime el sha256 o nada.
+    # $1 = file. Prints sha256 or nothing.
     if command -v sha256sum >/dev/null 2>&1; then
         sha256sum "$1" 2>/dev/null | awk '{print $1}'
     elif command -v toybox >/dev/null 2>&1; then
@@ -205,12 +205,12 @@ else
 fi
 
 # ─────────────────────────────────────────────────────────────────────
-# 2) Ficheros de deployment en service.d (=> sobreviven al reinicio)
+# 2) Deployment files in service.d (=> survive reboot)
 # ─────────────────────────────────────────────────────────────────────
 step "Despliegue en $SERVICE_D"
 mkdir -p "$SERVICE_D" 2>/dev/null
 deploy() {
-    # $1 = origen  $2 = destino  $3 = chmod
+    # $1 = src  $2 = dest  $3 = chmod
     [ -f "$1" ] || return 1
     cp -f "$1" "$2" 2>/dev/null || return 1
     chmod "$3" "$2" 2>/dev/null
@@ -250,7 +250,7 @@ done
 }
 
 # ─────────────────────────────────────────────────────────────────────
-# 3) Binario (opcional)
+# 3) Binary (optional)
 # ─────────────────────────────────────────────────────────────────────
 if [ "$AUTO_UPDATE" = "1" ] && [ "$MODE" != "diagnostico" ]; then
     step "Auto-actualización del binario"
@@ -274,7 +274,7 @@ auto_update() {
         log "AVISO: no se pudo bajar el binario"
         return 1
     fi
-    # SHA-256 esperado: del asset .sha256 del propio release.
+    # Expected SHA-256: from the release's .sha256 asset.
     _sha_file="$PREFIX/.asset.sha256"
     if fetch "$_base/megadaemon-core-android-arm64.sha256" "$_sha_file"; then
         _esperado=$(awk '{print $1}' "$_sha_file" 2>/dev/null | head -1)
@@ -301,8 +301,8 @@ auto_update() {
         log "binario instalado: ${_sha_despues:0:16} ($(stat -c %s "$BIN" 2>/dev/null) B)"
     fi
 
-    # Binarios AUXILIARES: `channel-publish` es imprescindible (es el que
-    # probe the tunnel - the mobile phone does not have curl - and the one who publishes the channel).
+    # AUXILIARY binaries: `channel-publish` is essential (it probes the
+    # tunnel -- phone has no curl -- and publishes the channel).
     for aux in channel-publish duckdns-updater md-lan-listen npu-probe; do
         _a="$PREFIX/$aux"
         _tmp="$PREFIX/.$aux.new"
@@ -341,11 +341,11 @@ fi
 [ -x "$BIN" ] || log "AVISO: no hay binario en $BIN (usa --install)"
 
 # ─────────────────────────────────────────────────────────────────────
-# 4) Daemon: vivo y sano
+# 4) Daemon: alive and healthy
 # ─────────────────────────────────────────────────────────────────────
 step "Daemon"
 daemon_ok() {
-    # vivo = proceso + /health responde en el puerto local
+    # alive = process + /health responds on local port
     pidof megadaemon-core >/dev/null 2>&1 || return 1
     for p in $PORT 3030 8090 3000; do
         code=$(http_code "http://127.0.0.1:$p")
@@ -371,7 +371,7 @@ else
             # complete.  The fixed 18 seconds from before will give a false "still no"
             # respond" with the healthy daemon.
             #
-            # Se lanza bajo `su -mm` (Magisk) y NO como hijo de esta shell:
+            # Launched under `su -mm` (Magisk), NOT as a child of this shell:
             # If the supervisor hangs up on Termux, closing Termux takes him away
             # the system and the mobile are left without a daemon.
             su -mm -c "setsid nohup sh '$SERVICE_D/99-megadaemon.sh' >/sdcard/megadaemon.log 2>&1 </dev/null &" 2>/dev/null \
@@ -398,7 +398,7 @@ tunnel_alive() {
     u=$(tunnel_url)
     [ -n "$u" ] || return 1
     code=$(http_code "$u")
-    # 401/403 = el daemon vive detrás y exige credencial => el túnel funciona
+    # 401/403 = daemon is alive behind it and requires credentials => tunnel works
     case "$code" in 200|401|403) return 0 ;; esac
     return 1
 }
@@ -439,7 +439,7 @@ else
 fi
 
 # ─────────────────────────────────────────────────────────────────────
-# 6) Canal: publicar el 'quick' (el enjambre lo lee)
+# 6) Channel: publish 'quick' (swarm reads it)
 # ─────────────────────────────────────────────────────────────────────
 step "Canal"
 if [ -x "$PUB" ]; then
@@ -456,7 +456,7 @@ else
 fi
 
 # ─────────────────────────────────────────────────────────────────────
-# 7) Beacon LAN (descubrimiento sin internet)
+# 7) LAN beacon (offline discovery)
 # ─────────────────────────────────────────────────────────────────────
 step "Canal LAN"
 if [ -f "$STATE/lan.json" ]; then
@@ -466,7 +466,7 @@ else
 fi
 
 # ─────────────────────────────────────────────────────────────────────
-# 8) Informe final
+# 8) Final report
 # ─────────────────────────────────────────────────────────────────────
 step "Estado final"
 IP=""

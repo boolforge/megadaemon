@@ -5,46 +5,46 @@
 //! -----------------------------------------------------------
 //! The Antigravity language server is a **Go 1.28** *stripped* binary:
 //! 558 dynamic symbols (runtime only) ⇒ **there is no PLT/GOT to
-//! parchear** y sus llamadas internas son `BL` directos.  Además Go hace
+//! patch** and its internal calls are direct `BL`s. Moreover, Go performs
 //! network I/O with raw syscalls, so libc hooks
 //! (`connect`, `sendto`) of the payload **does not fire** at it.
 //!
-//! ⇒ Para interceptar el `.so` de verdad hay que hookear **funciones Go**,
-//! y para eso está el `pclntab`: el motor RE del repo (`go-retool`, ya
+//! => To really intercept the `.so`, we must hook **Go functions**,
+//! and that is what `pclntab` is for: the repo's RE engine (`go-retool`, already
 //! daemon dependency) retrieves **161,682 names** with their address.
 //!
 //! MEASURED (2026-11-23, `/workspace/agy-re/liblanguage_server.so`):
 //!
-//! * `pclntab` en `0x1449ff0`, 161.682 funciones, **161.682 nombres
+//! * `pclntab` at `0x1449ff0`, 161,682 functions, **161,682 names
 //! resolved**; the module loads with `p_vaddr 0` ⇒ **address in runtime
-//!   = bias + VA del ELF** (el bias lo da `inject::bias_de_carga` leyendo
+//!   = bias + ELF VA** (bias comes from `inject::bias_de_carga` reading
 //!   `/proc/<pid>/maps`).
 //! * Features that matter (extracted from symbol map):
 //!
-//! | function | VA | for what |
+//! | function | VA | purpose |
 //!   |---|---|---|
 //! | `codeassistclient.(*CodeAssistClient).GenerateContentFromAICode` | `0x66a2f78` | **model request** |
-//!   | `codeassistclient.(*CodeAssistClient).StreamGenerateContentFromAICode` | `0x66a27f8` | la petición en streaming |
+//!   | `codeassistclient.(*CodeAssistClient).StreamGenerateContentFromAICode` | `0x66a27f8` | streaming request |
 //! | `codeassistclient.getAICodeURL` | (see plan) | **the URL** to use |
 //!   | `gateway.ParseEnvOverrides` | `0x6d92c28` | `AGY_LLM_GATEWAY_*` |
 //!   | `gateway.LoadEffectiveSettings` | `0x6d938e8` | `admin_settings.json` |
-//!   | `gateway.(*AuthProvider).getLastDiscoveredCatalog` | `0x6d94448` | **el catálogo descubierto** (Tier 3) |
+//!   | `gateway.(*AuthProvider).getLastDiscoveredCatalog` | `0x6d94448` | **discovered catalog** (Tier 3) |
 //!
-//! CÓMO SE USA
+//! HOW IT IS USED
 //! ----------
-//! 1. MegaDaemon resuelve los objetivos ([`resolver`]) y calcula la
-//!    **dirección absoluta** en el proceso vivo ([`plan`]).
-//! 2. Escribe el plan en [`ruta_plan`] (JSON).
+//! 1. MegaDaemon resolves targets ([`resolver`]) and computes the
+//!    **absolute address** in the live process ([`plan`]).
+//! 2. Writes the plan to [`ruta_plan`] (JSON).
 //! 3. The **frida-gum** payload (the one that MegaDaemon already installs and activates:
-//!    `crates/hooks-payload`, bindings oficiales de Frida) lee ese plan y
-//!    hace `Interceptor::attach` en cada dirección ⇒ **loguea masivamente y
-//!    deja pasar el `.so` real** (Frida no altera el flujo si no se cambia
-//!    el retorno).
+//!    `crates/hooks-payload`, official Frida bindings) reads that plan and
+//!    runs `Interceptor::attach` on each address => **logs heavily and
+//!    passes through the real `.so`** (Frida does not alter flow unless
+//!    the return value is changed).
 //! 4. The **substitution** is done in two places:
-//!    * `tarea = "sustituir_url"` ⇒ el retorno de `getAICodeURL` (una
+//!    * `tarea = "sustituir_url"` => return value of `getAICodeURL` (a
 //! Go's `string`: pointer + length) is replaced by the URL of the
 //! gateway ⇒ **the LS talks to MegaDaemon**, and MegaDaemon decides what
-//!      modelo real responde (MiniMax, por ejemplo).
+//!      real model answers (MiniMax, for example).
 //! * the **body** of the request is rewritten at the gateway (level
 //! HTTP), which is where you can change model, quota and prompts.
 //!
@@ -99,13 +99,13 @@ pub const OBJETIVOS: &[(&str, &str)] = &[
 pub struct Objetivo {
     /// Go name of the function.
     pub simbolo: String,
-    /// Qué hace el hook (`observar` / `sustituir_url`).
+    /// What the hook does (`observar` / `sustituir_url`).
     pub tarea: &'static str,
     /// Virtual address in the ELF (without bias).
     pub va_elf: u64,
     /// Size of the function in bytes (0 if the pclntab does not say so).
     pub bytes: u64,
-    /// Dirección **absoluta** en el proceso (bias + `va_elf`).
+    /// **Absolute** address in the process (bias + `va_elf`).
     pub direccion: u64,
 }
 
@@ -116,22 +116,22 @@ impl Objetivo {
     }
 }
 
-/// Parsea una dirección hexadecimal del pclntab (`"0x66a2f78"`).
+/// Parses a hex address from `pclntab` (`"0x66a2f78"`).
 pub fn va_de_hex(s: &str) -> Option<u64> {
     let t = s.trim();
     let t = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X"))?;
     u64::from_str_radix(t, 16).ok()
 }
 
-/// Resuelve los objetivos en el `.so` (bytes del fichero) con el `pclntab`.
+/// Resolves targets in the `.so` (file bytes) using `pclntab`.
 ///
-/// `base` es el **bias de carga** del módulo en el proceso vivo (0 si
+/// `base` is the module's **load bias** in the live process (0 if
 /// has not yet been calculated: the addresses come out in VA from the ELF).
 pub fn resolver(datos: &[u8], base: u64) -> Result<Vec<Objetivo>, String> {
     // MEASURED (2026-11-25, mobile): here the NUMBER of functions was used as
-    // offset (la funcion devolvia nfunc) => go-retool leia bytes arbitrarios
-    // y fallaba con "unsupported pclntab magic 0x00000424" => el plan de
-    // hooks nunca se escribia => el LS no se redirigia al gateway.
+    // offset (the function returned nfunc) => go-retool read arbitrary bytes
+    // and failed with "unsupported pclntab magic 0x00000424" => the hooks plan
+    // was never written => LS was never redirected to the gateway.
     let (offset, _nfunc, _ver) = crate::re_engine::detectar_go_pclntab_offset(datos)
         .ok_or_else(|| "el binario no tiene pclntab de Go (go1.18+)".to_string())?;
     let opt = go_retool::ParseOptions {
@@ -199,11 +199,11 @@ pub fn plan(objetivos: &[Objetivo], base: u64) -> Value {
 /// ```
 ///
 /// The payload (frida-gum) reads it, looks for the module in the live process and
-/// engancha `base + va_elf`.  Texto y no JSON a propósito: el payload no
-/// depende de serde.
+/// hooks `base + va_elf`. Plain text instead of JSON on purpose: the payload
+/// does not depend on serde.
 ///
-/// ⚠️ `va_elf` es la dirección del **pclntab** (la del ELF), no la del
-/// índice de Ghidra: aquel está 1 MiB por encima (medido, 93 % de las
+/// WARNING: `va_elf` is the **`pclntab`** address (ELF), not Ghidra's
+/// index address: that one is 1 MiB higher (measured, 93% of
 /// functions) ⇒ a plan made with Ghidra points 1 MiB wrong.
 pub fn plan_txt(objetivos: &[Objetivo], modulo: &str) -> String {
     let mut out = String::new();
@@ -222,10 +222,10 @@ pub fn plan_txt(objetivos: &[Objetivo], modulo: &str) -> String {
 /// The plan in the payload format **with the 5th column**: the value to
 /// return (in HEX) when the task overrides the return.
 ///
-/// MEASURED (2026-11-24, el payload lo soporta desde `f0c4fb9`):
+/// MEASURED (2026-11-24, supported by the payload since `f0c4fb9`):
 /// `RUTA_O_NOMBRE TAB VA_ELF_HEX TAB ID TAB TAREA [TAB VALOR_HEX]`
 ///
-/// Para `sustituir_url` el valor es la URL parcheada **en hexadecimal**
+/// For `sustituir_url` the value is the patched URL **in hexadecimal**
 /// (thus the local secret is not made clear by the plan or by the bus).
 pub fn plan_txt_con_valores(
     objetivos: &[Objetivo],
@@ -261,24 +261,24 @@ pub fn plan_txt_con_valores(
 
 /// Route where the **frida-gum** payload reads the plan.
 ///
-/// MEASURED (2026-11-23) en `crates/hooks-payload/src/plan.rs`:
+/// MEASURED (2026-11-23) in `crates/hooks-payload/src/plan.rs`:
 /// `RUTA_PLAN_POR_DEFECTO = "/data/local/tmp/megadaemon/hooks-plan.txt"`
-/// (o la variable de entorno `MEGADAEMON_HOOK_PLAN`).
+/// (or the `MEGADAEMON_HOOK_PLAN` environment variable).
 pub const RUTA_PLAN_PAYLOAD: &str = "/data/local/tmp/megadaemon/hooks-plan.txt";
 
-/// Plan EXTERNO de hooks (opcional).
+/// EXTERNAL hooks plan (optional).
 ///
 /// MEASURED (2026-11-26): the daemon ALWAYS writes its own plan (6 hooks)
-/// en [`RUTA_PLAN_PAYLOAD`] ⇒ machaca el plan **masivo** que genera
-/// `tools/agy-probes/generar_plan_hooks.py` (396 sondas desde el pclntab).
+/// to [`RUTA_PLAN_PAYLOAD`] => overwrote the **massive** plan generated by
+/// `tools/agy-probes/generar_plan_hooks.py` (396 probes from pclntab).
 ///
-/// Si existe este fichero (o la variable `MEGADAEMON_HOOK_PLAN_EXT`), el
+/// If this file (or `MEGADAEMON_HOOK_PLAN_EXT`) exists, the
 /// daemon copies that plan as is (same tabular format) and DOES NOT step on yours.
 pub const RUTA_PLAN_EXTERNO: &str = "agy/hooks-plan-externo.txt";
 
 /// Path of the external plan to use (if there is one).
 ///
-/// Prioridad: variable de entorno `MEGADAEMON_HOOK_PLAN_EXT` > fichero en el
+/// Priority: `MEGADAEMON_HOOK_PLAN_EXT` env var > file in
 /// state dir (`<state>/agy/hooks-plan-externo.txt`).
 pub fn ruta_plan_externo() -> Option<std::path::PathBuf> {
     if let Ok(v) = std::env::var("MEGADAEMON_HOOK_PLAN_EXT") {
@@ -300,7 +300,7 @@ pub fn ruta_plan_externo() -> Option<std::path::PathBuf> {
 
 /// Write an EXTERNAL plan to the path that the payload reads.
 ///
-/// Devuelve el número de hooks copiados.
+/// Returns the number of copied hooks.
 fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
     let txt = std::fs::read(externo).map_err(|e| format!("{}: {e}", externo.display()))?;
     let ruta_txt = PathBuf::from(RUTA_PLAN_PAYLOAD);
@@ -313,9 +313,9 @@ fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
         use std::os::unix::fs::PermissionsExt;
         // MEASURED (2026-11-26, mobile): the payload reads the plan INSIDE the
         // app process (which runs as the app user, not as
-        // root) => con 0600 root NO lo puede leer y no se engancha ni un
+        // root) => with 0600 root it CANNOT read it and not a single hook
         // hook.  The plan only carries addresses and function names (not
-        // hay ningun secreto) => 0644.
+        // no secrets) => 0644.
         let _ = std::fs::set_permissions(&ruta_txt, std::fs::Permissions::from_mode(0o644));
     }
     let hooks = txt.iter().filter(|b| **b == b'\n').count();
@@ -348,15 +348,15 @@ fn instalar_plan_externo(externo: &std::path::Path) -> Result<usize, String> {
 /// Write the plan **in the format that the payload reads** (tabulated TXT) and
 /// also the JSON (for the human) in the state dir.
 ///
-/// El payload lo lee de `/data/local/tmp` (volátil a propósito: es un
+/// The payload reads it from `/data/local/tmp` (volatile on purpose: it is a
 /// derived artifact, not state), so it is also copied to the state dir
-/// canónico (`<state>/agy/hooks-plan.json`) que no se pierde al reiniciar.
+/// canonical state dir (`<state>/agy/hooks-plan.json`) that survives reboots.
 ///
-/// `base` = el bias de carga del `.so` en el proceso vivo (0 si aún no se ha
+/// `base` = load bias of the `.so` in the live process (0 if not yet
 /// measured: the payload can calculate it with the maps).
 pub fn escribir_plan_para_el_payload(base: u64) -> Result<Value, String> {
     // MEASURED (2026-11-26): if there is an EXTERNAL plan (the massive one of 396 probes
-    // que genera `tools/agy-probes/generar_plan_hooks.py`), se copia tal
+    // generated by `tools/agy-probes/generar_plan_hooks.py`), copy it as-is
     // which and does NOT step on the daemon's own plan (6 hooks).
     if let Some(externo) = ruta_plan_externo() {
         let hooks = instalar_plan_externo(&externo)?;
@@ -377,7 +377,7 @@ pub fn escribir_plan_para_el_payload(base: u64) -> Result<Value, String> {
     let datos = std::fs::read(&ruta_ls).map_err(|e| format!("{}: {e}", ruta_ls.display()))?;
     let objetivos = resolver(&datos, base)?;
 
-    // 5ª columna: para `sustituir_url`, la URL parcheada EN HEX (el secreto
+    // 5th column: for `sustituir_url`, the patched URL IN HEX (local secret
     // local is not made clear by the plan, nor by the bus, nor by the UI).
     let url = crate::antigravity_endpoint::url_destino(crate::antigravity_endpoint::PUERTO_GATEWAY);
     let hex_url: String = url
@@ -404,13 +404,13 @@ pub fn escribir_plan_para_el_payload(base: u64) -> Result<Value, String> {
         use std::os::unix::fs::PermissionsExt;
         // MEASURED (2026-11-26, mobile): the payload reads the plan INSIDE the
         // app process (which runs as the app user, not as
-        // root) => con 0600 root NO lo puede leer y no se engancha ni un
+        // root) => with 0600 root it CANNOT read it and not a single hook
         // hook.  The plan only carries addresses and function names (not
-        // hay ningun secreto) => 0644.
+        // no secrets) => 0644.
         let _ = std::fs::set_permissions(&ruta_txt, std::fs::Permissions::from_mode(0o644));
     }
 
-    // 2) El JSON en el state dir (persistente y legible).
+    // 2) JSON in state dir (persistent and readable).
     let ruta_json =
         std::path::PathBuf::from(crate::cockpit_server::state_dir()).join("agy/hooks-plan.json");
     let plan_json = plan(&objetivos, base);
@@ -451,7 +451,7 @@ pub fn escribir_plan(plan: &Value, ruta: &PathBuf) -> Result<(), String> {
 /// Calculates the **load bias** of the `.so` in a live process.
 ///
 /// Read `/proc/<pid>/maps` and use the first mapping in the file (the `offset`
-/// del primer segmento es 0 en este módulo ⇒ `bias = inicio - offset`).
+/// of the first segment is 0 in this module => `bias = start - offset`).
 pub fn bias_del_proceso(pid: i32, ruta: &str) -> Option<u64> {
     let maps = std::fs::read_to_string(format!("/proc/{pid}/maps")).ok()?;
     let mapas = crate::inject::parse_maps(&maps);
@@ -519,7 +519,7 @@ mod tests {
     #[test]
     fn el_plan_txt_con_valores_añade_la_quinta_columna() {
         // MEASURED (2026-11-24): payload reads 5th column as value
-        // a devolver, en HEX.
+        // to return, in HEX.
         let objs = vec![
             Objetivo {
                 simbolo: "pkg.getURL".into(),
@@ -580,7 +580,7 @@ mod tests {
 
     /// MEASURED (2026-11-26): the daemon ALWAYS wrote its 6 hooks plan
     /// about `/data/local/tmp/megadaemon/hooks-plan.txt` ⇒ I crushed the
-    /// plan masivo de 396 sondas.  Con un plan EXTERNO en el state dir, el
+    /// massive 396-probe plan. With an EXTERNAL plan in state dir, the
     /// daemon copies that plan as is.
     #[test]
     fn un_plan_externo_manda_sobre_el_del_daemon() {

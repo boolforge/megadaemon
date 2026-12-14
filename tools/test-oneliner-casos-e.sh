@@ -4,24 +4,24 @@
 #
 # WHAT THIS FILE COVERS
 # ----------------------
-# `tools/restaurar-movil.sh` es lo que el jefe ejecuta para dejar el móvil
+# `tools/restaurar-movil.sh` is what the operator runs to leave the phone
 # clean WITHOUT restarting it.  Detects roles (supervisor, keeper, watchdog,
 # cloudflared, daemon) reading the argv of each process, element by element.
 #
-# MEASURED (2026-11-28, banco): esa detección estaba ROTA, y EN SILENCIO.
-# `grep -q "$2\$"` produce el patrón `99-megadaemon\.sh$$` (DOS anclas de
-# fin); GNU grep lo trata como un `$` LITERAL => no casa con NADA y no dice
+# MEASURED (2026-11-28, bench): that detection was BROKEN, SILENTLY.
+# `grep -q "$2\$"` produced pattern `99-megadaemon\.sh$$` (TWO end
+# anchors); GNU grep treats it as a LITERAL `$` => matches NOTHING silently
 # mistake.  The restorer was BLIND: he stopped 0 processes, he did not leave one of each
 # and the final check reported "alive: 0" for all roles.
 #
-# Estos escenarios montan un `/proc` FALSO con el argv real de cada rol
-# (incluida la copia `.bak-50k`, que tiene la ruta canónica como PREFIJO) y
+# These scenarios build a FAKE `/proc` with each role's real argv
+# (including `.bak-50k`, which has the canonical path as a PREFIX) and
 # They verify that the detection is correct: the canonical is seen, the copy is not.
 #
 # NO network or root: the restorer loads in LIBRARY MODE
 # (MD_LIB_ONLY=1 => only defines functions, does not execute the phases) against the
-# `/proc` falso (MD_PROC).  Los PID son de mentira y NUNCA se matan (aquí no
-# se llama a `matar_rol` ni a `dejar_un_supervisor`: eso mata de verdad).
+# fake `/proc` (MD_PROC). PIDs are fake and NEVER killed (neither
+# `matar_rol` nor `dejar_un_supervisor` is called here: those kill for real).
 # =============================================================================
 
 # Mount a fake argv from /proc/<pid>/cmdline (NUL-separated, like the real one).
@@ -42,14 +42,14 @@ cargar_restaurador() {
   # shellcheck disable=SC1091
   . "$RAIZ/tools/restaurar-movil.sh"
   # The restorer defines PREFIX/SVC/STATE: they are restored so as not to touch the
-  # laboratorio del banco.
+  # bench lab.
   SVC="$_svc"; ST="$_st"; PRE="$_pre"; LOG="$_log"; OUT="$_out"
 }
 
 # --- E1) each role is detected by its argv, and the .bak copy is NOT --------------
 caso_e_01_el_restaurador_detecta_los_roles_por_el_argv() {
   # MEASURED (2026-11-28): with the broken pattern (two anchors) it was NOT found
-  # NINGÚN rol, ni siquiera el supervisor canónico.
+  # NO role, not even the canonical supervisor.
   argv_falso 100 sh /data/adb/service.d/99-megadaemon.sh
   argv_falso 101 sh /data/adb/service.d/99-megadaemon.sh.bak-50k
   argv_falso 102 /data/adb/megadaemon/megadaemon-core
@@ -86,7 +86,7 @@ caso_e_01_el_restaurador_detecta_los_roles_por_el_argv() {
 
 # --- E2) the "pie" of mobile processes is counted COMPLETE --------------
 caso_e_02_el_restaurador_cuenta_el_pastel_de_procesos() {
-  # MEASURED (2026-11-28, móvil): 4 supervisores, 4 watchdogs, 5 cloudflared
+  # MEASURED (2026-11-28, phone): 4 supervisors, 4 watchdogs, 5 cloudflared
   # and 6 daemons.  The restorer has to see ALL of them (then leaves one of them
   # each).  With the detection broken I saw 0 of everything.
   local i
@@ -115,9 +115,9 @@ caso_e_02_el_restaurador_cuenta_el_pastel_de_procesos() {
 }
 
 # --- E3) the verifier DOES NOT count the WRAPPERS as the role --------------
-# MEASURED (2026-11-28, movil): el restaurador decia "1 supervisor" y el
-# verificador "3" => no era multiplicacion: `setsid nohup sh <canonico>` y
-# `sh -c <canonico>` llevan el rol en su argv pero son el LANZADOR.
+# MEASURED (2026-11-28, phone): restorer said "1 supervisor" and verifier
+# said "3" => not multiplication: `setsid nohup sh <canonical>` and
+# `sh -c <canonical>` carry the role in argv but are the LAUNCHER.
 caso_e_03_el_verificador_no_cuenta_los_envoltorios() {
   local VP="$L/veri"
   local VS="$L/veri/svc"
@@ -199,8 +199,8 @@ caso_e_04_el_verificador_lista_los_procesos_del_stack() {
 
 # --- E5) the PID file is "<pid> <starttime>": the PID is the 1st field ---
 # MEASURED (2026-11-28, mobile): the verifier read ALL the digits of the
-# fichero => pegaba "32365" + "853985" = "32365853985" y decia "pid MUERTO"
-# (mentira: el supervisor vivo era el 32365).
+# file => concatenated "32365" + "853985" = "32365853985" and said "DEAD pid"
+# (false: live supervisor was 32365).
 caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
   local VP="$L/veri3"
   local VS="$L/veri3/svc"
@@ -209,7 +209,7 @@ caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
   mkdir -p "$VF/300"
   printf 'sh\0%s\0' "$VS/99-megadaemon.sh" > "$VF/300/cmdline"
   echo "sh" > "$VS/99-megadaemon.sh"
-  # El formato real (ver `pid_escribe` del supervisor): "<pid> <starttime>".
+  # Real format (see supervisor's `pid_escribe`): "<pid> <starttime>".
   printf '300 123456\n' > "$VP/supervisor.pid"
   : > "$L/veri3.log"
 
@@ -229,9 +229,9 @@ caso_e_05_el_verificador_lee_el_pid_por_el_primer_campo() {
 }
 
 # --- E6) phase 1 CANNOT fail SILENTLY -------------------------------
-# MEASURED (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Si la
-# descarga fallaba, `sh -s` recibia la entrada VACIA y salia con rc=0 SIN
-# HACER NADA => el movil se quedaba con el binario viejo y el restaurador
+# MEASURED (2026-11-28): one-liner was PIPED to `sh -s`. If download
+# failed, `sh -s` got EMPTY input and exited rc=0 DOING NOTHING =>
+# phone stayed on the old binary and the restorer
 # phase 1 was counted as "installed".  Now: download to FILE, check
 # which is not empty nor is it anything else, and you look at the rc of the one-liner.
 caso_e_06_el_restaurador_no_instala_en_silencio() {
@@ -241,7 +241,7 @@ caso_e_06_el_restaurador_no_instala_en_silencio() {
   STATE="$D"
   BUSCADOR=curl
 
-  # (a) la descarga falla (rc != 0) => hay que VERLO, no seguir como si nada.
+  # (a) download fails (rc != 0) => must SEE it, not continue silently.
   descargar() { return 22; }
   FALLO_INSTALAR=0
   fase_instalar > "$D/a.salida" 2>&1
@@ -278,7 +278,7 @@ caso_e_06_el_restaurador_no_instala_en_silencio() {
     mal "no-one-liner: NO se avisa de que lo descargado no sirve"
   fi
 
-  # (c) descarga buena => el one-liner se EJECUTA y se ve su rc.
+  # (c) good download => one-liner RUNS and its rc is visible.
   descargar() {
     { printf '#!/bin/sh\n# megadaemon-oneliner.sh\n'
       head -c 1200 /dev/zero | tr '\0' '#'
@@ -312,12 +312,12 @@ caso_e_06_el_restaurador_no_instala_en_silencio() {
 }
 
 # ===========================================================================
-# SERIES G: EL SCRIPT ÚNICO (tools/megadaemon-movil.sh)
+# SERIES G: THE SINGLE SCRIPT (tools/megadaemon-movil.sh)
 # ===========================================================================
 # MEASURED (2026-11-29, mobile, 3rd pass): the boss executed the scripts
-# `407f494` (los de ANTES de los arreglos) => la instalacion fallo con un
+# `407f494` (from BEFORE the fixes) => install failed with a
 # "0 MB free" FALSE and the verifier pasted the PIDs.  With everything in one
-# solo script (`--solo=verificar` no toca nada) estas comprobaciones son
+# single script (`--solo=verificar` touches nothing) these checks are
 # those that shield the path that is really used on the mobile.
 #
 # --- G1) the single script detects the roles by the argv (and not the wrappers)
@@ -393,12 +393,12 @@ caso_g_02_el_script_unico_lee_el_pid_por_el_primer_campo() {
   fi
 }
 
-# --- G3) REGRESION: "0 MB libres" con 78 MB de verdad -----------------------
-# MEASURED (2026-11-29, movil, 3a pasada): el `df` se leia con `tail -1` => el
-# RUIDO del shell ("shell history functions 0 0 0") era la ultima linea => 0 KB
-# => "quedan 0 MB libres" con 26 GB de verdad => el instalador se negaba a
+# --- G3) REGRESSION: "0 MB free" with 78 MB actually free ------------------
+# MEASURED (2026-11-29, phone, 3rd pass): `df` was read with `tail -1` =>
+# shell NOISE ("shell history functions 0 0 0") was the last line => 0 KB
+# => "0 MB free" with 26 GB actually free => installer refused to
 # install.  Here you put that noise IN FRONT and check that the unique script
-# lee la LINEA correcta.
+# reads the right LINE.
 caso_g_03_el_script_unico_no_dice_cero_mb() {
   local VP="$L/g3" VS="$L/g3/svc" VF="$L/g3/proc" BD="$L/g3/bin"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF" "$BD"
@@ -407,7 +407,7 @@ caso_g_03_el_script_unico_no_dice_cero_mb() {
 echo "Filesystem 1K-blocks Used Available Use% Mounted on"
 # The noise IN FRONT and BEHIND: the df DATA line is the one with 6
 # fields, field 5 with "%" and 6 a route => the noise cannot make
-# ella.  OJO: heredoc SIN comillas => los $ hay que escaparlos.
+# it. NOTE: unquoted heredoc => `$` must be escaped.
 echo "shell history functions 0 0 0"
 echo "/dev/block/dm-5 100000 20000 80000 25% $VP"
 echo "/data/adb/megadaemon/state/oneliner.sh[1984]: fc: history functions not available"
@@ -430,7 +430,7 @@ EOF
   fi
 }
 
-# --- G4) --solo=verificar es de SOLO LECTURA ---------------------------------
+# --- G4) --solo=verificar is READ-ONLY -------------------------------------
 caso_g_04_el_solo_verificar_no_toca_nada() {
   local VP="$L/g4" VS="$L/g4/svc" VF="$L/g4/proc"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF" "$VF/100"
@@ -492,9 +492,9 @@ caso_g_05_el_script_unico_da_el_veredicto_y_el_codigo_de_salida() {
 }
 
 # --- G6) the load is ATTRIBUTED: high load with the stack calm is NOT FAILURE -
-# MEASURED (2026-11-29, movil, 3a pasada): load1=23.38 y el verificador decia
-# "el stack se multiplica" => era FALSO (el mayor consumidor era el
-# explorador de Samsung al 133%; nuestro daemon iba al 13% real).
+# MEASURED (2026-11-29, phone, 3rd pass): load1=23.38 and verifier said
+# "stack is multiplying" => FALSE (top consumer was Samsung browser
+# at 133%; our daemon was actually at 13%).
 caso_g_06_la_carga_alta_no_es_falla_del_stack() {
   local VP="$L/g6" VS="$L/g6/svc" VF="$L/g6/proc"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF" "$VF/100"
@@ -526,7 +526,7 @@ caso_g_06_la_carga_alta_no_es_falla_del_stack() {
   fi
 }
 
-# --- G7) carga alta CON el stack cargando => FALLA (no se oculta) -----------
+# --- G7) high load WITH stack causing load => FAILS (not hidden) -----------
 caso_g_07_la_carga_alta_con_el_stack_cargando_es_falla() {
   local VP="$L/g7" VS="$L/g7/svc" VF="$L/g7/proc"
   rm -rf "$VP"; mkdir -p "$VP/state" "$VS" "$VF" "$VF/100"
@@ -535,7 +535,7 @@ caso_g_07_la_carga_alta_con_el_stack_cargando_es_falla() {
   echo "23.38 25.66 24.08 4/6482 5817" > "$VF/loadavg"
   echo "100.00 200.00" > "$VF/uptime"
   echo "MemAvailable: 3726000 kB" > "$VF/meminfo"
-  # utime=6000 (60 s de CPU) con 100 s de vida => 60% de un nucleo.
+  # utime=6000 (60s CPU) over 100s uptime => 60% of one core.
   # NOTE: after "pid (comm)" field 12 is utime and field 20 is starttime.
   printf '100 (sh) S 1 1 1 0 0 0 0 0 0 0 6000 0 0 0 0 0 1 0 0 0 0 0 0\n' \
     > "$VF/100/stat"
@@ -552,9 +552,9 @@ caso_g_07_la_carga_alta_con_el_stack_cargando_es_falla() {
 }
 
 # --- G8) the single script CANNOT install silently ------------------------
-# MEASURED (2026-11-29): con el one-liner pasado por TUBERIA a `sh -s`, si la
-# descarga fallaba `sh -s` recibia la entrada VACIA y salia con rc=0 SIN
-# HACER NADA => el movil se quedaba con el binario viejo sin avisar.  El
+# MEASURED (2026-11-29): with one-liner PIPED to `sh -s`, if download
+# failed `sh -s` got EMPTY input and exited rc=0 DOING NOTHING =>
+# phone stayed on the old binary silently. The
 # single script downloads to a FILE, validates it and looks at its rc.
 caso_g_08_el_script_unico_no_instala_en_silencio() {
   local D="$L/g8"
@@ -613,10 +613,10 @@ caso_g_08_el_script_unico_no_instala_en_silencio() {
 }
 
 # --- G9) the unique script is UP TO DATE with its sources -------------------------
-# The unique script (tools/megadaemon-movil.sh) is ASSEMBLED with the pieces already
-# probadas de los otros dos (herramientas/generar-movil.py).  Si alguien edita
+# The single script (tools/megadaemon-movil.sh) is ASSEMBLED from already
+# tested pieces of the other two (herramientas/generar-movil.py). If someone edits
 # one of the two and does not regenerate, the single script becomes OLD: the bank
-# detecta aqui.
+# caught here.
 caso_g_09_el_script_unico_esta_al_dia() {
   local T="$L/g9.sh"
   local GEN="$RAIZ/crates/herramientas/target/release/md-generar-movil"

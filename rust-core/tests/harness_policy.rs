@@ -1,28 +1,28 @@
-//! MegaDaemon v13.4 — SUITE DE POLÍTICA DEL HARNESS
+//! MegaDaemon v13.4 — HARNESS POLICY SUITE
 //!
 //! Each test reproduces a REAL defect of the MCP/device layer.
 //! If the defect returns, the test fails.
 //!
-//! Ejecutar:  cargo test --test harness_policy
+//! Run:  cargo test --test harness_policy
 //!
-//! Contexto de la evidencia:
+//! Evidence context:
 //! * H-01 (operator precedence): the confirmation condition
-//!    `fs_write` era
+//!    `fs_write` was
 //!        path.starts_with("/dev/block") || path.starts_with("/system/") && chmod.is_empty()
-//!    En Rust `&&` liga más fuerte que `||`, así que eso se leía como
-//!    `A || (B && C)`.  Consecuencia: escribir en `/system/...` CON un
-//!    `chmod` presente saltaba la confirmación y llegaba al sistema sin
-//!    `confirm_destructive`.  El usuario perdía el control de un
-//!    `confirm` que la propia política declaraba obligatorio.
-//!  * H-02 (contrato muerto): el error `needs_confirm` de `fs_write`
-//!    decía "repítelo con confirm_destructive=true", pero `fs_write` ni
-//! did not even have that parameter, nor did its MCP schema declare it, nor did it
-//! I read the office.  The instruction was IMPOSSIBLE to satisfy: the
+//!    In Rust `&&` binds tighter than `||`, so that was parsed as
+//!    `A || (B && C)`. Consequence: writing to `/system/...` WITH a
+//!    `chmod` present bypassed confirmation and reached the system without
+//!    `confirm_destructive`. The user lost control of a
+//!    `confirm` that the policy itself declared mandatory.
+//!  * H-02 (dead contract): the `needs_confirm` error from `fs_write`
+//!    said "retry with confirm_destructive=true", but `fs_write`
+//!    did not even have that parameter, its MCP schema did not declare it,
+//!    nor did dispatch read it. The instruction was IMPOSSIBLE to satisfy: the
 //! client was stuck in a dead-end error loop.
-//!  * H-03 (ruta sin barra final): `starts_with("/system/")` no casa con
-//!    `/system` exactamente, que también es una escritura de sistema.
+//!  * H-03 (path without trailing slash): `starts_with("/system/")` does not match
+//!    `/system` exactly, which is also a system write.
 //!
-//! Todos los tests hablan con `android::dispatch` (firma estable) y con el
+//! All tests talk to `android::dispatch` (stable signature) and the
 //! published MCP catalog, never with internal functions: this is how the suite
 //! compiles and fails red BEFORE the fix, and passes green AFTER.
 
@@ -35,7 +35,7 @@ static ESTADO: Once = Once::new();
 
 /// Redirect the state directory to a temporary path of the process itself
 /// of test, so that neither the audit nor the temporary files of
-/// `fs_write` toquen el estado real del daemon.
+/// `fs_write` touch the real daemon state.
 fn estado_de_prueba() {
     ESTADO.call_once(|| {
         let dir = format!("/tmp/megadaemon_harness_policy_{}", std::process::id());
@@ -53,14 +53,14 @@ fn error_es(v: &Value, codigo: &str) -> bool {
 }
 
 // ========================================================================= //
-// A. Política de escritura: /system y /dev/block exigen confirmación
+// A. Write policy: /system and /dev/block require confirmation
 // ========================================================================= //
 
 #[test]
 fn h01_escribir_en_system_con_chmod_exige_confirmacion() {
     estado_de_prueba();
-    // El defecto: con `chmod` presente la condición se evaluaba como
-    // `false || (true && false)` y la escritura salía sin confirmar.
+    // The defect: with `chmod` present the condition evaluated as
+    // `false || (true && false)` and the write went through unconfirmed.
     let r = fs_write(json!({
         "path": "/system/app/megadaemon_harness_probe.apk",
         "content": "no deberia escribirse",
@@ -85,7 +85,7 @@ fn h03_escribir_en_system_sin_barra_final_exige_confirmacion() {
     }));
     // Defensive cleaning: if the test fails (that is, if the policy does NOT
     // blocks), the writing attempt may have left a file
-    // llamado `/system` en la raíz.  En un Android real `/system` es un
+    // named `/system` at the root. On real Android `/system` is a
     // read-only directory and this does nothing.
     let _ = std::fs::remove_file("/system");
     assert!(
@@ -128,8 +128,8 @@ fn una_escritura_normal_no_pide_confirmacion() {
 #[test]
 fn confirmar_habilita_la_escritura_en_system() {
     estado_de_prueba();
-    // Con `confirm_destructive: true` la política debe abrirse.  La ruta
-    // elegida (`/system`) es un directorio, así que la escritura falla
+    // With `confirm_destructive: true` the policy must allow it. The chosen
+    // path (`/system`) is a directory, so the write fails
     // even if it is authorized: the test DOES NOT touch anything on a real device.
     let r = fs_write(json!({
         "path": "/system",
@@ -174,9 +174,9 @@ fn h02_el_esquema_de_fs_write_declara_confirm_destructive() {
 #[test]
 fn toda_herramienta_que_pide_confirmacion_la_declara_en_su_esquema() {
     // Generic invariant: if a tool description mentions
-    // `confirm_destructive`, el parámetro tiene que existir en su esquema.
-    // Sin esta comprobación, un `needs_confirm` puede volver a ser un
-    // contrato muerto (H-02) en cualquier herramienta futura.
+    // `confirm_destructive`, the parameter must exist in its schema.
+    // Without this check, a `needs_confirm` can become a
+    // dead contract (H-02) again in any future tool.
     let mut catálogos = vec![mcp_server::tool_definitions()];
     catálogos.push(android::tool_definitions());
     for cat in catálogos {
@@ -218,7 +218,7 @@ fn el_catalogo_mcp_no_tiene_nombres_duplicados() {
 
 #[test]
 fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
-    // El MCP fusiona CINCO grupos (`mcp_server::tool_definitions`):
+    // MCP merges FIVE groups (`mcp_server::tool_definitions`):
     //   core (10) + android + sync + adb_tool + mcp_ext.
     // This test lists the five: the invariant that protects is that the
     // published catalog is EXACTLY the union of its groups (a tool
@@ -230,10 +230,10 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
     // It blocked the IC gate with a fault that was not due to any defect.
     let nucleo = [
         "minimax_chat",
-        // MEASURED (2026-11-28): `megadaemon_chat` esta en el catalogo core
-        // (`mcp_server.rs`) desde hace tiempo, pero la lista del test se
-        // quedo obsoleta => el gate del CI fallaba sin que hubiera ningun
-        // default (same case as the comment above).
+        // MEASURED (2026-11-28): `megadaemon_chat` has been in the core catalog
+        // (`mcp_server.rs`) for a while, but the test list became
+        // stale => the CI gate failed without any actual
+        // defect (same case as the comment above).
         "megadaemon_chat",
         "megadaemon_voice",
         "megadaemon_catalog",
@@ -258,8 +258,8 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
         megadaemon_core::antigravity_env::tool_definitions(),
         // v16 (2026-11-23, MITM branch): the FAKE language FILE
         // server also contributes its tool to the merged catalog.  The test
-        // enumeraba seis grupos y se quedaba UNO por detras => el gate
-        // of the IC failed without there being any defect.
+        // listed six groups and fell ONE behind => the CI
+        // gate failed without any actual defect.
         megadaemon_core::antigravity_fake_so::tool_definitions(),
     ] {
         for d in sub.as_array().unwrap() {
@@ -291,9 +291,9 @@ fn el_catalogo_mcp_es_la_union_de_los_subcatalogos() {
 #[test]
 fn toda_herramienta_anunciada_tiene_su_brazo_en_el_despacho() {
     // It is checked against the source code: every tool that the
-    // catálogo anuncia tiene que tener su brazo en `android::dispatch`.
-    // Es la guarda que habría detectado que `repo_updates` se anunciaba
-    // sin estar cableado, o al revés.
+    // catalog announces must have its arm in `android::dispatch`.
+    // This is the guard that would have caught `repo_updates` being advertised
+    // without being wired up, or vice versa.
     let src = include_str!("../src/android.rs");
     let ini = src
         .find("pub fn dispatch(name: &str, args: &Value) -> Value {")

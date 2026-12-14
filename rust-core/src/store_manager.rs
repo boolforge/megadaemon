@@ -1,20 +1,20 @@
-//! Gestor de tiendas / repos universal — «mega store manager», super ligero.
+//! Universal store / repo manager — lightweight "mega store manager".
 //!
 //! Objective: for MegaDaemon to serve as a single point of download and verification of
-//! *stores* de cualquier tipo (repos deRecovery, módulos Magisk, APKs, payloads
-//! de firmware, herramientas) **sin SDK de terceros, sin binarios externos y sin
-//! shell scripts**: todo en Rust, con `sha2` para integridad y RSA-PKCS#1-v1.5
+//! *stores* of any kind (recovery repos, Magisk modules, APKs, firmware
+//! payloads, tools) **with no third-party SDK, no external binaries, and no
+//! shell scripts**: pure Rust, with `sha2` for integrity and RSA-PKCS#1-v1.5
 //! (PKCS#8/PEM via `rsa` crate) for index signing.
 //!
-//! Principios:
+//! Principles:
 //! * A store descriptor is a flat, versionable JSON.
 //! * The index is **cached** in the local state and verified before use.
 //! * An entry is installed only if its **sha256** matches; if the store declares
 //! public key, the index must also be **signed**.
 //! * Nothing is executed: this module *downloads and verifies*; the installer of each
-//!   tipo (Magisk, APK…) es del consumidor.
+//!   type (Magisk, APK...) belongs to the consumer.
 //!
-//! API (JSON in / JSON out) estable:
+//! Stable API (JSON in / JSON out):
 //!   `list` · `add` · `remove` · `refresh` · `search` · `plan` · `install` · `stats`
 
 use std::collections::BTreeMap;
@@ -31,16 +31,16 @@ use sha2::{Digest, Sha256};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StoreKind {
-    /// Repositorio genérico de ficheros (recovery, GApps, firmware…).
+    /// Generic file repository (recovery, GApps, firmware...).
     #[default]
     Repo,
-    /// Módulos Magisk (ZIP con `module.prop`).
+    /// Magisk modules (ZIP with `module.prop`).
     Magisk,
-    /// APKs sueltos.
+    /// Standalone APKs.
     Apk,
-    /// Payloads de firmware (`payload.bin`).
+    /// Firmware payloads (`payload.bin`).
     Payload,
-    /// Binarios de herramienta.
+    /// Tool binaries.
     Tool,
 }
 
@@ -55,7 +55,7 @@ impl StoreKind {
         }
     }
 
-    /// Subcarpeta de destino dentro del árbol de contenido.
+    /// Destination subfolder inside the content tree.
     pub fn dest_subdir(&self) -> &'static str {
         match self {
             StoreKind::Repo => "repo",
@@ -86,7 +86,7 @@ impl TrustLevel {
     }
 }
 
-/// Descriptor de una tienda.
+/// Store descriptor.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoreDescriptor {
     /// Stable identifier (ASCII, without spaces). Used as folder name.
@@ -94,12 +94,12 @@ pub struct StoreDescriptor {
     pub name: String,
     #[serde(default)]
     pub kind: StoreKind,
-    /// URL base del índice (se le añade `index_path`).
+    /// Index base URL (`index_path` is appended to it).
     pub base_url: String,
-    /// Ruta relativa del índice dentro de `base_url`.
+    /// Relative path of the index under `base_url`.
     #[serde(default = "default_index_path")]
     pub index_path: String,
-    /// Clave pública RSA en base64 de `n` y `e` separados por `:`.
+    /// RSA public key as base64 of `n` and `e` separated by `:`.
     #[serde(default)]
     pub public_key: Option<String>,
     #[serde(default = "default_trust")]
@@ -133,7 +133,7 @@ impl StoreDescriptor {
         }
     }
 
-    /// URL completa del índice.
+    /// Full index URL.
     pub fn index_url(&self) -> String {
         if self.index_path.starts_with("http://")
             || self.index_path.starts_with("https://")
@@ -157,7 +157,7 @@ pub struct StoreEntry {
     pub name: String,
     #[serde(default)]
     pub version: String,
-    /// URL absoluta o relativa a `base_url`.
+    /// Absolute URL or relative to `base_url`.
     pub url: String,
     /// sha256 lowercase (64 hex). Mandatory: without it it is not installed.
     pub sha256: String,
@@ -171,7 +171,7 @@ pub struct StoreEntry {
     pub extra: Map<String, Value>,
 }
 
-/// Índice completo de una tienda (cuerpo + firma opcional).
+/// Full store index (body + optional signature).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoreIndex {
     pub store_id: String,
@@ -180,7 +180,7 @@ pub struct StoreIndex {
     pub entries: Vec<StoreEntry>,
     /// sha256 of the body as downloaded (what is signed).
     pub body_sha256: String,
-    /// Firma RSA base64 sobre el cuerpo; `None` si la tienda no firma.
+    /// Base64 RSA signature over the body; `None` if store is unsigned.
     #[serde(default)]
     pub signature: Option<String>,
 }
@@ -197,7 +197,7 @@ pub enum TrustOutcome {
     SignatureInvalid { reason: String },
 }
 
-/// sha256 en minúsculas de un chunk de datos.
+/// Lowercase sha256 of a data chunk.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -209,16 +209,16 @@ pub fn sha256_hex(data: &[u8]) -> String {
     out
 }
 
-/// ¿Es una cadena hexadecimal de 64 caracteres (sha256)?
+/// Is this a 64-character hex string (sha256)?
 pub fn is_sha256_hex(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 // ---------------------------------------------------------------------------
-// Registro de tiendas
+// Store registry
 // ---------------------------------------------------------------------------
 
-/// Registro persistente de tiendas (`stores.json` en el estado local).
+/// Persistent store registry (`stores.json` in local state).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StoreRegistry {
     #[serde(default)]
@@ -298,7 +298,7 @@ fn validate_id(id: &str) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// Índice: parseo y verificación
+// Index: parsing and verification
 // ---------------------------------------------------------------------------
 
 /// Parses the JSON body of an index and validates each entry.
@@ -419,7 +419,7 @@ pub fn verify_index(
 }
 
 /// SHA-256 DigestInfo DER (RFC 8017, A.2.4) without the ASN.1 lengths part
-/// variables: prefijo fijo + resumen de 32 bytes.
+/// variable part: fixed prefix + 32-byte digest.
 const SHA256_DIGEST_INFO_PREFIX: [u8; 19] = [
     0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05,
     0x00, 0x04, 0x20,
@@ -428,8 +428,8 @@ const SHA256_DIGEST_INFO_PREFIX: [u8; 19] = [
 /// Verifies an RSA PKCS#1 v1.5 signature over SHA-256 **without extra dependencies**.
 ///
 /// It is implemented by hand (modular exponentiation + EM block comparison)
-/// para no depender de la feature `oid` de `sha2` ni tocar `Cargo.toml`.
-/// `Ok(true)` = firma válida, `Ok(false)` = firma incorrecta.
+/// to avoid depending on `sha2`'s `oid` feature or touching `Cargo.toml`.
+/// `Ok(true)` = valid signature, `Ok(false)` = invalid signature.
 pub fn rsa_pkcs1v15_sha256_verify(
     n_bytes: &[u8],
     e_bytes: &[u8],
@@ -485,7 +485,7 @@ pub fn rsa_pkcs1v15_sha256_verify(
     Ok(&tail[SHA256_DIGEST_INFO_PREFIX.len()..] == digest)
 }
 
-/// Clave pública RSA en base64 `n:e` → bytes de `n` y `e`.
+/// Base64 RSA public key `n:e` -> bytes of `n` and `e`.
 pub fn parse_public_key(pk_b64: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
     let raw = Base64::decode_vec(pk_b64.trim())
         .map_err(|e| format!("clave publica no es base64: {e}"))?;
@@ -501,7 +501,7 @@ pub fn parse_public_key(pk_b64: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
     Ok((n, e))
 }
 
-/// Serializa `n:e` a base64 (inverso de `parse_public_key`).
+/// Serializes `n:e` to base64 (inverse of `parse_public_key`).
 pub fn encode_public_key(n: &[u8], e: &[u8]) -> String {
     let mut raw = n.to_vec();
     raw.push(b':');
@@ -510,7 +510,7 @@ pub fn encode_public_key(n: &[u8], e: &[u8]) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Búsqueda
+// Search
 // ---------------------------------------------------------------------------
 
 /// Search for entries by id, name, version, or tag (case-insensitive).
@@ -603,7 +603,7 @@ pub fn install_plan(
     })
 }
 
-/// Deja sólo `[A-Za-z0-9._-]`, sin `..`.
+/// Keeps only `[A-Za-z0-9._-]`, without `..`.
 pub fn sanitize_filename(raw: &str) -> String {
     let mut out: String = raw
         .chars()
@@ -700,7 +700,7 @@ fn hex_digest(d: impl AsRef<[u8]>) -> String {
     out
 }
 
-/// Lee el `module.prop` de un ZIP de módulo Magisk (verifica que lo sea).
+/// Reads `module.prop` from a Magisk module ZIP (verifies it is one).
 pub fn read_magisk_module_prop(zip_path: &Path) -> Result<String, String> {
     let file = fs::File::open(zip_path).map_err(|e| format!("abrir zip: {e}"))?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("zip invalido: {e}"))?;
@@ -718,7 +718,7 @@ pub fn read_magisk_module_prop(zip_path: &Path) -> Result<String, String> {
 }
 
 // ---------------------------------------------------------------------------
-// Caché de índices en disco
+// Disk index cache
 // ---------------------------------------------------------------------------
 
 /// Saves the cached index of a store.
@@ -785,7 +785,7 @@ pub fn refresh_store(
     Ok((index, outcome))
 }
 
-/// Punto de entrada JSON de la API (`action` + `args`).
+/// JSON API entry point (`action` + `args`).
 pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
     let reg_path = state_dir.join("stores").join("stores.json");
     let mut reg = match StoreRegistry::load(state_dir) {
@@ -1045,10 +1045,10 @@ mod tests {
         assert_eq!(idx.store_id, "demo");
         assert_eq!(idx.body_sha256.len(), 64);
         assert_eq!(idx.entries[1].arch.as_deref(), Some("arm64"));
-        // sha256 no hexadecimal -> error
+        // non-hex sha256 -> error
         let bad = r#"{"entries":[{"id":"x","url":"u","sha256":"zz"}]}"#;
         assert!(parse_index("demo", bad).is_err());
-        // falta url -> error
+        // missing url -> error
         let bad2 = r#"{"entries":[{"id":"x","sha256":"1111111111111111111111111111111111111111111111111111111111111111"}]}"#;
         assert!(parse_index("demo", bad2).is_err());
     }
@@ -1057,7 +1057,7 @@ mod tests {
     fn busqueda_cubre_id_nombre_version_y_tags() {
         let idx = parse_index("demo", INDEX_JSON).unwrap();
         assert_eq!(search(&idx, "lsposed").len(), 1);
-        assert_eq!(search(&idx, "PLAY").len(), 1); // sin distinguir mayúsculas
+        assert_eq!(search(&idx, "PLAY").len(), 1); // case-insensitive
         assert_eq!(search(&idx, "1.9.2").len(), 1);
         assert_eq!(search(&idx, "magisk").len(), 1);
         assert_eq!(search(&idx, "").len(), 2);
@@ -1130,17 +1130,17 @@ mod tests {
         assert_eq!(sanitize_filename("ok-name_1.zip"), "ok-name_1.zip");
     }
 
-    /// Fixture real: RSA-2048 generada con OpenSSL, indice firmado con
-    /// `openssl dgst -sha256 -sign` (PKCS#1 v1.5) y clave publica en el
-    /// formato `n:e` que exige `parse_public_key` (base64 del ASCII "n:e").
+    /// Real fixture: RSA-2048 generated with OpenSSL, index signed with
+    /// `openssl dgst -sha256 -sign` (PKCS#1 v1.5), and public key in the
+    /// `n:e` format required by `parse_public_key` (base64 of ASCII "n:e").
     ///
     /// MEASURED on 2026-11-22: the PREVIOUS fixture had the public key in
-    /// binario (260 bytes sin separador ':') => `parse_public_key` devolvia
-    /// "clave publica sin separador ':'" => `verify_index` caia en
-    /// `SignatureInvalid` => **este test no podia pasar jams** (y por tanto
+    /// binary (260 bytes without ':' separator) => `parse_public_key` returned
+    /// "public key missing ':' separator" => `verify_index` fell into
+    /// `SignatureInvalid` => **this test could never pass** (and therefore
     /// the RSA signature was never considered valid).  Regenerated with
-    /// `tools/store_fixtures/store_manager_fixture.sh`, que ademas lo
-    /// VERIFICA con `openssl dgst -sha256 -verify` antes de escribirlo.
+    /// `tools/store_fixtures/store_manager_fixture.sh`, which also
+    /// VERIFIES it with `openssl dgst -sha256 -verify` before writing.
     const FIXTURE_BODY: &str = r#"{"generated_at":"2026-11-20T00:00:00Z","entries":[{"id":"lsposed","name":"LSPosed","version":"1.9.2","url":"files/lsposed.zip","sha256":"2222222222222222222222222222222222222222222222222222222222222222","size":20480}]}"#;
     const FIXTURE_PUBKEY: &str = "APaljkhPFOsjHN/AJ4sGmz9TJ1WuxwSJK6Doj6YPzzhyDqxRnIgmuQK1yUgnDWwtvNUMXK2hmJqGUYB0g0VFpqdr4rkDsXhvmRw/MP6MKp2HugkzxvNT/kC/qWiScsNOnYTtrn1FLbX++KSJunYI60t7v5FI1OOo/HBI2hq8+pYt8YHwYkNnem0tpfLpvMHKxYgrrra/+hwQf7Xt2scpCSjzblpohudTLv3gCJ2vCoD2NHnVDWyA8DK+AfJi604oG1QDTQhr9PDHNtrN+970DLFhlPBb27prcSZHHWqJJiI3Hq+D1sI4f/ff0x/iwbDI6nLtT+PvNGYfnGlvRvnkptM6AQAB";
     const FIXTURE_SIG: &str = "MELSEwuFgyS+EJ23jUwOqdEJchZR7utTpf90T4Dro6IWe5rUKlHJ4E6eNglVVFX4vEo0AO1KMzlOEVO/huQdznzRJ8aqwiAn+m/ApRe4rxUstHhavqHXyZS1jfTF4TTztFm+qSVLVu0IbMM16HkaNAe6b4dh++wMNRGJXv5L/SleeRhzDkhwJ5lPhThwNoJmh9l9Eo8h4OjL3z4g7WMNyjGhCCnXb6b2D0KOik0WemPlVztbNgxJ9bacsGMNElpj2/WVmIobWamTeEBtTnEhhCRgdLko9cN5E7n8JHCZ5qLHF4Swj0B5XNg+5BojTJYAcj1O86bPrBRoHVHoBdX0DA==";
@@ -1163,7 +1163,7 @@ mod tests {
     fn firma_manipulada_o_clave_ajena_se_rechazan() {
         let mut idx = parse_index("fixture", FIXTURE_BODY).unwrap();
         idx.signature = Some(FIXTURE_SIG.to_string());
-        // Cuerpo manipulado (misma firma) -> inválida.
+        // Tampered body (same signature) -> invalid.
         let tampered = FIXTURE_BODY.replace("1.9.2", "1.9.3");
         let out = verify_index(
             &idx,
@@ -1173,7 +1173,7 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(out, TrustOutcome::SignatureInvalid { .. }));
-        // Firma alterada -> inválida.
+        // Altered signature -> invalid.
         let mut idx2 = idx.clone();
         idx2.signature = Some("A".repeat(344));
         let out2 = verify_index(
@@ -1184,7 +1184,7 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(out2, TrustOutcome::SignatureInvalid { .. }));
-        // Clave pública ajena -> inválida.
+        // Foreign public key -> invalid.
         let (n2, e2) = parse_public_key(FIXTURE_PUBKEY).unwrap();
         let mut n3 = n2.clone();
         n3[0] ^= 0xff;
@@ -1233,10 +1233,10 @@ mod tests {
         assert_eq!(out["ok"], json!(true));
         let list = handle_action("list", &json!({}), &d);
         assert_eq!(list["count"], json!(1));
-        // search sin índice cacheado -> error honesto
+        // search without cached index -> honest error
         let s = handle_action("search", &json!({"id":"demo","query":"x"}), &d);
         assert_eq!(s["ok"], json!(false));
-        // install exige confirm
+        // install requires confirm
         let i = handle_action("install", &json!({"id":"demo","entry":"x"}), &d);
         assert_eq!(i["ok"], json!(false));
         let st = handle_action("stats", &json!({}), &d);

@@ -1,26 +1,26 @@
-//! HTTP/transferencias nativo: el "curl" de MegaDaemon.
+//! Native HTTP/transfers: MegaDaemon's built-in "curl".
 //!
-//! POR QUÉ EXISTE (medido el 2026-11-22): el móvil **NO tiene `curl` ni
-//! `wget`** (`toybox wget` → "Unknown command", rc=127).  El daemon se
+//! WHY IT EXISTS (measured 2026-11-22): the phone has **NO `curl` or
+//! `wget`** (`toybox wget` → "Unknown command", rc=127). The daemon was
 //! I was left with no way to download a large asset without depending on Termux
 //! (which cannot be on the critical path).  This module gives that
-//! capacidad **en Rust puro**, sin binarios externos.
+//! capability **in pure Rust**, with no external binaries.
 //!
-//! CRATE ELEGIDO: `ureq 3.5.2` con `rustls`.
-//! * `reqwest` exigiría Tokio (runtime async, ~1 MB y un hilo extra) ⇒
+//! CHOSEN CRATE: `ureq 3.5.2` with `rustls`.
+//! * `reqwest` would require Tokio (async runtime, ~1 MB and an extra thread) ⇒
 //! _huge_ for a daemon that is already multi-threaded.
-//! * `curl`/`isahc` son bindings de libcurl: obligan a compilar o
+//! * `curl`/`isahc` are libcurl bindings: require building or bundling
 //! package libcurl **for Android** ⇒ not valid in a static binary.
-//! * `hyper` es de nivel bajo: habría que reescribir TLS/redirects.
+//! * `hyper` is low-level: would require reimplementing TLS/redirects.
 //! * `ureq` is blocking, with pure TLS (rustls+ring, already in the crate),
 //! without system dependencies ⇒ **compiles and works the same in the
 //! mobile and on the PC**, and the binary does not drag anything external.
 //!
-//! CAPACIDADES (equivalente a las partes útiles de curl):
-//! * descarga con **resume** (`Range`), reintentos con backoff y timeout;
+//! CAPABILITIES (equivalent to the useful parts of curl):
+//! * download with **resume** (`Range`), backoff retries, and timeout;
 //! * check for **size and SHA-256**;
 //! * **parallel** downloads (N workers) for lists of URLs;
-//! * subida por POST/PUT con `Content-Length` real;
+//! * POST/PUT upload with real `Content-Length`;
 //! * `HEAD`/`probe` to know the size and type before downloading;
 //! * progress bar by bytes (for agent: percentage and ETA).
 
@@ -31,22 +31,22 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// Opciones de una transferencia.
+/// Transfer options.
 #[derive(Debug, Clone)]
 pub struct Opciones {
     /// Destination (file).  `None` = memory only.
     pub destino: Option<PathBuf>,
-    /// Cabeceras extra (nombre, valor).
+    /// Extra headers `(name, value)`.
     pub cabeceras: Vec<(String, String)>,
-    /// Timeout global en segundos.
+    /// Global timeout in seconds.
     pub timeout_s: u64,
-    /// Timeout de conexión en segundos.
+    /// Connect timeout in seconds.
     pub timeout_conexion_s: u64,
-    /// Reintentos si falla (o si sale un 5xx/429).
+    /// Retries on failure (or 5xx/429).
     pub reintentos: u32,
     /// Try **resume** (Range) if the destination already exists.
     pub resume: bool,
-    /// SHA-256 esperado del resultado (si se conoce).
+    /// Expected SHA-256 of the result (if known).
     pub sha256_esperado: Option<String>,
     /// Seconds to wait between retries (grows with the attempt).
     pub backoff_s: u64,
@@ -70,7 +70,7 @@ impl Default for Opciones {
     }
 }
 
-/// Resultado de una transferencia.
+/// Transfer result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Resultado {
     pub ok: bool,
@@ -85,7 +85,7 @@ pub struct Resultado {
     #[serde(default)]
     pub blake3: Option<String>,
     pub error: Option<String>,
-    /// Cabeceras de respuesta relevantes (content-length, etag...).
+    /// Relevant response headers (`content-length`, `etag`, ...).
     pub cabeceras: Vec<(String, String)>,
 }
 
@@ -136,7 +136,7 @@ pub struct Cabeza {
     pub cabeceras: Vec<(String, String)>,
 }
 
-/// Consulta las cabeceras de una URL (equivale a `curl -I`).
+/// Queries a URL's headers (equivalent to `curl -I`).
 pub fn head(url: &str, opts: &Opciones) -> Result<Cabeza, String> {
     let ag = agente(opts);
     let resp = ag
@@ -174,7 +174,7 @@ pub fn head(url: &str, opts: &Opciones) -> Result<Cabeza, String> {
     })
 }
 
-/// Hashea los primeros `n` bytes de `path`.
+/// Hashes the first `n` bytes of `path`.
 ///
 /// Used on **resume** downloads: the prefix that was already on the
 /// `.part` is part of the final file, so sha-256 has to
@@ -202,33 +202,33 @@ fn hashear_prefijo(
     Ok(())
 }
 
-/// Descarga una URL a fichero (o a memoria si `destino` es `None`).
+/// Downloads a URL to a file (or memory if `destino` is `None`).
 ///
 /// With `resume = true` and an already existing `.part`, ask for `Range: bytes=N-` ⇒
 /// **what has already been downloaded is not lost** if the connection is cut.
 ///
 /// The final destination **only appears** when the download has finished AND (if
 /// requested) sha-256 works: an incomplete or corrupt file is never
-/// publica.
+/// published.
 pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let t0 = Instant::now();
     let mut bytes_prev = 0u64;
     let mut resumed = false;
 
-    // 0) ¿Dónde se escribe de verdad?  En `<destino>.part`, SIEMPRE: el
+    // 0) Where is it actually written? To `<destino>.part`, ALWAYS: the
     // final destination only appears when the content is complete and
-    //    verificado.
+    //    verified.
     //
     // MEASURED (2026-11-23, quality audit): before the "resume" measured
-    //    el tamaño del DESTINO FINAL (`d`), pero la descarga se escribía en
-    //    el `.part` ⇒ dos bugs:
+    //    the size of the FINAL DESTINATION (`d`), while downloading into
+    //    `.part` ⇒ two bugs:
     // a) a cut download left the `.part` halfway and the destination
-    //         final no existía => `d.exists()` era falso => NO se pedía
+    //         final did not exist => `d.exists()` was false => no Range
     // Range => the `.part` was truncated and the entire download was repeated
     // from scratch (the documented "resume" did not exist);
     // b) if the final destination DID exist (a previous complete download)
-    //         y el `.part` no, se pedía `Range: bytes=<len(destino)>` y la
-    //         cola se guardaba en un `.part` VACÍO => luego se renombraba
+    //         and `.part` did not, it requested `Range: bytes=<len(destino)>`
+    //         and wrote the tail into an EMPTY `.part` => then renamed
     // above good destination => corrupt file.
     // Now the size is measured on the `.part` (the only resumable thing) and the
     // Final destination is not touched until the content is verified.
@@ -260,7 +260,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     if let Some(r) = &rango {
         req = req.header("Range", r);
     }
-    // `Accept-Encoding: identity` por defecto: `ureq` NO descomprime gzip
+    // `Accept-Encoding: identity` by default: `ureq` does NOT auto-decompress
     // only (unlike reqwest) and we don't want a ZIP with the name
     // of the binary.  If the caller sets his own header, he sends his own.
     if !opts
@@ -313,7 +313,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
         bytes_prev = 0;
     }
 
-    // Content-Encoding: br => hay que descomprimir (GitHub y otros
+    // Content-Encoding: br => must decompress (GitHub and other
     // servers use it for large releases).
     let encoding_br = cabeceras
         .iter()
@@ -323,9 +323,9 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let mut hasher3 = blake3::Hasher::new();
     let mut total = bytes_prev;
 
-    // Descarga ATOMICA: se escribe en `<destino>.part` y solo se renombra
+    // ATOMIC download: writes to `<destino>.part` and renames only on
     // finishing well (and with the sha-256 squaring).  If it is cut, the
-    // destino NUNCA queda corrupto: el `.part` sirve para reanudar (Range)
+    // destination is NEVER corrupted: `.part` allows resuming (`Range`)
     // in the next invocation.
 
     match &opts.destino {
@@ -333,15 +333,15 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             if let Some(p) = d.parent() {
                 let _ = std::fs::create_dir_all(p);
             }
-            // Se escribe en el `.part` (o en el destino si no se pudo
-            // preparar) y al final se renombra de forma atomica.
+            // Write to `.part` (or destination if staging failed) and atomically
+            // rename at the end.
             let destino_parcial = parte.clone().unwrap_or_else(|| d.clone());
             // If the server accepted the Range, the prefix already in the
-            // `.part` FORMA PARTE del fichero: se hashea para que el sha-256
+            // `.part` IS PART of the file: hash it so SHA-256 covers the COMPLETE
             // be that of the COMPLETE FILE.  (MEASURED 2026-11-23: before the shah
-            // sólo cubría la cola descargada => con `sha256_esperado` una
+            // only covered the downloaded tail => with `sha256_esperado`, a
             // resumed download could NEVER be successful, even though the file
-            // estuviera bien.)
+            // was intact.)
             if resumed && bytes_prev > 0 {
                 hashear_prefijo(&destino_parcial, bytes_prev, &mut sha, &mut hasher3)
                     .map_err(|e| format!("leer el prefijo {}: {e}", destino_parcial.display()))?;
@@ -360,7 +360,7 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
             //
             // MEASURED (2026-11-23, quality audit): the file branch
             // It did NOT decompress (the memory one did) => the same URL saved in
-            // disco y pedido en memoria daba dos contenidos distintos, y el
+            // disk vs. memory yielded different contents, and SHA-256 was
             // sha-256 was calculated on the compressed bytes (that is, of the
             // file that is not the one the user creates).
             let cuerpo = resp.into_body().into_reader();
@@ -384,12 +384,12 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
                 .map_err(|e| format!("volcar {}: {e}", destino_parcial.display()))?;
             // fsync: the content has to be ON DISK before the
             // final name write it down (if not, a power outage can leave the
-            // destino publicado y vacío).
+            // destination published and empty).
             f.sync_all()
                 .map_err(|e| format!("fsync {}: {e}", destino_parcial.display()))?;
             // NOTE: here it is NOT renamed.  The renaming (publication) is done
             // AFTER checking sha-256 (see below): publish before
-            // de verificar es lo que dejaba ficheros corruptos publicados.
+            // verifying is what left corrupted files published.
         }
         None => {
             let mut buf = vec![0u8; 64 * 1024];
@@ -422,14 +422,14 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     // Atomic PUBLICATION and ONLY if the content is as expected.
     //
     // MEASURED (2026-11-23, quality audit): formerly the renowned
-    // `.part` -> destino se hacia ANTES de comparar el sha-256 ⇒ un fichero
+    // `.part` -> destination happened BEFORE checking SHA-256 ⇒ a
     // that does NOT fit was **published** in the destination: the result said
     // ok=false, but the broken file was already there (the agent that only looks
     // if the file exists, the corrupted one was eaten, and a re-download "resume"
     // above the corrupt).  Now: if the sha doesn't fit, the destiny is NOT
-    // toca (conserva lo que hubiera) y el `.part` se borra (se sabe que
+    // touched (keeps previous copy) and `.part` is deleted (known bad:
     // is wrong: leaving it would cause the next "resume" to follow with a
-    // prefijo corrupto).
+    // corrupted prefix).
     if let (Some(d), Some(p)) = (&opts.destino, &parte) {
         if p != d {
             if error.is_none() {
@@ -457,8 +457,8 @@ pub fn descargar(url: &str, opts: &Opciones) -> Result<Resultado, String> {
 
 /// Download with **retries** and exponential backoff.
 ///
-/// Reintenta en error de red y en 429/5xx (respeta `Retry-After` si el
-/// proveedor lo manda).  4xx (salvo 429) NO se reintenta: no tiene sentido.
+/// Retries on network errors and 429/5xx (respects `Retry-After` if
+/// sent by the server). 4xx (except 429) is NOT retried.
 pub fn descargar_con_reintentos(url: &str, opts: &Opciones) -> Result<Resultado, String> {
     let mut ultimo: Option<Resultado> = None;
     let mut err: Option<String> = None;
@@ -488,7 +488,7 @@ pub fn descargar_con_reintentos(url: &str, opts: &Opciones) -> Result<Resultado,
     Err(err.unwrap_or_else(|| "fallo desconocido".to_string()))
 }
 
-/// Sube un fichero por POST (o PUT) con `Content-Length` real.
+/// Uploads a file via POST (or PUT) with real `Content-Length`.
 pub fn subir(
     url: &str,
     fichero: &Path,
@@ -538,9 +538,9 @@ pub fn subir(
     })
 }
 
-/// Descarga **en paralelo** varias URLs (equivale a `curl --parallel`).
+/// Downloads multiple URLs **in parallel** (equivalent to `curl --parallel`).
 ///
-/// `destino_dir` + el nombre de fichero de la URL.  Devuelve un informe
+/// `destino_dir` + URL filename. Returns a report
 /// with the result of each one and the **global speed** measured.
 pub fn descargar_paralelo(
     urls: &[String],
@@ -613,8 +613,8 @@ pub fn descargar_paralelo(
 /// Text **POST** ⇒ used by the shim proxy to forward to the upstream
 /// language server requests (which are POST).
 ///
-/// MEASURED (2026-11-23): el shim reenviaba TODO con `get_texto` ⇒ un proxy
-/// que manda un POST con un GET no funciona; y el `ureq` por defecto
+/// MEASURED (2026-11-23): shim forwarded EVERYTHING with `get_texto` ⇒ a
+/// proxy sending POST via GET fails; and default `ureq` turns 4xx/5xx
 /// converts 4xx/5xx to error, so a 429 from the supplier was lost
 /// as "transport failure" (the status was essential).
 pub fn post_texto(url: &str, cuerpo: &str, opts: &Opciones) -> Result<(u16, String), String> {

@@ -3,35 +3,35 @@
 //! ## WHY A GO OF YOUR OWN
 //!
 //! The repo disassembly modules (`re_disasm`) return text with
-//! direcciones; para detectar *control-flow flattening* o *predicados opacos*
+//! addresses; to detect *control-flow flattening* or *opaque predicates*
 //! you need to know **which block ends in what** and **what value each has
 //! record**.  Instead of tying the engine to Capstone (whose text changes between
 //! versions) a minimum and stable IR is defined here:
 //!
-//! * [`Ins`]: una instrucción (dirección, mnemónico, operandos en texto).
-//! * [`Flow`]: cómo termina un bloque (salto directo, condicional, indirecto…).
-//! * [`Block`]: bloque básico con su terminador.
+//! * [`Ins`]: one instruction (address, mnemonic, operand text).
+//! * [`Flow`]: how a block ends (direct branch, conditional, indirect…).
+//! * [`Block`]: basic block with its terminator.
 //! * [`Cfg`]: The complete control graph, with successors already calculated.
 //!
 //! The IR is **ISA agnostic**: the text of the operands is normalized
 //! (lowercase, without spaces) so that the heuristics work the same with
-//! `JMP 0x401000` (x86) que con `b 0x401000` (ARM64).
+//! `JMP 0x401000` (x86) as with `b 0x401000` (ARM64).
 //!
 //! ## WHY NOTHING IS EXECUTED
 //!
 //! All analysis is static: bytes and instructions are read, never
-//! ejecuta el binario analizado.
+//! executes the analyzed binary.
 
 #![allow(dead_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Una instrucción desensamblada.
+/// A disassembled instruction.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ins {
     /// Direction of instruction.
     pub addr: u64,
-    /// Mnemónico en minúsculas (`mov`, `jmp`, `cmp`…).
+    /// Lowercase mnemonic (`mov`, `jmp`, `cmp`…).
     pub mnem: String,
     /// Operands in text, already normalized (lower case, without extra spaces).
     pub ops: String,
@@ -47,18 +47,18 @@ impl Ins {
         }
     }
 
-    /// Dirección del operando si es un inmediato hexadecimal (`0x401000`).
+    /// Operand address if it is a hex immediate (`0x401000`).
     pub fn target(&self) -> Option<u64> {
         let t = self.ops.split(',').next()?.trim();
         parse_int(t).and_then(|v| if v >= 0 { Some(v as u64) } else { None })
     }
 
-    /// Primer operando (sin espacios).
+    /// First operand (no spaces).
     pub fn op0(&self) -> &str {
         self.ops.split(',').next().unwrap_or("").trim()
     }
 
-    /// Segundo operando (sin espacios).
+    /// Second operand (no spaces).
     pub fn op1(&self) -> &str {
         self.ops.split(',').nth(1).unwrap_or("").trim()
     }
@@ -68,12 +68,12 @@ impl Ins {
         self.ops.split(',').nth(2).unwrap_or("").trim()
     }
 
-    /// Valor inmediato del operando, si lo es (admite `0x`, decimal y `-`).
+    /// Immediate value of the operand, if any (accepts `0x`, decimal, and `-`).
     pub fn imm(&self) -> Option<i64> {
         parse_int(self.op1())
     }
 
-    /// ¿Es un salto (directo o indirecto)?
+    /// Is it a branch (direct or indirect)?
     pub fn is_jump(&self) -> bool {
         self.mnem.starts_with('j')
             || self.mnem == "b"
@@ -85,7 +85,7 @@ impl Ins {
             || self.mnem == "tbnz"
     }
 
-    /// ¿Es un salto condicional?
+    /// Is it a conditional branch?
     pub fn is_cond_jump(&self) -> bool {
         if !self.is_jump() {
             return false;
@@ -95,7 +95,7 @@ impl Ins {
             "jmp" | "b" | "br" => false,
             _ => {
                 if m.starts_with("b.") {
-                    // `b.eq`, `b.ne`… son saltos condicionales de ARM64.
+                    // `b.eq`, `b.ne`… are ARM64 conditional branches.
                     true
                 } else {
                     matches!(
@@ -130,12 +130,12 @@ impl Ins {
         }
     }
 
-    /// ¿Es una llamada?
+    /// Is it a call?
     pub fn is_call(&self) -> bool {
         self.mnem == "call" || self.mnem == "bl" || self.mnem == "blx"
     }
 
-    /// ¿Es un retorno?
+    /// Is it a return?
     pub fn is_ret(&self) -> bool {
         self.mnem == "ret" || self.mnem.starts_with("ret")
     }
@@ -183,7 +183,7 @@ pub fn normalize_ops(ops: &str) -> String {
     out.trim().to_string()
 }
 
-/// Parsea un inmediato (`0x10`, `10`, `-1`).
+/// Parse an immediate (`0x10`, `10`, `-1`).
 pub fn parse_int(s: &str) -> Option<i64> {
     let t = s.trim().trim_start_matches('#');
     if t.is_empty() {
@@ -198,43 +198,43 @@ pub fn parse_int(s: &str) -> Option<i64> {
 /// How a basic block ends.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Flow {
-    /// Cae al siguiente bloque.
+    /// Falls through to the next block.
     Fallthrough,
-    /// Salto directo incondicional.
+    /// Unconditional direct branch.
     Jump(u64),
-    /// Salto condicional: si se cumple, va a `target`; si no, cae al siguiente.
+    /// Conditional branch: if taken, goes to `target`; otherwise falls through.
     Cond {
         /// True branch destination address.
         target: u64,
         /// Condition mnemonic (`je`, `jne`, `cbz`…).
         cc: String,
     },
-    /// Salto indirecto (tabla de saltos, `jmp rax`, `br x3`…).
+    /// Indirect branch (jump table, `jmp rax`, `br x3`…).
     Indirect {
-        /// Destino si se conoce estáticamente (p. ej. `jmp [rip+tabla]`).
+        /// Target if statically known (e.g., `jmp [rip+table]`).
         target: Option<u64>,
     },
     /// Call: The flow continues to the next statement.
     Call(u64),
     /// Retorno.
     Ret,
-    /// Fin de bloque sin terminador reconocido.
+    /// End of block without a recognized terminator.
     Unknown,
 }
 
-/// Bloque básico: instrucciones + terminador.
+/// Basic block: instructions + terminator.
 #[derive(Clone, Debug)]
 pub struct Block {
-    /// Dirección del bloque.
+    /// Block start address.
     pub addr: u64,
     /// Block instructions (the last one is the one that ends the block).
     pub ins: Vec<Ins>,
-    /// Terminador del bloque.
+    /// Block terminator.
     pub flow: Flow,
 }
 
 impl Block {
-    /// Última instrucción del bloque.
+    /// Last instruction of the block.
     pub fn last(&self) -> Option<&Ins> {
         self.ins.last()
     }
@@ -249,10 +249,10 @@ impl Block {
     }
 }
 
-/// Grafo de control de control: bloques + mapa por dirección.
+/// Control-flow graph: blocks + address map.
 #[derive(Clone, Debug, Default)]
 pub struct Cfg {
-    /// Bloques en orden de dirección.
+    /// Blocks ordered by address.
     pub blocks: Vec<Block>,
 }
 
@@ -288,9 +288,9 @@ impl Cfg {
         Cfg { blocks }
     }
 
-    /// Construye el CFG a partir de un desensamblado (`(dirección, texto)`).
+    /// Build the CFG from disassembled output (`(address, text)`).
     ///
-    /// El texto es el que devuelve Capstone/iced: `"mov w0, #0x1234"`.
+    /// Text is as returned by Capstone/iced: `"mov w0, #0x1234"`.
     pub fn desde_disasm(instrs: &[(u64, String)]) -> Cfg {
         let ins: Vec<Ins> = instrs
             .iter()
@@ -305,17 +305,17 @@ impl Cfg {
         Cfg::from_ins(&ins)
     }
 
-    /// Índice del bloque que empieza en `addr`.
+    /// Index of the block starting at `addr`.
     pub fn index_of(&self, addr: u64) -> Option<usize> {
         self.blocks.iter().position(|b| b.addr == addr)
     }
 
-    /// Bloque que empieza en `addr`.
+    /// Block starting at `addr`.
     pub fn block_at(&self, addr: u64) -> Option<&Block> {
         self.blocks.iter().find(|b| b.addr == addr)
     }
 
-    /// Sucesores de un bloque (direcciones).
+    /// Successors of a block (addresses).
     pub fn succs(&self, b: &Block) -> Vec<u64> {
         let mut out = Vec::new();
         match b.flow {
@@ -356,7 +356,7 @@ impl Cfg {
         addrs.get(pos + 1).copied()
     }
 
-    /// Grafo de adyacencia (dirección -> sucesores).
+    /// Adjacency graph (address -> successors).
     pub fn edges(&self) -> BTreeMap<u64, Vec<u64>> {
         let mut m = BTreeMap::new();
         for b in &self.blocks {
@@ -365,7 +365,7 @@ impl Cfg {
         m
     }
 
-    /// Grado de entrada de cada bloque (cuántos bloques lo apuntan).
+    /// In-degree of each block (how many blocks point to it).
     pub fn in_degree(&self) -> BTreeMap<u64, usize> {
         let mut m: BTreeMap<u64, usize> = BTreeMap::new();
         for b in &self.blocks {
@@ -384,7 +384,7 @@ impl Cfg {
         v
     }
 
-    /// Conjunto de direcciones alcanzables desde `addr`.
+    /// Set of addresses reachable from `addr`.
     pub fn reachable(&self, addr: u64) -> BTreeSet<u64> {
         let mut seen = BTreeSet::new();
         let mut stack = vec![addr];
@@ -407,22 +407,22 @@ impl Cfg {
 /// Dispatcher detected on a real CFG (from disassembly).
 #[derive(Clone, Debug)]
 pub struct DispatcherCfg {
-    /// Dirección del bloque dispatcher.
+    /// Dispatcher block address.
     pub addr: u64,
-    /// Texto del salto indirecto (`rax`, `[rip+0x1234]`…).
+    /// Indirect branch text (`rax`, `[rip+0x1234]`…).
     pub destino_indirecto: String,
-    /// Grado de entrada: cuántos bloques saltan al dispatcher.
+    /// In-degree: how many blocks branch to the dispatcher.
     pub grado_entrada: usize,
     /// State variable (register) that is assigned before jumping.
     pub variable_estado: String,
-    /// Casos: (valor del estado -> bloque destino).
+    /// Cases: (state value -> target block).
     pub casos: Vec<(i64, u64)>,
 }
 
 /// Detects the dispatcher of a **real** (disassembled) CFG.
 ///
 /// Heuristic: the dispatcher is the block with the highest degree of input; the
-/// "setters" son los bloques que le asignan un estado (un `mov reg, inm`
+/// "setters" are the blocks that assign a state (`mov reg, imm`
 /// just before the jump) and the cases are paired state -> block.
 pub fn detectar_dispatcher_cfg(cfg: &Cfg) -> Option<DispatcherCfg> {
     let in_deg = cfg.in_degree();
@@ -439,7 +439,7 @@ pub fn detectar_dispatcher_cfg(cfg: &Cfg) -> Option<DispatcherCfg> {
     }
     let (addr, grado) = mejor?;
     // State variable: the record assigned in the blocks that go to the
-    // dispatcher (deben coincidir).
+    // dispatcher (must match).
     let mut variable = String::new();
     let mut casos: Vec<(i64, u64)> = Vec::new();
     for b in &cfg.blocks {

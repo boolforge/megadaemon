@@ -2,14 +2,14 @@
 //!
 // ! What are you doing
 //! --------
-//! * **SQLite**: intercepta `sqlite3_open_v2`, `sqlite3_prepare_v2` y
-//!   `sqlite3_step` y registra la ruta de la base y la consulta.
-//! * **Red**: intercepta `connect`, `sendto` y `getaddrinfo` y registra
+//! * **SQLite**: intercepts `sqlite3_open_v2`, `sqlite3_prepare_v2`, and
+//!   `sqlite3_step`, logging the database path and query.
+//! * **Network**: intercepts `connect`, `sendto`, and `getaddrinfo`, logging
 // !   **host:port**.  This is what **the endpoint patch verifies**:
 // !   If after patching it still appears
 //! `daily-cloudcode-pa.googleapis.com`, the patch is not applied.
-//! * **Ficheros**: intercepta `open`, `openat` y `unlink` y registra ruta y
-//!   acción.
+//! * **Files**: intercepts `open`, `openat`, and `unlink`, logging path and
+//!   action.
 //!
 // ! Everything goes to **NDJSON** (one line per event) with the credentials
 // ! **written** with the same policy as the daemon shim
@@ -19,7 +19,7 @@
 //! -----------------------------------------------------------------------
 // ! On Android the linker resolves the symbols **when loading** the library
 // ! (immediate link): when the payload comes in, the app calls are already
-//! apuntan a la implementación original ⇒ exportar `sqlite3_prepare_v2` no
+//! already point to the original implementation ⇒ exporting `sqlite3_prepare_v2`
 // ! I would change nothing.  What does work is to **rewrite the GOT slot**
 // ! each module that imports that symbol: from there, all calls
 // ! from that module they pass through our hook.
@@ -29,11 +29,11 @@
 //!
 // ! * all system calls used by the payload itself go through
 //! direct `syscall()` (never by the PLT) ⇒ does not self-intercept;
-//! * el constructor va envuelto en `catch_unwind`;
+//! * constructor is wrapped in `catch_unwind`;
 // ! * if a symbol cannot be resolved, that hook is **not installed**;
 // ! * If a GOT slot cannot be patched, it is skipped and continued.
 //!
-//! Compilación: `cargo build --release --target aarch64-linux-android`
+//! Build: `cargo build --release --target aarch64-linux-android`
 //! (the CI does this; see `.github/workflows/build.yml`).
 
 mod elf;
@@ -54,7 +54,7 @@ use sys::{
 // Originals (dlsym)
 // ========================================================================= //
 
-/// Las implementaciones originales (resueltas con `dlsym`).
+/// Original implementations (resolved via `dlsym`).
 #[derive(Default)]
 struct Originales {
     sqlite3_open_v2: Option<FnSqliteOpenV2>,
@@ -102,7 +102,7 @@ fn originales() -> &'static Originales {
 }
 
 // ========================================================================= //
-// Utilidades
+// Utilities
 // ========================================================================= //
 
 // / Trim a detail so that the NDJSON does not grow without limit.
@@ -130,10 +130,10 @@ fn ruta_interna(ruta: &str) -> bool {
     INTERNAS.iter().any(|p| ruta.starts_with(p) || ruta.contains(p))
 }
 
-/// Describe un `sockaddr` como `host:puerto` (o `unix:...`).
+/// Formats a `sockaddr` as `host:port` (or `unix:...`).
 ///
-/// MEDIDO (2026-12-01): la lectura de la memoria del `sockaddr` vive en la
-/// FRONTERA ([`sys::describir_sockaddr`]): aquí no queda ningún `unsafe`.
+/// MEASURED (2026-12-01): reading `sockaddr` memory lives in the
+/// BOUNDARY ([`sys::describir_sockaddr`]): no `unsafe` remains here.
 fn describir_sockaddr(addr: *const sockaddr, len: socklen_t) -> String {
     sys::describir_sockaddr(addr, len)
 }
@@ -142,7 +142,7 @@ fn describir_sockaddr(addr: *const sockaddr, len: socklen_t) -> String {
 // Hooks
 // ========================================================================= //
 
-/// `sqlite3_open_v2`: ruta de la base de datos.
+/// `sqlite3_open_v2`: database path.
 #[no_mangle]
 pub extern "C" fn sqlite3_open_v2(
     filename: *const c_char,
@@ -158,7 +158,7 @@ pub extern "C" fn sqlite3_open_v2(
     }
 }
 
-/// `sqlite3_prepare_v2`: la consulta.
+/// `sqlite3_prepare_v2`: SQL query.
 #[no_mangle]
 pub extern "C" fn sqlite3_prepare_v2(
     db: *mut c_void,
@@ -175,7 +175,7 @@ pub extern "C" fn sqlite3_prepare_v2(
     }
 }
 
-/// `sqlite3_step`: la ejecución de la consulta.
+/// `sqlite3_step`: query execution.
 #[no_mangle]
 pub extern "C" fn sqlite3_step(stmt: *mut c_void) -> c_int {
     log::evento("sqlite", "step", Some("stmt"));
@@ -185,7 +185,7 @@ pub extern "C" fn sqlite3_step(stmt: *mut c_void) -> c_int {
     }
 }
 
-/// `connect`: el host y el puerto de cada socket.
+/// `connect`: host and port of each socket.
 #[no_mangle]
 pub extern "C" fn connect(sockfd: c_int, addr: *const sockaddr, len: socklen_t) -> c_int {
     let destino = describir_sockaddr(addr, len);
@@ -196,8 +196,8 @@ pub extern "C" fn connect(sockfd: c_int, addr: *const sockaddr, len: socklen_t) 
     }
 }
 
-/// `sendto`: el destino y el tamaño ( **nunca** el contenido: puede llevar la
-/// credencial).
+/// `sendto`: destination and size (**never** contents: may carry
+/// credentials).
 #[no_mangle]
 pub extern "C" fn sendto(
     sockfd: c_int,
@@ -215,7 +215,7 @@ pub extern "C" fn sendto(
     }
 }
 
-/// `getaddrinfo`: el **nombre** que la app resuelve.  Es el gancho que
+/// `getaddrinfo`: **hostname** resolved by the app. This is the hook that
 // /check endpoint patch.
 #[no_mangle]
 pub extern "C" fn getaddrinfo(
@@ -243,24 +243,24 @@ pub extern "C" fn getaddrinfo(
     }
 }
 
-/// `open`: fichero abierto.
+/// `open`: opened file.
 ///
-/// MEDIDO (2026-12-01): esta función **no** se exporta con el nombre `open`
-/// (y por eso se llama `hook_open` en Rust).  Motivo: la std declara el
-/// símbolo `open` del runtime con firma **variádica**
-/// (`unsafe extern "C" fn(*const i8, i32, ...) -> i32`) ⇒ definirlo con
-/// `#[no_mangle]` (o con `#[export_name]`) y otra firma da el error del
-/// compilador *"invalid definition of the runtime `open` symbol used by the
+/// MEASURED (2026-12-01): this function is **not** exported as `open`
+/// (hence named `hook_open` in Rust). Reason: std declares the runtime
+/// `open` symbol as **variadic**
+/// (`unsafe extern "C" fn(*const i8, i32, ...) -> i32`) ⇒ defining it with
+/// `#[no_mangle]` (or `#[export_name]`) and another signature causes the
+/// compiler error *"invalid definition of the runtime `open` symbol used by
 // / standard library"*, and with the exact Rust variadic signature **does not allow reading**
-/// el argumento `mode` (el modo con el que se crea el fichero) ⇒ el gancho
+/// the `mode` argument (file creation mode) ⇒ the hook
 // / could not forward the call.
 ///
 // / **What is lost**: modules that are loaded **after** the payload are not
-/// enlazan su `open` con el gancho (los que ya estaban cargados **sí**: el
+/// bind their `open` to the hook (already-loaded ones **do**: the
 // / GOT patch rewrites the slot, which is the main mechanism and
 // / the only one that works on Android, as the module explains).
-/// El resto de los ganchos (`sqlite3_*`, `connect`, `sendto`, `getaddrinfo`,
-/// `openat`, `unlink`) **sí** se exportan, porque sus firmas coinciden con
+/// All other hooks (`sqlite3_*`, `connect`, `sendto`, `getaddrinfo`,
+/// `openat`, `unlink`) **are** exported because their signatures match
 // / those of the std and there is no conflict.
 pub extern "C" fn hook_open(path: *const c_char, flags: c_int, mode: libc::c_uint) -> c_int {
     if let Some(p) = sys::leer_cstr(path, 1024) {
@@ -274,7 +274,7 @@ pub extern "C" fn hook_open(path: *const c_char, flags: c_int, mode: libc::c_uin
     }
 }
 
-/// `openat`: fichero abierto (con directorio de referencia).
+/// `openat`: opened file (relative to dirfd).
 #[no_mangle]
 pub extern "C" fn openat(
     dirfd: c_int,
@@ -293,7 +293,7 @@ pub extern "C" fn openat(
     }
 }
 
-/// `unlink`: fichero borrado.
+/// `unlink`: deleted file.
 #[no_mangle]
 pub extern "C" fn unlink(path: *const c_char) -> c_int {
     if let Some(p) = sys::leer_cstr(path, 1024) {
@@ -325,7 +325,7 @@ impl Zona {
     }
 }
 
-/// Lee `/proc/self/maps`.
+/// Reads `/proc/self/maps`.
 fn zonas_propio() -> Vec<Zona> {
     let mut out = Vec::new();
     let texto = match std::fs::read_to_string("/proc/self/maps") {
@@ -377,9 +377,9 @@ fn bias_de(zonas: &[Zona], ruta: &str) -> u64 {
 
 // / Address of our hook for a symbol name (if we have one).
 fn destino_de(nombre: &str) -> Option<u64> {
-    // MEASURED (2026-12-01): the signature aliases are those of the FRONTERA and are
-    // SEGUROS (`extern "C" fn`, no `unsafe extern "C" fn`): la ABI en C es
-    // idéntica, pero así el gancho no necesita bloques `unsafe`.
+    // MEASURED (2026-12-01): signature aliases come from the BOUNDARY and are
+    // SAFE (`extern "C" fn`, not `unsafe extern "C" fn`): C ABI is identical,
+    // so hooks need no `unsafe` blocks.
     let p: Option<*const ()> = match nombre {
         "sqlite3_open_v2" => {
             let f: FnSqliteOpenV2 = sqlite3_open_v2;
@@ -422,7 +422,7 @@ fn destino_de(nombre: &str) -> Option<u64> {
     p.map(|x| x as u64)
 }
 
-/// Escribe un puntero en una ranura del GOT (con `mprotect` si hace falta).
+/// Writes a pointer into a GOT slot (with `mprotect` if needed).
 fn escribir_ranura(zonas: &[Zona], addr: u64, valor: u64) -> bool {
     let pagina = addr & !0xFFF;
     let zona = zonas.iter().find(|z| z.contiene(pagina));
@@ -435,8 +435,8 @@ fn escribir_ranura(zonas: &[Zona], addr: u64, valor: u64) -> bool {
     } else {
         (libc::PROT_READ) as i32
     };
-    // MEDIDO (2026-12-01): el `mprotect` y la escritura en la ranura del GOT
-    // viven en la FRONTERA ([`sys::escribir_ranura`]); aquí sólo se decide
+    // MEASURED (2026-12-01): `mprotect` and the GOT slot write live in the
+    // BOUNDARY ([`sys::escribir_ranura`]); here we only decide
     // if the page protection needs to be changed.
     sys::escribir_ranura(
         pagina,
@@ -488,8 +488,8 @@ fn parchear_got() -> (usize, usize) {
 
 // / Entry point: install the hooks.
 ///
-/// Se puede llamar a mano (`dlsym("megadaemon_hooks_init")`) y además se
-/// llama **automáticamente** al cargar la librería (`.init_array`).
+/// Can be called manually (`dlsym("megadaemon_hooks_init")`) and is also
+/// invoked **automatically** on library load (`.init_array`).
 #[no_mangle]
 pub extern "C" fn megadaemon_hooks_init() {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -529,7 +529,7 @@ pub extern "C" fn megadaemon_hooks_init() {
     }));
 }
 
-/// Constructor: se ejecuta al hacer `dlopen` de la librería.
+/// Constructor: runs when the library is `dlopen`ed.
 #[used]
 # [link_section=".init_array"]
 static CONSTRUCTOR: extern "C" fn() = megadaemon_hooks_init;

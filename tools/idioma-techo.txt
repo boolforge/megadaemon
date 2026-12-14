@@ -86,5 +86,10 @@
 # deploy/ (the PC tools are native now) and its new code is written in American
 # English: the gate measures 2.940, so the ceiling follows it DOWN (2.950 ->
 # 2.940).
-idioma|2940
+# MEASURED (2026-12-14, American English translation sweep): after fixing the
+# `md-gates lang` scanner (which raised the true baseline to 5,099), 150+ files
+# across `rust-core/`, `crates/`, `deploy/`, `tools/`, and `reference/python/`
+# were translated to American English. The gate measures 1,753, so the ceiling
+# follows it DOWN (2,940 -> 1,753).
+idioma|1753
 britanico|0

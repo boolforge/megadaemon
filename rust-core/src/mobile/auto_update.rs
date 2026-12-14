@@ -1,6 +1,6 @@
-//! **Auto-actualización nativa** (porta `deploy/auto-update.sh`).
+//! **Native auto-update** (ports `deploy/auto-update.sh`).
 //!
-//! QUÉ HACÍA EL SHELL
+//! WHAT THE SHELL DID
 //! ------------------
 //! `deploy/auto-update.sh` (169 lines) was the instance updater:
 //!
@@ -12,23 +12,23 @@
 //! previous version (which remains in the previous directory).
 //!
 //! Shell guarantees: you never delete the old version until the new one
-//! arranca bien; todo queda auditado en `$STATE/update.log`; es idempotente.
+//! boots cleanly; everything is audited in `$STATE/update.log`; it is idempotent.
 //!
-//! QUÉ CAMBIA AL PORTARLO
+//! WHAT CHANGES IN THE PORT
 //! ----------------------
 //! * **Download, hash verification and installation already exist**:
-//!   [`crate::self_update::aplicar`] (descarga el asset, **exige** el
+//!   [`crate::self_update::aplicar`] (downloads the asset, **requires**
 //! `.sha256`, check that the SHA matches, **run `self-test` before
 //! install**, leave the `.prev` for rollback and note
-//!   `binario_malo.sha256` para no reinstalar un asset que ya murió).
+//!   `binario_malo.sha256` to avoid reinstalling an asset that already died).
 //! None of that is reimplemented here.
 //! * What WAS typical of the shell and is preserved: the **versioned directory**
-//!   (`<prefijo>/versions/<sha>/`), el enlace `current`, la poda de las
+//!   (`<prefix>/versions/<sha>/`), the `current` symlink, pruning of
 //! old versions, the removal of obsolete web templates (so that
 //! the embedded is served) and the `current_sha` of the state.
-//! * Todo se escribe **de forma atómica**.
+//! * Everything is written **atomically**.
 //!
-//! Autor: sesión root de MegaDaemon (2026-11-30).
+//! Author: MegaDaemon root session (2026-11-30).
 
 use std::path::{Path, PathBuf};
 
@@ -69,10 +69,10 @@ fn rastro_lineas() -> usize {
 /// Name of the file with the active version (`<state_dir>/current_sha`).
 pub const NOMBRE_CURRENT_SHA: &str = "current_sha";
 
-/// Opciones del auto-actualizador.
+/// Auto-updater options.
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// ¿Cuántas versiones se conservan en `versions/`?
+    /// How many versions are kept in `versions/`?
     pub conservar_versiones: usize,
     /// Is the update applied?  (false = just check)
     pub aplicar: bool,
@@ -90,7 +90,7 @@ impl Default for Opciones {
     }
 }
 
-/// El directorio de versiones (`<prefijo>/versions`).
+/// Versions directory (`<prefix>/versions`).
 pub fn directorio_de_versiones(cfg: &super::Config) -> PathBuf {
     Path::new(&cfg.prefijo).join("versions")
 }
@@ -108,7 +108,7 @@ pub fn current_sha(cfg: &super::Config) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// **ESTADO**: qué versión está activa y qué hay en `versions/`.
+/// **STATUS**: which version is active and what is in `versions/`.
 pub fn estado(cfg: &super::Config) -> Veredicto {
     let mut eslabones = Vec::new();
 
@@ -137,7 +137,7 @@ pub fn estado(cfg: &super::Config) -> Veredicto {
         false,
     ));
 
-    // El binario en disco frente al **en servicio**: si difieren, el proceso
+    // Binary on disk vs **in service**: if they differ, the process
     // continue with the old code (MEASURED 2026-11-25: the mobile was 7 hours
     // with the old binary in memory).
     let desfasado = crate::self_update::desfasado();
@@ -186,7 +186,7 @@ pub fn comprobar(cfg: &super::Config) -> Veredicto {
     }
 }
 
-/// **ACTUALIZAR**: comprueba, instala (verificada), versiona y poda.
+/// **UPDATE**: checks, installs (verified), versions, and prunes.
 ///
 /// It is **idempotent**: if it is already up to date, it does not download or write anything.
 pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
@@ -231,7 +231,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     }
 
     // 2) install: **the engine that already exists** (sha256 required + `self-test`
-    //    antes de instalar + `.prev` + `binario_malo.sha256`).
+    //    before installing + `.prev` + `binario_malo.sha256`).
     let resultado = match crate::self_update::aplicar(&bin) {
         Ok(r) => r,
         Err(e) => {
@@ -258,7 +258,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     ));
 
     if !resultado.instalado {
-        // Nada nuevo en disco: no se versiona ni se poda nada.
+        // Nothing new on disk: nothing is versioned or pruned.
         return veredicto(eslabones);
     }
 
@@ -351,7 +351,7 @@ pub fn actualizar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
 /// size), which is active, which is in service and the trace of what has been
 /// passed (the auto-updater log).
 ///
-/// MEASURED (2026-12-04, el jefe): el panel de actualización daba TRES
+/// MEASURED (2026-12-04, user): the update panel only showed THREE
 /// links and nothing more: neither what versions there were, nor when each was installed.
 /// one, or what happened.  This is what was missing to be able to answer "what
 /// have it installed and why hasn't it been updated?" without leaving the UI.
@@ -417,11 +417,11 @@ pub fn historial(cfg: &super::Config) -> serde_json::Value {
 }
 
 /// **Publish version**: Copy the installed binary to the versioned directory
-/// y apunta el enlace `current` a él.
+/// and points the `current` symlink to it.
 ///
-/// Es la parte del shell que NO existía en `self_update` (que sólo deja el
-/// `.prev`).  La copia se hace **de forma atómica** y el enlace se cambia con
-/// `rename` (atómico) ⇒ nunca hay un `current` a medias.
+/// This is the shell part that did NOT exist in `self_update` (which only leaves
+/// `.prev`). The copy is done **atomically** and the symlink is swapped with
+/// `rename` (atomic) => `current` is never half-written.
 pub fn publicar_version(
     cfg: &super::Config,
     short: &str,
@@ -432,7 +432,7 @@ pub fn publicar_version(
     let datos = std::fs::read(origen).map_err(|e| format!("leer {}: {e}", origen.display()))?;
     crate::util_fs::write_atomic(&destino, &datos, 0o755)?;
 
-    // El enlace `current`: se crea en `.new` y se renombra encima (atómico).
+    // The `current` symlink: created as `.new` and renamed over (atomic).
     let current = Path::new(&cfg.prefijo).join("current");
     let tmp = Path::new(&cfg.prefijo).join("current.new");
     let _ = std::fs::remove_file(&tmp);
@@ -461,11 +461,11 @@ pub fn listar_versiones(cfg: &super::Config) -> Vec<String> {
     out
 }
 
-/// **Poda** las versiones viejas: conserva las `conservar` más recientes (por
-/// fecha de modificación) y borra el resto.
+/// **Prunes** old versions: keeps the `conservar` most recent (by
+/// modification time) and deletes the rest.
 ///
-/// MEASURED: el shell usaba `ls -1dt "$VERSIONS"/* | tail -n +4` (la más nueva
-/// primero, se quedaban las tres primeras).  Aquí lo mismo, pero sin `ls`.
+/// MEASURED: shell used `ls -1dt "$VERSIONS"/* | tail -n +4` (newest
+/// first, keeping the first three). Same here, without `ls`.
 pub fn podar_versiones(cfg: &super::Config, conservar: usize) -> Vec<String> {
     let dir = directorio_de_versiones(cfg);
     let conservar = conservar.max(1);
@@ -498,7 +498,7 @@ pub fn podar_versiones(cfg: &super::Config, conservar: usize) -> Vec<String> {
     borradas
 }
 
-/// **Retira las plantillas web obsoletas** (más antiguas que `referencia`).
+/// **Removes obsolete web templates** (older than `referencia`).
 ///
 /// MEASURED (2026-11-23): An OLD web template on disk takes precedence over
 /// the embedded ⇒ after updating the binary, the mobile continued serving the UI
@@ -538,7 +538,7 @@ pub fn es_mas_viejo(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    // `pruebas` hangs off the parent (`instalador`), not `movil`.
     use super::super::pruebas::{foto, nombres, temporal};
     use std::time::{Duration, SystemTime};
 
@@ -548,7 +548,7 @@ mod tests {
         (raiz, cfg)
     }
 
-    /// Crea una versión en `versions/<short>` con una fecha concreta.
+    /// Creates a version in `versions/<short>` with a specific timestamp.
     fn crear_version(cfg: &super::super::Config, short: &str, edad: Duration) {
         let dir = directorio_de_versiones(cfg).join(short);
         std::fs::create_dir_all(&dir).unwrap();
@@ -564,7 +564,7 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // LA PODA
+    // PRUNING
     // ------------------------------------------------------------------
 
     /// MEASURED (2026-11-21): the mobile phone was left with **41 MB per version** ⇒
@@ -596,7 +596,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
-    /// Podar dos veces no cambia nada (idempotente).
+    /// Pruning twice changes nothing (idempotent).
     #[test]
     fn la_poda_es_idempotente() {
         let (raiz, cfg) = movil_falso("au-poda-idem");
@@ -615,13 +615,13 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // LAS PLANTILLAS OBSOLETAS
+    // OBSOLETE TEMPLATES
     // ------------------------------------------------------------------
 
     /// MEASURED (2026-11-23): an OLD web template on disk takes priority
     /// about the embedded ⇒ after updating the binary, the mobile still
     /// serving UI V1.  Rule: If the template is **older** than the
-    /// binario nuevo, se borra.
+    /// new binary, it is deleted.
     #[test]
     fn la_plantilla_obsoleta_se_retira_y_la_nueva_no() {
         let (raiz, cfg) = movil_falso("au-plantilla");
@@ -631,14 +631,14 @@ mod tests {
         let bin = cfg.binario();
         std::fs::write(&bin, b"binario nuevo").unwrap();
 
-        // La plantilla es 10 minutos más ANTIGUA que el binario => se retira.
+        // Template is 10 minutes OLDER than the binary => removed.
         let vieja = web.join("cockpit_v2.html");
         std::fs::write(&vieja, b"<html>vieja</html>").unwrap();
         let f = std::fs::File::options().write(true).open(&vieja).unwrap();
         f.set_modified(SystemTime::now() - Duration::from_secs(600))
             .unwrap();
 
-        // La del CSS es MÁS NUEVA que el binario => se queda.
+        // CSS is NEWER than the binary => kept.
         let nueva = web.join("webui_v2.css");
         std::fs::write(&nueva, b"/* nueva */").unwrap();
         let f2 = std::fs::File::options().write(true).open(&nueva).unwrap();
@@ -657,11 +657,11 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // LA VERSIÓN PUBLICADA
+    // PUBLISHED VERSION
     // ------------------------------------------------------------------
 
     /// Publishing the version twice leaves the same status (the link
-    /// `current` se cambia con `rename` ⇒ atómico).
+    /// `current` is swapped via `rename` => atomic).
     #[test]
     fn publicar_version_es_idempotente() {
         let (raiz, cfg) = movil_falso("au-version");
@@ -683,7 +683,7 @@ mod tests {
         assert!(current.exists(), "tiene que estar el enlace current");
         let destino = std::fs::read_link(&current).unwrap();
         assert_eq!(destino, r1);
-        // Y no queda ningún temporal.
+        // And no temp file remains.
         let sucios: Vec<String> = nombres(&Path::new(&cfg.prefijo))
             .into_iter()
             .filter(|n| n.contains(".tmp-") || n == "current.new")

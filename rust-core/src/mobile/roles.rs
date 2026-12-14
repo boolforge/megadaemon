@@ -5,38 +5,38 @@
 //! The mobile stack is **five** roles that relaunch each other:
 //!
 //! ```text
-//!   keeper ──relanza──▶ supervisor ──relanza──▶ daemon
+//!   keeper ──relaunches──▶ supervisor ──relaunches──▶ daemon
 //!                            │
-//!                            └──gestiona──▶ cloudflared (túnel)
+//!                            └──manages──▶ cloudflared (tunnel)
 //! ```
 //!
 //! MEASURED (2026-11-28, Samsung+Magisk mobile): the stack **multiplied**
-//! (4 supervisores, 5 `cloudflared`, 4 watchdogs, 6 daemons, `load1=58`)
-//! porque la pregunta "¿esta vivo?" se contestaba **leyendo el `cmdline`**:
-//! con SELinux ese `cmdline` no se puede leer ⇒ el proceso se descartaba ⇒
+//! (4 supervisors, 5 `cloudflared`, 4 watchdogs, 6 daemons, `load1=58`)
+//! because "is it alive?" was answered by **reading `cmdline`**:
+//! under SELinux that `cmdline` is unreadable ⇒ the process was skipped ⇒
 //! the guardian believed the supervisor was dead and relaunched him BEHIND
-//! del vivo.
+//! the live one.
 //!
 //! Here the classification is done with **three sources**, in order of
-//! fiabilidad:
+//! reliability:
 //!
-//! 1. **Fichero de PID + cerrojo** (sin `/proc`): [`crate::procs`].
-//! 2. **`argv` elemento a elemento** (sólo cuando se puede leer).
-//! 3. **Nunca** por subcadena del `cmdline` (el `grep -lsaF` del shell).
+//! 1. **PID file + lock** (no `/proc`): [`crate::procs`].
+//! 2. **`argv` element by element** (only when readable).
+//! 3. **Never** by `cmdline` substring (the shell's `grep -lsaF`).
 //!
 //! THE WRAPPER RULE
 //! -----------------------
-//! MEASURED (2026-11-28): un envoltorio (`sh -c "…"` o `setsid nohup sh …`)
+//! MEASURED (2026-11-28): a wrapper (`sh -c "…"` or `setsid nohup sh …`)
 //! **DOES NOT count as the role**: it is the caster, not the role.  The installer
-//! (`tools/megadaemon-movil.sh`) cuenta los roles así, y por eso el
-//! `grep -lsa` del shell contaba **3** supervisores donde había **1** (el
-//! propio `grep` + su envoltorio + el supervisor).
+//! (`tools/megadaemon-movil.sh`) counts roles this way, which is why the
+//! shell's `grep -lsa` counted **3** supervisors when there was **1** (the
+//! `grep` itself + its wrapper + the supervisor).
 //!
-//! EL RUNTIME NATIVO
+//! THE NATIVE RUNTIME
 //! -----------------
 //! When the supervisor is **native**, its `argv` will NOT be
-//! `sh /data/adb/service.d/99-megadaemon.sh` sino
-//! `megadaemon-movil supervise`.  Este módulo reconoce **las dos** formas,
+//! `sh /data/adb/service.d/99-megadaemon.sh` but
+//! `megadaemon-movil supervise`. This module recognizes **both** forms,
 //! so that the diagnosis and the guardian serve during the transition.
 
 use crate::procs;
@@ -44,12 +44,12 @@ use crate::self_repair::{Proceso, Rol};
 
 /// The role of a mobile stack process.
 ///
-/// Los cinco primeros son los de [`crate::self_repair::Rol`] (los que
+/// The first five match [`crate::self_repair::Rol`] (the ones
 /// already classifies the self-healing engine).  The last two are the ones
 /// the native runtime adds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RolMovil {
-    /// El supervisor (arranca y mantiene el daemon).
+    /// The supervisor (starts and maintains the daemon).
     Supervisor,
     /// The Overseer's Guardian.
     Keeper,
@@ -117,11 +117,11 @@ pub const SUBCOMANDOS_NATIVOS: &[(&str, RolMovil)] = &[
     ("antigravity", RolMovil::Antigravity),
 ];
 
-/// ¿Este `argv` es un **ENVOLTORIO** (el lanzador) y no el rol de verdad?
+/// Is this `argv` a **WRAPPER** (launcher) rather than the actual role?
 ///
-/// MEASURED (2026-11-28): el shell descartaba los procesos cuyo `cmdline`
-/// empezaba por `sh -c ` o contenía `/sh -c `.  Aquí se hace lo mismo, pero
-/// elemento a elemento: `argv[0]` acaba en `sh` y `argv[1]` es `-c`.
+/// MEASURED (2026-11-28): the shell skipped processes whose `cmdline`
+/// started with `sh -c ` or contained `/sh -c `. Same here, but
+/// element by element: `argv[0]` ends with `sh` and `argv[1]` is `-c`.
 pub fn es_envoltorio(argv: &[String]) -> bool {
     if argv.len() < 2 {
         return false;
@@ -143,25 +143,25 @@ pub fn rol_nativo(argv: &[String]) -> Option<RolMovil> {
         .map(|(_, rol)| *rol)
 }
 
-/// Clasifica un `argv` (elemento a elemento) en un rol del stack.
+/// Classify an `argv` (element by element) into a stack role.
 ///
-/// Devuelve `None` si el proceso **no** es del stack (o es un envoltorio).
+/// Returns `None` if the process is **not** part of the stack (or is a wrapper).
 ///
 /// It is **pure** (it does not read the environment or files) ⇒ it can be used in the loop
 /// free polling.  For the supervisor route, use the default one,
 /// which is Magisk's; if your deployment uses another, use
-/// [`clasificar_con_ruta`] o [`clasificar_con`].
+/// [`clasificar_con_ruta`] or [`clasificar_con`].
 pub fn clasificar(argv: &[String]) -> Option<RolMovil> {
     clasificar_con_ruta(argv, crate::mobile::RUTA_SUPERVISOR_CANONICO)
 }
 
 /// Classifies an `argv` with the supervisor path passed to it.
 pub fn clasificar_con_ruta(argv: &[String], ruta_supervisor: &str) -> Option<RolMovil> {
-    // 1) El runtime nativo (el argv limpio: `megadaemon-movil supervise`).
+    // 1) Native runtime (clean argv: `megadaemon-movil supervise`).
     if let Some(rol) = rol_nativo(argv) {
         return Some(rol);
     }
-    // 2) El envoltorio NO cuenta.
+    // 2) Wrappers do NOT count.
     if es_envoltorio(argv) {
         return None;
     }
@@ -169,12 +169,12 @@ pub fn clasificar_con_ruta(argv: &[String], ruta_supervisor: &str) -> Option<Rol
     clasificar_legado(argv, ruta_supervisor)
 }
 
-/// Clasifica un `argv` usando el **motor de autorreparación** (que es quien
+/// Classify an `argv` using the **self-repair engine** (which
 /// already knows how to distinguish the roles of the inherited stack).
 ///
 /// It is the "real" way when the caller already has a
 /// [`crate::self_repair::Config`] (for example the diagnosis of the
-/// daemon).  Delega en [`crate::self_repair::rol_de`].
+/// daemon). Delegates to [`crate::self_repair::rol_de`].
 pub fn clasificar_con(cfg: &crate::self_repair::Config, argv: &[String]) -> Option<RolMovil> {
     if let Some(rol) = rol_nativo(argv) {
         return Some(rol);
@@ -195,14 +195,14 @@ pub fn clasificar_con(cfg: &crate::self_repair::Config, argv: &[String]) -> Opti
 /// The **exact** role of a process, as required by the shell.
 ///
 /// The self-healing engine is more permissive: it considers
-/// cualquier `megadaemon-core` y por "cloudflared" a cualquier `cloudflared`.
+/// any `megadaemon-core` and any `cloudflared` as "cloudflared".
 /// The shell was stricter (and rightly so):
 ///
-/// * el daemon del supervisor es `megadaemon-core **cockpit** <puerto>`;
+/// * the supervisor's daemon is `megadaemon-core **cockpit** <port>`;
 /// the other subcommands (`probe`, `channel publish`) are **NOT** the
 /// daemon ⇒ if they counted, the supervisor would believe the daemon is alive
 /// when you are just probing;
-/// * el túnel es `cloudflared **tunnel** …` (el *quick tunnel*).
+/// * the tunnel is `cloudflared **tunnel** …` (the *quick tunnel*).
 fn refinar(rol: RolMovil, argv: &[String]) -> Option<RolMovil> {
     match rol {
         RolMovil::Daemon if !argv.iter().any(|a| a == "cockpit") => None,
@@ -214,12 +214,12 @@ fn refinar(rol: RolMovil, argv: &[String]) -> Option<RolMovil> {
 /// The classification of the **inherited** stack (shell), without depending on the
 /// [`crate::self_repair::Config`].
 ///
-/// Es la MISMA regla que [`crate::self_repair::rol_de`] (elemento a
+/// SAME rule as [`crate::self_repair::rol_de`] (element by
 /// element, never by substring), exposed as a **pure** function so that
-/// se pueda probar sin construir una `Config`.
+/// it can be tested without building a `Config`.
 pub fn clasificar_legado(argv: &[String], ruta_supervisor: &str) -> Option<RolMovil> {
     // The supervisor: your argv contains the **exact** path (element a
-    // elemento).  La copia `.bak-50k` tiene la ruta como PREFIJO ⇒ NO es
+    // element). The `.bak-50k` copy has the path as a PREFIX ⇒ NOT
     // the canonical one, but he is still a supervisor (he must be killed).
     if argv.iter().any(|a| a == ruta_supervisor) {
         return Some(RolMovil::Supervisor);
@@ -250,9 +250,9 @@ pub fn clasificar_legado(argv: &[String], ruta_supervisor: &str) -> Option<RolMo
 
 /// The **signature** (elements of the `argv`) that reveals each role.
 ///
-/// It is the declarative form of "locate only those in my family", the same
-/// que usa [`crate::procs::seleccionados`]: por ejemplo
-/// `seleccionados(&["tr", "\\0"])` encuentra los `tr \0 …` colgados y
+/// used by [`crate::procs::seleccionados`]: for example,
+/// `seleccionados(&["tr", "\\0"])` finds hung `tr \0 …` and
+/// **not** a normal `tr`.
 /// **no** un `tr` normal.
 pub fn firma(rol: RolMovil) -> &'static [&'static str] {
     match rol {
@@ -273,9 +273,9 @@ pub fn es_rol(p: &Proceso, rol: RolMovil) -> bool {
 
 /// The **live** processes of a role (NATIVE sweep, **zero forks**).
 ///
-/// MEASURED (2026-11-30): el barrido del shell forkeaba un `tr` POR CADA PID
-/// (849 forks por barrido).  Aquí es [`crate::procs::procesos`]: una
-/// lectura de `/proc` y cero hijos.
+/// MEASURED (2026-11-30): the shell scan forked a `tr` FOR EVERY PID
+/// (849 forks per scan). Here it uses [`crate::procs::procesos`]: one
+/// `/proc` read and zero child processes.
 pub fn vivos(rol: RolMovil) -> Vec<Proceso> {
     let encontrados = procs::escanear_con(|p| clasificar(&p.argv) == Some(rol));
     encontrados
@@ -286,15 +286,15 @@ pub fn vivos(rol: RolMovil) -> Vec<Proceso> {
 
 /// A sweep of a role: those there are **and** if the sweep was **CONCLUSIVE**.
 ///
-/// El segundo valor es el `_LECTURA` del shell:
+/// The second value is the shell's `_LECTURA`:
 ///
 /// * `true` = **all** could be read ⇒ "there are none" is **proof**;
-/// * `false` = algún `cmdline` fue ilegible (SELinux) ⇒ "no hay ninguno"
+/// * `false` = some `cmdline` was unreadable (SELinux) ⇒ "there are none"
 /// **NOT** it is a test ⇒ nothing can be relaunched (golden rule).
 ///
 /// MEASURED (2026-11-28): Shell sweep silently discarded
 /// processes with unreadable `cmdline` ⇒ the guardian believed that the supervisor
-/// estaba muerto y lo relanzaba DETRÁS del vivo (4 supervisores, `load1=58`).
+/// was dead and relaunched it BEHIND the live one (4 supervisors, `load1=58`).
 pub fn barrido(rol: RolMovil) -> (Vec<Proceso>, bool) {
     let todos = procs::procesos();
     let completo = todos.iter().all(|p| p.legible);
@@ -325,7 +325,7 @@ pub fn todos() -> Vec<(RolMovil, Proceso)> {
 /// identifies the **canonical** (the one in the PID file; otherwise, the one in the
 /// bolt; if not, the oldest) and the rest are leftovers.
 ///
-/// `canonico` = el PID que se queda (si ya lo sabes).
+/// `canonico` = the PID to keep (if already known).
 pub fn duplicados(rol: RolMovil, canonico: Option<i32>) -> Vec<Proceso> {
     let mut vivos_rol = vivos(rol);
     if vivos_rol.len() < 2 {
@@ -342,7 +342,7 @@ pub fn duplicados(rol: RolMovil, canonico: Option<i32>) -> Vec<Proceso> {
 
 /// The stack role count (JSON) for diagnostics.
 ///
-/// MEASURED (2026-11-28): el diagnóstico del daemon decía `"supervisores": 0`
+/// MEASURED (2026-11-28): daemon diagnostics reported `"supervisores": 0`
 /// while the installer (shell, root, on the same mobile and on the same
 /// minute) said "4 supervisors alive."  **Both figures lied**, and therefore
 /// different reasons (the `grep` counted itself; the `unwrap_or_default`
@@ -400,7 +400,7 @@ mod tests {
     fn la_copia_bak_es_supervisor_pero_no_canonico() {
         let a = argv(&["sh", "/data/adb/service.d/99-megadaemon.sh.bak-50k"]);
         assert_eq!(clasificar(&a), Some(RolMovil::Supervisor));
-        // Y NO es el canónico (elemento a elemento).
+        // And NOT the canonical one (element by element).
         assert!(!crate::stack::es_supervisor_canonico(&a));
         assert!(crate::stack::es_supervisor(&a));
     }
@@ -408,7 +408,7 @@ mod tests {
     #[test]
     fn el_envoltorio_no_cuenta_como_el_rol() {
         // MEASURED (2026-11-28): shell's `grep -lsa` counted 3
-        // supervisores donde había 1.
+        // supervisors where there was 1.
         let a = argv(&["sh", "-c", "/data/adb/service.d/99-megadaemon.sh"]);
         assert_eq!(clasificar(&a), None, "the wrapper is not the role");
         assert!(es_envoltorio(&a));

@@ -1,40 +1,40 @@
-//! MegaDaemon v16 — MOTOR DE DISPARADORES Y REGLAS ("si X entonces Y").
+//! MegaDaemon v16 — TRIGGER AND RULES ENGINE ("if X then Y").
 //!
 //! This module is the piece that MegaDaemon was missing to really compete
 //! with Tasker/AutoTasker/MacroDroid: a rules engine **in pure Rust**, without
 //! depend on any third-party app installed on the mobile.
 //!
-//! ## Modelo
+//! ## Model
 //!
 //! * An **event** describes something that has happened on the device (incoming SMS,
-//!   llamada perdida, carga de batería, app abierta, fichero nuevo, temperatura,
-//!   red, SSID de WiFi, tick de planificador…).
+//!   missed call, battery level, app opened, new file, temperature,
+//!   network, WiFi SSID, scheduler tick...).
 //! * A **rule** says: "if this event occurs AND these conditions are met,
-//!   ejecuta estas acciones".
+//!   run these actions".
 //! * The **actions** are those that the user expects from an automator:
-//!   notificación, script, HTTP, escritura de fichero, cambio de ajuste de
-//!   sistema, comando root o emisión de un broadcast.
+//!   notification, script, HTTP, file write, system setting change,
+//!   root command, or emitting a broadcast.
 //!
 //! ## Why is this module NOT talking to the device?
 //!
-//! Todo el módulo es **puro**: no usa `crate::` ni hace E/S de dispositivo.
-//! El acceso real al móvil vive en `crate::automation_runtime`, que implementa
-//! el trait [`Effector`]. Ventajas:
+//! The entire module is **pure**: it uses no `crate::` and does no device I/O.
+//! Real phone access lives in `crate::automation_runtime`, which implements
+//! the [`Effector`] trait. Advantages:
 //!
 //! * the rules can be tested on the PC without a mobile phone (deterministic tests);
 //! * the motor cannot be hung by a slow command: the `Effector` is
-//!   quien impone el tiempo límite;
+//!   enforces the timeout;
 //! * the same logic works for the CLI, for the MCP tool and for the
-//!   planificador interno, sin tres implementaciones distintas.
+//!   internal scheduler, without three separate implementations.
 //!
-//! ## Salvaguardas
+//! ## Safeguards
 //!
 //! * Each rule has a `cooldown_secs`: a repeated event (e.g. the
 //! temperature rises one degree) does not trigger the action 300 times per minute.
-//! * Cada regla tiene `max_fires`: tope duro de disparos.
-//! * `allow_root` es explícito por regla: las acciones `RootCommand` sólo se
+//! * Each rule has `max_fires`: hard fire cap.
+//! * `allow_root` is explicit per rule: `RootCommand` actions only
 //! executed if the rule allows it (by default yes, but **enable or
-//!   modificar reglas exige confirmación** en la capa MCP).
+//!   modifying rules requires confirmation** at the MCP layer).
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -131,15 +131,15 @@ impl EventKind {
 #[derive(Clone, Debug)]
 pub struct Event {
     pub kind: EventKind,
-    /// Epoch en segundos.
+    /// Epoch in seconds.
     pub ts: i64,
     /// Primary key: app package, sender number, route...
     pub key: Option<String>,
-    /// Valor numérico: % de batería, temperatura en °C, nivel de red…
+    /// Numeric value: battery %, temperature in C, signal level...
     pub value: Option<f64>,
     /// Free text: SMS body, notification text…
     pub text: Option<String>,
-    /// Campos extra (`ssid`, `network`, `path`, `peer`…).
+    /// Extra fields (`ssid`, `network`, `path`, `peer`...).
     pub extra: BTreeMap<String, String>,
 }
 
@@ -227,7 +227,7 @@ impl Field {
     }
 }
 
-/// Operador de comparación.
+/// Comparison operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Op {
     Eq,
@@ -308,14 +308,14 @@ impl Condition {
     }
 }
 
-/// Qué dispara la regla.
+/// What triggers the rule.
 #[derive(Clone, Debug)]
 pub enum Trigger {
     /// A specific system event.
     Event(EventKind),
     /// Every N seconds (independent of events).
     Interval { every_secs: u64 },
-    /// Expresión cron (5 campos) — la delega en `crate::cron`.
+    /// Cron expression (5 fields) — delegated to `crate::cron`.
     Cron { expr: String },
 }
 
@@ -332,11 +332,11 @@ impl Trigger {
 /// Action to execute when the rule is met.
 #[derive(Clone, Debug)]
 pub enum Action {
-    /// Notificación local.
+    /// Local notification.
     Notify { title: String, body: String },
-    /// Script de shell.
+    /// Shell script.
     Script { cmd: String, timeout_ms: u64 },
-    /// Petición HTTP.
+    /// HTTP request.
     Http {
         method: String,
         url: String,
@@ -350,15 +350,15 @@ pub enum Action {
         content: String,
         append: bool,
     },
-    /// Cambiar un ajuste de Android (`settings put <ns> <k> <v>`).
+    /// Change an Android setting (`settings put <ns> <k> <v>`).
     Setting {
         namespace: String,
         key: String,
         value: String,
     },
-    /// Comando root.
+    /// Root command.
     RootCommand { cmd: String },
-    /// Broadcast de Android (con extras).
+    /// Android broadcast (with extras).
     Broadcast {
         action: String,
         extras: Vec<(String, String)>,
@@ -379,7 +379,7 @@ impl Action {
         }
     }
 
-    /// Texto legible para logs.
+    /// Human-readable text for logs.
     pub fn describe(&self) -> String {
         match self {
             Action::Notify { title, body } => format!("notificar «{}»: {}", title, body),
@@ -403,7 +403,7 @@ impl Action {
     }
 }
 
-/// Una regla completa.
+/// A complete rule.
 #[derive(Clone, Debug)]
 pub struct Rule {
     pub id: String,
@@ -414,11 +414,11 @@ pub struct Rule {
     pub actions: Vec<Action>,
     /// Minimum seconds between two shots of the same rule.
     pub cooldown_secs: u64,
-    /// Tope duro de disparos (0 = sin tope).
+    /// Hard cap on fires (0 = unlimited).
     pub max_fires: u32,
     /// If one action fails, do not continue with the others.
     pub stop_on_error: bool,
-    /// Permite acciones `RootCommand` en esta regla.
+    /// Allows `RootCommand` actions in this rule.
     pub allow_root: bool,
 }
 
@@ -441,7 +441,7 @@ impl Default for Rule {
     }
 }
 
-/// Resultado de ejecutar una acción.
+/// Result of executing an action.
 #[derive(Clone, Debug)]
 pub struct Outcome {
     pub rule_id: String,
@@ -496,7 +496,7 @@ impl Effector for NullEffector {
 }
 
 // ========================================================================= //
-// Evaluar
+// Evaluate
 // ========================================================================= //
 
 /// Value of a field for an event (numeric or textual).
@@ -528,7 +528,7 @@ fn compare(a: Option<&str>, num_a: Option<f64>, op: Op, want: &str) -> bool {
         Op::Exists => return a.is_some() || num_a.is_some(),
         _ => {}
     }
-    // Camino numérico (batería, temperatura, valor…).
+    // Numeric path (battery, temperature, value...).
     if let Some(na) = num_a {
         if let Ok(nb) = want.trim().parse::<f64>() {
             return match op {
@@ -541,7 +541,7 @@ fn compare(a: Option<&str>, num_a: Option<f64>, op: Op, want: &str) -> bool {
                 _ => false,
             };
         }
-        // Un `contains` sobre número no tiene sentido: se compara el texto.
+        // `contains` on a number makes no sense: compare as text.
         let s = want.trim();
         return match op {
             Op::Eq => s == format!("{}", na),
@@ -554,7 +554,7 @@ fn compare(a: Option<&str>, num_a: Option<f64>, op: Op, want: &str) -> bool {
         };
     }
     let Some(a) = a else {
-        // Sin valor: sólo `ne` y `exists` tienen sentido.
+        // No value: only `ne` and `exists` make sense.
         return matches!(op, Op::Ne);
     };
     match op {
@@ -602,7 +602,7 @@ pub fn matches(rule: &Rule, ev: &Event) -> bool {
     rule.conditions.iter().all(|c| condition_ok(ev, c))
 }
 
-/// ¿Toca disparar? (regla + cooldown + tope de disparos)
+/// Should it fire? (rule + cooldown + fire cap)
 pub fn due(rule: &Rule, ev: &Event, now: i64, last_fire: Option<i64>, fires: u32) -> bool {
     if !rule.enabled {
         return false;
@@ -626,13 +626,13 @@ pub fn due(rule: &Rule, ev: &Event, now: i64, last_fire: Option<i64>, fires: u32
 
 /// Executes the rule actions that have been triggered.
 ///
-/// Devuelve un `Outcome` por acción (incluso si falla) para que el journal
+/// Returns an `Outcome` per action (even on failure) so the journal
 /// be complete: a silent failure is the worst way to automate.
 pub fn run_rule(rule: &Rule, ev: &Event, eff: &mut dyn Effector, now: i64) -> Vec<Outcome> {
     // v16: the FILTER of the event is part of the rule: if the event does not match
     // (neither the trigger nor the conditions) the rule is NOT executed.  Without
-    // esta comprobacion, `run_rule` hacia lo mismo que `matches` pero al
-    // reves: disparaba reglas cuyo evento no correspondia.
+    // this check, `run_rule` did the opposite of `matches`:
+    // it fired rules whose event did not match.
     if !matches(rule, ev) {
         return Vec::new();
     }
@@ -956,7 +956,7 @@ pub fn slug(s: &str) -> String {
 }
 
 // ========================================================================= //
-// Persistencia
+// Persistence
 // ========================================================================= //
 
 /// Load the rules from a JSON file (`{"rules":[...]}` or stripped list).
@@ -992,7 +992,7 @@ pub fn save_rules(path: &str, rules: &[Rule]) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Añade resultados al journal (JSON Lines).
+/// Appends results to the journal (JSON Lines).
 pub fn append_journal(path: &str, outcomes: &[Outcome]) -> Result<(), String> {
     if outcomes.is_empty() {
         return Ok(());
@@ -1026,7 +1026,7 @@ pub fn journal_tail(path: &str, n: usize) -> Vec<Value> {
         .collect()
 }
 
-/// Estado de cooldowns: regla → epoch del último disparo.
+/// Cooldown state: rule -> epoch of last fire.
 pub type Cooldowns = BTreeMap<String, i64>;
 
 pub fn load_cooldowns(path: &str) -> Cooldowns {
@@ -1057,7 +1057,7 @@ pub fn save_cooldowns(path: &str, c: &Cooldowns) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Nº de disparos accumulated por regla (para `max_fires`).
+/// Accumulated fire count per rule (for `max_fires`).
 pub fn load_fire_counts(path: &str) -> BTreeMap<String, u32> {
     let Ok(txt) = std::fs::read_to_string(path) else {
         return BTreeMap::new();

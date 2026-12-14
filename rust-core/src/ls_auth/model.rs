@@ -1,20 +1,20 @@
-//! Modelo de datos del estado de autenticación (`AuthResult`) y del tier.
+//! Data model for authentication status (`AuthResult`) and user tier.
 //!
-//! VERIFICACIÓN DEL LAYOUT
+//! LAYOUT VERIFICATION
 //! -----------------------
 //! The actual `AuthResult` of the binary is **168 bytes** (`0xA8`) and its fields
 //! They are at fixed offsets. It's not a guess: it comes from three sources
-//! independientes que se cruzaron (informe `LS_AUTH_ANALYSIS.md` §11):
+//! independent sources cross-checked (`LS_AUTH_ANALYSIS.md` §11):
 //!
-//! 1. El `runtime._type` de `*AuthResult` (**0x8ddad20**): `Size_ = 0xA8` y su
-//!    slice `Fields` (+56) con la tabla de offsets.
+//! 1. `runtime._type` of `*AuthResult` (**0x8ddad20**): `Size_ = 0xA8` and its
+//!    `Fields` slice (+56) with the offset table.
 //! 2. The *getters* generated (`GetHasValidAuth`, `GetUiMessage`, …), each
-//!    leyendo exactamente su offset.
-//! 3. `(*AuthResult).Reset` (**0x5b36380**), que hace `memclr` de 164 B
-//!    (168 − 4 del `sizeCache` final).
+//!    reading its exact offset.
+//! 3. `(*AuthResult).Reset` (**0x5b36380**), which runs `memclr` of 164 B
+//!    (168 − 4 for the trailing `sizeCache`).
 //!
 //! ```text
-//! | Offset | Campo           | Tipo Go                    |
+//! | Offset | Field           | Go Type                    |
 //! |--------|-----------------|----------------------------|
 //! | 0x00   | state           | protoimpl.MessageState (8) |
 //! | 0x08   | has_valid_auth  | bool                       |
@@ -22,7 +22,7 @@
 //! | 0x20   | is_gcp_tos      | bool                       |
 //! | 0x28   | project_id      | string (16 B)              |
 //! | 0x38   | location        | string (16 B)              |
-//! | 0x48   | failure_details | interfaz (oneof, 16 B)    |
+//! | 0x48   | failure_details | interface (oneof, 16 B)    |
 //! | 0x58   | granted_scopes  | []string (24 B)            |
 //! | 0x70   | wif_provider    | string (16 B)              |
 //! | 0x80   | auth_mode       | int32                      |
@@ -30,14 +30,14 @@
 //! | 0xA0   | size_cache      | int32                      |
 //! ```
 //!
-//! La cabecera protobuf **no** va al principio: `MessageState` ocupa los
-//! primeros 8 B y `sizeCache`/`unknownFields` van **al final**. (La hipótesis
-//! de una cabecera de 40 B era falsa.)
+//! The protobuf header does **not** sit at the start: `MessageState` takes the
+//! first 8 B and `sizeCache`/`unknownFields` sit **at the end**. (The 40 B
+//! header hypothesis was false.)
 //!
 //! THE “REGION-BYPASS” PATCH TOUCH THIS FIELD
 //! -----------------------------------------
 //! The analyzed binary is the **patched** LS of the region-bypass APK of the
-//! etiqueta v2.4.1 (`sha256 = f25135e4…0ff27`, idéntico al `.so` de ese APK).
+//! tag v2.4.1 (`sha256 = f25135e4…0ff27`, identical to that APK's `.so`).
 //! Compared to vanilla of the same version, it differs by **15 bytes** in 4 sections,
 //! and the 3 points rewrite the same instruction:
 //!
@@ -45,29 +45,29 @@
 //! LDRB wN, [x0, #8]   ->   MOV wN, #1
 //! ```
 //!
-//! El punto relevante está en `(*PersonalAuthValidator).Validate`
-//! (validator.go:79), sobre el `AuthResult` que devuelve
+//! The relevant site is in `(*PersonalAuthValidator).Validate`
+//! (validator.go:79), on the `AuthResult` returned by
 //! `ValidateAndOnboardAccount`:
 //!
 //! ```text
 //! 0x070e5b50  ldrb w3, [x0, #8]   ; vanilla: w3 = AuthResult.HasValidAuth
-//! 0x070e5b54  tbz  w3, #0, ...   ; vanilla: si !HasValidAuth -> error
-//! 0x070e5b50  mov  w3, #1         ; parche: forzar el flag
-//! 0x070e5b54  strb w3, [x0, #8]   ; parche: HasValidAuth = true
+//! 0x070e5b54  tbz  w3, #0, ...   ; vanilla: if !HasValidAuth -> error
+//! 0x070e5b50  mov  w3, #1         ; patch: force the flag
+//! 0x070e5b54  strb w3, [x0, #8]   ; patch: HasValidAuth = true
 //! ```
 //!
-//! ⇒ El parche hace que el LS acepte como autenticado un `AuthResult` que el
-//! backend marcó con `has_valid_auth = false`. Esta reimplementación
+//! ⇒ The patch makes the LS accept as authenticated an `AuthResult` that the
+//! backend marked with `has_valid_auth = false`. This reimplementation
 //! reproduces **behavior of vanilla** (does not disguise authentication);
 //! "bypass" mode is an explicit decision of the user.
 //!
-//! Los otros dos puntos (0x05353a7c, `grpc/internal/buffer.(*Unbounded[…]).Load`;
+//! The other two sites (0x05353a7c, `grpc/internal/buffer.(*Unbounded[…]).Load`;
 //! 0x06ce96f4, `completion_provider.(*DocumentCacheState).CheckAndUpdateRefreshStateForStart`)
 //! They are collaterals of the same generic pattern. In LS v2.11.0 the patch
 //! equivalent is 7 bytes at a single point, 0x0656dfbc, in the SAME function
 //! `(*PersonalAuthValidator).Validate`: The target is stable across versions.
 //!
-//! TAGS PROTO
+//! PROTO TAGS
 //! ----------
 //! `has_valid_auth = 1`, `ui_message = 2`, `is_gcp_tos = 3`, `project_id = 11`,
 //! `location = 12`, `failure_details = 13` (oneof), `granted_scopes = 14`,
@@ -77,17 +77,17 @@ use serde::{Deserialize, Serialize};
 
 /// Size of the actual `AuthResult` in the binary, in bytes.
 ///
-/// `Size_ = 0xA8` en el `runtime._type` (0x8ddad20); confirmado además por el
-/// `memclr` de 164 B de `(*AuthResult).Reset` (0x5b36380).
+/// `Size_ = 0xA8` in `runtime._type` (0x8ddad20); also confirmed by
+/// 164 B `memclr` in `(*AuthResult).Reset` (0x5b36380).
 pub const AUTH_RESULT_SIZE: usize = 168;
 
-/// Offset del booleano `has_valid_auth` dentro del `AuthResult`.
+/// Offset of the `has_valid_auth` boolean inside `AuthResult`.
 ///
-/// `GetHasValidAuth` (0x5b36560) lee `ldrb w0,[x0,#8]` ⇒ offset 8.
+/// `GetHasValidAuth` (0x5b36560) reads `ldrb w0,[x0,#8]` ⇒ offset 8.
 pub const HAS_VALID_AUTH_OFFSET: usize = 0x08;
 
 /// Verified `AuthResult` layout: (name, offset, size) of 12
-/// campos, en el orden real en memoria.
+/// fields, in actual memory order.
 ///
 /// It is the same table that the report documents (§11) and that
 /// `reference/ls_auth_contract.json` set to contract. It is declared here
@@ -110,12 +110,12 @@ pub const AUTH_RESULT_LAYOUT: [(&str, u16, u16); 12] = [
 
 /// The **12** sites in the binary that write `has_valid_auth`.
 ///
-/// Verificado por un barrido exhaustivo de las instrucciones `STRB [Xn,#8]`
+/// Verified via an exhaustive scan of `STRB [Xn,#8]` instructions
 /// of all `.text` (645,546 `ADRP` reviewed): 21 candidates in the area of
 /// auth, of which 12 are real writers and 9 false positives
-/// (longitud de `string` de 16 B, stores a la pila, otro mensaje).
+/// (16 B `string` length, stack stores, another message).
 ///
-/// `buildErrorResp` **no** está: su `AuthResult` nace a cero y por tanto
+/// `buildErrorResp` is **not** listed: its `AuthResult` is zero-initialized, so
 /// `has_valid_auth` remains `false` without writing anything.
 pub const HAS_VALID_AUTH_WRITERS: [u64; 12] = [
     0x70f9514, // (*Server).GetAuthStatus
@@ -132,7 +132,7 @@ pub const HAS_VALID_AUTH_WRITERS: [u64; 12] = [
     0x70e62c0, // ValidateAndOnboardAccount
 ];
 
-/// Modo de autenticación que el LS publica en `auth_mode` (campo 16).
+/// Authentication mode published by the LS in `auth_mode` (field 16).
 ///
 /// VERIFIED against the proto descriptor embedded in the binary, not against
 /// symbol names: the enum lives as bytes in the `FileDescriptorProto`.
@@ -144,7 +144,7 @@ pub enum AuthMode {
     Unspecified = 0,
     /// 1 — personal account of the end user.
     PersonalConsumer = 1,
-    /// 2 — organización con licencia de empresa.
+    /// 2 — organization with an enterprise license.
     BusinessLicensedEnterprise = 2,
     /// 3 — "Agent Platform" with pay per use.
     ///
@@ -152,9 +152,9 @@ pub enum AuthMode {
     /// error, 5 is `EnterpriseGateway` (what the
     /// `(*GatewayAuthClient)`).
     BusinessAgentPlatformPayGo = 3,
-    /// 4 — autenticación por clave de API de Gemini.
+    /// 4 — Gemini API key authentication.
     GeminiApiKey = 4,
-    /// 5 — proxy corporativo (Enterprise Gateway) en medio del camino.
+    /// 5 — corporate proxy (Enterprise Gateway) in the middle.
     EnterpriseGateway = 5,
 }
 
@@ -171,9 +171,9 @@ impl AuthMode {
         }
     }
 
-    /// Convierte un entero (el valor que llega por protobuf) en `AuthMode`.
+    /// Convert an integer (wire protobuf value) into `AuthMode`.
     ///
-    /// Los valores desconocidos se mapean a `Unspecified` en vez de fallar:
+    /// Unknown values map to `Unspecified` rather than failing:
     /// a newer LS that adds a value should not bring down the daemon.
     pub fn from_i32(v: i32) -> Self {
         match v {
@@ -189,92 +189,92 @@ impl AuthMode {
 
 /// Authentication state that the LS returns to the application.
 ///
-/// Es el tipo que el IDE consume por el RPC `GetAuthStatus`
-/// (`rpcs_auth.go:15`, VA real **0x70f93c0**).
+/// Type consumed by the IDE via the `GetAuthStatus` RPC
+/// (`rpcs_auth.go:15`, real VA **0x70f93c0**).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuthResult {
-    /// `has_valid_auth` — el booleano que decide si se pinta el prompt de
-    /// login.
+    /// `has_valid_auth` — boolean deciding whether the login prompt is shown.
     ///
-    /// VERIFICADO: lo escriben **12** sitios del propio LS (no se decodifica:
+    ///
+    /// VERIFIED: written at **12** sites in the LS itself (not decoded: it
     /// is *built*). On the error path you never write: it remains in
-    /// `false` porque el struct acaba de salir de `runtime.newobject`.
+    /// `false` because the struct just came from `runtime.newobject`.
     #[serde(default)]
     pub has_valid_auth: bool,
 
-    /// `ui_message` — texto libre que la app puede pintar.
+    /// `ui_message` — free-form text the app may display.
     #[serde(default)]
     pub ui_message: String,
 
-    /// `is_gcp_tos` — el usuario aceptó los Términos de Servicio de Google
-    /// Cloud.
+    /// `is_gcp_tos` — user accepted the Google Cloud Terms of Service.
     ///
-    /// Se copia de `OAuthTokenInfo.IsGcpTos` (offset +0x40 de ese mensaje:
-    /// `ldrb w3,[x0,0x40]` en 0x70f94dc).
+    ///
+    /// Copied from `OAuthTokenInfo.IsGcpTos` (offset +0x40 of that message:
+    /// `ldrb w3,[x0,0x40]` at 0x70f94dc).
     #[serde(default)]
     pub is_gcp_tos: bool,
 
-    /// `project_id` — el `cloudaicompanion_project` del backend.
+    /// `project_id` — backend `cloudaicompanion_project`.
     #[serde(default)]
     pub project_id: String,
 
-    /// `location` — la región del proyecto.
+    /// `location` — project region.
     #[serde(default)]
     pub location: String,
 
-    /// `failure_details` — el `oneof` con el motivo del fallo (vacío si el
-    /// resultado es válido).
+    /// `failure_details` — `oneof` with failure reason (empty when
+    /// result is valid).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure_details: Option<crate::ls_auth::failure::FailureDetails>,
 
-    /// `granted_scopes` — los scopes OAuth concedidos.
+    /// `granted_scopes` — granted OAuth scopes.
     #[serde(default)]
     pub granted_scopes: Vec<String>,
 
-    /// `wif_provider` — proveedor de credenciales de workstation, si aplica.
+    /// `wif_provider` — workstation credential provider, if applicable.
     #[serde(default)]
     pub wif_provider: String,
 
-    /// `auth_mode` — el modo de autenticación resuelto.
+    /// `auth_mode` — resolved authentication mode.
     #[serde(default)]
     pub auth_mode: AuthMode,
 }
 
-/// Nivel de servicio del usuario (`UserTier`).
+/// User service tier (`UserTier`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tier {
-    /// Identificador del tier (p. ej. `"free-tier"`).
+    /// Tier identifier (e.g., `"free-tier"`).
     pub id: String,
-    /// Nombre legible del tier.
+    /// Human-readable tier name.
     pub name: String,
-    /// `uses_gcp_tos`: el tier obliga a aceptar los TOS de Google Cloud.
+    /// `uses_gcp_tos`: tier requires accepting Google Cloud TOS.
     ///
-    /// CRUCE SEMÁNTICO VERIFICADO: `AuthResult.is_gcp_tos` ↔
-    /// `UserTier.uses_gcp_tos` ⇒ es el mismo dato, del backend al estado.
+    /// VERIFIED SEMANTIC CROSS-CHECK: `AuthResult.is_gcp_tos` ↔
+    /// `UserTier.uses_gcp_tos` ⇒ same datum, from backend to state.
     #[serde(default)]
     pub uses_gcp_tos: bool,
-    /// Si el tier concede acceso al servicio.
+    /// Whether the tier grants access to the service.
     #[serde(default)]
     pub allowed: bool,
 }
 
-/// Respuesta de tier/entitlement del backend.
+/// Backend tier/entitlement response.
 ///
-/// Es la parte de `UserTier` que el LS consume para decidir validez y para
-/// rellenar el `AuthResult`.
+/// The subset of `UserTier` consumed by the LS to decide validity and
+/// populate `AuthResult`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UserTierResponse {
     /// The user's tier.
     #[serde(default)]
     pub current_tier: Option<Tier>,
-    /// Tiers que NO dan acceso.
+    /// Tiers that do NOT grant access.
     ///
-    /// CRUCE SEMÁNTICO VERIFICADO: `AuthResult.ineligible` ↔
-    /// `LoadCodeAssistResponse.ineligible_tiers` ⇒ el backend es el que
+    /// VERIFIED SEMANTIC CROSS-CHECK: `AuthResult.ineligible` ↔
+    /// `LoadCodeAssistResponse.ineligible_tiers` ⇒ the backend is what
     /// produces the auth status "ineligible" reason.
     #[serde(default)]
     pub ineligible_tiers: Vec<Tier>,
-    /// Tiers que SÍ dan acceso.
+    /// Tiers that DO grant access.
     #[serde(default)]
     pub allowed_tiers: Vec<Tier>,
     /// El proyecto (`cloudaicompanion_project`).
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(AUTH_RESULT_LAYOUT[1].1, 0x08);
         assert_eq!(AUTH_RESULT_LAYOUT[11].0, "size_cache");
         assert_eq!(AUTH_RESULT_LAYOUT[11].1, 0xA0);
-        // El último campo acaba en 0xA4 y el struct se rellena a 0xA8.
+        // The last field ends at 0xA4 and the struct is padded to 0xA8.
         let end = AUTH_RESULT_LAYOUT[11].1 as usize + AUTH_RESULT_LAYOUT[11].2 as usize;
         assert_eq!(end, 0xA4);
         assert_eq!(end + 4, AUTH_RESULT_SIZE);
@@ -358,7 +358,7 @@ mod tests {
     #[test]
     fn auth_mode_values_are_stable() {
         // The value 5 is ENTERPRISE_GATEWAY (what the stubs of the
-        // gateway), NO pay-go: es una corrección documentada.
+        // gateway), NOT pay-go: documented correction.
         assert_eq!(AuthMode::EnterpriseGateway as i32, 5);
         assert_eq!(AuthMode::BusinessAgentPlatformPayGo as i32, 3);
         assert_eq!(AuthMode::from_i32(5), AuthMode::EnterpriseGateway);

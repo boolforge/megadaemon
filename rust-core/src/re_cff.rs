@@ -1,9 +1,9 @@
-//! MegaDaemon v13.4 — Control-flow flattening: detección, **desaplanado** y
+//! MegaDaemon v13.4 — Control-flow flattening: detection, **deflattening**, and
 //! **equivalence test** by differential execution.
 //!
-//! ## QUÉ ES EL CONTROL-FLOW FLATTENING
+//! ## WHAT CONTROL-FLOW FLATTENING IS
 //!
-//! El aplanador convierte el flujo original
+//! The flattener turns the original flow
 //!
 //! ```text
 //! A -> B -> C -> D
@@ -12,7 +12,7 @@
 //! in a state machine with a *dispatcher*:
 //!
 //! ```text
-//! A -> dispatcher(estado=1) -> B -> dispatcher(estado=2) -> C -> ...
+//! A -> dispatcher(state=1) -> B -> dispatcher(state=2) -> C -> ...
 //! ```
 //!
 //! The result is a CFG with a giant node (the dispatcher) that points to
@@ -24,19 +24,19 @@
 //! original it is necessary to be able to **execute** both: the flattening is tested as
 //! a transformation of a small program (blocks, statements and
 //! terminators) and the equivalence is decided **by differential execution**
-//! (mismas entradas → mismos efectos, mismos valores finales, misma
+//! (same inputs → same effects, same final values, same
 //! termination).  An assembler CFG cannot be executed without emulating it.
 //!
 //! Pairing with the actual binary is done in [`crate::re_ir`], which
 //! translates a disassembly to this same block model.
 //!
-//! ## LAS CUATRO PIEZAS
+//! ## THE FOUR PIECES
 //!
 //! * [`detect_cff`]: detection heuristic (block with `Switch` + many
 //! blocks that assign the state and jump to it).
-//! * [`deflatten`]: reescribe el programa quitando el dispatcher y saltando
-//!   directo al bloque real de cada estado.
-//! * [`run`]: interpreta un programa (efectos + valores + terminación).
+//! * [`deflatten`]: rewrites the program by removing the dispatcher and jumping
+//!   directly to each state's actual block.
+//! * [`run`]: interprets a program (effects + values + termination).
 //! * [`prove_deflatten`]: **the test**: run both programs with the
 //! same entries and compare; If something differs, say WHERE.
 
@@ -44,12 +44,12 @@
 
 use std::collections::BTreeMap;
 
-/// Valor de una expresión: constante o variable.
+/// Expression value: constant or variable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SVal {
-    /// Constante entera.
+    /// Integer constant.
     Const(i64),
-    /// Variable (nombre).
+    /// Variable (name).
     Var(String),
 }
 
@@ -62,7 +62,7 @@ impl SVal {
         }
     }
 
-    /// Texto legible.
+    /// Human-readable text.
     pub fn render(&self) -> String {
         match self {
             SVal::Const(c) => c.to_string(),
@@ -88,7 +88,7 @@ pub enum BinOp {
     Or,
     /// Desplazamiento a la izquierda.
     Shl,
-    /// Desplazamiento a la derecha (aritmético).
+    /// Arithmetic right shift.
     Shr,
 }
 
@@ -107,7 +107,7 @@ impl BinOp {
         }
     }
 
-    /// Nombre del operador.
+    /// Operator name.
     pub fn name(self) -> &'static str {
         match self {
             BinOp::Add => "+",
@@ -122,19 +122,19 @@ impl BinOp {
     }
 }
 
-/// Sentencia de un bloque.
+/// Statement inside a block.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stmt {
     /// `dst = value`.
     Assign {
-        /// Variable destino.
+        /// Destination variable.
         dst: String,
-        /// Valor asignado.
+        /// Assigned value.
         value: SVal,
     },
     /// `dst = a <op> b`.
     BinAssign {
-        /// Variable destino.
+        /// Destination variable.
         dst: String,
         /// Operador.
         op: BinOp,
@@ -143,74 +143,74 @@ pub enum Stmt {
         /// Operando derecho.
         b: SVal,
     },
-    /// Efecto observable (una llamada a una API, una escritura en memoria…).
+    /// Observable effect (an API call, a memory write…).
     Effect(String),
 }
 
-/// Cómo termina un bloque.
+/// How a block terminates.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Terminator {
-    /// Salto incondicional a otro bloque.
+    /// Unconditional jump to another block.
     Goto(usize),
-    /// Salto condicional.
+    /// Conditional branch.
     Cond {
-        /// Condición.
+        /// Condition.
         cond: SVal,
-        /// Bloque si la condición es distinta de cero.
+        /// Block if condition is non-zero.
         then_block: usize,
-        /// Bloque si la condición es cero.
+        /// Block if condition is zero.
         else_block: usize,
     },
-    /// `switch (state_var) { … }`: el dispatcher del aplanador.
+    /// `switch (state_var) { … }`: the flattener dispatcher.
     Switch {
-        /// Variable de estado.
+        /// State variable.
         state_var: String,
-        /// Casos: (valor de estado -> bloque destino).
+        /// Cases: (state value -> target block).
         cases: Vec<(i64, usize)>,
         /// Default destination (if state is not in cases).
         default: Option<usize>,
     },
-    /// Fin del programa.
+    /// End of program.
     Halt,
 }
 
-/// Bloque básico de un programa plano.
+/// Basic block of a flat program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Block {
-    /// Identificador del bloque.
+    /// Block identifier.
     pub id: usize,
-    /// Sentencias del bloque.
+    /// Block statements.
     pub stmts: Vec<Stmt>,
-    /// Terminador del bloque.
+    /// Block terminator.
     pub term: Terminator,
 }
 
-/// Programa plano (bloques con identificadores).
+/// Flat program (blocks with identifiers).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlatProgram {
-    /// Bloque de entrada.
+    /// Entry block.
     pub entry: usize,
-    /// Bloques del programa.
+    /// Program blocks.
     pub blocks: Vec<Block>,
 }
 
 impl FlatProgram {
-    /// Bloque por identificador.
+    /// Block by identifier.
     pub fn block(&self, id: usize) -> Option<&Block> {
         self.blocks.iter().find(|b| b.id == id)
     }
 
-    /// Bloque por identificador (mutable).
+    /// Block by identifier (mutable).
     pub fn block_mut(&mut self, id: usize) -> Option<&mut Block> {
         self.blocks.iter_mut().find(|b| b.id == id)
     }
 
-    /// Identificadores de los bloques.
+    /// Block identifiers.
     pub fn ids(&self) -> Vec<usize> {
         self.blocks.iter().map(|b| b.id).collect()
     }
 
-    /// Estado asignado por un bloque (si asigna la variable `var`).
+    /// State assigned by a block (if it assigns `var`).
     pub fn estado_asignado(&self, id: usize, var: &str) -> Option<i64> {
         let b = self.block(id)?;
         for s in &b.stmts {
@@ -229,36 +229,36 @@ impl FlatProgram {
 /// Which returns the flattening detection.
 #[derive(Clone, Debug)]
 pub struct CffDetection {
-    /// Identificador del bloque dispatcher.
+    /// Dispatcher block identifier.
     pub dispatcher: usize,
     /// State variable used by the dispatcher.
     pub state_var: String,
     /// Blocks that assign state (the "setters").
     pub setters: Vec<usize>,
-    /// Casos del `switch` del dispatcher.
+    /// Dispatcher `switch` cases.
     pub cases: Vec<(i64, usize)>,
-    /// Confianza heurística (0..=1).
+    /// Heuristic confidence (0..=1).
     pub confidence: f64,
 }
 
-/// Resultado de una ejecución.
+/// Execution result.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trace {
-    /// Efectos observables, en orden.
+    /// Observable effects, in order.
     pub effects: Vec<String>,
     /// Did the program end?
     pub halted: bool,
-    /// Valores finales de las variables.
+    /// Final variable values.
     pub vars: BTreeMap<String, i64>,
-    /// Pasos ejecutados (protección contra bucles infinitos).
+    /// Steps executed (infinite-loop guard).
     pub steps: usize,
 }
 
 /// Detects the dispatcher of a flattened program.
 ///
-/// Heurística: hay un bloque con terminador `Switch`; ese bloque es el
+/// Heuristic: there is a block with a `Switch` terminator; that block is the
 /// dispatcher.  Confidence is the fraction of blocks that jump to the dispatcher
-/// y además **asignan** un estado que está entre los casos: un `switch` que
+/// and also **assign** a state present in the cases: a `switch` that
 /// Nobody uses it is not a flattening dispatcher.
 pub fn detect_cff(p: &FlatProgram) -> Option<CffDetection> {
     let mut mejor: Option<CffDetection> = None;
@@ -274,7 +274,7 @@ pub fn detect_cff(p: &FlatProgram) -> Option<CffDetection> {
         if cases.len() < 2 {
             continue;
         }
-        // Bloques que saltan al dispatcher.
+        // Blocks that jump to the dispatcher.
         let van: Vec<usize> = p
             .blocks
             .iter()
@@ -354,7 +354,7 @@ pub fn deflatten(p: &FlatProgram, det: &CffDetection) -> FlatProgram {
                     None => {
                         // No state assigned: cannot be untangled; is left
                         // the jump to the dispatcher (which no longer exists) and a warning is given
-                        // con el `default` del switch si lo había.
+                        // with the switch's `default` if present.
                         if let Some(Terminator::Switch { default, .. }) =
                             p.block(det.dispatcher).map(|b| b.term.clone()).as_ref()
                         {
@@ -445,7 +445,7 @@ pub fn run(p: &FlatProgram, input: &BTreeMap<String, i64>) -> Trace {
     }
 }
 
-/// Genera `n` entornos de prueba deterministas para las variables dadas.
+/// Generate `n` deterministic test environments for the given variables.
 pub fn test_inputs(n: usize, vars: &[String]) -> Vec<BTreeMap<String, i64>> {
     let mut out = Vec::with_capacity(n);
     let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -471,25 +471,25 @@ pub fn test_inputs(n: usize, vars: &[String]) -> Vec<BTreeMap<String, i64>> {
     out
 }
 
-/// Diferencia encontrada entre dos trazas.
+/// Difference found between two traces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mismatch {
     /// Entry with which it was detected.
     pub input: BTreeMap<String, i64>,
     /// Motivo (`efectos`, `terminacion` o `variables`).
     pub motivo: String,
-    /// Traza del original.
+    /// Original trace.
     pub original: Trace,
-    /// Traza del aplanado.
+    /// Flattened trace.
     pub aplanado: Trace,
 }
 
 /// Result of the equivalence test.
 #[derive(Clone, Debug)]
 pub struct DeflattenProof {
-    /// ¿Son equivalentes?
+    /// Are they equivalent?
     pub passed: bool,
-    /// Cuántas entradas se probaron.
+    /// Number of inputs tested.
     pub inputs_tested: u64,
     /// First difference (if there is one).
     pub mismatch: Option<Mismatch>,
@@ -498,10 +498,10 @@ pub struct DeflattenProof {
 }
 
 /// **The Test**: Run the original and the flattened one with the same inputs and
-/// compara efectos, terminación y valores finales.
+/// compares effects, termination, and final values.
 ///
 /// It is not a "by-eye" sampling: it is a comparison of **complete traces**, and the
-/// diferencia se localiza (entrada, motivo y ambas trazas).
+/// difference is pinpointed (input, reason, and both traces).
 pub fn prove_deflatten(
     orig: &FlatProgram,
     plano: &FlatProgram,
@@ -565,29 +565,29 @@ pub fn prove_deflatten(
     }
 }
 
-/// Informe completo del aplanado.
+/// Complete flattening report.
 #[derive(Clone, Debug)]
 pub struct CffReport {
-    /// ¿Se detectó aplanado?
+    /// Was flattening detected?
     pub detected: bool,
-    /// Bloque dispatcher (si lo hay).
+    /// Dispatcher block (if any).
     pub dispatcher: Option<usize>,
-    /// Variable de estado.
+    /// State variable.
     pub state_var: String,
-    /// Cuántos bloques asignan el estado.
+    /// How many blocks assign the state.
     pub setters: usize,
     /// How many cases does the switch have?
     pub cases: usize,
-    /// Confianza de la detección.
+    /// Detection confidence.
     pub confidence: f64,
-    /// Cadena de bloques recuperada (orden de ejecución).
+    /// Recovered block chain (execution order).
     pub cadena: Vec<usize>,
     /// Equivalence test (if it could be done).
     pub proof: Option<DeflattenProof>,
 }
 
 /// Analyzes a program: detects flattening, undoes it, and **proves** that the
-/// resultado se comporta igual que el original con `n` entradas.
+/// result behaves identically to the original on `n` inputs.
 pub fn analyze_cff(p: &FlatProgram, n: usize) -> CffReport {
     let det = detect_cff(p);
     let Some(det) = det else {

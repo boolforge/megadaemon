@@ -2,24 +2,24 @@
 # =============================================================================
 # test-oneliner-casos-a.sh — SCENARIOS A from the mobile installer's bench.
 #
-# QUÉ CUBRE (36 escenarios)
+# WHAT IT COVERS (36 scenarios)
 # -------------------------
 # A1-A4 environment detection: target, android, termux, root,
 # architecture and lack of curl/wget.
 # A5-A11 interface: --help, unknown option and trimming
 #            --reintentos y --timeout (valores imposibles, 0, 999, 1).
-# A12-A17 root: asking for root, escalation by `su -c` and questions
-#            sobre rutas de root (existe/ejecutable/r).
+#   A12-A17 root: asking for root, escalation via `su -c`, and checks
+#           on root paths (exists/executable/r).
 # A18-A21 the THREE layers of release resolution (stable URL, manifest
 # latest.json and releases API) and death without a network.
 # A22-A29 download with retries and verification BY VALUE of the
 # .sha256 (including CI path and case without sha256sum).
 # A30-A36 the atomic installation (.new + mv), the rollback and the cleanup.
 #
-# CÓMO ESTÁN ESCRITOS
+# HOW THEY ARE WRITTEN
 # --------------------
 # Each scenario RUN the installer in the fake harness lab
-#   (`tools/test-oneliner.sh`) y comprueba el EFECTO: la salida, el código de
+#   (`tools/test-oneliner.sh`) and verifies the EFFECT: output, exit code,
 # output and prefix status.  It is NOT "tested" with grep on the text
 # of the installer (that lets real bugs through).
 #
@@ -28,12 +28,12 @@
 # VIRTUAL_CLOCK, run_installer, run_installer_as_user,
 # run_installer_without_escalation…).  One box, one API: if each
 # file brings its own, we end up with three "truths" from the same bank.
-#   Lo que el laboratorio NO puede dar se OMITE con `omitir "motivo"`.
+#   What the lab CANNOT provide is SKIPPED with `omitir "reason"`.
 #
-#   MEASURED: 2026-11-27, banco v2 (harness aislado, /proc y red falsos).
+#   MEASURED: 2026-11-27, bench v2 (isolated harness, fake /proc and network).
 # =============================================================================
 
-# --- A1) el instalador anuncia el entorno detectado --------------------------
+# --- A1) installer announces detected environment --------------------------
 # What a test: what does destiny say, android, termux, root and architecture.
 # Why it matters: It is the first thing the user reads; if it says "pc" in a
 # mobile, the rest of the script behaves as if there were no mobile.
@@ -62,12 +62,12 @@ caso_a_02_detecta_el_movil_con_termux() {
 
 # --- A3) arquitectura desconocida: avisa ------------------------------------
 # What proof: that if `uname -m` doesn't return a known architecture, it says so
-#   en vez de seguir como si fuera arm64.
+#   instead of continuing as if it were arm64.
 # Why it matters: on a 32-bit ARM the binary doesn't boot; the notice is
 # the difference between "it doesn't work" and "I know what happens."
 caso_a_03_arquitectura_desconocida() {
   preparar_lab
-  # un `uname` de mentira que devuelve una arquitectura rara.
+  # fake `uname` returning an unknown architecture.
   # (false_in_box deletes the symlink before: write above the symlink
   # would step on the /usr/bin/uname of the system - MEASURED 2026-11-27.)
   falso_en_caja uname <<'EOF'
@@ -119,9 +119,9 @@ caso_a_06_opcion_desconocida() {
   comprobar "no instaló nada" [ ! -f "$PRE/megadaemon-core" ]
 }
 
-# --- A7) --reintentos=abc se recorta a 5 -----------------------------------
+# --- A7) --reintentos=abc clamps to 5 --------------------------------------
 # What proof: that a non-numeric value does not break the download loop.
-# Por qué importa: `[ "$i" -le "abc" ]` es un error de shell: el instalador
+# Why it matters: `[ "$i" -le "abc" ]` is a shell error: installer
 # it would die with an incomprehensible message instead of installing.
 caso_a_07_reintentos_no_numerico() {
   NET=falla-bundle
@@ -133,11 +133,11 @@ caso_a_07_reintentos_no_numerico() {
   salida_mensaje "acaba avisando que no pudo descargar" 'no se pudo descargar el bundle'
 }
 
-# --- A8) --reintentos=0 se recorta a 1 --------------------------------------
+# --- A8) --reintentos=0 clamps to 1 ----------------------------------------
 # What it tests: that 0 retries is trimmed to 1 (with 0 the loop would not try
-#   ni una vez).
+#   not even once).
 # Why it matters: with 0 the installer would declare that there is no bundle without
-#   haberlo intentado nunca.
+#   without ever trying.
 caso_a_08_reintentos_cero() {
   NET=falla-bundle
   RELOJ_VIRTUAL=1
@@ -147,7 +147,7 @@ caso_a_08_reintentos_cero() {
   no_salida_mensaje "no hay un intento 0" 'intento 0/'
 }
 
-# --- A9) --reintentos=999 se recorta a 20 ----------------------------------
+# --- A9) --reintentos=999 clamps to 20 -------------------------------------
 # What proof: that an absurd number is reduced to 20 (the installer's limit).
 # Why it matters: 999 backoff attempts are hours of mobile data.
 caso_a_09_reintentos_demasiados() {
@@ -159,11 +159,11 @@ caso_a_09_reintentos_demasiados() {
   no_salida_mensaje "no supera el tope de 20" 'intento 21/'
 }
 
-# --- A10) --timeout=abc se recorta al de por defecto ------------------------
+# --- A10) --timeout=abc falls back to default ------------------------------
 # What proof: that a non-numerical timeout does not break and remains in the
 #   defecto (120 s).
-# Por qué importa: `$(( AHORA + TIMEOUT_S * 2 / 3 ))` con un valor no
-# numeric is a shell error on mobile.
+# Why it matters: `$(( AHORA + TIMEOUT_S * 2 / 3 ))` with a non-numeric
+# value is a shell error on the phone.
 caso_a_10_timeout_no_numerico() {
   TUNEL=sin-url; HEALTH=ko
   RELOJ_VIRTUAL=1
@@ -183,7 +183,7 @@ caso_a_10_timeout_no_numerico() {
   fi
 }
 
-# --- A11) --timeout=1 se recorta a 30 (mínimo) ------------------------------
+# --- A11) --timeout=1 clamps to 30 (minimum) -------------------------------
 # What proof: that a timeout of 1 s is cut to the minimum of 30 s.
 # Why it matters: with 1 s the installer would declare the mobile unreachable
 # always, without giving time for the tunnel to appear.
@@ -245,7 +245,7 @@ caso_a_14_con_root_no_pide_root() {
   salida_mensaje "sigue.root: 1" 'root: 1'
 }
 
-# --- A15) la escalada detecta `su -c` --------------------------------------
+# --- A15) escalation detects `su -c` ---------------------------------------
 # What proof: that as a normal user with `su` available, the installer
 # climb and say by what route.
 # Why it matters: in modern Magisk the path is `su -c`; without detecting it
@@ -279,7 +279,7 @@ caso_a_16_preguntas_en_ambito_de_root() {
 
 # --- A17) with root prefix 0700 install by scaling --------------------
 # What proof: that with the 0700 root prefix and the installer as a user
-#   normal, la escalada permite instalar.
+#   normal user, escalation allows installation.
 # Why it matters: It is the real mobile case (/data/adb is 0700).
 caso_a_17_escala_con_prefijo_0700() {
   PREFIX_0700=1
@@ -295,7 +295,7 @@ caso_a_17_escala_con_prefijo_0700() {
 
 # --- A18) resolves the release by the stable URL ----------------------------
 # What proof: that it first asks for the stable URL (which does not consume quota
-#   de la API de GitHub).
+#   of the GitHub API).
 # Why it matters: The releases API is exhausted by IP quota: if the
 # installer starts there, the fleet cannot be installed.
 caso_a_18_resuelve_por_la_url_estable() {
@@ -305,9 +305,9 @@ caso_a_18_resuelve_por_la_url_estable() {
   salida_mensaje "anuncia el tag resuelto" 'release: v'
 }
 
-# --- A19) si la URL estable falla, cae al manifiesto latest.json -------------
+# --- A19) if stable URL fails, falls back to latest.json manifest ----------
 # What proof: that the second layer (the `latest.json` asset) is used when the
-#   URL estable no está.
+#   stable URL is unavailable.
 # Why it matters: The release may not have the asset yet.
 caso_a_19_cae_al_manifiesto() {
   NET=404
@@ -321,7 +321,7 @@ caso_a_19_cae_al_manifiesto() {
 # What proof: that the third layer (the releases API) is used last
 # resource, and the asset provided by the API is downloaded.
 # Why it matters: Without this layer, a newly released release (without cache
-#   CDN) no se puede instalar.
+#   CDN) installation is impossible.
 caso_a_20_cae_a_la_api() {
   NET=solo-api
   preparar_lab
@@ -333,7 +333,7 @@ caso_a_20_cae_a_la_api() {
 
 # --- A21) without network dies with a clear message -------------------------------
 # What proof: that without a network the installer dies explaining that he could not
-#   resolver el release.
+#   resolve the release.
 # Why it matters: without a network the mobile cannot install anything; the message says
 # If it is a network or repo problem.
 caso_a_21_sin_red_muerre() {
@@ -359,7 +359,7 @@ caso_a_22_la_descarga_reintenta() {
   salida_mensaje "avisa del tercer intento" 'descarga fallida \(intento 3/3\)'
 }
 
-# --- A23) --reintentos=2 acota los intentos --------------------------------
+# --- A23) --reintentos=2 caps retries --------------------------------------
 # What proof: that the number of retries passed is the one used.
 # Why it matters: Backoff is quadratic: 20 retries are hours.
 caso_a_23_reintentos_acotados() {
@@ -375,7 +375,7 @@ caso_a_23_reintentos_acotados() {
 # What proof: that the bundle is verified by comparing the HASH, not the path it
 # bring the CI file.
 # Why it matters: the `.sha256` of the CI carries the job path ⇒ compare the
-#   ruta nunca cuadraba y no se publicaba ninguna release.
+#   path never matched and no release could be published.
 caso_a_24_sha256_verificado_por_valor() {
   preparar_lab
   correr_instalador --instalar --sin-telemetria
@@ -408,7 +408,7 @@ caso_a_26_sha256_distinto_aborta() {
 
 # --- A27) if the .sha256 is not in the release, warn and continue ---------------
 # What proof: that a release without `.sha256` does not block the installation (with
-#   aviso).
+#   warning).
 # Why it matters: the CI can publish the bundle before its hash; better
 # install with notice that leaving the mobile without daemon.
 caso_a_27_sha256_ausente_ava_y_sigue() {
@@ -438,7 +438,7 @@ caso_a_28_sha256_vacio_aborta() {
 # What proof: that without `sha256sum` in the PATH (the Android shell does not
 # fetch) the hash is calculated by the daemon and the verification still works.
 # Why it matters: Without this path, on the real mobile the verification is
-#   saltaría siempre.
+#   would always fail.
 caso_a_29_sin_sha256sum_lo_calcula_el_daemon() {
   SIN_SHA256SUM=1
   preparar_lab
@@ -451,7 +451,7 @@ caso_a_29_sin_sha256sum_lo_calcula_el_daemon() {
 # What proof: that an unreadable bundle aborts and leaves the previous binary
 #   intacto.
 # Why it matters: The worst possible outcome is "mobile without daemon + says that
-#   lo instaló".
+#   installed it".
 caso_a_30_bundle_corrupto_aborta() {
   preparar_lab
   runner_binario_sano
@@ -464,7 +464,7 @@ caso_a_30_bundle_corrupto_aborta() {
   comprobar "el binario vivo sigue ahí" ejecutable "$PRE/megadaemon-core"
 }
 
-# --- A31) un bundle vacío aborta -------------------------------------------
+# --- A31) empty bundle aborts ----------------------------------------------
 # What proof: that a 0-byte bundle does not install (the installer retries
 # downloads it and, if it can't, it dies).
 # Why it matters: installing a 0-byte binary leaves the phone without a daemon
@@ -481,7 +481,7 @@ caso_a_31_bundle_vacio_aborta() {
 
 # --- A32) a bundle without the binary aborts ----------------------------------
 # What proof: that if the bundle does not include the daemon, the installer says so and not
-#   finge que instaló.
+#   pretend it installed.
 # Why it matters: it is the bug measured on the mobile ("the bundle does not come with the
 # binary" with the binary in front, for looking at /data/adb without root).
 caso_a_32_bundle_sin_binario_aborta() {
@@ -493,10 +493,10 @@ caso_a_32_bundle_sin_binario_aborta() {
   comprobar "NO instaló el binario" [ ! -f "$PRE/megadaemon-core" ]
 }
 
-# --- A33) un binario no ejecutable aborta ----------------------------------
+# --- A33) non-executable binary aborts -------------------------------------
 # What proof: that if the bundle binary is not executable, it is not installed.
 # Why it matters: the mobile is left without a daemon and the installer says that
-#   terminó bien.
+#   succeeded.
 caso_a_33_binario_no_ejecutable_aborta() {
   BUNDLE=no-ejecutable
   preparar_lab
@@ -520,7 +520,7 @@ caso_a_34_instalacion_atomica() {
 
 # --- A35) leave the backup of the previous binary -----------------------------
 # What proof: that with a binary already installed a `.prev` is saved (hence
-#   sale el rollback).
+#   rollback runs).
 # Why it matters: Without backup, rollback has nothing to come back from.
 caso_a_35_deja_el_respaldo() {
   preparar_lab
@@ -531,7 +531,7 @@ caso_a_35_deja_el_respaldo() {
   comprobar "el .prev es el binario anterior" [ "$(wc -c < "$PRE/megadaemon-core.prev" 2>/dev/null || echo 0)" = "$SIZE" ]
 }
 
-# --- A36) al terminar no quedan restos --------------------------------------
+# --- A36) no temp leftovers on exit ----------------------------------------
 # What proof: that there are no `.new` or `.stage.*` directories left in the prefix.
 # Why it matters: Remains take up space and confuse diagnosis.
 caso_a_36_no_quedan_restos() {
@@ -547,7 +547,7 @@ caso_a_36_no_quedan_restos() {
 
 # --- internal helper: leave a "healthy" binary installed ---------------------
 # (the one that the fake bundle would install) to simulate a mobile phone already
-#  instalado.  NO es un escenario: el runner sólo ejecuta `caso_*`.
+# installed. NOT a scenario: runner only executes `caso_*`.
 runner_binario_sano() {
   mkdir -p "$PRE"
   cp "$SB/megadaemon-core" "$PRE/megadaemon-core" 2>/dev/null

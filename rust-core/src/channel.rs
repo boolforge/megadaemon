@@ -1,5 +1,5 @@
 //! **Swarm channel status and publication**: the *quick tunnel* of
-//! Cloudflare (hostname rotatorio) y el canal estable de DuckDNS.
+//! Cloudflare (rotating hostname) and the stable DuckDNS channel.
 //!
 //! The underlying problem that this module solves:
 //!
@@ -14,24 +14,24 @@
 //! | Channel | File | For what |
 //! |-------|---------|----------|
 //! | quick (Cloudflare) | `tunnel.url` | the ephemeral tunnel of this moment |
-//! | estable (DuckDNS)  | `channel.url` | el dominio que no rota |
+//! | stable (DuckDNS)   | `channel.url` | non-rotating domain |
 //!
 //! And a **third** file, `channel.json`, which is the **complete state**
-//! (`duckdns`, `quick`, `ip_publica`, `ts`, `cloudflared_pids`, `paste`) ⇒ lo
+//! (`duckdns`, `quick`, `ip_publica`, `ts`, `cloudflared_pids`, `paste`) ⇒
 //! Publish the mobile and the sandbox reads it.
 //!
-//! ⚠️ **El `paste` es la pieza que resuelve el caso "el túnel está caído"**:
+//! ⚠️ **`paste` is what solves the "tunnel is down" case**:
 //! As the mobile has access to the Internet, you can publish its current URL on
 //! a **public** paste even though no one can talk to him. The content of
 //! paste includes the URL of the previous paste ⇒ the string is **auto-renewable**:
 //! the sandbox that knows one paste learns the next.
 //!
 //! Rules: never panic, never wait infinitely (short timeouts), and **the
-//! token de DuckDNS no aparece aquí** (eso vive en `duckdns.rs`).
+//! DuckDNS token does not appear here** (it lives in `duckdns.rs`).
 //!
-//! 📜 **Política de publicación de datos del móvil**: `docs/API_V2.md` §5.15 —
-//! toda tool que publique fuera exige `confirm=true`, lo dice en su
-//! descripción y responde con **QUÉ** se publica y **DÓNDE**.
+//! 📜 **Mobile data publication policy**: `docs/API_V2.md` §5.15 —
+//! every tool publishing externally requires `confirm=true`, states so in
+//! its description, and reports **WHAT** is published and **WHERE**.
 //!
 //! 📡 **The canonical point is NOT the paste**: `paste.rs` has no expiration date and
 //! each post creates a new paste (the sandbox cannot discover the
@@ -50,12 +50,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// Public paste service (mobile doesn't have curl: post this code).
 pub const PASTE_URL: &str = "https://paste.rs";
 
-/// Respaldo: si paste.rs no responde, se prueba éste.
+/// Fallback: if paste.rs does not respond, try this one.
 pub const PASTE_URL_ALT: &str = "https://paste.c-net.org/";
 
 /// **Canonical and stable URL** of the channel state: the **daemon endpoint**
 /// (`GET /channel.json`, public and with minimal payload) served by **relay
-/// del PC**.
+/// on the PC**.
 ///
 /// ⚠️ Why not the paste: each publication creates a **new** paste ⇒ the
 /// sandbox that knows paste P1 **cannot discover P2** (the string
@@ -64,10 +64,10 @@ pub const PASTE_URL_ALT: &str = "https://paste.c-net.org/";
 /// Its non-broken URL ⇒ is the only one that truly serves "the latest".
 ///
 /// It can be overwritten with `MEGADAEMON_CANONICAL_URL` (e.g. if the
-/// dominio del relay cambia).
+/// relay domain changes).
 ///
 /// ⚠️ **A subdomain that is not registered in the account DOES NOT EXIST** and the
-/// API de DuckDNS responde **`OK` igualmente** (no crea nada) ⇒ un "OK" no
+/// DuckDNS API still replies **`OK`** (creates nothing) ⇒ an "OK" does not
 /// test that the domain resolves ⇒ you have to **verify the DNS** after
 /// publish (does `deploy/relay-pc.sh`). That's why we use the subdomain that
 /// **yes** is registered in the account.
@@ -301,7 +301,7 @@ pub fn publish_to_repo(
     };
     let status = resp.status().as_u16();
     let texto = resp.into_body().read_to_string().unwrap_or_default();
-    // 200 = creado, 201 = actualizado.
+    // 200 = created, 201 = updated.
     if !(status == 200 || status == 201) {
         guardar_registro_repo(&canal_guard::tras_fallo(registro.as_ref(), &local, ahora));
         return Some(json!({
@@ -365,7 +365,7 @@ fn leer_registro_repo() -> Option<canal_guard::Registro> {
 fn guardar_registro_repo(r: &canal_guard::Registro) {
     let ruta = ruta_registro_repo();
     let tmp = ruta.with_extension("json.tmp");
-    // Escritura atómica (tmp + rename): nadie lee un JSON a medias.
+    // Atomic write (tmp + rename): nobody reads a half-written JSON.
     if fs::write(&tmp, r.a_json().to_string()).is_ok() {
         let _ = fs::rename(&tmp, &ruta);
     }
@@ -375,7 +375,7 @@ fn guardar_registro_repo(r: &canal_guard::Registro) {
 ///
 /// MEASURED (2026-12-05, the boss's mobile): the token lives in
 /// `<state_dir>/.gh_token` (0600) and the publishing binary ONLY read the
-/// entorno ⇒ `no_github_token` ⇒ el repo se quedaba con una URL de hacía dos
+/// env ⇒ `no_github_token` ⇒ repo stayed stuck on a two-week-old URL
 /// weeks and the sandbox lost the mobile after a restart.  Here they are read, in
 /// this order: the files of the given `state_dir`, those of the `state_dir` by
 /// default, those of the mobile prefix and, in the end, the environment.
@@ -561,7 +561,7 @@ pub fn publicar_y_verificar(state_dir: Option<&str>, quick: Option<&str>) -> Val
     })
 }
 
-/// URL `raw` canónica para un fichero del repo.
+/// Canonical `raw` URL for a repo file.
 pub fn canonical_url(owner: &str, repo: &str, path: &str) -> String {
     format!("https://raw.githubusercontent.com/{owner}/{repo}/main/{path}")
 }
@@ -599,7 +599,7 @@ pub fn channel_path(state_dir: Option<&str>, name: &str) -> PathBuf {
     channel_dir(state_dir).join(name)
 }
 
-/// Lee `channel.json` (tolerante: si no existe o está corrupto, `None`).
+/// Reads `channel.json` (tolerant: returns `None` if missing or corrupt).
 pub fn read_channel_json(state_dir: Option<&str>) -> Option<Value> {
     let raw = fs::read_to_string(channel_path(state_dir, CHANNEL_JSON)).ok()?;
     let mut v: Value = serde_json::from_str(&raw).ok()?;
@@ -607,7 +607,7 @@ pub fn read_channel_json(state_dir: Option<&str>) -> Option<Value> {
     // type `98-cloudflared.sh`) is the **source of truth** for `quick` ⇒
     // if the state does not already have it merged, it is filled when reading ⇒ the
     // public endpoint /channel.json always carries the live URL of the tunnel
-    // (sin esperar a ninguna publicación).
+    // (without waiting for any publication).
     let quick = v
         .get("quick")
         .and_then(|x| x.as_str())
@@ -624,7 +624,7 @@ pub fn read_channel_json(state_dir: Option<&str>) -> Option<Value> {
     Some(v)
 }
 
-/// Lee un fichero de URL (`tunnel.url` o `channel.url`).
+/// Reads a URL file (`tunnel.url` or `channel.url`).
 pub fn read_url_file(state_dir: Option<&str>, name: &str) -> Option<String> {
     let raw = fs::read_to_string(channel_path(state_dir, name)).ok()?;
     let t = raw.trim();
@@ -676,7 +676,7 @@ pub fn write_channel_json(state_dir: Option<&str>, value: &Value) -> std::io::Re
     Ok(())
 }
 
-/// Escribe una URL suelta (`tunnel.url` o `channel.url`).
+/// Writes a standalone URL (`tunnel.url` or `channel.url`).
 ///
 /// The write is ATOMIC: the publisher of the channel reads this file at the
 /// same time and it must NEVER read half a URL.
@@ -689,7 +689,7 @@ pub fn write_url_file(state_dir: Option<&str>, name: &str, url: &str) -> std::io
 }
 
 /// Updates **one** field in `channel.json` without losing the others.
-/// Devuelve el JSON resultante.
+/// Returns the resulting JSON.
 pub fn merge_channel_field(state_dir: Option<&str>, key: &str, value: Value) -> Value {
     let mut actual = read_channel_json(state_dir).unwrap_or_else(|| json!({}));
     if !actual.is_object() {
@@ -704,7 +704,7 @@ pub fn merge_channel_field(state_dir: Option<&str>, key: &str, value: Value) -> 
 }
 
 /// Publish text to a public paste and return **the URL of the paste**.
-/// `None` si ningún servicio responde (se avisa, no se cae nada).
+/// `None` if no service responds (warns, never crashes).
 pub fn publish_paste(text: &str) -> Option<String> {
     // MEASURED (2026-12-04): the paste service and its fallback were
     // constants; now the configuration decides where the URL of the channel
@@ -714,7 +714,7 @@ pub fn publish_paste(text: &str) -> Option<String> {
     paste_en(&principal, text).or_else(|| paste_en(&alterno, text))
 }
 
-/// Publica en un servicio concreto. ⚠️ `paste.rs` responde **201** (no 200)
+/// Publishes to a specific service. ⚠️ `paste.rs` replies **201** (not 200)
 /// with the paste URL in the body ⇒ looking only at 200 ruled out the
 /// publication and made it believe that the paste was down.
 fn paste_en(url: &str, text: &str) -> Option<String> {
@@ -748,22 +748,22 @@ fn paste_en(url: &str, text: &str) -> Option<String> {
     }
 }
 
-/// Sondea una URL del canal y devuelve `(código_http, ¿el cuerpo es del daemon?)`.
+/// Probes a channel URL and returns `(http_status, body_is_from_daemon)`.
 ///
 /// The mobile **does not have `curl` nor `wget`** ⇒ the polling is done by this code.
 ///
 /// ⚠️ Interpretation (the one that prevented the tunnel from being killed by a key
-/// caducada):
+/// expired):
 /// · `530/000/502/503/504` ⇒ **the tunnel is dead** (or there is no network).
-/// · `401/403` ⇒ **el daemon respondió** ⇒ el túnel está **VIVO**: es la
+/// · `401/403` ⇒ **the daemon responded** ⇒ tunnel is **ALIVE**: it is the
 /// credential, **not** the network ⇒ **the tunnel is not touched**.
 pub fn probe_url(url: &str) -> (u16, bool) {
     let (code, es_daemon, _detalle) = probe_url_detalle(url);
     (code, es_daemon)
 }
 
-/// Como `probe_url`, pero además devuelve el **detalle** del 403 (`reason`,
-/// `sent_key_fp`, `key_path`) que el daemon ya expone (`forbidden_body`).
+/// Like `probe_url`, but also returns 403 **details** (`reason`,
+/// `sent_key_fp`, `key_path`) already exposed by the daemon (`forbidden_body`).
 ///
 /// ⇒ The watchdog can distinguish "no key is configured" from "the
 /// credential does not match" **without opening the mobile** and **without parsing the hint**.
@@ -812,7 +812,7 @@ pub fn probe_url_detalle_con_timeout(url: &str, timeout_s: u64) -> (u16, bool, V
             (code, es_daemon, detalle)
         }
         Err(e) => {
-            // `ureq::Error::StatusCode(u16)`: la variante YA es el codigo.
+            // `ureq::Error::StatusCode(u16)`: variant ALREADY holds the status code.
             let code = match e {
                 ureq::Error::StatusCode(c) => c,
                 _ => 0,
@@ -830,7 +830,7 @@ pub fn es_canal_muerto(code: u16) -> bool {
 /// Payload **public** of the channel: the only thing you need to **rediscover
 /// the channel** are the URLs.
 ///
-/// ⚠️ `ip_publica` y `cloudflared_pids` **NO** se publican por defecto: son
+/// ⚠️ `ip_publica` and `cloudflared_pids` are **NOT** published by default:
 /// device recognition data and do not contribute to the purpose (as requested
 /// the cockpit/web agent). They remain in the `channel.json` **local** of the
 /// mobile, which is private.
@@ -852,8 +852,8 @@ pub fn public_payload(estado: &Value) -> Value {
 /// Complete channel status + paste publication (if possible).
 ///
 /// * `quick`: The URL of the current *quick tunnel*.
-/// * `duckdns`: la URL estable (dominio que no rota).
-/// * `ip_publica`: la IP que ve el propio host.
+/// * `duckdns`: stable URL (non-rotating domain).
+/// * `ip_publica`: public IP seen by the host.
 /// * `pids`: pids of `cloudflared` (left by the watchdog).
 ///
 /// The published paste contains the JSON **with the URL of the previous paste**
@@ -867,7 +867,7 @@ pub fn publish(
     ip_publica: Option<&str>,
     pids: Option<&str>,
 ) -> Value {
-    // 1) fusionar los campos en channel.json
+    // 1) merge fields into channel.json
     if let Some(u) = quick {
         let _ = write_url_file(state_dir, TUNNEL_URL, u);
         let _ = merge_channel_field(state_dir, "quick", json!(u));
@@ -982,7 +982,7 @@ pub fn publish(
     }
 }
 
-/// Instante actual en ISO-8601 (UTC).
+/// Current timestamp in ISO-8601 (UTC).
 pub fn now_iso() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -995,7 +995,7 @@ pub fn now_iso() -> String {
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
 }
 
-/// Días desde epoch ⇒ fecha civil (algoritmo de Howard Hinnant).
+/// Days since epoch ⇒ civil date (Howard Hinnant algorithm).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -1062,15 +1062,15 @@ mod tests {
     }
 
     /// The fix that caused the change: the `quick` (live URL of the tunnel) was
-    /// rellena al LEER el canal desde `tunnel.url`, que es la fuente de
+    /// populated when READING the channel from `tunnel.url`, the source of
     /// true (it writes `98-cloudflared.sh` on every boot).
-    /// MEASURED: sin esto, `/channel.json` servia `"quick": ""` SIEMPRE
+    /// MEASURED: without this, `/channel.json` ALWAYS served `"quick": ""`
     /// (the script wrote in the log_dir and the daemon read in another place).
     #[test]
     fn el_quick_se_rellena_desde_tunnel_url() {
         let d = dir_tmp("md_channel_test_quick");
         let s = d.to_string_lossy().to_string();
-        // channel.json SIN quick (estado recien creado, sin fusionar).
+        // channel.json WITHOUT quick (freshly created state, unmerged).
         fs::write(
             channel_path(Some(&s), CHANNEL_JSON),
             r#"{"duckdns":"https://mdtmfnc.duckdns.org","ts":"2026-11-21T00:00:00Z"}"#,
@@ -1083,7 +1083,7 @@ mod tests {
             Some("https://vivo.trycloudflare.com"),
             "el quick debe salir de tunnel.url: {v}"
         );
-        // el resto de campos NO se tocan
+        // remaining fields are untouched
         assert_eq!(
             v.get("duckdns").and_then(|x| x.as_str()),
             Some("https://mdtmfnc.duckdns.org")
@@ -1091,7 +1091,7 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
-    /// Si el estado YA trae un `quick` (fusionado por el publicador), ese
+    /// If state ALREADY carries `quick` (merged by publisher), it takes
     /// commands: the padding is a fallback, not an overwrite.
     #[test]
     fn un_quick_ya_fusionado_no_se_sobrescribe() {
@@ -1111,7 +1111,7 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
-    /// Sin `tunnel.url` no hay nada que rellenar: NO se inventa un valor.
+    /// Without `tunnel.url` there is nothing to fill: never invent a value.
     #[test]
     fn sin_tunnel_url_el_quick_sigue_vacio() {
         let d = dir_tmp("md_channel_test_quick3");
@@ -1141,7 +1141,7 @@ mod tests {
 
     /// MEASURED (2026-12-05, the boss's mobile): the token lives in
     /// `<state_dir>/.gh_token` (0600) and the publish binary only read
-    /// el entorno ⇒ `no_github_token` ⇒ el repo se quedaba con una URL de
+    /// env ⇒ `no_github_token` ⇒ repo stayed stuck on a URL from
     /// Two weeks ago and the sandbox lost the mobile after a restart.
     #[test]
     fn el_token_del_canal_se_lee_del_state_dir() {

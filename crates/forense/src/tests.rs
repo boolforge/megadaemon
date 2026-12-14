@@ -8,13 +8,13 @@
 // ! build in service is the new" would give false confidence: WORSE than not
 // ! verify.  That is why the bank contrasts the hash against vectors
 // ! known, the HTTP client against a real server and the parser of the
-//! túnel contra un log con trampas (`api.trycloudflare.com` NO es un
-//! túnel).
+//! tunnel against a trap log (`api.trycloudflare.com` is NOT a
+//! tunnel).
 //!
 // ! FIDELITY
 //! ---------
-//! Los tests marcados con `FALLA CON EL CÓDIGO VIEJO`detectan defectos
-//! REALES del binario en C (`tools/mddoctor.c`), que quedó retirado al
+//! Tests marked `FAILS WITH OLD CODE` catch REAL defects
+//! from the C binary (`tools/mddoctor.c`), which was retired when
 // ! nativize the forensic.  The others verify that the port maintains
 // ! EXACTLY the behavior of C.
 
@@ -99,7 +99,7 @@ fn sha256_de_100kb() {
     assert_eq!(sha256_hex(f.to_str().unwrap()), esperado);
 }
 
-/// Un fichero que no existe ⇒ `"?"` (no un hash inventado).
+/// A non-existent file ⇒ `"?"` (never an invented hash).
 #[test]
 fn sha256_de_un_fichero_inexistente() {
     assert_eq!(sha256_hex("/no/existe/nada"), "?");
@@ -154,7 +154,7 @@ fn http_get_a_un_puerto_cerrado_da_cero() {
     assert_eq!(net::http_get("127.0.0.1", 1, "/health", &mut buf), 0);
 }
 
-/// El campo JSON se lee; si no existe, `"?"`.
+/// The JSON field is read; if missing, `"?"`.
 #[test]
 fn json_campo_lectura_y_ausencia() {
     let cuerpo = r#"{"status": "ok", "build": {"short": "abc1234", "sha": "deadbeef"}}"#;
@@ -167,8 +167,8 @@ fn json_campo_lectura_y_ausencia() {
 // THE TUNNEL (with traps)
 // ---------------------------------------------------------------------------
 
-/// La URL real del túnel: `api.trycloudflare.com` NO es un túnel y se
-/// toma el ÚLTIMO host bueno (como el `tail -1` del script).
+/// The real tunnel URL: `api.trycloudflare.com` is NOT a tunnel, and the
+/// LAST valid host wins (matching the script's `tail -1`).
 #[test]
 fn el_tunel_ignora_la_api_y_toma_el_ultimo() {
     let d = tmpdir("tunel");
@@ -190,7 +190,7 @@ fn el_tunel_ignora_la_api_y_toma_el_ultimo() {
     assert!(!url.contains("api."));
 }
 
-/// Si no hay log, se usa el fichero `tunnel.url`.
+/// If there is no log, fall back to `tunnel.url`.
 #[test]
 fn el_tunel_cae_al_fichero_url() {
     let d = tmpdir("tunel2");
@@ -220,13 +220,13 @@ fn las_capacidades_se_decodifican_con_nombres() {
     assert_eq!(entorno::capacidades(0), "ninguna");
 }
 
-/// `CapEff` se lee de `/proc/self/status`.
+/// `CapEff` is read from `/proc/self/status`.
 ///
-/// MEASURED (2026-12-01): este test exigía "CapEff existe y > 0" y fallaba en
+/// MEASURED (2026-12-01): this test required "CapEff exists and > 0" and failed on
 // / the CI runner, which goes in a container WITHOUT capabilities (there
-/// `/proc/self/status` no tiene la línea `CapEff`): era un fallo por el
+/// `/proc/self/status` lacks the `CapEff` line): an ENVIRONMENT
 // / ENVIRONMENT, not by code.  Now the PARSER is tested with lines
-/// sintéticas (igual en cualquier plataforma) y el `/proc` real sólo se
+/// synthetic lines (same on any platform) and real `/proc` is only
 // /checks IF the line exists.
 #[test]
 fn se_lee_cap_eff_de_proc_self_status() {
@@ -301,7 +301,7 @@ fn la_cabecera_elf() {
 // SAFE ROUTES (command injection)
 // ---------------------------------------------------------------------------
 
-/// Una ruta con `;`, `$` o comillas se rechaza: el binario no ejecuta lo
+/// A path with `;`, `$`, or quotes is rejected: the binary does not execute
 // / that they put him in.
 #[test]
 fn las_rutas_peligrosas_se_rechazan() {
@@ -352,7 +352,7 @@ fn la_cola_de_lineas() {
 // RECONNECTING IN PLAN MODE
 // ---------------------------------------------------------------------------
 
-/// `reconectar` en modo plan sale bien y NO toca nada.
+/// `reconectar` in plan mode succeeds and touches NOTHING.
 #[test]
 fn reconectar_en_modo_plan_no_toca_nada() {
     let d = tmpdir("plan");
@@ -387,8 +387,8 @@ fn los_procesos_se_listan_sin_pgrep() {
 // ---------------------------------------------------------------------------
 
 // / FAILURE WITH OLD CODE: the C self-test opened the DIRECTORIES
-/// (`/sys/class/thermal`, `/sys/class/net`, `/sys/class/power_supply`) con
-/// `open` + `read`; en un directorio `read` falla con `EISDIR` ⇒ el
+/// (`/sys/class/thermal`, `/sys/class/net`, `/sys/class/power_supply`) with
+/// `open` + `read`; on a directory `read` fails with `EISDIR` ⇒ the
 // / autotest ALWAYS declared 3 "failed" probes on a real mobile (and the
 // / exit code was 1 = failure, always).
 ///
@@ -421,9 +421,9 @@ fn autotest_no_cuenta_directorios_como_sondas_rotoas() {
 // ---------------------------------------------------------------------------
 
 // / FAILED WITH OLD CODE: C printed the values ​​WITHOUT escaping, like this
-/// que un valor con una comilla (un `cmdline` con `--flag="x"`, o un
+/// so a value with a quote (a `cmdline` with `--flag="x"`, or an
 // / strange filename) broke the JSON and the consumer (the MCP tool
-/// `doctor`, la Web UI) se comía un error de parseo.
+/// `doctor`, the Web UI) hit a parse error.
 ///
 // / Here the JSON is truly escaped: for any normal value it is
 // / identical byte for byte, and for those that were broken it is now valid.
@@ -448,7 +448,7 @@ fn el_json_escapa_las_comillas() {
 }
 
 // / FAILURE WITH OLD CODE: the same, with a line break in the
-/// valor (el `tail` de un log).
+/// value (the `tail` of a log).
 #[test]
 fn el_json_escapa_los_saltos_de_linea() {
     let mut informe = Informe::nuevo();
@@ -461,7 +461,7 @@ fn el_json_escapa_los_saltos_de_linea() {
 // THE CUTTING OF THE FINDINGS
 // ---------------------------------------------------------------------------
 
-/// FALLA CON EL CÓDIGO VIEJO: el C recortaba con `snprintf` POR BYTES, así
+/// FAILS WITH OLD CODE: C truncated with `snprintf` BY BYTES, so
 // / that a value with accents or emojis could be split in half
 // / (invalid UTF-8) and the consumer's JSON was broken.
 ///
@@ -469,7 +469,7 @@ fn el_json_escapa_los_saltos_de_linea() {
 #[test]
 fn el_recorte_no_parte_un_utf8() {
     let mut informe = Informe::nuevo();
-    let valor = "á".repeat(200); // 400 bytes: el recorte cae en medio
+    let valor = "á".repeat(200); // 400 bytes: truncation lands in the middle
     informe.add("largo", &valor, Veredicto::Ok, "valor largo");
     let h = &informe.hallazgos[0];
     assert!(h.valor.len() <= 220);
@@ -519,7 +519,7 @@ fn la_tabla_lleva_el_resumen() {
 // EL CLI
 // ---------------------------------------------------------------------------
 
-/// El uso incorrecto devuelve 3; `--version` devuelve 0.
+/// Invalid usage returns 3; `--version` returns 0.
 #[test]
 fn el_cli_gestiona_el_uso() {
     let o = crate::parsear(&argv(&["mddoctor", "doctor", "--json"])).expect("uso válido");
@@ -530,7 +530,7 @@ fn el_cli_gestiona_el_uso() {
     assert_eq!(o.espera, 30);
 
     assert!(crate::parsear(&argv(&["mddoctor", "--inventado"])).is_none());
-    // `--espera` sin valor es un uso incorrecto (como en el C).
+    // `--espera` without a value is invalid usage (matching C).
     assert!(crate::parsear(&argv(&["mddoctor", "--espera"])).is_none());
 }
 
@@ -552,7 +552,7 @@ fn el_recuento_de_procesos_no_forkea() {
     let despues = crate::disco::ahora_epoch();
     assert!(total > 0, "hay procesos");
     assert!(despues >= antes);
-    // `zomb` y `dstat` son recuentos, no proportions.
+    // `zomb` and `dstat` are counts, not proportions.
     assert!(zomb <= total);
     assert!(dstat <= total);
     let _ = md;
@@ -562,7 +562,7 @@ fn el_recuento_de_procesos_no_forkea() {
 // THE OLD TEMPORARY
 // ---------------------------------------------------------------------------
 
-/// `rm_older` borra los ficheros viejos y respeta los recientes.
+/// `rm_older` deletes old files and preserves recent ones.
 #[test]
 fn rm_older_borra_solo_los_viejos() {
     let d = tmpdir("viejos");
@@ -671,7 +671,7 @@ fn las_capacidades_coinciden_con_la_tabla_del_c() {
 }
 
 /// The `trim` removes the line break (the real bug in C: compare
-/// `"up\n"` con `"up"` no casa y ninguna interfaz contaba como arriba).
+/// `"up\n"` with `"up"` did not match and no interface counted as up).
 #[test]
 fn el_trim_quita_el_salto_de_linea() {
     assert_eq!(util::trim("up\n"), "up");
@@ -689,17 +689,17 @@ fn el_primer_entero_de_un_texto() {
 }
 
 // ---------------------------------------------------------------------------
-// LA GATE DEL `unsafe`: sólo vive en la frontera
+// THE `unsafe` GATE: lives only at the boundary
 // ---------------------------------------------------------------------------
 
-/// FALLA CON EL CÓDIGO VIEJO (no aplica: el C no tenía `unsafe`), pero es
-/// la REGLA DEL PROYECTO: el `unsafe` está **confinado** en la frontera.
+/// FAILS WITH OLD CODE (N/A: C had no `unsafe`), but it is
+/// a PROJECT RULE: `unsafe` is **confined** to the boundary.
 ///
-/// Este test es la MÁQUINA que lo vigila: si alguien añade un `unsafe` en
-/// `util.rs`, `net.rs`, `salud.rs`… el banco lo dice y el CI se pone rojo.
+/// This test is the MACHINE enforcing it: if someone adds `unsafe` in
+/// `util.rs`, `net.rs`, `salud.rs`… the harness catches it and CI turns red.
 ///
-/// MEASURED (2026-11-30): el `unsafe` bajó de 35 bloques en 8 ficheros a
-/// 15 en UN (`sys.rs`) + 2 en `main.rs` (los que Rust EXIGE: el asignador
+/// MEASURED (2026-11-30): `unsafe` dropped from 35 blocks in 8 files to
+/// 15 in ONE (`sys.rs`) + 2 in `main.rs` (required by Rust: global
 /// global and... the panic manager no longer has `unsafe`).
 #[test]
 fn el_unsafe_solo_vive_en_la_frontera() {
@@ -724,7 +724,7 @@ fn el_unsafe_solo_vive_en_la_frontera() {
             .lines()
             .filter(|l| {
                 let t = l.trim_start();
-                // Los ATRIBUTOS no son código: `#![deny(unsafe_op_in_unsafe_fn)]`
+                // ATTRIBUTES are not code: `#![deny(unsafe_op_in_unsafe_fn)]`
                 // contains the word but is not an `unsafe` block.
                 !t.starts_with("//")
                     && !t.starts_with("/*")
@@ -746,7 +746,7 @@ fn el_unsafe_solo_vive_en_la_frontera() {
 /// The border is limited: `sys.rs` has `unsafe`, but not a lot.
 ///
 // / The number is a CEILING, not a goal: if the crate grows, the ceiling
-/// avisa.  MEASURED (2026-11-30): 15 bloques de `unsafe` en `sys.rs`.
+/// warns. MEASURED (2026-11-30): 15 `unsafe` blocks in `sys.rs`.
 // / MEASURED (2026-12-01): 23. The GLOBAL repo ceiling
 /// (`tools/unsafe-ceiling.tsv`) already sanctions those 23 => the one here was
 // / expired and the test was permanently red.
@@ -769,12 +769,12 @@ fn la_frontera_de_unsafe_esta_acotada() {
     );
 }
 
-/// La regla de seguridad del `escribible`: el nombre lleva el PID y se abre
+/// Safety rule for `escribible`: filename includes the PID and is opened
 /// with `O_EXCL|O_NOFOLLOW` ⇒ it does not step on anything from another process nor does it follow a
 // /symbolic link.
 ///
-/// FALLA CON EL CÓDIGO VIEJO: el C usaba un nombre FIJO (`.mddoctor_probe`)
-/// y lo abría con `O_CREAT|O_TRUNC` (sin `O_EXCL` ni `O_NOFOLLOW`): dos
+/// FAILS WITH OLD CODE: C used a FIXED filename (`.mddoctor_probe`)
+/// and opened it with `O_CREAT|O_TRUNC` (no `O_EXCL` or `O_NOFOLLOW`): two
 // / forensics at the same time stepped on each other, and an adverse symbolic link made
 // / the coroner would write outside.
 #[test]
@@ -794,7 +794,7 @@ fn la_sonda_de_escritura_no_pisa_ni_sigue_enlaces() {
     );
 }
 
-/// El parser IPv4 es Rust puro: ni `inet_pton` ni `unsafe`.
+/// The IPv4 parser is pure Rust: no `inet_pton` and no `unsafe`.
 #[test]
 fn el_parser_ipv4_es_ruesto_puro() {
     assert_eq!(
@@ -830,10 +830,10 @@ fn la_sonda_de_escritura_es_concurrente() {
 // --- the resolution of the routes (MEASURED 2026-12-01, mobile boss) ---------
 //
 // FAILURE WITH OLD CODE: the default prefix was
-// `/data/local/tmp/megadaemon` (que Android borra al reiniciar) y el estado
-// `/data/user/0/com.agy/files/state` (le faltaba el componente `megadaemon/`).
+// `/data/local/tmp/megadaemon` (which Android wipes on reboot) and state was
+// `/data/user/0/com.agy/files/state` (missing the `megadaemon/` component).
 // On the real mobile that gave "no binary", "no channel" and "no tunnel.url"
-// with the SANO mobile: false negatives that send repairing to the rescue
+// on a HEALTHY phone: false negatives that triggered repair on something
 // that wasn't broken.
 
 // / The prefix: the env var manda; If not, the first one that EXISTS.
@@ -869,7 +869,7 @@ fn el_prefijo_es_el_que_existe() {
     );
 }
 
-/// El estado: la env var manda; si no, `<prefijo>/state`; si no existe, el
+/// State dir: env var wins; otherwise `<prefix>/state`; if absent, the
 // / first candidate that exists.
 #[test]
 fn el_estado_es_el_que_existe() {
@@ -897,7 +897,7 @@ fn el_estado_es_el_que_existe() {
     );
 }
 
-/// La configuración del entorno respeta las dos reglas (con un `existe`
+/// Environment config respects both rules (with an `existe` predicate
 // / which says that nothing exists: then the default values ​​are sent).
 #[test]
 fn la_configuracion_usa_las_reglas_nuevas() {
@@ -912,7 +912,7 @@ fn la_configuracion_usa_las_reglas_nuevas() {
 // ---------------------------------------------------------------------------
 
 /// MEASURED (2026-12-01, boss mobile): `state/tunnel.url` became valid
-/// `https://api.trycloudflare.com` (la URL de la **API** de Cloudflare, NO
+/// `https://api.trycloudflare.com` (Cloudflare's **API** URL, NOT
 // / a tunnel) and the doctor considered it GOOD ("OK · Tunnel URL published").
 // / With the good URL, OK; with the bogus, CRITICAL (and the recovery plan
 // / relaunch the stack instead of saying "root can access the mobile").

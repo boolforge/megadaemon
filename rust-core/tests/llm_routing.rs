@@ -1,25 +1,25 @@
-//! MegaDaemon v16 — AUDITORÍA PROFUNDA DE LA PARTE DE CHAT/LLM (cascada).
+//! MegaDaemon v16 — DEEP AUDIT OF CHAT/LLM ROUTING (cascade).
 //!
 //! **Deterministic and NON-NETWORK** Suite: HTTP transport is INJECTED
-//! (`providers::LlmTransport`), así que cada caso de la cascada se puede
+//! (`providers::LlmTransport`), so every cascade case can be tested
 //! try without touching the network and without credentials.
 //!
 //! What is fixed here (all with its DEFECT in docs/AUDIT_LLM_V16.md):
 //!
 //! * cascade chooses the requested supplier;
 //! * falls to the next if the first fails;
-//! * el SEERE local es el ÚLTIMO recurso;
-//! * `fallback_used` dice la verdad;
+//! * local SEERE is the LAST resort;
+//! * `fallback_used` tells the truth;
 //! * a RETIRED supplier is not used silently (neither order nor bounce);
 //! * budget blocks expensive call;
-//! * en `pausa` de cuota la cascada salta al siguiente;
-//! * un 401 NO se reintenta; un 429/5xx SI;
+//! * under quota `pausa`, the cascade skips to the next provider;
+//! * 401 is NOT retried; 429/5xx ARE retried;
 //! * the provider's API key CANNOT end up in the client's response;
-//! * `tools_used` refleja las tool calls nativas;
-//! * `max_tokens` sale acotado y el timeout se pasa al transporte;
+//! * `tools_used` reflects native tool calls;
+//! * `max_tokens` is capped and timeout is forwarded to the transport;
 //! * PROPERTY: for N captured responses (and for ALL their cuts) the
-//! Parseo never panics and always returns something or an error with
-//!   mensaje útil.
+//!   parser never panics and always returns a result or an error with
+//!   a useful message.
 //!
 //! Run (it is compiled and tested by root, see docs/PROTOCOLO_FLOCKA.md):
 //!   cd rust-core && cargo test --test llm_routing -- --nocapture
@@ -37,7 +37,7 @@ use serde_json::Value;
 use std::time::Duration;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. La cascada
+// 1. The cascade
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -58,7 +58,7 @@ fn la_cascada_elige_el_proveedor_pedido() {
     assert!(!res.fallback_used, "fallback_used debe ser false");
     assert_eq!(res.reply, "PONG");
     // Only the order was called: the waterfall does not have to go looking for
-    // los demás.
+    // the others.
     assert_eq!(t.endpoints(), vec!["https://p1.test/v1".to_string()]);
 }
 
@@ -123,7 +123,7 @@ fn el_seere_local_es_el_ultimo_recurso() {
 
 #[test]
 fn fallback_used_dice_la_verdad() {
-    // (a) el primero responde => false
+    // (a) first provider responds => false
     let t = MockTransport::new();
     t.responde("https://p1.test/v1", 200, OK);
     t.responde("https://p2.test/v1", 200, OK);
@@ -139,7 +139,7 @@ fn fallback_used_dice_la_verdad() {
     assert_eq!(res.model_id, "p1");
     assert!(!res.fallback_used);
 
-    // (b) el segundo responde => true
+    // (b) second provider responds => true
     let t2 = MockTransport::new();
     t2.responde("https://p1.test/v1", 401, r#"{"error":{"message":"nope"}}"#);
     t2.responde("https://p2.test/v1", 200, OK);
@@ -158,7 +158,7 @@ fn fallback_used_dice_la_verdad() {
 
 #[test]
 fn un_proveedor_retirado_no_se_usa_en_silencio() {
-    // (a) pedido explícito: aviso, sin llamada
+    // (a) explicit request: warning, no call
     let t = MockTransport::new();
     let v = vault(
         vec![
@@ -186,7 +186,7 @@ fn un_proveedor_retirado_no_se_usa_en_silencio() {
         t.endpoints()
     );
 
-    // (b) de rebote en la cascada: se SALTA (y se ve en la traza)
+    // (b) cascade fallback: SKIPPED (visible in trace)
     let t2 = MockTransport::new();
     t2.responde("https://p1.test/v1", 401, r#"{"error":{"message":"nope"}}"#);
     t2.responde("https://p2.test/v1", 200, OK);
@@ -229,7 +229,7 @@ fn el_presupuesto_bloquea_la_llamada_cara() {
         "p1",
     );
     let mut d = deps(&v, &t);
-    // El presupuesto veta el proveedor de PAGO.
+    // Budget vetoes the PAID provider.
     let sin_pago = |p: &ProviderEntry, _t: u32| p.tier != "paid";
     d.budget_permite = Some(&sin_pago);
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
@@ -276,7 +276,7 @@ fn en_pausa_de_cuota_la_cascada_salta_al_siguiente() {
 
 #[test]
 fn un_4xx_no_se_reintenta_y_un_429_si() {
-    // 401 => NO se reintenta (1 sola llamada)
+    // 401 => NOT retried (single call)
     let t = MockTransport::new();
     t.responde_n(
         "https://p1.test/v1",
@@ -299,7 +299,7 @@ fn un_4xx_no_se_reintenta_y_un_429_si() {
     assert_eq!(t.veces("https://p1.test/v1"), 1, "un 401 no se reintenta");
     assert_eq!(res.model_id, "p2");
 
-    // 429 => SI se reintenta (1 + 2 reintentos)
+    // 429 => retried (1 + 2 retries)
     let t2 = MockTransport::new();
     t2.responde_n(
         "https://p1.test/v1",
@@ -563,7 +563,7 @@ fn el_indice_del_banco_apunta_a_ficheros_que_existen() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. Casos raros del banco, uno a uno
+// 4. Edge cases from the corpus, one by one
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -660,15 +660,15 @@ fn un_429_dice_el_motivo_de_la_cuota() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Patrón 5: el `retry_after` del proveedor viaja en el error (no se ignora)
+// Pattern 5: provider `retry_after` travels in the error (never ignored)
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn el_retry_after_del_cuerpo_viaja_en_el_error() {
-    // MEASURED (2026-11-28): el `retry_after` se parseaba del texto **sólo**
-    // en `quota_guard` (para la pausa por cuota).  El error que usa el bucle
+    // MEASURED (2026-11-28): `retry_after` was parsed from text **only**
+    // in `quota_guard` (for quota pause). The error used by the retry loop
     // of retries did NOT have it ⇒ it was retried before time and the
-    // proveedor volvía a contestar 429.
+    // provider kept answering 429.
     let cuerpo = fixtures::cuerpo("groq-free__http_429.json");
     let e = parse_provider_error("groq-free", 429, &cuerpo);
     assert_eq!(e.retry_after(), Some(42));
@@ -772,7 +772,7 @@ fn la_respuesta_local_no_se_parsea_como_openai() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. La traza
+// 5. The trace
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -823,7 +823,7 @@ fn la_traza_va_dentro_del_json_del_resultado() {
     // endpoint, what model and how many characters were sent — without that it is not possible
     // could diagnose 400 from google-ai-studio).  The content of
     // "tier" is still required (DEFAULT-18), just looking for it where
-    // está.  Los tests hermanos ya usaban `contains` para lo mismo.
+    // it belongs. Sibling tests already used `contains` for the same check.
     assert!(
         traza.iter().any(|t| t == "p1 => OK (tier free)"),
         "la traza dice el tier del proveedor (DEFECTO-18): {:?}",
@@ -837,7 +837,7 @@ fn la_traza_va_dentro_del_json_del_resultado() {
         traza
     );
     // And the new field does NOT break the old way: a JSON without
-    // `provider_trace` se sigue deserializando (serde default).
+    // `provider_trace` still deserializes (serde default).
     let antiguo = r#"{"reply":"x","reasoning":"","model_id":"a","model_name":"b","vendor":"c","latency_ms":1.0,"tokens_used":0,"tools_used":[],"fallback_used":false}"#;
     let r: ChatResult = serde_json::from_str(antiguo).expect("no se pudo deserializar");
     assert!(r.provider_trace.is_empty());
@@ -876,9 +876,9 @@ fn registrar_uso_y_fleet_cost_se_registran_en_cada_respuesta() {
     );
     let d = deps(&v, &t);
     // MEASURED 2026-11-23: the daily budget counters are
-    // PROCESO (globales) y `cargo test` corre los tests de este binario en
+    // PROCESS-global and `cargo test` runs tests in this binary IN
     // PARALLEL: any other test that makes a successful call too
-    // los incrementa => los valores ABSOLUTOS ("1 llamada", "2000 tokens")
+    // increments them => ABSOLUTE counts ("1 call", "2000 tokens")
     // They depended on the order of execution (flashing red on the IC).  HE
     // check the DELTA of this call.
     let antes = megadaemon_core::providers::daily_budget_snapshot();
@@ -944,12 +944,12 @@ fn presupuesto_diario_bloquea_pago_al_superar_limite_y_permite_gratis() {
     );
     let d = deps(&v, &t);
 
-    // 1a llamada: spend=0 < 0.0005 -> entra en p-paid, gasta 0.00075 USD (> 0.0005).
+    // 1st call: spend=0 < 0.0005 -> enters p-paid, spends 0.00075 USD (> 0.0005).
     let r1 = execute_chat_with("hola", Some("p-paid"), None, None, 128, &d);
     assert_eq!(r1.model_id, "p-paid");
     assert_eq!(t.veces("https://paid.test/v1"), 1);
 
-    // 2a llamada: spend=0.00075 >= 0.0005 -> salta p-paid por presupuesto y cae a p-free.
+    // 2nd call: spend=0.00075 >= 0.0005 -> skips p-paid on budget, falls back to p-free.
     let r2 = execute_chat_with("hola", Some("p-paid"), None, None, 128, &d);
     assert_eq!(r2.model_id, "p-free");
     assert_eq!(
@@ -1025,7 +1025,7 @@ fn cero_significa_sin_tope_en_todos_los_canales() {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. Missing cases (v16): vault default, local path, credential
-//    opcional, fallo de transporte, respuesta ilegible y TIER en la traza.
+//    optional, transport failure, unreadable reply, and TIER in trace.
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -1101,7 +1101,7 @@ fn un_fallo_de_transporte_cae_al_siguiente() {
 
 #[test]
 fn un_cuerpo_que_no_es_json_se_devuelve_como_texto_plano() {
-    // v16: `parse_provider_reply` es DELIBERADAMENTE tolerante con los
+    // v16: `parse_provider_reply` is DELIBERATELY tolerant of endpoints
     // endpoints that respond to plain text (zero-keys return HTML or
     // text): it is not dropped to the next provider, the body is returned as
     // which.  This test fixes that behavior so that it does not change for
@@ -1153,13 +1153,13 @@ fn la_traza_dice_el_tier_del_proveedor() {
 
 /// The retry loop waits for the request (pattern 5).
 ///
-/// MEASURED (2026-11-28): antes la espera era un `thread::sleep` clavado y los
-/// tests usaban `backoff_ms = 0` ⇒ `espera_reintento` devolvía CERO y el
-/// `retry_after` del proveedor quedaba **enmascarado**: ningún test podía
+/// MEASURED (2026-11-28): previously waiting was a hardcoded `thread::sleep`
+/// and tests used `backoff_ms = 0` ⇒ `espera_reintento` returned ZERO and
+/// the provider's `retry_after` was **masked**: no test could detect that
 /// detect that the loop had returned to the fixed backoff.
 static ESPERAS: std::sync::Mutex<Vec<Duration>> = std::sync::Mutex::new(Vec::new());
 
-/// Hook de espera: **apunta** en vez de dormir.
+/// Wait hook: **records** instead of sleeping.
 fn registrar_espera(espera: Duration) {
     ESPERAS
         .lock()
@@ -1167,12 +1167,12 @@ fn registrar_espera(espera: Duration) {
         .push(espera);
 }
 
-/// Las esperas registradas (copia).
+/// Recorded waits (copy).
 fn esperas() -> Vec<Duration> {
     ESPERAS.lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
-/// Ahora, en segundos Unix (para comparar con un `reset_at`).
+/// Now, in Unix seconds (to compare against `reset_at`).
 fn ahora_unix() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1180,7 +1180,7 @@ fn ahora_unix() -> u64 {
         .unwrap_or(0)
 }
 
-/// Un proveedor de Anthropic con su `auth_type` real.
+/// An Anthropic provider with its real `auth_type`.
 fn prov_anthropic() -> ProviderEntry {
     let mut p = prov(
         "anthropic",
@@ -1192,7 +1192,7 @@ fn prov_anthropic() -> ProviderEntry {
     p
 }
 
-/// Respuesta de Anthropic (dialecto `content` con bloques).
+/// Anthropic response (`content` block dialect).
 fn cuerpo_anthropic_ok() -> String {
     serde_json::json!({
         "id": "msg_01",
@@ -1207,7 +1207,7 @@ fn cuerpo_anthropic_ok() -> String {
 
 #[test]
 fn el_bucle_espera_lo_que_dice_el_proveedor() {
-    // MEASURED (2026-11-28): el `retry_after` viaja en el error, pero la
+    // MEASURED (2026-11-28): `retry_after` traveled in the error, but the
     // waiting was invisible ⇒ "wait what the supplier says" did not
     // set NO tests.  With the waiting hook yes.
     ESPERAS.lock().unwrap_or_else(|p| p.into_inner()).clear();
@@ -1228,7 +1228,7 @@ fn el_bucle_espera_lo_que_dice_el_proveedor() {
     );
     let mut d = deps(&v, &t);
     d.retries = 1;
-    // Backoff fijo de 250 ms: si el bucle lo usara, esperaría 500 ms.
+    // Fixed 250 ms backoff: if the loop used it, it would wait 500 ms.
     d.backoff_ms = 250;
     d.dormir = registrar_espera;
     let res = execute_chat_with("hola", Some("p1"), None, None, 128, &d);
@@ -1277,10 +1277,10 @@ fn un_401_no_espera_nada() {
 
 #[test]
 fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
-    // MEASURED (2026-11-28): el `retry_after` de la CABECERA se perdía al
+    // MEASURED (2026-11-28): HEADER `retry_after` was lost before reaching
     // reach the quota_guard (only the TEXT of the error was passed) ⇒ the pause
     // fell into a cooldown blindly instead of waiting for what the
-    // proveedor.
+    // provider requested.
     let cuerpo = "You have exceeded your quota";
     megadaemon_core::quota_guard::registrar_error_cuota_con_retry_after(
         "p5-cabecera",
@@ -1304,7 +1304,7 @@ fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
         delta
     );
 
-    // Y SIN `retry_after` estructurado no se inventa un reset_at (el
+    // And WITHOUT structured `retry_after`, no `reset_at` is invented (the
     // limited cooldown is what it is).
     megadaemon_core::quota_guard::registrar_error_cuota("p5-sin-cabecera", 429, cuerpo)
         .expect("se registra el 429");
@@ -1322,12 +1322,12 @@ fn el_retry_after_de_la_cabecera_llega_a_la_pausa_de_cuota() {
 
 #[test]
 fn la_cascada_pasa_el_retry_after_de_la_cabecera_a_la_pausa() {
-    // MEASURED (2026-11-28): el `retry_after` de la CABECERA se perdía al
+    // MEASURED (2026-11-28): HEADER `retry_after` was lost before reaching
     // reach the quota_guard (only the TEXT of the error was passed) ⇒ the pause
     // it fell into a blind cooldown.  Here the supplier says "42 s" on the
     // header and the body does NOT repeat it: the waterfall has to drag it.
     let t = MockTransport::new();
-    // El cuerpo NO menciona el tiempo de espera.
+    // Body does NOT mention the wait time.
     t.responde_con_retry_after(
         "https://p1.test/v1",
         429,
@@ -1408,12 +1408,12 @@ fn un_motor_offline_no_recibe_tools_estructuradas() {
 
 #[test]
 fn el_proveedor_anthropic_habla_su_dialecto() {
-    // MEASURED (2026-11-28): el catálogo declara `AnthropicTools` para
-    // `api.anthropic.com` y Anthropic es proveedor de primera clase, pero
-    // el cuerpo que se le mandaba era el de **OpenAI** (`messages` con rol
+    // MEASURED (2026-11-28): catalog declares `AnthropicTools` for
+    // `api.anthropic.com` and Anthropic is a first-class provider, yet the
+    // request body sent was **OpenAI** format (`messages` with role
     // `system`, `tools: [{type:"function",…}]`, `tool_choice: "auto"`) ⇒
     // the API rejects it with HTTP 400. The formatter said one thing and the
-    // código otra.
+    // code another.
     let t = MockTransport::new();
     t.responde(
         "https://api.anthropic.com/v1/messages",
@@ -1443,7 +1443,7 @@ fn el_proveedor_anthropic_habla_su_dialecto() {
     let cuerpo = t
         .cuerpo_enviado("https://api.anthropic.com/v1/messages")
         .expect("se llamó a anthropic");
-    // El `system` va ARRIBA (en Anthropic no es un mensaje).
+    // `system` goes at TOP LEVEL (not a message in Anthropic).
     assert_eq!(
         cuerpo["system"], "eres un agente",
         "el system de Anthropic va arriba: {}",
@@ -1474,7 +1474,7 @@ fn el_proveedor_anthropic_habla_su_dialecto() {
 
 #[test]
 fn la_respuesta_de_anthropic_se_lee_con_su_dialecto() {
-    // `content` es una lista de BLOQUES: `text`, `tool_use` y `thinking`.
+    // `content` is a list of BLOCKS: `text`, `tool_use`, and `thinking`.
     let cuerpo = serde_json::json!({
         "content": [
             {"type": "thinking", "thinking": "voy a leerlo"},
@@ -1503,7 +1503,7 @@ fn la_respuesta_de_anthropic_se_lee_con_su_dialecto() {
 
 #[test]
 fn un_error_de_anthropic_no_se_confunde_con_una_respuesta() {
-    // La API de Anthropic devuelve los errores como `{"type":"error",…}`.
+    // Anthropic API returns errors as `{"type":"error",…}`.
     let cuerpo = serde_json::json!({
         "type": "error",
         "error": {"type": "invalid_request_error", "message": "max_tokens is required"}

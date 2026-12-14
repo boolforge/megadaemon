@@ -4,26 +4,26 @@
 //! This module connects you with the real WORLD:
 //!
 //! * **Context**: coordination board tasks (`coordination.rs`) +
-//!   peers del bus (`mesh.rs`).
-//! * **Ejecutor**: las mismas tools que sirve `/api/tool/<n>`
-//!   (`mcp_ext::dispatch`), con `mesh_claim` → `TaskBoard::claim_task`,
+//!   bus peers (`mesh.rs`).
+//! * **Executor**: same tools served by `/api/tool/<n>`
+//!   (`mcp_ext::dispatch`), with `mesh_claim` -> `TaskBoard::claim_task`,
 //! `mesh_ask` → the bus mailbox (`webui::node_message`) and
 //!   `swarm_chat` → `providers::execute_chat`.
 //! * **Broadcast**: all 4 channels — bus journal, `sync/re_*.ndjson`,
-//!   tablón y `swarm_chat`.
+//!   board, and `swarm_chat`.
 //! * **Unified catalog (W6)**: MODELS + AGENTS/SERVICES with fields
 //!   `id, kind, endpoint, auth_kind, health, latency, cost_estimate,
 //!   capabilities, enabled`.
-//! * **Bucle autónomo opt-in** (`MEGADAEMON_VOICE=1`).
+//! * **Opt-in autonomous loop** (`MEGADAEMON_VOICE=1`).
 //!
 //! Hard rules (the mobile comes with 3 GB of RAM and the user can be
-//! usándolo):
+//! using it):
 //!
 //! * **1 action per tick**, with cooldown and budget per hour.
 //! * **Never** restarts, deployments or new processes: the executor bans
 //! destructive tools and never touches the supervisor.
 //! * The LLM prompt **does not contain** either the API key or the token; what i know
-//!   difunde son textos/ids/hashes (`redact()` limpia cualquier secreto que
+//!   broadcasts are texts/ids/hashes (`redact()` strips any secret that
 //! a model may have slipped into your answer).
 //! * Nothing invented: if it cannot be measured (latency, cost, health) it
 //! returns `null` + the reason, never a fake number.
@@ -57,7 +57,7 @@ pub fn voice_interval_secs() -> i64 {
     crate::effective_config::u64_de("agente.voz_intervalo_s", 180).clamp(30, 86_400) as i64
 }
 
-/// Segundos mínimos entre dos acciones.
+/// Minimum seconds between two actions.
 pub fn voice_cooldown_secs() -> i64 {
     crate::effective_config::u64_de("agente.voz_cooldown_s", 60).min(86_400) as i64
 }
@@ -78,7 +78,7 @@ pub fn voice_lease_secs() -> i64 {
 }
 
 // ------------------------------------------------------------------------ //
-// Rutas
+// Paths
 // ------------------------------------------------------------------------ //
 
 /// Instance state directory (the same one used by the cockpit).
@@ -103,13 +103,13 @@ pub fn journal_path() -> String {
         .to_string()
 }
 
-/// Directorio del canal `sync` (canal 2).
+/// `sync` channel directory (channel 2).
 pub fn sync_dir() -> String {
     format!("{}/sync", state_dir())
 }
 
 // ------------------------------------------------------------------------ //
-// Estado persistente
+// Persistent state
 // ------------------------------------------------------------------------ //
 
 /// Voice status (JSON). It never contains secrets.
@@ -184,7 +184,7 @@ pub fn now_epoch() -> i64 {
 }
 
 // ------------------------------------------------------------------------ //
-// Identidad
+// Identity
 // ------------------------------------------------------------------------ //
 
 /// Identity of the daemon as an agent of the swarm.
@@ -227,7 +227,7 @@ pub fn owner_id() -> String {
 }
 
 // ------------------------------------------------------------------------ //
-// Contexto
+// Context
 // ------------------------------------------------------------------------ //
 
 /// Build the voice context from the REAL state (board + bus).
@@ -275,11 +275,11 @@ pub fn build_context() -> VoiceContext {
 }
 
 // ------------------------------------------------------------------------ //
-// Cerebro LLM (adaptador) con degradación segura
+// LLM brain (adapter) with safe degradation
 // ------------------------------------------------------------------------ //
 
 /// Brain that asks a model and **falls to the fixed criterion** if the model
-/// devuelve basura, no responde o no hay presupuesto.
+/// returns garbage, does not respond, or has no budget.
 pub struct LlmVoiceBrain {
     inner: LlmBrain,
     provider_id: String,
@@ -308,7 +308,7 @@ impl Brain for LlmVoiceBrain {
         match self.inner.parse_action(&res.reply) {
             Some(a) => a,
             None => {
-                // El modelo no habló el contrato: al criterio fijo.
+                // Model broke the contract: fall back to fixed criterion.
                 RuleBrain.decide(ctx)
             }
         }
@@ -316,7 +316,7 @@ impl Brain for LlmVoiceBrain {
 }
 
 /// Brain used by default: LLM if there is a supplier and budget,
-/// criterio fijo si no.
+/// fixed criterion otherwise.
 pub fn default_brain() -> Box<dyn Brain> {
     let provider = std::env::var("MEGADAEMON_VOICE_PROVIDER")
         .unwrap_or_else(|_| "local-seere".to_string())
@@ -329,7 +329,7 @@ pub fn default_brain() -> Box<dyn Brain> {
 }
 
 // ------------------------------------------------------------------------ //
-// Ejecutor
+// Executor
 // ------------------------------------------------------------------------ //
 
 /// Tools that the voice CANNOT execute (nor the autonomous loop): RESET.
@@ -345,13 +345,13 @@ const VETOED: &[&str] = &["restart", "restart_daemon", "reboot"];
 /// Tools that the voice **can** execute.
 ///
 /// AUDIT-VOICE-01 (P0): The voice is an agent, not a deployer.  The list is
-/// una **allow-list**, no una deny-list: una deny-list sobre los nombres de
+/// an **allow-list**, not a deny-list: a deny-list over tool names
 /// the tools always fall short (it is enough for a new tool to appear
 /// so that the voice can write files, push or sign).  With the
 /// allow-list, what is not here is out by default.
 ///
 /// MEASURED (2026-12-03, CI 47176411925): The previous version of this list
-/// declaraba **11 tools que NO existen** (deploy, install, kill, pkill, rm,
+/// declared **11 tools that do NOT exist** (deploy, install, kill, pkill, rm,
 /// mv, cp, push, git_push, shell, adb_shell): the voice announced them as
 /// allowed and the executor then responded unknown tool ⇒ the decision
 /// of the boss (everything except restart) was NOT actually implemented.  Now
@@ -372,11 +372,11 @@ const ALLOWED: &[&str] = &[
     "dex_decompile",
     // With the boss's decision (2026-12-03): dale allowed everything except
     // reboot.  The voice can now act on the device and the repo.
-    "root_exec",   // shell: kill, pkill, rm, mv, cp, scripts de despliegue
-    "fs_write",    // escribir ficheros
-    "app_control", // instalar / desinstalar / deshabilitar apps
+    "root_exec",   // shell: kill, pkill, rm, mv, cp, deploy scripts
+    "fs_write",    // write files
+    "app_control", // install / uninstall / disable apps
     "git_ops",     // commit / push
-    "adb",         // shell y push/pull contra el dispositivo
+    "adb",         // shell and push/pull against the device
 ];
 
 /// Tools that the voice executor serves with its OWN branch (they do not go to the
@@ -420,8 +420,8 @@ pub fn is_allowed(tool: &str) -> bool {
 /// Credential prefixes that are ALWAYS written, in any position.
 ///
 /// AUDIT-VOICE-02 (P0): previous writer only looked at "mdaemon_sk_live",
-/// "seere_auth_token" y "hex de 32+".  Eso dejaba pasar los tokens de GitHub
-/// (`ghp_`, `gho_`, `github_pat_`), los de OpenAI/Anthropic (`sk-`), los de
+/// "seere_auth_token", and "32+ hex". That let GitHub tokens slip through
+/// (`ghp_`, `gho_`, `github_pat_`), OpenAI/Anthropic (`sk-`),
 /// Google (`AIza`) and any JWT; and he also ate the sha256, which are
 /// just the swarm broadcast format ("path + sha256").
 const SECRET_PREFIXES: &[&str] = &[
@@ -440,7 +440,7 @@ const SECRET_PREFIXES: &[&str] = &[
     "ya29.",
     "akia",
     "asia",
-    "eyj", // cabecera JWT (base64 de {"")
+    "eyj", // JWT header (base64 of `{"`) 
 ];
 
 /// Fields whose value is a hash and should **not** be redacted.
@@ -451,18 +451,18 @@ const HASH_FIELDS: &[&str] = &["sha256", "sha-256", "hash", "digest", "checksum"
 /// AUDIT-VOICE-02 (P0): By credential prefix, not by "long hex".
 pub fn redact(text: &str) -> String {
     // AUDIT-VOICE-02 (P0): the old editor started with SPACES and demanded
-    // que el prefijo de credencial estuviera al INICIO del token =>
-    // `token=ghp_...`, `"ghp_..."` o `?api_key=ghp_...` (un solo token que
+    // that the credential prefix be at the START of the token =>
+    // `token=ghp_...`, `"ghp_..."`, or `?api_key=ghp_...` (a single token not
     // does not begin with the prefix) they came out INTACT to the journal, to the sync and to the
-    // tablon (=> repo publico).
+    // board (=> public repo).
     //
     // Now the prefix is ​​searched as SUBSTRING, requiring it to be in a
-    // LIMITE DE TOKEN (el caracter anterior no es alfanumerico ni `_-.`):
+    // TOKEN BOUNDARY (previous char is not alphanumeric or `_-.`):
     // "task-manager" is not spoofed with the "sk-" prefix, but "key=ghp_..."
     // if it is written.  The COMPLETE SECTION of the credential is drawn up.
     // Furthermore, the text is CONSERVED: the old man reunited everything with spaces
-    // (se comia los saltos de linea y un secreto partido por un \n quedaba
-    // a medias redactado).
+    // (ate newlines, leaving a secret split by \n
+    // half-redacted).
     let chars: Vec<char> = text.chars().collect();
     let low: Vec<char> = text.to_ascii_lowercase().chars().collect();
     let mut ranges: Vec<(usize, usize)> = Vec::new();
@@ -484,7 +484,7 @@ pub fn redact(text: &str) -> String {
             }
         }
     }
-    // JWT ("eyJ" + dos puntos) y hex largo (>=64), mismo criterio de limite.
+    // JWT ("eyJ" + two dots) and long hex (>=64), same boundary rule.
     let mut i = 0usize;
     while i < low.len() {
         if at_token_boundary(&chars, i) {
@@ -526,7 +526,7 @@ fn is_cred_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.'
 }
 
-/// ¿La posicion `i` esta en el LIMITE de un token?
+/// Is position `i` on a TOKEN BOUNDARY?
 fn at_token_boundary(chars: &[char], i: usize) -> bool {
     if i == 0 {
         return true;
@@ -561,8 +561,8 @@ pub fn redact_value(v: &Value) -> Value {
 /// Dispatch a tool through the daemon's REAL registry.
 ///
 /// MEASURED (2026-12-03, CI 47176411925): the voice only reached
-/// mcp_ext::dispatch => las tools de android (root_exec, fs_write,
-/// app_control, system_overview) y la de adb (adb) NO se podian
+/// `mcp_ext::dispatch` => Android tools (`root_exec`, `fs_write`,
+/// `app_control`, `system_overview`) and `adb` could NOT be
 /// execute even if the allow-list allowed them.  Now all three are tested
 /// modules, in the same order as the API dispatcher.
 pub fn despachar_tool(tool: &str, args: &Value) -> Option<Value> {
@@ -585,7 +585,7 @@ pub fn despachar_tool(tool: &str, args: &Value) -> Option<Value> {
     crate::adb_tool::dispatch(tool, args)
 }
 
-/// Actual executor: the daemon registry (`/api/tool/<n>`).
+/// Real executor: the daemon registry (`/api/tool/<n>`).
 pub struct DaemonExecutor;
 
 impl Executor for DaemonExecutor {
@@ -638,8 +638,8 @@ impl Executor for DaemonExecutor {
                 }
                 let ctx = build_context();
                 let msg = speak_to_peer(&ctx, &peer, &question);
-                // AUDIT-VOICE-02 (P0): la pregunta va al buzon (estado
-                // compartido => repo publico) => se redacta.
+                // AUDIT-VOICE-02 (P0): question goes to the inbox (shared
+                // state => public repo) => redacted.
                 let r = webui::node_message(&peer, &redact(&msg), "");
                 Ok(json!({
                     "ok": r.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
@@ -675,9 +675,9 @@ impl Executor for DaemonExecutor {
                 }))
             }
             other => {
-                // AUDIT-VOICE-01 (P0): allow-list, no deny-list.  Antes, una
+                // AUDIT-VOICE-01 (P0): allow-list, not deny-list. Previously, a
                 // deny-list on the NAME of the tool passed
-                // `fs_write`, `git_ops` (push) y `battery_saver` (apply).
+                // `fs_write`, `git_ops` (push), and `battery_saver` (apply).
                 if !is_allowed(other) {
                     // The reason travels: the voice EXPLAINS why it cannot, no
                     // She says "no" and remains silent.
@@ -701,7 +701,7 @@ impl Executor for DaemonExecutor {
 }
 
 // ------------------------------------------------------------------------ //
-// Difusión (4 canales)
+// Broadcast (4 channels)
 // ------------------------------------------------------------------------ //
 
 /// Writes an NDJSON line to a shared file **under `flock`**.
@@ -711,7 +711,7 @@ impl Executor for DaemonExecutor {
 /// they intertwine and the NDJSON is no longer parseable.
 ///
 /// `flock` does not have a safe wrapper in the std, hence the `unsafe`
-/// acotado a la llamada al sistema.
+/// scoped to the syscall.
 fn append_locked(path: &str, line: &str) -> Result<(), String> {
     use std::io::Write;
 
@@ -756,7 +756,7 @@ pub fn broadcast(lines: &[String]) -> Value {
         // shared channels.  Before `detail` (model text or message
         // error) traveled to the journal, to the sync and to the board without going through the
         // editor: a token in a provider response ended in the
-        // estado compartido.
+        // shared state.
         let safe_line = match serde_json::from_str::<Value>(line) {
             Ok(v) => redact_value(&v).to_string(),
             Err(_) => redact(line),
@@ -788,7 +788,7 @@ pub fn broadcast(lines: &[String]) -> Value {
 
     // Channel 4: the swarm (swarm_chat). Only if there is a budget: each
     // Call is a model (money/time) and the cell phone is just right.
-    // AUDIT-VOICE-02 (P0): channels 1-3 use the worded YA line; he
+    // AUDIT-VOICE-02 (P0): channels 1-3 use the ALREADY redacted line;
     // channel 4 (the provider) sent the ORIGINAL text => the credential
     // It came out of the machine without writing.
     let spoken = lines
@@ -842,22 +842,22 @@ fn sanitize(id: &str) -> String {
 }
 
 // ------------------------------------------------------------------------ //
-// Catálogo unificado (W6)
+// Unified catalog (W6)
 // ------------------------------------------------------------------------ //
 
-/// Catálogo unificado: MODELOS + AGENTES/SERVICIOS.
+/// Unified catalog: MODELS + AGENTS/SERVICES.
 ///
 /// **Delegates to `service_bus` (W6)**: the service bus module is the
 /// canonical catalog source; here it is only serialized to the schema that the UI
 /// v2 paints and that the voice consumes to choose provider.
 ///
-/// Campos por entrada: `id, kind, endpoint, auth_kind, health, latency,
-/// cost_estimate, capabilities, enabled`.  Lo que no se puede medir va
-/// `null` + motivo: **nada inventado**.
+/// Fields per entry: `id, kind, endpoint, auth_kind, health, latency,
+/// cost_estimate, capabilities, enabled`. Unmeasurable fields are
+/// `null` + reason: **nothing fabricated**.
 pub fn catalog_entries() -> Vec<crate::service_bus::ServiceEntry> {
     let mut entries: Vec<crate::service_bus::ServiceEntry> = Vec::new();
 
-    // MODELOS: del catálogo redacted de providers (con `ready` real).
+    // MODELS: from the redacted providers catalog (with real `ready`).
     entries.extend(crate::service_bus::catalog_from_providers_json(
         &providers::list_providers_redacted(),
         "md-secrets/instance.env",
@@ -898,7 +898,7 @@ pub fn mesh_snapshot() -> Option<Value> {
     crate::mesh::Mesh::open(&dir).ok().map(|m| m.snapshot())
 }
 
-/// Entrada del bus serializada al esquema unificado.
+/// Bus entry serialized to the unified schema.
 fn entry_json(e: &crate::service_bus::ServiceEntry) -> Value {
     json!({
         "id": e.id,
@@ -906,7 +906,7 @@ fn entry_json(e: &crate::service_bus::ServiceEntry) -> Value {
         "label": e.label,
         "endpoint": e.endpoint,
         "auth_kind": e.auth_kind,
-        // `auth_ref` es la RUTA del fichero de secretos; nunca la credencial.
+        // `auth_ref` is the PATH of the secrets file; never the credential.
         "auth_ref": e.auth_ref,
         "health": {
             "available": e.health.available,
@@ -930,7 +930,7 @@ fn entry_json(e: &crate::service_bus::ServiceEntry) -> Value {
     })
 }
 
-/// Catálogo unificado (MODELOS + AGENTES/SERVICIOS).
+/// Unified catalog (MODELS + AGENTS/SERVICES).
 pub fn catalog() -> Value {
     let entries = catalog_entries();
     let items: Vec<Value> = entries.iter().map(entry_json).collect();
@@ -951,7 +951,7 @@ pub fn catalog() -> Value {
 }
 
 /// Choose provider by task (used by voice): the `service_bus` decides with
-/// su política (y fallback), no inventamos reglas duplicadas.
+/// its policy (and fallback), without duplicating rules.
 pub fn pick_provider(task_hint: &str) -> Option<String> {
     let hint = task_hint.to_ascii_lowercase();
     let task = if hint.contains("build") || hint.contains("compil") {
@@ -968,10 +968,10 @@ pub fn pick_provider(task_hint: &str) -> Option<String> {
 }
 
 // ------------------------------------------------------------------------ //
-// Acciones de alto nivel
+// High-level actions
 // ------------------------------------------------------------------------ //
 
-/// Un tick completo: plan → act → difusión.
+/// One full tick: plan -> act -> broadcast.
 pub fn tick(brain: &dyn Brain) -> Value {
     let ctx = build_context();
     if !ctx.may_act() {
@@ -1040,7 +1040,7 @@ pub fn run_action(action: &Action, spread: bool) -> Value {
     })
 }
 
-/// Estado de la voz (para `status`).
+/// Voice status (for `status`).
 pub fn status() -> Value {
     let ctx = build_context();
     let st = load_voice_state();
@@ -1059,7 +1059,7 @@ pub fn status() -> Value {
     })
 }
 
-/// Identidad pública de la voz.
+/// Public voice identity.
 pub fn whoami_json() -> Value {
     let mut v = whoami(&profile());
     if let Some(obj) = v.as_object_mut() {
@@ -1075,7 +1075,7 @@ pub fn speak(peer: &str, text: &str) -> Value {
     let ctx = build_context();
     let msg = speak_to_peer(&ctx, peer, text);
     // AUDIT-VOICE-02 (P0): what is WRITTEN in the peer's mailbox
-    // (`<state>/inbox/<peer>.ndjson` => tablon => repo PUBLICO) tiene que
+    // (`<state>/inbox/<peer>.ndjson` => board => PUBLIC repo) must
     // go through the editor; Previously, only the returned COPY was redacted.
     let r = webui::node_message(peer, &redact(&msg), "");
     let mut out = r.clone();
@@ -1085,7 +1085,7 @@ pub fn speak(peer: &str, text: &str) -> Value {
     out
 }
 
-/// Punto de entrada de la tool MCP `megadaemon_voice`.
+/// Entry point of the `megadaemon_voice` MCP tool.
 pub fn handle(action: &str, args: &Value) -> Value {
     match action {
         "plan" => {
@@ -1105,7 +1105,7 @@ pub fn handle(action: &str, args: &Value) -> Value {
             })
         }
         "act" => {
-            // AUDIT-VOICE-05 (P0): `do` es una puerta trasera a la política
+            // AUDIT-VOICE-05 (P0): `do` is a backdoor around the daemon's
             // destructive power of the daemon (everything destructive requires
             // `confirm: true`).  If the voice can call tools without confirming,
             // politics does not exist.  => `do` requires explicit confirmation.
@@ -1180,7 +1180,7 @@ pub fn handle(action: &str, args: &Value) -> Value {
             // AUDIT-VOICE-05 (P1): FINAL gate on the RESOLVED ACTION.  He
             // previous gate looked at the requested STRING ("action" == "do"); in the
             // "_" branch is decided by the brain and the LlmBrain knows how to emit "do"
-            // (agent_voice.rs) => esa via esquivaba la confirmacion.
+            // (agent_voice.rs) => that path bypassed confirmation.
             if let Action::Do { tool, .. } = &action {
                 if !args
                     .get("confirm")
@@ -1272,10 +1272,10 @@ pub fn delegate_coding_goal(goal: &str, workspace: Option<&str>, max_turns: usiz
 }
 
 // ------------------------------------------------------------------------ //
-// Bucle autónomo (opt-in)
+// Autonomous loop (opt-in)
 // ------------------------------------------------------------------------ //
 
-/// Arranca el bucle autónomo si `MEGADAEMON_VOICE=1`.
+/// Starts the autonomous loop if `MEGADAEMON_VOICE=1`.
 ///
 /// One thread, one tick every N seconds, 1 action per tick, cooldown and budget.
 /// **Never** launches processes or restarts anything.
@@ -1287,7 +1287,7 @@ pub fn spawn_autonomous_loop() {
     let _ = std::thread::Builder::new()
         .name("voice".into())
         .spawn(move || {
-            // Wait a bit: the cockpit boot must stabilisation.
+            // Wait a bit: the cockpit boot must stabilize.
             std::thread::sleep(std::time::Duration::from_secs(20));
             loop {
                 let brain = default_brain();
@@ -1330,7 +1330,7 @@ mod tests {
     #[test]
     fn tools_destructivas_estan_vetadas() {
         // Boss's decision (2026-12-03): "dale allowed everything but
-        // reiniciar".  Lo único vetado es reiniciar.
+        // restart". The only vetoed action is restarting.
         assert!(is_vetoed("restart"));
         assert!(is_vetoed("restart_daemon"));
         assert!(is_vetoed("reboot"));
@@ -1339,13 +1339,13 @@ mod tests {
     }
 
     /// Everything but reboot is allowed, and what is not is listed
-    /// sigue fuera por defecto (allow-list, no deny-list).
+    /// stays out by default (allow-list, not deny-list).
     #[test]
     fn everything_except_restart_is_allowed() {
         // MEASURED (2026-12-03, CI 47180052720): This list declared tools
-        // que NO existen (deploy, install, kill, rm, push, shell...).  La
+        // that do NOT exist (deploy, install, kill, rm, push, shell...).
         // The boss's decision is implemented with the REAL tools of the boss.
-        // registro: root_exec (shell), fs_write, app_control, git_ops y
+        // registry: root_exec (shell), fs_write, app_control, git_ops, and
         // adb.
         for t in ["root_exec", "fs_write", "app_control", "git_ops", "adb"] {
             assert!(is_allowed(t), "el jefe permitio {t}");
@@ -1389,14 +1389,14 @@ mod tests {
     fn redacta_hex_largo() {
         // The documented threshold of `looks_like_secret` is "64 hex" (the
         // form of the instance session token).  A 64 hex sha256
-        // se preserva en JSON por NOMBRE de campo (`sha256`, `hash`,
+        // is preserved in JSON by field NAME (`sha256`, `hash`,
         // `digest`...) and is not written as free text.  This test uses
         // 48 hex => below threshold => is NOT a credential and is not
         // redact (if redacted, the swarm broadcast would lose
-        // los hashes).
+        // hashes).
         let r = redact("hash 0123456789abcdef0123456789abcdef ok");
         assert!(!r.contains("[redactado]"));
-        // Y un token de sesion de 64 hex SI se redacta:
+        // And a 64-hex session token IS redacted:
         let t = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         let r2 = redact(t);
         assert!(r2.contains("[redactado]"));
@@ -1441,10 +1441,10 @@ mod tests {
 
     #[test]
     // It depends on the ENVIRONMENT: the "agent" class of the catalog leaves the snapshot
-    // del mesh (`catalog_from_mesh_snapshot`), y en CI / en un nodo sin
+    // of the mesh (`catalog_from_mesh_snapshot`), and in CI / on a node without
     // live peers there are no agents to list.  Marked as ignored
     // WITH ITS REASON (it is not misrepresented: if the mesh has peers, the
-    // test corre y verifica).
+    // test runs and verifies).
     #[ignore = "necesita un mesh con al menos un peer vivo (estado real del movil)"]
     fn el_catalogo_tiene_los_tres_tipos() {
         let c = catalog();

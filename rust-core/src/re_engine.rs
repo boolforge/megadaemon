@@ -1,4 +1,4 @@
-//! Motor de RE/DEOFUSCACIÓN de MegaDaemon: **un único punto de entrada**.
+//! MegaDaemon RE/DEOBFUSCATION engine: **a single entry point**.
 //!
 //! WHY (2026-11-22): the repo had **10 RE modules** in parallel
 //! (`apk_deobfuscator`, `apk_inventory`, `axml_parser`, `binwalk_die`,
@@ -6,17 +6,17 @@
 //! `re_disasm`) and the agent didn't know which one to order or what to expect from each one.
 //! This module DOES NOT rewrite any: the **orchestra**, the **documents**
 //! (capability catalog) and returns a **uniform report** with the
-//! evidencia de cada paso.
+//! evidence from each step.
 //!
 //! What the agent earns (and what was measured):
-//! * `catalogo()` ⇒ una sola respuesta con TODO lo que MegaDaemon sabe
+//! * `catalogo()` => a single response with EVERYTHING MegaDaemon knows how to
 //! deobfuscate/decompile and when to use each module - the agent does not have
-//!   que adivinar nombres de tools.
-//! * `identificar()` ⇒ el formato **con la evidencia** (magics, secciones,
-//!   pclntab), no una suposición.
-//! * `analizar()` ⇒ informe único con el mismo esquema para ELF, APK, DEX
-//!   y Go: strings, secciones, símbolos, ofuscación detectada y qué se
-//!   ha aplicado para deshacerla.
+//!   to guess tool names.
+//! * `identificar()` => format **with evidence** (magics, sections,
+//!   pclntab), not a guess.
+//! * `analizar()` => single report with the same schema for ELF, APK, DEX,
+//!   and Go: strings, sections, symbols, detected obfuscation, and what was
+//!   applied to undo it.
 //!
 //! Everything in pure Rust. The binaries are read; **code is not executed
 //! analyzed** (the sandbox is for analysis, not execution).
@@ -34,9 +34,9 @@ pub enum Formato {
     MachO,
     Dex,
     Apk,
-    /// ELF compilado con Go (detectado por el `pclntab`).
+    /// Go-compiled ELF (detected via `pclntab`).
     GoElf,
-    /// ELF empaquetado con UPX.
+    /// UPX-packed ELF.
     Upx,
     Texto,
     Desconocido,
@@ -67,9 +67,9 @@ pub struct Identificacion {
     pub evidencia: Vec<String>,
     pub bits: u32,
     pub endian: String,
-    /// Si es Go: número de funciones recuperadas del `pclntab`.
+    /// If Go: number of functions recovered from `pclntab`.
     pub funciones_go: Option<u64>,
-    /// Si es Go: `go.funcs.tsv` o similar generado.
+    /// If Go: `go.funcs.tsv` or similar generated.
     pub go_toolchain: Option<String>,
     /// Obfuscation signals detected (with why).
     pub ofuscacion: Vec<String>,
@@ -125,7 +125,7 @@ pub fn identificar(path: &Path) -> Result<Identificacion, String> {
             } else {
                 ev.push(format!("secciones: {}", secs.len()));
             }
-            // Símbolos stripped: pista de ofuscación/compilación.
+            // Stripped symbols: obfuscation/compilation clue.
             if elf.syms.is_empty() && elf.dynsyms.len() < 8 {
                 ofusc.push(format!(
                     "sin tabla de simbolos (syms={}, dynsyms={}): binario stripped o empaquetado",
@@ -134,7 +134,7 @@ pub fn identificar(path: &Path) -> Result<Identificacion, String> {
                 ));
             }
         }
-        // Go: magic del pclntab (0xfffffff1 = go1.18+).
+        // Go: pclntab magic (0xfffffff1 = go1.18+).
         if let Some((n, ver)) = detectar_go_pclntab(&datos) {
             formato = Formato::GoElf;
             funcs_go = Some(n);
@@ -216,26 +216,26 @@ pub fn modulos_para(f: Formato) -> Vec<String> {
     v
 }
 
-/// Busca el `pclntab` de Go (magic `0xfffffff1`, go1.18+) y cuenta funciones.
+/// Searches for Go's `pclntab` (magic `0xfffffff1`, go1.18+) and counts functions.
 ///
-/// MEASURED 2026-11-22 en el `liblanguage_server.so` de Antigravity: magic en
-/// `.lrodata` @ `0x1449ff0`, **161.682 funciones**.
+/// MEASURED 2026-11-22 on Antigravity's `liblanguage_server.so`: magic in
+/// `.lrodata` @ `0x1449ff0`, **161,682 functions**.
 pub fn detectar_go_pclntab(datos: &[u8]) -> Option<(u64, Option<String>)> {
     let (_offset, n, ver) = detectar_go_pclntab_offset(datos)?;
     Some((n, ver))
 }
 
-/// Igual que [`detectar_go_pclntab`] pero devuelve **también el OFFSET**.
+/// Same as [`detectar_go_pclntab`] but **also returns the OFFSET**.
 ///
-/// MEASURED (2026-11-25, movil): `detectar_go_pclntab` devuelve el NÚMERO de
-/// funciones, y `antigravity_intercept::resolver` lo usaba como si fuera el
-/// offset de la pclntab => el parser de go-retool leia bytes arbitrarios y
-/// fallaba con "unsupported pclntab magic 0x00000424" => **el plan de hooks
-/// NUNCA se escribia** => el payload de Frida no tenia plan => los hooks no
-/// se aplicaban => el language server no se redirigia al gateway (el NDJSON
+/// MEASURED (2026-11-25, mobile): `detectar_go_pclntab` returns the NUMBER of
+/// functions, and `antigravity_intercept::resolver` used it as if it were the
+/// pclntab offset => go-retool's parser read arbitrary bytes and
+/// failed with "unsupported pclntab magic 0x00000424" => **the hooks plan
+/// was NEVER written** => Frida payload had no plan => hooks were not
+/// applied => language server was not redirected to gateway (shim NDJSON
 /// of the shim did not have a new line since 2026-11-23).
 ///
-/// Ahora el offset se devuelve explícitamente y `resolver` lo usa.
+/// Now the offset is returned explicitly and `resolver` uses it.
 pub fn detectar_go_pclntab_offset(datos: &[u8]) -> Option<(u64, u64, Option<String>)> {
     let (offset, n, etiqueta) = mejor_cabecera_pclntab(datos)?;
     Some((offset, n, Some(etiqueta)))
@@ -243,22 +243,22 @@ pub fn detectar_go_pclntab_offset(datos: &[u8]) -> Option<(u64, u64, Option<Stri
 
 /// Find the valid Go 1.18+ header with the MOST number of features.
 ///
-/// Devuelve `(offset, nfunc, etiqueta)`.
+/// Returns `(offset, nfunc, label)`.
 fn mejor_cabecera_pclntab(datos: &[u8]) -> Option<(u64, u64, String)> {
     // The magic 0xFFFFFFF1 is saved in the file in LITTLE-ENDIAN ORDER:
     // the bytes on disk are F1 FF FF FF.  With the bytes reversed
     // (FF FF FF F1) the comparison was NEVER fulfilled and the motor did not detect
-    // NO Go binary: it was the bug that turned the repo test red.
+    // ANY Go binary: that was the bug that broke the repo test.
     const MAGIC: [u8; 4] = [0xf1, 0xff, 0xff, 0xff];
-    // MEASURED 2026-11-22 (liblanguage_server.so de Antigravity): hay **189**
+    // MEASURED 2026-11-22 (Antigravity's `liblanguage_server.so`): there are **189**
     // magic appears in the binary and only ONE is the real pclntab.
     // The previous version kept the FIRST one that "fitted" and returned
     // 17,684 instead of 161,682 (the repo test failed).
     //
-    // El pcHeader de go1.18+ es:
+    // go1.18+ pcHeader is:
     //   magic(4) pad1(1) pad2(1) minLC(1) ptrSize(1) nfunc(ptr) nfiles(ptr) ...
-    // y se valida igual que lo hace `go-retool`: pad1==pad2==0, minLC!=0 y
-    // ptrSize en {4,8}.  Entre las cabeceras validas se queda la de MAYOR
+    // validated the same way `go-retool` does: pad1==pad2==0, minLC!=0, and
+    // ptrSize in {4,8}. Among valid headers, keep the one with the LARGEST
     // nfunc (the real pclntab has 161,682; the rest are partial copies).
     let mut mejor: Option<(u64, u64, String)> = None;
     let mut i = 0usize;
@@ -341,7 +341,7 @@ pub fn cadenas_interesantes(datos: &[u8], limite: usize) -> Vec<String> {
 ///
 /// It is the answer that the agent needs to avoid guessing: a single site
 /// with the name of the capability, the module that implements it and when
-/// usarla. Cuesta ~700 tokens y ahorra decenas de llamadas a ciegas.
+/// to use it. Costs ~700 tokens and saves dozens of blind calls.
 pub fn catalogo() -> Value {
     json!({
         "version": "1",
@@ -396,7 +396,7 @@ pub fn catalogo() -> Value {
     })
 }
 
-/// Opciones del análisis.
+/// Analysis options.
 #[derive(Debug, Clone)]
 pub struct OpcionesAnalisis {
     pub strings: bool,
@@ -418,7 +418,7 @@ impl Default for OpcionesAnalisis {
     }
 }
 
-/// Análisis completo con **informe uniforme**.
+/// Complete analysis with a **uniform report**.
 pub fn analizar(path: &Path, o: &OpcionesAnalisis) -> Result<Value, String> {
     let id = identificar(path)?;
     let datos = std::fs::read(path).map_err(|e| format!("leer: {e}"))?;
@@ -468,14 +468,14 @@ pub fn analizar(path: &Path, o: &OpcionesAnalisis) -> Result<Value, String> {
 // 10. DEOFUSCATION ENGINE (all in one place)
 // ---------------------------------------------------------------------------
 
-/// Opciones del motor de deofuscación.
+/// Deobfuscation engine options.
 #[derive(Debug, Clone)]
 pub struct OpcionesDeofuscacion {
     /// Minimum length (bytes) to consider a string encrypted.
     pub min_len_cifrado: usize,
-    /// Máximo de cadenas cifradas a devolver.
+    /// Maximum encrypted strings to return.
     pub max_cadenas: usize,
-    /// Ventana de código a desensamblar (bytes) para CFF y predicados opacos.
+    /// Code window to disassemble (bytes) for CFF and opaque predicates.
     pub ventana_disasm: usize,
     /// Inputs for the differential flattening test.
     pub entradas_prueba: usize,
@@ -570,12 +570,12 @@ pub fn seccion_de_codigo(datos: &[u8]) -> Option<(String, usize, usize, u64)> {
 }
 
 /// Build the flat `re_cff` program from the real CFG, so that the
-/// aplanado se pueda **demostrar** por ejecución diferencial.
+/// unflattening can be **proven** by differential execution.
 ///
 /// Each CFG block is translated into a program block: the constants
-/// conocidas (`mov reg, inm`) pasan a asignaciones y el resto de instrucciones
+/// known constants (`mov reg, imm`) become assignments and other instructions
 /// they pass into observable *effects*.  The dispatcher is translated to a `switch` of the
-/// registro de estado, que es exactamente lo que es.
+/// state register, which is exactly what it is.
 pub fn programa_desde_cfg(
     cfg: &crate::re_ir::Cfg,
     disp: &crate::re_ir::DispatcherCfg,
@@ -656,16 +656,16 @@ pub fn programa_desde_cfg(
 /// **Deobfuscation Engine**: A single entry point that applies ALL
 /// techniques and returns a uniform report with evidence of each step.
 ///
-/// Hace:
+/// Performs:
 /// * **MBA**: simplification of expressions with proof of equivalence (BDD).
-/// * **Control-flow flattening**: detección del dispatcher, reaplanado y
+/// * **Control-flow flattening**: dispatcher detection, unflattening, and
 /// **differential proof** that the result behaves the same.
 /// * **Encrypted strings**: periodic key lookup and extraction
 /// decrypted text (with round-trip proof).
 /// * **Obfuscated constants**: "load constant + XOR with key" pattern and
 /// checking that the real constant appears clear in the binary.
-/// * **Predicados opacos**: a nivel de bloque (valor constante conocido) y a
-///   nivel de expresión (forma canónica BDD).
+/// * **Opaque predicates**: block-level (known constant value) and
+///   expression-level (canonical BDD form).
 pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String> {
     let datos = std::fs::read(path).map_err(|e| format!("leer: {e}"))?;
     let id = identificar(path)?;
@@ -682,7 +682,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
         ],
     });
 
-    // --- cadenas cifradas (datos) -------------------------------------------
+    // --- encrypted strings (data) ------------------------------------------
     let cifradas = crate::re_crypto::detectar_cifrado(&datos, o.min_len_cifrado, o.max_cadenas);
     out["cadenas_cifradas"] = json!({
         "total": cifradas.len(),
@@ -695,7 +695,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
         })).collect::<Vec<_>>(),
     });
 
-    // --- desensamblado -> CFG ----------------------------------------------
+    // --- disassembly -> CFG ------------------------------------------------
     if let Some((arch, off, size, vaddr)) = seccion_de_codigo(&datos) {
         let ventana = size.min(o.ventana_disasm);
         let code = &datos[off..off + ventana];
@@ -709,7 +709,7 @@ pub fn deobfuscar(path: &Path, o: &OpcionesDeofuscacion) -> Result<Value, String
         if let Some(cfg) = cfg_de_ventana(code, &arch, vaddr, ventana) {
             out["bloques"] = json!(cfg.blocks.len());
 
-            // predicados opacos a nivel de bloque
+            // block-level opaque predicates
             let opacos = crate::re_opaque::detectar_opacos(&cfg);
             out["predicados_opacos"] = json!({
                 "total": opacos.len(),
@@ -810,13 +810,13 @@ mod tests {
 
     #[test]
     fn detecta_elf_y_go() {
-        // MEASURED 2026-11-23 (job `quality`): la ruta estaba FIJA a la máquina
-        // which has the actual binary (`/workspace/agy-re/...`), so in the
+        // MEASURED 2026-11-23 (`quality` job): path was HARDCODED to the machine
+        // that has the real binary (`/workspace/agy-re/...`), so in the
         // runner the test was skipped WITHOUT SAYING ANYTHING (a green that does not check
         // nothing).  Now:
-        //   * la ruta sale de `MD_LANGUAGE_SERVER_SO` (con ese valor por
+        //   * path comes from `MD_LANGUAGE_SERVER_SO` (with that default value,
         // default, so that it continues to work locally without configuring
-        //     nada), y
+        //     anything), and
         // * if there is no artifact, it is SAID out loud that the test has not
         // could not check anything (with `--nocapture` it is seen in the log).
         let ruta = std::env::var("MD_LANGUAGE_SERVER_SO")
@@ -839,7 +839,7 @@ mod tests {
 
     #[test]
     fn el_magic_de_go_se_detecta_en_un_blob_sintetico() {
-        // pcHeader de go1.18+: magic(4) pad1(1) pad2(1) minLC(1) ptrSize(1) nfunc(ptr)
+        // go1.18+ pcHeader: magic(4) pad1(1) pad2(1) minLC(1) ptrSize(1) nfunc(ptr)
         let mut d = vec![0u8; 64];
         d[16..20].copy_from_slice(&[0xf1, 0xff, 0xff, 0xff]);
         d[20] = 0; // pad1
@@ -851,10 +851,10 @@ mod tests {
         assert_eq!(n, 1234);
     }
 
-    /// MEASURED (2026-11-25, movil): el bug de leer el OFFSET.
+    /// MEASURED (2026-11-25, mobile): the OFFSET-reading bug.
     ///
-    /// El detector devolvia el numero de funciones y `resolver` lo usaba
-    /// como offset => go-retool leia bytes arbitrarios ("unsupported pclntab
+    /// The detector returned the function count and `resolver` used it
+    /// as an offset => go-retool read arbitrary bytes ("unsupported pclntab
     /// magic 0x00000424") and the hook plan was NEVER written.
     #[test]
     fn el_offset_detectado_apunta_al_magic_y_go_retool_lo_parsea() {
@@ -883,7 +883,7 @@ mod tests {
         // (the real parser wants functab, _func, etc.), so it may fail
         // for something else; What you CANNOT do is complain about MAGIC, which is
         // exactly what happened when nfunc was passed as offset
-        // ("unsupported pclntab magic 0x00000424" en el movil).
+        // ("unsupported pclntab magic 0x00000424" on mobile).
         let analisis = go_retool::pclntab::parse_go118_plus(
             &d,
             go_retool::pclntab::ParseOptions {
@@ -904,7 +904,7 @@ mod tests {
     fn extrae_cadenas_con_offset() {
         // FIX 2026-11-22: example string was "end" (3 bytes) with
         // min_len=4, so the engine filtered it and returned 1 string, not 2.
-        // The test was RED in main; now the second string is 4 bytes.
+        // The test failed on main; now the second string is 4 bytes.
         let d = b"\x00\x01hola mundo\x00final\x00";
         let v = extraer_cadenas(d, 4, 10);
         assert_eq!(v.len(), 2);

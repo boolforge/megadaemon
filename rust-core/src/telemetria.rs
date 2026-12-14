@@ -1,5 +1,5 @@
 //! Mobile telemetry: **collection → disk → Drive**, regardless of what
-//! nadie esté conectado.
+//! nobody is connected.
 //!
 //! WHY THIS MODULE
 //! --------------------
@@ -8,32 +8,32 @@
 //! its hostname changes on each reconnection and the canonical relay
 //! (`mdtmfnc.duckdns.org`) may be down.  When that happens, the sandbox
 //! is BLIND and the only way to regain control is for **someone** to
-//! conecte a mano.
+//! connect manually.
 //!
 //! Telemetry to Drive breaks that circle: the mobile **pushes** its status to
 //! a stable site (the Drive API does not change hostname, the credential is
 //! refreshes itself) and root **pulls** it from wherever it is.  It's the same
-//! patrón que usa `diagnostics::publicar_periodico`, pero aquí además:
+//! pattern used by `diagnostics::publicar_periodico`, plus here:
 //!
-//!   * se **auto-detecta cuándo el nodo está listo** (`estado_listo()`),
+//!   * **auto-detects when the node is ready** (`estado_listo()`),
 //! so no one has to guess if it has already started;
-//!   * se publican los **datos de conexión** (URL viva, puertos, build,
+//!   * publishes **connection info** (live URL, ports, build,
 //! fingerprint of the keys) so that the root knows where to connect
 //! without having to discover the tunnel;
 //! * the **instrumentation inventory** (NDJSON of the hooks,
 //! probe plan) to be able to analyze it without the mobile phone in front.
 //!
-//! REGLAS
+//! RULES
 //! ------
-//! * **Nada de secretos**: aquí sólo viajan hashes (`sha256`/`sha16`), nunca
-//!   claves ni tokens.  El token de Drive se pide a `google_auth` y no sale
-//!   de este proceso.
+//! * **No secrets**: only hashes (`sha256`/`sha16`) travel here, never
+//!   keys or tokens. The Drive token is requested from `google_auth` and never
+//!   leaves this process.
 //! * **The rise is best-effort but observable**: if Drive fails, the
-//!   diagnóstico queda en disco (`telemetria/`) y la siguiente iteración
+//!   diagnostics stay on disk (`telemetria/`) and the next iteration
 //! retry; the local state is the source of truth.
-//! * **Batería**: el periodo se duplica en modo ahorro (reutiliza
-//!   `battery_advanced::modo_ahorro_activo`, la misma política que ya usa
-//!   el diagnóstico).
+//! * **Battery**: period doubles in power-saving mode (reuses
+//!   `battery_advanced::modo_ahorro_activo`, the same policy used by
+//!   diagnostics).
 
 use serde_json::{json, Value};
 use std::io::Write;
@@ -95,7 +95,7 @@ fn sha_corto_chars() -> usize {
     crate::effective_config::u64_de("sistema.telemetria_sha_corto_chars", 16) as usize
 }
 
-/// Epoch en segundos.
+/// Epoch in seconds.
 fn ahora() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -137,7 +137,7 @@ pub fn ruta_indice(state_dir: Option<&str>) -> PathBuf {
     dir_local(state_dir).join("indice.json")
 }
 
-/// Directorio local de telemetrías.
+/// Local telemetry directory.
 fn dir_local(state_dir: Option<&str>) -> PathBuf {
     let base = state_dir
         .map(|s| s.to_string())
@@ -146,7 +146,7 @@ fn dir_local(state_dir: Option<&str>) -> PathBuf {
 }
 
 // ========================================================================= //
-// RECOLECCIÓN
+// COLLECTION
 // ========================================================================= //
 
 /// Reads a file from the system and trims it.
@@ -162,10 +162,10 @@ fn leer(estado_dir: Option<&str>, ruta: &str) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-/// Bytes leídos de una interfaz de red (`/proc/net/dev`).
+/// Bytes read for a network interface (`/proc/net/dev`).
 ///
-/// Formato de la línea: `wlan0: 12345 67 ... 890 12 ...`
-/// (columnas: rx bytes, rx packets, ..., tx bytes, tx packets).
+/// Line format: `wlan0: 12345 67 ... 890 12 ...`
+/// (columns: rx bytes, rx packets, ..., tx bytes, tx packets).
 fn parsear_net_dev(texto: &str) -> Value {
     let mut mapa = serde_json::Map::new();
     for linea in texto.lines() {
@@ -192,12 +192,12 @@ fn parsear_net_dev(texto: &str) -> Value {
     Value::Object(mapa)
 }
 
-/// Clasifica una interfaz de red: `"wifi"`, `"movil"`, `"ethernet"` o
+/// Classify a network interface: `"wifi"`, `"movil"`, `"ethernet"`, or
 /// `"otra"`.
 ///
-/// MEASURED (2026-11-26, Samsung S22): la interfaz de **datos móviles** en
+/// MEASURED (2026-11-26, Samsung S22): the **cellular data** interface on
 /// Android is called `rmnet_data0` (or `rmnet_data1`, `ccmni0`… depending on the
-/// módem) y la de **WiFi** es `wlan0`.  Distinguirlas es lo que permite
+/// modem) and **Wi-Fi** is `wlan0`. Distinguishing them allows
 /// separate "WiFi expense" from "mobile network expense" (Jazztel bills
 /// the cell phone, not the WiFi).
 fn clasificar_interfaz(iface: &str) -> &'static str {
@@ -247,9 +247,9 @@ fn desglose_por_transporte(net: &Value) -> Value {
 
 /// The state of the **auto-updater**.
 ///
-/// MEASURED (2026-12-03, móvil): el móvil se quedó en `77303fc` con releases
+/// MEASURED (2026-12-03, mobile): the phone stayed on `77303fc` with new
 /// new ones posted and there was NO way to know why: their log
-/// (`state/auto_update.log`) vive en el móvil, no hay ADB y la API pide el
+/// (`state/auto_update.log`) lives on the phone, there is no ADB, and the API requires
 /// session token.  With this, Drive telemetry teaches it.
 ///
 /// No secrets: they are measurements, hashes and log lines of their own.
@@ -297,7 +297,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
     // mobile) why a node is not updating.
     v["actualizacion"] = estado_actualizacion(state_dir);
 
-    // --- energía ------------------------------------------------------------
+    // --- power ------------------------------------------------------------
     let cap = leer(sd.as_deref(), "/sys/class/power_supply/battery/capacity");
     let status = leer(sd.as_deref(), "/sys/class/power_supply/battery/status");
     let temp = leer(sd.as_deref(), "/sys/class/power_supply/battery/temp");
@@ -308,7 +308,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
         "modo_ahorro": crate::battery_advanced::modo_ahorro_activo(),
     });
 
-    // --- memoria ------------------------------------------------------------
+    // --- memory -----------------------------------------------------------
     let meminfo = leer(sd.as_deref(), "/proc/meminfo").unwrap_or_default();
     let mut mem = serde_json::Map::new();
     for linea in meminfo.lines() {
@@ -336,7 +336,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
     }
     v["memoria_bytes"] = Value::Object(mem);
 
-    // --- carga --------------------------------------------------------------
+    // --- load -------------------------------------------------------------
     let loadavg = leer(sd.as_deref(), "/proc/loadavg").unwrap_or_default();
     let cargas: Vec<f64> = loadavg
         .split_whitespace()
@@ -356,7 +356,7 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
         .map(|x| x as u64)
         .unwrap_or(0));
 
-    // --- red ----------------------------------------------------------------
+    // --- network ----------------------------------------------------------
     let net_dev = leer(sd.as_deref(), "/proc/net/dev").unwrap_or_default();
     let net = parsear_net_dev(&net_dev);
     let mut v_red = json!({"interfaces": net.clone()});
@@ -386,10 +386,10 @@ pub fn recoger(state_dir: Option<&str>) -> Value {
     }
     v["red"] = v_red;
 
-    // --- instrumentación viva (NDJSON de los hooks) -------------------------
+    // --- live instrumentation (hooks NDJSON) ------------------------------
     v["instrumentacion"] = resumen_instrumentacion(sd.as_deref());
 
-    // --- canal y conexión ---------------------------------------------------
+    // --- channel and connection -------------------------------------------
     v["canal"] = crate::channel::read_channel_json(sd.as_deref()).unwrap_or(Value::Null);
     v["conexion"] = datos_conexion(sd.as_deref());
 
@@ -502,7 +502,7 @@ pub fn datos_conexion(state_dir: Option<&str>) -> Value {
 /// 3. the channel can be read (local state exists).
 ///
 /// Checking that the tunnel is **responsive** is done separately
-/// (`sonda_tunel`), porque requiere red y no debe fallar el diagnóstico local.
+/// (`sonda_tunel`), because it requires network and must not fail local diagnostics.
 pub fn estado_listo(state_dir: Option<&str>) -> Value {
     let sd = state_dir.map(|s| s.to_string());
     let base = sd.clone().unwrap_or_else(crate::state_dir::state_dir);
@@ -556,7 +556,7 @@ pub fn sonda_tunel(url: &str) -> Value {
 }
 
 // ========================================================================= //
-// PERSISTENCIA Y PUBLICACIÓN
+// PERSISTENCE AND PUBLISHING
 // ========================================================================= //
 
 /// Writes the state to disk (JSON + Markdown) and returns the paths.
@@ -572,7 +572,7 @@ pub fn escribir_local(v: &Value, state_dir: Option<&str>) -> Result<(PathBuf, Pa
     Ok((json_p, md_p))
 }
 
-/// Informe Markdown legible de un estado.
+/// Human-readable Markdown report of a state.
 pub fn a_markdown(v: &Value) -> String {
     let n = v["nodo"].as_str().unwrap_or("?");
     let ts = v["ts"].as_u64().unwrap_or(0);
@@ -635,7 +635,7 @@ pub fn a_markdown(v: &Value) -> String {
     s
 }
 
-/// Publica la telemetría en Drive (subida **nativa**, sin `curl`).
+/// Publish telemetry to Drive (**native** upload, no `curl`).
 ///
 /// If the upload fails, the state **remains on disk** and the function returns the
 /// error: next cycle retries.  Data is never lost.
@@ -723,7 +723,7 @@ pub fn publicar_conexion(state_dir: Option<&str>) -> Result<Value, String> {
     }))
 }
 
-/// Sube un artefacto (binario, NDJSON, informe…) a Drive.
+/// Upload an artifact (binary, NDJSON, report…) to Drive.
 ///
 /// It is the way to **upload instrumentation without going through GitHub**: the repo is
 /// public, so an NDJSON with device data shouldn't end there.
@@ -770,7 +770,7 @@ fn avisar(linea: &str) {
     let _ = writeln!(std::io::stderr(), "{linea}");
 }
 
-/// Hilo de publicación periódica (telemetría + conexión).
+/// Periodic publishing thread (telemetry + connection).
 ///
 /// The period is **doubled** in saving mode: with the battery at 14% and without
 /// charger, the network cost is what hurts the most.
@@ -855,7 +855,7 @@ pub fn publicar_periodico(minutos: u64) -> std::thread::JoinHandle<()> {
 // TOOL MCP
 // ========================================================================= //
 
-/// Definición de la herramienta MCP.
+/// MCP tool definition.
 pub fn tool_definitions() -> Value {
     json!([
         {
@@ -880,7 +880,7 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-/// Despacha la herramienta MCP.
+/// Dispatch the MCP tool.
 pub fn dispatch(args: &Value) -> Value {
     let s = |k: &str| {
         args.get(k)
@@ -891,7 +891,7 @@ pub fn dispatch(args: &Value) -> Value {
     };
     // The MCP tool declares the key "action" (like the other tools in
     // Spanish) but the dispatch read "action": a call with
-    // accion="publicar" caia en el brazo "" y devolvia el estado en vez de
+    // accion="publicar" fell into the "" arm and returned status instead of
     // post.  Both keys are accepted, with "action" commanding.
     let accion = {
         let a = s("accion");

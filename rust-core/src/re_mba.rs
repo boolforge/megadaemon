@@ -1,9 +1,9 @@
-//! MegaDaemon v13.4 — Motor de deofuscación MBA (Mixed Boolean-Arithmetic) PROBADO.
+//! MegaDaemon v13.4 — PROVEN MBA (Mixed Boolean-Arithmetic) deobfuscation engine.
 //!
 //! ## What's here and why it's not business as usual
 //!
 //! The MBA simplifyer that already existed in the repo (`kaitai_imhex::simplify_mba_expression`)
-//! es un **reescritor de texto**: aplica una tabla de patrones `(x^y)+2*(x&y)` → `x+y`
+//! is a **text rewriter**: it applies a pattern table `(x^y)+2*(x&y)` -> `x+y`
 //! over the string, and its `equivalence_verified` flag was `!steps.is_empty()`, i.e.
 //! **did not verify anything**: it accepted an identity without verifying it.
 //!
@@ -19,7 +19,7 @@
 //! The first version of this engine used **integer polynomials** over variables
 //! booleans (the classic MBA representation).  It worked **halfway**:
 //! Carry arithmetic admits multiple decompositions of the same function, so
-//! la identidad de manual
+//! textbook identity
 //!
 //! ```text
 //! (x ^ y) + 2*(x & y)  ==  x + y
@@ -33,23 +33,23 @@
 //! ## How to decompose an operation into bits
 //!
 //! Each `w` bit operand contributes `w` boolean variables (one per bit).  The
-//! operaciones bitwise se traducen directo a BDD (`AND`, `OR`, `XOR`, `NOT`), los
+//! bitwise operations map directly to BDD (`AND`, `OR`, `XOR`, `NOT`),
 //! Shifts are permutations of bits, and the **arithmetic sum** is modeled with
-//! el sumador completo: `suma = a XOR b XOR acarreo` y
-//! `acarreo = (a AND b) OR (a AND acarreo) OR (b AND acarreo)`.
+//! the full adder: `sum = a XOR b XOR carry` and
+//! `carry = (a AND b) OR (a AND carry) OR (b AND carry)`.
 //!
 //! `MUL` between two **non-constant** operands does not have bit decomposition
 //! polynomial ⇒ canonicalization fails and falls to semantic verification
-//! (muestreo/exhaustiva), que el informe marca como tal (`ProofKind::Sampled` /
-//! `ProofKind::Exhaustive`) para no vender una prueba parcial como total.
+//! (sampled/exhaustive), which the report marks as such (`ProofKind::Sampled` /
+//! `ProofKind::Exhaustive`) to avoid selling a partial proof as complete.
 //!
 //! ## The test
 //!
-//! `prove_equivalent(a, b)` devuelve `true` **sólo** si los BDDs canónicos coinciden.
-//! El informe (`MbaProof`) dice siempre **cómo** se probó:
-//! * `canonical-form` ⇒ decisión completa (BDD), válida para todas las entradas.
-//! * `exhaustive`    ⇒ se evaluaron los 2^w vectores (w ≤ 16).
-//! * `sampled`       ⇒ se evaluaron `n` vectores (con los valores límite incluidos).
+//! `prove_equivalent(a, b)` returns `true` **only** if canonical BDDs match.
+//! The report (`MbaProof`) always states **how** it was proven:
+//! * `canonical-form` => complete decision (BDD), valid for all inputs.
+//! * `exhaustive`     => all 2^w vectors were evaluated (w <= 16).
+//! * `sampled`        => `n` vectors were evaluated (boundary values included).
 
 #![allow(dead_code)]
 
@@ -77,17 +77,17 @@ fn max_monomials() -> usize {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Sintaxis de expresiones MBA
+// 1. MBA expression syntax
 // ---------------------------------------------------------------------------
 
-/// Operador binario de una expresión MBA.
+/// Binary operator of an MBA expression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MbaOp {
-    /// `+` aritmético (mod 2^w).
+    /// Arithmetic `+` (mod 2^w).
     Add,
-    /// `-` aritmético (mod 2^w).
+    /// Arithmetic `-` (mod 2^w).
     Sub,
-    /// `*` aritmético (mod 2^w).
+    /// Arithmetic `*` (mod 2^w).
     Mul,
     /// `^` bitwise XOR.
     Xor,
@@ -97,24 +97,24 @@ pub enum MbaOp {
     Or,
 }
 
-/// Expresión MBA.
+/// MBA expression.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MbaExpr {
-    /// Variable de `w` bits (`x`, `y`, `state`…).
+    /// `w`-bit variable (`x`, `y`, `state`...).
     Var { name: String, width: u32 },
-    /// Constante de `w` bits.
+    /// `w`-bit constant.
     Const { value: u64, width: u32 },
-    /// Operador binario.
+    /// Binary operator.
     Bin {
         op: MbaOp,
         lhs: Box<MbaExpr>,
         rhs: Box<MbaExpr>,
     },
-    /// Complemento a `w` bits (`~x`).
+    /// `w`-bit bitwise complement (`~x`).
     Not(Box<MbaExpr>),
-    /// Desplazamiento a la derecha (lógico) de `k` bits.
+    /// Logical right shift by `k` bits.
     Shr(Box<MbaExpr>, u32),
-    /// Desplazamiento a la izquierda de `k` bits.
+    /// Left shift by `k` bits.
     Shl(Box<MbaExpr>, u32),
 }
 
@@ -150,17 +150,17 @@ impl MbaExpr {
 /// The engine uses the **ROBDD** function of each bit (`re_bdd`): as the BDD
 /// reduced of a boolean function is unique, two expressions are equivalent
 /// as bit vectors **if and only if** their bit hashes match ⇒ the
-/// equivalencia queda **demostrada** (no muestreada).
+/// equivalence is **proven** (not sampled).
 ///
 /// The historical version of this module used integer polynomials; was discarded
 /// because carry arithmetic admitted several decompositions of the same
 /// function (the identity `x+y == (x^y)+2*(x&y)` gave different polynomials) and the
-/// prueba total se perdía.
+/// complete proof was lost.
 pub use crate::re_bdd::Canonical;
 
 /// Canonicalize an expression.  `None` if the expression uses a no operation
 /// bit decomposition (multiplication between two non-constant operands) or if
-/// el BDD revienta el tope de nodos.
+/// the BDD exceeds the node cap.
 pub fn canonicalize(expr: &MbaExpr) -> Option<Canonical> {
     let mut names = BTreeSet::new();
     expr.vars(&mut names);
@@ -233,19 +233,19 @@ fn eval_inner(expr: &MbaExpr, env: &HashMap<String, u64>) -> u64 {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Prueba de equivalencia
+// 4. Equivalence proof
 // ---------------------------------------------------------------------------
 
-/// Cómo se ha probado una equivalencia.
+/// How an equivalence was proven.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProofKind {
     /// Equality of canonical forms ⇒ valid for **all** entries.
     CanonicalForm,
-    /// Se evaluaron los 2^w vectores de entrada (w ≤ 16).
+    /// All 2^w input vectors were evaluated (w <= 16).
     Exhaustive,
-    /// Se evaluaron `n` vectores (incluidos los valores límite).
+    /// `n` vectors were evaluated (including boundary values).
     Sampled,
-    /// No se pudo probar.
+    /// Could not be proven.
     None,
 }
 
@@ -272,7 +272,7 @@ pub struct MbaProof {
     pub inputs_tested: u64,
 }
 
-/// Comprueba si dos expresiones MBA son equivalentes.
+/// Checks whether two MBA expressions are equivalent.
 ///
 /// Preference: If both have canonical form, the answer is **exact** (polynomial).
 /// If not, it falls to exhaustive evaluation (w ≤ 16) or sampling with limit values.
@@ -441,10 +441,10 @@ fn sample_vectors(names: &[String], width: u32, n: usize) -> Vec<Vec<u64>> {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Parser de expresiones MBA
+// 5. MBA expression parser
 // ---------------------------------------------------------------------------
 
-/// Error de sintaxis al parsear una expresión MBA.
+/// Syntax error while parsing an MBA expression.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MbaParseError {
     pub message: String,
@@ -465,7 +465,7 @@ fn default_width() -> u32 {
     crate::effective_config::u64_de("re.mba_default_width", 32) as u32
 }
 
-/// Parsea una expresión MBA en texto (notación de C: `^`=XOR, `&`, `|`, `~`, `<<`, `>>`).
+/// Parses an MBA expression from text (C notation: `^`=XOR, `&`, `|`, `~`, `<<`, `>>`).
 ///
 /// If the text has the suffix `w32` / `w64`, the default width is that.
 pub fn parse(expr: &str) -> Result<MbaExpr, MbaParseError> {
@@ -512,7 +512,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Precedencia: 0=OR, 1=XOR, 2=AND, 3=ADD/SUB, 4=MUL, 5=unario, 6=primario.
+    /// Precedence: 0=OR, 1=XOR, 2=AND, 3=ADD/SUB, 4=MUL, 5=unary, 6=primary.
     fn parse_expr(&mut self, level: u8) -> Result<MbaExpr, MbaParseError> {
         if level > 5 {
             return self.parse_primary();
@@ -600,7 +600,7 @@ impl<'a> Parser<'a> {
                 .unwrap_or("0")
                 .to_string();
             let mut width = self.width;
-            // Sufijo opcional de anchura: `123w32`, `0x1fw64`.
+            // Optional width suffix: `123w32`, `0x1fw64`.
             if self.i < self.s.len() && (self.s[self.i] == b'w' || self.s[self.i] == b'W') {
                 let ws = self.i + 1;
                 let mut j = ws;
@@ -667,7 +667,7 @@ impl<'a> Parser<'a> {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Simplificación con certificado
+// 6. Certified simplification
 // ---------------------------------------------------------------------------
 
 /// A **certified** simplification rule: each rewrite is accepted only if the
@@ -680,7 +680,7 @@ pub struct MbaRewrite {
     pub proof: MbaProof,
 }
 
-/// Resultado de simplificar una expresión MBA.
+/// Result of simplifying an MBA expression.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MbaSimplifyReport {
     pub original: String,
@@ -688,7 +688,7 @@ pub struct MbaSimplifyReport {
     pub changed: bool,
     pub rewrites: Vec<MbaRewrite>,
     pub proof: MbaProof,
-    /// Forma canónica del resultado (hash estructural del BDD).
+    /// Canonical form of the result (structural hash of the BDD).
     pub canonical_digest: String,
 }
 
@@ -722,7 +722,7 @@ fn simple_candidates(vars: &[String], width: u32) -> Vec<MbaExpr> {
                 rhs: Box::new(a.clone()),
             });
         }
-        // `x * 2` y `x << 1` (mul por constante).
+        // `x * 2` and `x << 1` (mul by constant).
         out.push(MbaExpr::Bin {
             op: MbaOp::Mul,
             lhs: Box::new(a.clone()),
@@ -732,7 +732,7 @@ fn simple_candidates(vars: &[String], width: u32) -> Vec<MbaExpr> {
     out
 }
 
-/// Simplifica una expresión MBA buscando una forma simple **equivalente y probada**.
+/// Simplifies an MBA expression by searching for a **proven equivalent** simple form.
 pub fn simplify(expr: &MbaExpr) -> MbaSimplifyReport {
     let original = render(expr);
     let width = expr.width();
@@ -761,7 +761,7 @@ pub fn simplify(expr: &MbaExpr) -> MbaSimplifyReport {
             (c, p, vec![rw])
         }
         None => {
-            // Segunda pasada: reescrituras locales auto-certificadas.
+            // Second pass: self-certified local rewrites.
             let (e2, rws) = local_rewrites(expr);
             let p = prove_equivalent(expr, &e2);
             (e2, p, rws)
@@ -821,7 +821,7 @@ fn local_rewrites(expr: &MbaExpr) -> (MbaExpr, Vec<MbaRewrite>) {
                 }
             }
         }
-        // `x & ~x` y `x | ~x`.
+        // `x & ~x` and `x | ~x`.
         if let MbaExpr::Bin { op, lhs, rhs } = &cur {
             if let (MbaExpr::Not(inner), other) = (lhs.as_ref(), rhs.as_ref()) {
                 let other_ref: &MbaExpr = other;
@@ -881,10 +881,10 @@ fn local_rewrites(expr: &MbaExpr) -> (MbaExpr, Vec<MbaRewrite>) {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Predicados opacos
+// 7. Opaque predicates
 // ---------------------------------------------------------------------------
 
-/// Veredicto sobre un predicado (`expresión OP constante`).
+/// Verdict on a predicate (`expression OP constant`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OpaqueVerdict {
     /// The expression is always 0 ⇒ `== 0` is always true.
@@ -893,11 +893,11 @@ pub enum OpaqueVerdict {
     AlwaysNonZero,
     /// The expression is always `c`.
     AlwaysConst(u64),
-    /// No se puede decidir.
+    /// Undecidable.
     Unknown,
 }
 
-/// Analiza un predicado `expresión == 0` (o `!= 0`) y decide si es opaco.
+/// Analyzes a predicate `expression == 0` (or `!= 0`) and decides if it is opaque.
 ///
 /// The decision is made on the **canonical form**: if the polynomial of each bit is
 /// identically zero, the expression is 0 for **all** input ⇒ the predicate is opaque
@@ -1011,7 +1011,7 @@ pub fn analyze_opaque_predicate(expr: &MbaExpr) -> (OpaqueVerdict, MbaProof) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. Render (expresión -> texto)
+// 8. Render (expression -> text)
 // ---------------------------------------------------------------------------
 
 /// Returns the expression to text with explicit parentheses.
@@ -1082,9 +1082,9 @@ pub fn identity_catalog() -> Vec<MbaIdentity> {
         },
         MbaIdentity {
             name: "MBA-SUB-1",
-            // OJO: la tabla original del repo decía `(x ^ ~y) + 2*(x | y) == x - y - 1`,
+            // NOTE: the original repo table said `(x ^ ~y) + 2*(x | y) == x - y - 1`,
             // which is **FALSE** (counterexample x=0, y=1).  The correct way takes
-            // `x & ~y`, no `x | y`.  Ver `identidades_falsas_detectadas()`.
+            // `x & ~y`, not `x | y`. See `identidades_falsas_detectadas()`.
             statement: "(x ^ ~y) + 2*(x & ~y) == x - y - 1",
             lhs: "((x ^ (~y)) + (2 * (x & (~y))))",
             rhs: "((x - y) - 1)",
@@ -1142,26 +1142,26 @@ pub struct FalseIdentity {
     pub statement: &'static str,
     pub lhs: &'static str,
     pub rhs: &'static str,
-    /// Contraejemplo mínimo encontrado (x, y).
+    /// Minimal counterexample found (x, y).
     pub counterexample: (u64, u64),
     pub lhs_value: u64,
     pub rhs_value: u64,
 }
 
 /// **false** identities that the engine found in the rules table it already had
-/// el repo (`kaitai_imhex::simplify_mba_expression`).
+/// the repo (`kaitai_imhex::simplify_mba_expression`).
 ///
 /// MEASURED on 2026-11-22: that table applied rules **without verifying them**
-/// (su flag `equivalence_verified` valía `!steps.is_empty()`), y dos de sus reglas
+/// (its `equivalence_verified` flag was `!steps.is_empty()`), and two of its rules
 /// were **false** ⇒ the old simplifier could return an expression that was not
 /// It was equivalent to the original.  These two are the broken rules:
 ///
-/// * `MBA-SUB-1`: `(x ^ ~y) + 2*(x | y) == x - y - 1` → contraejemplo `x=0, y=1`.
+/// * `MBA-SUB-1`: `(x ^ ~y) + 2*(x | y) == x - y - 1` -> counterexample `x=0, y=1`.
 ///
-///   El correcto es `(x ^ ~y) + 2*(x & ~y) == x - y - 1` (`x & ~y`, no `x | y`).
-/// * `MBA-SUB-3`: `(x | ~y) - (~x & y) == x - y` → contraejemplo `x=0, y=0`.
+///   Correct form is `(x ^ ~y) + 2*(x & ~y) == x - y - 1` (`x & ~y`, not `x | y`).
+/// * `MBA-SUB-3`: `(x | ~y) - (~x & y) == x - y` -> counterexample `x=0, y=0`.
 ///
-///   El correcto es `(x | ~y) + (x & ~y) + 1 == x - y`.
+///   Correct form is `(x | ~y) + (x & ~y) + 1 == x - y`.
 ///
 /// The counterexample is **recalculated** by the engine every time
 /// this function, so it is not a handwritten constant: if one day it stopped
