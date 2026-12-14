@@ -4,53 +4,53 @@
 #
 # WHAT THIS FILE COVERS
 # ----------------------
-# The 36 scenarios of series B measure the START-UP and DIAGNOSIS of the
-# one-liner (`deploy/megadaemon-oneliner.sh`) por EFECTO (no leyendo su
-# text): the boot stack in `service.d`, the environment with which they are launched
-# the daemon, the cloudflared and the watchdog, the tunnel life cycle (URL,
-# `tunnel.url`, health-check), idempotency (2nd run, `--force`) and
-# `--diagnostico` (daemons vivos, binario viejo, tamaño, sha16, espacio y
+# The 36 scenarios of series B measure STARTUP and DIAGNOSTICS of the
+# one-liner (`deploy/megadaemon-oneliner.sh`) by EFFECT (not by reading its
+# source): the boot stack in `service.d`, the environment used to launch
+# the daemon, cloudflared, and watchdog, the tunnel lifecycle (URL,
+# `tunnel.url`, health check), idempotency (2nd run, `--force`), and
+# `--diagnostico` (live daemons, old binary, size, sha16, free space, and
 # logs).
 #
-# CÓMO SE ESCRIBE CADA ESCENARIO
+# HOW EACH SCENARIO IS WRITTEN
 # ------------------------------
-#   * un `caso_b_NN_<nombre>` con su cabecera de 3 líneas (qué prueba, por qué
-#     importa, MEASURED/NOT MEASURED);
-# *no real network: the PATH of the installer is the toolbox and
-#     los fakes (`curl`, `wget`, `cloudflared`, `megadaemon-core`, `pgrep`,
-#     `pkill`, `ps`, `grep`) son de mentira;
-#   * los PIDs se fijan con `fijar_pids`; el marcador `$LAB_PROC/pkill_falla`
-#     simula un `pkill` sin `-f`;
-#   * `espera_linea` para lo que el instalador lanza en segundo plano.
+#   * a `caso_b_NN_<name>` with its 3-line header (what it tests, why it
+#     matters, MEASURED/NOT MEASURED);
+#   * no real network: the installer PATH is the toolbox and the fakes
+#     (`curl`, `wget`, `cloudflared`, `megadaemon-core`, `pgrep`, `pkill`,
+#     `ps`, `grep`) are mocked;
+#   * PIDs are set with `fijar_pids`; the `$LAB_PROC/pkill_falla` marker
+#     simulates a `pkill` without `-f`;
+#   * `espera_linea` waits for what the installer launches in the background.
 #
-# POR QUÉ NO SE LLAMA A `preparar_lab` OTRA VEZ
-# --------------------------------------------
-# El runner ya llama a `preparar_lab` una vez por escenario (con los knobs por
-# flaw).  Call it back on stage:
-# * redo the entire laboratory (slow) and with 36 parallel scenarios
-# can eat sandbox memory (it's already happened: a `cp` killed by
-#     el OOM-killer dejaba el laboratorio a medias);
-#   * `preparar_lab` escribe su df de mentira con `cat > "$TBR/df"`, y
-#     `$TBR/df` es un ENLACE a `/usr/bin/df` ⇒ pisa el binario de verdad del
-# SYSTEM (real bug from the bank, see below).
-# Therefore, here the state of the laboratory is set up by hand, which is EXACTLY
-# lo que haría `preparar_lab` con esos knobs:
-# * TUNEL=down → `state/tunnel.url` is deleted and the tunnel log is left
-#                     sin URL (`printf '... arrancando...' > state/tunnel.log`);
-#   * TUNEL=sin-url → se borran `state/tunnel.url` y `state/tunnel.log`;
-#   * DAEMONS=1     → `fijar_pids megadaemon-core <pid>`;
-#   * WATCHDOGS=1   → `fijar_pids tunnel-watchdog.sh <pid>`;
-#   * CLOUDFLARED=1 → `touch $LAB_PROC/cloudflared.vivo`;
-#   * ESPACIO_MB=N  → se escribe el `df` de mentira en `$TBR/df` (como fichero
-#                     de verdad, no como enlace: así no se pisa `/usr/bin/df`).
+# WHY `preparar_lab` IS NOT CALLED AGAIN
+# --------------------------------------
+# The runner already calls `preparar_lab` once per scenario (with default
+# knobs). Calling it again inside a scenario:
+#   * rebuilds the whole lab (slow) and with 36 parallel scenarios
+#     can exhaust sandbox memory (already happened: a `cp` killed by
+#     the OOM killer left the lab half-built);
+#   * `preparar_lab` writes its fake `df` with `cat > "$TBR/df"`, and
+#     `$TBR/df` was a SYMLINK to `/usr/bin/df` => overwriting the real
+#     SYSTEM binary (real bench bug, see below).
+# Therefore, lab state is set up manually here, which is EXACTLY
+# what `preparar_lab` would do with those knobs:
+#   * TUNEL=caido   -> delete `state/tunnel.url` and leave tunnel log
+#                      without URL (`printf '... arrancando...' > state/tunnel.log`);
+#   * TUNEL=sin-url -> delete `state/tunnel.url` and `state/tunnel.log`;
+#   * DAEMONS=1     -> `fijar_pids megadaemon-core <pid>`;
+#   * WATCHDOGS=1   -> `fijar_pids tunnel-watchdog.sh <pid>`;
+#   * CLOUDFLARED=1 -> `touch $LAB_PROC/cloudflared.vivo`;
+#   * ESPACIO_MB=N  -> write fake `df` in `$TBR/df` (as a real file,
+#                      not a symlink, so `/usr/bin/df` is never overwritten).
 #
 # NOTE ON SCENARIOS B05/B06/B20/B31
 # ------------------------------------------
-# In order to MEASURE the decoupling, the stdin, the 401 and the "old binary" do
-# We need to touch the laboratory toolbox (which is from the STAGE,
-# no del banco): un `setsid` de verdad, un `curl` que responde 401 y un
-# real ELF binary as daemon.  Everything you touch is in `$TBR`,
-# `$SB` or `$L` (the fake lab), never in the repo.
+# To MEASURE decoupling, stdin, 401, and "old binary", we need to
+# touch the lab toolbox (per-SCENARIO, not the bench): a real
+# `setsid`, a `curl` returning 401, and a real ELF binary as the
+# daemon. Everything touched lives in `$TBR`, `$SB`, or `$L`
+# (the fake lab), never in the repo.
 #
 # HOW THE DAEMON PID IS TAKEN (B05)
 # ---------------------------------
@@ -61,34 +61,34 @@
 # away, so it can hand back a PID that is already dead (the race that made
 # B05 red in CI).
 #
-# ⚠️ TRAMPA DEL BANCO: el `setsid` de mentira busca "cloudflared" en la
-# COMMAND LINE COMPLETE, and the daemon path is named after the
-# laboratorio ($L/md/megadaemon-core).  Si un escenario se llamase
-# "...cloudflared..." the bank would believe that there is a live cloudflared.  That's why
-# ningún nombre de esta serie lleva "cloudflared" dentro.
+# ⚠️ BENCH TRAP: fake `setsid` searches for "cloudflared" in the
+# FULL COMMAND LINE, and the daemon path includes the lab name
+# ($L/md/megadaemon-core). If a scenario were named "...cloudflared..."
+# the bench would think a cloudflared is alive. That is why no
+# scenario name in this series contains "cloudflared".
 # =============================================================================
 
-# BUGS REALES DETECTADOS POR ESTOS ESCENARIOS (estado a 2026-11-27):
-#   1) `daemon_vivo()` se quedaba con el NOMBRE del fichero ("cmdline") en
-# instead of the PID: the diagnostic printed "process: PID cmdline()" and
-#      `binario_al_dia` NUNCA podía detectar el binario viejo (miraba
-# /proc/cmdline/stat) — ALREADY FIXED by root (commit c4fc6d9,
-#      deploy/megadaemon-oneliner.sh:546).  El escenario B31 lo vigila: si
-#      alguien vuelve a romperlo, B31 se pone en rojo.
-# 2) The BANK (not the installer) stepped on the real binary of the system:
-# `cat > "$TBR/df"` followed the link to /usr/bin/df and left the `df` of the
-# sandbox with the fake one from the bank (it also broke the SPACE_MB knob) —
-# tools/test-oneliner.sh:496.  ALREADY FIXED by root: "df" and "kill"
-# They are no longer linked and the `cat >` deletes the link first
-#      (tools/test-oneliner.sh:370-372 y :507).
+# REAL BUGS CAUGHT BY THESE SCENARIOS (status as of 2026-11-27):
+#   1) `daemon_vivo()` kept the filename ("cmdline") instead of the
+#      PID: diagnostics printed "process: PID cmdline()" and
+#      `binario_al_dia` could NEVER detect an old binary (it inspected
+#      /proc/cmdline/stat) -- ALREADY FIXED by root (commit c4fc6d9,
+#      deploy/megadaemon-oneliner.sh:546). Scenario B31 guards it: if
+#      anyone breaks it again, B31 turns red.
+#   2) The BENCH (not the installer) overwrote the real system binary:
+#      `cat > "$TBR/df"` followed the symlink to /usr/bin/df and replaced
+#      sandbox `df` with the bench fake (also breaking ESPACIO_MB) --
+#      tools/test-oneliner.sh:496. ALREADY FIXED by root: `df` and `kill`
+#      are no longer symlinked and `cat >` removes any link first
+#      (tools/test-oneliner.sh:370-372 and :507).
 # (To be fixed in the installer: NONE from this series.)
 
 # =============================================================================
-# AYUDANTES (NO son escenarios: el runner sólo ejecuta los `caso_*`)
+# HELPERS (NOT scenarios: the runner only executes `caso_*`)
 # =============================================================================
 
-# Redo the lab bundle with the daemon binary passed to it
-# (y su `.sha256`), para poder meter un falso propio.
+# Rebuild the lab bundle with the given daemon binary
+# (and its `.sha256`), so a custom fake can be injected.
 _b_rebuild_bundle() {
   local bin="$1"
   cp "$bin" "$L/bundle/stage/bin/megadaemon-core" || return 1
@@ -99,14 +99,14 @@ _b_rebuild_bundle() {
   return 0
 }
 
-# Escribe un falso PROPIO de `megadaemon-core`: anota su PID, su sesión y su
-# stdin, and stays LIVE (so you can look at it after the installer
-# finish).  Only the launch of the COCKPIT notes those things: the rest of
-# Daemon invocations are short calls that do not open a session.
+# Write a CUSTOM fake `megadaemon-core`: records its PID, session, and
+# stdin, and stays ALIVE (so it can be inspected after the installer
+# finishes). Only the COCKPIT launch records these; other daemon
+# invocations are short calls that do not open a session.
 _b_write_live_fake_daemon() {
   cat > "$L/fake-megadaemon-core" <<'FAKE'
 #!/bin/sh
-# False OWN of the scenario: he stays alive and says who he is and where he comes from.
+# Custom scenario fake: stays alive and reports its identity and origin.
 case "$1" in
   cockpit)
     {
@@ -129,8 +129,8 @@ FAKE
   chmod 755 "$L/fake-megadaemon-core"
 }
 
-# Run the installer with a specific stdin (for B06): it is the same as
-# `correr_instalador`, pero el instalador lee de un fichero OURDINARIA.
+# Run the installer with a specific stdin (for B06): same as
+# `correr_instalador`, but the installer reads from a regular file.
 _b_run_installer_with_stdin() {
   local fichero="$1"; shift
   MD_NET="$NET" MD_BUNDLE="$BUNDLE" MD_SHA="$SHA" MD_HEALTH="$HEALTH" MD_TUNEL="$TUNEL" \
@@ -140,16 +140,16 @@ _b_run_installer_with_stdin() {
   return $CODIGO
 }
 
-# Envuelve el `curl` DE MENTIRA del laboratorio: las URLs del túnel devuelven
-# 401 (the daemon answers but asks for a credential).  The rest behaves the same.
-# ⚠️ The `curl` that the installer uses is $SB (which goes first in the
-# PATH), no el de $TBR: hay que parchear ÉSE.
+# Wrap the lab's FAKE `curl`: tunnel URLs return 401 (daemon answers
+# but requires credentials). Everything else behaves the same.
+# ⚠️ The `curl` used by the installer is in $SB (first in PATH),
+# not $TBR: patch THAT one.
 _b_wrap_curl_401() {
   [ -f "$SB/curl" ] || return 1
   cp "$SB/curl" "$SB/curl.del.banco" || return 1
   cat > "$SB/curl" <<EOF
 #!/bin/sh
-# False scenario: 401 in the tunnel URLs.
+# Scenario fake: 401 on tunnel URLs.
 for a in "\$@"; do
   case "\$a" in
     *trycloudflare.com*) printf '401'; exit 0 ;;
@@ -161,15 +161,15 @@ EOF
   return 0
 }
 
-# Pon un `setsid` DE VERDAD en la caja (el del banco es un fake que sólo anota
-# the PID): this way you can MEASURE whether the daemon remains in its own session.
+# Put a REAL `setsid` in the toolbox (the bench's fake only records
+# the PID): this lets us MEASURE whether the daemon gets its own session.
 _b_use_real_setsid() {
   local real; real="$(command -v setsid 2>/dev/null || true)"
   [ -n "$real" ] && [ -x "$real" ] || return 1
   cat > "$TBR/setsid" <<EOF
 #!/bin/sh
-# real setsid + the bank's PID marker (so that the installer
-# vea al daemon recién lanzado).
+# real setsid + bench PID marker (so the installer sees
+# the newly launched daemon).
 cmd="\$*"
 case "\$cmd" in
   *megadaemon-core*) printf '429999\n' >> "\$LAB_PROC/megadaemon-core.pids" ;;
@@ -187,15 +187,15 @@ EOF
   return 0
 }
 
-# `df` de mentira en la CAJA (como fichero de verdad: si se deja el enlace,
-# `cat >` would step on the system's /usr/bin/df).
+# Fake `df` in the TOOLBOX (as a real file: if a symlink remained,
+# `cat >` would overwrite the system's /usr/bin/df).
 _b_fake_df_mb() {
   local mb="$1" kb
   kb=$(( mb * 1024 ))
   rm -f "$TBR/df"
   cat > "$TBR/df" <<EOF
 #!/bin/sh
-# df de mentira del escenario: $mb MB libres.
+# Scenario fake df: $mb MB free.
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
 printf '/dev/fake $kb 1024 $kb 50%% /data/adb\n'
 exit 0
@@ -251,11 +251,11 @@ _b_is_session_leader() {
 # =============================================================================
 
 # --- B01 ---------------------------------------------------------------------
-# What proof: the 4 startup scripts (99/97/98/91) remain in `service.d`
-#            y con permiso de ejecución.
-# Why it matters: without them the mobile does not start ANYTHING when doing BOOT and the
-# User has to paste the one-liner by hand every time.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# What it tests: the 4 boot scripts (99/97/98/91) are installed in `service.d`
+#                with execute permissions.
+# Why it matters: without them the phone starts NOTHING on boot and the
+#                 user has to paste the one-liner manually every time.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_01_boot_stack_in_service_d() {
   correr_instalador --instalar --sin-telemetria
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
@@ -265,11 +265,11 @@ caso_b_01_boot_stack_in_service_d() {
 }
 
 # --- B02 ---------------------------------------------------------------------
-# What proof: `tunnel-watchdog.sh` is NOT in `service.d`.
-# Por qué importa: Magisk ejecuta `service.d` SIN entorno (LOG_DIR, DAEMON_BIN,
-# MEGADAEMON_STATE_DIR) ⇒ the watchdog would enter a cycle of
-# relaunch of cloudflared and it would change the hostname every 60s.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# What it tests: `tunnel-watchdog.sh` is NOT in `service.d`.
+# Why it matters: Magisk runs `service.d` WITHOUT env vars (LOG_DIR, DAEMON_BIN,
+#                 MEGADAEMON_STATE_DIR) => the watchdog would loop relaunching
+#                 cloudflared and rotate the hostname every 60s.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_02_watchdog_not_in_service_d() {
   correr_instalador --instalar --sin-telemetria
   comprobar "service.d sólo tiene los 4 scripts de arranque" \
@@ -278,11 +278,11 @@ caso_b_02_watchdog_not_in_service_d() {
 
 
 # --- B04 ---------------------------------------------------------------------
-# What a test: the daemon is launched with MEGADAEMON_STATE_DIR, MEGADAEMON_PREFIX and
-#            MEGADAEMON_BIN correctos.
+# What it tests: the daemon is launched with the right MEGADAEMON_STATE_DIR,
+#                MEGADAEMON_PREFIX, and MEGADAEMON_BIN.
 # Why it matters: without those variables the daemon writes the state to the
 # Antigravity app directory and the channel is empty.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_04_daemon_env_vars() {
   correr_instalador --instalar --sin-telemetria
   log_mensaje "el daemon se lanzó en modo cockpit" 'invocacion: cockpit'
@@ -294,15 +294,15 @@ caso_b_04_daemon_env_vars() {
 }
 
 # =============================================================================
-# B05-B08: CÓMO SE LANZA CADA COSA (DESACOPLO, STDIN, LOGS)
+# B05-B08: HOW EACH COMPONENT IS LAUNCHED (DECOUPLING, STDIN, LOGS)
 # =============================================================================
 
 # --- B05 ---------------------------------------------------------------------
-# What proof: the daemon is launched DECOUPLED (setsid/nohup): it remains in its
-# own session and is still alive when the installer terminates.
+# What it tests: the daemon is launched DECOUPLED (setsid/nohup): it gets its
+#                own session and stays alive after the installer exits.
 # Why it matters: If you hang out of your Termux session, closing Termux (or
 # closing the adb session) the mobile is left without a daemon.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_05_daemon_detached_from_termux() {
   _b_write_live_fake_daemon
   _b_rebuild_bundle "$L/fake-megadaemon-core" || mal "no se pudo rehacer el bundle"
@@ -329,7 +329,7 @@ caso_b_05_daemon_detached_from_termux() {
   comprobar "el daemon sigue vivo tras terminar el instalador" \
     _b_process_alive "$PID"
   # (c) if there was real setsid: the daemon is head of its own session
-  #     (SID == PID) ⇒ no tiene terminal de control ⇒ sobrevive a Termux.
+  #     (SID == PID) => no controlling terminal => survives Termux exit.
   #     The check is ONE single command: an `&&` in the argument list would
   #     only run the first test, and the second one would escape to the caller
   #     as a bare command (its verdict would be lost).
@@ -347,10 +347,10 @@ caso_b_05_daemon_detached_from_termux() {
 }
 
 # --- B06 ---------------------------------------------------------------------
-# What a test: the daemon is launched with `< /dev/null` (it does not inherit the stdin).
+# What it tests: the daemon is launched with `< /dev/null` (no inherited stdin).
 # Why it matters: If you inherit the stdin from the session, the adb session stays
 # hanging waiting for the daemon to close the entry.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_06_daemon_stdin_is_dev_null() {
   _b_write_live_fake_daemon
   _b_rebuild_bundle "$L/fake-megadaemon-core" || mal "no se pudo rehacer el bundle"
@@ -373,11 +373,11 @@ caso_b_06_daemon_stdin_is_dev_null() {
 }
 
 # --- B07 ---------------------------------------------------------------------
-# Qué prueba: la salida del daemon va a `daemon.log` en el ESTADO.
-# Why it matters: that log is what root reads from Drive when the mobile
-# does not respond; If it stays in the volatile prefix, it is lost
-#            reiniciar.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# What it tests: daemon output goes to `daemon.log` in STATE.
+# Why it matters: that log is what root reads from Drive when the phone
+#                 stops responding; if kept in the volatile prefix, it is
+#                 lost on reboot.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_07_daemon_log_in_state() {
   correr_instalador --instalar --sin-telemetria
   espera_linea 'daemon simulado' "$ST/daemon.log" 5 \
@@ -387,15 +387,15 @@ caso_b_07_daemon_log_in_state() {
 }
 
 # --- B08 ---------------------------------------------------------------------
-# Qué prueba: el cloudflared escribe su log en `tunnel.log`, en el ESTADO
-#            persistente (no en `/data/local/tmp`).
+# What it tests: cloudflared writes its log to `tunnel.log` in persistent
+#                STATE (not `/data/local/tmp`).
 # Why it matters: the watchdog and the installer read that log; if it is in the
 # volatile zone, when restarting the quick tunnel URL is lost.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_08_tunnel_log_in_state() {
-  # The "down" tunnel: the log exists but WITHOUT URL (so the URL that appears
-  # then only the cloudflared that launched the
-  # instalador).
+  # Tunnel "down": log exists WITHOUT a URL (so any URL that appears
+  # afterward can only come from the cloudflared launched by the
+  # installer).
   TUNEL=caido
   rm -f "$ST/tunnel.url"
   printf '2024-01-01T00:00:00Z INF |  arrancando...\n' > "$ST/tunnel.log"
@@ -409,14 +409,14 @@ caso_b_08_tunnel_log_in_state() {
 }
 
 # =============================================================================
-# B09-B14: THE TUNNEL AND THE WATCHDOG (DO NOT RELAUNCE WHAT IS ALREADY LIVE)
+# B09-B14: THE TUNNEL AND WATCHDOG (DO NOT RELAUNCH WHAT IS ALREADY LIVE)
 # =============================================================================
 
 # --- B09 ---------------------------------------------------------------------
-# What a test: if there is already a live cloudflared, the installer DOES NOT relaunch it.
+# What it tests: if cloudflared is already live, the installer does NOT relaunch it.
 # Why it matters: Blind relaunching generates a new hostname ⇒ the fleet
 # she goes blind.  It is the most expensive bug in the script.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_09_live_tunnel_is_not_restarted() {
   CLOUDFLARED=1
   touch "$LAB_PROC/cloudflared.vivo"
@@ -429,10 +429,10 @@ caso_b_09_live_tunnel_is_not_restarted() {
 }
 
 # --- B10 ---------------------------------------------------------------------
-# What a test: if there is NO cloudflared, the installer launches it.
+# What it tests: if NO cloudflared is running, the installer launches it.
 # Why it matters: without cloudflared there is no tunnel ⇒ the mobile is unreachable
 # from outside and the channel cannot be published.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_10_missing_tunnel_is_started() {
   TUNEL=caido
   rm -f "$ST/tunnel.url"
@@ -448,31 +448,31 @@ caso_b_10_missing_tunnel_is_started() {
 
 
 # =============================================================================
-# B15-B22: THE TUNNEL LIFE CYCLE
+# B15-B22: THE TUNNEL LIFECYCLE
 # =============================================================================
 
 # --- B15 ---------------------------------------------------------------------
-# What a test: the installer extracts the quick tunnel URL from the `tunnel.log`.
+# What it tests: the installer extracts the quick tunnel URL from `tunnel.log`.
 # Why it matters: that URL is the only data that makes the mobile reachable;
 # Without it the channel is published empty.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_15_url_extracted_from_tunnel_log() {
   TUNEL=caido
   rm -f "$ST/tunnel.url"
   printf '2024-01-01T00:00:00Z INF |  arrancando...\n' > "$ST/tunnel.log"
   correr_instalador --instalar --sin-telemetria
-  # The laboratory does NOT provide any URL: the only source is the log that
-  # escribió el cloudflared.
+  # The lab provides NO URL: the only source is the log written
+  # by cloudflared.
   comprobar "se escribió tunnel.url" [ -s "$ST/tunnel.url" ]
   contiene "la URL salió del log del túnel" "$ST/tunnel.url" \
     'https://[a-z0-9.-]+\.trycloudflare\.com'
 }
 
 # --- B16 ---------------------------------------------------------------------
-# Qué prueba: el instalador escribe `tunnel.url` en el ESTADO.
+# What it tests: the installer writes `tunnel.url` in STATE.
 # Why it matters: the daemon reads that file (`channel.rs`): without it,
-#            `telemetria listo` nunca es true y el canal queda vacío.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+#                 `telemetria listo` is never true and the channel stays empty.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_16_tunnel_url_written_in_state() {
   correr_instalador --instalar --sin-telemetria
   comprobar "hay tunnel.url en el estado" [ -s "$ST/tunnel.url" ]
@@ -481,11 +481,11 @@ caso_b_16_tunnel_url_written_in_state() {
 }
 
 # --- B17 ---------------------------------------------------------------------
-# What a test: the installer ALSO writes `tunnel.url` in the prefix.
+# What it tests: the installer ALSO writes `tunnel.url` in the prefix.
 # Why it matters: that is the file that the watchdog reads (LOG_DIR/tunnel.url)
 # and the boot supervisor: without it, the watchdog believes that the tunnel
 # is dead and relaunches it every 60 seconds.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_17_tunnel_url_written_in_prefix() {
   correr_instalador --instalar --sin-telemetria
   comprobar "hay tunnel.url en el prefijo" [ -s "$PRE/tunnel.url" ]
@@ -494,10 +494,10 @@ caso_b_17_tunnel_url_written_in_prefix() {
 }
 
 # --- B18 ---------------------------------------------------------------------
-# What proof: `tunnel.url` remains with permissions 644.
+# What it tests: `tunnel.url` has 644 permissions.
 # Why it matters: It is read by the daemon, which may not be root; with 600 the
 # cell phone remains without a channel even if everything else is fine.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_18_tunnel_url_mode_644() {
   TUNEL=caido
   rm -f "$ST/tunnel.url"
@@ -509,10 +509,10 @@ caso_b_18_tunnel_url_mode_644() {
 }
 
 # --- B19 ---------------------------------------------------------------------
-# What test: The health-check probes the tunnel URL with the daemon.
+# What it tests: the health check probes the tunnel URL via the daemon.
 # Why it matters: Polling goes through the daemon (not curl, which doesn't exist in
 # the mobile) and is what distinguishes 401 (alive) from 530 (dead).
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_19_health_check_probes_tunnel_with_daemon() {
   correr_instalador --instalar --sin-telemetria
   log_mensaje "el daemon sondó la URL del túnel" \
@@ -521,12 +521,12 @@ caso_b_19_health_check_probes_tunnel_with_daemon() {
 }
 
 # --- B20 ---------------------------------------------------------------------
-# What proof: a 401/403 counts as a LIVE tunnel (the daemon answers, but
-# asks for credential).
-# Why it matters: It's the watchdog and installer's criteria: kill the
-# tunnel for an expired credential changes the hostname and blinds
-#            la flota.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# What it tests: a 401/403 counts as a LIVE tunnel (daemon answers, but
+#                asks for credentials).
+# Why it matters: that is the watchdog and installer criterion: killing the
+#                 tunnel on an expired credential rotates the hostname and
+#                 blinds the fleet.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_20_http_401_counts_as_alive() {
   correr_instalador --instalar --sin-telemetria
   # The daemon probe fails (HEALTH=ko) and the tunnel responds 401: the only one
@@ -539,11 +539,11 @@ caso_b_20_http_401_counts_as_alive() {
 }
 
 # --- B21 ---------------------------------------------------------------------
-# What test: if there is no URL in the log, the installer WARNS ("the
-#            URL del túnel") en vez de callarse.
+# What it tests: if there is no URL in the log, the installer WARNS (missing
+#                tunnel URL) instead of staying silent.
 # Why it matters: A silence leaves the user thinking everything was fine
 # while the cell phone remains unreachable.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_21_missing_url_is_reported() {
   TUNEL=sin-url
   rm -f "$ST/tunnel.url" "$ST/tunnel.log"
@@ -553,10 +553,10 @@ caso_b_21_missing_url_is_reported() {
 }
 
 # --- B22 ---------------------------------------------------------------------
-# What a test: with `--timeout=30` the installer finishes before 60 s.
+# What it tests: with `--timeout=30` the installer finishes in under 60 s.
 # Why it matters: The user pastes a line and stares at the screen;
 # The installer cannot wait minutes for the tunnel.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_22_installer_finishes_within_timeout() {
   TUNEL=sin-url
   rm -f "$ST/tunnel.url" "$ST/tunnel.log"
@@ -570,14 +570,14 @@ caso_b_22_installer_finishes_within_timeout() {
 }
 
 # =============================================================================
-# B23-B29: IDEMPOTENCIA Y `--force`
+# B23-B29: IDEMPOTENCY AND `--force`
 # =============================================================================
 
 # --- B23 ---------------------------------------------------------------------
-# What a test: the 2nd run detects that it is already healthy and says "I don't touch anything."
+# What it tests: the 2nd run detects it is already healthy and touches nothing.
 # Why it matters: It's the shortcut that avoids the most expensive bug (reinstall and
 # change the hostname on each rerun).
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_23_second_run_detects_healthy() {
   correr_instalador --instalar --sin-telemetria
   correr_instalador --instalar --sin-telemetria
@@ -586,10 +586,10 @@ caso_b_23_second_run_detects_healthy() {
 }
 
 # --- B24 ---------------------------------------------------------------------
-# What proof: the 2nd run does NOT change the tunnel URL.
+# What it tests: the 2nd run does NOT change the tunnel URL.
 # Why it matters: If the URL changes, the fleet that had the old URL is left
 # blind even if the phone is perfect.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_24_second_run_keeps_url() {
   correr_instalador --instalar --sin-telemetria
   URL1=$(cat "$ST/tunnel.url" 2>/dev/null)
@@ -599,10 +599,10 @@ caso_b_24_second_run_keeps_url() {
 }
 
 # --- B25 ---------------------------------------------------------------------
-# What a test: the 2nd run does NOT reinstall the binary (it doesn't leave a `.prev`).
+# What it tests: the 2nd run does NOT reinstall the binary (no `.prev` left).
 # Why it matters: reinstalling the binary while it runs is just the thing to do
 # leave the mobile with the daemon halfway.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_25_second_run_does_not_reinstall() {
   correr_instalador --instalar --sin-telemetria
   BIN1=$(wc -c < "$PRE/megadaemon-core" 2>/dev/null)
@@ -613,10 +613,10 @@ caso_b_25_second_run_does_not_reinstall() {
 }
 
 # --- B26 ---------------------------------------------------------------------
-# What a test: `--force` reinstalls even if the mobile is healthy.
-# Why it matters: it is the hatch escape for when the user knows there is
-#            que actualizar; si no reinstala, `--force` no sirve de nada.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# What it tests: `--force` reinstalls even when the phone is healthy.
+# Why it matters: it is the escape hatch when the user knows an update
+#                 is needed; if it doesn't reinstall, `--force` is useless.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_26_force_reinstalls_healthy_phone() {
   correr_instalador --instalar --sin-telemetria
   correr_instalador --instalar --sin-telemetria --force
@@ -627,12 +627,12 @@ caso_b_26_force_reinstalls_healthy_phone() {
 }
 
 # --- B27 ---------------------------------------------------------------------
-# What test: `--force` with tunnel DOWN repairs the tunnel (relaunches the
-#            cloudflared y vuelve a tener URL).
-# Why it matters: a dead tunnel with lost URL leaves mobile
-# unattainable; the installer has to fix it, not only
-#            avisar.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# What it tests: `--force` with tunnel DOWN repairs the tunnel (relaunches
+#                cloudflared and gets a URL again).
+# Why it matters: a dead tunnel with a lost URL leaves the phone
+#                 unreachable; the installer must fix it, not just
+#                 warn.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_27_force_repairs_dead_tunnel() {
   correr_instalador --instalar --sin-telemetria
   # The tunnel goes down: cloudflared dies and the URL and its log are lost.
@@ -646,10 +646,10 @@ caso_b_27_force_repairs_dead_tunnel() {
 }
 
 # --- B28 ---------------------------------------------------------------------
-# Qué prueba: sin `tunnel.url` NO hay atajo de idempotencia (reinstala).
+# What it tests: without `tunnel.url` there is NO idempotency shortcut (reinstalls).
 # Why it matters: If the shortcut were applied with the missing URL, the installer
 # It would leave the cell phone without a tunnel and without warning.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_28_no_url_no_idempotency_shortcut() {
   correr_instalador --instalar --sin-telemetria
   rm -f "$ST/tunnel.url"
@@ -661,10 +661,10 @@ caso_b_28_no_url_no_idempotency_shortcut() {
 }
 
 # --- B29 ---------------------------------------------------------------------
-# What a test: without binary installed there is NO shortcut (actually install).
+# What it tests: without an installed binary there is NO shortcut (installs).
 # Why it matters: the shortcut can only exist if there is binary; yes
 # applied without it, the mobile would be left without a daemon.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_29_no_binary_no_idempotency_shortcut() {
   correr_instalador --instalar --sin-telemetria
   rm -f "$PRE/megadaemon-core"
@@ -675,15 +675,15 @@ caso_b_29_no_binary_no_idempotency_shortcut() {
 }
 
 # =============================================================================
-# B30-B36: EL `--diagnostico`
+# B30-B36: `--diagnostico`
 # =============================================================================
 
 # --- B30 ---------------------------------------------------------------------
-# What test: The diagnostic counts live daemons (DAEMONS=1 ⇒
-#            "daemons en el sistema: 1").
+# What it tests: diagnostics count live daemons (DAEMONS=1 =>
+#                "daemons en el sistema: 1").
 # Why it matters: It's the number that root looks at in Drive to see if the
 # mobile has one, several or none.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_30_diagnostic_counts_daemons() {
   DAEMONS=1
   fijar_pids megadaemon-core 424242
@@ -692,23 +692,23 @@ caso_b_30_diagnostic_counts_daemons() {
 }
 
 # --- B31 ---------------------------------------------------------------------
-# What test: The diagnostic detects that the process is running an OLD binary
+# What it tests: diagnostics detect when the process runs an OLD binary
 # (the binary on disk is newer than the process boot) and
 # warns that it must be restarted.
 # Why it matters: Without that prompt, root sees "everything is fine" with a daemon that
 # It has been running the code previous to the one installed for days.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_31_diagnostic_detects_old_binary() {
   preparar_lab
-  # MEASURED (2026-11-27): This cannot depend on a real process.  In it
-  # runner of the CI the `sleep` is the coreutils MULTICALL binary (which dies
-  # if argv[0] is not your program) and the result was not the same as
-  # locally => the scenario was NON-DETERMINISTIC.  Now the /proc of
-  # laboratory is SYNTHETIC (MD_STARTTIME = the startup; MD_EXE = the exe),
-  # y se comprueban las DOS ramas:
-  #   * el proceso arrancó ANTES de que el binario en disco cambiara =>
-  # the daemon runs the OLD binary (it must be restarted);
-  #   * el proceso arrancó DESPUES => el binario en servicio es el nuevo.
+  # MEASURED (2026-11-27): cannot depend on a real process. On the CI
+  # runner `sleep` is a coreutils MULTICALL binary (exits if argv[0]
+  # is not its own name), so results differed from local => the scenario
+  # was NON-DETERMINISTIC. Now the lab's /proc is SYNTHETIC
+  # (MD_STARTTIME = boot time; MD_EXE = exe path), and BOTH branches
+  # are checked:
+  #   * process started BEFORE the on-disk binary changed =>
+  #     daemon runs the OLD binary (must be restarted);
+  #   * process started AFTER => running binary is the new one.
   DAEMONS=1
   preparar_lab
   # The daemon has to be INSTALLED (for its mtime to exist) and LIVE
@@ -728,20 +728,20 @@ caso_b_31_diagnostic_detects_old_binary() {
 }
 
 # --- B32 ---------------------------------------------------------------------
-# What test: The diagnostic says "NOT INSTALLED" if there is no binary.
+# What it tests: diagnostics report "NO INSTALADO" if there is no binary.
 # Why it matters: it is the answer that root needs to avoid losing the
 # time looking for a problem that is not there.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_32_diagnostic_says_not_installed() {
   correr_instalador --diagnostico --sin-telemetria
   salida_mensaje "dijo que el daemon no está instalado" 'NO INSTALADO'
 }
 
 # --- B33 ---------------------------------------------------------------------
-# What test: The diagnostic shows the size of the binary in bytes.
+# What it tests: diagnostics show the binary size in bytes.
 # Why it matters: A 13 MB binary and a 4 KB binary are symptoms of a
 # bundle broken; The size gives it away at a glance.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_33_diagnostic_shows_binary_size() {
   correr_instalador --instalar --sin-telemetria
   TAM=$(wc -c < "$PRE/megadaemon-core" 2>/dev/null)
@@ -750,11 +750,11 @@ caso_b_33_diagnostic_shows_binary_size() {
 }
 
 # --- B34 ---------------------------------------------------------------------
-# What test: The diagnostic shows the sha16 of the binary (identifier, not
-#            secreto).
+# What it tests: diagnostics show the binary's sha16 (identifier, not
+#                a secret).
 # Why it matters: it is what allows the root to know if the mobile has the
 # version you think you have, without asking for the entire binary.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_34_diagnostic_shows_binary_sha16() {
   correr_instalador --instalar --sin-telemetria
   SHA16=$(sha256sum "$PRE/megadaemon-core" 2>/dev/null | cut -c1-16)
@@ -763,10 +763,10 @@ caso_b_34_diagnostic_shows_binary_sha16() {
 }
 
 # --- B35 ---------------------------------------------------------------------
-# What test: the diagnostic shows the free space in the prefix.
+# What it tests: diagnostics show free space in the prefix.
 # Why it matters: without a site, the mobile installs and then does not start ANYTHING; he
 # number in the diagnosis is what says if it needs to be released.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_35_diagnostic_shows_free_space() {
   ESPACIO_MB=1234
   _b_fake_df_mb 1234
@@ -776,11 +776,11 @@ caso_b_35_diagnostic_shows_free_space() {
 }
 
 # --- B36 ---------------------------------------------------------------------
-# What test: the diagnostic dumps the last lines of daemon.log,
-#            tunnel.log y tunnel-watchdog.log.
+# What it tests: diagnostics dump the last lines of daemon.log,
+#                tunnel.log, and tunnel-watchdog.log.
 # Why it matters: it is what root reads when the phone does not respond: without
 # the logs, only speculation remains.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (laboratorio falso del banco).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-27 (fake bench lab).
 caso_b_36_diagnostic_dumps_last_log_lines() {
   correr_instalador --instalar --sin-telemetria
   printf 'linea vieja\nlinea media\nULTIMA daemon.log\n' >> "$ST/daemon.log"
@@ -794,18 +794,18 @@ caso_b_36_diagnostic_dumps_last_log_lines() {
 }
 
 # --- B37 ---------------------------------------------------------------------
-# Qué prueba: el supervisor CANONICO se queda vivo y su COPIA (`.bak`) se
-#            mata; ademas, el FICHERO de la copia se borra de `service.d`.
-# Why it matters: Magisk runs EVERYTHING that is executable on
-#            /data/adb/service.d => una copia del supervisor = un supervisor
-# MORE at each start, which relaunched the legacy tunnel against the
-# 8765 (without listener) and fought with the canonical (measured in the
-#            movil: 70 s / 133 s alternados).  Matar el proceso NO basta: el
-# file closes it again on the next boot.
-# And "leave the oldest" is ERROR: the `.bak` copy was created at
-#            actualizar, asi que es MAS ANTIGUA que el canonico => se
-#            quedaba el malo y se mataba el bueno.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-28 (laboratorio falso del banco).
+# What it tests: the CANONICAL supervisor stays alive and its COPY (`.bak`)
+#                is killed; also, the copy FILE is deleted from `service.d`.
+# Why it matters: Magisk executes EVERYTHING executable in
+#                 /data/adb/service.d => a copy of the supervisor = one MORE
+#                 supervisor on every boot, relaunching the legacy tunnel
+#                 against 8765 (no listener) and fighting the canonical one
+#                 (measured on phone: 70s/133s alternating). Killing the
+#                 process is NOT enough: the file respawns it on next boot.
+#                 And "keep the oldest" is WRONG: the `.bak` copy was
+#                 created on upgrade, so it is OLDER than the canonical one
+#                 => keeping the bad one and killing the good one.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-28 (fake bench lab).
 caso_b_37_el_supervisor_canonico_se_queda() {
   SUPERVISORS=2; DAEMONS=1; HEALTH=ok; TUNEL=ok
   preparar_lab
@@ -829,30 +829,30 @@ caso_b_37_el_supervisor_canonico_se_queda() {
   # 3) the copy FILE is deleted from service.d (if not, it returns).
   verificar "la copia .bak se borro de service.d" \
     test -e "$SVC/99-megadaemon.sh.bak-50k"
-  # 4) y los 4 canonicos siguen ahi.
+  # 4) and the 4 canonical ones are still there.
   for f in 99-megadaemon.sh 97-megadaemon-keeper.sh 98-cloudflared.sh 91-adb-tcp.sh; do
     comprobar "$f sigue en service.d" test -f "$SVC/$f"
   done
 }
 
 # --- B38 ---------------------------------------------------------------------
-# What proof: the installer does NOT refuse to install because the `df` says 0 MB
-# when the shell puts NOISE into its output.
-# Why it matters: MEASURED (2026-11-29, mobile, 4th round) the Android shell
-#            (mksh) escribe "fc: history functions not available" al salir de
-# each subshell; that text goes into the OUTPUT of the substitutions
-# command, and since the measure took "the last line" of `df`,
-#            la ultima linea era el RUIDO => "0 MB libres" con 32 GB de
-# true => "ERROR: there is no place to install (50 MB required)"
-#            => el movil se quedaba con el binario VIEJO, sin instalar nada.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (laboratorio falso del banco).
+# What it tests: the installer does NOT refuse to install when `df` says 0 MB
+#                because the shell injected NOISE into its output.
+# Why it matters: MEASURED (2026-11-29, phone, 4th round) the Android shell
+#                 (mksh) prints "fc: history functions not available" on
+#                 subshell exit; that text enters command substitution output,
+#                 and since the check took "the last line" of `df`,
+#                 the last line was NOISE => "0 MB free" with 32 GB actually
+#                 free => "ERROR: no space to install (50 MB required)"
+#                 => the phone stayed on the OLD binary without installing.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (fake bench lab).
 caso_b_38_el_instalador_no_dice_cero_mb_con_ruido() {
   local kb=$(( 32681 * 1024 ))
   rm -f "$TBR/df"
   cat > "$TBR/df" <<EOF
 #!/bin/sh
-# lying df WITH NOISE: Android shell writes this on exit every
-# subshell y se cuela en la salida.
+# fake df WITH NOISE: Android shell writes this on every subshell exit
+# and it leaks into stdout.
 printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n'
 printf '/dev/fake $kb 1024 $kb 50%% /data/adb\n'
 printf 'shell history functions 0 0 0\n'
@@ -868,19 +868,19 @@ EOF
 }
 
 # --- B39 ---------------------------------------------------------------------
-# What proof: if the space CANNOT be MEASURED, the installer does NOT refuse to
-# install (let the `tar` be the one who tells the truth).
-# Why it matters: MEASURED (2026-11-29, mobile, 4th round) the verification of
-# space returned "0 MB" with 32 GB of truth and the installer
-#            abortaba con "no hay sitio para instalar" => el movil se quedaba
-# with the OLD binary.  With the unreliable measurement, the installation
-#            debe INTENTARSE igual.
-# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (laboratorio falso del banco).
+# What it tests: if free space CANNOT be MEASURED, the installer does NOT
+#                refuse to install (let `tar` decide).
+# Why it matters: MEASURED (2026-11-29, phone, 4th round) the space check
+#                 returned "0 MB" with 32 GB actually free and the installer
+#                 aborted with "no space to install" => the phone stayed
+#                 on the OLD binary. When measurement is unreliable, install
+#                 must still be ATTEMPTED.
+# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (fake bench lab).
 caso_b_39_si_no_se_puede_medir_el_espacio_se_instala_igual() {
   rm -f "$TBR/df"
   cat > "$TBR/df" <<EOF
 #!/bin/sh
-# Lie df that does NOT return anything: the measurement is impossible.
+# Fake df returning nothing: measurement is impossible.
 exit 0
 EOF
   chmod 755 "$TBR/df"
@@ -895,22 +895,22 @@ EOF
 }
 
 # --- B40 ---------------------------------------------------------------------
-# Qué prueba: el instalador funciona AUNQUE `sh -c` esté roto.
-# Why it matters: MEASURED (2026-11-29, mobile, 5th round) the orders that
-#            pasaban por `sh -c` fallaban: `df` salia VACIO (=> "quedan 0 MB
-# free"), the backup `cp` didn't do anything and the `tar` didn't do anything.
-#            extraia el bundle ("no se pudo extraer el bundle").  En cambio
-# DIRECT script calls (curl, sha256sum, mktemp) YES
-#            funcionaban => el eslabon roto era el hijo `sh -c`.  Con root,
-# `r()` now executes in this shell (without child).
-# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (laboratorio falso del banco).
+# What it tests: the installer works EVEN IF `sh -c` is broken.
+# Why it matters: MEASURED (2026-11-29, phone, 5th round) commands routed
+#                 through `sh -c` failed: `df` came back EMPTY (=> "0 MB
+#                 free"), backup `cp` did nothing, and `tar` did not
+#                 extract the bundle ("could not extract bundle"). Meanwhile
+#                 DIRECT script calls (curl, sha256sum, mktemp) DID work
+#                 => the broken link was the `sh -c` child. As root,
+#                 `r()` now runs directly in this shell (no child).
+# MEASURED/NOT MEASURED: MEASURED 2026-11-29 (fake bench lab).
 caso_b_40_el_instalador_funciona_sin_sh_c() {
   local REALSH
   REALSH=$(command -v sh)
   rm -f "$TBR/sh"
   cat > "$TBR/sh" <<EOF
 #!/bin/sh
-# \`sh -c\` ROTO (como en el movil el 2026-11-29); todo lo demas funciona.
+# BROKEN `sh -c` (as on the phone on 2026-11-29); everything else works.
 case "\$1" in
   -c*) echo "sh: -c no disponible (simulado)" >&2; exit 127 ;;
 esac

@@ -1,18 +1,18 @@
-//! MegaDaemon v13.3 — Capa de control del dispositivo Android.
+//! MegaDaemon v13.3 — Android device control layer.
 //!
 //! Absorbs the capabilities of the "android-root" MCP server (Python + shell)
 //! and implements them **in Rust, typed**, which is the real difference:
 //!
-//! | Python (chapucilla)                | Rust (esto)                                  |
+//! | Python (hack)                     | Rust (this)                                  |
 //! |-----------------------------------|----------------------------------------------|
-//! | `subprocess.run("su -mm -c " + cmd)`| `su -mm -c` con argv propio, sin concatenar     |
+//! | `subprocess.run("su -mm -c " + cmd)`| `su -mm -c` with own argv, no concatenation  |
 //! | the LLM chooses the shell | the LLM chooses **typed parameters** |
 //! | no timeout | mandatory timeout (default 30s, 300s) |
 //! | no output limit | output cap (default 64KB, 512KB) |
 //! | duplicates via jdupes (you have to | SHA-256 native in streaming, without dependencies |
-//! | compilarlo a mano)                 |                                                 |
-//! | `rm -rf` sin pedir permiso         | política destructiva: exige `confirm` explícito|
-//! | sin registro                       | auditoría de cada llamada en `audit.ndjson`    |
+//! | compile it by hand)               |                                              |
+//! | `rm -rf` without asking           | destructive policy: requires explicit `confirm`|
+//! | no logging                        | audit of every call in `audit.ndjson`        |
 //! | 200/500 without context | structured errors with code and hint |
 //!
 //! Everything that goes out to the network or writes to disk passes through here.
@@ -24,11 +24,11 @@ use std::time::{Duration, Instant};
 
 /// Default output limit for an order.
 pub const DEFAULT_MAX_CHARS: usize = 64 * 1024;
-/// Tope absoluto.
+/// Absolute cap.
 pub const MAX_CHARS_CEILING: usize = 512 * 1024;
-/// Timeout por defecto.
+/// Default timeout.
 pub const DEFAULT_TIMEOUT_MS: u64 = 30_000;
-/// Timeout máximo.
+/// Maximum timeout.
 pub const MAX_TIMEOUT_MS: u64 = 300_000;
 
 // ---------------------------------------------------------------------------
@@ -73,9 +73,9 @@ fn troceado_bytes() -> usize {
     crate::effective_config::u64_de("sistema.android_troceado_bytes", 48 * 1024) as usize
 }
 
-/// Comando que exige confirmación explícita (`confirm_destructive`).
+/// Command that requires explicit confirmation (`confirm_destructive`).
 const DESTRUCTIVE_MARKERS: &[&str] = &[
-    // borrado masivo
+    // mass deletion
     "rm -rf",
     "rm -fr",
     "rm -r -f",
@@ -86,7 +86,7 @@ const DESTRUCTIVE_MARKERS: &[&str] = &[
     "shred",
     "wipe",
     "wipe_data",
-    // particiones / flash
+    // partitions / flash
     "mkfs",
     "mke2fs",
     "mkswap",
@@ -102,11 +102,11 @@ const DESTRUCTIVE_MARKERS: &[&str] = &[
     "> /dev/block",
     "> /dev/mmcblk",
     "/dev/block/sd",
-    // arranque
+    // reboot / boot
     "reboot bootloader",
     "reboot fastboot",
     "enter bootloader",
-    // denegación de servicio
+    // denial of service
     ":(){",
     ":|:&",
     // execution of downloaded code (an agent should not run what it downloads)
@@ -116,16 +116,16 @@ const DESTRUCTIVE_MARKERS: &[&str] = &[
     "wget | bash",
     "| sh",
     "| bash",
-    // destruye datos de forma silenciosa
+    // silently destroys data
     "cat /dev/zero",
     "cat /dev/urandom >",
     "mv /data",
     "mv /system",
     "mv /sdcard",
 ];
-/// Escapa un valor para interpolarlo **de forma segura** en un `sh -c`.
+/// Escapes a value to interpolate it **safely** in `sh -c`.
 /// Everything that comes from the model passes through here: without this, a parameter with
-/// `;` o `$(...)` es ejecución arbitraria.
+/// `;` or `$(...)` is arbitrary command execution.
 pub fn sh_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('\'');
@@ -141,7 +141,7 @@ pub fn sh_quote(s: &str) -> String {
 }
 
 /// Normalizes a command so that the destructive policy is not bypassed with
-/// espacios de más, tabuladores ni mayúsculas (`rm  -rf /` ≡ `rm -rf /`).
+/// extra spaces, tabs, or uppercase (`rm  -rf /` == `rm -rf /`).
 fn normalize_cmd(cmd: &str) -> String {
     let mut out = String::with_capacity(cmd.len());
     let mut prev_space = false;
@@ -163,8 +163,8 @@ fn normalize_cmd(cmd: &str) -> String {
 /// Does the command touch something irreversible?
 ///
 /// BUG v15 (ADV-A-03): was a list of substrings about the command in
-/// minúsculas ⇒ se esquivaba con un espacio de más (`rm  -rf /`), con una
-/// opción larga (`rm -rf --no-preserve-root /`) o con otra forma de borrar
+/// lowercase => bypassed with an extra space (`rm  -rf /`), a long
+/// option (`rm -rf --no-preserve-root /`), or another way to wipe
 /// (`cat /dev/zero > /dev/block/sda`).  Now the spaces are normalized and
 /// The list covers the variants.
 pub fn is_destructive(cmd: &str) -> bool {
@@ -172,7 +172,7 @@ pub fn is_destructive(cmd: &str) -> bool {
     DESTRUCTIVE_MARKERS.iter().any(|m| c.contains(m))
 }
 
-/// Resultado de una ejecución.
+/// Execution result.
 #[derive(Debug, Clone)]
 pub struct ExecResult {
     pub stdout: String,
@@ -206,9 +206,9 @@ impl ExecResult {
     }
 }
 
-/// Ejecuta un comando como root real (`su -mm -c`), con timeout y tope.
+/// Runs a command as real root (`su -mm -c`), with timeout and cap.
 ///
-/// `su -mm -c` (mount namespace completo) es lo que permite operar sobre
+/// `su -mm -c` (full mount namespace) allows operating on
 /// `/data/adb`, `/system` and Magisk modules without restrictions.
 pub fn root_exec(command: &str, timeout_ms: u64, max_chars: usize) -> ExecResult {
     let timeout_ms = timeout_ms.clamp(timeout_ms_minimo(), timeout_ms_techo());
@@ -428,7 +428,7 @@ pub fn rotar_audit_en(dir: &std::path::Path, max_bytes: u64, keep: usize, dias: 
     })
 }
 
-/// Registro de auditoría (JSON Lines) de cada llamada.
+/// Audit log (JSON Lines) of every call.
 ///
 /// MEASURED (2026-12-06, the phone): the file grew to 1.9 MB and it grew
 /// without limit.  Now it is ROTATED (by size) and the rotated files are
@@ -497,8 +497,8 @@ const CAMPOS_SECRETOS: &[&str] = &[
 /// is uploaded to Drive.  The keys of the owner live in the encrypted store
 /// and must NOT end up here.
 ///
-/// THE RULE (of the fleet, verbatim): *"Del catalogo/tablon/journal solo sale
-/// `auth_kind` + la RUTA del fichero de secretos (0600). NUNCA la
+/// THE RULE (of the fleet, verbatim): *"From catalog/board/journal only
+/// `auth_kind` + the PATH of the secrets file (0600) leave. NEVER the
 /// credential, nor its prefix, NOR ITS HASH."*
 ///
 /// So the value is replaced by a CONSTANT: **nothing derived from the
@@ -528,7 +528,7 @@ fn sin_secretos(detail: &Value) -> Value {
     }
 }
 
-/// Error estructurado.
+/// Structured error.
 fn err(code: &str, hint: &str) -> Value {
     json!({ "ok": false, "error": code, "hint": hint })
 }
@@ -686,7 +686,7 @@ pub fn magisk_module(
         }
         "shamiko" => {
             if zip_path.trim().is_empty() {
-                // Without ZIP: the release card and the actual status are returned.
+                // Without ZIP: returns the release card and current status.
                 return json!({
                     "ok": true,
                     "release": crate::magisk_module::shamiko_release_info(),
@@ -789,16 +789,16 @@ magisk --sqlite "SELECT key,value FROM settings;" 2>/dev/null
 // root_occlusion_audit
 // ========================================================================= //
 
-/// Auditoría de ocultación de root.
+/// Root-hiding audit.
 ///
-/// `packages` es una lista (JSON array) o una lista separada por comas.
-/// `mode` decide el alcance:
+/// `packages` is a list (JSON array) or a comma-separated list.
+/// `mode` decides the scope:
 ///
-/// * `audit` (por defecto) — tabla completa app → señal → veredicto.
-/// * `state` — sólo el estado actual de las señales (qué queda a la vista).
-/// * `exec` — sólo la prueba de ejecución (logcat de la app en marcha).
-/// * `static` — sólo el escaneo estático del APK.
-/// * `csc` — el valor real de la feature de grabación del CSC activo.
+/// * `audit` (default) — full table app -> signal -> verdict.
+/// * `state` — current state of signals only (what remains visible).
+/// * `exec` — execution test only (logcat of running app).
+/// * `static` — static APK scan only.
+/// * `csc` — real value of the active CSC recording feature.
 pub fn root_occlusion_audit(packages: &Value, package: &str, mode: &str) -> Value {
     let mut pkgs: Vec<String> = Vec::new();
     if let Some(arr) = packages.as_array() {
@@ -1199,7 +1199,7 @@ pub fn screen_and_ui(
             if text.is_empty() {
                 return err("missing_text", "hace falta text");
             }
-            // `input text` no puede llevar comillas: se codifica con %s.
+            // `input text` cannot take quotes: spaces encoded with %s.
             let encoded = text.replace(' ', "%s");
             let r = root_exec(&format!("input text {}", sh_quote(&encoded)), 20_000, 4096);
             json!({ "ok": r.code == Some(0), "output": r.combined() })
@@ -1212,10 +1212,10 @@ pub fn screen_and_ui(
 // fs_read / fs_write
 
 /// Does this route fall into an area of ​​the system whose writing requires confirmation
-/// explícita (`confirm_destructive=true`)?
+/// explicit (`confirm_destructive=true`)?
 ///
-/// Cubre `/dev/block` (particiones), `/system` y `/system/...`.  La barra
-/// final se comprueba aparte porque `starts_with("/system/")` no casa con
+/// Covers `/dev/block` (partitions), `/system`, and `/system/...`. The trailing
+/// slash is checked separately because `starts_with("/system/")` does not match
 /// `/system` exactamente (H-03).
 fn write_requires_confirm(path: &str) -> bool {
     path == "/dev/block"
@@ -1246,11 +1246,11 @@ pub fn fs_read(path: &str, base64: bool, max_bytes: usize) -> Value {
 ///
 /// MEASURED (2026-11-26, mobile): A Linux argument cannot pass
 /// 128 KiB (`MAX_ARG_STRLEN`) and the entire command travels as a single
-/// argumento de `su -c` ⇒ escribir un binario de 133 KB (180 KB de base64)
-/// moría con `Argument list too long (os error 7)`.
+/// `su -c` argument => writing a 133 KB binary (180 KB base64)
+/// died with `Argument list too long (os error 7)`.
 ///
 /// **PURE** function (⇒ testable without root): concatenate the chunks returns
-/// el payload ORIGINAL.
+/// the ORIGINAL payload.
 pub fn trocear_para_escritura(payload: &str, trozo: usize) -> Vec<String> {
     let trozo = trozo.max(1);
     if payload.len() <= trozo {
@@ -1270,12 +1270,12 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     if path.contains("..") {
         return err("bad_path", "path no puede contener '..'");
     }
-    // Escritura en /dev/block o en el sistema: exigir confirmación.
+    // Writing to /dev/block or /system: require confirmation.
     //
-    // BUG v13.4 (H-01/H-02): la condición era
+    // BUG v13.4 (H-01/H-02): the condition was
     //     path.starts_with("/dev/block") || path.starts_with("/system/") && chmod.is_empty()
     // and in Rust `&&` is stronger than `||`, so it was read as
-    // `A || (B && C)`: escribir en `/system/...` CON `chmod` saltaba la
+    // `A || (B && C)`: writing to `/system/...` WITH `chmod` bypassed
     // confirmation.  Additionally, the error requested a `confirm_destructive` that the
     // function did not have nor did the schema declare it (dead contract).
     if write_requires_confirm(path) && !confirm {
@@ -1292,7 +1292,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     );
     let _ = std::fs::create_dir_all(crate::cockpit_server::state_dir());
     // The content is written via heredoc so as not to put it in the argv
-    // (ni que aparezca en `ps`).  En modo base64 se decodifica primero,
+    // (nor appear in `ps`). In base64 mode it is decoded first,
     // so the binary arrives intact.
     let ch = if chmod.is_empty() {
         String::new()
@@ -1300,7 +1300,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
         format!(" && chmod {} {}", sh_quote(chmod), sh_quote(path))
     };
     // BUG v15 (ADV-A-01, P0 — RCE root): RAW user content
-    // viajaba dentro de un heredoc `<<'__MD_EOF__'`.  Una línea `__MD_EOF__`
+    // traveled inside a `<<'__MD_EOF__'` heredoc. A `__MD_EOF__` line
     // in the content I closed the heredoc BEFORE time and everything that
     // came after it was executed as ROOT shell (`su -mm -c`).
     //
@@ -1308,8 +1308,8 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     // user text and there is no delimiter to close.  No new crates:
     // `base64ct` is reused (the same one used by the ADB client).
     //
-    // El modo `base64: true` significa "el contenido YA viene en base64"
-    // (lo decodifica el dispositivo); en ese caso no se codifica dos veces.
+    // `base64: true` mode means "content ALREADY arrives in base64"
+    // (decoded on device); in that case do not double-encode.
     let payload = if base64 {
         content.to_string()
     } else {
@@ -1318,8 +1318,8 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     };
     // MEASURED (2026-11-26, mobile): with ALL base64 in the argv, write
     // the injector (133 KB → 180 KB base64) died with
-    //     "no se pudo ejecutar 'su': Argument list too long (os error 7)"
-    // porque el límite de UN argumento en Linux son 128 KiB (`MAX_ARG_STRLEN`)
+    //     "could not execute 'su': Argument list too long (os error 7)"
+    // because the Linux limit for ONE argument is 128 KiB (`MAX_ARG_STRLEN`)
     // and the entire travels command as a single argument to `su -c`.
     //
     // Fix: if the base64 does not fit, it is written CHUNKED (each piece in its own
@@ -1328,7 +1328,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
     let troceado = troceado_bytes();
     if payload.len() > troceado {
         let trozos = trocear_para_escritura(&payload, troceado);
-        // 1) Crear el temporal vacío.
+        // 1) Create empty temp file.
         let r0 = root_exec(
             &format!(
                 "mkdir -p $(dirname {p}) && : > {t}",
@@ -1356,7 +1356,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
                 return json!({ "ok": false, "path": path, "output": r.combined() });
             }
         }
-        // 3) Decodificar y colocar en su sitio.
+        // 3) Decode and place in final location.
         let r = root_exec(
             &format!(
                 "base64 -d {t} > {p} && rm -f {t}{ch}",
@@ -1389,7 +1389,7 @@ pub fn fs_write(path: &str, content: &str, base64: bool, chmod: &str, confirm: b
 }
 
 // ========================================================================= //
-// find_duplicates — SHA-256 nativo en streaming (sin jdupes)
+// find_duplicates — native streaming SHA-256 (without jdupes)
 // ========================================================================= //
 pub fn find_duplicates(path: &str, min_size_kb: u64) -> Value {
     if path.is_empty() || !path.starts_with('/') {
@@ -1401,12 +1401,12 @@ pub fn find_duplicates(path: &str, min_size_kb: u64) -> Value {
     let min = min_size_kb.clamp(1, 1024 * 1024);
     // BUG v15 (ADV-A-02, P0 — RCE root): the file name is
     // interpolated INSIDE a shell command built from AWK
-    // (`cmd="stat -c %s \"" p "\""`) ⇒ un fichero llamado
+    // (`cmd="stat -c %s \"" p "\""`) => a file named
     // `x";touch /tmp/PWNED;echo "` executed the command as ROOT (the
     // `find_duplicates` is reachable from the MCP).
     //
     // Fix: name gets into shell WITH single quotes and their
-    // comillas simples internas se escapan (`'` -> `'\''`), que es el
+    // internal single quotes are escaped (`'` -> `'\''`), which is
     // standard POSIX escaped: a `;` or a `$` inside the name no longer
     // means nothing to the shell.
     let script = format!(
@@ -1426,7 +1426,7 @@ find {} -type f -size +${{MIN}}k -print0 2>/dev/null | xargs -0 sha256sum 2>/dev
 }
 
 // ========================================================================= //
-// root_exec con política destructiva
+// root_exec with destructive policy
 // ========================================================================= //
 pub fn root_exec_tool(
     command: &str,
@@ -1465,7 +1465,7 @@ pub fn root_exec_tool(
 }
 
 // ========================================================================= //
-// Definiciones MCP de las herramientas de dispositivo
+// MCP definitions of device tools
 // ========================================================================= //
 pub fn tool_definitions() -> Value {
     json!([
@@ -1601,12 +1601,12 @@ pub fn tool_definitions() -> Value {
         },
         // v13.4 — Kernel SECURE BACKUP tool (point of
         // return before touching boot partition): dump + SHA-256
-        // + subida a Drive + plan de rollback. Nunca escribe en /dev/block.
+        // + upload to Drive + rollback plan. Never writes to /dev/block.
         crate::kernel_and_blocks::tool_definition(),
         // v16 — REAL INSTRUMENTATION by ptrace: install the hooks payload
         // (SQLite/network/files) on the mobile, injects it into the
         // app and read the NDJSON it generates.  The injector runs as root
-        // (`su -mm -c`) porque `ptrace` a una app de terceros lo exige.
+        // (`su -mm -c`) because `ptrace` on a third-party app requires it.
         crate::hooks_bridge::tool_definition(),
         {
             "name": "app_control",
@@ -1685,7 +1685,7 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-/// Despacha una herramienta de dispositivo.
+/// Dispatches a device tool.
 pub fn dispatch(name: &str, args: &Value) -> Value {
     let s = |k: &str| {
         args.get(k)
@@ -1769,11 +1769,11 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
         "kernel_and_blocks" => {
             kernel_and_blocks(&s("action"), u("lines") as u32, &s("partition"), &s("dst"))
         }
-        // v13.4 — respaldo seguro del kernel (volcado + SHA-256 + Drive +
-        // plan de rollback). Módulo propio: `kernel_and_blocks.rs`.
+        // v13.4 — safe kernel backup (dump + SHA-256 + Drive +
+        // rollback plan). Own module: `kernel_and_blocks.rs`.
         "kernel_backup" => crate::kernel_and_blocks::tool_dispatch(args),
         // v16 — real instrumentation (ptrace) of an app process.
-        // Módulo propio: `hooks_bridge.rs`.
+        // Own module: `hooks_bridge.rs`.
         "inject_hooks" => crate::hooks_bridge::dispatch(args),
         "app_control" => app_control(
             &s("action"),
@@ -1801,7 +1801,7 @@ pub fn dispatch(name: &str, args: &Value) -> Value {
         // SELF-REPAIR: the order of the command bus (Drive) that says
         // "fix" your cell phone.  It is the SAME path as the API and the MCP
         // (a single implementation) and the engine saves the budget
-        // ⇒ no puede entrar en bucle.
+        // => cannot enter a loop.
         "autorreparar" | "reparar_entorno" => crate::self_repair::tool_dispatch(args),
         other => err(
             "unknown_tool",
@@ -1834,7 +1834,7 @@ mod tests {
     #[test]
     fn el_troceado_no_pierde_un_solo_byte() {
         // MEASURED (2026-11-26, mobile): with the integer base64 in the argv the
-        // write injector (180 KB) moria with E2BIG.
+        // write injector (180 KB) died with E2BIG.
         let payload = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo="; // 36 B
         let trozos = trocear_para_escritura(payload, 10);
         assert_eq!(trozos.len(), 4);
@@ -1933,7 +1933,7 @@ mod tests {
         assert!(!write_requires_confirm("/data/local/tmp/x"));
         assert!(!write_requires_confirm("/tmp/x"));
         // The entire contract: unconfirmed, the deed is rejected
-        // ANTES de tocar el sistema (con `chmod` y sin él).
+        // BEFORE touching the system (both with and without `chmod`).
         for p in ["/system/app/x.apk", "/system", "/dev/block/sda"] {
             let r = fs_write(p, "x", false, "644", false);
             assert_eq!(r["error"], json!("needs_confirm"), "{}: {}", p, r);

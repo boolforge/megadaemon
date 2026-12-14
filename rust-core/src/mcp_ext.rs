@@ -1,17 +1,17 @@
-//! MegaDaemon v13.4 — Catálogo MCP extendido.
+//! MegaDaemon v13.4 — Extended MCP catalog.
 //!
 //! All new capabilities (framework, APK, repos, profile, messaging,
-//! marcadores, batería, git, identidad, SSH) se publican como herramientas
-//! MCP with the same contract as the rest: JSON Schema typed, errors
-//! estructurados y `structuredContent` para clientes que lo saben usar.
+//! bookmarks, battery, git, identity, SSH) are exposed as MCP tools
+//! with the same contract as the rest: typed JSON Schema, structured
+//! errors, and `structuredContent` for clients that support it.
 //!
 //! Security rule applied to the entire file: **no action that
 //! modify the device, publish to a remote or kill running processes
-//! sin `confirm: true`**.
+//! without `confirm: true`**.
 
 use serde_json::{json, Value};
 
-/// Definiciones de las herramientas nuevas.
+/// New tool definitions.
 pub fn tool_definitions() -> Value {
     // The tools in the "Titanium backups / catalog / plan" block
     // migration" and "Swift Backup container" live in their own module
@@ -1390,7 +1390,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             .unwrap_or_default()
     };
 
-    // Bloque "backups Titanium / catalogo / plan de migracion" y bloque
+    // "Titanium backups / catalog / migration plan" and "Swift Backup
     // "Swift Backup container": are resolved before the `match` because their
     // names do not clash with those here.
     if let Some(r) = crate::titanium_backup::dispatch_mcp(name, args) {
@@ -1435,7 +1435,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 })
             })
         }
-        // Las capacidades propias (cola de mensajes, subagentes, opciones de
+        // Own capabilities (message queue, subagents, model options,
         // model, context and revert by steps): a single facade.
         "capacidades" => {
             let r = crate::capacidades::despachar(args);
@@ -1447,7 +1447,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }));
         }
         // Bridge against Antigravity (the mobile's agentic engine).
-        // Mismas acciones que el CLI `md-antigravity`: paridad total.
+        // Same actions as the `md-antigravity` CLI: full parity.
         "instrumentacion_agy" => {
             let args = json!({
                 "accion": s("accion"),
@@ -1607,7 +1607,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         "drive_backup" => {
             // The entire Drive path of the daemon (OAuth token + resumeable upload)
-            // vive en Rust: aqui no se shella a curl ni se invoca Python.
+            // lives in Rust: never shells out to curl or invokes Python.
             let action = {
                 let a = s("action");
                 if a.trim().is_empty() {
@@ -1894,11 +1894,11 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             json!({ "content": [{ "type": "text", "text": r.to_string() }] })
         }
         "reparar_entorno" => {
-            // El motor base (ficheros, binario, key) MAS el motor de
-            // autorreparacion (procesos, tunel, sintomas).  La accion
-            // "restaurar" es el proceso COMPLETO de
-            // tools/restorar-movil.sh, done from within and with
-            // presupuesto para no entrar en bucle.
+            // Base engine (files, binary, key) PLUS self-repair engine
+            // (processes, tunnel, symptoms). The "restaurar" action is the
+            // FULL `tools/restorar-movil.sh` flow, run from within and
+            // budgeted to avoid loops.
+            //
             let accion = args
                 .get("accion")
                 .and_then(|v| v.as_str())
@@ -1920,17 +1920,17 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let v = crate::self_repair::tool_dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // PLANO DE CONTROL DEL MOVIL (actualizar/verificar/reparar/restaurar/
+        // MOBILE CONTROL PLANE (update/verify/repair/restore/recover)
         // recover) — the same dispatcher that serves the cockpit in
-        // `/api/mantenimiento` ⇒ una sola implementación, dos puertas.
+        // `/api/mantenimiento` ⇒ one implementation, two entry points.
         "mantenimiento" => {
             let v = crate::maintenance::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // Stack autocontenido: el daemon lleva dentro el supervisor, el
+        // Self-contained stack: the daemon embeds the supervisor, keeper,
         // keeper, the Antigravity scripts and the Web UI, and reconciles them.
         // MEASURED (2026-11-25): without this, the phone would break when updating
-        // (el supervisor viejo no encontraba el binario nuevo).
+        // (old supervisor could not find the new binary).
         // Automatic diagnosis: the node publishes its status in Drive and the
         // root reads it from the sandbox (without ADB, without pasting text).
         "diagnostico" => {
@@ -1947,7 +1947,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             };
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // v17 — RE profunda de APK: xrefs, rutas REST, pins de certificado y
+        // v17 — Deep APK RE: xrefs, REST routes, certificate pins, and
         // string decoders.  It is the module that supports the reading of the
         // operator app data subsystem.
         "re_profunda" => {
@@ -1964,12 +1964,12 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         // v17 — Telemetry to Drive: the mobile **pushes** its status (network
         // broken down wifi/mobile, battery, live instrumentation) and data
         // connection.  So root does not depend on the tunnel being alive:
-        // lee el estado de Drive y sabe a dónde conectarse.
+        // reads status from Drive and knows where to connect.
         "telemetria" => {
             let v = crate::telemetria::dispatch(args);
             json!({ "content": [{ "type": "text", "text": v.to_string() }] })
         }
-        // v17 — Gasto de datos de Jazztel: el desglose WiFi vs datos
+        // v17 — Jazztel data usage: WiFi vs. mobile data breakdown
         // mobile phones and the comparison with the figure billed by the operator.
         "gasto_datos" => {
             let v = crate::data_spend::dispatch(args);
@@ -2061,7 +2061,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 })
                 .unwrap_or_default();
             let v = if !urls.is_empty() {
-                // Paralelo.
+                // Parallel.
                 let workers = args
                     .get("workers")
                     .and_then(|x| x.as_u64())
@@ -2112,7 +2112,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         "phone_backup" => {
             // Native app backup engine: the SAME library as the
-            // binario `md-backup` (paridad CLI <-> MCP <-> agent_coding).
+            // `md-backup` binary (CLI <-> MCP <-> agent_coding parity).
             let action = {
                 let a = s("action");
                 if a.trim().is_empty() {
@@ -2131,7 +2131,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
             });
             let packages = sa("packages");
-            // `create`, `restore` y `upload` escriben o publican: exigen
+            // `create`, `restore`, and `upload` write or publish: require
             // `confirm: true` (same policy as the rest of the tools).
             let needs_confirm = matches!(action.as_str(), "create" | "restore" | "upload");
             if needs_confirm && !b("confirm") {
@@ -2272,10 +2272,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                 }
                             };
                             // The `?` is not valid here (this function returns
-                            // `Option`): la subida va en una clausura que
-                            // sí devuelve `Result`.
+                            // `Option`): upload runs inside a closure returning `Result`.
+                            //
                             (|| -> Result<Value, String> {
-                                // Subcarpeta (p.ej. `P0-apps`): se busca o se crea
+                                // Subfolder (e.g. `P0-apps`): find or create with native VFS.
                                 // with the native VFS.
                                 let folder = match s("subfolder") {
                                     sub if sub.trim().is_empty() => folder.clone(),
@@ -2315,9 +2315,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                                     if !p.exists() {
                                         continue;
                                     }
-                                    // `submit` es un método del trait `SegmentSink`:
+                                    // `submit` is a `SegmentSink` trait method: called with full path
                                     // it is called with the full path so as not to
-                                    // depender del `use`.
+                                    // to avoid depending on `use`.
                                     crate::backup_apps::SegmentSink::submit(
                                         &mut up,
                                         &crate::backup_apps::SealedSegment {
@@ -2393,7 +2393,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "log" => crate::antigravity_sessions::daemon_log_en(dir, tail)
                     .map(|lines| json!({ "lines": lines })),
                 "tasks" => crate::antigravity_sessions::tareas_daemon_en(dir),
-                // v16 (2026-11-23): tokens, modelo en uso y correlacion con
+                // v16 (2026-11-23): tokens, active model, and correlation with
                 // the NDJSON of the shim.
                 "tokens" => Ok(crate::antigravity_sessions::tokens_y_modelo_en(
                     dir, conv_id,
@@ -2510,14 +2510,14 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     .to_string()
             };
             match accion {
-                // ---- MITM REAL (2026-11-23) -------------------------------
-                // `activar`   : genera la DB servida y MONTA el bind-mount
-                //                (la app escribe en la copia; la original
-                //                queda intacta).
-                // `desactivar`: DESMONTA y re-mergea (no se pierde nada).
-                // `estado`    : qué está montado, qué hay en disco, qué
+                // ---- REAL MITM (2026-11-23) ------------------------------
+                // `activar`   : builds the served DB and MOUNTS the bind-mount
+                //                (app writes to the copy; original stays intact).
+                //
+                // `desactivar`: UNMOUNTS and re-merges (nothing lost).
+                // `estado`    : what is mounted, what is on disk, what the replica
                 // captured the replica.
-                // `capturar`  : replica AHORA lo que la app ha escrito.
+                // `capturar`  : replicates NOW what the app has written.
                 "activar" => {
                     let ocultar: Vec<String> = args
                         .get("ocultar")
@@ -2530,8 +2530,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         .unwrap_or_default();
                     // MEASURED (2026-11-30): the parsing of the rules of
                     // rewrite is the SAME that uses the web UI
-                    // (`sqlite_mitm::parsear_reescrituras`): una sola
-                    // implementacion => las dos superficies no divergen.
+                    // (`sqlite_mitm::parsear_reescrituras`): single implementation =>
+                    // the two surfaces never diverge.
                     let reescribir =
                         crate::sqlite_mitm::parsear_reescrituras(args.get("reescribir"));
                     match crate::sqlite_mitm::activar(&ocultar, &reescribir) {
@@ -2641,9 +2641,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     serde_json::to_value(rep).unwrap_or(Value::Null)
                 }
                 "motor" => {
-                    // MOTOR DE DEOFUSCACION (unico punto de entrada): MBA con
+                    // DEOBFUSCATION ENGINE (single entry point): MBA with BDD proof,
                     // BDD test, control-flow flattening with differential test,
-                    // strings cifrados, constantes ofuscadas y predicados opacos.
+                    // encrypted strings, obfuscated constants, and opaque predicates.
                     let mut o = crate::re_engine::OpcionesDeofuscacion::default();
                     if let Some(n) = args.get("max_cadenas").and_then(|v| v.as_u64()) {
                         o.max_cadenas = n as usize;
@@ -3339,9 +3339,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         h.anadir(rol, cont);
                     }
                 }
-                // Si hay resumen y presupuesto, se compacta (o se compacta
+                // If summary and budget are given, compact (or always compact
                 // always if there is no budget: 0 = unlimited).
-                // Patrón 5(b) (MEASURED 2026-11-28): el umbral de
+                // Pattern 5(b) (MEASURED 2026-11-28): compaction threshold is
                 // compaction is BY MODEL and comes from the CATALOG, not from
                 // a constant hardcoded into the caller.  If he
                 // caller does not pass quote and says the model is used
@@ -3406,7 +3406,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "acp_transport" => {
-            // Transporte JSON-RPC 2.0 de ACP (patrón de protocol.rs).
+            // ACP JSON-RPC 2.0 transport (`protocol.rs` pattern).
             let action = {
                 let a = s("action");
                 if a.is_empty() {
@@ -3468,7 +3468,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "acp_sesion" => {
-            // Ciclo de vida de sesión ACP.
+            // ACP session lifecycle.
             let action = {
                 let a = s("action");
                 if a.is_empty() {
@@ -3480,14 +3480,14 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             let session_id = s("session_id");
             let cwd = s("cwd");
             let res: Result<Value, String> = (|| -> Result<Value, String> {
-                // MEASURED: el registro es GLOBAL del proceso: `cancelar`,
-                // `reanudar` y `fork` son llamadas sueltas y tienen que ver
+                // MEASURED: registry is process-GLOBAL: `cancelar`, `reanudar`,
+                // and `fork` are standalone calls and must see previously created
                 // the session that was created before.
                 crate::protocol_acp::sesion::con_global(|r| {
                     // MEASURED (2026-11-28): the session was created BEFORE
-                    // mirar la accion => CADA llamada (incluso "listar")
-                    // It left a garbage session in the registry.  now alone
-                    // se crea en la accion "nueva".
+                    // checking the action => EVERY call (even "listar") left a garbage
+                    // session in the registry. Now created only on "nueva".
+                    //
                     match action.as_str() {
                         "nueva" => {
                             let base = r.nueva(if cwd.is_empty() { "/tmp" } else { &cwd }, None);
@@ -3507,8 +3507,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                             Ok(json!({ "ok": true, "sesion": h.resumen() }))
                         }
                         "bosque" => Ok(json!({ "ok": true, "bosque": r.bosque() })),
-                        // MEASURED (2026-11-28, docs/DECISION_ACP.md §3.2): el
-                        // dispatch de `session/update` no estaba cableado.
+                        // MEASURED (2026-11-28, docs/DECISION_ACP.md §3.2): `session/update`
+                        // dispatch was not wired.
                         // Here it is: the canonical notification is built,
                         // goes into the HISTORY of the session (which
                         // returns `session/load`) and the line is returned
@@ -3548,7 +3548,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             }
         }
         "acp_permisos" => {
-            // mdaemon/policy/evaluate y mdaemon/sandbox/describe.
+            // mdaemon/policy/evaluate and mdaemon/sandbox/describe.
             let action = {
                 let a = s("action");
                 if a.is_empty() {
@@ -3621,7 +3621,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 .unwrap_or(false);
             // MEASURED 2026-11-27: `match` arms returned `Value`
             // (not `Result`), so the `?` did not apply => E0277.  Now every
-            // brazo es una closure que SI devuelve `Result<Value, String>`.
+            // arm is a closure that DOES return `Result<Value, String>`.
             let cid_de = || -> Result<String, String> {
                 crate::drive_tube::resolver_carpeta(
                     if carpeta.is_empty() {
@@ -3759,13 +3759,13 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                     // toward a loose script in Python: two implementations
                     // for the same and, measured, the PATCH without `Content-Type`
                     // returned 200 WITHOUT moving anything).
-                    //   path = elemento (ruta VFS o id);  to = carpeta destino.
+                    //   path = item (VFS path or id); to = destination folder.
                     let destino = s("to");
                     if destino.is_empty() {
                         Err("missing 'to' (the target folder)".to_string())
                     } else {
-                        // MEASURED (2026-11-23): `?` sobre un Result NO vale
-                        // aqui (el dispatch devuelve Option) => E0277.  Se
+                        // MEASURED (2026-11-23): `?` on Result is invalid here (dispatch
+                        // returns Option) => E0277. Wrap in a closure returning Result.
                         // encapsulates in a closure that DOES return Result.
                         (|| -> Result<Value, String> {
                             let (file_id, from_id) = if vpath.starts_with("drive:") {
@@ -3867,9 +3867,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
             "ack" => json!({ "ok": crate::alerts::acknowledge(&s("id")) }),
             "status" => crate::alerts::status(),
             "prune" => json!({ "ok": true, "removed": crate::alerts::prune() }),
-            // MEASURED (2026-12-03): el canal de entrega solo se podia
+            // MEASURED (2026-12-03): delivery channel could only be configured
             // configure with a service env => the UI said
-            // "Configured no" y no habia forma de arreglarlo desde ahi.
+            // "Configured no" and there was no way to fix it from there.
             "channel" => match crate::alerts::set_channel(&s("url")) {
                 Ok(v) => json!({ "ok": true, "channel": v }),
                 Err(e) => json!({ "ok": false, "error": e }),
@@ -3953,15 +3953,15 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 n("limit") as usize
             }),
         },
-        // v16: RE masivo por app (worklist + analisis por unidad + digest).
-        // Modulo propio: `mass_re.rs`.
-        // MEASURED (2026-11-27, CI 46073417966): este brazo devolvía
-        // `Option<Value>` mientras que TODOS los demás devuelven `Value`
-        // ⇒ E0308 "match arms have incompatible types".  El `Some` sobra:
-        // el `match` entero se envuelve en `Some(r)` al final.
+        // v16: mass RE per app (worklist + per-unit analysis + digest).
+        // Own module: `mass_re.rs`.
+        // MEASURED (2026-11-27, CI 46073417966): this arm returned
+        // `Option<Value>` while ALL others return `Value` ⇒ E0308
+        // "match arms have incompatible types". Drop `Some`: the whole
+        // `match` is wrapped in `Some(r)` at the end.
         "re_masivo" => crate::mass_re::dispatch(args),
         // v14: DEX decompiler.  The Android external agent uses it to
-        // analizar APKs crudas sin invertir en Ghidra-DEX ni en smali.
+        // analyze raw APKs without needing Ghidra-DEX or smali.
         "dex_decompile" => match s("action").as_str() {
             "strings" => {
                 let dex = match crate::dex_decompile::load_dex(&s("path")) {
@@ -4002,8 +4002,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 "path": "ABSOLUTE path of a .dex or of an APK (classes*.dex are extracted)",
             }),
         },
-        // v14: intel de apps (rutas de datos, endpoints, plan de export/import)
-        // y auditoría de ocultación de root.
+        // v14: app intel (data paths, endpoints, export/import plan)
+        // and root hiding audit.
         "app_intel" => match s("action").as_str() {
             "profiles" => json!({
                 "ok": true,
@@ -4053,8 +4053,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "root_hide" => match s("action").as_str() {
             "audit" => {
                 let pkgs = sa("packages");
-                // MEASURED: el entorno se sondea en el dispositivo real, no se
-                // simula. Antes usaba DeviceEnv::clean() y devolvia
+                // MEASURED: environment is probed on the real device, never
+                // simulated. Previously used `DeviceEnv::clean()` and returned
                 // "clean (simulated)" with a false score of 100.
                 let env = crate::root_intel::probe_env(&pkgs);
                 let audits = crate::root_hide::audit_all(&pkgs, &env);
@@ -4420,9 +4420,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
             }
         }
-        // v15 (W6): bus de servicios — catálogo unificado + selección.
+        // v15 (W6): service bus — unified catalog + selection.
         "meta_route" => {
-            // `s()` ya devuelve &str (no Option) -> no hay que desempaquetar.
+            // `s()` already returns `&str` (not Option) -> no unwrap needed.
             let request = s("request").to_string();
             crate::meta_agent::handle(&request, b("execute"))
         }
@@ -4471,7 +4471,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
                 // Antigravity MCP Bridge: generates the config and, with
                 // confirm=true, it **merges** it into the real file (merge +
-                // backup + rename atómico, idempotente).  Conserva las claves
+                // backup + atomic rename, idempotent). Preserves existing root keys
                 // root that already existed (`providers`) and the actual headers.
                 "bridge" => {
                     let path = if s("path").is_empty() {
@@ -4504,8 +4504,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 _ => bus.catalog_json(),
             }
         }
-        // v15 (W6): conector de GitHub (repos, issues/PRs, publicar estado).
-        // v15 (W6): delegación parasitaria (breaker por cuenta, presupuesto
+        // v15 (W6): GitHub connector (repos, issues/PRs, status posting).
+        // v15 (W6): parasitic delegation (per-account breaker, hourly and
         // per hour and per model, measured cost, announcement to the bus without credentials).
         "delegate" => {
             let redacted = crate::providers::list_providers_redacted();
@@ -4693,7 +4693,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
             }
         }
-        // v15: gestor de tiendas/repos universal ("mega store manager").
+        // v15: universal store/repo manager ("mega store manager").
         // No third-party SDKs or external binaries: everything in Rust, with
         // sha256 per entry and optional RSA signing of the index.
         "store_manager" => {
@@ -4703,7 +4703,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         }
         // v16 (Antigravity assimilation): the tools of the modules
         // assimilation are routed HERE too, so that `agent_coding`
-        // (que usa `megadaemon_tool` -> `mcp_ext::dispatch`) llegue a ellas
+        // (which uses `megadaemon_tool` -> `mcp_ext::dispatch`) reaches them
         // with the same parity as the MCP and the CLI.
         "antigravity_model" => {
             return crate::antigravity_model::dispatch(name, args);
@@ -4714,7 +4714,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
         "antigravity_endpoint" => {
             return crate::antigravity_endpoint::dispatch(name, args);
         }
-        // Reconstruccion multi-motor: Ghidra + Rizin + DiE + motor propio
+        // Multi-engine reconstruction: Ghidra + Rizin + DiE + built-in engine
         // + pclntab.  Compare the methods and merge the best of each one.
         // Android watchdog: the daemon installs itself
         // in /data/adb/service.d for Magisk, so the
@@ -4741,7 +4741,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 }
             }
         }
-        // Hooks de Frida para observar Antigravity (SQLite, red, ficheros).
+        // Frida hooks to observe Antigravity (SQLite, network, files).
         "frida_hooks" => {
             let accion = args
                 .get("accion")
@@ -4765,8 +4765,8 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 _ => json!({"ok": false, "error": "accion_desconocida: use listar|obtener"}),
             }
         }
-        // Payload de instrumentacion en Rust con frida-gum (bindings
-        // oficiales de Frida): instalar, activar y leer el NDJSON.
+        // Rust instrumentation payload with frida-gum (official Frida
+        // bindings): install, activate, and read NDJSON.
         "hooks_payload" => {
             let accion = args
                 .get("accion")
@@ -4825,7 +4825,7 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                 hacer_motor: true,
                 hacer_die: s("sin_die").is_empty(),
                 hacer_rizin: s("sin_rizin").is_empty(),
-                // Ghidra es el lento (JVM): solo si lo piden explicitamente.
+                // Ghidra is slow (JVM): only when explicitly requested.
                 hacer_ghidra: !s("sin_ghidra").is_empty(),
             };
             let r = crate::re_fusion::ejecutar(&o);
@@ -4878,17 +4878,17 @@ mod tests {
 
     #[test]
     fn las_acciones_destructivas_exigen_confirmacion() {
-        // root_stealth.apply sin confirm debe fallar.
+        // root_stealth.apply without confirm must fail.
         let r = dispatch(
             "root_stealth",
             &json!({ "action": "apply", "scope": "all" }),
         )
         .unwrap();
         assert_eq!(r["ok"], json!(false));
-        // battery_saver.apply igual.
+        // battery_saver.apply same.
         let r2 = dispatch("battery_saver", &json!({ "action": "apply" })).unwrap();
         assert_eq!(r2["ok"], json!(false));
-        // git commit_push igual.
+        // git commit_push same.
         let r3 = dispatch(
             "git_ops",
             &json!({ "action": "commit_push", "message": "x" }),

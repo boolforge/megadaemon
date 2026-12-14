@@ -12,7 +12,7 @@
 //!
 //! Result: the phone stayed on the version it was installed with, forever,
 //! and every fix needed a manual push (binary in pieces via MCP).
-//! trozos vía MCP).
+//! (binary in chunks via MCP).
 //!
 //! Now the update is done by **the binary itself**, which does have HTTP in
 //! Rust: it downloads the manifest, compares, downloads the asset, **verifies the
@@ -325,7 +325,7 @@ impl Target {
         }
     }
 
-    /// ¿Detecta la plataforma actual?
+    /// Detect the current platform.
     pub fn actual() -> Target {
         if cfg!(target_os = "android") {
             return Target::AndroidArm64;
@@ -338,14 +338,14 @@ impl Target {
     }
 }
 
-/// Manifiesto de la última release.
+/// Latest release manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifiesto {
-    /// SHA completo del commit.
+    /// Full commit SHA.
     pub version: String,
     /// SHA corto (7 caracteres).
     pub short: String,
-    /// Nombre del asset del binario.
+    /// Binary asset name.
     pub asset: String,
 }
 
@@ -358,36 +358,36 @@ impl Manifiesto {
     }
 }
 
-/// Estado de la actualización.
+/// Update status.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Estado {
     /// It is already installed: there is nothing to do.
     Actual,
     /// There is a new version (with its short sha).
     Actualizable { short: String },
-    /// No se pudo saber (red, manifiesto inválido...).
+    /// Could not determine (network error, invalid manifest...).
     Desconocido { motivo: String },
 }
 
-/// Resultado de aplicar una actualización.
+/// Result of applying an update.
 #[derive(Debug, Clone)]
 pub struct Resultado {
-    /// ¿Se ha instalado algo?
+    /// Was anything installed?
     pub instalado: bool,
-    /// SHA corto de la versión instalada.
+    /// Short SHA of the installed version.
     pub short: String,
     /// Path of the previous binary (for rollback).
     pub previo: Option<PathBuf>,
-    /// Detalle legible.
+    /// Human-readable detail.
     pub detalle: String,
     /// You have to **restart the daemon** even if nothing has been installed.
     ///
     /// MEASURED (2026-11-25, mobile): the binary on disk was the new one but the
     /// process continued with the old one (the file is overwritten on the site and
-    /// `/proc/<pid>/exe` no lo delata).  El movil se quedó **7 horas**
-    /// ejecutando el codigo viejo: el shim resolvía en local
-    /// `/v1internal/` (lo que rompia el arranque del language server) y el
-    /// login de Antigravity no podia funcionar.
+    /// `/proc/<pid>/exe` does not reveal it). The phone spent **7 hours**
+    /// running old code: the shim resolved `/v1internal/` locally
+    /// (breaking language server startup) and Antigravity
+    /// login could not work.
     ///
     /// With this flag, the auto-updater restarts the daemon as soon as it sees
     /// that the new file is not yet the code in service.
@@ -398,7 +398,7 @@ pub struct Resultado {
 /// The brand that prints a healthy binary.
 pub const MARCA_SELFTEST: &str = "MEGADAEMON-SELFTEST-OK";
 
-/// Autocomprobación de arranque (lo que ejecuta `megadaemon-core
+/// Startup self-check (executed by `megadaemon-core
 /// self-test`).
 ///
 /// MEASURED 2026-11-25: the auto-updater checked SHA-256 but NOT
@@ -407,7 +407,7 @@ pub const MARCA_SELFTEST: &str = "MEGADAEMON-SELFTEST-OK";
 /// effective and verifies SHA-256.  **Do not** touch the network or open the cockpit:
 /// It has to be fast and secure on a mobile without connectivity.
 ///
-/// Devuelve la marca (`MEGADAEMON-SELFTEST-OK`) o el motivo del fallo.
+/// Returns the marker (`MEGADAEMON-SELFTEST-OK`) or the failure reason.
 pub fn autocomprobacion() -> Result<String, String> {
     // 1) The state dir: is created if it is missing and must be writable.
     let state = crate::cockpit_server::state_dir();
@@ -437,12 +437,12 @@ pub fn autocomprobacion() -> Result<String, String> {
     Ok(MARCA_SELFTEST.to_string())
 }
 
-/// Comprueba que un binario **arranca**: lo ejecuta con `self-test` y
-/// exige código de salida 0 y la marca.
+/// Verify that a binary **starts**: runs it with `self-test` and
+/// requires exit code 0 and the marker.
 ///
 /// MEASURED 2026-11-25: it is the door that prevents a good asset in SHA-256
 /// but that does not start (or that does not start ON THAT mobile) is installed and leaves the
-/// móvil sin daemon.  El `.prev` está, pero nadie lo restauraba.
+/// phone without a daemon. `.prev` existed, but nothing restored it.
 pub fn verificar_binario(ruta: &Path) -> Result<(), String> {
     if !ruta.is_file() {
         return Err(format!("{} no existe", ruta.display()));
@@ -477,12 +477,12 @@ pub fn sha256_hex(datos: &[u8]) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Parsea el manifiesto `latest.json`.
+/// Parse the `latest.json` manifest.
 ///
-/// Acepta las dos formas que publica el CI: con `assets` (mapa) o con
-/// `assets_versioned`.  Si el mapa trae el asset **sin** el sufijo del
+/// Accepts both shapes published by CI: `assets` (map) or
+/// `assets_versioned`. If the map has the asset **without** the commit
 /// commit, the **versioned** version is preferred: it is the one that has its
-/// `.sha256` y no se sobrescribe nunca.
+/// `.sha256` and is never overwritten.
 pub fn parsear_manifiesto(v: &Value, target: Target) -> Result<Manifiesto, String> {
     let version = v
         .get("version")
@@ -517,7 +517,7 @@ pub fn parsear_manifiesto(v: &Value, target: Target) -> Result<Manifiesto, Strin
     })
 }
 
-/// Extrae el SHA-256 de un fichero `.sha256` (formato `sha  nombre`).
+/// Extract the SHA-256 from a `.sha256` file (`sha  name` format).
 pub fn parsear_sha256(texto: &str) -> Option<String> {
     texto
         .split_whitespace()
@@ -526,18 +526,18 @@ pub fn parsear_sha256(texto: &str) -> Option<String> {
         .filter(|s| s.len() == 64)
 }
 
-/// Presupuesto global de las peticiones **pequeñas** (manifiesto y
-/// `.sha256`): son unos pocos KB y no deben dejar el móvil esperando.
+/// Global budget for **small** requests (manifest and
+/// `.sha256`): only a few KB and must not leave the phone waiting.
 pub const TIMEOUT_TEXTO_S: u64 = 60;
 
 /// Global budget for downloading the **binary** (38 MB).
 ///
-/// MEASURED (2026-12-03, móvil): el móvil se quedó en `77303fc` mientras la
-/// release `494976f` ya estaba publicada (y con la key de OpenRouter sin
-/// instalar).  El actualizador nativo NO usa `curl` (el móvil no lo tiene):
-/// usa `ureq`, y su `timeout_global` es "de DNS a fin del cuerpo" ⇒ con 60 s
+/// MEASURED (2026-12-03, mobile): the phone stayed on `77303fc` while
+/// release `494976f` was already published (with the OpenRouter key
+/// uninstalled). The native updater does NOT use `curl` (the phone lacks it):
+/// it uses `ureq`, whose `timeout_global` spans "DNS to end of body" ⇒ with 60 s
 /// the 38 MB binary **never fit** on the mobile network (the telemetry of the
-/// propio móvil enseña timeouts de DNS) ⇒ `aplicar()` fallaba siempre y el
+/// phone's own telemetry shows DNS timeouts) ⇒ `aplicar()` always failed and the
 /// mobile stayed in the old version forever, without visible error.
 /// Small text continues with 60 s: that's a few KB.
 pub const TIMEOUT_BINARIO_S: u64 = 600;
@@ -633,7 +633,7 @@ pub fn manifiesto() -> Result<Manifiesto, String> {
 
 /// **Pure** decision: is it up to date or is there a new version?
 ///
-/// Separada de `comprobar()` para que el test no dependa de la red (el
+/// Split from `comprobar()` so tests do not depend on the network (the
 /// sandbox has internet: a test that waits "without network" is a test that
 /// fails when there is a network).
 pub fn decidir(actual: Option<&str>, short_nuevo: &str) -> Estado {
@@ -669,7 +669,7 @@ pub fn intervalo_de_auto_update(minutos: u64) -> u64 {
 
 /// The interval decided by the CONTROL (0 = the value of the caller).
 ///
-/// MEASURED (2026-12-04): el llamador (`main.rs`) pasa 30 min, asi que el
+/// MEASURED (2026-12-04): the caller (`main.rs`) passes 30 min, so the
 /// factory value of the controller (30) DOES NOT change anyone's rhythm.
 pub fn intervalo_con(knob: u64, minutos: u64) -> u64 {
     if knob > 0 {
@@ -707,7 +707,7 @@ pub fn reiniciar_despues() -> bool {
     crate::effective_config::bool_de("auto_update.reiniciar_despues", true)
 }
 
-/// Lanza el hilo de **auto-actualización permanente**.
+/// Launch the **permanent auto-update** thread.
 ///
 /// USER DECISION (2026-11-22): *"that megadaemon update itself
 /// always"*.  Before there was only `megadaemon-core update` (manual).
@@ -935,7 +935,7 @@ pub fn binario_malo() -> Option<String> {
 /// `.prev`: ~9s CPU per post with mobile loaded, and history
 /// of versions repeated the calculation on each call.  The binary only changes
 /// when updated ⇒ cache lives in `<state_dir>/.sha256_cache`
-/// (`ruta|tamaño|mtime=sha256`, una por línea, como mucho 32 entradas).
+/// (`path|size|mtime=sha256`, one per line, at most 32 entries).
 pub fn sha256_de_fichero_cacheado(ruta: &Path) -> Option<String> {
     let meta = std::fs::metadata(ruta).ok()?;
     if !meta.is_file() {
@@ -1361,11 +1361,11 @@ pub fn identidad_de_arranque() -> &'static Identidad {
 
 /// SHA-256 of the binary **as it runs right now**.
 ///
-/// MEASURED (2026-11-25, movil, 23:19-01:40): `build_sha()` leia el
+/// MEASURED (2026-11-25, mobile, 23:19-01:40): `build_sha()` read the
 /// **disk file**, so a daemon that had been with it for 7 HOURS
 /// OLD code in memory (because the auto-update had installed the new one
-/// con `rename(2)` y nadie lo reinicio) anunciaba el SHA del binario
-/// NUEVO: `/health` decia una cosa y el proceso ejecutaba otra.
+/// via `rename(2)` and nobody restarted it) advertised the NEW binary's
+/// SHA: `/health` claimed one thing while the process ran another.
 ///
 /// This value is the photo of the **boot**: it is the code in service.  With
 /// It is decided whether to restart.
@@ -1474,10 +1474,10 @@ pub fn build_commit() -> &'static str {
     option_env!("MEGADAEMON_BUILD_SHA").unwrap_or("desconocido")
 }
 
-/// Información del build en servicio: hash del binario + short del commit.
+/// Info for the active build: binary hash + short commit SHA.
 ///
-/// MEASURED (2026-11-23): `short` salía SIEMPRE a null porque el fichero
-/// `state/build_short` sólo lo escribía el auto-actualizador y nunca se
+/// MEASURED (2026-11-23): `short` was ALWAYS null because
+/// `state/build_short` was only written by the auto-updater and never
 /// created  Now the commit EMBEDDED in the binary is prioritized (the CI does it
 /// injected when compiling) and, if there is none, the one left by the auto-updater.
 pub fn build_info() -> Value {
@@ -1492,9 +1492,9 @@ pub fn build_info() -> Value {
         .ok()
         .map(|s| s.trim().to_string());
     json!({
-        // MEASURED (2026-11-25): `sha256` es el del binario **en servicio**
+        // MEASURED (2026-11-25): `sha256` is the **in-service** binary
         // (the boot photo: the code that is actually running)
-        // y `sha256_en_disco` el del fichero.  Si difieren, el proceso corre
+        // and `sha256_en_disco` is the on-disk file. If they differ, the process runs
         // an old binary and you have to restart it (so you can detect
         // from outside without looking inside the mobile).
         "sha256": sha_de_arranque(),
@@ -1505,7 +1505,7 @@ pub fn build_info() -> Value {
     })
 }
 
-/// Ejecuta `megadaemon-core update` desde la línea de órdenes.
+/// Run `megadaemon-core update` from the command line.
 pub fn cli(ruta_bin: &Path, solo_comprobar: bool) -> i32 {
     if solo_comprobar {
         let e = comprobar(ruta_bin);
@@ -1677,7 +1677,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
 
-        // 1) Binario sano.
+        // 1) Healthy binary.
         let bueno = d.join("bueno.sh");
         std::fs::write(
             &bueno,
@@ -1694,7 +1694,7 @@ mod tests {
             "un binario sano debe pasar"
         );
 
-        // 2) Binario que falla.
+        // 2) Failing binary.
         let malo = d.join("malo.sh");
         std::fs::write(&malo, "#!/bin/sh\nexit 3\n").unwrap();
         #[cfg(unix)]
@@ -1961,7 +1961,7 @@ mod tests {
         // restart (otherwise the phone would restart in a loop).
         assert!(!hay_que_reiniciar("abc", "abc"));
         assert!(!hay_que_reiniciar("ABC", "abc"));
-        // Distintos => hay que reiniciar.
+        // Different => restart required.
         assert!(hay_que_reiniciar("abc", "abd"));
         // Desconocido => NO se reinicia a ciegas.
         assert!(!hay_que_reiniciar("desconocido", "abc"));

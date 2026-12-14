@@ -1,23 +1,23 @@
-//! MegaDaemon v13.4 — **Ocultación de root**: inventario de detectores y banco
-//! de pruebas instrumentadas.
+//! MegaDaemon v13.4 — **Root hiding**: detector inventory and instrumented
+//! testbench.
 //!
-//! # Por qué existe
+//! # Why it exists
 //!
 //! "We hide root" is a statement, not a fact. This module converts it into
-//! **medidas repetibles**:
+//! **repeatable measurements**:
 //!
-//! 1. **Static** — what each APK actually checks: the *table is read
-//!    cadenas* de cada `classes*.dex` (no un `grep` a pelo) y se escanean las
-//!    `.so` nativas en bruto. De ahí sale la lista de *señales* que la app
-//!    busca (`/system/xbin/su`, `ro.build.tags`, `getprop`, `busybox`, ...).
+//! 1. **Static** — what each APK actually checks: reads the *string table*
+//!    of each `classes*.dex` (not a raw `grep`) and scans native `.so`
+//!    libraries raw. Produces the list of *signals* the app looks for
+//!    (`/system/xbin/su`, `ro.build.tags`, `getprop`, `busybox`, ...).
 //! 2. **Runtime** — what does **the app** really see: the app is launched, its
 //! PID and reads `/proc/<pid>/mounts` (which is the mount space **of the
-//!    app**, no el de root) y `/proc/<pid>/root/...` (su raíz). Un `su` que se
+//!    app**, not root's) and `/proc/<pid>/root/...` (its root). Running `su`
 //! running from root does not serve as proof: you have to look from within.
 //! 3. **Execution** — the logcat is cleaned, the app is started and its content is captured
 //! filtered log looking for the detector message.
 //!
-//! # El veredicto
+//! # The verdict
 //!
 //! For each app the two halves intersect:
 //!
@@ -25,24 +25,24 @@
 //! * *signals that are visible right now* (runtime).
 //!
 //! `PASS` = all signals the app looks at are hidden.
-//! `FAIL` = queda alguna a la vista. `PARCIAL` = hay señales sin medir.
+//! `FAIL` = at least one remains visible. `PARCIAL` = some signals unmeasured.
 //!
 //! **None of this is assumed**: if a signal cannot be measured, it exits
-//! `no-medido` y el veredicto lo dice. Un `PASS` sin cobertura no vale.
+//! `no-medido` and the verdict reports it. A `PASS` without coverage is invalid.
 //!
 //! ---------------------------------------------------------------------------
-//! MEASURED el 2026-11-22 en el SM-G998B (Kitsune Mask 27.2, Zygisk on)
+//! MEASURED on 2026-11-22 on SM-G998B (Kitsune Mask 27.2, Zygisk on)
 //! ---------------------------------------------------------------------------
 //!
 //! * `ro.debuggable=0`, `ro.build.tags=release-keys`, `ro.build.type=user`
 //! ⇒ the *props* are sanitized.
 //! * `/system/bin/su` → symlink to `./magisk` **visible** from the app.
-//! * `/system/bin/magisk` y `/system/bin/magiskpolicy` **visibles**.
-//! * `/proc/<pid>/mounts` de la app: **16** entradas con "magisk".
-//! * `/data/adb` y `/debug_ramdisk` presentes en la raíz de la app.
+//! * `/system/bin/magisk` and `/system/bin/magiskpolicy` **visible**.
+//! * app's `/proc/<pid>/mounts`: **16** entries mentioning "magisk".
+//! * `/data/adb` and `/debug_ramdisk` present in the app's root.
 //!
 //! ⇒ Today the hiding is *props*, **not** filesystem: that's why
-//! los detectores que miran `su`, los binarios o los montajes fallan.
+//! detectors checking `su`, binaries, or mounts fail.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -52,19 +52,19 @@ use std::path::Path;
 /// Cap on DEX entries read per APK (65 MB APKs have 7+ DEX).
 pub const MAX_DEX_ANALYZED: usize = 8;
 
-/// Tope de `.so` leídas por APK.
+/// Cap on `.so` files read per APK.
 pub const MAX_SO_ANALYZED: usize = 24;
 
 /// Cap on DEX chains saved per APK (the testbed does not need more).
 pub const MAX_STRINGS_KEPT: usize = 120_000;
 
-/// Tope de caracteres leídos de una `.so`.
+/// Cap on characters read from a `.so`.
 pub const MAX_SO_BYTES: usize = 4 * 1024 * 1024;
 
-/// Tope de hits guardados por señal.
+/// Cap on hits saved per signal.
 pub const MAX_HITS_PER_SIGNAL: usize = 6;
 
-/// Tiempo máximo de una sonda runtime.
+/// Maximum duration of a runtime probe.
 pub const PROBE_TIMEOUT_MS: u64 = 30_000;
 
 /// Waiting time (s) after launching the app in the execution test.
@@ -115,7 +115,7 @@ fn chunk_bytes() -> usize {
 }
 
 // ========================================================================= //
-// Catálogo de señales
+// Signal catalog
 // ========================================================================= //
 
 /// Signal family (which cloaking mechanism it belongs to).
@@ -123,30 +123,30 @@ fn chunk_bytes() -> usize {
 pub enum SignalFamily {
     /// Binary `su` in the system PATH.
     SuBinary,
-    /// `su` de Magisk (`magisk`, `magiskpolicy`, `magiskd`).
+    /// Magisk `su` (`magisk`, `magiskpolicy`, `magiskd`).
     MagiskBinary,
-    /// Superusuario/SuperSU/Magisk como *app* instalada.
+    /// Superuser/SuperSU/Magisk installed as an *app*.
     SuperuserApp,
-    /// Props del build (`ro.debuggable`, `ro.build.tags`, `test-keys`).
+    /// Build props (`ro.debuggable`, `ro.build.tags`, `test-keys`).
     BuildProps,
-    /// `/proc/self/mounts` y compañía.
+    /// `/proc/self/mounts` and siblings.
     ProcMounts,
-    /// `getprop` en general.
+    /// `getprop` in general.
     GetProp,
-    /// Librerías y clases de detección de root conocidas.
+    /// Known root-detection libraries and classes.
     RootLibrary,
     /// Play Integrity / SafetyNet.
     Attestation,
-    /// frameworks de hook (Xposed/LSPosed/Frida).
+    /// Hooking frameworks (Xposed/LSPosed/Frida).
     HookFramework,
     /// Command line utilities (`busybox`).
     BusyBox,
-    /// API de detección propia de la app (`isRooted`, `checkRoot`...).
+    /// App's own detection API (`isRooted`, `checkRoot`, ...).
     RootApi,
 }
 
 impl SignalFamily {
-    /// Clave estable para JSON.
+    /// Stable JSON key.
     pub fn key(&self) -> &'static str {
         match self {
             SignalFamily::SuBinary => "su_binary",
@@ -167,17 +167,17 @@ impl SignalFamily {
 /// Definition of a monitored signal.
 #[derive(Clone, Copy, Debug)]
 pub struct SignalDef {
-    /// Identificador estable (`su_binary`, `build_props`...).
+    /// Stable identifier (`su_binary`, `build_props`, ...).
     pub id: &'static str,
-    /// Etiqueta legible.
+    /// Human-readable label.
     pub label: &'static str,
-    /// Familia de la señal.
+    /// Signal family.
     pub family: SignalFamily,
-    /// Patrones que delatan la señal en el APK (se buscan en DEX y en `.so`).
+    /// Patterns that reveal the signal in an APK (searched in DEX and `.so`).
     pub patterns: &'static [&'static str],
 }
 
-/// Catálogo completo de señales vigiladas.
+/// Complete catalog of monitored signals.
 pub const SIGNALS: &[SignalDef] = &[
     SignalDef {
         id: "su_binary",
@@ -328,8 +328,8 @@ pub fn signal_by_id(id: &str) -> Option<&'static SignalDef> {
 /// Reader with `Read + Seek` on a file on the device.
 ///
 /// If the binary runs **on mobile**, local (fast) I/O is used. If you run
-/// en el PC, se pide por bloques con `root_exec` + base64. En ambos casos
-/// `zip::ZipArchive` puede leer el APK sin bajar el fichero entero.
+/// on a PC, requests chunks via `root_exec` + base64. In both cases
+/// `zip::ZipArchive` can read the APK without pulling the whole file.
 pub struct DeviceReader {
     path: String,
     size: u64,
@@ -492,9 +492,9 @@ pub fn read_device_file(path: &str, max_bytes: usize) -> Option<Vec<u8>> {
 // Reading the chain table of a DEX
 // ========================================================================= //
 
-/// Lee un `uleb128` (longitud variable) desde `buf` en `pos`.
+/// Reads a `uleb128` (variable-length) from `buf` at `pos`.
 ///
-/// Devuelve `(valor, bytes consumidos)`.
+/// Returns `(value, bytes_consumed)`.
 fn read_uleb128(buf: &[u8], pos: &mut usize) -> Option<u32> {
     let mut result: u32 = 0;
     let mut shift = 0u32;
@@ -516,7 +516,7 @@ fn read_uleb128(buf: &[u8], pos: &mut usize) -> Option<u32> {
 ///
 /// It's the correct way to look at a DEX: the string constants are in a
 /// own table, not scattered by the code. A `grep` on the binary gives
-/// falsos positivos; esto no.
+/// false positives; this does not.
 pub fn dex_strings(dex: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     if dex.len() < 0x40 || &dex[0..4] != b"dex\n" {
@@ -560,15 +560,15 @@ pub fn dex_strings(dex: &[u8]) -> Vec<String> {
 }
 
 // ========================================================================= //
-// Escaneo estático de un APK
+// Static scan of an APK
 // ========================================================================= //
 
 /// A signal detected in the APK, with its evidence.
 #[derive(Clone, Debug)]
 pub struct Hit {
-    /// Id de la señal ([`SIGNALS`]).
+    /// Signal ID ([`SIGNALS`]).
     pub signal: &'static str,
-    /// Dónde se encontró (DEX o `.so`).
+    /// Where it was found (DEX or `.so`).
     pub source: String,
     /// Textual evidence (the string that matches the pattern).
     pub evidence: String,
@@ -577,17 +577,17 @@ pub struct Hit {
 /// Static scan result of an APK.
 #[derive(Clone, Debug, Default)]
 pub struct StaticScan {
-    /// APK analizado.
+    /// Analyzed APK.
     pub apk_path: String,
     /// APK size in bytes.
     pub apk_size: u64,
-    /// Número de DEX leídos.
+    /// Number of DEX files read.
     pub dex_count: usize,
-    /// Número de `.so` leídas.
+    /// Number of `.so` files read.
     pub so_count: usize,
-    /// Señales encontradas.
+    /// Signals found.
     pub hits: Vec<Hit>,
-    /// Errores (no abortan el escaneo).
+    /// Errors (do not abort the scan).
     pub warnings: Vec<String>,
 }
 
@@ -663,7 +663,7 @@ pub fn scan_apk(apk_path: &str) -> StaticScan {
             let _ = limited.read_to_end(&mut buf);
         }
         scan.so_count += 1;
-        // En una `.so` las señales son cadenas ASCII embebidas: se buscan
+        // In a `.so`, signals are embedded ASCII strings: search directly
         // about the raw bytes (the compiled code is not clear about them).
         for sig in SIGNALS {
             for pat in sig.patterns {
@@ -710,21 +710,21 @@ fn excerpt(buf: &[u8], pos: usize, len: usize) -> String {
 }
 
 // ========================================================================= //
-// Runtime: qué ve la app de verdad
+// Runtime: what the app actually sees
 // ========================================================================= //
 
 /// Probe a packet: What your process sees of the system.
 #[derive(Clone, Debug, Default)]
 pub struct RuntimeView {
-    /// Paquete sondeado.
+    /// Probed package.
     pub package: String,
-    /// PID del proceso (si se pudo lanzar).
+    /// Process PID (if launchable).
     pub pid: Option<u32>,
-    /// UID del proceso.
+    /// Process UID.
     pub uid: Option<String>,
-    /// Contexto SELinux del proceso.
+    /// Process SELinux context.
     pub context: Option<String>,
-    /// Entradas de `/proc/<pid>/mounts` que mencionan "magisk".
+    /// `/proc/<pid>/mounts` entries mentioning "magisk".
     pub magisk_mounts: Option<usize>,
     /// Total montages seen by the app.
     pub mounts_total: Option<usize>,
@@ -732,9 +732,9 @@ pub struct RuntimeView {
     pub visible_paths: Vec<String>,
     /// Props as the app would see them.
     pub props: Vec<(String, String)>,
-    /// UID de la app (para `su <uid>`).
+    /// App UID (for `su <uid>`).
     pub app_uid: Option<u32>,
-    /// Errores de la sonda.
+    /// Probe errors.
     pub warnings: Vec<String>,
 }
 
@@ -788,7 +788,7 @@ pub fn runtime_view(pkg: &str) -> RuntimeView {
     let Some(pid) = launch_and_pid(pkg) else {
         v.warnings
             .push("no se pudo lanzar la app (sin PID): no se puede mirar su namespace".to_string());
-        // Aun así se mide el UID de la app: sirve para la sonda con `su <uid>`.
+        // Still measure the app UID: useful for probing with `su <uid>`.
         v.app_uid = app_uid(pkg);
         return v;
     };
@@ -832,7 +832,7 @@ pub fn runtime_view(pkg: &str) -> RuntimeView {
         }
     }
 
-    // Props tal y como las leería la app (su `/system/build.prop`).
+    // Props as the app would read them (its `/system/build.prop`).
     let props_cmd = format!(
         "for k in {ks}; do v=$(grep -m1 \"^$k=\" /proc/{p}/root/system/build.prop 2>/dev/null | cut -d= -f2-); \
          [ -z \"$v\" ] && v=$(getprop $k 2>/dev/null); echo \"$k=$v\"; done",
@@ -849,7 +849,7 @@ pub fn runtime_view(pkg: &str) -> RuntimeView {
     v
 }
 
-/// UID de una app instalada.
+/// UID of an installed app.
 pub fn app_uid(pkg: &str) -> Option<u32> {
     let cmd = format!(
         "pm list packages -U {} 2>/dev/null | grep -o 'uid:[0-9]*' | head -1 | cut -d: -f2",
@@ -938,19 +938,19 @@ pub fn execution_test(pkg: &str) -> Value {
 }
 
 // ========================================================================= //
-// Estado de ocultación actual (medido, no supuesto)
+// Current hiding status (measured, not assumed)
 // ========================================================================= //
 
 /// Status of a mobile signal RIGHT NOW.
 #[derive(Clone, Debug)]
 pub struct SignalState {
-    /// Id de la señal.
+    /// Signal ID.
     pub signal: &'static str,
     /// Is it visible to a normal app?
     pub visible: bool,
     /// What mechanism would hide it.
     pub hidden_by: String,
-    /// Evidencia medida.
+    /// Measured evidence.
     pub evidence: String,
     /// `medido` | `no-medido`.
     pub status: &'static str,
@@ -958,7 +958,7 @@ pub struct SignalState {
 
 /// Measures the real state of each signal compared to a normal app.
 ///
-/// `pkg` es una app de referencia (cualquiera): se lanza, se lee su namespace
+/// `pkg` is any reference app: launches it, reads its namespace,
 /// and responds with the status of each signal.
 pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
     let v = runtime_view(pkg);
@@ -973,7 +973,7 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
             .unwrap_or_default()
     };
 
-    // --- su y binarios de Magisk ------------------------------------------
+    // --- su and Magisk binaries --------------------------------------------
     let su_paths: Vec<&str> = ROOT_PATHS
         .iter()
         .copied()
@@ -1010,7 +1010,7 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
         status: "medido",
     });
 
-    // --- montajes ----------------------------------------------------------
+    // --- mounts ------------------------------------------------------------
     let mm = v.magisk_mounts.unwrap_or(0);
     out.push(SignalState {
         signal: "proc_mounts",
@@ -1069,7 +1069,7 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
         },
     });
 
-    // --- frameworks de hook ------------------------------------------------
+    // --- hooking frameworks ------------------------------------------------
     let lsp = vis("/data/adb");
     out.push(SignalState {
         signal: "hook_framework",
@@ -1086,7 +1086,7 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
         },
     });
 
-    // --- atestación --------------------------------------------------------
+    // --- attestation -------------------------------------------------------
     out.push(SignalState {
         signal: "attestation",
         visible: false,
@@ -1108,13 +1108,13 @@ pub fn occlusion_state(pkg: &str) -> Vec<SignalState> {
 }
 
 // ========================================================================= //
-// Auditoría completa por paquete
+// Full per-package audit
 // ========================================================================= //
 
 /// Auditing a package: static + runtime + verdict.
 pub fn audit_package(pkg: &str) -> Value {
     let started = std::time::Instant::now();
-    // 1) Ruta del APK.
+    // 1) APK path.
     let path_cmd = format!(
         "pm path {} 2>/dev/null | head -1 | cut -d: -f2",
         crate::android::sh_quote(pkg)
@@ -1122,7 +1122,7 @@ pub fn audit_package(pkg: &str) -> Value {
     let pr = crate::android::root_exec(&path_cmd, probe_timeout_ms(), 4096);
     let apk_path = pr.stdout.trim().to_string();
 
-    // 2) Estático.
+    // 2) Static.
     let static_scan = if apk_path.is_empty() {
         StaticScan {
             warnings: vec!["el paquete no está instalado".to_string()],
@@ -1176,7 +1176,7 @@ pub fn audit_package(pkg: &str) -> Value {
             .cmp(b["signal"].as_str().unwrap_or(""))
     });
 
-    // 5) Veredicto.
+    // 5) Verdict.
     let visible: Vec<&Value> = signals
         .iter()
         .filter(|s| s["visible_now"].as_bool().unwrap_or(false))
@@ -1265,7 +1265,7 @@ pub fn audit(packages: &[String]) -> Value {
     })
 }
 
-/// SHA-256 en hexadecimal de un bloque de bytes.
+/// Hexadecimal SHA-256 of a byte slice.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -1297,7 +1297,7 @@ pub fn apk_sha256(apk_path: &str) -> Option<String> {
     Some(s)
 }
 
-/// Ruta de un paquete instalado (o `None`).
+/// Path of an installed package (or `None`).
 pub fn package_apk_path(pkg: &str) -> Option<String> {
     let cmd = format!(
         "pm path {} 2>/dev/null | head -1 | cut -d: -f2",
@@ -1325,7 +1325,7 @@ pub fn device_path_exists(path: &str) -> bool {
 /// Root of the active CSC (for CSC documentation).
 pub const CSC_ACTIVE_PATH: &str = "/optics/configs/carriers/single/AMO/conf/system/cscfeature.xml";
 
-/// Lee el `cscfeature.xml` activo y devuelve `(sha256, valor_de_la_feature)`.
+/// Reads the active `cscfeature.xml` and returns `(sha256, feature_value)`.
 pub fn csc_feature_live() -> Option<(String, Option<String>)> {
     let bytes = read_device_file(CSC_ACTIVE_PATH, 1 << 20)?;
     let sha = sha256_hex(&bytes);
@@ -1402,8 +1402,8 @@ mod tests {
 
     #[test]
     fn encuentra_bytes() {
-        // "mundo" empieza en el índice 5 de "hola mundo" (h=0 o=1 l=2 a=3
-        // espacio=4 m=5).  La expectativa decía 6: el off-by-one estaba en el
+        // "mundo" starts at index 5 of "hola mundo" (h=0 o=1 l=2 a=3
+        // space=4 m=5). The expectation said 6: the off-by-one was in the
         // test, the function returned fine (the CI: left=Some(5), right=Some(6)).
         assert_eq!(find_bytes(b"hola mundo", b"mundo"), Some(5));
         assert_eq!(find_bytes(b"hola", b"xyz"), None);

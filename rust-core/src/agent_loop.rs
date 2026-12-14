@@ -1,17 +1,17 @@
-//! F3 — LLM agéntico recursivo (meta-agente) para MegaDaemon.
+//! F3 — Recursive agentic LLM (meta-agent) for MegaDaemon.
 //!
 //! The goal is not "a call to the LLM" but a **loop**: decide → call
 //! a tool → **evaluate** → **correct yourself**.  With three things that most
 //! They do not have loops and they are a requirement here:
 //!
-//! 1. **Memoria de fallos** (`failures.ndjson`): acción, error y qué funcionó.
+//! 1. **Failure memory** (`failures.ndjson`): action, error, and what worked.
 //! The same error **is not repeated in the next cycle**: before executing,
 //! the loop queries memory and marks the action as "avoid"; Furthermore the
 //! model prompt **includes** the summary of what failed.
-//! 2. **Presupuesto por hora** (no por acción) + **coste real**: tokens y
+//! 2. **Hourly budget** (not per action) + **real cost**: tokens and
 //! measured latency, and the price **with its source**.  If there is no source ⇒
-//!    `NO VERIFICADO`, nunca inventado.
-//! 3. **Degradación honesta**: si el modelo devuelve basura, el bucle **no**
+//!    `NO VERIFICADO`, never fabricated.
+//! 3. **Honest degradation**: if the model returns garbage, the loop does **not**
 //! invent an action: apply a **fixed criterion** (same as the
 //! `RuleBrain` of the voice: complain > ask > say > shut up).
 //! 4. **The prompt NEVER contains the API key or the session token**: the prompt is
@@ -20,30 +20,30 @@
 //! 5. **Meta-agent**: routes the request to the correct node/service (the
 //! `service_bus` from W6 + dashboard) — that's what the user calls
 //! "meta agent" and what he wants for Antigravity.
-//! 6. **Circuit breaker de 3 estados** (cerrado/abierto/semiabierto) con
+//! 6. **3-state circuit breaker** (closed/open/half-open) with
 //! exponential backoff and **measured recovery window**: if the
 //! cheap supplier falls to the next, and **SEERE local is the last
 //! resource** ⇒ the swarm is never left without a voice.
 //!
-//! **Restricción del móvil (load 17,65 · 128 % de IRQ · 876 procesos)**: cada
-//! llamada a tool crea 2+ procesos (`su -mm -c sh -c …`).  Un bucle cerrado que
+//! **Mobile constraint (load 17.65 · 128% IRQ · 876 processes)**: every
+//! tool call spawns 2+ processes (`su -mm -c sh -c ...`). A tight loop
 //! call tools without limit **knocks down the phone**.  That's why the loop has a **cap
 //! call limit per tick** and a **cap on shell processes per tick**, and
 //! the executor must reuse **a single persistent root shell** (socket
-//! unix) en vez de un `su` por llamada.
+//! unix) instead of a new `su` per call.
 //!
-//! **No toca `providers.rs`**: el backend de chat se inyecta (`ChatBackend`).
+//! **Does not touch `providers.rs`**: chat backend is injected (`ChatBackend`).
 //!
 //! **Pattern 1 — the loop as an effects handler** (2026-11-28): this
 //! module is **no longer** the loop: it is the **shell** of the loop.  The decision
 //! (reducer), the model call and the execution of the tools live in
 //! `crate::efectos` (`reducir`, `manejar_inferencia`, `manejar_herramientas`,
-//! `manejar_tareas`, `bucle`).  Aquí `AgentLoop::tick` sólo construye el
-//! estado puro, se lo pasa a `efectos::bucle` y devuelve su informe: **este
+//! `manejar_tareas`, `bucle`). Here `AgentLoop::tick` only builds the
+//! pure state, passes it to `efectos::bucle`, and returns its report: **this
 //! file does not call the model or the tools** (criterion 1 of the
 //! `docs/PATRONES_CLI_RUST_DEFINICION.md` §"Pattern 1").  the same loop
 //! It serves for the interactive agent, the programmatic agent and the subagent: it
-//! único que cambia es el `modo` (`efectos::Perfil`).
+//! only thing that changes is the `mode` (`efectos::Perfil`).
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -53,17 +53,17 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::efectos;
 
-/// Precio por modelo.  `source` es **obligatorio** para que el coste sea
-/// citable; sin fuente el coste es `NO VERIFICADO` (no se inventa).
+/// Price per model. `source` is **mandatory** for the cost to be
+/// citable; without a source, cost is `NO VERIFICADO` (not fabricated).
 #[derive(Clone, Debug, Default)]
 pub struct PriceEntry {
     pub usd_per_1k_input: Option<f64>,
     pub usd_per_1k_output: Option<f64>,
-    /// Fuente del precio (URL o documento).  Sin fuente => `NO VERIFICADO`.
+    /// Price source (URL or document). Without source => `NO VERIFICADO`.
     pub source: Option<String>,
 }
 
-/// Resultado de coste: importe + su fuente, o `NO VERIFICADO`.
+/// Cost result: amount + source, or `NO VERIFICADO`.
 #[derive(Clone, Debug)]
 pub struct Cost {
     pub usd: Option<f64>,
@@ -72,7 +72,7 @@ pub struct Cost {
 }
 
 impl Cost {
-    /// Coste sin precio verificable: se marca, no se estima a ojo.
+    /// Cost without verifiable price: marked, never guessed.
     pub fn unverified(reason: &str) -> Self {
         Cost {
             usd: None,
@@ -86,7 +86,7 @@ impl Cost {
     }
 }
 
-/// Libro de precios por modelo.
+/// Per-model price book.
 #[derive(Clone, Debug, Default)]
 pub struct PriceBook {
     entries: HashMap<String, PriceEntry>,
@@ -116,7 +116,7 @@ impl PriceBook {
         self
     }
 
-    /// Registra un precio **sin fuente**: queda como `NO VERIFICADO`.
+    /// Registers a price **without source**: stays `NO VERIFICADO`.
     pub fn without_source(mut self, model: &str) -> Self {
         self.entries.insert(
             model.to_string(),
@@ -130,7 +130,7 @@ impl PriceBook {
     }
 
     /// Cost of a call.  If the model is not in the book (or its entry
-    /// no tiene fuente) ⇒ `NO VERIFICADO`, **nunca** un número inventado.
+    /// has no source) => `NO VERIFICADO`, **never** a fabricated number.
     pub fn cost_of(&self, model: &str, tokens_in: u64, tokens_out: u64) -> Cost {
         match self.entries.get(model) {
             None => Cost::unverified(&format!("no hay precio registrado para {}", model)),
@@ -212,7 +212,7 @@ impl FailureEntry {
     }
 }
 
-/// Memoria de fallos: NDJSON append-only en el `state_dir`.
+/// Failure memory: append-only NDJSON in `state_dir`.
 #[derive(Clone, Debug)]
 pub struct FailureMemory {
     path: PathBuf,
@@ -239,7 +239,7 @@ impl FailureMemory {
     }
 
     /// Reload from disk (NDJSON: one line per entry; the lines
-    /// corruptas se ignoran, no tumban la carga).
+    /// corrupt lines are ignored, never crashing the load).
     pub fn reload(&mut self) {
         self.entries.clear();
         let Ok(text) = fs::read_to_string(&self.path) else {
@@ -262,7 +262,7 @@ impl FailureMemory {
         }
     }
 
-    /// Registra un intento (éxito o fallo) y lo persiste.
+    /// Records an attempt (success or failure) and persists it.
     pub fn record(&mut self, e: FailureEntry) -> Result<(), String> {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("memoria de fallos: {}", e))?;
@@ -284,18 +284,18 @@ impl FailureMemory {
     }
 
     /// Journal entries (read only).  It is the **seed** of the diary
-    /// puro que usa el bucle de efectos (`crate::efectos`).
+    /// pure journal used by the effects loop (`crate::efectos`).
     pub fn entradas(&self) -> &[FailureEntry] {
         &self.entries
     }
 
-    /// Errores recientes de una acción concreta (últimos `window` ticks).
+    /// Recent errors for a specific action (last `window` ticks).
     pub fn recent_errors(&self, action: &str, current_tick: u32, window: u32) -> Vec<String> {
         recent_errors_in(&self.entries, action, current_tick, window)
     }
 
     /// Should this action be avoided?  If the SAME error already occurred in the
-    /// ventana reciente ⇒ sí (el bucle no repite el error).
+    /// recent window => yes (the loop does not repeat the error).
     pub fn should_avoid(&self, action: &str, current_tick: u32, window: u32) -> Option<String> {
         should_avoid_in(&self.entries, action, current_tick, window)
     }
@@ -332,7 +332,7 @@ pub fn recent_errors_in(
 }
 
 /// Should this action be avoided?  If the SAME error already occurred in the window
-/// reciente ⇒ sí (el bucle no repite el error).
+/// recent window => yes (the loop does not repeat the error).
 pub fn should_avoid_in(
     fallos: &[FailureEntry],
     action: &str,
@@ -374,7 +374,7 @@ impl efectos::Diario for FailureMemory {
     }
 }
 
-/// Error de presupuesto.
+/// Budget error.
 #[derive(Clone, Debug)]
 pub enum BudgetError {
     Tokens { used: u64, limit: u64 },
@@ -410,7 +410,7 @@ impl std::fmt::Display for BudgetError {
     }
 }
 
-/// Presupuesto **por hora** (ventana rodante), no por acción.
+/// **Hourly** budget (rolling window), not per action.
 #[derive(Clone, Debug)]
 pub struct HourBudget {
     pub token_limit: u64,
@@ -478,7 +478,7 @@ impl HourBudget {
         Ok(())
     }
 
-    /// Consumes budget (after the actual call).
+    /// Consumes budget (after the real call).
     pub fn spend(&mut self, now: u64, tokens: u64, cost: &Cost) {
         self.roll(now);
         self.tokens = self.tokens.saturating_add(tokens);
@@ -504,7 +504,7 @@ impl HourBudget {
     }
 }
 
-/// Estados del circuit breaker.
+/// Circuit breaker states.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BreakerState {
     Closed,
@@ -522,7 +522,7 @@ impl BreakerState {
     }
 }
 
-/// Circuit breaker de 3 estados con backoff exponencial y **ventana de
+/// 3-state circuit breaker with exponential backoff and **measured
 /// measured recovery** (how long it took the provider to respond again).
 #[derive(Clone, Debug)]
 pub struct CircuitBreaker {
@@ -573,7 +573,7 @@ impl CircuitBreaker {
     }
 
     /// Is a call allowed now?  Open only after backoff
-    /// (entonces pasa a semiabierto).
+    /// (then transitions to half-open).
     pub fn allows(&mut self, now: u64) -> bool {
         match self.state {
             BreakerState::Closed | BreakerState::HalfOpen => true,
@@ -631,13 +631,13 @@ impl CircuitBreaker {
         }
     }
 
-    /// Último tiempo de recuperación medido (segundos), si lo hubo.
+    /// Last measured recovery time (seconds), if any.
     pub fn measured_recovery_secs(&self) -> Option<u64> {
         self.last_recovery_secs
     }
 
     /// Average of the measured recoveries (to size the backoff with
-    /// datos, no con intuición).
+    /// data, not intuition).
     pub fn mean_recovery_secs(&self) -> Option<f64> {
         if self.recoveries.is_empty() {
             return None;
@@ -654,7 +654,7 @@ impl CircuitBreaker {
 pub enum Action {
     /// Call a local registry tool.
     Tool { name: String, args: String },
-    /// Enrutar a otro nodo/proveedor (meta-agente).
+    /// Route to another node/provider (meta-agent).
     Delegate { provider: String, task_type: String },
     /// Say something (broadcast on the bus).
     Speak { text: String },
@@ -688,8 +688,8 @@ impl Action {
 }
 
 /// Parse the model's decision.  Accepts JSON (`{"action":"tool",...}`) or a
-/// forma simple (`TOOL nombre {"args":...}`).  Si no hay nada interpretable
-/// ⇒ `None` ⇒ el bucle degrada al criterio fijo ✓.
+/// simple form (`TOOL name {"args":...}`). If nothing is parseable
+/// => `None` => the loop degrades to the fixed criterion.
 pub fn parse_decision(reply: &str) -> Option<Action> {
     let trimmed = reply.trim();
     if trimmed.is_empty() {
@@ -743,7 +743,7 @@ pub fn parse_decision(reply: &str) -> Option<Action> {
             _ => {}
         }
     }
-    // Forma simple: "TOOL nombre {...}" / "DELEGATE proveedor tarea"
+    // Simple form: "TOOL name {...}" / "DELEGATE provider task"
     let upper = trimmed.to_uppercase();
     if upper.starts_with("TOOL ") {
         let rest = trimmed[5..].trim();
@@ -779,7 +779,7 @@ pub fn parse_decision(reply: &str) -> Option<Action> {
 pub struct ProviderRef {
     pub id: String,
     pub model: String,
-    /// `true` para el proveedor local (SEERE): es el **último recurso**.
+    /// `true` for the local provider (SEERE): it is the **last resort**.
     pub local: bool,
 }
 
@@ -801,7 +801,7 @@ impl ProviderRef {
     }
 }
 
-/// Respuesta del backend de chat (inyectado: no toco `providers.rs`).
+/// Chat backend response (injected: does not touch `providers.rs`).
 #[derive(Clone, Debug)]
 pub struct ChatOutcome {
     pub reply: String,
@@ -811,17 +811,17 @@ pub struct ChatOutcome {
     pub model_id: String,
 }
 
-/// Backend de chat inyectable (normalmente `providers::execute_chat`).
+/// Injectable chat backend (normally `providers::execute_chat`).
 pub trait ChatBackend {
     fn chat(&mut self, provider: &ProviderRef, prompt: &str) -> Result<ChatOutcome, String>;
 }
 
 /// Action executor (tools).  You must reuse **a root shell
-/// persistente**; `spawns_per_call` sirve para que el bucle pueda **contar**
+/// persistent**; `spawns_per_call` lets the loop **count**
 /// the processes that the mobile will undergo.
 pub trait ToolExecutor {
     fn call(&mut self, action: &Action, tick: u32) -> Result<String, String>;
-    /// Procesos que crea cada llamada (2+ si abre un `su` nuevo).
+    /// Processes spawned per call (2+ if it opens a new `su`).
     fn spawns_per_call(&self) -> u32 {
         0
     }
@@ -835,8 +835,8 @@ pub trait ToolExecutor {
 /// (in production: `service_bus::select` + the dashboard).
 pub trait Router {
     fn route(&self, provider: &str, task_type: &str) -> Option<String>;
-    /// Tarea libre que encaja con el criterio fijo (reclamar > preguntar >
-    /// decir > callar).  Si no hay ninguna ⇒ `None`.
+    /// Free task matching the fixed criterion (claim > ask >
+    /// say > stay silent). If none => `None`.
     fn fixed_fallback_task(&self) -> Option<String> {
         None
     }
@@ -846,14 +846,14 @@ pub trait Router {
 /// prevents the loop from knocking down the phone.
 #[derive(Clone, Debug)]
 pub struct AgentLoopConfig {
-    /// Tope duro de llamadas al LLM por tick.
+    /// Hard cap on LLM calls per tick.
     pub max_calls_per_tick: u32,
     /// Hard cap on *shell processes* per tick (2 per call if a
     /// `su` new ⇒ the stop prevents the storm).
     pub max_shell_spawns_per_tick: u32,
     /// Window (in ticks) in which an error is considered "repeated".
     pub failure_window_ticks: u32,
-    /// Presupuesto por hora.
+    /// Hourly budget.
     pub budget: HourBudget,
 }
 
@@ -897,7 +897,7 @@ pub struct TickReport {
     pub stopped_reason: Option<String>,
 }
 
-/// El bucle agéntico.
+/// The agentic loop.
 pub struct AgentLoop {
     pub cfg: AgentLoopConfig,
     pub failures: FailureMemory,
@@ -939,7 +939,7 @@ impl AgentLoop {
         self
     }
 
-    /// Ruta canónica de la memoria de fallos: `<state_dir>/failures.ndjson`.
+    /// Canonical path of failure memory: `<state_dir>/failures.ndjson`.
     pub fn default_failures_path(state_dir: &str) -> PathBuf {
         Path::new(state_dir).join("failures.ndjson")
     }
@@ -947,7 +947,7 @@ impl AgentLoop {
     /// Build the prompt.  **Never** includes API key, token or secrets:
     /// only the task, the fault memory and the supplier list.
     ///
-    /// La construcción vive en `crate::efectos` (el bucle de efectos la usa
+    /// Construction lives in `crate::efectos` (the effects loop uses it
     /// as is, with his **pure** diary in memory).
     pub fn build_prompt(&self, task: &str) -> String {
         let summary = self
@@ -960,9 +960,9 @@ impl AgentLoop {
     ///
     /// **Pattern 1 (effects handler)**: This method **does not** call the
     /// model or tools.  Build the pure state, pass it to the loop
-    /// de efectos (`crate::efectos::bucle`) y devuelve su informe.  El
-    /// modelo se llama **sólo** en `efectos::manejar_inferencia` y las tools
-    /// **sólo** en `efectos::manejar_herramientas`.
+    /// effects loop (`crate::efectos::bucle`) and returns its report. The
+    /// model is called **only** in `efectos::manejar_inferencia` and tools
+    /// **only** in `efectos::manejar_herramientas`.
     pub fn tick(
         &mut self,
         now: u64,
@@ -983,7 +983,7 @@ impl AgentLoop {
             self.failures.entradas().to_vec(),
             task.to_string(),
         );
-        // 3) El bucle de efectos: reduce, despacha y devuelve el informe.
+        // 3) Effects loop: reduces, dispatches, and returns the report.
         let mut deps = efectos::Deps {
             backend,
             executor,
@@ -998,11 +998,11 @@ impl AgentLoop {
             },
             &mut deps,
         );
-        // 4) Volcar el estado de vuelta al bucle (breakers, presupuesto, tick).
+        // 4) Dump state back into the loop (breakers, budget, tick).
         self.breakers = estado.breakers;
         self.cfg.budget = estado.presupuesto;
         self.tick = estado.tick;
-        // 5) Informe.
+        // 5) Report.
         TickReport {
             tick: informe.tick,
             calls: informe.llamadas,
@@ -1205,9 +1205,9 @@ mod tests {
         // Second call of the same minute: there is still budget (1000 tokens).
         assert!(b.allows(100, 500, &c).is_ok());
         b.spend(100, 500, &c);
-        // Agotado.
+        // Exhausted.
         assert!(b.allows(100, 1, &c).is_err());
-        // Nueva hora => se reinicia la ventana.
+        // New hour => window resets.
         assert!(b.allows(100 + 3601, 1, &c).is_ok());
     }
 
@@ -1283,9 +1283,9 @@ mod tests {
 
     #[test]
     fn el_prompt_lleva_los_bloques_canonicos_del_contexto() {
-        // MEASURED (2026-11-28, patrón 6): `build_prompt` (el ancla estable)
+        // MEASURED (2026-11-28, pattern 6): `build_prompt` (stable anchor)
         // NO longer sets the prompt by hand: it is set by `crate::context`
-        // (`construir_contexto`).  Los bloques canónicos son la prueba.
+        // (`construir_contexto`). Canonical blocks are the proof.
         let path = tmp_path("prompt-bloques");
         let _ = fs::remove_file(&path);
         let ag = loop_with(path);
@@ -1303,7 +1303,7 @@ mod tests {
         assert_eq!(br.state(), BreakerState::Closed);
         br.on_failure(100);
         br.on_failure(101);
-        assert_eq!(br.state(), BreakerState::Closed); // umbral = 3
+        assert_eq!(br.state(), BreakerState::Closed); // threshold = 3
         br.on_failure(102);
         assert_eq!(br.state(), BreakerState::Open);
         assert!(!br.allows(105), "sigue en backoff");
@@ -1311,7 +1311,7 @@ mod tests {
         assert_eq!(br.state(), BreakerState::HalfOpen);
         br.on_success(115);
         assert_eq!(br.state(), BreakerState::Closed);
-        // Ventana de recuperación MEDIDA.
+        // MEASURED recovery window.
         assert_eq!(br.measured_recovery_secs(), Some(13));
     }
 

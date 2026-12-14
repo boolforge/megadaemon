@@ -1,4 +1,4 @@
-//! **Subida en streaming a Drive** (multipart, paralela, reanudable).
+//! **Streaming upload to Drive** (multipart, parallel, resumable).
 //!
 //! This module is **not** a backup engine: it is the *plumbing* of the
 //! rise. The idea that motivates it is a measurable mobile restriction:
@@ -9,32 +9,32 @@
 //! * The user wants the upload to **start while the upload is being created**
 //! content, not when it is already finished.
 //!
-//! ## What was measured against the actual Drive API (2026-11-22)
+//! ## What was measured against the real Drive API (2026-11-22)
 //!
-//! | Experimento | Resultado medido |
+//! | Experiment | Measured result |
 //! |---|---|
-//! | Dos trozos **fuera de orden** en la misma sesión | **503** `the upload offset is 524288 byte(s), which exceeds already uploaded size of 0 byte(s)` |
-//! | Último trozo con total `*` (desconocido) | **308** para siempre: la sesión **nunca** finaliza |
-//! | Último trozo con total conocido (`bytes a-b/TOTAL`) | **200** + el recurso (`id`, `md5Checksum`, `size`) |
+//! | Two chunks **out of order** in the same session | **503** `the upload offset is 524288 byte(s), which exceeds already uploaded size of 0 byte(s)` |
+//! | Last chunk with `*` (unknown) total | **308** forever: session **never** finishes |
+//! | Last chunk with known total (`bytes a-b/TOTAL`) | **200** + resource (`id`, `md5Checksum`, `size`) |
 //! | Session state (`PUT` with `bytes */TOTAL`, empty body) | **308** + `Range: bytes=0-N` header ⇒ can be **resume** |
 //!
 //! Design Conclusion: **Drive requires sequential chunks per session**, so
 //! that parallelization **cannot** be "N pieces of the same session" but rather
-//! **N sesiones**: el flujo se parte en `N` tramos contiguos, cada uno con su
+//! **N sessions**: the stream is split into `N` contiguous spans, each with its
 //! own resumable session and its own object in Drive, uploaded at the same time.
 //! A `MANIFEST.json` object binds the spans: size, global SHA-256 and
-//! SHA-256 de cada trozo.
+//! SHA-256 of each chunk.
 //!
-//! ## El embudo
+//! ## The funnel
 //!
 //! ```text
-//!   productor ──► Pipeline (cola acotada = contrapresión)
-//!                    │  trozo i → tramo (i·N/T)
+//!   producer --> Pipeline (bounded queue = backpressure)
+//!                    |  chunk i -> span (i*N/T)
 //!                    ▼
 //! N connections (one Drive session per section)
-//!                    │  Content-Range: bytes off-(off+len-1)/total_del_tramo
+//!                    |  Content-Range: bytes off-(off+len-1)/span_total
 //!                    ▼
-//!              Drive  ──►  MANIFEST.json (al final)
+//!              Drive  -->  MANIFEST.json (at the end)
 //! ```
 //!
 //! The bounded queue is what prevents the memory from growing: the producer
@@ -55,7 +55,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 // ---------------------------------------------------------------------------
-// Constantes
+// Constants
 // ---------------------------------------------------------------------------
 
 /// Google requires chunks multiples of **256 KiB** (minus the last one).
@@ -66,94 +66,94 @@ pub const DEFAULT_CHUNK_BYTES: u64 = 8 * 1024 * 1024;
 pub const DEFAULT_CONNECTIONS: usize = 3;
 
 // ---------------------------------------------------------------------------
-// Trozos
+// Chunks
 // ---------------------------------------------------------------------------
 
 /// File of a piece (what goes to the manifest).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChunkRecord {
-    /// Índice global del trozo (0, 1, 2…).
+    /// Global chunk index (0, 1, 2...).
     pub index: u64,
     /// Offset within the **section** to which it belongs.
     pub offset: u64,
-    /// Longitud en bytes.
+    /// Length in bytes.
     pub len: u64,
-    /// SHA-256 del contenido del trozo.
+    /// SHA-256 of the chunk content.
     pub sha256: String,
 }
 
-/// Un trozo en vuelo: datos + ficha.
+/// A chunk in flight: data + metadata.
 #[derive(Debug, Clone)]
 pub struct Chunk {
-    /// Índice global del trozo.
+    /// Global chunk index.
     pub index: u64,
-    /// Tramo (conexión) al que pertenece.
+    /// Span (connection) it belongs to.
     pub stream: usize,
-    /// Offset dentro del tramo.
+    /// Offset inside the span.
     pub offset: u64,
-    /// Datos.
+    /// Data.
     pub data: Vec<u8>,
-    /// SHA-256 de los datos.
+    /// SHA-256 of the data.
     pub sha256: String,
 }
 
 impl Chunk {
-    /// Longitud del trozo.
+    /// Chunk length.
     pub fn len(&self) -> u64 {
         self.data.len() as u64
     }
 
-    /// ¿Troz vacío?
+    /// Empty chunk?
     pub fn is_empty(&self) -> bool {
         self.data.is_empty()
     }
 }
 
-/// Resumen de un tramo subido.
+/// Summary of an uploaded span.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StreamSummary {
-    /// Índice del tramo.
+    /// Span index.
     pub stream: usize,
-    /// Nombre del objeto en Drive.
+    /// Object name in Drive.
     pub name: String,
-    /// Id del objeto en Drive.
+    /// Object ID in Drive.
     pub file_id: String,
-    /// Bytes subidos.
+    /// Bytes uploaded.
     pub bytes: u64,
-    /// Trozos subidos.
+    /// Chunks uploaded.
     pub chunks: u64,
 }
 
-/// Resumen de una subida completa.
+/// Summary of a complete upload.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UploadSummary {
     /// Bytes uploaded (sum of all sections).
     pub bytes: u64,
-    /// Trozos subidos.
+    /// Chunks uploaded.
     pub chunks: u64,
-    /// Tramos (uno por conexión).
+    /// Spans (one per connection).
     pub streams: usize,
-    /// Ids de los objetos en Drive.
+    /// Object IDs in Drive.
     pub file_ids: Vec<String>,
-    /// Nombres de los objetos en Drive.
+    /// Object names in Drive.
     pub names: Vec<String>,
-    /// SHA-256 del flujo completo (orden original).
+    /// SHA-256 of the complete stream (original order).
     pub sha256: String,
-    /// Etiqueta que se le puso al flujo.
+    /// Label assigned to the stream.
     pub label: String,
 }
 
 // ---------------------------------------------------------------------------
-// Destino de los trozos
+// Chunk sink
 // ---------------------------------------------------------------------------
 
 /// Chunk destination error.
 pub type SinkResult = Result<(), String>;
 
-/// Destino de los trozos.
+/// Chunk sink.
 ///
 /// The unit of work is the **section** (`stream`): each section is a session
-/// independiente (⇒ conexión independiente ⇒ subida en paralelo).
+/// independent session (=> independent connection => parallel upload).
 pub trait ChunkSink: Send + Sync {
     /// Prepare a leg: you open your session and say how many bytes are going to go.
     fn open_stream(&self, stream: usize, total: u64) -> SinkResult;
@@ -175,7 +175,7 @@ pub trait ChunkSink: Send + Sync {
 }
 
 // ---------------------------------------------------------------------------
-// Progreso
+// Progress
 // ---------------------------------------------------------------------------
 
 /// State of progress (shared between the producer and the workers).
@@ -188,29 +188,29 @@ pub struct Progress {
     started: Instant,
 }
 
-/// Foto del progreso.
+/// Progress snapshot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProgressSnapshot {
-    /// Bytes ya subidos.
+    /// Bytes already uploaded.
     pub bytes_uploaded: u64,
     /// Bytes in total (0 = unknown).
     pub total_bytes: u64,
-    /// Velocidad media en bytes por segundo.
+    /// Average speed in bytes per second.
     pub bytes_per_sec: f64,
-    /// Velocidad media en MB/s (decimal).
+    /// Average speed in MB/s (decimal).
     pub mb_per_sec: f64,
     /// Seconds left (if total is known).
     pub eta_secs: Option<u64>,
-    /// Trozos subidos.
+    /// Chunks uploaded.
     pub chunks_done: u64,
-    /// Trozos fallidos.
+    /// Failed chunks.
     pub chunks_failed: u64,
-    /// Segundos transcurridos.
+    /// Elapsed seconds.
     pub elapsed_secs: u64,
 }
 
 impl Progress {
-    /// Progresso nuevo.
+    /// New progress tracker.
     pub fn new(total_bytes: u64) -> Progress {
         Progress {
             bytes: AtomicU64::new(0),
@@ -221,22 +221,22 @@ impl Progress {
         }
     }
 
-    /// Suma bytes subidos.
+    /// Adds uploaded bytes.
     pub fn add_bytes(&self, n: u64) {
         self.bytes.fetch_add(n, Ordering::Relaxed);
     }
 
-    /// Suma un trozo terminado.
+    /// Increments completed chunks.
     pub fn add_chunk(&self) {
         self.chunks.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Suma un fallo.
+    /// Increments failures.
     pub fn add_error(&self) {
         self.errors.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Foto del progreso.
+    /// Progress snapshot.
     pub fn snapshot(&self) -> ProgressSnapshot {
         let bytes = self.bytes.load(Ordering::Relaxed);
         let total = self.total.load(Ordering::Relaxed);
@@ -291,7 +291,7 @@ impl Progress {
     }
 }
 
-/// Bytes en MiB (con decimales).
+/// Bytes in MiB (with decimals).
 pub fn human_mib(bytes: u64) -> f64 {
     bytes as f64 / (1024.0 * 1024.0)
 }
@@ -334,13 +334,13 @@ impl Drop for ProgressReporter {
 }
 
 // ---------------------------------------------------------------------------
-// El pipeline
+// The pipeline
 // ---------------------------------------------------------------------------
 
-/// Error del pipeline.
+/// Pipeline error.
 pub type PipeResult = Result<(), String>;
 
-/// Una conexión: cola propia + hilo propio.
+/// A connection: own queue + own thread.
 ///
 /// Each connection is a **section** of the flow: within a section the pieces
 /// They go **in order** (Drive requires it, measured) and the sections go **in parallel**.
@@ -349,7 +349,7 @@ struct Connection {
     handle: Option<std::thread::JoinHandle<Result<(), String>>>,
 }
 
-/// Tubería de subida: produce → reparte → N conexiones → Drive.
+/// Upload pipeline: produce -> distribute -> N connections -> Drive.
 pub struct Pipeline {
     connections: Vec<Connection>,
     sink: Arc<dyn ChunkSink>,
@@ -360,24 +360,24 @@ pub struct Pipeline {
     next_index: u64,
     /// Bytes written so far.
     written: u64,
-    /// Tamaño de trozo.
+    /// Chunk size.
     chunk_bytes: u64,
-    /// Reparto de trozos por conexión.
-    plan: Vec<(usize, u64, u64)>, // (conexión, primer índice, nº de trozos)
-    /// Etiqueta del flujo.
+    /// Chunk distribution per connection.
+    plan: Vec<(usize, u64, u64)>, // (connection, first index, chunk count)
+    /// Stream label.
     label: String,
     /// Chunks already uploaded (resume): key = global index.
     done: BTreeMap<u64, String>,
 }
 
 impl Pipeline {
-    /// Crea la tubería.
+    /// Creates the pipeline.
     ///
     /// * `total_bytes`: **total** size of the stream (required: Drive no
     /// ends a session with no known total, measured).
-    /// * `chunk_bytes`: tamaño del trozo (múltiplo de 256 KiB).
-    /// * `connections`: cuántos tramos en paralelo (2-4 pidió el usuario).
-    /// * `done`: trozos ya subidos en una ejecución anterior (reanudación).
+    /// * `chunk_bytes`: chunk size (multiple of 256 KiB).
+    /// * `connections`: how many parallel spans (user requested 2-4).
+    /// * `done`: chunks already uploaded in a previous run (resume).
     pub fn new(
         sink: Arc<dyn ChunkSink>,
         label: &str,
@@ -403,7 +403,7 @@ impl Pipeline {
     /// MEASURED (2026-11-25): 256 KiB granularity is a REQUIREMENT
     /// DRIVE, not the pipeline: a `FileSink` (local, for testing) does not
     /// needs.  Before it was fixed ⇒ the chunk hash test could not
-    /// usar trozos de 4 bytes y quedaba rojo.
+    /// use 4-byte chunks and failed.
     #[allow(clippy::too_many_arguments)]
     pub fn new_con_granularidad(
         sink: Arc<dyn ChunkSink>,
@@ -494,12 +494,12 @@ impl Pipeline {
         })
     }
 
-    /// Progreso compartido.
+    /// Shared progress.
     pub fn progress(&self) -> Arc<Progress> {
         self.progress.clone()
     }
 
-    /// Etiqueta del flujo.
+    /// Stream label.
     pub fn label(&self) -> &str {
         &self.label
     }
@@ -627,7 +627,7 @@ pub fn stream_bytes(
 }
 
 // ---------------------------------------------------------------------------
-// Escritor que trocea
+// Chunking writer
 // ---------------------------------------------------------------------------
 
 /// `Write` which accumulates into chunks and pushes them into the pipe.
@@ -643,7 +643,7 @@ pub struct ChunkWriter<'a> {
 }
 
 impl<'a> ChunkWriter<'a> {
-    /// Envuelve la tubería.
+    /// Wraps the pipeline.
     pub fn new(pipeline: &'a mut Pipeline, chunk_bytes: usize) -> ChunkWriter<'a> {
         ChunkWriter {
             pipeline,
@@ -697,18 +697,18 @@ pub fn flush_writer(w: &mut ChunkWriter<'_>) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 
 /// Destination that writes the chunks to local files (for tests and for
-/// `--simulate`): **no** toca la red.
+/// `--simulate`): does **not** touch the network.
 pub struct FileSink {
     dir: PathBuf,
     prefix: String,
     streams: Mutex<BTreeMap<usize, FileStreamState>>,
     hasher: Mutex<Sha256>,
-    /// Totales REALES de lo subido (MEASURED 2026-11-25): `close_stream`
+    /// REAL totals uploaded (MEASURED 2026-11-25): `close_stream`
     /// It erases the section from the map, so you have to accumulate it there.
     totales: Mutex<Totales>,
 }
 
-/// Totales acumulados de un sink.
+/// Accumulated totals for a sink.
 #[derive(Debug, Default, Clone, Copy)]
 struct Totales {
     bytes: u64,
@@ -716,7 +716,7 @@ struct Totales {
     streams: usize,
 }
 
-/// Estado de un tramo del [`FileSink`].
+/// State of a [`FileSink`] span.
 struct FileStreamState {
     file: std::fs::File,
     written: u64,
@@ -801,8 +801,8 @@ impl ChunkSink for FileSink {
     fn finish(&self) -> Result<UploadSummary, String> {
         let h = self.hasher.lock().map_err(|_| "hash envenenado")?;
         // MEASURED (2026-11-25): here it returned `bytes: 0` and `chunks: 0`
-        // FIJOS ⇒ cualquier subida local (el `FileSink` de pruebas y de los
-        // respaldos a disco) reportaba 0 bytes y 0 trozos, aunque hubiera
+        // FIXED => any local upload (test `FileSink` and disk
+        // backups) reported 0 bytes and 0 chunks, even though it had
         // written the data.  Now the REAL thing about each section is told.
         let (bytes, chunks, streams) = {
             let t = self.totales.lock().map_err(|_| "estado envenenado")?;
@@ -821,30 +821,30 @@ impl ChunkSink for FileSink {
 }
 
 // ---------------------------------------------------------------------------
-// Destino real: Google Drive (multipart reanudable)
+// Real sink: Google Drive (resumable multipart)
 // ---------------------------------------------------------------------------
 
 /// Resume state (saved to disk: if the daemon dies, it continues).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UploadState {
-    /// Etiqueta del flujo.
+    /// Stream label.
     pub label: String,
     /// Total flow size.
     pub total_bytes: u64,
-    /// Tamaño de trozo.
+    /// Chunk size.
     pub chunk_bytes: u64,
-    /// Número de conexiones.
+    /// Number of connections.
     pub connections: usize,
     /// Per connection: The URI of the resumable session.
     pub sessions: BTreeMap<usize, String>,
     /// Per connection: chunks already uploaded (global index → ​​SHA-256).
     pub uploaded: BTreeMap<usize, BTreeMap<u64, String>>,
-    /// Momento de creación (epoch).
+    /// Creation time (epoch).
     pub created_at: u64,
 }
 
 impl UploadState {
-    /// Estado nuevo.
+    /// New state.
     pub fn new(label: &str, total_bytes: u64, chunk_bytes: u64, connections: usize) -> UploadState {
         UploadState {
             label: label.to_string(),
@@ -857,7 +857,7 @@ impl UploadState {
         }
     }
 
-    /// Trozos ya subidos (índice global → hash).
+    /// Already-uploaded chunks (global index -> hash).
     pub fn done(&self) -> BTreeMap<u64, String> {
         let mut out = BTreeMap::new();
         for (_, m) in self.uploaded.iter() {
@@ -880,14 +880,14 @@ impl UploadState {
         Ok(())
     }
 
-    /// Carga el estado de disco (si existe).
+    /// Loads state from disk (if it exists).
     pub fn load(path: &Path) -> Option<UploadState> {
         let data = std::fs::read(path).ok()?;
         serde_json::from_slice(&data).ok()
     }
 }
 
-/// Estado interno de una conexión de Drive.
+/// Internal state of a Drive connection.
 struct DriveStream {
     session: String,
     total: u64,
@@ -895,15 +895,15 @@ struct DriveStream {
     chunks: u64,
     name: String,
     file_id: String,
-    /// Trozos ya subidos (índice global → hash).
+    /// Already-uploaded chunks (global index -> hash).
     done: BTreeMap<u64, String>,
 }
 
-/// Actual destination: Drive, with one resumable session per connection.
+/// Real sink: Drive, with one resumable session per connection.
 pub struct DriveSink {
-    /// Nombre base de los objetos.
+    /// Base name of the objects.
     pub name: String,
-    /// Carpeta destino en Drive.
+    /// Destination folder in Drive.
     pub target: DriveTarget,
     /// Where is the credential (state_dir).
     pub state_dir: Option<String>,
@@ -913,13 +913,13 @@ pub struct DriveSink {
     /// One lock per connection: Drive requires chunks **in order** within the
     /// same session (measured: out of order ⇒ 503).
     locks: Mutex<BTreeMap<usize, Arc<Mutex<()>>>>,
-    /// Estado de reanudación (se guarda en disco).
+    /// Resume state (saved to disk).
     state: Mutex<UploadState>,
     label: String,
 }
 
 impl DriveSink {
-    /// Crea el destino.
+    /// Creates the sink.
     ///
     /// If there is a previous state file **of the same flow and size**, it is
     /// upload: so an interrupted upload **is resumed** (the Drive session
@@ -975,8 +975,8 @@ impl DriveSink {
         total: u64,
     ) -> Result<(String, u64, BTreeMap<u64, String>), String> {
         // 1) Resume: if there is a saved session, the server is asked
-        //    cuántos bytes ha recibido (medido: PUT con `bytes */TOTAL` → 308
-        //    + cabecera `Range`).
+        //    how many bytes it received (measured: PUT with `bytes */TOTAL` -> 308
+        //    + `Range` header).
         let saved = {
             let st = self.state.lock().map_err(|_| "estado envenenado")?;
             st.sessions.get(&stream).cloned()
@@ -990,7 +990,7 @@ impl DriveSink {
                 }
             }
         }
-        // 2) Sesión nueva.
+        // 2) New session.
         let name = format!("{}.part{:02}", self.name, stream);
         let meta = file_metadata(&name, total, &self.target);
         let (ak, av) = google_auth::auth_header(self.state_dir.as_deref())?;
@@ -1029,7 +1029,7 @@ impl DriveSink {
         Ok(())
     }
 
-    /// El PUT de verdad.
+    /// The real PUT.
     fn upload_inner(&self, stream: usize, chunk: &Chunk) -> SinkResult {
         let (session, total) = {
             let st = self.streams.lock().map_err(|_| "estado envenenado")?;
@@ -1127,7 +1127,7 @@ impl ChunkSink for DriveSink {
 
     fn upload(&self, stream: usize, chunk: &Chunk) -> SinkResult {
         // Serializes the chunks of this connection (Drive requires them in order:
-        // medido ⇒ fuera de orden devuelve 503).
+        // measured => out-of-order returns 503).
         let lock = {
             let mut locks = self.locks.lock().map_err(|_| "estado envenenado")?;
             locks
@@ -1183,8 +1183,8 @@ impl ChunkSink for DriveSink {
 
 /// How many bytes the session has already received (to resume).
 ///
-/// Medido: `PUT` con `Content-Range: bytes */TOTAL` y cuerpo vacío ⇒ **308**
-/// + cabecera `Range: bytes=0-N`.
+/// Measured: `PUT` with `Content-Range: bytes */TOTAL` and empty body => **308**
+/// + `Range: bytes=0-N` header.
 pub fn resume_offset(session: &str, total: u64, state_dir: Option<&str>) -> Option<u64> {
     let (ak, av) = google_auth::auth_header(state_dir).ok()?;
     let cfg = ureq::Agent::config_builder()
@@ -1254,10 +1254,10 @@ fn find_by_name(
 }
 
 // ---------------------------------------------------------------------------
-// Utilidades
+// Utilities
 // ---------------------------------------------------------------------------
 
-/// Hexadecimal en minúsculas.
+/// Lowercase hexadecimal.
 pub fn hex(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -1266,7 +1266,7 @@ pub fn hex(bytes: &[u8]) -> String {
     s
 }
 
-/// Epoch en segundos.
+/// Epoch in seconds.
 pub fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1297,7 +1297,7 @@ mod tests {
         let sink = Arc::new(FileSink::new(Path::new("/tmp/md-stream-test"), "x").unwrap());
         let p = Pipeline::new(sink, "x", 100 * 1024, 256 * 1024, 3, BTreeMap::new()).unwrap();
         let plan = p.plan.clone();
-        // 100 KiB con trozos de 256 KiB = 1 solo trozo -> una conexión con
+        // 100 KiB with 256 KiB chunks = 1 single chunk -> one connection with
         // the piece and the others with zero.
         assert_eq!(plan.len(), 3);
         assert_eq!(plan[0].1, 0);
@@ -1329,18 +1329,18 @@ mod tests {
         let sink = Arc::new(FileSink::new(&d, "z").unwrap());
         // MEASURED (2026-11-25): the test used a chunk size of 4 bytes
         // and the pipeline REJECTS it with an error: Drive requires multiples of
-        // 256 KiB (DRIVE_GRANULARITY).  El test estaba mal, el código bien.
+        // 256 KiB (DRIVE_GRANULARITY). The test was wrong, the code was right.
         // MEASURED (2026-11-25): this test was wrong in THREE things (the
-        // codigo estaba bien):
-        //   * el tamano de trozo era 4 bytes y el pipeline lo RECHAZA
-        //     (Drive exige multiplos de 256 KiB),
-        //   * el `total_bytes` (10) no cuadraba con el numero de trozos
-        //     empujados (3) => "trozo 1 fuera del reparto",
-        //   * `chunks` es el nº de TROZOS SUBIDOS por el sink, no el nº de
+        // code was right):
+        //   * chunk size was 4 bytes and the pipeline REJECTS it
+        //     (Drive requires multiples of 256 KiB),
+        //   * `total_bytes` (10) did not match the number of chunks
+        //     pushed (3) => "chunk 1 out of distribution",
+        //   * `chunks` is the number of CHUNKS UPLOADED by the sink, not the number of
         //     `push`.
         // Now: 3 chunks of 4 bytes with a total of 12 and a size of
-        // trozo de 256 KiB (que es lo que exige Drive).
-        // Un `FileSink` es LOCAL: no le aplica la granularidad de Drive.
+        // 256 KiB chunk size (which is what Drive requires).
+        // A `FileSink` is LOCAL: Drive granularity does not apply to it.
         let mut p =
             Pipeline::new_con_granularidad(sink, "z", 10, 4, 1, BTreeMap::new(), 1).unwrap();
         p.push(b"abcd".to_vec()).unwrap();

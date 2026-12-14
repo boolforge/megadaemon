@@ -1,39 +1,39 @@
-//! **Instalador nativo** del móvil (porta `deploy/instalador-megadaemon.sh`).
+//! **Native mobile installer** (ports `deploy/instalador-megadaemon.sh`).
 //!
-//! QUÉ HACÍA EL SHELL
+//! WHAT THE SHELL DID
 //! ------------------
-//! `deploy/instalador-megadaemon.sh` (802 líneas) era el "instalador único":
+//! `deploy/instalador-megadaemon.sh` (802 lines) was the "single installer":
 //! left the user's MegaDaemon (PC + mobile) in a known state and
-//! verificado.  Sus ocho pasos:
+//! verified. Its eight steps:
 //!
 //! 1. **Unified Credential**: The daemon key lives in **one** place
 //! (`<state_dir>/megadaemon_api.key`).  If that directory is empty the
 //! daemon rejects ANY key ⇒ 403 to the entire fleet (it is not expiration).
-//! 2. **Verified ARM64 binary** from actual release: sha256 + header
+//! 2. **Verified ARM64 binary** from current release: sha256 +
 //! ELF aarch64 + atomic install + rollback.
-//! 3. **Supervisor persistente** (PPID 1) con `MEGADAEMON_STATE_DIR`.
+//! 3. **Persistent supervisor** (PPID 1) with `MEGADAEMON_STATE_DIR`.
 //! 4. **A single cloudflared** and the current URL in the canonical file.
 //! 5. **CSC legal**: the recording feature must be
-//!    `RecordingAllowedByMenu,disclaimer_latin` (con `RecordingAllowed` a
-//!    secas la grabación de llamadas es AUTOMÁTICA y SILENCIOSA).
+//!    `RecordingAllowedByMenu,disclaimer_latin` (with bare `RecordingAllowed`
+//!    call recording is AUTOMATIC and SILENT).
 //! 6. Cleaning of junk processes (only what is demonstrably ours).
-//! 7. **Arranque automático** (`service.d` de Magisk).
+//! 7. **Auto-start** (Magisk `service.d`).
 //! 8. Posting the channel to the repo (so that the fleet is not blinded).
 //!
-//! QUÉ CAMBIA AL PORTARLO
+//! WHAT CHANGES IN THE PORT
 //! ----------------------
 //! * The stack is installed from [`crate::stack::STACK`] (single source), not from
 //! a list of its own: if the stack changes, the installer changes with it.
 //! * Binary download and verification **NOT reimplemented**:
-//!   delega en [`crate::self_update::aplicar`], que ya descarga, verifica el
+//!   delegates to [`crate::self_update::aplicar`], which already downloads, checks
 //! SHA-256, **run `self-test` before installing**, leave the `.prev` and
-//!   anota `binario_malo.sha256` para no entrar en bucle.
-//! * El CSC ya es nativo (`csc-patch` / `csc-verify`): se invoca al binario,
-//!   no se reimplementa el parche OMC.
-//! * El inventario de procesos **no forkea por PID** ([`crate::procs`]).
+//!   records `binario_malo.sha256` so it does not loop.
+//! * CSC is already native (`csc-patch` / `csc-verify`): invokes the binary,
+//!   does not reimplement the OMC patch.
+//! * Process inventory **does not fork per PID** ([`crate::procs`]).
 //! * Secrets **are not printed**: only their `sha16`.
 //!
-//! Autor: sesión root de MegaDaemon (2026-11-30).
+//! Author: MegaDaemon root session (2026-11-30).
 
 use std::path::Path;
 
@@ -41,12 +41,12 @@ use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
-/// Modo del instalador.
+/// Installer mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modo {
     /// It only reads: it doesn't touch anything (it's the shell's default mode).
     Diagnostico,
-    /// Arregla de verdad.
+    /// Actually fixes.
     Instalar,
     /// Check your own logic without touching anything.
     Selftest,
@@ -55,7 +55,7 @@ pub enum Modo {
 /// Where is it being installed?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Destino {
-    /// Se detecta solo.
+    /// Auto-detected.
     Auto,
     /// On mobile.
     Movil,
@@ -66,22 +66,22 @@ pub enum Destino {
 /// Installer options (the equivalent of shell flags).
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// Modo.
+    /// Mode.
     pub modo: Modo,
-    /// Destino.
+    /// Target.
     pub destino: Destino,
-    /// Valor de la feature CSC de grabación.
+    /// Value of the CSC call-recording feature.
     ///
     /// MEASURED: The shell default (`RecordingAllowed`) leaves the
-    /// grabación **automática y silenciosa** ⇒ en España es delito (art. 197
+    /// recording **automatic and silent** => in Spain it is a crime (art. 197
     /// CP) and violates the GDPR.  The correct value carries a voice prompt:
     /// `RecordingAllowedByMenu,disclaimer_latin`.
     pub csc_valor: String,
-    /// No tocar el CSC.
+    /// Do not touch CSC.
     pub sin_csc: bool,
     /// Also kill the Antigravity language server workers.
     pub purgar_antigravity: bool,
-    /// No publicar el canal al repo.
+    /// Do not publish channel to the repo.
     pub sin_publicar: bool,
     /// Recompile ARM64 from source (only makes sense on a PC).
     pub build: bool,
@@ -90,7 +90,7 @@ pub struct Opciones {
     /// Does the supervisor restart?  (false = tests)
     pub reiniciar: bool,
     /// Simulation mode (`--dry-run`): it says what would be done, but **it is not
-    /// mata ningún proceso ni se reinicia nada**.
+    /// kills no process and restarts nothing**.
     pub simular: bool,
 }
 
@@ -100,7 +100,7 @@ impl Default for Opciones {
             modo: Modo::Diagnostico,
             destino: Destino::Auto,
             // MEASURED: by default the value **with warning** (the shell value was the
-            // peligroso: grabación automática y silenciosa).
+            // dangerous one: automatic and silent recording).
             csc_valor: "RecordingAllowedByMenu,disclaimer_latin".to_string(),
             sin_csc: false,
             purgar_antigravity: false,
@@ -116,14 +116,14 @@ impl Default for Opciones {
 /// What has been killed in the cleaning of processes.
 #[derive(Debug, Clone, Default)]
 pub struct Limpieza {
-    /// (pid, motivo) de los matados.
+    /// `(pid, reason)` of killed processes.
     pub matados: Vec<(i32, String)>,
-    /// PIDs que se han conservado.
+    /// PIDs kept alive.
     pub conservados: Vec<i32>,
 }
 
 impl Limpieza {
-    /// A JSON.
+    /// To JSON.
     pub fn a_json(&self) -> serde_json::Value {
         serde_json::json!({
             "matados": self.matados.iter().map(|(p, m)| serde_json::json!({"pid": p, "motivo": m})).collect::<Vec<_>>(),
@@ -144,11 +144,11 @@ pub fn instalar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     }
 }
 
-/// Diagnóstico: **no toca nada**.
+/// Diagnosis: **touches nothing**.
 pub fn diagnostics(cfg: &super::Config) -> Veredicto {
     let mut eslabones = Vec::new();
 
-    // 1) el daemon
+    // 1) the daemon
     match super::pid_del_daemon() {
         Some(pid) => eslabones.push(eslabon(
             "daemon",
@@ -166,7 +166,7 @@ pub fn diagnostics(cfg: &super::Config) -> Veredicto {
         )),
     }
 
-    // 2) el binario
+    // 2) the binary
     let bin = cfg.binario();
     match crate::stack::hash_de(&bin) {
         Some(h) => eslabones.push(eslabon(
@@ -227,7 +227,7 @@ pub fn diagnostics(cfg: &super::Config) -> Veredicto {
         false,
     ));
 
-    // 5) el supervisor
+    // 5) the supervisor
     let st = crate::supervisor::estado();
     eslabones.push(eslabon(
         "supervisor",
@@ -246,7 +246,7 @@ pub fn diagnostics(cfg: &super::Config) -> Veredicto {
         false,
     ));
 
-    // 6) el túnel
+    // 6) the tunnel
     match super::url_vigente(cfg) {
         Some(u) => eslabones.push(eslabon(
             "tunel",
@@ -267,7 +267,7 @@ pub fn diagnostics(cfg: &super::Config) -> Veredicto {
     veredicto(eslabones)
 }
 
-/// Autocomprobación: **no toca nada**.
+/// Self-check: **touches nothing**.
 pub fn selftest(cfg: &super::Config) -> Veredicto {
     let mut eslabones = Vec::new();
 
@@ -325,13 +325,13 @@ pub fn selftest(cfg: &super::Config) -> Veredicto {
 fn instalar_de_verdad(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     let mut eslabones = Vec::new();
 
-    // --- 1) credencial unificada -----------------------------------------
+    // --- 1) unified credential ------------------------------------------
     eslabones.push(paso_credencial(cfg));
 
-    // --- 2) el stack (fuente ÚNICA: crate::stack::STACK) ----------------
+    // --- 2) stack (SINGLE source: crate::stack::STACK) ------------------
     eslabones.push(paso_stack(cfg));
 
-    // --- 3) el binario (delegado en self_update: descarga + sha256 + test)
+    // --- 3) binary (delegated to self_update: download + sha256 + test)
     if opts.actualizar_binario {
         eslabones.push(paso_binario(cfg));
     } else {
@@ -344,7 +344,7 @@ fn instalar_de_verdad(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         ));
     }
 
-    // --- 4) reinicio del daemon ------------------------------------------
+    // --- 4) daemon restart ----------------------------------------------
     if opts.reiniciar && !opts.simular {
         crate::stack::reiniciar_supervisor();
         eslabones.push(eslabon(
@@ -356,7 +356,7 @@ fn instalar_de_verdad(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         ));
     }
 
-    // --- 5) limpieza de procesos basura ----------------------------------
+    // --- 5) junk process cleanup ----------------------------------------
     let limpieza = limpiar_procesos(cfg, opts.purgar_antigravity, opts.simular);
     eslabones.push(eslabon(
         "limpieza",
@@ -386,7 +386,7 @@ fn instalar_de_verdad(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         eslabones.push(paso_canal(cfg));
     }
 
-    // --- 8) CSC: la feature de grabación ---------------------------------
+    // --- 8) CSC: recording feature --------------------------------------
     if opts.sin_csc {
         eslabones.push(eslabon(
             "csc",
@@ -399,7 +399,7 @@ fn instalar_de_verdad(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         eslabones.push(paso_csc(cfg, &opts.csc_valor));
     }
 
-    // --- 9) verificación real ---------------------------------------------
+    // --- 9) real verification -------------------------------------------
     eslabones.push(paso_verificacion(cfg));
 
     veredicto(eslabones)
@@ -426,9 +426,9 @@ fn paso_credencial(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 }
 
 /// **Unifies the credential**: Search for the API key in known sites and the
-/// deja en `<state_dir>/megadaemon_api.key` con modo `0600`.
+/// places it at `<state_dir>/megadaemon_api.key` with mode `0600`.
 ///
-/// Devuelve `(origen, sha16)`.  El secreto **nunca** sale de aquí.
+/// Returns `(origin, sha16)`. The secret **never** leaves here.
 pub fn unificar_credencial(cfg: &super::Config) -> Result<(String, String), String> {
     let destino = cfg.ruta_api_key();
     let candidatos = candidatos_de_key(cfg);
@@ -450,7 +450,7 @@ pub fn unificar_credencial(cfg: &super::Config) -> Result<(String, String), Stri
             continue;
         }
         // MEASURED: it is written ATOMICLY and with the mode set to
-        // momento de crearlo (`write_atomic` lo hace así) ⇒ no hay ni un
+        // creation time (`write_atomic` does this) => there is not a single
         // instant with the key readable by others.
         crate::util_fs::write_atomic(&destino, contenido.as_bytes(), 0o600)
             .map_err(|e| format!("no se pudo escribir {}: {e}", destino.display()))?;
@@ -525,7 +525,7 @@ pub fn instalar_stack(cfg: &super::Config) -> crate::stack::Informe {
 }
 
 /// Step 3: the binary (delegated to `self_update`, which already checks the sha256
-/// y ejecuta `self-test` **antes** de instalar).
+/// and runs `self-test` **before** installing).
 fn paso_binario(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     match crate::self_update::aplicar(&bin) {
@@ -563,14 +563,14 @@ fn paso_tunel(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     };
     // MEASURED (2026-11-21): the watchdog published the URL in
     // `/data/local/tmp/megadaemon/tunnel.url`, but the daemon (and fleet)
-    // leen `<state_dir>/tunnel.url` ⇒ el "quick" salía VACÍO.  Se escribe en
-    // LOS DOS sitios (y en `/sdcard`, que es lo que lee el PC).
+    // read `<state_dir>/tunnel.url` => "quick" came out EMPTY. Written to
+    // BOTH places (and `/sdcard`, which is what the PC reads).
     let mut errores: Vec<String> = Vec::new();
     let sdcard = Path::new("/sdcard/megadaemon.url");
     let destinos = [
         cfg.ruta_tunnel_url(),
         Path::new(&cfg.prefijo).join("tunnel.url"),
-        // `/sdcard` sólo si YA existe (no se crea: es la tarjeta del móvil).
+        // `/sdcard` only if it ALREADY exists (do not create: it is the phone's storage).
         sdcard.to_path_buf(),
     ];
     for d in destinos {
@@ -606,7 +606,7 @@ fn paso_tunel(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 /// Step 7: Publish the channel to the repo (so the fleet doesn't go blind).
 ///
 /// It is delegated to the binary (`megadaemon-core channel publish`): the logic of
-/// publicación YA es nativa ([`crate::channel`]) y no se reimplementa aquí.
+/// publishing is ALREADY native ([`crate::channel`]) and not reimplemented here.
 fn paso_canal(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     let bin = cfg.binario();
     if !bin.is_file() {
@@ -654,8 +654,8 @@ fn paso_canal(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 
 /// Step 8: the CSC (the recording feature).
 ///
-/// MEASURED: con `RecordingAllowed` a secas la grabación de llamadas es
-/// AUTOMÁTICA y SILENCIOSA (delito en España, art. 197 CP, y vulnera el
+/// MEASURED: with bare `RecordingAllowed`, call recording is
+/// AUTOMATIC and SILENT (a crime in Spain, art. 197 CP, and violates
 /// GDPR).  The patch engine is already native (`csc-patch`/`csc-verify`): here
 /// only the binary is invoked with the requested value.
 fn paso_csc(cfg: &super::Config, valor: &str) -> crate::repair_environment::Eslabon {
@@ -705,7 +705,7 @@ fn paso_csc(cfg: &super::Config, valor: &str) -> crate::repair_environment::Esla
     }
 }
 
-/// Step 9: The actual verification (the cockpit port).
+/// Step 9: real verification (the cockpit port).
 fn paso_verificacion(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     if super::puerto_escuchando(cfg.puerto) {
         eslabon(
@@ -730,22 +730,22 @@ fn paso_verificacion(cfg: &super::Config) -> crate::repair_environment::Eslabon 
 ///
 /// RULE (MEASURED 2026-11-30): **never** this person's ancestors are killed
 /// process (killing the father leaves the installation half done and can knock down the
-/// sesión de Termux).
+/// Termux session).
 ///
 /// And **never forks by PID** when traversing `/proc`: all inventory exits
-/// de [`crate::procs::procesos`].
+/// from [`crate::procs::procesos`].
 ///
 /// And only what is **demonstrably from this installation** is touched on:
-/// * el daemon: su `argv` lleva el prefijo (`$PREFIX/megadaemon-core`);
+/// * daemon: its `argv` carries the prefix (`$PREFIX/megadaemon-core`);
 /// * single-run tools: their `argv` is prefixed or
-///   ruta de Termux (`/data/data/com.termux/`);
+///   Termux path (`/data/data/com.termux/`);
 /// * cloudflared: Your `argv` takes the Termux prefix or path.
 ///
-/// MEASURED (2026-11-30): sin este filtro, un `instalar` en un host que tenga
-/// OTROS `megadaemon-core` (otro nodo, otro agente) los mataría: el proceso
+/// MEASURED (2026-11-30): without this filter, `instalar` on a host with
+/// OTHER `megadaemon-core` processes (another node, another agent) would kill them:
 /// You cannot touch someone else's name just because you have the same name.
 ///
-/// `simular = true` ⇒ **no se mata nada**, sólo se dice qué se mataría
+/// `simular = true` => **nothing is killed**, only reports what would be killed
 /// (`--dry-run` mode: this is what is used in testing and diagnosis).
 pub fn limpiar_procesos(cfg: &super::Config, purgar_antigravity: bool, simular: bool) -> Limpieza {
     let mut out = Limpieza::default();
@@ -773,7 +773,7 @@ pub fn limpiar_procesos(cfg: &super::Config, purgar_antigravity: bool, simular: 
     };
 
     // 1) our one-run tools: if they're still alive, they're
-    //    ATASCADAS.
+    //    STUCK.
     let atascadas = [
         "md-clipboard",
         "md-dict",
@@ -807,7 +807,7 @@ pub fn limpiar_procesos(cfg: &super::Config, purgar_antigravity: bool, simular: 
         );
     }
 
-    // 3) megadaemon-core duplicado.
+    // 3) duplicate megadaemon-core.
     let daemons = pids_nuestros("megadaemon-core");
     for (i, pid) in daemons.iter().enumerate() {
         if i == 0 {
@@ -817,8 +817,8 @@ pub fn limpiar_procesos(cfg: &super::Config, purgar_antigravity: bool, simular: 
         matar(*pid, "megadaemon-core duplicado", &mut out);
     }
 
-    // 4) Antigravity: SÓLO con `--purgar-antigravity` (los workers del
-    //    language server se relanzan solos; la ventana principal NO se toca).
+    // 4) Antigravity: ONLY with `--purgar-antigravity` (language server
+    //    workers relaunch on their own; main window is NOT touched).
     if purgar_antigravity {
         for pid in pids_nuestros("language_server") {
             matar(pid, "worker de Antigravity (se relanza solo)", &mut out);
@@ -830,8 +830,8 @@ pub fn limpiar_procesos(cfg: &super::Config, purgar_antigravity: bool, simular: 
 
 /// Is this process **from this installation**?
 ///
-/// * su `argv` lleva el prefijo (`$PREFIX/megadaemon-core`), o
-/// * su `argv` lleva la ruta de Termux (`/data/data/com.termux/`), que es
+/// * its `argv` carries the prefix (`$PREFIX/megadaemon-core`), or
+/// * its `argv` carries the Termux path (`/data/data/com.termux/`), which is
 /// where mobile tools live.
 ///
 /// MEASURED (2026-11-30): without this filter, cleaning could kill the daemon
@@ -849,10 +849,10 @@ pub fn proceso_de_esta_instalacion(pid: i32, prefijo: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    // `pruebas` hangs off the parent (`instalador`), not `movil`.
     use super::super::pruebas::{foto, nombres, temporal};
 
-    /// Un móvil de mentira: `<tmp>/megadaemon` (prefijo) + `<tmp>/service.d`.
+    /// A mock phone: `<tmp>/megadaemon` (prefix) + `<tmp>/service.d`.
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {
         let raiz = temporal(nombre);
         let cfg = super::super::Config::de_prueba(&raiz);
@@ -860,15 +860,15 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // IDEMPOTENCIA
+    // IDEMPOTENCY
     // ------------------------------------------------------------------
 
     /// GOLDEN RULE (the one in the statement): **installing twice leaves EXACTLY
     /// the same state**.
     ///
     /// With the shell this did NOT happen: `install_service` wrote the file
-    /// siempre (`cp -f`) y `grep -q … || echo … >> env` the key was
-    /// duplicaba; además el shell dejaba copias `.bak` en `service.d` ⇒
+    /// always (`cp -f`) and `grep -q ... || echo ... >> env` duplicated
+    /// the key; also the shell left `.bak` copies in `service.d` =>
     /// Magisk executed them as if they were a second supervisor.
     #[test]
     fn instalar_dos_veces_no_cambia_nada() {
@@ -909,11 +909,11 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // LA FUENTE ÚNICA: `STACK`
+    // SINGLE SOURCE: `STACK`
     // ------------------------------------------------------------------
 
     /// The installer has to install **exactly** what it says
-    /// [`crate::stack::STACK`]: si mañana el stack cambia, el instalador
+    /// [`crate::stack::STACK`]: if the stack changes tomorrow, the installer
     /// changes with it (there is no list of its own that can be desynchronized).
     #[test]
     fn el_instalador_usa_la_lista_stack_y_no_una_copia() {
@@ -930,7 +930,7 @@ mod tests {
                 "el contenido instalado no es el de STACK ({})",
                 e.origen
             );
-            // Y el hash es el esperado (el que calcula `stack::hash_esperado`).
+            // And the hash matches expected (computed by `stack::hash_esperado`).
             assert_eq!(
                 crate::stack::hash_de(&ruta).as_deref(),
                 Some(crate::stack::hash_esperado(e).as_str()),
@@ -942,13 +942,13 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // LA RUTA CANÓNICA NO SE DUPLICA
+    // CANONICAL PATH IS NOT DUPLICATED
     // ------------------------------------------------------------------
 
     /// MEASURED (2026-11-28, mobile): A `.bak-50k` copy of the supervisor was
-    /// quedaba en `/data/adb/service.d/` ⇒ **Magisk la ejecutaba igual** que
+    /// left in `/data/adb/service.d/` => **Magisk ran it just like**
     /// to canonical ⇒ two overseers fighting over the daemon and a tunnel
-    /// `mcp-legacy` relanzado en bucle (12 reinicios/15 min medidos).
+    /// `mcp-legacy` relaunched in a loop (12 restarts/15 min measured).
     #[test]
     fn la_ruta_canonica_no_se_duplica() {
         let (raiz, cfg) = movil_falso("instalar-dup");
@@ -999,7 +999,7 @@ mod tests {
     #[test]
     fn la_credencial_se_unifica_en_un_solo_sitio() {
         let (raiz, mut cfg) = movil_falso("instalar-key");
-        // El `state_dir` que usa el daemon de verdad es DISTINTO del sitio
+        // The `state_dir` the real daemon uses is DIFFERENT from the old
         // old (here the prefix).
         cfg.state_dir = raiz.join("estado-real").display().to_string();
         std::fs::create_dir_all(&cfg.state_dir).unwrap();
@@ -1012,7 +1012,7 @@ mod tests {
         let (origen, huella) = unificar_credencial(&cfg).expect("se tiene que unificar");
         assert_eq!(origen, viejo.display().to_string());
 
-        // It is now in the state_dir that the actual daemon uses, with 0600.
+        // Now it is in the state_dir the real daemon uses, with mode 0600.
         let destino = cfg.ruta_api_key();
         assert!(destino.is_file(), "la key tiene que estar en el state_dir");
         assert_eq!(
@@ -1061,7 +1061,7 @@ mod tests {
     fn la_limpieza_no_mata_a_nuestros_ancestros() {
         let (raiz, cfg) = movil_falso("instalar-limpieza");
         // In SIMULATION MODE: nothing is killed (the test cannot touch the
-        // procesos del host).
+        // host processes).
         let limpieza = limpiar_procesos(&cfg, false, true);
         for (pid, _) in &limpieza.matados {
             assert!(

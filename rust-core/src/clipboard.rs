@@ -1,10 +1,10 @@
-//! Gestor de portapapeles **distribuido**.
+//! **Distributed** clipboard manager.
 //!
 //! # Why this is not "another clipboard manager"
 //!
 //! Android clipboard managers are broken by system design:
 //!
-//! | Android | Limitación | Consecuencia |
+//! | Android | Limitation | Consequence |
 //! |---|---|---|
 //! | 10 (API 29) | an app in the background **cannot read** the clipboard | only works with the app in the foreground |
 //! | 12 (API 31) | when reading, the warning "pasted from..." appears | the user sees where each paste comes from |
@@ -12,18 +12,18 @@
 //!
 //! The usual answer: a **close-up service** + a
 //! notification, and the user has to tap the notification every time. Is
-//! molesto, consume batería y no es fiable.
+//! annoying, drains battery, and is unreliable.
 //!
 //! # The four routes, and which one MegaDaemon uses
 //!
-//! 1. **`ACTION_PROCESS_TEXT`** (la de Text Tools, `corphish/TextTools`):
-//! the user selects text ⇒ the system **gives it to you** in the menu
-//!    de contexto. Sin restricción de segundo plano, sin aviso, sin
+//! 1. **`ACTION_PROCESS_TEXT`** (Text Tools style, `corphish/TextTools`):
+//!    the user selects text ⇒ the system **hands it over** in the context
+//!    menu. No background restriction, no toast, no notification.
 //! notification. It is the way that works on any Android 10+ without root.
 //! 2. **Root (which uses this module by default)**: the daemon runs as
 //! `root`, so you can talk to the clipboard service
-//! directly (binder) without the policy by UID: **reads and writes in
-//!    segundo plano, sin avisos y sin primer plano**. Ninguna app normal
+//!    directly (binder) without UID policy: **reads and writes in the
+//!    background, with no toasts and no foreground service**. No normal app
 //! can do this.
 //! 3. **Own Keyboard (IME)**: An IME has access to the clipboard. It is the
 //! Cleaner way if you want automatic capture.
@@ -32,22 +32,22 @@
 //! # What you contribute over others
 //!
 //! * **Distinguished**: he does not keep what he should not. A key, token or OTP
-//!   se clasifican como **sensibles** y **no entran al historial persistente**
+//!   are classified as **sensitive** and **excluded from persistent history**
 //! by default (live with short TTL).
 //! * **Distributed**: items travel through the mesh between nodes with rules
 //! by destiny; The mobile can **push** the PC and vice versa.
 //! * **With expiration**: "delete this in 30 s" as in a key manager.
 //! * **Encryption at rest**: AEGIS-256 + Argon2id (the canonical modules of the
-//!   repo), no un AES cualquiera.
+//!   repo), not some ad-hoc AES.
 //! * **Auditable without filtering**: the content is never written to the log.
 //!
 //! # What is NOT VERIFIED remains here
 //!
-//! Los dos proveedores root usan `cmd clipboard` y `service call clipboard`.
-//! **They are not measured on this Samsung**: you have to execute the commands of the
-//! `docs/CLIPBOARD.md` en el móvil y anotar qué responde.  Si ninguno
-//! funciona, el módulo degrada al proveedor `PushClipboard` (items
-//! pushed by PROCESS_TEXT/IME), which **always** works.
+//! Both root providers use `cmd clipboard` and `service call clipboard`.
+//! **Unmeasured on this Samsung**: run the commands in `docs/CLIPBOARD.md`
+//! on the phone and record the responses. If neither works, the module
+//! degrades to `PushClipboard` (items pushed via PROCESS_TEXT/IME), which
+//! **always** works.
 
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -55,13 +55,13 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 /// Maximum size of an item (a clipboard with a giant BASE64 is not a
-/// portapapeles, es una fuga de memoria).
+/// clipboard, it is a memory leak).
 pub const MAX_ITEM_BYTES: usize = 64 * 1024;
 
 /// Default entries in history.
 pub const MAX_ENTRADAS: usize = 200;
 
-/// Bytes máximos del historial completo.
+/// Maximum bytes for the entire history.
 pub const MAX_HISTORIAL_BYTES: usize = 2 * 1024 * 1024;
 
 /// The maximum size of an item (the knob decides it).
@@ -109,21 +109,21 @@ impl Tipo {
 /// A history item.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
-    /// Identificador estable (hash del texto + timestamp).
+    /// Stable identifier (hash of text + timestamp).
     pub id: String,
-    /// El contenido.
+    /// The content.
     pub texto: String,
-    /// Clasificación automática.
+    /// Automatic classification.
     pub tipo: Tipo,
-    /// Epoch de captura.
+    /// Capture epoch.
     pub ts: u64,
     /// Where it comes from (app package, or "manual").
     pub origen: String,
-    /// Segundos hasta expirar (si expira).
+    /// Seconds until expiration (if expiring).
     pub ttl_s: Option<u64>,
-    /// No se persiste en el historial (sensibles y efímeros).
+    /// Not persisted in history (sensitive and ephemeral items).
     pub efimero: bool,
-    /// Clasificado como sensible (clave, token, OTP).
+    /// Classified as sensitive (key, token, OTP).
     pub sensible: bool,
 }
 
@@ -143,7 +143,7 @@ impl Item {
         }
     }
 
-    /// ¿Ha expirado?
+    /// Has it expired?
     pub fn expirado(&self, ahora: u64) -> bool {
         match self.ttl_s {
             Some(ttl) => ahora.saturating_sub(self.ts) >= ttl,
@@ -236,11 +236,11 @@ pub fn clasificar(texto: &str) -> Tipo {
             return Tipo::Json;
         }
     }
-    // Un código de 4-8 dígitos con contexto de "código" => OTP.
+    // A 4-8 digit code with "code" context => OTP.
     if parece_codigo(t) {
         return Tipo::Codigo;
     }
-    // Teléfono: dígitos, espacios, +, guiones y paréntesis; 7-15 dígitos.
+    // Phone: digits, spaces, +, hyphens, and parentheses; 7-15 digits.
     let digitos: usize = t.chars().filter(|c| c.is_ascii_digit()).count();
     let otros = t
         .chars()
@@ -258,10 +258,10 @@ pub fn clasificar(texto: &str) -> Tipo {
 /// context (up to 24 non-numeric characters: "your code is " = 12).
 ///
 /// This separates the true cases:
-///   * "123456"       -> 1 grupo de 6            => código
-///   * "código: 123456" -> 1 grupo + contexto   => código
-///   * "600 123 456"  -> 3 grupos                => teléfono (no código)
-///   * "600123456"    -> 1 grupo de 9            => teléfono (no código)
+///   * "123456"         -> 1 group of 6             => code
+///   * "code: 123456"   -> 1 group + context        => code
+///   * "600 123 456"    -> 3 groups                 => phone (not code)
+///   * "600123456"      -> 1 group of 9             => phone (not code)
 fn parece_codigo(t: &str) -> bool {
     let grupos: Vec<&str> = t
         .split(|c: char| !c.is_ascii_digit())
@@ -299,7 +299,7 @@ const PALABRAS_SENSIBLES: &[&str] = &[
 ///
 /// A loose 6-digit code **does not** dial sensitive on its own (it may
 /// be a telephone number or an order code); yes it is marked if it comes
-/// con contexto ("tu código es 123456").
+/// with context ("your code is 123456").
 pub fn es_sensible(texto: &str) -> bool {
     let t = texto.to_lowercase();
     if PALABRAS_SENSIBLES.iter().any(|p| t.contains(p)) {
@@ -311,16 +311,16 @@ pub fn es_sensible(texto: &str) -> bool {
     parece_codigo(&t)
 }
 
-// ── El historial ──────────────────────────────────────────────────────────
+// ── History ──────────────────────────────────────────────────────────────
 
-/// Reglas del historial.
+/// History rules.
 #[derive(Debug, Clone)]
 pub struct Reglas {
-    /// Entradas máxima.
+    /// Maximum entries.
     pub max_entradas: usize,
-    /// Bytes máximos del historial.
+    /// Maximum total history bytes.
     pub max_bytes: usize,
-    /// Bytes máximos por item.
+    /// Maximum bytes per item.
     pub max_item_bytes: usize,
     /// Save sensitive items in persistent history?
     pub persistir_sensibles: bool,
@@ -353,7 +353,7 @@ impl Historial {
         }
     }
 
-    /// Historial con reglas propias.
+    /// History with custom rules.
     pub fn con_reglas(reglas: Reglas) -> Historial {
         Historial {
             items: VecDeque::new(),
@@ -364,11 +364,11 @@ impl Historial {
     /// Add an item.
     ///
     /// * **dedup**: if the text was already there, it is moved to the front and updated
-    ///   su `ts` (y su `id`), en vez de duplicarlo.
-    /// * los **sensibles** no se guardan si `persistir_sensibles == false`.
-    /// * se **purgan** los expirados y se recorta al máximo.
+    ///   its `ts` (and `id`), rather than duplicating it.
+    /// * **sensitive** items are skipped when `persistir_sensibles == false`.
+    /// * expired items are **purged** and history is trimmed to the cap.
     ///
-    /// Devuelve `true` si el item ha quedado en el historial.
+    /// Returns `true` if the item was kept in history.
     pub fn push(&mut self, item: Item) -> bool {
         let ahora = item.ts;
         self.purgar(ahora);
@@ -385,12 +385,12 @@ impl Historial {
         true
     }
 
-    /// Quita los items expirados.
+    /// Removes expired items.
     pub fn purgar(&mut self, ahora: u64) {
         self.items.retain(|i| !i.expirado(ahora));
     }
 
-    /// Recorta a los máximos configurados.
+    /// Trims to configured limits.
     fn recortar(&mut self) {
         while self.items.len() > self.reglas.max_entradas {
             self.items.pop_back();
@@ -409,22 +409,22 @@ impl Historial {
         self.items.iter().collect()
     }
 
-    /// Número de items.
+    /// Number of items.
     pub fn len(&self) -> usize {
         self.items.len()
     }
 
-    /// ¿Vacío?
+    /// Empty?
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
-    /// Borra todo.
+    /// Clears all items.
     pub fn limpiar(&mut self) {
         self.items.clear();
     }
 
-    /// Busca por subcadena (case-insensitive).  Devuelve hasta `limite`.
+    /// Case-insensitive substring search. Returns up to `limite` items.
     pub fn buscar(&self, q: &str, limite: usize) -> Vec<&Item> {
         if q.is_empty() {
             return self.items.iter().take(limite).collect();
@@ -437,7 +437,7 @@ impl Historial {
             .collect()
     }
 
-    /// Busca por id exacto.
+    /// Lookup by exact ID.
     pub fn por_id(&self, id: &str) -> Option<&Item> {
         self.items.iter().find(|i| i.id == id)
     }
@@ -448,26 +448,26 @@ impl Historial {
     }
 }
 
-// ── Proveedores ───────────────────────────────────────────────────────────
+// ── Providers ────────────────────────────────────────────────────────────
 
-/// Fuente del portapapeles.
+/// Clipboard source.
 pub trait ClipboardProvider {
     /// Reads the current content (or `None` if empty).
     fn leer(&self) -> Result<Option<String>, String>;
-    /// Escribe contenido en el portapapeles.
+    /// Writes content to the clipboard.
     fn escribir(&self, texto: &str) -> Result<(), String>;
     /// Provider name (for diagnosis).
     fn nombre(&self) -> &'static str;
 }
 
-/// Proveedor en memoria (tests y simulación).
+/// In-memory provider (tests and simulation).
 #[derive(Debug, Default)]
 pub struct MockClipboard {
     pub contenido: std::sync::Mutex<Option<String>>,
 }
 
 impl MockClipboard {
-    /// Proveedor nuevo, vacío.
+    /// New empty provider.
     pub fn nuevo() -> MockClipboard {
         MockClipboard::default()
     }
@@ -487,7 +487,7 @@ impl ClipboardProvider for MockClipboard {
 }
 
 /// Provider that **receives** the items pushed from within the process
-/// (lo que llega por `ACTION_PROCESS_TEXT`, el IME o accesibilidad).
+/// (arriving via `ACTION_PROCESS_TEXT`, IME, or accessibility).
 ///
 /// This one **always** works: it doesn't depend on the system or root.
 #[derive(Debug, Default)]
@@ -496,7 +496,7 @@ pub struct PushClipboard {
 }
 
 impl PushClipboard {
-    /// Proveedor nuevo, vacío.
+    /// New empty provider.
     pub fn nuevo() -> PushClipboard {
         PushClipboard::default()
     }
@@ -524,7 +524,7 @@ impl ClipboardProvider for PushClipboard {
     }
 }
 
-/// Proveedor root vía `cmd clipboard`.
+/// Root provider via `cmd clipboard`.
 ///
 /// **NOT VERIFIED on this device**: you have to measure if the binary exists
 /// and whether the root shell can use it.  Downgrade: If it fails, the history
@@ -563,7 +563,7 @@ impl ClipboardProvider for CmdClipboard {
     }
 }
 
-/// Proveedor root vía `service call clipboard`.
+/// Root provider via `service call clipboard`.
 ///
 /// **NOT VERIFIED** (and the binder API changes between Android versions:
 /// transaction number and `Parcel` format are not stable).
@@ -584,8 +584,8 @@ impl ClipboardProvider for ServiceCallClipboard {
 
 /// Choose the best provider available in this environment.
 ///
-/// 1. `cmd clipboard` (root) → lectura en segundo plano sin avisos.
-/// 2. `PushClipboard` → siempre funciona (lo alimentan PROCESS_TEXT/IME).
+/// 1. `cmd clipboard` (root) → background read with no toasts.
+/// 2. `PushClipboard` → always works (fed by PROCESS_TEXT/IME).
 pub fn proveedor_por_defecto() -> Box<dyn ClipboardProvider> {
     let cmd = CmdClipboard;
     if cmd.leer().is_ok() {
@@ -594,18 +594,18 @@ pub fn proveedor_por_defecto() -> Box<dyn ClipboardProvider> {
     Box::new(PushClipboard::nuevo())
 }
 
-// ── Distribución (malla) ──────────────────────────────────────────────────
+// ── Distribution (mesh) ──────────────────────────────────────────────────
 
-/// Reglas de sincronización entre nodos.
+/// Cross-node synchronization rules.
 #[derive(Debug, Clone)]
 pub struct ReglasSync {
     /// Only send ephemeral items (sensitive ones)?
     pub solo_efimeros: bool,
     /// Packets that are NOT captured or sent.
     pub excluir_apps: Vec<String>,
-    /// TTL máximo que se propaga (0 = no caduca).
+    /// Maximum propagated TTL (0 = does not expire).
     pub ttl_max_s: u64,
-    /// ¿Se pueden propagar items sensibles?
+    /// Whether sensitive items may be propagated.
     pub permitir_sensibles: bool,
 }
 
@@ -648,7 +648,7 @@ pub fn puede_propagarse(item: &Item, reglas: &ReglasSync) -> bool {
     true
 }
 
-/// Prepara la línea de malla de un item (o `None` si las reglas lo excluyen).
+/// Builds the mesh line for an item (or `None` if excluded by rules).
 pub fn a_malla(item: &Item, reglas: &ReglasSync) -> Option<String> {
     if !puede_propagarse(item, reglas) {
         return None;
@@ -691,14 +691,14 @@ pub fn fusionar(h: &mut Historial, item: Item, ahora: u64) -> bool {
     h.push(it)
 }
 
-// ── Persistencia ──────────────────────────────────────────────────────────
+// ── Persistence ──────────────────────────────────────────────────────────
 
 /// Magic of the encrypted file.
 pub const MAGIC_CIFRADO: &[u8; 5] = b"MCLP1";
 
-/// Escribe el historial.
+/// Writes history.
 ///
-/// Con `passphrase`: **cifrado** con AEGIS-256 y clave derivada con Argon2id
+/// With `passphrase`: **encrypted** with AEGIS-256 and Argon2id-derived key
 /// (the canonical modules of the repo).  No passphrase: flat NDJSON, that is
 /// what is used for the ephemeral state.
 pub fn guardar(ruta: &Path, items: &[&Item], passphrase: Option<&str>) -> Result<(), String> {
@@ -726,7 +726,7 @@ pub fn guardar(ruta: &Path, items: &[&Item], passphrase: Option<&str>) -> Result
                 let _ = std::fs::create_dir_all(p);
             }
             std::fs::write(ruta, out).map_err(|e| format!("escribir {}: {e}", ruta.display()))?;
-            // 0600: contiene material sensible.
+            // 0600: contains sensitive material.
             set_0600(ruta);
             Ok(())
         }
@@ -741,7 +741,7 @@ pub fn guardar(ruta: &Path, items: &[&Item], passphrase: Option<&str>) -> Result
     }
 }
 
-/// Lee el historial (cifrado o plano).
+/// Reads history (encrypted or plaintext).
 pub fn cargar(ruta: &Path, passphrase: Option<&str>) -> Result<Vec<Item>, String> {
     let bytes = std::fs::read(ruta).map_err(|e| format!("leer {}: {e}", ruta.display()))?;
     if bytes.len() >= MAGIC_CIFRADO.len() && &bytes[..MAGIC_CIFRADO.len()] == MAGIC_CIFRADO {
@@ -763,7 +763,7 @@ pub fn cargar(ruta: &Path, passphrase: Option<&str>) -> Result<Vec<Item>, String
     }
 }
 
-/// Parsea el NDJSON de items.
+/// Parses item NDJSON.
 fn parsear_ndjson(ndjson: &str) -> Result<Vec<Item>, String> {
     let mut out = Vec::new();
     for l in ndjson.lines() {
@@ -815,7 +815,7 @@ pub fn set_0600(ruta: &Path) {
 
 // ── Actions (shared by the cockpit and the MCP tool) ───────────────
 
-/// Ruta del historial dentro del `state_dir`.
+/// History file path inside `state_dir`.
 pub fn ruta_historial(state_dir: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(state_dir).join("clipboard.ndjson")
 }
@@ -839,7 +839,7 @@ pub fn guardar_historial(state_dir: &str, h: &Historial) -> Result<(), String> {
 
 /// Performs a clipboard manager action.
 ///
-/// Acciones: `list`, `put`, `get`, `search`, `clear`, `copy`, `status`.
+/// Actions: `list`, `put`, `get`, `search`, `clear`, `copy`, `status`.
 ///
 /// The content is **never** written to the log: here it is only returned in the
 /// response, which is already going through the authenticated channel.
@@ -1011,7 +1011,7 @@ mod tests {
         assert!(h.push(item("adios", 2)));
         assert!(h.push(item("hola", 3)));
         assert_eq!(h.len(), 2);
-        // el repetido va al frente
+        // duplicate moves to front
         assert_eq!(h.items()[0].texto, "hola");
     }
 
@@ -1036,7 +1036,7 @@ mod tests {
     fn lo_efimero_caduca() {
         let mut h = Historial::nuevo();
         let mut i = item("secreto", 100);
-        i.sensible = false; // para que entre
+        i.sensible = false; // so it is admitted
         i.efimero = false;
         i.ttl_s = Some(10);
         assert!(h.push(i));
@@ -1055,7 +1055,7 @@ mod tests {
             h.push(item(&format!("texto{i}"), i as u64));
         }
         assert_eq!(h.len(), 3);
-        // se quedan los mas recientes
+        // most recent items are kept
         assert_eq!(h.items()[0].texto, "texto9");
     }
 

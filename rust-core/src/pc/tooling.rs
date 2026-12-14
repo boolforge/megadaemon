@@ -1,30 +1,30 @@
-//! FRENTE 6 — `tooling.rs`: el TOOLING que quedaba en shell, en nativo.
+//! FRONT 6 — `tooling.rs`: remaining shell TOOLING, now native.
 //!
-//! PORT DE
+//! PORT OF
 //! --------
-//! * `tools/md-recordings.sh` (129 líneas).
-//! * `tools/md_backup_prueba.sh` (145 líneas).
-//! * `tools/swift_extract.sh` (144 líneas).
-//! * `tools/md_mcp.sh` (127 líneas).
-//! * `tools/kernel_backup_drive.sh` (113 líneas).
-//! * `tools/agy_install_token.sh` (102 líneas).
+//! * `tools/md-recordings.sh` (129 lines).
+//! * `tools/md_backup_prueba.sh` (145 lines).
+//! * `tools/swift_extract.sh` (144 lines).
+//! * `tools/md_mcp.sh` (127 lines).
+//! * `tools/kernel_backup_drive.sh` (113 lines).
+//! * `tools/agy_install_token.sh` (102 lines).
 //!
 //! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
-//! * `tools/md-recordings.sh` era YA un envoltorio del binario nativo
+//! * `tools/md-recordings.sh` was ALREADY a wrapper around the native binary
 //! `rust-core/src/bin/md-recordings.rs` ⇒ here **the module is exposed**
-//!   `recordings` (`escanear` / `respaldar` / `verificar`) como función de
-//!   biblioteca, y se porta su `--self-test` (que comprobaba que el MANIFEST
-//!   es idempotente).
-//! * `tools/md_backup_prueba.sh` era un arnés sobre el binario nativo
+//!   `recordings` (`escanear` / `respaldar` / `verificar`) as a library
+//!   function, and ports its `--self-test` (which checked that MANIFEST
+//!   is idempotent).
+//! * `tools/md_backup_prueba.sh` was a harness over the native binary
 //! `md-backup` ⇒ here the HARNESS is carried (state before/after) and
 //! **reuses** the engine (`backup_apps`), without reimplementing the upload.
-//! * `tools/kernel_backup_drive.sh` reimplementaba a mano el troceado
-//!   resumible de Drive ⇒ aquí se **reutiliza** `drive_client::chunk_plan`
+//! * `tools/kernel_backup_drive.sh` hand-reimplemented resumable Drive
+//!   chunking => here we **reuse** `drive_client::chunk_plan`
 //! (which already adjusts to the 256 KiB granularity that Drive requires).
-//! * `tools/agy_install_token.sh` acuñaba el token con un `agy_auth.py`
-//!   (Python) ⇒ aquí se **reutiliza** `google_auth::refresh_from_file` (que
-//!   ya habla con `oauth2.googleapis.com` y cachea).
+//! * `tools/agy_install_token.sh` minted the token with `agy_auth.py`
+//!   (Python) => here we **reuse** `google_auth::refresh_from_file` (which
+//!   already talks to `oauth2.googleapis.com` and caches).
 
 #![warn(missing_docs)]
 
@@ -33,18 +33,18 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 // ─────────────────────────────────────────────────────────────────────────────
-// `tools/md-recordings.sh` — YA ERA NATIVO (`bin/md-recordings.rs`)
+// `tools/md-recordings.sh` — ALREADY NATIVE (`bin/md-recordings.rs`)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Unified inventory of the recordings of an audio root.
 ///
-/// Delega en `recordings::escanear` (el motor que ya usaba el binario
+/// Delegates to `recordings::escanear` (the engine already used by
 /// `md-recordings`).
 pub fn indice_grabaciones(raiz_audio: &str) -> Vec<crate::recordings::Recording> {
     crate::recordings::escanear(raiz_audio)
 }
 
-/// Copia de seguridad incremental con MANIFEST.
+/// Incremental backup with MANIFEST.
 pub fn respaldar_grabaciones(
     raiz_audio: &str,
     destino: &Path,
@@ -112,7 +112,7 @@ pub fn hash_manifest(destino: &Path) -> String {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// `tools/md_backup_prueba.sh` — el ARNÉS sobre el motor nativo `md-backup`
+// `tools/md_backup_prueba.sh` — HARNESS over native `md-backup` engine
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Default test apps (MEASUREMENTS on mobile on 2026-11-22).
@@ -124,13 +124,13 @@ com.google.android.youtube,com.google.android.apps.messaging";
 pub struct EstadoMovil {
     /// `/proc/loadavg`.
     pub loadavg: String,
-    /// `MemAvailable` de `/proc/meminfo`, en KiB.
+    /// `MemAvailable` from `/proc/meminfo`, in KiB.
     pub mem_libre_kb: u64,
-    /// Espacio libre de la partición de datos, en KiB.
+    /// Free space on the data partition, in KiB.
     pub disco_libre_kb: u64,
     /// Total size of the data partition, in KiB.
     pub disco_total_kb: u64,
-    /// Núcleos (`/proc/cpuinfo`).
+    /// Cores (`/proc/cpuinfo`).
     pub nproc: u32,
 }
 
@@ -161,13 +161,13 @@ pub fn estado_movil(proc_root: &Path) -> EstadoMovil {
 /// One test step (one `md-backup` binary command).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Paso {
-    /// Nombre del paso.
+    /// Step name.
     pub nombre: String,
-    /// Argumentos (el primero es el subcomando).
+    /// Arguments (first is the subcommand).
     pub args: Vec<String>,
 }
 
-/// Plan de la prueba de backup (`md_backup_prueba.sh`).
+/// Backup test plan (`md_backup_prueba.sh`).
 ///
 /// The engine is already native (`md-backup`); here the **plan** is built with
 /// the same flags that the script used.
@@ -287,7 +287,7 @@ pub fn plan_prueba_backup(
     ]
 }
 
-/// Comparativa antes/después de la prueba (el `ESTADO DESPUÉS` del shell).
+/// Before/after comparison of the test (shell's `ESTADO DESPUES`).
 pub fn comparar(antes: &EstadoMovil, despues: &EstadoMovil) -> String {
     format!(
         "loadavg: {} -> {}\nmem libre: {} kB -> {} kB\ndisco: {} kB libres -> {} kB libres",
@@ -304,7 +304,7 @@ pub fn comparar(antes: &EstadoMovil, despues: &EstadoMovil) -> String {
 // `tools/swift_extract.sh`
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Paquete de Swift Backup en Android.
+/// Swift Backup package on Android.
 pub const PAQUETE_SWIFT: &str = "org.swiftapps.swiftbackup";
 
 /// Mobile routes that the script extracted (label -> route).
@@ -326,10 +326,10 @@ pub fn rutas_de_interes() -> Vec<(&'static str, String)> {
     ]
 }
 
-/// Busca un token OAuth de Google Drive (`ya29.` + 40 caracteres) en un texto.
+/// Searches for a Google Drive OAuth token (`ya29.` + 40 chars) in text.
 ///
-/// El script lo hacía con `grep -rhaoE 'ya29\.[A-Za-z0-9_.-]{40,}'` ⇒ aquí se
-/// hace a mano (sin `regex`, que no está en las dependencias del crate).
+/// The script used `grep -rhaoE 'ya29\.[A-Za-z0-9_.-]{40,}'` => done
+/// by hand here (no `regex` crate in dependencies).
 pub fn buscar_token_drive(texto: &str) -> Option<String> {
     let mut pos = 0usize;
     while let Some(rel) = texto[pos..].find("ya29.") {
@@ -348,7 +348,7 @@ pub fn buscar_token_drive(texto: &str) -> Option<String> {
 
 /// Parse the output of `find -printf '%s %p\n'` (size and path).
 ///
-/// El script hacía `find ... -printf '%s %p\n' | sort -rn | head -60`.
+/// The script ran `find ... -printf '%s %p\n' | sort -rn | head -60`.
 pub fn lista_de_ficheros(texto: &str, limite: usize) -> Vec<(u64, String)> {
     let mut v: Vec<(u64, String)> = texto
         .lines()
@@ -369,27 +369,27 @@ pub fn guardar_secreto(destino: &Path, datos: &[u8]) -> Result<(), String> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// `tools/md_mcp.sh` — cliente MCP
+// `tools/md_mcp.sh` — MCP client
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Salida de una tool MCP.
+/// Output of an MCP tool.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct SalidaTool {
-    /// `stdout` de la tool.
+    /// Tool `stdout`.
     pub stdout: String,
     /// `stderr` from the tool (truncated, as in the shell).
     pub stderr: String,
-    /// Código de salida (si la tool lo da).
+    /// Exit code (if provided by the tool).
     pub exit_code: Option<i64>,
-    /// Duración en ms (si la tool lo da).
+    /// Duration in ms (if provided by the tool).
     pub duration_ms: Option<u64>,
 }
 
 /// Unpacks the output of an MCP tool.
 ///
 /// MEASURED: there are two ways depending on the server: `structuredContent.result` (with
-/// `stdout`/`stderr`/`exit_code`/`duration_ms`) y `content[].text` con el
-/// JSON serializado dentro.
+/// `stdout`/`stderr`/`exit_code`/`duration_ms`) and `content[].text` with
+/// serialized JSON inside.
 pub fn desempaqueta_tool(v: &Value) -> SalidaTool {
     let mut out = SalidaTool::default();
     let r = v.get("result");
@@ -437,7 +437,7 @@ pub fn desempaqueta_tool(v: &Value) -> SalidaTool {
     out
 }
 
-/// Lista las tools MCP (`tools/list`).
+/// Lists MCP tools (`tools/list`).
 pub fn listar_tools(
     kanal: &mut dyn Canal,
     url_base: &str,
@@ -476,7 +476,7 @@ pub fn listar_tools(
         .collect())
 }
 
-/// Llama a una tool MCP (`tools/call`) y devuelve su salida.
+/// Calls an MCP tool (`tools/call`) and returns its output.
 pub fn llamar_tool(
     kanal: &mut dyn Canal,
     url_base: &str,
@@ -525,27 +525,27 @@ fn post_mcp(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Summarizable upload chunk size (MEASURED: Drive requires multiples
-/// de 256 KiB; el script usaba 8 MiB).
+/// of 256 KiB; the script used 8 MiB).
 pub const TROZO_KERNEL: u64 = 8 * 1024 * 1024;
 
-/// Plan de subida de una imagen de partición.
+/// Upload plan for a partition image.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlanSubida {
-    /// Nombre local.
+    /// Local name.
     pub nombre: String,
-    /// Ruta local.
+    /// Local path.
     pub ruta: PathBuf,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub bytes: u64,
     /// SHA-256 local.
     pub sha256: String,
-    /// Trozos de la subida resumible.
+    /// Resumable upload chunks.
     pub trozos: Vec<crate::drive_client::DriveChunkRange>,
 }
 
 /// Upload plan for all `.img` images in a directory.
 ///
-/// El troceado **NO** se reimplementa: se usa `drive_client::chunk_plan`
+/// Chunking is **NOT** reimplemented: uses `drive_client::chunk_plan`
 /// (which already adjusts the size to the 256 KiB granularity that Drive requires).
 pub fn plan_kernel(dir: &Path, prefijo_nombre: &str) -> Vec<PlanSubida> {
     let mut out = Vec::new();
@@ -585,10 +585,10 @@ pub fn plan_kernel(dir: &Path, prefijo_nombre: &str) -> Vec<PlanSubida> {
     out
 }
 
-/// La cabecera `Content-Range` de un trozo (`bytes 0-8388607/12345`).
+/// `Content-Range` header of a chunk (`bytes 0-8388607/12345`).
 ///
 /// The last bit may not be a multiple of 256 KiB: Drive requires it only in
-/// the intermediate pieces; the end can take the actual length.
+/// intermediate chunks; the final one can have the real length.
 pub fn content_rango(r: &crate::drive_client::DriveChunkRange, total: u64) -> String {
     format!("bytes {}-{}/{}", r.start, r.end, total)
 }
@@ -621,10 +621,10 @@ pub fn verificar_md5(md5_drive: &str, md5_local: &str) -> bool {
 
 /// Name of the token file that the Antigravity Language Server opens.
 ///
-/// MEASURED (2026-11-26): el LS abre exactamente
-/// `$HOME/.gemini/jetski-standalone-oauth-token` y lo deserializa como JSON.
-/// Sin ese fichero responde "error getting token source: You are not logged
-/// into Antigravity" y NO emite ninguna petición a la API.
+/// MEASURED (2026-11-26): the LS opens exactly
+/// `$HOME/.gemini/jetski-standalone-oauth-token` and deserializes it as JSON.
+/// Without that file it responds "error getting token source: You are not logged
+/// into Antigravity" and sends NO API requests.
 pub const FICHERO_TOKEN_AGY: &str = "jetski-standalone-oauth-token";
 
 /// Bases where a `.gemini` can be (those in the script).
@@ -641,8 +641,8 @@ pub fn bases_gemini() -> Vec<PathBuf> {
 
 /// All `.gemini` directories in a database set.
 ///
-/// Réplica del script: por cada base se miran `.gemini`, `files/.gemini` y
-/// `home/.gemini`; si no sale ninguno, se hace la búsqueda de respaldo
+/// Replicates the script: for each base checks `.gemini`, `files/.gemini`, and
+/// `home/.gemini`; if none found, falls back to search
 /// (`find /data -maxdepth 5 -type d -name .gemini`).
 pub fn directorios_gemini(bases: &[PathBuf]) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
@@ -659,7 +659,7 @@ pub fn directorios_gemini(bases: &[PathBuf]) -> Vec<PathBuf> {
 
 /// Installs the token in all `.gemini` directories (0600).
 ///
-/// Devuelve el nº de ubicaciones preparadas. **No** imprime ningún valor de
+/// Returns number of prepared locations. Prints **no** token
 /// token (lengths only), as the script required.
 pub fn instalar_token(dirs: &[PathBuf], contenido: &[u8]) -> Result<usize, String> {
     let mut n = 0usize;
@@ -675,11 +675,11 @@ pub fn instalar_token(dirs: &[PathBuf], contenido: &[u8]) -> Result<usize, Strin
     Ok(n)
 }
 
-/// Acuña un token real desde un `application_default_credentials.json`.
+/// Mints a real token from an `application_default_credentials.json`.
 ///
-/// Reutiliza `google_auth::refresh_from_file` (que ya habla con
+/// Reuses `google_auth::refresh_from_file` (which already talks to
 /// `oauth2.googleapis.com/token`). **No** token is printed: only your
-/// longitud.
+/// length.
 pub fn acuñar_token(adc: &Path) -> Result<String, String> {
     let t = crate::google_auth::refresh_from_file(adc)?;
     Ok(t.access_token)
@@ -721,7 +721,7 @@ mod tests {
     fn temporal(nombre: &str) -> PathBuf {
         // MEASURED (2026-12-01): two tests used the SAME temporal (the pid
         // NOT enough: the tests run IN PARALLEL within the same process) ⇒
-        // one deleted the other's directory and the CI came out red
+        // one deleted the other's directory and CI intermittently failed.
         // intermittent.  Each call uses its own directory.
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -750,7 +750,7 @@ mod tests {
             "sub",
             40,
         );
-        // El `upload --create` es el pipelining de verdad.
+        // `upload --create` is the real pipelining.
         let subida = plan
             .iter()
             .find(|p| p.nombre.contains("PIPELINING"))
@@ -758,7 +758,7 @@ mod tests {
         assert!(subida.args.contains(&"upload".to_string()));
         assert!(subida.args.contains(&"--create".to_string()));
         assert!(subida.args.contains(&"--verify-download".to_string()));
-        // El restore NUNCA va sin `--confirm`.
+        // Restore NEVER runs without `--confirm`.
         let rest = plan
             .iter()
             .find(|p| p.nombre.contains("RESTAURAR"))
@@ -792,7 +792,7 @@ mod tests {
         let t = buscar_token_drive(texto).unwrap();
         assert!(t.starts_with("ya29."));
         assert!(t.len() >= 44);
-        // Sin token => None.
+        // No token => None.
         assert!(buscar_token_drive("nada de nada").is_none());
         // A short `ya29.` does not count (40 characters required).
         assert!(buscar_token_drive("ya29.corto").is_none());
@@ -825,14 +825,14 @@ mod tests {
 
     #[test]
     fn la_salida_de_una_tool_se_desempaqueta() {
-        // Forma structuredContent.
+        // `structuredContent` form.
         let v = json!({"result": {"structuredContent": {"result": {
             "stdout": "hola", "stderr": "algo", "exit_code": 0, "duration_ms": 12}}}});
         let s = desempaqueta_tool(&v);
         assert_eq!(s.stdout, "hola");
         assert_eq!(s.exit_code, Some(0));
         assert_eq!(s.duration_ms, Some(12));
-        // Forma content[].text.
+        // `content[].text` form.
         let v = json!({"result": {"content": [{"text": "{\"result\": {\"stdout\": \"hola2\"}}"}]}});
         assert_eq!(desempaqueta_tool(&v).stdout, "hola2");
     }
@@ -883,7 +883,7 @@ mod tests {
         assert_eq!(plan.len(), 1, "sólo los .img");
         assert_eq!(plan[0].nombre, "kernel-backup-boot.img");
         assert_eq!(plan[0].bytes, 300 * 1024);
-        // El troceado es el de `drive_client` (granularidad de 256 KiB).
+        // Chunking uses `drive_client` (256 KiB granularity).
         assert!(!plan[0].trozos.is_empty());
         let r = content_rango(&plan[0].trozos[0], plan[0].bytes);
         assert!(r.starts_with("bytes 0-"));
@@ -945,12 +945,12 @@ mod tests {
 // SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Subcomandos que el root enchufa en `main.rs`.
+/// Subcommands wired into `main.rs`.
 ///
 /// ```text
 /// megadaemon-core tooling recordings {scan|backup|verify|self-test} [--root DIR] [--dest DIR]
 /// megadaemon-core tooling backup-prueba --bin MD-BACKUP [--state DIR] [--work DIR] [--folder ID]
-/// megadaemon-core tooling mcp {list|call TOOL JSON} --url URL --clave <FICHERO 0600>
+/// megadaemon-core tooling mcp {list|call TOOL JSON} --url URL --clave <FILE 0600>
 /// megadaemon-core tooling swift [--dest DIR]
 /// megadaemon-core tooling kernel-plan <DIR> [--prefijo P]
 /// megadaemon-core tooling agy-token <ADC>

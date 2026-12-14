@@ -1,15 +1,15 @@
-//! `re_fusion` — reconstrucción **multi-método** de un binario.
+//! `re_fusion` — **multi-method** binary reconstruction.
 //!
 //! The idea (explicitly requested): **various engines, comparison and fusion**.
-//! Ninguna herramienta sola da la reconstrucción completa:
+//! No single tool yields a complete reconstruction:
 //!
-//! | método | qué aporta de verdad | límite |
+//! | method | what it actually provides | limit |
 //! |---|---|---|
-//! | `motor` (re_engine) | formato, secciones, cadenas cifradas, predicados opacos, MBA, CFF | heurístico, no descompila |
+//! | `motor` (re_engine) | format, sections, encrypted strings, opaque predicates, MBA, CFF | heuristic, does not decompile |
 //! | `die` (DiE + Binwalk) | format family, OS, compiler, mitigations, entropy, embedded signatures | doesn't see the logic |
-//! | `rizin` (frida_dbi) | funciones, imports, exports, strings **con direcciones** | no pseudocódigo |
-//! | `ghidra` (ghidra.rs) | **pseudocódigo real** por función, con los símbolos Go aplicados | lento y pesado (JVM) |
-//! | `pclntab` (TSV de símbolos) | **nombre Go + fichero:línea original** de cada función | no código |
+//! | `rizin` (frida_dbi) | functions, imports, exports, strings **with addresses** | no pseudocode |
+//! | `ghidra` (ghidra.rs) | **real pseudocode** per function, with Go symbols applied | slow and heavy (JVM) |
+//! | `pclntab` (symbol TSV) | **Go name + original file:line** for each function | no code |
 //!
 //! The **fusion** is what it counts: Ghidra pseudocode + Go origin of the
 //! pclntab + Rizin strings ⇒ a reconstruction that no engine provides alone.
@@ -25,33 +25,33 @@ use std::time::{Duration, Instant};
 /// Multi-method reconstruction options.
 #[derive(Debug, Clone)]
 pub struct OpcionesFusion {
-    /// Binario a analizar.
+    /// Binary to analyze.
     pub binario: PathBuf,
-    /// TSV de símbolos (0xADDR \t nombre \t comentario) — el export de `unstrip`.
+    /// Symbol TSV (0xADDR \t name \t comment) — output of `unstrip`.
     pub simbolos_tsv: Option<PathBuf>,
     /// TSV de anclas a decompilar.
     pub anchors_tsv: Option<PathBuf>,
-    /// Directorio de Ghidra (si `None`, autodetección).
+    /// Ghidra directory (auto-detected if `None`).
     pub ghidra_dir: Option<PathBuf>,
-    /// `JAVA_HOME` (si `None`, autodetección).
+    /// `JAVA_HOME` (auto-detected if `None`).
     pub java_home: Option<PathBuf>,
-    /// Dónde vivir el proyecto Ghidra.
+    /// Where the Ghidra project lives.
     pub project_dir: PathBuf,
-    /// Nombre del proyecto Ghidra.
+    /// Ghidra project name.
     pub project_name: String,
-    /// Dónde se escriben los artefactos.
+    /// Where artifacts are written.
     pub out_dir: PathBuf,
-    /// Heap de la JVM.
+    /// JVM heap size.
     pub max_memory: String,
-    /// Timeout por fase de Ghidra.
+    /// Per-phase Ghidra timeout.
     pub timeout: Duration,
-    /// Ejecutar el motor propio (rápido).
+    /// Run the native engine (fast).
     pub hacer_motor: bool,
     /// Ejecutar DiE + Binwalk.
     pub hacer_die: bool,
     /// Ejecutar Rizin.
     pub hacer_rizin: bool,
-    /// Ejecutar Ghidra (import + símbolos + decompilación).
+    /// Run Ghidra (import + symbols + decompilation).
     pub hacer_ghidra: bool,
 }
 
@@ -84,19 +84,19 @@ pub struct Metodo {
     pub ms: u128,
     /// Funciones identificadas.
     pub funciones: usize,
-    /// Strings extraídos.
+    /// Extracted strings.
     pub strings: usize,
-    /// Imports (símbolos importados).
+    /// Imports (imported symbols).
     pub imports: usize,
     /// Go symbols applied (Ghidra only).
     pub simbolos: usize,
-    /// Cadenas cifradas detectadas.
+    /// Detected encrypted strings.
     pub cadenas_cifradas: usize,
     /// Predicados opacos detectados.
     pub predicados_opacos: usize,
-    /// Cadenas de control-flow flattening.
+    /// Control-flow flattening chains.
     pub chains: usize,
-    /// Ficheros de pseudocódigo generados.
+    /// Generated pseudocode files.
     pub pseudocodigo: usize,
     /// Artifacts written by this method.
     pub artefactos: Vec<String>,
@@ -116,10 +116,10 @@ impl Metodo {
     }
 }
 
-/// Segmentos del ELF: `(paddr, tamaño, vaddr)`.
+/// ELF segments: `(paddr, size, vaddr)`.
 ///
-/// Se leen con `goblin` (ya dependencia del repo) para poder pasar del
-/// **offset de fichero** (que es lo que dan `re_strings` y `strings`) a la
+/// Read with `goblin` (already a repo dependency) to map from
+/// **file offset** (reported by `re_strings` and `strings`) to
 /// **virtual address** (which is what Ghidra and pclntab use).
 pub fn segmentos_elf(data: &[u8]) -> Vec<(u64, u64, u64)> {
     use goblin::elf::Elf;
@@ -145,7 +145,7 @@ pub fn offset_a_vaddr(offset: u64, segmentos: &[(u64, u64, u64)]) -> Option<u64>
 /// Base image with which Ghidra charges this ELF.
 ///
 /// MEASURED: Ghidra loads it at 0x100000, so the addresses it gives
-/// (`entry address : 0726e828`) son `vaddr + 0x100000`.  Para cruzarlas con
+/// (`entry address : 0726e828`) are `vaddr + 0x100000`. To cross-reference
 /// the symbol export (which gives the real offset) this constant must be subtracted.
 /// Base address of the image that the decompiler reports (`re.fusion_image_base`).
 ///
@@ -201,7 +201,7 @@ pub fn ejecutar(o: &OpcionesFusion) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// Método 1: el motor propio (re_engine)
+// Method 1: native engine (re_engine)
 // ---------------------------------------------------------------------------
 
 fn metodo_motor(o: &OpcionesFusion) -> Metodo {
@@ -263,7 +263,7 @@ fn cuenta(v: &Value, claves: &[&str]) -> usize {
 }
 
 // ---------------------------------------------------------------------------
-// Método 2: DiE + Binwalk
+// Method 2: DiE + Binwalk
 // ---------------------------------------------------------------------------
 
 fn metodo_die(o: &OpcionesFusion) -> Metodo {
@@ -312,9 +312,9 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
         return m;
     }
     let imports = crate::frida_dbi::run_rizin_analysis(&ruta, "imports", None);
-    // OJO: el modo "strings" de rizin NO se usa: `izj`/`izzj` no existen en
+    // NOTE: rizin's "strings" mode is NOT used: `izj`/`izzj` do not exist in
     // 0.9.1 and `rz-bin -zz` aborts with this ELF.  The strings come from
-    // `re_strings` (nativo), mas abajo.
+    // `re_strings` (native), below.
     m.ok = true;
 
     if let Some(v) = funcs.get("functions").and_then(|v| v.as_array()) {
@@ -323,8 +323,8 @@ fn metodo_rizin(o: &OpcionesFusion) -> Metodo {
     if let Some(v) = imports.get("imports").and_then(|v| v.as_array()) {
         m.imports = v.len();
     }
-    // Las strings NO salen de rizin: `izj`/`izzj` no existen en 0.9.1 y
-    // `rz-bin -zz` aborta con este ELF ("search interval size exceeds max
+    // Strings do NOT come from rizin: `izj`/`izzj` do not exist in 0.9.1 and
+    // `rz-bin -zz` aborts on this ELF ("search interval size exceeds max
     // region size"). Those of the native `re_strings` engine are used, which also
     // It is what the repo already has.
     let mut lista_strings: Vec<Value> = Vec::new();
@@ -506,7 +506,7 @@ pub fn comparar(metodos: &[Metodo]) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// Fusión: pseudocódigo (Ghidra) + origen Go (pclntab) + strings (Rizin)
+// Fusion: pseudocode (Ghidra) + Go origin (pclntab) + strings (Rizin)
 // ---------------------------------------------------------------------------
 
 /// A TSV symbol: address, Go name and file:original line.
@@ -517,7 +517,7 @@ pub struct Simbolo {
     pub origen: String,
 }
 
-/// Lee el TSV de símbolos (`0xADDR \t nombre \t comentario`).
+/// Read the symbol TSV (`0xADDR \t name \t comment`).
 pub fn leer_simbolos(tsv: &Path) -> Vec<Simbolo> {
     let mut out = Vec::new();
     let txt = match std::fs::read_to_string(tsv) {
@@ -551,7 +551,7 @@ pub fn leer_simbolos(tsv: &Path) -> Vec<Simbolo> {
 /// It merges the artifacts of the methods into a single reconstructed "book."
 ///
 /// For each function decompiled by Ghidra, the following is attached:
-/// * el **pseudocódigo** (Ghidra),
+/// * **pseudocode** (Ghidra),
 /// * the **Go name and the original file:line** (pclntab / export of `unstrip`),
 /// * and the **Rizin string** if the function points to one.
 pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
@@ -562,7 +562,7 @@ pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
     let por_addr: std::collections::HashMap<u64, &Simbolo> =
         simbolos.iter().map(|s| (s.addr, s)).collect();
 
-    // Pseudocódigo producido por Ghidra.
+    // Pseudocode produced by Ghidra.
     let mut pseudo: Vec<(u64, String, PathBuf, String, String)> = Vec::new();
     let dir = o.out_dir.join("pseudocodigo");
     if dir.exists() {
@@ -642,7 +642,7 @@ pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
     })
 }
 
-/// Lee la cabecera de un `.c` de Ghidra:
+/// Read the header of a Ghidra `.c` file:
 ///
 /// ```text
 /// // original Go symbol : google3/third_party/.../gateway.(*AdminSettings).X
@@ -650,7 +650,7 @@ pub fn fusionar(o: &OpcionesFusion, metodos: &[Metodo]) -> Value {
 /// // entry address      : 06e923d8
 /// ```
 ///
-/// Devuelve `(direccion real, simbolo Go, fichero:linea)`.  La direccion de
+/// Returns `(real_address, go_symbol, file:line)`. The address in
 /// The header includes the Ghidra base image ⇒ it is subtracted.
 pub fn leer_cabecera_c(p: &Path) -> (u64, String, String) {
     let txt = match std::fs::read_to_string(p) {
@@ -680,7 +680,7 @@ pub fn leer_cabecera_c(p: &Path) -> (u64, String, String) {
     (addr, sym, origen)
 }
 
-/// Extrae `direccion -> string` del JSON de Rizin.
+/// Extract `address -> string` from Rizin JSON.
 fn leer_strings_rizin(p: &Path) -> std::collections::HashMap<u64, String> {
     let mut out = std::collections::HashMap::new();
     let txt = match std::fs::read_to_string(p) {

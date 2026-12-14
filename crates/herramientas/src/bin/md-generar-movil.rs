@@ -270,8 +270,12 @@ fn real_main() -> i32 {
         eprintln!("md-generar-movil: a cut point is not in restaurar-movil.sh");
         return 1;
     };
-    let Some(veri_helpers) = cut(&veri, "# El % de CPU REAL de un proceso", Some("\ncontar_roles\n"))
-    else {
+    let cpu_marker = if veri.contains("# REAL CPU% of a process") {
+        "# REAL CPU% of a process"
+    } else {
+        "# El % de CPU REAL de un proceso"
+    };
+    let Some(veri_helpers) = cut(&veri, cpu_marker, Some("\ncontar_roles\n")) else {
         eprintln!("md-generar-movil: the cut point of the CPU is not in verificar-movil-dentro.sh");
         return 1;
     };
@@ -279,7 +283,12 @@ fn real_main() -> i32 {
         eprintln!("md-generar-movil: a cut point is not in verificar-movil-dentro.sh");
         return 1;
     };
-    let Some(veri_checks_b) = cut(&veri, "# --- 19)", Some("# --- veredicto")) else {
+    let verdict_marker = if veri.contains("# --- verdict") {
+        "# --- verdict"
+    } else {
+        "# --- veredicto"
+    };
+    let Some(veri_checks_b) = cut(&veri, "# --- 19)", Some(verdict_marker)) else {
         eprintln!("md-generar-movil: a cut point is not in verificar-movil-dentro.sh");
         return 1;
     };

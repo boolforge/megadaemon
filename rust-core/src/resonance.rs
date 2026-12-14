@@ -1,46 +1,46 @@
 //! PLANK – The swarm p2p bus, powered by Drive.
 //!
-//! POR QUÉ (2026-11-23)
+//! WHY (2026-11-23)
 //! ---------------------
 //! The swarm (PC, mobile, agents) does not have a reliable network of its own: the mobile
 //! goes down, the tunnel goes down, ADB is unreachable from the sandbox and each agent
 //! works on your worktree.  What **IS** is always available is the
 //! **private** Google Drive folder (the same store you already use
-//! `task_sync` para la cola de tareas).
+//! `task_sync` for the task queue).
 //!
 //! ⇒ Drive is used as **bulletin board**: each node
 //! leaves letters and reads those of others.  From there comes an "ultra" p2p bus
-//! resiliente" sin infraestructura:
+//! resilient" infrastructure-free p2p bus:
 //!
 //! * **Convergent**: the fusion is by `id` ⇒ import the same thing twice
 //! It does not duplicate anything and all nodes end up with the same state.
 //! * **Partition-proof**: a downed node does not block anyone (its cards
-//!   siguen ahí, con su `epoch`; el siguiente nodo con más época manda).
+//!   remain there with their `epoch`; the next node with a higher epoch wins).
 //! * **With history**: the board is a *journal* (append-only) ⇒ the
 //! Shared "history" survives the death of a node.  When it grows,
-//!   `plegar()` lo convierte en una **instantánea** (el "archivo común") y
+//!   `plegar()` turns it into a **snapshot** (the "shared archive") and
 //! Leave the journal clean.
 //! * **Without impersonation**: each letter is **signed** with the code Ed25519 of the
 //! node ⇒ another node cannot write on behalf of it.
 //! * **Efficient**: only the deltas travel (one card per event), never the
 //! entire state; the snapshot is one file per node.
 //!
-//! MODELO DE CONSISTENCIA
+//! CONSISTENCY MODEL
 //! ----------------------
-//! CRDT *last-writer-wins por época*: cada carta lleva una `epoch` global y
+//! Per-epoch *last-writer-wins* CRDT: each card carries a global `epoch` and
 //! one `seq` per node.  The state of a key is that of the letter with the
-//! `epoch` mayor (y, a igualdad de época, el `seq` mayor).  No hay consenso
-//! ni consenso de quórum: **todos convergen** sinneed DrugStore de coordinados.
+//! highest `epoch` (and on ties, highest `seq`). No consensus
+//! or quorum required: **all nodes converge** without a coordinator.
 //!
-//! ESTADO EN DISCO (`<state_dir>/tablón/`)
+//! ON-DISK STATE (`<state_dir>/tablon/`)
 //! ---------------------------------------
-//! * `clave-<nodo>.ed25519` — clave privada del nodo (0600, nunca al repo).
-//! * `cartas-<nodo>.jsonl`   — el journal local (una carta por línea).
-//! * `foto.json`             — la instantánea (el "archivo común").
+//! * `clave-<node>.ed25519` — node private key (0600, never in repo).
+//! * `cartas-<node>.jsonl`  — local journal (one card per line).
+//! * `foto.json`            — snapshot (the "shared archive").
 //!
 //! SECURITY NOTE: letters NEVER carry secrets (the editor of the
 //! shim is applied to the body) ⇒ the plank is not a place where a
-//! credencial.
+//! credential can leak.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -55,8 +55,8 @@ pub const TIPOS: &[&str] = &[
     "latido",   // the node is alive (with its build and its load)
     "peticion", // I want another node to do something
     "aviso",    // Be careful with this (the cell phone has fallen, the quota is at the limit)
-    "cambio",   // el estado de una clave ha cambiado (worktree, build, cola)
-    "cierre",   // el nodo se retira
+    "cambio",   // a key's state changed (worktree, build, queue)
+    "cierre",   // the node is retiring
 ];
 
 /// A letter from the board.
@@ -68,13 +68,13 @@ pub struct Carta {
     pub epoca: u64,
     /// Node sequence (tiebreak within the same epoch).
     pub seq: u64,
-    /// Marca de tiempo (segundos Unix).
+    /// Timestamp (Unix seconds).
     pub ts: u64,
     /// Nodo emisor.
     pub nodo: String,
-    /// Tipo de carta (ver [`TIPOS`]).
+    /// Card type (see [`TIPOS`]).
     pub tipo: String,
-    /// Contenido (ya redactado).
+    /// Content (already redacted).
     pub cuerpo: Value,
     /// Signature Ed25519 of the canonical body (hex).  Empty if it could not be signed.
     pub firma: String,
@@ -96,7 +96,7 @@ impl Carta {
         .into_bytes()
     }
 
-    /// Identificador determinista del contenido (hex sha-256).
+    /// Deterministic content identifier (hex SHA-256).
     pub fn calcular_id(&self) -> String {
         sha256_hex(&self.canonico())
     }
@@ -150,17 +150,17 @@ impl Carta {
 
 /// The plank of a node.
 pub struct Tablon {
-    /// Nombre del nodo.
+    /// Node name.
     pub nodo: String,
-    /// Carpeta de estado (`<state_dir>/tablón`).
+    /// State folder (`<state_dir>/tablon`).
     pub dir: PathBuf,
     /// All known letters (journal + snapshots from others).
     pub cartas: Vec<Carta>,
     /// Current era (maximum view + 1 when publishing).
     pub epoca: u64,
-    /// Secuencia del propio nodo.
+    /// Node's own sequence number.
     pub seq: u64,
-    /// Clave pública del nodo (hex).
+    /// Node public key (hex).
     pub pub_hex: String,
 }
 
@@ -219,7 +219,7 @@ impl Tablon {
         Ok(())
     }
 
-    /// Elimina duplicados por `id` (idempotencia de la fusión).
+    /// Deduplicate by `id` (merge idempotency).
     pub fn dedup(&mut self) {
         let mut vistas = std::collections::HashSet::new();
         self.cartas.retain(|c| vistas.insert(c.id.clone()));
@@ -230,7 +230,7 @@ impl Tablon {
     /// MEASURED (2026-12-03): Drive board had **543 files** and
     /// 1067 cards, of which **1066 were beats** (one per cycle of
     /// 10 min) => 99.9% of the bus was noise and each node was discharged
-    /// cientos de ficheros en cada sincronización.
+    /// hundreds of files on every sync.
     ///
     /// A heartbeat is the LIVE state of a node (url, build, load): the
     /// old one is worthless as soon as there is a new one.
@@ -260,7 +260,7 @@ impl Tablon {
     ///
     /// ONLY carry OWN cards: if all were raised, each node
     /// I would re-upload those of the others and Drive would grow without limit
-    /// (MEDIDO 2026-12-01).
+    /// (MEASURED 2026-12-01).
     pub fn foto(&self) -> Value {
         json!({
             "epoca": self.epoca,
@@ -316,7 +316,7 @@ impl Tablon {
 
     /// Merge cards from another node (idempotent).
     ///
-    /// Devuelve cuántas cartas NUEVAS entraron.
+    /// Returns how many NEW cards were added.
     pub fn fusionar(&mut self, otras: &[Carta]) -> usize {
         let antes = self.cartas.len();
         let mut ids = std::collections::HashSet::new();
@@ -334,7 +334,7 @@ impl Tablon {
 
     /// Folds the journal into the snapshot (the "common file").
     ///
-    /// Devuelve `(cartas, bytes_de_la_instantánea)`.
+    /// Returns `(cards, snapshot_bytes)`.
     pub fn plegar(&mut self) -> std::io::Result<(usize, usize)> {
         self.dedup();
         let cartas = self.cartas.clone();
@@ -346,10 +346,10 @@ impl Tablon {
         });
         let txt = serde_json::to_string_pretty(&v).unwrap_or_default();
         let foto = self.dir.join("foto.json");
-        // Escritura ATÓMICA: primero a `.tmp`, luego rename ⇒ un corte de
+        // ATOMIC write: first to `.tmp`, then rename ⇒ a power
         // light does not leave a corrupted snapshot (which would break the plank).
-        // `util_fs::write_atomic` YA hace el tmp+rename (escritura atomica):
-        // MEASURED (2026-11-23): al hacerlo aqui tambien, el `rename` manual
+        // `util_fs::write_atomic` ALREADY does tmp+rename (atomic write):
+        // MEASURED (2026-11-23): doing it here too caused the manual `rename`
         // It failed (the tmp no longer existed) and the snapshot was NOT created.
         crate::util_fs::write_atomic(&foto, txt.as_bytes(), 0o600)
             .map_err(std::io::Error::other)?;
@@ -447,7 +447,7 @@ pub fn sincronizar() -> Result<Value, String> {
 
     // 0) Heartbeats are the LIVE state of a node: each node is only valid
     // latest.  MEASURED (2026-12-03): 1066 of the 1067 cards of the
-    //    tablón eran latidos.
+    //    board were heartbeats.
     let colapsados = t.colapsar_latidos();
 
     // 1) List the Drive board WITH PAGE.
@@ -477,7 +477,7 @@ pub fn sincronizar() -> Result<Value, String> {
         })
         .map_err(|e| format!("listar el tablón en Drive: {e}"))?;
         // MEASURED (2026-11-23): without checking the status, a 403 from Drive is
-        // traducía en "0 cartas traytas" con `ok: true` (fallo silencioso).
+        // turned into "0 cards fetched" with `ok: true` (silent failure).
         if st >= 400 {
             let detalle: String = cuerpo.chars().take(160).collect();
             return Err(format!("listar el tablón en Drive: HTTP {st}: {detalle}"));
@@ -501,7 +501,7 @@ pub fn sincronizar() -> Result<Value, String> {
         }
     }
 
-    // 2) Qué se descarga: SIEMPRE la foto de cada nodo (`estado-*.json`) y,
+    // 2) What gets downloaded: ALWAYS each node's snapshot (`estado-*.json`) and,
     // of the old cards, only the 3 most recent from each node
     // (compatibility with nodes that do not yet publish a photo).
     let mut por_nodo: std::collections::HashMap<String, Vec<(u64, String, String)>> =
@@ -570,7 +570,7 @@ pub fn sincronizar() -> Result<Value, String> {
         if name.starts_with(&format!("cartas-{}-", t.nodo))
             || name == format!("estado-{}.json", t.nodo)
         {
-            continue; // los nuestros no se descargan
+            continue; // our own are not downloaded
         }
         let dest = PathBuf::from(&state).join(format!("tablon-sync-{name}"));
         match crate::drive_native::download_file(&id, &dest, Some(&state)) {
@@ -627,9 +627,9 @@ pub fn sincronizar() -> Result<Value, String> {
     // 5) Publish OUR photo and delete the previous one: the folder remains
     // with ONE file per node instead of one per cycle.
     //
-    // MEASURED (2026-12-01): las cartas remotas se fusionan en MEMORIA; si
-    // no se pliegan a disco, se pierden al terminar el ciclo y el nodo no
-    // ejecutaría la orden.
+    // MEASURED (2026-12-01): remote cards are merged in MEMORY; if
+    // not folded to disk, they are lost when the cycle ends and the node
+    // would never execute the command.
     let (plegadas, _bytes) = t.plegar().unwrap_or((0, 0));
     let nombre = format!("estado-{}.json", t.nodo);
     let fichero = PathBuf::from(&state).join(&nombre);
@@ -705,7 +705,7 @@ pub fn sincronizar() -> Result<Value, String> {
 
 /// Stores the PUBLIC key of an advertised node.
 ///
-/// MEDIDO (2026-12-03): las claves publicas NO se compartian => el
+/// MEASURED (2026-12-03): public keys were NOT shared => the
 /// bus executor rejected ALL orders from the other node
 /// (without_public_key) and the tasks subsystem did nothing: the tasks
 /// published were ignored.  Now the photo of each node has its key
@@ -772,7 +772,7 @@ pub fn nodo_actual() -> String {
         })
 }
 
-/// Segundos Unix.
+/// Unix seconds.
 pub fn ahora() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -780,7 +780,7 @@ pub fn ahora() -> u64 {
         .unwrap_or(0)
 }
 
-/// `urlencode` mínimo (mismo criterio que `task_sync`).
+/// Minimal `urlencode` (same rule as `task_sync`).
 fn urlencode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
@@ -825,7 +825,7 @@ fn hex_bytes(h: &str) -> Result<Vec<u8>, String> {
 
 /// Load (or create) the node key Ed25519.
 ///
-/// Devuelve `(pública_hex, privada_hex)`.  La clave privada se guarda con
+/// Returns `(public_hex, private_hex)`. The private key is saved with
 /// permissions 0600 and **never** leaves the machine.
 fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, String)> {
     let ruta = dir.join(format!("clave-{nodo}.ed25519"));
@@ -843,8 +843,8 @@ fn cargar_o_crear_clave(dir: &Path, nodo: &str) -> std::io::Result<(String, Stri
     let bytes = pkcs8.as_ref().to_vec();
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes)
         .map_err(|e| std::io::Error::other(format!("leer clave: {e}")))?;
-    // MEASURED (2026-11-23): en ring 0.17 `public_key()` es un metodo del
-    // trait `KeyPair` (no un campo) => hay que importar el trait.
+    // MEASURED (2026-11-23): in ring 0.17 `public_key()` is a method on the
+    // `KeyPair` trait (not a field) => the trait must be imported.
     use ring::signature::KeyPair as _;
     let pub_hex = hex_bytes_of(kp.public_key().as_ref());
     let priv_hex = hex_bytes_of(&bytes);
@@ -859,8 +859,8 @@ fn firmar(priv_hex: &str, datos: &[u8]) -> Option<String> {
     let bytes = hex_bytes(priv_hex).ok()?;
     let kp = ring::signature::Ed25519KeyPair::from_pkcs8_maybe_unchecked(&bytes).ok()?;
 
-    // MEASURED (2026-11-23): en ring 0.17 `sign` devuelve `Signature` (no un
-    // Result) => `.ok()` no existe (E0599).
+    // MEASURED (2026-11-23): in ring 0.17 `sign` returns `Signature` (not a
+    // Result) => `.ok()` does not exist (E0599).
     let sig = kp.sign(datos);
     Some(hex_bytes_of(sig.as_ref()))
 }
@@ -946,7 +946,7 @@ mod tests {
         let (n, bytes) = t.plegar().expect("plegar");
         assert_eq!(n, 2);
         assert!(bytes > 0);
-        // MEASURED (2026-11-23): la instantánea vive en `<state>/tablon/`
+        // MEASURED (2026-11-23): the snapshot lives in `<state>/tablon/`
         // (the subdirectory of the board), NOT in `<state>/` => the test looked
         // in the wrong path and it failed even though the writing was good.
         assert!(

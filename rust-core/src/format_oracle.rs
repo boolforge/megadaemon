@@ -1,13 +1,13 @@
-//! Oráculo de formatos: reconoce ficheros por *magic*, estructura y campos.
+//! Format oracle: identifies files by *magic*, structure, and fields.
 //!
 //! It is the "bottom" layer of the RE engine: it knows nothing about APKs or DEX,
 //! **file formats** only.  Provides:
 //!
-//! * [`identify`] — magic + *carving* de magics embebidos (con offset real).
-//! * [`parse_elf`] — parser propio de ELF (32/64, LE/BE): secciones, símbolos
-//!   dinámicos, imports, exports, `DT_NEEDED`, ¿stripped?.
-//! * [`extract_strings`] — cadenas ASCII/UTF-16 impresas.
-//! * [`detect_swift_backup`] — la *info page* de Swift Backup (`SBA1`).
+//! * [`identify`] — magic + *carving* of embedded magics (with real offset).
+//! * [`parse_elf`] — built-in ELF parser (32/64, LE/BE): sections, dynamic
+//!   symbols, imports, exports, `DT_NEEDED`, stripped flag.
+//! * [`extract_strings`] — printable ASCII/UTF-16 strings.
+//! * [`detect_swift_backup`] — Swift Backup *info page* (`SBA1`).
 //!
 //! Everything is **read only** and **no panic**: any corrupt file
 //! returns an error or empty result, never bursts.
@@ -24,17 +24,17 @@ use std::collections::BTreeMap;
 /// A recognized format within a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FormatMatch {
-    /// Nombre del formato (`ZIP/APK/JAR`, `ELF64`, `DEX`…).
+    /// Format name (`ZIP/APK/JAR`, `ELF64`, `DEX`, ...).
     pub name: &'static str,
-    /// Familia (`archive`, `executable`, `image`, `data`, `crypto`, `container`).
+    /// Family (`archive`, `executable`, `image`, `data`, `crypto`, `container`).
     pub kind: &'static str,
-    /// MIME de referencia.
+    /// Reference MIME type.
     pub mime: &'static str,
     /// Offset where the instance starts.
     pub offset: usize,
-    /// Confianza 0..=100.
+    /// Confidence 0..=100.
     pub confidence: u8,
-    /// Evidencia concreta (magic en hex, "string pool", "DT_NEEDED"…).
+    /// Concrete evidence (hex magic, "string pool", "DT_NEEDED", ...).
     pub evidence: String,
 }
 
@@ -54,7 +54,7 @@ impl FormatMatch {
 }
 
 // ========================================================================= //
-// Tabla de magics
+// Magic table
 // ========================================================================= //
 
 /// A magic table entry.
@@ -407,8 +407,8 @@ pub fn carve(data: &[u8], min_offset: usize, max_results: usize) -> Vec<FormatMa
     let limit = data.len().min(CARVE_SCAN_LIMIT);
     let mut last_hit: BTreeMap<&'static str, usize> = BTreeMap::new();
     for m in MAGIC_TABLE {
-        // Offset 0 magics have already been reported; and those on leave
-        // confianza (protobuf, PKCS#7) generarían demasiado ruido.
+        // Offset 0 magics have already been reported, and low-confidence ones
+        // (protobuf, PKCS#7) would create too much noise.
         if m.confidence < 50 {
             continue;
         }
@@ -445,7 +445,7 @@ pub fn carve(data: &[u8], min_offset: usize, max_results: usize) -> Vec<FormatMa
     out
 }
 
-/// Hexadecimal en minúsculas de una rebanada.
+/// Lowercase hex of a byte slice.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
@@ -454,32 +454,32 @@ fn hex(bytes: &[u8]) -> String {
 // ELF
 // ========================================================================= //
 
-/// Una sección ELF.
+/// An ELF section.
 #[derive(Debug, Clone, Default)]
 pub struct ElfSection {
-    /// Índice de la sección en la tabla.
+    /// Section index in the table.
     pub index: u16,
-    /// Nombre (vacío si no se pudo resolver).
+    /// Name (empty if unresolved).
     pub name: String,
-    /// Tipo de sección (2 = SYMTAB, 11 = DYNSYM, 3 = STRTAB…).
+    /// Section type (2 = SYMTAB, 11 = DYNSYM, 3 = STRTAB, ...).
     pub sh_type: u32,
     /// Offset and size in the file.
     pub offset: u64,
     pub size: u64,
-    /// Tamaño de cada entrada (`sh_entsize`).
+    /// Size of each entry (`sh_entsize`).
     pub entsize: u64,
 }
 
-/// Un símbolo ELF (de `.dynsym` o `.symtab`).
+/// An ELF symbol (from `.dynsym` or `.symtab`).
 #[derive(Debug, Clone, Default)]
 pub struct ElfSymbol {
-    /// Nombre del símbolo.
+    /// Symbol name.
     pub name: String,
-    /// Tipo (2 = FUNC, 1 = OBJECT).
+    /// Type (2 = FUNC, 1 = OBJECT).
     pub sym_type: u8,
     /// Binding (0 = LOCAL, 1 = GLOBAL, 2 = WEAK).
     pub binding: u8,
-    /// Índice de sección (`0` = indefinido ⇒ importado).
+    /// Section index (`0` = undefined ⇒ imported).
     pub shndx: u16,
     /// Symbol size.
     pub size: u64,
@@ -488,27 +488,27 @@ pub struct ElfSymbol {
 /// Everything you can know about an ELF without external tools.
 #[derive(Debug, Clone, Default)]
 pub struct ElfInfo {
-    /// `ELF64` o `ELF32`.
+    /// `ELF64` or `ELF32`.
     pub class: String,
-    /// `little` o `big`.
+    /// `little` or `big`.
     pub endian: String,
-    /// Tipo de fichero (`ET_DYN`, `ET_EXEC`…).
+    /// File type (`ET_DYN`, `ET_EXEC`, ...).
     pub type_name: String,
-    /// Arquitectura (`AArch64`, `ARM`, `x86_64`…).
+    /// Architecture (`AArch64`, `ARM`, `x86_64`, ...).
     pub machine_name: String,
-    /// `true` si no hay `.symtab` (sólo `.dynsym`).
+    /// `true` if there is no `.symtab` (only `.dynsym`).
     pub stripped: bool,
-    /// Tabla de secciones.
+    /// Section table.
     pub sections: Vec<ElfSection>,
-    /// Símbolos exportados (definidos y globales).
+    /// Exported symbols (defined and global).
     pub exported: Vec<String>,
-    /// Símbolos importados (definidos en otro sitio).
+    /// Imported symbols (defined elsewhere).
     pub imported: Vec<String>,
-    /// Bibliotecas compartidas necesarias (`DT_NEEDED`).
+    /// Required shared libraries (`DT_NEEDED`).
     pub needed: Vec<String>,
-    /// `DT_SONAME`, si existe.
+    /// `DT_SONAME`, if present.
     pub soname: Option<String>,
-    /// Símbolos exportados con tamaño (sólo `.dynsym`).
+    /// Exported symbols with size (`.dynsym` only).
     pub exported_symbols: Vec<ElfSymbol>,
 }
 
@@ -532,7 +532,7 @@ impl ElfInfo {
     }
 }
 
-/// Nombre legible de `e_type`.
+/// Human-readable name for `e_type`.
 fn elf_type_name(t: u16) -> &'static str {
     match t {
         0 => "ET_NONE",
@@ -544,7 +544,7 @@ fn elf_type_name(t: u16) -> &'static str {
     }
 }
 
-/// Nombre legible de `e_machine`.
+/// Human-readable name for `e_machine`.
 fn elf_machine_name(m: u16) -> &'static str {
     match m {
         0 => "None",
@@ -582,7 +582,7 @@ fn read_uint(data: &[u8], off: usize, size: usize, little: bool) -> Option<u64> 
 
 /// Parses an ELF header and its section/symbol table.
 ///
-/// Devuelve `Err` si no es un ELF válido.  **Nunca hace panic.**
+/// Returns `Err` if not a valid ELF. **Never panics.**
 pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
     if data.len() < 16 || &data[0..4] != b"\x7fELF" {
         return Err("no es un ELF (magic incorrecto)".to_string());
@@ -637,7 +637,7 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
     };
 
     // ------------------------------------------------------------------ //
-    // Secciones
+    // Sections
     // ------------------------------------------------------------------ //
     let mut raw_sections: Vec<(u32, u32, u64, u64, u64, u64)> = Vec::new(); // name,type,off,size,link,entsize
     for i in 0..e_shnum {
@@ -664,7 +664,7 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
         raw_sections.push((name, sh_type, offset, size, link, entsize));
     }
 
-    // Tabla de nombres de sección (.shstrtab).
+    // Section name table (`.shstrtab`).
     let mut shstr: &[u8] = &[];
     if let Some(idx) = raw_sections
         .iter()
@@ -695,7 +695,7 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
         .any(|s| s.sh_type == 2 && s.name == ".symtab");
 
     // ------------------------------------------------------------------ //
-    // Símbolos (.dynsym y .symtab)
+    // Symbols (`.dynsym` and `.symtab`)
     // ------------------------------------------------------------------ //
     for sec in info.sections.clone() {
         if sec.sh_type != 2 && sec.sh_type != 11 {
@@ -712,7 +712,7 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
             continue;
         }
         let count = sec.size / entsize;
-        // La tabla de nombres es la sección(link).
+        // The string table is section `link`.
         let strtab = info
             .sections
             .get(sec.index as usize)
@@ -772,7 +772,7 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
     }
 
     // ------------------------------------------------------------------ //
-    // Segmentos PT_LOAD (para traducir vaddr → offset)
+    // PT_LOAD segments (to translate vaddr → file offset)
     // ------------------------------------------------------------------ //
     let mut loads: Vec<(u64, u64, u64)> = Vec::new(); // vaddr, filesz, offset
     for i in 0..e_phnum {
@@ -829,7 +829,7 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
             }
         }
         let _ = dt_strsz;
-        // vaddr → offset de fichero
+        // vaddr → file offset
         let vaddr_to_off = |v: u64| -> Option<u64> {
             loads
                 .iter()
@@ -858,7 +858,7 @@ pub fn parse_elf(data: &[u8]) -> Result<ElfInfo, String> {
     Ok(info)
 }
 
-/// Rebanada segura: si `size` es 0 devuelve todo lo que haya desde `off`.
+/// Safe slice: if `size` is 0, returns everything from `off` to end.
 fn slice_at(data: &[u8], off: u64, size: u64) -> &[u8] {
     let start = off as usize;
     if start >= data.len() {
@@ -872,7 +872,7 @@ fn slice_at(data: &[u8], off: u64, size: u64) -> &[u8] {
     &data[start..end]
 }
 
-/// Lee una cadena terminada en NUL.
+/// Reads a NUL-terminated string.
 fn cstr_at(data: &[u8], off: usize) -> String {
     if off >= data.len() {
         return String::new();
@@ -886,10 +886,10 @@ fn cstr_at(data: &[u8], off: usize) -> String {
 }
 
 // ========================================================================= //
-// Cadenas
+// Strings
 // ========================================================================= //
 
-/// Extrae cadenas ASCII imprimibles de al menos `min_len` caracteres.
+/// Extracts printable ASCII strings of at least `min_len` characters.
 pub fn extract_strings(data: &[u8], min_len: usize) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -910,7 +910,7 @@ pub fn extract_strings(data: &[u8], min_len: usize) -> Vec<String> {
     out
 }
 
-/// Extrae cadenas UTF-16LE (para `.rodata` de binarios Windows/Android).
+/// Extracts UTF-16LE strings (for `.rodata` in Windows/Android binaries).
 pub fn extract_utf16_strings(data: &[u8], min_len: usize) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -943,11 +943,11 @@ pub fn extract_utf16_strings(data: &[u8], min_len: usize) -> Vec<String> {
 /// What is known about a Swift Backup *info page*.
 #[derive(Debug, Clone, Default)]
 pub struct SwiftBackupInfo {
-    /// `true` si el buffer empieza por el magic `SBA1`.
+    /// `true` if the buffer starts with the `SBA1` magic.
     pub has_magic: bool,
     /// Page size declared in the header (96 or 144).
     pub declared_page_size: u16,
-    /// Flags de la cabecera.
+    /// Header flags.
     pub flags: u16,
     /// Declared *payload* size.
     pub payload_size: u64,
@@ -958,9 +958,9 @@ pub struct SwiftBackupInfo {
 /// Analyze the *info page* of Swift Backup (128 B) if there is one.
 ///
 /// The layout is **not** fully confirmed: what is certain is the
-/// posición del magic (`SBA1` en el byte 0) y de los campos de tamaño
-///little-endian.  Lo que no se confirma se deja en `unknown_fields` en vez
-/// to invent a name — consistent with the "never invent" rule.
+/// position of the magic (`SBA1` at byte 0) and little-endian size fields.
+/// Unconfirmed fields stay in `unknown_fields` rather than inventing
+/// names — consistent with the "never invent" rule.
 pub fn detect_swift_backup(data: &[u8]) -> Option<SwiftBackupInfo> {
     if data.len() < 16 || &data[0..4] != b"SBA1" {
         return None;
@@ -1006,30 +1006,30 @@ pub fn detect_swift_backup(data: &[u8]) -> Option<SwiftBackupInfo> {
 }
 
 // ========================================================================= //
-// AXML (AndroidManifest.xml binario)
+// AXML (binary AndroidManifest.xml)
 // ========================================================================= //
 
-/// Un filtro de intención.
+/// An intent filter.
 #[derive(Debug, Clone, Default)]
 pub struct AxmlFilter {
-    /// Acciones declaradas.
+    /// Declared actions.
     pub actions: Vec<String>,
-    /// Categorías declaradas.
+    /// Declared categories.
     pub categories: Vec<String>,
-    /// `android:priority`, si se fijó.
+    /// `android:priority`, if set.
     pub priority: Option<i64>,
 }
 
 /// A component declared in the manifest.
 #[derive(Debug, Clone, Default)]
 pub struct AxmlComponent {
-    /// `activity`, `activity-alias`, `service`, `receiver` o `provider`.
+    /// `activity`, `activity-alias`, `service`, `receiver`, or `provider`.
     pub kind: String,
-    /// Nombre de la clase (fully qualified o relativo).
+    /// Class name (fully qualified or relative).
     pub name: String,
-    /// `android:exported` explícito.
+    /// Explicit `android:exported`.
     pub exported: Option<bool>,
-    /// `android:permission` (permiso que protege el componente).
+    /// `android:permission` (permission protecting the component).
     pub permission: Option<String>,
     /// `android:permissionGroup`.
     pub permission_group: Option<String>,
@@ -1041,17 +1041,17 @@ pub struct AxmlComponent {
     pub authorities: Option<String>,
     /// `android:enabled`.
     pub enabled: Option<bool>,
-    /// Filtros de intención.
+    /// Intent filters.
     pub intent_filters: Vec<AxmlFilter>,
 }
 
 impl AxmlComponent {
     /// `exported` **effective** (as calculated by the system).
     ///
-    /// Regla de Android: si `exported` no se declara, un componente con
-    /// filtro de intención se exporta cuando `targetSdk < 31`; a partir de
-    /// 31 el sistema **lanza** `InstallFailedManifestParserException` si no
-    /// se declara.  Devuelve `false` cuando no hay permiso ni filtro.
+    /// Android rule: if `exported` is omitted, a component with an intent
+    /// filter is exported when `targetSdk < 31`; from 31 onward the system
+    /// **throws** `InstallFailedManifestParserException` if undeclared.
+    /// Returns `false` when there is neither permission nor filter.
     pub fn effective_exported(&self, target_sdk: Option<i64>) -> bool {
         if let Some(e) = self.exported {
             return e;
@@ -1060,7 +1060,7 @@ impl AxmlComponent {
             return false;
         }
         // targetSdk >= 31 force to declare it; If it is not declared, the
-        // componente NO se exporta.
+        // component is NOT exported.
         match target_sdk {
             Some(t) if t >= 31 => false,
             _ => true,
@@ -1076,7 +1076,7 @@ impl AxmlComponent {
     }
 }
 
-/// Atributos de `<application>`.
+/// `<application>` attributes.
 #[derive(Debug, Clone, Default)]
 pub struct AxmlApplication {
     /// `Application` class (may be obfuscated).
@@ -1099,10 +1099,10 @@ pub struct AxmlApplication {
     pub large_heap: Option<bool>,
 }
 
-/// Todo lo que se extrae de un `AndroidManifest.xml` binario.
+/// Everything extracted from a binary `AndroidManifest.xml`.
 #[derive(Debug, Clone, Default)]
 pub struct AxmlManifest {
-    /// `package` del manifiesto.
+    /// Manifest `package`.
     pub package: Option<String>,
     /// `versionCode`.
     pub version_code: Option<i64>,
@@ -1112,23 +1112,23 @@ pub struct AxmlManifest {
     pub min_sdk: Option<i64>,
     /// `targetSdkVersion`.
     pub target_sdk: Option<i64>,
-    /// Permisos `uses-permission`.
+    /// `uses-permission` permissions.
     pub permissions: Vec<String>,
-    /// Permisos con `maxSdkVersion` (menos relevantes).
+    /// Permissions with `maxSdkVersion` (less relevant).
     pub permissions_max_sdk: Vec<String>,
-    /// Características `uses-feature`.
+    /// `uses-feature` entries.
     pub features: Vec<String>,
-    /// Componentes declarados.
+    /// Declared components.
     pub components: Vec<AxmlComponent>,
-    /// Atributos de `<application>`.
+    /// `<application>` attributes.
     pub application: AxmlApplication,
-    /// `meta-data` de primer nivel.
+    /// Top-level `meta-data`.
     pub meta_data: Vec<(String, String)>,
-    /// Errores de parseo (no rompen el análisis).
+    /// Parse errors (do not abort analysis).
     pub errors: Vec<String>,
 }
 
-// --- Lectores little-endian locales ------------------------------------- //
+// --- Local little-endian readers -------------------------------------- //
 
 fn rd_u16(b: &[u8], o: usize) -> u16 {
     if o + 2 > b.len() {
@@ -1144,7 +1144,7 @@ fn rd_u32(b: &[u8], o: usize) -> u32 {
     u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
 }
 
-/// Tipo de valor de un atributo AXML.
+/// AXML attribute value type.
 enum AxVal {
     Str(String),
     Int(i64),
@@ -1498,7 +1498,7 @@ pub mod testutil {
 
     /// Build an AXML with a UTF-8 pool and the indicated elements.
     pub fn build_axml(elements: &[(&str, Vec<(&str, bool, &str)>)]) -> Vec<u8> {
-        // 1. Pool de cadenas: nombres de elementos + nombres y valores de attr.
+        // 1. String pool: element names + attr names and values.
         let mut pool: Vec<String> = Vec::new();
         let push = |s: &str, pool: &mut Vec<String>| -> u32 {
             if let Some(i) = pool.iter().position(|x| x == s) {
@@ -1520,7 +1520,7 @@ pub mod testutil {
         let mut offsets = Vec::new();
         for s in &pool {
             // NOTE: the offset is RELATIVE to the beginning of the data block
-            // cadenas (`stringsStart`), no absoluto en el fichero.
+            // string data block (`stringsStart`), not absolute in the file.
             offsets.push(data.len() as u32);
             let b = s.as_bytes();
             if b.len() < 0x80 {
@@ -1534,7 +1534,7 @@ pub mod testutil {
         }
         let strings_start = 28 + pool.len() * 4;
         let mut sp = Vec::new();
-        sp.extend_from_slice(&1u16.to_le_bytes()); // tipo
+        sp.extend_from_slice(&1u16.to_le_bytes()); // type
         sp.extend_from_slice(&28u16.to_le_bytes()); // headerSize
         sp.extend_from_slice(&((28 + pool.len() * 4 + data.len()) as u32).to_le_bytes());
         sp.extend_from_slice(&(pool.len() as u32).to_le_bytes());
@@ -1547,19 +1547,19 @@ pub mod testutil {
         }
         sp.extend_from_slice(&data);
 
-        // 3. Cabecera + elementos.
+        // 3. Header + elements.
         let mut out = Vec::new();
         out.extend_from_slice(&0x0008_0003u32.to_le_bytes());
-        out.extend_from_slice(&0u32.to_le_bytes()); // tamaño total (parcheado al final)
+        out.extend_from_slice(&0u32.to_le_bytes()); // total size (patched at the end)
         out.extend_from_slice(&sp);
 
         for (tag, attrs) in elements {
             // Actual index of the tag name in the pool.
             let tag_idx = pool.iter().position(|x| x == tag).unwrap_or(0) as u32;
-            // Nodo (ResXMLTree_attrExt + ResXMLTree_node):
+            // Node (ResXMLTree_attrExt + ResXMLTree_node):
             //   line(4) comment(4) ns(4) name(4) attributeStart(2)
             //   attributeSize(2) attributeCount(2) idIndex(2) classIndex(2)
-            //   styleIndex(2)  +  atributos (20 B cada uno)
+            //   styleIndex(2)  +  attributes (20 B each)
             let mut body = Vec::new();
             body.extend_from_slice(&0u32.to_le_bytes()); // line
             body.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // comment
@@ -1588,7 +1588,7 @@ pub mod testutil {
                     body.extend_from_slice(&av_idx.to_le_bytes());
                 }
             }
-            // Chunk: type(2) + headerSize(2) + size(4) + cuerpo.
+            // Chunk: type(2) + headerSize(2) + size(4) + body.
             let total = 8 + body.len();
             out.extend_from_slice(&0x0102u16.to_le_bytes());
             out.extend_from_slice(&16u16.to_le_bytes()); // headerSize
@@ -1653,10 +1653,10 @@ mod tests {
     fn parse_elf_rechaza_no_elf_sin_entrar_en_panic() {
         assert!(parse_elf(b"no soy elf").is_err());
         assert!(parse_elf(&[]).is_err());
-        assert!(parse_elf(b"\x7fELF\x09\x01").is_err()); // clase inválida
+        assert!(parse_elf(b"\x7fELF\x09\x01").is_err()); // invalid class
     }
 
-    /// Construye un ELF64 mínimo con una sección `.dynsym` y dos símbolos.
+    /// Builds a minimal ELF64 with one `.dynsym` section and two symbols.
     fn tiny_elf64() -> Vec<u8> {
         let mut d = vec![0u8; 0x400];
         d[0..4].copy_from_slice(b"\x7fELF");
@@ -1788,12 +1788,12 @@ mod tests {
             name: "X".into(),
             ..Default::default()
         };
-        // Sin `exported` y con filtro de intención: exportado hasta SDK 30.
+        // No `exported` with intent filter: exported up to SDK 30.
         c.intent_filters.push(AxmlFilter::default());
         assert!(c.effective_exported(Some(30)));
-        // A partir de 31 no se exporta si no se declara.
+        // From 31 onward, not exported unless declared.
         assert!(!c.effective_exported(Some(31)));
-        // Declarado explícitamente: manda lo declarado.
+        // Explicitly declared: declaration wins.
         c.exported = Some(true);
         assert!(c.effective_exported(Some(31)));
     }

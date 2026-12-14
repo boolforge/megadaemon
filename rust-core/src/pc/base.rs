@@ -4,7 +4,7 @@
 //! ------------------
 //! The chief's goal is to "maximize nativization as much as possible, while
 //! 100%. This `pc/` replaces, with native subcommands, the tooling that is still
-//! era shell (`tools/recuperar-*.sh`, `tools/levantar_instancia.sh`,
+//! was shell (`tools/recuperar-*.sh`, `tools/levantar_instancia.sh`,
 //! `tools/estado.sh`, `tools/subir_binario_movil.sh`,
 //! `tools/completar_subida_movil.sh`, `deploy/phone_push_arm64.sh`,
 //! `deploy/install_pending_arm64.sh`, `deploy/build-arm64.sh`,
@@ -14,36 +14,36 @@
 //! WHY THERE ARE TRAITS (CHANNEL / MOBILE / OUTPUT)
 //! --------------------------------------------
 //! MEASURED (2026-11-30): from the sandbox **the mobile is not accessible**: the
-//! puerto ADB está bloqueado a nivel de `adbd` (no hay `adbd` escuchando) y
+//! ADB port is blocked at the `adbd` level (no `adbd` listening) and the
 //! Cloudflare tunnel has expired multiple times. That's why EVERYTHING
 //! talks to the mobile goes after a trait with **double evidence**:
 //!
-//! * [`Canal`] — HTTP (túnel, API de sesión, GitHub API, Drive).
+//! * [`Canal`] — HTTP (tunnel, session API, GitHub API, Drive).
 //! * [`Movil`] — ADB (`shell`, `shell_root`, `push`, `pull`).
-//! * [`Salida`] — el log en pantalla (para poder afirmar sobre él).
+//! * [`Salida`] — screen log (so tests can assert on it).
 //!
 //! Doubles live in [`dobles`] and are PUBLIC by the way: the harness
-//! integración (`rust-core/tests/`) es otro crate y necesita poder usarlos.
+//! integration (`rust-core/tests/`) is a separate crate and needs to use them.
 //!
 //! RULES THAT THIS MODULE RESPECTS
 //! ------------------------------
 //! * **Never fork by PID when going through `/proc`**: the files are read
-//!   `/proc` directamente (`std::fs`), sin `Command::new("pgrep")` ni similar.
+//!   `/proc` directly (`std::fs`), without `Command::new("pgrep")` or similar.
 //! * **The secrets do not go in `argv` nor in the log**: the key is read from a
 //! file 0600 and is sent through the HTTP body.
 //! * **Nothing destructive outside the prefix**: the original scripts only
-//!   tocaban `/data/adb/megadaemon`, `/data/adb/service.d` y `/sdcard`; aquí
-//!   esas rutas son **configurables** ([`Entorno`]), y los tests corren en un
-//!   directorio temporal.
+//!   touched `/data/adb/megadaemon`, `/data/adb/service.d`, and `/sdcard`;
+//!   here those paths are **configurable** ([`Entorno`]), and tests run in
+//!   a temp directory.
 //!
-//! CALIDAD (directiva del jefe)
+//! QUALITY (boss directive)
 //! ---------------------------
-//! * **CERO `unsafe`**: este módulo no tiene ni una línea de `unsafe` (no
-//!   habla con syscalls ni con FFI: todo es `std::fs`, `std::net` y
+//! * **ZERO `unsafe`**: this module has zero lines of `unsafe` (no
+//!   syscalls or FFI: everything uses `std::fs`, `std::net`, and
 //!   `http_transfer`).
-//! * **Sin `unwrap()` en producción**: todos los fallos son `Result` con un
-//!   mensaje accionable; los `unwrap()` sólo están en los tests.
-//! * **`missing_docs`** activo en este módulo.
+//! * **No `unwrap()` in production**: all failures return `Result` with an
+//!   actionable message; `unwrap()` lives only in tests.
+//! * **`missing_docs`** enabled in this module.
 
 #![warn(missing_docs)]
 
@@ -63,16 +63,16 @@ pub mod subir;
 #[path = "tooling.rs"]
 pub mod tooling;
 
-/// Canal HTTP.
+/// HTTP channel.
 ///
-/// Se implementa de verdad con `http_transfer` (ureq + rustls) y se falsea
-/// en los tests con `dobles::CanalFalso`.
+/// Implemented for real with `http_transfer` (ureq + rustls) and mocked
+/// in tests with `dobles::CanalFalso`.
 pub trait Canal {
-    /// GET. Devuelve `(status, cuerpo)`. Un 4xx/5xx **no** es error: es un
+    /// GET. Returns `(status, body)`. A 4xx/5xx is **not** an error: it is
     /// data (the original shell looked at the HTTP code to decide).
     fn get(&mut self, url: &str, cabeceras: &[(String, String)]) -> Result<(u16, String), String>;
 
-    /// POST con cuerpo.
+    /// POST with body.
     fn post(
         &mut self,
         url: &str,
@@ -81,17 +81,17 @@ pub trait Canal {
     ) -> Result<(u16, String), String>;
 }
 
-/// Canal al móvil (ADB).
+/// Channel to the phone (ADB).
 ///
 /// `shell` is the user's shell; `shell_root` the one for root. On Android
-/// MEASURED (2026-11-25): `sudo` NO es root; para root puntual, `su -mm -c`.
+/// MEASURED (2026-11-25): `sudo` is NOT root; for one-shot root, use `su -mm -c`.
 pub trait Movil {
     /// Run a command on your mobile (without root).
     fn shell(&mut self, cmd: &str) -> Result<String, String>;
 
     /// Run a command on the mobile **with root** (`su -mm -c`).
     ///
-    /// MEASURED (2026-11-25, móvil): `sudo` en Android NO es root; `su -mm -c`
+    /// MEASURED (2026-11-25, phone): `sudo` on Android is NOT root; `su -mm -c`
     /// It is the form that does give root.
     fn shell_root(&mut self, cmd: &str) -> Result<String, String> {
         self.shell(&format!("su -mm -c {}", sh_quote(cmd)))
@@ -110,14 +110,14 @@ pub trait Salida {
     fn linea(&mut self, texto: &str);
 }
 
-/// Canal HTTP real (ureq vía `http_transfer`).
+/// Real HTTP channel (ureq via `http_transfer`).
 pub struct CanalHttp {
     /// Transfer options (timeout, default headers...).
     pub opciones: crate::http_transfer::Opciones,
 }
 
 impl CanalHttp {
-    /// Canal HTTP con los valores por defecto de `http_transfer`.
+    /// HTTP channel with `http_transfer` defaults.
     pub fn nuevo() -> CanalHttp {
         CanalHttp {
             opciones: crate::http_transfer::Opciones::default(),
@@ -154,23 +154,23 @@ impl Canal for CanalHttp {
 ///
 /// There are TWO transports, because the repo already had them measured:
 ///
-/// * [`MovilAdb::nuevo_servidor`] — el servidor ADB local (`127.0.0.1:5037`):
-///   `host:transport:<serial>:shell:<cmd>`. Es lo que usaban los scripts
+/// * [`MovilAdb::nuevo_servidor`] — local ADB server (`127.0.0.1:5037`):
+///   `host:transport:<serial>:shell:<cmd>`. What the scripts used
 ///   (`adb -s SERIAL shell ...`).
-/// * [`MovilAdb::nuevo_directo`] — `adbd` TCP directo (puerto 5555): es el
+/// * [`MovilAdb::nuevo_directo`] — direct TCP `adbd` (port 5555): the
 /// only way that works from the mobile itself, where there is no server
 /// ADB, and it is also the only one that comes with native `push`/`pull`.
 pub struct MovilAdb {
     /// ADB Server (if built by server).
     servidor: Option<crate::adb_client::AdbServer>,
-    /// `adbd` directo (si se construyó por directo).
+    /// Direct `adbd` (if built in direct mode).
     directo: Option<crate::adb_client::Adbd>,
     /// Device serial (for server mode).
     serial: String,
 }
 
 impl MovilAdb {
-    /// Modo servidor ADB (`adb -s SERIAL shell ...`).
+    /// ADB server mode (`adb -s SERIAL shell ...`).
     pub fn nuevo_servidor(addr: &str, serial: &str, timeout: Duration) -> MovilAdb {
         MovilAdb {
             servidor: Some(crate::adb_client::AdbServer::new(addr, timeout)),
@@ -179,7 +179,7 @@ impl MovilAdb {
         }
     }
 
-    /// Modo `adbd` directo (sirve para `push`/`pull` y para `shell`).
+    /// Direct `adbd` mode (supports `push`/`pull` and `shell`).
     pub fn nuevo_directo(host: &str, puerto: u16, timeout: Duration) -> MovilAdb {
         MovilAdb {
             servidor: None,
@@ -231,7 +231,7 @@ impl Movil for MovilAdb {
     }
 }
 
-/// Salida por `stdout`.
+/// Output to `stdout`.
 pub struct SalidaStd;
 
 impl Salida for SalidaStd {
@@ -240,13 +240,13 @@ impl Salida for SalidaStd {
     }
 }
 
-/// Keel a value to the shell.
+/// Single-quotes a value for the shell.
 ///
-/// COPIA LITERAL de `android::sh_quote` (`rust-core/src/android.rs:55`):
-/// aquí no se puede usar `crate::android::sh_quote` porque `android.rs`
-/// arrastra `cockpit_server` y toda la cadena de módulos pesados; el
-/// comportamiento es idéntico y lo fija el test
-/// `la_quilla_escapa_la_comilla_simple`.
+/// VERBATIM COPY of `android::sh_quote` (`rust-core/src/android.rs:55`):
+/// `crate::android::sh_quote` cannot be used here because `android.rs`
+/// pulls in `cockpit_server` and the heavy module chain; behavior is
+/// identical and pinned by `la_quilla_escapa_la_comilla_simple`.
+///
 pub fn sh_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('\'');
@@ -261,7 +261,7 @@ pub fn sh_quote(s: &str) -> String {
     out
 }
 
-/// SHA-256 en hexadecimal (minúsculas).
+/// Lowercase hexadecimal SHA-256.
 pub fn sha256_hex(datos: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     let d = Sha256::digest(datos);
@@ -272,16 +272,16 @@ pub fn sha256_hex(datos: &[u8]) -> String {
     s
 }
 
-/// Base64 estándar (alfabeto `A-Za-z0-9+/`, con `=`).
+/// Standard base64 (`A-Za-z0-9+/`, with `=`).
 ///
 /// `base64ct` is used (the same crate that the repo already uses) to NOT add
-/// dependencias nuevas al crate real.
+/// new dependencies to the real crate.
 pub fn b64_encode(datos: &[u8]) -> String {
     use base64ct::{Base64, Encoding};
     Base64::encode_string(datos)
 }
 
-/// Base64 estándar inverso. Devuelve `Err` si no es base64 válido.
+/// Standard base64 decode. Returns `Err` on invalid base64.
 pub fn b64_decode(texto: &str) -> Result<Vec<u8>, String> {
     use base64ct::{Base64, Encoding};
     Base64::decode_vec(texto).map_err(|e| format!("invalid base64: {e}"))
@@ -289,12 +289,12 @@ pub fn b64_decode(texto: &str) -> Result<Vec<u8>, String> {
 
 /// Write a file ATOMICLY and with the requested mode.
 ///
-/// Reutiliza `util_fs::write_atomic` (que ya hace `rename` + `chmod`).
+/// Reuses `util_fs::write_atomic` (which already does `rename` + `chmod`).
 pub fn escribir_atomico(destino: &Path, datos: &[u8], modo: u32) -> Result<(), String> {
     crate::util_fs::write_atomic(destino, datos, modo)
 }
 
-/// Lee un fichero; si no existe, devuelve `None`.
+/// Reads a file; returns `None` if missing.
 pub fn leer_si_existe(ruta: &Path) -> Option<String> {
     std::fs::read_to_string(ruta).ok()
 }
@@ -302,24 +302,24 @@ pub fn leer_si_existe(ruta: &Path) -> Option<String> {
 /// Mobile environment routes.
 ///
 /// MEASURED (2026-11-25): The canonical path of the daemon on mobile is
-/// `/data/adb/megadaemon` (**persistente**); `/data/local/tmp/megadaemon` es
+/// `/data/adb/megadaemon` (**persistent**); `/data/local/tmp/megadaemon` is
 /// VOLATILE (it is deleted when restarting) and was the cause of the mobile losing power.
 /// daemon after each reboot.
 #[derive(Debug, Clone)]
 pub struct Entorno {
-    /// Prefijo persistente del daemon.
+    /// Persistent daemon prefix.
     pub prefijo: PathBuf,
-    /// Directorio de estado.
+    /// State directory.
     pub estado: PathBuf,
-    /// Binario del daemon.
+    /// Daemon binary.
     pub binario: PathBuf,
     /// Supervisor environment file (`megadaemon.env`).
     pub env_file: PathBuf,
-    /// Log del daemon.
+    /// Daemon log.
     pub log: PathBuf,
-    /// Directorio de servicios de Magisk (`service.d`).
+    /// Magisk services directory (`service.d`).
     pub service_d: PathBuf,
-    /// Raíz del almacenamiento compartido (`/sdcard`).
+    /// Shared storage root (`/sdcard`).
     pub sdcard: PathBuf,
 }
 
@@ -337,7 +337,7 @@ impl Entorno {
         }
     }
 
-    /// Entorno de pruebas: todo bajo `raiz` (nada fuera).
+    /// Test environment: everything under `raiz` (nothing outside).
     pub fn bajo(raiz: &Path) -> Entorno {
         Entorno {
             prefijo: raiz.join("data/adb/megadaemon"),
@@ -355,12 +355,12 @@ impl Entorno {
         self.prefijo.join("tunnel.url")
     }
 
-    /// Ruta del log del túnel.
+    /// Tunnel log file path.
     pub fn tunnel_log(&self) -> PathBuf {
         self.prefijo.join("tunnel.log")
     }
 
-    /// Ruta del shim (NDJSON de rutas pedidas).
+    /// Shim log path (NDJSON of requested routes).
     pub fn shim_ndjson(&self) -> PathBuf {
         self.estado.join("agyshim.ndjson")
     }
@@ -369,14 +369,14 @@ impl Entorno {
     pub fn preparar(&self) -> Result<(), String> {
         std::fs::create_dir_all(&self.estado).map_err(|e| format!("estado: {e}"))?;
         std::fs::create_dir_all(&self.service_d).map_err(|e| format!("service.d: {e}"))?;
-        // El `sdcard` es un DIRECTORIO: hay que crearlo él, no su padre
+        // `sdcard` is a DIRECTORY: create it directly, not its parent
         // (if not, the log `sdcard/megadaemon.log` has nowhere to fall).
         let _ = std::fs::create_dir_all(&self.sdcard);
         Ok(())
     }
 }
 
-/// Parsea `--clave valor` (o `--clave=valor`) de una lista de argumentos.
+/// Parses `--key value` (or `--key=value`) from an argument list.
 ///
 /// Returns `None` if the option is not present.
 pub fn opcion(args: &[String], nombre: &str) -> Option<String> {
@@ -395,7 +395,7 @@ pub fn opcion(args: &[String], nombre: &str) -> Option<String> {
     None
 }
 
-/// ¿Está la bandera `--nombre`?
+/// Whether the `--name` flag is present.
 pub fn bandera(args: &[String], nombre: &str) -> bool {
     args.iter().any(|a| a == &format!("--{nombre}"))
 }
@@ -407,7 +407,7 @@ pub fn posicionales(args: &[String]) -> Vec<String> {
     while i < args.len() {
         let a = &args[i];
         if a.starts_with("--") {
-            // `--clave valor`: el valor NO es un posicional.
+            // `--key value`: the value is NOT positional.
             if !a.contains('=') && i + 1 < args.len() && !args[i + 1].starts_with("--") {
                 i += 1;
             }
@@ -419,19 +419,19 @@ pub fn posicionales(args: &[String]) -> Vec<String> {
     out
 }
 
-/// Código de salida de error de uso.
+/// Exit code for usage errors.
 pub const RC_USO: i32 = 2;
 
-/// Código de salida de error de ejecución.
+/// Exit code for runtime errors.
 pub const RC_ERROR: i32 = 1;
 
-/// Imprime un error por `stderr` y devuelve el código de salida.
+/// Prints an error to `stderr` and returns the exit code.
 pub fn error(msg: &str) -> i32 {
     eprintln!("ERROR: {msg}");
     RC_ERROR
 }
 
-/// Imprime el uso por `stderr` y devuelve el código de error de uso.
+/// Prints usage to `stderr` and returns the usage error exit code.
 pub fn uso(msg: &str) -> i32 {
     eprintln!("{msg}");
     RC_USO
@@ -445,19 +445,19 @@ pub mod dobles {
     /// Fake HTTP channel: responds by table and **records** the requests.
     #[derive(Default)]
     pub struct CanalFalso {
-        /// Respuestas por (método, URL). El cuerpo es `(status, texto)`.
+        /// Responses by `(method, URL)`. Body is `(status, text)`.
         pub respuestas: HashMap<(String, String), (u16, String)>,
-        /// Peticiones registradas: `(metodo, url, cabeceras, cuerpo)`.
+        /// Recorded requests: `(method, url, headers, body)`.
         pub peticiones: Vec<(String, String, Vec<(String, String)>, String)>,
     }
 
     impl CanalFalso {
-        /// Canal falso vacío.
+        /// Empty fake channel.
         pub fn nuevo() -> CanalFalso {
             CanalFalso::default()
         }
 
-        /// Programa una respuesta para `(metodo, url)`.
+        /// Registers a response for `(method, url)`.
         pub fn con_respuesta(mut self, metodo: &str, url: &str, status: u16, cuerpo: &str) -> Self {
             self.respuestas.insert(
                 (metodo.to_string(), url.to_string()),
@@ -505,11 +505,11 @@ pub mod dobles {
     pub struct MovilFalso {
         /// Responses by EXACT command (if not, tested by prefix).
         pub respuestas: HashMap<String, String>,
-        /// Comandos ejecutados, en orden.
+        /// Executed commands, in order.
         pub comandos: Vec<String>,
-        /// Ficheros «subidos» (destino -> contenido).
+        /// "Uploaded" files (destination -> contents).
         pub subidos: HashMap<String, Vec<u8>>,
-        /// Si está a `true`, `shell_root` se comporta igual que `shell`.
+        /// When `true`, `shell_root` behaves identically to `shell`.
         pub root_igual: bool,
     }
 
@@ -564,12 +564,12 @@ pub mod dobles {
     /// Output in memory: it can be stated on the lines.
     #[derive(Default)]
     pub struct SalidaMem {
-        /// Líneas escritas.
+        /// Written lines.
         pub lineas: Vec<String>,
     }
 
     impl SalidaMem {
-        /// Salida en memoria vacía.
+        /// Empty in-memory output.
         pub fn nuevo() -> Self {
             SalidaMem::default()
         }
@@ -600,7 +600,7 @@ mod tests {
 
     #[test]
     fn sha256_hex_es_el_de_always() {
-        // MEASURED: SHA-256 del vector vacío.
+        // MEASURED: SHA-256 of the empty byte slice.
         assert_eq!(
             sha256_hex(b""),
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

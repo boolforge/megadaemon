@@ -1,52 +1,52 @@
 //! `antigravity` — **Antigravity tasks** (the replacement for
 //! `antigravity-task-runner.sh` + `antigravity-task-supervisor.sh`).
 //!
-//! POR QUÉ EXISTE
+//! WHY IT EXISTS
 //! ---------------
 //! MEASURED (2026-11-22, mobile, by root):
 //!
-//! * La tarea vive DENTRO del proceso de la app Antigravity (`com.agy`).
+//! * The task lives INSIDE the Antigravity app process (`com.agy`).
 //! When that process dies, the backlog hangs forever:
 //! It was verified that `tasks.json` continued with the 2 tasks `enabled=true`
 //! three days after the micro-daemon stopped writing, and the
 //! PID saved in `daemon.pid` was already another process.
-//! * El comando guardado en `tasks.json` es
-//!   `python3 …/snatcher_megadaemon.py --once`, pero **`python3` NO está
-//!   en el PATH del sistema** (`python3: inaccessible or not found`,
-//!   rc=127).  Sólo existe en
+//! * The command saved in `tasks.json` is
+//!   `python3 .../snatcher_megadaemon.py --once`, but **`python3` is NOT
+//!   in the system PATH** (`python3: inaccessible or not found`,
+//!   rc=127). It only exists at
 //!   `/data/user/0/com.agy/files/runtime/bin/python3`.
-//! * Task `interval` (300 s) is **shorter** than actual duration
+//! * Task `interval` (300 s) is **shorter** than the real duration
 //! of the cycle (211 s last; up to 570 s in history) ⇒ two workers
-//!   pueden solaparse.
+//!   can overlap.
 //! * Without timeout, a hung cycle stays hanging forever.
 //!
 //! THE GUARANTEES (measurable from outside)
 //! -----------------------------------
-//! 1. Nunca se solapan dos ciclos (lock atómico con `mkdir`).
+//! 1. Two cycles never overlap (atomic lock with `mkdir`).
 //! 2. Never hangs (timeout with default value).
 //! 3. Each cycle leaves a dated log.
 //! 4. Each loop leaves a readable status (`last_status.json`).
 //! 5. If it can't boot, it says so (rc != 0 + reason in state).
 //!
-//! LO QUE CAMBIA RESPECTO AL SHELL
+//! WHAT CHANGES COMPARED TO SHELL
 //! --------------------------------
-//! * El **catch-up** ya no necesita `antigravity-tasks.py` (un `python3`
-//!   por vuelta): aquí se lee el `tasks.json` **nativamente** con
-//!   `serde_json` ⇒ cero procesos.
+//! * **Catch-up** no longer needs `antigravity-tasks.py` (one `python3`
+//!   per iteration): here `tasks.json` is read **natively** with
+//!   `serde_json` => zero processes.
 //! * The **lock** is still a `mkdir` (MEASURED 2026-11-22: the `flock` of
-//!   toybox 0.8.9-android sólo admite descriptores ⇒ `flock -n 9` falla con
-//!   "Bad file descriptor" y `flock -n fichero -c cmd` con "Unknown option
-//!   'c'"; `mkdir` es atómico en cualquier POSIX).
-//! * El **timeout** es nativo (hilo vigilante + `kill` al grupo de
-//!   procesos), no el `timeout` de toybox.
+//!   toybox 0.8.9-android only accepts descriptors => `flock -n 9` fails with
+//!   "Bad file descriptor" and `flock -n file -c cmd` with "Unknown option
+//!   'c'"; `mkdir` is atomic on any POSIX system).
+//! * **Timeout** is native (watcher thread + `kill` on the process
+//!   group), not toybox `timeout`.
 //!
 //! OUTPUT CONTRACT (what root plugs into the CLI)
 //! -----------------------------------------------------
-//! * [`correr_supervisor`] — el bucle del supervisor de tareas
+//! * [`correr_supervisor`] — task supervisor loop
 //!   (`megadaemon-movil antigravity`).  **No returns**.
-//! * [`correr_ciclo`] — un ciclo del runner (con lock, timeout y estado).
+//! * [`correr_ciclo`] — one runner cycle (with lock, timeout, and state).
 //! * [`catchup`] — pending tasks that were never run.
-//! * [`estado`] — el estado legible (JSON).
+//! * [`estado`] — human-readable state (JSON).
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -107,24 +107,24 @@ fn poll_ms() -> u64 {
 /// Configuring Antigravity tasks.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// La raíz de ficheros de la app.
+    /// Root directory of the app files.
     pub agy_root: PathBuf,
     /// The runner's state directory.
     pub state_dir: PathBuf,
     /// The loop command (empty = the default).
     pub task_cmd: String,
-    /// Segundos máximos del ciclo.
+    /// Maximum cycle duration in seconds.
     pub max_runtime: u64,
-    /// Cuántos logs se conservan.
+    /// How many logs are kept.
     pub keep_logs: usize,
     /// The log of the app daemon (if it has been touched recently, the daemon
     /// alive is the owner of the cycle).
     pub daemon_log: PathBuf,
     /// The `tasks.json` of the app.
     pub tasks_json: PathBuf,
-    /// Cada cuánto se comprueba (segundos).
+    /// Check interval (seconds).
     pub intervalo: u64,
-    /// Segundos máximos del catch-up.
+    /// Maximum catch-up duration (seconds).
     pub catchup_max_runtime: u64,
     /// Window(s) in which the log of the daemon touched = daemon alive.
     pub daemon_alive_window: u64,
@@ -196,7 +196,7 @@ impl Config {
         cfg
     }
 
-    /// La carpeta de logs.
+    /// Logs folder.
     pub fn log_dir(&self) -> PathBuf {
         self.state_dir.join("logs")
     }
@@ -216,7 +216,7 @@ impl Config {
     /// MEASURED (2026-11-22): the default command is
     /// `python3 <snatcher> --once` and **`python3` is NOT in the PATH of the
     /// system** ⇒ here the **PATH of the app runtime** is put in front
-    /// (igual que hacía el shell con `PATH="$RUNTIME_BIN:$PATH"`).
+    /// (just as the shell did with `PATH="$RUNTIME_BIN:$PATH"`).
     pub fn comando(&self) -> String {
         if !self.task_cmd.trim().is_empty() {
             return self.task_cmd.clone();
@@ -254,23 +254,23 @@ impl Config {
 }
 
 // ---------------------------------------------------------------------------
-// EL LOCK (atómico con `mkdir`)
+// THE LOCK (atomic via `mkdir`)
 // ---------------------------------------------------------------------------
 
-/// Un lock tomado (se suelta al soltarlo).
+/// Acquired lock (released on drop).
 #[derive(Debug)]
 pub struct Lock {
     /// The lock directory.
     pub dir: PathBuf,
-    /// ¿Lo tenemos nosotros?
+    /// Do we hold it?
     pub tomado: bool,
 }
 
 /// Take the runner's lock (an atomic `mkdir`).
 ///
-/// MEASURED (2026-11-22): `flock` de toybox 0.8.9-android NO admite la forma
-/// `flock -n 9` (descriptor) ni `flock -n fichero -c cmd` ⇒ el shell usaba
-/// `mkdir`, que es atómico en cualquier POSIX.
+/// MEASURED (2026-11-22): toybox 0.8.9-android `flock` does NOT support
+/// `flock -n 9` (fd) or `flock -n file -c cmd` => the shell used
+/// `mkdir`, which is atomic on any POSIX system.
 ///
 /// If the lock is **orphaned** (the process died without releasing it) and is old
 /// (more than `2 × max_runtime + 60` s), it breaks: otherwise the backlog is
@@ -284,7 +284,7 @@ pub fn tomar_lock(cfg: &Config) -> Lock {
         let _ = std::fs::write(dir.join("pid"), format!("{}\n", std::process::id()));
         return Lock { dir, tomado: true };
     }
-    // ¿Lock huérfano?
+    // Orphaned lock?
     let antiguedad = std::fs::metadata(&dir)
         .and_then(|m| m.modified())
         .ok()
@@ -312,21 +312,21 @@ impl Lock {
 }
 
 // ---------------------------------------------------------------------------
-// EL CICLO
+// THE CYCLE
 // ---------------------------------------------------------------------------
 
 /// The report of a cycle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Informe {
-    /// ¿Terminó bien?
+    /// Did it succeed?
     pub ok: bool,
-    /// El código de salida.
+    /// Exit code.
     pub rc: i32,
-    /// Cuánto duró (s).
+    /// Duration (s).
     pub duracion_s: u64,
     /// The cycle number (if the log says so).
     pub ciclo: String,
-    /// El motivo ( legible).
+    /// Human-readable reason.
     pub motivo: String,
     /// The cycle log file.
     pub log: PathBuf,
@@ -352,8 +352,8 @@ impl Informe {
 
 /// Run **one** cycle of the backlog (with lock, timeout, log and status).
 ///
-/// Devuelve el [`Informe`].  Si otro ciclo está en marcha, devuelve el
-/// informe con `rc = 75` (`RC_SKIP`) y **no toca nada**.
+/// Returns [`Informe`]. If another cycle is running, returns the
+/// report with `rc = 75` (`RC_SKIP`) and **touches nothing**.
 pub fn correr_ciclo(cfg: &Config) -> Informe {
     let _ = std::fs::create_dir_all(cfg.log_dir());
     let lock = tomar_lock(cfg);
@@ -393,7 +393,7 @@ fn ciclo_con_bloqueo(cfg: &Config) -> Informe {
             log: PathBuf::new(),
         };
     }
-    // --- el ciclo --------------------------------------------------------
+    // --- the cycle -------------------------------------------------------
     let marca = marca_temporal();
     let log = cfg.log_dir().join(format!("cycle-{marca}.log"));
     let t0 = Instant::now();
@@ -406,7 +406,7 @@ fn ciclo_con_bloqueo(cfg: &Config) -> Informe {
         125 => (1, "timeout-no-lanzado".to_string()),
         otro => (otro, "ciclo-con-error".to_string()),
     };
-    // --- rotación --------------------------------------------------------
+    // --- rotation --------------------------------------------------------
     rotar_logs(cfg);
     Informe {
         ok: rc == 0,
@@ -460,26 +460,26 @@ pub fn daemon_alive(cfg: &Config) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// EL CATCH-UP (nativo: se lee el `tasks.json` sin python)
+// CATCH-UP (native: reads `tasks.json` without python)
 // ---------------------------------------------------------------------------
 
-/// Una tarea pendiente de catch-up.
+/// A pending catch-up task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pendiente {
     /// The task identifier.
     pub id: String,
-    /// El comando a ejecutar.
+    /// Command to execute.
     pub comando: String,
 }
 
 /// Reads the `tasks.json` and returns the **pending** tasks.
 ///
 /// "Pending" = `delay` trigger whose `run_at` has already passed and which **never**
-/// corrió (`last_run_ts` y `last_run_status` vacíos).
+/// ran (`last_run_ts` and `last_run_status` empty).
 ///
-/// MEASURED (2026-11-22): la tarea `task_553653` (`minimax_bootstrap`,
-/// `run_at` 2026-11-19 12:09:13) nunca corrió y su log
-/// (`agy_standalone/bootstrap.log`) no existe.
+/// MEASURED (2026-11-22): task `task_553653` (`minimax_bootstrap`,
+/// `run_at` 2026-11-19 12:09:13) never ran and its log
+/// (`agy_standalone/bootstrap.log`) does not exist.
 ///
 /// REAL BUG (measured 2026-11-22): TSV of `antigravity-tasks.py` is 11
 /// columns and the COMMAND is column 11, not 2 ⇒ the catch-up threw the
@@ -539,7 +539,7 @@ pub fn catchup(cfg: &Config) -> Vec<Pendiente> {
     salida
 }
 
-/// Ejecuta las tareas pendientes (catch-up) y devuelve lo ejecutado.
+/// Runs pending tasks (catch-up) and returns what ran.
 pub fn ejecutar_catchup(cfg: &Config) -> Vec<String> {
     let mut hecho: Vec<String> = Vec::new();
     let _ = std::fs::create_dir_all(cfg.log_dir());
@@ -553,17 +553,17 @@ pub fn ejecutar_catchup(cfg: &Config) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// EL SUPERVISOR DE TAREAS
+// TASK SUPERVISOR
 // ---------------------------------------------------------------------------
 
 /// The task supervisor loop.
 ///
-/// **No returns**: termina el proceso.
+/// **Never returns**: terminates the process.
 ///
 /// MEASURED (2026-11-22): starts with a **catch-up** (tasks with
-/// `run_at` ya pasado que nunca corrieron) y luego, cada `intervalo`,
+/// `run_at` already passed that never ran) and then, every `intervalo`,
 /// launches a loop **only if the app daemon is not alive** (if it is,
-/// el daemon es el dueño y el supervisor se aparta).
+/// the daemon owns it and the supervisor steps aside).
 pub fn correr_supervisor(cfg: &Config) -> ! {
     let cfg = cfg.clone();
     let _ = std::fs::create_dir_all(cfg.log_dir());
@@ -586,16 +586,16 @@ pub fn correr_supervisor(cfg: &Config) -> ! {
 }
 
 // ---------------------------------------------------------------------------
-// UTILIDADES
+// UTILITIES
 // ---------------------------------------------------------------------------
 
 /// Run a shell command with **hard timeout** (native).
 ///
 /// Returns the exit code (`124` if timed out, such as
-/// `timeout` de GNU/coreutils).
+/// GNU/coreutils `timeout`).
 ///
-/// El hijo va en su **propio grupo de procesos** (`setsid`) ⇒ al expirar
-/// se mata el grupo entero (el `timeout -k 10` de toybox mata al proceso;
+/// Child runs in its **own process group** (`setsid`) => on timeout
+/// the entire group is killed (toybox `timeout -k 10` only kills the process;
 /// the task shell may have grandchildren that stay alive).
 pub fn ejecutar_con_timeout(comando: &str, segundos: u64, log: &Path, path: &str) -> i32 {
     if let Some(p) = log.parent() {
@@ -649,7 +649,7 @@ pub fn ejecutar_con_timeout(comando: &str, segundos: u64, log: &Path, path: &str
     }
 }
 
-/// La marca de tiempo del log (`AAAAMMDD-HHMMSS`).
+/// Log timestamp (`YYYYMMDD-HHMMSS`).
 pub fn marca_temporal() -> String {
     let epoch = super::ahora();
     let dias = epoch.div_euclid(86_400);
@@ -683,10 +683,10 @@ pub fn detectar_ciclo(log: &Path) -> String {
     encontrado.unwrap_or_else(|| "desconocido".into())
 }
 
-/// El identificador corto y reproducible de un comando (POSIX `cksum`).
+/// Short, reproducible command identifier (POSIX `cksum`).
 ///
-/// Es el MISMO formato que el shell (`"sum-len"`), pero calculado en
-/// nativo (el shell lancaba un `cksum` + un `awk` por ciclo).
+/// Same format as shell (`"sum-len"`), but computed natively
+/// (shell spawned `cksum` + `awk` per cycle).
 pub fn digest(texto: &str) -> String {
     let (suma, largo) = cksum(texto.as_bytes());
     format!("{suma}-{largo}")
@@ -695,8 +695,8 @@ pub fn digest(texto: &str) -> String {
 /// The POSIX/BSD `cksum` (CRC-32 with table 0x04C11DB7 reflected).
 ///
 /// MEASURED (2026-12-01): Length was missing.  The POSIX `cksum` is
-/// `~crc + longitud`; sin la suma, el valor **no era** el del shell (el móvil
-/// lo calcula con `cksum | awk` en `deploy/antigravity-task-runner.sh`).
+/// `~crc + length`; without adding length, the value did **not** match shell (mobile
+/// computes it with `cksum | awk` in `deploy/antigravity-task-runner.sh`).
 pub fn cksum(datos: &[u8]) -> (u32, usize) {
     let mut crc: u32 = 0;
     for b in datos {
@@ -840,12 +840,12 @@ mod tests {
     #[test]
     fn el_digest_es_el_del_cksum() {
         // MEASURED (2026-12-01): the value before (2077061630) was not the one
-        // NINGÚN cksum (ni POSIX, ni BSD, ni GNU): el defecto estaba en el
+        // ANY cksum (neither POSIX, BSD, nor GNU): the bug was in the
         // calculation (length was missing).  The correct value is
-        // POSIX/BSD = 2971392367 4 (definición de BSD: tabla 0xEDB88320,
-        // inicio 0, complemento final y longitud sumada).
+        // POSIX/BSD = 2971392367 4 (BSD definition: table 0xEDB88320,
+        // init 0, final complement, and length appended).
         //
-        // OJO: el `cksum` de GNU (coreutils) da OTRO número (2169159843)
+        // NOTE: GNU (coreutils) `cksum` gives a DIFFERENT number (2169159843)
         // because it uses another algorithm by default; the mobile (toybox) is from the
         // BSD family => PENDING measurement on mobile.
         assert_eq!(digest("hola"), "2971392367-4");

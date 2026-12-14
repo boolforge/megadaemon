@@ -1,31 +1,31 @@
-//! MegaDaemon v13.1/13.2 — SUITE DE AUDITORÍA ADVERSARIAL DEL HARNESS SEERE
+//! MegaDaemon v13.1/13.2 — ADVERSARIAL AUDIT SUITE FOR THE SEERE HARNESS
 //!
-//! Nace de la auditoría adversarial de `src/seere_v11.rs` y sus consumidores
-//! (`cockpit_server.rs`, `main.rs`, `mcp_server.rs`), que NO estaba cubierta
+//! Born from the adversarial audit of `src/seere_v11.rs` and its consumers
+//! (`cockpit_server.rs`, `main.rs`, `mcp_server.rs`), which were NOT covered
 //! by the previous audit (docs/AUDIT_V13_1.md, F01..F38) nor by
 //! `tests/audit_v13.rs`.
 //!
 //! Each test AFFIRMS the CORRECT behavior: if the defect returns, the
 //! test fails.  History of each find (all reproduced before the
-//! arreglo con `cargo test --test audit_scout_seere -- --nocapture`):
+//! fix with `cargo test --test audit_scout_seere -- --nocapture`):
 //!
-//!   S01  ALTA  normalize_action() panic por índice de byte no-char-boundary
+//!   S01  HIGH   normalize_action() panic on non-char-boundary byte index
 //! S02 HIGH the taint gate was inert with allow_exec=true
-//!   S03  ALTA  el atajo "$ " (0 tokens) ignoraba allow_exec
-//!   S04  ALTA  la fase final ejecutaba acciones (lectura de ficheros)
+//!   S03  HIGH   "$ " (0-token) shortcut ignored allow_exec
+//!   S04  HIGH   final phase executed actions (file reads)
 //! S05 MEDIUM the foundation checker did not check the integers
-//! S06 MEDIA exec_root() without fallback if runner exists and fails
-//! S06b MEDIA a failed command was retried (duplicate effects)
-//! S07 MEDIA the anti-echo watchdog did not cover the last minute action
+//!   S06  MEDIUM exec_root() without fallback if runner exists and fails
+//!   S06b MEDIUM a failed command was retried (duplicate side effects)
+//!   S07  MEDIUM anti-echo watchdog did not cover last-minute actions
 //! S08 HIGH RCE without authentication in the cockpit (+ open CORS)
-//! S09 MEDIA power policy was not applied to agent
-//!   S10  MEDIA DELEGATE_LLM cableado a un modelo RETIRADO
-//!   S11  MEDIA gramática y parser divergentes
-//! S12 MEDIA the F18 fix was cosmetic (the observation was leaked)
-//!   S13  MEDIA truncado por bytes sobre &str -> panic
-//!   S14  MEDIA la tarea delegada se perdía en silencio
+//!   S09  MEDIUM power policy was not applied to agent
+//!   S10  MEDIUM DELEGATE_LLM hardcoded to a RETIRED model
+//!   S11  MEDIUM divergent grammar and parser
+//!   S12  MEDIUM F18 fix was cosmetic (observation leaked)
+//!   S13  MEDIUM byte-index truncation on &str -> panic
+//!   S14  MEDIUM delegated task was silently lost
 //!
-//! Ejecutar:
+//! Run:
 //!   export PATH="$HOME/.cargo/bin:$PATH"
 //!   cd /workspace/megadaemon/rust-core
 //!   cargo test --test audit_scout_seere -- --nocapture --test-threads=1
@@ -47,7 +47,7 @@ use std::time::Duration;
 // ========================================================================= //
 
 /// Serializes the tests that touch process status (env vars, PATH).
-/// `unwrap_or_else(|e| e.into_inner())` evita que un test que falle envenene
+/// `unwrap_or_else(|e| e.into_inner())` prevents a failed test from poisoning
 /// the lock and cascade in the following.
 fn serial() -> std::sync::MutexGuard<'static, ()> {
     static M: OnceLock<Mutex<()>> = OnceLock::new();
@@ -169,8 +169,8 @@ fn http_post(port: u16, path: &str, body: &str, extra_headers: &str) -> String {
 }
 
 /// Creates a temporary directory with fake scripts and returns it.
-/// En Android `/storage` o algunos `TMPDIR` pueden estar en `noexec`, por lo
-/// que se prioriza el directorio interno ejecutable `/data/user/0/com.agy/files/tmp`.
+/// On Android, `/storage` or some `TMPDIR` paths may be `noexec`, so
+/// the executable internal dir `/data/user/0/com.agy/files/tmp` is preferred.
 fn fake_bin_dir(tag: &str) -> std::path::PathBuf {
     let base = if std::path::Path::new("/data/user/0/com.agy/files/tmp").exists() {
         std::path::PathBuf::from("/data/user/0/com.agy/files/tmp")
@@ -185,9 +185,9 @@ fn fake_bin_dir(tag: &str) -> std::path::PathBuf {
 
 fn write_exec(dir: &std::path::Path, name: &str, body: &str) {
     let p = dir.join(name);
-    // En Android SELinux (`untrusted_app`), un script en `app_data_file` no
-    // puede tener `#! /system/bin/sh` (SELinux deniega `execute_no_trans` ->
-    // EACCES os error 13), pero sí el ELF nativo `usr/bin/bash` del propio sandbox.
+    // On Android SELinux (`untrusted_app`), a script in `app_data_file` cannot
+    // use `#! /system/bin/sh` (SELinux denies `execute_no_trans` ->
+    // EACCES os error 13), but can use the sandbox's native `usr/bin/bash` ELF.
     let fixed_body = if !std::path::Path::new("/bin/sh").exists()
         && std::path::Path::new("/data/user/0/com.agy/files/usr/bin/bash").exists()
         && body.starts_with("#!/bin/sh\n")
@@ -217,15 +217,15 @@ fn write_exec(dir: &std::path::Path, name: &str, body: &str) {
 // ========================================================================= //
 // S1 (HIGH) — normalize_action() should not PANIC with an output of
 // Legal LLM.  Trimmed the argument with a BYTES index
-//             calculado sobre `to_uppercase()`, que puede cambiar el número
-//             de bytes (ſ U+017F -> 'S', ǰ U+01F0 -> "J"+U+030C) y caer
+//             computed on `to_uppercase()`, which can change byte length
+//             (ſ U+017F -> 'S', ǰ U+01F0 -> "J"+U+030C) and land
 // within a character.  In release (panic=abort) that knocks down the
-//             daemon entero.
+//             entire daemon.
 // ========================================================================= //
 
 #[test]
 fn s01_normalize_action_no_panea_con_prefijo_unicode() {
-    // "A: ISS Iſſ: hola"  ->  el prefijo "ISS:" en mayúsculas coincide, pero
+    // "A: ISS Iſſ: hello"  ->  uppercase prefix "ISS:" matches, but
     // the index falls within the second 'ſ' (bytes 3..5).
     let raw = "A: ISS I\u{17F}\u{17F}: hola";
     let r = std::panic::catch_unwind(|| S::normalize_action(raw));
@@ -258,7 +258,7 @@ fn s01b_parse_model_output_no_panea_con_prefijo_unicode() {
 
 #[test]
 fn s01c_normalize_action_no_panea_out_of_bounds() {
-    // "A: ǰ ǰ:"  ->  el prefijo en mayúsculas es más largo que el original.
+    // "A: ǰ ǰ:"  ->  uppercase prefix is longer than the original.
     let raw = "A: \u{1F0} \u{1F0}:";
     let r = std::panic::catch_unwind(|| S::normalize_action(raw));
     assert!(
@@ -272,8 +272,8 @@ fn s01c_normalize_action_no_panea_out_of_bounds() {
 // ========================================================================= //
 // S2 (HIGH) — The taint gate blocks execution and delegation when
 // the context comes from unreliable content.  Before the condition
-//             era `&& !self.allow_exec`, con lo que quedaba INERTE en la
-//             configuración real (CLI y cockpit: allow_exec=true).
+//             was `&& !self.allow_exec`, leaving it INERT in the
+//             real configuration (CLI and cockpit: allow_exec=true).
 // ========================================================================= //
 
 #[test]
@@ -332,8 +332,8 @@ fn s02c_el_escape_hatch_del_taint_es_explicito() {
 }
 
 // ========================================================================= //
-// S3 (ALTA) — El atajo de 0 tokens ("$ cmd") respeta la política: con
-//             allow_exec=false no se ejecuta nada.
+// S3 (HIGH) — 0-token shortcut ("$ cmd") respects policy: with
+//             allow_exec=false nothing is executed.
 // ========================================================================= //
 
 #[test]
@@ -341,7 +341,7 @@ fn s03_atajo_de_shell_respeta_la_politica_cerrada() {
     let _g = serial();
     let cfg = S::SeereConfig {
         allow_tools: true,
-        allow_exec: false, // política CERRADA
+        allow_exec: false, // CLOSED policy
         allow_external: false,
         max_turns: 4,
         ..Default::default()
@@ -381,7 +381,7 @@ fn s03b_el_atajo_de_shell_sigue_funcionando_con_la_politica_abierta() {
 // S4 (HIGH) — In the response phase NO action is executed: a
 // single line ("C: /file") next to a response "R:..." does not
 // can become a file read whose content
-//             acabe en el campo "answer".
+//             ends up in the "answer" field.
 // ========================================================================= //
 
 #[test]
@@ -482,7 +482,7 @@ fn s05b_control_un_entero_que_si_esta_en_el_observado_pasa() {
 
 // ========================================================================= //
 // S6 (MEDIUM) — exec_root() falls back when the runner EXISTS but does not
-//             puede arrancar (Magisk denegando `su`, `rish` sin servidor).
+//             cannot start (Magisk denying `su`, `rish` without server).
 // ========================================================================= //
 
 #[test]
@@ -523,8 +523,8 @@ fn s06_exec_root_hace_fallback_si_el_runner_existe_y_falla() {
 fn s06b_un_comando_que_falla_no_se_reintenta_con_otro_runner() {
     let _g = serial();
 
-    // `su` y `rish` arrancan de verdad (ejecutan el comando): si el harness
-    // reintentara tras un fallo del COMANDO, el contador marcaría >1.
+    // `su` and `rish` actually run (execute the command): if the harness
+    // retried after a COMMAND failure, the counter would read >1.
     let dir = fake_bin_dir("s06b_bin");
     write_exec(&dir, "su", "#!/bin/sh\nexec /bin/sh -c \"$2\"\n");
     write_exec(&dir, "rish", "#!/bin/sh\nexec /bin/sh -c \"$2\"\n");
@@ -555,8 +555,8 @@ fn s06b_un_comando_que_falla_no_se_reintenta_con_otro_runner() {
 }
 
 // ========================================================================= //
-// S7 (MEDIA) — The anti-echo watchdog ALSO covers breaking action
-//             ("R: $ ..."): el eco de la línea OPS no se ejecuta.
+// S7 (MEDIUM) — The anti-echo watchdog ALSO covers breaking action
+//               ("R: $ ..."): echoing the OPS line does not execute.
 // ========================================================================= //
 
 #[test]
@@ -608,7 +608,7 @@ fn s07b_control_el_detector_de_eco_reconoce_el_echo() {
 
 #[test]
 fn s07c_control_la_accion_de_ultima_hora_sigue_funcionando() {
-    // F06: "R: $ free -m" es una orden, no una respuesta -> se ejecuta UNA
+    // F06: "R: $ free -m" is a command, not an answer -> runs ONE
     // time.  The anti-echo guardian cannot knock down this road.
     let _g = serial();
     let (port, _hits, _mt) = spawn_fake_llama("R: $ echo LAST_CHANCE_OK");
@@ -633,7 +633,7 @@ fn s07c_control_la_accion_de_ultima_hora_sigue_funcionando() {
 
 // ========================================================================= //
 // S8 (HIGH) — The cockpit requires authentication for any endpoint that
-//             ejecute o mute estado, y el CORS no es `*`.
+//             executes or mutates state, and CORS is not `*`.
 // ========================================================================= //
 
 #[test]
@@ -732,11 +732,11 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
     let src = std::fs::read_to_string("src/cockpit_server.rs").expect("leer cockpit_server.rs");
 
     // MEASURED (2026-12-01): the COCKPIT guard looked at ONE SINGLE line (the
-    // que contiene "run_seere_v11") y exigia que en ESA linea estuviera
+    // containing "run_seere_v11") and required THAT line to have
     // "pol.max_turns".  But the call is SPLIT on several lines (the
-    // parametro va en la siguiente) => el guard fallaba SIN que hubiera
+    // parameter is on the next line) => the guard failed WITHOUT any
     // defect (the same false positive that had already been fixed for
-    // `providers.rs`).  Ahora se mira la LLAMA COMPLETA.
+    // `providers.rs`). Now the FULL CALL is inspected.
     let bloque_de_la_llamada = |lineas: &[&str], desde: usize| -> String {
         let mut out = String::new();
         let mut paren: i32 = 0;
@@ -782,13 +782,13 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
 
     let src2 = std::fs::read_to_string("src/providers.rs").expect("leer providers.rs");
     // MEASURED (2026-11-28): the guard went through the file LINE BY LINE and
-    // exigia que cada linea con `run_seere_v11` trajera `pol.max_turns`.
-    // En `providers.rs` la llamada esta PARTIDA en varias lineas y el
-    // parametro se llama `max_turns` (es el del trait `LocalFallback`), y
-    // la politica llega un nivel mas arriba (`deps.local.run(...)`) =>
-    // The guard failed WITHOUT a defect (false positive).  Now I know
-    // look at the COMPLETE FLAME: the block from the line until it closes
-    // el parentesis (el helper de arriba).
+    // required every line with `run_seere_v11` to contain `pol.max_turns`.
+    // In `providers.rs` the call is SPLIT across multiple lines and the
+    // parameter is named `max_turns` (from trait `LocalFallback`), while
+    // the policy arrives one level up (`deps.local.run(...)`) =>
+    // the guard failed WITHOUT a defect (false positive). Now it
+    // inspects the FULL CALL: the block from that line until the closing
+    // parenthesis (helper above).
     let lineas: Vec<&str> = src2.lines().collect();
     let mut llamadas = 0usize;
     for (i, l) in lineas.iter().enumerate() {
@@ -796,10 +796,10 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
             continue;
         }
         // MEASURED (2026-11-28): COMMENTS that explain v6
-        // ("`execute_chat` llamaba a `seere_v11::run_seere_v11` in situ")
-        // mencionan la llamada pero NO son la llamada => el guard fallaba
+        // ("`execute_chat` called `seere_v11::run_seere_v11` in place")
+        // mention the call but are NOT the call => the guard failed
         // without there being a defect (false positive).  Only the
-        // lineas de CODIGO: mismo criterio que `declared_modules.rs`.
+        // CODE lines: same criterion as `declared_modules.rs`.
         if l.trim_start().starts_with("//") {
             continue;
         }
@@ -842,7 +842,7 @@ fn s09_la_politica_de_energia_se_aplica_al_agente() {
     );
 
     // The agent's budget per shift cannot exceed that of the policy
-    // más restrictiva (critical = 256).
+    // strictest one (critical = 256).
     assert!(
         S::FINAL_MAX_TOK <= 256,
         "[S09] DEFECTO: el presupuesto por turno ({}) excede el de la política crítica (256)",
@@ -922,8 +922,8 @@ fn s10b_control_el_id_retirado_no_existe_en_la_boveda_por_defecto() {
 }
 
 // ========================================================================= //
-// S11 (MEDIA) — Gramática y parser coinciden: el parser no despacha formas
-//              que la gramática prohíbe ("A: NONE", "A: $" sin argumento).
+// S11 (MEDIUM) — Grammar and parser match: parser does not dispatch forms
+//                forbidden by the grammar ("A: NONE", "A: $" with no arg).
 // ========================================================================= //
 
 #[test]
@@ -1005,7 +1005,7 @@ fn s12_el_fallback_no_filtra_la_observacion_como_answer() {
 }
 
 // ========================================================================= //
-// S13 (MEDIA) — Truncado de texto sin partir caracteres multibyte.
+// S13 (MEDIUM) — Text truncation without splitting multibyte characters.
 // ========================================================================= //
 
 #[test]
@@ -1047,7 +1047,7 @@ fn s13b_no_queda_truncado_por_bytes_sobre_str() {
 }
 
 // ========================================================================= //
-// S14 (MEDIA) — La tarea delegada NO se pierde: o se delega, o se encola
+// S14 (MEDIUM) — Delegated task is NOT lost: either delegated or queued
 // for offline execution.  The notice is never returned.
 // "model retired" as if it were the model's response.
 // ========================================================================= //
@@ -1057,19 +1057,19 @@ fn s14_la_tarea_delegada_no_se_pierde() {
     let _g = serial();
 
     // Vault and ticket queue live in the state directory
-    // EFECTIVO (`MEGADAEMON_STATE_DIR`).  En el CI (y en un escritorio) la
-    // ruta FIJA de la app en Android (`/data/user/0/com.agy/...`) no existe
-    // y no se puede crear sin root => el test usa un directorio propio.
+    // EFFECTIVE (`MEGADAEMON_STATE_DIR`). In CI (and on desktop) the
+    // FIXED Android app path (`/data/user/0/com.agy/...`) does not exist
+    // and cannot be created without root => test uses its own directory.
     let dir = std::env::temp_dir().join(format!("seere_s14_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let prev_state = std::env::var("MEGADAEMON_STATE_DIR").ok();
     std::env::set_var("MEGADAEMON_STATE_DIR", dir.to_string_lossy().to_string());
 
-    // Bóveda VACÍA => no hay a quién delegar => la tarea DEBE encolarse.
-    // El que escribe la bóveda es `providers::save_vault`, que CREA el
+    // EMPTY vault => nobody to delegate to => task MUST be queued.
+    // The vault writer is `providers::save_vault`, which CREATES the
     // parent directory BEFORE writing.  MEASURED 2026-11-23: the test
-    // escribía a pelo con `fs::write` y el directorio no existía =>
-    // "escribir bóveda vacía: No such file or directory" y el test
+    // wrote directly with `fs::write` and the directory did not exist =>
+    // "write empty vault: No such file or directory" and the test
     // It burst BEFORE checking anything.
     let vault_path = megadaemon_core::providers::providers_path();
     let vault = megadaemon_core::providers::ProviderVault {
@@ -1093,7 +1093,7 @@ fn s14_la_tarea_delegada_no_se_pierde() {
     let out = a.dispatch("DELEGATE_LLM", "S14_TASK_MARKER resume", false);
     let after = std::fs::read_to_string(&queue).unwrap_or_default();
 
-    // Restaurar el entorno (el directorio de estado efectivo) y limpiar.
+    // Restore the environment (effective state dir) and clean up.
     match prev_state {
         Some(p) => std::env::set_var("MEGADAEMON_STATE_DIR", p),
         None => std::env::remove_var("MEGADAEMON_STATE_DIR"),

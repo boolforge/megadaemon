@@ -1,30 +1,30 @@
-//! MegaDaemon v15 — Soporte de Ghidra headless (análisis de binarios ELF/Go).
+//! MegaDaemon v15 — Headless Ghidra support (ELF/Go binary analysis).
 //!
 //! This module wraps around NSA/Ghidra's `analyzeHeadless` to be able to:
 //!
-//! 1. **Detectar** la herramienta (`analyzeHeadless`) y un **JDK** utilizable,
+//! 1. **Detect** the tool (`analyzeHeadless`) and a usable **JDK**,
 //! both on your work PC and on your mobile (Android) or in a directory
 //! configurable by the operator.
-//! 2. **Importar** un binario en un proyecto Ghidra headless (`-import`).
+//! 2. **Import** a binary into a headless Ghidra project (`-import`).
 //! 3. **Apply** the `unstrip` symbol export (161k Go functions)
 //! about the project schedule.
 //! 4. **Dump** the pseudocode of a function (or a set of anchors)
-//!    a fichero de texto.
+//!    to a text file.
 //!
 //! Design rules (non-negotiable in this module):
 //!
 //! * **The agent never hangs: every external process runs with *timeout*
-//!   duro y, si se agota, se mata el **grupo de procesos** completo.
+//!   hard timeout and, if exceeded, kills the entire **process group**.
 //! * **Queue**: There is only one simultaneous Ghidra run in the entire process.
 //! The others wait with a time budget and, if it is not their turn,
-//!   devuelven un error claro (`GhidraError::Busy`) en vez de bloquear.
+//!   return a clear error (`GhidraError::Busy`) instead of blocking.
 //! * **There is never** a `panic!` due to lack of Java: it is returned
-//!   `GhidraError::JavaMissing` con un mensaje que dice exactamente qué
-//!   instalar y dónde se buscó.
+//!   `GhidraError::JavaMissing` with a message saying exactly what to
+//!   install and where it searched.
 //!
-//! Nota de versiones: Ghidra 11.2+ exige **JDK 21** (`application.java.min=21`)
+//! Version note: Ghidra 11.2+ requires **JDK 21** (`application.java.min=21`)
 //! and a **JDK**, not a JRE, because it compiles Java GhidraScripts on the fly
-//! (`javac` es obligatorio para `-postscript Foo.java`).
+//! (`javac` is required for `-postscript Foo.java`).
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -37,24 +37,24 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 // ---------------------------------------------------------------------------
-// Errores
+// Errors
 // ---------------------------------------------------------------------------
 
-/// Errores del soporte de Ghidra. Todos implementan `Display` con un mensaje
-/// accionable: nunca se propagan como `panic!`.
+/// Ghidra support errors. All implement `Display` with an actionable
+/// message: never propagated as `panic!`.
 #[derive(Debug, Clone)]
 pub enum GhidraError {
-    /// No hay `java` utilizable (ni JRE ni JDK) en el entorno.
+    /// No usable `java` (neither JRE nor JDK) in the environment.
     JavaMissing { searched: Vec<String> },
     /// There is Java but it is a JRE: Ghidra needs JDK to compile the scripts.
     JavaNotJdk { java_home: String },
-    /// No se encontró `analyzeHeadless`.
+    /// `analyzeHeadless` not found.
     AnalyzeHeadlessMissing { searched: Vec<String> },
     /// The global queue is busy and the waiting budget has been exhausted.
     Busy { waited_secs: u64 },
     /// A phase timed out.
     Timeout { stage: String, limit_secs: u64 },
-    /// `analyzeHeadless` terminó con código distinto de 0.
+    /// `analyzeHeadless` exited with a non-zero code.
     Failed {
         stage: String,
         code: Option<i32>,
@@ -62,7 +62,7 @@ pub enum GhidraError {
     },
     /// Invalid configuration (empty paths, malformed arguments...).
     Config(String),
-    /// Error de E/S.
+    /// I/O error.
     Io(String),
 }
 
@@ -138,26 +138,26 @@ impl std::error::Error for GhidraError {}
 pub type GhidraResult<T> = Result<T, GhidraError>;
 
 // ---------------------------------------------------------------------------
-// Configuración
+// Configuration
 // ---------------------------------------------------------------------------
 
 /// Setting up a Ghidra session.
 #[derive(Debug, Clone)]
 pub struct GhidraConfig {
-    /// Directorio de instalación de Ghidra (el que contiene `support/`).
-    /// Si es `None` se autodetecta.
+    /// Ghidra installation directory (containing `support/`).
+    /// Autodetected if `None`.
     pub ghidra_dir: Option<PathBuf>,
-    /// `JAVA_HOME` a usar. Si es `None` se autodetecta.
+    /// `JAVA_HOME` to use. Autodetected if `None`.
     pub java_home: Option<PathBuf>,
     /// Directory where Ghidra projects live.
     pub project_dir: PathBuf,
-    /// Nombre del proyecto Ghidra.
+    /// Ghidra project name.
     pub project_name: String,
-    /// Timeout por fase (import / scripts).
+    /// Per-phase timeout (import / scripts).
     pub timeout: Duration,
-    /// Presupuesto de espera en la cola global.
+    /// Wait budget in the global queue.
     pub queue_wait: Duration,
-    /// Memoria máxima del heap de la JVM (`2G`, `1400M`, ...).
+    /// Maximum JVM heap memory (`2G`, `1400M`, ...).
     pub max_memory: String,
     /// Directory where Java scripts are written and passed to Ghidra.
     pub script_dir: PathBuf,
@@ -253,21 +253,21 @@ impl GhidraConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Detección
+// Detection
 // ---------------------------------------------------------------------------
 
-/// Toolchain detectado: `analyzeHeadless` + JDK.
+/// Detected toolchain: `analyzeHeadless` + JDK.
 #[derive(Debug, Clone)]
 pub struct GhidraTool {
-    /// Ruta absoluta a `analyzeHeadless`.
+    /// Absolute path to `analyzeHeadless`.
     pub analyze_headless: PathBuf,
-    /// Directorio de instalación de Ghidra (padre de `support/`).
+    /// Ghidra installation directory (parent of `support/`).
     pub ghidra_dir: Option<PathBuf>,
-    /// `JAVA_HOME` detectado (o el del sistema).
+    /// Detected `JAVA_HOME` (or system default).
     pub java_home: Option<PathBuf>,
-    /// Ruta al ejecutable `java`.
+    /// Path to the `java` executable.
     pub java_bin: Option<PathBuf>,
-    /// `true` si el Java detectado trae `javac` (JDK completo).
+    /// `true` if the detected Java includes `javac` (full JDK).
     pub has_jdk: bool,
     /// Routes where each piece was searched (for diagnosis).
     pub searched: BTreeMap<String, Vec<String>>,
@@ -310,12 +310,12 @@ fn path_dirs() -> Vec<PathBuf> {
     }
 }
 
-/// Busca `analyzeHeadless` en el PATH, en los directorios candidatos y en
+/// Searches for `analyzeHeadless` in PATH, candidate directories, and
 /// the "Ghidra-named" subdirectories of the candidates.
 fn find_analyze_headless(cfg: &GhidraConfig) -> (Option<PathBuf>, Vec<String>) {
     let mut searched: Vec<String> = Vec::new();
 
-    // 1) ruta explícita del operador
+    // 1) explicit operator path
     if let Some(dir) = &cfg.ghidra_dir {
         let p = dir.join("support").join("analyzeHeadless");
         searched.push(p.display().to_string());
@@ -324,7 +324,7 @@ fn find_analyze_headless(cfg: &GhidraConfig) -> (Option<PathBuf>, Vec<String>) {
         }
     }
 
-    // 2) variable de entorno
+    // 2) environment variable
     if let Ok(dir) = std::env::var("MD_GHIDRA_DIR") {
         let p = PathBuf::from(&dir).join("support").join("analyzeHeadless");
         searched.push(p.display().to_string());
@@ -356,7 +356,7 @@ fn find_analyze_headless(cfg: &GhidraConfig) -> (Option<PathBuf>, Vec<String>) {
         if is_executable_file(&p) {
             return (Some(p), searched);
         }
-        // subdirectorios del tipo ghidra_* dentro del padre
+        // `ghidra_*` subdirectories inside parent
         if let Some(parent) = root.parent() {
             if let Ok(entries) = fs::read_dir(parent) {
                 for e in entries.flatten() {
@@ -407,7 +407,7 @@ pub fn java_ruta() -> JavaRuta {
     }
 }
 
-/// Busca un JDK utilizable: `JAVA_HOME` configurado, `JAVA_HOME` del entorno,
+/// Searches for a usable JDK: configured `JAVA_HOME`, env `JAVA_HOME`,
 /// PATH, o `/usr/lib/jvm/*`.
 ///
 /// MEASURED (2026-12-04): WHICH java is used is now the knob
@@ -443,7 +443,7 @@ fn find_java(cfg: &GhidraConfig) -> (Option<PathBuf>, Option<PathBuf>, bool, Vec
 
     for base in candidates {
         let java = base.join("bin").join("java");
-        // MEASURED 2026-11-22: `searched` solo se rellenaba DESPUES de
+        // MEASURED 2026-11-22: `searched` was only populated AFTER
         // check that the file was executable, so when there was no
         // Java the list was EMPTY and the error said "not searched
         // nowhere." EVERY route tested is now logged.
@@ -473,7 +473,7 @@ fn find_java(cfg: &GhidraConfig) -> (Option<PathBuf>, Option<PathBuf>, bool, Vec
 }
 
 impl GhidraTool {
-    /// Detecta `analyzeHeadless` y el JDK. Devuelve un error **claro** (nunca
+    /// Detects `analyzeHeadless` and JDK. Returns a **clear** error (never
     /// a panic) if Java is missing.
     pub fn detect(cfg: &GhidraConfig) -> GhidraResult<GhidraTool> {
         let (java_bin, java_home, has_jdk, java_searched) = find_java(cfg);
@@ -502,9 +502,9 @@ impl GhidraTool {
 
         Ok(GhidraTool {
             analyze_headless: headless,
-            // MEASURED 2026-11-22: el segundo `or_else` de la version anterior
-            // era un no-op MAL TIPADO (`.and(Some(cfg.ghidra_dir.clone()))`
-            // sobre un `Option<&PathBuf>`) y hacia fallar la compilacion.
+            // MEASURED 2026-11-22: the second `or_else` in the previous version
+            // was an ILL-TYPED no-op (`.and(Some(cfg.ghidra_dir.clone()))`
+            // on an `Option<&PathBuf>`) and broke compilation.
             // Now all that remains is the deduction from analyzeHeadless itself:
             // <dir>/support/analyzeHeadless.
             ghidra_dir: cfg
@@ -531,8 +531,8 @@ impl GhidraTool {
         })
     }
 
-    /// Igual que [`GhidraTool::detect`] pero tolerante: si falta Java devuelve
-    /// `Ok(None)` en vez de error. Útil para un `doctor` informativo.
+    /// Same as [`GhidraTool::detect`] but tolerant: returns `Ok(None)` if
+    /// Java is missing instead of an error. Useful for an informational `doctor`.
     pub fn detect_optional(cfg: &GhidraConfig) -> Option<GhidraTool> {
         GhidraTool::detect(cfg).ok()
     }
@@ -571,10 +571,10 @@ fn acquire_queue(wait: Duration) -> GhidraResult<std::sync::MutexGuard<'static, 
 }
 
 // ---------------------------------------------------------------------------
-// Ejecución de procesos con timeout
+// Process execution with timeout
 // ---------------------------------------------------------------------------
 
-/// Resultado de una ejecución de `analyzeHeadless`.
+/// Result of running `analyzeHeadless`.
 #[derive(Debug, Clone)]
 pub struct HeadlessRun {
     pub stage: String,
@@ -689,7 +689,7 @@ pub fn run_with_timeout(
 
 #[cfg(unix)]
 fn kill_group(pid: i32) {
-    // killing al grupo entero evita javas huérfanas.
+    // killing the entire group avoids orphan java processes.
     crate::sys::matar_grupo(pid);
 }
 
@@ -699,10 +699,10 @@ fn kill_group(pid: i32) {
 }
 
 // ---------------------------------------------------------------------------
-// Parseo de los TSV de unstrip
+// Parsing unstrip TSVs
 // ---------------------------------------------------------------------------
 
-/// Una función recuperada por `unstrip`.
+/// A function recovered by `unstrip`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SymbolRef {
     pub addr: u64,
@@ -729,7 +729,7 @@ fn parse_hex(s: &str) -> Option<u64> {
     u64::from_str_radix(t, 16).ok()
 }
 
-/// Lee el export de `unstrip` en formato TSV: `0xADDR \t nombre \t comentario`.
+/// Reads the `unstrip` export in TSV format: `0xADDR \t name \t comment`.
 pub fn parse_symbols_tsv(path: &Path) -> GhidraResult<Vec<SymbolRef>> {
     let raw = fs::read_to_string(path)
         .map_err(|e| GhidraError::Io(format!("no se pudo leer {}: {}", path.display(), e)))?;
@@ -765,7 +765,7 @@ pub fn parse_symbols_tsv(path: &Path) -> GhidraResult<Vec<SymbolRef>> {
     Ok(out)
 }
 
-/// Lee el fichero de anclas: `0xADDR \t nombre \t simbolo_original \t loc \t tag`.
+/// Reads the anchors file: `0xADDR \t name \t orig_symbol \t loc \t tag`.
 pub fn parse_anchors_tsv(path: &Path) -> GhidraResult<Vec<Anchor>> {
     let raw = fs::read_to_string(path)
         .map_err(|e| GhidraError::Io(format!("no se pudo leer {}: {}", path.display(), e)))?;
@@ -800,7 +800,7 @@ pub fn parse_anchors_tsv(path: &Path) -> GhidraResult<Vec<Anchor>> {
     Ok(out)
 }
 
-/// Busca en el export de símbolos la función cuyo nombre contiene `needle`.
+/// Searches the symbol export for functions whose name contains `needle`.
 pub fn find_symbol<'a>(symbols: &'a [SymbolRef], needle: &str) -> Option<&'a SymbolRef> {
     if let Some(exact) = symbols.iter().find(|s| s.name == needle) {
         return Some(exact);
@@ -812,16 +812,16 @@ pub fn find_symbol<'a>(symbols: &'a [SymbolRef], needle: &str) -> Option<&'a Sym
 // The GhidraScript used by MegaDaemon
 // ---------------------------------------------------------------------------
 
-/// Script Java que MegaDaemon inyecta en Ghidra.
+/// Java script that MegaDaemon injects into Ghidra.
 ///
-/// modo `symbols`   : aplica el export de símbolos (nombre + comentario).
+/// `symbols` mode   : applies the symbol export (name + comment).
 /// `decompile` mode: disassembles, creates the function, decompiles and dumps
-///                    `<out_dir>/<tag>__<nombre>.c`; escribe además
+///                    `<out_dir>/<tag>__<name>.c`; also writes
 ///                    `<out_dir>/_decompile_report.tsv`.
 /// `info` mode: dumps the program inventory (functions, blocks,
-///                    símbolos externos) a `<out_dir>/_program_info.txt`.
+///                    external symbols) to `<out_dir>/_program_info.txt`.
 ///
-/// Argumentos: `<modo> <symbols.tsv> <anchors.tsv> <out_dir> <filtro>`
+/// Arguments: `<mode> <symbols.tsv> <anchors.tsv> <out_dir> <filter>`
 pub const MD_GHIDRA_SCRIPT: &str = r#"//MdGhidra.java
 //MegaDaemon Ghidra helper (headless). @category megadaemon
 import java.io.BufferedReader;
@@ -1205,10 +1205,10 @@ public class MdGhidra extends GhidraScript {
 "#;
 
 // ---------------------------------------------------------------------------
-// API de alto nivel
+// High-level API
 // ---------------------------------------------------------------------------
 
-/// Resumen de una operación de Ghidra.
+/// Summary of a Ghidra operation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GhidraReport {
     pub stage: String,
@@ -1220,7 +1220,7 @@ pub struct GhidraReport {
     pub functions: Option<u64>,
     pub symbols_applied: Option<u64>,
     pub functions_decompiled: Option<u64>,
-    /// Rutas de los ficheros de pseudocódigo generados.
+    /// Paths of generated pseudocode files.
     pub outputs: Vec<String>,
 }
 
@@ -1248,7 +1248,7 @@ fn stage_script(cfg: &GhidraConfig) -> GhidraResult<PathBuf> {
     Ok(cfg.script_dir.clone())
 }
 
-/// Importa un binario en el proyecto Ghidra (`-import`, sin auto-análisis).
+/// Imports a binary into the Ghidra project (`-import`, no auto-analysis).
 pub fn import_binary(
     tool: &GhidraTool,
     cfg: &GhidraConfig,
@@ -1295,7 +1295,7 @@ pub fn import_binary(
     })
 }
 
-/// Aplica el export de símbolos de `unstrip` sobre el programa del proyecto.
+/// Applies the `unstrip` symbol export to the project's program.
 pub fn apply_symbols(
     tool: &GhidraTool,
     cfg: &GhidraConfig,
@@ -1339,13 +1339,13 @@ pub fn apply_symbols(
     })
 }
 
-/// Resultado de decompilar un conjunto de anclas.
+/// Result of decompiling a set of anchors.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DecompileOutcome {
     pub report: GhidraReport,
     /// One file per decompiled function.
     pub files: Vec<String>,
-    /// Filas del informe `_decompile_report.tsv`.
+    /// Rows from `_decompile_report.tsv`.
     pub rows: Vec<DecompileRow>,
 }
 
@@ -1365,7 +1365,7 @@ pub struct DecompileRow {
     pub out_file: String,
 }
 
-/// Decompila las anclas (o la que case con `filter`) y vuelca el pseudocódigo.
+/// Decompiles anchors (or those matching `filter`) and dumps pseudocode.
 pub fn decompile_anchors(
     tool: &GhidraTool,
     cfg: &GhidraConfig,

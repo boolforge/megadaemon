@@ -1,19 +1,19 @@
-//! MegaDaemon — TERCERA AUDITORÍA ADVERSARIAL (scout UI / HTTP / providers / MCP)
+//! MegaDaemon — THIRD ADVERSARIAL AUDIT (scout UI / HTTP / providers / MCP)
 //!
-//! Suite **independiente** de `audit_scout_hw.rs` (HW-01..HW-16) y de
-//! `audit_scout_seere.rs` (S01..S14b).  No repite ninguno de los defectos ya
-//! documentados por esas dos auditorías:
+//! Suite **independent** of `audit_scout_hw.rs` (HW-01..HW-16) and
+//! `audit_scout_seere.rs` (S01..S14b). Does not repeat any defect already
+//! documented by those two audits:
 //!
 //! * RCE without token of POST /api/chat (S08), nor CORS (S08c) is NOT tested,
 //! neither the memory_freeze sandbox with a static route (HW-02), nor the
-//!     adjunto de `providers.rs` (HW-04), ni la key atada al endpoint (HW-03),
-//!     ni el Content-Length (HW-05), ni la cabecera SHM en `npu_cv` (HW-07),
+//!     `providers.rs` attachment (HW-04), key bound to endpoint (HW-03),
+//!     Content-Length (HW-05), SHM header in `npu_cv` (HW-07),
 //! neither the retired models (HW-13/S10), nor the SEERE grammar/parser.
 //! * What you are looking for here is what is ESCAPED: the handwritten HTTP layer,
 //! the supplier vault, the MCP protocol, reading files from the
 //! cockpit and the JavaScript of the web UI.
 //!
-//! Ejecutar:
+//! Run:
 //!   export PATH="$HOME/.cargo/bin:$PATH"
 //!   cd /workspace/megadaemon/rust-core
 //!   cargo test --test audit_scout_ui -- --nocapture --test-threads=1
@@ -37,12 +37,12 @@ const FRAME_OFFSET: usize = 32824;
 /// TESTS status directory (not the mobile one).
 ///
 /// MEASURED 2026-11-23: these routes were FIXED on mobile
-/// (`/data/user/0/com.agy/files/...`), que en el runner del CI no existe y
-/// no se puede crear sin root => el token del cockpit no se escribía, la
+/// (`/data/user/0/com.agy/files/...`), which does not exist on CI runners
+/// and cannot be created without root => cockpit token was not written,
 /// vault either, and ALL the tests in this file died because of the
 /// ENVIRONMENT (not because of the defect they audit).  Now the state lives in a
 /// own temporary directory and the daemon finds it
-/// `MEGADAEMON_STATE_DIR` (la misma variable que el daemon usa en el móvil).
+/// `MEGADAEMON_STATE_DIR` (the same env var the daemon uses on the phone).
 fn state_dir() -> String {
     static DIR: OnceLock<String> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -61,29 +61,29 @@ fn providers_path() -> String {
     format!("{}/providers.json", state_dir())
 }
 
-/// Ruta del token del cockpit.
+/// Cockpit token file path.
 fn token_path() -> String {
     format!("{}/cockpit_token", state_dir())
 }
 
-/// Directorio de adjuntos: el que usa el daemon (`<base_dir>/uploads`).
+/// Attachments directory: same one used by the daemon (`<base_dir>/uploads`).
 fn uploads_dir() -> String {
-    // `state_dir()` primero: fija `MEGADAEMON_STATE_DIR` y de ahí sale el
-    // `base_dir` que usa el daemon para los adjuntos.
+    // `state_dir()` first: sets `MEGADAEMON_STATE_DIR`, which determines the
+    // `base_dir` used by the daemon for attachments.
     let _ = state_dir();
     megadaemon_core::cockpit_server::uploads_dir()
 }
 
 /// Can the device's SHM be used?  The daemon has its route FIXED
-/// (`shm::SHM_PATH`): en un runner sin root no existe y no se puede crear
-/// => los tests que lo necesitan se SALTAN (con su motivo) en vez de
+/// (`shm::SHM_PATH`): on a non-root runner it does not exist and cannot
+/// be created => tests needing it are SKIPPED (with reason) instead of
 /// fail because of the environment.
 fn shm_disponible() -> bool {
     std::path::Path::new(SHM_PATH).exists()
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Utilidades
+// Utilities
 // ─────────────────────────────────────────────────────────────────────────────
 
 fn lock_guard() -> MutexGuard<'static, ()> {
@@ -102,8 +102,8 @@ fn free_port() -> u16 {
 fn cockpit_port() -> u16 {
     static P: OnceLock<u16> = OnceLock::new();
     *P.get_or_init(|| {
-        // ANTES de arrancar: el daemon lee `MEGADAEMON_STATE_DIR` al arrancar
-        // (de ahí salen el token y la bóveda) => hay que fijarlo antes.
+        // BEFORE starting: the daemon reads `MEGADAEMON_STATE_DIR` at startup
+        // (token and vault live there) => must be set first.
         let _ = state_dir();
         let port = free_port();
         std::thread::spawn(move || {
@@ -135,7 +135,7 @@ fn auth_token() -> String {
     panic!("no aparece {}", token_path());
 }
 
-/// Petición HTTP cruda.  Devuelve (status, cabeceras, cuerpo).
+/// Raw HTTP request. Returns `(status, headers, body)`.
 fn http_raw(
     port: u16,
     method: &str,
@@ -205,7 +205,7 @@ impl Backup {
     }
 }
 
-/// Escribe una SHM válida (o hostil) de 1 MiB.
+/// Writes a valid (or hostile) 1 MiB SHM.
 fn write_shm(width: u16, height: u16, payload: u8) {
     let mut buf = vec![0u8; SHM_SIZE];
     buf[0..4].copy_from_slice(&0x534E4154u32.to_le_bytes()); // "SNAT"
@@ -307,17 +307,17 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 // ========================================================================= //
-// UI-01 · cockpit_server.rs:1195-1201 · GET /api/input ESCRIBE en la SHM
+// UI-01 · cockpit_server.rs:1195-1201 · GET /api/input WRITES to SHM
 // (game controller log) and ALWAYS responds "ok", even though the
-//        escritura haya sido imposible
+//        write was impossible
 // ========================================================================= //
 //
-// El registro INPUT (offset 28) lo lee el driver de Snatcher
-// (`re_pipeline/snatcher_headless_driver.py`): es el mando del juego.
+// The INPUT register (offset 28) is read by the Snatcher driver
+// (`re_pipeline/snatcher_headless_driver.py`): it is the game controller.
 // * v13.2.3 (the main one) already put the endpoint in fail-closed mode: no
 // token responds 403. That gap is CLOSED (test control).
 // * What's NEXT broken: handler ignores write result
-//     (`let _ = f.write_all(...)`) y responde `{"status":"ok"}` SIEMPRE.  Con
+//     (`let _ = f.write_all(...)`) and ALWAYS returns `{"status":"ok"}`. With
 // the SHM absent or without permissions, the UI and API say "ok" and the caller
 // thinks the command was applied: incorrect response + loss of status.
 
@@ -381,13 +381,13 @@ fn ui01_get_api_input_no_puede_mutar_la_shm_sin_token() {
 
 // ========================================================================= //
 // UI-02 · CONTROL (v13.2.3, already corrected by the main) ·
-//        POST /api/runners/control NO exigía token y `ensure_live_shm()`
+//        POST /api/runners/control did NOT require a token and `ensure_live_shm()`
 // DESTROY the VLA live frame
 // ========================================================================= //
 //
 // REGRESSION Test: the endpoint is already in fail-closed mode and should not
 // reproduce the gap.  It is preserved because the defect was destructive
-// (`ensure_live_shm()` sigue escribiendo un frame sintético sobre el
+// (`ensure_live_shm()` still writes a synthetic frame over the SHM file
 // SHM file that the Android app is capturing).
 
 #[test]
@@ -405,13 +405,13 @@ fn ui02_runners_control_exige_token_y_no_destruye_el_frame_vivo() {
     let port = cockpit_port();
     let shm_backup = Backup::take(SHM_PATH);
 
-    write_shm(64, 64, 0x5A); // frame "vivo" recognizable
+    write_shm(64, 64, 0x5A); // recognizable "live" frame
                              // CONTROL AT IDLE: the cockpit can have a frame producer that
                              // rewrite the buffer (sandbox artifact, not fault of the request).
     std::thread::sleep(std::time::Duration::from_millis(1200));
     let idle = fs::read(SHM_PATH).unwrap();
     let idle_frame = idle[FRAME_OFFSET..FRAME_OFFSET + 8].to_vec();
-    write_shm(64, 64, 0x5A); // se vuelve a escribir el frame vivo
+    write_shm(64, 64, 0x5A); // rewrite the live frame
     let before = fs::read(SHM_PATH).unwrap();
     let tag_before = String::from_utf8_lossy(&before[32..44]).to_string();
     let frame_before = before[FRAME_OFFSET..FRAME_OFFSET + 8].to_vec();
@@ -466,16 +466,16 @@ fn ui02_runners_control_exige_token_y_no_destruye_el_frame_vivo() {
 }
 
 // ========================================================================= //
-// UI-03 · cockpit_server.rs:900-917 + shm.rs:73-122 · /api/live_frame usa
-//        read_shm_status() (SIN validar dimensiones) => la cabecera de 28
+// UI-03 · cockpit_server.rs:900-917 + shm.rs:73-122 · /api/live_frame uses
+//        read_shm_status() (WITHOUT validating dimensions) => 28-byte header
 // bytes causes an overflow panic in encode_bmp_24() (debug) or a
-//        asignación de GB (release, panic=abort => MUERE el cockpit entero)
+//        GB-scale allocation (release, panic=abort => KILLS entire cockpit)
 // ========================================================================= //
 //
-// HW-07 probó la ruta `npu_cv::analyze_vla_frame_and_accel` (que sí valida las
-// dimensiones en `shm::read_frame_snapshot`).  El endpoint HTTP del cockpit
-// usa OTRA ruta (`shm::read_shm_status()` + `shm::encode_bmp_24()`), donde las
-// dimensiones NO se validan: 65535x65535 desborda `row_size * height` (u32).
+// HW-07 tested `npu_cv::analyze_vla_frame_and_accel` (which validates
+// dimensions in `shm::read_frame_snapshot`). The cockpit HTTP endpoint
+// uses ANOTHER path (`shm::read_shm_status()` + `shm::encode_bmp_24()`),
+// where dimensions are NOT validated: 65535x65535 overflows `row_size * height` (u32).
 
 #[test]
 fn ui03_live_frame_no_muere_con_una_cabecera_shm_hostil() {
@@ -492,7 +492,7 @@ fn ui03_live_frame_no_muere_con_una_cabecera_shm_hostil() {
     let port = cockpit_port();
     let shm_backup = Backup::take(SHM_PATH);
 
-    write_shm(65535, 65535, 0xAB); // cabecera hostil
+    write_shm(65535, 65535, 0xAB); // hostile header
     let (status, headers, body) = http_with_token(port, "GET", "/api/live_frame", None);
     println!(
         "[UI-03] GET /api/live_frame con SHM 65535x65535 -> status={} len_cuerpo={}\ncabeceras:\n{}",
@@ -529,10 +529,10 @@ fn ui03_live_frame_no_muere_con_una_cabecera_shm_hostil() {
 // (without token): includes the vault with the API keys
 // ========================================================================= //
 //
-// HW-04 corrigió el sandbox de los ADJUNTOS (`providers::attachment_allowed`).
-// El mismo primitive sigue vivo en el cockpit: `resolve_target_or_file()`
+// HW-04 fixed the ATTACHMENTS sandbox (`providers::attachment_allowed`).
+// The same primitive remained alive in cockpit: `resolve_target_or_file()`
 // accepts any existing absolute path and returns it as is to
-// `disasm::inspect_hex`, que vuelca el contenido (hex + ASCII) del fichero.
+// `disasm::inspect_hex`, which dumps the file contents (hex + ASCII).
 // An untokenized GET reads /etc/passwd, the private data of other apps (the
 // daemon runs as root on the mobile) and the key vault.
 
@@ -545,12 +545,12 @@ fn ui04_los_endpoints_re_no_leen_ficheros_fuera_del_sandbox() {
     // sandboxing of RE endpoints is non-existent.
     let secret_path = "/etc/hostname".to_string();
     println!("[UI-04] objetivo fuera del sandbox: {}", secret_path);
-    let backup = Backup::take("/etc/hostname.nonexistent"); // no-op, sólo para el restore
+    let backup = Backup::take("/etc/hostname.nonexistent"); // no-op, only for restore
 
     // v14: the public page NO longer has the embedded token (AUDIT-WEB-06
     // fixed), so the token is taken from the state dir.  What is audited
     // here is the SANDBOX of the endpoints RE: with a valid token, can they
-    // leer un fichero fuera de <state_dir>?
+    // read a file outside `<state_dir>`?
     let token = auth_token();
     println!("[UI-04] token del state dir: {} bytes", token.len());
     assert!(
@@ -592,15 +592,15 @@ fn ui04_los_endpoints_re_no_leen_ficheros_fuera_del_sandbox() {
 
 // ========================================================================= //
 // UI-05 · providers.rs:186-217 · when saving key + new endpoint, the key is
-//        BORRA y `auth_type` queda en "none" PARA SIEMPRE => el proveedor
+//        WIPED and `auth_type` stays "none" FOREVER => the provider
 // remains dead, but the UI shows it as [READY]
 // ========================================================================= //
 //
-// En `update_provider` el bloque de `api_key` se aplica ANTES que el de
-// `endpoint`; el bloque de endpoint vacía la key si el host cambia y pone
-// `auth_type = "none"`.  Como `auth_type` nunca se restaura, `execute_chat`
-//|matchea "none" => key vacía => NUNCA se manda Authorization => 401 para
-// siempre.  Y `list_providers_redacted` marca `ready=true` para "none" => la
+// In `update_provider`, the `api_key` block runs BEFORE `endpoint`;
+// the endpoint block clears the key if host changes and sets
+// `auth_type = "none"`. Since `auth_type` is never restored, `execute_chat`
+// matches "none" => empty key => Authorization is NEVER sent => 401
+// forever. And `list_providers_redacted` sets `ready=true` for "none" =>
 // UI shows [READY] about a dead provider.
 
 #[test]
@@ -663,9 +663,9 @@ fn ui05_cambiar_endpoint_no_puede_destruir_la_key_justo_introducida() {
 }
 
 // ========================================================================= //
-// UI-06 · providers.rs:76-110 · `load_vault()`/`save_vault()` SIN LOCK:
-//        dos actualizaciones concurrentes de la bóveda se pisan y se PIERDEN
-//        API keys (lectura-modificación-escritura sin serializar)
+// UI-06 · providers.rs:76-110 · `load_vault()`/`save_vault()` WITHOUT LOCK:
+//        two concurrent vault updates clobber each other and LOSE
+//        API keys (unserialized read-modify-write)
 // ========================================================================= //
 
 #[test]
@@ -731,7 +731,7 @@ fn ui06_actualizaciones_concurrentes_de_la_boveda_no_pierden_keys() {
 }
 
 // ========================================================================= //
-// UI-07 · providers.rs:671-679 · `enabled=false` NO desactiva el proveedor
+// UI-07 · providers.rs:671-679 · `enabled=false` does NOT disable the
 // explicitly requested (and the UI offers it anyway, without checking it)
 // ========================================================================= //
 
@@ -785,7 +785,7 @@ fn ui07_un_proveedor_deshabilitado_no_debe_recibir_peticiones() {
 
 // ========================================================================= //
 // UI-08 · cockpit_server.rs:970-981 + providers.rs:235-255 · POST
-//        /api/providers con id VACÍO responde {"status":"OK"} y PIERDE la key
+//        /api/providers with EMPTY id returns {"status":"OK"} and LOSES the key
 // ========================================================================= //
 
 #[test]
@@ -824,13 +824,13 @@ fn ui08_guar_provider_con_id_vacio_no_puede_perder_la_key_en_silencio() {
 }
 
 // ========================================================================= //
-// UI-09 · cockpit_server.rs:568-578 · el token de autenticación se PUBLICA
-//        en el HTML que sirve GET / (sin token) => la autenticación por token
+// UI-09 · cockpit_server.rs:568-578 · auth token is PUBLISHED in the HTML
+//        served by GET / (without token) => token auth is bypassable
 // It is avoidable by any local client
 // ========================================================================= //
 //
 // The token is the ONLY barrier to /api/chat (RCE as root) and
-// /api/providers (bóveda de keys).  Se inyecta en el HTML servido a CUALQUIER
+// /api/providers (key vault). Injected into HTML served to ANY visitor
 // visitor from GET /, so "get the token" doesn't require any credentials.
 
 #[test]
@@ -877,17 +877,17 @@ fn ui09_el_html_publico_no_debe_contener_el_token_de_autenticacion() {
 
 // ========================================================================= //
 // UI-16 · cockpit_server.rs:841-905 · THE BROWSER CAN NEVER GET A
-//        TOKEN DE SESIÓN => con el binario v14 la UI queda MUERTA
+//        SESSION TOKEN => with v14 binary the UI is DEAD
 //
 // AUDIT-WEB-06 (v14) correctly removed token from public page: now
-// `GET /` sirve `window.MEGADAEMON_TOKEN=""` y el cliente debería pedir un
-// token de sesión en `POST /api/session/exchange` (API key -> token).
+// `GET /` serves `window.MEGADAEMON_TOKEN=""` and the client must request
+// a session token via `POST /api/session/exchange` (API key -> token).
 //
-// Pero ese endpoint:
-//   * está DENTRO de la rama `if method == "GET"`, y
-//   * `requires_auth("/api/session/exchange")` devuelve true  (todo lo que no
+// But that endpoint:
+//   * sits INSIDE the `if method == "GET"` branch, and
+//   * `requires_auth("/api/session/exchange")` returns true (everything
 // either the page or the probes requires a session token)
-// => el intercambio pide un token para poder entregar un token: DEADLOCK.
+// => the exchange requires a token to issue a token: DEADLOCK.
 // Measured result: page loads, and ALL UI data calls
 // They respond 403. The state dir session token is useless for the browser.
 // ========================================================================= //
@@ -955,13 +955,13 @@ fn ui16_el_navegador_puede_cambiar_la_api_key_por_un_token_de_sesion() {
 
 // ========================================================================= //
 // UI-10 · mcp_server.rs:179-250 · MCP server does NOT respond to
-//        peticiones JSON-RPC malformadas ni a los batches => el cliente MCP
+//        malformed JSON-RPC requests or batches => the MCP client
 // he is left hanging waiting for a response that never comes
 // ========================================================================= //
 
 #[test]
 fn ui10_el_servidor_mcp_responde_a_toda_peticion_con_id() {
-    // El binario del daemon también lee `MEGADAEMON_STATE_DIR` al arrancar.
+    // The daemon binary also reads `MEGADAEMON_STATE_DIR` at startup.
     let _ = state_dir();
     let bin = env!("CARGO_BIN_EXE_megadaemon-core");
     let mut child = Command::new(bin)
@@ -1030,14 +1030,14 @@ fn ui10_el_servidor_mcp_responde_a_toda_peticion_con_id() {
 }
 
 // ========================================================================= //
-// UI-11 · freezer.rs:127-156 + 82-108 · TOCTOU: se valida la ruta CANÓNICA
+// UI-11 · freezer.rs:127-156 + 82-108 · TOCTOU: CANONICAL path is validated
 // but the lock saves the RAW route and the 60 Hz thread reopens it
 // ⇒ a symlink changed after validation evades the sandbox
 // ========================================================================= //
 //
 // HW-02 tested the static route outside the sandbox.  Here the sandbox is respected
 // at the moment of validation and is evaded afterwards: the freezer thread opens
-// `lock.target` (la ruta CRUDA, no la canónica) 60 veces por segundo.
+// `lock.target` (the RAW path, not canonical) 60 times per second.
 
 #[test]
 fn ui11_el_freezer_no_puede_escribir_fuera_del_sandbox_con_un_symlink() {
@@ -1077,7 +1077,7 @@ fn ui11_el_freezer_no_puede_escribir_fuera_del_sandbox_con_un_symlink() {
         String::from_utf8_lossy(&after)
     );
 
-    // Limpieza.
+    // Cleanup.
     let _ = http_with_token(
         port,
         "POST",
@@ -1096,16 +1096,16 @@ fn ui11_el_freezer_no_puede_escribir_fuera_del_sandbox_con_un_symlink() {
 // ========================================================================= //
 // UI-12 · web/cockpit_template.html:778-786 + 873-880 · XSS: `escHtml()`
 // DO NOT escape the single quote and the supplier id is put inside
-//        un `onclick="testProviderById('...')"` => inyección de JS en la UI
+//        an `onclick="testProviderById('...')"` => JS injection in the UI
 // ========================================================================= //
 //
 // The provider id comes from the server (vault) and is interpolated into a
-// manejador inline.  Con un `'` en el id, el JS del atributo se escapa y se
+// inline handler. With a `'` in the id, attribute JS breaks out and
 // executes arbitrary code by pressing the TEST button (the token lives in the
 // same page, so the XSS can be used to call the API).
 //
 // The test uses the Node harness (below) which runs the REAL JavaScript that
-// sirve el cockpit, con un DOM mínimo, y evalúa el `onclick` resultante.
+// served by cockpit, with a minimal DOM, and evaluates the resulting `onclick`.
 
 #[test]
 fn ui12_la_ui_no_puede_ejecutar_js_del_id_de_proveedor() {
@@ -1138,8 +1138,8 @@ fn ui12_la_ui_no_puede_ejecutar_js_del_id_de_proveedor() {
 }
 
 // ========================================================================= //
-// UI-13 · web/cockpit_template.html:1479-1537 · carrera en el refresco:
-//        dos `refreshHardware()` solapados => la respuesta VIEJA pisa a la
+// UI-13 · web/cockpit_template.html:1479-1537 · refresh race:
+//        two overlapping `refreshHardware()` calls => OLD response clobbers
 // NEW and the UI is left with an obsolete state (incorrect status dot)
 // ========================================================================= //
 
@@ -1158,9 +1158,9 @@ fn ui13_un_refresco_antiguo_no_puede_pisar_al_reciente() {
 
 // ========================================================================= //
 // UI-14 · web/cockpit_template.html:839-916 (loadProviders) · after saving
-//        una key, el <select> de la bóveda se reinicia al primer proveedor
-//        => la siguiente acción (SET DEFAULT / GUARDAR KEY) se aplica al
-//        proveedor EQUIVOCADO
+//        a key, the vault <select> resets to the first provider
+//        => the next action (SET DEFAULT / SAVE KEY) applies to the
+//        WRONG provider
 // ========================================================================= //
 
 #[test]

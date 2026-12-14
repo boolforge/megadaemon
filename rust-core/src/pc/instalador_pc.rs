@@ -1,13 +1,13 @@
-//! FRENTE 5 · Tooling del PC → nativo.
+//! FRONT 5 · PC tooling → native.
 //!
 //! This tree contains the **nativization** of the tooling that the boss executes
 //! **on your PC (Linux)**, not on your mobile.  Everything that used to be scripts
 //! `deploy/*.sh` talking to the mobile via ADB becomes native subcommands
-//! del crate `megadaemon-core`.
+//! of the `megadaemon-core` crate.
 //!
-//! Qué se ha portado (y de qué guion):
+//! What was ported (and from which script):
 //!
-//! | módulo         | guion original                                        |
+//! | module         | original script                                       |
 //! |----------------|-------------------------------------------------------|
 //! | [`recuperar`]  | `deploy/phone-recover.sh` + `deploy/phone-recover-from-pc.sh` |
 //! | [`instalar`]   | `deploy/phone_finalize.sh` + `deploy/install-phone.sh` |
@@ -19,13 +19,13 @@
 //! The pieces that were ALREADY native and here are **reused**, not reimplemented:
 //!
 //! * [`crate::adb_client`] — the ADB client in pure Rust (protocol over
-//!   socket, sin el binario `adb` de platform-tools).
-//! * [`crate::rom_migration`] — la lógica de ROM (hechos, pre-flight, plan,
-//!   CSC, mundo seguro).
+//!   socket, without platform-tools' `adb` binary).
+//! * [`crate::rom_migration`] — ROM logic (facts, pre-flight, plan,
+//!   CSC, safe world).
 //! * [`crate::backup_apps`] / [`crate::backup_inventory`] /
-//!   [`crate::backup_vault`] — la lógica de backup (inventario, contenedor,
+//!   [`crate::backup_vault`] — backup logic (inventory, container,
 //! chunk upload to Drive with SHA-256 per chunk).
-//! * [`crate::channel`] — el canal y su sondeo (`probe_url`).
+//! * [`crate::channel`] — channel and its probe (`probe_url`).
 //! * [`crate::util_fs`] (`write_atomic`), [`crate::state_dir`],
 //!   [`crate::procs`], [`crate::sync`] (`shell_quote`).
 //! * [`crate::self_update`], [`crate::api_key`], [`crate::cert_android`].
@@ -33,7 +33,7 @@
 //! CONTRACT FOR THE CLI
 //! --------------------
 //! What root has to plug in (one line in `lib.rs` + one arm in
-//! `match` de `main.rs`):
+//! `match` in `main.rs`):
 //!
 //! ```rust
 //! // rust-core/src/lib.rs
@@ -50,15 +50,15 @@
 //!         println!("{}", inf.texto());
 //!         if !inf.ok { std::process::exit(1); }
 //!     }
-//!     // ... los demás, igual
+//!     // ... same for the rest
 //!     _ => { /* usage */ }
 //! }
 //! ```
 //!
-//! Las **ocho** entradas principales (todas devuelven [`Informe`], que es
-//! JSON-serializable y tiene `texto()` para imprimir):
+//! The **eight** main entry points (all return [`Informe`], which is
+//! JSON-serializable and provides `texto()` for printing):
 //!
-//! | subcomando | función | firma |
+//! | subcommand | function | signature |
 //! |------------|---------|--------|
 //! | `pc recuperar` | [`recuperar::recuperar`] | `(&mut dyn Movil, &mut dyn Web, &Opciones) -> Informe` |
 //! | `pc instalar`  | [`instalar::instalar`]  | `(&mut dyn Movil, &Opciones) -> Informe` |
@@ -72,38 +72,38 @@
 //!
 //! The actual transports that root instantiates:
 //!
-//! * móvil por **servidor ADB**: [`adbio::AdbServidor::nuevo`].
-//! * móvil por **ADB TCP directo**: [`adbio::AdbDirecto::nuevo`].
-//! * red: [`web::WebUreq::nuevo`].
+//! * phone via **ADB server**: [`adbio::AdbServidor::nuevo`].
+//! * phone via **direct ADB TCP**: [`adbio::AdbDirecto::nuevo`].
+//! * network: [`web::WebUreq::nuevo`].
 //! * mobile beacon: [`relay::BeaconLan::default`].
 
 //!
-//! LA FRONTERA DE E/S
+//! THE I/O BOUNDARY
 //! -----------------
-//! En el sandbox **no hay móvil** (ADB bloqueado a nivel de `adbd`), así que
-//! todo lo que habla con el teléfono pasa por el trait [`adbio::Movil`], que
-//! tiene tres implementaciones:
+//! In the sandbox **there is no phone** (ADB blocked at the `adbd` level),
+//! so everything talking to the phone goes through [`adbio::Movil`], which
+//! has three implementations:
 //!
-//! * [`adbio::AdbServidor`] — el **servidor ADB** local (`127.0.0.1:5037`,
-//!   o sea el `adb` de platform-tools que tiene el jefe en el PC).
-//! * [`adbio::AdbDirecto`] — `adbd` **directo** por TCP (`<ip>:5555`), el
+//! * [`adbio::AdbServidor`] — local **ADB server** (`127.0.0.1:5037`,
+//!   i.e. platform-tools' `adb` on the boss's PC).
+//! * [`adbio::AdbDirecto`] — **direct** `adbd` over TCP (`<ip>:5555`), the
 //! same native client as [`crate::adb_client::Adbd`].
-//! * [`adbio::MovilFalso`] — un **doble de pruebas** que responde a un guion
+//! * [`adbio::MovilFalso`] — a **test double** that replies from a script
 //! and record calls: allows you to verify 100% of the logic without
 //!   hardware.
 //!
-//! Reglas duras respetadas aquí:
+//! Hard rules respected here:
 //!
 //! * **Never** `fork()` is done by PID when traversing `/proc` (it is used
-//!   [`crate::procs::procesos`], que no bifurca).
-//! * **Nunca** se llama al binario `adb` externo: el cliente ADB nativo de
-//!   [`crate::adb_client`] ya sabe hablar el protocolo.
+//!   [`crate::procs::procesos`], which does not fork).
+//! * **Never** shell out to external `adb`: the native ADB client in
+//!   [`crate::adb_client`] already speaks the protocol.
 //! * Errors tell **what happened** and **what to do**.
 //!
-//! CÓMO SE ENCHUCHA EN EL CRATE
+//! HOW IT WIRES INTO THE CRATE
 //! -----------------------------
 //! This file is **no longer** the `mod.rs` of `pc/`: it is the submodule
-//! `pc::instalador_pc`.  El otro frente del árbol `pc/` (el tooling restante)
+//! `pc::instalador_pc`. The other front under `pc/` (remaining tooling)
 //! It lives in `pc/base.rs`, so root's `pc/mod.rs` looks like this:
 //!
 //! ```rust
@@ -112,12 +112,12 @@
 //! pub mod instalador_pc;
 //! ```
 //!
-//! Y las rutas públicas son `megadaemon_core::pc::instalador_pc::<módulo>`.
-//! Por dentro los submódulos usan rutas **relativas al padre** (`super::`),
+//! Public paths are `megadaemon_core::pc::instalador_pc::<module>`.
+//! Internally, submodules use **parent-relative** paths (`super::`),
 //! so this file can be renamed without touching anything else.
 
 // The submodules live **flat** in `pc/` (next to those on the other front), like this
-// que la ruta es explícita: sin esto Rust buscaría `pc/instalador_pc/adbio.rs`.
+// so the path is explicit: otherwise Rust would look for `pc/instalador_pc/adbio.rs`.
 #[path = "adbio.rs"]
 pub mod adbio;
 #[path = "backup.rs"]
@@ -139,13 +139,13 @@ use serde::{Deserialize, Serialize};
 
 /// Canonical prefix for mobile deployment.
 pub const PREFIX_MOVIL: &str = "/data/local/tmp/megadaemon";
-/// Subdirectorio de estado dentro del [`PREFIX_MOVIL`].
+/// State subdirectory inside [`PREFIX_MOVIL`].
 pub const STATE_MOVIL: &str = "/data/local/tmp/megadaemon/state";
 /// Magisk services boot directory (`service.d`).
 pub const SERVICE_D: &str = "/data/adb/service.d";
-/// Supervisor del daemon (Magisk `service.d`).
+/// Daemon supervisor (Magisk `service.d`).
 pub const SUPERVISOR: &str = "/data/adb/service.d/99-megadaemon.sh";
-/// Guardián del supervisor (Magisk `service.d`).
+/// Supervisor keeper (Magisk `service.d`).
 pub const KEEPER: &str = "/data/adb/service.d/97-megadaemon-keeper.sh";
 /// Channel Launcher (Cloudflare) as a Magisk Service.
 pub const CLOUDFLARED_SERVICE: &str = "/data/adb/service.d/98-cloudflared.sh";
@@ -163,18 +163,18 @@ pub const DDNS_NAME: &str = "mdtmfnc";
 pub const PUERTO_COCKPIT: u16 = 9090;
 /// Alias ​​ports where the cockpit also listens.
 pub const PUERTOS_ALIAS: &[u16] = &[3000, 3030, 8090, 8080];
-/// Puertos que el guion `phone-recover.sh` sondeaba para decidir si el daemon
-/// estaba sano (9090 + tres alias).
+/// Ports probed by `phone-recover.sh` to decide if the daemon was
+/// healthy (9090 + three aliases).
 pub const PUERTOS_SONDEO: &[u16] = &[9090, 3030, 8090, 3000];
 
-/// Error del tooling del PC.
+/// PC tooling error.
 ///
 /// All messages say **what happened** and **what to do** (never just "mistakes").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ErrorPc {
-    /// Fallo de E/S local (fichero, red...).
+    /// Local I/O failure (file, network, ...).
     Io(String),
-    /// Fallo del protocolo ADB (reenviado de `adb_client::AdbError`).
+    /// ADB protocol failure (forwarded from `adb_client::AdbError`).
     Adb(String),
     /// The pre-flight has blocked the operation (with the block list).
     Bloqueo(String),
@@ -207,7 +207,7 @@ impl From<crate::adb_client::AdbError> for ErrorPc {
     }
 }
 
-/// Muchos módulos del crate devuelven `Result<_, String>` ⇒ se convierten
+/// Many crate modules return `Result<_, String>` ⇒ convert them
 /// as is (without losing the message, which is what the user reads).
 impl From<String> for ErrorPc {
     fn from(s: String) -> Self {
@@ -222,11 +222,11 @@ pub type Resultado<T> = std::result::Result<T, ErrorPc>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Estado {
-    /// Todo bien.
+    /// Everything OK.
     Ok,
     /// Warning: it could have been done, but there is something to look at.
     Aviso,
-    /// Fallo: la operación NO se pudo completar.
+    /// Failure: the operation could NOT be completed.
     Error,
 }
 
@@ -235,9 +235,9 @@ pub enum Estado {
 pub struct Linea {
     /// Line status.
     pub estado: Estado,
-    /// Qué se ha comprobado o hecho.
+    /// What was checked or done.
     pub paso: String,
-    /// Detalle legible (sin secretos).
+    /// Human-readable details (no secrets).
     pub detalle: String,
     /// What to do if things go wrong (empty if not necessary).
     pub accion: Option<String>,
@@ -289,13 +289,13 @@ impl Linea {
 /// screen or dump it to a file without reimplementing anything.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Informe {
-    /// Veredicto global.
+    /// Overall verdict.
     pub ok: bool,
     /// Title of the operation (for the report).
     pub operacion: String,
     /// Report lines, in order.
     pub lineas: Vec<Linea>,
-    /// Datos estructurados del informe (JSON libre).
+    /// Structured report data (free-form JSON).
     #[serde(default)]
     pub datos: serde_json::Value,
 }
@@ -319,7 +319,7 @@ impl Informe {
         self.lineas.push(linea);
     }
 
-    /// ¿Hubo algún error?
+    /// Were there any errors?
     pub fn tiene_errores(&self) -> bool {
         self.lineas.iter().any(|l| l.estado == Estado::Error)
     }
@@ -348,22 +348,22 @@ impl Informe {
     }
 }
 
-/// Quita los `\r` que mete ADB al final de cada línea.
+/// Strips `\r` appended by ADB at the end of each line.
 ///
-/// MEASURED (2026-11-23): `adb shell` en Windows/WSL y algunos `adbd` terminan
-/// cada línea con `\r`; si no se quitan, `"SI\r" != "SI"` y las comparaciones
-/// del guion fallan.
+/// MEASURED (2026-11-23): `adb shell` on Windows/WSL and some `adbd`s end
+/// each line with `\r`; without stripping, `"SI\r" != "SI"` and script
+/// comparisons fail.
 pub fn quitar_cr(s: &str) -> String {
     s.replace('\r', "")
 }
 
 /// Temporary counter (so that two calls from the same process do not
-/// pisen).
+/// collide).
 static TEMPORALES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Crea un **directorio temporal exclusivo** (nuevo de verdad).
+/// Creates an **exclusive temporary directory** (guaranteed new).
 ///
-/// `create_dir` (y no `create_dir_all`) ⇒ si el nombre ya existe, **falla** en
+/// `create_dir` (not `create_dir_all`) ⇒ if the name already exists, **fails**
 /// instead of reusing a directory that someone else may have prepared.  The name
 /// It carries the PID and a counter, so two different processes do not collide.
 pub fn dir_temporal_exclusivo(prefijo: &str) -> Resultado<std::path::PathBuf> {
@@ -387,12 +387,12 @@ pub fn dir_temporal_exclusivo(prefijo: &str) -> Resultado<std::path::PathBuf> {
     ))
 }
 
-/// Escribe un fichero **exclusivo** (`O_EXCL`) con modo 0600.
+/// Writes an **exclusive** file (`O_EXCL`) with mode 0600.
 ///
-/// `create_new(true)` en Unix es `O_CREAT|O_EXCL`: si el fichero ya existe, o
+/// `create_new(true)` on Unix is `O_CREAT|O_EXCL`: if the file exists or
 /// if the path is a **symlink**, the write **fails** instead of following the
-/// enlace (que es el ataque clásico sobre `/tmp`).  `std` abre sus ficheros
-/// con `O_CLOEXEC` ⇒ no se heredan al ejecutar procesos hijos.
+/// symlink (the classic `/tmp` attack). `std` opens files with
+/// `O_CLOEXEC` ⇒ not inherited by child processes.
 pub fn escribir_exclusivo(
     dir: &std::path::Path,
     nombre: &str,
@@ -427,16 +427,16 @@ pub fn limpiar_temporal(dir: &std::path::Path) {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Divide una salida en líneas ya sin `\r` y sin líneas vacías al final.
+/// Splits output into lines without `\r` and without trailing blank lines.
 pub fn lineas_limpias(s: &str) -> Vec<String> {
     let v: Vec<String> = quitar_cr(s)
         .lines()
         .map(|l| l.trim_end().to_string())
         .collect();
-    // MEASURED (2026-11-30): la salida de `adb` acaba con una línea VACÍA
-    // (el "\n\n" del final) y esa cola se colaba en el recuento de líneas
+    // MEASURED (2026-11-30): `adb` output ends with a BLANK line (trailing
+    // "\n\n") that polluted report line counts. Trailing blank lines are
     // of the report.  Empty lines **at the end** are removed (those at the
-    // medio se conservan: son datos).
+    // middle are preserved: they are data).
     let mut fin = v.len();
     while fin > 0 && v[fin - 1].is_empty() {
         fin -= 1;
@@ -481,7 +481,7 @@ mod tests {
         // The SECOND write of the same name must FAIL (O_EXCL).
         let e = escribir_exclusivo(&dir, "x.bin", b"otro");
         assert!(e.is_err(), "O_EXCL: no se puede sobrescribir");
-        // El contenido es el primero.
+        // Content is from the first write.
         assert_eq!(std::fs::read(&ruta).expect("leer"), b"hola");
         limpiar_temporal(&dir);
         assert!(!ruta.exists());

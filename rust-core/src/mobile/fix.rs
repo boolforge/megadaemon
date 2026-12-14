@@ -1,10 +1,10 @@
 //! **Native fixer** for the mobile (ports `deploy/fix-movil.sh`).
 //!
-//! QUÉ HACÍA EL SHELL
+//! WHAT THE SHELL SCRIPT DID
 //! ------------------
 //! `deploy/fix-movil.sh` (403 lines) was the script left by Samsung
-//! (instancia MAESTRA) en un estado conocido, verificado, actualizado y
-//! vigilado:
+//! (MASTER instance) in a known, verified, up-to-date, and
+//! monitored state:
 //!
 //! 1. **Credential in a single site**: the key is searched in ALL sites
 //! known and copied to the `state_dir` that the daemon actually uses.
@@ -12,28 +12,28 @@
 //! sha256 with the installed binary and, if it is DIFFERENT, it is downloaded,
 //! **verifies** (truly sha256 + ELF aarch64) and installs with backup and
 //! **automatic rollback**.  If it is the same, nothing is touched.
-//! 3. **Supervisor** con el `STATE_DIR` exportado ANTES de arrancar.
+//! 3. **Supervisor** with `STATE_DIR` exported BEFORE starting.
 //! 4. **A single cloudflared** and the current URL in the canonical file.
 //! 5. **Watchdog**: every N seconds checks that the daemon is alive and that
-//!    `/health` responde (si no, lo relanza) y si hay build nueva (si la hay,
+//!    `/health` responds (relaunching if not) and whether a new build exists (if so,
 //! installs it).  Everything is in `fix-movil.log` and `estado.txt`.
 //!
-//! QUÉ CAMBIA AL PORTARLO
+//! WHAT CHANGES IN THE PORT
 //! ----------------------
 //! * Environment repair **already exists** in native
 //! ([`crate::repair_environment::reparar`]): the supervisor, the keeper, the key,
 //! The modes and the binary are repaired with the usual engine (writes
 //! atomic form) ⇒ not reimplemented here.
-//! * La build nueva la instala [`crate::self_update::aplicar`], que ya
+//! * New builds are installed by [`crate::self_update::aplicar`], which already
 //! download, check sha256, **run `self-test` before installing**,
-//!   deja el `.prev` y anota `binario_malo.sha256` (para no entrar en bucle).
+//!   keeps `.prev`, and records `binario_malo.sha256` (to avoid looping).
 //! * The lock is the one from the shell but **with the PID and its `starttime`**
-//!   ([`crate::procs::lock_toma`]): un cerrojo de un PID reciclado se
-//!   reconoce como libre y uno ilegible **jamás** se roba.
+//!   ([`crate::procs::lock_toma`]): a lock from a recycled PID is
+//!   recognized as free, and an unreadable one is **never** stolen.
 //! * Process inventory **does not fork by PID**.
-//! * `estado.txt` se escribe **de forma atómica**: nunca queda a medias.
+//! * `estado.txt` is written **atomically**: never left half-written.
 //!
-//! Autor: sesión root de MegaDaemon (2026-11-30).
+//! Author: MegaDaemon root session (2026-11-30).
 
 use std::path::Path;
 use std::time::Duration;
@@ -42,10 +42,10 @@ use crate::repair_environment::{Estado, Veredicto};
 
 use super::{eslabon, veredicto};
 
-/// Nombre del fichero de estado legible (`<prefijo>/estado.txt`).
+/// Human-readable status file name (`<prefix>/estado.txt`).
 pub const NOMBRE_ESTADO: &str = "estado.txt";
 
-/// Nombre del log (`<prefijo>/fix-movil.log`).
+/// Log file name (`<prefix>/fix-movil.log`).
 pub const NOMBRE_LOG: &str = "fix-movil.log";
 
 /// The ports where the daemon (the one that responds `/health`) can live.
@@ -95,17 +95,17 @@ fn puertos_salud() -> Vec<u16> {
 /// Arranger options (shell flags).
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// `--watch`: el watchdog en primer plano (bucle).
+    /// `--watch`: foreground watchdog (loop).
     pub vigilar: bool,
-    /// Intervalo del watchdog.
+    /// Watchdog interval.
     pub intervalo: Duration,
-    /// Nº de ciclos del watchdog.
+    /// Number of watchdog cycles.
     ///
     /// MEASURED (2026-11-30, boss directive): **no infinite waits**.
     /// The shell's endless loop is done by the service process; here the
     /// number of cycles is explicit and the caller decides.
     pub ciclos: usize,
-    /// `--instalar-watchdog`: instala el watchdog como servicio y sale.
+    /// `--instalar-watchdog`: install the watchdog as a service and exit.
     pub instalar_watchdog: bool,
     /// Is the binary touched?  (false = verify only)
     pub actualizar_binario: bool,
@@ -214,7 +214,7 @@ pub fn verificar(cfg: &super::Config) -> Veredicto {
         )),
     }
 
-    // 5) los supervisores (sin forkear: se lee `/proc` directamente)
+    // 5) supervisors (no forking: reads `/proc` directly)
     let sup = crate::stack::estado_supervisores();
     eslabones.push(eslabon(
         "supervisores",
@@ -228,7 +228,7 @@ pub fn verificar(cfg: &super::Config) -> Veredicto {
         false,
     ));
 
-    // 6) el túnel
+    // 6) tunnel
     match super::url_vigente(cfg) {
         Some(u) => eslabones.push(eslabon(
             "tunel",
@@ -251,11 +251,11 @@ pub fn verificar(cfg: &super::Config) -> Veredicto {
 
 /// **FIX**: A complete pass.  Return the verdict.
 ///
-/// Es **idempotente**: repetirla no cambia el estado.
+/// **Idempotent**: repeating it does not change state.
 pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     let mut eslabones = Vec::new();
 
-    // 0) el cerrojo: si otro `fix-movil` está corriendo, NO se toca nada.
+    // 0) lock: if another `fix-movil` is running, touch NOTHING.
     let lock = ruta_lock(cfg);
     let tomado = match crate::procs::lock_toma(&lock) {
         crate::procs::Toma::Tomado => true,
@@ -308,7 +308,7 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         eslabones.push(e.clone());
     }
 
-    // --- 3) la build nueva -------------------------------------------------
+    // --- 3) new build -----------------------------------------------------
     if opts.actualizar_binario {
         eslabones.push(paso_build(cfg));
     } else {
@@ -344,7 +344,7 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
         ),
     });
 
-    // --- 6) el estado legible ---------------------------------------------
+    // --- 6) readable status -----------------------------------------------
     let notas = format!(
         "build; salud {}",
         if puerto_de_salud().is_some() {
@@ -370,10 +370,10 @@ pub fn arreglar(cfg: &super::Config, opts: &Opciones) -> Veredicto {
     veredicto(eslabones)
 }
 
-/// El **watchdog**: cada `intervalo` comprueba todo y repara sólo lo que hace
-/// falta.
+/// The **watchdog**: every `intervalo`, checks everything and repairs only what is
+/// needed.
 ///
-/// El número de ciclos es **explícito** ([`Opciones::ciclos`]): no hay
+/// Cycle count is **explicit** ([`Opciones::ciclos`]): no
 /// infinite waits inside the bookstore (MEASURED 2026-11-30, directive of the
 /// boss); The service process is what acts as a loop.
 pub fn vigilar(cfg: &super::Config, opts: &Opciones) -> Vec<Veredicto> {
@@ -455,8 +455,8 @@ pub fn config_de_reparar(cfg: &super::Config) -> crate::repair_environment::Conf
 
 /// The port where the daemon responds (or `None`).
 ///
-/// MEASURED (2026-11-30): se lee `/proc/net/tcp` (**cero forks**).  El shell
-/// hacía `curl` a cada puerto (cuatro forks por comprobación).
+/// MEASURED (2026-11-30): reads `/proc/net/tcp` (**zero forks**). The shell
+/// ran `curl` against each port (four forks per check).
 pub fn puerto_de_salud() -> Option<u16> {
     for p in puertos_salud() {
         if super::puerto_escuchando(p) {
@@ -488,7 +488,7 @@ fn paso_build(cfg: &super::Config) -> crate::repair_environment::Eslabon {
 /// Relaunch the daemon (the supervisor does this; if not, it is relaunched bareback).
 /// **Restart the daemon** (without downloading anything).
 ///
-/// MEASURED (2026-12-04, el jefe): el panel decia «toca: reiniciar el
+/// MEASURED (2026-12-04, the boss): the panel said "action: restart the
 /// daemon" (the binary on disk was not the one that ran) but the UI could only
 /// restart by going to "Update", which also downloads.  This is the action
 /// that was missing: kill the daemon by exact name and relaunch the supervisor, which
@@ -510,10 +510,10 @@ fn paso_reiniciar(cfg: &super::Config) -> crate::repair_environment::Eslabon {
         let _ = crate::procs::senal(pid, crate::procs::SIGKILL);
     }
 
-    // 2) relanzar el supervisor (él relanza el daemon).
+    // 2) relaunch the supervisor (it relaunches the daemon).
     crate::stack::reiniciar_supervisor();
 
-    // 3) esperar a que aparezca.
+    // 3) wait for it to appear.
     for _ in 0..fix_espera_intentos() {
         std::thread::sleep(Duration::from_millis(fix_espera_sonda_ms()));
         if super::pid_del_daemon().is_some() {
@@ -535,10 +535,10 @@ fn paso_reiniciar(cfg: &super::Config) -> crate::repair_environment::Eslabon {
     )
 }
 
-/// Escribe `estado.txt` (el estado legible del móvil).
+/// Write `estado.txt` (human-readable device status).
 ///
 /// **ATOMIC**: the file appears complete or never appears (the shell
-/// escribía con `>` y podía dejarlo a medias).
+/// wrote with `>` and could leave it half-written).
 pub fn escribir_estado(cfg: &super::Config, notas: &str) -> Result<(), String> {
     let destino = Path::new(&cfg.prefijo).join(NOMBRE_ESTADO);
     let daemon = match super::pid_del_daemon() {
@@ -584,7 +584,7 @@ pub fn ahora_iso() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    // 2026-01-01T00:00:00Z es el epoch civil (days = 719468).
+    // 2026-01-01T00:00:00Z is the civil epoch (days = 719468).
     let dias = (d / 86_400) as i64;
     let segs = d % 86_400;
     let (a, m, dd) = civil_desde_dias(dias);
@@ -600,7 +600,7 @@ pub fn ahora_iso() -> String {
 }
 
 /// The calendar date from days since epoch (Howard algorithm
-/// Hinnant, sin dependencias).
+/// Hinnant, zero dependencies).
 fn civil_desde_dias(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -633,7 +633,7 @@ pub fn log(cfg: &super::Config, linea: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    // `pruebas` cuelga del padre (`instalador`), no de `movil`.
+    // `pruebas` hangs off parent (`instalador`), not `movil`.
     use super::super::pruebas::{foto, nombres, temporal};
 
     fn movil_falso(nombre: &str) -> (std::path::PathBuf, super::super::Config) {
@@ -647,8 +647,8 @@ mod tests {
     // ------------------------------------------------------------------
 
     /// The shell lock was a `mkdir` (atomic).  The native keeps the
-    /// PID **y su `starttime`** ⇒ un cerrojo de un PID reciclado se
-    /// reconoce como libre, y uno ilegible **jamás** se roba.
+    /// PID **and its `starttime`** ⇒ a lock from a recycled PID is
+    /// recognized as free, and an unreadable one is **never** stolen.
     #[test]
     fn el_cerrojo_es_exclusivo() {
         let (raiz, cfg) = movil_falso("fix-lock");
@@ -658,14 +658,14 @@ mod tests {
         assert_eq!(crate::procs::lock_toma(&lock), crate::procs::Toma::Tomado);
         // The second cannot take it (we are alive).
         assert_eq!(crate::procs::lock_toma(&lock), crate::procs::Toma::Ocupado);
-        // Y se suelta.
+        // And it is released.
         assert!(crate::procs::lock_suelta(&lock));
         assert_eq!(crate::procs::lock_toma(&lock), crate::procs::Toma::Tomado);
         crate::procs::lock_suelta(&lock);
         let _ = std::fs::remove_dir_all(&raiz);
     }
 
-    /// Un `arreglar` con el cerrojo tomado por otro **no toca nada**.
+    /// Calling `arreglar` while another holds the lock **touches nothing**.
     #[test]
     fn con_el_cerrojo_ocupado_no_se_toca_nada() {
         let (raiz, cfg) = movil_falso("fix-ocupado");
@@ -699,11 +699,11 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // EL ESTADO LEGIBLE
+    // READABLE STATUS
     // ------------------------------------------------------------------
 
     /// MEASURED (2026-11-30): a half-state leaves the mobile without a daemon.  He
-    /// `estado.txt` se escribe **de forma atómica** ⇒ aparece completo o no
+    /// `estado.txt` is written **atomically** ⇒ appears complete or
     /// It never appears, and there is no storm left along the way.
     #[test]
     fn el_estado_se_escribe_atomico_y_completo() {
@@ -725,7 +725,7 @@ mod tests {
         ] {
             assert!(texto.contains(campo), "falta {campo}: {texto}");
         }
-        // No queda ningún temporal sucio.
+        // No dirty temp file left behind.
         let sucios: Vec<String> = nombres(&Path::new(&cfg.prefijo))
             .into_iter()
             .filter(|n| n.contains(".tmp-"))
@@ -748,8 +748,8 @@ mod tests {
     // VERIFICAR NO TOCA NADA
     // ------------------------------------------------------------------
 
-    /// El modo `--verificar` del shell era de sólo lectura ⇒ el nativo
-    /// también.
+    /// The shell `--verificar` mode was read-only ⇒ the native one is
+    /// too.
     #[test]
     fn verificar_no_toca_nada() {
         let (raiz, cfg) = movil_falso("fix-verificar");
@@ -762,11 +762,11 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // ARREGLAR ES IDEMPOTENTE
+    // ARREGLAR IS IDEMPOTENT
     // ------------------------------------------------------------------
 
-    /// Dos pasadas de `arreglar` dejan el mismo estado (y la segunda no
-    /// "repara" nada).
+    /// Two passes of `arreglar` leave the same state (and the second does not
+    /// "repair" anything).
     #[test]
     fn arreglar_es_idempotente() {
         let (raiz, cfg) = movil_falso("fix-idem");

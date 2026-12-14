@@ -1,24 +1,24 @@
 //! `kernel_and_blocks` — mobile kernel status and **secure backup** of
-//! particiones.
+//! partitions.
 //!
-//! # Por qué existe
+//! # Why it exists
 //!
 //! The assignment is to "prepare a kernel change without leaving the mobile in
 //! bootloop". The return point from a kernel change is **not** a
-//! `adb backup` ni un `tar`: es la **imagen de la partición de arranque**
-//! (`boot`, `vendor_boot` y —en Samsung— `recovery`) con su SHA-256. Si el
+//! `adb backup` nor a `tar`: it is the **boot partition image**
+//! (`boot`, `vendor_boot`, and — on Samsung — `recovery`) with its SHA-256. If the
 //! new kernel does not start, that image is restored and the mobile returns as
-//! estaba.
+//! before.
 //!
 //! # What it does well (and what it does NOT)
 //!
-//! * Todo lo de este módulo es **de sólo lectura** salvo el `dd` que escribe
-//!   el **volcado** en un fichero. **Nunca** escribe en `/dev/block/*`:
-//!   la restauración se **genera** como texto (`rollback_plan`) y la ejecuta
+//! * Everything in this module is **read-only** except the `dd` that writes
+//!   the **dump** to a file. It **never** writes to `/dev/block/*`:
+//!   restoration is **generated** as text (`rollback_plan`) and executed by
 //! the user, at hand, with the mobile phone in recovery.
 //! * Each dump carries **SHA-256 of the source** and **SHA-256 of the file** and
 //! compares them: if they do not add up, the dump is marked **INVALID** and not
-//!   sirve como punto de retorno.
+//!   cannot serve as a rollback point.
 //! * `fingerprint` **does not** dump anything: it only calculates the hash of the partition
 //! (measured on S21 Ultra: **262 ms** for 64 MiB). It's the way to know
 //! "the kernel has changed" without writing a single byte.
@@ -26,14 +26,14 @@
 //! own mobile with its `gdrive_credentials.json` (0600) and the upload is done
 //! through the mobile network, not through this repo.
 //!
-//! # Autocontenido a propósito
+//! # Self-contained by design
 //!
-//! Este módulo **no** usa `crate::` (sólo `serde_json`, `sha2`, `libc` y
-//! `ureq`). Así se puede compilar **aislado** en un arnés de test con
-//! `#[path = "../src/kernel_and_blocks.rs"]` y sus tests corren aunque el
-//! resto del crate no compile.
+//! This module does **not** use `crate::` (only `serde_json`, `sha2`, `libc`, and
+//! `ureq`). That way it can be compiled **standalone** in a test harness via
+//! `#[path = "../src/kernel_and_blocks.rs"]` and its tests run even if the
+//! rest of the crate does not compile.
 //!
-//! ## Medición real (S21 Ultra Exynos 2100, 2026-11-22)
+//! ## Real measurement (S21 Ultra Exynos 2100, 2026-11-22)
 //!
 //! | partition | size | SHA-256 block | `dd` time |
 //! |---|---|---|---|
@@ -44,20 +44,20 @@
 //! | `vbmeta_system` | 65.536 B | `254732e930687a6d5a3c0c82965f84c9a4a36767f6aa39eeacabf53af6aba5c6` | 110 ms |
 //!
 //! ⇒ a full backup is **201,457,664 B (192.06 MiB)** and **2,438 ms** of
-//! `dd`: el punto de retorno es barato. No hay excusa para tocar el kernel sin él.
+//! `dd`: the rollback point is cheap. No excuse to touch the kernel without it.
 //!
-//! ### OJO: `init_boot` NO existe en este móvil
+//! ### NOTE: `init_boot` does NOT exist on this phone
 //!
 //! Samsung does **not** use the AOSP `init_boot` partition - its equivalent
-//! funcional es `recovery` (el recovery de One UI va ahí). El listado real de
-//! `/dev/block/by-name` en el S21 Ultra medido es: `blcmd boot bota cache
+//! functional equivalent is `recovery` (One UI recovery lives there). The actual
+//! `/dev/block/by-name` listing measured on the S21 Ultra is: `blcmd boot bota cache
 //! cp_debug cpefs dqmdbg dtbo efs fmp_selftest harx keyrefuge keystorage
 //! metadata misc nad_refer omr optics param persistent prism radio recovery
 //! reserved sda sdb sdc sdd sde sec_efs spu steady super uh uhcfg up_param
-//! userdata vbmeta vbmeta_system vendor_boot` ⇒ **ni `init_boot` ni
+//! userdata vbmeta vbmeta_system vendor_boot` ⇒ **neither `init_boot` nor
 //! `vendor_dlkm`**. The backup asks for `init_boot` as well (in case another
 //! device does have it) but **marks the missing partitions as
-//! ausentes**, sin fallar.
+//! absent**, without failing.
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -66,34 +66,34 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Tope de una orden root.
+/// Cap for a root command.
 pub const MAX_TIMEOUT_MS: u64 = 300_000;
 
 /// Partitions that are backed up by default: boot partitions.
 ///
-/// `init_boot` se pide también: en AOSP es la partición del ramdisk, pero en
-/// Samsung no existe (su equivalente es `recovery`). Si no está, el volcado
+/// `init_boot` is requested too: in AOSP it holds the ramdisk, but on
+/// Samsung it does not exist (its equivalent is `recovery`). If missing, the dump
 /// It is marked as **absent** and continues with the rest.
 pub const DEFAULT_BOOT_PARTITIONS: &[&str] = &["boot", "vendor_boot", "recovery", "init_boot"];
 
-/// Esquema del manifiesto de respaldo.
+/// Backup manifest schema.
 pub const MANIFEST_SCHEMA: &str = "megadaemon.kernel.backup/v1";
 
 // ========================================================================= //
-// Drive (subida del punto de retorno)
+// Drive (rollback point upload)
 // ========================================================================= //
 
-/// API de Drive (ficheros).
+/// Drive API (files).
 pub const DRIVE_API: &str = "https://www.googleapis.com/drive/v3/files";
 
-/// API de subida de Drive (resumable).
+/// Drive upload API (resumable).
 pub const DRIVE_UPLOAD_API: &str = "https://www.googleapis.com/upload/drive/v3/files";
 
-/// Endpoint de OAuth2 de Google.
+/// Google OAuth2 endpoint.
 pub const OAUTH_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 
 /// Size of the upload chunk (8 MiB = multiple of 256 KiB, which is what
-/// exige Google en las subidas resumables).
+/// Google requires for resumable uploads).
 pub const DRIVE_CHUNK: u64 = 8 * 1024 * 1024;
 
 /// Project's default Drive folder (private).
@@ -151,10 +151,10 @@ fn drive_timeout_conexion_s() -> u64 {
 }
 
 // ========================================================================= //
-// Ejecución root
+// Root execution
 // ========================================================================= //
 
-/// Resultado de una orden.
+/// Command result.
 #[derive(Debug, Clone)]
 pub struct ExecResult {
     pub stdout: String,
@@ -165,7 +165,7 @@ pub struct ExecResult {
 }
 
 impl ExecResult {
-    /// Texto combinado (stdout + stderr).
+    /// Combined output (stdout + stderr).
     pub fn combined(&self) -> String {
         if self.stderr.trim().is_empty() {
             self.stdout.clone()
@@ -192,16 +192,16 @@ fn is_root() -> bool {
     crate::sys::es_root()
 }
 
-/// Ejecuta `command` como root real.
+/// Execute `command` as real root.
 ///
 /// * If the process is already root (euid 0) the command is executed **directly**:
 /// This is what happens with the daemon and with `md-kernel` launched from a shell
-///   de root, y evita un `su` extra.
-/// * Si no, usa `su -mm -c` (Magisk/Kitsune Mask), que es el mecanismo que ya
-///   usa el resto del daemon (`android::root_exec`).
+///   root shell, avoiding an extra `su`.
+/// * Otherwise, uses `su -mm -c` (Magisk/Kitsune Mask), the same mechanism
+///   used by the rest of the daemon (`android::root_exec`).
 ///
-/// La orden **nunca** se interpreta aquí: va como un único argumento a `sh -c`
-/// (o a `su -c`), sin construir una cadena con datos del usuario.
+/// The command is **never** interpreted here: passed as a single arg to `sh -c`
+/// (or `su -c`), without building a string from user input.
 pub fn root_exec(command: &str, timeout_ms: u64) -> ExecResult {
     let timeout_ms = timeout_ms.clamp(timeout_min_ms(), timeout_max_ms());
     let started = Instant::now();
@@ -286,7 +286,7 @@ pub fn root_exec(command: &str, timeout_ms: u64) -> ExecResult {
 }
 
 // ========================================================================= //
-// Validación (fail-closed)
+// Validation (fail-closed)
 // ========================================================================= //
 
 /// Validates the name of a partition: only `[A-Za-z0-9_.-]`.
@@ -315,11 +315,11 @@ pub fn validate_partition(name: &str) -> Result<(), String> {
 /// Validates the destination path of a dump.
 ///
 /// * must be **absolute**;
-/// * no puede contener `..`;
+/// * cannot contain `..`;
 /// * **cannot** be inside `/dev/` (that's where storage devices live).
 /// block: writing to them is just what this module avoids doing);
 /// * must be in a persistent place (`/data`), because the dump has
-///   que sobrevivir a un reinicio (y a un `magisk --remove-modules`).
+///   to survive a reboot (and `magisk --remove-modules`).
 pub fn validate_dst(dst: &str) -> Result<(), String> {
     if dst.is_empty() {
         return Err("la ruta de destino va vacía".to_string());
@@ -386,7 +386,7 @@ pub fn partition_sha256(name: &str) -> Option<String> {
     parse_sha256_line(&r.stdout)
 }
 
-/// Extrae el hash de la salida de `sha256sum` (`<hash>  <ruta>`).
+/// Extract the hash from `sha256sum` output (`<hash>  <path>`).
 pub fn parse_sha256_line(out: &str) -> Option<String> {
     for line in out.lines() {
         let line = line.trim();
@@ -402,7 +402,7 @@ pub fn parse_sha256_line(out: &str) -> Option<String> {
     None
 }
 
-/// Espacio libre (en bytes) en el sistema de ficheros que contiene `dir`.
+/// Free space (in bytes) on the filesystem containing `dir`.
 pub fn free_space(dir: &str) -> Option<u64> {
     let r = root_exec(&format!("df -P {} 2>/dev/null", sh_quote(dir)), 20_000);
     let last = r
@@ -414,16 +414,16 @@ pub fn free_space(dir: &str) -> Option<u64> {
     if fields.len() < 5 {
         return None;
     }
-    // `df -P`: Filesystem, bloques, Usados, Disponibles, % , Montado
+    // `df -P`: Filesystem, blocks, Used, Available, %, Mounted
     let avail_kb: u64 = fields[3].parse().ok()?;
     Some(avail_kb * 1024)
 }
 
 // ========================================================================= //
-// Acciones de sólo lectura
+// Read-only actions
 // ========================================================================= //
 
-/// Estado del kernel y del dispositivo (uname, /proc/version, props).
+/// Kernel and device status (uname, /proc/version, props).
 pub fn info() -> Value {
     let script = "uname -a; echo '---'; cat /proc/version; echo '---'; \
                   getprop ro.product.model; getprop ro.soc.model; \
@@ -438,14 +438,14 @@ pub fn info() -> Value {
     json!({ "ok": true, "info": r.combined() })
 }
 
-/// Últimas líneas de `dmesg`.
+/// Last lines of `dmesg`.
 pub fn dmesg(lines: u32) -> Value {
     let lines = lines.clamp(10, 5000);
     let r = root_exec(&format!("dmesg 2>/dev/null | tail -n {}", lines), 30_000);
     json!({ "ok": true, "dmesg": r.combined() })
 }
 
-/// Procesos del sistema.
+/// System processes.
 pub fn processes() -> Value {
     let r = root_exec(
         "ps -A -o PID,USER,RSS,NAME,ARGS 2>/dev/null | head -60",
@@ -493,15 +493,15 @@ pub fn fingerprint(partition: &str) -> Value {
 }
 
 // ========================================================================= //
-// Volcado (el punto de retorno)
+// Dump (the rollback point)
 // ========================================================================= //
 
 /// Dumps a partition to a file and verifies its integrity.
 ///
 /// * Does not **ever** write to a block device.
-/// * Checks the SHA-256 of the source **y** of the dumped file; but
-///   coinciden, el volcado queda marcado como inválido (`ok: false`).
-/// * Si el destino ya existe, no se toca salvo que `overwrite` sea `true`
+/// * Checks SHA-256 of both the source **and** the dumped file; if they do not
+///   match, the dump is marked invalid (`ok: false`).
+/// * If the target already exists, it is untouched unless `overwrite` is `true`
 /// (fail-closed: a good backrest is not stepped on by accident).
 pub fn dump_partition(partition: &str, dst: &str, overwrite: bool) -> Value {
     if let Err(e) = validate_partition(partition) {
@@ -628,7 +628,7 @@ pub fn iso_utc_from_unix(secs: i64) -> String {
     let rem = secs.rem_euclid(86_400);
     let (h, mi, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
 
-    // Días desde 1970-01-01 → fecha civil (algoritmo de Howard Hinnant).
+    // Days since 1970-01-01 → civil date (Howard Hinnant algorithm).
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -674,9 +674,9 @@ pub fn device_identity() -> Value {
 /// Dump a set of partitions and write the manifest.
 ///
 /// Partitions that **do not exist** on the device (e.g. `init_boot`
-/// en Samsung) se registran con `ausente: true` y **no** invalidan el
+/// on Samsung) are recorded with `ausente: true` and do **not** invalidate the
 /// backup: backup is valid if all partitions **present**
-/// han cuadrado.
+/// matched.
 pub fn backup_set(parts: &[String], dir: &str, overwrite: bool) -> Value {
     if parts.is_empty() {
         return json!({ "ok": false, "error": "there are no partitions to back up" });
@@ -757,7 +757,7 @@ pub fn backup_set(parts: &[String], dir: &str, overwrite: bool) -> Value {
     })
 }
 
-/// Lee un manifiesto de respaldo.
+/// Read a backup manifest.
 pub fn read_manifest(path: &str) -> Result<Value, String> {
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("no se pudo leer el manifiesto {}: {}", path, e))?;
@@ -767,7 +767,7 @@ pub fn read_manifest(path: &str) -> Result<Value, String> {
 }
 
 /// Verify a manifest: re-hash dumped files and (optionally)
-/// las particiones vivas.
+/// live partitions.
 pub fn verify_manifest(path: &str, check_live: bool) -> Value {
     let manifest = match read_manifest(path) {
         Ok(v) => v,
@@ -927,12 +927,12 @@ pub fn rollback_plan(path: &str) -> Value {
 }
 
 // ========================================================================= //
-// Drive (subida del punto de retorno)
+// Drive (rollback point upload)
 // ========================================================================= //
 
 /// JSON body of the upload metadata (with SHA-256 in
 /// `appProperties` to be able to verify the uploaded file without repeating
-/// bajarlo entero).
+/// downloading the whole file).
 pub fn drive_metadata_body(name: &str, folder_id: &str, sha256: &str) -> String {
     json!({
         "name": name,
@@ -942,7 +942,7 @@ pub fn drive_metadata_body(name: &str, folder_id: &str, sha256: &str) -> String 
     .to_string()
 }
 
-/// Cabecera `Content-Range` de un trozo de la subida resumable.
+/// `Content-Range` header for a resumable upload chunk.
 pub fn drive_content_range(offset: u64, len: u64, total: u64) -> String {
     let end = offset + len - 1;
     format!("bytes {}-{}/{}", offset, end, total)
@@ -1015,7 +1015,7 @@ pub fn parse_drive_file_meta(body: &str, name: &str) -> Option<DriveFileMeta> {
     })
 }
 
-/// Agente HTTP con tiempos acotados.
+/// HTTP agent with bounded timeouts.
 fn drive_agent() -> ureq::Agent {
     let cfg = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(drive_timeout_global_s())))
@@ -1079,9 +1079,9 @@ pub fn urlencode(s: &str) -> String {
 /// Upload a file to Drive with **summarizable upload** and check the result.
 ///
 /// * Open the session with `uploadType=resumable` and send `X-Upload-Content-Length`.
-/// * Sube en trozos de 8 MiB con `Content-Range`.
+/// * Uploads in 8 MiB chunks with `Content-Range`.
 /// * At the end consult the file by name and check **size** and
-///   **SHA-256** (via `appProperties`), que es la verificación doble.
+///   **SHA-256** (via `appProperties`) for double verification.
 pub fn drive_upload_file(
     path: &str,
     name: &str,
@@ -1094,7 +1094,7 @@ pub fn drive_upload_file(
     let size = meta.len();
     let agent = drive_agent();
 
-    // 1) Sesión de subida.
+    // 1) Upload session.
     let url = format!(
         "{}?uploadType=resumable&supportsAllDrives=true",
         DRIVE_UPLOAD_API
@@ -1339,7 +1339,7 @@ pub fn tool_dispatch(args: &Value) -> Value {
     }
 }
 
-/// Definición de la tool MCP `kernel_backup` (para `tools/list`).
+/// MCP tool definition for `kernel_backup` (for `tools/list`).
 pub fn tool_definition() -> Value {
     json!({
         "name": "kernel_backup",
@@ -1397,7 +1397,7 @@ pub fn manifest_path(dir: &str) -> PathBuf {
 }
 
 // ========================================================================= //
-// Tests (sin red, sin root)
+// Tests (no network, no root)
 // ========================================================================= //
 
 #[cfg(test)]

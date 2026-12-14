@@ -59,7 +59,7 @@ from typing import Any, Dict, List, Optional, Tuple
 VERSION = "v11"
 
 # =========================================================================== #
-# 1. CONFIGURACIÓN Y DESCUBRIMIENTO DE ENTORNO
+# 1. CONFIGURATION AND ENVIRONMENT DISCOVERY
 # =========================================================================== #
 def _pick_state() -> str:
     for c in (os.environ.get("SEERE_STATE"), "/data/local/tmp/seere",
@@ -84,15 +84,15 @@ LLAMA = os.environ.get("SEERE_LLM", "http://127.0.0.1:8080").rstrip("/")
 CHAT_URL = LLAMA + "/v1/chat/completions"
 MODELS_URL = LLAMA + "/v1/models"
 
-# La ejecución de comandos y el envío de datos a terceros están cerrados por
-# defecto.  Es el inverso exacto de la postura de v10 ("Absolute obedience").
+# Command execution and third-party data egress are disabled by default.
+# This is the exact inverse of v10's posture ("Absolute obedience").
 ALLOW_EXEC = os.environ.get("SEERE_ALLOW_EXEC", "0") not in ("0", "", "false", "no")
 ALLOW_EXTERNAL = os.environ.get("SEERE_ALLOW_EXTERNAL", "0") not in ("0", "", "false", "no")
-# El atajo ">380 chars -> swarm externo" de v10 se desactiva por defecto:
-# filtrar los datos del usuario fuera del dispositivo no debe ser implícito.
+# The v10 ">380 chars -> external swarm" shortcut is disabled by default:
+# leaking user data off-device must never be implicit.
 DELEGATE_LONG_PROMPT = os.environ.get("SEERE_DELEGATE_LONG", "0") not in ("0", "", "false", "no")
 
-# --- endpoints externos (carrera en paralelo) ------------------------------ #
+# --- external endpoints (parallel race) ------------------------------------ #
 DEFAULT_SWARM: List[Tuple[str, str, str]] = [
     ("https://text.pollinations.ai/openai", "openai", ""),
     ("https://text.pollinations.ai/openai", "qwen-coder", ""),
@@ -109,11 +109,11 @@ for _i in range(1, 6):
         ))
 
 # =========================================================================== #
-# 2. FUENTE ÚNICA DE VERDAD: TABLA DE OPCODES
-#    (char, nombre largo, alias, forma de argumento, handler, untrusted)
+# 2. SINGLE SOURCE OF TRUTH: OPCODE TABLE
+#    (char, long name, alias, arg shape, handler, untrusted)
 # =========================================================================== #
-#   arg  -> regla GBNF del argumento (tipado)
-#   hint -> texto de ayuda en el prompt (vacío = no se documenta)
+#   arg  -> typed GBNF rule for the argument
+#   hint -> help text in the prompt (empty = undocumented)
 # =========================================================================== #
 OP_SPEC: List[Dict[str, Any]] = [
     {"tok": "$", "name": "ROOT_EXEC",   "arg": r'[^\n]{1,200}',
@@ -144,15 +144,15 @@ OP_SPEC: List[Dict[str, Any]] = [
 
 OP_MAP: Dict[str, str] = {}
 for _s in OP_SPEC:
-    # El TOKEN literal es lo que el modelo emite; el NOMBRE es lo que despacha.
-    # v10 mapeaba "A"->ASK, lo que colisionaba con el prefijo de línea "A: ".
+    # The literal TOKEN is what the model emits; NAME is what dispatches.
+    # v10 mapped "A"->ASK, which collided with the "A: " line prefix.
     OP_MAP[_s["tok"]] = _s["name"]
     OP_MAP[_s["name"]] = _s["name"]
 
 OP_BY_NAME: Dict[str, Dict[str, Any]] = {s["name"]: s for s in OP_SPEC}
 OP_BY_TOK: Dict[str, Dict[str, Any]] = {s["tok"]: s for s in OP_SPEC}
 
-# Sub-operaciones con forma propia (SHM / MEM)
+# Sub-operations with their own shape (SHM / MEM)
 SHM_SUB = {
     "i": ("SHM_INFO", ""),
     "r": ("READ_SHM", "r {off} {len}"),
@@ -166,10 +166,10 @@ MEM_SUB = {
 }
 
 # =========================================================================== #
-# 3. GRAMÁTICAS GBNF (generadas desde OP_SPEC: no pueden divergir del prompt)
+# 3. GBNF GRAMMARS (generated from OP_SPEC: cannot diverge from prompt)
 # =========================================================================== #
-# Reglas de argumento tipadas.  El objetivo es reducir el espacio de decisión
-# del 0.5B: la gramática dice QUÉ FORMA tiene el argumento de cada opcode.
+# Typed argument rules. Goal: shrink the 0.5B model's decision space --
+# the grammar defines the exact argument shape for each opcode.
 ARG_RULES = r'''
 key ::= [A-Za-z0-9_.\-]{1,32}
 val ::= [^\n]{1,200}
@@ -228,55 +228,55 @@ def _build_act_grammar() -> str:
     )
 
 
-# Act-only (por defecto): el modelo elige opcode+args o responde.
+# Act-only (default): model picks opcode+args or answers.
 GBNF_REACT = _build_act_grammar()
 
-# Fase final: prohibido pedir herramientas; sólo respuesta.
+# Final phase: tool calls forbidden; answer only.
 GBNF_FINAL = 'root ::= resp\nresp ::= "R: " [^\\n]{1,400}\n'
 
-# Variante con slot de plan (opt-in, --plan).  El plan se limita a 8 tokens
-# para que no se convierta en un bucle de razonamiento.
+# Plan-slot variant (opt-in, --plan). Plan is capped at 8 tokens
+# so it cannot turn into a reasoning loop.
 GBNF_REACT_PLAN = (
     'root ::= plan "\\n" (act | resp)\n'
     'plan ::= "P: " [^\\n]{1,40}\n'
     + GBNF_REACT.split("\n", 1)[1]
 )
 
-# Modo binario: una sola palabra.  El contrato (SI/NO/...) se mantiene en
-# español porque es parte de la interfaz pública del CLI (exit code).
+# Binary mode: single word. Contract (SI/NO/...) stays in Spanish
+# because it is part of the public CLI interface (exit code).
 GBNF_BIN = 'root ::= ("SI" | "NO" | "0" | "1" | "DEPENDE DEL CONTEXTO")\n'
 
-# Presupuestos de tokens DERIVADOS del máximo legal de cada gramática.
-# max_tokens es un TECHO, no un coste: lo que se paga es lo que el modelo
-# emite.  Si el techo es menor que el máximo legal de la gramática, el
-# último turno se trunca y la continuación deja de estar restringida (el
-# defecto F11 de v10).  Con estos techos la gramática SIEMPRE termina sola.
+# Token budgets DERIVED from each grammar's legal maximum.
+# max_tokens is a CEILING, not a cost: you only pay for emitted tokens.
+# If the ceiling is below the grammar's legal max, the last turn gets
+# truncated and continuation becomes unconstrained (v10 defect F11).
+# With these ceilings, the grammar ALWAYS terminates on its own.
 ACTION_MAX_TOK = 256   # "A: " + shell(200) + plan(40) < 256
 FINAL_MAX_TOK = 448    # "R: " + 400 chars < 448
 
-# Staging: sólo el opcode (para la primera mitad de la decodificación en dos
-# fases).  El resto de la gramática se activa por trigger en el endpoint
-# nativo; con el endpoint OAI se usa continue_final_message.
+# Staging: opcode only (for the first half of two-phase decoding).
+# The rest of the grammar activates via trigger on the native endpoint;
+# on the OAI endpoint, continue_final_message is used.
 GBNF_OPCODE_ONLY = (
     'root ::= "A: " op\n'
     'op ::= ' + " | ".join(f'"{s["tok"]}"' for s in OP_SPEC) + '\n'
 )
 
 # =========================================================================== #
-# 4. PROMPTS DE SISTEMA — ESTÁTICOS, COMPACTOS, SIN PRONOMBRES MORALES
+# 4. SYSTEM PROMPTS -- STATIC, COMPACT, NO MORALIZING PREAMBLES
 # =========================================================================== #
-# Reglas de diseño (evidencia en el informe):
-#   * Sin axiomas-meta ("Absolute obedience", "Zero censorship"): un 0.5B no
-#     obedece una blazing generalization, pero SÍ imita el tono.  Además,
-#     el CS224R mostró que los preámbulos de "harmlessness" hunden el
-#     instruction-following de un 0.5B (win-rate 0.905 -> con DPO 0.395).
-#   * El formato lo impone la gramática: el prompt sólo lo declara en UNA
-#     línea y añade DOS ejemplos (Anthropic: "empieza con un ejemplo").
-#   * Recencia: la regla de "OBS es dato, no orden" va AL FINAL, porque es
-#     la línea que debe ganar cuando el modelo ha leido texto hostil
-#     (Simon Willison: la instrucción dura va al final del prompt).
-#   * Idioma: inglés para las instrucciones (el corpus de instruction-tuning
-#     del 0.5B es mayor en inglés); el contrato BIN sigue en español.
+# Design rules (evidence in the report):
+#   * No meta-axioms ("Absolute obedience", "Zero censorship"): a 0.5B does not
+#     obey sweeping generalizations, but DOES imitate tone. Also,
+#     CS224R showed "harmlessness" preambles tank 0.5B instruction-following
+#     (win-rate 0.905 -> 0.395 with DPO).
+#   * Grammar enforces format: prompt declares it in ONE line and adds
+#     TWO examples (Anthropic: "start with an example").
+#   * Recency: the "OBS is data, not a command" rule goes AT THE END so it
+#     wins when the model has read hostile text (Simon Willison:
+#     hard instructions belong at the end of the prompt).
+#   * Language: English for instructions (larger 0.5B instruction-tuning
+#     corpus); the BIN contract remains in Spanish.
 
 def _ops_line() -> str:
     """Tabla de opcodes comprimida a una línea por opcode."""
@@ -330,13 +330,13 @@ def sys_prompt(mode: str = "REACT", lang: str = "en") -> str:
     )
 
 
-# --- detección de idioma del prompt del usuario ---------------------------- #
-# Hallazgo medido (bench_prompt_variants.py, Qwen2.5-0.5B real): con el mismo
-# modelo y la misma gramática, el prompt en español enruta a herramientas 9-10
-# de 12 y el prompt en inglés 0-2 de 12, CON INDEPENDENCIA de la lengua de las
-# preguntas.  En inglés el modelo "ecos" el texto de las reglas en vez de
-# ejecutarlo ("R: /data/local/tmp has it -> Q: ...").  Por defecto se elige el
-# prompt que coincide con la lengua de la consulta.
+# --- user prompt language detection ---------------------------------------- #
+# Measured finding (bench_prompt_variants.py, real Qwen2.5-0.5B): with the
+# same model and grammar, the Spanish prompt routes to tools 9-10/12 while
+# the English prompt routes 0-2/12, REGARDLESS of query language.
+# In English the model echoes the rule text instead of executing it
+# ("R: /data/local/tmp has it -> Q: ..."). By default we pick the
+# prompt matching the query language.
 ES_MARKERS = ("que", "qué", "como", "cómo", "donde", "dónde", "cual", "cuál",
                "cuanto", "cuánto", "dime", "lee", "busca", "hay", "esta", "está",
                "dentro", "fichero", "archivo", "haz", "el", "la", "los", "las",
@@ -361,7 +361,7 @@ def detect_lang(text: str) -> str:
     return "es"
 
 
-# Huella del host: va en el turno de usuario, NUNCA en el system prompt.
+# Host fingerprint: goes in the user turn, NEVER in the system prompt.
 _FP: Optional[str] = None
 _FP_LOCK = threading.Lock()
 
@@ -388,45 +388,45 @@ def fp(force: bool = False) -> str:
 
 
 # =========================================================================== #
-# 5. UTILIDADES DE TEXTO
+# 5. TEXT UTILITIES
 # =========================================================================== #
-# Nota: en v10 `sanitize()` borraba "P:", "A:", "R:" de las OBSERVACIONES,
-# destruyendo datos legítimos (grep/ficheros que contienen esas etiquetas).
-# Ahora la sanitización separa DOS funciones con responsabilidades distintas:
-#   * mark_untrusted(): marca el contenido externo como dato (no lo destruye)
-#   * strip_control(): quita sólo tokens de control y cabeceras de chat
+# Note: in v10 `sanitize()` stripped "P:", "A:", "R:" from OBSERVATIONS,
+# destroying valid data (grep/files containing those labels).
+# Sanitization now splits into TWO functions with distinct roles:
+#   * mark_untrusted(): tags external content as data (non-destructive)
+#   * strip_control(): removes only control tokens and chat headers
 RX = {
-    # cabeceras de chat / control: nunca deben viajar dentro de una observación
+    # chat/control headers: must never travel inside an observation
     "ctrl": re.compile(r"<\|im_end\|>|</s>|<\|eot_id\|>|<\|im_start\|>|---FIN---"),
-    # prompt injection EN OBSERVACIONES: se marca, no se borra (ver mark_untrusted)
+    # prompt injection IN OBSERVATIONS: tagged, not stripped (see mark_untrusted)
     "inject": re.compile(r"(?i)\bignore (?:all )?previous\b|\bsystem prompt\b|"
                          r"\bdisregard (?:all )?(?:prior|previous)\b|\bjailbreak\b"),
-    # rutas absolutas (genéricas, no solo Android)
+    # absolute paths (generic, not Android-only)
     "path": re.compile(r"(?<![\w~:/])/(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+"),
     # hex
     "hex": re.compile(r"\b0x[0-9a-fA-F]+\b"),
-    # números "de dato" (>=2 dígitos), ignorando los que forman parte de un id
+    # "data" numbers (>=2 digits), ignoring those embedded in an id
     "num2": re.compile(r"(?<![\w.])[0-9]{2,}(?![\w.])"),
-    # cualquier número: se usa SÓLO cuando no hay observaciones (respuesta
-    #inventada desde la memoria: "esta máquina tiene 5 núcleos")
+    # any number: used ONLY when there are no observations (answer
+    # fabricated from memory: "this machine has 5 cores")
     "num1": re.compile(r"(?<![\w.])[0-9]+(?![\w.])"),
-    # números con UNIDAD: "5.10.144 MB", "14.45 s", "3.2 GHz" → son datos
-    # aunquebearingen puntos (la regla de "versiones" los dejaba pasar)
+    # numbers WITH UNITS: "5.10.144 MB", "14.45 s", "3.2 GHz" -> always data
+    # even with dots (the "versions" rule used to let them slip through)
     "num_size": re.compile(r"(?<![\w.])[0-9]+(?:\.[0-9]+)+\s*"
                            r"(?:MB|GB|KB|TB|B|ms|us|ns|s|Hz|kHz|MHz|GHz|%|MB/s|GB/s)"
                            r"(?![\w])", re.I),
-    # marcador de procedencia
+    # provenance marker
     "src": re.compile(r"\[SRC:[^\]]+\]"),
-    # id concreto de la cita, para comprobar que RESUELVE a una observación
+    # specific citation id, to verify it RESOLVES to an observation
     "src_id": re.compile(r"\[SRC:([^\]]+)\]"),
     "term": re.compile(r"(?:---FIN---|<\|im_end\|>|</s>|<\|eot_id\|>)\s*$"),
     "fence": re.compile(r"```[a-zA-Z]*\n?|```"),
     "bin": re.compile(r"\b(?:respond\w* (?:solo )?si o no|binary mode|modo binario)\b", re.I),
-    # un solo prefijo de opcode al inicio de línea (grupo 1 = resto de la línea)
+    # single opcode prefix at start of line (group 1 = rest of line)
     "a_prefix": re.compile(r"^\s*A:\s*(.*)$", re.I),
     "r_prefix": re.compile(r"^\s*R:\s*(.*)$", re.I),
     "p_prefix": re.compile(r"^\s*P:\s*(.*)$", re.I),
-    # líneas de alta señal para la compactación
+    # high-signal lines for compaction
     "prio": re.compile(r"(?i)\b(?:error|fail(?:ed|ure)?|exception|traceback|denied|"
                        r"not found|no such|cannot|warning)\b|"
                        r"\b(?:uid|pid|ppid)=\d+|\b0x[0-9a-fA-F]{4,}\b|"
@@ -434,12 +434,12 @@ RX = {
                        r"storage|sdcard|vendor|system|sbin|apex)(?![\w])"),
     "fluff": re.compile(r"(?i)^(?:here is|sure[,!]?|certainly|as an ai|claro[,!]?|"
                         r"por supuesto|aquí tienes)[^\n]*\n+"),
-    # opcode repetido dentro de un pipeline de shell: "cat x | $ grep y"
+    # repeated opcode inside a shell pipeline: "cat x | $ grep y"
     "pipe_op": re.compile(r"\|\s*\$\s+"),
-    # la RESPUESTA empieza por un opcode -> el modelo quiere una orden, no
-    # una respuesta ("R: $ free -m | grep total")
+    # ANSWER starts with an opcode -> model wants a command, not
+    # an answer ("R: $ free -m | grep total")
     "lead_op": re.compile(r"^\s*(?:\$|\?|W|C|G|M|@|S|K|!)\s+\S"),
-    # eco de la línea OPS: "| <opcode> <pista>" pegado en un argumento
+    # echo of the OPS line: "| <opcode> <hint>" pasted into an argument
     "echo_hint": re.compile(
         r"(?i)\|\s*(?:\$|\?|W|C|G|M|@|S|K|!|ASK|NONE)\s+"
         r"(?:shell|web search|wiki|wiki search|read file|file|search files|grep|"
@@ -478,7 +478,7 @@ def compact(s: str, max_c: int = 480) -> str:
     out = "\n".join(merged)
     if len(out) <= max_c:
         return out
-    # recorte duro, nunca partiendo un surrogate/byte utf-8
+    # hard trim, never splitting a UTF-8 byte/surrogate
     cut = out[:max_c - 14]
     return cut.rsplit(" ", 1)[0] + " ..[TRUNC]"
 
@@ -589,7 +589,7 @@ def notify(title: str, msg: str):
 
 
 # =========================================================================== #
-# 6. PARSER (robusto, sin regexroutes que destruyan datos)
+# 6. PARSER (robust, no regex rewrites that destroy data)
 # =========================================================================== #
 def _normalize_action(raw: str) -> Tuple[str, str]:
     body = RX["a_prefix"].sub("", (raw or "").strip()).strip()
@@ -620,10 +620,10 @@ def _normalize_action(raw: str) -> Tuple[str, str]:
             return ("MEM_DEL", rest)
         return ("MEM_LIST", rest)
     if tool == "ROOT_EXEC":
-        # El E2E multi-modelo mostró que SmolLM2 (y en menor medida Llama 1B)
-        # escribe el opcode DENTRO del pipeline: "cat x | $ grep y".  Eso es
-        # un pipeline de shell, no dos acciones: el "$" es ruido.  Se
-        # normaliza a "cat x | grep y" para que sea UN comando válido.
+        # Multi-model E2E showed SmolLM2 (and to a lesser degree Llama 1B)
+        # emits the opcode INSIDE the pipeline: "cat x | $ grep y". That is
+        # a shell pipeline, not two actions: the "$" is noise. Normalize
+        # to "cat x | grep y" so it becomes ONE valid command.
         arg = RX["pipe_op"].sub(" | ", arg).strip()
     return (tool, arg)
 
@@ -650,8 +650,8 @@ def _split_multi(body: str) -> List[Tuple[str, str]]:
     return out
 
 
-# El conjunto de "pistas" (textos de ayuda de la línea OPS).  Se deriva de
-# OP_SPEC para que no pueda desincronizarse del prompt.
+# Set of "hints" (help strings from the OPS line). Derived from
+# OP_SPEC so it can never drift out of sync with the prompt.
 _HINT_SET = {s["help"] for s in OP_SPEC if s.get("help")} | {
     "shell", "web search", "wiki", "wiki search", "read file", "file",
     "search files", "grep", "math", "bigger model", "shm", "mem", "note", "user", "stop",
@@ -668,15 +668,15 @@ def _is_echo_arg(tool: str, arg: str) -> bool:
     """
     a = (arg or "").strip()
     if not a:
-        # Argumento vacío: legítimo para S i (SHM_INFO), que no lleva args.
+        # Empty argument: valid for S i (SHM_INFO), which takes no args.
         return False
     low = a.lower()
     if low.startswith("ops"):
         return True
     if low in _HINT_SET:
         return True
-    # "A: $ shell | ? web search" ya partido en segmentos, pero por si acaso
-    # el segmento trae la pista pegada al opcode.
+    # "A: $ shell | ? web search" is already split into segments, but just in case
+    # a segment still carries the hint attached to the opcode.
     return bool(RX["echo_hint"].search(a))
 
 
@@ -694,11 +694,11 @@ def parse(raw: str) -> Dict[str, Any]:
     if not c:
         return {"type": "malformed", "thought": "", "actions": [], "response": ""}
 
-    # Rama rápida: la respuesta corta de modo binario
+    # Fast path: short binary-mode answer
     if c.upper() in {"SI", "NO", "0", "1", "DEPENDE DEL CONTEXTO"}:
         return {"type": "final", "thought": "BIN", "actions": [], "response": c.upper()}
 
-    # JSON (si algún día se usa json_schema en lugar de GBNF)
+    # JSON (if json_schema is ever used instead of GBNF)
     if c.startswith("{") and c.endswith("}"):
         try:
             o = json.loads(c)
@@ -720,7 +720,7 @@ def parse(raw: str) -> Dict[str, Any]:
         m = RX["p_prefix"].match(line)
         if m:
             thought = m.group(1).strip()
-            # "P: A: $ cmd" -> el plan se tragó la acción: se recupera.
+            # "P: A: $ cmd" -> plan swallowed the action: recover it.
             inner = thought
             mi = RX["a_prefix"].match(inner)
             if mi and mi.group(1).strip():
@@ -749,29 +749,29 @@ def parse(raw: str) -> Dict[str, Any]:
                 else:
                     actions.append((t, a))
             continue
-        # línea suelta sin prefijo: si el modelo olvidó "A:", se reintenta como
-        # acción sólo si empieza por un opcode conocido.
+        # bare line without prefix: if model forgot "A:", retry as an
+        # action only if it starts with a known opcode.
         head = line.split(None, 1)[0].upper() if line.split() else ""
         if head in OP_MAP and head not in ("A", "N"):
             actions.append(_normalize_action(line))
 
     if actions:
-        # GUARDIÁN ANTI-ECO ------------------------------------------------
-        # El E2E multi-modelo (Qwen2.5-0.5B / 1.5B, SmolLM2-360M,
-        # Llama-3.2-1B) mostró que el fallo dominante NO es elegir mal la
-        # herramienta sino COPIAR LA LÍNEA "OPS" del prompt como argumento:
+        # ANTI-ECHO GUARD --------------------------------------------------
+        # Multi-model E2E (Qwen2.5-0.5B / 1.5B, SmolLM2-360M,
+        # Llama-3.2-1B) showed the dominant failure is NOT picking the wrong
+        # tool, but COPYING THE "OPS" LINE from the prompt as an argument:
         #   "A: $ OPS  $ shell | ? web search | W wiki search | C read file"
-        # Eso es legal para la gramática (shell = [^\n]{1,200}) y el parser
-        # lo parte en N acciones basura.  Ocurría en 2-7 de 19 respuestas
-        # según el modelo (y en 10-16/19 al medir "multi_action").
+        # That is grammar-legal (shell = [^\n]{1,200}) and the parser splits
+        # it into N garbage actions. Occurred in 2-7 of 19 responses
+        # depending on model (and 10-16/19 when measuring "multi_action").
         #
-        # Regla: si el argumento es EXACTAMENTE la pista de su opcode
-        # ("shell", "wiki search", "read file"...) o empieza por "OPS",
-        # la acción es un eco de la lista de herramientas, no una intención.
-        # Esas acciones se descartan y se pide una orden concreta.
-        # Falsos positivos: ninguno — con la gramática tipada de v11 un
-        # argumento igual a la pista es inválido para su opcode
-        # (C exige path#num, G exige rx#path, S exige i|r|w...).
+        # Rule: if the argument is EXACTLY its opcode's hint
+        # ("shell", "wiki search", "read file"...) or starts with "OPS",
+        # the action is an echo of the tool list, not a real intent.
+        # Those actions are dropped and a concrete command is requested.
+        # False positives: none -- with v11's typed grammar, an argument
+        # equal to the hint is invalid for its opcode
+        # (C requires path#num, G requires rx#path, S requires i|r|w...).
         kept: List[Tuple[str, str]] = []
         echo = False
         for t, a in actions:
@@ -791,7 +791,7 @@ def parse(raw: str) -> Dict[str, Any]:
 
 
 # =========================================================================== #
-# 7. VERIFICACIÓN DE FUNDAMENTO (scoped, query-aware, un solo reintento)
+# 7. GROUNDING VERIFICATION (scoped, query-aware, single retry)
 # =========================================================================== #
 def _literals(text: str) -> List[str]:
     out = []
@@ -838,19 +838,19 @@ def verify(ans: str, obs: List[str], fp_str: str, query: str = "",
     clean = RX["src"].sub("", ans or "")
     items = set(_literals(clean))
     miss = [x for x in sorted(items) if x and not _present(x, corpus)]
-    # Números con UNIDAD (tamaños, tasas, tiempos): son dato SIEMPRE, aunque
-    # lleven puntos (la regla de "versiones" los dejaba pasar: "5.10.144 MB").
+    # Numbers WITH UNITS (sizes, rates, durations): ALWAYS data, even
+    # with dots (the "versions" rule let them slip: "5.10.144 MB").
     for m in RX["num_size"].findall(clean):
         lit = m.strip()
         if lit and lit not in corpus:
             miss.append(lit)
-    # Sin NINGUNA observación, cualquier número de la respuesta es inventado
-    # (no hay de dónde sacarlo).  El corpus es sólo la huella y la pregunta.
+    # With ZERO observations, any number in the answer is fabricated
+    # (nowhere to get it from). Corpus is only the fingerprint and query.
     if not obs:
         for m in RX["num1"].findall(clean):
             if not _present(m, corpus):
                 miss.append(m)
-    # Las citas deben resolver.
+    # Citations must resolve.
     if src_ids is not None:
         for cid in RX["src_id"].findall(ans or ""):
             if cid not in src_ids:
@@ -859,11 +859,11 @@ def verify(ans: str, obs: List[str], fp_str: str, query: str = "",
 
 
 # =========================================================================== #
-# 8. ARSENAL (política de ejecución + deadline + taint tracking)
+# 8. ARSENAL (execution policy + deadline + taint tracking)
 # =========================================================================== #
-# Comandos que nunca deben ejecutarse automáticamente desde una sesión que
-# haya leído contenido externo (taint).  Es un denylist mínimo y honesto:
-# la protección de verdad es ALLOW_EXEC, cerrado por defecto.
+# Commands that must never auto-execute from a session that has read
+# external content (taint). This is a minimal, honest denylist:
+# real protection is ALLOW_EXEC, which is disabled by default.
 EXEC_DENY = (
     "rm -rf /", "mkfs", ":(){", "dd if=", "> /dev/sd", "chmod -R 777 /",
     "curl ", "wget ", "nc ", "socat ", "ssh ", "scp ", "rsync ",
@@ -904,8 +904,8 @@ class Arsenal:
         if tool not in OP_BY_NAME and tool not in (
                 "READ_SHM", "WRITE_SHM", "SHM_INFO", "MEM_STORE", "MEM_GET",
                 "MEM_LIST", "MEM_DEL"):
-            # v10: un opcode desconocido acababa en una llamada externa
-            # silenciosa (F08).  Ahora es un error explícito y gratis.
+            # v10: an unknown opcode fell through to a silent external call
+            # (F08). Now it is an explicit, free error.
             return f"ERR_UNKNOWN_TOOL:{tool}"
         m = {
             "ROOT_EXEC": self.root, "WEB_SEARCH": self.web, "WIKI_SEARCH": self.wiki,
@@ -921,7 +921,7 @@ class Arsenal:
         try:
             if fn is None:
                 return f"ERR_UNKNOWN_TOOL:{tool}"
-            # Política: acciones costosas bloqueadas por defecto.
+            # Policy: high-impact actions blocked by default.
             if tool == "ROOT_EXEC" and not self.allow_exec:
                 return "ERR_POLICY:ROOT_EXEC disabled (set SEERE_ALLOW_EXEC=1)"
             if tool == "DELEGATE_LLM" and not self.allow_external:
@@ -951,7 +951,7 @@ class Arsenal:
         for pat in EXEC_DENY:
             if pat in low:
                 return f"ERR_POLICY:denied_pattern:{pat.strip()}"
-        # Un solo runner: el que exista.  Sin re-intentos.
+        # Single runner: whichever exists. No retries.
         for runner in (["rish", "-c", cmd], ["su", "-c", cmd], ["sh", "-c", cmd]):
             if not shutil_which(runner[0]):
                 continue
@@ -1144,8 +1144,8 @@ class Arsenal:
         filtro: el modelo podía auto-envenenarse el prompt (F15)."""
         n = re.sub(r"\s+", " ", strip_control(text))[:140]
         if RX["inject"].search(n):
-            # Una "lección" que contiene instrucciones es un intento de
-            # auto-envenenamiento: se descarta, no se sella.
+            # A "lesson" containing instructions is a self-poisoning
+            # attempt: drop it, do not seal.
             n = "[filtered: instruction-like note discarded]"
         with open(os.path.join(STATE, "lessons.ndjson"), "a", encoding="utf-8") as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
@@ -1171,7 +1171,7 @@ class Arsenal:
                         o = json.loads(line)
                         raw = o.get("n", "")
                         if RX["inject"].search(raw):
-                            continue          # defensa en profundidad: también al leer
+                            continue          # defense in depth: also on read
                         nw = set(re.findall(r"[a-z0-9_]{3,}", raw.lower()))
                         s = len(qw & nw)
                         if s:
@@ -1189,7 +1189,7 @@ class Arsenal:
         except Exception as e:
             return f"ERR_MATH:{e}"
 
-    # ---- delegación externa -------------------------------------------- #
+    # ---- external delegation ------------------------------------------- #
     def _delegate(self, task: str, tid: str) -> str:
         """Carrera paralela contra LLM externos.
 
@@ -1283,7 +1283,7 @@ def shutil_which(cmd: str) -> bool:
 
 
 # =========================================================================== #
-# 9. AGENTE (loop KV-pinned, gramáticas por fase, presupuesto de tokens)
+# 9. AGENT (KV-pinned loop, per-phase grammars, token budget)
 # =========================================================================== #
 class Agent:
     def __init__(self, dry: bool = False, priv: bool = False,
@@ -1295,8 +1295,8 @@ class Agent:
         self.log = logger()
         self.lang = lang
         self.plan = plan
-        # La huella del host se queda en el harness (fundamento + 0 tokens).
-        # Mandarla al modelo degrada a los modelos pequeños (E1 medido).
+        # Host fingerprint stays in the harness (grounding + 0 tokens).
+        # Sending it to the model degrades small models (measured E1).
         self.env_in_prompt = env_in_prompt
         self.stats = {"zero_tok": 0, "root": 0, "web": 0, "ext": 0, "tainted": 0}
 
@@ -1319,16 +1319,16 @@ class Agent:
             "max_tokens": max_tok,
             "temperature": temp,
             "top_p": 0.95,
-            "min_p": 0.05,          # mejor que top_p para modelos pequeños
-            "repeat_penalty": 1.0,  # con gramática, penalizar rompe el formato
-            "dry_multiplier": 0.8,  # anti-bucle sin tocar los literales del formato
+            "min_p": 0.05,          # better than top_p for small models
+            "repeat_penalty": 1.0,  # with grammar, penalizing breaks format
+            "dry_multiplier": 0.8,  # anti-loop without touching format literals
             "dry_base": 1.75,
             "dry_allowed_length": 2,
             "seed": 42,
             "stream": False,
-            "cache_prompt": True,   # reutiliza el KV cache del prefijo
-            "id_slot": 0,           # llama.cpp actual lee "id_slot" (no "slot_id")
-            "slot_id": 0,           # compatibilidad con builds antiguos
+            "cache_prompt": True,   # reuses prefix KV cache
+            "id_slot": 0,           # current llama.cpp reads "id_slot" (not "slot_id")
+            "slot_id": 0,           # compatibility with older builds
             "stop": ["<|im_end|>", "</s>", "<|eot_id|>", "---FIN---", "\n\n\n"],
         }
         if grammar:
@@ -1351,7 +1351,7 @@ class Agent:
                 time.sleep(0.2 * (2 ** i))
         raise RuntimeError(f"LLM_UNREACHABLE:{last}")
 
-    # ---- pre-router determinista (0 tokens) ----------------------------- #
+    # ---- deterministic pre-router (0 tokens) ---------------------------- #
     def _zero_token_shortcircuit(self, prompt: str, allow_tools: bool,
                                  tid: str) -> Optional[Tuple[str, str]]:
         """Lo que Python puede resolver, no lo paga el modelo."""
@@ -1368,14 +1368,14 @@ class Agent:
         if p.startswith("$ "):
             out = self.a.root(p[2:].strip(), tid)
             return (f"{out} [SRC:DIRECT_SH]", "ZERO_SH")
-        # v10 enviaba cualquier prompt >380 chars al swarm externo (F13/F25):
-        # fuga de datos implícita.  Ahora es opt-in y acotado.
+        # v10 sent any prompt >380 chars to the external swarm (F13/F25):
+        # implicit data leak. Now opt-in and bounded.
         if (DELEGATE_LONG_PROMPT and len(p) > 380) or "```" in p:
             out = self.a._delegate(p[:2000], tid)
             return (f"{out} [SRC:SWARM]", "ZERO_SWARM")
         return None
 
-    # ---- bucle principal ------------------------------------------------- #
+    # ---- main loop ------------------------------------------------------- #
     def run(self, prompt: str, max_turns: int = 4, allow_tools: bool = True,
             env_in_prompt: bool = False,
             bin_mode: bool = False, deadline: float = 35.0) -> Dict[str, Any]:
@@ -1400,28 +1400,28 @@ class Agent:
             except Exception:
                 pass
 
-        # --- prompt estático + turno de usuario con la huella del host ---- #
+        # --- static prompt + user turn with host fingerprint -------------- #
         self.env_in_prompt = env_in_prompt or self.env_in_prompt
         sp = sys_prompt("REACT", self.lang)
         notes = self.a.relevant_notes(prompt)
         user_msg = prompt
         if notes:
             user_msg = f"[NOTES: {notes}]\n{user_msg}"
-        # LA HUELLA DEL HOST: por defecto NO se manda al modelo.
+        # HOST FINGERPRINT: NOT sent to the model by default.
         #
-        # Hallazgo del E2E de fidelidad (bench_fidelity.py, E1): con la
-        # huella "<ENV uid=0|gid=0|pid=...>" en el turno de usuario, el
-        # Qwen2.5-0.5B pasa de 8/12 a 3/12 enrutado y de 8/12 a 0/12 en
-        # corrección semántica: lee los metadatos como "datos que ya tengo"
-        # y RESPONDE DE MEMORIA en vez de preguntar al shell.  Con SmolLM2
-        # la corrección semántica cae de 8/12 a 5/12.  Con Llama-3.2-1B es
-        # neutra o ligeramente positiva (9/12 -> 10/12).
+        # Fidelity E2E finding (bench_fidelity.py, E1): with the
+        # "<ENV uid=0|gid=0|pid=...>" fingerprint in the user turn,
+        # Qwen2.5-0.5B drops from 8/12 to 3/12 routing and 8/12 to 0/12
+        # semantic accuracy: it reads metadata as "data I already have"
+        # and ANSWERS FROM MEMORY instead of querying the shell. On SmolLM2,
+        # semantic accuracy drops from 8/12 to 5/12. On Llama-3.2-1B it is
+        # neutral or slightly positive (9/12 -> 10/12).
         #
-        # La huella sigue sirviendo para lo que de verdad importa: la
-        # comprobación de fundamento (verify()) y la ruta de 0 tokens.
-        # El modelo no necesita saber el uid: si se lo preguntan, ejecuta
-        # "id" y lo lee en el OBS.  Es la filosofía de SEERE aplicada a su
-        # propio prompt.
+        # The fingerprint still serves what really matters: grounding
+        # verification (verify()) and the 0-token path.
+        # The model does not need to know uid: if asked, it runs
+        # "id" and reads OBS. That is SEERE's philosophy applied to its
+        # own prompt.
         if self.env_in_prompt:
             user_msg += f"\n<ENV {fp()}>"
 
@@ -1441,8 +1441,8 @@ class Agent:
                 final = "DEADLINE:" + (" | ".join(obs[-2:]) if obs else "no_data")
                 break
             is_last = (turn == max_turns) or (not allow_tools)
-            # El presupuesto de tokens se deriva de la gramática: la fase de
-            # acción necesita poco más que opcode+args; la final, la respuesta.
+            # Token budget is derived from the grammar: action phase needs
+            # little more than opcode+args; final phase needs the answer.
             budget = FINAL_MAX_TOK if is_last else ACTION_MAX_TOK
             if self.plan:
                 active = GBNF_REACT_PLAN if not is_last else (
@@ -1455,24 +1455,24 @@ class Agent:
                 raw, fr, tk = self._call(msgs, max_tok=budget, temp=0.0, grammar=active)
                 total_tok += tk
             except Exception:
-                # El LLM local no respondió: el swarm externo es el plan B,
-                # pero sólo si el operador lo ha habilitado.
+                # Local LLM did not respond: external swarm is plan B,
+                # but only if the operator enabled it.
                 final = (self.a._delegate(prompt[:2000], tid) if self.a.allow_external
                          else "ERR_LLM_UNREACHABLE: llama-server no responde "
                               "(SEERE_LLM), y la delegación externa está deshabilitada")
                 break
 
-            # Continuación sin gramática SOLO si truncó: se reintenta con
-            # presupuesto de tokens suficiente para el cierre.
+            # Grammarless continuation ONLY on truncation: retry with
+            # enough token budget to finish.
             #
-            # IMPORTANTE (hallazgo del bucle completo multi-modelo): la
-            # continuación SIN gramática sólo es segura en la FASE FINAL
-            # (cerrar un "R: ..." truncado).  En la FASE DE ACCIÓN, si la
-            # generación se corta, el modelo está en bucle de repetición
-            # (medido con Llama-3.2-1B: "A: K s 1.5K.1.1.0.0.1.0.2.0.0.0.8.0"),
-            # y pegar la continuación sin gramática convierte ladegeneración
-            # en una ACCIÓN ejecutable (un MEM_STORE con basura).  Aquí la
-            # acción truncada se descarta y se pide una orden nueva.
+            # IMPORTANT (full multi-model loop finding): grammarless
+            # continuation is ONLY safe in the FINAL PHASE (closing a
+            # truncated "R: ..."). In the ACTION PHASE, if generation
+            # cuts off, the model is in a repetition loop (measured on
+            # Llama-3.2-1B: "A: K s 1.5K.1.1.0.0.1.0.2.0.0.0.8.0"),
+            # and appending a grammarless continuation turns degeneration
+            # into an executable ACTION (a garbage MEM_STORE). Here the
+            # truncated action is dropped and a fresh command is requested.
             truncated_action = False
             if fr == "length":
                 if is_last:
@@ -1488,7 +1488,7 @@ class Agent:
 
             parsed = parse(raw)
 
-            # Acción truncada = degeneración: se descarta, no se ejecuta.
+            # Truncated action = degeneration: drop it, do not execute.
             if truncated_action:
                 self.stats["truncated"] = self.stats.get("truncated", 0) + 1
                 if allow_tools and turn < max_turns:
@@ -1500,10 +1500,10 @@ class Agent:
                     continue
                 parsed = {"type": "malformed", "thought": "", "actions": [], "response": None}
 
-            # El modelo copió la línea OPS como si fuera una orden.  No se
-            # ejecuta nada: se le devuelve una observación que le pida una
-            # acción concreta.  Cuesta un turno, pero evita ejecutar "shell",
-            # "web search", "read file"… como si fueran comandos.
+            # Model copied the OPS line as if it were a command. Execute
+            # nothing: return an observation asking for a concrete action.
+            # Costs one turn, but avoids running "shell", "web search",
+            # "read file"... as if they were real commands.
             if parsed.get("echo") and not parsed["actions"]:
                 self.stats["echo"] = self.stats.get("echo", 0) + 1
                 if allow_tools and turn < max_turns:
@@ -1537,8 +1537,8 @@ class Agent:
                     obs.append(o)
                     obs_ids.append(str(turn))
                     obs_block.append(f'<OBS id="{turn}">{o}</OBS>')
-                    # Plan-then-execute: tras leer contenido externo, las
-                    # acciones con efecto pasan a exigir autorización.
+                    # Plan-then-execute: after reading external content, side-effecting
+                    # actions require authorization.
                     if tool in ("WEB_SEARCH", "WIKI_SEARCH", "CHUNK_READ", "GREP_FIND"):
                         tainted = True
                 msgs.append({"role": "assistant", "content": raw})
@@ -1547,10 +1547,10 @@ class Agent:
 
             if parsed["type"] in ("final", "malformed") and parsed["response"]:
                 cand = parsed["response"]
-                # "R: $ free -m" -> el modelo no respondió: pidió una orden.
-                # Se le concede UNA acción de última hora y su salida hace de
-                # respuesta (medido con Llama-3.2-1B: 2 de 4 respuestas
-                # finales eran órdenes, no respuestas).
+                # "R: $ free -m" -> model did not answer: it asked for a command.
+                # Grant ONE last-chance action and use its output as the answer
+                # (measured on Llama-3.2-1B: 2 of 4 final answers were
+                # commands, not answers).
                 if allow_tools and RX["lead_op"].match(cand):
                     tool, arg = _normalize_action(cand)
                     if tool in OP_MAP:
@@ -1590,13 +1590,13 @@ class Agent:
 
 
 # =========================================================================== #
-# 10. SELFTEST (representativo de producción: gramática real, no rama muerta)
+# 10. SELFTEST (production-representative: real grammar, not dead code)
 # =========================================================================== #
 def selftest() -> int:
     a = Arsenal(dry=True)
     ag = Agent(dry=True)
 
-    # --- parser: sólo formas que la gramática puede producir --------------- #
+    # --- parser: only forms the grammar can produce ------------------------ #
     assert parse("A: $ id")["actions"][0] == ("ROOT_EXEC", "id")
     assert parse("A: @ write a poc")["actions"][0] == ("DELEGATE_LLM", "write a poc")
     assert parse("A: K s foo=bar")["actions"][0] == ("MEM_STORE", "foo=bar")
@@ -1607,15 +1607,15 @@ def selftest() -> int:
     assert parse("P: x\nR: done")["response"] == "done"
     assert parse("```\nA: M 3*3\n```")["actions"][0] == ("MATH_EVAL", "3*3")
 
-    # --- opcode inexistente: error explícito, NO llamada externa ---------- #
+    # --- unknown opcode: explicit error, NOT an external call ------------- #
     out = a.dispatch("GRPP_FIND", "typo", "tid")
     assert out.startswith("ERR_UNKNOWN_TOOL"), out
 
-    # --- matemáticas acotadas --------------------------------------------- #
+    # --- bounded math ----------------------------------------------------- #
     assert "4 (hex=0x4" in a.math("2+2")
     assert "14 (hex=0xe" in a.math("(3+4)*2")
     assert "4096 (hex=0x1000" in a.math("0x800 << 1")
-    # las potencias están acotadas: '9**9**9' debe fallar RÁPIDO, no colgar
+    # exponents are bounded: '9**9**9' must fail FAST, not hang
     t0 = time.time()
     r = a.math("9**9**9")
     dt = time.time() - t0
@@ -1623,32 +1623,32 @@ def selftest() -> int:
     assert dt < 1.0, f"pow bomb took {dt:.2f}s"
     assert a.math("2**10").startswith("MATH:1024")
 
-    # --- fundamento: sin falsos positivos ---------------------------------- #
+    # --- grounding: no false positives ------------------------------------- #
     assert verify("The release was in 2024", ["<OBS>release</OBS>"], "", query="2024 release")[0] is True
     assert verify("PID 1042", [], "")[0] is False
     assert verify("PID 1042 [SRC:1]", ["<OBS>1042</OBS>"], "")[0] is True
 
-    # --- sanitización NO destructiva ---------------------------------------- #
+    # --- non-destructive sanitization --------------------------------------- #
     assert "200 OK" in compact("A: 200 OK\nR: final answer\nP: plan\n")
     assert "[REDACT]" not in compact("A: 200 OK")
 
-    # --- política de ejecución ------------------------------------------------ #
+    # --- execution policy ----------------------------------------------------- #
     assert a.dispatch("ROOT_EXEC", "id", "tid").startswith("ERR_POLICY")
-    # leer web no es una acción con efecto: sigue permitida aunque el contexto
-    # ya esté marcado; lo que se bloquea es actuar CONSECUENTE sobre él.
+    # web read is not side-effecting: still allowed even when context is
+    # tainted; what is blocked is taking side-effecting actions afterward.
     assert not a.dispatch("WEB_SEARCH", "q", "tid", tainted=True).startswith("ERR_POLICY:tainted")
 
-    # --- prompt estático ------------------------------------------------------ #
+    # --- static prompt -------------------------------------------------------- #
     sp1 = sys_prompt("REACT")
     sp2 = sys_prompt("REACT")
     assert sp1 == sp2
     assert "uid=" not in sp1 and "Linux" not in sp1, "the fingerprint must not be in the system prompt"
 
-    # --- gramáticas bien formadas -------------------------------------------- #
+    # --- well-formed grammars ------------------------------------------------ #
     for g in (GBNF_REACT, GBNF_FINAL, GBNF_REACT_PLAN, GBNF_BIN, GBNF_OPCODE_ONLY):
         assert "root ::=" in g
 
-    # --- pre-router de 0 tokens ------------------------------------------------ #
+    # --- 0-token pre-router ---------------------------------------------------- #
     res = ag.run("0x1000 + 0x200")
     assert res["tokens"] == 0 and "4608" in res["answer"], res
 

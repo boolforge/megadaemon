@@ -120,33 +120,23 @@ res() {
 # LOS HELPERS DEL RESTAURADOR (detección de roles, parada, arranque)
 # ===========================================================================
 # --- helpers: the argv of a process, ELEMENT by element --------------------
-# MEASURED: el `case` sobre el texto UNIDO no vale: la copia `.bak-50k` tiene
-# the canonical route as PREFIX and would pass as canonical.
-# MEASURED (2026-11-30, movil): el `2>/dev/null` va ANTES de la redireccion de
-# input: if the file cannot be opened, the SHELL error is output
-# stderr already redirected (with the opposite order seen on the screen).
+# MEASURED: `case` on joined text fails because `.bak-50k` shares canonical prefix.
+# MEASURED (2026-11-30, phone): `2>/dev/null` MUST precede `<` redirection so
+# shell open errors are also silenced.
 argv_de() { tr '\000' '\n' 2>/dev/null < "$PROC/$1/cmdline"; }
 
-# ¿algún elemento del argv de $1 TERMINA en $2? (p. ej. "cloudflared")
-#
-# MEASURED (2026-11-28, bank): this was `grep -q "$2\$"` => the pattern
-# resultante era `99-megadaemon\.sh$$` (DOS anclas de fin) y GNU grep lo
-# trata como un `$` LITERAL => NO casa con NADA y NO dice error: el
-# restorer was BLIND (he could not find either the canonical supervisor or the
-# copy .bak) => it stopped 0 processes, it did not leave one of each and the verification
-# reportaba "vivos: 0" para todos los roles.  Con ERE y UN solo `$` el
-# Behavior is correct: the canonical home and the .bak copy does not.
+# Does any argv element of $1 END with $2? (e.g. "cloudflared")
+# MEASURED (2026-11-28, bench): `grep -q "$2\$"` produced `99-megadaemon\.sh$$`
+# (TWO end anchors), which GNU grep treated as literal `$` => matched NOTHING.
+# With ERE and a single `$`, canonical matches and `.bak` does not.
 argv_acaba_en() {
   argv_de "$1" | grep -qE "$2"
 }
 
 pids_del_rol() {
-  # $1 = ERE regular expression (callers pass the suffix with `$`).
-  # Print the PIDs (one per line).
-  # MEASURED (2026-11-30, movil): esto iba PID a PID (y `argv_acaba_en` lanzaba
-  # a `tr` per PID => ~4000 forks on mobile: phase 2/5 took 4
-  # minutos y quemaba un nucleo).  Ahora: UN `grep -lsa` da los candidatos
-  # (few) and the END of the argv is checked only on those.
+  # $1 = ERE pattern (callers pass `$` suffix). Prints PIDs (one per line).
+  # MEASURED (2026-11-30, phone): PID-by-PID spawned ~4000 forks (4 min).
+  # Now ONE `grep -lsa` finds candidates and only those are checked.
   _pat="$1"
   _g=$(printf '%s' "$_pat" | sed 's/\\\$//; s/\$$//')
   [ -n "$_g" ] || return 0
@@ -159,7 +149,7 @@ pids_del_rol() {
 }
 
 matar_rol() {
-  # $1 = sufijo del argv, $2 = etiqueta
+  # $1 = argv suffix, $2 = label
   _n=0
   for _pid in $(pids_del_rol "$1"); do
     kill -9 "$_pid" 2>/dev/null && { echo "  parado $_pid ($2)"; _n=$((_n + 1)); }
@@ -169,8 +159,7 @@ matar_rol() {
 }
 
 dejar_uno_rol() {
-  # $1 = sufijo del argv, $2 = etiqueta.  Se deja el MAS ANTIGUO (el de menor
-  # PID) y se matan los demas.
+  # $1 = argv suffix, $2 = label. Keeps OLDEST (lowest PID) and kills the rest.
   _pids=$(pids_del_rol "$1")
   [ -z "$_pids" ] && return 0
   _n=0
@@ -184,42 +173,32 @@ dejar_uno_rol() {
 }
 
 dejar_un_supervisor() {
-  # The one that remains is the CANONICAL (argv = canonical path, element a
-  # element): the .bak-50k copy has the canonical path as PREFIX.
-  #
-  # MEASURED (2026-11-30, movil): esto iba PID a PID (2 forks por PID: `cat` +
-  # `tr`) => ~3400 forks in each pass, and the phone was drowning (load1=26).
-  # Ahora: UN `grep` da los candidatos y solo se lee el argv de esos.
-  #
-  # MEASURED (2026-11-30, mobile): in addition, MORE THAN ONE supervisor stayed: the
-  # two were canonical and the "one by one" verification left them BOTH
-  # (=> el daemon no podia coger el puerto y el movil se quedaba sin
-  # daemon).  Now ONLY the one in the PID file is left (or the first one) and the
-  # demas mueren.
+  # Keep the CANONICAL supervisor (exact argv element match; `.bak-50k` only
+  # matches prefix).
+  # MEASURED (2026-11-30, phone): PID-by-PID spawned ~3400 forks. Now ONE `grep`
+  # finds candidates. Also deduplicates multiple canonicals: keep PID-file one
+  # (or first) and kill the rest.
   _cands=$(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null)
   [ -z "$_cands" ] && return 0
   _pidsf=$(cat "$PREFIX/supervisor.pid" 2>/dev/null)
   _pidf=${_pidsf%% *}
   _quedado=0
-  # MEASURED (2026-11-30, movil): con `set -u` esta variable se USABA antes de
-  # exist (on the first round, if the PID of the PID file was the
-  # primero) => "_quedado_pid: parameter not set" => la limpieza de
-  # duplicados ABORTABA y se quedaban DOS supervisores canonicos vivos.
+  # MEASURED (2026-11-30, phone): under `set -u`, using `_quedado_pid` before
+  # init aborted dedup and left TWO canonical supervisors alive.
   _quedado_pid=""
   for _f in $_cands; do
     _p=${_f%/cmdline}
     _pid=${_p##*/}
     argv_de "$_pid" | grep -q '99-megadaemon\.sh$' || continue
     if argv_de "$_pid" | grep -qx "$CANON"; then
-      # Canonical: the one from the PID file remains (if it is alive) or the first one.
+      # Canonical: keep PID-file instance (if alive) or first one.
       if [ "$_quedado" = "1" ] && [ "$_pid" != "$_pidf" ]; then
         kill -9 "$_pid" 2>/dev/null && \
           echo "  supervisor canonico duplicado $_pid eliminado (se queda uno)"
         continue
       fi
       if [ "$_pid" = "$_pidf" ]; then
-        # Con `set -u` NO se puede referenciar una variable vacia sin
-        # protegerla: el `kill` de un PID vacio no es un error, es un bug.
+        # Under `set -u`, guard against empty variable before calling `kill`.
         if [ -n "$_quedado_pid" ]; then
           kill -9 "$_quedado_pid" 2>/dev/null
           echo "  supervisor canonico duplicado $_quedado_pid eliminado (se queda el del fichero de PID)"
@@ -236,10 +215,8 @@ dejar_un_supervisor() {
 }
 
 # --- download: Termux's `curl` is NOT in the root PATH -------------
-# MEASURED (2026-11-28, movil): con `su -mm -c` el PATH es el de root
-# (/system/bin) => "curl: inaccessible or not found" y el paso de instalar
-# it was skipped (the cell phone stayed with the old binary, without warning).
-# Here you are looking for a real downloader: the PATH one, the Termux one, or wget.
+# MEASURED (2026-11-28, phone): under `su -mm -c`, root PATH (/system/bin)
+# lacked curl => install skipped silently. Search PATH, Termux, and wget.
 BUSCADOR=""
 for _c in curl wget; do
   if command -v "$_c" >/dev/null 2>&1; then BUSCADOR="$_c"; break; fi
@@ -256,7 +233,7 @@ if [ -z "$BUSCADOR" ]; then
 fi
 
 descargar() {
-  # $1 = url.  Escribe el contenido por stdout.
+  # $1 = url. Writes response body to stdout.
   case "$BUSCADOR" in
     *curl) "$BUSCADOR" -fsSL --retry 3 "$1" ;;
     *wget) "$BUSCADOR" -qO- "$1" ;;
@@ -268,25 +245,16 @@ descargar() {
 # LAS FASES 0/5 A 4/5 (espacio, instalar, parar, limpiar, arrancar)
 # ===========================================================================
 # --- 0/5 ESPACIO (antes de instalar) ---------------------------------------
-# MEASURED (2026-11-28, movil): "quedan 0 MB libres en /data/adb/megadaemon" =>
-# the `tar` of the bundle did NOT extract anything and the installation was left halfway (the
-# mobile is left with the old binary).  Without knowing WHAT the disk eats, there is no
-# possible arrangement, so here it is: (a) it says how much there is and who occupies it,
-# (b) prune OURs that are regenerable and (c) measure again.
+# MEASURED (2026-11-28, phone): at 0 MB free, bundle `tar` extracted nothing.
+# Report free space/top consumers, prune our regenerable caches, and re-measure.
 fase_espacio() {
   say "=== 0/5 espacio: cuanto hay y quien lo ocupa ==="
   _libre_mb() {
-    # MEASURED (2026-11-28, movil): se buscaba la LINEA de df cuyo ultimo campo
-    # es el punto de montaje.
-    # MEASURED (2026-11-29, movil): eso NO BASTABA.  El shell de Android (mksh)
-    # writes "fc: history functions not available" when exiting each subshell
-    # y ese RUIDO entra en la salida => "la ultima linea" era el ruido => 0 MB
-    # with 32 GB free.  Now the FIRST line of DATA is taken from df (4+
-    # campos y $4 numerico) y NUNCA la ultima.
+    # MEASURED (2026-11-29, phone): mksh stderr noise ("fc: history functions
+    # not available") polluted the last line => match FIRST valid `df` data row.
     _out=$(df -k "$1" 2>/dev/null)
     _kb=$(printf '%s\n' "$_out" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
-    # MEASURED (2026-11-29): if you cannot MEASURE, say "?" (not "0 MB"), which
-    # This is what made it believe that the phone was without a disk.
+    # MEASURED (2026-11-29): return "?" if unmeasurable (not "0").
     case "$_kb" in ''|*[!0-9]*) echo "?" ;; *) echo $((_kb / 1024)) ;; esac
   }
   _libre=$(_libre_mb "$PREFIX")
@@ -297,7 +265,7 @@ fase_espacio() {
     return 0
   fi
   echo "  POCO ESPACIO: se poda lo nuestro que es REGENERABLE"
-  # The elders of the prefix (so that it can be seen who occupies).
+  # Largest entries in prefix (to show what uses space).
   for _d in "$PREFIX"/*; do
     [ -e "$_d" ] || continue
     _k=$(du -sk "$_d" 2>/dev/null | cut -f1)
@@ -333,13 +301,9 @@ fase_espacio() {
 # --- 1/5 INSTALAR Y ACTUALIZAR ---------------------------------------------
 fase_instalar() {
   say "=== 1/5 instalando/actualizando (one-liner: release + sha256 + binario + stack) ==="
-  # MEASURED (2026-11-28): el one-liner se pasaba por TUBERIA a `sh -s`.  Con la
-  # tuberia, si la descarga fallaba, `sh -s` recibia la entrada VACIA y salia
-  # with rc=0 WITHOUT DOING ANYTHING: the installation was left halfway and without any
-  # visible error (the phone stayed with the old binary in silence).
-  # Additionally `sh -s` leaves $0="sh", which breaks the `--help` of the one-liner (SELF).
-  # Now: it is downloaded to a FILE, it is checked that it is not empty or something else
-  # thing, and is executed from the file (SELF = actual path) with its rc.
+  # MEASURED (2026-11-28): piping the one-liner to `sh -s` exited rc=0 on empty
+  # download and broke `--help` (`$0="sh"`). Download to a FILE, verify size
+  # and marker, then execute from the file with its real exit code.
   if [ -z "$BUSCADOR" ] && [ -z "$LOCAL" ]; then
     say "  NO HAY DESCARGADOR (ni curl ni wget en el PATH ni en Termux)"
     say "  => NO se puede instalar/actualizar; se sigue con el resto"
@@ -349,9 +313,8 @@ fase_instalar() {
   _ol="$STATE/.oneliner.$$"
   mkdir -p "$STATE" 2>/dev/null
   _rc=0
-  # MEASURED (2026-11-30): el one-liner AUTOCONTENIDO lleva el instalador y el
-  # paquete dentro => con `--local` no se descarga NADA (ni el instalador ni
-  # the bundle): the files that are already in the temporary are installed.
+  # MEASURED (2026-11-30): self-contained one-liner bundles installer + package
+  # inside => with `--local`, download NOTHING and install from temp files.
   if [ -n "$LOCAL" ] && [ -f "$LOCAL/md/oneliner.sh" ]; then
     cp -f "$LOCAL/md/oneliner.sh" "$_ol" 2>/dev/null
     say "  instalador LOCAL (viene dentro): $_ol"
@@ -386,14 +349,11 @@ fase_instalar() {
   fi
   say "  one-liner descargado ($_bytes bytes); instalando..."
   _rc=0
-  # The local package (if included) is passed to the installer.
+  # Pass local package (if bundled) to the installer.
   _extra=""
   [ -n "$LOCAL" ] && [ -d "$LOCAL/pkg" ] && _extra="--bundle-dir=$LOCAL/pkg"
-  # MEASURED (2026-11-30, movil): el shell de Android (mksh) escribe "fc:
-  # history functions not available" in stderr when exiting each subshell => the
-  # The boss's log comes out stained with lines that are not from the script.  They filter
-  # in the PIPING (the rc is collected in a separate file, because in POSIX the
-  # rc of a pipe is that of the LAST command).
+  # MEASURED (2026-11-30, phone): mksh emits "fc: history functions not
+  # available" on stderr; filter it in the pipe while saving real rc to a file.
   _rcf="$STATE/.oneliner.rc.$$"
   if [ -n "$TOKEN" ]; then
     ( sh "$_ol" --instalar --timeout="$TIMEOUT" --token="$TOKEN" $_extra < /dev/null; echo $? > "$_rcf" ) 2>&1 \
@@ -417,8 +377,8 @@ fase_instalar() {
 }
 
 # --- 2/5 PARAR TODO -------------------------------------------------------
-# The ORDER is the inverse of the starting order: first the keeper (it is the one that
-# relanza al supervisor), luego watchdog, supervisor, cloudflared y daemon.
+# ORDER is reverse of boot: keeper first (it respawns supervisor), then
+# watchdog, supervisor, cloudflared, and daemon.
 fase_parar() {
   say "=== 2/5 parando TODO el stack (para que nadie relance) ==="
   matar_rol '97-megadaemon-keeper\.sh$' keeper
@@ -441,18 +401,14 @@ fase_limpiar() {
       esac
     done
   done
-  # MEASURED (2026-11-30, movil): en el prefijo habia DOS binarios viejos
-  # (`megadaemon-core.bad-1795794551` y `.bad-1795855198`, 36 MB cada uno) de
-  # instalaciones anteriores: 72 MB que NADIE borra (el `.prev` si, los
-  # `.bad-*` no).  Se limpian aqui (el binario en servicio y el `.prev` NO
-  # se tocan).
+  # MEASURED (2026-11-30, phone): old `.bad-*` binaries (36 MB each) lingered
+  # in prefix. Clean them here (active binary and `.prev` are untouched).
   for _b in "$PREFIX"/megadaemon-core.bad-*; do
     [ -e "$_b" ] || continue
     _k=$(wc -c < "$_b" 2>/dev/null | tr -d ' ')
     rm -f "$_b" 2>/dev/null && echo "  borrado el binario viejo ${_b##*/} (${_k:-?} B)"
   done
-  # The URLs are rewritten by the supervisor at startup (with its extraction
-  # correcta, que NO casa api.trycloudflare.com).
+  # URLs are rewritten by supervisor on boot (excluding api.trycloudflare.com).
   rm -f "$PREFIX/tunnel.url" "$PREFIX/mcp_tunnel.url" "$STATE/tunnel.url" 2>/dev/null
   echo "  URLs de tunel reseteadas (el supervisor las vuelve a publicar)"
 }
@@ -460,13 +416,9 @@ fase_limpiar() {
 # --- 4/5 ARRANCAR UNO DE CADA ---------------------------------------------
 fase_arrancar() {
   say "=== 4/5 arrancando el stack CANONICO (uno de cada) ==="
-  # The supervisor: the one who knows how to raise the daemon and its cloudflared.
-  #
-  # MEASURED (2026-11-30, mobile): a supervisor was ALWAYS started, although it was already
-  # there was one alive.  With two supervisors, the second cannot take the lead.
-  # daemon port (EADDRINUSE) and the mobile is left WITHOUT daemon: the
-  # verificador|reportaba "supervisor: 2 procesos (duplicados)" y
-  # "daemon: NO process."  Now: if there is already one alive, another is NOT uprooted.
+  # Supervisor: starts daemon and its cloudflared.
+  # MEASURED (2026-11-30, phone): starting a second supervisor caused
+  # EADDRINUSE and left NO daemon. Skip if canonical supervisor is already alive.
   if [ -x "$CANON" ]; then
     _vivo=0
     for _f in $(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null); do
@@ -485,18 +437,15 @@ fase_arrancar() {
     say "  NO existe $CANON"
   fi
   sleep 15
-  # 98-cloudflared.sh: raise the cloudflared AND the watchdog (brothers of the
-  # supervisor, NOT children: that's why you have to throw them here).
+  # 98-cloudflared.sh: starts cloudflared AND watchdog (siblings of supervisor).
   if [ -x "$SVC/98-cloudflared.sh" ]; then
     MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
       setsid nohup sh "$SVC/98-cloudflared.sh" >/dev/null 2>&1 </dev/null &
     say "  cloudflared + watchdog arrancados (98-cloudflared.sh)"
   fi
   sleep 15
-  # The Guardian: Magisk's keeper only runs in the BOOT, so without it
-  # no one would relaunch the supervisor.  If the keeper is already FIXED (use the
-  # PID file) we use it; If not, we put a provisional one that checks
-  # the argv ELEMENT by element (this can be read: run as root).
+  # Keeper: Magisk only runs service.d at boot. Use repo keeper if it already
+  # uses PID files; otherwise launch a provisional one checking argv element-wise.
   if [ "$GUARDIAN" = "1" ]; then
     if grep -q 'supervisor\.pid' "$SVC/97-megadaemon-keeper.sh" 2>/dev/null; then
       MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
@@ -511,9 +460,8 @@ fase_arrancar() {
         while true; do
           sleep 60
           _vivo=0
-          # MEASURED (2026-11-30, movil): esto iba PID a PID (un `tr` por PID =>
-          # ~850 forks every minute, in a loop) => the phone was drowning.  Now:
-          # UN `grep` da los candidatos y solo se mira su argv.
+          # MEASURED (2026-11-30, phone): ONE `grep` yields candidates instead
+          # of ~850 `tr` forks per minute.
           for _f in $(grep -lsa '99-megadaemon\.sh' "$PROC"/[0-9]*/cmdline 2>/dev/null); do
             _pid=${_f%/cmdline}
             _pid=${_pid##*/}
@@ -532,9 +480,7 @@ fase_arrancar() {
   fi
   sleep 10
   # --- pasada final: UNO de cada rol ---------------------------------------
-  # The cloudflared that is left is the OLDEST: it is that of the supervisor, and the
-  # supervisor is the one who publishes the correct URL in tunnel.url (its extraction
-  # NO casa api.trycloudflare.com).
+  # Keep the OLDEST cloudflared (the supervisor's, which filters api.trycloudflare.com).
   say "  --- dejando uno de cada ---"
   dejar_un_supervisor
   dejar_uno_rol '97-megadaemon-keeper\.sh$' keeper
@@ -547,23 +493,20 @@ fase_arrancar() {
 # ===========================================================================
 # LOS HELPERS DE LA VERIFICACIÓN (roles, CPU real, puertos)
 # ===========================================================================
-# El % de CPU REAL de un proceso: se calcula con utime+stime y el tiempo
-# que lleva vivo (NO con `top`, que en un solo instante miente: en el movil
-# dio 106% para un daemon que llevaba 63 s de CPU en 8 minutos = 13%).
+# REAL CPU% of a process from utime+stime over process lifetime (unlike `top`,
+# whose single-instant snapshot showed 106% for 63s CPU over 8 min = 13%).
 cpu_de() {
   _cpid="$1"
   _st=$(cat "$PROC/$_cpid/stat" 2>/dev/null) || return 0
   [ -n "$_st" ] || return 0
-  # "pid (comm) state ppid ..." => se quita hasta el ULTIMO ") " (el comm
-  # can have parentheses inside).  What remains begins with the state.
+  # "pid (comm) state ppid ..." => strip up to LAST ") " (comm may contain parens).
   _st=${_st##*) }
   set -- $_st
-  # Tras quitar "pid (comm) ": state=$1 ... utime=$12 stime=$13 ... starttime=$20
+  # After stripping "pid (comm) ": state=$1 ... utime=$12 stime=$13 ... starttime=$20
   [ $# -ge 20 ] || return 0
-  # MEASURED: en POSIX sh `$12` es `${1}2` => los campos >= 10 van con LLAVES.
+  # MEASURED: in POSIX sh `$12` is `${1}2` => fields >= 10 require braces.
   _u=${12}; _t=${13}; _ini=${20}
-  # MEASURED (2026-11-29): read from $PROC (parameterizable => can be tested
-  # in a fake laboratory); If it is not there, it falls out of the system.
+  # MEASURED (2026-11-29): read from $PROC (overridable in test lab); fallback to /proc.
   _up=$(cut -d' ' -f1 "$PROC/uptime" 2>/dev/null)
   [ -n "$_up" ] || _up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
   [ -n "$_up" ] || return 0
@@ -577,11 +520,9 @@ cpu_de() {
 }
 
 contar_roles() {
-  # MEASURED (2026-11-30, mobile): this read the cmdline of THE 849 processes with
-  # un `tr` POR CADA UNO => ~1700 forks, un `tr` al 109% de CPU quemando un
-  # nucleo del movil y la fase 5 tardaba 4 minutos.  Ahora: UN `grep -lsa`
-  # by pattern (5 forks) gives the CANDIDATES, and the detailed analysis (with its
-  # `tr`) is only done with those that can really be a role (a few).
+  # MEASURED (2026-11-30, phone): reading all 849 cmdlines with one `tr` EACH
+  # spawned ~1700 forks and took 4 min. Now ONE `grep -lsa` per pattern (5 forks)
+  # yields only candidate PIDs for detailed argv inspection.
   _cands=""
   for _pat in 99-megadaemon.sh 97-megadaemon-keeper.sh tunnel-watchdog.sh cloudflared megadaemon-core; do
     for _f in $(grep -lsa "$_pat" "$PROC"/[0-9]*/cmdline 2>/dev/null); do
@@ -602,8 +543,8 @@ contar_roles() {
     _envoltorio=0
     _primero=1
     for _e in $_argv; do
-      # MEASURED (2026-11-28, movil): `setsid nohup sh /ruta` y `sh -c /ruta`
-      # They carry the role in their argv but they are NOT the role: they are the caster.
+      # MEASURED (2026-11-28, phone): `setsid nohup sh /path` and `sh -c /path`
+      # include the role in argv but are wrappers, not the role itself.
       if [ "$_primero" = "1" ]; then
         case "${_e##*/}" in
           setsid|nohup|su|env|timeout) _envoltorio=1 ;;
@@ -618,8 +559,7 @@ contar_roles() {
         cloudflared)             _es_cfl=1 ;;
         megadaemon-core)         _es_dae=1 ;;
       esac
-      # The CANONICAL supervisor is the one that has this INTEGER element (the copy
-      # .bak-50k has the canonical path as a PREFIX, not an element).
+      # CANONICAL supervisor has this EXACT argv element (`.bak-50k` only shares prefix).
       [ "$_e" = "$CANON" ] && _es_canon=1
       _cmd="$_cmd ${_e##*/}"
     done
@@ -645,7 +585,7 @@ contar_roles() {
   done
 }
 
-# Does port $1 (decimal) have a listener?  /proc/net/tcp{,6} is read.
+# Does port $1 (decimal) have a listener? Reads /proc/net/tcp{,6}.
 puerto_escucha() {
   _hex=$(printf '%04X' "$1")
   for _f in "$PROC/net/tcp" "$PROC/net/tcp6"; do
@@ -735,20 +675,17 @@ for _rol in sup keeper watchdog cloudflared daemon; do
 done
 
 # --- 6a) the stack PID files (is the keeper telling the truth?) --------
-# MEASURED (2026-11-28, mobile): the keeper decides if the supervisor lives by the
-# FICHERO DE PID; si ese fichero apunta a un PID muerto, el keeper relanza =>
-# multiplication.  Here you can see if the file and reality match.
+# MEASURED (2026-11-28, phone): keeper checks supervisor liveness via PID FILE;
+# if stale, keeper relaunches and multiplies the stack. Show file vs reality.
 _pidfile_estado() {
-  # $1 = etiqueta, $2 = fichero de PID
+  # $1 = label, $2 = PID file
   _f="$2"
   if [ ! -f "$_f" ]; then
     echo "    $1: sin fichero de PID ($_f)"
     return
   fi
-  # MEASURED (2026-11-28, mobile): the file is "<pid> <starttime>" (see
-  # `pid_escribe` en el supervisor) => leer TODOS los digitos pegaba los dos
-  # numeros y daba "pid=32365853985 MUERTO" (mentira: el vivo era el 32365).
-  # El PID es el PRIMER campo.
+  # MEASURED (2026-11-28, phone): format is "<pid> <starttime>" (`pid_escribe`);
+  # reading all digits concatenated both numbers. PID is the FIRST field.
   _pid=$(awk 'NR == 1 {print $1}' "$_f" 2>/dev/null | tr -dc '0-9')
   _start=$(awk 'NR == 1 {print $2}' "$_f" 2>/dev/null | tr -dc '0-9')
   if [ -z "$_pid" ]; then
@@ -808,9 +745,8 @@ case "$_url" in
 esac
 
 # --- 11) el log no anuncia el túnel legacy --------------------------------
-# MEASURED (2026-11-28, mobile): the log ACCUMULATES (1325 old notices) ⇒ count
-# The entire file says nothing about NOW.  You only look at the tail (the 200
-# last lines): what matters is if the legacy tunnel keeps DOWN.
+# MEASURED (2026-11-28, phone): the log ACCUMULATES (1,325 old entries) =>
+# counting the whole file says nothing about NOW. Check only the last 200 lines.
 if [ -r "$LOG" ]; then
   _legacy=$(tail -200 "$LOG" 2>/dev/null | grep -c 'mcp-legacy caido' | tr -d ' ')
   _legacy_total=$(grep -c 'mcp-legacy caido' "$LOG" 2>/dev/null | tr -d ' ')
@@ -824,11 +760,9 @@ else
 fi
 
 # --- 12/13) la base de la instancia ----------------------------------------
-# MEASURED (2026-11-28, mobile): the scheme is applied WHEN OPEN the ACP store or when
-# write to the board ⇒ on a newly installed mobile the `board.sqlite` can
-# exist EMPTY (without tables) and that is NOT a failure: it is that it has not yet been
-# created no session (doc §7.3).  FAILS only if there are SOME tables but no
-# todas (esquema a medias = problema de verdad).
+# MEASURED (2026-11-28, phone): schema is applied when opening the ACP store or
+# writing to the board => on a fresh install `board.sqlite` may exist EMPTY
+# (no tables yet, doc §7.3). FAIL only if SOME tables exist (partial schema).
 _db="$STATE/board.sqlite"
 if [ -s "$_db" ]; then
   res PASA "board.sqlite existe ($(wc -c < "$_db" | tr -d ' ') B)"
@@ -867,13 +801,11 @@ else
 fi
 
 # --- 15/16) what the daemon says about itself ------------------------------
-# MEASURED (2026-11-28, mobile): the entire diagnosis contains the app logs
-# (cientos de KB) => `printf '%s' "$json"` revienta con "Argument list too
-# long". Now it circulates through a pipe: it is never saved in its entirety.
+# MEASURED (2026-11-28, phone): full diagnostics include app logs (hundreds of
+# KB) => `printf '%s' "$json"` hit E2BIG. Stream to a temp file instead.
 _diag_cmd="MEGADAEMON_PREFIX='$PREFIX' MEGADAEMON_STATE_DIR='$STATE' '$PREFIX/megadaemon-core' diagnostico --json 2>/dev/null"
-# The temporary one: a real directory is searched (on the mobile, the Termux one
-# may not exist for root) and if there are none, the check is
-# salta (SIN DATOS) en vez de reventar.
+# Find a real writable temp dir (Termux TMPDIR may not exist for root);
+# skip with SINDATOS instead of failing if none exists.
 _diag_tmp=""
 for _d in "${TMPDIR:-}" /data/local/tmp /tmp; do
   if [ -n "$_d" ] && [ -d "$_d" ] && [ -w "$_d" ]; then
@@ -885,9 +817,8 @@ if [ -z "$_diag_tmp" ]; then
   res SINDATOS "no hay directorio temporal escribible: no se puede pedir el diagnóstico"
   _desf=""
 else
-  # MEASURED (2026-11-30, movil): la orden va DIRECTA (sin `sh -c`): en el
-  # telefono el hijo `sh -c` no respondia y el verificador daba un FALLA
-  # FALSE ("the daemon does NOT respond to the diagnosis") with the healthy daemon.
+  # MEASURED (2026-11-30, phone): invoke DIRECTLY (no `sh -c`): child `sh -c`
+  # failed on the device and gave a FALSE failure on a healthy daemon.
   env MEGADAEMON_PREFIX="$PREFIX" MEGADAEMON_STATE_DIR="$STATE" \
     "$PREFIX/megadaemon-core" diagnostico --json > "$_diag_tmp" 2>/dev/null
   if head -c 1 "$_diag_tmp" 2>/dev/null | grep -q '{'; then
@@ -929,16 +860,12 @@ else
 fi
 
 # --- 18) carga y memoria ----------------------------------------------------
-# MEASURED (2026-11-29, movil, 3a pasada): load1=23.38 con 800% de CPU y el
-# verificador decia "el stack se multiplica" => era FALSO.  El mayor
-# consumidor era `com.sec.android.app.myfiles` (Samsung) al 133% y nuestro
-# daemon marcaba "106%" en `top` (artefacto de un SOLO instante: el % REAL
-# medido con utime+stime era ~13%).  Ahora la carga se ATRIBUYE: si NUESTRO
-# The stack is going smoothly, the load belongs to someone else and it is NOT a FAILURE of the stack.
+# MEASURED (2026-11-29, phone, 3rd pass): load1=23.38 was caused by Samsung
+# `com.sec.android.app.myfiles` (133%), while our daemon's real utime+stime
+# average was ~13%. Attribute load: if OUR stack is light, do not fail.
 _load=$(cut -d' ' -f1 "$PROC/loadavg" 2>/dev/null)
 [ -n "$_load" ] || _load=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)
-# The % of REAL CPU of our stack: the sum of the averages per process that
-# calculo `contar_roles` (el campo "media=NN%" de cada linea de DETALLE).
+# Real CPU% of our stack: sum of per-process averages (`media=NN%` in DETALLE).
 _stack_cpu=$(printf '%s\n' "$DETALLE" | awk '
   { for (i = 1; i <= NF; i++) if ($i ~ /^media=/) {
       v = $i; sub(/^media=/, "", v); sub(/%$/, "", v); s += v } }
@@ -965,14 +892,9 @@ else
 fi
 
 # --- 19) THE DISK (measured 2026-11-28: 0 MB free and the bundle NO installs) --
-# MEASURED (2026-11-28, móvil): `quedan 0 MB libres en /data/adb/megadaemon` =>
-# The `tar` of the bundle did not extract anything and the installation was left halfway.  Without
-# knowing WHAT eats the disk there is no possible fix, so here it is said.
-# MEASURED (2026-11-29, mobile): df is parsed by the FIRST line of DATA (4+
-# campos y $4 numerico) y NUNCA por "la ultima linea": el shell de Android
-# (mksh) writes "fc: history functions not available" when exiting each
-# subshell y ese RUIDO se colaba como ultima linea => "0 MB libres" con 32 GB
-# de verdad.
+# MEASURED (2026-11-28, phone): at 0 MB free, bundle `tar` extracted nothing.
+# MEASURED (2026-11-29, phone): parse FIRST valid `df` data row (never tail -1,
+# which got polluted by mksh "fc: history functions not available").
 _dfout=$(df -k "$PREFIX" 2>/dev/null)
 _kb=$(printf '%s\n' "$_dfout" | awk 'NF >= 6 && $5 ~ /%$/ && $6 ~ /^\// && $4 ~ /^[0-9]+$/ {print $4; exit}')
 case "$_kb" in
@@ -990,17 +912,15 @@ ls -lS "$PREFIX" 2>/dev/null | head -9 | sed 's/^/    /'
 for _d in "$STATE" "$STATE/uploads" "$STATE/extracted" "$STATE/logs"; do
   [ -d "$_d" ] && echo "    $_d: $(du -sk "$_d" 2>/dev/null | awk '{print $1}') KB"
 done
-# The oldest WITHIN the state (MEASURED 2026-11-28: the state_dir of the mobile
-# It weighed 434 MB and you have to know who it belongs to).
+# Largest entries WITHIN state (MEASURED 2026-11-28: state_dir reached 434 MB).
 if [ -d "$STATE" ]; then
   echo "  lo que ocupa el estado (los 8 mayores):"
   du -sk "$STATE"/* 2>/dev/null | sort -rn | head -8 | sed 's/^/    /'
 fi
 
 # --- 20) TOP OF CPU (to understand the load) -------------------------------
-# MEASURED (2026-11-28, movil): load1=32 con 5789 hilos => hay que saber QUIEN
-# carga el movil.  `top` existe en toybox (-b -n 1 -m N) y en procps (-b -n 1
-# -m N), so the same call works for both.
+# MEASURED (2026-11-28, phone): load1=32 with 5789 threads => show WHO drives
+# the load. `top -b -n 1 -m 8` works in both toybox and procps.
 if command -v top >/dev/null 2>&1; then
   echo "  top de CPU (8 procesos):"
   top -b -n 1 -m 8 2>/dev/null | head -12 | sed 's/^/    /'
