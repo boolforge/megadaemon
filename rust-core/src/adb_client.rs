@@ -39,11 +39,9 @@ use std::time::{Duration, Instant};
 use rsa::pkcs1v15::SigningKey as RsaSigningKey;
 use rsa::signature::{SignatureEncoding, Signer};
 use rsa::RsaPrivateKey;
-// The AUTH token is signed with RSASSA-PKCS1-v1_5 over SHA-1 and `rsa` 0.9
-// is bound to `digest` 0.10: this is the SHA-1 of that digest line (the
-// `sha1` 0.11 of the tree is bound to `digest` 0.11 and cannot be used
-// here).  Same crate, same version that `rsa` 0.9 requires.
-use sha1_pcs1v15::Sha1;
+// The AUTH token is signed with RSASSA-PKCS1-v1_5 over SHA-1 using `rsa` 0.10.0
+// and `sha1` 0.11 (both on `digest` 0.11).
+use sha1::Sha1;
 
 pub const CMD_CNXN: u32 = u32::from_le_bytes(*b"CNXN");
 pub const CMD_AUTH: u32 = u32::from_le_bytes(*b"AUTH");
@@ -225,7 +223,7 @@ impl HostKey {
     /// Modulus size in bits (2048 standard).
     pub fn bits(&self) -> usize {
         use rsa::traits::PublicKeyParts;
-        self.key.n().bits()
+        self.key.n().bits() as usize
     }
 }
 

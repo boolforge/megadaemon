@@ -425,10 +425,9 @@ const SHA256_DIGEST_INFO_PREFIX: [u8; 19] = [
     0x00, 0x04, 0x20,
 ];
 
-/// Verifies an RSA PKCS#1 v1.5 signature over SHA-256 **without extra dependencies**.
+/// Verifies an RSA PKCS#1 v1.5 signature over a precomputed SHA-256 digest
+/// using `rsa` 0.10.0 (`VerifyingKey::<sha2::Sha256>::verify_prehash`).
 ///
-/// It is implemented by hand (modular exponentiation + EM block comparison)
-/// to avoid depending on `sha2`'s `oid` feature or touching `Cargo.toml`.
 /// `Ok(true)` = valid signature, `Ok(false)` = invalid signature.
 pub fn rsa_pkcs1v15_sha256_verify(
     n_bytes: &[u8],
@@ -436,53 +435,25 @@ pub fn rsa_pkcs1v15_sha256_verify(
     digest: &[u8],
     sig: &[u8],
 ) -> Result<bool, String> {
-    use rsa::BigUint;
+    use rsa::pkcs1v15::{Signature, VerifyingKey};
+    use rsa::signature::hazmat::PrehashVerifier;
+    use rsa::{BoxedUint, RsaPublicKey};
+
     if digest.len() != 32 {
         return Err("digest sha256 no son 32 bytes".to_string());
     }
-    let n = BigUint::from_bytes_be(n_bytes);
-    let e = BigUint::from_bytes_be(e_bytes);
+    let n = BoxedUint::from_be_slice_vartime(n_bytes);
+    let e = BoxedUint::from_be_slice_vartime(e_bytes);
     if n.bits() < 1024 {
         return Err("clave publica demasiado pequena".to_string());
     }
-    let k = n.to_bytes_be().len(); // module length in bytes
-    if sig.len() != k {
+    let pub_key = RsaPublicKey::new(n, e)
+        .map_err(|err| format!("clave publica RSA invalida: {err}"))?;
+    let Ok(signature) = Signature::try_from(sig) else {
         return Ok(false);
-    }
-    let s = BigUint::from_bytes_be(sig);
-    if s >= n {
-        return Ok(false);
-    }
-    let m = s.modpow(&e, &n);
-    let mut em = m.to_bytes_be();
-    if em.len() < k {
-        // _pkcs1v15: EM block is left padded with zeros.
-        let mut padded = vec![0u8; k - em.len()];
-        padded.extend_from_slice(&em);
-        em = padded;
-    }
-    if em.len() != k {
-        return Ok(false);
-    }
-    // EM = 0x00 || 0x01 || PS (0xFF...) || 0x00 || DigestInfo
-    if em[0] != 0x00 || em[1] != 0x01 {
-        return Ok(false);
-    }
-    let mut i = 2;
-    while i < em.len() && em[i] == 0xff {
-        i += 1;
-    }
-    if i >= em.len() || em[i] != 0x00 {
-        return Ok(false);
-    }
-    let tail = &em[i + 1..];
-    if tail.len() != SHA256_DIGEST_INFO_PREFIX.len() + 32 {
-        return Ok(false);
-    }
-    if tail[..SHA256_DIGEST_INFO_PREFIX.len()] != SHA256_DIGEST_INFO_PREFIX {
-        return Ok(false);
-    }
-    Ok(&tail[SHA256_DIGEST_INFO_PREFIX.len()..] == digest)
+    };
+    let verifier = VerifyingKey::<sha2::Sha256>::new(pub_key);
+    Ok(verifier.verify_prehash(digest, &signature).is_ok())
 }
 
 /// Base64 RSA public key `n:e` -> bytes of `n` and `e`.

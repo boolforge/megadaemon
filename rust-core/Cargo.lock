@@ -837,7 +837,6 @@ dependencies = [
  "const-oid 0.9.6",
  "der_derive 0.7.3",
  "flagset",
- "pem-rfc7468 0.7.0",
  "zeroize",
 ]
 
@@ -850,7 +849,7 @@ dependencies = [
  "const-oid 0.10.3",
  "der_derive 0.8.0",
  "flagset",
- "pem-rfc7468 1.0.0",
+ "pem-rfc7468",
  "zeroize",
 ]
 
@@ -1010,7 +1009,7 @@ dependencies = [
  "group",
  "hkdf",
  "hybrid-array",
- "pem-rfc7468 1.0.0",
+ "pem-rfc7468",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
  "sec1",
@@ -1830,13 +1829,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "megadaemon-canal-guard"
-version = "1.0.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
 name = "megadaemon-core"
 version = "13.4.0"
 dependencies = [
@@ -1879,13 +1871,12 @@ dependencies = [
  "rdnie",
  "rhai",
  "ring",
- "rsa 0.9.10",
+ "rsa 0.10.0",
  "rusqlite",
  "russh",
  "rustls",
  "serde",
  "serde_json",
- "sha1 0.10.7",
  "sha1 0.11.0",
  "sha2 0.11.3",
  "similar",
@@ -2359,15 +2350,6 @@ checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
 dependencies = [
  "digest 0.11.3",
  "hmac",
-]
-
-[[package]]
-name = "pem-rfc7468"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88b39c9bfcfc231068454382784bb460aae594343fb030d46e9f50a645418412"
-dependencies = [
- "base64ct",
 ]
 
 [[package]]
@@ -2899,6 +2881,7 @@ dependencies = [
  "pkcs1 0.8.0",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
+ "sha1 0.11.0",
  "sha2 0.11.3",
  "signature 3.0.0",
  "spki 0.8.1",
@@ -3512,7 +3495,7 @@ dependencies = [
  "crypto-bigint",
  "ctutils",
  "digest 0.11.3",
- "pem-rfc7468 1.0.0",
+ "pem-rfc7468",
  "zeroize",
 ]
 

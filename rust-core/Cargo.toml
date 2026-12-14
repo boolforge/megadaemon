@@ -79,7 +79,7 @@ base64ct = { version = "1", features = ["alloc"] }   # base64 de la clave public
 flate2 = "1"           # inflate (entradas deflate de los ZIP/APK)
 libc = "0.2"
 ring = "0.17"          # Ed25519 (certificado propio) + CSPRNG del canal KDE Connect
-rsa = { version = "0.9", features = ["pem"] }
+rsa = { version = "0.10.0", features = ["sha1"] }
 rusqlite = { version = "0.43", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS
 # TLS del canal KDE Connect.  `rustls` ya estaba en el árbol por `ureq`
 # (mismo proveedor `ring`), así que esto NO añade crates nuevos: sólo hace
@@ -87,16 +87,9 @@ rusqlite = { version = "0.43", features = ["bundled"] }  # SQLite nativo: navega
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-# SHA-1 for the digests (the DAA/Dex manifests).  The `oid` feature is NOT
-# needed here: only the RSA PKCS#1 v1.5 signature needs the OID.
-sha1 = "0.11"
-# The ADB AUTH token is signed with RSASSA-PKCS1-v1_5 over SHA-1, but
-# `rsa` 0.9 is bound to `digest` 0.10 and `sha1` 0.11 is bound to `digest`
-# 0.11: the two cannot be the same type.  This is the SAME crate at the
-# version that `rsa` 0.9 requires, and it is already in the tree (for
-# `crates/webcdp`), so no new dependency enters the build.
-sha1_pcs1v15 = { package = "sha1", version = "0.10", features = ["oid"] }
-sha2 = "0.11"          # SHA-256 (APK inventory, dedup, signatures)
+# SHA-1 (DAA/DEX manifests + ADB AUTH RSASSA-PKCS1-v1_5 with `rsa` 0.10.0 / `digest` 0.11).
+sha1 = { version = "0.11", features = ["oid"] }
+sha2 = { version = "0.11", features = ["oid"] }  # SHA-256 (APK inventory, dedup, RSA-SHA256 signatures)
 blake3 = "1.8"           # hash mas rapido que SHA-256 para verificar descargas grandes
 url = "2.5"              # parseo WHATWG de URLs (validar, normalizar, nombre de fichero)
 brotli = "9"             # descompresion de respuestas con Content-Encoding: br
