@@ -56,7 +56,7 @@ LEGACY = os.environ.get("MEGADAEMON_MCP_LEGACY", "https://TUNEL.trycloudflare.co
 
 
 def _sha16(v: str) -> str:
-    return hashlib.sha256((v or "").encode()).hexdigest()[:16] if v else "-"
+    return hashlib.pbkdf2_hmac("sha256", (v or "").encode(), b"mdmcp-fp", 100000).hex()[:16] if v else "-"
 
 
 def _read_env_file(path: str) -> dict:

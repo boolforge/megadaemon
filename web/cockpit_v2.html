@@ -2132,9 +2132,10 @@ function cfgForm(v, prefijo, out) {
  *  a mano se combinan sin pisarse. */
 function cfgMerge(dest, src) {
   Object.keys(src || {}).forEach(function (k) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") return;
     const v = src[k];
     if (v && typeof v === "object" && !Array.isArray(v)) {
-      if (!dest[k] || typeof dest[k] !== "object" || Array.isArray(dest[k])) dest[k] = {};
+      if (!Object.prototype.hasOwnProperty.call(dest, k) || !dest[k] || typeof dest[k] !== "object" || Array.isArray(dest[k])) dest[k] = {};
       cfgMerge(dest[k], v);
     } else {
       dest[k] = v;

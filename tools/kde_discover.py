@@ -179,8 +179,10 @@ def listen(timeout: float, ports, dev: dict, broadcast_flag: bool):
             s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         except OSError:
             pass
+        import os
+        bind_host = os.environ.get("MEGADAEMON_KDE_BIND", "127.0.0.1")
         try:
-            s.bind(("", port))
+            s.bind((bind_host, port))
         except OSError as e:
             print(f"aviso: no se puede escuchar en el puerto {port}: {e}", file=sys.stderr)
             s.close()

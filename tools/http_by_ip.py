@@ -46,6 +46,7 @@ def fetch(url, out=None, depth=0):
     if not ip:
         raise RuntimeError("no se pudo resolver %s" % host)
     ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
     if u.scheme == "https":

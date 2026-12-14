@@ -240,7 +240,7 @@ def check_monotonicity(text):
         curr, cnum = ledger_seq[i]
         if prev == curr and int(cnum) < int(pnum):
             issues.append(f"C-LM: ledger out of order at entry {i + 1}: {prev}-{pnum} followed by {curr}-{cnum}")
-    hyp_seq = re.findall(r'(?m)^\| (H-[A-Za-z0-9′\-\d]+) \|', text)
+    hyp_seq = re.findall(r'(?m)^\| (H-[A-Za-z0-9′-]+) \|', text)
     for i in range(1, len(hyp_seq)):
         if hyp_seq[i] < hyp_seq[i - 1]:
             issues.append(f"C-LM: hypothesis out of order: {hyp_seq[i - 1]} followed by {hyp_seq[i]}")

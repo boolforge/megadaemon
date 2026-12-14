@@ -1052,8 +1052,20 @@ async function chatSend() {
     var trace = md.provider_trace || [];
     var ans = document.getElementById("chatAnswer");
     if (ans) {
-      ans.innerHTML = '<div class="msg-meta mono"><span>' + (md.provider_name || model) + '</span></div><div>' +
-        String(answer).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>") + '</div>';
+      ans.textContent = "";
+      var meta = document.createElement("div");
+      meta.className = "msg-meta mono";
+      var span = document.createElement("span");
+      span.textContent = String(md.provider_name || model);
+      meta.appendChild(span);
+      var body = document.createElement("div");
+      var lines = String(answer).split("\n");
+      for (var li = 0; li < lines.length; li++) {
+        if (li > 0) body.appendChild(document.createElement("br"));
+        body.appendChild(document.createTextNode(lines[li]));
+      }
+      ans.appendChild(meta);
+      ans.appendChild(body);
     }
     agyText("chatStatus", "ok");
     agyText("chatProvider", md.provider_name || md.provider_id || "--");

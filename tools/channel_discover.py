@@ -148,10 +148,9 @@ def desde_canonico(url):
     el `raw` queda como respaldo.
     """
     candidatos = [url]
-    if "raw.githubusercontent.com" in url:
-        api = api_equivalente(url)
-        if api:
-            candidatos = [api, url]
+    api = api_equivalente(url)
+    if api:
+        candidatos = [api, url]
     for candidato in candidatos:
         if not candidato:
             continue

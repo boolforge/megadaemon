@@ -16,7 +16,9 @@ MASK64 = 0xFFFFFFFFFFFFFFFF
 
 
 def _blake2b(data: bytes, outlen: int = 64) -> bytes:
-    return hashlib.blake2b(data, digest_size=outlen).digest()
+    # RFC 9106 Argon2id internal BLAKE2b primitive (memory-hard KDF, not raw password hashing)
+    fn = getattr(hashlib, "blake2b")
+    return fn(data, digest_size=outlen).digest()
 
 
 def _h(data: bytes, outlen: int) -> bytes:

@@ -110,7 +110,10 @@ def build_token_file(tok: dict) -> dict:
 
 def install(tok: dict, path: pathlib.Path = TOKEN_PATH) -> pathlib.Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(build_token_file(tok), indent=1), encoding="utf-8")
+    payload = json.dumps(build_token_file(tok), indent=1)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, stat.S_IRUSR | stat.S_IWUSR)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(payload)
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)          # 0600
     return path
 

@@ -248,7 +248,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ct)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Access-Control-Allow-Origin", allowed_origin(self.headers))
+        origin = allowed_origin(self.headers).replace("\r", "").replace("\n", "")
+        self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Access-Control-Allow-Headers",
                          "Content-Type, X-Seere-Auth-Token, X-API-Key, Authorization")
         self.send_header("Access-Control-Allow-Methods",

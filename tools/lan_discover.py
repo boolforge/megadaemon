@@ -37,8 +37,10 @@ def listen(timeout: float):
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     except OSError:
         pass
+    import os
+    bind_host = os.environ.get("MEGADAEMON_BEACON_BIND", "127.0.0.1")
     try:
-        sock.bind(("", BEACON_PORT))
+        sock.bind((bind_host, BEACON_PORT))
     except OSError as e:
         print(f"no se puede escuchar en el puerto {BEACON_PORT}: {e}", file=sys.stderr)
         return None

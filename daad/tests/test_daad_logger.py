@@ -156,7 +156,7 @@ def test_log_error_writes_to_errors_log_with_context(tmp_path):
     assert "CATEGORY:        SYSTEM ERROR" in content
     assert "COMPONENT" in content and "fetch" in content
     assert "connection refused" in content
-    assert "URL" in content and "https://example.com" in content
+    assert "URL" in content and any(line.strip().endswith("https://example.com") for line in content.splitlines())
 
 
 def test_log_compression_error_writes_expected_fields(tmp_path):
