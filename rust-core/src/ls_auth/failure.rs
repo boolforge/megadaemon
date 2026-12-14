@@ -1,48 +1,48 @@
-//! The 7 variants of the `oneof` `failure_details` of the `AuthResult`.
+//! The 7 variants of the `oneof` `failure_details` of `AuthResult`.
 //!
-//! VERIFICACIÓN POR ITAB
+//! ITAB VERIFICATION
 //! ---------------------
 //! Each variant is a concrete implementation of the interface
-//! `failure_details`, and each one has its **itab** (method table) in a
-//! VA distinta del binario:
+//! `failure_details`, and each one has its **itab** (method table) at a
+//! different VA in the binary:
 //!
 //! | Variant | Itab | Does the LS build it? |
 //! |-------------------------|-------------|-----------------------|
-//! | `ineligible`            | `0x8f12448` | sí — `ValidateAndOnboardAccount` (0x70e63bc) |
-//! | `verification_required` | `0x8f12468` | sí — `buildErrorResp` (0x70e5874) |
-//! | `tos_violation`         | `0x8f12488` | sí — `buildErrorResp` (0x70e5920) |
-//! | `general_error`         | `0x8f124a8` | sí — `buildErrorResp` (0x70e5490) |
-//! | `project_required`      | `0x8f124c8` | sí — `(*EnterpriseAuthValidator).Validate` (0x70e5cd4) |
-//! | `headless_auth_required`| `0x8f124e8` | **NUNCA** (si llega, vino del servidor) |
-//! | `license_required`      | `0x8f12508` | sí — `(*EnterpriseAuthValidator).Validate` (0x70e5e4c) |
+//! | `ineligible`            | `0x8f12448` | yes — `ValidateAndOnboardAccount` (0x70e63bc) |
+//! | `verification_required` | `0x8f12468` | yes — `buildErrorResp` (0x70e5874) |
+//! | `tos_violation`         | `0x8f12488` | yes — `buildErrorResp` (0x70e5920) |
+//! | `general_error`         | `0x8f124a8` | yes — `buildErrorResp` (0x70e5490) |
+//! | `project_required`      | `0x8f124c8` | yes — `(*EnterpriseAuthValidator).Validate` (0x70e5cd4) |
+//! | `headless_auth_required`| `0x8f124e8` | **NEVER** (if it arrives, it came from the server) |
+//! | `license_required`      | `0x8f12508` | yes — `(*EnterpriseAuthValidator).Validate` (0x70e5e4c) |
 //!
-//! Lectura de cada variante: *type-switch* en 0x70e19ec, 0x70e1ac0 y
-//! 0x70e2200 (rama de error de `validateCurrentAuth`) y en 0x70e63bc (rama
-//! de onboarding).
+//! Reading of each variant: *type-switch* at 0x70e19ec, 0x70e1ac0, and
+//! 0x70e2200 (error branch of `validateCurrentAuth`) and at 0x70e63bc (onboarding
+//! branch).
 //!
-//! `validateCurrentAuth` **no** selecciona variante: el error lo fabrica
-//! `buildErrorResp`, y `Ineligible`/`ProjectRequired`/`LicenseRequired` las
-//! ponen el onboarding y el validador de empresa.
+//! `validateCurrentAuth` does **not** select a variant: the error is built by
+//! `buildErrorResp`, and `Ineligible`/`ProjectRequired`/`LicenseRequired` are
+//! set by onboarding and the enterprise validator.
 
 use serde::{Deserialize, Serialize};
 
-/// Discriminante del `oneof` `failure_details`.
+/// Discriminant of the `oneof` `failure_details`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FailureKind {
     /// `ineligible`: the user's tier does not entitle the service.
     Ineligible,
-    /// `verification_required`: falta verificación de identidad.
+    /// `verification_required`: identity verification is missing.
     VerificationRequired,
-    /// `tos_violation`: violación de términos de servicio.
+    /// `tos_violation`: terms of service violation.
     TosViolation,
-    /// `general_error`: error genérico, con `reason` libre.
+    /// `general_error`: generic error, with a free-form `reason`.
     GeneralError,
-    /// `project_required`: falta elegir o crear proyecto.
+    /// `project_required`: a project must be selected or created.
     ProjectRequired,
     /// `headless_auth_required`: Browser authentication is required.
     HeadlessAuthRequired,
-    /// `license_required`: falta licencia.
+    /// `license_required`: license is missing.
     LicenseRequired,
 }
 
@@ -64,7 +64,7 @@ impl FailureKind {
 /// Catalog of a variant: discriminant + itab + where it is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FailureVariant {
-    /// Discriminante lógico.
+    /// Logical discriminant.
     pub kind: FailureKind,
     /// Actual VA of the itab of the concrete implementation.
     pub itab: u64,
@@ -74,7 +74,7 @@ pub struct FailureVariant {
     pub never_built: bool,
 }
 
-/// Las 7 variantes verificadas, en orden de itab.
+/// The 7 verified variants, in itab order.
 pub const FAILURE_VARIANTS: [FailureVariant; 7] = [
     FailureVariant {
         kind: FailureKind::Ineligible,
@@ -120,43 +120,43 @@ pub const FAILURE_VARIANTS: [FailureVariant; 7] = [
     },
 ];
 
-/// Contenido del `oneof` `failure_details`.
+/// Contents of the `oneof` `failure_details`.
 ///
-/// Modelado como enum plano (en vez de un `dyn Trait`) para que sea
-/// `Serialize`, comparable y fácil de mapear a otros lenguajes: el destino
-/// The end is for MegaDaemon to talk about this via JSON.
+/// Modeled as a flat enum (instead of a `dyn Trait`) so that it is
+/// `Serialize`, comparable, and easy to map to other languages: the end
+/// goal is for MegaDaemon to communicate this via JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FailureDetails {
     /// The user's tier does not give the right to the service.
     Ineligible,
-    /// Falta verificación de identidad.
+    /// Identity verification is missing.
     VerificationRequired,
-    /// Violación de términos de servicio.
+    /// Terms of service violation.
     TosViolation,
-    /// Error genérico con `reason` libre (campo 1 del mensaje).
+    /// Generic error with a free-form `reason` (field 1 of the message).
     GeneralError {
-        /// Motivo legible.
+        /// Human-readable reason.
         reason: String,
     },
-    /// Falta elegir o crear proyecto.
+    /// A project must be selected or created.
     ///
-    /// Sin campos ⇒ el motivo va en `ui_message` o en el `reason` de un
-    /// `general_error`. (NO VERIFICADO: el texto exacto que pone el LS.)
+    /// No fields ⇒ the reason goes in `ui_message` or in the `reason` of a
+    /// `general_error`. (UNVERIFIED: the exact text set by the LS.)
     ProjectRequired,
     /// Browser authentication is required; `auth_url` is the URL.
     HeadlessAuthRequired {
         /// URL to which the user should go.
         auth_url: String,
     },
-    /// Falta licencia.
+    /// License is missing.
     ///
-    /// Sin campos ⇒ el motivo va en `ui_message` o en `general_error.reason`.
+    /// No fields ⇒ the reason goes in `ui_message` or in `general_error.reason`.
     LicenseRequired,
 }
 
 impl FailureDetails {
-    /// Discriminante de la variante.
+    /// Discriminant of the variant.
     pub fn kind(&self) -> FailureKind {
         match self {
             FailureDetails::Ineligible => FailureKind::Ineligible,
@@ -186,7 +186,7 @@ impl FailureDetails {
     }
 }
 
-/// Error genérico con motivo.
+/// Generic error with reason.
 pub fn general_error(reason: impl Into<String>) -> FailureDetails {
     FailureDetails::GeneralError {
         reason: reason.into(),

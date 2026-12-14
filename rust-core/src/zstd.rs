@@ -1,28 +1,28 @@
-//! **ZSTD con el crate `zstd` (C embebido): CERO `unsafe`**.
+//! **ZSTD with the `zstd` crate (embedded C): ZERO `unsafe`**.
 //!
-//! # Why this module no longer talks to `libzstd` by `dlopen`
+//! # Why this module no longer talks to `libzstd` via `dlopen`
 //!
-//! MEASURED (2026-11-30, directiva del jefe: reducir el `unsafe` al mínimo):
-//! este módulo era FFI puro a `libzstd.so.1` cargado con `dlopen`, con
-//! **14 ocurrencias de `unsafe`, 5 `transmute` y 1 `dlopen`**. Pero:
+//! MEASURED (2026-11-30, chief directive: reduce `unsafe` to the minimum):
+//! this module was pure FFI to `libzstd.so.1` loaded with `dlopen`, with
+//! **14 occurrences of `unsafe`, 5 `transmute`s, and 1 `dlopen`**. However:
 //!
-//! * the **`zstd` 0.13 crate is already a dependency** on this crate
+//! * the **`zstd` 0.13 crate is already a dependency** of this crate
 //!   (`Cargo.toml`: `zstd = { version = "0.13", default-features = false,
-//!   features = ["arrays"] }`), y su `zstd-sys` compila el **C de zstd
-//!   embebido** ⇒ el binario **no depende de ninguna `libzstd` del sistema**
-//!   (mismo mecanismo que el SQLite `bundled`);
-//! * el crate `zstd` **ya se usaba en 8+ módulos** de este mismo crate
+//!   features = ["arrays"] }`), and its `zstd-sys` compiles the **embedded
+//!   zstd C** ⇒ the binary **does not depend on any system `libzstd`**
+//!   (same mechanism as `bundled` SQLite);
+//! * the `zstd` crate **was already used in 8+ modules** of this same crate
 //!   (`backup_formats`, `backup_inventory`, `backup_engine`, `backup_crypto`,
 //!   `hooks_payload`, …).
 //!
 //! ⇒ The FFI to the system library was **redundant**: it is **removed**
 //! (it is not moved to `src/sys.rs`) and this module is left with **0 `unsafe`**.
 //!
-//! # Contrato (NO cambia)
+//! # Contract (does NOT change)
 //!
-//! Same names, same signatures and same error messages as the version with
-//! FFI. Los tres call-sites (`swift_sba1.rs:274`, `swift_sba1_header.rs:502`
-//! y `:530`) siguen funcionando exactamente igual:
+//! Same names, same signatures, and same error messages as the FFI
+//! version. The three call-sites (`swift_sba1.rs:274`, `swift_sba1_header.rs:502`,
+//! and `:530`) keep working identically:
 //!
 //! * `descomprimir(&[u8], usize) -> Result<Vec<u8>, String>`
 //! * `descomprimir_por_cli(&[u8]) -> Result<Vec<u8>, String>`
@@ -33,51 +33,51 @@
 //!
 //! # Two real bugs that this change fixes (measured in the same file)
 //!
-//! 1. `extraer_fichero` **cargaba el fichero entero en RAM** con
-//! `std::fs::read`, although its own doc says "without loading it in its entirety in
-//! memory". Now decompress **in streaming** to the output file.
-//! 2. `descomprimir` acota la RAM con `max_salida` (el backup completo del
-//! user lives here), but the **fallback CLI skipped that limit**
-//! (I read the entire output and checked it later). Now the way
-//! main (the crate) **respects the stop during** decompression.
+//! 1. `extraer_fichero` **loaded the entire file into RAM** with
+//!    `std::fs::read`, although its own doc says "without loading it in its entirety into
+//!    memory". Now it decompresses **in streaming** to the output file.
+//! 2. `descomprimir` bounds RAM with `max_salida` (the user's complete backup
+//!    lives here), but the **fallback CLI bypassed that limit**
+//!    (it read the entire output and checked it afterward). Now the main
+//!    path (the crate) **respects the cap during** decompression.
 //!
 //! # Remaining debt (measured, not invented)
 //!
-//! * The **fallback CLI** (`zstd -d -c`) continues reading the full output in
-//! memory before checking the stop: it is the emergency path when the
-//!   zstd embebido falla, y `wait_with_output()` es la forma idiomática de
-//! read stdout and stderr without deadlock. It is left as is so as not to alter the
-//! behavior; with embedded C **should never happen**.
-//! * `disponible()` antes significaba "¿hay `libzstd.so.1` en el sistema?";
-//! now means "is there ZSTD support?" ⇒ **always `true`**, because C
-//!   va embebido en el binario.
+//! * The **fallback CLI** (`zstd -d -c`) continues reading the full output into
+//!   memory before checking the cap: it is the emergency path when the
+//!   embedded zstd fails, and `wait_with_output()` is the idiomatic way to
+//!   read stdout and stderr without deadlock. It is left as is so as not to alter
+//!   behavior; with embedded C it **should never happen**.
+//! * `disponible()` previously meant "is `libzstd.so.1` on the system?";
+//!   now it means "is there ZSTD support?" ⇒ **always `true`**, because C
+//!   is embedded in the binary.
 
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// Tope interno del fallback CLI: 512 MiB.
+/// Internal cap of the fallback CLI: 512 MiB.
 ///
-/// Before there was none (the fallback read the entire output of the process
-/// son). It is a defensive stop so that a malicious frame does not knock down the
-/// proceso; el tope "de verdad" es el `max_salida` que aplica el llamador.
+/// Previously there was none (the fallback read the entire output of the child
+/// process). It is a defensive cap so that a malicious frame does not take down the
+/// process; the "real" cap is the `max_salida` enforced by the caller.
 const TOPE_FALLBACK_CLI: usize = 512 * 1024 * 1024;
 
-/// ¿Hay soporte ZSTD disponible?
+/// Is ZSTD support available?
 ///
-/// MEASURED: since 2026-11-30 the C of zstd is **embedded** in the binary
-/// (`zstd-sys`), so there is always zstd. Before it returned if the system
-/// tenía `libzstd.so.1` (el FFI por `dlopen`).
+/// MEASURED: since 2026-11-30 the zstd C code is **embedded** in the binary
+/// (`zstd-sys`), so zstd is always available. Previously it returned whether the system
+/// had `libzstd.so.1` (the FFI via `dlopen`).
 pub fn disponible() -> bool {
     true
 }
 
-/// Size (in bytes) of the decompressed content of a frame, if zstd allows it
-/// known (frames with unknown size return `None`).
+/// Size (in bytes) of the decompressed content of a frame, if zstd knows it
+/// (frames with unknown size return `None`).
 ///
-/// `zstd::zstd_safe::get_frame_content_size` distingue los tres casos:
-/// `Ok(Some(n))` = el frame declara el tamaño, `Ok(None)` = no lo declara,
-/// `Err(_)` = el prefijo es demasiado corto o está corrupto.
+/// `zstd::zstd_safe::get_frame_content_size` distinguishes the three cases:
+/// `Ok(Some(n))` = the frame declares the size, `Ok(None)` = it does not declare it,
+/// `Err(_)` = the prefix is too short or corrupted.
 pub fn tamano_contenido(datos: &[u8]) -> Option<usize> {
     match zstd::zstd_safe::get_frame_content_size(datos) {
         Ok(Some(n)) => {
@@ -92,17 +92,17 @@ pub fn tamano_contenido(datos: &[u8]) -> Option<usize> {
     }
 }
 
-/// Descomprime un frame ZSTD con el crate `zstd` (C embebido).
+/// Decompresses a ZSTD frame using the `zstd` crate (embedded C).
 ///
-/// `max_salida` acota la memoria **durante** la descompresión: se decodifica
+/// `max_salida` bounds memory **during** decompression: it decodes
 /// in streaming with a hard limit and stops as soon as the maximum is exceeded, without
-/// suddenly reserve a buffer the size of the frame (which is what the
-/// versión con FFI, que reservaba `cap` bytes up-front).
+/// upfront allocating a buffer the size of the frame (which is what the
+/// FFI version did, reserving `cap` bytes up-front).
 fn descomprimir_crate(datos: &[u8], max_salida: usize) -> Result<Vec<u8>, String> {
     let mut dec = zstd::stream::read::Decoder::new(std::io::Cursor::new(datos))
         .map_err(|e| format!("zstd: {e}"))?;
     let mut salida: Vec<u8> = Vec::new();
-    // Un byte de más: si se llega a `max_salida + 1` es que nos pasamos.
+    // One extra byte: if we reach `max_salida + 1`, we exceeded the limit.
     let limite = (max_salida as u64).saturating_add(1);
     dec.by_ref()
         .take(limite)
@@ -116,10 +116,10 @@ fn descomprimir_crate(datos: &[u8], max_salida: usize) -> Result<Vec<u8>, String
     Ok(salida)
 }
 
-/// Descomprime con el binario `zstd -d -c` (leer de stdin, escribir a stdout).
+/// Decompresses using the `zstd -d -c` binary (read from stdin, write to stdout).
 ///
 /// It is the **fallback** when the embedded zstd fails. It remains the same as
-/// before (same command, same messages) so as not to alter the behavior.
+/// before (same command, same messages) so as not to alter behavior.
 pub fn descomprimir_por_cli(datos: &[u8]) -> Result<Vec<u8>, String> {
     let mut hijo = Command::new("zstd")
         .args(["-d", "-c", "-q"])
@@ -154,10 +154,10 @@ pub fn descomprimir_por_cli(datos: &[u8]) -> Result<Vec<u8>, String> {
     Ok(salida.stdout)
 }
 
-/// Descomprime un frame ZSTD: intenta el crate `zstd` y, si no, el binario.
+/// Decompresses a ZSTD frame: tries the `zstd` crate and, if that fails, the binary.
 ///
-/// `max_salida` acota la memoria: un frame malicioso no puede hacer que el
-/// process eats up the RAM (Swift saves the user's complete backup here).
+/// `max_salida` bounds memory: a malicious frame cannot cause the
+/// process to eat up RAM (Swift saves the user's complete backup here).
 pub fn descomprimir(datos: &[u8], max_salida: usize) -> Result<Vec<u8>, String> {
     if datos.is_empty() {
         return Err("no hay datos que descomprimir".to_string());
@@ -185,9 +185,9 @@ pub fn comprimir(datos: &[u8], nivel: i32) -> Result<Vec<u8>, String> {
     zstd::bulk::compress(datos, nivel).map_err(|e| format!("zstd: {e}"))
 }
 
-/// Descomprime un fichero `.zst` a disco **sin cargarlo entero en memoria**:
-/// It is decoded in streaming and written in pieces, respecting the limit
-/// `max_salida`.
+/// Decompresses a `.zst` file to disk **without loading it entirely into memory**:
+/// it is decoded in streaming and written in chunks, respecting the
+/// `max_salida` limit.
 pub fn extraer_fichero(entrada: &Path, salida: &Path, max_salida: usize) -> Result<u64, String> {
     let f = std::fs::File::open(entrada).map_err(|e| format!("no se lee {entrada:?}: {e}"))?;
     let mut dec = zstd::stream::read::Decoder::new(f).map_err(|e| format!("zstd: {e}"))?;

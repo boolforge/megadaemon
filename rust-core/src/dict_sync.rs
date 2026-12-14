@@ -1,38 +1,38 @@
 //! User dictionaries: synchronization between nodes and correction of typos.
 //!
-//! # Qué resuelve
+//! # What it solves
 //!
 //! The mobile keyboard saves the words that the user types (the
-//! "diccionario personal" de AOSP: `content://user_dictionary/words`).  En
-//! Various devices (mobile, tablet, PC) are **different** dictionaries:
-//! What you learn on the mobile does not appear on the other side.
+//! AOSP "personal dictionary": `content://user_dictionary/words`). On
+//! different devices (phone, tablet, PC) they are **different** dictionaries:
+//! what you learn on the phone does not appear on the other side.
 //!
 //! In addition, the user writes typos ("hadia" for "hadía", "qeu" for
-//! "that", "according to" for "according to").  With your own dictionary you can
-//! **detect and correct** almost automatically, because typos
-//! fonts are 1-2 Levenshtein distance from the correct word.
+//! "que", "segun" for "según"). With your own dictionary you can
+//! **detect and correct** them almost automatically, because typos
+//! are 1-2 Levenshtein distance from the correct word.
 //!
-//! # Alcance
+//! # Scope
 //!
-//! Only the **user's own** dictionary and **your** correction
-//! text.  No third-party dictionaries or writing by others.
+//! Only the **user's own** dictionary and **their** text
+//! correction. No third-party dictionaries or writing by others.
 //!
-//! # Medido / no medido
+//! # Measured / unmeasured
 //!
-//! * The content provider scheme (`word`, `shortcut`, `timestamp`) is the
-//! AOSP standard; the parser is **tolerant** (it does not fail if the mobile
-//! returns different columns) and the exact command to measure it in the
-//! mobile is in `docs/DICCIONARIOS.md`.
-//! *The application of the concealer on real text depends on how the
-//! keyboard deliver the text: here it is offered as **API** and as CLI, not
-//! as a hook to the keyboard (that requires its own IME or accessibility).
+//! * The content provider schema (`word`, `shortcut`, `timestamp`) is the
+//!   AOSP standard; the parser is **tolerant** (it does not fail if the phone
+//!   returns different columns) and the exact command to measure it on the
+//!   phone is in `docs/DICCIONARIOS.md`.
+//! * Applying the corrector on real text depends on how the
+//!   keyboard delivers the text: here it is offered as an **API** and as a CLI, not
+//!   as a keyboard hook (that requires its own IME or accessibility service).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A personal dictionary entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entrada {
-    /// La palabra aprendida.
+    /// The learned word.
     pub palabra: String,
     /// Associated shortcuts (user can have "qeu" -> "que").
     pub atajos: Vec<String>,
@@ -54,7 +54,7 @@ impl Entrada {
     }
 }
 
-/// Epoch actual en segundos.
+/// Current epoch in seconds.
 pub fn now_epoch() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -62,12 +62,12 @@ pub fn now_epoch() -> u64 {
         .unwrap_or(0)
 }
 
-// ── Parseo del content provider ──────────────────────────────────────────
+// ── Content provider parsing ─────────────────────────────────────────────
 
-/// Extrae los campos `clave=valor` de una fila de `content query`.
+/// Extracts `key=value` fields from a `content query` row.
 ///
-/// Robust against bodies with commas and line breaks: only cuts in the
-/// known keys, never in a comma of the text.
+/// Robust against bodies with commas and line breaks: only splits on
+/// known keys, never on a comma inside the text.
 fn extract_fields(row: &str, keys: &[&str]) -> BTreeMap<String, String> {
     let mut posiciones: Vec<(usize, &str)> = Vec::new();
     for key in keys {
@@ -101,17 +101,17 @@ fn extract_fields(row: &str, keys: &[&str]) -> BTreeMap<String, String> {
     out
 }
 
-/// Parsea la salida de `content query --uri content://user_dictionary/words`.
+/// Parses the output of `content query --uri content://user_dictionary/words`.
 ///
-/// Acepta también un volcado JSON (`[{"word":..,"shortcut":..}]`), que es
-/// what other tools export.  It is **tolerant**: a row that does not
-/// se entiende se salta, no rompe el resto.
+/// Also accepts a JSON dump (`[{"word":..,"shortcut":..}]`), which is
+/// what other tools export. It is **tolerant**: a row that cannot be
+/// understood is skipped and does not break the rest.
 pub fn parse_user_dictionary(stdout: &str) -> Vec<Entrada> {
     let texto = stdout.trim();
     if texto.is_empty() {
         return Vec::new();
     }
-    // Formato JSON primero.
+    // JSON format first.
     if texto.starts_with('[') {
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(texto) {
             if let Some(arr) = v.as_array() {
@@ -144,7 +144,7 @@ pub fn parse_user_dictionary(stdout: &str) -> Vec<Entrada> {
             }
         }
     }
-    // Formato `content query`: filas separadas por líneas, campos clave=valor.
+    // `content query` format: rows separated by lines, key=value fields.
     let claves = ["word", "shortcut", "timestamp"];
     let mut out = Vec::new();
     for fila in texto.lines() {
@@ -180,13 +180,13 @@ pub fn parse_user_dictionary(stdout: &str) -> Vec<Entrada> {
     out
 }
 
-// ── Sincronización ───────────────────────────────────────────────────────
+// ── Synchronization ──────────────────────────────────────────────────────
 
-/// Fusiona dos conjuntos de entradas de forma **idempotente**.
+/// Merges two sets of entries **idempotently**.
 ///
-/// Key: the word (normalized).  The entry with the highest `ts` wins; Yeah
-/// tie, the entrant wins (so that synchronization propagates).  The
-/// atajos se unen (conjunto ordenado, sin duplicados).
+/// Key: the word (normalized). The entry with the highest `ts` wins; on a
+/// tie, the incoming one wins (so that synchronization propagates). The
+/// shortcuts are unioned (sorted set, no duplicates).
 pub fn merge(existentes: &[Entrada], entrantes: &[Entrada]) -> Vec<Entrada> {
     let mut mapa: BTreeMap<String, Entrada> = BTreeMap::new();
     for e in existentes.iter().chain(entrantes.iter()) {
@@ -270,10 +270,10 @@ pub fn from_ndjson(ndjson: &str) -> Vec<Entrada> {
     out
 }
 
-/// Manifiesto del paquete de diccionarios.
+/// Manifest of the dictionary package.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifiesto {
-    /// Número de entradas.
+    /// Number of entries.
     pub entradas: usize,
     /// NDJSON SHA-256 (about the exact bytes, with the final break).
     pub sha256: String,
@@ -316,13 +316,13 @@ pub fn sha256_hex(data: &[u8]) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-// ── Normalización y confusables ──────────────────────────────────────────
+// ── Normalization and confusables ────────────────────────────────────────
 
-/// Normalize a word to compare it: lowercase, without accents, without
-/// signos de puntuación y sin espacios sobrantes.
+/// Normalizes a word for comparison: lowercase, without accents, without
+/// punctuation marks, and without extra spaces.
 ///
-/// Used for comparison key, NOT for writing - user wants
-/// that "HABIA" and "hadia" are the SAME word.
+/// Used as a comparison key, NOT for writing — the user wants
+/// "HABÍA" and "habia" to be the SAME word.
 pub fn normalizar(palabra: &str) -> String {
     let base: String = palabra
         .trim()
@@ -346,9 +346,9 @@ pub fn normalizar(palabra: &str) -> String {
     sin_acentos
 }
 
-/// Normaliza **confusables** (caracteres que se parecen): 0↔o, 1↔l/i,
-/// 5↔s, rn↔m, vv↔w.  It is used to suggest corrections when the error is
-/// de "tecla equivocada" y no de "letra cambiada".
+/// Normalizes **confusables** (characters that look alike): 0↔o, 1↔l/i,
+/// 5↔s, rn↔m, vv↔w. Used to suggest corrections when the error is
+/// a "wrong key" rather than a "swapped letter".
 pub fn confusables(palabra: &str) -> String {
     let n = normalizar(palabra);
     let mut s = String::with_capacity(n.len());
@@ -379,7 +379,7 @@ pub fn confusables(palabra: &str) -> String {
     s
 }
 
-/// Distancia de Levenshtein con recorrido en anchura (2 filas).
+/// Levenshtein distance with two-row traversal.
 pub fn levenshtein(a: &str, b: &str) -> usize {
     let av: Vec<char> = a.chars().collect();
     let bv: Vec<char> = b.chars().collect();
@@ -402,8 +402,8 @@ pub fn levenshtein(a: &str, b: &str) -> usize {
     prev[bv.len()]
 }
 
-/// Damerau-Levenshtein distance (transpositions).  serves the case
-/// típico "qeu" en vez de "que".
+/// Damerau-Levenshtein distance (transpositions). Handles the typical
+/// case "qeu" instead of "que".
 pub fn damerau(a: &str, b: &str) -> usize {
     let av: Vec<char> = a.chars().collect();
     let bv: Vec<char> = b.chars().collect();
@@ -437,24 +437,24 @@ pub fn damerau(a: &str, b: &str) -> usize {
     d[n][m]
 }
 
-// ── Corrección de erratas ────────────────────────────────────────────────
+// ── Typo correction ──────────────────────────────────────────────────────
 
-/// Una corrección propuesta.
+/// A proposed correction.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sugerencia {
     /// The word as it is written.
     pub original: String,
-    /// La palabra corregida.
+    /// The corrected word.
     pub corregida: String,
-    /// Confianza 0..1.
+    /// Confidence 0..1.
     pub confianza: f32,
     /// Why is it proposed (so that it is auditable, not a black box).
     pub motivo: String,
 }
 
-/// Are the two words an exchange of TWO ADJACENT CHARACTERS?
+/// Are the two words a swap of TWO ADJACENT CHARACTERS?
 ///
-/// "qeu" vs "que" => sí.  "casa" vs "caso" => no (es una sustitución).
+/// "qeu" vs "que" => yes. "casa" vs "caso" => no (it is a substitution).
 pub fn es_transposicion(a: &str, b: &str) -> bool {
     let av: Vec<char> = a.chars().collect();
     let bv: Vec<char> = b.chars().collect();
@@ -464,16 +464,16 @@ pub fn es_transposicion(a: &str, b: &str) -> bool {
     if av == bv {
         return false;
     }
-    // First index where they differ: the exchange must be there.
+    // First index where they differ: the swap must be there.
     let mut k = 0usize;
     while k < av.len() && av[k] == bv[k] {
         k += 1;
     }
     if k == av.len() {
-        return false; // son iguales
+        return false; // they are equal
     }
     if k + 1 >= av.len() {
-        return false; // no hay par que intercambiar
+        return false; // no pair to swap
     }
     av[k] == bv[k + 1] && av[k + 1] == bv[k] && av[k + 2..] == bv[k + 2..]
 }
@@ -488,19 +488,19 @@ fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
     let lo = o.chars().count();
     let lc = c.chars().count();
 
-    // 1) Transposición REAL: dos caracteres adyacentes intercambiados
-    //    ("qeu" -> "que").  Muy alta confianza.
+    // 1) REAL transposition: two adjacent characters swapped
+    //    ("qeu" -> "que"). Very high confidence.
     // NOTE: Damerau is NOT useful here because it includes substitution, and
-    // "house"/"case" would come out as a transposition (and they are two words
-    // real!).  You have to check the explicit adjacent exchange.
+    // "casa"/"caso" would come out as a transposition (and they are two real
+    // words!). We must check the explicit adjacent swap.
     if lo >= 3 && lc >= 3 && lo == lc && es_transposicion(&o, &c) {
         return Some((0.92, "transposicion".to_string()));
     }
-    // 2) Confusables: "rn"->"m", "0"->"o".  Alta.
+    // 2) Confusables: "rn"->"m", "0"->"o". High.
     if confusables(&o) == c {
         return Some((0.88, "caracteres_confusables".to_string()));
     }
-    // 3) Caracteres repetidos: "aaa" -> "a".
+    // 3) Repeated characters: "aaa" -> "a".
     if o.chars()
         .collect::<Vec<char>>()
         .windows(3)
@@ -510,10 +510,10 @@ fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
     {
         return Some((0.75, "caracteres_repetidos".to_string()));
     }
-    // 4) Distance 1 (one letter more, less or changed).
-    //    La confianza BAJA con la longitud: "casa"->"caso" son dos palabras
-    //    reales y autocorregirlo sería un error; "administracion"->
-    //    "administración" no tiene competitors.
+    // 4) Distance 1 (one letter added, removed, or changed).
+    //    Confidence DECREASES with shorter length: "casa"->"caso" are two real
+    //    words and autocorrecting it would be a mistake; "administracion"->
+    //    "administración" has no competitors.
     let d = levenshtein(&o, &c);
     if d == 1 {
         let conf = match lo {
@@ -533,9 +533,9 @@ fn confianza_para(original: &str, candidata: &str) -> Option<(f32, String)> {
 
 /// Proposes corrections for the words of a text.
 ///
-/// `diccionario` es la lista de palabras que el usuario ha aprendido
-/// (internally normalized).  Returns suggestions **sorted by
-/// confianza descendente** y sin duplicados.
+/// `diccionario` is the list of words the user has learned
+/// (internally normalized). Returns suggestions **sorted by
+/// descending confidence** and without duplicates.
 pub fn sugerir(texto: &str, diccionario: &[String]) -> Vec<Sugerencia> {
     if diccionario.is_empty() {
         return Vec::new();
@@ -606,10 +606,10 @@ pub fn tokenizar(texto: &str) -> Vec<String> {
     out
 }
 
-/// Aplica las sugerencias por encima de `umbral`.
+/// Applies suggestions above `umbral`.
 ///
 /// Returns the corrected text and any **applied** suggestions (so you can
-/// deshacer o revisar).
+/// undo or review them).
 pub fn aplicar(texto: &str, sugerencias: &[Sugerencia], umbral: f32) -> (String, Vec<Sugerencia>) {
     let aplicadas: Vec<Sugerencia> = sugerencias
         .iter()
@@ -720,7 +720,7 @@ mod tests {
         assert_eq!(m.entradas, 2);
         assert_eq!(m.sha256.len(), 64);
         assert!(verificar(&nd, &m).is_ok());
-        // y detecta la manipulacion
+        // and detects tampering
         let manipulado = nd.replace("habla", "habIz");
         assert!(verificar(&manipulado, &m).is_err());
     }
@@ -761,8 +761,8 @@ mod tests {
             "una sustitución no es transposición"
         );
         assert!(!es_transposicion("abc", "abc"));
-        // "ab"/"ba" YES is an exchange, but with 2 letters the model
-        // trust does not propose anything (requires 3+): "ab" and "ba" are words.
+        // "ab"/"ba" IS a swap, but with 2 letters the confidence model
+        // does not propose anything (requires 3+): "ab" and "ba" are words.
         assert!(es_transposicion("ab", "ba"));
         assert!(sugerir("ba", &["ab".to_string()]).is_empty());
     }
@@ -799,8 +799,8 @@ mod tests {
     fn la_confianza_depende_de_la_longitud() {
         let s = sugerir("casa", &["caso".to_string()]);
         assert_eq!(s.len(), 1);
-        // "casa"/"caso": distancia 1 pero palabra de 4 letras => confianza
-        // media: se SUGIERE pero NO se autocorrige (umbral 0,9).
+        // "casa"/"caso": distance 1 but 4-letter word => medium
+        // confidence: it is SUGGESTED but NOT autocorrected (threshold 0.9).
         assert!(s[0].confianza < 0.8, "no debería ser alta: {:?}", s[0]);
         assert!(
             s[0].confianza > 0.4,

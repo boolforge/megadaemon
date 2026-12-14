@@ -1,18 +1,18 @@
-//! MegaDaemon v13.1 — POLÍTICA DE ENERGÍA ADAPTATIVA
+//! MegaDaemon v13.1 — ADAPTIVE POWER POLICY
 //!
-//! The daemon runs on a MOBILE.  What is reasonable at 85% battery
-//! enchufado no lo es al 12 % sin cargador, y lo que es razonable con el
-//! cold mobile phone is not cold with the battery at 55 °C.
+//! The daemon runs on a MOBILE device. What is reasonable at 85% battery
+//! plugged in is not reasonable at 12% without a charger, and what is reasonable with a
+//! cool phone is not reasonable with the battery at 55 °C.
 //!
 //! This module reads the real state of the system (Linux/Android: `/sys/class/
 //! power_supply`, `/sys/class/thermal`, `/sys/devices/system/cpu/cpufreq`)
 //! and returns a specific POLICY that the rest of the daemon must respect:
 //!
-//!   * `max_turns`      cuántos turnos puede gastar el agente local
-//!   * `prefer_local`   si debe preferir el LLM local frente a la nube
-//!   * `allow_heavy`    si puede lanzar trabajos pesados (NPU/CV, análisis
-//!     de binarios grandes, compilaciones)
-//!   * `max_tokens`     techo de tokens por llamada
+//!   * `max_turns`      how many turns the local agent can spend
+//!   * `prefer_local`   whether to prefer the local LLM over the cloud
+//!   * `allow_heavy`    whether heavy jobs can be launched (NPU/CV, analysis
+//!     of large binaries, compilations)
+//!   * `max_tokens`     token ceiling per call
 //!
 //! Everything is sysfs reading: no dependencies, no root, cost ~0.
 
@@ -23,21 +23,21 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Default)]
 pub struct PowerState {
-    /// true = está cargando (AC o USB).
+    /// true = charging (AC or USB).
     pub charging: bool,
-    /// % de batería, si se pudo leer.
+    /// Battery %, if it could be read.
     pub capacity_pct: Option<u8>,
-    /// Temperatura de la batería en °C.
+    /// Battery temperature in °C.
     pub battery_temp_c: Option<f32>,
-    /// Temperatura de la CPU en °C.
+    /// CPU temperature in °C.
     pub cpu_temp_c: Option<f32>,
-    /// Modo ahorro de energía del sistema (Android lo pone a "1").
+    /// System power-saving mode (Android sets it to "1").
     pub system_power_save: bool,
     /// Current CPU governor ("powersave" = already limiting).
     pub governor: Option<String>,
-    /// High Thermal Voltage (the phone is overheating).
+    /// High thermal state (the phone is overheating).
     pub thermal_hot: bool,
-    /// There is a USB charger connected (faster than AC, but also hotter).
+    /// A USB charger is connected (faster than AC, but also hotter).
     pub usb_plugged: bool,
 }
 
@@ -66,7 +66,7 @@ fn read_i64(path: &str) -> Option<i64> {
 pub fn read_power_state() -> PowerState {
     let mut st = PowerState::default();
 
-    // --- alimentación: AC / USB ---
+    // --- power supply: AC / USB ---
     let mut online = false;
     for ps in ["AC", "usb", "USB", "ac", "wireless"] {
         let p = format!("/sys/class/power_supply/{}/online", ps);
@@ -77,7 +77,7 @@ pub fn read_power_state() -> PowerState {
             }
         }
     }
-    // --- estado de la batería ---
+    // --- battery state ---
     for bat in ["battery", "BATP", "bms", "fuel-gauge"] {
         let base = format!("/sys/class/power_supply/{}", bat);
         if !Path::new(&base).exists() {
@@ -96,7 +96,7 @@ pub fn read_power_state() -> PowerState {
         {
             st.capacity_pct = Some(c.clamp(0, 100) as u8);
         }
-        // temp va en deci-grados C en la mayoría de kernels Android
+        // temp is in tenths of a degree C on most Android kernels
         if let Some(t) = read_i64(&format!("{}/temp", base)) {
             st.battery_temp_c = Some(t as f32 / 10.0);
         }
@@ -104,7 +104,7 @@ pub fn read_power_state() -> PowerState {
     }
     st.charging = st.charging || online;
 
-    // --- temperatura de la CPU (thermal zones) ---
+    // --- CPU temperature (thermal zones) ---
     let mut hottest: Option<f32> = None;
     if let Ok(entries) = fs::read_dir("/sys/class/thermal") {
         for e in entries.flatten() {
@@ -123,18 +123,18 @@ pub fn read_power_state() -> PowerState {
         st.thermal_hot = h >= termica_caliente_c();
     }
 
-    // --- ahorro de energía del sistema ---
+    // --- system power saving ---
     if read_i64("/sys/devices/system/cpu/cpufreq/power_save") == Some(1) {
         st.system_power_save = true;
     }
-    // --- governor de la CPU ---
+    // --- CPU governor ---
     //
-    // v13.2 (HW-15): antes se miraba `policy0` (el cluster PEQUEÑO, que en
-    // Android SIEMPRE va en "powersave") con un `break`, de modo que
-    // `system_power_save` era `true` en cualquier móvil -> la política era
-    // casi siempre "saver" -> `allow_heavy=false` -> **la visión/NPU no se
-    // never executed**.  Now only the BIG cluster counts (policy4/6/7)
-    // o la señal explícita `cpufreq/power_save`.
+    // v13.2 (HW-15): previously `policy0` was checked (the LITTLE cluster, which on
+    // Android is ALWAYS in "powersave") with a `break`, so
+    // `system_power_save` was `true` on any phone -> the policy was
+    // almost always "saver" -> `allow_heavy=false` -> **vision/NPU was
+    // never executed**. Now only the BIG cluster counts (policy4/6/7)
+    // or the explicit `cpufreq/power_save` signal.
     let mut big_ps = false;
     let mut big_gov: Option<String> = None;
     for pol in ["policy6", "policy7", "policy4"] {
@@ -295,10 +295,10 @@ pub fn policy_for(st: &PowerState) -> Policy {
         };
     }
 
-    // 2) THERMAL: the mobile overheats even if it is charging.  Goes BEFORE
-    // saving mode because the "savings" by governor (policy powersave in the
-    // large cluster) is a normal state of Android and cannot cover a
-    //    temperatura dangerousa (HW-15).
+    // 2) THERMAL: the phone overheats even if it is charging. Goes BEFORE
+    // saver mode because "saver" via governor (powersave policy on the
+    // big cluster) is a normal Android state and cannot mask a
+    // dangerous temperature (HW-15).
     if st.thermal_hot || cpu_t >= termica_caliente_c() {
         let reason = if veto {
             format!(
@@ -321,7 +321,7 @@ pub fn policy_for(st: &PowerState) -> Policy {
         };
     }
 
-    // 3) AHORRO: sin cargador por debajo del 35 %, o modo ahorro del sistema.
+    // 3) SAVER: without charger below 35%, or system power-saving mode.
     if (!st.charging && cap as u64 <= bateria_ahorro_pct()) || st.system_power_save {
         return Policy {
             name: "saver",
@@ -350,14 +350,14 @@ pub fn policy_for(st: &PowerState) -> Policy {
     }
 }
 
-/// Frescura de la cache de energia: bateria y temperaturas cambian muy
-/// slowly, but the UI does frequent polling of /api/power and each read
-/// raw opens ~15 sysfs files and cycles through /sys/class/thermal (with its
-/// `format!` y asignaciones).  Con 1,5 s de ventana el coste por consulta
+/// Freshness of the power cache: battery and temperatures change very
+/// slowly, but the UI frequently polls /api/power and each raw read
+/// opens ~15 sysfs files and iterates through /sys/class/thermal (with its
+/// `format!` and allocations). With a 1.5 s window, the cost per query
 /// drops to zero without losing data resolution: the state refreshes itself.
 ///
 /// MEASURED (2026-12-04): the window was a constant (1.5 s), so it could not
-/// be tuned.  Now the knob `energia.cache_ttl_ms` decides it.
+/// be tuned. Now the knob `energia.cache_ttl_ms` decides it.
 fn power_cache_ttl() -> Duration {
     // MEASURED (2026-12-04, CI): the knob was read on EVERY cached call and a
     // knob read rebuilds the whole configuration, so the cache (4.3 ms for
@@ -386,11 +386,11 @@ fn power_cache_ttl() -> Duration {
 
 static POWER_CACHE: OnceLock<Mutex<Option<(Instant, PowerState)>>> = OnceLock::new();
 
-/// Estado de energia con cache de corta ventana.
+/// Power state with short-window cache.
 ///
-/// `read_power_state()` sigue siendo la lectura cruda (tests y sondeos
-/// punctual); This is what hot roads should use (cockpit,
-/// bucle de inferencia, resumen de politica).
+/// `read_power_state()` remains the raw read (tests and one-off probes);
+/// this is what hot paths should use (cockpit,
+/// inference loop, policy summary).
 pub fn read_power_state_cached() -> PowerState {
     let cell = POWER_CACHE.get_or_init(|| Mutex::new(None));
     let mut guard = match cell.lock() {
@@ -407,7 +407,7 @@ pub fn read_power_state_cached() -> PowerState {
     st
 }
 
-/// Estado + política en una llamada.
+/// State + policy in one call.
 pub fn current_policy() -> (PowerState, Policy) {
     let st = read_power_state_cached();
     let pol = policy_for(&st);

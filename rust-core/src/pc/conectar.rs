@@ -1,30 +1,30 @@
-//! `pc/conectar` — PORT NATIVO de `deploy/mdo.sh` (185 líneas) y
-//! `deploy/megadaemon-connect.sh` (92 líneas).
+//! `pc/conectar` — NATIVE PORT of `deploy/mdo.sh` (185 lines) and
+//! `deploy/megadaemon-connect.sh` (92 lines).
 //!
-//! `megadaemon-connect.sh` es el cliente **MCP** (JSON-RPC sobre HTTP) que
-//! conecta un agente externo con la instancia principal: `list` (las tools),
-//! `call` (invocar una) y `doctor` (comprobar la conexión).  Las credenciales
-//! They are **not** in the file: they are read from the environment or from agent files.
+//! `megadaemon-connect.sh` is the **MCP** client (JSON-RPC over HTTP) that
+//! connects an external agent to the main instance: `list` (the tools),
+//! `call` (invoke one), and `doctor` (check the connection). Credentials
+//! are **not** in the file: they are read from the environment or from agent files.
 //!
-//! `mdo.sh` is the **one-liner**: download the full installer (with three
-//! backup URLs), warns if what was executed is not the latest (the
-//! `raw.githubusercontent.com` cachea en CDN) y delega en él.
+//! `mdo.sh` is the **one-liner**: downloads the full installer (with three
+//! backup URLs), warns if what was executed is not the latest (since
+//! `raw.githubusercontent.com` caches on a CDN), and delegates to it.
 //!
-//! Fidelity (bugs in the script that are corrected here)
+//! Fidelity (bugs in the script that are fixed here)
 //! -----------------------------------------------------------
-//! 1. `mdo.sh` calculaba `MODO_INV` (instalar/diagnostico/pc) y **nunca lo
-//!    usaba**: delegaba siempre con `--instalar`
-//!    (`sh "$INSTALADOR" --instalar "$@"`).  El `--diagnostico` **no llegaba
-//! never** to the installer ⇒ the "diagnosis" installed.  Here the mode is
-//! it happens as is.
+//! 1. `mdo.sh` computed `MODO_INV` (instalar/diagnostico/pc) and **never
+//!    used it**: it always delegated with `--instalar`
+//!    (`sh "$INSTALADOR" --instalar "$@"`). `--diagnostico` **never
+//!    reached** the installer ⇒ "diagnosis" actually installed. Here the mode is
+//!    passed through as-is.
 //! 2. `mdo.sh` interpolated the tool name into the JSON by hand
-//!    (`"{\"name\":\"$2\"...}"`): un nombre con comillas rompía el JSON (y
-//! it was a JSON injection).  Here the JSON is constructed with
+//!    (`"{\"name\":\"$2\"...}"`): a name with quotes broke the JSON (and
+//!    was a JSON injection). Here the JSON is constructed with
 //!    `serde_json`.
-//! 3. `mdo.sh` compared the **version** by the `size` returned by the API
-//! Contents (which does not cache) against the local size ⇒ this is how the
-//! "old installer" of the CDN.  That trick is maintained here, but
-//! notify **with the reason**.
+//! 3. `mdo.sh` compared the **version** by the `size` returned by the Contents
+//!    API (which does not cache) against the local size ⇒ this is how it detects the
+//!    "old installer" from the CDN. That trick is maintained here, but
+//!    notifies **with the reason**.
 
 use std::path::{Path, PathBuf};
 
@@ -33,26 +33,26 @@ use serde_json::{json, Value};
 use super::web::Web;
 use super::{ErrorPc, Informe, Linea, Resultado};
 
-/// Credenciales y destino de la conexión MCP.
+/// Credentials and target for the MCP connection.
 #[derive(Debug, Clone)]
 pub struct Opciones {
-    /// URL de la instancia (`MEGADAEMON_URL`).
+    /// Instance URL (`MEGADAEMON_URL`).
     pub url: String,
-    /// URL del endpoint MCP (por defecto, `<url>/mcp`).
+    /// MCP endpoint URL (default: `<url>/mcp`).
     pub mcp: Option<String>,
-    /// Identificador del agente.
+    /// Agent identifier.
     pub agent_id: String,
-    /// Rol del agente.
+    /// Agent role.
     pub agent_role: String,
-    /// API key (si se sabe).
+    /// API key (if known).
     pub api_key: Option<String>,
-    /// Token de sesión (si se sabe).
+    /// Session token (if known).
     pub token: Option<String>,
     /// Files where the API key is searched.
     pub rutas_api_key: Vec<PathBuf>,
     /// Files where the token is searched.
     pub rutas_token: Vec<PathBuf>,
-    /// Timeout de las llamadas (s).
+    /// Call timeout (s).
     pub timeout_s: u64,
 }
 
@@ -133,7 +133,7 @@ pub fn cabeceras_auth(opts: &Opciones) -> Vec<(String, String)> {
     h
 }
 
-/// Una llamada JSON-RPC al endpoint MCP.
+/// A JSON-RPC call to the MCP endpoint.
 pub fn llamar_mcp(
     web: &mut dyn Web,
     opts: &Opciones,
@@ -189,7 +189,7 @@ pub fn listar_herramientas(web: &mut dyn Web, opts: &Opciones) -> Informe {
     inf
 }
 
-/// Invoca una tool.
+/// Invokes a tool.
 pub fn llamar_herramienta(
     web: &mut dyn Web,
     opts: &Opciones,
@@ -197,7 +197,7 @@ pub fn llamar_herramienta(
     argumentos: Value,
 ) -> Informe {
     let mut inf = Informe::nuevo(format!("MEGADAEMON · tool {nombre}"));
-    // El JSON se construye con `serde_json`: el guion interpolaba el nombre a
+    // The JSON is built with `serde_json`: the script interpolated the name by
     // hand and a name with quotes broke (or injected) the JSON.
     let params = json!({ "name": nombre, "arguments": argumentos });
     match llamar_mcp(web, opts, "tools/call", params) {
@@ -239,7 +239,7 @@ pub fn doctor(web: &mut dyn Web, opts: &Opciones) -> Informe {
             "FALTA".to_string()
         },
     ));
-    // Ping: la tool `system_overview`.
+    // Ping: the `system_overview` tool.
     match llamar_mcp(
         web,
         opts,
@@ -260,15 +260,15 @@ pub fn doctor(web: &mut dyn Web, opts: &Opciones) -> Informe {
 }
 
 // ========================================================================= //
-// mdo.sh: resolver, descargar y delegar en el instalador
+// mdo.sh: resolve, download, and delegate to the installer
 // ========================================================================= //
 
 /// Delegated installation mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Modo {
-    /// Instalar.
+    /// Install.
     Instalar,
-    /// Diagnóstico (no instala).
+    /// Diagnostics (does not install).
     Diagnostico,
     /// Install on mobile via ADB.
     Pc,
@@ -290,14 +290,14 @@ impl Modo {
 pub struct OpcionesInstalador {
     /// Mode that is requested from the installer.
     pub modo: Modo,
-    /// URLs where the installer is searched, **in order** (the first one
-    /// responda gana).
+    /// URLs where the installer is searched, **in order** (the first one that
+    /// responds wins).
     pub urls: Vec<String>,
-    /// Ruta dentro del repo del instalador canónico.
+    /// Path inside the repo to the canonical installer.
     pub ruta_instalador: String,
     /// Owner/repo (for the Contents API, which does NOT cache).
     pub repo: String,
-    /// Dónde se descarga.
+    /// Where it is downloaded.
     pub destino_dir: PathBuf,
     /// Run the downloaded installer (if not, it just resolves it).
     pub ejecutar: bool,
@@ -320,14 +320,14 @@ impl Default for OpcionesInstalador {
     }
 }
 
-/// Resultado de resolver el instalador.
+/// Result of resolving the installer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstaladorResuelto {
     /// URL from which it was downloaded.
     pub url: String,
     /// Local path of the downloaded file.
     pub ruta: PathBuf,
-    /// Tamaño en bytes.
+    /// Size in bytes.
     pub tamano: usize,
     /// Does the size **match** what the Contents API says?
     pub fresco: Option<bool>,
@@ -335,9 +335,9 @@ pub struct InstaladorResuelto {
 
 /// Resolve, download and (optionally) run the installer.
 ///
-/// The script tried the URLs **in order** and kept the first one it found.
-/// descargaba algo; luego comparaba el `size` con la API de Contents (que no
-/// cachea) para avisar si lo ejecutado era viejo.
+/// The script tried the URLs **in order** and kept the first one that
+/// downloaded something; then it compared the `size` with the Contents API (which does not
+/// cache) to warn if what was executed was old.
 pub fn resolver_instalador(
     web: &mut dyn Web,
     opts: &OpcionesInstalador,
@@ -359,14 +359,14 @@ pub fn resolver_instalador(
     };
     std::fs::create_dir_all(&opts.destino_dir)
         .map_err(|e| ErrorPc::Io(format!("{}: {e}", opts.destino_dir.display())))?;
-    // The name comes from the URL (remote server): it is sanitized so that it does not
-    // pueda ser un `..` ni traer una ruta.
+    // The name comes from the URL (remote server): it is sanitized so that it
+    // cannot be `..` or contain a path.
     let ruta = opts.destino_dir.join(nombre_seguro(&url));
     crate::util_fs::write_atomic(&ruta, cuerpo.as_bytes(), 0o755)
         .map_err(|e| ErrorPc::Io(format!("{}: {e}", ruta.display())))?;
 
-    // Frescura: el `size` de la API de Contents (que NO cachea, al revés que
-    // el `raw`) contra el tamaño local.
+    // Freshness: the `size` from the Contents API (which does NOT cache, unlike
+    // `raw`) against the local size.
     let api_url = format!(
         "https://api.github.com/repos/{}/contents/{}?ref=main",
         opts.repo, opts.ruta_instalador
@@ -393,7 +393,7 @@ pub fn resolver_instalador(
     })
 }
 
-/// Delegar en el instalador (el `mdo.sh` de verdad).
+/// Delegate to the installer (the real `mdo.sh`).
 pub fn delegar_instalador(web: &mut dyn Web, opts: &OpcionesInstalador) -> Informe {
     let mut inf = Informe::nuevo("MEGADAEMON · delegar en el instalador");
     let resuelto = match resolver_instalador(web, opts) {
@@ -427,8 +427,8 @@ pub fn delegar_instalador(web: &mut dyn Web, opts: &OpcionesInstalador) -> Infor
             "si el comportamiento parece viejo, reintenta en unos minutos",
         )),
     }
-    // The mode is passed **as is**: the original script always commanded
-    // `--instalar` y el `--diagnostico` no llegaba nunca al instalador.
+    // The mode is passed **as-is**: the original script always passed
+    // `--instalar` and `--diagnostico` never reached the installer.
     inf.push(Linea::ok(
         "modo",
         format!("se delega con {}", opts.modo.flag()),
@@ -464,9 +464,9 @@ pub fn delegar_instalador(web: &mut dyn Web, opts: &OpcionesInstalador) -> Infor
     inf
 }
 
-/// **safe** filename from a URL.
+/// **Safe** filename from a URL.
 ///
-/// La URL la manda el servidor: si el nombre fuese `..` (o trajera una ruta),
+/// The URL is sent by the server: if the name were `..` (or carried a path),
 /// the write would go outside the destination directory.
 pub fn nombre_seguro(url: &str) -> String {
     let bruto = url.rsplit('/').next().unwrap_or("instalador.sh");
@@ -589,7 +589,7 @@ mod tests {
         let r = resolver_instalador(&mut w, &opts).expect("instalador");
         assert!(r.url.contains("instalador-megadaemon.sh"));
         assert_eq!(r.tamano, 10);
-        // El `size` de la API (10) coincide con el tamaño local (10).
+        // The `size` from the API (10) matches the local size (10).
         assert_eq!(r.fresco, Some(true));
         let _ = std::fs::remove_file(&r.ruta);
     }
@@ -617,17 +617,17 @@ mod tests {
         );
         assert_eq!(nombre_seguro("https://x/y/.."), "instalador.sh");
         assert_eq!(nombre_seguro("https://x/y/"), "instalador.sh");
-        // MEASURED (2026-12-01): the test asked for "etcpasswd"; what he does
-        // code (and what is SAFE) is to keep the LAST segment
-        // ("passwd"), without path and without "..": the file is never left
-        // directorio de destino.
+        // MEASURED (2026-12-01): the test asked for "etcpasswd"; what the
+        // code does (and what is SAFE) is keep the LAST segment
+        // ("passwd"), without path and without "..": the file never leaves
+        // the destination directory.
         assert_eq!(nombre_seguro("https://x/y/../../etc/passwd"), "passwd");
     }
 
     #[test]
     fn el_modo_diagnostico_llega_al_instalador() {
-        // El guion original SIEMPRE mandaba `--instalar`: el diagnóstico no
-        // never came.  Here yes.
+        // The original script ALWAYS sent `--instalar`: diagnostics never
+        // arrived. Here they do.
         let mut w = WebFalso::nuevo()
             .responde("https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/megadaemon-oneliner.sh", 200, "x")
             .responde("https://api.github.com/repos", 200, "{\"size\":1}");
