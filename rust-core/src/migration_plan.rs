@@ -2,32 +2,32 @@
 //!
 //! # The flow, in three steps (and in this order)
 //!
-//! 1. **Plan base determinista** ([`plan_base`]): se decide, con reglas
-//! verifiable, what is copied, what is excluded, what cannot be migrated and
-//! in what **order** it is migrated.  This plan is **not** dependent on any model.
-//! 2. **Consulta al modelo** ([`consultar_ia`]): el modelo entra por el
-//!    **gateway `megadaemon`** ([`crate::llm_gateway::chat_completions`],
-//! OpenAI endpoint - compatible with *routing* and *real fallback*).  The model
-//! receives the base plan in JSON and returns its **proposal**: the decisions
-//! per package and the **order** of migration.
+//! 1. **Deterministic base plan** ([`plan_base`]): decides with verifiable
+//!    rules what is copied, what is excluded, what cannot be migrated, and
+//!    in what **order** it is migrated. This plan does **not** depend on any model.
+//! 2. **Model query** ([`consultar_ia`]): the model goes through the
+//!    **`megadaemon` gateway** ([`crate::llm_gateway::chat_completions`],
+//!    OpenAI-compatible endpoint with *routing* and *real fallback*). The model
+//!    receives the base plan in JSON and returns its **proposal**: the decisions
+//!    per package and the migration **order**.
 //! 3. **Validation** ([`validar_plan_ia`]): **the model output is NOT
-//! trust**.  It checks the schema and a list of hard invariants:
-//! * every base plan package must appear exactly once;
-//! * you cannot invent packages that are not in inventory;
-//!    * la decisión sólo puede ser `copiar`, `excluir` o `no_migrable`;
-//!    * `no_migrable` exige motivo;
-//! * **AI can only limit**: it can exclude or demote, never
-//! expand the set to be migrated or the measured bytes;
-//! * the proposed **order** can only reorder packets that the plan
-//!      base marca como `copiar` (nunca meter uno nuevo).
+//!    trusted**. It checks the schema and a list of hard invariants:
+//!    * every base plan package must appear exactly once;
+//!    * you cannot invent packages that are not in inventory;
+//!    * the decision can only be `copiar`, `excluir`, or `no_migrable`;
+//!    * `no_migrable` requires a reason;
+//!    * **AI can only limit**: it can exclude or demote, never
+//!      expand the set to be migrated or the measured bytes;
+//!    * the proposed **order** can only reorder packages that the base plan
+//!      base plan marks as `copiar` (never insert a new one).
 //!
 //! If something doesn't add up, the contaminated rule is **discarded** and returned to the
 //! base plan: the end result is always *at least* as conservative
-//! like the deterministic plan.
+//! as the deterministic plan.
 //!
 //! The **raw proposal** and **validation** are saved in the plan
-//! ([`PlanMigracion::propuesta_ia`] y [`PlanMigracion::validacion`]): el
-//! bus can audit exactly what the AI ​​proposed and what was corrected.
+//! ([`PlanMigracion::propuesta_ia`] and [`PlanMigracion::validacion`]): the
+//! bus can audit exactly what the AI proposed and what was corrected.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -47,7 +47,7 @@ pub enum Decision {
 }
 
 impl Decision {
-    /// Nombre estable.
+    /// Stable name.
     pub fn as_str(self) -> &'static str {
         match self {
             Decision::Copiar => "copiar",
@@ -70,30 +70,30 @@ impl Decision {
 /// One plan rule (one per package).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Regla {
-    /// Paquete.
+    /// Package.
     pub paquete: String,
-    /// Qué se hace.
+    /// What action is taken.
     pub decision: Decision,
-    /// Por qué (obligatorio si `no_migrable`).
+    /// Reason (mandatory if `no_migrable`).
     pub motivo: String,
     /// Measured backup bytes of this packet.
     pub bytes: u64,
-    /// Clase de formato del backup.
+    /// Backup format class.
     pub clase: String,
     /// Does the decision come from the model or from the fixed rules?
     pub por_ia: bool,
 }
 
-/// Totales del plan.
+/// Plan totals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Totales {
-    /// Paquetes copiados.
+    /// Copied packages.
     pub copiados: usize,
-    /// Paquetes excluidos.
+    /// Excluded packages.
     pub excluidos: usize,
-    /// Paquetes no migrables.
+    /// Non-migratable packages.
     pub no_migrables: usize,
-    /// Bytes de los paquetes copiados.
+    /// Bytes of copied packages.
     pub bytes_copiados: u64,
     /// Bytes of all packets.
     pub bytes_totales: u64,
@@ -104,15 +104,15 @@ pub struct Totales {
 pub struct ValidacionIa {
     /// Was the response usable **without incident**?
     pub ok: bool,
-    /// Correcciones aplicadas.
+    /// Applied corrections.
     pub correcciones: Vec<String>,
-    /// Reglas descartadas.
+    /// Discarded rules.
     pub descartadas: Vec<String>,
-    /// Motivo del rechazo global (si lo hubo).
+    /// Global rejection reason (if any).
     pub motivo: Option<String>,
 }
 
-/// El plan.
+/// The migration plan.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlanMigracion {
     /// Rules, one per package.
@@ -120,7 +120,7 @@ pub struct PlanMigracion {
     /// **Migration order**: The packages that are copied, in the order in which
     /// should be migrated (the first in the list, the first).
     pub orden: Vec<String>,
-    /// Totales.
+    /// Totals.
     pub totales: Totales,
     /// Did the model participate?
     pub uso_ia: bool,
@@ -128,7 +128,7 @@ pub struct PlanMigracion {
     pub modelo: Option<String>,
     /// **Raw proposal** of the model (what was returned, uninterpreted).
     pub propuesta_ia: Option<String>,
-    /// **Validación** de esa propuesta (qué se corrigió y qué se descartó).
+    /// **Validation** of that proposal (what was corrected and what was discarded).
     pub validacion: Option<ValidacionIa>,
     /// Corrections applied when validating the model response.
     pub correcciones: Vec<String>,
@@ -136,14 +136,14 @@ pub struct PlanMigracion {
     pub descartadas: Vec<String>,
 }
 
-/// Construye el plan base **determinista**.
+/// Builds the **deterministic** base plan.
 ///
-/// Reglas (fijas, sin IA):
-/// * `.dat` / `.extdat` / `.med` / `.tar` ⇒ `copiar` (son los que se restauran).
-/// * `.app` (APK) ⇒ `copiar` (se necesita para reinstalar).
-/// * `.extra` / `.splits` / `.wfi` / `.cls` / `.msg` ⇒ `copiar` sólo si son
-///   pequeños; si no, `excluir` por peso (y el motivo lo dice).
-/// * Formatos no restaurables (`.png`, `.zip`, etc.) ⇒ `no_migrable`.
+/// Fixed rules (no AI):
+/// * `.dat` / `.extdat` / `.med` / `.tar` -> `copiar` (these are restored).
+/// * `.app` (APK) -> `copiar` (needed to reinstall).
+/// * `.extra` / `.splits` / `.wfi` / `.cls` / `.msg` -> `copiar` only if
+///   small; otherwise `excluir` due to size (with the reason noted).
+/// * Non-restorable formats (`.png`, `.zip`, etc.) -> `no_migrable`.
 ///
 /// The base **order** is deterministic: first the **largest** (it is what
 /// commands in time and space) and, equally, the name of the package.
@@ -181,9 +181,9 @@ pub fn plan_base(entradas: &[EntradaInventario], tope_bytes_extra: u64) -> PlanM
                 }
             }
             // The DOCUMENTED policy (line 144) says: '.extra / .splits /
-            // .wfi / .cls / .msg => copiar SOLO si son pequenos; si no,
+            // .wfi / .cls / .msg => copy ONLY if small; otherwise,
             // exclude by weight'.  The implementation always copied them =>
-            // el tope de bytes extra no se respetaba (test rojo
+            // the extra byte cap was not respected (failing test
             // the_ia_can_not_amplify, measured on 2026-11-23).
             ClaseBackup::SwiftCallsSms | ClaseBackup::SwiftWifi => {
                 if e.bytes > tope_bytes_extra {
@@ -251,7 +251,7 @@ fn orden_base(reglas: &[Regla]) -> Vec<String> {
     // MEASURED (2026-11-23): without this deduplication the order was
     // ["com.foo.bar","com.foo.bar","v3.1"] and the reordering proposed by
     // IA was being rejected with "1 packets ahead of base order" (the same
-    // duplicate packet toward the actual order != the AI ​​order).
+    // duplicate package made the actual order != the AI order).
     let mut orden: Vec<String> = Vec::new();
     for r in copia {
         if !orden.iter().any(|p| p == &r.paquete) {
@@ -272,8 +272,8 @@ pub fn paquete_de_nombre(nombre: &str) -> String {
         Some(p) => limpio[..p].trim(),
         None => limpio.trim(),
     };
-    // Swift nombra el APK `<pkg>.app`: si el nombre acababa en `.app`, ese
-    // sufijo es del formato, no del paquete.
+    // Swift names the APK `<pkg>.app`: if the name ended in `.app`, that
+    // suffix is part of the format, not the package.
     if let Some(p) = sin_ext.rfind(".app") {
         if p + 4 == sin_ext.len() {
             return sin_ext[..p].to_string();
@@ -283,7 +283,7 @@ pub fn paquete_de_nombre(nombre: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// La IA: pregunta y validación
+// AI: query and validation
 // ---------------------------------------------------------------------------
 
 /// The prompt that is sent to the model.
@@ -295,8 +295,8 @@ pub fn construir_prompt(base: &PlanMigracion, contexto: &str) -> String {
     construir_prompt_con_limite(base, contexto, 200)
 }
 
-/// Igual que [`construir_prompt`] pero **limitando** cuántas reglas van al
-/// modelo.
+/// Same as [`construir_prompt`] but **limiting** how many rules go to the
+/// model.
 ///
 /// Swift Backup's actual inventory is 64,143 files ⇒ 1,700+ packages:
 /// sending that to a model is token nonsense.  With the limit, to the model
@@ -351,15 +351,15 @@ pub fn construir_prompt_con_limite(
     )
 }
 
-/// Consulta al **gateway `megadaemon`** y devuelve la respuesta cruda.
+/// Queries the **`megadaemon` gateway** and returns the raw response.
 ///
-/// El gateway ([`crate::llm_gateway::chat_completions`]) es el punto de
-/// **official** entry: it speaks OpenAI-compatible and below it already does the
-/// *routing* and the actual *fallback* between providers (and the local SEERE).
+/// The gateway ([`crate::llm_gateway::chat_completions`]) is the **official**
+/// entry point: it speaks OpenAI-compatible HTTP and handles
+/// *routing* and actual *fallback* across providers (and local SEERE).
 ///
 /// If the gateway cannot (e.g. there is no model credential in the
-/// vault), se cae al [`crate::providers::execute_chat`] directo con la
-/// cascada del bus de servicios.  Si **ningún** modelo responde, se devuelve
+/// vault), falls back to direct [`crate::providers::execute_chat`] with the
+/// service bus cascade. If **no** model responds, returns
 /// `Err` and the plan remains **deterministic**.
 pub fn consultar_ia(
     prompt: &str,
@@ -370,7 +370,7 @@ pub fn consultar_ia(
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "megadaemon".to_string());
 
-    // 1) Gateway (OpenAI-compatible): es la vía normal.
+    // 1) Gateway (OpenAI-compatible): normal path.
     let cuerpo = json!({
         "model": modelo,
         "messages": [{
@@ -422,7 +422,7 @@ pub fn consultar_ia(
     }
 
     // 2) Service bus: real fallback chain on providers
-    //    habilitados del vault.
+    //    enabled in the vault.
     let vault = crate::providers::load_vault();
     let entradas: Vec<crate::service_bus::ServiceEntry> = vault
         .providers
@@ -469,10 +469,10 @@ pub fn consultar_ia(
 /// optional but, if it comes, it is also validated);
 /// * each package must exist in the base plan (no packages are invented);
 /// * the decision must be one of the three;
-/// * `no_migrable` exige motivo;
-/// * la IA **no puede ampliar**: si la base era `excluir`, la IA tampoco
-///   puede pasar a `copiar`;
-/// * el **orden** sólo puede contener paquetes que quedan en `copiar`.
+/// * `no_migrable` requires a reason;
+/// * the AI **cannot expand**: if the base was `excluir`, the AI cannot
+///   change it to `copiar`;
+/// * the **order** can only contain packages that remain `copiar`.
 pub fn validar_plan_ia(base: &PlanMigracion, respuesta: &str) -> (PlanMigracion, ValidacionIa) {
     let mut correcciones: Vec<String> = Vec::new();
     let mut descartadas: Vec<String> = Vec::new();
@@ -592,7 +592,7 @@ pub fn validar_plan_ia(base: &PlanMigracion, respuesta: &str) -> (PlanMigracion,
         }
     }
 
-    // --- El orden propuesto -------------------------------------------------
+    // --- Proposed order ---------------------------------------------------
     let mut orden = orden_base(&reglas_final);
     if let Some(propuesto) = v.get("order").and_then(|o| o.as_array()) {
         let mut orden_ia: Vec<String> = Vec::new();
@@ -693,7 +693,7 @@ fn calcular_totales(reglas: &[Regla]) -> Totales {
 }
 
 /// Get the JSON out of a model response (which may come wrapped in
-/// texto o en un bloque ```json).
+/// text or a ```json block).
 pub fn extraer_json(respuesta: &str) -> String {
     let t = respuesta.trim();
     if let Some(i) = t.find('{') {
@@ -748,7 +748,7 @@ mod tests {
 
     #[test]
     fn la_ia_no_puede_ampliar() {
-        let base = plan_base(&entradas(), 0); // con tope 0, `.cls` queda excluido
+        let base = plan_base(&entradas(), 0); // with cap 0, `.cls` is excluded
         let base_excluye = base
             .reglas
             .iter()
@@ -801,7 +801,7 @@ mod tests {
         let (plan, v) = validar_plan_ia(&base, resp);
         assert!(!v.ok);
         assert!(plan.descartadas.iter().any(|d| d.contains("com.inventado")));
-        // El paquete inventado no entra en el orden.
+        // The invented package does not enter the order.
         assert!(!plan.orden.contains(&"com.inventado".to_string()));
     }
 

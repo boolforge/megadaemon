@@ -1,29 +1,29 @@
-//! MegaDaemon v16 — AUTOMATIZACIÓN DE COMUNICACIONES.
+//! MegaDaemon v16 — COMMUNICATIONS AUTOMATION.
 //!
-//! Auto-answers, forwarding, call log and log of everything
-//! happens. This module is the "breakdown" part of the automation: the
-//! user decides what is done and this code does it **really**, without
-//! dry-run, without implicit locks and with permissions already granted to
-//! escribir mensajes.
+//! Auto-replies, forwarding, call log, and a log of everything that
+//! happens. This module is the "action" part of the automation: the
+//! user decides what is done and this code does it **for real**, without
+//! dry-run, without implicit locks, and with permissions already granted to
+//! write messages.
 //!
-//! ## Autorización
+//! ## Authorization
 //!
 //! The authorization lives in a consent file
 //! (`comms_consent.json`) that the user edits. By default **everything is
-//! concedido**: `auto_reply`, `forwarding`, `outgoing_allowed` y
-//! `allow_record_calls` a `true`, y `dry_run` a `false` (o sea: se ejecuta).
+//! granted**: `auto_reply`, `forwarding`, `outgoing_allowed`, and
+//! `allow_record_calls` to `true`, and `dry_run` to `false` (i.e., it executes).
 //! It is the user who writes it, not the program.
 //!
-//! ## Registro (lo que sí es innegociable)
+//! ## Logging (what is non-negotiable)
 //!
 //! Each decision produces an entry in the journal (`comms_journal.ndjson`)
-//! with: who, what, when and with what text. Without journal there is no audit, and
+//! with: who, what, when, and with what text. Without a journal there is no audit, and
 //! an automation that sends messages on behalf of someone without a trace is
-//! indistinguible de una application's de spam.
+//! indistinguishable from a spam app.
 
 use serde_json::{json, Value};
 
-/// Tipos de evento de comunicación.
+/// Communication event types.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommsEventKind {
     SmsReceived,
@@ -62,17 +62,17 @@ impl CommsEventKind {
     }
 }
 
-/// Evento de comunicación.
+/// Communication event.
 #[derive(Clone, Debug)]
 pub struct CommsEvent {
     pub kind: CommsEventKind,
     pub ts: i64,
-    /// Número (SMS) o identificador de la llamada.
+    /// Phone number (SMS) or call identifier.
     pub peer: String,
-    /// Cuerpo del SMS o nota.
+    /// SMS body or note.
     pub body: Option<String>,
     pub thread_id: Option<String>,
-    /// Duración de la llamada en segundos (si la hubo).
+    /// Call duration in seconds (if any).
     pub duration_secs: Option<u32>,
 }
 
@@ -102,7 +102,7 @@ impl CommsEvent {
 /// By default **all granted** (the user is the one who edits this file).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Consent {
-    /// Motor de automatizaciones de comunicación activo.
+    /// Communications automation engine active.
     pub enabled: bool,
     /// Automatically respond to incoming SMS.
     pub auto_reply: bool,
@@ -110,19 +110,19 @@ pub struct Consent {
     pub forwarding: bool,
     /// Allow outgoing messages on behalf of the user.
     pub outgoing_allowed: bool,
-    /// Permitir la grabación de llamadas.
+    /// Allow call recording.
     pub allow_record_calls: bool,
-    /// Modo simulación: si es `true` no se envía nada (sólo se registra).
+    /// Dry-run mode: if `true`, nothing is sent (only logged).
     pub dry_run: bool,
     /// Cap on responses per hour (0 = no cap).
     pub max_replies_per_hour: u32,
     /// Minimum seconds between two responses to the same interlocutor (0 = no limit).
     pub cooldown_secs: u64,
-    /// Interlocutores permitidos (vacío = todos).
+    /// Allowed peers (empty = all).
     pub allowed_peers: Vec<String>,
     /// Interlocutors banned by the user.
     pub blocked_peers: Vec<String>,
-    /// Plantilla de respuesta automática.
+    /// Auto-reply template.
     pub reply_template: String,
     /// Who is forwarded to (empty = no forwarding).
     pub forward_to: Option<String>,
@@ -153,13 +153,13 @@ impl Default for Consent {
 /// What the engine decides to do with an event.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CommsDecision {
-    /// Responder automáticamente.
+    /// Reply automatically.
     Reply { to: String, body: String },
-    /// Reenviar a un tercer destino.
+    /// Forward to a third destination.
     Forward { to: String, body: String },
-    /// Grabar la llamada.
+    /// Record the call.
     Record { peer: String, started_at: i64 },
-    /// Anotar en la bitácora.
+    /// Record in the journal.
     Log { note: String },
     /// There is nothing to do (or it cannot be done: the interlocutor is missing...).
     Ignore { reason: String },
@@ -189,17 +189,17 @@ impl CommsDecision {
     }
 }
 
-/// Historial mínimo: qué se ha contestado y cuándo.
+/// Minimal history: what has been replied to and when.
 #[derive(Clone, Debug, Default)]
 pub struct History {
     /// Epochs of submitted responses (for the hourly cap).
     pub replies: Vec<i64>,
-    /// Último mensaje enviado a cada interlocutor.
+    /// Last message sent to each peer.
     pub last_reply: Vec<(String, i64)>,
 }
 
 impl History {
-    /// Nº de respuestas en la hora que acaba de empezar (`now`).
+    /// Number of replies in the hour that just started (`now`).
     pub fn replies_in_last_hour(&self, now: i64) -> u32 {
         self.replies.iter().filter(|t| now - **t < 3600).count() as u32
     }
@@ -215,7 +215,7 @@ impl History {
 /// Is it allowed to act with this interlocutor?
 ///
 /// It only sends what the user configured: `blocked_peers` (his blacklist)
-/// y `allowed_peers` (su lista blanca; vacía = todos).
+/// and `allowed_peers` (their allowlist; empty = all).
 pub fn peer_allowed(consent: &Consent, peer: &str) -> bool {
     if consent.blocked_peers.iter().any(|p| p == peer) {
         return false;
@@ -315,7 +315,7 @@ pub fn decide(
 }
 
 // ========================================================================= //
-// Consentimiento: JSON y persistencia
+// Consent: JSON and persistence
 // ========================================================================= //
 
 pub fn consent_to_json(c: &Consent) -> Value {
@@ -429,7 +429,7 @@ pub fn append_journal(path: &str, entry: &Value) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// Lee las últimas `n` entradas del journal.
+/// Reads the last `n` entries from the journal.
 pub fn journal_tail(path: &str, n: usize) -> Vec<Value> {
     let Ok(txt) = std::fs::read_to_string(path) else {
         return Vec::new();

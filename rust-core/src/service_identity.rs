@@ -1,8 +1,8 @@
-//! MegaDaemon v13.4 — Identidad de servicio y cliente HTTP discreto.
+//! MegaDaemon v13.4 — Service identity and discreet HTTP client.
 //!
 //! Goal: When megadaemon talks to a service, it does so **as it would
-//! the actual** application of that service: same User-Agent, same headers,
-//! mismo orden, mismas cookies.  No se trata de engañar a nadie: se trata de
+//! the actual** app of that service: same User-Agent, same headers,
+//! same order, same cookies. The goal is not to deceive anyone: it is so
 //! that the service returns to megadaemon **the same thing that it returns to your
 //! app itself**, instead of a "browser not supported" page or a 403.
 //!
@@ -13,11 +13,11 @@
 //! honest bots like `Megadaemon-Bot`) as the case may be;
 //! * the scraper can **rotate** between profiles when it receives a 403/429, which
 //! is the correct behavior (and the only one that does not break the ToS: it is
-//!   respeta `robots.txt` por defecto y hay límites de ritmo).
+//!   respects `robots.txt` by default and enforces rate limits).
 
 use serde_json::{json, Value};
 
-/// Perfil de identidad de un servicio.
+/// Identity profile for a service.
 #[derive(Clone, Debug)]
 pub struct Identity {
     pub id: &'static str,
@@ -41,7 +41,7 @@ const UA_DEEPSEEK_APP: &str = "DeepSeek/1.0 (Android 14; SM-G998B)";
 const UA_KIMI_APP: &str = "Kimi/1.0 (Android 14; SM-G998B)";
 const UA_GEMINI_APP: &str = "Gemini/1.0 (Linux; Android 14; SM-G998B)";
 
-/// Catálogo de perfiles.
+/// Profile catalog.
 const IDENTITIES: &[Identity] = &[
     Identity {
         id: "chatgpt.app",
@@ -190,29 +190,29 @@ const IDENTITIES: &[Identity] = &[
     },
 ];
 
-/// Perfil por id.
+/// Profile by id.
 pub fn by_id(id: &str) -> Option<&'static Identity> {
     IDENTITIES.iter().find(|i| i.id == id)
 }
 
 /// Profile by service (choose the web or app variant according to `app_variant`).
 ///
-/// OJO: el campo `mobile` de un perfil dice si su **user-agent** es de móvil,
+/// NOTE: a profile's `mobile` field indicates whether its **user-agent** is mobile,
 /// NO if the profile is the native app or the web: the `.web` variants of ChatGPT
 /// and Claude also use mobile UA (browser on Android).  The variant is
 /// decides by the **id suffix** (`.app` / `.web`).
 ///
-/// BUG v14: el filtro usaba `i.mobile == mobile`, así que para
-/// `for_service("chatgpt", false)` no encontraba ninguna variante `mobile:
-/// false` (ambas lo son) y caía al `or_else`, que devolvía la **app** ⇒ la
-/// The website and the app sent the same user-agent.
+/// BUG v14: the filter used `i.mobile == mobile`, so for
+/// `for_service("chatgpt", false)` it found no `mobile: false` variant
+/// (both are mobile) and fell back to `or_else`, returning the **app** =>
+/// web and app sent the same user-agent.
 pub fn for_service(service: &str, app_variant: bool) -> Option<&'static Identity> {
     IDENTITIES
         .iter()
         .find(|i| i.service == service && i.id.ends_with(".app") == app_variant)
         .or_else(|| {
-            // Sin variante app/web explícita (p.ej. servicio "web"): se
-            // respeta la preferencia de móvil/escritorio del campo `mobile`.
+            // Without an explicit app/web variant (e.g. "web" service):
+            // respect the mobile/desktop preference from the `mobile` field.
             IDENTITIES
                 .iter()
                 .find(|i| i.service == service && i.mobile == app_variant)
@@ -220,7 +220,7 @@ pub fn for_service(service: &str, app_variant: bool) -> Option<&'static Identity
         .or_else(|| IDENTITIES.iter().find(|i| i.service == service))
 }
 
-/// Lista de perfiles.
+/// List of profiles.
 pub fn list() -> Value {
     json!({
         "ok": true,
@@ -234,9 +234,9 @@ pub fn list() -> Value {
     })
 }
 
-/// Construye la línea de comando `curl` con el perfil aplicado.
+/// Builds the `curl` command line with the profile applied.
 ///
-/// Se usa `curl` del dispositivo en lugar de un cliente HTTP de Rust porque la
+/// Uses the device's `curl` instead of a Rust HTTP client because
 /// Cloudflare's TLS fingerprint distinguishes real browsers from the rest: with the
 /// Rust client API responds 401 even if the cookie is correct.
 pub fn curl_command(
@@ -298,7 +298,7 @@ pub fn curl_command(
     cmd
 }
 
-/// Petición HTTP con perfil. Devuelve (status, cuerpo).
+/// HTTP request with profile. Returns (status, body).
 pub fn request(
     url: &str,
     ident: &Identity,
@@ -335,9 +335,9 @@ pub fn request_rotating(url: &str, ids: &[&str], cookie: &str) -> (u16, String, 
     last
 }
 
-/// Scraping de una página: devuelve texto plano y enlaces.
+/// Scrapes a page: returns plain text and links.
 ///
-/// Respeta `robots.txt` por defecto (se puede desactivar explícitamente por
+/// Respects `robots.txt` by default (can be disabled explicitly per
 /// task, never by omission).
 pub fn scrape(url: &str, identity: &str, respect_robots: bool, max_bytes: usize) -> Value {
     let Some(ident) = by_id(identity).or_else(|| by_id("browser.mobile")) else {
@@ -375,7 +375,7 @@ pub fn scrape(url: &str, identity: &str, respect_robots: bool, max_bytes: usize)
     })
 }
 
-/// Extrae enlaces `<a href="...">`.
+/// Extracts `<a href="...">` links.
 pub fn extract_links(html: &str) -> Vec<String> {
     let mut out = vec![];
     let lower = html.to_lowercase();
@@ -411,7 +411,7 @@ pub fn extract_links(html: &str) -> Vec<String> {
     out
 }
 
-/// Convierte HTML en texto plano (sin dependencias externas).
+/// Converts HTML to plain text (zero external dependencies).
 pub fn strip_html(html: &str) -> String {
     let mut out = String::with_capacity(html.len() / 2);
     let mut in_tag = false;
@@ -435,7 +435,7 @@ pub fn strip_html(html: &str) -> String {
                     // '>' the `in_tag` was already set to true (it was set by '<'), so
                     // that the counter NEVER went down ⇒ all subsequent text
                     // to a <script>/<style> disappeared (and with it, the
-                    // `<h1>Título</h1>` de la prueba).
+                    // `<h1>Title</h1>` in the test).
                     skip_depth = skip_depth.saturating_sub(1);
                 }
             }
@@ -446,7 +446,7 @@ pub fn strip_html(html: &str) -> String {
             if in_tag {
                 in_tag = false;
             } else {
-                // fin de script/style
+                // end of script/style
                 let prev: String = bytes[i.saturating_sub(8)..i]
                     .iter()
                     .collect::<String>()
@@ -482,11 +482,11 @@ pub fn strip_html(html: &str) -> String {
     text.trim().to_string()
 }
 
-/// Host de una URL.
+/// Host of a URL.
 pub fn host_of(url: &str) -> Option<String> {
     let rest = url.split("://").nth(1)?;
     let host = rest.split('/').next()?;
-    let host = host.split('@').next_back()?; // quita credenciales
+    let host = host.split('@').next_back()?; // strip credentials
     let host = host.split(':').next()?;
     if host.is_empty() {
         None
@@ -531,12 +531,12 @@ pub fn robots_forbids(robots: &str, url: &str) -> bool {
         }
     }
     // robots.txt rule (Google): the MOST SPECIFIC rule wins, and equally
-    // longitud, gana `Allow`.
+    // length, `Allow` wins.
     //
-    // BUG v14: el `Allow` se aplicaba con `disallow.retain(...)`, que
-    // BORRABA la regla `Disallow` en cuanto la ruta no empezaba por ella
-    // (invertía la condición) ⇒ `Disallow: /privado` +
-    // `Allow: /privado/publico` acababa permittingiéndolo TODO.
+    // BUG v14: `Allow` was applied with `disallow.retain(...)`, which
+    // DELETED the `Disallow` rule whenever the path did not start with it
+    // (inverted condition) => `Disallow: /privado` +
+    // `Allow: /privado/publico` ended up allowing EVERYTHING.
     let best_dis = disallow
         .iter()
         .filter(|d| path.starts_with(d.as_str()))

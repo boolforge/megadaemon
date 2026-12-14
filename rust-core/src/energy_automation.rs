@@ -1,26 +1,26 @@
-//! MegaDaemon v16 — AUTOMATIZACIÓN DE ENERGÍA Y THERMAL.
+//! MegaDaemon v16 — POWER AND THERMAL AUTOMATION.
 //!
 //! In the S21 Ultra there are **two** energy saving systems coexisting:
 //!
-//! * `XtremeBS` (módulo Magisk v2.1.4, "Xtreme Battery Saver" de DethByte64):
-//!   un daemon (`XtremeBSd`) + un controlador (`XBSctl` con `start/stop/
-//!   pause/resume/safe`) + una WebUI en `127.0.0.1:8081`;
-//! * Android itself, with the *app lifecycle* and *protection of
-//! Samsung battery* (`mProtectionThreshold: 80` measured on mobile).
+//! * `XtremeBS` (Magisk module v2.1.4, "Xtreme Battery Saver" by DethByte64):
+//!   a daemon (`XtremeBSd`) + a controller (`XBSctl` with `start/stop/
+//!   pause/resume/safe`) + a WebUI at `127.0.0.1:8081`;
+//! * Android itself, with the *app lifecycle* and *Samsung battery
+//!   protection* (`mProtectionThreshold: 80` measured on mobile).
 //!
-//! This module **does not replace** XtremeBS: it *integrates* it. Read your real status,
-//! uses it as the source of the policy and decides on its own what the module
-//! no cubre (límite de carga, Política térmica, veto de tareas pesadas).
+//! This module **does not replace** XtremeBS: it *integrates* it. It reads its real status,
+//! uses it as the source of the policy, and decides on its own what the module
+//! does not cover (charge limit, thermal policy, heavy task veto).
 //!
-//! ## Pureza
+//! ## Purity
 //!
 //! Does not touch the device: receives an already measured [`Snapshot`] and returns a
-//! [`Decision`]. El runtime (`crate::automation_runtime`) es quien mide y quien
+//! [`Decision`]. The runtime (`crate::automation_runtime`) performs measurement and
 //! applies. Thus the policy is testable and auditable.
 
 use serde_json::{json, Value};
 
-/// Zona térmica del dispositivo.
+/// Device thermal zone.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThermalZone {
     pub name: String,
@@ -35,11 +35,11 @@ pub struct XtremeBsInfo {
     pub version: Option<String>,
     /// The `XtremeBSd` daemon is running.
     pub daemon_running: bool,
-    /// Ruta del controlador `XBSctl` (si existe).
+    /// Path to the `XBSctl` controller (if it exists).
     pub ctl_path: Option<String>,
-    /// Modo agresivo.
+    /// Aggressive mode.
     pub aggressive: Option<bool>,
-    /// Lista blanca de apps que XtremeBS no mata.
+    /// Allowlist of apps that XtremeBS does not kill.
     pub whitelist: Vec<String>,
     /// Number of apps that the module says it has killed.
     pub killed: usize,
@@ -48,24 +48,24 @@ pub struct XtremeBsInfo {
     pub app_version: Option<String>,
 }
 
-/// Estado real del dispositivo en materia de energía.
+/// Actual device power state.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
-    /// % de batería.
+    /// Battery %.
     pub capacity_pct: Option<u8>,
     pub charging: bool,
     pub usb: bool,
-    /// Temperatura de la batería en °C.
+    /// Battery temperature in °C.
     pub battery_temp_c: Option<f32>,
     /// CPU temperature in °C (the "BIG" zone if there is no CPU sensor).
     pub cpu_temp_c: Option<f32>,
     pub thermal_zones: Vec<ThermalZone>,
-    /// Modo ahorro del sistema (`settings get global low_power`).
+    /// System battery saver mode (`settings get global low_power`).
     pub system_power_save: bool,
     pub governor: Option<String>,
-    /// Límite de carga vigente en el dispositivo (Samsung: 80 %).
+    /// Active charge limit on the device (Samsung: 80%).
     pub charge_limit_pct: Option<u8>,
-    /// El dispositivo admite límite de carga.
+    /// Device supports charge limiting.
     pub charge_limit_supported: bool,
     pub xbs: XtremeBsInfo,
 }
@@ -89,12 +89,12 @@ impl Snapshot {
     }
 }
 
-/// De dónde sale un perfil.
+/// Where a profile originates from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProfileSource {
     /// Comes with MegaDaemon.
     Builtin,
-    /// Importado del XtremeBS instalado.
+    /// Imported from the installed XtremeBS.
     XtremeBs,
     /// User defined.
     User,
@@ -123,15 +123,15 @@ impl ProfileSource {
 pub struct Profile {
     pub name: String,
     pub enabled: bool,
-    /// Cargar como máximo hasta este %.
+    /// Charge up to this % at most.
     pub charge_limit_pct: Option<u8>,
-    /// No empezar a cargar por debajo de este %.
+    /// Do not start charging below this %.
     pub charge_start_pct: Option<u8>,
     /// Thermal threshold in °C: above, heavy work is banned.
     pub thermal_limit_c: Option<f32>,
     /// Allows heavy tasks with this profile.
     pub heavy_allowed: bool,
-    /// Tope de CPU (%) que se puede fijar.
+    /// CPU cap (%) that can be set.
     pub max_cpu_percent: Option<u8>,
     pub source: ProfileSource,
 }
@@ -171,12 +171,12 @@ pub struct Decision {
     pub reasons: Vec<String>,
 }
 
-/// Perfiles que trae MegaDaemon de serie.
+/// Built-in MegaDaemon profiles.
 ///
-/// * `normal`: comportamiento equilibrado, sin topes de carga agresivos.
-/// * `conservacion`: para días largos; limita la carga al 80 % y veta el
-///   trabajo pesado por debajo del 25 % de batería.
-/// * `viaje`: carga hasta el 90 % pero no pasa del 85 % enPlugged.
+/// * `normal`: balanced behavior, no aggressive charge caps.
+/// * `conservacion`: for long days; caps charging at 80% and vetoes
+///   heavy work below 25% battery.
+/// * `viaje`: charges up to 90% but does not exceed 85% while plugged in.
 pub fn builtin_profiles() -> Vec<Profile> {
     vec![
         Profile {
@@ -333,7 +333,7 @@ pub fn choose_profile(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> 
         }
     }
     // If the mobile is very hot, the most restrictive profile wins.
-    // `f32` no implementa `Ord`: el minimo se calcula con `f32::min`.
+    // `f32` does not implement `Ord`: minimum is computed with `f32::min`.
     let min_limit = profiles
         .iter()
         .filter(|p| p.enabled)
@@ -451,7 +451,7 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
     }
 
     // 4. The XtremeBS controls the real state: if it is in "safe mode",
-    //    no se toca nada heavy.
+    //    nothing heavy is touched.
     if snap.xbs.module_present {
         reasons.push(format!(
             "XtremeBS {} detectado (daemon {}) → la política lo respeta",
@@ -476,14 +476,14 @@ pub fn decide(snap: &Snapshot, profiles: &[Profile], explicit: &str) -> Decision
 }
 
 // ========================================================================= //
-// Parseo de la medición
+// Measurement parsing
 // ========================================================================= //
 
 fn f(v: &str) -> Option<f32> {
     v.trim().parse::<f32>().ok()
 }
 
-/// Parsea la medición en formato `clave=valor` que produce el runtime.
+/// Parses the `key=value` measurement format produced by the runtime.
 ///
 /// Format designed to be stable and easy to test:
 /// ```text
@@ -547,7 +547,7 @@ pub fn parse_snapshot(text: &str) -> Snapshot {
 }
 
 // ========================================================================= //
-// JSON / persistencia
+// JSON / persistence
 // ========================================================================= //
 
 /// Snapshot → JSON (for the MCP tool and the CLI).

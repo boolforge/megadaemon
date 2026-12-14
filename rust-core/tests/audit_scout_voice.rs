@@ -1,23 +1,23 @@
 //! ===================================================================
-//! audit_scout_voice.rs — Auditoría adversarial del parche de seguridad
-//! of the VOICE (AUDIT-VOICE-01..05), on the tree as it is.
+//! audit_scout_voice.rs — Adversarial audit of the VOICE security
+//! patch (AUDIT-VOICE-01..05), on the tree as-is.
 //!
-//! Reglas de la ronda:
-//!   * sólo tests: no se toca `src/`.
+//! Round rules:
+//!   * tests only: `src/` is not touched.
 //! * each finding is reproduced with a test that FAILS (or, if necessary
 //! static, it is documented with file:line and it is said why it is not
-//!     puede reproducir de forma hermética).
+//!     hermetically reproducible).
 //! *no real secrets: test tokens are synthetic.
 //!
-//! Contrato auditado (rust-core/src/voice_runtime.rs):
-//!   * AUDIT-VOICE-01: allow-list `ALLOWED` (línea 370) + `is_allowed`
-//!     (396) sustituye a la deny-list `VETOED` (341) / `is_vetoed` (387).
+//! Audited contract (rust-core/src/voice_runtime.rs):
+//!   * AUDIT-VOICE-01: allowlist `ALLOWED` (line 370) + `is_allowed`
+//!     (396) replaces denylist `VETOED` (341) / `is_vetoed` (387).
 //!   * AUDIT-VOICE-02: `SECRET_PREFIXES` (411) + `looks_like_secret` (434)
-//!     + `redact` (458) + `redact_value` (474) preservando `HASH_FIELDS`.
-//!   * AUDIT-VOICE-03: `broadcast` (641) redacta la línea ANTES de los
-//!     canales 1-3 (journal, sync, tablón) con `flock` (`append_locked`, 612).
-//!   * AUDIT-VOICE-04: escritura bajo `flock`.
-//!   * AUDIT-VOICE-05: `handle("act")` con `action:"do"` exige `confirm` (990).
+//!     + `redact` (458) + `redact_value` (474) preserving `HASH_FIELDS`.
+//!   * AUDIT-VOICE-03: `broadcast` (641) redacts the line BEFORE
+//!     channels 1-3 (journal, sync, board) with `flock` (`append_locked`, 612).
+//!   * AUDIT-VOICE-04: writing under `flock`.
+//!   * AUDIT-VOICE-05: `handle("act")` with `action:"do"` requires `confirm` (990).
 //! ===================================================================
 
 use megadaemon_core::voice_runtime as vr;
@@ -26,8 +26,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-/// `MEGADAEMON_STATE_DIR` es global al proceso: los tests que lo tocan se
-/// serializan para que no se pisen (mismo patrón que `audit_scout_auth.rs`).
+/// `MEGADAEMON_STATE_DIR` is process-global: tests that touch it are
+/// serialized to avoid clobbering each other (same pattern as `audit_scout_auth.rs`).
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
 fn lock_env() -> MutexGuard<'static, ()> {
@@ -43,7 +43,7 @@ fn state_dir(tag: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("state dir");
     std::env::set_var("MEGADAEMON_STATE_DIR", dir.to_string_lossy().to_string());
-    // El bus necesita su tablón: `Mesh::open` lo crea.
+    // The bus needs its board: `Mesh::open` creates it.
     let _ = megadaemon_core::mesh::Mesh::open(&dir.to_string_lossy());
     dir
 }
@@ -51,17 +51,17 @@ fn state_dir(tag: &str) -> PathBuf {
 // ------------------------------------------------------------------------ //
 // VOICE-01 (P0) — the writer only examines tokens delimited by SPACES
 // and requires the credential prefix to be at the START of the token.
-// Consecuencia: un secreto pegado a otra cosa (`key=`, comillas, query
+// Consequence: a secret attached to something else (`key=`, quotes, query
 // string) is NOT written and output as is to the journal, sync and board.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice01_redact_no_deja_el_secreto_cuando_va_pegado() {
     let casos = [
-        format!("token={}", SEC),                     // prefijo pegado
-        format!("\"{}\"", SEC),                       // entre comillas
+        format!("token={}", SEC),                     // attached prefix
+        format!("\"{}\"", SEC),                       // inside quotes
         format!("https://x/cb?access_token={}", SEC), // query string
-        format!("Authorization: {}", SEC),            // cabecera
-        format!("Bearer {}", SEC),                    // esquema
+        format!("Authorization: {}", SEC),            // header
+        format!("Bearer {}", SEC),                    // scheme
     ];
     let mut fugados = vec![];
     for c in &casos {
@@ -83,9 +83,9 @@ fn voice01_redact_no_deja_el_secreto_cuando_va_pegado() {
 
 // ------------------------------------------------------------------------ //
 // VOICE-02 (P0) — the message that the voice deposits in the peer's MAILBOX
-// (estado compartido => tablero => repo) NO pasa por el redactor:
-// `speak()` sólo redacta la COPIA que devuelve (voice_runtime.rs:958),
-// el mensaje que se escribe va en claro (`webui::node_message`, webui.rs:873).
+// (shared state => board => repo) does NOT go through the redactor:
+// `speak()` only redacts the COPY it returns (voice_runtime.rs:958),
+// the written message goes in plaintext (`webui::node_message`, webui.rs:873).
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice02_el_mensaje_al_buzon_del_peer_no_lleva_secretos() {
@@ -117,14 +117,14 @@ fn voice02_el_mensaje_al_buzon_del_peer_no_lleva_secretos() {
 }
 
 // ------------------------------------------------------------------------ //
-// VOICE-03 (control, verde) — la allow-list es la puerta real del ejecutor:
-// fuera de `ALLOWED` no se ejecuta nada.  Comprueba también la
+// VOICE-03 (control, green) — the allowlist is the executor's real gate:
+// nothing outside `ALLOWED` executes. Also checks the
 // normalization (capital letters and spaces) that the round asked.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
     // DECISION OF THE CHIEF (2026-12-03): the voice can act on the
-    // dispositivo y el repo; lo UNICO vetado es reiniciar.
+    // device and repo; the ONLY vetoed action is rebooting.
     for tool in vr::vetoed_tools() {
         assert!(
             !vr::is_allowed(tool),
@@ -175,7 +175,7 @@ fn voice03_la_allow_list_rechaza_lo_destructivo_y_normaliza_el_nombre() {
     println!("[VOICE-03] allow-list verificada (normalización trim+lowercase confirmada)");
 }
 
-// VOICE-04 (control, verde) — AUDIT-VOICE-05: `do` exige `confirm: true`.
+// VOICE-04 (control, green) — AUDIT-VOICE-05: `do` requires `confirm: true`.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice04_la_accion_do_exige_confirmacion() {
@@ -198,23 +198,23 @@ fn voice04_la_accion_do_exige_confirmacion() {
 
 // ------------------------------------------------------------------------ //
 // VOICE-05 (P2) — the allow-list announces tools that DO NOT exist in the registry
-// de MCP: `mesh_snapshot` no está en `mcp_ext::tool_definitions()` ni es una
-// de las ramas especiales del ejecutor => entrada muerta.
+// MCP registry: `mesh_snapshot` is not in `mcp_ext::tool_definitions()` nor one
+// of the executor's special branches => dead entry.
 // ------------------------------------------------------------------------ //
 #[test]
 fn voice05_la_allow_list_no_contiene_tools_inexistentes() {
     // The REAL voice list (a single source of truth): before the test
-    // llevaba una COPIA a mano => se quedó vieja (anunciaba 11 tools
-    // inexistentes y la real no se comprobaba).
+    // maintained a manual COPY => it went stale (advertised 11 nonexistent
+    // tools and the real list was not checked).
     let allowed = vr::allowed_tools();
     // Those executed by the executor himself (special branches).
     let especiales = vr::special_tools();
-    // OJO: `tool_definitions()` devuelve un ARRAY JSON de tools (no un
+    // NOTE: `tool_definitions()` returns a JSON ARRAY of tools (not an
     // object with the key "tools"): reading it as an object would give a record
     // empty and the test would be a false positive.
-    // El catalogo CANONICO es `mcp_server::tool_definitions()` (es lo que
-    // sirve `tools/list`: 51 tools).  `mcp_ext::tool_definitions()` es solo
-    // una parte => usarlo aqui daria falsos positivos.
+    // The CANONICAL catalog is `mcp_server::tool_definitions()` (what
+    // `tools/list` serves: 51 tools). `mcp_ext::tool_definitions()` is only
+    // a subset => using it here would produce false positives.
     let defs = megadaemon_core::mcp_server::tool_definitions();
     let registro: Vec<String> = defs
         .as_array()
@@ -254,7 +254,7 @@ fn voice05_la_allow_list_no_contiene_tools_inexistentes() {
 }
 
 // ------------------------------------------------------------------------ //
-// VOICE-06 (P2) — `redact()` destruye el texto: parte por ESPACIOS y lo
+// VOICE-06 (P2) — `redact()` destroys formatting: splits on WHITESPACE and
 // re-joins with a single space.  A multiline text (a stack trace, a
 // JSON) output on a single line, and a secret split by a line break
 // It is only half written.
@@ -281,7 +281,7 @@ fn voice06_redact_no_debe_destruir_el_texto() {
 }
 
 // ------------------------------------------------------------------------ //
-// VOICE-07 (P2) — `redact_value` redacta los VALORES pero no las CLAVES:
+// VOICE-07 (P2) — `redact_value` redacts VALUES but not KEYS:
 // a credential used as a field name comes out as is.
 // ------------------------------------------------------------------------ //
 #[test]

@@ -1,6 +1,6 @@
-//! `mantenimiento` — el **plano de control** de las operaciones del móvil.
+//! `mantenimiento` — the **control plane** for mobile operations.
 //!
-//! POR QUÉ EXISTE
+//! WHY IT EXISTS
 //! ---------------
 //! The boss asked (2026-11-30) that the **web** could be **updated,
 //! recover, restore and repair** the system.  The shelling commands already
@@ -8,32 +8,32 @@
 //! each one lives in its module and with its own type of entry.  This module
 //! is the **only** dispatcher that:
 //!
-//! * traduce una **acción** (`"actualizar"`, `"reparar"`, …) a la llamada
-//!   nativa que corresponde;
+//! * translates an **action** (`"actualizar"`, `"reparar"`, ...) to the
+//!   corresponding native call;
 //! * returns **always JSON** (cockpit and MCP speak JSON);
 //! * **does not let the daemon die**: each action goes within a
 //! `catch_unwind`, so a panic over a problem does not knock down the cockpit
 //! (which is the process on which the tunnel depends).
 //!
-//! REGLA DE ORO
+//! GOLDEN RULE
 //! ------------
 //! * **Zero `Command::new`** in this module: everything is [`crate::mobile`].
 //! * Secrets **are not printed**: only their `sha16`.
-//! * Nada destructivo sin `accion` explícita: `"estado"` no toca el disco.
+//! * Nothing destructive without an explicit `accion`: `"estado"` does not touch disk.
 //!
-//! LAS ACCIONES
+//! ACTIONS
 //! ------------
 //! | action | what does it do | native |
 //! |--------------|---------------------------------------------|-----------------------|
-//! | `estado`     | el parte consolidado (no toca nada)        | varios                |
-//! | `comprobar`  | ¿hay versión nueva?                          | `auto_update::estado` |
-//! | `actualizar` | instala la versión nueva y reinicia        | `auto_update`         |
-//! | `verificar`  | comprueba el entorno y los ficheros         | `fix` + `verificar`   |
-//! | `reparar`    | arregla lo que se pueda                      | `fix::arreglar`       |
-//! | `restaurar`  | restaura un fichero o un árbol de un backup | `restaurar`           |
-//! | `recuperar`  | levanta el túnel (lo tiró el watchdog)      | `canal::recuperar`    |
-//! | `instalar`   | (re)instala el stack                         | `instalar`            |
-//! | `selftest`   | la prueba de humo del instalador             | `instalar::selftest`  |
+//! | `estado`     | consolidated status report (read-only)      | several               |
+//! | `comprobar`  | is there a new version?                     | `auto_update::estado` |
+//! | `actualizar` | installs the new version and restarts       | `auto_update`         |
+//! | `verificar`  | checks environment and files                | `fix` + `verificar`   |
+//! | `reparar`    | fixes whatever can be fixed                 | `fix::arreglar`       |
+//! | `restaurar`  | restores a file or tree from a backup       | `restaurar`           |
+//! | `recuperar`  | brings up the tunnel (stopped by watchdog)  | `canal::recuperar`    |
+//! | `instalar`   | (re)installs the stack                      | `instalar`            |
+//! | `selftest`   | installer smoke test                        | `instalar::selftest`  |
 
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -45,7 +45,7 @@ use crate::mobile::instalador::{auto_update, canal, fix, instalar};
 /// The actions that the dispatcher understands.
 ///
 /// MEASURED (2026-11-30): it is the list that the cockpit publishes in
-/// `/api/mantenimiento` para que el cliente (navegador o MCP) sepa qué
+/// `/api/mantenimiento` so the client (browser or MCP) knows what it
 /// You can order without guessing.
 pub const ACCIONES: &[&str] = &[
     "estado",
@@ -97,7 +97,7 @@ pub fn dispatch(args: &Value) -> Value {
         Err(panico) => {
             // Panic is swallowed here YES (unlike the runtime of the
             // mobile): the process that serves the cockpit cannot die by
-            // una operación de mantenimiento.
+            // a maintenance operation.
             let detalle = panico
                 .downcast_ref::<&str>()
                 .map(|s| (*s).to_string())
@@ -119,7 +119,7 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config)
         // MEASURED (2026-12-04, the boss): the panel says "play: restart the
         // daemon" and there was no way to do it without going through "update".
         "reiniciar" | "restart" => con_accion("reiniciar", fix::reiniciar(cfg)),
-        // MEASURED (2026-12-04, el jefe): "en update y demas, deberia aparecer
+        // MEASURED (2026-12-04, the boss): "in update and others, the
         // version history". The panel gave three links and nothing more.
         // MEASURED (2026-12-05, the boss): the panel "Version history" said
         // "No versions on disk" with dozens of updates installed: the old
@@ -161,12 +161,12 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config)
         "recuperar" | "recover" => con_accion("recuperar", canal::recuperar(cfg)),
         "instalar" | "install" => {
             let mut opts = instalar::Opciones::default();
-            // MEASURED (2026-11-30): `instalar::Modo` sólo tiene
-            // {Diagnostico, Instalar, Selftest}; "movil" y "pc" son
-            // `instalar::Destino` (DÓNDE se instala), no el modo.  Se
+            // MEASURED (2026-11-30): `instalar::Modo` only has
+            // {Diagnostico, Instalar, Selftest}; "movil" and "pc" are
+            // `instalar::Destino` (WHERE to install), not the mode. Preserves
             // maintains the dispatcher's intent: "install" (and its two
             // target variants) actually install; by default, only
-            // diagnóstico.
+            // diagnostics.
             let modo = args.get("modo").and_then(|v| v.as_str());
             opts.modo = match modo {
                 Some("instalar") | Some("movil") | Some("pc") => instalar::Modo::Instalar,
@@ -200,7 +200,7 @@ fn ejecutar(accion: &str, args: &Value, cfg: &crate::mobile::instalador::Config)
     }
 }
 
-/// Envuelve un [`crate::repair_environment::Veredicto`] en la respuesta web.
+/// Wraps a [`crate::repair_environment::Veredicto`] in the web response.
 fn con_accion(accion: &str, v: crate::repair_environment::Veredicto) -> Value {
     let mut out = v.a_json();
     if let Some(o) = out.as_object_mut() {
@@ -253,7 +253,7 @@ fn verificar(cfg: &crate::mobile::instalador::Config) -> Value {
 
 /// Restore **a file** from a backup.
 ///
-/// Parámetros: `origen`, `destino`, `sha` (opcional) y `modo` (opcional,
+/// Parameters: `origen`, `destino`, `sha` (optional), and `modo` (optional,
 /// 0644 by default).  If `sha` is passed, the origin is **only** restored if
 /// its SHA-256 matches ⇒ a corrupt backup does not propagate.
 fn restaurar(args: &Value) -> Value {
@@ -276,11 +276,11 @@ fn restaurar(args: &Value) -> Value {
 
 /// Restore a **tree** from a backup, guided by a manifest.
 ///
-/// Parámetros: `backup`, `destino` y `manifiesto` (opcional: si no se pasa,
+/// Parameters: `backup`, `destino`, and `manifiesto` (optional: if omitted,
 /// is calculated on the backup itself ⇒ whatever is there is restored, and each
 /// file is verified against **your** SHA, which is the only one that makes sense).
 ///
-/// Las rutas inseguras (`..` o absolutas) se rechazan
+/// Unsafe paths (`..` or absolute) are rejected
 /// ([`crate::mobile::verificar::ruta_segura`]).
 fn restaurar_arbol(args: &Value) -> Value {
     let Some(backup) = args.get("backup").and_then(|v| v.as_str()) else {
@@ -319,8 +319,8 @@ fn restaurar_arbol(args: &Value) -> Value {
 /// The manifest (relative path → SHA-256) of a directory.
 ///
 /// The SHA of the **content** of each file is used
-/// ([`crate::mobile::supervisor::sha256_hex`]).  Los enlaces simbólicos **no**
-/// se siguen (un backup con un symlink a `/data` podría escribir fuera).
+/// ([`crate::mobile::supervisor::sha256_hex`]). Symlinks are **not**
+/// followed (a backup with a symlink to `/data` could write outside).
 fn manifiesto_de_directorio(dir: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let mut stack = vec![(dir.to_path_buf(), String::new())];

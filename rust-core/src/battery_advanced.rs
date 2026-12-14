@@ -247,7 +247,7 @@ fn read_i64(dir: &Path, name: &str) -> Option<i64> {
 fn normalize_temp(raw: i64) -> f32 {
     let v = raw.abs();
     if v > 1000 {
-        // Algunos kernels publicar mili-grados.
+        // Some kernels publish milli-degrees.
         raw as f32 / 1000.0
     } else {
         raw as f32 / 10.0
@@ -437,7 +437,7 @@ pub struct PowerProfile {
     pub doze_enabled: bool,
     /// Force Google Play Services into Doze (Universal GMS Doze style).
     pub gms_doze: bool,
-    /// Bucket de App Standby objetivo (`active`, `working_set`, `frequent`,
+    /// Target App Standby bucket (`active`, `working_set`, `frequent`,
     /// `rare`, `restricted`).
     pub app_standby_bucket: String,
     /// Restrict the background execution of the managed apps.
@@ -529,13 +529,13 @@ pub fn profiles() -> Vec<PowerProfile> {
     ]
 }
 
-/// Devuelve un perfil por su nombre (`None` si no existe).
+/// Returns a profile by name (`None` if it does not exist).
 pub fn profile(name: &str) -> Option<PowerProfile> {
     profiles().into_iter().find(|p| p.name == name)
 }
 
 // ---------------------------------------------------------------------------
-// Acciones
+// Actions
 // ---------------------------------------------------------------------------
 
 /// Action proposed by the planner.
@@ -551,18 +551,18 @@ pub enum Action {
         /// Value to set.
         value: String,
     },
-    /// Ejecuta un comando de shell.
+    /// Executes a shell command.
     Shell {
-        /// Comando (sh).
+        /// Command (sh).
         cmd: String,
         /// true if the command has a known way back.
         reversible: bool,
     },
     /// Writes a file.
     File {
-        /// Ruta absoluta.
+        /// Absolute path.
         path: String,
-        /// Contenido.
+        /// Contents.
         content: String,
     },
     /// Warning for the user/audit (it touches nothing).
@@ -617,10 +617,10 @@ pub struct ActionResult {
 }
 
 // ---------------------------------------------------------------------------
-// Ejecutores
+// Executors
 // ---------------------------------------------------------------------------
 
-/// Ejecutor de acciones: permite simular o ejecutar de verdad.
+/// Action executor: allows simulating or executing for real.
 pub trait Executor {
     /// Executes a shell command and returns its output.
     fn run(&mut self, cmd: &str) -> Result<String, String>;
@@ -678,7 +678,7 @@ impl Executor for DryRunExecutor {
 
 /// Test executor: it records the calls and can fail on purpose.
 pub struct FakeExecutor {
-    /// Comandos recibidos, en orden.
+    /// Commands received, in order.
     pub calls: Vec<String>,
     /// If it contains this text, the command fails.
     pub fail_on: Option<String>,
@@ -721,7 +721,7 @@ impl Executor for FakeExecutor {
 }
 
 // ---------------------------------------------------------------------------
-// Planificador
+// Planner
 // ---------------------------------------------------------------------------
 
 /// Policy resolved after applying the profile, the real state and the
@@ -872,7 +872,7 @@ pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> V
         reversible: true,
     });
 
-    // 2) GMS Doze (reversible: whitelist + y bucket active).
+    // 2) GMS Doze (reversible: whitelist + active bucket).
     if r.gms_doze {
         out.push(Action::Shell {
             cmd: format!("dumpsys deviceidle whitelist -{}", GMS_PACKAGE),
@@ -927,7 +927,7 @@ pub fn plan(profile: &PowerProfile, snap: &BatterySnapshot, charging: bool) -> V
         }
     }
 
-    // 6) Propiedades informativas (reversibles con `resetprop --delete`).
+    // 6) Informational properties (reversible with `resetprop --delete`).
     out.push(Action::SetProp {
         key: "persist.megadaemon.profile".to_string(),
         value: profile.name.clone(),
@@ -1088,9 +1088,9 @@ pub struct DozeAudit {
     /// (that is, it is subject to Doze).  It is only conclusive if the text
     /// includes the whitelist section of `dumpsys deviceidle`.
     pub gms_doze: bool,
-    /// Wakelocks activos (etiquetas).
+    /// Active wakelocks (tags).
     pub wakelocks: Vec<String>,
-    /// Alarmas pendientes (paquetes).
+    /// Pending alarms (packages).
     pub alarms: Vec<String>,
     /// true if the system is restricting background work.
     pub bg_restricted: bool,
@@ -1369,7 +1369,7 @@ mod tests {
             .collect()
     }
 
-    // --- lectura de sysfs -------------------------------------------------
+    // --- sysfs reading ----------------------------------------------------
 
     #[test]
     fn lee_el_arbol_sintetico_de_la_bateria() {
@@ -1424,7 +1424,7 @@ mod tests {
         fs::remove_dir_all(&d).ok();
     }
 
-    // --- salud y ciclos ---------------------------------------------------
+    // --- health and cycles ------------------------------------------------
 
     #[test]
     fn la_salud_de_la_celda_es_el_ratio_real() {
@@ -1464,7 +1464,7 @@ mod tests {
         assert_eq!(estimate_cycles_left(&s4), Some(0.0));
     }
 
-    // --- perfiles ----------------------------------------------------------
+    // --- profiles ---------------------------------------------------------
 
     #[test]
     fn el_catalogo_tiene_los_seis_perfiles_realistas() {
@@ -1568,7 +1568,7 @@ mod tests {
     fn una_celda_degradada_limita_la_carga_aunque_el_perfil_no_lo_pida() {
         let p = profile("balanced").unwrap();
         let mut s = snapshot("Charging", "450000", "31.5");
-        s.charge_full = 3_300_000; // 82.5 % de salud
+        s.charge_full = 3_300_000; // 82.5% health
         s.charge_full_design = 4_000_000;
         let acts = plan(&p, &s, true);
         assert!(has_shell(&acts, "charge_control"), "debe limitar la carga");
@@ -1876,9 +1876,9 @@ pub struct DeviceState {
     pub max_temp_c: Option<f32>,
     /// Is the screen on?
     pub screen_on: bool,
-    /// RAM disponible (kB).
+    /// Available RAM (kB).
     pub ram_available_kb: u64,
-    /// Disco libre (kB).
+    /// Free disk (kB).
     pub disk_free_kb: u64,
 }
 
@@ -1910,22 +1910,22 @@ impl PolicyClass {
 /// Classifies the state with the given thresholds.
 ///
 /// Decision order (and why):
-/// 1. `Seal` si la batería está por debajo del umbral (20 % por defecto) o la
-///    temperatura pasa del techo duro (80 °C): el encargo pide "batería < 20 %
-/// ⇒ seal" and a seal never damages anything (it only takes away discretionary work).
-/// 2. `Thermal` si la temperatura pasa del umbral de aviso (45 °C) o del
-///    crítico (55 °C).
-/// 3. `Conserve` si la batería baja del 35 % sin cargador, o si la RAM
-/// available falls below the ground.
-/// 4. `Normal` en caso contrario.
+/// 1. `Seal` if battery is below the threshold (20% default) or
+///    temperature exceeds the hard ceiling (80 °C): the spec requires "battery < 20%
+///    -> seal" and sealing never harms anything (it only removes discretionary work).
+/// 2. `Thermal` if temperature exceeds the warning (45 °C) or
+///    critical (55 °C) threshold.
+/// 3. `Conserve` if battery drops below 35% unplugged, or if available RAM
+///    falls below the floor.
+/// 4. `Normal` otherwise.
 /// Is the mobile in SAVING mode (low battery or high temperature)?
 ///
-/// MEASURED (2026-11-25, móvil): la batería bajó al 14 % con el móvil
+/// MEASURED (2026-11-25, mobile): battery dropped to 14% while
 /// downloading while the daemon did an instrumentation cycle every
 /// 60s.  Discretionary work is the first thing to go, so the
 /// daemon consults this to lengthen its cycles.
 ///
-/// Lectura mínima: sysfs (2 ficheros) — sin `dumpsys`, sin root.
+/// Minimal read: sysfs (2 files) — no `dumpsys`, no root.
 pub fn modo_ahorro_activo() -> bool {
     let pct = std::fs::read_to_string("/sys/class/power_supply/battery/capacity")
         .ok()
@@ -1940,7 +1940,7 @@ pub fn modo_ahorro_activo() -> bool {
             s.contains("charging") || s.contains("full")
         })
         .unwrap_or(false);
-    // Baja y sin cargador => ahorro.  Con cargador no se recorta: el
+    // Low and unplugged => conserve. While plugged in, do not throttle:
     // Discretionary work is paid with the load.
     pct < 20 && !cargando
 }
@@ -1977,9 +1977,9 @@ pub fn classify(st: &DeviceState, th: &Thresholds) -> PolicyClass {
 /// Verify that it worked.  Without verification, a policy is a promise.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceAction {
-    /// Etiqueta corta (para logs).
+    /// Short tag (for logs).
     pub label: String,
-    /// Comando a ejecutar (sh).
+    /// Command to execute (sh).
     pub cmd: String,
     /// Check command (executed later; output is number).
     pub verify: String,
@@ -2009,7 +2009,7 @@ const PROTECTED_PACKAGES: [&str; 3] = ["com.termux", "com.termux.api", "com.agy"
 ///
 /// All actions are REVERSIBLE and have verification.  None touches
 /// protected packets (Termux = our channel) nor delete data from the
-/// usuario: `appops` sólo recorta ejecución en segundo plano.
+/// user data: `appops` only restricts background execution.
 pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
     let mut out = Vec::new();
     let class = classify(st, th);
@@ -2046,14 +2046,14 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
         }
     }
 
-    // 3) Brillo: **la politica de energia NO lo toca**.
+    // 3) Brightness: **the power policy does NOT touch it**.
     //
-    // MEASURED (2026-11-27, SM-G998B): recortar a 60 y luego restaurar producia
-    // el serrucho 247 -> 60 -> 247 cada ~75 s, que es exactamente el "el
-    // brightness is changed to random" as reported by the user. Brightness is a
-    // decision de USABILIDAD, no de energia: lo gobierna el modulo de brillo
-    // (`rust-core/src/brightness.rs`), que lo deja 100% manual y respeta al
-    // user.  Here we only INFORM about the roof, without writing anything.
+    // MEASURED (2026-11-27, SM-G998B): dimming to 60 and restoring caused
+    // the sawtooth 247 -> 60 -> 247 every ~75 s, which is the exact
+    // "brightness changes randomly" issue reported by the user. Brightness is a
+    // USABILITY decision, not a power one: owned by the brightness module
+    // (`rust-core/src/brightness.rs`), which keeps it 100% manual and respects the
+    // user. Here we only REPORT the ceiling without writing anything.
     if class != PolicyClass::Normal {
         let max = match class {
             PolicyClass::Seal => th.brightness_max - 20,
@@ -2080,7 +2080,7 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
         ));
     }
 
-    // 5) Ahorro de energía del sistema: thermal/seal.
+    // 5) System battery saver: thermal/seal.
     if class == PolicyClass::Thermal || class == PolicyClass::Seal {
         out.push(DeviceAction::new(
             "low_power",
@@ -2114,8 +2114,8 @@ pub fn device_plan(st: &DeviceState, th: &Thresholds) -> Vec<DeviceAction> {
     out
 }
 
-/// Lee el estado del dispositivo desde sysfs (`root` permite pruebas con un
-/// árbol falso).  Devuelve lo que pudo leer y `None` en lo que no.
+/// Reads device state from sysfs (`root` allows testing with a
+/// mock tree). Returns what could be read and `None` for the rest.
 pub fn read_device_state(root: &str) -> DeviceState {
     let mut st = DeviceState::default();
     let bat = format!("{}/sys/class/power_supply/battery", root);
@@ -2132,10 +2132,10 @@ pub fn read_device_state(root: &str) -> DeviceState {
     if let Some(v) =
         read_trim_file(&format!("{}/temp", bat)).and_then(|s| s.trim().parse::<f64>().ok())
     {
-        // Unidades de /sys/class/power_supply/*/temp en Android:
-        //   * >= 10000 -> milikelvin  (38100 = 38.1 C)
-        //   * >= 100   -> decigrados  (381   = 38.1 C)  <-- el de este S21
-        //   * <  100   -> centigrados (38    = 38 C)
+        // Units of /sys/class/power_supply/*/temp on Android:
+        //   * >= 10000 -> millidegrees (38100 = 38.1 C)
+        //   * >= 100   -> decidegrees  (381   = 38.1 C)  <-- this S21
+        //   * <  100   -> degrees C    (38    = 38 C)
         // MEASURED on this SM-G998B: battery/temp = 381 with the battery at 38.1 C.
         st.battery_temp_c = Some(if v >= 10_000.0 {
             (v / 1000.0) as f32
@@ -2147,7 +2147,7 @@ pub fn read_device_state(root: &str) -> DeviceState {
     }
     st.max_temp_c = read_hottest_thermal_c(root);
 
-    // RAM disponible.
+    // Available RAM.
     if let Ok(mem) = std::fs::read_to_string("/proc/meminfo") {
         for line in mem.lines() {
             if let Some(rest) = line.strip_prefix("MemAvailable:") {
@@ -2172,17 +2172,17 @@ fn read_trim_file(path: &str) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// WATCHDOG DE RESPUESTA (no de pgrep)
+// RESPONSE WATCHDOG (not pgrep)
 // ---------------------------------------------------------------------------
 
-/// Resultado de una sonda de vida real (una petición HTTP de verdad).
+/// Result of a real liveness probe (an actual HTTP request).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProbeOutcome {
-    /// Código HTTP devuelto.
+    /// HTTP status code returned.
     pub code: u16,
-    /// Milisegundos que tardó.
+    /// Elapsed milliseconds.
     pub elapsed_ms: u64,
-    /// ¿El daemon se considera sano?
+    /// Is the daemon considered healthy?
     pub healthy: bool,
     /// Reason (for the log).
     pub reason: &'static str,
@@ -2262,9 +2262,9 @@ pub fn evaluate_probe(
 /// while the system is busy means nothing).  Three in a row do.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Watchdog {
-    /// Fallos consecutivos actuales.
+    /// Current consecutive failures.
     pub consecutive_failures: u32,
-    /// Fallos necesarios para reiniciar.
+    /// Failures required to trigger restart.
     pub threshold: u32,
     /// Restarts done by this watchdog.
     pub restarts: u32,
@@ -2532,7 +2532,7 @@ mod device_tests {
         fs::create_dir_all(&bat).unwrap();
         fs::write(bat.join("capacity"), "37\n").unwrap();
         fs::write(bat.join("status"), "Discharging\n").unwrap();
-        fs::write(bat.join("temp"), "38500\n").unwrap(); // milikelvin -> 38.5 C
+        fs::write(bat.join("temp"), "38500\n").unwrap(); // millidegrees -> 38.5 C
         let st = read_device_state(dir.to_str().unwrap());
         assert_eq!(st.battery_pct, Some(37));
         assert!(!st.charging);
