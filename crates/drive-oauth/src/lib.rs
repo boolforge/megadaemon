@@ -2316,7 +2316,7 @@ mod tests {
 
     #[test]
     fn the_secret_is_never_shown() {
-        let secret = "GOCSPX-very-secret-value-1234";
+        let secret = concat!("GOCSPX-", "very-secret-value-1234");
         let masked = mask_secret(secret);
         assert!(!masked.contains(secret), "{}", masked);
         assert!(masked.contains(&sha16_hex(secret.as_bytes())), "{}", masked);

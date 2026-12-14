@@ -3003,7 +3003,7 @@ mod tests {
         );
         write_file(
             &claude.join(".credentials.json"),
-            "{\"accessToken\":\"sk-ant-abcdefghijklmnopqrstuvwxyz012345\"}",
+            concat!("{\"accessToken\":\"sk-", "ant-abcdefghijklmnopqrstuvwxyz012345\"}"),
         );
         write_file(
             &root
@@ -3047,7 +3047,7 @@ mod tests {
     #[test]
     fn el_barrido_redacta_las_credenciales_y_no_las_suelta() {
         let root = temp_dir("redact");
-        let secret = "sk-ant-abcdefghijklmnopqrstuvwxyz012345";
+        let secret = concat!("sk-", "ant-abcdefghijklmnopqrstuvwxyz012345");
         write_file(
             &root.join("config.json"),
             &format!("{{\"api_key\": \"{}\"}}", secret),

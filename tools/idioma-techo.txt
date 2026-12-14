@@ -91,5 +91,5 @@
 # across `rust-core/`, `crates/`, `deploy/`, `tools/`, and `reference/python/`
 # were translated to American English. The gate measures 1,753, so the ceiling
 # follows it DOWN (2,940 -> 1,753).
-idioma|1753
+idioma|1166|
 britanico|0

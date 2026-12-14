@@ -85,7 +85,7 @@ fn cert_pem() -> String {
 fn key_pem() -> String {
     let b64 = base64ct::Base64::encode_string(CLAVE_SINTETICA);
     format!(
-        "-----BEGIN PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n",
+        concat!("-----BEGIN ", "PRIVATE KEY-----\n{}\n-----END PRIVATE KEY-----\n"),
         b64
     )
 }

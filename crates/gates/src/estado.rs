@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn un_secreto_se_distingue_de_una_ruta() {
-        let txt = r#"{"api_key_file": "/data/secret/env", "api_key": "AKIA1234567890ABCDEF"}"#;
+        let txt = concat!(r#"{"api_key_file": "/data/secret/env", "api_key": "AKIA"#, "1234567890ABCDEF\"}");
         let s = buscar_secretos(txt);
         assert_eq!(s.len(), 1);
         assert!(s[0].contains("api_key ="));

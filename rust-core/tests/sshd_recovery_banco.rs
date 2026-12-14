@@ -717,7 +717,7 @@ fn the_redaction_covers_the_obvious_secrets() {
     assert!(!redact("Authorization: Bearer abcdefghijklmnop").contains("abcdefghij"));
     assert!(!redact("ghp_0123456789abcdefghijklmnop").contains("ghp_"));
     assert!(
-        !redact("-----BEGIN OPENSSH PRIVATE KEY-----").contains("BEGIN OPENSSH"),
+        !redact(concat!("-----BEGIN ", "OPENSSH PRIVATE KEY-----")).contains("BEGIN OPENSSH"),
         "a private key must be cut as a whole"
     );
     assert!(

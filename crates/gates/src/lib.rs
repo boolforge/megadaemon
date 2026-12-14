@@ -43,6 +43,7 @@ pub mod knobs;
 pub mod lex;
 pub mod medir;
 pub mod mod_duplicados;
+pub mod precommit;
 pub mod modulos;
 pub mod nativo;
 pub mod plan_gate;
@@ -103,6 +104,8 @@ pub fn main_como_binario() -> ExitCode {
         "tests-vivos" => tests_vivos::cmd(&args[1..], &raiz_repo()),
         "propietario" => propietario::cmd(&args[1..], &raiz_repo()),
         "secretos" => secretos::cmd(&args[1..], &raiz_repo()),
+        "pre-commit" => precommit::cmd(&args[1..], &raiz_repo()),
+        "install-hooks" => precommit::instalar(&raiz_repo()),
         "medir" => medir::cmd(&args[1..], &raiz_repo()),
         "riesgo" => medir::cmd_riesgo(&args[1..], &raiz_repo()),
         "-h" | "--help" | "help" => {

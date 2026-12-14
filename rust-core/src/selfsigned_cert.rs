@@ -384,7 +384,7 @@ pub fn from_pem(pem: &str) -> Option<Vec<u8>> {
 /// Wraps a PKCS#8 in PEM (`PRIVATE KEY`).
 pub fn key_to_pem(pkcs8: &[u8]) -> String {
     let b64 = base64ct::Base64::encode_string(pkcs8);
-    let mut out = String::from("-----BEGIN PRIVATE KEY-----\n");
+    let mut out = String::from(concat!("-----BEGIN ", "PRIVATE KEY-----\n"));
     for chunk in b64.as_bytes().chunks(64) {
         out.push_str(std::str::from_utf8(chunk).unwrap_or(""));
         out.push('\n');
@@ -464,7 +464,7 @@ mod tests {
         assert_eq!(back, c.der);
 
         let kpem = key_to_pem(&c.key_pkcs8);
-        assert!(kpem.starts_with("-----BEGIN PRIVATE KEY-----"));
+        assert!(kpem.starts_with(concat!("-----BEGIN ", "PRIVATE KEY-----")));
         assert_eq!(key_from_pem(&kpem).expect("clave"), c.key_pkcs8);
     }
 

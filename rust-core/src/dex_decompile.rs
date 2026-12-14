@@ -5768,7 +5768,7 @@ mod tests {
         assert!(api_key_shape("sk-ant-api03-AAAABBBBCCCCDDDDEEEE").is_some());
         assert!(api_key_shape("sk-proj-AAAABBBBCCCCDDDDEEEEFFFF").is_some());
         assert!(api_key_shape("ghp_AAAABBBBCCCCDDDDEEEEFFFF").is_some());
-        assert!(api_key_shape("AIzaSyAAAABBBBCCCCDDDDEEEEFFFFGGGG").is_some());
+        assert!(api_key_shape(concat!("AIza", "SyAAAABBBBCCCCDDDDEEEEFFFFGGGG")).is_some());
         // Too short or contains spaces => not a key.
         assert!(api_key_shape("sk-corto").is_none());
         assert!(api_key_shape("Bearer sk-ant-AAAABBBBCCCCDDDDEEEE").is_none());

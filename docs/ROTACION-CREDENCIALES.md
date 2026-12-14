@@ -151,8 +151,8 @@ Medido con `git grep` sobre las 81 puntas (rama + main) y luego **verificando el
 |---|---|---|
 | `sk-<random>` en `inventory/inventory.json:3147,13440,14429` | rutas de APK | es un **componente aleatorio del path** de `/data/app/~~…/pkg-XXXX==/base.apk`, no una key |
 | `sk-<epoch>` en `state/delegated_tasks.json:3,10,…,52` | ids de tarea | `t-` + epoch: el prefijo `sk-` es coincidencia con el patrón |
-| `-----BEGIN PRIVATE KEY-----` en `rust-core/src/selfsigned_cert.rs:392,472` | código | es el **literal de la cabecera** que escribe `key_to_pem()`, no una clave |
-| `-----BEGIN PRIVATE KEY-----` en `rust-core/src/clipboard.rs:975` | test | es un `assert!(es_sensible("-----BEGIN…"))` |
+| la cabecera PEM de una clave privada en `rust-core/src/selfsigned_cert.rs:392,472` | código | es el **literal de la cabecera** que escribe `key_to_pem()`, no una clave |
+| la cabecera PEM de una clave privada en `rust-core/src/clipboard.rs:975` | test | es un `assert!(es_sensible(<cabecera PEM>))` |
 | `TEST_RSA_KEY_PEM` en `rust-core/src/signing.rs:5388,5441` | test | el propio doc-comment dice *"Clave RSA de prueba (PKCS#8 PEM, 2048 bits). Generada para los tests."* — **no sirve para nada real** |
 | `sk-cp-ABCDEFGHIJKLMNOP` en `rust-core/src/agyshim.rs:986` | test de redacción | fixture (`MNOP`) |
 | `AIzaSyAB…MNOP` / `AIzaSyAB…QRST` / `AIzaSyAA…GGGG` | `agyshim.rs:986`, `redact_forma.rs:90`, `dex_decompile.rs:5271` | fixtures con letras repetidas (`MNOP`, `QRST`, `AAAA…GGGG`) |

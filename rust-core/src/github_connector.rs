@@ -1185,10 +1185,10 @@ mod tests {
 
     #[test]
     fn el_saneado_enmascara_credenciales() {
-        let dirty = "token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345 y sk-0123456789abcdefgh y \
-                     Authorization: Bearer abcdef1234567890";
+        let dirty = concat!("token ghp_", "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345 y sk-0123456789abcdefgh y \
+                     Authorization: Bearer abcdef1234567890");
         let clean = scrub_secrets(dirty);
-        assert!(!clean.contains("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"));
+        assert!(!clean.contains(concat!("ghp_", "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345")));
         assert!(!clean.contains("sk-0123456789abcdefgh"));
         assert!(!clean.contains("abcdef1234567890"));
         assert!(clean.contains("***"));

@@ -1,0 +1,10 @@
+#!/bin/sh
+# The gates refuse the commit BEFORE it is written (crates/gates: md-gates pre-commit).
+# Install once per clone:  md-gates install-hooks   (git config core.hooksPath .githooks)
+ROOT=$(git rev-parse --show-toplevel)
+BIN="$ROOT/crates/gates/target/release/md-gates"
+if [ ! -x "$BIN" ]; then
+  echo "pre-commit: building the gates (md-gates) first..." >&2
+  cargo build --release --offline --manifest-path "$ROOT/crates/gates/Cargo.toml" >&2 || exit 1
+fi
+exec "$BIN" pre-commit

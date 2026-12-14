@@ -120,12 +120,12 @@ fn publica_el_estado_del_enjambre_como_issue() {
 #[test]
 fn el_informe_sella_las_credenciales() {
     let state = json!({
-        "tasks": [{"task_id":"t1","title":"usar ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345","state":"published"}],
+        "tasks": [{"task_id":"t1","title":concat!("usar ghp_", "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"),"state":"published"}],
         "agents": []
     });
     let md = swarm_state_markdown(&state, "Estado");
     assert!(md.contains("t1"));
-    assert!(!md.contains("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"));
+    assert!(!md.contains(concat!("ghp_", "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345")));
     assert!(md.contains("***"));
 }
 

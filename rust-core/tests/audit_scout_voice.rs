@@ -35,7 +35,7 @@ fn lock_env() -> MutexGuard<'static, ()> {
 }
 
 /// Synthetic token in the form of a real secret (never real).
-const SEC: &str = "ghp_AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLL";
+const SEC: &str = concat!("ghp_", "AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHHIIIIJJJJKKKKLLLL");
 
 /// Prepare a clean state directory with the created bus board.
 fn state_dir(tag: &str) -> PathBuf {

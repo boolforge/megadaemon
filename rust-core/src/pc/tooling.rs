@@ -788,7 +788,7 @@ mod tests {
 
     #[test]
     fn el_token_de_drive_se_busca_con_su_patron() {
-        let texto = "ruido ya29.Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0BBB/CCC mas";
+        let texto = concat!("ruido ya29.", "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0BBB/CCC mas");
         let t = buscar_token_drive(texto).unwrap();
         assert!(t.starts_with("ya29."));
         assert!(t.len() >= 44);

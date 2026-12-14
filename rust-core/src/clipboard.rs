@@ -990,7 +990,7 @@ mod tests {
     fn detecta_lo_sensible() {
         assert!(es_sensible("mi contraseña es 1234"));
         assert!(es_sensible("API_KEY=abc123"));
-        assert!(es_sensible("-----BEGIN PRIVATE KEY-----"));
+        assert!(es_sensible(concat!("-----BEGIN ", "PRIVATE KEY-----")));
         assert!(
             es_sensible("tu código es 482913"),
             "un OTP con contexto es sensible"

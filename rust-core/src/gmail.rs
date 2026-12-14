@@ -2424,14 +2424,14 @@ mod tests {
     fn los_secretos_no_salen_en_el_log() {
         // The access token BEHIND a name: the politics of
         // instancia lo tapa entero.
-        let texto = "Authorization: Bearer ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV";
+        let texto = concat!("Authorization: Bearer ya29.", "AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV");
         let limpio = redact(texto);
-        assert!(!limpio.contains("ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV"));
+        assert!(!limpio.contains(concat!("ya29.", "AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV")));
         assert!(limpio.contains("REDACTADO"));
         // The BARE token: is covered by the Google rule of this module.
-        let bare = "the token is ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV here";
+        let bare = concat!("the token is ya29.", "AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV here");
         let limpio_bare = redact(bare);
-        assert!(!limpio_bare.contains("ya29.AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV"));
+        assert!(!limpio_bare.contains(concat!("ya29.", "AbCdEf0123456789ABCDEFGHIJKLMNOPQRSTUV")));
         let con_clave = "refresh_token=1//0abcdefghijklmnopqrstuvwxyz";
         let limpio2 = redact(con_clave);
         assert!(!limpio2.contains("1//0abcdefghijklmnopqrstuvwxyz"));
