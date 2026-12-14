@@ -214,8 +214,7 @@ def main():
         transpile_decompiled_file(args.transpile, args.max)
     elif not changed:
         print("[*] Snatcher LLM Bridge Status:")
-        safe_cfg = {k: ("***" if k == "api_key" and v else v) for k, v in cfg.items()}
-        print(json.dumps(safe_cfg, indent=2))
+        print(json.dumps({k: ("***" if k == "api_key" and v else v) for k, v in cfg.items()}, indent=2))
         print("\nUsage Examples:")
         print("  1. Free OpenRouter DeepSeek:  python3 snatcher_llm_bridge.py --set-provider openrouter --set-key <key>")
         print("  2. Free Groq API:             python3 snatcher_llm_bridge.py --set-provider groq --set-key <key>")
