@@ -1,26 +1,26 @@
 //! MegaDaemon — real operating system sandbox for tools.
 //!
-//! Qué resuelve: `tool_policy.rs` decide **si** una herramienta puede ejecutarse
-//! (allow / ask / deny), but the decision remains in the process: the tool
-//! still seeing the entire disk and the network. This module translates that decision into
-//! **true isolation** with the mechanism measured by the most
-//! maduros: **bubblewrap (`bwrap`) + seccomp** en Linux, con `sandbox-exec`
-//! (seatbelt) en macOS.
+//! What it solves: `tool_policy.rs` decides **whether** a tool can run
+//! (allow / ask / deny), but the decision remains in-process: the tool
+//! still sees the entire disk and the network. This module translates that decision into
+//! **true isolation** using the mechanism measured in the most mature
+//! agents: **bubblewrap (`bwrap`) + seccomp** on Linux, with `sandbox-exec`
+//! (seatbelt) on macOS.
 //!
-//! How We Got Here (Measured, 2026-11-27): The Devin Desktop Agent
-//! 3.15.14 (ex-Windsurf) trae su propia CLI en Rust y su sandbox documenta
-//! literalmente *"macOS seatbelt / Linux bwrap+seccomp"*, y **en Linux exige
-//! `bwrap` y `socat`**. Su modelo de permisos (`Write(...)`, `Deny(Read(...))`)
+//! How we got here (measured, 2026-11-27): Devin Desktop Agent
+//! 3.15.14 (formerly Windsurf) ships its own Rust CLI and its sandbox literally
+//! documents *"macOS seatbelt / Linux bwrap+seccomp"*, and **on Linux requires
+//! `bwrap` and `socat`**. Its permission model (`Write(...)`, `Deny(Read(...))`)
 //! **compiles to a sandbox rule**: logical permission and isolation
-//! They are the same object, not two layers. Here that idea is replicated with our
+//! are the same object, not two layers. Here that idea is replicated with our
 //! `PolicyDecision`.
 //!
-//! Permission precedence: **deny > ask > allow** (measured in the
-//! Cursor 3.32.4: 22 eventos de hook y tres niveles de decisión).
+//! Permission precedence: **deny > ask > allow** (measured in
+//! Cursor 3.32.4: 22 hook events and three decision levels).
 //!
-//! This module **does not execute anything**: it builds the command and the profile. Who
-//! launches it is `tool_policy.rs` (or the `mcp-server`), which already has the
-//! veredicto.
+//! This module **does not execute anything**: it builds the command and the profile. What
+//! launches it is `tool_policy.rs` (or `mcp-server`), which already has the
+//! verdict.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -38,29 +38,29 @@ pub enum Red {
 /// What can be mounted and in what mode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Montaje {
-    /// Sólo lectura.
+    /// Read-only.
     Lectura(PathBuf),
-    /// Lectura y escritura.
+    /// Read and write.
     Escritura(PathBuf),
-    /// `tmpfs` nuevo, vacío.
+    /// New, empty `tmpfs`.
     Tmpfs(PathBuf),
-    /// `tmpfs` con un directorio semilla.
+    /// `tmpfs` with a seed directory.
     TmpfsCon(PathBuf, PathBuf),
 }
 
-/// A route permissions rule (glob-like pattern, like Cursor/Devin).
+/// A path permissions rule (glob-like pattern, like Cursor/Devin).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Regla {
-    /// `true` = permitido, `false` = prohibido.
+    /// `true` = allowed, `false` = denied.
     permitido: bool,
-    /// Route pattern (`**`, `*`, `?`). Empty = the root of the workspace.
+    /// Path pattern (`**`, `*`, `?`). Empty = the root of the workspace.
     patron: String,
     /// Path to which it applies (workspace root).
     base: PathBuf,
 }
 
 impl Regla {
-    /// Rule allowed by the employer.
+    /// Rule that allows the pattern.
     pub fn permitir(patron: &str, base: &Path) -> Self {
         Regla {
             permitido: true,
@@ -78,7 +78,7 @@ impl Regla {
         }
     }
 
-    /// Does this rule match the given route?
+    /// Does this rule match the given path?
     pub fn coincide(&self, ruta: &Path) -> bool {
         let rel = match ruta.strip_prefix(&self.base) {
             Ok(r) => r.to_string_lossy().replace('\\', "/"),
@@ -93,10 +93,10 @@ impl Regla {
     }
 }
 
-/// Glob mínimo (`**`, `*`, `?`) sobre rutas relativas con `/`.
+/// Minimal glob (`**`, `*`, `?`) over relative paths with `/`.
 ///
-/// Implementación propia y sin dependencias: `**` casa con cualquier número de
-/// segmentos, `*` con uno, `?` con un carácter.
+/// Own implementation with no dependencies: `**` matches any number of
+/// segments, `*` matches one, `?` matches one character.
 pub fn glob_coincide(patron: &str, texto: &str) -> bool {
     if patron == "**" {
         return true;
@@ -112,7 +112,7 @@ fn coincide(p: &[char], t: &[char]) -> bool {
     }
     match p[0] {
         '*' => {
-            // `**` (doble) atraviesa separadores; `*` no.
+            // `**` (double) crosses separators; `*` does not.
             let doble = p.len() > 1 && p[1] == '*';
             let resto_p = if doble {
                 // eats the second `*` and, if it follows a `/`, also the `/`
@@ -142,20 +142,20 @@ fn coincide(p: &[char], t: &[char]) -> bool {
     }
 }
 
-/// The insulation profile to be applied.
+/// The isolation profile to be applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Perfil {
-    /// Raíz del workspace.
+    /// Workspace root.
     pub raiz: PathBuf,
-    /// Montajes (lectura/escritura/tmpfs).
+    /// Mounts (read/write/tmpfs).
     pub montajes: Vec<Montaje>,
-    /// Reglas de permisos por ruta.
+    /// Path permission rules.
     pub reglas: Vec<Regla>,
-    /// Red disponible.
+    /// Available network.
     pub red: Red,
-    /// If you can leave the sandbox (write outside, network, ...).
+    /// Whether it can leave the sandbox (write outside, network, ...).
     pub escapable: bool,
-    /// Binarios extra que se dejan visibles (bwrap, socat, sh, …).
+    /// Extra binaries left visible (bwrap, socat, sh, …).
     pub binarios_extra: Vec<PathBuf>,
     /// Seccomp filter file (BPF already compiled). `None` = no seccomp.
     pub filtro_seccomp: Option<PathBuf>,
@@ -212,7 +212,7 @@ impl Perfil {
     /// The **last** matching rule wins if they are all the same type; if there is
     /// a ban and a permit, **the ban wins** (deny > allow).
     pub fn verdict(&self, ruta: &Path) -> bool {
-        // deny > allow: si alguna regla que coincide prohibe, se prohibe.
+        // deny > allow: if any matching rule denies, it is denied.
         let mut hay_permiso = false;
         for r in &self.reglas {
             if !r.coincide(ruta) {
@@ -226,7 +226,7 @@ impl Perfil {
         hay_permiso
     }
 
-    /// Normaliza una ruta (sin `..`, sin symlinks“全国”).
+    /// Normalizes a path (without `..`, without resolving symlinks).
     pub fn normaliza(ruta: &Path) -> PathBuf {
         let mut out = PathBuf::new();
         for c in ruta.components() {
@@ -244,8 +244,8 @@ impl Perfil {
     /// Build the **bubblewrap** (`bwrap`) `argv` for this profile.
     ///
     /// The form is as documented by Devin's agent: `--die-with-parent`,
-    /// `--new-session`, `--unshare-*` y los montajes uno a uno. Con
-    /// `Red::Ninguna` se añade `--unshare-net`.
+    /// `--new-session`, `--unshare-*`, and the mounts one by one. With
+    /// `Red::Ninguna`, `--unshare-net` is added.
     pub fn argv_bwrap(&self, programa: &[String], args: &[String]) -> Vec<String> {
         let mut v: Vec<String> = Vec::new();
         v.push("bwrap".to_string());
@@ -314,10 +314,10 @@ impl Perfil {
         v
     }
 
-    /// Construye el `argv` de **sandbox-exec** (seatbelt de macOS) equivalente.
+    /// Builds the equivalent **sandbox-exec** (macOS seatbelt) `argv`.
     ///
-    /// The seatbelt profile is a dynamic profile: seatbelt routes are allowed-listed.
-    /// lectura y se deniegan las de escritura fuera de lo permitido.
+    /// The seatbelt profile is a dynamic profile: read paths are allow-listed
+    /// and write paths outside what is allowed are denied.
     pub fn argv_seatbelt(&self, programa: &[String], args: &[String]) -> Vec<String> {
         let mut allow: BTreeSet<String> = BTreeSet::new();
         let mut deny: BTreeSet<String> = BTreeSet::new();
@@ -426,7 +426,7 @@ impl Perfil {
 pub enum SandboxError {
     /// The system tool (bwrap/sandbox-exec) is missing.
     FaltaHerramienta(String),
-    /// El comando no se pudo lanzar.
+    /// The command could not be launched.
     Lanzamiento(String),
 }
 
@@ -441,17 +441,17 @@ impl fmt::Display for SandboxError {
 
 impl std::error::Error for SandboxError {}
 
-/// ¿Está `bwrap` disponible en este sistema?
+/// Is `bwrap` available on this system?
 pub fn bwrap_disponible() -> bool {
     which("bwrap").is_some()
 }
 
-/// ¿Está `sandbox-exec` disponible (macOS)?
+/// Is `sandbox-exec` available (macOS)?
 pub fn seatbelt_disponible() -> bool {
     which("sandbox-exec").is_some()
 }
 
-/// Busca un binario en el `PATH`.
+/// Searches for a binary in `PATH`.
 pub fn which(nombre: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path) {
@@ -463,11 +463,11 @@ pub fn which(nombre: &str) -> Option<PathBuf> {
     None
 }
 
-/// Choose the insulation available in this system.
+/// Choose the isolation available on this system.
 ///
-/// En Linux: `bwrap` + seccomp. En macOS: `sandbox-exec`. Si no hay ninguna,
-/// se devuelve `None` y quien llama **debe** negarse a ejecutar sin aislamiento
-/// (fallar cerrado, no abierto).
+/// On Linux: `bwrap` + seccomp. On macOS: `sandbox-exec`. If neither is available,
+/// `None` is returned and the caller **must** refuse to execute without isolation
+/// (fail closed, not open).
 pub fn aislamiento_disponible() -> Option<&'static str> {
     if bwrap_disponible() {
         Some("bwrap")
@@ -527,11 +527,11 @@ mod tests {
 
     #[test]
     fn argv_de_bwrap_lleva_los_montajes_y_el_guion() {
-        // MEASURED (2026-11-27): `con_escritura` SUSTITUYE el montaje de
-        // reading from the same path (you cannot mount the same path twice
-        // site), so with "/w" there is no `--ro-bind` left.  The test
-        // wants to check that the argv has BOTH mounts: it is written
-        // en un path distinto.
+        // MEASURED (2026-11-27): `con_escritura` REPLACES the read mount
+        // of the same path (you cannot mount the same path twice in the same
+        // place), so with "/w" there is no `--ro-bind` left. The test
+        // wants to check that argv has BOTH mounts: it writes to a
+        // different path.
         let p = Perfil::minimo(Path::new("/w")).con_escritura(Path::new("/w/salida"));
         let argv = p.argv_bwrap(
             &["/bin/sh".to_string()],

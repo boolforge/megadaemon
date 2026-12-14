@@ -1,24 +1,24 @@
-//! **self-signed** X.509 certificate for the KDE Connect channel.
+//! **Self-signed** X.509 certificate for the KDE Connect channel.
 //!
 //! # Why is it needed?
 //!
-//! KDE Connect does **not** use a certificate authority - each device
-//! genera su propio certificado autofirmado (CN = `deviceId`) y la
-//! Trust between two nodes is established by *pinning*: when pairing, each
-//! one side keeps the other's certificate and from that moment on demands that
-//! the certificate presented by the peer is **byte by byte** the same as
-//! was saved.  It is the same model as SSH (`known_hosts`).
+//! KDE Connect does **not** use a certificate authority — each device
+//! generates its own self-signed certificate (CN = `deviceId`) and
+//! trust between two nodes is established by *pinning*: when pairing, each
+//! side keeps the other's certificate and from that moment on requires that
+//! the certificate presented by the peer is **byte for byte** the same as
+//! what was saved. It is the same model as SSH (`known_hosts`).
 //!
-//! Here it is done the same, in pure Rust:
+//! Here it is done the same way, in pure Rust:
 //!
-//! * la clave es **Ed25519** (`ring`, que ya está en el árbol porque
-//!   `rustls` lo usa) → generación instantánea (a diferencia de RSA-2048,
-//! which takes seconds searching for primes and makes the tests non-deterministic);
-//! * the DER is written **by hand**: no X.509 or X.509 crate is added
-//!   DER al repo;
+//! * the key is **Ed25519** (`ring`, which is already in the tree because
+//!   `rustls` uses it) → instant generation (unlike RSA-2048,
+//!   which takes seconds searching for primes and makes tests non-deterministic);
+//! * the DER is written **by hand**: no X.509 or DER crate is added
+//!   to the repo;
 //! * the CN is the `deviceId` of the node, the same as in KDE Connect.
 //!
-//! # Formato
+//! # Format
 //!
 //! ```text
 //! Certificate ::= SEQUENCE {
@@ -28,14 +28,14 @@
 //! }
 //! ```
 //!
-//! # Límites (honestos)
+//! # Limits (honest)
 //!
-//! * The certificate is **not** validated by any CA: that is why the only control
-//!   de acceso real es el *pinning* del pareado (ver `kdeconnect`).
-//! * `valid_days` por defecto 3650 (10 años): el pin vive en el almacén de
-//! peers, not in the certificate, so the expiration of the certificate does not
-//! invalidates a couplet (but TLS will reject an expired cert if
-//! some verifier looks at the dates; ours checks the pin).
+//! * The certificate is **not** validated by any CA: that is why the only real
+//!   access control is pairing *pinning* (see `kdeconnect`).
+//! * `valid_days` defaults to 3650 (10 years): the pin lives in the peer
+//!   store, not in the certificate, so certificate expiration does not
+//!   invalidate a pairing (though TLS will reject an expired cert if
+//!   some verifier checks dates; ours checks the pin).
 
 use base64ct::Encoding;
 use sha2::{Digest, Sha256};
@@ -44,10 +44,10 @@ use sha2::{Digest, Sha256};
 pub type Result<T> = std::result::Result<T, String>;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Codificador DER mínimo (escrito a mano)
+// Minimal DER encoder (hand-written)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Longitud DER en forma corta/larga.
+/// DER length in short/long form.
 fn der_len(len: usize) -> Vec<u8> {
     if len < 0x80 {
         vec![len as u8]
@@ -74,7 +74,7 @@ fn tlv(tag: u8, content: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `SEQUENCE` con los elementos dados.
+/// `SEQUENCE` with the given elements.
 fn der_sequence(items: &[Vec<u8>]) -> Vec<u8> {
     let mut body = Vec::new();
     for i in items {
@@ -83,7 +83,7 @@ fn der_sequence(items: &[Vec<u8>]) -> Vec<u8> {
     tlv(0x30, &body)
 }
 
-/// `SET` con los elementos dados.
+/// `SET` with the given elements.
 fn der_set(items: &[Vec<u8>]) -> Vec<u8> {
     let mut body = Vec::new();
     for i in items {
@@ -97,7 +97,7 @@ fn der_oid(encoded: &[u8]) -> Vec<u8> {
     tlv(0x06, encoded)
 }
 
-/// `INTEGER` (contenido ya en big-endian sin signo, sin ceros delante).
+/// `INTEGER` (content already in unsigned big-endian, without leading zeros).
 fn der_integer(bytes: &[u8]) -> Vec<u8> {
     let mut v: Vec<u8> = bytes.to_vec();
     while v.len() > 1 && v[0] == 0 {
@@ -109,7 +109,7 @@ fn der_integer(bytes: &[u8]) -> Vec<u8> {
     tlv(0x02, &v)
 }
 
-/// `BIT STRING` sin bits sin usar (`unused bits = 0`).
+/// `BIT STRING` with no unused bits (`unused bits = 0`).
 fn der_bit_string(bits: &[u8]) -> Vec<u8> {
     let mut v = Vec::with_capacity(bits.len() + 1);
     v.push(0x00);
@@ -137,12 +137,12 @@ fn der_utc_time(s: &str) -> Vec<u8> {
     tlv(0x17, s.as_bytes())
 }
 
-/// Contexto explícito `[n] EXPLICIT`.
+/// Explicit context `[n] EXPLICIT`.
 fn der_explicit(tag_num: u8, content: &[u8]) -> Vec<u8> {
     tlv(0xa0 | tag_num, content)
 }
 
-// OIDs ya codificados (primera arista en DER: 40*X + Y).
+// Pre-encoded OIDs (first arc in DER: 40*X + Y).
 const OID_CN: &[u8] = &[0x55, 0x04, 0x03]; // 2.5.4.3  commonName
 const OID_BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13]; // 2.5.29.19
 const OID_KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f]; // 2.5.29.15
@@ -150,12 +150,12 @@ const OID_SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1d, 0x11]; // 2.5.29.17
 const OID_ED25519: &[u8] = &[0x2b, 0x65, 0x70]; // 1.3.101.112
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Fecha (UTCTime) sin chrono
+// Date (UTCTime) without chrono
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Calendar date (year, month, day) from days since epoch.
 ///
-/// Algoritmo de Howard Hinnant (`civil_from_days`), dominio público.
+/// Howard Hinnant's algorithm (`civil_from_days`), public domain.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -170,7 +170,7 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
-/// Epoch → `YYMMDDHHMMSSZ` (formato `UTCTime`).
+/// Epoch → `YYMMDDHHMMSSZ` (`UTCTime` format).
 fn utc_time_string(epoch: u64) -> String {
     let days = (epoch / 86_400) as i64;
     let secs = epoch % 86_400;
@@ -187,10 +187,10 @@ fn utc_time_string(epoch: u64) -> String {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Certificado
+// Certificate
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Material TLS de un nodo: certificado autofirmado + clave privada.
+/// TLS material of a node: self-signed certificate + private key.
 ///
 /// The key **never** leaves the disk with permissions 0600 and is never printed.
 #[derive(Clone)]
@@ -213,7 +213,7 @@ impl std::fmt::Debug for SelfSignedCert {
     }
 }
 
-/// Huella SHA-256 (hex) de un certificado DER.
+/// SHA-256 fingerprint (hex) of a DER certificate.
 pub fn fingerprint_hex(der: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(der);
@@ -225,12 +225,12 @@ pub fn fingerprint_hex(der: &[u8]) -> String {
     out
 }
 
-/// SPKI (SubjectPublicKeyInfo) de una clave Ed25519 pública.
+/// SPKI (SubjectPublicKeyInfo) of a public Ed25519 key.
 ///
-/// `SEQUENCE { SEQUENCE { OID 1.3.101.112 }, BIT STRING (clave) }`
+/// `SEQUENCE { SEQUENCE { OID 1.3.101.112 }, BIT STRING (key) }`
 ///
-/// It has to be **byte by byte** what rustls calculates from the key
-/// privada, porque `CertifiedKey::keys_match()` compara ambos SPKI.
+/// It must match **byte for byte** what rustls computes from the private
+/// key, because `CertifiedKey::keys_match()` compares both SPKIs.
 fn spki_ed25519(public_key: &[u8]) -> Vec<u8> {
     der_sequence(&[
         der_sequence(&[der_oid(OID_ED25519)]),
@@ -238,13 +238,13 @@ fn spki_ed25519(public_key: &[u8]) -> Vec<u8> {
     ])
 }
 
-/// `AlgorithmIdentifier` de Ed25519 (los mismos bytes dentro y fuera del
-/// certificado: `webpki` rechaza el cert si no coinciden).
+/// Ed25519 `AlgorithmIdentifier` (the same bytes inside and outside the
+/// certificate: `webpki` rejects the cert if they do not match).
 fn alg_id_ed25519() -> Vec<u8> {
     der_sequence(&[der_oid(OID_ED25519)])
 }
 
-/// `Name` (issuer y subject) con un único CN.
+/// `Name` (issuer and subject) with a single CN.
 fn name_cn(cn: &str) -> Vec<u8> {
     der_sequence(&[der_set(&[der_sequence(&[
         der_oid(OID_CN),
@@ -252,14 +252,14 @@ fn name_cn(cn: &str) -> Vec<u8> {
     ])])])
 }
 
-/// Extensiones: basicConstraints, keyUsage, subjectAltName.
+/// Extensions: basicConstraints, keyUsage, subjectAltName.
 fn extensions(cn: &str) -> Vec<u8> {
     let basic_constraints = der_sequence(&[
         der_oid(OID_BASIC_CONSTRAINTS),
         der_boolean(true), // critical
         der_octet_string(&der_sequence(&[der_boolean(false)])),
     ]);
-    // keyUsage: sólo digitalSignature (bit 0) -> 0x80 con 7 bits sin usar.
+    // keyUsage: digitalSignature only (bit 0) -> 0x80 with 7 unused bits.
     let key_usage = der_sequence(&[
         der_oid(OID_KEY_USAGE),
         der_boolean(true), // critical
@@ -273,7 +273,7 @@ fn extensions(cn: &str) -> Vec<u8> {
     der_sequence(&[basic_constraints, key_usage, san])
 }
 
-/// Número de serie aleatorio (16 bytes, positivo).
+/// Random serial number (16 bytes, positive).
 fn random_serial() -> Vec<u8> {
     let mut b = crate::kdeconnect::random_bytes(16);
     // Set the high bit to 0 so that the INTEGER is positive without extra zeros.
@@ -283,11 +283,11 @@ fn random_serial() -> Vec<u8> {
     b
 }
 
-/// Genera un certificado autofirmado nuevo.
+/// Generates a new self-signed certificate.
 ///
-/// * `common_name`: normalmente el `deviceId` del nodo (KDE Connect pone el
-///   id en el CN).
-/// * `valid_days`: validez en días (por defecto 3650).
+/// * `common_name`: normally the node's `deviceId` (KDE Connect puts the
+///   id in the CN).
+/// * `valid_days`: validity in days (default 3650).
 pub fn generate(common_name: &str, valid_days: u32) -> Result<SelfSignedCert> {
     let cn: String = common_name
         .chars()
@@ -335,7 +335,7 @@ pub fn generate(common_name: &str, valid_days: u32) -> Result<SelfSignedCert> {
     // Ed25519 directly signs the TBS DER (without prior digest).
     let signature = key_pair.sign(&tbs);
 
-    // 4. Certificado.
+    // 4. Certificate.
     let der = der_sequence(&[tbs, alg_id_ed25519(), der_bit_string(signature.as_ref())]);
     let fingerprint = fingerprint_hex(&der);
 
@@ -346,7 +346,7 @@ pub fn generate(common_name: &str, valid_days: u32) -> Result<SelfSignedCert> {
     })
 }
 
-/// Envuelve un DER en PEM (`CERTIFICATE`).
+/// Wraps a DER in PEM (`CERTIFICATE`).
 pub fn to_pem(der: &[u8]) -> String {
     let b64 = base64ct::Base64::encode_string(der);
     let mut out = String::from("-----BEGIN CERTIFICATE-----\n");
@@ -358,7 +358,7 @@ pub fn to_pem(der: &[u8]) -> String {
     out
 }
 
-/// Extrae el DER de un PEM (`CERTIFICATE`).  `None` si no hay bloque válido.
+/// Extracts the DER from a PEM (`CERTIFICATE`). `None` if there is no valid block.
 pub fn from_pem(pem: &str) -> Option<Vec<u8>> {
     let mut b64 = String::new();
     let mut inside = false;
@@ -381,7 +381,7 @@ pub fn from_pem(pem: &str) -> Option<Vec<u8>> {
     base64ct::Base64::decode_vec(&b64).ok()
 }
 
-/// Envuelve un PKCS#8 en PEM (`PRIVATE KEY`).
+/// Wraps a PKCS#8 in PEM (`PRIVATE KEY`).
 pub fn key_to_pem(pkcs8: &[u8]) -> String {
     let b64 = base64ct::Base64::encode_string(pkcs8);
     let mut out = String::from("-----BEGIN PRIVATE KEY-----\n");
@@ -393,7 +393,7 @@ pub fn key_to_pem(pkcs8: &[u8]) -> String {
     out
 }
 
-/// Extrae el PKCS#8 de un PEM (`PRIVATE KEY`).
+/// Extracts the PKCS#8 from a PEM (`PRIVATE KEY`).
 pub fn key_from_pem(pem: &str) -> Option<Vec<u8>> {
     let mut b64 = String::new();
     let mut inside = false;
@@ -446,7 +446,7 @@ mod tests {
         let c = generate("abc123", 365).expect("debe generar certificado");
         // The certificate begins with SEQUENCE and contains the OID of Ed25519.
         assert_eq!(c.der[0], 0x30);
-        // SPKI de Ed25519: SEQUENCE { SEQUENCE { OID 1.3.101.112 }, BIT STRING }
+        // Ed25519 SPKI: SEQUENCE { SEQUENCE { OID 1.3.101.112 }, BIT STRING }
         let spki = spki_ed25519(&[7u8; 32]);
         assert_eq!(spki[0], 0x30);
         assert!(spki.windows(5).any(|w| w == [0x06, 0x03, 0x2b, 0x65, 0x70]));

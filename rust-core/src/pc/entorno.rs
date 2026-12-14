@@ -1,44 +1,44 @@
-//! FRENTE 6 — `entorno.rs`: EL ENTORNO DEL MÓVIL, en nativo.
+//! FRONT 6 — `entorno.rs`: THE MOBILE ENVIRONMENT, natively.
 //!
-//! PORT DE
+//! PORT OF
 //! --------
-//! * `deploy/patch_csc_recording.sh` (36 líneas).
-//! * `deploy/repatch_csc_disclaimer.sh` (11 líneas).
-//! * `deploy/fix-entorno.sh` (13 líneas).
+//! * `deploy/patch_csc_recording.sh` (36 lines).
+//! * `deploy/repatch_csc_disclaimer.sh` (11 lines).
+//! * `deploy/fix-entorno.sh` (13 lines).
 //!
 //! WHAT ALREADY EXISTED IN RUST (NOT REIMPLEMENTED)
 //! -----------------------------------------------
 //! * The **OMC algorithm** (rotation + positional XOR + gzip) is now native:
-//!   `rom_migration::omc_encode_gzip` / `omc_decode_gzip`, y el parche
-//!   completo (leer → patchear → re-codificar → **re-decodificar y
-//! verify** → write the module → square the `contents.db`) it is already
-//!   `csc_patch::patch_con_xml`. Aquí sólo se **expone**.
-//! * `deploy/patch_csc_recording.sh` delegaba el parche en un
-//! `patch_csc.py` (Python) ⇒ the logic was already from another engine; here it is
-//! replaced by the Rust engine, which also **verifies when cold** that the
-//! value changed (a no-op module is impossible).
+//!   `rom_migration::omc_encode_gzip` / `omc_decode_gzip`, and the full
+//!   patch (read → patch → re-encode → **re-decode and
+//!   verify** → write the module → update `contents.db`) is already
+//!   `csc_patch::patch_con_xml`. Here it is only **exposed**.
+//! * `deploy/patch_csc_recording.sh` delegated the patch to a
+//!   `patch_csc.py` (Python) ⇒ the logic was already from another engine; here it is
+//!   replaced by the Rust engine, which also **verifies cold** that the
+//!   value changed (a no-op module is impossible).
 //!
-//! WHAT CANNOT BE CARRIED (and why)
+//! WHAT CANNOT BE PORTED (and why)
 //! -------------------------------------
-//! * `deploy/fix-entorno.sh` es un **shim de compatibilidad** de 13 líneas
-//!   que `exec`a `instalador-megadaemon.sh` (802 líneas, OTRO frente) ⇒ aquí
-//! only the installer path is resolved; the installer itself is not
-//!   toca.
-//! * El `contents.db` del CSC sólo se actualiza si existe en el móvil
-//!   (`rusqlite`): en el sandbox no está ⇒ la función devuelve 0.
+//! * `deploy/fix-entorno.sh` is a 13-line **compatibility shim**
+//!   that `exec`s `instalador-megadaemon.sh` (802 lines, ANOTHER front) ⇒ here
+//!   only the installer path is resolved; the installer itself is not
+//!   touched.
+//! * The CSC `contents.db` is only updated if it exists on the phone
+//!   (`rusqlite`): in the sandbox it is not there ⇒ the function returns 0.
 
 #![warn(missing_docs)]
 
-// MEASURED (2026-11-30): faltaba el trait `Canal` en el ámbito: sin él,
+// MEASURED (2026-11-30): the `Canal` trait was missing from scope: without it,
 // `canal.get(...)` does not resolve (trait methods need the trait
-// importado).
+// imported).
 use crate::pc::{Canal, Salida};
 use std::path::{Path, PathBuf};
 
 /// CSC by default (the one from Samsung in the repo).
 pub const CSC_POR_DEFECTO: &str = "AMO";
 
-/// Feature de la grabación nativa de llamadas.
+/// Native call recording feature.
 pub const FEATURE_RECORDING: &str = "CscFeature_VoiceCall_ConfigRecording";
 
 /// Value with **legal notice** (mandatory in Spain to record calls).
@@ -59,16 +59,16 @@ pub enum Modo {
     Aplicar,
 }
 
-/// Plan del parche del CSC.
+/// CSC patch plan.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlanCsc {
-    /// CSC afectado.
+    /// Affected CSC.
     pub csc: String,
-    /// Feature a tocar.
+    /// Feature to modify.
     pub feature: String,
-    /// Valor nuevo.
+    /// New value.
     pub valor: String,
-    /// Modo.
+    /// Mode.
     pub modo: Modo,
     /// Where the module would be written.
     pub modulo: PathBuf,
@@ -101,14 +101,14 @@ pub fn aplicar_parche_csc(
 
 /// Re-patch the module with the **legal notice** value.
 ///
-/// Replica of `deploy/repatch_csc_disclaimer.sh`: module already installed
+/// Replica of `deploy/repatch_csc_disclaimer.sh`: the already installed module
 /// has the OMC-encoded file ⇒ you have to **decode it**, change the
-/// feature and **re-encode it** (OMC + gzip). Returns the SHA-256 of the
-/// fichero resultante.
+/// feature, and **re-encode it** (OMC + gzip). Returns the SHA-256 of the
+/// resulting file.
 pub fn repatch_disclaimer(modulo: &Path, valor: &str) -> Result<String, String> {
     let ruta = modulo.join("cscfeature.xml");
     let datos = std::fs::read(&ruta).map_err(|e| format!("leer {}: {e}", ruta.display()))?;
-    // OMC + gzip -> XML plano.
+    // OMC + gzip -> plain XML.
     let xml = crate::rom_migration::omc_decode_gzip(&datos)
         .map_err(|e| format!("decodificar el cscfeature.xml del módulo: {e}"))?;
     let nuevo_xml = crate::rom_migration::csc_feature_set(&xml, FEATURE_RECORDING, valor)?;
@@ -132,9 +132,9 @@ pub fn repatch_disclaimer(modulo: &Path, valor: &str) -> Result<String, String> 
     Ok(crate::pc::sha256_hex(&nuevos))
 }
 
-/// Ruta del instalador canónico (`instalador-megadaemon.sh`) en el repo.
+/// Path to the canonical installer (`instalador-megadaemon.sh`) in the repo.
 ///
-/// `deploy/fix-entorno.sh` era el shim que lo buscaba y lo ejecutaba.
+/// `deploy/fix-entorno.sh` was the shim that located and executed it.
 pub fn ruta_instalador(dir_deploy: &Path) -> Option<PathBuf> {
     let p = dir_deploy.join("instalador-megadaemon.sh");
     if p.is_file() {
@@ -148,10 +148,10 @@ pub fn ruta_instalador(dir_deploy: &Path) -> Option<PathBuf> {
 pub const URL_INSTALADOR: &str =
     "https://raw.githubusercontent.com/boolforge/megadaemon/main/deploy/instalador-megadaemon.sh";
 
-/// Resuelve el instalador: primero local, y si no, el canónico.
+/// Resolves the installer: local first, and if not found, the canonical one.
 ///
-/// `descarga` es inyectable (el móvil no tiene `curl`; el sandbox sí, pero
-/// here we don't depend on him).
+/// `descarga` is injectable (the phone does not have `curl`; the sandbox does, but
+/// here we do not depend on it).
 pub fn resolver_instalador(
     dir_deploy: &Path,
     mut descarga: impl FnMut(&str, &Path) -> Result<(), String>,
@@ -159,10 +159,10 @@ pub fn resolver_instalador(
     if let Some(p) = ruta_instalador(dir_deploy) {
         return Ok(p);
     }
-    // MEASURED (2026-12-04): el nombre era fijo ("instalador-megadaemon.sh"):
-    // two installations at the same time shared the file and, with a link
-    // planted, the download wrote over the victim's file (and
-    // then I put the execution bit).  The nonce makes it unique.
+    // MEASURED (2026-12-04): the name was fixed ("instalador-megadaemon.sh"):
+    // two simultaneous installations shared the file and, with a planted
+    // symlink, the download wrote over the victim's file (and
+    // then set the execute bit). The nonce makes it unique.
     let destino = std::env::temp_dir().join(format!(
         "instalador-megadaemon-{}.sh",
         crate::util_fs::nonce()
@@ -260,7 +260,7 @@ mod tests {
         let modulo = temporal("repatch-ko");
         std::fs::create_dir_all(&modulo).unwrap();
         // An XML that does NOT have the feature: `csc_feature_set` inserts it inside
-        // de <FeatureSet>, así que con un XML sin FeatureSet debe fallar.
+        // <FeatureSet>, so with an XML without FeatureSet it must fail.
         let datos = crate::rom_migration::omc_encode_gzip(b"<NoFeatureSet/>").unwrap();
         std::fs::write(modulo.join("cscfeature.xml"), &datos).unwrap();
         let e = repatch_disclaimer(&modulo, VALOR_AVISO_LEGAL).unwrap_err();
@@ -305,7 +305,7 @@ mod tests {
 // SUBCOMMAND FOR ROOT
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Subcomandos que el root enchufa en `main.rs`.
+/// Subcommands that root plugs into `main.rs`.
 ///
 /// ```text
 /// megadaemon-core entorno csc-plan     [--csc AMO] [--valor VALOR]

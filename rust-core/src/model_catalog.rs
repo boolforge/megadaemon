@@ -1,38 +1,38 @@
 //! Catalog **BY MODEL**: tools formatter and compaction threshold.
 //!
-//! MEASURED (2026-11-28, `docs/RE_DEVIN_CLI_RUST.md` §3): en el CLI de
-//! reference **compaction thresholds** and **`tool_formatter_type`**
-//! are **BY MODEL**, not global: the formatter decides how they are
-//! send the tools to that model and the threshold when its compaction
-//! conversación.
+//! MEASURED (2026-11-28, `docs/RE_DEVIN_CLI_RUST.md` §3): in the reference
+//! CLI, **compaction thresholds** and **`tool_formatter_type`**
+//! are **BY MODEL**, not global: the formatter decides how
+//! tools are sent to that model and the threshold decides when its
+//! conversation compacts.
 //!
-//! En MegaDaemon los dos estaban **hardcodeados**:
+//! In MegaDaemon both were **hardcoded**:
 //!
-//! * the waterfall budget was the same for all models
-//!   (`providers::PROMPT_MAX_CHARS`), y
-//! * the shape of the tools was decided within `providers.rs`, looking at the
-//! endpoint (and Gemini's native path was written separately, with its
-//!   propio `if`).
+//! * the cascade budget was the same for all models
+//!   (`providers::PROMPT_MAX_CHARS`), and
+//! * the shape of the tools was decided inside `providers.rs`, looking at the
+//!   endpoint (and Gemini's native path was written separately, with its
+//!   own `if`).
 //!
-//! Here they are both **DATA**: one table per model family, with the
-//! API that speaks as source of truth and the threshold per model.  everything is
-//! **puro** (sin red, sin estado global) ⇒ se testea offline.
+//! Here both are **DATA**: one table per model family, with the
+//! API it speaks as source of truth and the threshold per model. Everything is
+//! **pure** (no network, no global state) ⇒ tested offline.
 //!
-//! Patrón 5 del repo (`docs/PATRONES_CLI_RUST_DEFINICION.md`, §b y §c):
-//! "The thresholds per model are read from the catalog, they are not hardcoded."
+//! Repo pattern 5 (`docs/PATRONES_CLI_RUST_DEFINICION.md`, §b and §c):
+//! "Per-model thresholds are read from the catalog, they are not hardcoded."
 
 use serde::{Deserialize, Serialize};
 
 /// How to send **tools** to a model.
 ///
-/// Each API family speaks a different dialect: send it the JSON of
-/// OpenAI to Gemini is a 400, and not giving tools to an engine that does not
-/// entiende es gastar tokens explicándolas.
+/// Each API family speaks a different dialect: sending OpenAI's JSON
+/// to Gemini is a 400, and giving tools to an engine that does not
+/// understand them wastes tokens explaining them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ToolFormatter {
-    /// JSON de tool-calling de OpenAI: `tools: [{type:"function", function:{…}}]`.
+    /// OpenAI tool-calling JSON: `tools: [{type:"function", function:{…}}]`.
     OpenAiJson,
-    /// Nativo de Gemini: `tools: [{functionDeclarations:[…]}]`.
+    /// Native Gemini: `tools: [{functionDeclarations:[…]}]`.
     GeminiNativo,
     /// Anthropic: `tools: [{name, description, input_schema}]`.
     AnthropicTools,
@@ -41,7 +41,7 @@ pub enum ToolFormatter {
 }
 
 impl ToolFormatter {
-    /// Nombre estable (para logs, API y tests).
+    /// Stable name (for logs, API, and tests).
     pub fn as_str(&self) -> &'static str {
         match self {
             ToolFormatter::OpenAiJson => "openai_json",
@@ -53,34 +53,34 @@ impl ToolFormatter {
 }
 
 /// Profile of a model: the two pieces of information that pattern 5 says are
-/// **por modelo** y no globales.
+/// **per model** and not global.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PerfilModelo {
-    /// The model consulted (as requested by the client).
+    /// The model queried (as requested by the client).
     pub modelo: String,
-    /// La familia a la que pertenece (`gemini`, `claude`, `qwen`…).
+    /// The family it belongs to (`gemini`, `claude`, `qwen`…).
     pub familia: String,
-    /// Cómo se le mandan las tools.
+    /// How tools are sent to it.
     pub formatter: ToolFormatter,
-    /// When your conversation is compacted (in characters of living sight).
+    /// When its conversation compacts (in live-view characters).
     pub umbral_compactacion_chars: usize,
 }
 
-/// Umbral de compactación por defecto.
+/// Default compaction threshold.
 ///
-/// MEASURED (2026-11-27, móvil): `pollinations-free` (API clásica, sin key)
-/// acepta **16.000 caracteres** contando mensajes **y** tools, y el
-/// presupuesto de la cascada son 12.000 (`providers::PROMPT_MAX_CHARS`):
-/// is the number that fits the **strictest** provider ⇒ is the threshold
-/// which works for everyone as long as the catalog does not say otherwise.
+/// MEASURED (2026-11-27, phone): `pollinations-free` (classic API, no key)
+/// accepts **16,000 characters** counting messages **and** tools, and the
+/// cascade budget is 12,000 (`providers::PROMPT_MAX_CHARS`):
+/// it is the number that fits the **strictest** provider ⇒ it is the threshold
+/// that works for everyone as long as the catalog does not say otherwise.
 pub const UMBRAL_POR_DEFECTO: usize = 12_000;
 
-/// Tabla de umbrales por familia de modelo.
+/// Table of thresholds by model family.
 ///
-/// MEASURED: The default value is the above (12,000).  The families
-/// **offline** they use half because the local engine (SEERE, GBNF) works
-/// with a much smaller window than a cloud model: send 12,000
-/// characters to the local engine is wasting context without it understanding it.
+/// MEASURED: the default value is the one above (12,000). **Offline**
+/// families use half because the local engine (SEERE, GBNF) works
+/// with a much smaller window than a cloud model: sending 12,000
+/// characters to the local engine wastes context without it understanding it.
 const UMBRALES: &[(&str, usize)] = &[
     ("local", 6_000),
     ("qwen", 8_000),
@@ -93,8 +93,8 @@ const UMBRALES: &[(&str, usize)] = &[
 
 /// The family of a model (by name prefix).
 ///
-/// MEASURED (supplier catalog): the models used by MegaDaemon are
-/// agrupan por prefijo (`gemini-*`, `claude-*`, `qwen*`, `llama*`…).
+/// MEASURED (provider catalog): the models used by MegaDaemon are
+/// grouped by prefix (`gemini-*`, `claude-*`, `qwen*`, `llama*`…).
 pub fn familia(modelo: &str) -> String {
     let m = modelo.trim().to_ascii_lowercase();
     let f = if m.starts_with("gemini") {
@@ -119,10 +119,10 @@ pub fn familia(modelo: &str) -> String {
 
 /// The formatter that corresponds to an **endpoint**.
 ///
-/// The speaking API is the source of truth: even if the model is called
-/// `gemini`, si el endpoint es el de Google hay que usar el dialecto
-/// native, and if it is an OpenAI-compatible proxy you have to use the JSON of
-/// OpenAI.
+/// The API it speaks is the source of truth: even if the model is named
+/// `gemini`, if the endpoint is Google's we must use the native
+/// dialect, and if it is an OpenAI-compatible proxy we must use OpenAI
+/// JSON.
 pub fn formatter_de_endpoint(endpoint: &str) -> ToolFormatter {
     let e = endpoint.to_ascii_lowercase();
     if e.contains("generativelanguage.googleapis.com") {
@@ -137,9 +137,9 @@ pub fn formatter_de_endpoint(endpoint: &str) -> ToolFormatter {
 /// The tool formatter of a model **on an endpoint**.
 ///
 /// 1. If the endpoint is from an API with its own dialect (Gemini, Anthropic),
-///    manda la API.
-/// 2. Si no, manda la familia del modelo: los motores **offline** (`local`,
-///    `seere`) no entienden tools estructuradas ⇒ van como texto.
+///    the API wins.
+/// 2. Otherwise, the model family wins: **offline** engines (`local`,
+///    `seere`) do not understand structured tools ⇒ they go as text.
 pub fn tool_formatter(modelo: &str, endpoint: &str) -> ToolFormatter {
     let por_endpoint = formatter_de_endpoint(endpoint);
     if por_endpoint != ToolFormatter::OpenAiJson {
@@ -225,8 +225,8 @@ mod tests {
     #[test]
     fn la_api_manda_en_el_formateador() {
         // MEASURED (2026-11-28): with the OpenAI-compat endpoint, Google
-        // devolvia HTTP 400 por la ESTRUCTURA => el dialecto nativo no es
-        // negociable.
+        // returned HTTP 400 due to STRUCTURE => the native dialect is not
+        // negotiable.
         assert_eq!(
             formatter_de_endpoint(
                 "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -245,7 +245,7 @@ mod tests {
 
     #[test]
     fn el_formateador_depende_del_modelo_cuando_el_endpoint_es_generico() {
-        // El motor local no entiende tools estructuradas.
+        // The local engine does not understand structured tools.
         assert_eq!(
             tool_formatter("local-seere", "http://127.0.0.1:8081/v1/chat/completions"),
             ToolFormatter::Texto
@@ -257,7 +257,7 @@ mod tests {
             ),
             ToolFormatter::OpenAiJson
         );
-        // But if the endpoint is from Gemini, the API sends.
+        // But if the endpoint is from Gemini, the API wins.
         assert_eq!(
             tool_formatter(
                 "gpt-oss-120b",
@@ -269,8 +269,8 @@ mod tests {
 
     #[test]
     fn el_umbral_de_compactacion_sale_del_catalogo() {
-        // MEASURED: the defect is the budget that fits in the supplier
-        // mas estricto (16.000 con margen => 12.000).
+        // MEASURED: the default is the budget that fits in the strictest
+        // provider (16,000 with margin => 12,000).
         assert_eq!(
             umbral_compactacion("gemini-3.8-flash"),
             umbral_de_familia("gemini").unwrap()
@@ -280,14 +280,14 @@ mod tests {
             umbral_de_familia("claude").unwrap()
         );
         assert_eq!(umbral_compactacion("modelo-raro"), umbral_por_defecto());
-        // Offline/workshop engines have less window.
+        // Offline/local engines have a smaller window.
         assert!(umbral_compactacion("local-seere") < umbral_por_defecto());
     }
 
     #[test]
     fn el_umbral_por_defecto_cabe_en_el_proveedor_mas_estricto() {
-        // If the default threshold exceeds the provider's limit
-        // estricto, la compactacion llegaria tarde.
+        // If the default threshold exceeds the strictest provider's limit,
+        // compaction would arrive too late.
         assert!(UMBRAL_POR_DEFECTO <= crate::providers::PROMPT_LIMITE_ESTRICTO);
     }
 
@@ -305,11 +305,11 @@ mod tests {
 
     #[test]
     fn el_proveedor_anthropic_del_catalogo_habla_el_dialecto_de_anthropic() {
-        // MEASURED (2026-11-28): the supplier catalog has Anthropic
-        // como proveedor de primera clase (endpoint `api.anthropic.com`),
-        // so the catalog formatter has to assign SU
-        // dialect.  If this is broken, the catalog and code stop working.
-        // speak the same language (and the provider responds HTTP 400).
+        // MEASURED (2026-11-28): the provider catalog has Anthropic
+        // as a first-class provider (endpoint `api.anthropic.com`),
+        // so the catalog formatter must assign ITS
+        // dialect. If this is broken, the catalog and code stop
+        // speaking the same language (and the provider responds HTTP 400).
         let anthropic = crate::provider_catalog::catalog_v13_1()
             .into_iter()
             .find(|p| p.id == "anthropic")
@@ -325,7 +325,7 @@ mod tests {
         );
     }
 
-    /// Quita los comentarios del código (mismo criterio que `contexto.rs`).
+    /// Strips comments from code (same criterion as `contexto.rs`).
     ///
     /// Without this, the module documentation itself would give false positives
     /// when searching for a call in the code.
@@ -335,7 +335,7 @@ mod tests {
         let mut i = 0usize;
         while i < c.len() {
             let ch = c[i];
-            // Comentario de línea.
+            // Line comment.
             if ch == '/' && i + 1 < c.len() && c[i + 1] == '/' {
                 i += 2;
                 while i < c.len() && c[i] != '\n' {
@@ -343,7 +343,7 @@ mod tests {
                 }
                 continue;
             }
-            // Comentario de bloque (anidado).
+            // Block comment (nested).
             if ch == '/' && i + 1 < c.len() && c[i + 1] == '*' {
                 let mut nivel = 1usize;
                 i += 2;
@@ -365,7 +365,7 @@ mod tests {
                 }
                 continue;
             }
-            // Cadena de texto o literal de carácter: se copian enteros.
+            // String or char literal: copy verbatim.
             if ch == '"' || ch == '\'' {
                 let delim = ch;
                 out.push(ch);
@@ -393,14 +393,13 @@ mod tests {
 
     #[test]
     fn la_tool_de_compactacion_toma_el_umbral_del_catalogo() {
-        // The threshold per model reaches the caller through the MCP tool
-        // `compaction_epoch` (`mcp_ext.rs`).  This module cannot be isolated
-        // (drags half a crate), so the **wiring** is checked on
-        // the code, as `contexto.rs` does with its code.
+        // The per-model threshold reaches the caller through the MCP tool
+        // `compaction_epoch` (`mcp_ext.rs`). This module cannot be isolated
+        // (it pulls in half a crate), so the **wiring** is checked on
+        // the code, as `contexto.rs` does with its own.
         //
-        // The words are constructed in runtime so that this test does not
-        // have written in the file (otherwise, grep would find itself
-        // mismo).
+        // The words are constructed at runtime so that this test does not
+        // have them written in the file (otherwise, grep would find itself).
         let llamadas: Vec<String> = vec![["model_catalog::umbral_", "compactacion"].concat()];
         let codigo = sin_comentarios(include_str!("mcp_ext.rs"));
         for llamada in &llamadas {

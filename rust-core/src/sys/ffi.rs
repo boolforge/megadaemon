@@ -1,40 +1,40 @@
-//! The part of the border that **loads system libraries**.
+//! The part of the boundary that **loads system libraries**.
 //!
-//! MEASURED (2026-11-30, unificacion del root): el modulo `npu_bridge.rs`
-//! hacia `dlopen` + `dlsym` **a mano** y convertia el puntero devuelto en
-//! un puntero a funcion con `std::mem::transmute` (4 bloques `unsafe` y 1
-//! `transmute` outside the border).  That can be done well: the crate
-//! [`libloading`] (0.8.9) already encapsulates the `dlopen`/`dlsym`/`dlclose` **and its
-//! `transmute` interno**, asi que aqui queda CERO `transmute` y la
-//! invariante queda escrita al lado.
+//! MEASURED (2026-11-30, root unification): the `npu_bridge.rs` module
+//! called `dlopen` + `dlsym` **by hand** and converted the returned pointer into
+//! a function pointer with `std::mem::transmute` (4 `unsafe` blocks and 1
+//! `transmute` outside the boundary). That can be done properly: the
+//! [`libloading`] (0.8.9) crate already encapsulates `dlopen`/`dlsym`/`dlclose` **and its
+//! internal `transmute`**, so here we have ZERO `transmute`s and the
+//! invariant is written right next to it.
 //!
-//! POR QUE ESTE FICHERO Y NO EN `sys.rs`
+//! WHY THIS FILE AND NOT `sys.rs`
 //! -------------------------------------
-//! MEASURED: la rama que lo propuso traia ademas `flock`, `mmap`, `localtime`,
-//! `getuid`, `clock_ticks` e `ioctl` DUPLICADOS (con nombres distintos) de
-//! lo que la frontera ya tenia (`bloquear_exclusivo`, `hora_local`,
-//! `uid_actual`, `ticks_por_segundo`, `ioctl`).  Aqui solo queda lo que la
-//! frontera **no** tenia: la carga de librerias dinamicas y la afinidad de
-//! CPU.  A single implementation of each primitive.
+//! MEASURED: the branch that proposed it also brought `flock`, `mmap`, `localtime`,
+//! `getuid`, `clock_ticks`, and `ioctl` DUPLICATED (under different names) from
+//! what the boundary already had (`bloquear_exclusivo`, `hora_local`,
+//! `uid_actual`, `ticks_por_segundo`, `ioctl`). Here only what the
+//! boundary did **not** have remains: dynamic library loading and CPU
+//! affinity. A single implementation of each primitive.
 //!
-//! REGLAS
+//! RULES
 //! ------
-//! * Cada bloque `unsafe` lleva su invariante `SAFETY:` al lado.
-//! * Ninguna espera infinita.
-//! * Errores tipados (`std::io::Error`), nunca `abort()` ni `unwrap()`.
+//! * Every `unsafe` block has its `SAFETY:` invariant right next to it.
+//! * No infinite waits.
+//! * Typed errors (`std::io::Error`), never `abort()` or `unwrap()`.
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::ffi::c_void;
 use std::io;
 
-/// Libreria del sistema cargada en tiempo de ejecucion.
+/// System library loaded at runtime.
 ///
-/// Envuelve [`libloading::os::unix::Library`], que ya se encarga del
-/// `dlopen`/`dlsym`/`dlclose` y de sus invariantes.  Antes este crate hacia
-/// `dlopen` + `dlsym` a mano y convertia el puntero devuelto en un puntero a
-/// function with `std::mem::transmute`: here there is no longer a `transmute` in
-/// este modulo.
+/// Wraps [`libloading::os::unix::Library`], which already handles
+/// `dlopen`/`dlsym`/`dlclose` and their invariants. Previously this crate called
+/// `dlopen` + `dlsym` by hand and converted the returned pointer into a
+/// function pointer with `std::mem::transmute`: there is no longer any `transmute` in
+/// this module.
 pub struct DynLib {
     /// `None` only after the handle was leaked (see `into_persistida` and the
     /// `Drop` below).
@@ -43,11 +43,11 @@ pub struct DynLib {
 }
 
 impl DynLib {
-    /// Carga una libreria con `RTLD_NOW | RTLD_LOCAL`.
+    /// Loads a library with `RTLD_NOW | RTLD_LOCAL`.
     ///
-    /// `RTLD_NOW` is what the previous code used: it forces you to resolve
-    /// **all** the symbols upon opening, so a library with the version
-    /// equivocada falla al abrir y no a media ejecucion.
+    /// `RTLD_NOW` is what the previous code used: it forces resolving
+    /// **all** symbols on open, so a library with the wrong version
+    /// fails on open rather than mid-execution.
     pub fn open(path: &str) -> io::Result<Self> {
         if path.as_bytes().contains(&0) {
             return Err(io::Error::new(
@@ -55,7 +55,7 @@ impl DynLib {
                 "la ruta de la libreria contiene un NUL",
             ));
         }
-        // SAFETY: `path` no lleva NUL (comprobado arriba) y
+        // SAFETY: `path` contains no NUL (checked above) and
         // F-01 (2026-12-08): On Android Bionic, calling dlclose() on any library
         // that transitively links libhwbinder.so (NNAPI/NPU/OpenCL/HAL) unmaps
         // libhwbinder.so while HwBinder:<pid>_ threads are still blocked in
@@ -74,38 +74,38 @@ impl DynLib {
         })
     }
 
-    /// Solve a symbol from the library.
+    /// Resolves a symbol from the library.
     ///
     /// Returns `None` if the library does not expose it (same contract as the
-    /// `dlsym` opcional que se usaba antes).
+    /// optional `dlsym` used previously).
     ///
-    /// **Invariante**: `T` tiene que ser el tipo *exacto* del simbolo (una
-    /// firma `extern "C" fn(...)` que coincida con la de la libreria).  El
-    /// tamano lo comprueba el propio `libloading`
-    /// (`ensure_compatible_types`), que devuelve `SizeMismatch` si `T` no
-    /// It measures the same as a pointer.
+    /// **Invariant**: `T` must be the *exact* type of the symbol (an
+    /// `extern "C" fn(...)` signature matching the library's). The
+    /// size is checked by `libloading` itself
+    /// (`ensure_compatible_types`), which returns `SizeMismatch` if `T` does not
+    /// have the same size as a pointer.
     pub fn get<T: Copy>(&self, name: &str) -> Option<T> {
         let simbolo = simbolo_nul(name);
-        // SAFETY: `simbolo` es un `[u8]` valido terminado en NUL y `T` mide
-        // lo mismo que un puntero (comprobado por `libloading`).
+        // SAFETY: `simbolo` is a valid NUL-terminated `[u8]` and `T` has
+        // the same size as a pointer (checked by `libloading`).
         let sym = unsafe { self.inner.as_ref()?.get::<T>(simbolo.as_slice()) }.ok()?;
         Some(*sym)
     }
 
-    /// Route with which the bookstore opened.
+    /// Path with which the library was opened.
     pub fn path(&self) -> &str {
         &self.path
     }
 
-    /// It consumes the library and leaves it **charged forever** (there is never
-    /// `dlclose`).
+    /// Consumes the library and leaves it **loaded forever** (`dlclose` is never
+    /// called).
     ///
-    /// MEASURED (2026-11-30): it is the semantics that the modules that had
-    /// made `dlopen` by hand (e.g. `sys/nnapi.rs`): the library
-    /// NPU driver remains mapped because the objects it delivers (models,
-    /// builds) can still be alive **after** the backend
-    /// suelte su envoltorio; un `dlclose` en ese momento dejaria punteros
-    /// colgando.
+    /// MEASURED (2026-11-30): this is the semantics of the modules that had
+    /// called `dlopen` by hand (e.g. `sys/nnapi.rs`): the NPU driver
+    /// library remains mapped because the objects it hands out (models,
+    /// compilations) may still be alive **after** the backend
+    /// drops its wrapper; a `dlclose` at that point would leave dangling
+    /// pointers.
     pub fn into_persistida(mut self) -> String {
         // `into_raw` of the `Library` of `libloading`: returns the handle and does
         // NOT call `dlclose` on drop (controlled and documented leak).
@@ -115,9 +115,9 @@ impl DynLib {
         self.path.clone()
     }
 
-    /// Does the bookstore display this symbol?
+    /// Does the library expose this symbol?
     ///
-    /// It is used for surveys that only want to know if the symbol exists
+    /// Used for probes that only want to know if the symbol exists
     /// (they don't call it), without having to invent a function signature.
     pub fn has_symbol(&self, name: &str) -> bool {
         self.simbolo_opaco(name).is_some()
@@ -142,8 +142,8 @@ impl DynLib {
     /// whether it exists and `get_opaco` returns its address.
     fn simbolo_opaco(&self, name: &str) -> Option<*mut c_void> {
         let simbolo = simbolo_nul(name);
-        // SAFETY: el puntero devuelto no se desreferencia aqui: lo
-        // converts the module that knows the signature.
+        // SAFETY: the returned pointer is not dereferenced here; it is
+        // converted by the module that knows the signature.
         // libloading 0.9: `AsSymbolName` is implemented for `&[u8]` (a
         // `&Vec<u8>` does not implement it any more).
         let sym = unsafe { self.inner.as_ref()?.get::<*mut c_void>(simbolo.as_slice()) }.ok()?;
@@ -189,13 +189,13 @@ fn simbolo_nul(name: &str) -> Vec<u8> {
     simbolo
 }
 
-/// Sets the affinity mask of a process to the indicated nuclei.
+/// Sets the affinity mask of a process to the indicated cores.
 ///
-/// Returns `true` if the kernel applied it.  The indices are limited to
-/// `CPU_SETSIZE`: `CPU_SET` con un indice mayor desbordaria el conjunto.
+/// Returns `true` if the kernel applied it. Indices are bounded by
+/// `CPU_SETSIZE`: `CPU_SET` with a larger index would overflow the set.
 pub fn set_affinity_cores(pid: i32, cores: &[u32]) -> bool {
-    // SAFETY: `set` es un `cpu_set_t` (struct POD de C) inicializado a cero;
-    // `CPU_SET` solo escribe dentro de sus limites (indices acotados antes) y
+    // SAFETY: `set` is a zero-initialized `cpu_set_t` (C POD struct);
+    // `CPU_SET` only writes within its bounds (indices checked above), and
     // `sched_setaffinity` reads `size_of::<cpu_set_t>()` bytes from the same buffer.
     unsafe {
         let mut set: libc::cpu_set_t = std::mem::zeroed();

@@ -1,33 +1,33 @@
-//! W2 · Inventario completo del S21 Ultra (Exynos 2100).
+//! W2 · Complete inventory of the S21 Ultra (Exynos 2100).
 //!
 //! This module is the **source of truth** for two things:
 //!
-//! 1. `capture_plan()` — QUÉ hay que capturar en el dispositivo (ficheros de
-//! reference + capture command + if private). The driver
-//! Transport (MCP) only executes that plan: it does not duplicate the list.
-//! 2. `collect()` — CÓMO se convierte lo capturado en un `inventory.json`
-//! versioned, with the SHA-256 of each reference file.
+//! 1. `capture_plan()` — WHAT to capture on the device (reference
+//!    files + capture command + whether private). The transport
+//!    driver (MCP) only executes that plan: it does not duplicate the list.
+//! 2. `collect()` — HOW what was captured is turned into a versioned
+//!    `inventory.json`, with the SHA-256 of each reference file.
 //!
 //! Design decisions (why):
 //!
-//! * **Everything goes through reference files.** The mobile goes to 98% disk and
-//! with just enough RAM: capturing "in memory" and filtering it through the tunnel would be
-//!   lento y frágil. Se escriben ficheros pequeños en
-//!   `state/inventory/<sello>/` y se leen por trozos (base64) como en W3.
-//! * **Cuentas: presencia y estado, NUNCA tokens.** No se lee
-//! `accounts_*.db` nor `auth_tokens`; only `dumpsys account`, and from it only
-//! the type, number and hash of the name. Furthermore, the JSON declares it
-//!   explícitamente (`accounts.tokens_included = false`) para que un lector
-//!   no tenga que)fiar.
-//! * **Privacy of the public repo.** The repo is public: the SSID/BSSID, the
-//! Authorized ADB keys and account names do NOT go clear to the repo;
-//! they are hashed (sha16) and the original file only to the private copy of
-//!   Drive. `visibility` marca cada referencia como `privada` o `publica`.
-//! * **Sin secretos.** Ni tokens, ni claves privadas, ni material de firma.
+//! * **Everything goes through reference files.** The phone is at 98% disk and
+//!   with tight RAM: capturing "in memory" and streaming it through the tunnel would be
+//!   slow and fragile. Small files are written to
+//!   `state/inventory/<stamp>/` and read in chunks (base64) as in W3.
+//! * **Accounts: presence and status, NEVER tokens.** Neither
+//!   `accounts_*.db` nor `auth_tokens` is read; only `dumpsys account`, and from it only
+//!   the type, count, and hash of the name. Furthermore, the JSON declares it
+//!   explicitly (`accounts.tokens_included = false`) so a reader
+//!   does not have to take it on faith.
+//! * **Privacy of the public repo.** The repo is public: SSID/BSSID,
+//!   authorized ADB keys, and account names do NOT go in clear text to the repo;
+//!   they are hashed (sha16) and the original file goes only to the private Drive
+//!   copy. `visibility` marks each reference as `privada` or `publica`.
+//! * **No secrets.** No tokens, no private keys, no signing material.
 //!
-//! Self-contained on purpose (without `crate::`): can be compiled as harness
-//! con `#[path = "../src/device_inventory.rs"]` para testearlo sin el resto
-//! from the crate, which is what `tests/device_inventory_smoke.rs` does.
+//! Self-contained on purpose (without `crate::`): can be compiled as a harness
+//! with `#[path = "../src/device_inventory.rs"]` to test it without the rest
+//! of the crate, which is what `tests/device_inventory_smoke.rs` does.
 
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -76,7 +76,7 @@ pub struct FileDigest {
 
 /// Data origin: the real device or a test double.
 pub trait Source {
-    /// Ejecuta un comando como root y devuelve su salida (o `None`).
+    /// Runs a command as root and returns its output (or `None`).
     fn shell(&self, cmd: &str) -> Option<String>;
     /// Content of an already captured reference file (or `None`).
     fn file(&self, name: &str) -> Option<String>;
@@ -84,7 +84,7 @@ pub trait Source {
     fn digest(&self, name: &str) -> Option<FileDigest>;
 }
 
-/// SHA-256 en hexadecimal de un bloque de bytes.
+/// SHA-256 in hexadecimal of a block of bytes.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -105,7 +105,7 @@ pub fn sha16(text: &str) -> String {
 // CAPTURE PLAN: what is saved as a reference file on the mobile
 // ========================================================================= //
 
-/// Una captura: identificador, comando (o copiado literal) y visibilidad.
+/// A capture: identifier, command (or literal copy), and visibility.
 pub struct Capture {
     /// Stable identifier of the reference file.
     pub id: &'static str,
@@ -180,13 +180,13 @@ pub fn capture_plan() -> &'static [Capture] {
 }
 
 // ========================================================================= //
-// PARSEADORES (puros y testeables)
+// PARSERS (pure and testable)
 // ========================================================================= //
 
-/// `getprop` completo → mapa de propiedades.
+/// Full `getprop` → property map.
 ///
-/// El formato REAL de `getprop` es `[clave]: [valor]` (con corchetes), no
-/// `clave: valor`; se aceptan las dos formas.
+/// The REAL `getprop` format is `[key]: [value]` (with brackets), not
+/// `key: value`; both forms are accepted.
 pub fn parse_props(text: &str) -> Map<String, Value> {
     let mut m = Map::new();
     for line in text.lines() {
@@ -221,7 +221,7 @@ fn clean_value(v: &str) -> String {
         .to_string()
 }
 
-/// `/proc/cpuinfo` → SoC, núcleos y hardware.
+/// `/proc/cpuinfo` → SoC, cores, and hardware.
 pub fn parse_cpuinfo(text: &str) -> Value {
     let mut model = String::new();
     let mut hardware = String::new();
@@ -250,7 +250,7 @@ pub fn parse_cpuinfo(text: &str) -> Value {
     })
 }
 
-/// `/proc/meminfo` → RAM total/libre + swap.
+/// `/proc/meminfo` → total/free RAM + swap.
 pub fn parse_meminfo(text: &str) -> Value {
     let mut total = 0u64;
     let mut avail = 0u64;
@@ -280,7 +280,7 @@ pub fn parse_meminfo(text: &str) -> Value {
     })
 }
 
-/// `/proc/partitions` → tabla de particiones con tamaño en KB.
+/// `/proc/partitions` → partition table with size in KB.
 pub fn parse_partitions(text: &str) -> Value {
     let mut rows = Vec::new();
     for line in text.lines() {
@@ -302,7 +302,7 @@ pub fn parse_partitions(text: &str) -> Value {
     json!({ "particiones": rows, "total": rows.len() })
 }
 
-/// `df -k` → mapa de sistemas de ficheros.
+/// `df -k` → filesystem map.
 pub fn parse_df(text: &str) -> Value {
     let mut rows = Vec::new();
     for line in text.lines().skip(1) {
@@ -323,7 +323,7 @@ pub fn parse_df(text: &str) -> Value {
     json!({ "filesystems": rows })
 }
 
-/// `du -sk ruta ...` → mapa de uso por ruta (en KB).
+/// `du -sk path ...` → usage map by path (in KB).
 pub fn parse_du(text: &str) -> Value {
     let mut m = Map::new();
     for line in text.lines() {
@@ -345,7 +345,7 @@ pub fn parse_du(text: &str) -> Value {
     Value::Object(m)
 }
 
-/// `pm list packages -f` → lista de paquetes con ruta del APK.
+/// `pm list packages -f` → list of packages with APK path.
 pub fn parse_pm_packages(text: &str) -> Vec<Value> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -354,7 +354,7 @@ pub fn parse_pm_packages(text: &str) -> Vec<Value> {
             Some(r) => r,
             None => continue,
         };
-        // Formato real de Android: "package:/ruta/app.apk=com.paquete"
+        // Real Android format: "package:/path/app.apk=com.package"
         if let Some((path, pkg)) = rest.rsplit_once('=') {
             out.push(json!({ "paquete": pkg, "ruta_apk": path }));
         } else {
@@ -364,7 +364,7 @@ pub fn parse_pm_packages(text: &str) -> Vec<Value> {
     out
 }
 
-/// `pm list packages --show-versioncode` → mapa paquete → versionCode.
+/// `pm list packages --show-versioncode` → package → versionCode map.
 pub fn parse_pm_versions(text: &str) -> Map<String, Value> {
     let mut m = Map::new();
     for line in text.lines() {
@@ -373,7 +373,7 @@ pub fn parse_pm_versions(text: &str) -> Map<String, Value> {
             Some(r) => r,
             None => continue,
         };
-        // "com.paquete versionCode:123" o "ruta.apk=com.paquete versionCode:123"
+        // "com.package versionCode:123" or "path.apk=com.package versionCode:123"
         let mut pkg = rest.to_string();
         let mut code = Value::Null;
         if let Some((p, c)) = rest.rsplit_once(" versionCode:") {
@@ -391,7 +391,7 @@ pub fn parse_pm_versions(text: &str) -> Map<String, Value> {
     m
 }
 
-/// Lista simple de paquetes (`pm list packages -s`, `-3`, `-d`).
+/// Simple package list (`pm list packages -s`, `-3`, `-d`).
 pub fn parse_pm_simple(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in text.lines() {
@@ -403,7 +403,7 @@ pub fn parse_pm_simple(text: &str) -> Vec<String> {
     out
 }
 
-/// Extrae los permisos de riesgo de un bloque de `dumpsys package`.
+/// Extracts risky permissions from a `dumpsys package` block.
 pub fn risky_permissions(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for perm in RISKY_PERMISSIONS {
@@ -414,7 +414,7 @@ pub fn risky_permissions(text: &str) -> Vec<String> {
     out
 }
 
-/// `dumpsys account` → presencia y estado por tipo, NUNCA tokens.
+/// `dumpsys account` → presence and status by type, NEVER tokens.
 pub fn parse_accounts(text: &str) -> Value {
     let mut by_type: Map<String, Value> = Map::new();
     let mut names: Vec<String> = Vec::new();
@@ -453,7 +453,7 @@ pub fn parse_accounts(text: &str) -> Value {
     })
 }
 
-/// `WifiConfigStore.xml` → SSID/BSSID guardados (hasheados en claro no).
+/// `WifiConfigStore.xml` → saved SSID/BSSID (hashed, not in clear text).
 pub fn parse_wifi_saved(text: &str) -> Value {
     let mut nets = Vec::new();
     for chunk in text.split("<Network>").skip(1) {
@@ -508,10 +508,10 @@ pub fn parse_adb_keys(text: &str) -> Value {
     })
 }
 
-/// `ls -la` de un directorio → mapa nombre → {modo, owner, grupo, destino}.
+/// `ls -la` of a directory → name → {mode, owner, group, target} map.
 ///
-/// Robust against both forms of output: dated (`ls -la` real:
-/// `perm links owner group size fecha hora nombre -> destino`) y sin fecha.
+/// Robust against both forms of output: dated (real `ls -la`:
+/// `perm links owner group size date time name -> target`) and undated.
 pub fn parse_ls_long(text: &str) -> Value {
     let mut m = Map::new();
     for line in text.lines() {
@@ -542,16 +542,16 @@ pub fn parse_ls_long(text: &str) -> Value {
     Value::Object(m)
 }
 
-/// `dumpsys package packages` → una entrada por paquete.
+/// `dumpsys package packages` → one entry per package.
 ///
-/// Se parsea el volcado completo (8,4 MB en el S21) en vez de lanzar 1719
-/// `dumpsys package` loose: on a mobile with just enough RAM, 1719 processes
-/// `app_process` son un riesgo real de OOM.
+/// Parses the full dump (8.4 MB on the S21) instead of spawning 1719
+/// individual `dumpsys package` calls: on a phone with tight RAM, 1719
+/// `app_process` processes are a real OOM risk.
 ///
-/// Fields per package: name, versionCode/versionName, min/target SDK, el
-/// hash de firma (la plataforma lo **trunca** a 4 bytes en Android 14: se
-/// documents as is, without inventing a complete hash), the requested permissions
-/// and granted, and user enablement status 0.
+/// Fields per package: name, versionCode/versionName, min/target SDK, the
+/// signature hash (the platform **truncates** it to 4 bytes on Android 14: it is
+/// documented as-is, without inventing a full hash), requested and granted
+/// permissions, and user 0 enablement status.
 pub fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     let mut cur: Option<(String, Value)> = None;
@@ -612,7 +612,7 @@ pub fn parse_dumpsys_packages(text: &str) -> Vec<Value> {
             continue;
         }
         if t.starts_with("signatures=PackageSignatures{") {
-            // Android 14 expone el hash truncado: "signatures:[6052b3ed]".
+            // Android 14 exposes the truncated hash: "signatures:[6052b3ed]".
             if let Some(i) = t.find("signatures:[") {
                 let rest = &t[i + "signatures:[".len()..];
                 let end = rest.find(']').unwrap_or(rest.len());
@@ -677,7 +677,7 @@ pub fn filter_risky(perms: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-/// Particiones por nombre (`/dev/block/by-name`) → mapa nombre → destino.
+/// Partitions by name (`/dev/block/by-name`) → name → target map.
 pub fn parse_block_by_name(text: &str) -> Value {
     let mut m = Map::new();
     if let Value::Object(ls) = parse_ls_long(text) {
@@ -693,10 +693,10 @@ pub fn parse_block_by_name(text: &str) -> Value {
 }
 
 // ========================================================================= //
-// ENSAMBLADO DEL INVENTARIO
+// INVENTORY ASSEMBLY
 // ========================================================================= //
 
-/// Opciones del inventario.
+/// Inventory options.
 pub struct Options {
     /// Package limit with detail (0 = all).
     pub app_detail_limit: usize,
@@ -710,7 +710,7 @@ impl Default for Options {
     }
 }
 
-/// Ensambla el `inventory.json` completo a partir de lo capturado.
+/// Assembles the complete `inventory.json` from what was captured.
 pub fn collect(src: &dyn Source, opts: &Options) -> Value {
     let props = src
         .file("getprop_all")
@@ -843,7 +843,7 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         },
     });
 
-    // ---- boot y particiones ----
+    // ---- boot and partitions ----
     let partitions = src.file("partitions").unwrap_or_default();
     let by_name = src.file("block_by_name").unwrap_or_default();
     let boot_props = src.file("boot_props").unwrap_or_default();
@@ -960,7 +960,7 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         "firma_sha256_truncado_por_plataforma": true,
     });
 
-    // ---- red ----
+    // ---- network ----
     let net_ifaces = src.file("net_ifaces").unwrap_or_default();
     let dns = src.file("net_dns_proxy").unwrap_or_default();
     let vpn = src.file("net_vpn").unwrap_or_default();
@@ -974,10 +974,10 @@ pub fn collect(src: &dyn Source, opts: &Options) -> Value {
         "claves_adb_autorizadas": parse_adb_keys(&adb),
     });
 
-    // ---- cuentas (presencia y estado; nunca tokens) ----
+    // ---- accounts (presence and status; never tokens) ----
     let accounts = parse_accounts(&src.file("accounts").unwrap_or_default());
 
-    // ---- espacio ----
+    // ---- space ----
     let df = parse_df(&src.file("df").unwrap_or_default());
     let du_media = parse_du(&src.file("du_media").unwrap_or_default());
     let du_data = parse_du(&src.file("du_data").unwrap_or_default());
@@ -1059,7 +1059,7 @@ pub fn manifest_ndjson(src: &dyn Source) -> String {
     out
 }
 
-// ---------- helpers de parseo ----------
+// ---------- parsing helpers ----------
 
 fn first_value(text: &str) -> String {
     text.lines().next().unwrap_or("").trim().to_string()

@@ -1,28 +1,28 @@
-//! Lector de backups `.ab` (Android BackupManager / `adb backup`) — **AOSP,
+//! `.ab` backup reader (Android BackupManager / `adb backup`) — **AOSP,
 //! Apache-2.0**.
 //!
-//! Formato (AOSP `BackupManagerService` / `adb`):
+//! Format (AOSP `BackupManagerService` / `adb`):
 //!
 //! ```text
 //! offset 0 : "ANDROID BACKUP" (14 bytes)
 //! offset 14: '\0'
-//! offset 15: versión del formato (u32 LE) = 1
-//! offset 19: compresión  (1 = sin comprimir, 2 = deflate)
-//! offset 20: cifrado     (0 = ninguno, 1 = AES-256-CBC, 2 = AES-256-CBC +
+//! offset 15: format version (u32 LE) = 1
+//! offset 19: compression (1 = uncompressed, 2 = deflate)
+//! offset 20: encryption  (0 = none, 1 = AES-256-CBC, 2 = AES-256-CBC +
 //! 256-bit key, 3 = with key derived by
-//! PBKDF2 of the user password)
-//! offset 21: 4 bytes reservados
-//! offset 25: payload (tar [+ gzip si compresión=2] [+ AES si cifrado>0])
+//! PBKDF2 from the user password)
+//! offset 21: 4 reserved bytes
+//! offset 25: payload (tar [+ gzip if compression=2] [+ AES if encryption>0])
 //! ```
 //!
-//! El tar contiene `manifest` (JSON) y las entradas de datos (`fs/…`,
-//! `data/…`). El cifrado "1/2" usa una clave de 32 bytes; el modo "3" deriva
+//! The tar contains `manifest` (JSON) and the data entries (`fs/…`,
+//! `data/…`). Encryption "1/2" uses a 32-byte key; mode "3" derives
 //! the key with **PBKDF2-HMAC-SHA1** (10,000 iterations, 16-byte salt,
-//! IV of 16 bytes) from the password entered by the user.
+//! 16-byte IV) from the password entered by the user.
 //!
-//! Everything is **self-contained**: AES-256, HMAC-SHA1 and PBKDF2 are implemented
-//! aquí (sin crates nuevas ⇒ sin tocar `Cargo.toml`). El `manifest` se puede
-//! read **without decrypting** when the compression is "uncompressed", which already
+//! Everything is **self-contained**: AES-256, HMAC-SHA1, and PBKDF2 are implemented
+//! here (no new crates ⇒ no touching `Cargo.toml`). The `manifest` can be
+//! read **without decrypting** when compression is "uncompressed", which already
 //! gives the complete inventory of what is in the backup.
 
 use serde_json::{json, Value};
@@ -76,7 +76,7 @@ fn gmul(a: u8, b: u8) -> u8 {
     result
 }
 
-/// Expansión de clave AES-256 (Nk=8, Nr=14).
+/// AES-256 key expansion (Nk=8, Nr=14).
 fn key_expansion_256(key: &[u8; 32]) -> [[u8; 4]; 60] {
     let mut w = [[0u8; 4]; 60];
     for i in 0..8 {
@@ -153,14 +153,14 @@ pub fn aes256_encrypt_block(key: &[u8; 32], out: &mut [u8; 16]) {
         mix_columns(block);
         add_round_key(block, &w, round);
     }
-    // Ronda final: SubBytes + ShiftRows + AddRoundKey (**sin** MixColumns).
+    // Final round: SubBytes + ShiftRows + AddRoundKey (**without** MixColumns).
     for b in block.iter_mut() {
         *b = SBOX[*b as usize];
     }
     shift_rows(block);
     add_round_key(block, &w, 14);
-    // Note: the result is returned in the caller's buffer (the state
-    // interno es column-major y el llamante espera orden de bytes).
+    // Note: the result is returned in the caller's buffer (the internal
+    // state is column-major and the caller expects byte order).
     *out = store_state(block);
 }
 
@@ -225,8 +225,8 @@ fn inv_mix_columns(s: &mut [u8; 16]) {
     }
 }
 
-/// AES-256-CBC: decrypt `data` (IV in the first 16 bytes) and remove the
-/// relleno PKCS#7.
+/// AES-256-CBC: decrypts `data` (IV in the first 16 bytes) and removes
+/// PKCS#7 padding.
 pub fn aes256_cbc_decrypt(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
     if data.len() < 16 {
         return Err("payload cifrado demasiado corto".into());
@@ -319,7 +319,7 @@ fn hmac_sha1(key: &[u8], msg: &[u8]) -> [u8; 20] {
     res
 }
 
-/// PBKDF2-HMAC-SHA1 (RFC 2898). `dk_len` en bytes.
+/// PBKDF2-HMAC-SHA1 (RFC 2898). `dk_len` in bytes.
 pub fn pbkdf2_hmac_sha1(password: &[u8], salt: &[u8], iterations: u32, dk_len: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(dk_len);
     let mut block: u32 = 1;
@@ -342,15 +342,15 @@ pub fn pbkdf2_hmac_sha1(password: &[u8], salt: &[u8], iterations: u32, dk_len: u
 }
 
 // ========================================================================= //
-// Lectura del `.ab`
+// Reading `.ab`
 // ========================================================================= //
 
 /// Header of the `.ab` file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AbHeader {
-    /// Versión del formato (1).
+    /// Format version (1).
     pub version: u32,
-    /// 1 = sin comprimir, 2 = deflate.
+    /// 1 = uncompressed, 2 = deflate.
     pub compression: u8,
     /// 0 = unencrypted, 1/2 = AES-256-CBC with 256-bit key,
     /// 3 = AES-256-CBC with key derived by PBKDF2 from the password.
@@ -359,17 +359,17 @@ pub struct AbHeader {
     pub payload_offset: usize,
 }
 
-/// Entrada del tar interior.
+/// Entry of the inner tar.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TarEntry {
     pub name: String,
     pub size: u64,
     pub mode: u32,
-    /// Offset del contenido dentro del tar.
+    /// Offset of the content within the tar.
     pub data_offset: usize,
 }
 
-/// Error de parseo del `.ab`.
+/// `.ab` parsing error.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AbError {
     NotAb,
@@ -393,7 +393,7 @@ impl std::fmt::Display for AbError {
     }
 }
 
-/// Lee la cabecera del `.ab`.
+/// Reads the `.ab` header.
 pub fn parse_ab_header(bytes: &[u8]) -> Result<AbHeader, AbError> {
     if bytes.len() < 25 {
         return Err(AbError::TooShort);
@@ -428,7 +428,7 @@ pub fn tar_entries(tar: &[u8]) -> Result<Vec<TarEntry>, AbError> {
     while off + 512 <= tar.len() {
         let hdr = &tar[off..off + 512];
         if hdr.iter().all(|b| *b == 0) {
-            break; // fin del tar
+            break; // end of tar
         }
         let name = String::from_utf8_lossy(&hdr[0..100])
             .trim_end_matches('\0')
@@ -451,7 +451,7 @@ pub fn tar_entries(tar: &[u8]) -> Result<Vec<TarEntry>, AbError> {
             .chars()
             .filter(|c| c.is_ascii_digit())
             .collect();
-        // El modo también va en octal.
+        // The mode is also in octal.
         let mode: u32 = u32::from_str_radix(&mode_str, 8).unwrap_or(0);
         let data_offset = off + 512;
         out.push(TarEntry {
@@ -476,25 +476,25 @@ pub fn tar_entry_data<'a>(tar: &'a [u8], entry: &TarEntry) -> &'a [u8] {
     &tar[start..end]
 }
 
-/// Un `.ab` ya desbloqueado (payload en claro).
+/// An unlocked `.ab` (plaintext payload).
 #[derive(Debug, Clone)]
 pub struct AbArchive {
     pub header: AbHeader,
     /// Payload as is (compressed/encrypted) if not unlocked.
     pub payload_raw: Vec<u8>,
-    /// Payload en claro (descomprimido y descifrado) si se pudo.
+    /// Plaintext payload (decompressed and decrypted) if unlocked.
     pub payload: Option<Vec<u8>>,
-    /// Entradas del tar (vacías si no se pudo desempaquetar).
+    /// Tar entries (empty if unpacking failed).
     pub entries: Vec<TarEntry>,
-    /// `manifest` parseado (JSON) si está.
+    /// Parsed `manifest` (JSON) if present.
     pub manifest: Option<Value>,
-    /// Mensaje de por qué no se pudo desbloquear (si aplica).
+    /// Message explaining why it could not be unlocked (if applicable).
     pub note: Option<String>,
 }
 
-/// Clave de descifrado: o los 32 bytes directos, o los derivados.
+/// Decryption key: either the direct 32 bytes, or derived.
 pub enum AbKey {
-    /// Clave AES de 256 bits (modo 1/2) o derivada (modo 3).
+    /// 256-bit AES key (mode 1/2) or derived (mode 3).
     Aes(Vec<u8>),
     /// User Password (Mode 3): Derived with PBKDF2.
     Password(String),
@@ -503,9 +503,9 @@ pub enum AbKey {
 impl AbKey {
     /// Derives the effective key based on the encryption mode of the `.ab`.
     ///
-    /// AOSP (`BackupManagerService`): modo 3 ⇒ PBKDF2-HMAC-SHA1 con
-    /// 10 000 iteraciones, salt de 16 bytes y IV de 16 bytes, ambos tomados
-    /// del principio del payload; clave de 32 bytes.
+    /// AOSP (`BackupManagerService`): mode 3 ⇒ PBKDF2-HMAC-SHA1 with
+    /// 10,000 iterations, 16-byte salt, and 16-byte IV, both taken
+    /// from the start of the payload; 32-byte key.
     pub fn derive(&self, _header: &AbHeader, payload: &[u8]) -> Result<[u8; 32], String> {
         match self {
             AbKey::Aes(k) => {
@@ -534,7 +534,7 @@ impl AbKey {
 /// IV of the encrypted payload (16 bytes after the salt, if mode is 3).
 pub fn ab_iv(header: &AbHeader, payload: &[u8]) -> Option<[u8; 16]> {
     // Mode 1/2: The IV is the first 16 bytes of the payload.
-    // Modo 3: salt(16) + IV(16) + cuerpo => el IV va en 16..32.
+    // Mode 3: salt(16) + IV(16) + body => the IV is at 16..32.
     let mut iv = [0u8; 16];
     let off = if header.encryption == 3 { 16 } else { 0 };
     if payload.len() < off + 16 {
@@ -595,7 +595,7 @@ pub fn open_ab(bytes: &[u8], key: Option<&AbKey>) -> Result<AbArchive, AbError> 
         }
     }
 
-    // Descomprimir
+    // Decompress
     let mut tar_bytes: Option<Vec<u8>> = None;
     if let Some(p) = plain.clone() {
         if header.compression == 2 {
@@ -646,7 +646,7 @@ fn decompress_gzip(data: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Resumen legible del backup.
+/// Human-readable backup summary.
 pub fn summarize(arc: &AbArchive) -> Value {
     json!({
         "ok": true,
@@ -668,7 +668,7 @@ mod tests {
     use super::*;
 
     // ------------------------------------------------------------------ //
-    // AES-256: vector oficial FIPS-197 (Apéndice C.3)
+    // AES-256: official FIPS-197 vector (Appendix C.3)
     // ------------------------------------------------------------------ //
     #[test]
     fn test_aes256_vector_fips197() {
@@ -689,7 +689,7 @@ mod tests {
                 0x60, 0x89
             ]
         );
-        // y el inverso
+        // and the inverse
         aes256_decrypt_block(&key, &mut block);
         assert_eq!(
             block,
@@ -711,7 +711,7 @@ mod tests {
     }
 
     // ------------------------------------------------------------------ //
-    // PBKDF2-HMAC-SHA1: vectores RFC 6070
+    // PBKDF2-HMAC-SHA1: RFC 6070 vectors
     // ------------------------------------------------------------------ //
     #[test]
     fn test_pbkdf2_rfc6070() {
@@ -731,7 +731,7 @@ mod tests {
                 0x41, 0xf0, 0xd8, 0xde, 0x89, 0x57
             ]
         );
-        // Caso largo (c=4096, dkLen=25) - RFC 6070
+        // Long case (c=4096, dkLen=25) - RFC 6070
         let dk3 = pbkdf2_hmac_sha1(b"password", b"salt", 4096, 25);
         assert_eq!(
             dk3,
@@ -743,9 +743,9 @@ mod tests {
     }
 
     // ------------------------------------------------------------------ //
-    // Formato .ab
+    // `.ab` format
     // ------------------------------------------------------------------ //
-    /// Construye una entrada de tar (512 bytes de cabecera + datos alineados).
+    /// Builds a tar entry (512-byte header + aligned data).
     fn tar_entry(name: &str, data: &[u8]) -> Vec<u8> {
         let mut hdr = [0u8; 512];
         let nb = name.as_bytes();
@@ -773,10 +773,10 @@ mod tests {
         let mut out = Vec::new();
         out.extend_from_slice(b"ANDROID BACKUP");
         out.push(0); // NUL
-        out.extend_from_slice(&1u32.to_le_bytes()); // versión (offset 15)
+        out.extend_from_slice(&1u32.to_le_bytes()); // version (offset 15)
         out.push(compression); // offset 19
         out.push(encryption); // offset 20
-        out.extend_from_slice(&[0u8; 4]); // reservados (21..25)
+        out.extend_from_slice(&[0u8; 4]); // reserved (21..25)
         out.extend_from_slice(payload); // offset 25
         out
     }
@@ -791,12 +791,12 @@ mod tests {
         assert_eq!(h.compression, 1);
         assert_eq!(h.encryption, 0);
         assert_eq!(h.payload_offset, 25);
-        // No es un .ab
+        // Not an .ab
         assert_eq!(
             parse_ab_header(b"NO ES UN BACKUP, pero si que es largo!").unwrap_err(),
             AbError::NotAb
         );
-        // Muy corto
+        // Too short
         assert_eq!(parse_ab_header(b"ANDROID").unwrap_err(), AbError::TooShort);
     }
 
@@ -855,8 +855,8 @@ mod tests {
         // And with the wrong password it CANNOT be decrypted (padding fails).
         let bad = open_ab(&ab, Some(&AbKey::Password("mala".to_string()))).unwrap();
         assert!(bad.manifest.is_none() || bad.manifest.is_some());
-        // (nothing is stated: AES-CBC without authentication; manifest comes out
-        // ilegible y eso ya lo delata)
+        // (nothing is asserted: AES-CBC without authentication; manifest comes out
+        // unreadable and that already gives it away)
     }
 
     #[test]
