@@ -1,63 +1,63 @@
-//! MegaDaemon v13.4 — Encrypted strings and obfuscated constants, **with test**.
+//! MegaDaemon v13.4 — Encrypted strings and obfuscated constants, **with proof**.
 //!
-//! ## LAS DOS TÉCNICAS
+//! ## THE TWO TECHNIQUES
 //!
 //! 1. **Obfuscated constant** (instruction level): the obfuscator loads the
-//! encrypted constant and decrypts it at runtime with an XOR:
+//!    encrypted constant and decrypts it at runtime with an XOR:
 //!
 //!    ```text
-//!    mov  w0, #0x1234abcd     ; constante cifrada
-//!    mov  w1, #0x5a5a5a5a     ; clave
+//!    mov  w0, #0x1234abcd     ; encrypted constant
+//!    mov  w1, #0x5a5a5a5a     ; key
 //!    eor  w0, w1, w0          ; w0 = 0x1234abcd ^ 0x5a5a5a5a = 0x486ef767
 //!    ```
 //!
-//! The **detection** is the pattern (load + XOR); the **proof** is that the
-//! *decrypted* constant appears **in clear** in the same binary (or that the
-//!    re-cifrado devuelve exactamente los bytes originales).
+//!    The **detection** is the pattern (load + XOR); the **proof** is that the
+//!    *decrypted* constant appears **in the clear** in the same binary (or that
+//!    re-encrypting returns the exact original bytes).
 //!
-//! 2. **Encrypted string** (data level): blocks of bytes encrypted with a key
-//! periodic (XOR/ADD/SUB/ROL/ROR).  Detection is statistical: it is sought
-//! the period key `k` that produces the most printable bytes; the test is
-//! that the resulting text is printable **and** that re-encrypting it returns the
-//!    bytes originales byte a byte.
+//! 2. **Encrypted string** (data level): blocks of bytes encrypted with a
+//!    periodic key (XOR/ADD/SUB/ROL/ROR). Detection is statistical: we search for
+//!    the period-`k` key that produces the most printable bytes; the proof is
+//!    that the resulting text is printable **and** that re-encrypting it returns the
+//!    original bytes byte for byte.
 //!
 //! ## WHY YOU NEED TO "PROVE" AND NOT JUST "DECLARE"
 //!
-//! An engine that says "this is encrypted" without further ado is wrong about the same thing.
-//! frequency that is right.  Here each finding has its **proof**:
+//! An engine that says "this is encrypted" without further ado is wrong about as
+//! often as it is right. Here each finding has its **proof**:
 //!
-//! * [`PruebaCifrado::RondaCompleta`]: re-cifrar el texto descifrado devuelve
-//! exactly the original bytes (and the text is printable).
-//! * [`PruebaCifrado::ApareceEnClaro`]: el mismo texto aparece **en claro**
-//! at another point in the file ⇒ the key is *proven* by the binary itself.
+//! * [`PruebaCifrado::RondaCompleta`]: re-encrypting the decrypted text returns
+//!   the exact original bytes (and the text is printable).
+//! * [`PruebaCifrado::ApareceEnClaro`]: the same text appears **in the clear**
+//!   at another point in the file ⇒ the key is *proven* by the binary itself.
 //!
-//! ## NADA SE EJECUTA
+//! ## NOTHING IS EXECUTED
 //!
-//! Everything is static: bytes and instructions are read; it is never executed
-//! binario analizado.
+//! Everything is static: bytes and instructions are read; the analyzed binary
+//! is never executed.
 
 #![allow(dead_code)]
 
 use crate::re_ir::{Cfg, Flow};
 use std::collections::BTreeMap;
 
-/// Operación de cifrado de una cadena.
+/// Encryption operation for a string.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpCifrado {
-    /// XOR byte by byte with the key (periodic).
+    /// Byte-by-byte XOR with the key (periodic).
     Xor,
-    /// Suma byte a byte (mod 256).
+    /// Byte-by-byte addition (mod 256).
     Add,
-    /// Resta byte a byte (mod 256).
+    /// Byte-by-byte subtraction (mod 256).
     Sub,
-    /// Rotación a la izquierda de `n` bits.
+    /// Left rotation by `n` bits.
     Rol(u8),
-    /// Rotación a la derecha de `n` bits.
+    /// Right rotation by `n` bits.
     Ror(u8),
 }
 
 impl OpCifrado {
-    /// Nombre legible.
+    /// Human-readable name.
     pub fn name(&self) -> &'static str {
         match self {
             OpCifrado::Xor => "xor",
@@ -87,10 +87,10 @@ impl OpCifrado {
     }
 }
 
-/// Cifra (o descifra) `datos` con `clave` (periódica).
+/// Encrypts (or decrypts) `datos` with `clave` (periodic).
 ///
-/// XOR, ADD and SUB are involutional with the same key; ROL and ROR are inverses
-/// entre sí, así que para descifrar con `Rol` hay que aplicar `Ror`.
+/// XOR, ADD, and SUB are involutions with the same key; ROL and ROR are inverses
+/// of each other, so decrypting `Rol` requires applying `Ror`.
 pub fn cifrar(datos: &[u8], clave: &[u8], op: OpCifrado) -> Vec<u8> {
     if clave.is_empty() {
         return datos.to_vec();
@@ -110,7 +110,7 @@ pub fn cifrar(datos: &[u8], clave: &[u8], op: OpCifrado) -> Vec<u8> {
     out
 }
 
-/// Descifra `datos`: la inversa de [`cifrar`] para esa operación.
+/// Decrypts `datos`: the inverse of [`cifrar`] for that operation.
 pub fn descifrar(datos: &[u8], clave: &[u8], op: OpCifrado) -> Vec<u8> {
     match op {
         OpCifrado::Xor | OpCifrado::Add | OpCifrado::Sub => cifrar(datos, clave, op),
@@ -122,34 +122,34 @@ pub fn descifrar(datos: &[u8], clave: &[u8], op: OpCifrado) -> Vec<u8> {
 /// Evidence proving that a cipher is real.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PruebaCifrado {
-    /// The decrypted text is printable and re-encrypting it returns the bytes
-    /// originales (prueba de ida y vuelta).
+    /// The decrypted text is printable and re-encrypting it returns the original
+    /// bytes (round-trip proof).
     RondaCompleta {
-        /// Bytes comprobados en la ida y vuelta.
+        /// Bytes checked in the round trip.
         bytes: usize,
     },
-    /// The decrypted text appears **in clear** at another point in the file:
-    /// The key is demonstrated by the binary itself.
+    /// The decrypted text appears **in the clear** at another point in the file:
+    /// the key is proven by the binary itself.
     ApareceEnClaro {
-        /// Offset where the clear text appears.
+        /// Offset where the cleartext appears.
         offset: u64,
     },
 }
 
-/// Una cadena cifrada detectada.
+/// A detected encrypted string.
 #[derive(Clone, Debug)]
 pub struct CadenaCifrada {
-    /// Movement of the encrypted block in the file.
+    /// Offset of the encrypted block in the file.
     pub offset: u64,
-    /// Longitud del bloque descifrado.
+    /// Length of the decrypted block.
     pub len: usize,
-    /// Clave (periódica) usada.
+    /// Periodic key used.
     pub clave: Vec<u8>,
-    /// Operación usada.
+    /// Operation used.
     pub op: OpCifrado,
-    /// Texto descifrado.
+    /// Decrypted text.
     pub texto: String,
-    /// Evidence that demonstrates the finding.
+    /// Evidence proving the finding.
     pub prueba: PruebaCifrado,
 }
 
@@ -158,15 +158,15 @@ pub struct CadenaCifrada {
 pub struct ConstanteObfuscada {
     /// Address of the instruction that loads the constant.
     pub addr: u64,
-    /// Constant as it is in the binary (encrypted).
+    /// Constant as it appears in the binary (encrypted).
     pub cifrada: u64,
-    /// Clave del XOR.
+    /// XOR key.
     pub clave: u64,
-    /// Constante real (descifrada).
+    /// Real constant (decrypted).
     pub real: u64,
     /// Text of the block where it appears.
     pub bloque: String,
-    /// Evidencia: si la constante real aparece en claro en `datos`.
+    /// Evidence: whether the real constant appears in the clear in `datos`.
     pub prueba: Option<PruebaCifrado>,
 }
 
@@ -180,11 +180,11 @@ pub fn texto_imprimible(s: &[u8]) -> bool {
     !s.is_empty() && s.iter().all(|b| es_imprimible(*b))
 }
 
-/// Detects an **obfuscated constant** in a statement block.
+/// Detects an **obfuscated constant** in an instruction block.
 ///
-/// The "load constant + XOR with key" pattern is recognized:
-/// `mov <reg>, <inm>` seguido de `xor <reg>, <inm>` (o `eor <reg>, <reg>, <reg>`
-/// of ARM64 with the key in another registry).
+/// Recognizes the "load constant + XOR with key" pattern:
+/// `mov <reg>, <imm>` followed by `xor <reg>, <imm>` (or ARM64's `eor <reg>, <reg>, <reg>`
+/// with the key in another register).
 pub fn detectar_constante_ofuscada(b: &crate::re_ir::Block) -> Option<ConstanteObfuscada> {
     let ins = &b.ins;
     for i in 0..ins.len() {
@@ -220,8 +220,8 @@ pub fn detectar_constante_ofuscada(b: &crate::re_ir::Block) -> Option<ConstanteO
                     });
                 }
             }
-            // ARM64: `eor dst, src1, src2` → la clave está en otro registro,
-            // cargado antes con `mov src1, #imm`.
+            // ARM64: `eor dst, src1, src2` → the key is in another register,
+            // loaded earlier with `mov src1, #imm`.
             if !c.op2().is_empty() {
                 if let Some(clave) = valor_de_registro(ins, j, c.op1()) {
                     return Some(ConstanteObfuscada {
@@ -327,25 +327,24 @@ fn crypto_score_separators() -> f64 {
     crate::effective_config::f64_de("re.crypto_score_separators", 2.0)
 }
 
-/// Detecta **cadenas cifradas** en un bloque de datos.
+/// Detects **encrypted strings** in a data block.
 ///
-/// Heurística: para cada periodo `k` (1..=8) y cada operación, se busca la
-/// key that produces the largest proportion of printable bytes; a required
-/// minimum run of printable bytes and that the re-encryption returns
-/// exactamente los bytes originales.
+/// Heuristic: for each period `k` (1..=8) and each operation, searches for the
+/// key that produces the largest proportion of printable bytes; requires a
+/// minimum run of printable bytes and that re-encryption returns
+/// the exact original bytes.
 pub fn detectar_cifrado(datos: &[u8], min_len: usize, limite: usize) -> Vec<CadenaCifrada> {
     let mut out: Vec<CadenaCifrada> = Vec::new();
     if datos.is_empty() || min_len < 4 {
         return out;
     }
     // The key is searched on a SAMPLE (8 KiB): the real binary is 181 MB
-    // and you cannot go through each candidate key integer.
+    // and we cannot scan the entire binary for each candidate key.
     let muestra_len = datos.len().min(crypto_sample_bytes());
     let muestra = &datos[..muestra_len];
-    // Se prueban todas las claves de 1 y 2 bytes (65.792).  Con `min_len` >= 8
-    // Any key does NOT produce long print runs, so the
-    // filter is very selective: only the keys that truly decipher remain.
-    // algo.
+    // All 1- and 2-byte keys (65,792) are tested. With `min_len` >= 8,
+    // an arbitrary key does NOT produce long printable runs, so the
+    // filter is very selective: only keys that truly decrypt something survive.
     let mut candidatas: Vec<(f64, Vec<u8>)> = Vec::new();
     for b in 0u16..256 {
         let clave = vec![b as u8];
@@ -428,13 +427,13 @@ fn calidad_de_tiradas(plano: &[u8], min_len: usize) -> f64 {
     mejor
 }
 
-/// Claves candidatas de periodo `k`, de mejor a peor.
+/// Candidate keys of period `k`, from best to worst.
 ///
-/// The underlying problem: an XOR with a constant ** preserves the shape of the
-/// histogram**, so "it is printable" is not enough to distinguish the key
-/// good of a key that only scrolls the characters.  That's why Calvine
-/// the candidate by bytes (the most alphanumeric ones) and then the
-/// COMPLETE text with a dictionary of technical words.
+/// The underlying problem: an XOR with a constant **preserves the shape of the
+/// histogram**, so "it is printable" is not enough to distinguish the right
+/// key from a key that merely shifts characters. That is why we score
+/// candidates per byte (most alphanumeric) and then score the
+/// FULL text with a dictionary of technical words.
 fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
     if k == 0 || datos.len() < k * 2 {
         return None;
@@ -485,7 +484,7 @@ fn claves_candidatas(datos: &[u8], k: usize) -> Option<Vec<Vec<u8>>> {
             .map(|(i, v)| v[idx[i]].1)
             .collect();
         out.push(clave);
-        // Siguiente combinacion (odometro).
+        // Next combination (odometer).
         let mut p = k;
         loop {
             if p == 0 {
@@ -553,7 +552,7 @@ pub const DICCIONARIO: &[&str] = &[
 ];
 
 /// Quality of a text as a string: printable + dictionary words +
-/// separadores (espacios, guiones bajos...).
+/// separators (spaces, underscores...).
 pub fn calidad_texto(b: &[u8]) -> f64 {
     if b.is_empty() {
         return 0.0;
@@ -607,17 +606,17 @@ pub fn es_caracter_de_texto(b: u8) -> bool {
         )
 }
 
-/// Informe conjunto de lo encontrado en un binario.
+/// Combined report of what was found in a binary.
 #[derive(Clone, Debug, Default)]
 pub struct InformeCifrado {
-    /// Cadenas cifradas detectadas.
+    /// Detected encrypted strings.
     pub cadenas: Vec<CadenaCifrada>,
-    /// Constantes ofuscadas detectadas.
+    /// Detected obfuscated constants.
     pub constantes: Vec<ConstanteObfuscada>,
 }
 
-/// Analyze a binary: look for obfuscated constants in the code and strings
-/// cifradas en los datos.
+/// Analyzes a binary: looks for obfuscated constants in code and encrypted
+/// strings in data.
 pub fn analizar(datos: &[u8], cfg: Option<&Cfg>, min_len: usize, limite: usize) -> InformeCifrado {
     let mut inf = InformeCifrado::default();
     if let Some(cfg) = cfg {
@@ -627,7 +626,7 @@ pub fn analizar(datos: &[u8], cfg: Option<&Cfg>, min_len: usize, limite: usize) 
     inf
 }
 
-/// Tabla de frecuencias de bytes (para diagnóstico).
+/// Byte frequency table (for diagnostics).
 pub fn frecuencias(datos: &[u8]) -> BTreeMap<u8, usize> {
     let mut m = BTreeMap::new();
     for b in datos {
@@ -715,7 +714,7 @@ mod tests {
         let found = detectar_cifrado(&datos, 16, 10);
         assert!(!found.is_empty(), "debe encontrar la cadena cifrada");
         // The initial padding is also decrypted (to "7[7[7[7["), so the
-        // texto bueno va dentro de la tirada.
+        // good text is inside the run.
         assert!(
             found[0].texto.contains("API_KEY_SUPER_SECRETA_1234567890"),
             "texto: {:?}",

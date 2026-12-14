@@ -1,39 +1,39 @@
 //! MegaDaemon v14 — `cockpit_doctor`: cockpit diagnosis on mobile.
 //!
-//! POR QUÉ EXISTE
-//!   El usuario abría http://localhost:3000 / :8090 / :8080 en el Samsung y
-//!   veía `ERR_CONNECTION_REFUSED`.  El daemon NO estaba escuchando, pero el
-//!   motivo era invisible: el supervisor (Magisk) lo relanzaba en bucle y el
-//! log didn't say why.  This module turns that "I don't know what's going on" into a
-//!   diagnóstico concreto y en español:
+//! WHY IT EXISTS
+//!   The user opened http://localhost:3000 / :8090 / :8080 on the Samsung and
+//!   saw `ERR_CONNECTION_REFUSED`. The daemon was NOT listening, but the
+//!   reason was invisible: the supervisor (Magisk) kept relaunching it in a loop and the
+//!   log didn't say why. This module turns that "I don't know what's going on" into a
+//!   concrete diagnosis in Spanish:
 //!
-//!     * binario presente y versión;
-//!     * proceso del cockpit vivo;
-//!     * puertos REALMENTE escuchando (con /health);
-//!     * plantilla web (embebida o en disco);
-//!     * token de sesión presente;
-//!     * API key presente;
-//! * age of last sync;
-//!     * último error del log.
+//!     * binary present and version;
+//!     * cockpit process alive;
+//!     * ports ACTUALLY listening (with /health);
+//!     * web template (embedded or on disk);
+//!     * session token present;
+//!     * API key present;
+//!     * age of last sync;
+//!     * last error in the log.
 //!
-//! DISEÑO (puro y testeable)
-//! The module does NOT touch the disk: everything it needs from the system enters through
-//! `DoctorEnv` (parameter) and by the `Probe` trait (injected).  So the same
-//! code that runs on the mobile can be tested on a PC with a probe
-//! false, and `cockpit_doctor` can be added to `lib.rs` without touching the
-//!   servidor HTTP.
+//! DESIGN (pure and testable)
+//!   The module does NOT touch the disk: everything it needs from the system enters through
+//!   `DoctorEnv` (parameter) and the `Probe` trait (injected). So the same
+//!   code that runs on mobile can be tested on a PC with a fake
+//!   probe, and `cockpit_doctor` can be added to `lib.rs` without touching the
+//!   HTTP server.
 //!
-//! ESTADO NUEVO: `not_operational`
-//! The most confusing error is "the process exists but is useless": the
-//! supervisor sees it alive, does not relaunch it, and the user receives
-//!   ERR_CONNECTION_REFUSED.  `DoctorReport::health` distingue tres estados:
+//! NEW STATE: `not_operational`
+//!   The most confusing error is "the process exists but is useless": the
+//!   supervisor sees it alive, does not relaunch it, and the user receives
+//!   ERR_CONNECTION_REFUSED. `DoctorReport::health` distinguishes three states:
 //!
-//!     * `Ok`             -> algún puerto responde /health con 200;
-//!     * `NotOperational` -> el proceso está vivo pero NADIE responde (el
-//! boot stuck before bind);
-//!     * `Down`           -> no hay proceso ni hay puerto que conteste.
+//!     * `Ok`             -> some port answers /health with 200;
+//!     * `NotOperational` -> the process is alive but NOBODY answers (boot
+//!                           stuck before bind);
+//!     * `Down`           -> neither process nor answering port exists.
 //!
-//! Autor: agente "MegaDaemon-Cockpit".  No toca `cockpit_server.rs`.
+//! Author: agent "MegaDaemon-Cockpit". Does not touch `cockpit_server.rs`.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -44,26 +44,26 @@ use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Entorno
+// Environment
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Everything the doctor needs to know about the system.  Passed by parameter
+/// Everything the doctor needs to know about the system. Passed by parameter
 /// so that the module is pure (and testable without a device).
 #[derive(Debug, Clone)]
 pub struct DoctorEnv {
-    /// Installation prefix on the mobile (`/data/local/tmp/megadaemon`).
+    /// Installation prefix on mobile (`/data/local/tmp/megadaemon`).
     pub prefix: String,
     /// State directory (`<prefix>/state` on mobile).
     pub state_dir: String,
-    /// Binario del daemon.
+    /// Daemon binary.
     pub binary: String,
-    /// Supervisor de arranque (Magisk `service.d`).
+    /// Boot supervisor (Magisk `service.d`).
     pub service_script: String,
-    /// Candidatos a plantilla web, en orden de prioridad.
+    /// Web template candidates, in priority order.
     pub template_candidates: Vec<String>,
     /// Ports that the cockpit SHOULD be listening on.
     pub expected_ports: Vec<u16>,
-    /// Log del supervisor (rotativo en /sdcard).
+    /// Supervisor log (rotating on /sdcard).
     pub log_path: String,
     /// Current epoch (to calculate sync age).
     pub now_epoch: u64,
@@ -177,23 +177,23 @@ fn now_epoch() -> u64 {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Sondas (inyectables)
+// Probes (injectable)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// System abstraction.  `FsProbe` is the actual implementation; the tests
-/// usan una sonda falsa.
+/// System abstraction. `FsProbe` is the real implementation; tests
+/// use a fake probe.
 pub trait Probe {
     fn exists(&self, path: &str) -> bool;
     fn read(&self, path: &str) -> Option<String>;
     fn mtime(&self, path: &str) -> Option<u64>;
     fn process_running(&self, pattern: &str) -> bool;
-    /// `Some(codigo_http)` si el puerto contesta, `None` si no hay nadie.
+    /// `Some(http_code)` if the port answers, `None` if nobody is listening.
     fn http_status(&self, port: u16, path: &str) -> Option<u16>;
     fn log_tail(&self, path: &str, lines: usize) -> Vec<String>;
     fn env(&self, key: &str) -> Option<String>;
 }
 
-/// Sonda real: disco, procesos y HTTP por TCP.
+/// Real probe: disk, processes, and HTTP over TCP.
 pub struct FsProbe;
 
 impl Probe for FsProbe {
@@ -249,13 +249,13 @@ impl Probe for FsProbe {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Informe
+// Report
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Health {
-    /// Algún puerto responde /health con 200.
+    /// Some port answers /health with 200.
     Ok,
     /// The process is alive but NO ONE responds (classic invisible bug).
     NotOperational,
@@ -409,16 +409,16 @@ impl DoctorReport {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Diagnóstico
+// Diagnosis
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Diagnostica el cockpit.  PURO: no toca el sistema, sólo pregunta a `probe`.
+/// Diagnoses the cockpit. PURE: does not touch the system, only queries `probe`.
 pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
     let mut problems: Vec<String> = Vec::new();
 
-    // ── binario ──
+    // ── binary ──
     let binary_present = probe.exists(&env.binary);
-    // The version of the deployed binary: sibling "VERSION" if it exists; but,
+    // The version of the deployed binary: sibling "VERSION" if it exists; otherwise,
     // the doctor's own version (which is the version of the code being executed).
     let binary_version = if binary_present {
         probe
@@ -436,7 +436,7 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
         ));
     }
 
-    // ── proceso ──
+    // ── process ──
     let process_alive = probe.process_running(&env.process_pattern);
     if !process_alive {
         problems.push(
@@ -445,7 +445,7 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
         );
     }
 
-    // ── puertos ──
+    // ── ports ──
     let mut ports = Vec::new();
     for port in &env.expected_ports {
         let code = probe.http_status(*port, "/health");
@@ -459,7 +459,7 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
     let healthy_ports: Vec<u16> = ports.iter().filter(|p| p.healthy).map(|p| p.port).collect();
     let answering: Vec<u16> = ports.iter().filter(|p| p.answers).map(|p| p.port).collect();
 
-    // ── plantilla ──
+    // ── template ──
     let disk_template = env
         .template_candidates
         .iter()
@@ -475,7 +475,7 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
             .push("no hay plantilla web ni embebida: la UI cairá en un placeholder".to_string());
     }
 
-    // ── token y API key ──
+    // ── token and API key ──
     let token_path = format!("{}/cockpit_token", env.state_dir);
     let token_present = probe
         .read(&token_path)
@@ -502,7 +502,7 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
         );
     }
 
-    // ── sincronización ──
+    // ── synchronization ──
     let meta_path = format!("{}/sync/meta.json", env.state_dir);
     let sync_age_sec = probe
         .read(&meta_path)
@@ -526,7 +526,7 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
         })
         .cloned();
 
-    // ── veredicto ──
+    // ── verdict ──
     let health = if !healthy_ports.is_empty() {
         Health::Ok
     } else if process_alive || !answering.is_empty() {
@@ -580,11 +580,11 @@ pub fn diagnose(env: &DoctorEnv, probe: &dyn Probe) -> DoctorReport {
 // CLI
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// `doctor` subcommand.  Returns 0 if the cockpit is operational, 1 otherwise.
+/// `doctor` subcommand. Returns 0 if the cockpit is operational, 1 otherwise.
 ///
 /// ```
-/// megadaemon-core doctor            # resumen legible + JSON
-/// megadaemon-core doctor --json     # sólo JSON
+/// megadaemon-core doctor            # readable summary + JSON
+/// megadaemon-core doctor --json     # JSON only
 /// megadaemon-core doctor --prefix=/data/local/tmp/megadaemon --ports=3000,9090
 /// ```
 pub fn run_doctor_cli(args: &[String]) -> i32 {
@@ -634,7 +634,7 @@ pub fn run_doctor_cli(args: &[String]) -> i32 {
     }
 }
 
-/// Utilidad: mapa ordenado de "clave -> valor" para logs.
+/// Utility: sorted "key -> value" map for logs.
 pub fn flat_map(report: &DoctorReport) -> BTreeMap<&'static str, String> {
     let mut m = BTreeMap::new();
     m.insert("health", report.health.as_str().to_string());

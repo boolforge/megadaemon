@@ -1,38 +1,38 @@
-//! Durable shift log: what was being done when the process
-//! se murio, para poder RETOMARLO en vez de repetirlo a ciegas.
+//! Durable turn log: what was being done when the process
+//! died, so it can be RESUMED instead of blindly repeated.
 //!
-//! ORIGEN (campaña de ingenieria inversa, tanda 3):
+//! ORIGIN (reverse engineering campaign, batch 3):
 //! `nanocodexyz/nanocode`, `crates/core/turnlog/src/fold.rs` —
-//! `Checkpoint`, `Event`, `OpenCall`, `Segment`, y el `fold` que
-//! Reconstructs the shift status from the log.
-//! DESTINO: `rust-core/src/agent_loop.rs`.
+//! `Checkpoint`, `Event`, `OpenCall`, `Segment`, and the `fold` that
+//! reconstructs the turn state from the log.
+//! TARGET: `rust-core/src/agent_loop.rs`.
 //!
-//! THE IDEA (what is transplanted): the durability of a turn is not a
-//! "checkpoint" at the end: it is a LOG APPEND-ONLY where each call to the model
-//! and each tool call is written. By folding that log we know:
+//! THE IDEA (what is transplanted): turn durability is not a
+//! "checkpoint" at the end: it is an APPEND-ONLY LOG where every model call
+//! and every tool call is written. By folding that log we know:
 //!
-//! * which calls were OPEN (announced and never closed): they are the ones that
-//!   el proceso no pudo terminar;
-//! * if the log has JUMPS in the sequence (a process died in the middle of
-//! writing, or the log was truncated): then the status is unreliable and cannot be
-//!   reanuda solo;
-//! * what was the LAST CHECKPOINT (revision + payload) that was saved, for
-//!   devolver el motor a ese estado.
+//! * which calls were OPEN (announced and never closed): those are the ones
+//!   the process could not finish;
+//! * whether the log has GAPS in the sequence (a process died mid-write,
+//!   or the log was truncated): then the state is unreliable and cannot
+//!   auto-resume;
+//! * what the LAST CHECKPOINT (revision + payload) saved was, to
+//!   restore the engine to that state.
 //!
 //! Why it matters: today the daemon loses its turn. A process that dies
-//! while the agent was running a tool the shift starts again, and a
-//! herramienta con efecto (escribir, mandar, ejecutar) se aplica DOS veces.
-//! With the log, the daemon knows that the call was in flight and that the
-//! You have to CHECK before repeating it.
+//! while the agent was running a tool restarts the turn, and a tool
+//! with side effects (write, send, execute) is applied TWICE.
+//! With the log, the daemon knows the call was in flight and
+//! must CHECK before repeating it.
 //!
-//! ADAPTATION: the upstream saves the log in SQLite with sealed pages and
-//! plegado con `serde_json`; aqui el log es un fichero de texto append-only
-//! (one line per record) and the folding is in memory. The line format
-//! es: `tipo campo... payload`, donde el payload es el resto de la linea
-//! (a single line: whoever uses it can encode line breaks).
+//! ADAPTATION: upstream stores the log in SQLite with sealed pages and
+//! folding via `serde_json`; here the log is an append-only text file
+//! (one line per record) and folding happens in memory. The line format
+//! is: `type field... payload`, where payload is the rest of the line
+//! (a single line: callers can encode line breaks).
 //!
-//! ESTE MODULO NO EDITA `agent_loop.rs`: es pieza propia; el modulo
-//! compartido la llama.
+//! THIS MODULE DOES NOT EDIT `agent_loop.rs`: it is a standalone piece; the
+//! shared module calls it.
 
 use std::fmt;
 use std::fs::File;
@@ -42,13 +42,13 @@ use std::path::Path;
 /// Effect class of a call: decides if it can be repeated without further ado.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Efecto {
-    /// Solo lee: repetirla es idempotente.
+    /// Read-only: repeating it is idempotent.
     Lectura,
     /// Writes to disk or state: repeating can duplicate.
     Escritura,
-    /// Touch the net: repeating it can charge you twice.
+    /// Touches the network: repeating it can charge twice.
     Red,
-    /// Launch a process: repeating it can do the job twice.
+    /// Launches a process: repeating it can do the job twice.
     Proceso,
 }
 
@@ -63,7 +63,7 @@ impl Efecto {
         }
     }
 
-    /// Read the effect from your text.
+    /// Reads the effect from its text.
     pub fn desde_texto(texto: &str) -> Option<Efecto> {
         match texto {
             "lectura" => Some(Efecto::Lectura),
@@ -74,9 +74,9 @@ impl Efecto {
         }
     }
 
-    /// Yes the call can be repeated as is.
+    /// Whether the call can be repeated as-is.
     ///
-    /// Only the readings: everything else, if repeated without checking, can
+    /// Only reads: everything else, if repeated without checking, can
     /// do the job twice.
     pub fn repetible(self) -> bool {
         matches!(self, Efecto::Lectura)
@@ -86,46 +86,46 @@ impl Efecto {
 /// A logbook record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Registro {
-    /// An event of the turn (what the model did, a warning, a phase change).
+    /// A turn event (what the model did, a warning, a phase change).
     Evento {
-        /// Numero de secuencia (monotono).
+        /// Sequence number (monotonic).
         seq: u64,
-        /// Time of the event (milliseconds from the epoch).
+        /// Event timestamp (milliseconds since epoch).
         at: u64,
-        /// Turno al que pertenece, si se sabe.
+        /// Turn it belongs to, if known.
         turno: Option<String>,
-        /// Contenido del evento (texto opaco).
+        /// Event content (opaque text).
         payload: String,
     },
-    /// Una llamada a herramienta ANUNCIADA: todavia no ha vuelto.
+    /// An ANNOUNCED tool call: it has not returned yet.
     Llamada {
-        /// Numero de secuencia.
+        /// Sequence number.
         seq: u64,
-        /// Turno al que pertenece, si se sabe.
+        /// Turn it belongs to, if known.
         turno: Option<String>,
-        /// Nombre de la herramienta.
+        /// Tool name.
         herramienta: String,
         /// What effect does the call have?
         efecto: Efecto,
-        /// Entrada de la llamada (texto opaco).
+        /// Call input (opaque text).
         payload: String,
     },
-    /// Una llamada a herramienta CERRADA: repite el `seq` de la apertura.
+    /// A CLOSED tool call: repeats the opening `seq`.
     Cierre {
-        /// Sequence number of the call that is closed.
+        /// Sequence number of the call being closed.
         seq: u64,
-        /// Turno al que pertenece, si se sabe.
+        /// Turn it belongs to, if known.
         turno: Option<String>,
-        /// Nombre de la herramienta.
+        /// Tool name.
         herramienta: String,
-        /// Salida de la llamada (texto opaco).
+        /// Call output (opaque text).
         payload: String,
     },
-    /// Engine status saved with a service.
+    /// Saved engine state with a revision.
     Checkpoint {
-        /// Checkpoint review (grows with each save).
+        /// Checkpoint revision (grows with each save).
         revision: u64,
-        /// Estado guardado (texto opaco).
+        /// Saved state (opaque text).
         payload: String,
     },
 }
@@ -179,9 +179,9 @@ fn linea(registro: &Registro) -> String {
 
 /// Read a one-line record.
 ///
-/// Devuelve `None` si la linea esta vacia (se ignora). Devuelve error si la
-/// line has a type or number that is not understood: a log that is not
-/// entiende NO se puede reanudar.
+/// Returns `None` if the line is empty (ignored). Returns an error if the
+/// line has an unrecognized type or number: a log that cannot be
+/// understood CANNOT be resumed.
 fn leer_linea(texto: &str) -> Result<Option<Registro>, Error> {
     let texto = texto.trim_end_matches(['\r', '\n']);
     if texto.trim().is_empty() {
@@ -279,17 +279,17 @@ fn leer_linea(texto: &str) -> Result<Option<Registro>, Error> {
     }
 }
 
-/// Error de la bitacora.
+/// Log error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
-    /// One line cannot be understood: the log is corrupted.
+    /// A line cannot be understood: the log is corrupted.
     LineaInvalida {
         /// The line that could not be read.
         numero: String,
-        /// Because it couldn't be read.
+        /// Why it could not be read.
         motivo: String,
     },
-    /// Fallo de disco.
+    /// Disk failure.
     Sistema(String),
 }
 
@@ -306,76 +306,76 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Un rango contiguo de numeros de secuencia.
+/// A contiguous range of sequence numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Segment {
-    /// Primer numero del rango.
+    /// First number in the range.
     pub first: u64,
-    /// Ultimo numero del rango.
+    /// Last number in the range.
     pub last: u64,
 }
 
 /// A call that was announced and never closed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LlamadaAbierta {
-    /// Numero de secuencia de la llamada.
+    /// Sequence number of the call.
     pub seq: u64,
-    /// Turno al que pertenece, si se sabe.
+    /// Turn it belongs to, if known.
     pub turno: Option<String>,
-    /// Nombre de la herramienta.
+    /// Tool name.
     pub herramienta: String,
     /// What effect does the call have?
     pub efecto: Efecto,
-    /// Entrada de la llamada (texto opaco).
+    /// Call input (opaque text).
     pub entrada: String,
 }
 
-/// El ultimo checkpoint guardado.
+/// The last saved checkpoint.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checkpoint {
-    /// Revision del checkpoint.
+    /// Checkpoint revision.
     pub revision: u64,
-    /// Estado guardado (texto opaco).
+    /// Saved state (opaque text).
     pub payload: String,
 }
 
-/// What state is the shift in after folding the logbook?
+/// What state is the turn in after folding the log?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
     /// There is nothing in the log.
     SinTurno,
-    /// The shift progresses normally.
+    /// The turn is progressing normally.
     EnCurso,
-    /// The shift can be resumed, but there is a call in flight that must be
-    /// CHECK before repeating.
+    /// The turn can be resumed, but there is an in-flight call that must be
+    /// CHECKED before repeating.
     Reanudable,
-    /// El turno se cerro limpio.
+    /// The turn closed cleanly.
     Terminado,
-    /// The log has jumps: the status is unreliable and does not resume itself.
+    /// The log has gaps: the state is unreliable and will not auto-resume.
     Degradado,
 }
 
-/// The status of the shift that comes out of folding the log.
+/// The turn state produced by folding the log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EstadoTurno {
-    /// Ultimo numero de secuencia visto.
+    /// Last sequence number seen.
     pub ultimo_seq: u64,
-    /// Rangos contiguos de secuencia.
+    /// Contiguous sequence ranges.
     pub segmentos: Vec<Segment>,
-    /// Missing ranges in the sequence (the log was short).
+    /// Missing ranges in the sequence (the log was truncated).
     pub huecos: Vec<Segment>,
-    /// Llamadas que quedaron en vuelo.
+    /// Calls that remained in flight.
     pub llamadas_abiertas: Vec<LlamadaAbierta>,
-    /// Ultimo checkpoint guardado.
+    /// Last saved checkpoint.
     pub ultimo_checkpoint: Option<Checkpoint>,
-    /// Estado del turno.
+    /// Turn state.
     pub estado: Estado,
 }
 
-/// Folds the log records into the shift status.
+/// Folds the log records into the turn state.
 ///
-/// Es la parte que se trasplanta del `fold` del upstream: reconstruye el
-/// status from the log, without looking at anything else.
+/// This is the part transplanted from upstream's `fold`: it reconstructs the
+/// state from the log, without looking at anything else.
 pub fn plegar(registros: &[Registro]) -> EstadoTurno {
     let mut seqs: Vec<u64> = Vec::new();
     let mut abiertas: Vec<LlamadaAbierta> = Vec::new();
@@ -407,8 +407,8 @@ pub fn plegar(registros: &[Registro]) -> EstadoTurno {
                 ..
             } => {
                 seqs.push(*seq);
-                // The closing repeats the seq of the opening: it closes by seq and,
-                // si no coincide, por herramienta y turno.
+                // The close repeats the opening seq: it closes by seq and,
+                // if it does not match, by tool and turn.
                 if let Some(pos) = abiertas.iter().position(|abierta| abierta.seq == *seq) {
                     abiertas.remove(pos);
                 } else if let Some(pos) = abiertas.iter().position(|abierta| {
@@ -461,7 +461,7 @@ pub fn plegar(registros: &[Registro]) -> EstadoTurno {
     }
 }
 
-/// Parte una lista de numeros en rangos contiguos y en huecos.
+/// Splits a list of numbers into contiguous ranges and gaps.
 fn cortar(seqs: &[u64]) -> (Vec<Segment>, Vec<Segment>) {
     let mut segmentos = Vec::new();
     let mut huecos = Vec::new();
@@ -496,11 +496,11 @@ fn cortar(seqs: &[u64]) -> (Vec<Segment>, Vec<Segment>) {
     (segmentos, huecos)
 }
 
-/// Adds a record to the log and downloads it to disk.
+/// Appends a record to the log and flushes it to disk.
 ///
-/// El `fsync` no es opcional: la utilidad de la bitacora es precisamente
-/// that survives the death of the process, so a record that is not in
-/// disco no cuenta.
+/// `fsync` is not optional: the whole point of the log is precisely
+/// that it survives process death, so a record that is not on
+/// disk does not count.
 pub fn anadir(fichero: &mut File, registro: &Registro) -> Result<(), Error> {
     let texto = format!("{}\n", linea(registro));
     fichero
@@ -515,10 +515,10 @@ pub fn anadir(fichero: &mut File, registro: &Registro) -> Result<(), Error> {
     Ok(())
 }
 
-/// Reads the log from a file and displays the shift status.
+/// Reads the log from a file and returns the turn state.
 ///
-/// An illegible line makes the entire reading fail: a half log is
-/// avisa, no se ignora.
+/// An unreadable line makes the entire read fail: a half-written log is
+/// reported, not ignored.
 pub fn leer(ruta: &Path) -> Result<EstadoTurno, Error> {
     let fichero = File::open(ruta).map_err(|error| Error::Sistema(error.to_string()))?;
     let lector = BufReader::new(fichero);

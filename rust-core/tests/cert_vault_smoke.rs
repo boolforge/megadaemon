@@ -1,25 +1,25 @@
-//! Arnés de pruebas de la bóveda de certificados (`cert_vault`).
+//! Test harness for the certificate vault (`cert_vault`).
 //!
 //! The tests are **deterministic**: the certificate is frozen in DER
-//! (generado con `openssl` una vez y embebido aquí), las fechas se comprueban
-//! con un instante **inyectado** y el KDF usa el coste mínimo (`KdfParams::fast`)
+//! (generated once with `openssl` and embedded here), dates are checked
+//! against an **injected** timestamp, and the KDF uses minimum cost (`KdfParams::fast`)
 //! so that the suite does not take minutes.
 //!
 //! The module compiles **self-contained** (same pattern as
-//! `tests/argon2_smoke.rs`): `cert_vault` sólo depende de `crate::argon2` y
-//! `crate::aegis` de la biblioteca.
+//! `tests/argon2_smoke.rs`): `cert_vault` only depends on `crate::argon2` and
+//! `crate::aegis` from the library.
 
 
 use megadaemon_core::cert_vault::*;
 use std::fs;
 use std::path::Path;
 
-/// Certificado de prueba **congelado** (DER, 845 bytes).
+/// **Frozen** test certificate (DER, 845 bytes).
 ///
-/// Autofirmado, CN="MD Test Persona Fisica", C=ES, O=MEGADAEMON TEST ONLY.
+/// Self-signed, CN="MD Test Persona Fisica", C=ES, O=MEGADAEMON TEST ONLY.
 /// `notBefore` = 2020-01-01T00:00:00Z, `notAfter` = 2040-01-01T00:00:00Z.
-/// Generado con `openssl` y congelado aquí: el test **no** depende de
-/// `openssl` en tiempo de ejecución.
+/// Generated with `openssl` and frozen here: the test does **not** depend on
+/// `openssl` at runtime.
 const CERT_DER_HEX: &str = concat!(
     "30820349308202310214025cc1b5163119d1558733789deb48b3c47f454c300d06092a864886f70d01010b0500306131",
     "1f301d06035504030c164d44205465737420506572736f6e6120466973696361310b3009060355040613024553311d30",
@@ -41,10 +41,10 @@ const CERT_DER_HEX: &str = concat!(
     "a30c7cb3ecd9047c2815c9393812d32d8eb7caa86ac5e2dc0c71d8b896",
 );
 
-/// **synthetic** key material for testing.
+/// **Synthetic** key material for testing.
 ///
 /// It is not a real key (or a real test key): it is a byte pattern to
-/// check that the encryption works and that it **does not appear clear** on disk.
+/// check that encryption works and that it **does not appear in the clear** on disk.
 /// There is no secret in the repo.
 const CLAVE_SINTETICA: &[u8] = b"MDAEMON-PRUEBA-MATERIAL-CLAVE-NO-ES-UNA-CLAVE-REAL";
 
@@ -63,7 +63,7 @@ fn cert_der() -> Vec<u8> {
     hex_to_bytes(CERT_DER_HEX)
 }
 
-/// Directorio temporal propio de cada test.
+/// Per-test temporary directory.
 fn tmp_dir(tag: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!(
         "md_certvault_test_{}_{}_{}",
@@ -112,7 +112,7 @@ fn vault_con_dos(dir: &Path) -> CertVault {
 }
 
 // ---------------------------------------------------------------------------
-// Parseo del DER
+// DER parsing
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -143,7 +143,7 @@ fn un_der_corrupto_se_rechaza_sin_panicar() {
     let mut roto = cert_der();
     let n = roto.len();
     roto[n - 1] ^= 0xff;
-    // The last byte is the signature: the rest of the certificate must follow
+    // The last byte is the signature: the rest of the certificate must keep
     // parsing (the signature is not validated, only the structure).
     assert!(parse_certificate(&roto).is_ok());
 }
@@ -151,25 +151,25 @@ fn un_der_corrupto_se_rechaza_sin_panicar() {
 #[test]
 fn el_estado_de_caducidad_se_calcula_desde_el_der() {
     let p = parse_certificate(&cert_der()).unwrap();
-    // 10 días antes de caducar => "expiring"
+    // 10 days before expiration => "expiring"
     let diez_dias_antes = p.not_after - 10 * 86_400;
     assert_eq!(expiry_status(p.not_after, diez_dias_antes, 30), "expiring");
-    // Un día después de caducar => "expired"
+    // One day after expiration => "expired"
     assert_eq!(
         expiry_status(p.not_after, p.not_after + 86_400, 30),
         "expired"
     );
-    // Con margen de aviso de 30 días, dentro del mes => "expiring"
+    // With a 30-day warning margin, within the month => "expiring"
     assert_eq!(
         expiry_status(p.not_after, p.not_after - 20 * 86_400, 30),
         "expiring"
     );
-    // Lejos de la caducidad => "valid"
+    // Far from expiration => "valid"
     assert_eq!(expiry_status(p.not_after, p.not_before, 30), "valid");
 }
 
 // ---------------------------------------------------------------------------
-// Alta y clave cifrada
+// Enrollment and encrypted key
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -187,7 +187,7 @@ fn el_fichero_en_disco_no_contiene_la_clave_en_claro() {
         {
             offenders.push(entry.display().to_string());
         }
-        // Tampoco la frase de paso.
+        // Neither can the passphrase.
         if data.windows(PASS.len()).any(|w| w == PASS.as_bytes()) {
             offenders.push(entry.display().to_string());
         }
@@ -216,7 +216,7 @@ fn round_trip_de_exportar_e_importar_con_clave_cifrada() {
     let dir = tmp_dir("roundtrip");
     let v = vault_con_dos(&dir);
 
-    // Exportar exige `confirm: true` para la clave privada.
+    // Exporting requires `confirm: true` for the private key.
     let bundle = v
         .export_certificate("fnmt", PASS, true, KdfParams::fast())
         .expect("la exportación con confirm debe funcionar");
@@ -341,7 +341,7 @@ fn la_auditoria_no_guarda_la_frase_de_paso() {
 }
 
 // ---------------------------------------------------------------------------
-// Manifiesto y sincronización
+// Manifest and synchronization
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -390,12 +390,12 @@ fn un_certificado_no_exportable_no_materializa_clave_privada() {
         }
         other => panic!("se esperaba una referencia no exportable: {:?}", other),
     }
-    // El manifiesto no contiene ningún blob de clave.
+    // The manifest does not contain any key blob.
     let texto = serde_json::to_string(&m).unwrap();
     assert!(!texto.contains("exportable\":{\"backend\":\"android_keystore\",\"sha256"));
 
-    // And the non-exportable certificate sync package is **not**
-    // lleva ningún material de clave.
+    // And the non-exportable certificate sync bundle does **not**
+    // carry any key material.
     let mut buf: Vec<u8> = Vec::new();
     v.write_sync_bundle(&mut buf, "nodo-destino", SyncOptions::default())
         .unwrap();
@@ -450,9 +450,9 @@ fn la_sincronizacion_por_defecto_no_replica_claves_exportables() {
         v2.get("fnmt").unwrap().fingerprint_sha256,
         v.get("fnmt").unwrap().fingerprint_sha256
     );
-    // El manifiesto del destino **difiere** del origen en `present` (aquí la
-    // key is not there) ⇒ different digests: it is the correct signal of "here only
-    // "There is the certificate."
+    // The destination manifest **differs** from the source in `present` (here the
+    // key is not present) ⇒ different digests: the right signal for "only
+    // the certificate is here."
     assert_ne!(
         report.manifest_digest, manifest.digest,
         "sin el material de clave los manifiestos no pueden ser iguales"
@@ -467,7 +467,7 @@ fn la_sincronizacion_replica_claves_exportables_solo_con_confirm() {
     let dir = tmp_dir("sync3");
     let v = vault_con_dos(&dir);
 
-    // Pedir el material sin confirmar => error (no se replica a medias).
+    // Requesting key material without confirmation => error (no partial replication).
     let mut buf: Vec<u8> = Vec::new();
     let err = v
         .write_sync_bundle(
@@ -507,10 +507,10 @@ fn la_sincronizacion_replica_claves_exportables_solo_con_confirm() {
         .expect("la clave debe abrirse");
     assert_eq!(plain, CLAVE_SINTETICA.to_vec());
 
-    // Nodo plenamente sincronizado => **mismo manifiesto** (mismo digest).
+    // Fully synchronized node => **same manifest** (same digest).
     assert_eq!(report.manifest_digest, manifest_origen.digest);
 
-    // And on the disk of destiny there is no clear material either.
+    // And on the destination disk there is no cleartext material either.
     for entry in walk(v2.root()) {
         let data = fs::read(&entry).unwrap();
         assert!(
@@ -541,9 +541,9 @@ fn la_sincronizacion_es_idempotente() {
     let r1 = v2.read_sync_bundle(&mut c1).unwrap();
     assert_eq!(r1.imported, 2);
 
-    // Segunda vez: nada cambia (ni entradas ni ficheros de material).
+    // Second time: nothing changes (neither entries nor material files).
     // The audit log **does** grow: it is append-only and leaves a trace of the
-    // segunda sincronización (eso es lo que se quiere).
+    // second synchronization (that is what we want).
     let before: Vec<(std::path::PathBuf, Vec<u8>)> = walk(v2.root())
         .into_iter()
         .filter(|p| p.file_name().map(|n| n != "audit.log").unwrap_or(false))
@@ -612,7 +612,7 @@ fn un_paquete_con_sha256_rotado_se_rechaza_fail_closed() {
 }
 
 // ---------------------------------------------------------------------------
-// Utilidades del test
+// Test utilities
 // ---------------------------------------------------------------------------
 
 fn walk(root: &Path) -> Vec<std::path::PathBuf> {

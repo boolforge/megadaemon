@@ -1,65 +1,65 @@
 //! **MegaDaemon absorbs the environment and utilities of Antigravity**.
 //!
-//! WHAT'S ON THE MOBILE (MEASURED 2026-11-22, S21 Ultra, with root)
-//! ---------------------------------------------------------------
-//! Antigravity (`com.agy`) NO es sólo una GUI: trae dentro de su sandbox
-//! privado un **userland completo de Termux**.
+//! WHAT'S ON MOBILE (MEASURED 2026-11-22, S21 Ultra, with root)
+//! ------------------------------------------------------------
+//! Antigravity (`com.agy`) is NOT just a GUI: inside its private sandbox
+//! it ships a **complete Termux userland**.
 //!
-//! | Cosa | Ruta | MEASURED |
+//! | Item | Path | MEASURED |
 //! |---|---|---|
-//! | Lanzadores (stubs ELF de 781–814 B) | `/data/user/0/com.agy/files/runtime/bin/` | **862 entradas**, 849 sha256 distintos, 197 MB |
-//! | Binarios reales | `/data/user/0/com.agy/files/usr/bin/` | **849 entradas**, 45 ficheros > 500 KB |
-//! | Runtime Manifesto | `/data/user/0/com.agy/files/runtime/manifest.json` | sha256 of each file |
-//! | Loader + libc | `/data/user/0/com.agy/files/runtime/lib/` | 4,8 MB |
+//! | Launchers (781–814 B ELF stubs) | `/data/user/0/com.agy/files/runtime/bin/` | **862 entries**, 849 distinct sha256, 197 MB |
+//! | Real binaries | `/data/user/0/com.agy/files/usr/bin/` | **849 entries**, 45 files > 500 KB |
+//! | Runtime Manifest | `/data/user/0/com.agy/files/runtime/manifest.json` | sha256 of each file |
+//! | Loader + libc | `/data/user/0/com.agy/files/runtime/lib/` | 4.8 MB |
 //!
 //! The stubs are **not** the program: they are tiny launchers that run the
-//! actual binary of `usr/bin`.  Tested on mobile (using `root_exec`):
+//! actual binary in `usr/bin`. Tested on mobile (using `root_exec`):
 //!
-//! | Comando | Versión real |
+//! | Command | Real version |
 //! |---|---|
 //! | `runtime/bin/curl` | curl 8.22.0 (OpenSSL 3.6.3, nghttp2 1.70.0) |
 //! | `runtime/bin/git` | **git 2.56.0** |
 //! | `runtime/bin/python3` | Python 3.14.10 |
 //! | `runtime/bin/java` | OpenJDK 17.0.21.1 |
-//! | `usr/bin/aapt` | 1.360.584 B (el de verdad) |
-//! | `usr/bin/zipalign` | 217.432 B |
-//! | `usr/bin/llvm-ar` | 71.440 B (toolchain NDK) |
-//! | `usr/bin/node` | 51.010.000 B |
-//! | `usr/bin/cmake` | 10.652.912 B |
+//! | `usr/bin/aapt` | 1,360,584 B (the real one) |
+//! | `usr/bin/zipalign` | 217,432 B |
+//! | `usr/bin/llvm-ar` | 71,440 B (NDK toolchain) |
+//! | `usr/bin/node` | 51,010,000 B |
+//! | `usr/bin/cmake` | 10,652,912 B |
 //!
-//! CORRECCIÓN IMPORTANTE
-//! ---------------------
+//! IMPORTANT CORRECTION
+//! --------------------
 //! `antigravity_clone.rs` claimed that *"mobile **doesn't** have `git`"*
-//! (MEASURED 2026-11-22: es **FALSO**; hay `git 2.56.0` en el runtime de
-//! Antigravity).  This module leaves the data **measured**, not the assumption.
+//! (MEASURED 2026-11-22: **FALSE**; `git 2.56.0` is in the Antigravity
+//! runtime). This module records the **measured** data, not the assumption.
 //!
-//! POR QUÉ IMPORTA
-//! ----------------
+//! WHY IT MATTERS
+//! --------------
 //! * MegaDaemon can **use** the Antigravity environment without reimplementing it:
-//!   `git` para clonar, `python3` para los scripts de RE, `java`+`apksigner`
-//!   para firmar, `aapt`/`zipalign` para preparar APKs, `curl` para hablar
-//! with the IDE.
-//! * And you can **catalog it** (which is what this module does) to know
-//! what is in front of you without guessing: the `AGENTS.md` of the app and the board
-//! They talk about "the environment" as if it were a black box.
+//!   `git` for cloning, `python3` for RE scripts, `java`+`apksigner`
+//!   for signing, `aapt`/`zipalign` for preparing APKs, `curl` for talking
+//!   to the IDE.
+//! * And it can **catalog it** (which is what this module does) to know
+//!   what is in front of it without guessing: the app's `AGENTS.md` and the board
+//!   talk about "the environment" as if it were a black box.
 //!
-//! REGLAS
-//! ------
-//! * Everything is **local to the device**: if the paths do not exist, it is returned
-//! an empty catalog (never a panic).
-//! * Versions are obtained by **running** the launcher (`--version`), with
-//! timeout: the mobile uses only RAM and no hung processes are opened.
+//! RULES
+//! -----
+//! * Everything is **local to the device**: if the paths do not exist, an
+//!   empty catalog is returned (never a panic).
+//! * Versions are obtained by **running** the launcher (`--version`), with a
+//!   timeout: mobile has limited RAM and no hung processes are left open.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// Lanzadores del runtime de Antigravity.
+/// Antigravity runtime launchers.
 pub const RUNTIME_BIN: &str = "/data/user/0/com.agy/files/runtime/bin";
-/// Binarios reales del userland de Antigravity (Termux).
+/// Real binaries of the Antigravity userland (Termux).
 pub const PREFIX_BIN: &str = "/data/user/0/com.agy/files/usr/bin";
 /// Runtime manifest (sha256 of each file).
 pub const RUNTIME_MANIFEST: &str = "/data/user/0/com.agy/files/runtime/manifest.json";
-/// Librerías del runtime (loader, libc, libnss…).
+/// Runtime libraries (loader, libc, libnss…).
 pub const RUNTIME_LIB: &str = "/data/user/0/com.agy/files/runtime/lib";
 /// Maximum catalog entries (runtime has 862).
 pub const CATALOG_LIMIT: usize = 400;
@@ -122,40 +122,40 @@ pub fn timeout_defecto_ms() -> u64 {
 }
 
 /// Tools in the Antigravity environment that are **worth** knowing
-/// that exist (they are the ones that the daemon uses or can use).
+/// exist (the ones that the daemon uses or can use).
 ///
-/// El orden es el de utilidad, no el alfabético.
+/// Ordered by usefulness, not alphabetically.
 pub const KEY_TOOLS: &[&str] = &[
-    "git",       // control de versiones (el clon de Antigravity)
+    "git",       // version control (the Antigravity clone)
     "python3",   // user's RE scripts
-    "java",      // runtime de apksigner
-    "apksigner", // firma de APK
-    "aapt",      // inspection de APK
-    "zipalign",  // alineación de APK
-    "llvm-ar",   // toolchain NDK
-    "clang",     // toolchain NDK
+    "java",      // apksigner runtime
+    "apksigner", // APK signing
+    "aapt",      // APK inspection
+    "zipalign",  // APK alignment
+    "llvm-ar",   // NDK toolchain
+    "clang",     // NDK toolchain
     "cmake",     // build
     "make",      // build
-    "node",      // runtime JS
+    "node",      // JS runtime
     "curl",      // HTTP client (talks to the IDE)
     "bash",      // shell
-    "rish",      // shell "real" de Android
+    "rish",      // "real" Android shell
 ];
 
-/// A tool from the Antigravity environment, with its launcher and its real.
+/// A tool from the Antigravity environment, with its launcher and its real binary.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RuntimeTool {
-    /// Nombre de la herramienta (`git`, `python3`…).
+    /// Tool name (`git`, `python3`…).
     pub name: String,
-    /// Ruta del lanzador en `runtime/bin`.
+    /// Launcher path in `runtime/bin`.
     pub stub: String,
-    /// Ruta del binario real en `usr/bin` (si existe).
+    /// Real binary path in `usr/bin` (if it exists).
     pub real: Option<String>,
     /// Launcher size.
     pub stub_bytes: u64,
     /// Actual binary size.
     pub real_bytes: u64,
-    /// ¿El binario real es ejecutable?
+    /// Is the real binary executable?
     pub ejecutable: bool,
 }
 
@@ -165,7 +165,7 @@ impl RuntimeTool {
         self.real.is_some()
     }
 
-    /// JSON tab (without executing anything).
+    /// JSON sheet (without executing anything).
     pub fn to_json(&self) -> Value {
         json!({
             "name": self.name,
@@ -219,7 +219,7 @@ pub fn resolve(name: &str) -> Option<RuntimeTool> {
     })
 }
 
-/// Catálogo completo del entorno (limitado a `limit` entradas).
+/// Full environment catalog (capped at `limit` entries).
 pub fn catalog(limit: usize) -> Vec<RuntimeTool> {
     let dir_buf = runtime_bin();
     let dir = Path::new(&dir_buf);
@@ -249,7 +249,7 @@ pub fn key_tools() -> Vec<RuntimeTool> {
 
 /// Run `<runtime/bin/<name>> --version` and return the **first line**.
 ///
-/// It runs on the mobile (root) because the runtime only exists there.  If he
+/// Runs on mobile (root) because the runtime only exists there. If the
 /// binary is missing or fails, `None` is returned (never a fatal error).
 pub fn version_of(name: &str, timeout_ms: u64) -> Option<String> {
     let t = resolve(name)?;
@@ -322,10 +322,10 @@ pub fn environment_report(timeout_ms: u64) -> Value {
     })
 }
 
-/// Cuenta entradas y sha256 distintos del directorio del runtime.
+/// Counts entries and distinct sha256 hashes in the runtime directory.
 ///
 /// The sha256 count is **expensive** (hundreds of files), so it is
-/// limita a `limit` ficheros y se avisa con `sha256_distintos_completos`.
+/// capped at `limit` files and signaled with `sha256_distintos_completos`.
 fn contar_runtime(dir: &Path) -> (usize, usize) {
     let mut entradas = 0usize;
     let mut hashes: Vec<String> = Vec::new();
@@ -356,10 +356,10 @@ fn shell_quote(s: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Tool MCP (CLI parity)
+// MCP Tool (CLI parity)
 // ---------------------------------------------------------------------------
 
-/// Definición de la tool MCP.
+/// MCP tool definition.
 pub fn tool_definitions() -> Value {
     json!([
         {
@@ -378,9 +378,9 @@ pub fn tool_definitions() -> Value {
     ])
 }
 
-/// El `dispatch` devuelve el **valor crudo** (`{"ok":…}`): el envoltorio MCP
-/// (`content` + `structuredContent` + `isError`) lo pone la capa que despacha
-/// (`mcp_server::dispatch_tool` / `mcp_ext`), igual que con el resto de tools.
+/// `dispatch` returns the **raw value** (`{"ok":…}`): the MCP wrapper
+/// (`content` + `structuredContent` + `isError`) is added by the dispatch layer
+/// (`mcp_server::dispatch_tool` / `mcp_ext`), just like for all other tools.
 fn wrap(v: Value) -> Value {
     v
 }

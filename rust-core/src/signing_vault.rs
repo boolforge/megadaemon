@@ -1,35 +1,35 @@
-//! Vault de firma (`signing_vault`).
+//! Signing vault (`signing_vault`).
 //!
 //! WHAT IT IS (user specification, "sharing signature files
-//! synchronized to all instances"):
+//! synchronized across all instances"):
 //!
-//!   * ZONA PÚBLICA: certificados, CMS/CAdES, PDFs PAdES-B-B, `afirma://`.
-//! This is what is REPLICATED to all instances of the fleet.
-//! * PRIVATE ZONE: material that DOES NOT leave the device (private keys,
-//!     tokens, material de firma personal).  Nunca se exporta, ni siquiera
-//! by mistake: the export is filtered by zone and there is a test that fixes it.
-//! * Indexed NDJSON MANIFEST: one line per file, with sha256
-//! of the content.  At destination the sha256 is VERIFIED before accepting
-//! nothing (fail-closed per input).
-//!   * Tool MCP `signing_vault` (list/put/get/verify + export/import) y
-//!     ruta `/api/signing_vault`.
+//!   * PUBLIC ZONE: certificates, CMS/CAdES, PAdES-B-B PDFs, `afirma://`.
+//!     This is what is REPLICATED to all instances of the fleet.
+//!   * PRIVATE ZONE: material that NEVER leaves the device (private keys,
+//!     tokens, personal signing material). It is never exported, not even
+//!     by mistake: export filters by zone and a test enforces it.
+//!   * Indexed NDJSON MANIFEST: one line per file, with the sha256
+//!     of the content. At the destination, the sha256 is VERIFIED before accepting
+//!     anything (fail-closed per entry).
+//!   * MCP tool `signing_vault` (list/put/get/verify + export/import) and
+//!     route `/api/signing_vault`.
 //!
-//! DÓNDE VIVE:
-//!   <state_dir>/vault/public/<nombre>     <- zona replicable
-//!   <state_dir>/vault/private/<nombre>    <- zona local, no se replica
-//! <state_dir>/vault/manifest.ndjson <- index (one line per file)
+//! WHERE IT LIVES:
+//!   <state_dir>/vault/public/<name>       <- replicable zone
+//!   <state_dir>/vault/private/<name>      <- local zone, not replicated
+//!   <state_dir>/vault/manifest.ndjson     <- index (one line per file)
 //!
-//! POR QUÉ ES AUTOCONTENIDO:
+//! WHY IT IS SELF-CONTAINED:
 //! This module is also compiled as a test harness with
-//!   `#[path = "../src/signing_vault.rs"] mod signing_vault;` (el mismo
-//!   patrón que `tests/signing.rs`), así que NO puede depender de `crate::`
-//!   ni de otros módulos de la biblioteca: usa `sha2`, `base64ct` y
-//!   `serde_json`, que ya son dependencias del crate.
+//!   `#[path = "../src/signing_vault.rs"] mod signing_vault;` (the same
+//!   pattern as `tests/signing.rs`), so it CANNOT depend on `crate::`
+//!   or other library modules: it uses `sha2`, `base64ct`, and
+//!   `serde_json`, which are already crate dependencies.
 //!
 //! HONEST LIMIT: This vault does NOT implement cryptographic signing (CMS/PAdES
-//! las hace `signing.rs`); mueve, indexa y VERIFICA material ya firmado.
-//! If one day you are asked to sign, the signer goes in `signing.rs` and here only
-//! the result is saved.
+//! are handled by `signing.rs`); it moves, indexes, and VERIFIES already-signed material.
+//! If signing is ever requested, the signer belongs in `signing.rs` and here only
+//! the result is stored.
 
 pub use crate::util_text::hex;
 use base64ct::Encoding;
@@ -41,19 +41,19 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Name of the vault directory inside the `state_dir`.
+/// Name of the vault directory inside `state_dir`.
 pub const VAULT_DIR: &str = "vault";
-/// Nombre del manifiesto NDJSON.
+/// Name of the NDJSON manifest.
 pub const MANIFEST_NAME: &str = "manifest.ndjson";
 /// Maximum length of a file name in the vault.
 pub const MAX_NAME_LEN: usize = 128;
 
-/// Zona de la bóveda.
+/// Vault zone.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Zone {
-    /// It is replicated to all instances.
+    /// Replicated to all instances.
     Public,
-    /// It never leaves the device.
+    /// Never leaves the device.
     Private,
 }
 
@@ -66,7 +66,7 @@ impl Zone {
         }
     }
 
-    /// Subdirectorio de la zona.
+    /// Zone subdirectory.
     pub fn dir(&self) -> &'static str {
         match self {
             Zone::Public => "public",
@@ -74,7 +74,7 @@ impl Zone {
         }
     }
 
-    /// Parsea el nombre de zona (`public` / `private`).
+    /// Parses the zone name (`public` / `private`).
     pub fn parse(s: &str) -> Option<Zone> {
         match s.trim().to_ascii_lowercase().as_str() {
             "public" | "pub" => Some(Zone::Public),
@@ -89,17 +89,17 @@ impl Zone {
 pub struct VaultEntry {
     /// File name (without path).
     pub name: String,
-    /// Zona: "public" o "private".
+    /// Zone: "public" or "private".
     pub zone: String,
-    /// SHA-256 del contenido, en hexadecimal.
+    /// SHA-256 of the content, in hex.
     pub sha256: String,
     /// Content size in bytes.
     pub size_bytes: u64,
-    /// Tipo MIME (informativo).
+    /// MIME type (informational).
     pub mime: String,
-    /// Procedencia (informativo): quién lo puso.
+    /// Provenance (informational): who stored it.
     pub origin: String,
-    /// Fecha de alta (epoch segundos).
+    /// Creation timestamp (epoch seconds).
     pub ts: u64,
 }
 
@@ -109,34 +109,34 @@ pub struct VerifyReport {
     pub name: String,
     pub zone: String,
     pub ok: bool,
-    /// Reason for failure (empty if everything goes well).
+    /// Reason for failure (empty if everything succeeds).
     pub reason: String,
-    /// SHA-256 declarado en el manifiesto.
+    /// SHA-256 declared in the manifest.
     pub expected_sha256: String,
-    /// SHA-256 recalculated on the file on disk.
+    /// SHA-256 recalculated from the file on disk.
     pub actual_sha256: String,
 }
 
 /// Result of importing a package from the public zone.
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ImportReport {
-    /// Entradas aceptadas (sha-256 verificado en destino).
+    /// Accepted entries (sha-256 verified at destination).
     pub imported: usize,
-    /// Entradas rechazadas.
+    /// Rejected entries.
     pub rejected: usize,
-    /// Detalle de cada rechazo.
+    /// Details of each rejection.
     pub errors: Vec<String>,
 }
 
-/// Bytes a hexadecimal en minúsculas.
-/// SHA-256 en hexadecimal.
+/// Bytes to lowercase hex.
+/// SHA-256 in hex.
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
     hex(&hasher.finalize())
 }
 
-/// Epoch actual (segundos).
+/// Current epoch (seconds).
 pub fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -172,7 +172,7 @@ pub fn sanitize_name(name: &str) -> Result<String, String> {
     Ok(n.to_string())
 }
 
-/// La bóveda de firma.
+/// The signing vault.
 pub struct SigningVault {
     root: PathBuf,
 }
@@ -192,7 +192,7 @@ impl SigningVault {
         &self.root
     }
 
-    /// Ruta del manifiesto.
+    /// Path to the manifest.
     pub fn manifest_path(&self) -> PathBuf {
         self.root.join(MANIFEST_NAME)
     }
@@ -202,7 +202,7 @@ impl SigningVault {
         self.root.join(zone.dir()).join(name)
     }
 
-    /// Read the manifesto.  Broken lines are ignored (no loss of
+    /// Read the manifest. Broken lines are ignored (no loss of the
     /// rest of the index), but they are counted to be able to warn.
     pub fn read_manifest(&self) -> Result<Vec<VaultEntry>, String> {
         let path = self.manifest_path();
@@ -223,8 +223,8 @@ impl SigningVault {
         Ok(out)
     }
 
-    /// Escribe el manifiesto completo, ordenado de forma determinista
-    /// (zone, name) so that two executions give the same file.
+    /// Writes the full manifest, sorted deterministically by
+    /// (zone, name) so that two executions produce the same file.
     pub fn write_manifest(&self, entries: &[VaultEntry]) -> Result<(), String> {
         let mut sorted: Vec<&VaultEntry> = entries.iter().collect();
         sorted.sort_by(|a, b| {
@@ -249,7 +249,7 @@ impl SigningVault {
 
     /// Saves a file in the vault and indexes it.
     ///
-    /// It is idempotent: save the same name twice with the same
+    /// It is idempotent: saving the same name twice with the same
     /// content leaves ONE entry in the manifest.
     pub fn put(
         &self,
@@ -287,8 +287,8 @@ impl SigningVault {
         Ok(entry)
     }
 
-    /// Recover a file.  VERIFY the sha-256 against the manifest:
-    /// si el contenido en disco ha cambiado, se devuelve error (fail-closed).
+    /// Retrieves a file. VERIFIES the sha-256 against the manifest:
+    /// if the content on disk has changed, returns an error (fail-closed).
     pub fn get(&self, name: &str) -> Result<(VaultEntry, Vec<u8>), String> {
         let safe = sanitize_name(name)?;
         let entries = self.read_manifest()?;
@@ -323,7 +323,7 @@ impl SigningVault {
     }
 
     /// Verifies an entry: recalculates the sha-256 of the file and compares it
-    /// with that of the manifesto.
+    /// with the manifest's.
     pub fn verify(&self, name: &str) -> Result<VerifyReport, String> {
         let safe = sanitize_name(name)?;
         let entries = self.read_manifest()?;
@@ -364,8 +364,8 @@ impl SigningVault {
 
     /// Exports the PUBLIC ZONE as a base64 NDJSON package.
     ///
-    /// The private area is left out due to construction (filter by area) and there is
-    /// a test that proves it: nothing from the private area comes out here.
+    /// The private zone is excluded by construction (zone filter) and a test
+    /// proves it: nothing from the private zone leaves here.
     pub fn export_public(&self) -> Result<String, String> {
         let entries = self.read_manifest()?;
         let mut text = String::new();
@@ -387,11 +387,11 @@ impl SigningVault {
         Ok(base64ct::Base64::encode_string(text.as_bytes()))
     }
 
-    /// Import a package from the public zone.
+    /// Imports a package into the public zone.
     ///
-    /// At the destination, the sha-256 of each entry is VERIFIED BEFORE writing
-    /// nothing: the one that does not fit is rejected (fail-closed by input) and does not play
-    /// the disk.  You only write in the public area.
+    /// At destination, each entry's sha-256 is VERIFIED BEFORE writing
+    /// anything: any mismatch is rejected (fail-closed per entry) and does not touch
+    /// disk. Writes only go to the public zone.
     pub fn import_public(&self, bundle_b64: &str) -> Result<ImportReport, String> {
         let raw = base64ct::Base64::decode_vec(bundle_b64.trim())
             .map_err(|e| format!("invalid base64: {}", e))?;
@@ -453,7 +453,7 @@ impl SigningVault {
                 ));
                 continue;
             }
-            // Aceptada: se escribe en la zona PÚBLICA y se indexa.
+            // Accepted: written to the PUBLIC zone and indexed.
             let mime = v
                 .get("mime")
                 .and_then(|x| x.as_str())
@@ -474,16 +474,16 @@ impl SigningVault {
     }
 }
 
-/// Punto de entrada del tool MCP `signing_vault`.
+/// Entry point for the `signing_vault` MCP tool.
 ///
-/// Acciones: `list`, `put`, `get`, `verify`, `export_public`, `import_public`.
+/// Actions: `list`, `put`, `get`, `verify`, `export_public`, `import_public`.
 ///
-/// Devuelve siempre JSON: `{"ok": true, ...}` o `{"ok": false, "error": ...}`.
-/// Un error es un dato, no un panic.
+/// Always returns JSON: `{"ok": true, ...}` or `{"ok": false, "error": ...}`.
+/// An error is data, not a panic.
 ///
-/// The zone is MANDATORY in `put`: the public zone is the one that is replicated, so
-/// that accepting it when in doubt could extract private material from the
-/// dispositivo. Si no viene, se rechaza.
+/// `zone` is MANDATORY in `put`: the public zone is the one that gets replicated, so
+/// defaulting to it when in doubt could leak private material off the
+/// device. If omitted, it is rejected.
 pub fn handle_action(action: &str, args: &Value, state_dir: &Path) -> Value {
     let vault = match SigningVault::new(state_dir) {
         Ok(v) => v,
@@ -618,7 +618,7 @@ mod tests {
         assert!(!bad.ok);
         assert_eq!(bad.reason, "sha256 no coincide");
         assert_eq!(bad.actual_sha256, sha256_hex(b"manipulado"));
-        // Y get() es fail-closed: no devuelve el contenido manipulado.
+        // And get() is fail-closed: it does not return tampered content.
         assert!(vault.get("a.bin").is_err());
         let _ = fs::remove_dir_all(&dir);
     }
@@ -665,9 +665,9 @@ mod tests {
         let (_e, data) = dst.get("x.p7s").unwrap();
         assert_eq!(data, b"contenido".to_vec());
 
-        // Destino: bundle manipulado (sha-256 falso) -> se RECHAZA y no
-        // writes nothing to disk.  The package is base64: it must be decoded,
-        // touch the NDJSON inside and re-encode.
+        // Destination: tampered bundle (fake sha-256) -> REJECTED and
+        // writes nothing to disk. The bundle is base64: it must be decoded,
+        // have the inner NDJSON modified, and be re-encoded.
         let bad_dir = temp_dir("import_bad");
         let bad = SigningVault::new(&bad_dir).unwrap();
         let decoded = base64ct::Base64::decode_vec(&bundle).unwrap();
@@ -713,12 +713,12 @@ mod tests {
         vault2.put("b.txt", Zone::Public, b"b", "", "").unwrap();
         let second = fs::read(vault2.manifest_path()).unwrap();
         // The manifest is NDJSON of the SORTED entries, and each entry
-        // lleva su `ts` (epoch SEGUNDOS): dos bovedas creadas en segundos
-        // different CANNOT be byte-for-byte equal (the test was flaky
-        // by clock: in the complete suite the two creations fell into
-        // segundos distintos y el test era rojo; en solitario pasaba).
-        // What we want to check is that the CONTENT and ORDER are
-        // deterministas => se comparan las entradas sin `ts`.
+        // carries its `ts` (epoch SECONDS): two vaults created in different
+        // seconds CANNOT be byte-for-byte equal (the test was flaky
+        // due to the clock: in the full suite the two creations fell in
+        // different seconds and the test failed; standalone it passed).
+        // What we want to check is that CONTENT and ORDER are
+        // deterministic => entries are compared without `ts`.
         let sin_ts = |bytes: &[u8]| -> Vec<serde_json::Value> {
             String::from_utf8_lossy(bytes)
                 .lines()
@@ -767,7 +767,7 @@ mod tests {
         assert_eq!(out.get("ok").and_then(|v| v.as_bool()), Some(false));
         let out2 = handle_action("list", &json!({"zone": "public"}), &dir);
         assert_eq!(out2.get("ok").and_then(|v| v.as_bool()), Some(true));
-        // put + get + verify por la via del tool.
+        // put + get + verify via the tool path.
         let b64 = base64ct::Base64::encode_string(b"hola");
         let put = handle_action(
             "put",
@@ -777,7 +777,7 @@ mod tests {
         assert_eq!(put.get("ok").and_then(|v| v.as_bool()), Some(true));
         let verify = handle_action("verify", &json!({"name":"t.txt"}), &dir);
         assert_eq!(verify.get("ok").and_then(|v| v.as_bool()), Some(true));
-        // put SIN zone -> fail-closed: la zona publica es la que se replica.
+        // put WITHOUT zone -> fail-closed: the public zone is the one that gets replicated.
         let nozone = handle_action("put", &json!({"name":"z.txt","content_b64": b64}), &dir);
         assert_eq!(nozone.get("ok").and_then(|v| v.as_bool()), Some(false));
         let _ = fs::remove_dir_all(&dir);

@@ -1,44 +1,44 @@
 //! Atomic writing that does NOT follow symlinks, with quarantine of corrupt bytes.
 //!
-//! ORIGEN (campaña de ingeniería inversa, tanda 3):
+//! ORIGIN (reverse engineering campaign, batch 3):
 //! `agent-of-empires/agent-of-empires`, `src/session/storage.rs` —
 //! `replace_file_no_follow`, `split_no_follow_rel`, `resolve_symlink_chain`,
-//! `read_file_no_follow` — y `src/session/anchored_fs.rs` —
+//! `read_file_no_follow` — and `src/session/anchored_fs.rs` —
 //! `read_recovery_bytes`, `quarantine_recovery_bytes`, `restrict_to_owner`.
-//! DESTINO: `rust-core/src/state_dir.rs`.
+//! TARGET: `rust-core/src/state_dir.rs`.
 //!
-//! THE IDEA (what is transplanted): the daemon writes to its directory
-//! status (quota, sessions, engine notes) files that ANOTHER process can
-//! haber manipulado. Escribir "a pelo" tiene dos fallos:
+//! THE IDEA (what is transplanted): the daemon writes to its state
+//! directory (quota, sessions, engine notes) files that ANOTHER process may
+//! have tampered with. Writing "bare" has two flaws:
 //!
 //! * if the destination is a symlink planted by someone, the write lands
-//! in the file that the link points to, not in the site that the daemon creates;
-//! * if the process dies halfway, the file is truncated and the state
-//! next reads it as corrupt.
+//!   in the file the link points to, not in the place the daemon expects;
+//! * if the process dies halfway, the file is truncated and the next
+//!   read sees it as corrupt.
 //!
-//! The upstream solves both things: (1) it traverses the component path to
-//! component by opening each one with `O_NOFOLLOW` from the descriptor of the
-//! old directory, so an ancestor changed by a symlink breaks
-//! the journey instead of redirecting the writing; (2) write in a temporary
-//! unique and renames it, which is atomic, and also does `fsync` before
-//! renombrar.
+//! Upstream solves both things: (1) it traverses the path component by
+//! component, opening each one with `O_NOFOLLOW` from the parent
+//! directory descriptor, so an ancestor swapped for a symlink breaks
+//! the traversal instead of redirecting the write; (2) it writes to a unique
+//! temp file and renames it, which is atomic, and also calls `fsync` before
+//! renaming.
 //!
-//! ADAPTATION (what changes when transplanting): the upstream anchors the route
-//! with `openat` over a directory descriptor (crate `nix`). Here he
-//! The journey is done by route, but each component is INSPECTED with
-//! `symlink_metadata` (si es un symlink, se rechaza) y se ABRE con
-//! `O_NOFOLLOW` (if a symlink, `ELOOP`). TOCTOU window between
-//! inspect and open an ancestor is reduced but not removed: the daemon
+//! ADAPTATION (what changes when transplanting): upstream anchors the path
+//! with `openat` over a directory descriptor (the `nix` crate). Here the
+//! traversal is done by path, but each component is INSPECTED with
+//! `symlink_metadata` (if it is a symlink, it is rejected) and OPENED with
+//! `O_NOFOLLOW` (if a symlink, `ELOOP`). The TOCTOU window between
+//! inspecting and opening an ancestor is narrowed but not eliminated: the daemon
 //! writes to its own directory, not to a hostile bind mount, so the
 //! residual risk comes from another process of the daemon itself.
 //!
-//! Why it matters: The state of the daemon is the system memory. that a
-//! symlink may divert writing from quota status, or a power outage
-//! light leave the state halfway, they are silent failures that later appear as
+//! Why it matters: the daemon's state is the system's memory. Having a
+//! symlink divert writes to quota state, or a power outage
+//! leave state half-written, are silent failures that later show up as
 //! "the daemon remembers nothing."
 //!
-//! ESTE MODULO NO EDITA `state_dir.rs`: es pieza propia; el modulo
-//! compartido la llama.
+//! THIS MODULE DOES NOT EDIT `state_dir.rs`: it is a standalone piece; the
+//! shared module calls it.
 
 use std::fmt;
 use std::fs::{self, File, OpenOptions};
@@ -47,26 +47,26 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Numero maximo de saltos de symlink al resolver una cadena.
+/// Maximum number of symlink hops when resolving a chain.
 pub const MAX_SYMLINK_HOPS: usize = 32;
 
 /// Sequence so that two writes on the same tick do not choose the same
-/// temporal.
+/// temp file.
 static SEC_TEMPORAL: AtomicU64 = AtomicU64::new(0);
 
-/// Errores de la escritura anclada.
+/// Errors from anchored writing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
-    /// El camino relativo no es una ruta relativa simple (lleva `..`, es
-    /// absolute or has no file name).
+    /// The relative path is not a simple relative path (contains `..`, is
+    /// absolute, or has no file name).
     RutaInvalida(String),
     /// There was a symlink where there should not be one: the link is not followed.
     EnlaceSospechoso(String),
-    /// What is on the site is not a regular file.
+    /// What is at the path is not a regular file.
     NoEsFichero(String),
-    /// El camino no existe (lectura tolerante).
+    /// The path does not exist (tolerant read).
     NoExiste(String),
-    /// System failure with the path affected.
+    /// System failure with the affected path.
     Sistema(String, String),
 }
 
@@ -89,10 +89,9 @@ fn sistema(ruta: &Path, error: &std::io::Error) -> Error {
     Error::Sistema(ruta.display().to_string(), error.to_string())
 }
 
-/// Separa `rel` en los directorios a recorrer y el nombre final.
+/// Splits `rel` into the directories to traverse and the final file name.
 ///
-/// Solo se admiten componentes normales: nada de `..`, nada de rutas
-/// absolutas.
+/// Only normal components are allowed: no `..`, no absolute paths.
 fn separar_rel(rel: &Path, que: &str) -> Result<(Vec<String>, String), Error> {
     let mut dirs = Vec::new();
     let mut nombre = None;
@@ -120,8 +119,8 @@ fn separar_rel(rel: &Path, que: &str) -> Result<(Vec<String>, String), Error> {
     Ok((dirs, nombre))
 }
 
-/// Comprueba que `dir` existe, no es un symlink y se puede abrir como
-/// directorio sin seguir enlaces.
+/// Checks that `dir` exists, is not a symlink, and can be opened as a
+/// directory without following links.
 fn comprobar_directorio(dir: &Path) -> Result<(), Error> {
     let meta = match fs::symlink_metadata(dir) {
         Ok(meta) => meta,
@@ -178,8 +177,8 @@ fn preparar_directorios(root: &Path, dirs: &[String]) -> Result<PathBuf, Error> 
     Ok(actual)
 }
 
-/// Igual que [`preparar_directorios`], pero sin crear nada: si falta un
-/// directory, it is said that it does not exist.
+/// Same as [`preparar_directorios`], but without creating anything: if a
+/// directory is missing, reports that it does not exist.
 fn preparar_directorios_existente(root: &Path, dirs: &[String]) -> Result<PathBuf, Error> {
     let mut actual = root.to_path_buf();
     for parte in dirs {
@@ -203,11 +202,11 @@ fn preparar_directorios_existente(root: &Path, dirs: &[String]) -> Result<PathBu
     Ok(actual)
 }
 
-/// Escribe `contenido` en `destino` de forma atomica y sin seguir symlinks.
+/// Writes `contenido` to `destino` atomically without following symlinks.
 ///
-/// El temporal se crea con `create_new` (nunca existe, luego no puede ser un
-/// enlace plantado), se sincroniza a disco y se renombra encima del destino.
-/// If something goes wrong, the temporary is deleted and the previous destination is left intact.
+/// The temp file is created with `create_new` (never exists, so it cannot be a
+/// planted symlink), synced to disk, and renamed over the destination.
+/// If something goes wrong, the temp file is deleted and the previous destination is left intact.
 fn escribir_en_directorio(
     dir: &Path,
     destino: &str,
@@ -229,8 +228,8 @@ fn escribir_en_directorio(
         Ok(fichero) => fichero,
         Err(error) => return Err(sistema(&ruta_temporal, &error)),
     };
-    // The umask cuts permissions on creation; They are fixed later so that they are
-    // exactamente los pedidos.
+    // The umask masks permissions on creation; they are set afterward so they are
+    // exactly what was requested.
     if let Err(error) = fichero.set_permissions(fs::Permissions::from_mode(modo)) {
         let _ = fs::remove_file(&ruta_temporal);
         return Err(sistema(&ruta_temporal, &error));
@@ -244,8 +243,8 @@ fn escribir_en_directorio(
         return Err(sistema(&ruta_temporal, &error));
     }
     drop(fichero);
-    // rename(2) does not follow the destination symlink: it replaces the link, not it
-    // that the link points.
+    // rename(2) does not follow the destination symlink: it replaces the link, not
+    // what the link points to.
     if let Err(error) = fs::rename(&ruta_temporal, &ruta_destino) {
         let _ = fs::remove_file(&ruta_temporal);
         return Err(sistema(&ruta_destino, &error));
@@ -253,18 +252,18 @@ fn escribir_en_directorio(
     Ok(())
 }
 
-/// Escribe `contenido` en `root`/`rel` sin seguir ningun symlink.
+/// Writes `contenido` to `root`/`rel` without following any symlink.
 ///
-/// The root is the trust anchor (a directory of the daemon itself); by
-/// debajo de ella no se sigue ningun enlace.
+/// `root` is the trust anchor (a directory owned by the daemon itself); below
+/// it, no link is followed.
 pub fn replace_file_no_follow(root: &Path, rel: &Path, contenido: &[u8]) -> Result<(), Error> {
     replace_file_no_follow_as(root, rel, contenido, 0o644)
 }
 
-/// Igual que [`replace_file_no_follow`], pero con permisos explicitos.
+/// Same as [`replace_file_no_follow`], but with explicit permissions.
 ///
-/// Mode 0600 is the one that corresponds to files that keep secrets
-/// (credenciales plegadas, claves de sesion).
+/// Mode 0600 is the right mode for files that store secrets
+/// (folded credentials, session keys).
 pub fn replace_file_no_follow_as(
     root: &Path,
     rel: &Path,
@@ -276,11 +275,11 @@ pub fn replace_file_no_follow_as(
     escribir_en_directorio(&dir, &nombre, contenido, modo)
 }
 
-/// Lee `root`/`rel` como texto sin seguir ningun symlink.
+/// Reads `root`/`rel` as text without following any symlink.
 ///
-/// Devuelve `None` cuando no esta, cuando no es un fichero regular o cuando
-/// there is a planted symlink: the caller merges what he reads, so the
-/// Absence is the response that closes the path.
+/// Returns `None` when missing, when not a regular file, or when
+/// there is a planted symlink: the caller merges what it reads, so
+/// absence is the response that closes the path.
 pub fn read_file_no_follow(root: &Path, rel: &Path) -> Result<Option<String>, Error> {
     let (dirs, nombre) = separar_rel(rel, "read_file_no_follow")?;
     let dir = match preparar_directorios_existente(root, &dirs) {
@@ -324,8 +323,8 @@ fn leer_en_directorio(dir: &Path, nombre: &str) -> Result<Option<String>, Error>
 
 /// Reads the raw bytes of a file to be able to recover them.
 ///
-/// Devuelve `None` si el fichero no esta. Si en su sitio hay un symlink, se
-/// rejects: the recovery evidence has to be the real file.
+/// Returns `None` if the file is missing. If there is a symlink in its place, it is
+/// rejected: recovery evidence must be the real file.
 pub fn read_recovery_bytes(ruta: &Path) -> Result<Option<Vec<u8>>, Error> {
     let meta = match fs::symlink_metadata(ruta) {
         Ok(meta) => meta,
@@ -425,11 +424,11 @@ pub fn restrict_to_owner(ruta: &Path) -> Result<(), Error> {
         .map_err(|error| sistema(ruta, &error))
 }
 
-/// Resuelve `ruta` siguiendo la cadena de symlinks hasta el fichero real.
+/// Resolves `ruta` by following the symlink chain to the real file.
 ///
-/// It is used for user configuration files, which are usually
-/// links to a dotfile repository: rename above link
-/// desincronizaria ese repositorio. Tope de [`MAX_SYMLINK_HOPS`].
+/// Used for user configuration files, which are often
+/// symlinks to a dotfiles repository: renaming over the link
+/// would desync that repository. Capped at [`MAX_SYMLINK_HOPS`].
 pub fn resolve_symlink_chain(ruta: &Path) -> Result<PathBuf, Error> {
     let mut actual = ruta.to_path_buf();
     let mut saltos = 0usize;

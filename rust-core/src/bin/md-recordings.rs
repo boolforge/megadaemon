@@ -1,8 +1,8 @@
-//! `md-recordings` — índice unificado de grabaciones + backup de seguridad.
+//! `md-recordings` — unified recordings index + safety backup.
 //!
-//! Command line tool to **not depend on mobile**: everything
-//! What it does is read the disk and write to the disk, so you can try it
-//! in the sandbox with any tree of files.
+//! Command-line tool so we **do not depend on mobile**: everything
+//! it does is read from disk and write to disk, so you can test it
+//! in the sandbox with any file tree.
 //!
 //! ```text
 //! md-recordings scan   --root <dir> [--app <json|dir>]... [--json]
@@ -10,38 +10,38 @@
 //! md-recordings verify --dest <dir> [--json]
 //! ```
 //!
-//! * `--root` - the audio root where everything lives (on mobile, something like
-//!   `/sdcard/MegaDaemon/recordings` o `/sdcard`).
-//! * `--app`: the list of a recorder. It can be a **JSON file** (the
-//! list that the app publishes) or a **directory** (it would be invented with the
-//!   mismo criterio que `call_recorder::list_recordings`). Se puede repetir.
-//! * `--dest`: the root of the backup area (inside is `MANIFEST.ndjson`,
-//!   `manifest.json` y la carga en `<dest>/<AAAA-MM-DD>/<app>/<fichero>`).
+//! * `--root`: the audio root where everything lives (on mobile, something like
+//!   `/sdcard/MegaDaemon/recordings` or `/sdcard`).
+//! * `--app`: a recorder's listing. It can be a **JSON file** (the
+//!   list published by the app) or a **directory** (inventoried with the
+//!   same criteria as `call_recorder::list_recordings`). Repeatable.
+//! * `--dest`: the root of the backup area (inside are `MANIFEST.ndjson`,
+//!   `manifest.json`, and the payload at `<dest>/<YYYY-MM-DD>/<app>/<file>`).
 //!
-//! Códigos de salida:
-//! * `0` — sin problemas (puede haber huérfanos o duplicados: son datos).
-//! * `1` — there are missing, no audio or corrupted (or backup/verification failed).
-//! * `2` — uso incorrecto.
+//! Exit codes:
+//! * `0` — no problems (there may be orphans or duplicates: those are data).
+//! * `1` — there are missing, no-audio, or corrupt entries (or backup/verification failed).
+//! * `2` — invalid usage.
 //!
-//! This binary **does not record anything**: it only indexes, unifies and backups what is already
-//! exists. The legal notice of Samsung's native recording is a matter of
-//! `call_recorder`/CSC, no de aquí.
+//! This binary **does not record anything**: it only indexes, unifies, and backs up what already
+//! exists. The legal notice for Samsung's native recording is a matter for
+//! `call_recorder`/CSC, not here.
 //!
-//! Nota de módulos: `call_recorder` y `recordings` todavía no están
-//! registrados en `lib.rs`, así que aquí se incluyen con `#[path]` (el mismo
-//! truco que usa `md-device-inventory.rs` con `device_inventory.rs`). Cuando
-//! se cableen en `lib.rs`, estas tres líneas pueden sustituirse por
+//! Module note: `call_recorder` and `recordings` are not yet
+//! registered in `lib.rs`, so here they are included with `#[path]` (the same
+//! trick used by `md-device-inventory.rs` with `device_inventory.rs`). Once
+//! wired into `lib.rs`, these three lines can be replaced with
 //! `use megadaemon_core::{call_recorder, recordings};`.
 
-// Los módulos YA están registrados en `lib.rs` (v15), así que se usan los de
-// la librería en vez de copiarlos con `#[path]`.
+// The modules are ALREADY registered in `lib.rs` (v15), so we use the ones from
+// the library instead of copying them with `#[path]`.
 //
-// MEASURED on 2026-11-21: copying with `#[path]` broke the compilation of the
-// binarios: `call_recorder.rs` hace `use crate::util_fs::walk_files` y, dentro
-// de un binario, `crate::` es la raíz del BINARIO (que no tiene `util_fs`)
-// => `error[E0432]: unresolved import crate::util_fs` y el binario
-// `md-recordings` no compilaba (build Linux x86_64 y ARM64 en rojo).
-// The copy also became OLD compared to the bookstore.
+// MEASURED on 2026-11-21: copying with `#[path]` broke compilation of the
+// binaries: `call_recorder.rs` does `use crate::util_fs::walk_files` and, inside
+// a binary, `crate::` is the BINARY root (which does not have `util_fs`)
+// => `error[E0432]: unresolved import crate::util_fs` and the `md-recordings`
+// binary failed to compile (Linux x86_64 and ARM64 builds red).
+// The copy also drifted out of date relative to the library.
 use megadaemon_core::{call_recorder, recordings};
 
 use recordings::{Informe, Recording, RecordingState};
@@ -49,7 +49,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-/// Formatea bytes en unidades legibles.
+/// Formats bytes in human-readable units.
 fn human_bytes(b: u64) -> String {
     const UNIDADES: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
     let mut v = b as f64;
@@ -65,7 +65,7 @@ fn human_bytes(b: u64) -> String {
     }
 }
 
-/// Valor de una opción (`--nombre valor` o `--nombre=valor`).
+/// Value of an option (`--name value` or `--name=value`).
 fn arg(args: &[String], name: &str) -> Option<String> {
     let mut i = 0usize;
     while i < args.len() {
@@ -80,7 +80,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
     None
 }
 
-/// All values ​​of a repeatable option.
+/// All values of a repeatable option.
 fn args_multi(args: &[String], name: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -118,12 +118,12 @@ fn uso() -> &'static str {
      --help           esta ayuda"
 }
 
-/// Construye las listas de los grabadores a partir de los `--app`.
+/// Builds the recorder listings from `--app` arguments.
 ///
-/// Un `--app` puede ser:
-/// * a **directory** → would be invented with the same criteria as
-///   `call_recorder::list_recordings` (sólo audio, con SHA-256),
-/// * un **fichero JSON** → se acepta cualquier forma (`{"app":…,"recordings":[…]}`,
+/// An `--app` can be:
+/// * a **directory** → inventoried with the same criteria as
+///   `call_recorder::list_recordings` (audio only, with SHA-256),
+/// * a **JSON file** → any shape is accepted (`{"app":…,"recordings":[…]}`,
 ///   `{"apps":[…]}`, `[…]`).
 fn construir_listas(rutas: &[String]) -> Result<Vec<Value>, String> {
     let mut out: Vec<Value> = Vec::new();
@@ -149,7 +149,7 @@ fn construir_listas(rutas: &[String]) -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
-/// Imprime el informe en texto plano.
+/// Prints the report in plain text.
 fn imprime_informe(informe: &Informe) {
     println!("ÍNDICE DE GRABACIONES");
     println!(
