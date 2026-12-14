@@ -125,3 +125,25 @@ The AOSP source of the same code (`art/dex2oat/` and
 `frameworks/base/services/core/java/com/android/server/pm/dex/`) is public and
 is the authoritative description of the algorithm; the binary RE is what tells
 us what the DEVICE actually runs (versions, vendor patches, flags).
+
+## Step 0, first result (2026-12-15): where the original lives
+
+MEASURED, on `services.jar` (31,396,543 bytes, three DEX): the entry point of
+the OTA dex optimizer is in **`classes3.dex`**, and it is this:
+
+| class | role |
+|---|---|
+| `Landroid/content/pm/IOtaDexopt;` | the AIDL interface (plus `IOtaDexopt$Stub`) |
+| `Lcom/android/server/pm/OtaDexoptService;` | the implementation |
+| `Lcom/android/server/pm/OtaDexoptService$OTADexoptPackageDexOptimizer;` | the optimizer itself |
+| `OtaDexoptService$1` and two `$$ExternalSyntheticLambda` | the callbacks |
+
+`ArtOatDexOptimizer` is **not** in `services.jar` nor in the ART APEX's
+`service-art.jar` (both measured: zero occurrences).  On this device the work is
+in `OtaDexoptService$OTADexoptPackageDexOptimizer`, and that is the class to
+decompile next.
+
+The native half is `dex2oat64` (56,944 bytes, a driver: its `NEEDED` are only
+`liblog`, `libm`, `libdl`, `libc` and it `dlopen`s the ART libraries at run
+time), with the optimizing compiler inside `libart.so` (15,012,408 bytes) — this
+ART has no separate `libart-compiler.so`.
