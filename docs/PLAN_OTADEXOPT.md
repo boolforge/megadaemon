@@ -53,3 +53,37 @@ Nothing here is decided yet; these are the axes to measure, not promises:
 The scope is a real feature (an optimizer plus an install-time replacement), and
 the session that received it was in the middle of the secrets work and the
 pre-commit gate.  This document exists so the request is not lost.
+
+## Decisions of the owner (2026-12-14) — the scope is closed
+
+The three open questions were answered by the owner:
+
+1. **Replace at install: BOTH.** MegaDaemon runs **its own pass** after the
+   install, and **the original executable is reversed/replaced** by the
+   installer.  The original stays as the **fallback**: if the native pass does
+   not verify its result, the original runs and nothing is lost.
+2. **The bar:** the Rust reimplementation has to be *much* better than the
+   original in features, optimization, capabilities and efficiency — not a
+   clone.  Every one of those four words is a measurable axis (below).
+3. **Devices:** not restricted yet; the S21 Ultra of the owner is the first
+   target because it is the MASTER instance.
+
+## What "better" means, as measurements (the acceptance of the feature)
+
+| axis | what is measured | against what |
+|---|---|---|
+| efficiency | the wall clock of a full pass over a real APK, and the peak RSS | the device's own `otadexopt` on the same file, same device |
+| optimization | the size and the load time of the artifact it produces | the artifact the original produces |
+| capabilities | what it can do that the original cannot: rebuild from the model, verify byte-exactness, report the differences, decompile what it touched | the original does none of this |
+| features | the safety: atomic write, hash verification, rollback, and the fallback to the original when the verification fails | the original writes in place |
+
+## The first slice (next)
+
+1. `rust-core`: a pass that takes an APK/DEX, parses it with
+   `apk_deobfuscator::DexFile::parse`, and rebuilds it with
+   `dex_rewrite::reconstruir`, verifying the result (byte-exact or the list of
+   differences) **before** writing anything.  No new parser, no new model.
+2. The measurement harness: the same file through the original and through the
+   native pass, on the device, with the four axes of the table.
+3. The installer hook: the own pass after the install, the original as the
+   fallback, and the replacement of the original executable.
