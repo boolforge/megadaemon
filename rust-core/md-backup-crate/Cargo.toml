@@ -27,17 +27,16 @@ libc = "0.2"
 memmap2 = "0.9"
 oauth2 = "5"
 ring = "0.17"
-rsa = { version = "0.9", features = ["pem"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha1 = { version = "0.10", features = ["oid"] }
 sha2 = "0.10"
 ureq = { version = "3.5.2", features = ["rustls", "json"] }
-# Mismo knob que el crate principal (`default-features = false` + `arrays`):
-# the zstd C binary is embedded and does not depend on the system's libzstd
-# (Android no trae ninguna).
+# Same knob as the main crate (`default-features = false` + `arrays`):
+# the zstd C library is embedded and does not depend on system libzstd
+# (Android does not ship one).
 zstd = { version = "0.13", default-features = false, features = ["arrays"] }
-zip = { version = "2.2", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [profile.release]
 # Idéntico al que usa el CI para el ARM64 (`.github/workflows/build.yml`:

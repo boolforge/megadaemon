@@ -26,7 +26,6 @@ tar = "0.4"
 lzma-rs = "0.3"
 zip = { version = "9.0", default-features = false, features = ["deflate"] }
 base64ct = { version = "1", features = ["alloc"] }
-rsa = { version = "0.9", features = ["pem"] }
 ureq = { version = "3.5", default-features = false }
 url = "2.5"
 brotli = "9"
