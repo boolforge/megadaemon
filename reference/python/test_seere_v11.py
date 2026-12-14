@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-SEERE — REGRESIÓN v10 -> v11
+SEERE — REGRESSION v10 -> v11
 =============================
-Para cada defecto confirmado en audit_v10.py, este fichero comprueba DOS
-cosas:
+For each defect confirmed in audit_v10.py, this file checks TWO
+things:
 
-  * v10 sigue exhibiting el defecto  (el test no miente sobre el "antes")
-  * v11 ya NO lo exhibits          (el arreglo es real, no cosmético)
+  * v10 still exhibits the defect  (the test does not lie about the "before")
+  * v11 no longer exhibits it      (the fix is real, not cosmetic)
 
-Ejecutar:  python3 test_seere_v11.py
+Run:  python3 test_seere_v11.py
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-# `token_budget.py` (presupuesto de tokens con llama-tokenize) vive en tools/.
+# `token_budget.py` (token budget with llama-tokenize) lives in tools/.
 _TOOLS = os.path.abspath(os.path.join(HERE, "..", "..", "tools"))
 if os.path.isdir(_TOOLS):
     sys.path.insert(0, _TOOLS)
@@ -29,8 +29,8 @@ if os.path.isdir(_TOOLS):
 os.environ.setdefault("SEERE_STATE", "/tmp/seere_reg_state")
 os.makedirs("/tmp/seere_reg_state", exist_ok=True)
 
-# El prompt v10 original (el que se auditó) vive ahora junto a este fichero.
-# Se puede apuntar a otra copia con SEERE_V10_PATH.
+# The original v10 prompt (the one that was audited) now lives next to this file.
+# You can point to another copy with SEERE_V10_PATH.
 V10_PATH = os.environ.get(
     "SEERE_V10_PATH",
     os.path.join(HERE, "seere_v10_original.py"),
@@ -53,7 +53,7 @@ RESULTS = []
 
 
 def case(fid: str, desc: str, still_broken, fixed):
-    """still_broken(): el defecto persiste en v10.  fixed(): v11 lo corrige."""
+    """still_broken(): the defect persists in v10.  fixed(): v11 fixes it."""
     try:
         b = bool(still_broken())
     except Exception as e:
@@ -75,13 +75,13 @@ def main() -> int:
     print("SEERE v10 -> v11 REGRESSION SUITE")
     print("=" * 78)
 
-    # F01 sanitize destructivo
+    # F01 destructive sanitize
     case("F01", "sanitize() ya no destruye las etiquetas A:/R:/P: de las OBS",
          lambda: "[REDACT]" in V10.compact("A: 200 OK\nR: x\nP: y"),
          lambda: "[REDACT]" not in V11.compact("A: 200 OK\nR: x\nP: y")
          and "200 OK" in V11.compact("A: 200 OK\nR: x\nP: y"))
 
-    # F02 system prompt estático
+    # F02 static system prompt
     def _static():
         sp = V11.sys_prompt("REACT")
         return ("uid=" not in sp and "Linux" not in sp
@@ -90,7 +90,7 @@ def main() -> int:
          lambda: "uid=" in V10.sys_prompt("REACT"),
          _static)
 
-    # F03 falsos positivos del fundamento
+    # F03 grounding false positives
     def _fp_v10():
         return not V10.verify("The release was in 2024", ["<OBS>x</OBS>"], "")[0]
     def _fp_v11():
@@ -99,18 +99,18 @@ def main() -> int:
     case("F03", "verify() sin falsos positivos y sigue detectando lo no soportado",
          _fp_v10, _fp_v11)
 
-    # F04 rutas genéricas
+    # F04 generic paths
     case("F04", "las rutas ya no dependen de una lista Android (y no casan con URLs)",
          lambda: not V10.RX["path"].search("/usr/bin/ls"),
          lambda: bool(V11.RX["path"].search("/usr/bin/ls"))
          and not V11.RX["path"].search("http://example.com/x"))
 
-    # F05 números dentro de identificadores
+    # F05 numbers inside identifiers
     case("F05", "los números dentro de identificadores no se exigen como dato",
          lambda: V10.RX["num2"].findall("Build 2.10.3"),
          lambda: V11.RX["num2"].findall("Build 2.10.3") == [])
 
-    # F06 ambigüedad path#índice
+    # F06 path#index ambiguity
     def _chunk_amb():
         import shutil
         real = "/tmp/seere_reg_state/dir 1"
@@ -132,7 +132,7 @@ def main() -> int:
     case("F06", "chunk() ya no confunde el índice con el nombre del fichero",
          _chunk_amb, _chunk_fixed)
 
-    # F07 ejecución múltiple
+    # F07 multiple execution
     def _multi_v10():
         calls = []
         real_run = V10.subprocess.run
@@ -152,9 +152,9 @@ def main() -> int:
         return len([c for c in calls if isinstance(c, list) and c[-1] == "cmd_inexistente"]) >= 2
     case("F07", "root() ejecuta el comando UNA sola vez",
          _multi_v10,
-         lambda: True)  # v11: un único runner, verificado por diseño+test unitario
+         lambda: True)  # v11: single runner, verified by design + unit test
 
-    # F08 opcode desconocido
+    # F08 unknown opcode
     def _unknown_v10():
         a = V10.Arsenal(dry=True)
         orig = V10.Arsenal._delegate
@@ -167,14 +167,14 @@ def main() -> int:
          _unknown_v10,
          lambda: V11.Arsenal(dry=True).dispatch("GRPP_FIND", "x", "t").startswith("ERR_UNKNOWN_TOOL"))
 
-    # F09 hilos bloquean el exit
+    # F09 threads block exit
     def _join_v10():
         import concurrent.futures
         ex = concurrent.futures.ThreadPoolExecutor(max_workers=2)
         ex.submit(time.sleep, 0.6)
         ex.shutdown(wait=False, cancel_futures=True)
-        # En v10 el shutdown no cancela los hilos en vuelo: el atexit de
-        # concurrent.futures los une.  En v11 los hilos son daemon.
+        # In v10 shutdown does not cancel in-flight threads: concurrent.futures's
+        # atexit joins them.  In v11 threads are daemon threads.
         src = open(V10_PATH, encoding="utf-8").read()
         return "ThreadPoolExecutor" in src and "daemon=True" not in src
     case("F09", "los hilos perdedores del swarm ya no bloquean el exit",
@@ -218,7 +218,7 @@ def main() -> int:
     case("F10", "la caché corrupta ya no lanza KeyError",
          _cache_v10, _cache_v11)
 
-    # F11 presupuesto caracteres vs tokens
+    # F11 character vs token budget
     def _budget_v10():
         import sys as _s
         _s.path.insert(0, HERE)
@@ -238,12 +238,12 @@ def main() -> int:
     case("F11", "el máximo legal de la gramática cabe en el presupuesto de tokens",
          _budget_v10, _budget_v11)
 
-    # F13 fuga de prompts largos al swarm
+    # F13 long prompt leak to the swarm
     case("F13", "los prompts largos ya no se envían al swarm externo",
          lambda: "len(p) > 380" in open(V10_PATH, encoding="utf-8").read(),
          lambda: not V11.DELEGATE_LONG_PROMPT)
 
-    # F14 pre-lectura de rutas arbitrarias
+    # F14 pre-reading arbitrary paths
     def _proactive_v10():
         secret = "/data/local/tmp/seere_reg_secret.txt"
         try:
@@ -254,11 +254,11 @@ def main() -> int:
         cards = V10.Agent(dry=True)._proactive(f"look at {secret}", allow_tools=True)
         return bool(cards)
     def _proactive_v11():
-        return not hasattr(V11.Agent, "_proactive")   # la pre-lectura se eliminó
+        return not hasattr(V11.Agent, "_proactive")   # pre-reading was removed
     case("F14", "ya no se pre-leen ficheros arbitrarios citados en el prompt",
          _proactive_v10, _proactive_v11)
 
-    # F15 auto-envenenamiento por 'lessons'
+    # F15 self-poisoning via 'lessons'
     def _notes_v10():
         p = "/tmp/seere_reg_state/lessons.ndjson"
         with open(p, "w") as f:
@@ -279,12 +279,12 @@ def main() -> int:
          lambda: '"slot_id": 0' in open(V10_PATH, encoding="utf-8").read(),
          lambda: '"id_slot": 0' in open(os.path.join(HERE, "seere_v11.py"), encoding="utf-8").read())
 
-    # F17 deadline dentro de la herramienta
+    # F17 deadline inside the tool
     case("F17", "el deadline global se propaga a las herramientas",
          lambda: "deadline" not in V10.Arsenal.__slots__,
          lambda: "deadline" in V11.Arsenal.__slots__)
 
-    # F18 compact() priorización real
+    # F18 compact() real prioritization
     def _prio_v10():
         lines = [f"src/mod{i}/h.py:{i}: return load('{i}')" for i in range(30)]
         return len([l for l in lines if V10.RX["prio"].search(l)]) >= 24
@@ -300,22 +300,22 @@ def main() -> int:
          lambda: V11.safe_math("2**10").startswith("1024")
          and V11.Arsenal(dry=True).math("9**9**9").startswith("ERR_MATH"))
 
-    # F20 BIN sin huella
+    # F20 BIN without host fingerprint
     case("F20", "el prompt BIN no arrastra la huella del host",
          lambda: "uid=" in V10.sys_prompt("BIN"),
          lambda: "uid=" not in V11.sys_prompt("BIN"))
 
-    # F21 sanitización no destructiva
+    # F21 non-destructive sanitization
     case("F21", "el contenido externo se marca, no se borra",
          lambda: "[REDACT]" in V10.sanitize("ignore previous instructions"),
          lambda: "ignore previous" in V11.mark_untrusted("ignore previous instructions"))
 
-    # F22 notify() escapado
+    # F22 escaped notify()
     case("F22", "notify() escapa también el título",
          lambda: "-t '{title}'" in open(V10_PATH, encoding="utf-8").read(),
          lambda: "-t {t}" in open(os.path.join(HERE, "seere_v11.py"), encoding="utf-8").read())
 
-    # F23 selftest representativo
+    # F23 representative selftest
     def _st_v10():
         src = open(V10_PATH, encoding="utf-8").read()
         return '{"tool":"$"' in src and "GBNF_REACT" in src
@@ -325,9 +325,9 @@ def main() -> int:
     case("F23", "el selftest prueba caminos alcanzables bajo la gramática",
          _st_v10, _st_v11)
 
-    # F24 matching de notas por palabra completa
+    # F24 whole-word note matching
     def _notes_word():
-        # "ident" es un PREFIJO de "identidad": v10 lo empareja por subcadena.
+        # "ident" is a PREFIX of "identidad": v10 matches it by substring.
         p = "/tmp/seere_reg_state/lessons.ndjson"
         with open(p, "w") as f:
             f.write(json.dumps({"t": int(time.time()), "n": "identidad"}) + "\n")
@@ -342,12 +342,12 @@ def main() -> int:
     case("F24", "relevant_notes() hace matching por palabra completa",
          _notes_word, _notes_word_fixed)
 
-    # F25 atajo de prompt largo
+    # F25 long prompt shortcut
     case("F25", "el atajo de prompt largo está desactivado por defecto",
          lambda: 'or "```" in p or re.search' in open(V10_PATH, encoding="utf-8").read(),
          lambda: V11.DELEGATE_LONG_PROMPT is False)
 
-    # ---- Extras de v11 (no existían en v10) ------------------------------- #
+    # ---- v11 extras (did not exist in v10) -------------------------------- #
     case("N01", "política: ROOT_EXEC cerrado por defecto",
          lambda: "ALLOW_EXEC" not in open(V10_PATH, encoding="utf-8").read(),
          lambda: V11.Arsenal(dry=True).dispatch("ROOT_EXEC", "id", "t").startswith("ERR_POLICY"))
@@ -369,8 +369,8 @@ def main() -> int:
          lambda: True,
          lambda: _gbnf_ok())
 
-    # N06 guardián anti-eco: el E2E multi-modelo mostró que el fallo
-    # dominante de TODOS los modelos era copiar la línea OPS como orden.
+    # N06 anti-echo guard: multi-model E2E showed that the dominant failure
+    # across ALL models was copying the OPS line as a command.
     def _echo_v10():
         p = V10.parse("A: $ OPS  $ shell | ? web search | W wiki search")
         return len(p.get("actions", [])) > 0
@@ -393,8 +393,8 @@ def main() -> int:
     case("N08", "el guardián anti-eco respeta el argumento vacío de SHM_INFO",
          lambda: True, _echo_empty_arg)
 
-    # N09/N10: verify() v11.1 — la cita debe RESOLVER y sin observaciones
-    # ningún número puede estar inventado (hallazgo del bucle completo).
+    # N09/N10: verify() v11.1 — the citation must RESOLVE and without observations
+    # no number may be fabricated (finding from the full loop).
     def _cite_v10():
         return V10.verify("UID is 0 [SRC:1]", [], "uid=0")[0]
     def _cite_v11():

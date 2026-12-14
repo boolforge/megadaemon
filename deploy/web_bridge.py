@@ -1,32 +1,32 @@
 #!/data/data/com.termux/files/usr/bin/python3
 # -*- coding: utf-8 -*-
-"""Puente local del cockpit (SOLO 127.0.0.1) para el movil Samsung.
+"""Local cockpit bridge (127.0.0.1 ONLY) for the Samsung phone.
 
-Por que existe
---------------
-El binario desplegado antes de v13.4 (p. ej. v13.1) arranca el cockpit
-unicamente en 127.0.0.1:9090 y su gate de API key responde 401 JSON a '/' y
-a '/api/*' porque Chrome no puede enviar las cabeceras X-API-Key /
-Authorization.  El usuario veia ERR_CONNECTION_REFUSED en 3000/8080/8090 y,
-si abria el 9090 directamente, un JSON de error en lugar de la interfaz.
+Why it exists
+-------------
+The binary deployed before v13.4 (e.g., v13.1) starts the cockpit
+only on 127.0.0.1:9090 and its API key gate responds with 401 JSON to '/' and
+'/api/*' because Chrome cannot send the X-API-Key / Authorization headers.
+The user saw ERR_CONNECTION_REFUSED on 3000/8080/8090 and,
+if they opened 9090 directly, an error JSON instead of the UI.
 
-Este proxy escucha en los puertos que el usuario ha probado
-(3000/3030/8090/8080), reenvia al cockpit real (9090) e inyecta las
-cabeceras que el navegador no puede poner:
+This proxy listens on the ports the user has tried
+(3000/3030/8090/8080), forwards to the real cockpit (9090), and injects the
+headers that the browser cannot set:
 
-  * X-API-Key         -> state/megadaemon_api.key  (del propio dispositivo)
-  * X-Seere-Auth-Token -> state/cockpit_token      (del propio dispositivo)
+  * X-API-Key          -> state/megadaemon_api.key  (from the device itself)
+  * X-Seere-Auth-Token -> state/cockpit_token       (from the device itself)
 
-Es LOCAL y TEMPORAL: en cuanto se despliegue el binario nuevo (cockpit con
-alias de puertos y '/' exento del gate), este proxy se puede borrar sin mas.
+It is LOCAL and TEMPORARY: once the new binary is deployed (cockpit with
+port aliases and '/' exempt from the gate), this proxy can simply be deleted.
 
-Uso
----
+Usage
+-----
     python3 deploy/web_bridge.py
 
-Variables de entorno opcionales:
-    MEGADAEMON_COCKPIT_PORT  puerto real del cockpit (por defecto 9090)
-    MEGADAEMON_BRIDGE_PORTS  puertos alias (por defecto 3000,3030,8090,8080)
+Optional environment variables:
+    MEGADAEMON_COCKPIT_PORT  real cockpit port (default 9090)
+    MEGADAEMON_BRIDGE_PORTS  alias ports (default 3000,3030,8090,8080)
 """
 import errno
 import http.client
@@ -69,13 +69,12 @@ def _from_env(name):
 
 
 def read_key():
-    """API key real del daemon (mdaemon_sk_live_...).
+    """Real daemon API key (mdaemon_sk_live_...).
 
-    v14: se aplica el MISMO criterio de validez que el daemon (>= 16 chars).
-    Antes el puente cogía la primera key que encontraba, incluso una basura
-    de 5 caracteres del env => el daemon la rechazaba con 403 y las URLs
-    :80/:8080 quedaban muertos mientras :3000 iba bien.  Ahora: env (si es
-    válida) -> fichero del estado (si es válida).
+    v14: applies the SAME validity criterion as the daemon (>= 16 chars).
+    Previously the bridge picked the first key it found, even a 5-character
+    garbage value from env => the daemon rejected it with 403 and the :80/:8080
+    URLs were dead while :3000 worked. Now: env (if valid) -> state file (if valid).
     """
     v = _from_env("MEGADAEMON_API_KEY")
     if len(v) >= 16:
@@ -88,7 +87,7 @@ def read_key():
 
 
 def read_cockpit_token():
-    """Token de escritura del cockpit (X-Seere-Auth-Token)."""
+    """Cockpit write token (X-Seere-Auth-Token)."""
     v = _from_env("SEERE_AUTH_TOKEN") or _from_env("MEGADAEMON_COCKPIT_TOKEN")
     if v:
         return v
@@ -114,8 +113,8 @@ def read_ports():
     out = []
     for p in raw.split(","):
         p = p.strip()
-        # Se admiten puertos privilegiados (80): el puente corre como root y el
-        # usuario escribe "localhost" sin puerto.  Descartamos el 0.
+        # Privileged ports (80) are allowed: the bridge runs as root and the
+        # user types "localhost" without a port. Discard 0.
         if p.isdigit() and 0 < int(p) < 65536:
             out.append(int(p))
     return out or [3000, 3030, 8090, 8080, 80]
@@ -126,21 +125,20 @@ COCKPIT_TOKEN = read_cockpit_token()
 TARGET = "http://127.0.0.1:%d" % read_port()
 PORTS = read_ports()
 
-# --- IP de origen propia para hablar con el cockpit ------------------------
-# El daemon aplica un rate limit de 60 req/min POR IP.  En el movil TODO el
-# trafico sale por 127.0.0.1: el navegador, el tunel de Cloudflare y las
-# llamadas de los agentes.  Con un cubo compartido, una recarga de la UI (20+
-# peticiones de golpe) deja sin presupuesto al tunel: los agentes empiezan a
-# recibir 429 y la instancia "parece caida".
-# Aqui el puente sale con IP de origen 127.0.0.2 -> la UI de Chrome tiene su
-# propio cubo y el tunel conserva el suyo (127.0.0.1).
+# --- Dedicated source IP to talk to the cockpit ----------------------------
+# The daemon enforces a rate limit of 60 req/min PER IP. On the phone ALL
+# traffic exits via 127.0.0.1: the browser, the Cloudflare tunnel, and
+# agent calls. With a shared bucket, a UI reload (20+ requests at once)
+# starves the tunnel: agents start receiving 429 and the instance "looks down".
+# Here the bridge exits with source IP 127.0.0.2 -> Chrome UI has its own
+# bucket and the tunnel keeps its own (127.0.0.1).
 SRC_IP = os.environ.get("MEGADAEMON_BRIDGE_SRC_IP", "127.0.0.2").strip()
 TARGET_HOST = "127.0.0.1"
 TARGET_PORT = read_port()
 
 
 class _BoundHTTPConnection(http.client.HTTPConnection):
-    """HTTPConnection que fija la IP de origen (bind antes de connect)."""
+    """HTTPConnection that binds the source IP (bind before connect)."""
 
     def __init__(self, host, port, src_ip=None, timeout=60):
         http.client.HTTPConnection.__init__(self, host, port, timeout=timeout)
@@ -160,7 +158,7 @@ class _BoundHTTPConnection(http.client.HTTPConnection):
 
 
 def _forward(method, path, headers, body):
-    """Reenvia la peticion al cockpit real: (codigo, content-type, cuerpo)."""
+    """Forwards the request to the real cockpit: (status_code, content_type, body)."""
     conn = _BoundHTTPConnection(TARGET_HOST, TARGET_PORT, SRC_IP, timeout=60)
     try:
         conn.request(method, path, body=body, headers=headers)
@@ -178,10 +176,10 @@ HOP_BY_HOP = ("host", "content-length", "connection", "accept-encoding",
 
 
 def allowed_origin(headers):
-    """CORS RESTRINGIDO: solo se refleja el Origin si su host == Host o esta
-    en MEGADAEMON_ALLOWED_ORIGINS.  Nunca '*' (mismo criterio que
-    cockpit_server.rs::cors_allowed).  Con '*' cualquier pagina web del movil
-    podia leer la pagina (y su token) y luego hacer POST /api/chat -> RCE."""
+    """RESTRICTED CORS: only reflects Origin if its host == Host or is in
+    MEGADAEMON_ALLOWED_ORIGINS. Never '*' (same criterion as
+    cockpit_server.rs::cors_allowed). With '*', any web page on the phone
+    could read the page (and its token) and then POST /api/chat -> RCE."""
     origin = (headers.get("Origin") or "").strip()
     if not origin:
         return ""
@@ -195,7 +193,7 @@ def allowed_origin(headers):
     return ""
 
 def _is_loopback(addr):
-    """¿La direccion del cliente es local (127.0.0.0/8 o ::1)?"""
+    """Is the client address local (127.0.0.0/8 or ::1)?"""
     try:
         return ipaddress.ip_address(str(addr)).is_loopback
     except ValueError:
@@ -203,12 +201,12 @@ def _is_loopback(addr):
 
 
 def should_inject(client_addr):
-    """Solo el propio dispositivo puede recibir la API key y el token root.
+    """Only the device itself may receive the API key and root token.
 
-    ANTES (P0 A-15): se inyectaba cuando la peticion NO traia cabecera
-    `Origin`, y el puente escuchaba en 0.0.0.0 => cualquiera de la wifi se
-    llevaba la API key y el token de escritura (root) del movil.  `Origin` y
-    `Host` son falsificables; la direccion del peer no.
+    BEFORE (P0 A-15): it injected whenever the request had NO `Origin` header,
+    and the bridge listened on 0.0.0.0 => anyone on Wi-Fi could steal the
+    phone's API key and write (root) token. `Origin` and `Host` can be spoofed;
+    the peer address cannot.
     """
     return _is_loopback(client_addr)
 
@@ -225,17 +223,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if k.lower() in HOP_BY_HOP:
                 continue
             fwd[k] = v
-        # Cabeceras que el navegador no puede enviar.  SOLO se inyectan si el
-        # cliente es el propio dispositivo (peer loopback): con la red del movil
-        # el puente no debe regalar la API key ni el token root (A-15).
+        # Headers that the browser cannot send. ONLY injected if the client is
+        # the device itself (loopback peer): on the phone's network the bridge
+        # must not give away the API key or root token (A-15).
         if should_inject(self.client_address[0]):
-            # El token de sesion ROTA en cada reinicio del daemon => el valor
-            # leido al arrancar el puente queda CADUCADO.  Medido el
-            # 2026-11-20: el proveedor local del daemon entra por este mismo
-            # puente (127.0.0.1:8080 -> 9090) y moria con 403 "falta la
-            # cabecera X-Seere-Auth-Token".  Se releen en cada peticion
-            # (ficheros de 64 bytes: coste nulo) para que el puente no
-            # cargue con una credencial que caduca sola.
+            # The session token ROTATES on every daemon restart => the value
+            # read when the bridge started becomes EXPIRED. Measured on
+            # 2026-11-20: the daemon's local provider goes through this same
+            # bridge (127.0.0.1:8080 -> 9090) and died with 403 "missing
+            # X-Seere-Auth-Token header". They are re-read on every request
+            # (64-byte files: zero cost) so the bridge never carries a
+            # self-expiring credential.
             key = read_key()
             tok = read_cockpit_token()
             if key and not self.headers.get("X-API-Key"):
@@ -271,23 +269,23 @@ class Server(socketserver.ThreadingTCPServer):
 
 
 class Server6(Server):
-    """Igual que Server pero en IPv6 (para ::1)."""
+    """Same as Server but on IPv6 (for ::1)."""
     address_family = socket.AF_INET6
 
 
 def _serve(bind, port):
-    """Sirve un puerto y, si el bind falla, REINTENTA cada 5 s.
+    """Serves a port and, if bind fails, RETRIES every 5 s.
 
-    Antes, un solo fallo de bind (puerto ocupado en el momento del arranque)
-    mataba ese hilo para siempre: el proceso seguia vivo, el supervisor veia
-    el proceso y no relanzaba nada, y el usuario veia ERR_CONNECTION_REFUSED
-    en ese puerto sin ninguna pista en el log.
+    Previously, a single bind failure (port busy at startup) killed that thread
+    forever: the process stayed alive, the supervisor saw the process and did
+    not relaunch anything, and the user saw ERR_CONNECTION_REFUSED on that port
+    with no clue in the log.
 
-    Con el binario v13.4+ el PROPIO daemon ya sirve los puertos alias
-    (3000/3030/8090/9090) y el puente no puede ocuparlos (EADDRINUSE).  Eso
-    no es un fallo: el puente CEDE el puerto al que lo tiene y no reintenta
-    (un reintento cada 5 s en un movil que va justo de RAM es justo lo que
-    no queremos).  El resto de errores si se reintentan.
+    With the v13.4+ binary, the daemon ITSELF already serves the alias ports
+    (3000/3030/8090/9090) and the bridge cannot bind them (EADDRINUSE). That is
+    not a failure: the bridge YIELDS the port to whoever owns it and does not
+    retry (retrying every 5 s on a phone tight on RAM is exactly what we do not
+    want). All other errors are retried.
     """
     cls = Server6 if ":" in bind else Server
     while True:
@@ -306,7 +304,7 @@ def _serve(bind, port):
             continue
         try:
             srv.serve_forever()
-        except Exception as e:  # pragma: no cover - defensivo
+        except Exception as e:  # pragma: no cover - defensive
             print("md-web-bridge: fallo sirviendo %s:%d (%s); reintento en 5 s"
                   % (bind, port, e))
             sys.stdout.flush()
@@ -314,13 +312,13 @@ def _serve(bind, port):
 
 
 def main():
-    # Por defecto SOLO loopback: el puente regala la API key y el token root,
-    # asi que no puede quedar exposed a la red.  Para exponerlo (solo con
-    # firewall propio) hay que pedirlo explicitamente con MD_WEB_BIND.
+    # Loopback ONLY by default: the bridge gives away the API key and root token,
+    # so it must not be exposed to the network. To expose it (only with your own
+    # firewall) you must explicitly request it via MD_WEB_BIND.
     binds = [os.environ.get("MD_WEB_BIND", "127.0.0.1")]
-    # Ademas del IPv4 se escucha en ::1: Chrome en Android resuelve
-    # "localhost" a ::1 y responde ERR_CONNECTION_REFUSED si el servidor es
-    # solo IPv4 (el usuario lo veia como "la web no funciona").
+    # In addition to IPv4, listen on ::1: Chrome on Android resolves
+    # "localhost" to ::1 and responds with ERR_CONNECTION_REFUSED if the server is
+    # IPv4-only (the user saw it as "the web UI doesn't work").
     if os.environ.get("MD_WEB_BIND_V6", "1") != "0":
         binds.append("::1")
     for p in PORTS:

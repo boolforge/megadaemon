@@ -1,36 +1,36 @@
-//! The decision rule: when authentication is valid and what to do with it
-//! publica a la aplicación.
+//! The decision rule: when authentication is valid and what gets
+//! published to the application.
 //!
-//! REGLAS DE VALIDEZ (VERIFICADAS)
-//! -------------------------------
-//! Válido ⇔
-//!   - hay `current_tier`;
-//!   - su `id` **no** está en `ineligible_tiers`;
-//!   - `allowed_tiers` contiene el tier del usuario;
-//!   - `cloudaicompanion_project` (`project_id`) no está vacío;
-//!   - `project_validation_error` (`google.rpc.Status`) no tiene error;
-//!   - `project_id` y `location` están rellenos.
+//! VALIDITY RULES (VERIFIED)
+//! -------------------------
+//! Valid ⇔
+//!   - `current_tier` is present;
+//!   - its `id` is **not** in `ineligible_tiers`;
+//!   - `allowed_tiers` contains the user's tier;
+//!   - `cloudaicompanion_project` (`project_id`) is not empty;
+//!   - `project_validation_error` (`google.rpc.Status`) has no error;
+//!   - `project_id` and `location` are populated.
 //!
 //! If the tier is in `ineligible_tiers` ⇒ `failure_details = ineligible`
 //! (itab 0x8f12448).
 //!
-//! EL CAMINO DE ERROR
-//! ------------------
-//! Un rechazo **terminal** (ver [`crate::ls_auth::terminal`]) implica sesión
-//! cerrada: `Logout()` + `buildErrorResp()` ⇒ `has_valid_auth = false` y
-//! `general_error` con el motivo.
+//! THE ERROR PATH
+//! --------------
+//! A **terminal** rejection (see [`crate::ls_auth::terminal`]) means the session
+//! is closed: `Logout()` + `buildErrorResp()` ⇒ `has_valid_auth = false` and
+//! `general_error` with the reason.
 //!
 //! A **transient** error (408, 429, network outage) **does not** invalidate the
 //! session: the LS maintains the previous state and retries. That's why the verdict
-//! distingue `valid=false` de `transient=true`: "no pude comprobarlo" no es
+//! distinguishes `valid=false` from `transient=true`: "could not verify" is not
 //! the same as "proven and false."
 //!
-//! MAPEO AL `AuthResult`
-//! ---------------------
-//! El camino de éxito pone `has_valid_auth = true`; el camino de error **no
-//! escribe el booleano**: queda en `false` porque el struct acaba de salir de
-//! `runtime.newobject` (`buildErrorResp` no aparece entre los 12 escritores
-//! de `has_valid_auth`).
+//! MAPPING TO `AuthResult`
+//! -----------------------
+//! The success path sets `has_valid_auth = true`; the error path **does not
+//! write the boolean**: it remains `false` because the struct just came out of
+//! `runtime.newobject` (`buildErrorResp` does not appear among the 12 writers
+//! of `has_valid_auth`).
 
 use serde::{Deserialize, Serialize};
 
@@ -46,30 +46,30 @@ use crate::ls_auth::terminal::{classify, BackendError, TerminalRejection};
 pub struct Outcome {
     /// `true` if the authentication is valid (`AuthResult.has_valid_auth`).
     pub valid: bool,
-    /// Motivo del fallo (vacío si `valid`).
+    /// Failure reason (empty if `valid`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<FailureDetails>,
     /// Text that the app can paint.
     #[serde(default)]
     pub ui_message: String,
-    /// Modo de autenticación resuelto.
+    /// Resolved authentication mode.
     pub auth_mode: AuthMode,
-    /// Proyecto resuelto.
+    /// Resolved project.
     #[serde(default)]
     pub project_id: String,
-    /// Región del proyecto.
+    /// Project region.
     #[serde(default)]
     pub location: String,
     /// The user accepted the TOS.
     #[serde(default)]
     pub is_gcp_tos: bool,
-    /// `true` si el veredicto es "no pude comprobarlo" (error transitorio).
+    /// `true` if the verdict is "could not verify" (transient error).
     #[serde(default)]
     pub transient: bool,
 }
 
 impl Outcome {
-    /// Veredicto válido.
+    /// Valid verdict.
     pub fn valid() -> Self {
         Self {
             valid: true,
@@ -83,7 +83,7 @@ impl Outcome {
         }
     }
 
-    /// Veredicto de error terminal.
+    /// Terminal error verdict.
     pub fn failed(failure: FailureDetails, ui_message: impl Into<String>) -> Self {
         Self {
             valid: false,
@@ -122,10 +122,10 @@ impl Outcome {
 
 /// Decides whether the tier/entitlement response implies valid authentication.
 ///
-/// Devuelve `Outcome` con `valid = true` y los datos de proyecto copiados, o
-/// con `valid = false` y la variante de `failure_details` que corresponde.
+/// Returns `Outcome` with `valid = true` and the project data copied, or
+/// with `valid = false` and the corresponding `failure_details` variant.
 pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
-    // 1) ¿Hay tier?
+    // 1) Is there a tier?
     let current: &Tier = match &resp.current_tier {
         Some(t) => t,
         None => {
@@ -167,7 +167,7 @@ pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
         return out;
     }
 
-    // 5) ¿Proyecto y región rellenos?
+    // 5) Are project and region populated?
     if resp.project_id.is_empty() || resp.location.is_empty() {
         let mut out = Outcome::failed(
             general_error("project or location missing"),
@@ -177,7 +177,7 @@ pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
         return out;
     }
 
-    // Camino válido.
+    // Valid path.
     Outcome {
         valid: true,
         failure: None,
@@ -192,10 +192,10 @@ pub fn validate_tier_response(resp: &UserTierResponse) -> Outcome {
 
 /// Converts a backend error into the verdict that the LS would publish.
 ///
-/// * Error **terminal** ⇒ `has_valid_auth = false`, `general_error` con el
-///   motivo, y la sesión se cierra (`Logout()`).
-/// * Error **transitorio** ⇒ `valid = false` pero `transient = true`: la
-///   sesión se conserva y se reintenta.
+/// * **Terminal** error ⇒ `has_valid_auth = false`, `general_error` with the
+///   reason, and the session is closed (`Logout()`).
+/// * **Transient** error ⇒ `valid = false` but `transient = true`: the
+///   session is preserved and retried.
 pub fn outcome_from_backend_error(err: &BackendError) -> Outcome {
     match classify(err) {
         TerminalRejection::Terminal => {

@@ -6,54 +6,54 @@
 # ----------------------
 # The three REAL bugs that the one-liner uncovered on mobile on 2026-11-28
 # (Samsung SM-G998B, Magisk, build 4a51e82), which were NOT covered by
-# los bloques A/B/C:
+# blocks A/B/C:
 #
-# * D01-D02 (a) tunnel URL: installer regex also home
-# `https://api.trycloudflare.com` (the URL of the API that the
-#              propio cloudflared escribe en su log) => `tunnel.url` guardaba
-# a URL that is NOT the tunnel => the health probe said "the
-# tunnel NOT responding" with LIVE tunnel (HTTP 403 on host
-# real) and the installer's verdict ended in "ko".
-#              D01 mira el sitio principal (el health-check) y D02 el
-#              segundo sitio (la autorreparación).
-#   * D03-D04  (b) la telemetría se publicaba SIN root => `/data/adb` es
-#              0700 de root => "Permission denied" y la telemetría NO se
-# I published from the script.
-# * D05-D06 (c) cleanup death ORDER: with old order
-#              el keeper resucitaba al supervisor y el supervisor al
-#              daemon => al final quedaban 4 supervisores, 4 watchdogs,
-#              5 cloudflared y 6 daemons (load1=58).
+# * D01-D02 (a) tunnel URL: installer regex also matched
+#   `https://api.trycloudflare.com` (the API URL that
+#   cloudflared itself writes to its log) => `tunnel.url` saved
+#   a URL that is NOT the tunnel => the health probe said "the
+#   tunnel is NOT responding" with a LIVE tunnel (HTTP 403 on real
+#   host) and the installer's verdict ended in "ko".
+#   D01 checks the main site (the health-check) and D02 checks the
+#   second site (self-healing).
+# * D03-D04 (b) telemetry was published WITHOUT root => `/data/adb` is
+#   0700 owned by root => "Permission denied" and telemetry was NOT
+#   published from the script.
+# * D05-D06 (c) cleanup kill ORDER: with the old order
+#   the keeper resurrected the supervisor and the supervisor resurrected the
+#   daemon => in the end 4 supervisors, 4 watchdogs,
+#   5 cloudflared, and 6 daemons remained (load1=58).
 #
-# CÓMO ESTÁ ESCRITO
+# HOW IT IS WRITTEN
 # -----------------
-# * Each scenario has a 3-line comment (what proof, why
-# matter, MEASURED/NOT MEASURED) and use the bank's fake lab
-#     (`tools/test-oneliner.sh`): NADA de red real, NADA de procesos reales.
-# * The uid of each invocation of the lie daemon and the ORDER of the
-# deaths are recorded by the bank (`MD_KILLS`), so here
-# they check BY EFFECT, not by reading the installer source.
+# * Each scenario has a 3-line comment (what it tests, why it
+#   matters, MEASURED/NOT MEASURED) and uses the bank's fake lab
+#   (`tools/test-oneliner.sh`): NO real network, NO real processes.
+# * The uid of each invocation of the fake daemon and the ORDER of the
+#   kills are recorded by the bank (`MD_KILLS`), so here
+#   they are checked BY EFFECT, not by reading the installer source.
 #
-# CÓMO SE EJECUTA
-# ---------------
+# HOW TO RUN
+# ----------
 #   MD_LAB_BASE=/tmp/md-lab-agente-d bash tools/test-oneliner.sh \
 #     --fichero=tools/test-oneliner-casos-d.sh
 #   bash tools/test-oneliner.sh --solo='caso_d_*'
 #
 # REAL BUGS DETECTED BY THESE SCENARIOS: 3 (MEASURED 2026-11-28, mobile).
-# The scenarios fail against the pre-fix installer (the URL
-# API, rootless telemetry, and order of death) and pass against
-# the one from now.
+# The scenarios fail against the pre-fix installer (the API URL,
+# rootless telemetry, and kill order) and pass against
+# the current one.
 # =============================================================================
 
-# --- helpers del bloque ----------------------------------------------------
+# --- block helpers ---------------------------------------------------------
 
 # WERE ALL invocations of this pattern done AS ROOT?
-# MEASURED (2026-11-28): bank notes the uid of each invocation; if he
-# installer calls the daemon without root, the uid is NOT 0 (and on the real mobile
-# el daemon ni siquiera arranca: "Permission denied").
-# ⚠️ "Some invocation is from root" is NOT valid: the diagnosis also calls
-# a `telemetria conexion` (esa sí va como root) => un "||" cualquiería
-# I would let the bug pass.  Here it is required that NONE be from another user.
+# MEASURED (2026-11-28): the bank records the uid of each invocation; if the
+# installer calls the daemon without root, the uid is NOT 0 (and on the real phone
+# the daemon doesn't even start: "Permission denied").
+# ⚠️ "Some invocation is as root" is NOT enough: diagnostics also calls
+# `telemetria conexion` (that one does run as root) => a loose "||"
+# would let the bug slip through. Here it is required that NONE be from another user.
 todas_como_root() {
   local malos
   malos=$(grep -A 1 "$1" "$LOG" 2>/dev/null | grep -cE 'uid=([1-9][0-9]*|\?)')
@@ -65,12 +65,12 @@ cuantos_viven() {
   wc -l < "$1" 2>/dev/null | tr -d ' \n'
 }
 
-# Is the ORDER of the deaths the INVERSE of the starting order?
+# Is the ORDER of kills the REVERSE of the startup order?
 # MEASURED (2026-11-28, mobile): the installer killed in this order:
-#   supervisores no canónicos → duplicados por rol → copias de service.d →
-# all daemons → launch one.  How the keeper relaunches the supervisor and
-#   el supervisor relanza watchdog/cloudflared/daemon, matarlos en ese orden
-# let them rebuild.  The correct order is:
+#   non-canonical supervisors → duplicates by role → copies from service.d →
+#   all daemons → launch one. Since the keeper relaunches the supervisor and
+#   the supervisor relaunches watchdog/cloudflared/daemon, killing them in that order
+#   let them respawn. The correct order is:
 #     cloudflared → watchdog → keeper → supervisor → daemon
 orden_muerte_inverso() {
   python3 - "$1" <<'PY'
@@ -108,18 +108,18 @@ PY
 # =============================================================================
 
 # --- D01: the health-check URL is not that of the API ------------------------
-# What proof: the installer does NOT save `https://api.trycloudflare.com` in
-# `tunnel.url` (neither in state nor prefix): host is saved
-#   REAL del quick tunnel.
+# What it tests: the installer does NOT save `https://api.trycloudflare.com` in
+# `tunnel.url` (neither in state nor prefix): the REAL quick tunnel host is
+# saved.
 # Why it matters: MEASURED (2026-11-28, mobile SM-G998B): The API URL
-# Cloudflared himself wrote it in his log and the regex caught it =>
-# The installer's verdict ended in "ko" with the VIVO tunnel (HTTP 403),
+# cloudflared itself wrote in its log and the regex caught it =>
+# the installer's verdict ended in "ko" with a LIVE tunnel (HTTP 403),
 # and the `quick` posted in the channel was a dead URL for the fleet.
 # MEASURED: 2026-11-28 (fake bank laboratory; the log simulates the real one).
 caso_d_01_la_url_del_tunel_no_es_la_de_la_api() {
   TUNEL=sin-url
   preparar_lab
-  # The REAL cloudflared log: the API warning and the tunnel warning.  The URL
+  # The REAL cloudflared log: the API warning and the tunnel warning. The URL
   # of the API is the LAST one in the log => a `tail -1` without a filter keeps it.
   rm -f "$ST/tunnel.url"
   {
@@ -141,16 +141,16 @@ caso_d_01_la_url_del_tunel_no_es_la_de_la_api() {
     "$PRE/tunnel.url" 'publisher-applying-attitude-wonder\.trycloudflare\.com'
 }
 
-# --- D02: la URL de la AUTORREPARACIÓN tampoco es la de la API -------------
-# What proof: the second installer site that extracts the log URL (the
+# --- D02: the SELF-HEALING URL is not the API URL either -------------------
+# What it tests: the second installer site that extracts the log URL (the
 # self-healing, when the tunnel is not responding) uses the SAME criteria.
 # Why it matters: they are two different sites with the same bug (MEASURED
 # 2026-11-28): fixing one and leaving the other leaves the tunnel blind when
 # the installer has to repair it.
-# MEASURED: 2026-11-28 (laboratorio falso del banco).
+# MEASURED: 2026-11-28 (fake bank laboratory).
 caso_d_02_la_autorreparacion_no_coge_la_url_de_la_api() {
   TUNEL=sin-url     # the tunnel does not appear: the log is written by the reconnection
-  HEALTH=ko         # y el túnel no responde => el instalador repara
+  HEALTH=ko         # and the tunnel is not responding => the installer repairs it
   preparar_lab
   # The fake forensic core "reconnects" the tunnel: its log brings the URL
   # of the API (the last one) and that of the tunnel (MEASURED 2026-11-28, mobile).
@@ -171,14 +171,14 @@ caso_d_02_la_autorreparacion_no_coge_la_url_de_la_api() {
 # =============================================================================
 
 # --- D03: Telemetry and connection are published as root ----------------
-# What to try: with the 0700 root prefix and the installer as a user
-#   NORMAL (el caso real del móvil), el daemon recibe `telemetria publicar`
-#   y `telemetria conexion` CON uid 0.
-# Why it matters: MEASURED (2026-11-28, mobile SM-G998B): those calls were
-#   sin root => "sh: 1167: /data/adb/megadaemon/megadaemon-core: Permission
-# denied" => the telemetry was NOT published from the script and the fleet was not
-# I saw the cell phone.
-# MEASURED: 2026-11-28 (laboratorio falso del banco; escalada real con `su`).
+# What it tests: with the 0700 root prefix and the installer as a NORMAL
+# user (the real phone case), the daemon receives `telemetria publicar`
+# and `telemetria conexion` WITH uid 0.
+# Why it matters: MEASURED (2026-11-28, mobile SM-G998B): those calls ran
+# without root => "sh: 1167: /data/adb/megadaemon/megadaemon-core: Permission
+# denied" => telemetry was NOT published from the script and the fleet could not
+# see the phone.
+# MEASURED: 2026-11-28 (fake bank laboratory; real escalation with `su`).
 caso_d_03_la_telemetria_se_publica_como_root() {
   PREFIX_0700=1
   preparar_lab
@@ -197,11 +197,11 @@ caso_d_03_la_telemetria_se_publica_como_root() {
 }
 
 # --- D04: Diagnostic is published as root ------------------------------
-# Qué prueba: `diagnostico --publicar` también se lanza como root.
+# What it tests: `diagnostico --publicar` is also launched as root.
 # Why it matters: The published diagnostic is what allows root to see
 # the mobile WITHOUT opening ADB (if the tunnel is dead, ADB is no use either).
 # With the call without root it was NEVER published.
-# MEASURED: 2026-11-28 (laboratorio falso del banco; escalada real con `su`).
+# MEASURED: 2026-11-28 (fake bank laboratory; real escalation with `su`).
 caso_d_04_el_diagnostico_se_publica_como_root() {
   PREFIX_0700=1
   preparar_lab
@@ -219,16 +219,16 @@ caso_d_04_el_diagnostico_se_publica_como_root() {
 # (c) THE CLEANUP ORDER OF DEATH
 # =============================================================================
 
-# --- D05: at the end of the cleaning ONE of each remains -------------------------
-# What proof: with the MULTIPLIED stack (4 cloudflared, 4 watchdogs,
-# 4 keepers, 4 supervisors and 4 daemons), at the end of the cleaning there is
-# ONE cloudflared, ONE watchdog, ONE keeper, ONE supervisor (the canonical one) and
-#   UN daemon.
-# Why it matters: MEASURED (2026-11-28, mobile SM-G998B): after the
-#   limpieza seguían vivos 4 supervisores, 4 watchdogs, 5 cloudflared y 6
-# daemons (load1=58): The tunnel could not start and the URL changed every
-#   minuto.
-# MEASURED: 2026-11-28 (laboratorio falso del banco).
+# --- D05: at the end of cleanup ONE of each remains -------------------------
+# What it tests: with the MULTIPLIED stack (4 cloudflared, 4 watchdogs,
+# 4 keepers, 4 supervisors, and 4 daemons), at the end of cleanup there is
+# ONE cloudflared, ONE watchdog, ONE keeper, ONE supervisor (the canonical one), and
+# ONE daemon.
+# Why it matters: MEASURED (2026-11-28, mobile SM-G998B): after
+# cleanup, 4 supervisors, 4 watchdogs, 5 cloudflared, and 6 daemons were still
+# alive (load1=58): the tunnel could not start and the URL changed every
+# minute.
+# MEASURED: 2026-11-28 (fake bank laboratory).
 caso_d_05_el_cleanup_deja_un_de_cada() {
   CLOUDFLARED=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4
   preparar_lab
@@ -247,15 +247,15 @@ caso_d_05_el_cleanup_deja_un_de_cada() {
     grep -qx 424342 "$LAB_PROC/99-megadaemon.sh.pids"
 }
 
-# --- D06: the order of death is the reverse of the starting order ---------------
-# What a test: the installer kills in this order: cloudflared → watchdog →
+# --- D06: the kill order is the reverse of the startup order ---------------
+# What it tests: the installer kills in this order: cloudflared → watchdog →
 #   keeper → supervisor → daemon.
 # Why it matters: the keeper relaunches the supervisor and the supervisor
-#   relanza watchdog/cloudflared/daemon: matarlos al revés (supervisor
-# first) let them rebuild and the mobile ends up multiplying
-#   (MEASURED 2026-11-28, móvil SM-G998B).
-# MEASURED: 2026-11-28 (laboratorio falso del banco; el `kill` de mentira
-#   registra el orden en `kills.log`).
+#   relaunches watchdog/cloudflared/daemon: killing them in reverse (supervisor
+#   first) let them respawn and the phone ended up multiplying processes
+#   (MEASURED 2026-11-28, mobile SM-G998B).
+# MEASURED: 2026-11-28 (fake bank laboratory; the fake `kill`
+#   records the order in `kills.log`).
 caso_d_06_el_orden_de_la_muerte_es_el_inverso_al_de_arranque() {
   CLOUDFLARED=4; KEEPERS=4; SUPERVISORS=4; DAEMONS=4
   preparar_lab

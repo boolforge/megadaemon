@@ -2,24 +2,24 @@
 //!
 //! # Why does this module exist?
 //!
-//! The design flaw that the user sweated: MegaDaemon had the parts
-//! (`mesh.rs` con tablón+journal+peers, `agent_core.rs` con el planificador,
-//! `providers.rs` con 13 proveedores de LLM, `coordination.rs` con el board
-//! SQLite) but **no one joined them**: the daemon did not register as an agent,
-//! He did not ask for tasks, he did not decide with an LLM and he did not talk to others.
+//! The design flaw that the user spotted: MegaDaemon had the parts
+//! (`mesh.rs` with board+journal+peers, `agent_core.rs` with the planner,
+//! `providers.rs` with 13 LLM providers, `coordination.rs` with the SQLite
+//! board) but **no one joined them**: the daemon did not register as an agent,
+//! did not ask for tasks, did not decide with an LLM, and did not talk to others.
 //! It only obeyed when a human called a tool.
 //!
 //! This module is **pure and testable**: the decision comes through a trait
-//! [`Brain`] (hay uno determinista y otro que usa un LLM real), la ejecución
-//! sale por un trait [`Executor`], y la difusión son líneas NDJSON listas para
-//! el journal y el canal `sync/`.
+//! [`Brain`] (there is a deterministic one and one that uses a real LLM), execution
+//! goes out through a trait [`Executor`], and broadcasting is NDJSON lines ready for
+//! the journal and the `sync/` channel.
 //!
-//! Golden rules that this module respects (and that are needed on a mobile with
-//! 3 GB de RAM):
+//! Golden rules that this module respects (and that are needed on a phone with
+//! 3 GB of RAM):
 //!
-//! * **una acción por tick** (`max_actions_per_tick`), nunca un bucle infinito;
+//! * **one action per tick** (`max_actions_per_tick`), never an infinite loop;
 //! * **no reboots**: this module does not touch processes;
-//! * **no secrets**: what is spread are texts, ids and hashes, never keys;
+//! * **no secrets**: what is broadcast are texts, ids, and hashes, never keys;
 //! * **auditable**: each action leaves a line in the journal with its result.
 
 pub use crate::util_text::now_iso;
@@ -32,7 +32,7 @@ pub const VOICE_ROLE: &str = "voice";
 pub const VOICE_AGENT_ID: &str = "megadaemon-voice";
 
 // ------------------------------------------------------------------------ //
-// Identidad
+// Identity
 // ------------------------------------------------------------------------ //
 
 /// Identity of the daemon as an agent of the swarm.
@@ -40,11 +40,11 @@ pub const VOICE_AGENT_ID: &str = "megadaemon-voice";
 pub struct VoiceProfile {
     /// Unique ID of the agent on the board.
     pub node_id: String,
-    /// Rol (`voice`).
+    /// Role (`voice`).
     pub role: String,
-    /// Capacidades que ofrece (p.ej. `reverse`, `npu`, `root_exec`).
+    /// Capabilities offered (e.g., `reverse`, `npu`, `root_exec`).
     pub capabilities: Vec<String>,
-    /// Instancia física donde corre (p.ej. `samsung-s21-ultra`).
+    /// Physical instance where it runs (e.g., `samsung-s21-ultra`).
     pub instance: String,
     /// Public MCP endpoint that others can talk to.
     pub endpoint: String,
@@ -121,7 +121,7 @@ impl TaskView {
     }
 }
 
-/// Peer visto en el tablón.
+/// Peer seen on the board.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PeerView {
     pub node_id: String,
@@ -142,7 +142,7 @@ pub struct VoiceContext {
     pub max_actions_per_tick: usize,
     /// Seconds since the last tick (for cooldown).
     pub secs_since_last_tick: i64,
-    /// Segundos mínimos entre dos ticks.
+    /// Minimum seconds between two ticks.
     pub cooldown_secs: i64,
 }
 
@@ -168,7 +168,7 @@ impl VoiceContext {
 }
 
 // ------------------------------------------------------------------------ //
-// Acciones
+// Actions
 // ------------------------------------------------------------------------ //
 
 /// What the voice decides to do in a tick.
@@ -207,7 +207,7 @@ impl Action {
         }
     }
 
-    /// Texto legible para el journal y para `swarm_chat`.
+    /// Human-readable text for the journal and for `swarm_chat`.
     pub fn describe(&self) -> String {
         match self {
             Action::Claim {
@@ -230,7 +230,7 @@ impl Action {
 }
 
 // ------------------------------------------------------------------------ //
-// Cerebros
+// Brains
 // ------------------------------------------------------------------------ //
 
 /// The "brain": decides the action. Determinist in testing, LLM in production.
@@ -239,7 +239,7 @@ pub trait Brain {
 }
 
 /// Deterministic brain (without LLM): the same criteria that a human would use
-/// con 5 minutos. Prioridad: reclamar > preguntar > decir > callar.
+/// with 5 minutes. Priority: claim > ask > speak > stay idle.
 #[derive(Default)]
 pub struct RuleBrain;
 
@@ -295,7 +295,7 @@ impl Brain for RuleBrain {
                 };
             }
         }
-        // 3) If I am the teacher and there is nothing to do, say the status.
+        // 3) If I am the master and there is nothing to do, report the status.
         if ctx.profile.is_master {
             return Action::Speak {
                 text: format!(
@@ -315,13 +315,13 @@ impl Brain for RuleBrain {
 /// LLM Brain: Asks a model what to do and **demands** strict JSON.
 ///
 /// If the model does not return something valid, it falls to [`RuleBrain`]: the voice never
-/// she is left mute because of a model (and never executes something she doesn't understand).
+/// goes mute because of a model (and never executes something it doesn't understand).
 pub struct LlmBrain {
-    /// Modelo a usar (`local-seere`, `minimax-m3.1-flash`, …).
+    /// Model to use (`local-seere`, `minimax-m3.1-flash`, …).
     pub provider_id: String,
     /// Extra rules for the LLM.
     pub extra_instructions: String,
-    /// Cerebro de reserva.
+    /// Fallback brain.
     pub fallback: RuleBrain,
     /// The tools the voice MAY use (it is told about them explicitly).
     pub allowed_tools: Vec<String>,
@@ -453,15 +453,15 @@ impl LlmBrain {
 }
 
 // ------------------------------------------------------------------------ //
-// Ejecución
+// Execution
 // ------------------------------------------------------------------------ //
 
-/// Ejecutor de tools: el mismo camino que usa `/api/tool/<nombre>`.
+/// Tool executor: the same path used by `/api/tool/<name>`.
 pub trait Executor {
     fn call(&self, tool: &str, args: &Value) -> Result<Value, String>;
 }
 
-/// Resultado de ejecutar una acción.
+/// Result of executing an action.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VoiceOutcome {
     pub action: Action,
@@ -471,13 +471,13 @@ pub struct VoiceOutcome {
     pub broadcast: Vec<String>,
 }
 
-/// Ejecuta la acción.
+/// Executes the action.
 ///
-/// * `Claim` → el ejecutor recibe la tool `mesh_claim` con la task_id.
-/// * `Ask`   → el ejecutor recibe la tool `mesh_ask` con peer y pregunta.
-/// * `Speak` → el ejecutor recibe la tool `swarm_chat` con el texto.
-/// * `Do`    → el ejecutor recibe la tool pedida con sus argumentos.
-/// * `Idle`  → no se ejecuta nada y no se difunde.
+/// * `Claim` → the executor receives the `mesh_claim` tool with the task_id.
+/// * `Ask`   → the executor receives the `mesh_ask` tool with peer and question.
+/// * `Speak` → the executor receives the `swarm_chat` tool with the text.
+/// * `Do`    → the executor receives the requested tool with its arguments.
+/// * `Idle`  → nothing is executed and nothing is broadcast.
 pub fn act(ctx: &VoiceContext, action: &Action, exec: &dyn Executor) -> VoiceOutcome {
     let (tool, args) = match action {
         Action::Claim {
@@ -558,7 +558,7 @@ pub fn speak_to_peer(ctx: &VoiceContext, peer: &str, question: &str) -> String {
     format!("[{} -> {}] {}", ctx.profile.node_id, peer, question)
 }
 
-/// Estado de la voz para la UI / para `voice_status`.
+/// Voice status for the UI / for `voice_status`.
 pub fn voice_status(ctx: &VoiceContext) -> Value {
     json!({
         "node_id": ctx.profile.node_id,
@@ -583,7 +583,7 @@ pub fn whoami(profile: &VoiceProfile) -> Value {
     profile.to_json()
 }
 
-/// Hora actual en ISO-8601 UTC (sin dependencias: días→fecha civil).
+/// Current time in ISO-8601 UTC (no dependencies: days → civil date).
 fn truncate(s: &str, n: usize) -> String {
     if s.chars().count() <= n {
         s.to_string()
@@ -808,8 +808,8 @@ mod tests {
 
     #[test]
     fn el_prompt_dice_que_tools_puede_y_cuales_no() {
-        // MEASURED (2026-12-03): the voice pedia tools banned because the prompt
-        // It didn't say ANYTHING about them: the model had no way of knowing.
+        // MEASURED (2026-12-03): the voice requested banned tools because the prompt
+        // didn't say ANYTHING about them: the model had no way of knowing.
         let b = LlmBrain::new("local-seere").with_tools(&["alerts"], &["restart", "rm"]);
         let p = b.build_prompt(&VoiceContext::default());
         assert!(p.contains("Tools you MAY use: alerts"), "{}", p);

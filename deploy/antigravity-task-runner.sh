@@ -4,44 +4,44 @@
 #
 # Why does this file exist (measured on 2026-11-22 on mobile, by root):
 #
-#   * La tarea vive DENTRO del proceso de la app Antigravity (`com.agy`).
-# When that process dies, the backlog hangs forever:
-#     se comprobó que `tasks.json` seguía con las 2 tareas `enabled=true`
-# three days after the micro-daemon stops writing (2026-11-19
-#     10:21:33 -> 2026-11-22 01:00), y que el PID guardado en `daemon.pid`
-#     (6905) ya era otro proceso (`io.github.mekhontsev.magicdesk`).
-#   * El comando guardado en `tasks.json` es
-#     `python3 .../snatcher_megadaemon.py --once`, pero **`python3` NO está
-#     en el PATH del sistema**: medido `python3: inaccessible or not found`
-#     (rc=127). Sólo existe en
-#     `/data/user/0/com.agy/files/runtime/bin/python3` (wrapper a Python
-#     3.14.10). Este runner pone ese directorio en el PATH => el comando es
-# playable from a root shell, not just from within the app.
-#   * El `interval` de la tarea (300 s) es **menor** que la duración real del
-#     ciclo (211 s el último; hasta 570 s en el historial de `megadaemon_state.json`)
-#     => dos workers pueden solaparse. Aquí hay un lock atómico (`mkdir`)
-#     que lo impide.
-#   * El daemon recorta la salida a ~1 KB (`last_output` = 1039 B) => el
-# swarm cannot read the result of the loop. Here the full output
-# It remains in a log WITH DATE and the status in a readable JSON.
-# * Without timeout, a hung cycle stays hanging forever (and with the
-#     daemon muerto ya no hay quien lo mate). Aquí `timeout` lo acota.
+#   * The task lives INSIDE the Antigravity app process (`com.agy`).
+#     When that process dies, the backlog hangs forever:
+#     it was verified that `tasks.json` still had the 2 tasks `enabled=true`
+#     three days after the micro-daemon stopped writing (2026-11-19
+#     10:21:33 -> 2026-11-22 01:00), and that the PID saved in `daemon.pid`
+#     (6905) was already another process (`io.github.mekhontsev.magicdesk`).
+#   * The command saved in `tasks.json` is
+#     `python3 .../snatcher_megadaemon.py --once`, but **`python3` is NOT
+#     in the system PATH**: measured `python3: inaccessible or not found`
+#     (rc=127). It only exists in
+#     `/data/user/0/com.agy/files/runtime/bin/python3` (wrapper to Python
+#     3.14.10). This runner puts that directory in PATH => the command is
+#     runnable from a root shell, not just from within the app.
+#   * The task `interval` (300 s) is **shorter** than the actual cycle
+#     duration (211 s the last one; up to 570 s in `megadaemon_state.json` history)
+#     => two workers can overlap. Here there is an atomic lock (`mkdir`)
+#     that prevents it.
+#   * The daemon truncates output to ~1 KB (`last_output` = 1039 B) => the
+#     swarm cannot read the result of the cycle. Here the full output
+#     is saved in a DATED log and the status in a readable JSON.
+#   * Without timeout, a hung cycle stays hanging forever (and with the
+#     daemon dead, nobody is left to kill it). Here `timeout` bounds it.
 #
 # Guarantees of this runner (measurable from the outside):
-#   1. Nunca se solapan dos ciclos            (lock atómico con `mkdir`).
-# 2. Never hangs (timeout with default value).
-# 3. Each cycle leaves a dated log (logs/cycle-YYYYMMDD-HHMMSS.log).
-# 4. Each loop leaves a readable status (last_status.json).
-# 5. If it can't boot, it says so (rc != 0 + reason in state).
+#   1. Two cycles never overlap               (atomic lock with `mkdir`).
+#   2. Never hangs                            (timeout with default value).
+#   3. Each cycle leaves a dated log          (logs/cycle-YYYYMMDD-HHMMSS.log).
+#   4. Each cycle leaves a readable status    (last_status.json).
+#   5. If it can't start, it says so          (rc != 0 + reason in state).
 #
-# Uso:
+# Usage:
 #   antigravity-task-runner.sh [--once] [--status] [--selftest] [--help]
 #
 # Environment variables (all with default value):
-#   ANTIGRAVITY_STATE_DIR     raíz de estado   (default /data/local/tmp/megadaemon/antigravity)
-#   ANTIGRAVITY_TASK_CMD      comando a ejecutar (default: el de tasks.json)
-#   ANTIGRAVITY_MAX_RUNTIME   segundos máximos del ciclo (default 900)
-#   ANTIGRAVITY_KEEP_LOGS     cuántos logs se conservan (default 50)
+#   ANTIGRAVITY_STATE_DIR     state root       (default /data/local/tmp/megadaemon/antigravity)
+#   ANTIGRAVITY_TASK_CMD      command to run   (default: the one from tasks.json)
+#   ANTIGRAVITY_MAX_RUNTIME   max cycle seconds (default 900)
+#   ANTIGRAVITY_KEEP_LOGS     how many logs to keep (default 50)
 # ---------------------------------------------------------------------------
 set -u
 
@@ -52,11 +52,11 @@ SNATCHER="$AGY_ROOT/scummvm/tools/re_pipeline/snatcher_megadaemon.py"
 STATE_DIR="${ANTIGRAVITY_STATE_DIR:-/data/local/tmp/megadaemon/antigravity}"
 LOG_DIR="$STATE_DIR/logs"
 STATUS_FILE="$STATE_DIR/last_status.json"
-# Lock atómico con `mkdir` (no `flock`): MEASURED el 2026-11-22 en este móvil,
-# `flock` es el de toybox 0.8.9-android y su sintaxis es `flock [-sxun] fd`
-# (sólo descriptor) => no admite ni la forma `flock -n 9` sobre un fd abierto
-# por el shell (`Bad file descriptor`) ni `flock -n fichero -c cmd`
-# (`Unknown option 'c'`). `mkdir` es atómico en cualquier POSIX ⇒ portable.
+# Atomic lock with `mkdir` (not `flock`): MEASURED on 2026-11-22 on this phone,
+# `flock` is toybox 0.8.9-android and its syntax is `flock [-sxun] fd`
+# (file descriptor only) => it supports neither `flock -n 9` on a shell-opened
+# fd (`Bad file descriptor`) nor `flock -n file -c cmd`
+# (`Unknown option 'c'`). `mkdir` is atomic on any POSIX => portable.
 LOCK_DIR="$STATE_DIR/runner.lock.d"
 
 MAX_RUNTIME="${ANTIGRAVITY_MAX_RUNTIME:-900}"
@@ -65,15 +65,15 @@ KEEP_LOGS="${ANTIGRAVITY_KEEP_LOGS:-50}"
 DEFAULT_CMD="python3 $SNATCHER --once"
 TASK_CMD="${ANTIGRAVITY_TASK_CMD:-$DEFAULT_CMD}"
 
-# `python3` y `rish` viven en el runtime de la app, no en el PATH del sistema.
+# `python3` and `rish` live in the app runtime, not in the system PATH.
 PATH="$RUNTIME_BIN:$PATH"
 export PATH
 
 RC_OK=0
-RC_SKIP=75        # otro ciclo en marcha (lock)
-RC_PREFLIGHT=78   # falta algo para arrancar (preflight)
-RC_TIMEOUT=124    # el ciclo excede MAX_RUNTIME
-RC_FAILED=1       # el ciclo terminó con error
+RC_SKIP=75        # another cycle running (lock)
+RC_PREFLIGHT=78   # missing prerequisite to start (preflight)
+RC_TIMEOUT=124    # cycle exceeds MAX_RUNTIME
+RC_FAILED=1       # cycle finished with error
 
 mkdir -p "$LOG_DIR" 2>/dev/null || exit "$RC_PREFLIGHT"
 
@@ -85,10 +85,10 @@ usage() {
   sed -n '2,60p' "$0" | sed 's/^# \{0,1\}//'
 }
 
-# --- estado ---------------------------------------------------------------
+# --- state ----------------------------------------------------------------
 # State readable by the swarm. It is written atomically (tmp + mv).
 write_status() {
-  # $1 rc, $2 duración (s), $3 log, $4 ciclo, $5 motivo
+  # $1 rc, $2 duration (s), $3 log, $4 cycle, $5 reason
   _rc="$1"; _dur="$2"; _log="$3"; _cyc="$4"; _why="$5"
   _tmp="$STATUS_FILE.tmp.$$"
   {
@@ -163,13 +163,13 @@ release_lock() {
 }
 
 acquire_lock() {
-  # 1) intento normal
+  # 1) normal attempt
   if mkdir "$LOCK_DIR" 2>/dev/null; then
     echo "$$" > "$LOCK_DIR/pid" 2>/dev/null
     LOCKED=1
     return 0
   fi
-  # 2) ¿lock huérfano? (el proceso murió sin soltar) -> se rompe si es viejo.
+  # 2) orphan lock? (process died without releasing) -> break it if it is stale.
   _st="$(stat -c %Y "$LOCK_DIR" 2>/dev/null)"
   _now="$(date +%s)"
   if [ -n "$_st" ] && [ $(( _now - _st )) -gt $(( MAX_RUNTIME * 2 + 60 )) ]; then
@@ -184,7 +184,7 @@ acquire_lock() {
   return 1
 }
 
-# --- cuerpo ---------------------------------------------------------------
+# --- body -----------------------------------------------------------------
 MODE=once
 case "${1:-}" in
   --selftest) MODE=selftest ;;
@@ -218,13 +218,13 @@ if [ -z "${ANTIGRAVITY_TASK_CMD:-}" ] && [ ! -f "$SNATCHER" ]; then
   exit "$RC_PREFLIGHT"
 fi
 
-# 3) Ciclo: log con fecha + timeout duro.
+# 3) Cycle: dated log + hard timeout.
 LOG_FILE="$LOG_DIR/cycle-$(stamp).log"
 T0=$(date +%s)
 say "arranco ciclo -> $LOG_FILE (timeout ${MAX_RUNTIME}s)"
 say "comando: $TASK_CMD (digest $(cmd_digest "$TASK_CMD"))"
 
-# `timeout` devuelve 124 si se agota; el log conserva lo que salió hasta ese punto.
+# `timeout` returns 124 if it expires; the log keeps whatever was output up to that point.
 timeout -k 10 "$MAX_RUNTIME" sh -c "$TASK_CMD" >> "$LOG_FILE" 2>&1
 RC=$?
 DUR=$(( $(date +%s) - T0 ))

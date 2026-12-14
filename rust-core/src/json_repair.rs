@@ -5,44 +5,44 @@
 //! A model returns "almost good" JSON too often: the payload
 //! comes inside a Markdown fence, carries JSONC comments, has a
 //! comma before the closing, or use single quotes. The usual answer is
-//! **repetir la llamada** al modelo: eso cuesta tokens, no es determinista y
-//! It can fail the same again.
+//! **repeating the call** to the model: that costs tokens, is non-deterministic, and
+//! can fail the same way again.
 //!
 //! The alternative—and the one that has been transplanted here—is to fix the text
-//! localmente**, en microsegundos, y **dejar constancia de lo que se
-//! reparó** (`reparaciones`), de forma que el resto del daemon puede
-//! audit why a contract has changed form from what you asked for
-//! el modelo.
+//! **locally**, in microseconds, and **record what was
+//! repaired** (`reparaciones`), so the rest of the daemon can
+//! audit why a contract changed shape from what was requested of
+//! the model.
 //!
-//! ORIGEN: `mtj5576-tech/TRS`, `crates/trs-ir/src/sap.rs`
-//! (Schema-Aligned Parsing). Licencia MIT (ver `docs/ACP_VENDOR_LICENSE.md`).
-//! The chain of five transformations and the repair record are
-//! have transplanted; The alias table has been adapted to the vocabulary of the
-//! daemon (ver `alias_por_defecto`).
+//! ORIGIN: `mtj5576-tech/TRS`, `crates/trs-ir/src/sap.rs`
+//! (Schema-Aligned Parsing). MIT License (see `docs/ACP_VENDOR_LICENSE.md`).
+//! The chain of five transformations and the repair record have
+//! been transplanted; the alias table has been adapted to the vocabulary of the
+//! daemon (see `alias_por_defecto`).
 //!
-//! DAEMON CONVENTIONS: names and documentation in Spanish, without
-//! `panic!` in the library (everything returns `Result` or `Option`), and test
-//! own in the file.
+//! DAEMON CONVENTIONS: names and documentation in Spanish, no
+//! `panic!` in the library (everything returns `Result` or `Option`), and its own
+//! tests in the file.
 
 /// A repair applied to the input text.
 ///
-/// The text is a readable description of the transformation (in the
-/// upstream was in English; here it is written in Spanish because the logs of the
-/// daemon se leen en español).
+/// The text is a readable description of the transformation (in
+/// upstream it was in English; here it is written in Spanish because the daemon's
+/// logs are read in Spanish).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reparacion {
-    /// Identificador corto y estable de la transformación aplicada.
+    /// Short, stable identifier of the applied transformation.
     pub id: &'static str,
-    /// Detalle legible de qué se cambió exactamente.
+    /// Human-readable detail of what exactly was changed.
     pub detalle: String,
 }
 
 /// Result of a repair: the text now cleaned and what was touched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReparacionJson {
-    /// The JSON repaired, ready to parse.
+    /// The repaired JSON, ready to parse.
     pub limpio: String,
-    /// La lista de reparaciones aplicadas, en orden.
+    /// The list of applied repairs, in order.
     pub reparaciones: Vec<Reparacion>,
 }
 
@@ -56,7 +56,7 @@ pub enum ErrorReparacion {
     },
     /// A JSON object was found but is still unbalanced.
     JsonInvalido {
-        /// Motivo concreto.
+        /// Specific reason.
         detalle: String,
     },
 }
@@ -76,12 +76,12 @@ impl std::fmt::Display for ErrorReparacion {
 
 impl std::error::Error for ErrorReparacion {}
 
-/// Alias por defecto del daemon: `(campo, alias)` → valor canónico.
+/// Default daemon aliases: `(field, alias)` → canonical value.
 ///
 /// Adaptation of the upstream table, which was specific to TRS
-/// (`agency_level`, `crate_kind`, idiomas). Aqui el vocabulario es el
-/// of the daemon: the severity of the gate, the execution mode and the mode of
-/// delegacion.
+/// (`agency_level`, `crate_kind`, languages). Here the vocabulary is that
+/// of the daemon: the gate severity, the execution mode, and the
+/// delegation mode.
 ///
 /// The canonical value is the **first** in the list of aliases.
 pub fn alias_por_defecto() -> Vec<(&'static str, &'static [&'static str])> {
@@ -94,8 +94,8 @@ pub fn alias_por_defecto() -> Vec<(&'static str, &'static [&'static str])> {
 
 /// Fix JSON output of a model with the default alias table.
 ///
-/// Returns the clean JSON and the list of applied fixes. If he
-/// texto no tiene forma de JSON, devuelve `ErrorReparacion`.
+/// Returns the clean JSON and the list of applied fixes. If the
+/// text does not look like JSON, returns `ErrorReparacion`.
 pub fn reparar_json_de_ia(raw: &str) -> Result<ReparacionJson, ErrorReparacion> {
     let alias = alias_por_defecto();
     let tabla: Vec<(&str, &str)> = alias
@@ -107,10 +107,10 @@ pub fn reparar_json_de_ia(raw: &str) -> Result<ReparacionJson, ErrorReparacion> 
 
 /// Fixes JSON output of a model by also normalizing aliases.
 ///
-/// `alias` es una lista de pares `(campo, valor)`: cuando el JSON
-/// contiene `"campo": "valor"`, el valor se sustituye por el valor
-/// canónico del campo, que es el primer alias del `campo` en la tabla
-/// original. Aquí la tabla viene ya aplanada (`campo, valor`), que es la
+/// `alias` is a list of `(field, value)` pairs: when the JSON
+/// contains `"field": "value"`, the value is replaced with the
+/// field's canonical value, which is the first alias of `field` in the original
+/// table. Here the table is already flattened (`field, value`), which is the
 /// way the gates use it.
 pub fn reparar_json_de_ia_con_alias(
     raw: &str,
@@ -146,8 +146,8 @@ pub fn reparar_json_de_ia_con_alias(
     })
 }
 
-/// Extract the JSON payload: first from the Markdown fence, if not, from
-/// primer `{` al último `}`.
+/// Extract the JSON payload: first from the Markdown fence, otherwise from
+/// the first `{` to the last `}`.
 fn extraer_bloque_json(input: &str, reparaciones: &mut Vec<Reparacion>) -> String {
     let trimmed = input.trim();
 
@@ -181,15 +181,15 @@ fn extraer_bloque_json(input: &str, reparaciones: &mut Vec<Reparacion>) -> Strin
 
 /// Check that the text is in the form of a JSON object or list.
 ///
-/// It is the distinction between "there is no JSON" (input error) and "there is JSON
-/// but it's broken" (content error): a prose text without braces
-/// es un `SinJson`, no un `JsonInvalido`.
+/// This is the distinction between "there is no JSON" (input error) and "there is JSON
+/// but it's broken" (content error): prose text without braces
+/// is a `SinJson`, not a `JsonInvalido`.
 fn contiene_json(input: &str) -> bool {
     let t = input.trim_start();
     t.starts_with('{') || t.starts_with('[')
 }
 
-/// Quita los comentarios `//` y `/* */`, respetando las cadenas.
+/// Removes `//` and `/* */` comments, respecting strings.
 fn quitar_comentarios_jsonc(input: &str, reparaciones: &mut Vec<Reparacion>) -> String {
     let chars: Vec<char> = input.chars().collect();
     let mut out = String::with_capacity(input.len());
@@ -248,7 +248,7 @@ fn quitar_comentarios_jsonc(input: &str, reparaciones: &mut Vec<Reparacion>) -> 
     out
 }
 
-/// Quita las comas que quedan justo antes de un cierre `}` o `]`.
+/// Removes trailing commas immediately before a closing `}` or `]`.
 fn quitar_comas_finales(input: &str, reparaciones: &mut Vec<Reparacion>) -> String {
     let chars: Vec<char> = input.chars().collect();
     let mut out = String::with_capacity(input.len());
@@ -360,11 +360,11 @@ fn arreglar_comillas_simples(input: &str, reparaciones: &mut Vec<Reparacion>) ->
     out
 }
 
-/// Normalizes the values ​​of fields that have aliases.
+/// Normalizes the values of fields that have aliases.
 ///
-/// It is done textually (without parsing the entire JSON): the
-/// patron `"campo"` seguido de `:` y un valor entre comillas, y se
-/// sustituye el valor si la pareja `(campo, valor)` esta en la tabla.
+/// Done textually (without parsing the entire JSON): looks for the
+/// pattern `"field"` followed by `:` and a quoted value, and replaces
+/// the value if the `(field, value)` pair is in the table.
 fn normalizar_alias(
     input: &str,
     alias: &[(&str, &str)],
