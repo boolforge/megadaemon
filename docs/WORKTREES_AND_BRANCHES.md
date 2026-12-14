@@ -46,3 +46,24 @@ checksum matches.
 | `libart.so` | `1IrzOuoMbRLS_SPiPWjfV0TP1gKt8oMF0` |
 | `libdexfile.so` | `1tWyDu-C8ZCH4UaIzm0Hj8YtPzBdt7rkY` |
 | `libartbase.so` | `1w5BGsimN_1C14bm_o58HfV8XA44dcvwU` |
+
+## The branches and the worktrees, in Google Drive (2026-12-14)
+
+Exported with `git archive` (branches) and `tar --exclude=.git --exclude=target`
+(worktrees), uploaded to `MegaDaemon/worktrees-and-branches`.  9 files,
+3,184,338,968 bytes, **0 failures**.
+
+| archive | bytes | drive file id |
+|---|---|---|
+| `agent-merge-flota-pendiente.tar.gz` | 4,824,133 | `1BslDrQsYWgfErmTXBFCd2HUkh36Ov5IC` |
+| `agent-wt-cleanup-2026-12-11.tar.gz` | 594,028,835 | `1xysZBas5pTjTQEDxCR_6XxfgvvQHo7tS` |
+| `wt-megadaemon.tar.gz` | 9,031,026 | `1RrDc6DiQ53X1cyzgMvGvzvrMG6PTXv7t` |
+| `wt-wt-crash-land.tar.gz` | 283,836,283 | `1PFrKZiC3BUmj32a0PQBnMHtlhKvK0BOJ` |
+| `wt-wt-land-deps.tar.gz` | 283,887,407 | `1aDF68SQLlF80GdC6WT13K4rApStfm07k` |
+| `wt-wt-main.tar.gz` | 283,602,889 | `1LwUf5NpCCJ3U1JFsP_caI5GYyN7RAKUX` |
+| `wt-wt-merge-lanes.tar.gz` | 283,821,809 | `17St-dGBPFoeFgC8I0ibrEta9OQA0A3Ea` |
+| `wt-wt-nativ.tar.gz` | 284,269,630 | `1S-XVe-dRHi04r2BSnUAdkoicBFreyC3s` |
+| `wt-wt-clean.tar.gz` | 1,157,036,956 | `1al1z9-vyc2O_vQCYVBVT54xICZtx4pBn` |
+
+The two branches stay out of `origin` on purpose (the 594 MB archive carries
+credential-shaped literals, which is why it was never merged); Drive holds them.
