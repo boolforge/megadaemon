@@ -418,3 +418,57 @@ mod tests {
         assert!(md.contains("| dex | parsed | one / two |"));
     }
 }
+
+/// The LAST stage: the report on disk, the manifest line, and the upload to Drive.
+///
+/// Everything is native: the report is written by this module, the manifest line
+/// follows the artifact rule (path, sha256, bytes, producer, timestamp, reason,
+/// forensic) and the upload uses the Drive client the daemon already has
+/// (`drive_native::ensure_folder` + `drive_native::upload_path`), never a script.
+///
+/// `state_dir` is where `google_auth` reads the credential; without it the
+/// report and the manifest are written and the upload is reported as skipped.
+pub fn publicar(informe: &Informe, state_dir: Option<&str>) -> Result<String, String> {
+    use std::io::Write;
+    let corto = &informe.sha256[..informe.sha256.len().min(16)];
+    let dir = Path::new("artifacts").join("re").join(corto);
+    fs::create_dir_all(&dir).map_err(|e| format!("{}: {}", dir.display(), e))?;
+    let md = dir.join("informe.md");
+    fs::write(&md, informe.markdown()).map_err(|e| format!("{}: {}", md.display(), e))?;
+    let datos = fs::read(&md).map_err(|e| format!("{}: {}", md.display(), e))?;
+    let sha = crate::apk_deobfuscator::sha256_hex(&datos);
+    let mut linea = String::new();
+    linea.push_str(&format!(
+        "{{\"path\":\"{}\",\"sha256\":\"{}\",\"bytes\":{},\"producer\":\"md-re-pipeline\",\"inputs\":[{{\"path\":\"{}\",\"sha256\":\"{}\"}}],\"timestamp\":{},\"reason\":\"the report of the reverse engineering of an Android artifact ({})\",\"forensic\":true}}",
+        md.display(),
+        sha,
+        datos.len(),
+        informe.ruta.replace('"', "'"),
+        informe.sha256,
+        crate::google_auth::now_secs(),
+        informe.tipo
+    ));
+    let manifiesto = Path::new("artifacts").join("MANIFEST.ndjson");
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&manifiesto)
+        .map_err(|e| format!("{}: {}", manifiesto.display(), e))?;
+    writeln!(f, "{linea}").map_err(|e| format!("{}: {}", manifiesto.display(), e))?;
+    let mut salida = format!("report {} ({} bytes), manifest line written", md.display(), datos.len());
+    if let Some(sd) = state_dir {
+        match crate::drive_native::ensure_folder("MegaDaemon", "", Some(sd)) {
+            Ok(raiz) => match crate::drive_native::ensure_folder("re", &raiz, Some(sd)) {
+                Ok(carpeta) => match crate::drive_native::upload_path(&md, "informe.md", &carpeta, Some(sd)) {
+                    Ok(subido) => salida.push_str(&format!("; uploaded to Drive (folder {carpeta})")),
+                    Err(e) => salida.push_str(&format!("; the upload FAILED: {e}")),
+                },
+                Err(e) => salida.push_str(&format!("; the folder could not be created: {e}")),
+            },
+            Err(e) => salida.push_str(&format!("; Drive is not available: {e}")),
+        }
+    } else {
+        salida.push_str("; no state_dir: the upload is skipped (the report and the manifest are written)");
+    }
+    Ok(salida)
+}

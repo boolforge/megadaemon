@@ -1,6 +1,6 @@
 //! md-re-pipeline -- the pipeline of reverse engineering of Android artifacts.
 //!
-//! USE: md-re-pipeline <artifact> [--buscar TERM] [--markdown]
+//! USE: md-re-pipeline <artifact> [--buscar TERM] [--markdown] [--publicar [--state-dir D]]
 //!
 //! It detects what the artifact is (DEX, APK, JAR, OAT, VDEX, ART, ELF, ZIP),
 //! runs the stages that make sense for that type and prints the report.
@@ -14,6 +14,8 @@ fn main() {
     let mut ruta: Option<PathBuf> = None;
     let mut buscar: Option<String> = None;
     let mut md = false;
+    let mut publicar = false;
+    let mut state_dir: Option<String> = None;
     let mut i = 0usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -22,6 +24,11 @@ fn main() {
                 buscar = args.get(i).cloned();
             }
             "--markdown" => md = true,
+            "--publicar" => publicar = true,
+            "--state-dir" => {
+                i += 1;
+                state_dir = args.get(i).cloned();
+            }
             otro => ruta = Some(PathBuf::from(otro)),
         }
         i += 1;
@@ -43,6 +50,15 @@ fn main() {
                     informe.hallazgos.len());
                 for h in &informe.hallazgos {
                     println!("  [{}] {} :: {}", h.etapa, h.que, h.detalle);
+                }
+                if publicar {
+                    match re_pipeline::publicar(&informe, state_dir.as_deref()) {
+                        Ok(msg) => println!("::notice::{msg}"),
+                        Err(e) => {
+                            eprintln!("md-re-pipeline: {e}");
+                            std::process::exit(1);
+                        }
+                    }
                 }
             }
         }
