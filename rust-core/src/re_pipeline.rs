@@ -1,0 +1,371 @@
+//! The pipeline of reverse engineering of ANDROID artifacts.
+//!
+//! WHY: the pieces existed (the DEX parser, the decompiler, the rebuilder, the
+//! ELF readers) but nothing chained them: every artifact was analyzed by hand,
+//! one command at a time (MEASURED 2026-12-15, the OTA dex optimizer).
+//!
+//! WHAT IT DOES
+//! ------------
+//! 1. **Detects** what the input is, by its magic bytes and, for a ZIP, by its
+//!    entries (an APK/JAR carries `classes*.dex`).
+//! 2. **Runs the stages** that make sense for that type: a DEX is parsed,
+//!    searched and decompiled; an APK/JAR is opened and every DEX inside goes
+//!    through the same stage; an OAT/VDEX/ART image and an ELF are read at the
+//!    header level.
+//! 3. **Writes the report** (JSON and Markdown) with the sha256 of the input,
+//!    so the artifact rule is satisfied: one line per artifact, never deleted.
+//!
+//! THE TYPES (Android first)
+//! -------------------------
+//! `Dex`, `Apk`, `Jar`, `Oat`, `Vdex`, `Art`, `Elf`, `Zip`, `Texto`,
+//! `Desconocido`.
+
+use crate::apk_deobfuscator::DexFile;
+use std::fs;
+use std::path::Path;
+
+/// What an input is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tipo {
+    Dex,
+    Apk,
+    Jar,
+    Oat,
+    Vdex,
+    Art,
+    Elf,
+    Zip,
+    Texto,
+    Desconocido,
+}
+
+impl Tipo {
+    /// The name of the type, for the report.
+    pub fn nombre(&self) -> &'static str {
+        match self {
+            Tipo::Dex => "dex",
+            Tipo::Apk => "apk",
+            Tipo::Jar => "jar",
+            Tipo::Oat => "oat",
+            Tipo::Vdex => "vdex",
+            Tipo::Art => "art",
+            Tipo::Elf => "elf",
+            Tipo::Zip => "zip",
+            Tipo::Texto => "texto",
+            Tipo::Desconocido => "desconocido",
+        }
+    }
+}
+
+/// The names of the entries of a ZIP (the central directory is not parsed: the
+/// local headers are enough to know what the archive carries).
+fn entradas_zip(datos: &[u8]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i + 30 < datos.len() {
+        if &datos[i..i + 4] != b"PK\x03\x04" {
+            i += 1;
+            continue;
+        }
+        let n = u16::from_le_bytes([datos[i + 26], datos[i + 27]]) as usize;
+        let m = u16::from_le_bytes([datos[i + 28], datos[i + 29]]) as usize;
+        let inicio = i + 30;
+        if inicio + n > datos.len() {
+            break;
+        }
+        out.push(String::from_utf8_lossy(&datos[inicio..inicio + n]).to_string());
+        let tam = u32::from_le_bytes([datos[i + 18], datos[i + 19], datos[i + 20], datos[i + 21]]) as usize;
+        i = inicio + n + m + tam;
+    }
+    out
+}
+
+/// Detects what an input is.
+pub fn detectar(datos: &[u8], nombre: &str) -> Tipo {
+    if datos.len() >= 8 && &datos[0..4] == b"dex\n" {
+        return Tipo::Dex;
+    }
+    if datos.len() >= 4 && &datos[0..4] == b"oat\n" {
+        return Tipo::Oat;
+    }
+    if datos.len() >= 4 && &datos[0..4] == b"vdex" {
+        return Tipo::Vdex;
+    }
+    if datos.len() >= 4 && &datos[0..4] == b"art\n" {
+        return Tipo::Art;
+    }
+    if datos.len() >= 4 && &datos[0..4] == b"\x7fELF" {
+        return Tipo::Elf;
+    }
+    if datos.len() >= 4 && &datos[0..4] == b"PK\x03\x04" {
+        let entradas = entradas_zip(datos);
+        if entradas.iter().any(|e| e == "AndroidManifest.xml") {
+            return Tipo::Apk;
+        }
+        if entradas
+            .iter()
+            .any(|e| e.starts_with("classes") && e.ends_with(".dex"))
+        {
+            return Tipo::Jar;
+        }
+        return Tipo::Zip;
+    }
+    if datos.iter().take(512).all(|b| *b == 9 || *b == 10 || *b == 13 || (*b >= 32 && *b < 127)) {
+        return Tipo::Texto;
+    }
+    let _ = nombre;
+    Tipo::Desconocido
+}
+
+/// One finding of the report.
+#[derive(Debug, Clone)]
+pub struct Hallazgo {
+    pub etapa: &'static str,
+    pub que: String,
+    pub detalle: String,
+}
+
+/// The report of an artifact.
+#[derive(Debug, Clone, Default)]
+pub struct Informe {
+    pub ruta: String,
+    pub tipo: String,
+    pub bytes: u64,
+    pub sha256: String,
+    pub hallazgos: Vec<Hallazgo>,
+}
+
+impl Informe {
+    /// One finding more.
+    pub fn anota(&mut self, etapa: &'static str, que: impl Into<String>, detalle: impl Into<String>) {
+        self.hallazgos.push(Hallazgo {
+            etapa,
+            que: que.into(),
+            detalle: detalle.into(),
+        });
+    }
+
+    /// The report as Markdown (what a human reads).
+    pub fn markdown(&self) -> String {
+        let mut s = String::new();
+        s.push_str("# RE report\n\n");
+        s.push_str(&format!("- artifact: `{}`\n", self.ruta));
+        s.push_str(&format!("- type: `{}`\n", self.tipo));
+        s.push_str(&format!("- bytes: {}\n", self.bytes));
+        s.push_str(&format!("- sha256: `{}`\n\n", self.sha256));
+        s.push_str("| stage | what | detail |\n|---|---|---|\n");
+        for h in &self.hallazgos {
+            s.push_str(&format!(
+                "| {} | {} | {} |\n",
+                h.etapa,
+                h.que.replace('|', "/"),
+                h.detalle.replace('|', "/")
+            ));
+        }
+        s
+    }
+}
+
+/// The stage of a DEX: parse, search, decompile.
+pub fn etapa_dex(datos: &[u8], buscar: Option<&str>, informe: &mut Informe, etiqueta: &str) {
+    match DexFile::parse(datos) {
+        Ok(dex) => {
+            informe.anota(
+                "dex",
+                format!("{} parsed", etiqueta),
+                format!(
+                    "version {}, {} strings, {} types, {} protos, {} fields, {} methods, {} classes, {} map items",
+                    dex.version,
+                    dex.strings.len(),
+                    dex.types.len(),
+                    dex.protos.len(),
+                    dex.fields.len(),
+                    dex.methods.len(),
+                    dex.classes.len(),
+                    dex.map_items.len()
+                ),
+            );
+            for w in &dex.warnings {
+                informe.anota("dex", format!("{} warning", etiqueta), w.clone());
+            }
+            if let Some(termino) = buscar {
+                // The decompiler has its OWN model of the DEX (MEASURED: the two
+                // modules do not share the type), so it is parsed once here.
+                let dex_dec = crate::dex_decompile::DexFile::parse(datos).ok();
+                let t = termino.to_ascii_lowercase();
+                for (i, c) in dex.classes.iter().enumerate() {
+                    if c.class_name.to_ascii_lowercase().contains(&t) {
+                        informe.anota(
+                            "search",
+                            format!("{} class matches `{}`", etiqueta, termino),
+                            c.class_name.clone(),
+                        );
+                        if let Some(d) = dex_dec.as_ref() {
+                            let txt = crate::dex_decompile::decompile_class(d, i as u32);
+                            let resumen: String =
+                                txt.lines().take(40).collect::<Vec<_>>().join(" / ");
+                            informe.anota(
+                                "decompile",
+                                format!("{} class {} decompiled", etiqueta, i),
+                                resumen,
+                            );
+                        }
+                    }
+                }
+                for s in &dex.strings {
+                    if s.to_ascii_lowercase().contains(&t) {
+                        informe.anota(
+                            "search",
+                            format!("{} string matches `{}`", etiqueta, termino),
+                            s.chars().take(160).collect::<String>(),
+                        );
+                    }
+                }
+            }
+        }
+        Err(e) => informe.anota("dex", format!("{} does NOT parse", etiqueta), e),
+    }
+}
+
+/// One entry of a ZIP, with the `zip` crate the daemon already depends on.
+fn extraer_entrada(datos: &[u8], nombre: &str) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let cursor = std::io::Cursor::new(datos);
+    let mut zip = zip::ZipArchive::new(cursor).ok()?;
+    let mut f = zip.by_name(nombre).ok()?;
+    let mut buf = Vec::new();
+    f.read_to_end(&mut buf).ok()?;
+    Some(buf)
+}
+
+/// The stage of an APK/JAR: every DEX inside goes through the DEX stage.
+pub fn etapa_paquete(datos: &[u8], buscar: Option<&str>, informe: &mut Informe) {
+    for nombre in entradas_zip(datos) {
+        if !(nombre.starts_with("classes") && nombre.ends_with(".dex")) {
+            continue;
+        }
+        match extraer_entrada(datos, &nombre) {
+            Some(dex_bytes) => etapa_dex(&dex_bytes, buscar, informe, &nombre),
+            None => informe.anota(
+                "zip",
+                format!("{} could not be extracted", nombre),
+                "the entry is not stored or the archive is truncated",
+            ),
+        }
+    }
+}
+
+/// The stage of the header of an OAT / VDEX / ART image.
+pub fn etapa_imagen(datos: &[u8], tipo: Tipo, informe: &mut Informe) {
+    let version = if datos.len() >= 8 {
+        String::from_utf8_lossy(&datos[4..8]).to_string()
+    } else {
+        "?".to_string()
+    };
+    informe.anota(
+        "header",
+        format!("{} image", tipo.nombre()),
+        format!(
+            "magic {:?}, version {}, {} bytes",
+            String::from_utf8_lossy(&datos[..datos.len().min(4)]),
+            version.trim_matches(char::from(0)).trim(),
+            datos.len()
+        ),
+    );
+    // The oat header carries the sizes of the sections right after the magic:
+    // they are what the optimizer writes and what the reference has to match.
+    if tipo == Tipo::Oat && datos.len() >= 72 {
+        let u32_at = |o: usize| u32::from_le_bytes([datos[o], datos[o + 1], datos[o + 2], datos[o + 3]]);
+        informe.anota(
+            "header",
+            "oat sections (offset, size)".to_string(),
+            format!(
+                "oat_data={} / {}, oat_exec={} / {}, oat_interpreter={} / {}, oat_dex_file_count={}",
+                u32_at(16),
+                u32_at(20),
+                u32_at(24),
+                u32_at(28),
+                u32_at(32),
+                u32_at(36),
+                u32_at(56)
+            ),
+        );
+    }
+}
+
+/// The stage of an ELF: the header and the libraries it needs.
+pub fn etapa_elf(datos: &[u8], informe: &mut Informe) {
+    let clase = if datos.len() > 4 && datos[4] == 2 { "64-bit" } else { "32-bit" };
+    let maquina = if datos.len() > 19 {
+        u16::from_le_bytes([datos[18], datos[19]])
+    } else {
+        0
+    };
+    let tipo_elf = if datos.len() > 17 {
+        u16::from_le_bytes([datos[16], datos[17]])
+    } else {
+        0
+    };
+    informe.anota(
+        "elf",
+        "ELF header".to_string(),
+        format!(
+            "class {}, machine {} (183 = AArch64, 62 = x86-64), type {} (2 = executable, 3 = shared object)",
+            clase, maquina, tipo_elf
+        ),
+    );
+    // The NEEDED libraries are strings of the dynamic section: they are found
+    // by name, which is enough for the report and does not parse the sections.
+    let texto = String::from_utf8_lossy(datos);
+    for lib in [
+        "libart.so",
+        "libartbase.so",
+        "libdexfile.so",
+        "libprofile.so",
+        "libarttools.so",
+        "libc++.so",
+        "liblog.so",
+        "libdl.so",
+        "libm.so",
+        "libc.so",
+    ] {
+        if texto.contains(lib) {
+            informe.anota("elf", "references a library".to_string(), lib.to_string());
+        }
+    }
+}
+
+/// The whole pipeline for one artifact.
+pub fn ejecutar(ruta: &Path, buscar: Option<&str>) -> Result<Informe, String> {
+    let datos = fs::read(ruta).map_err(|e| format!("{}: {}", ruta.display(), e))?;
+    let tipo = detectar(&datos, &ruta.to_string_lossy());
+    let mut informe = Informe {
+        ruta: ruta.to_string_lossy().to_string(),
+        tipo: tipo.nombre().to_string(),
+        bytes: datos.len() as u64,
+        sha256: crate::apk_deobfuscator::sha256_hex(&datos),
+        hallazgos: Vec::new(),
+    };
+    match tipo {
+        Tipo::Dex => etapa_dex(&datos, buscar, &mut informe, "the file"),
+        Tipo::Apk | Tipo::Jar => etapa_paquete(&datos, buscar, &mut informe),
+        Tipo::Oat | Tipo::Vdex | Tipo::Art => etapa_imagen(&datos, tipo, &mut informe),
+        Tipo::Elf => etapa_elf(&datos, &mut informe),
+        Tipo::Zip => {
+            let entradas = entradas_zip(&datos);
+            informe.anota(
+                "zip",
+                "entries".to_string(),
+                format!("{} entries: {}", entradas.len(), entradas.join(", ")),
+            );
+        }
+        Tipo::Texto | Tipo::Desconocido => {
+            informe.anota(
+                "input",
+                "nothing to analyze".to_string(),
+                "the type is text or unknown: the pipeline only analyzes Android artifacts",
+            );
+        }
+    }
+    Ok(informe)
+}

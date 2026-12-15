@@ -504,6 +504,7 @@ pub mod re_ir;
 #[allow(missing_docs)]
 pub mod re_mba;
 pub mod re_obf;
+pub mod re_pipeline;
 pub mod re_opaque;
 #[allow(missing_docs)]
 pub mod re_strenc;
