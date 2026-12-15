@@ -2709,3 +2709,34 @@ mod tests {
         assert!(HfTokenizer::load(&dir.path.join("missing.json")).is_err());
     }
 }
+
+/// How many leading tokens are still shared between two system prompts.
+///
+/// MEASURED (2026-12-15): this pair was removed as dead code while its test kept
+/// calling it, so the test target of the bin did not compile.  It is rebuilt here
+/// from the contract its test asserts and gated to the test build: the release
+/// binary does not carry it and no `allow` is needed.
+#[cfg(test)]
+struct PrefixBreak {
+    old_tokens: i64,
+    new_tokens: i64,
+    shared_prefix_tokens: i64,
+    refilled_tokens: i64,
+}
+
+#[cfg(test)]
+fn prefix_break_cost(
+    counter: &Counter,
+    old_sys: &str,
+    new_sys: &str,
+) -> Result<PrefixBreak, String> {
+    let a = counter.ids(old_sys)?;
+    let b = counter.ids(new_sys)?;
+    let shared = a.iter().zip(b.iter()).take_while(|(x, y)| x == y).count() as i64;
+    Ok(PrefixBreak {
+        old_tokens: a.len() as i64,
+        new_tokens: b.len() as i64,
+        shared_prefix_tokens: shared,
+        refilled_tokens: b.len() as i64 - shared,
+    })
+}
