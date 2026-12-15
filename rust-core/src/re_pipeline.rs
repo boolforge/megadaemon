@@ -369,3 +369,52 @@ pub fn ejecutar(ruta: &Path, buscar: Option<&str>) -> Result<Informe, String> {
     }
     Ok(informe)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_types_are_detected_by_their_magic() {
+        assert_eq!(detectar(b"dex\n035\0", "x.dex"), Tipo::Dex);
+        assert_eq!(detectar(b"oat\n064\0", "x.odex"), Tipo::Oat);
+        assert_eq!(detectar(b"vdex001\0", "x.vdex"), Tipo::Vdex);
+        assert_eq!(detectar(b"art\n064\0", "x.art"), Tipo::Art);
+        assert_eq!(detectar(b"\x7fELF\x02\x01\x01\x00", "x.so"), Tipo::Elf);
+        assert_eq!(detectar(b"hello world\n", "x.txt"), Tipo::Texto);
+        assert_eq!(detectar(&[0u8, 159, 146, 150], "x.bin"), Tipo::Desconocido);
+    }
+
+    #[test]
+    fn a_zip_with_classes_dex_is_a_jar_and_with_a_manifest_an_apk() {
+        // A local header of a ZIP entry named `classes.dex` (stored, empty).
+        let mut jar = Vec::new();
+        jar.extend_from_slice(b"PK\x03\x04");
+        jar.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        jar.extend_from_slice(&[11, 0]);
+        jar.extend_from_slice(&[0, 0]);
+        jar.extend_from_slice(b"classes.dex");
+        assert_eq!(detectar(&jar, "x.jar"), Tipo::Jar);
+        let mut apk = jar.clone();
+        apk.truncate(30);
+        apk.extend_from_slice(&[19, 0]);
+        apk.extend_from_slice(&[0, 0]);
+        apk.extend_from_slice(b"AndroidManifest.xml");
+        assert_eq!(detectar(&apk, "x.apk"), Tipo::Apk);
+    }
+
+    #[test]
+    fn the_report_is_markdown_with_the_sha256() {
+        let mut i = Informe {
+            ruta: "x.dex".to_string(),
+            tipo: "dex".to_string(),
+            bytes: 10,
+            sha256: "abc".to_string(),
+            hallazgos: Vec::new(),
+        };
+        i.anota("dex", "parsed", "one | two");
+        let md = i.markdown();
+        assert!(md.contains("sha256: `abc`"));
+        assert!(md.contains("| dex | parsed | one / two |"));
+    }
+}

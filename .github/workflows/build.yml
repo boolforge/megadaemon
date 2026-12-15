@@ -568,6 +568,47 @@ jobs:
       - name: "the whole suite of rust-core"
         run: crates/quality/target/release/md-quality suite
 
+  # THE PIPELINE OF REVERSE ENGINEERING (rust-core/src/re_pipeline.rs).
+  #
+  # MEASURED (2026-12-15): the binary could not be built in the sandbox of the
+  # author (a full build of rust-core does not fit in 5 GB), so the CI is where
+  # it is compiled and exercised for the first time.
+  re-pipeline:
+    name: el pipeline de RE (md-re-pipeline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: "never"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Cache de cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-core/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
+      - name: "build the pipeline (the first build of rust-core that is not a check)"
+        working-directory: rust-core
+        run: cargo build --bin md-re-pipeline
+      - name: "the binary answers and detects the type of an input"
+        working-directory: rust-core
+        run: |
+          set -u -o pipefail
+          BIN=target/debug/md-re-pipeline
+          "$BIN" 2>&1 | grep -q 'usos' || { echo "::error::the binary does not print its usage"; exit 1; }
+          "$BIN" ../docs/PLAN_OTADEXOPT.md | head -3
+          echo "::notice::md-re-pipeline runs"
+
   # THE NATIVE SSH SERVER (russh) IS COMPILED BY THE CI.
   #
   # MEASURED (2026-12-07): the feature `ssh` of `rust-core` was compiled by
