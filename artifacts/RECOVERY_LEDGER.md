@@ -80,8 +80,8 @@ It has its own CI job (`energia`, zero dependencies).
 | recovered | lines | note |
 |---|---|---|
 | `rust-core/src/agy_catalog.rs` + `rust-core/tests/agy_catalog.rs` | 28 KB + 7 KB | 0 mentions in `main`. |
-| `rust-core/src/dex_rewrite.rs` | 19 KB | 0 mentions in `main`. |
-| `rust-core/tests/banco_drive_telemetria.rs` | 10 KB | 0 mentions in `main`. |
+| `rust-core/src/dex_rewrite.rs` | 19 KB | **INTEGRATED** (2026-12-15, commit `1d1020ae`): the raw fields it needs were added to the structures of `apk_deobfuscator` (DexFile, DexProto, DexFieldDef/MethodDef, DexClassDef, map_items) and the existing parser fills them. |
+| `rust-core/tests/banco_drive_telemetria.rs` | 10 KB | **PENDING (measured 2026-12-16):** it needs seven items that `drive_native` does not have (`DriveTransport`, `DriveReply`, `error_de_drive`, `es_reintentable`, `upload_file_con`, `upload_file_retry_con`, `verificar_lectura_con`): the client of Drive has no transport to fake, so the bank cannot be landed as it is.  The work is the transport itself, not the test. |
 | `artifacts/portes-pendientes/citation_digest.rs` | 8.5 KB | 0 mentions in `main`. |
 
 ## Quarantine
@@ -98,3 +98,63 @@ Files of the archive with credential-shaped literals (`AIza…`, `sk-…`, `ghp_
 | `rust-core/src/agy_catalog.rs` + `rust-core/tests/agy_catalog.rs` (788 + 173 lines) | **INTEGRATED**: the module is declared in `lib.rs`, the bank compiles and the tree type-checks (`Finished dev profile in 2m 15s`). It is the catalog of the Antigravity models, extracted from the binary (0 mentions in `main` before). |
 | `rust-core/src/dex_rewrite.rs` (536 lines) | **NOT integrable as it is**: it needs 16 fields of `DexFile` / `DexProto` / `DexFieldDef` / `DexMethodDef` that `main`'s `apk_deobfuscator` does not have.  It stays in the archive until someone adapts it to the current structures. |
 | `rust-core/tests/banco_drive_telemetria.rs` (270 lines) | **NOT integrable as it is**: it imports seven items of `drive_native`, `fijar_token` and `recoger_compacto` that `main` no longer has.  It stays in the archive. |
+## Third pass (2026-12-16, measured): why the branch refused to push
+
+**The push of `agent/merge-flota-pendiente` was DECLINED by the server** and the
+reason was never captured.  It is now MEASURED (the verbatim output of the push,
+2026-12-16):
+
+```
+remote: error: GH013: Repository rule violations found for
+refs/heads/agent/merge-flota-pendiente.
+remote:    - GITHUB PUSH PROTECTION
+remote:      - Push cannot contain secrets
+remote:      - Highnote SK Live Key
+remote:        locations:
+remote:          - commit: 93e05037653c7144f303f1b9182141e3b9d89771
+remote:            path: docs/CONNECT_PRIMARY_SAMSUNG.md:20
+remote:          - commit: 93e05037653c7144f303f1b9182141e3b9d89771
+remote:            path: docs/CONNECT_PRIMARY_SAMSUNG.md:59
+remote:          - commit: 93e05037653c7144f303f1b9182141e3b9d89771
+remote:            path: docs/CONNECT_PRIMARY_SAMSUNG.md:183
+```
+
+**What the literal is:** a session token of the daemon itself, 80 characters,
+with the shape `mdaemon_sk_live_…`.  GitHub matched it against the pattern of
+the live keys of a payment provider (a false positive about the provider: it
+is not a payment key), but a push protection is a push protection: **any**
+object that carries that shape blocks the push, forever.
+
+**Two facts that matter:**
+
+* the commit `93e05037` is **NOT** an ancestor of `main`
+  (`git merge-base --is-ancestor 93e05037 origin/main` → NO): the token was
+  never published through that commit.
+* `main` does **not** carry the literal: the file there holds the prefix
+  built at run time (the secrets sweep of 2026-12-07 rewrote it), and the
+  secrets gate is green with a ceiling of zero.
+
+**So:** the token lives in the local history of the branch and of the archive.
+It is not copied anywhere by this pass (not to the tree, not to the manifest,
+not to this document), and the owner should rotate it if it is still valid.
+
+**What landed from `agent/merge-flota-pendiente`** (the branch is still local
+and is also on Drive: `agent-merge-flota-pendiente.tar.gz`, file
+`1BslDrQsYWgfErmTXBFCd2HUkh36Ov5IC`):
+
+| what | where | lines |
+|---|---|---|
+| `core/megadaemon.py` (the orchestrator of the research cycle) | `artifacts/preserved/core/megadaemon.py` | 671 |
+| `deploy/auto-update.sh` | `artifacts/preserved/deploy/auto-update.sh` | 147 |
+| `deploy/megadaemon-connect.sh` | `artifacts/preserved/deploy/megadaemon-connect.sh` | 92 |
+| `deploy/phone_push_arm64.sh` | `artifacts/preserved/deploy/phone_push_arm64.sh` | 101 |
+| `deploy/relay-pc.sh` (the relay of the channel, no native equivalent yet) | `artifacts/preserved/deploy/relay-pc.sh` | 304 |
+| the readme of the compatibility layer | `docs/CORE_COMPATIBILITY.md` | 96 |
+
+They are **preserved, not executed**: the shell is outside the allowlist (the
+nativo gate has zero slack) and the Python would raise the ceiling of the
+Python ratchet.  Each one has its line in `artifacts/MANIFEST.ndjson`.
+
+**How to verify:** `git push origin agent/merge-flota-pendiente:refs/heads/agent/merge-flota-pendiente`
+prints the same GH013 with the three locations.
+

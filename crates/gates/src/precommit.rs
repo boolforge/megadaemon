@@ -148,9 +148,14 @@ pub fn cmd(_args: &[String], raiz: &Path) -> ExitCode {
     for linea in diff.lines() {
         if linea.starts_with('+') && !linea.starts_with("+++") {
             let limpia = &linea[1..];
+            // MEASURED (2026-12-16): the separator of a conflict is EXACTLY
+            // seven equal signs (the format of GitHub).  A banner of any
+            // other length is not a conflict: the rule refused to commit the
+            // preserved Python of the archive (its banner is 77 signs) and
+            // the check was wrong, not the file.
             if limpia.starts_with("<<<<<<<")
                 || limpia.starts_with(">>>>>>>")
-                || limpia.starts_with("=======")
+                || limpia == "======="
             {
                 nuevos.push(format!(
                     "a marker of a conflict resolved by hand: {}",
