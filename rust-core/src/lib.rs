@@ -161,6 +161,7 @@ pub mod antigravity_gateway;
 pub mod antigravity_intel;
 pub mod antigravity_intercept;
 pub mod antigravity_model;
+pub mod antigravity_parity;
 #[allow(missing_docs)]
 pub mod antigravity_sessions;
 pub mod antispam;

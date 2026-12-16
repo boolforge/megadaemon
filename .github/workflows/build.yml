@@ -599,7 +599,7 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('rust-core/Cargo.lock') }}
       - name: "build the pipeline (the first build of rust-core that is not a check)"
         working-directory: rust-core
-        run: cargo build --bin md-re-pipeline
+        run: cargo build --bin md-re-pipeline --bin md-agy-parity
       - name: "the binary answers and detects the type of an input"
         working-directory: rust-core
         run: |
@@ -638,6 +638,25 @@ jobs:
           chmod 600 /tmp/md-drive-state/gdrive_credentials.json
           printf 'dex\n035\x00' > /tmp/md_re_pipeline_probe.dex
           "$BIN" /tmp/md_re_pipeline_probe.dex --publicar --state-dir /tmp/md-drive-state | tail -1
+      # THE PARITY WITH THE INSTALLED ANTIGRAVITY: the matrix of the features
+      # of the app against the tools of the daemon, measured by the native
+      # code and published to Drive with the credential of the owner.
+      - name: "the parity with the installed Antigravity is measured and published"
+        working-directory: rust-core
+        env:
+          MD_GDRIVE_CREDENTIAL: ${{ secrets.MEGADAEMON_GDRIVE_CREDENTIAL }}
+        run: |
+          set -u -o pipefail
+          BIN=target/debug/md-agy-parity
+          "$BIN" --markdown
+          if [ -z "${MD_GDRIVE_CREDENTIAL:-}" ]; then
+            echo "::notice::no credential of Google Drive: the parity report is not uploaded"
+            exit 0
+          fi
+          mkdir -p /tmp/md-drive-state
+          printf '%s' "$MD_GDRIVE_CREDENTIAL" | base64 -d > /tmp/md-drive-state/gdrive_credentials.json
+          chmod 600 /tmp/md-drive-state/gdrive_credentials.json
+          "$BIN" --publicar --state-dir /tmp/md-drive-state
 
   # THE NATIVE SSH SERVER (russh) IS COMPILED BY THE CI.
   #
