@@ -21,6 +21,7 @@
 //! `Desconocido`.
 
 use crate::apk_deobfuscator::DexFile;
+use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
@@ -74,7 +75,8 @@ fn entradas_zip(datos: &[u8]) -> Vec<String> {
             break;
         }
         out.push(String::from_utf8_lossy(&datos[inicio..inicio + n]).to_string());
-        let tam = u32::from_le_bytes([datos[i + 18], datos[i + 19], datos[i + 20], datos[i + 21]]) as usize;
+        let tam = u32::from_le_bytes([datos[i + 18], datos[i + 19], datos[i + 20], datos[i + 21]])
+            as usize;
         i = inicio + n + m + tam;
     }
     out
@@ -110,7 +112,11 @@ pub fn detectar(datos: &[u8], nombre: &str) -> Tipo {
         }
         return Tipo::Zip;
     }
-    if datos.iter().take(512).all(|b| *b == 9 || *b == 10 || *b == 13 || (*b >= 32 && *b < 127)) {
+    if datos
+        .iter()
+        .take(512)
+        .all(|b| *b == 9 || *b == 10 || *b == 13 || (*b >= 32 && *b < 127))
+    {
         return Tipo::Texto;
     }
     let _ = nombre;
@@ -137,7 +143,12 @@ pub struct Informe {
 
 impl Informe {
     /// One finding more.
-    pub fn anota(&mut self, etapa: &'static str, que: impl Into<String>, detalle: impl Into<String>) {
+    pub fn anota(
+        &mut self,
+        etapa: &'static str,
+        que: impl Into<String>,
+        detalle: impl Into<String>,
+    ) {
         self.hallazgos.push(Hallazgo {
             etapa,
             que: que.into(),
@@ -275,7 +286,8 @@ pub fn etapa_imagen(datos: &[u8], tipo: Tipo, informe: &mut Informe) {
     // The oat header carries the sizes of the sections right after the magic:
     // they are what the optimizer writes and what the reference has to match.
     if tipo == Tipo::Oat && datos.len() >= 72 {
-        let u32_at = |o: usize| u32::from_le_bytes([datos[o], datos[o + 1], datos[o + 2], datos[o + 3]]);
+        let u32_at =
+            |o: usize| u32::from_le_bytes([datos[o], datos[o + 1], datos[o + 2], datos[o + 3]]);
         informe.anota(
             "header",
             "oat sections (offset, size)".to_string(),
@@ -295,7 +307,11 @@ pub fn etapa_imagen(datos: &[u8], tipo: Tipo, informe: &mut Informe) {
 
 /// The stage of an ELF: the header and the libraries it needs.
 pub fn etapa_elf(datos: &[u8], informe: &mut Informe) {
-    let clase = if datos.len() > 4 && datos[4] == 2 { "64-bit" } else { "32-bit" };
+    let clase = if datos.len() > 4 && datos[4] == 2 {
+        "64-bit"
+    } else {
+        "32-bit"
+    };
     let maquina = if datos.len() > 19 {
         u16::from_le_bytes([datos[18], datos[19]])
     } else {
@@ -385,21 +401,28 @@ mod tests {
         assert_eq!(detectar(&[0u8, 159, 146, 150], "x.bin"), Tipo::Desconocido);
     }
 
+    /// A local header of a ZIP entry (stored, empty).  The header is 30
+    /// bytes long and the length of the name is at the offset 26.
+    fn cabecera_zip(nombre: &str) -> Vec<u8> {
+        let mut v = Vec::new();
+        v.extend_from_slice(b"PK\x03\x04");
+        // version (2), flags (2), method (2), time (2), date (2), crc (4),
+        // compressed size (4), uncompressed size (4).
+        v.extend_from_slice(&[
+            20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ]);
+        v.extend_from_slice(&(nombre.len() as u16).to_le_bytes());
+        v.extend_from_slice(&[0, 0]); // the length of the extra field
+        v.extend_from_slice(nombre.as_bytes());
+        v
+    }
+
     #[test]
     fn a_zip_with_classes_dex_is_a_jar_and_with_a_manifest_an_apk() {
-        // A local header of a ZIP entry named `classes.dex` (stored, empty).
-        let mut jar = Vec::new();
-        jar.extend_from_slice(b"PK\x03\x04");
-        jar.extend_from_slice(&[20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        jar.extend_from_slice(&[11, 0]);
-        jar.extend_from_slice(&[0, 0]);
-        jar.extend_from_slice(b"classes.dex");
+        let jar = cabecera_zip("classes.dex");
         assert_eq!(detectar(&jar, "x.jar"), Tipo::Jar);
-        let mut apk = jar.clone();
-        apk.truncate(30);
-        apk.extend_from_slice(&[19, 0]);
-        apk.extend_from_slice(&[0, 0]);
-        apk.extend_from_slice(b"AndroidManifest.xml");
+        let mut apk = cabecera_zip("classes.dex");
+        apk.extend_from_slice(&cabecera_zip("AndroidManifest.xml"));
         assert_eq!(detectar(&apk, "x.apk"), Tipo::Apk);
     }
 
@@ -417,6 +440,103 @@ mod tests {
         assert!(md.contains("sha256: `abc`"));
         assert!(md.contains("| dex | parsed | one / two |"));
     }
+
+    #[test]
+    fn the_mcp_catalog_announces_the_pipeline_with_its_schema() {
+        let defs = tool_definitions();
+        let arr = defs.as_array().expect("the catalog must be an array");
+        let t = arr
+            .iter()
+            .find(|d| d["name"].as_str() == Some("re_pipeline"))
+            .expect("the catalog must announce re_pipeline");
+        let props = t["inputSchema"]["properties"]
+            .as_object()
+            .expect("the tool must declare its properties");
+        assert!(props.contains_key("ruta"), "the tool must declare `ruta`");
+        assert!(
+            props.contains_key("confirm"),
+            "the tool must declare `confirm`: publishing to Drive needs it"
+        );
+    }
+}
+
+/// The MCP catalog of the pipeline: ONE tool that runs the whole chain.
+pub fn tool_definitions() -> Value {
+    json!([{
+        "name": "re_pipeline",
+        "description": "The native pipeline of reverse engineering of Android artifacts (DEX, APK, JAR, OAT, VDEX, ART, ELF): it detects the type of the input, parses the DEX, searches and decompiles the classes that match, and writes the report with the sha256 of the artifact. With publicar=true it writes the report under artifacts/re/, appends the line to artifacts/MANIFEST.ndjson and uploads it to Drive (it publishes to the cloud, so it needs confirm=true).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta": { "type": "string", "description": "Path of the artifact to analyze" },
+                "buscar": { "type": "string", "description": "Text to search for in the classes and the strings of the DEX" },
+                "publicar": { "type": "boolean", "default": false, "description": "Write the report, append the manifest line and upload it to Drive" },
+                "confirm": { "type": "boolean", "default": false, "description": "Explicit confirmation to publish the report to Drive" }
+            },
+            "required": ["ruta"]
+        }
+    }])
+}
+
+/// The MCP arm of the pipeline: it analyzes the artifact and (only with an
+/// explicit confirmation) publishes the report to Drive.
+pub fn dispatch_mcp(args: &Value) -> Value {
+    let ruta = args
+        .get("ruta")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    if ruta.is_empty() {
+        return json!({
+            "ok": false,
+            "error": "missing_path",
+            "hint": "the tool needs `ruta`: the path of the artifact to analyze"
+        });
+    }
+    let buscar = args
+        .get("buscar")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let want_publish = args
+        .get("publicar")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let confirm = args
+        .get("confirm")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let informe = match ejecutar(Path::new(ruta), buscar.as_deref()) {
+        Ok(i) => i,
+        Err(e) => {
+            return json!({ "ok": false, "error": e });
+        }
+    };
+    let mut out = json!({
+        "ok": true,
+        "ruta": informe.ruta,
+        "tipo": informe.tipo,
+        "bytes": informe.bytes,
+        "sha256": informe.sha256,
+        "hallazgos": informe.hallazgos.len(),
+        "markdown": informe.markdown(),
+    });
+    if want_publish {
+        if !confirm {
+            out["ok"] = json!(false);
+            out["error"] = json!("needs_confirm");
+            out["hint"] = json!("publishing the report to Drive needs confirm=true");
+            return out;
+        }
+        let sd = crate::state_dir::state_dir();
+        match publicar(&informe, Some(sd.as_str())) {
+            Ok(msg) => out["publicado"] = json!(msg),
+            Err(e) => {
+                out["ok"] = json!(false);
+                out["error"] = json!(e);
+            }
+        }
+    }
+    out
 }
 
 /// The LAST stage: the report on disk, the manifest line, and the upload to Drive.
@@ -455,20 +575,30 @@ pub fn publicar(informe: &Informe, state_dir: Option<&str>) -> Result<String, St
         .open(&manifiesto)
         .map_err(|e| format!("{}: {}", manifiesto.display(), e))?;
     writeln!(f, "{linea}").map_err(|e| format!("{}: {}", manifiesto.display(), e))?;
-    let mut salida = format!("report {} ({} bytes), manifest line written", md.display(), datos.len());
+    let mut salida = format!(
+        "report {} ({} bytes), manifest line written",
+        md.display(),
+        datos.len()
+    );
     if let Some(sd) = state_dir {
         match crate::drive_native::ensure_folder("MegaDaemon", "", Some(sd)) {
             Ok(raiz) => match crate::drive_native::ensure_folder("re", &raiz, Some(sd)) {
-                Ok(carpeta) => match crate::drive_native::upload_path(&md, "informe.md", &carpeta, Some(sd)) {
-                    Ok(subido) => salida.push_str(&format!("; uploaded to Drive (folder {carpeta})")),
-                    Err(e) => salida.push_str(&format!("; the upload FAILED: {e}")),
-                },
+                Ok(carpeta) => {
+                    match crate::drive_native::upload_path(&md, "informe.md", &carpeta, Some(sd)) {
+                        Ok(subido) => {
+                            salida.push_str(&format!("; uploaded to Drive (folder {carpeta})"))
+                        }
+                        Err(e) => salida.push_str(&format!("; the upload FAILED: {e}")),
+                    }
+                }
                 Err(e) => salida.push_str(&format!("; the folder could not be created: {e}")),
             },
             Err(e) => salida.push_str(&format!("; Drive is not available: {e}")),
         }
     } else {
-        salida.push_str("; no state_dir: the upload is skipped (the report and the manifest are written)");
+        salida.push_str(
+            "; no state_dir: the upload is skipped (the report and the manifest are written)",
+        );
     }
     Ok(salida)
 }

@@ -605,9 +605,24 @@ jobs:
         run: |
           set -u -o pipefail
           BIN=target/debug/md-re-pipeline
-          "$BIN" 2>&1 | grep -q 'usos' || { echo "::error::the binary does not print its usage"; exit 1; }
+          "$BIN" --help | grep -qi 'usage' || { echo "::error::the binary does not print its usage"; exit 1; }
+          # A minimal DEX header (the magic and the version): the pipeline has
+          # an Android input to detect and to parse.
+          printf 'dex\n035\x00' > /tmp/md_re_pipeline_probe.dex
+          "$BIN" /tmp/md_re_pipeline_probe.dex | head -3
           "$BIN" ../docs/PLAN_OTADEXOPT.md | head -3
           echo "::notice::md-re-pipeline runs"
+      - name: "the last stage writes the report and the manifest line"
+        working-directory: rust-core
+        run: |
+          set -u -o pipefail
+          BIN=target/debug/md-re-pipeline
+          printf 'dex\n035\x00' > /tmp/md_re_pipeline_probe.dex
+          "$BIN" /tmp/md_re_pipeline_probe.dex --publicar | tail -1
+          test -s artifacts/MANIFEST.ndjson || { echo "::error::the manifest line was not written"; exit 1; }
+          grep -q '"producer":"md-re-pipeline"' artifacts/MANIFEST.ndjson || { echo "::error::the manifest line is not the one of the pipeline"; exit 1; }
+          ls artifacts/re/
+          echo "::notice::the pipeline published the report and the manifest line"
 
   # THE NATIVE SSH SERVER (russh) IS COMPILED BY THE CI.
   #

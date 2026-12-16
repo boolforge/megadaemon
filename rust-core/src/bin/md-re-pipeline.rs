@@ -9,8 +9,16 @@
 use megadaemon_core::re_pipeline;
 use std::path::PathBuf;
 
+/// The usage of the binary (one language in the whole daemon: English).
+const USO: &str =
+    "usage: md-re-pipeline <artifact> [--buscar TERM] [--markdown] [--publicar [--state-dir DIR]]";
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USO}");
+        return;
+    }
     let mut ruta: Option<PathBuf> = None;
     let mut buscar: Option<String> = None;
     let mut md = false;
@@ -34,7 +42,7 @@ fn main() {
         i += 1;
     }
     let Some(ruta) = ruta else {
-        eprintln!("usos: md-re-pipeline <artifact> [--buscar TERM] [--markdown]");
+        eprintln!("{USO}");
         std::process::exit(2);
     };
     match re_pipeline::ejecutar(&ruta, buscar.as_deref()) {

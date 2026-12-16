@@ -1365,6 +1365,12 @@ pub fn tool_definitions() -> Value {
     if let Some(extra) = crate::modulos_vivos::tool_definitions_mcp().as_array() {
         out.extend(extra.clone());
     }
+    // The native pipeline of reverse engineering of Android artifacts: the
+    // module owns its catalog and the daemon merges it here, so the MCP
+    // agent, the CLI and the daemon talk about the same code.
+    if let Some(extra) = crate::re_pipeline::tool_definitions().as_array() {
+        out.extend(extra.clone());
+    }
     Value::Array(out)
 }
 
@@ -1420,6 +1426,9 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
     }
 
     let r = match name {
+        // The native pipeline of reverse engineering of Android artifacts:
+        // the whole chain (detect, analyze, report, publish) in one call.
+        "re_pipeline" => crate::re_pipeline::dispatch_mcp(args),
         // MEASURED (2026-12-06): the 73 modules that the daemon declared and did not
         // used, already resurrected: the agent calls them by their id and their operation.
         "modulos_vivos" => {
@@ -2993,7 +3002,10 @@ pub fn dispatch(name: &str, args: &Value) -> Option<Value> {
                         .map(|x| x.trim().to_string())
                         .filter(|x| !x.is_empty())
                         .collect();
-                    let options = crate::re_spec::RunOptions { only, strict: false };
+                    let options = crate::re_spec::RunOptions {
+                        only,
+                        strict: false,
+                    };
                     match crate::re_spec::run_file(spec_path, &options) {
                         Ok(report) => {
                             let txt = report.to_ndjson();
