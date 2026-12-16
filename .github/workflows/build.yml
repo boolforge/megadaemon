@@ -618,13 +618,23 @@ jobs:
       # the job reports the report and the manifest line, and the upload is
       # skipped: the pipeline never fails for a missing credential.
       - name: "the pipeline uploads the report to Google Drive"
-        if: secrets.MEGADAEMON_GDRIVE_CREDENTIAL != ''
         working-directory: rust-core
+        env:
+          # MEASURED (2026-12-16): the `secrets` context is NOT available in
+          # the condition of a step (only in its environment and in its body):
+          # with it in the condition the whole workflow file stops being parsed
+          # and the run finishes with ZERO jobs.  So the credential travels in
+          # the environment and the shell decides.
+          MD_GDRIVE_CREDENTIAL: ${{ secrets.MEGADAEMON_GDRIVE_CREDENTIAL }}
         run: |
           set -u -o pipefail
+          if [ -z "${MD_GDRIVE_CREDENTIAL:-}" ]; then
+            echo "::notice::no credential of Google Drive in the repository: the upload is skipped"
+            exit 0
+          fi
           BIN=target/debug/md-re-pipeline
           mkdir -p /tmp/md-drive-state
-          printf '%s' '${{ secrets.MEGADAEMON_GDRIVE_CREDENTIAL }}' | base64 -d > /tmp/md-drive-state/gdrive_credentials.json
+          printf '%s' "$MD_GDRIVE_CREDENTIAL" | base64 -d > /tmp/md-drive-state/gdrive_credentials.json
           chmod 600 /tmp/md-drive-state/gdrive_credentials.json
           printf 'dex\n035\x00' > /tmp/md_re_pipeline_probe.dex
           "$BIN" /tmp/md_re_pipeline_probe.dex --publicar --state-dir /tmp/md-drive-state | tail -1
