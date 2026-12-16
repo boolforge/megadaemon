@@ -618,7 +618,7 @@ jobs:
       # the job reports the report and the manifest line, and the upload is
       # skipped: the pipeline never fails for a missing credential.
       - name: "the pipeline uploads the report to Google Drive"
-        if: ${{ secrets.MEGADAEMON_GDRIVE_CREDENTIAL != '' }}
+        if: secrets.MEGADAEMON_GDRIVE_CREDENTIAL != ''
         working-directory: rust-core
         run: |
           set -u -o pipefail
