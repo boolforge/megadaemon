@@ -91,5 +91,9 @@
 # across `rust-core/`, `crates/`, `deploy/`, `tools/`, and `reference/python/`
 # were translated to American English. The gate measures 1,753, so the ceiling
 # follows it DOWN (2,940 -> 1,753).
-idioma|1166|
+# MEASURED (2026-12-16, the landing of the citation module): the tree carried a
+# machine translation of `citation_digest.rs` and the archive carried the
+# original, in English: the swap took 6 Spanish comments with it.  The gate
+# measures 1,158, so the ceiling follows it DOWN (1,166 -> 1,158).
+idioma|1158|
 britanico|0
