@@ -94,6 +94,14 @@ Without the secret the job still proves the report and the manifest line, and
 the upload is skipped: **the pipeline never fails for a missing credential**.
 With it, the report of the run lands in `MegaDaemon/re` of Google Drive.
 
+MEASURED (2026-12-16): the secret is **set** (the credential of the owner,
+sealed with the public key of the repository; nothing of it lives in the tree).
+It was checked against the real Drive: the refresh works, the scope is
+`drive`, the root `MegaDaemon` is reachable and the folder of the publish
+stage, `MegaDaemon/re`, exists with it (id `1xqpjmeMa_bpcodiNC0LQBxpS4n5TdzDr`):
+the pipeline finds it instead of creating it, and the report of every run lands
+there.
+
 ## 3. The gates
 
 ### 3.1 The gates crate
