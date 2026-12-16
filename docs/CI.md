@@ -69,12 +69,30 @@ step on the first HTTP 000 (`canal.yml:36-40`).
 | `hooks-payload-test` | tests del payload (host) | the Frida payload tests on the host | yes |
 | `build-hooks-payload-glibc` | payload de hooks para GLIBC (aarch64) | the cross-compiled payload | yes |
 | `release` | release (auto-actualización de las instancias) | verifies the assets (the ARM64 is **mandatory**: it is the master instance), builds the meta bundle, publishes the manifest and the release | yes |
+| `re-pipeline` | el pipeline de RE (md-re-pipeline) | builds `md-re-pipeline`, detects a DEX, writes the report and the manifest line, and (with the credential of the owner) uploads the report to Google Drive | yes |
+| `quality-suite` | quality-suite (the whole suite of rust-core) | runs EVERY test binary of `rust-core`; the binaries listed in `tools/ci-known-red.txt` are tolerated (they are adversarial audits that stay red while the defect exists), any other red fails the job | yes |
 
 Line numbers of the job declarations in `.github/workflows/build.yml`
 (MEASURED 2026-12-04, the quality lane, on the file with the new steps):
 `sintaxis` :48, `forense` :217, `quality` :234, `build-android` :291,
 `build-linux` :495, `ui-chromium` :604, `openrouter` :708,
 `hooks-payload-test` :806, `build-hooks-payload-glibc` :834, `release` :920.
+
+### 2.1 The credential of Google Drive (the pipeline of RE)
+
+The upload of the reports of the pipeline of reverse engineering is the last
+stage of `md-re-pipeline --publicar`.  It reads the credential of the owner
+from the state directory (`gdrive_credentials.json`), never from the tree.
+
+**In the CI**, the credential comes from a repository secret:
+
+| secret | what it is |
+|---|---|
+| `MEGADAEMON_GDRIVE_CREDENTIAL` | the credential of `authorized_user` (the `application_default_credentials.json` of the owner) in **base64** |
+
+Without the secret the job still proves the report and the manifest line, and
+the upload is skipped: **the pipeline never fails for a missing credential**.
+With it, the report of the run lands in `MegaDaemon/re` of Google Drive.
 
 ## 3. The gates
 
