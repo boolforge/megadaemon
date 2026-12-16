@@ -1,35 +1,42 @@
-# Puertos APARCADOS: piezas validadas que aun NO estan cableadas
+# Pending ports: pieces that are validated but NOT wired yet
 
-Regla del root (2026-12-04): primero el CI verde, luego mas modulos. Despues
-el root cambio de idea ("integra todos los modulos, pero con cuidado de no
-saturar") y despues明确了 el criterio de idioma del propio repo
-(`crates/gates/src/lang.rs`: `IDIOMA_PROYECTO = "en"`): codigo, comentarios y
-NOMBRES DE FICHERO en ingles, y el renombrado UNO POR PUSH, con el CI
-verificado entre push y push.
+**Rule of the root (2026-12-04):** first the CI green, then more modules.  The
+root changed his mind afterwards ("integrate every module, but carefully, do
+not saturate") and then the language criterion of the repo itself
+(`crates/gates/src/lang.rs`: `IDIOMA_PROYECTO = "en"`) was made explicit:
+code, comments and FILE NAMES in English, and the renaming ONE PER PUSH, with
+the CI verified between push and push.
 
-Los ficheros de aqui NO se compilan (estan fuera del crate) y NO son un
-problema para el gate `higiene`, que BLOQUEA cuando un .rs vive en
-`rust-core/src` sin su `pub mod`.
+The files here are NOT compiled (they are outside the crate) and they are NOT
+a problem for the `higiene` gate, which BLOCKS when a `.rs` lives in
+`rust-core/src` without its `pub mod`.
 
-## Estado
+## State
 
-Ya integrados (con su `pub mod` en el MISMO commit):
-- `rust-core/src/transactional_delete.rs` (antes `borrado_transaccional.rs`),
-  destino `rust-core/src/subagentes.rs`. 6 tests.
-- `rust-core/src/quota_retry.rs` (antes `cuota_reintento.rs`), destino
+Already integrated (with their `pub mod` in the SAME commit):
+
+- `rust-core/src/transactional_delete.rs` (before `borrado_transaccional.rs`),
+  destination `rust-core/src/subagentes.rs`. 6 tests.
+- `rust-core/src/quota_retry.rs` (before `cuota_reintento.rs`), destination
   `rust-core/src/delegate.rs`. 6 tests.
+- `rust-core/src/citation_digest.rs` (before `citas_digest.rs`), destination
+  `rust-core/src/agent_mejora.rs`. 8 tests.  **Landed on 2026-12-16**: the
+  file that was waiting here is the one that was recovered from the archive of
+  the 99 worktrees (`agent/wt-cleanup-2026-12-11`), and the version that the
+  tree carried was its machine translation (with sentences like "Dating with
+  digest"); the recovered one is the original and it is the one that is now
+  in the crate.
 
-Traducidos a ingles y APARCADOS (listos para entrar en el crate cuando el CI
-esté verde, uno por push):
-- `account_regime.rs` (antes `regimen_cuenta.rs`), destino
+Translated to English and PARKED (ready to enter the crate when the CI is
+green, one per push):
+
+- `account_regime.rs` (before `regimen_cuenta.rs`), destination
   `rust-core/src/quota_guard.rs`. 7 tests.
-- `citation_digest.rs` (antes `citas_digest.rs`), destino
-  `rust-core/src/agent_mejora.rs`. 8 tests.
 
-## Como cablear una pieza aparcada
+## How to wire a parked piece
 
-Mover el fichero a `rust-core/src/<modulo>.rs` y anadir `pub mod <modulo>;`
-en `rust-core/src/lib.rs` EN EL MISMO COMMIT, con el indice temporal (la linea
-propia sobre HEAD, nunca el lib.rs del arbol de trabajo) y el renombrado EN SU
-SITIO (la linea nueva ocupa el hueco de la vieja) para no pelear con el resto
-de la flota.
+Move the file to `rust-core/src/<module>.rs` and add `pub mod <module>;` in
+`rust-core/src/lib.rs` IN THE SAME COMMIT, with the temporal index (its own
+line on top of HEAD, never the lib.rs of the working tree) and the renaming IN
+PLACE (the new line takes the place of the old one) so as not to fight with
+the rest of the fleet.

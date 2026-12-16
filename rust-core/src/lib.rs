@@ -233,7 +233,7 @@ pub mod chain_audit;
 pub mod channel;
 #[allow(missing_docs)]
 pub mod cirx_rtl;
-pub mod citas_digest;
+pub mod citation_digest;
 pub mod clase_consecuencia;
 #[allow(missing_docs)]
 pub mod clipboard;

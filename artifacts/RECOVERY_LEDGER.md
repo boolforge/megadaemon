@@ -82,7 +82,7 @@ It has its own CI job (`energia`, zero dependencies).
 | `rust-core/src/agy_catalog.rs` + `rust-core/tests/agy_catalog.rs` | 28 KB + 7 KB | 0 mentions in `main`. |
 | `rust-core/src/dex_rewrite.rs` | 19 KB | **INTEGRATED** (2026-12-15, commit `1d1020ae`): the raw fields it needs were added to the structures of `apk_deobfuscator` (DexFile, DexProto, DexFieldDef/MethodDef, DexClassDef, map_items) and the existing parser fills them. |
 | `rust-core/tests/banco_drive_telemetria.rs` | 10 KB | **PENDING (measured 2026-12-16):** it needs seven items that `drive_native` does not have (`DriveTransport`, `DriveReply`, `error_de_drive`, `es_reintentable`, `upload_file_con`, `upload_file_retry_con`, `verificar_lectura_con`): the client of Drive has no transport to fake, so the bank cannot be landed as it is.  The work is the transport itself, not the test. |
-| `artifacts/portes-pendientes/citation_digest.rs` | 8.5 KB | 0 mentions in `main`. |
+| `artifacts/portes-pendientes/citation_digest.rs` | 8.5 KB | **INTEGRATED** (2026-12-16): the tree carried a machine translation of it (`rust-core/src/citas_digest.rs`, with sentences like "Dating with digest"); the recovered file is the original and it is now `rust-core/src/citation_digest.rs`, in English, with its 8 tests. |
 
 ## Quarantine
 

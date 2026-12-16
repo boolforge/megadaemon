@@ -109,7 +109,7 @@ modulos! {
     "cache_prompt" => (Red, ["plan"], false, "The planner of the prompt cache points, by the stability of the segment."),
     "canonical_evidence" => (Auditoria, ["huella"], false, "Canonical JSON and SHA-256 fingerprint of the evidence of the daemon."),
     "chain_audit" => (Auditoria, ["hash"], false, "The hash-chained audit: it can be PROVED that nobody edited the history."),
-    "citas_digest" => (Texto, ["revisar", "revision"], false, "Citations with digest: every claim of the self-improvement engine points to a passage."),
+    "citation_digest" => (Texto, ["review", "revision"], false, "Citations with digest: every claim of the self-improvement engine points to a passage."),
     "clase_consecuencia" => (Decision, ["consecuencia"], false, "The consequence class: what may skip the confirmation and what may not."),
     "close_telemetry" => (Auditoria, ["cierre"], false, "How a request CLOSES: the verdict and the usage, without inventing data."),
     "credential_fingerprint" => (Auditoria, ["huella"], false, "Salted fingerprint of a credential: identify an account without storing the key."),
@@ -452,32 +452,32 @@ fn ejecuta(modulo: &str, operacion: &str, args: &Value) -> Value {
                 .into_iter().collect::<Vec<String>>(),
             "numeros": crate::verifica_citas::extrae_numeros(&s(args, "texto")),
         }),
-        ("citas_digest", "revisar") => {
-            let contenido = s(args, "contenido");
-            let lineas: Vec<&str> = contenido.lines().collect();
-            let inicio = n(args, "inicio") as u64;
-            let cantidad = n(args, "cantidad") as u64;
-            let esperada = opt_s(args, "revision_esperada");
-            let actual = s(args, "revision_actual");
-            match crate::citas_digest::revisar(
-                &s(args, "ruta"),
-                &lineas,
-                inicio,
-                cantidad,
-                esperada.as_deref(),
-                &actual,
+        ("citation_digest", "review") => {
+            let content = s(args, "content");
+            let lines: Vec<&str> = content.lines().collect();
+            let start = n(args, "start") as u64;
+            let count = n(args, "count") as u64;
+            let expected = opt_s(args, "expected_revision");
+            let current = s(args, "current_revision");
+            match crate::citation_digest::review(
+                &s(args, "path"),
+                &lines,
+                start,
+                count,
+                expected.as_deref(),
+                &current,
             ) {
                 Ok(v) => json!({
                     "ok": true,
-                    "cita": { "ruta": v.cita.ruta, "inicio": v.cita.inicio, "fin": v.cita.fin },
-                    "contenido": v.contenido,
+                    "citation": { "path": v.citation.path, "start": v.citation.start, "end": v.citation.end },
+                    "content": v.content,
                 }),
                 Err(e) => error(format!("{:?}", e)),
             }
         }
-        ("citas_digest", "revision") => json!({
+        ("citation_digest", "revision") => json!({
             "ok": true,
-            "revision": crate::citas_digest::revision_de_contenido(s(args, "contenido").as_bytes()),
+            "revision": crate::citation_digest::content_revision(s(args, "content").as_bytes()),
         }),
         ("limited_dictionary", "diccionario") => {
             let contenido = s(args, "contenido");
