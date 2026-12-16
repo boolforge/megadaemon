@@ -7,3 +7,6 @@ license.workspace = true
 [dependencies]
 agy-core = { path = "../agy-core" }
 agy-mcp = { path = "../agy-mcp" }
+
+[dev-dependencies]
+agy-testkit = { path = "../agy-testkit" }

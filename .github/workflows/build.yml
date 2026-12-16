@@ -658,6 +658,44 @@ jobs:
           chmod 600 /tmp/md-drive-state/gdrive_credentials.json
           "$BIN" --publicar --state-dir /tmp/md-drive-state
 
+  # THE CLEAN-ROOM CRATE agy-next (zero dependencies, native ARM64).
+  #
+  # MEASURED (2026-12-16): its own workflow lived INSIDE the crate
+  # (agy-next/.github/workflows/ci.yml), and GitHub only reads the workflows of
+  # the ROOT: the crate had SIX tests and NOT ONE of them was ever executed by
+  # the CI of the repository.  This job is the one that makes the suite real:
+  # it builds the workspace, runs EVERY test (the properties included) and
+  # lints it.  The crate has NO external dependency, so the build is seconds.
+  agy-next:
+    name: agy-next (the clean-room crate: build, tests, lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: "never"
+    steps:
+      - uses: - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: "the Rust toolchain (stable)"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: "build and test the workspace (zero dependencies)"
+        working-directory: agy-next
+        run: |
+          set -u -o pipefail
+          cargo build --release --offline --workspace
+          cargo test --offline --workspace 2>&1 | tee /tmp/agy-tests.log
+          echo "::notice::the tests of agy-next that ran: $(grep -c '^test .* ok$' /tmp/agy-tests.log || echo 0)"
+      - name: "the lint of the workspace (the warnings are errors)"
+        working-directory: agy-next
+        run: cargo clippy --offline --workspace --all-targets -- -D warnings
+      - name: "the self test of the binary"
+        working-directory: agy-next
+        run: ./target/release/agy-next self-test
+
   # THE NATIVE SSH SERVER (russh) IS COMPILED BY THE CI.
   #
   # MEASURED (2026-12-07): the feature `ssh` of `rust-core` was compiled by

@@ -62,16 +62,49 @@ pub fn build_request_body(cfg: &AgentConfig, system_prompt: &str, user_prompt: &
     }
 }
 
+/// The endpoint of the provider.
+///
+/// MEASURED (2026-12-16): the key used to travel IN THE URL, and the URL is
+/// visible in the list of the processes of the machine.  The key is a header
+/// now (`x-goog-api-key`), and the endpoint never carries it.
 pub fn build_endpoint(cfg: &AgentConfig) -> String {
     match cfg.provider {
         Provider::Gemini => format!(
-            "{}/models/{}:generateContent?key={}",
+            "{}/models/{}:generateContent",
             cfg.base_url.trim_end_matches('/'),
-            cfg.model,
-            cfg.api_key
+            cfg.model
         ),
         Provider::OpenAi => format!("{}/chat/completions", cfg.base_url.trim_end_matches('/')),
     }
+}
+
+/// Whether the text of the model is a call of a local tool.
+///
+/// The models wrap the call in a fence ("```json ... ```"), and the call was
+/// not detected there (MEASURED: the agent returned the fence to the user
+/// instead of running the tool).
+pub fn looks_like_a_tool_call(text: &str) -> bool {
+    match first_object(text) {
+        Some(object) => json_get_raw(object, "tool").is_some(),
+        None => false,
+    }
+}
+
+/// The name of the tool and its arguments, when the text of the model is a
+/// call of a tool.
+pub fn read_tool_call(text: &str) -> Option<(String, String)> {
+    let object = first_object(text)?;
+    let tool = json_get_raw(object, "tool")?.to_string();
+    let args = json_get_raw(object, "arguments")
+        .unwrap_or("{}")
+        .to_string();
+    Some((tool, args))
+}
+
+/// The first JSON object of the text (it skips the fence and the prose).
+fn first_object(text: &str) -> Option<&str> {
+    let start = text.find('{')?;
+    Some(&text[start..])
 }
 
 /// Runs the clean-room agent loop. If `cfg.dry_run` is true, validates payload
@@ -103,7 +136,9 @@ pub fn run_agent(cfg: &AgentConfig, prompt: &str) -> Result<String, String> {
         }
 
         if cfg.api_key.is_empty() {
-            return Err("Missing API key (set GEMINI_API_KEY or OPENAI_API_KEY, or pass --dry-run)".into());
+            return Err(
+                "Missing API key (set GEMINI_API_KEY or OPENAI_API_KEY, or pass --dry-run)".into(),
+            );
         }
 
         let mut cmd = Command::new("curl");
@@ -115,6 +150,10 @@ pub fn run_agent(cfg: &AgentConfig, prompt: &str) -> Result<String, String> {
         if cfg.provider == Provider::OpenAi {
             cmd.arg("-H")
                 .arg(format!("Authorization: Bearer {}", cfg.api_key));
+        } else {
+            // The key is a HEADER: the URL is visible in the processes.
+            cmd.arg("-H")
+                .arg(format!("x-goog-api-key: {}", cfg.api_key));
         }
         cmd.arg("-d").arg(&body).arg(&endpoint);
 
@@ -133,14 +172,13 @@ pub fn run_agent(cfg: &AgentConfig, prompt: &str) -> Result<String, String> {
             Provider::OpenAi => json_get_raw(&resp, "content").unwrap_or(&resp).to_string(),
         };
 
-        // Check if the model requested a local MCP tool call
-        if text.trim_start().starts_with("{\"tool\":") {
-            let tool = json_get_raw(&text, "tool").unwrap_or("");
-            let args = json_get_raw(&text, "arguments").unwrap_or("{}");
+        // Check if the model requested a local MCP tool call (the models
+        // wrap it in a fence).
+        if let Some((tool, args)) = read_tool_call(&text) {
             let rpc = format!(
                 "{{\"jsonrpc\":\"2.0\",\"id\":{},\"method\":\"tools/call\",\"params\":{{\"name\":{},\"arguments\":{}}}}}",
                 turn,
-                json_escape(tool),
+                json_escape(&tool),
                 args
             );
             let tool_out = agy_mcp::handle_request(&rpc).unwrap_or_default();

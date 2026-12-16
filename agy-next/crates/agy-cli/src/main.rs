@@ -22,7 +22,10 @@ fn main() {
                 ("werdio325-png", format!("{}/werdio", base)),
                 ("Yhoanes", format!("{}/yhoanes", base)),
                 ("installed_com_agy_runtime", format!("{}/runtime", home)),
-                ("agy-next", "/data/user/0/com.agy/files/agy-next".to_string()),
+                (
+                    "agy-next",
+                    "/data/user/0/com.agy/files/agy-next".to_string(),
+                ),
             ];
             let items: Vec<String> = targets
                 .iter()
@@ -234,7 +237,9 @@ fn handle_agent(args: &[String]) {
     }
     let prompt = prompt_parts.join(" ");
     if prompt.is_empty() {
-        eprintln!("usage: agy-next agent [--provider gemini|openai] [--model <m>] [--dry-run] <prompt>");
+        eprintln!(
+            "usage: agy-next agent [--provider gemini|openai] [--model <m>] [--dry-run] <prompt>"
+        );
         process::exit(2);
     }
     match run_agent(&cfg, &prompt) {

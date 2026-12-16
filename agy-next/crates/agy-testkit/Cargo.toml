@@ -1,0 +1,10 @@
+[package]
+name = "agy-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The harness of the properties: it is a workspace member (not an external
+# crate), so the zero-dependency rule of agy-next is not broken.
+
+[dependencies]

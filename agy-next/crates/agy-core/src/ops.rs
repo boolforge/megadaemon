@@ -50,9 +50,7 @@ pub fn pkg_selftest_json() -> String {
     let prefix = env::var("PREFIX").unwrap_or_else(|_| "/data/user/0/com.agy/files/usr".into());
     let bin_dir = Path::new(&prefix).join("bin");
     let pkgs = list_installed_packages();
-    let bin_count = fs::read_dir(&bin_dir)
-        .map(|it| it.count())
-        .unwrap_or(0);
+    let bin_count = fs::read_dir(&bin_dir).map(|it| it.count()).unwrap_or(0);
     format!(
         "{{\"status\":\"OK\",\"prefix\":{},\"installed_packages\":{},\"prefix_bins\":{}}}",
         json_escape(&prefix),
@@ -82,6 +80,20 @@ pub fn daemon_list() -> Vec<(String, String, String)> {
 }
 
 pub fn daemon_add(name: &str, schedule: &str, cmd: &str) -> Result<(), String> {
+    // The store is a TSV: a TAB or a NEWLINE inside a field would CORRUPT it
+    // (the row would become two rows and the task would be lost).  It is
+    // rejected instead of being written (MEASURED: the test
+    // `the_task_store_rejects_the_control_characters`).
+    for (label, value) in [("name", name), ("schedule", schedule), ("command", cmd)] {
+        if value
+            .chars()
+            .any(|c| c == '\t' || c == '\n' || c == '\r' || (c as u32) < 0x20)
+        {
+            return Err(format!(
+                "the {label} cannot carry a control character: the store of the tasks is a TSV"
+            ));
+        }
+    }
     let path = daemon_store_path();
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;

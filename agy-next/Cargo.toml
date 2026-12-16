@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/agy-testkit",
     "crates/agy-core",
     "crates/agy-mcp",
     "crates/agy-agent",

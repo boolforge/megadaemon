@@ -12,3 +12,6 @@ path = "src/main.rs"
 agy-core = { path = "../agy-core" }
 agy-mcp = { path = "../agy-mcp" }
 agy-agent = { path = "../agy-agent" }
+
+[dev-dependencies]
+agy-testkit = { path = "../agy-testkit" }
