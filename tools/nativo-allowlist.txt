@@ -159,3 +159,4 @@ rust-core/assets/megadaemon-supervisor.sh|34|queda|LAUNCHER of the native superv
 deploy/build-arm64.sh|60|pendiente|PRODUCT: the build of the ARM64 binary; the CI does it in .github/workflows/build.yml and the flash crate is the native path.
 deploy/tunnel-watchdog.sh|586|queda|NATIVE: crates/tunnel-watchdog (md-watchdog-tunel) is the watchdog that runs; this script stays as the legacy fallback until the phone proves the native one.
 tools/auditar-referencia.sh|80|pendiente|PRODUCT: audits the file:line references of a report against a SHA; it is the candidate for a gate (md-gates referencia).
+agy-next/scripts/pipeline.sh|36|queda|INFRA of the new crate agy-next (the build and the integration tests of the crate): the daemon never runs it and the CI of the crate is its own thing.
