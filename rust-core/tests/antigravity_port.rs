@@ -58,3 +58,9 @@ fn the_surface_of_the_port_is_the_surface_of_the_original() {
 }
 
 include!("../../artifacts/re/port/port_generated_test.rs");
+
+/// The file `artifacts/re/port/port_corpus_test.rs` is INCLUDED here too:
+/// it holds one test per RPC whose answer of the ORIGINAL was captured LIVE
+/// (the oracle corpus, `artifacts/re/oracle/expected.json`).  The port cannot
+/// drift away from the original without one of these tests going red.
+include!("../../artifacts/re/port/port_corpus_test.rs");

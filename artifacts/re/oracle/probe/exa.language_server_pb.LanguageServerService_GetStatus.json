@@ -1,0 +1,35 @@
+{
+ "rpc": "exa.language_server_pb.LanguageServerService/GetStatus",
+ "service": "exa.language_server_pb.LanguageServerService",
+ "method": "GetStatus",
+ "protocol_path": "/exa.language_server_pb.LanguageServerService/GetStatus",
+ "captured_at_utc": "2026-12-17T19:01:52Z",
+ "device": "Samsung SM-G998B Android 14 (rooted)",
+ "engine": "/data/user/0/com.agy/files/runtime/bin/libloader.so -> liblanguage_server.so",
+ "endpoint": "https://127.0.0.1:45157 (self-signed TLS, HTTP/2)",
+ "request": {
+  "content_type": "application/proto",
+  "bytes_hex": "",
+  "note": "empty default message"
+ },
+ "response": {
+  "status": 200,
+  "content_type": "application/proto",
+  "bytes_len": 0,
+  "bytes_hex": "",
+  "bytes_hex_is_prefix": false
+ },
+ "json_probe": {
+  "status": 200,
+  "content_type": "application/json",
+  "bytes": "{}",
+  "bytes_is_prefix": false,
+  "decoded_fields": null
+ },
+ "decoded_response_fields": null,
+ "error": null,
+ "note": "empty response: the message of GetStatus has no field set",
+ "command": "curl -sk --max-time 8 -X POST https://127.0.0.1:45157/exa.language_server_pb.LanguageServerService/GetStatus -H 'Content-Type: application/proto' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' --data-binary ''",
+ "command_json": "curl -sk --max-time 8 -X POST https://127.0.0.1:45157/exa.language_server_pb.LanguageServerService/GetStatus -H 'Content-Type: application/json' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' -d '{}'",
+ "provenance": "live probe with the curl of the phone (8.22.0) against the running engine"
+}

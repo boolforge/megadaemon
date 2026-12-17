@@ -1,0 +1,35 @@
+{
+ "rpc": "exa.language_server_pb.LanguageServerService/GetAvailableModels",
+ "service": "exa.language_server_pb.LanguageServerService",
+ "method": "GetAvailableModels",
+ "protocol_path": "/exa.language_server_pb.LanguageServerService/GetAvailableModels",
+ "captured_at_utc": "2026-12-17T19:01:52Z",
+ "device": "Samsung SM-G998B Android 14 (rooted)",
+ "engine": "/data/user/0/com.agy/files/runtime/bin/libloader.so -> liblanguage_server.so",
+ "endpoint": "https://127.0.0.1:45157 (self-signed TLS, HTTP/2)",
+ "request": {
+  "content_type": "application/proto",
+  "bytes_hex": "",
+  "note": "empty default message"
+ },
+ "response": {
+  "status": 200,
+  "content_type": "application/proto",
+  "bytes_len": 194266,
+  "bytes_hex": "0ad6ed0b0a943b0a1467656d696e692d342d636172626f6e2d6869676812fb3a0a1647656d696e69203420436172626f6e202848696768291001180130013880804040808010520d0de824b33d120608f9ac9cd90678930b800118880104d00101f2012446f7220796f757220686172646573742c206c6f6e672d686f72697a6f6e207461736b7382020e0a0a696d6167652f617669",
+  "bytes_hex_is_prefix": true
+ },
+ "json_probe": {
+  "status": 200,
+  "content_type": "application/json",
+  "bytes": "{\"response\":{\"models\":{\"claude-opus-5-5-high\":{\"displayName\":\"Claude Opus 5.5 (High)\",\"supportsImages\":true,\"supportsThinking\":true,\"recommended\":true,\"maxTokens\":1000000,\"maxOutputTokens\":128000,\"quotaInfo\":{\"remainingFraction\":1,\"resetTime\":\"2026-12-18T00:01:29Z\"},\"model\":\"MODEL_PLACEHOLDER_M402\",",
+  "bytes_is_prefix": true,
+  "decoded_fields": null
+ },
+ "decoded_response_fields": null,
+ "error": null,
+ "note": "the real model catalog of the engine (36 models); the hex is the first 150 bytes",
+ "command": "curl -sk --max-time 8 -X POST https://127.0.0.1:45157/exa.language_server_pb.LanguageServerService/GetAvailableModels -H 'Content-Type: application/proto' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' --data-binary ''",
+ "command_json": "curl -sk --max-time 8 -X POST https://127.0.0.1:45157/exa.language_server_pb.LanguageServerService/GetAvailableModels -H 'Content-Type: application/json' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' -d '{}'",
+ "provenance": "live probe with the curl of the phone (8.22.0) against the running engine"
+}

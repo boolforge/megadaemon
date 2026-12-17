@@ -1,0 +1,35 @@
+{
+ "rpc": "exa.extension_server_pb.ExtensionServerService/OpenSetting",
+ "service": "exa.extension_server_pb.ExtensionServerService",
+ "method": "OpenSetting",
+ "protocol_path": "/exa.extension_server_pb.ExtensionServerService/OpenSetting",
+ "captured_at_utc": "2026-12-17T19:01:52Z",
+ "device": "Samsung SM-G998B Android 14 (rooted)",
+ "engine": "/data/user/0/com.agy/files/runtime/bin/libloader.so -> liblanguage_server.so",
+ "endpoint": "https://127.0.0.1:45157 (self-signed TLS, HTTP/2)",
+ "request": {
+  "content_type": "application/proto",
+  "bytes_hex": "",
+  "note": "empty default message"
+ },
+ "response": {
+  "status": 200,
+  "content_type": "text/html; charset=utf-8",
+  "bytes_len": 3372,
+  "bytes_hex": "3c21646f63747970652068746d6c3e0a3c68746d6c206c616e673d22656e223e0a20203c686561643e0a3c7363726970743e77696e646f772e5f5f4150505f434f4e4649475f5f203d207b2270726f647563744e616d65223a22616e7469677261766974792d617070222c2263737266546f6b656e223a2230653061373030302d336461612d346430302d616138382d303766396636",
+  "bytes_hex_is_prefix": false
+ },
+ "json_probe": {
+  "status": 200,
+  "content_type": "application/json",
+  "bytes": "<!doctype html>\n<html lang=\"en\">\n  <head>\n<script>window.__APP_CONFIG__ = {\"productName\":\"antigravity-app\",\"csrfToken\":\"0e0a7000-3daa-4d00-aa88-07f9f69ac6fc\",\"appVersion\":\"2.11.0\",\"releaseChannel\":\"stable\",\"devMode\":false};</script>\n    <meta charset=\"UTF-8\" />\n    <title>Antigravity</title>\n    <me",
+  "bytes_is_prefix": true,
+  "decoded_fields": null
+ },
+ "decoded_response_fields": null,
+ "error": null,
+ "note": "the service of the IDE (not of the engine) is not registered in the mux of the engine: the request falls through to the handler of the web bundle and the answer is the index of the SPA (3372 bytes)",
+ "command": "curl -sk --max-time 8 -X POST https://127.0.0.1:45157/exa.extension_server_pb.ExtensionServerService/OpenSetting -H 'Content-Type: application/proto' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' --data-binary ''",
+ "command_json": "curl -sk --max-time 8 -X POST https://127.0.0.1:45157/exa.extension_server_pb.ExtensionServerService/OpenSetting -H 'Content-Type: application/json' -H 'Connect-Protocol-Version: 1' -H 'x-codeium-csrf-token: <CSRF>' -d '{}'",
+ "provenance": "live probe with the curl of the phone (8.22.0) against the running engine"
+}
