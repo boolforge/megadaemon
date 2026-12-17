@@ -1131,9 +1131,14 @@ fn rust_path_of(
     }
     let bare = name.trim_start_matches('.');
     let full = format!(".{bare}");
+    // The name of the type and the package of the file that declares it can
+    // differ (the proto of the language server declares its messages in the
+    // package of the cortex), so the message is also looked up by its own
+    // name.
+    let last = bare.rsplit('.').next().unwrap_or(bare);
     let Some((file, rust_name)) = index
         .get(&full)
-        .or_else(|| index.get(bare))
+        .or_else(|| index.get(last))
     else {
         return "serde_json::Value".to_string();
     };

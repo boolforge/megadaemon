@@ -7,7 +7,7 @@
 //! literals that it builds are in the ledger, and the test of each one checks
 //! the answer of the original, verbatim.
 
-use std::path::PathBuf;
+use std::path::{Path as FsPath, PathBuf};
 
 /// The paths of the original (the `fs` package of the app).
 ///
@@ -46,10 +46,7 @@ pub mod fs {
         let path = match normalized.strip_prefix("file://") {
             Some(rest) => rest.to_string(),
             None => {
-                return Err(format!(
-                    "parse {:?}: unsupported scheme",
-                    normalized
-                ))
+                return Err(format!("parse {normalized:?}: unsupported scheme"))
             }
         };
         // The escapes of the URI (the percent-encoding).
@@ -104,9 +101,98 @@ pub mod fs {
     }
 }
 
+/// The paths of the original: the `fs.Path` of the app.
+///
+/// MEASURED (the machine code of the original, `artifacts/re/evidence/core.json`):
+///
+/// * `fs.Path.Join` (`fs/fs.go:195`) is `path.Join` (the
+///   elements of the path, joined with a slash);
+/// * `fs.Path.Stat` (`fs/fs.go:122`), `fs.Path.ReadDir`
+///   (`fs/fs.go:224`), `fs.Path.MkdirAll` (`fs/fs.go:216`) and
+///   `fs.Path.WriteFile` (`fs/fs.go:142`) are the operations of the
+///   filesystem of the path, and their error is NOT redacted.
+pub mod path {
+    use std::path::PathBuf;
+
+    /// A path of the original: the local path and the URI of it.
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
+    pub struct Path {
+        /// The local path of it.
+        pub local: PathBuf,
+        /// The URI of it.
+        pub uri: String,
+    }
+
+    impl Path {
+        /// The path of the original, from its URI (`fs.PathFromURI`).
+        pub fn from_uri(uri: &str) -> Result<Path, String> {
+            let local = super::fs::path_from_uri(uri)?;
+            Ok(Path {
+                local,
+                uri: uri.to_string(),
+            })
+        }
+
+        /// Joins the elements to the path (`fs.Path.Join`): the
+        /// elements are joined with a slash, exactly as `path.Join` does.
+        pub fn join(&self, elements: &[&str]) -> Path {
+            let mut local = self.local.clone();
+            for element in elements {
+                local.push(element);
+            }
+            let mut uri = self.uri.clone();
+            for element in elements {
+                if !uri.ends_with('/') {
+                    uri.push('/');
+                }
+                uri.push_str(element);
+            }
+            Path { local, uri }
+        }
+
+        /// The stat of the path (`fs.Path.Stat`).
+        pub fn stat(&self) -> Result<std::fs::Metadata, String> {
+            std::fs::metadata(&self.local).map_err(|e| e.to_string())
+        }
+
+        /// The entries of the directory (`fs.Path.ReadDir`), sorted by
+        /// their name (the original sorts them too).
+        pub fn read_dir(&self) -> Result<Vec<Path>, String> {
+            let mut out: Vec<Path> = Vec::new();
+            let entries = std::fs::read_dir(&self.local).map_err(|e| e.to_string())?;
+            for entry in entries {
+                let entry = entry.map_err(|e| e.to_string())?;
+                let name = entry.file_name().to_string_lossy().to_string();
+                let mut uri = self.uri.clone();
+                if !uri.ends_with('/') {
+                    uri.push('/');
+                }
+                uri.push_str(&name);
+                out.push(Path {
+                    local: entry.path(),
+                    uri,
+                });
+            }
+            out.sort_by(|a, b| a.uri.cmp(&b.uri));
+            Ok(out)
+        }
+
+        /// Creates the directory and its parents (`fs.Path.MkdirAll`).
+        pub fn mkdir_all(&self) -> Result<(), String> {
+            std::fs::create_dir_all(&self.local).map_err(|e| e.to_string())
+        }
+
+        /// Writes the file (`fs.Path.WriteFile`).
+        pub fn write_file(&self, content: &[u8]) -> Result<(), String> {
+            std::fs::write(&self.local, content).map_err(|e| e.to_string())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::fs;
+    use super::path::Path;
 
     #[test]
     fn the_uri_of_a_wsl_path_is_the_uri_of_a_file() {
@@ -138,5 +224,13 @@ mod tests {
             fs::absolute("/home/user/./project/../other"),
             std::path::PathBuf::from("/home/user/other")
         );
+    }
+
+    #[test]
+    fn the_path_of_the_original_joins_its_elements() {
+        let path = Path::from_uri("file:///home/user").unwrap();
+        let joined = path.join(&["projects", "one"]);
+        assert_eq!(joined.local, std::path::PathBuf::from("/home/user/projects/one"));
+        assert_eq!(joined.uri, "file:///home/user/projects/one");
     }
 }
