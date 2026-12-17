@@ -32,7 +32,7 @@ pub trait HostBridgeService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUpdateStatus` (`third_party/jetski/language_server/rpcs_update_external.go:48`, 576 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_update_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_update_status(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_update_external.go:48".to_string() })
@@ -42,7 +42,7 @@ pub trait HostBridgeService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ApplyUpdate` (`third_party/jetski/language_server/rpcs_update_external.go:19`, 672 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn apply_update(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn apply_update(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_update_external.go:19".to_string() })
@@ -52,7 +52,7 @@ pub trait HostBridgeService {
     /// The engine of the original does NOT serve this RPC (the IDE
     /// does): the stub that the original carries builds the answer
     /// below, and the native one answers exactly the same.
-    fn get_o_auth_token(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_o_auth_token(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetOAuthTokenRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetOAuthTokenResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "method \"/exa.host_bridge_pb.HostBridgeService/GetOAuthToken\" not implemented".to_string() })
     }
@@ -132,7 +132,7 @@ pub trait ExtensionServerService {
     /// The engine of the original does NOT serve this RPC (the IDE
     /// does): the stub that the original carries builds the answer
     /// below, and the native one answers exactly the same.
-    fn execute_command(&self, request: crate::antigravity_rpc::contract::exa_extension_server_pb::ExecuteCommandRequest) -> Result<serde_json::Value, PortError> {
+    fn execute_command(&self, request: crate::antigravity_rpc::contract::exa_extension_server_pb::ExecuteCommandRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::TerminalShellCommandStreamChunk, PortError> {
         let request = to_json(request);
         Err(PortError { message: "method \"/exa.extension_server_pb.ExtensionServerService/ExecuteCommand\" not implemented".to_string() })
     }
@@ -492,7 +492,7 @@ pub trait ExtensionServerService {
     /// The engine of the original does NOT serve this RPC (the IDE
     /// does): the stub that the original carries builds the answer
     /// below, and the native one answers exactly the same.
-    fn smart_focus_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn smart_focus_conversation(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "method \"/exa.extension_server_pb.ExtensionServerService/SmartFocusConversation\" not implemented".to_string() })
     }
@@ -559,7 +559,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ProvideCompletionFeedback` (`third_party/jetski/language_server/rpcs_telemetry.go:25`, 1392 bytes).
     /// The port of it is pending: 20 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn provide_completion_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn provide_completion_feedback(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_telemetry.go:25".to_string() })
@@ -569,7 +569,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Heartbeat` (`third_party/jetski/language_server/rpcs_miscellaneous.go:201`, 432 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn heartbeat(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn heartbeat(&self, request: crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatRequest) -> Result<crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:201".to_string() })
@@ -579,7 +579,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRemoteControlInfo` (`third_party/jetski/language_server/rpcs_miscellaneous.go:218`, 608 bytes).
     /// The port of it is pending: 9 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_remote_control_info(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_remote_control_info(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:218".to_string() })
@@ -589,7 +589,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetStatus` (`third_party/jetski/language_server/rpcs_miscellaneous.go:136`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_status(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:136".to_string() })
@@ -597,7 +597,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCommandModelConfigs` of the original.
     ///
     /// The original answers, verbatim: `unimplemented`.
-    fn get_command_model_configs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_command_model_configs(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "unimplemented".to_string() })
     }
@@ -606,7 +606,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeModelConfigs` (`third_party/jetski/language_server/rpcs_miscellaneous.go:178`, 80 bytes).
     /// The port of it is pending: 2 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_model_configs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_model_configs(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:178".to_string() })
@@ -616,7 +616,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetStandaloneDir` (`third_party/jetski/language_server/rpcs_miscellaneous.go:144`, 400 bytes).
     /// The port of it is pending: 8 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_standalone_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_standalone_dir(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:144".to_string() })
@@ -626,7 +626,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordEvent` (`third_party/jetski/language_server/rpcs_telemetry.go:109`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_event(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_event(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_telemetry.go:109".to_string() })
@@ -636,7 +636,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordSidecarEvent` (`third_party/jetski/language_server/rpcs_cortex.go:170`, 480 bytes).
     /// The port of it is pending: 8 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_sidecar_event(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_sidecar_event(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:170".to_string() })
@@ -646,7 +646,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecars` (`third_party/jetski/language_server/rpcs_cortex.go:192`, 368 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_sidecars(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_sidecars(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:192".to_string() })
@@ -656,7 +656,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToSidecars` (`third_party/jetski/language_server/rpcs_cortex.go:210`, 624 bytes).
     /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn subscribe_to_sidecars(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn subscribe_to_sidecars(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:210".to_string() })
@@ -666,7 +666,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecarEvents` (`third_party/jetski/language_server/rpcs_cortex.go:266`, 528 bytes).
     /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_sidecar_events(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_sidecar_events(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:266".to_string() })
@@ -676,7 +676,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecarLogs` (`third_party/jetski/language_server/rpcs_cortex.go:404`, 2208 bytes).
     /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_sidecar_logs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_sidecar_logs(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:404".to_string() })
@@ -686,7 +686,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListSidecarLogFiles` (`third_party/jetski/language_server/rpcs_cortex.go:488`, 592 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_sidecar_log_files(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_sidecar_log_files(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:488".to_string() })
@@ -696,7 +696,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ManageSidecar` (`third_party/jetski/language_server/rpcs_cortex.go:291`, 2864 bytes).
     /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn manage_sidecar(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn manage_sidecar(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:291".to_string() })
@@ -706,7 +706,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveSidecarConfig` (`third_party/jetski/language_server/rpcs_cortex.go:375`, 688 bytes).
     /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn resolve_sidecar_config(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn resolve_sidecar_config(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveSidecarConfigRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveSidecarConfigResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:375".to_string() })
@@ -716,7 +716,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RegisterGdmUser` (`third_party/jetski/language_server/rpcs_seat_management.go:34`, 368 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn register_gdm_user(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn register_gdm_user(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::RegisterGdmUserRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::RegisterGdmUserResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:34".to_string() })
@@ -726,7 +726,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).MigrateApiKey` (`third_party/jetski/language_server/rpcs_seat_management.go:47`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn migrate_api_key(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn migrate_api_key(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:47".to_string() })
@@ -736,7 +736,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WellSupportedLanguages` (`third_party/jetski/language_server/rpcs_miscellaneous.go:261`, 192 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn well_supported_languages(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn well_supported_languages(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:261".to_string() })
@@ -746,7 +746,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordSearchDocOpen` (`third_party/jetski/language_server/rpcs_telemetry.go:116`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_search_doc_open(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_search_doc_open(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_telemetry.go:116".to_string() })
@@ -756,7 +756,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordSearchResultsView` (`third_party/jetski/language_server/rpcs_telemetry.go:123`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_search_results_view(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_search_results_view(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_telemetry.go:123".to_string() })
@@ -766,7 +766,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HandleStreamingCommand` (`third_party/jetski/language_server/rpcs_command.go:21`, 1312 bytes).
     /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn handle_streaming_command(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn handle_streaming_command(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::HandleStreamingCommandRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::HandleStreamingCommandResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_command.go:21".to_string() })
@@ -776,7 +776,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMcpServerTemplates` (`third_party/jetski/language_server/rpcs_miscellaneous.go:520`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_mcp_server_templates(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_mcp_server_templates(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:520".to_string() })
@@ -786,7 +786,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AddTrackedWorkspace` (`third_party/jetski/language_server/rpcs_workspace.go:79`, 208 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn add_tracked_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn add_tracked_workspace(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:79".to_string() })
@@ -796,7 +796,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RemoveTrackedWorkspace` (`third_party/jetski/language_server/rpcs_workspace.go:90`, 1024 bytes).
     /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn remove_tracked_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn remove_tracked_workspace(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:90".to_string() })
@@ -806,7 +806,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SmartFocusConversation` (`third_party/jetski/language_server/rpcs_browser.go:120`, 256 bytes).
     /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn smart_focus_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn smart_focus_conversation(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:120".to_string() })
@@ -816,7 +816,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StatUri` (`third_party/jetski/language_server/rpcs_miscellaneous.go:552`, 816 bytes).
     /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn stat_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn stat_uri(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::StatUriRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StatUriResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:552".to_string() })
@@ -826,7 +826,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadFile` (`third_party/jetski/language_server/rpcs_filewatching.go:28`, 1024 bytes).
     /// The port of it is pending: 15 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn read_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn read_file(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::ReadFileRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::ReadFileResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:28".to_string() })
@@ -836,7 +836,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckDevToolsActivePort` (`third_party/jetski/language_server/rpcs_filewatching.go:59`, 464 bytes).
     /// The port of it is pending: 8 calls and 5 literals are
     /// recovered, and they are in the evidence of the original.
-    fn check_dev_tools_active_port(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn check_dev_tools_active_port(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:59".to_string() })
@@ -846,7 +846,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WriteFile` (`third_party/jetski/language_server/rpcs_filewatching.go:146`, 608 bytes).
     /// The port of it is pending: 12 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn write_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn write_file(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::WriteFileRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WriteFileResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:146".to_string() })
@@ -856,7 +856,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateDebugBundle` (`third_party/jetski/language_server/rpcs_debug.go:58`, 2640 bytes).
     /// The port of it is pending: 25 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_debug_bundle(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_debug_bundle(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_debug.go:58".to_string() })
@@ -864,7 +864,7 @@ pub trait LanguageServerService {
     /// The RPC `UploadToDrive` of the original.
     ///
     /// The original answers, verbatim: `UploadToDrive is not available in external builds`.
-    fn upload_to_drive(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn upload_to_drive(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "UploadToDrive is not available in external builds".to_string() })
     }
@@ -873,7 +873,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadDir` (`third_party/jetski/language_server/rpcs_filewatching.go:168`, 800 bytes).
     /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn read_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn read_dir(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::ReadDirRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::ReadDirResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:168".to_string() })
@@ -883,7 +883,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteFileOrDirectory` (`third_party/jetski/language_server/rpcs_filewatching.go:202`, 304 bytes).
     /// The port of it is pending: 7 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_file_or_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_file_or_directory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteFileOrDirectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeleteFileOrDirectoryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:202".to_string() })
@@ -893,7 +893,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateDirectory` (`third_party/jetski/language_server/rpcs_filewatching.go:216`, 320 bytes).
     /// The port of it is pending: 7 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_directory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateDirectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateDirectoryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:216".to_string() })
@@ -903,7 +903,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchDirectory` (`third_party/jetski/language_server/rpcs_filewatching.go:234`, 2400 bytes).
     /// The port of it is pending: 24 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn watch_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn watch_directory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:234".to_string() })
@@ -911,7 +911,7 @@ pub trait LanguageServerService {
     /// The RPC `GetKnowledgeItems` of the original.
     ///
     /// The original answers, verbatim: `GetKnowledgeItems is deprecated`.
-    fn get_knowledge_items(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_knowledge_items(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "GetKnowledgeItems is deprecated".to_string() })
     }
@@ -920,7 +920,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetBrowserOpenConversation` (`third_party/jetski/language_server/rpcs_browser.go:63`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn set_browser_open_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn set_browser_open_conversation(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:63".to_string() })
@@ -930,7 +930,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetBrowserOpenConversation` (`third_party/jetski/language_server/rpcs_browser.go:70`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_browser_open_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_browser_open_conversation(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetBrowserOpenConversationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetBrowserOpenConversationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:70".to_string() })
@@ -940,7 +940,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RefreshContextForIdeAction` (`third_party/jetski/language_server/rpcs_context.go:33`, 928 bytes).
     /// The port of it is pending: 15 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn refresh_context_for_ide_action(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn refresh_context_for_ide_action(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RefreshContextForIdeActionRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RefreshContextForIdeActionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_context.go:33".to_string() })
@@ -950,7 +950,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMatchingContextScopeItems` (`third_party/jetski/language_server/rpcs_context.go:137`, 1680 bytes).
     /// The port of it is pending: 27 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_matching_context_scope_items(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_matching_context_scope_items(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMatchingContextScopeItemsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMatchingContextScopeItemsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_context.go:137".to_string() })
@@ -960,7 +960,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordChatFeedback` (`third_party/jetski/language_server/rpcs_telemetry.go:130`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_chat_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_chat_feedback(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_telemetry.go:130".to_string() })
@@ -970,7 +970,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordChatPanelSession` (`third_party/jetski/language_server/rpcs_telemetry.go:137`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_chat_panel_session(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_chat_panel_session(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_telemetry.go:137".to_string() })
@@ -980,7 +980,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ShouldEnableUnleash` (`third_party/jetski/language_server/rpcs_miscellaneous.go:631`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn should_enable_unleash(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn should_enable_unleash(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:631".to_string() })
@@ -990,7 +990,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceEditState` (`third_party/jetski/language_server/rpcs_workspace.go:160`, 544 bytes).
     /// The port of it is pending: 11 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_workspace_edit_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_workspace_edit_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:160".to_string() })
@@ -1000,7 +1000,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRepoInfos` (`third_party/jetski/language_server/rpcs_workspace.go:184`, 1744 bytes).
     /// The port of it is pending: 18 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_repo_infos(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_repo_infos(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:184".to_string() })
@@ -1010,7 +1010,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListGobRepos` (`third_party/jetski/language_server/rpcs_workspace.go:386`, 384 bytes).
     /// The port of it is pending: 6 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_gob_repos(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_gob_repos(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:386".to_string() })
@@ -1020,7 +1020,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceInfos` (`third_party/jetski/language_server/rpcs_workspace.go:223`, 928 bytes).
     /// The port of it is pending: 15 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_workspace_infos(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_workspace_infos(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceInfosRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceInfosResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:223".to_string() })
@@ -1030,7 +1030,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetLocalUserInfo` (`third_party/jetski/language_server/rpcs_local_user_info.go:36`, 384 bytes).
     /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_local_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_local_user_info(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_local_user_info.go:36".to_string() })
@@ -1040,7 +1040,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveWorkspaceUrlPreview` (`third_party/jetski/language_server/rpcs_url_preview.go:20`, 1200 bytes).
     /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn resolve_workspace_url_preview(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn resolve_workspace_url_preview(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_url_preview.go:20".to_string() })
@@ -1050,7 +1050,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchDriveFiles` (`third_party/jetski/language_server/rpcs_drive_search.go:127`, 720 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn search_drive_files(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search_drive_files(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_drive_search.go:127".to_string() })
@@ -1060,7 +1060,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListContextProviders` (`third_party/jetski/language_server/rpcs_context_provider.go:55`, 1936 bytes).
     /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_context_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_context_providers(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListContextProvidersRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListContextProvidersResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_context_provider.go:55".to_string() })
@@ -1070,7 +1070,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchContext` (`third_party/jetski/language_server/rpcs_context_provider.go:179`, 2416 bytes).
     /// The port of it is pending: 16 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn search_context(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search_context(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `provider_id` first and answers this message,
@@ -1089,7 +1089,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveContextUri` (`third_party/jetski/language_server/rpcs_context_provider.go:246`, 2416 bytes).
     /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn resolve_context_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn resolve_context_uri(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `uri` first and answers this message,
@@ -1108,7 +1108,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetChangelistStatus` (`third_party/jetski/language_server/rpcs_cl_status.go:28`, 320 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_changelist_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_changelist_status(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelistStatusRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelistStatusResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cl_status.go:28".to_string() })
@@ -1118,7 +1118,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceChangelists` (`third_party/jetski/language_server/rpcs_cl_status.go:47`, 1984 bytes).
     /// The port of it is pending: 14 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_workspace_changelists(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_workspace_changelists(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cl_status.go:47".to_string() })
@@ -1128,7 +1128,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateWorktree` (`third_party/jetski/language_server/rpcs_worktree.go:53`, 704 bytes).
     /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_worktree(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_worktree.go:53".to_string() })
@@ -1138,7 +1138,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteWorktree` (`third_party/jetski/language_server/rpcs_worktree.go:98`, 1472 bytes).
     /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_worktree(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteWorktreeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeleteWorktreeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_worktree.go:98".to_string() })
@@ -1148,7 +1148,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckoutWorktree` (`third_party/jetski/language_server/rpcs_worktree.go:158`, 1872 bytes).
     /// The port of it is pending: 15 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn checkout_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn checkout_worktree(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_worktree.go:158".to_string() })
@@ -1158,7 +1158,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorktreeDiff` (`third_party/jetski/language_server/rpcs_worktree.go:240`, 1056 bytes).
     /// The port of it is pending: 9 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_worktree_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_worktree_diff(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorktreeDiffRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetWorktreeDiffResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_worktree.go:240".to_string() })
@@ -1168,7 +1168,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetBattleWorktreeDiff` (`third_party/jetski/language_server/rpcs_worktree.go:284`, 560 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_battle_worktree_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_battle_worktree_diff(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_worktree.go:284".to_string() })
@@ -1176,7 +1176,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateCitcWorkspace` of the original.
     ///
     /// The original answers, verbatim: `CreateCitcWorkspace is not available in external builds`.
-    fn create_citc_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_citc_workspace(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "CreateCitcWorkspace is not available in external builds".to_string() })
     }
@@ -1185,7 +1185,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetWorkingDirectories` (`third_party/jetski/language_server/rpcs_miscellaneous.go:590`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn set_working_directories(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn set_working_directories(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:590".to_string() })
@@ -1195,7 +1195,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkingDirectories` (`third_party/jetski/language_server/rpcs_miscellaneous.go:598`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_working_directories(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_working_directories(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:598".to_string() })
@@ -1203,7 +1203,7 @@ pub trait LanguageServerService {
     /// The RPC `GetJJWorktrees` of the original.
     ///
     /// The original answers, verbatim: `GetJJWorktrees is not available in external builds`.
-    fn get_j_j_worktrees(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_j_j_worktrees(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "GetJJWorktrees is not available in external builds".to_string() })
     }
@@ -1212,7 +1212,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRevisionArtifact` (`third_party/jetski/language_server/rpcs_revision.go:53`, 832 bytes).
     /// The port of it is pending: 13 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_revision_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_revision_artifact(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `repo_path_uri` first and answers this message,
@@ -1231,7 +1231,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetVersionControlState` (`third_party/jetski/language_server/rpcs_version_control.go:29`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_version_control_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_version_control_state(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:29".to_string() })
@@ -1241,7 +1241,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchVersionControlState` (`third_party/jetski/language_server/rpcs_version_control.go:42`, 3184 bytes).
     /// The port of it is pending: 20 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn watch_version_control_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn watch_version_control_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `workspace_uri` first and answers this message,
@@ -1260,7 +1260,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetVersionControlFileContent` (`third_party/jetski/language_server/rpcs_version_control.go:245`, 2128 bytes).
     /// The port of it is pending: 12 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_version_control_file_content(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_version_control_file_content(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetVersionControlFileContentRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetVersionControlFileContentResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:245".to_string() })
@@ -1270,7 +1270,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCommitDetails` (`third_party/jetski/language_server/rpcs_version_control.go:300`, 1584 bytes).
     /// The port of it is pending: 13 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_commit_details(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_commit_details(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCommitDetailsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCommitDetailsResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `commit_id` first and answers this message,
@@ -1289,7 +1289,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckoutCommit` (`third_party/jetski/language_server/rpcs_version_control.go:344`, 1680 bytes).
     /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn checkout_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn checkout_commit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `commit_id` first and answers this message,
@@ -1308,7 +1308,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DiscardFileChanges` (`third_party/jetski/language_server/rpcs_version_control.go:384`, 2592 bytes).
     /// The port of it is pending: 13 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn discard_file_changes(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn discard_file_changes(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DiscardFileChangesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DiscardFileChangesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:384".to_string() })
@@ -1316,119 +1316,119 @@ pub trait LanguageServerService {
     /// The RPC `FigSync` of the original.
     ///
     /// The original answers, verbatim: `Fig is not supported on this platform`.
-    fn fig_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn fig_sync(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `FigCommit` of the original.
     ///
     /// The original answers, verbatim: `Fig is not supported on this platform`.
-    fn fig_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn fig_commit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `FigAmend` of the original.
     ///
     /// The original answers, verbatim: `Fig is not supported on this platform`.
-    fn fig_amend(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn fig_amend(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `FigUpload` of the original.
     ///
     /// The original answers, verbatim: `Fig is not supported on this platform`.
-    fn fig_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn fig_upload(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `JjSync` of the original.
     ///
     /// The original answers, verbatim: `jj is not supported on this platform`.
-    fn jj_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jj_sync(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjCommit` of the original.
     ///
     /// The original answers, verbatim: `jj is not supported on this platform`.
-    fn jj_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jj_commit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjSquash` of the original.
     ///
     /// The original answers, verbatim: `jj is not supported on this platform`.
-    fn jj_squash(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jj_squash(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjUpload` of the original.
     ///
     /// The original answers, verbatim: `jj is not supported on this platform`.
-    fn jj_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jj_upload(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjAbandon` of the original.
     ///
     /// The original answers, verbatim: `jj is not supported on this platform`.
-    fn jj_abandon(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jj_abandon(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `CogSync` of the original.
     ///
     /// The original answers, verbatim: `Cog is not supported on this platform`.
-    fn cog_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn cog_sync(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `CogCommit` of the original.
     ///
     /// The original answers, verbatim: `Cog is not supported on this platform`.
-    fn cog_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn cog_commit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `CogUpload` of the original.
     ///
     /// The original answers, verbatim: `Cog is not supported on this platform`.
-    fn cog_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn cog_upload(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `CogSquash` of the original.
     ///
     /// The original answers, verbatim: `Cog is not supported on this platform`.
-    fn cog_squash(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn cog_squash(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `RepoSync` of the original.
     ///
     /// The original answers, verbatim: `Repo is not supported on this platform`.
-    fn repo_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn repo_sync(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
     /// The RPC `RepoCommit` of the original.
     ///
     /// The original answers, verbatim: `Repo is not supported on this platform`.
-    fn repo_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn repo_commit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
     /// The RPC `RepoAmend` of the original.
     ///
     /// The original answers, verbatim: `Repo is not supported on this platform`.
-    fn repo_amend(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn repo_amend(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
     /// The RPC `RepoUpload` of the original.
     ///
     /// The original answers, verbatim: `Repo is not supported on this platform`.
-    fn repo_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn repo_upload(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
@@ -1437,7 +1437,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitStage` (`third_party/jetski/language_server/rpcs_version_control.go:450`, 2112 bytes).
     /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn git_stage(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn git_stage(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GitStageRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitStageResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:450".to_string() })
@@ -1447,7 +1447,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitUnstage` (`third_party/jetski/language_server/rpcs_version_control.go:505`, 2112 bytes).
     /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn git_unstage(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn git_unstage(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GitUnstageRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitUnstageResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:505".to_string() })
@@ -1457,7 +1457,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitCommit` (`third_party/jetski/language_server/rpcs_version_control.go:560`, 1216 bytes).
     /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn git_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn git_commit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `message` first and answers this message,
@@ -1476,7 +1476,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitDiscard` (`third_party/jetski/language_server/rpcs_version_control.go:600`, 2096 bytes).
     /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn git_discard(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn git_discard(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:600".to_string() })
@@ -1486,7 +1486,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitPush` (`third_party/jetski/language_server/rpcs_version_control.go:681`, 448 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn git_push(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn git_push(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GitPushRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitPushResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:681".to_string() })
@@ -1496,7 +1496,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateCommitMessage` (`third_party/jetski/language_server/rpcs_commit_messages.go:42`, 432 bytes).
     /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn generate_commit_message(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn generate_commit_message(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GenerateCommitMessageRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GenerateCommitMessageResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_commit_messages.go:42".to_string() })
@@ -1506,7 +1506,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordCommitMessageSave` (`third_party/jetski/language_server/rpcs_commit_messages.go:72`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_commit_message_save(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_commit_message_save(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordCommitMessageSaveRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordCommitMessageSaveResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_commit_messages.go:72".to_string() })
@@ -1516,7 +1516,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdatePRForWorktree` (`third_party/jetski/language_server/rpcs_pull_request.go:15`, 288 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn update_p_r_for_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_p_r_for_worktree(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdatePRForWorktreeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UpdatePRForWorktreeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_pull_request.go:15".to_string() })
@@ -1524,21 +1524,21 @@ pub trait LanguageServerService {
     /// The RPC `SendActionToChatPanel` of the original.
     ///
     /// The original answers, verbatim: `SendActionToChatPanel is deprecated and unimplemented`.
-    fn send_action_to_chat_panel(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_action_to_chat_panel(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "SendActionToChatPanel is deprecated and unimplemented".to_string() })
     }
     /// The RPC `GetUserSettings` of the original.
     ///
     /// The original answers, verbatim: `unimplemented`.
-    fn get_user_settings(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_user_settings(&self, request: crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserSettingsResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `SetUserSettings` of the original.
     ///
     /// The original answers, verbatim: `unimplemented`.
-    fn set_user_settings(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn set_user_settings(&self, request: crate::antigravity_rpc::contract::genai::SetUserSettingsRequest) -> Result<crate::antigravity_rpc::contract::genai::SetUserSettingsResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "unimplemented".to_string() })
     }
@@ -1547,7 +1547,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FetchUserInfo` (`third_party/jetski/language_server/rpcs_seat_management.go:115`, 256 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn fetch_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn fetch_user_info(&self, request: crate::antigravity_rpc::contract::genai::FetchUserInfoRequest) -> Result<crate::antigravity_rpc::contract::genai::FetchUserInfoResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:115".to_string() })
@@ -1557,7 +1557,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetUserInfo` (`third_party/jetski/language_server/rpcs_seat_management.go:129`, 272 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn set_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn set_user_info(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:129".to_string() })
@@ -1567,7 +1567,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetDebugDiagnostics` (`third_party/jetski/language_server/rpcs_miscellaneous.go:49`, 288 bytes).
     /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_debug_diagnostics(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_debug_diagnostics(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:49".to_string() })
@@ -1577,7 +1577,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DumpFlightRecorder` (`third_party/jetski/language_server/rpcs_miscellaneous.go:65`, 352 bytes).
     /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn dump_flight_recorder(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn dump_flight_recorder(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:65".to_string() })
@@ -1587,7 +1587,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DumpPprof` (`third_party/jetski/language_server/rpcs_miscellaneous.go:82`, 960 bytes).
     /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn dump_pprof(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn dump_pprof(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:82".to_string() })
@@ -1597,7 +1597,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserAnalyticsSummary` (`third_party/jetski/language_server/rpcs_analytics.go:53`, 144 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_user_analytics_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_user_analytics_summary(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_analytics.go:53".to_string() })
@@ -1607,7 +1607,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserStatus` (`third_party/jetski/language_server/rpcs_seat_management.go:81`, 336 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_user_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_user_status(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:81".to_string() })
@@ -1617,7 +1617,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetProfileData` (`third_party/jetski/language_server/rpcs_seat_management.go:98`, 256 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_profile_data(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_profile_data(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:98".to_string() })
@@ -1627,7 +1627,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetChangelog` (`third_party/jetski/language_server/rpcs_miscellaneous.go:294`, 1136 bytes).
     /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_changelog(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_changelog(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelogRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelogResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:294".to_string() })
@@ -1637,7 +1637,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetupUniversitySandbox` (`third_party/jetski/language_server/rpcs_miscellaneous.go:375`, 2800 bytes).
     /// The port of it is pending: 22 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
-    fn setup_university_sandbox(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn setup_university_sandbox(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetupUniversitySandboxRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetupUniversitySandboxResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:375".to_string() })
@@ -1647,7 +1647,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Exit` (`third_party/jetski/language_server/server.go:3135`, 352 bytes).
     /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn exit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn exit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ExitRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ExitResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/server.go:3135".to_string() })
@@ -1657,7 +1657,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Restart` (`third_party/jetski/language_server/server.go:3148`, 368 bytes).
     /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn restart(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn restart(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RestartRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RestartResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/server.go:3148".to_string() })
@@ -1665,28 +1665,28 @@ pub trait LanguageServerService {
     /// The RPC `ResetOnboarding` of the original.
     ///
     /// The original answers, verbatim: `ResetOnboarding is deprecated and no longer supported`.
-    fn reset_onboarding(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn reset_onboarding(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "ResetOnboarding is deprecated and no longer supported".to_string() })
     }
     /// The RPC `SkipOnboarding` of the original.
     ///
     /// The original answers, verbatim: `SkipOnboarding is deprecated and no longer supported`.
-    fn skip_onboarding(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn skip_onboarding(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "SkipOnboarding is deprecated and no longer supported".to_string() })
     }
     /// The RPC `GetTermsOfService` of the original.
     ///
     /// The original answers, verbatim: `GetTermsOfService is deprecated and no longer supported`.
-    fn get_terms_of_service(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_terms_of_service(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "GetTermsOfService is deprecated and no longer supported".to_string() })
     }
     /// The RPC `AcceptTermsOfService` of the original.
     ///
     /// The original answers, verbatim: `AcceptTermsOfService is deprecated and no longer supported`.
-    fn accept_terms_of_service(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn accept_terms_of_service(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "AcceptTermsOfService is deprecated and no longer supported".to_string() })
     }
@@ -1695,7 +1695,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListLicenses` (`third_party/jetski/language_server/rpcs_auth.go:140`, 1040 bytes).
     /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_licenses(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_licenses(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:140".to_string() })
@@ -1705,7 +1705,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SelectLicense` (`third_party/jetski/language_server/rpcs_auth.go:168`, 720 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn select_license(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn select_license(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:168".to_string() })
@@ -1715,7 +1715,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SelfAssignLicense` (`third_party/jetski/language_server/rpcs_auth.go:191`, 1280 bytes).
     /// The port of it is pending: 15 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn self_assign_license(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn self_assign_license(&self, request: crate::antigravity_rpc::contract::google_ai_generativelanguage_v1main::SelfAssignLicenseRequest) -> Result<crate::antigravity_rpc::contract::google_ai_generativelanguage_v1main::SelfAssignLicenseResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:191".to_string() })
@@ -1725,7 +1725,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectoryDebug` (`third_party/jetski/language_server/rpcs_cortex.go:29`, 944 bytes).
     /// The port of it is pending: 19 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_user_trajectory_debug(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_user_trajectory_debug(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:29".to_string() })
@@ -1735,7 +1735,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectoryDescriptions` (`third_party/jetski/language_server/rpcs_cortex.go:109`, 1120 bytes).
     /// The port of it is pending: 17 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_user_trajectory_descriptions(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_user_trajectory_descriptions(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDescriptionsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDescriptionsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:109".to_string() })
@@ -1750,28 +1750,28 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadeMemories` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn get_cascade_memories(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_memories(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `DeleteCascadeMemory` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn delete_cascade_memory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_cascade_memory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `UpdateCascadeMemory` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn update_cascade_memory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_cascade_memory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `GetUserMemories` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn get_user_memories(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_user_memories(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
@@ -1780,7 +1780,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateConversationAnnotations` (`third_party/jetski/language_server/rpcs_cascade.go:1086`, 1376 bytes).
     /// The port of it is pending: 22 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn update_conversation_annotations(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_conversation_annotations(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1086".to_string() })
@@ -1790,7 +1790,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartCascade` (`third_party/jetski/language_server/rpcs_backend.go:195`, 752 bytes).
     /// The port of it is pending: 14 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn start_cascade(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn start_cascade(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:195".to_string() })
@@ -1800,7 +1800,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadSharedTrajectory` (`third_party/jetski/language_server/rpcs_cascade.go:1795`, 1264 bytes).
     /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn load_shared_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn load_shared_trajectory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `path` first and answers this message,
@@ -1819,7 +1819,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSlashCommands` (`third_party/jetski/language_server/rpcs_backend.go:240`, 352 bytes).
     /// The port of it is pending: 6 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_slash_commands(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_slash_commands(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSlashCommandsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSlashCommandsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:240".to_string() })
@@ -1829,7 +1829,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartBattleMode` (`third_party/jetski/language_server/rpcs_cascade.go:765`, 1728 bytes).
     /// The port of it is pending: 18 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn start_battle_mode(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn start_battle_mode(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:765".to_string() })
@@ -1839,7 +1839,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetContribVariants` (`third_party/jetski/language_server/rpcs_cascade.go:755`, 208 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_contrib_variants(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_contrib_variants(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetContribVariantsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetContribVariantsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:755".to_string() })
@@ -1849,7 +1849,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndBattleMode` (`third_party/jetski/language_server/rpcs_cascade.go:111`, 1280 bytes).
     /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn end_battle_mode(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn end_battle_mode(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::EndBattleModeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::EndBattleModeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:111".to_string() })
@@ -1859,7 +1859,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EliminateBattleModeArm` (`third_party/jetski/language_server/rpcs_cascade.go:158`, 1008 bytes).
     /// The port of it is pending: 10 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn eliminate_battle_mode_arm(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn eliminate_battle_mode_arm(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::EliminateBattleModeArmRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::EliminateBattleModeArmResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `eliminated_conversation_id` first and answers this message,
@@ -1876,7 +1876,7 @@ pub trait LanguageServerService {
     /// The RPC `SetOrVerifyStaticConfig` of the original.
     ///
     /// The original answers, verbatim: `SetOrVerifyStaticConfig is deprecated and unimplemented`.
-    fn set_or_verify_static_config(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn set_or_verify_static_config(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "SetOrVerifyStaticConfig is deprecated and unimplemented".to_string() })
     }
@@ -1885,7 +1885,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForkConversation` (`third_party/jetski/language_server/rpcs_fork_conversation.go:25`, 3152 bytes).
     /// The port of it is pending: 20 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn fork_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn fork_conversation(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ForkConversationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ForkConversationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_fork_conversation.go:25".to_string() })
@@ -1895,7 +1895,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CancelCascadeInvocation` (`third_party/jetski/language_server/rpcs_backend.go:280`, 288 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn cancel_cascade_invocation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn cancel_cascade_invocation(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:280".to_string() })
@@ -1905,7 +1905,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForceStopCascadeTree` (`third_party/jetski/language_server/rpcs_cascade.go:475`, 288 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn force_stop_cascade_tree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn force_stop_cascade_tree(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:475".to_string() })
@@ -1915,7 +1915,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CancelCascadeSteps` (`third_party/jetski/language_server/rpcs_cascade.go:492`, 304 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn cancel_cascade_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn cancel_cascade_steps(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeStepsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeStepsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:492".to_string() })
@@ -1923,7 +1923,7 @@ pub trait LanguageServerService {
     /// The RPC `SendStepsToBackground` of the original.
     ///
     /// The original answers, verbatim: `SendStepsToBackground is deprecated and unimplemented`.
-    fn send_steps_to_background(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_steps_to_background(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "SendStepsToBackground is deprecated and unimplemented".to_string() })
     }
@@ -1932,7 +1932,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SkipBrowserSubagent` (`third_party/jetski/language_server/rpcs_cascade.go:513`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn skip_browser_subagent(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn skip_browser_subagent(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:513".to_string() })
@@ -1942,7 +1942,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeModelConfigData` (`third_party/jetski/language_server/rpcs_cascade.go:1491`, 288 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_model_config_data(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_model_config_data(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeModelConfigDataRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1491".to_string() })
@@ -1952,7 +1952,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendUserCascadeMessage` (`third_party/jetski/language_server/rpcs_backend.go:296`, 544 bytes).
     /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn send_user_cascade_message(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_user_cascade_message(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:296".to_string() })
@@ -1962,7 +1962,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DetectBattleModeAutoTrigger` (`third_party/jetski/language_server/rpcs_cascade.go:530`, 1968 bytes).
     /// The port of it is pending: 18 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn detect_battle_mode_auto_trigger(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn detect_battle_mode_auto_trigger(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:530".to_string() })
@@ -1972,7 +1972,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignalExecutableIdle` (`third_party/jetski/language_server/rpcs_cascade.go:595`, 368 bytes).
     /// The port of it is pending: 8 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn signal_executable_idle(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn signal_executable_idle(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SignalExecutableIdleRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SignalExecutableIdleResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `cascade_id` first and answers this message,
@@ -1991,7 +1991,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WaitForConversationFullyIdle` (`third_party/jetski/language_server/rpcs_cascade.go:612`, 592 bytes).
     /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn wait_for_conversation_fully_idle(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn wait_for_conversation_fully_idle(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::WaitForConversationFullyIdleRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WaitForConversationFullyIdleResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `conversation_id` first and answers this message,
@@ -2008,14 +2008,14 @@ pub trait LanguageServerService {
     /// The RPC `SendAllQueuedMessages` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn send_all_queued_messages(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_all_queued_messages(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `DeleteQueuedUserInputStep` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn delete_queued_user_input_step(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_queued_user_input_step(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
@@ -2024,7 +2024,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RevertToCascadeStep` (`third_party/jetski/language_server/rpcs_cascade.go:658`, 400 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn revert_to_cascade_step(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn revert_to_cascade_step(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RevertToCascadeStepRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RevertToCascadeStepResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:658".to_string() })
@@ -2034,7 +2034,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRevertPreview` (`third_party/jetski/language_server/rpcs_cascade.go:84`, 496 bytes).
     /// The port of it is pending: 10 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_revert_preview(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_revert_preview(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `cascade_id` first and answers this message,
@@ -2051,7 +2051,7 @@ pub trait LanguageServerService {
     /// The RPC `RecordUserStepSnapshot` of the original.
     ///
     /// The original answers, verbatim: `unimplemented`.
-    fn record_user_step_snapshot(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_user_step_snapshot(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "unimplemented".to_string() })
     }
@@ -2060,7 +2060,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllCascadeTrajectories` (`third_party/jetski/language_server/rpcs_cascade.go:198`, 976 bytes).
     /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_all_cascade_trajectories(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_all_cascade_trajectories(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:198".to_string() })
@@ -2070,7 +2070,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HandleCascadeUserInteraction` (`third_party/jetski/language_server/rpcs_backend.go:318`, 432 bytes).
     /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn handle_cascade_user_interaction(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn handle_cascade_user_interaction(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:318".to_string() })
@@ -2080,7 +2080,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AcknowledgeCascadeCodeEdit` (`third_party/jetski/language_server/rpcs_cascade.go:689`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn acknowledge_cascade_code_edit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn acknowledge_cascade_code_edit(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:689".to_string() })
@@ -2090,7 +2090,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AcknowledgeCodeActionStep` (`third_party/jetski/language_server/rpcs_cascade.go:696`, 304 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn acknowledge_code_action_step(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn acknowledge_code_action_step(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:696".to_string() })
@@ -2100,7 +2100,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCodeValidationStates` (`third_party/jetski/language_server/rpcs_cascade.go:708`, 1072 bytes).
     /// The port of it is pending: 18 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_code_validation_states(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_code_validation_states(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeValidationStatesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeValidationStatesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:708".to_string() })
@@ -2110,7 +2110,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteCascadeTrajectory` (`third_party/jetski/language_server/rpcs_backend.go:352`, 288 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_cascade_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_cascade_trajectory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:352".to_string() })
@@ -2120,7 +2120,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetConversationMetadata` (`third_party/jetski/language_server/rpcs_cascade.go:248`, 448 bytes).
     /// The port of it is pending: 9 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_conversation_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_conversation_metadata(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetConversationMetadataRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetConversationMetadataResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `conversation_id` first and answers this message,
@@ -2139,7 +2139,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTurnDiff` (`third_party/jetski/language_server/rpcs_backend.go:371`, 272 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_turn_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_turn_diff(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:371".to_string() })
@@ -2149,7 +2149,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTrajectoryFileDiffs` (`third_party/jetski/language_server/rpcs_trajectory_file_diffs.go:17`, 608 bytes).
     /// The port of it is pending: 10 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_trajectory_file_diffs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_trajectory_file_diffs(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetTrajectoryFileDiffsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetTrajectoryFileDiffsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_trajectory_file_diffs.go:17".to_string() })
@@ -2159,7 +2159,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCodeActionDiff` (`third_party/jetski/language_server/rpcs_backend.go:388`, 272 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_code_action_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_code_action_diff(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::GetCodeActionDiffRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::GetCodeActionDiffResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:388".to_string() })
@@ -2167,7 +2167,7 @@ pub trait LanguageServerService {
     /// The RPC `InitializeCascadePanelState` of the original.
     ///
     /// The original answers, verbatim: `unimplemented`.
-    fn initialize_cascade_panel_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn initialize_cascade_panel_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "unimplemented".to_string() })
     }
@@ -2197,7 +2197,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamAgentStateUpdates` (`third_party/jetski/language_server/rpcs_backend.go:339`, 192 bytes).
     /// The port of it is pending: 3 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn stream_agent_state_updates(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn stream_agent_state_updates(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::StreamAgentStateUpdatesRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::StreamAgentStateUpdatesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:339".to_string() })
@@ -2215,7 +2215,7 @@ pub trait LanguageServerService {
     /// The RPC `ForceBackgroundResearchRefresh` of the original.
     ///
     /// The original answers, verbatim: `background research not implemented`.
-    fn force_background_research_refresh(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn force_background_research_refresh(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "background research not implemented".to_string() })
     }
@@ -2224,7 +2224,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveOutstandingSteps` (`third_party/jetski/language_server/rpcs_cascade.go:1022`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn resolve_outstanding_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn resolve_outstanding_steps(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1022".to_string() })
@@ -2234,7 +2234,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RefreshMcpServers` (`third_party/jetski/language_server/rpcs_cascade.go:1165`, 544 bytes).
     /// The port of it is pending: 10 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn refresh_mcp_servers(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn refresh_mcp_servers(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1165".to_string() })
@@ -2244,7 +2244,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ToggleMcpServer` (`third_party/jetski/language_server/rpcs_cascade.go:1190`, 352 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn toggle_mcp_server(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn toggle_mcp_server(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1190".to_string() })
@@ -2254,7 +2254,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMcpServerStates` (`third_party/jetski/language_server/rpcs_cascade.go:1234`, 176 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_mcp_server_states(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_mcp_server_states(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1234".to_string() })
@@ -2264,7 +2264,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToMcpServerStates` (`third_party/jetski/language_server/rpcs_cascade.go:1246`, 672 bytes).
     /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn subscribe_to_mcp_server_states(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn subscribe_to_mcp_server_states(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1246".to_string() })
@@ -2274,7 +2274,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CompleteMcpOAuth` (`third_party/jetski/language_server/rpcs_cascade.go:1304`, 256 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn complete_mcp_o_auth(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn complete_mcp_o_auth(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1304".to_string() })
@@ -2284,7 +2284,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DisconnectMcpOAuth` (`third_party/jetski/language_server/rpcs_cascade.go:1317`, 256 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn disconnect_mcp_o_auth(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn disconnect_mcp_o_auth(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1317".to_string() })
@@ -2294,7 +2294,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamTerminalShellCommand` (`third_party/jetski/language_server/rpcs_terminal.go:26`, 1552 bytes).
     /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn stream_terminal_shell_command(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn stream_terminal_shell_command(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::TerminalShellCommandStreamChunk) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StreamTerminalShellCommandResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_terminal.go:26".to_string() })
@@ -2304,7 +2304,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateTerminal` (`third_party/jetski/language_server/rpcs_local_terminal.go:92`, 3072 bytes).
     /// The port of it is pending: 21 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_terminal(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::CreateTerminalRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::CreateTerminalResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_local_terminal.go:92".to_string() })
@@ -2314,7 +2314,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamTerminalOutput` (`third_party/jetski/language_server/rpcs_local_terminal.go:183`, 3024 bytes).
     /// The port of it is pending: 22 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn stream_terminal_output(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn stream_terminal_output(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::StreamTerminalOutputRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::StreamTerminalOutputResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_local_terminal.go:183".to_string() })
@@ -2324,7 +2324,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendTerminalInput` (`third_party/jetski/language_server/rpcs_local_terminal.go:311`, 1680 bytes).
     /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn send_terminal_input(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_terminal_input(&self, request: crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputRequest) -> Result<crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `input_stream_id` first and answers this message,
@@ -2343,7 +2343,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CloseTerminal` (`third_party/jetski/language_server/rpcs_local_terminal.go:366`, 1024 bytes).
     /// The port of it is pending: 17 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn close_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn close_terminal(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_local_terminal.go:366".to_string() })
@@ -2353,7 +2353,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListTerminals` (`third_party/jetski/language_server/rpcs_local_terminal.go:396`, 1792 bytes).
     /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_terminals(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_terminals(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_local_terminal.go:396".to_string() })
@@ -2363,7 +2363,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetModelResponse` (`third_party/jetski/language_server/rpcs_cascade.go:1661`, 1024 bytes).
     /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_model_response(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_model_response(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1661".to_string() })
@@ -2373,7 +2373,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SaveMediaAsArtifact` (`third_party/jetski/language_server/rpcs_cascade.go:1594`, 912 bytes).
     /// The port of it is pending: 11 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn save_media_as_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn save_media_as_artifact(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1594".to_string() })
@@ -2383,7 +2383,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteMediaArtifact` (`third_party/jetski/language_server/rpcs_cascade.go:1623`, 864 bytes).
     /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_media_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_media_artifact(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteMediaArtifactRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeleteMediaArtifactResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1623".to_string() })
@@ -2393,7 +2393,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWebDocsOptions` (`third_party/jetski/language_server/rpcs_cascade.go:1474`, 448 bytes).
     /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_web_docs_options(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_web_docs_options(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1474".to_string() })
@@ -2403,7 +2403,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateDevExperiments` (`third_party/jetski/language_server/rpcs_miscellaneous.go:501`, 224 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn update_dev_experiments(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_dev_experiments(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:501".to_string() })
@@ -2413,7 +2413,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetBaseExperiments` (`third_party/jetski/language_server/rpcs_miscellaneous.go:511`, 208 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn set_base_experiments(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn set_base_experiments(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:511".to_string() })
@@ -2423,7 +2423,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUnleashData` (`third_party/jetski/language_server/rpcs_miscellaneous.go:525`, 496 bytes).
     /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_unleash_data(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_unleash_data(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:525".to_string() })
@@ -2433,7 +2433,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMendelFlags` (`third_party/jetski/language_server/rpcs_miscellaneous.go:676`, 432 bytes).
     /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_mendel_flags(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_mendel_flags(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:676".to_string() })
@@ -2443,7 +2443,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetModelStatuses` (`third_party/jetski/language_server/rpcs_miscellaneous.go:193`, 80 bytes).
     /// The port of it is pending: 2 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_model_statuses(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_model_statuses(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:193".to_string() })
@@ -2453,7 +2453,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllWorkflows` (`third_party/jetski/language_server/rpcs_customizations.go:333`, 320 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_all_workflows(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_all_workflows(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:333".to_string() })
@@ -2461,14 +2461,14 @@ pub trait LanguageServerService {
     /// The RPC `GetAllCustomAgentConfigs` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn get_all_custom_agent_configs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_all_custom_agent_configs(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
     /// The RPC `CopyBuiltinWorkflowToWorkspace` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn copy_builtin_workflow_to_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn copy_builtin_workflow_to_workspace(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
@@ -2477,7 +2477,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllRules` (`third_party/jetski/language_server/rpcs_customizations.go:265`, 320 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_all_rules(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_all_rules(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllRulesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllRulesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:265".to_string() })
@@ -2487,7 +2487,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllSkills` (`third_party/jetski/language_server/rpcs_customizations.go:353`, 544 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_all_skills(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_all_skills(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:353".to_string() })
@@ -2497,7 +2497,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCustomizationStates` (`third_party/jetski/language_server/rpcs_customizations.go:284`, 768 bytes).
     /// The port of it is pending: 9 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_customization_states(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_customization_states(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:284".to_string() })
@@ -2505,21 +2505,21 @@ pub trait LanguageServerService {
     /// The RPC `GetSkillMarketplaceLink` of the original.
     ///
     /// The original answers, verbatim: `GetSkillMarketplaceLink is only available in Google environments`.
-    fn get_skill_marketplace_link(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_skill_marketplace_link(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "GetSkillMarketplaceLink is only available in Google environments".to_string() })
     }
     /// The RPC `GenerateSkillInstallationCL` of the original.
     ///
     /// The original answers, verbatim: `GenerateSkillInstallationCL is only available in Google environments`.
-    fn generate_skill_installation_c_l(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn generate_skill_installation_c_l(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "GenerateSkillInstallationCL is only available in Google environments".to_string() })
     }
     /// The RPC `SearchMarketplaceCustomizations` of the original.
     ///
     /// The original answers, verbatim: `SearchMarketplaceCustomizations is only available in Google environments`.
-    fn search_marketplace_customizations(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search_marketplace_customizations(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "SearchMarketplaceCustomizations is only available in Google environments".to_string() })
     }
@@ -2528,7 +2528,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ScanSkillsConfigFile` (`third_party/jetski/language_server/rpcs_customizations.go:402`, 1216 bytes).
     /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn scan_skills_config_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn scan_skills_config_file(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ScanSkillsConfigFileRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ScanSkillsConfigFileResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `workspace_uri` first and answers this message,
@@ -2547,7 +2547,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListMcpResources` (`third_party/jetski/language_server/rpcs_cascade.go:1331`, 512 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_mcp_resources(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_mcp_resources(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpResourcesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpResourcesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1331".to_string() })
@@ -2557,7 +2557,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListMcpPrompts` (`third_party/jetski/language_server/rpcs_cascade.go:1385`, 864 bytes).
     /// The port of it is pending: 12 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_mcp_prompts(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_mcp_prompts(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1385".to_string() })
@@ -2567,7 +2567,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMcpPrompt` (`third_party/jetski/language_server/rpcs_cascade.go:1413`, 576 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_mcp_prompt(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_mcp_prompt(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpPromptRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpPromptResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1413".to_string() })
@@ -2577,7 +2577,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateEnterpriseExperimentsFromUrl` (`third_party/jetski/language_server/rpcs_config.go:18`, 400 bytes).
     /// The port of it is pending: 7 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn update_enterprise_experiments_from_url(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_enterprise_experiments_from_url(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateEnterpriseExperimentsFromUrlRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UpdateEnterpriseExperimentsFromUrlResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_config.go:18".to_string() })
@@ -2585,7 +2585,7 @@ pub trait LanguageServerService {
     /// The RPC `ImportFromCursor` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn import_from_cursor(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn import_from_cursor(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ImportFromCursorRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ImportFromCursorResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
@@ -2594,7 +2594,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateCustomizationFile` (`third_party/jetski/language_server/rpcs_customizations.go:313`, 480 bytes).
     /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_customization_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_customization_file(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateCustomizationFileRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateCustomizationFileResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:313".to_string() })
@@ -2604,7 +2604,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListCustomizationPathsByFile` (`third_party/jetski/language_server/rpcs_customizations.go:438`, 544 bytes).
     /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_customization_paths_by_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_customization_paths_by_file(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListCustomizationPathsByFileRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListCustomizationPathsByFileResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:438".to_string() })
@@ -2614,7 +2614,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCustomizationPathsFile` (`third_party/jetski/language_server/rpcs_customizations.go:458`, 304 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn update_customization_paths_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_customization_paths_file(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCustomizationPathsFileRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCustomizationPathsFileResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:458".to_string() })
@@ -2624,7 +2624,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTeamOrganizationalControls` (`third_party/jetski/language_server/rpcs_team_organizational_controls.go:13`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_team_organizational_controls(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_team_organizational_controls(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetTeamOrganizationalControlsRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetTeamOrganizationalControlsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_team_organizational_controls.go:13".to_string() })
@@ -2634,7 +2634,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordUserGrep` (`third_party/jetski/language_server/rpcs_context.go:267`, 384 bytes).
     /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_user_grep(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_user_grep(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserGrepRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserGrepResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_context.go:267".to_string() })
@@ -2644,7 +2644,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateTrajectoryShare` (`third_party/jetski/language_server/rpcs_cascade.go:1438`, 560 bytes).
     /// The port of it is pending: 9 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_trajectory_share(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_trajectory_share(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateTrajectoryShareRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateTrajectoryShareResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `cascade_id` first and answers this message,
@@ -2663,7 +2663,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectory` (`third_party/jetski/language_server/rpcs_backend.go:222`, 288 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_trajectory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:222".to_string() })
@@ -2673,7 +2673,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetArtifactSnapshots` (`third_party/jetski/language_server/rpcs_cascade.go:270`, 608 bytes).
     /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_artifact_snapshots(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_artifact_snapshots(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetArtifactSnapshotsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetArtifactSnapshotsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:270".to_string() })
@@ -2683,7 +2683,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectory` (`third_party/jetski/language_server/rpcs_cortex.go:73`, 944 bytes).
     /// The port of it is pending: 12 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_user_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_user_trajectory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:73".to_string() })
@@ -2693,7 +2693,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectorySteps` (`third_party/jetski/language_server/rpcs_cascade.go:296`, 1120 bytes).
     /// The port of it is pending: 16 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_trajectory_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_trajectory_steps(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryStepsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryStepsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:296".to_string() })
@@ -2703,7 +2703,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectoryGeneratorMetadata` (`third_party/jetski/language_server/rpcs_cascade.go:352`, 1056 bytes).
     /// The port of it is pending: 16 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_trajectory_generator_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_trajectory_generator_metadata(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryGeneratorMetadataRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryGeneratorMetadataResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:352".to_string() })
@@ -2713,7 +2713,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectoryExecutorMetadatas` (`third_party/jetski/language_server/rpcs_cascade.go:407`, 1040 bytes).
     /// The port of it is pending: 15 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_trajectory_executor_metadatas(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_trajectory_executor_metadatas(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryExecutorMetadatasRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryExecutorMetadatasResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:407".to_string() })
@@ -2723,7 +2723,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetPatchAndCodeChange` (`third_party/jetski/language_server/rpcs_workspace.go:309`, 448 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_patch_and_code_change(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_patch_and_code_change(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetPatchAndCodeChangeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetPatchAndCodeChangeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:309".to_string() })
@@ -2733,7 +2733,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ConvertTrajectoryToMarkdown` (`third_party/jetski/language_server/rpcs_cascade.go:453`, 320 bytes).
     /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn convert_trajectory_to_markdown(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn convert_trajectory_to_markdown(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ConvertTrajectoryToMarkdownRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ConvertTrajectoryToMarkdownResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:453".to_string() })
@@ -2743,7 +2743,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadTrajectory` (`third_party/jetski/language_server/rpcs_cascade.go:1462`, 320 bytes).
     /// The port of it is pending: 8 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn load_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn load_trajectory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::LoadTrajectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::LoadTrajectoryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1462".to_string() })
@@ -2753,7 +2753,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ImportProjectFromUrl` (`third_party/jetski/language_server/rpcs_import_external_projects.go:41`, 4480 bytes).
     /// The port of it is pending: 24 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn import_project_from_url(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn import_project_from_url(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ImportProjectFromUrlRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ImportProjectFromUrlResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_import_external_projects.go:41".to_string() })
@@ -2763,7 +2763,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAvailableCascadePlugins` (`third_party/jetski/language_server/rpcs_cascade_plugins.go:16`, 496 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_available_cascade_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_available_cascade_plugins(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAvailableCascadePluginsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAvailableCascadePluginsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade_plugins.go:16".to_string() })
@@ -2773,7 +2773,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).InstallCascadePlugin` (`third_party/jetski/language_server/rpcs_cascade_plugins.go:32`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn install_cascade_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn install_cascade_plugin(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::InstallCascadePluginRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::InstallCascadePluginResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade_plugins.go:32".to_string() })
@@ -2783,7 +2783,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadePluginById` (`third_party/jetski/language_server/rpcs_cascade_plugins.go:36`, 512 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_plugin_by_id(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_plugin_by_id(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadePluginByIdRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadePluginByIdResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade_plugins.go:36".to_string() })
@@ -2793,7 +2793,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllPlugins` (`third_party/jetski/language_server/rpcs_customizations.go:504`, 208 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_all_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_all_plugins(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllPluginsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllPluginsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:504".to_string() })
@@ -2803,7 +2803,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToPlugins` (`third_party/jetski/language_server/rpcs_customizations.go:514`, 640 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn subscribe_to_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn subscribe_to_plugins(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToPluginsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToPluginsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:514".to_string() })
@@ -2813,7 +2813,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetPlugin` (`third_party/jetski/language_server/rpcs_customizations.go:557`, 288 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_plugin(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetPluginRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetPluginResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:557".to_string() })
@@ -2823,7 +2823,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveCommandPlugin` (`third_party/jetski/language_server/rpcs_backend.go:261`, 416 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn resolve_command_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn resolve_command_plugin(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveCommandPluginRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveCommandPluginResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:261".to_string() })
@@ -2833,7 +2833,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListPluginAuthProviders` (`third_party/jetski/language_server/rpcs_plugin_auth.go:14`, 1280 bytes).
     /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_plugin_auth_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_plugin_auth_providers(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListPluginAuthProvidersRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListPluginAuthProvidersResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_plugin_auth.go:14".to_string() })
@@ -2843,7 +2843,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignInPluginAuthProvider` (`third_party/jetski/language_server/rpcs_plugin_auth.go:63`, 576 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn sign_in_plugin_auth_provider(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn sign_in_plugin_auth_provider(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SignInPluginAuthProviderRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SignInPluginAuthProviderResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_plugin_auth.go:63".to_string() })
@@ -2853,7 +2853,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignOutPluginAuthProvider` (`third_party/jetski/language_server/rpcs_plugin_auth.go:85`, 400 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn sign_out_plugin_auth_provider(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn sign_out_plugin_auth_provider(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SignOutPluginAuthProviderRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SignOutPluginAuthProviderResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_plugin_auth.go:85".to_string() })
@@ -2863,7 +2863,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartPluginAuthSignIn` (`third_party/jetski/language_server/rpcs_plugin_auth.go:99`, 672 bytes).
     /// The port of it is pending: 9 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn start_plugin_auth_sign_in(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn start_plugin_auth_sign_in(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::StartPluginAuthSignInRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StartPluginAuthSignInResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_plugin_auth.go:99".to_string() })
@@ -2873,7 +2873,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetBuildWithGooglePlugins` (`third_party/jetski/language_server/rpcs_customizations.go:573`, 288 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_build_with_google_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_build_with_google_plugins(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetBuildWithGooglePluginsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetBuildWithGooglePluginsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:573".to_string() })
@@ -2883,7 +2883,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DownloadBuildWithGooglePlugin` (`third_party/jetski/language_server/rpcs_customizations.go:648`, 3472 bytes).
     /// The port of it is pending: 19 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn download_build_with_google_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn download_build_with_google_plugin(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DownloadBuildWithGooglePluginRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DownloadBuildWithGooglePluginResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `plugin_id` first and answers this message,
@@ -2902,7 +2902,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeletePlugin` (`third_party/jetski/language_server/rpcs_customizations.go:757`, 2160 bytes).
     /// The port of it is pending: 27 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_plugin(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeletePluginRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeletePluginResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:757".to_string() })
@@ -2912,7 +2912,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteSkill` (`third_party/jetski/language_server/rpcs_customizations.go:848`, 1824 bytes).
     /// The port of it is pending: 25 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_skill(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_skill(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::DeleteSkillRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DeleteSkillResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:848".to_string() })
@@ -2922,7 +2922,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchMarketplace` (`third_party/jetski/language_server/rpcs_marketplace.go:85`, 320 bytes).
     /// The port of it is pending: 6 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn search_marketplace(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search_marketplace(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_marketplace.go:85".to_string() })
@@ -2932,7 +2932,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMarketplaceCustomization` (`third_party/jetski/language_server/rpcs_marketplace.go:56`, 576 bytes).
     /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_marketplace_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_marketplace_customization(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMarketplaceCustomizationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMarketplaceCustomizationResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `id` first and answers this message,
@@ -2951,7 +2951,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMarketplaceBundles` (`third_party/jetski/language_server/rpcs_marketplace.go:104`, 160 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_marketplace_bundles(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_marketplace_bundles(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMarketplaceBundlesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMarketplaceBundlesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_marketplace.go:104".to_string() })
@@ -2961,7 +2961,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).InstallCustomization` (`third_party/jetski/language_server/rpcs_marketplace.go:113`, 1808 bytes).
     /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn install_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn install_customization(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::InstallCustomizationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::InstallCustomizationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_marketplace.go:113".to_string() })
@@ -2971,7 +2971,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCustomization` (`third_party/jetski/language_server/rpcs_customizations.go:472`, 288 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn update_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_customization(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCustomizationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCustomizationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:472".to_string() })
@@ -2981,7 +2981,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAgentScripts` (`third_party/jetski/language_server/rpcs_agent_scripts.go:19`, 576 bytes).
     /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_agent_scripts(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_agent_scripts(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAgentScriptsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAgentScriptsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_scripts.go:19".to_string() })
@@ -2991,7 +2991,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListProfiles` (`third_party/jetski/language_server/rpcs_customizations.go:1066`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_profiles(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_profiles(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListProfilesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListProfilesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:1066".to_string() })
@@ -2999,7 +2999,7 @@ pub trait LanguageServerService {
     /// The RPC `SaveAgentScriptCommandSpec` of the original.
     ///
     /// The original answers, verbatim: `deprecated`.
-    fn save_agent_script_command_spec(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn save_agent_script_command_spec(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SaveAgentScriptCommandSpecRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SaveAgentScriptCommandSpecResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "deprecated".to_string() })
     }
@@ -3008,7 +3008,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordLints` (`third_party/jetski/language_server/rpcs_context.go:276`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_lints(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_lints(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordLintsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RecordLintsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_context.go:276".to_string() })
@@ -3016,7 +3016,7 @@ pub trait LanguageServerService {
     /// The RPC `ReplayGroundTruthTrajectory` of the original.
     ///
     /// The original answers, verbatim: `unimplemented`.
-    fn replay_ground_truth_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn replay_ground_truth_trajectory(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ReplayGroundTruthTrajectoryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ReplayGroundTruthTrajectoryResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "unimplemented".to_string() })
     }
@@ -3025,7 +3025,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadReplayConversation` (`third_party/jetski/language_server/rpcs_workspace.go:348`, 1312 bytes).
     /// The port of it is pending: 13 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn load_replay_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn load_replay_conversation(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::LoadReplayConversationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::LoadReplayConversationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_workspace.go:348".to_string() })
@@ -3035,7 +3035,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordInteractiveCascadeFeedback` (`third_party/jetski/language_server/rpcs_interactive_cascade.go:13`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_interactive_cascade_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_interactive_cascade_feedback(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordInteractiveCascadeFeedbackRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RecordInteractiveCascadeFeedbackResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_interactive_cascade.go:13".to_string() })
@@ -3045,7 +3045,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeNuxes` (`third_party/jetski/language_server/rpcs_nuxes.go:16`, 368 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_cascade_nuxes(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_cascade_nuxes(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeNuxesRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeNuxesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_nuxes.go:16".to_string() })
@@ -3055,7 +3055,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RegisterInteraction` (`third_party/jetski/language_server/rpcs_nuxes.go:31`, 304 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn register_interaction(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn register_interaction(&self, request: crate::antigravity_rpc::contract::genai::RegisterInteractionRequest) -> Result<crate::antigravity_rpc::contract::genai::RegisterInteractionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_nuxes.go:31".to_string() })
@@ -3065,7 +3065,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTranscription` (`third_party/jetski/language_server/rpcs_miscellaneous.go:545`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_transcription(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_transcription(&self, request: crate::antigravity_rpc::contract::exa_api_server_pb::GetTranscriptionRequest) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetTranscriptionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:545".to_string() })
@@ -3075,7 +3075,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamAudioTranscription` (`third_party/jetski/language_server/rpcs_audio_transcription.go:137`, 2864 bytes).
     /// The port of it is pending: 25 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn stream_audio_transcription(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn stream_audio_transcription(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::StartAudioTranscriptionRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StreamAudioTranscriptionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_audio_transcription.go:137".to_string() })
@@ -3085,7 +3085,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAudioChunk` (`third_party/jetski/language_server/rpcs_audio_transcription.go:469`, 1424 bytes).
     /// The port of it is pending: 19 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn send_audio_chunk(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_audio_chunk(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SendAudioChunkRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendAudioChunkResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_audio_transcription.go:469".to_string() })
@@ -3095,7 +3095,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndAudioSession` (`third_party/jetski/language_server/rpcs_audio_transcription.go:538`, 688 bytes).
     /// The port of it is pending: 11 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn end_audio_session(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn end_audio_session(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::EndAudioSessionRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::EndAudioSessionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_audio_transcription.go:538".to_string() })
@@ -3103,21 +3103,21 @@ pub trait LanguageServerService {
     /// The RPC `StartNarration` of the original.
     ///
     /// The original answers, verbatim: `narration is not available in external builds`.
-    fn start_narration(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn start_narration(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::StartNarrationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StreamNarrationResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "narration is not available in external builds".to_string() })
     }
     /// The RPC `SendNarrationTurn` of the original.
     ///
     /// The original answers, verbatim: `narration is not available in external builds`.
-    fn send_narration_turn(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_narration_turn(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SendNarrationTurnRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendNarrationTurnResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "narration is not available in external builds".to_string() })
     }
     /// The RPC `EndNarration` of the original.
     ///
     /// The original answers, verbatim: `narration is not available in external builds`.
-    fn end_narration(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn end_narration(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::EndNarrationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::EndNarrationResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "narration is not available in external builds".to_string() })
     }
@@ -3126,7 +3126,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetInputCompletion` (`third_party/jetski/language_server/rpcs_cascade.go:1839`, 2560 bytes).
     /// The port of it is pending: 14 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_input_completion(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_input_completion(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetInputCompletionRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetInputCompletionResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1839".to_string() })
@@ -3136,7 +3136,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendInputCompletionFeedback` (`third_party/jetski/language_server/rpcs_cascade.go:1920`, 368 bytes).
     /// The port of it is pending: 4 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn send_input_completion_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_input_completion_feedback(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SendInputCompletionFeedbackRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendInputCompletionFeedbackResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1920".to_string() })
@@ -3146,7 +3146,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetStaticExperimentStatus` (`third_party/jetski/language_server/rpcs_miscellaneous.go:606`, 576 bytes).
     /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_static_experiment_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_static_experiment_status(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetStaticExperimentStatusRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetStaticExperimentStatusResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:606".to_string() })
@@ -3156,7 +3156,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordAnalyticsEvent` (`third_party/jetski/language_server/rpcs_analytics.go:90`, 1424 bytes).
     /// The port of it is pending: 17 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_analytics_event(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_analytics_event(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordAnalyticsEventRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RecordAnalyticsEventResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_analytics.go:90".to_string() })
@@ -3166,7 +3166,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordError` (`third_party/jetski/language_server/rpcs_analytics.go:124`, 624 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_error(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_error(&self, request: crate::antigravity_rpc::contract::exa_extension_server_pb::RecordErrorRequest) -> Result<crate::antigravity_rpc::contract::exa_extension_server_pb::RecordErrorResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_analytics.go:124".to_string() })
@@ -3176,7 +3176,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordObservabilityData` (`third_party/jetski/language_server/rpcs_analytics.go:140`, 320 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn record_observability_data(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn record_observability_data(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordObservabilityDataRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RecordObservabilityDataResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_analytics.go:140".to_string() })
@@ -3186,7 +3186,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListPages` (`third_party/jetski/language_server/rpcs_browser.go:14`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_pages(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_pages(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListPagesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListPagesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:14".to_string() })
@@ -3196,7 +3196,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).BrowserValidateCascadeOrCancelOverlay` (`third_party/jetski/language_server/rpcs_browser.go:21`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn browser_validate_cascade_or_cancel_overlay(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn browser_validate_cascade_or_cancel_overlay(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::BrowserValidateCascadeOrCancelOverlayRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::BrowserValidateCascadeOrCancelOverlayResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:21".to_string() })
@@ -3204,21 +3204,21 @@ pub trait LanguageServerService {
     /// The RPC `OpenUrl` of the original.
     ///
     /// The original answers, verbatim: `OpenUrl is not implemented`.
-    fn open_url(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn open_url(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::OpenUrlRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::OpenUrlResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "OpenUrl is not implemented".to_string() })
     }
     /// The RPC `FocusUserPage` of the original.
     ///
     /// The original answers, verbatim: `FocusUserPage is not implemented`.
-    fn focus_user_page(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn focus_user_page(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::FocusUserPageRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FocusUserPageResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "FocusUserPage is not implemented".to_string() })
     }
     /// The RPC `AddToBrowserWhitelist` of the original.
     ///
     /// The original answers, verbatim: `AddToBrowserWhitelist is not implemented`.
-    fn add_to_browser_whitelist(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn add_to_browser_whitelist(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::AddToBrowserWhitelistRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::AddToBrowserWhitelistResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "AddToBrowserWhitelist is not implemented".to_string() })
     }
@@ -3227,7 +3227,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CaptureConsoleLogs` (`third_party/jetski/language_server/rpcs_browser.go:77`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn capture_console_logs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn capture_console_logs(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CaptureConsoleLogsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CaptureConsoleLogsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:77".to_string() })
@@ -3237,7 +3237,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartScreenRecording` (`third_party/jetski/language_server/rpcs_browser.go:98`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn start_screen_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn start_screen_recording(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::StartScreenRecordingRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StartScreenRecordingResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:98".to_string() })
@@ -3247,7 +3247,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SaveScreenRecording` (`third_party/jetski/language_server/rpcs_browser.go:105`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn save_screen_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn save_screen_recording(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SaveScreenRecordingRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SaveScreenRecordingResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:105".to_string() })
@@ -3255,7 +3255,7 @@ pub trait LanguageServerService {
     /// The RPC `GetBrowserWhitelistFilePath` of the original.
     ///
     /// The original answers, verbatim: `GetBrowserWhitelistFilePath is not implemented`.
-    fn get_browser_whitelist_file_path(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_browser_whitelist_file_path(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetBrowserWhitelistFilePathRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetBrowserWhitelistFilePathResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "GetBrowserWhitelistFilePath is not implemented".to_string() })
     }
@@ -3264,7 +3264,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HandleScreenRecording` (`third_party/jetski/language_server/rpcs_browser.go:84`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn handle_screen_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn handle_screen_recording(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::HandleScreenRecordingRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::HandleScreenRecordingResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:84".to_string() })
@@ -3272,7 +3272,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAllBrowserWhitelistedUrls` of the original.
     ///
     /// The original answers, verbatim: `GetAllBrowserWhitelistedUrls is not implemented`.
-    fn get_all_browser_whitelisted_urls(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_all_browser_whitelisted_urls(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllBrowserWhitelistedUrlsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllBrowserWhitelistedUrlsResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "GetAllBrowserWhitelistedUrls is not implemented".to_string() })
     }
@@ -3281,7 +3281,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CaptureScreenshot` (`third_party/jetski/language_server/rpcs_browser.go:91`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn capture_screenshot(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn capture_screenshot(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CaptureScreenshotRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CaptureScreenshotResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_browser.go:91".to_string() })
@@ -3289,7 +3289,7 @@ pub trait LanguageServerService {
     /// The RPC `SmartOpenBrowser` of the original.
     ///
     /// The original answers, verbatim: `SmartOpenBrowser is not implemented`.
-    fn smart_open_browser(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn smart_open_browser(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SmartOpenBrowserRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SmartOpenBrowserResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "SmartOpenBrowser is not implemented".to_string() })
     }
@@ -3298,7 +3298,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SimulateSegFault` (`third_party/jetski/language_server/rpcs_dev.go:16`, 208 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn simulate_seg_fault(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn simulate_seg_fault(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SimulateSegFaultRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SimulateSegFaultResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_dev.go:16".to_string() })
@@ -3308,7 +3308,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReconnectExtensionServer` (`third_party/jetski/language_server/rpcs_miscellaneous.go:640`, 560 bytes).
     /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn reconnect_extension_server(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn reconnect_extension_server(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ReconnectExtensionServerRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ReconnectExtensionServerResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:640".to_string() })
@@ -3318,7 +3318,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetCloudCodeURL` (`third_party/jetski/language_server/rpcs_miscellaneous.go:662`, 384 bytes).
     /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn set_cloud_code_u_r_l(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn set_cloud_code_u_r_l(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetCloudCodeURLRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetCloudCodeURLResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:662".to_string() })
@@ -3328,7 +3328,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTokenBase` (`third_party/jetski/language_server/rpcs_cascade.go:1716`, 2112 bytes).
     /// The port of it is pending: 21 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_token_base(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_token_base(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetTokenBaseRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetTokenBaseResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1716".to_string() })
@@ -3338,7 +3338,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RunCommand` (`third_party/jetski/language_server/rpcs_run_command.go:21`, 1552 bytes).
     /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn run_command(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn run_command(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::RunCommandRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RunCommandResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_run_command.go:21".to_string() })
@@ -3348,7 +3348,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ValidateTerminalSetupScript` (`third_party/jetski/language_server/rpcs_terminal.go:120`, 2208 bytes).
     /// The port of it is pending: 22 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn validate_terminal_setup_script(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn validate_terminal_setup_script(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ValidateTerminalSetupScriptRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ValidateTerminalSetupScriptResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_terminal.go:120".to_string() })
@@ -3358,7 +3358,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxWriteState` (`third_party/jetski/language_server/rpcs_jetbox_state.go:14`, 256 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_write_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_write_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxWriteStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxWriteStateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_state.go:14".to_string() })
@@ -3368,7 +3368,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxSubscribeToState` (`third_party/jetski/language_server/rpcs_jetbox_state.go:71`, 448 bytes).
     /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_subscribe_to_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_subscribe_to_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToStateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_state.go:71".to_string() })
@@ -3378,7 +3378,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxReadAppState` (`third_party/jetski/language_server/rpcs_jetbox_state.go:37`, 336 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_read_app_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_read_app_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxReadAppStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxReadAppStateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_state.go:37".to_string() })
@@ -3388,7 +3388,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxReadUserConfig` (`third_party/jetski/language_server/rpcs_jetbox_state.go:54`, 336 bytes).
     /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_read_user_config(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_read_user_config(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxReadUserConfigRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxReadUserConfigResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_state.go:54".to_string() })
@@ -3398,7 +3398,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxWriteSummary` (`third_party/jetski/language_server/rpcs_jetbox_summaries.go:12`, 288 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_write_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_write_summary(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxWriteSummaryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxWriteSummaryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_summaries.go:12".to_string() })
@@ -3408,7 +3408,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxDeleteSummary` (`third_party/jetski/language_server/rpcs_jetbox_summaries.go:25`, 256 bytes).
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_delete_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_delete_summary(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxDeleteSummaryRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxDeleteSummaryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_summaries.go:25".to_string() })
@@ -3418,7 +3418,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxSubscribeToSummaries` (`third_party/jetski/language_server/rpcs_jetbox_summaries.go:41`, 176 bytes).
     /// The port of it is pending: 3 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_subscribe_to_summaries(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_subscribe_to_summaries(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToSummariesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToSummariesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_summaries.go:41".to_string() })
@@ -3428,7 +3428,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxSubscribeToGcertState` (`third_party/jetski/language_server/rpcs_jetbox_auth_external.go:16`, 96 bytes).
     /// The port of it is pending: 2 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_subscribe_to_gcert_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_subscribe_to_gcert_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToGcertStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToGcertStateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_auth_external.go:16".to_string() })
@@ -3438,7 +3438,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxSubscribeToOAuthState` (`third_party/jetski/language_server/rpcs_jetbox_auth_external.go:25`, 96 bytes).
     /// The port of it is pending: 2 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn jetbox_subscribe_to_o_auth_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn jetbox_subscribe_to_o_auth_state(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToOAuthStateRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JetboxSubscribeToOAuthStateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jetbox_auth_external.go:25".to_string() })
@@ -3448,7 +3448,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchFiles` (`third_party/jetski/language_server/rpcs_search.go:72`, 2000 bytes).
     /// The port of it is pending: 22 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn search_files(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search_files(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchFilesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchFilesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_search.go:72".to_string() })
@@ -3458,7 +3458,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchCode` (`third_party/jetski/language_server/rpcs_search.go:253`, 2288 bytes).
     /// The port of it is pending: 22 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn search_code(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search_code(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchCodeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchCodeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_search.go:253".to_string() })
@@ -3468,7 +3468,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamSearchCode` (`third_party/jetski/language_server/rpcs_search.go:334`, 112 bytes).
     /// The port of it is pending: 2 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn stream_search_code(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn stream_search_code(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchCodeRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StreamSearchCodeResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_search.go:334".to_string() })
@@ -3478,7 +3478,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchConversations` (`third_party/jetski/language_server/rpcs_conversation_search.go:81`, 496 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn search_conversations(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search_conversations(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchConversationsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchConversationsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_conversation_search.go:81".to_string() })
@@ -3488,7 +3488,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAgentTeamMetadata` (`third_party/jetski/language_server/rpcs_agent_team.go:80`, 2352 bytes).
     /// The port of it is pending: 16 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_agent_team_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_agent_team_metadata(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAgentTeamMetadataRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAgentTeamMetadataResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `project_path` first and answers this message,
@@ -3507,7 +3507,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCodeFrequencyForRepo` (`third_party/jetski/language_server/rpcs_agent_team.go:173`, 4112 bytes).
     /// The port of it is pending: 20 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_code_frequency_for_repo(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_code_frequency_for_repo(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeFrequencyForRepoRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeFrequencyForRepoResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `repo_uri` first and answers this message,
@@ -3526,7 +3526,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAgentMessage` (`third_party/jetski/language_server/rpcs_agent_messages.go:20`, 1392 bytes).
     /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn send_agent_message(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn send_agent_message(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SendAgentMessageRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SendAgentMessageResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_messages.go:20".to_string() })
@@ -3536,7 +3536,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteAgentMessage` (`third_party/jetski/language_server/rpcs_agent_messages.go:83`, 272 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_agent_message(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_agent_message(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::DeleteAgentMessageRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::DeleteAgentMessageResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_messages.go:83".to_string() })
@@ -3546,7 +3546,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetLoadCodeAssist` (`third_party/jetski/language_server/rpcs_seat_management.go:55`, 272 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_load_code_assist(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_load_code_assist(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetLoadCodeAssistRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetLoadCodeAssistResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:55".to_string() })
@@ -3556,7 +3556,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAvailableModels` (`third_party/jetski/language_server/rpcs_seat_management.go:66`, 400 bytes).
     /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_available_models(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_available_models(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAvailableModelsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAvailableModelsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:66".to_string() })
@@ -3566,7 +3566,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RetrieveUserQuotaSummary` (`third_party/jetski/language_server/rpcs_seat_management.go:143`, 352 bytes).
     /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn retrieve_user_quota_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn retrieve_user_quota_summary(&self, request: crate::antigravity_rpc::contract::google_internal_cloud_code_v1internal::RetrieveUserQuotaSummaryRequest) -> Result<crate::antigravity_rpc::contract::google_internal_cloud_code_v1internal::RetrieveUserQuotaSummaryResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_seat_management.go:143".to_string() })
@@ -3576,7 +3576,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateProject` (`third_party/jetski/language_server/rpcs_backend.go:429`, 272 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_project(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::CreateProjectRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::CreateProjectResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:429".to_string() })
@@ -3584,7 +3584,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateMagicProject` of the original.
     ///
     /// The original answers, verbatim: `CreateMagicProject is not available in external builds`.
-    fn create_magic_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_magic_project(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateMagicProjectRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateMagicProjectResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "CreateMagicProject is not available in external builds".to_string() })
     }
@@ -3593,7 +3593,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateProject` (`third_party/jetski/language_server/rpcs_projects.go:112`, 304 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn update_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn update_project(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::UpdateProjectRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::UpdateProjectResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_projects.go:112".to_string() })
@@ -3603,7 +3603,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteProject` (`third_party/jetski/language_server/rpcs_projects.go:147`, 272 bytes).
     /// The port of it is pending: 4 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn delete_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn delete_project(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::DeleteProjectRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::DeleteProjectResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_projects.go:147".to_string() })
@@ -3613,7 +3613,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateEnvironmentName` (`third_party/jetski/language_server/rpcs_projects.go:217`, 448 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn generate_environment_name(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn generate_environment_name(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GenerateEnvironmentNameRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GenerateEnvironmentNameResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_projects.go:217".to_string() })
@@ -3623,7 +3623,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AddEnvironmentToProject` (`third_party/jetski/language_server/rpcs_projects.go:52`, 1120 bytes).
     /// The port of it is pending: 13 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn add_environment_to_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn add_environment_to_project(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::AddEnvironmentToProjectRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::AddEnvironmentToProjectResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_projects.go:52".to_string() })
@@ -3633,7 +3633,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveFolder` (`third_party/jetski/language_server/rpcs_projects.go:160`, 1136 bytes).
     /// The port of it is pending: 11 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn resolve_folder(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn resolve_folder(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveFolderRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveFolderResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `folder_uri` first and answers this message,
@@ -3652,7 +3652,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ProjectUpdatesStream` (`third_party/jetski/language_server/rpcs_projects.go:31`, 176 bytes).
     /// The port of it is pending: 3 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn project_updates_stream(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn project_updates_stream(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ProjectUpdatesStreamRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ProjectUpdatesStreamResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_projects.go:31".to_string() })
@@ -3662,7 +3662,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadProject` (`third_party/jetski/language_server/rpcs_backend.go:447`, 448 bytes).
     /// The port of it is pending: 6 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn read_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn read_project(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ReadProjectRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ReadProjectResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:447".to_string() })
@@ -3672,7 +3672,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadProjects` (`third_party/jetski/language_server/rpcs_backend.go:474`, 1056 bytes).
     /// The port of it is pending: 10 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn read_projects(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn read_projects(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ReadProjectsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ReadProjectsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:474".to_string() })
@@ -3682,7 +3682,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListResourceProviders` (`third_party/jetski/language_server/rpcs_backend.go:508`, 272 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_resource_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_resource_providers(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::ListResourceProvidersRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::ListResourceProvidersResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:508".to_string() })
@@ -3692,7 +3692,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListAvailableResources` (`third_party/jetski/language_server/rpcs_backend.go:524`, 272 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_available_resources(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_available_resources(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::ListAvailableResourcesRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::ListAvailableResourcesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:524".to_string() })
@@ -3702,7 +3702,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListRemotePlugins` (`third_party/jetski/language_server/rpcs_backend.go:540`, 272 bytes).
     /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn list_remote_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn list_remote_plugins(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ListRemotePluginsRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListRemotePluginsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_backend.go:540".to_string() })
@@ -3712,7 +3712,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetDefaultProjectDir` (`third_party/jetski/language_server/rpcs_miscellaneous.go:158`, 640 bytes).
     /// The port of it is pending: 9 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_default_project_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_default_project_dir(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetDefaultProjectDirRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetDefaultProjectDirResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:158".to_string() })
@@ -3722,7 +3722,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAuthStatus` (`third_party/jetski/language_server/rpcs_auth.go:15`, 688 bytes).
     /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_auth_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_auth_status(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAuthStatusRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAuthStatusResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:15".to_string() })
@@ -3730,7 +3730,7 @@ pub trait LanguageServerService {
     /// The RPC `LoginWithBrowser` of the original.
     ///
     /// The original answers, verbatim: `LoginWithBrowser is deprecated and no longer supported`.
-    fn login_with_browser(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn login_with_browser(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::LoginWithBrowserRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::LoginWithBrowserResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "LoginWithBrowser is deprecated and no longer supported".to_string() })
     }
@@ -3739,7 +3739,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Login` (`third_party/jetski/language_server/rpcs_auth.go:43`, 384 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn login(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn login(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::LoginRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::LoginResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:43".to_string() })
@@ -3749,7 +3749,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AuthLogout` (`third_party/jetski/language_server/rpcs_auth.go:59`, 352 bytes).
     /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn auth_logout(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn auth_logout(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::AuthLogoutRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::AuthLogoutResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:59".to_string() })
@@ -3759,7 +3759,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HasAuthToken` (`third_party/jetski/language_server/rpcs_auth.go:74`, 1040 bytes).
     /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
-    fn has_auth_token(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn has_auth_token(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::HasAuthTokenRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::HasAuthTokenResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:74".to_string() })
@@ -3769,7 +3769,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ValidateProject` (`third_party/jetski/language_server/rpcs_auth.go:109`, 304 bytes).
     /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn validate_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn validate_project(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::ValidateProjectRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ValidateProjectResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:109".to_string() })
@@ -3779,7 +3779,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetGrantedScopes` (`third_party/jetski/language_server/rpcs_auth.go:122`, 416 bytes).
     /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_granted_scopes(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_granted_scopes(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetGrantedScopesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetGrantedScopesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_auth.go:122".to_string() })
@@ -3789,7 +3789,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateScratchProjectFolder` (`third_party/jetski/language_server/rpcs_projects.go:241`, 800 bytes).
     /// The port of it is pending: 10 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
-    fn create_scratch_project_folder(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn create_scratch_project_folder(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateScratchProjectFolderRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateScratchProjectFolderResponse, PortError> {
         let request = to_json(request);
         // EXACT (the machine code of the original): the original
         // checks `name` first and answers this message,
@@ -3806,7 +3806,7 @@ pub trait LanguageServerService {
     /// The RPC `SetupJetskiChat` of the original.
     ///
     /// The original answers, verbatim: `Unimplemented`.
-    fn setup_jetski_chat(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn setup_jetski_chat(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::SetupJetskiChatRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetupJetskiChatResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "Unimplemented".to_string() })
     }
@@ -3815,7 +3815,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetServerConfiguration` (`third_party/jetski/language_server/rpcs_config.go:51`, 464 bytes).
     /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_server_configuration(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_server_configuration(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetServerConfigurationRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetServerConfigurationResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_config.go:51".to_string() })
@@ -3825,7 +3825,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCapabilities` (`third_party/jetski/language_server/rpcs_config.go:77`, 144 bytes).
     /// The port of it is pending: 4 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_capabilities(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_capabilities(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCapabilitiesRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetCapabilitiesResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_config.go:77".to_string() })
@@ -3835,7 +3835,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FetchAdminControls` (`third_party/jetski/language_server/rpcs_admin_controls.go:13`, 464 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn fetch_admin_controls(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn fetch_admin_controls(&self, request: crate::antigravity_rpc::contract::ptoken::FetchAdminControlsRequest) -> Result<crate::antigravity_rpc::contract::ptoken::FetchAdminControlsResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_admin_controls.go:13".to_string() })
@@ -3845,7 +3845,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetHover` (`third_party/jetski/language_server/rpcs_hover.go:20`, 1232 bytes).
     /// The port of it is pending: 13 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_hover(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_hover(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::GetHoverRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetHoverResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_hover.go:20".to_string() })
@@ -3855,7 +3855,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ApplyUpdate` (`third_party/jetski/language_server/rpcs_update_external.go:19`, 672 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn apply_update(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn apply_update(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_update_external.go:19".to_string() })
@@ -3865,7 +3865,7 @@ pub trait LanguageServerService {
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUpdateStatus` (`third_party/jetski/language_server/rpcs_update_external.go:48`, 576 bytes).
     /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
-    fn get_update_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn get_update_status(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusResponse, PortError> {
         let request = to_json(request);
         let _ = request;
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_update_external.go:48".to_string() })
@@ -3879,7 +3879,7 @@ pub trait ContextProviderService {
     /// The engine of the original does NOT serve this RPC (the IDE
     /// does): the stub that the original carries builds the answer
     /// below, and the native one answers exactly the same.
-    fn probe(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn probe(&self, request: crate::antigravity_rpc::contract::google_api::ProbeRequest) -> Result<crate::antigravity_rpc::contract::google_api::ProbeResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "method \"/exa.plugin_context_pb.ContextProviderService/Probe\" not implemented".to_string() })
     }
@@ -3888,7 +3888,7 @@ pub trait ContextProviderService {
     /// The engine of the original does NOT serve this RPC (the IDE
     /// does): the stub that the original carries builds the answer
     /// below, and the native one answers exactly the same.
-    fn search(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn search(&self, request: crate::antigravity_rpc::contract::google_api::SearchRequest) -> Result<crate::antigravity_rpc::contract::google_api::SearchResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "method \"/exa.plugin_context_pb.ContextProviderService/Search\" not implemented".to_string() })
     }
@@ -3897,7 +3897,7 @@ pub trait ContextProviderService {
     /// The engine of the original does NOT serve this RPC (the IDE
     /// does): the stub that the original carries builds the answer
     /// below, and the native one answers exactly the same.
-    fn resolve_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
+    fn resolve_uri(&self, request: crate::antigravity_rpc::contract::google_api::ResolveUriRequest) -> Result<crate::antigravity_rpc::contract::google_api::ResolveUriResponse, PortError> {
         let request = to_json(request);
         Err(PortError { message: "method \"/exa.plugin_context_pb.ContextProviderService/ResolveUri\" not implemented".to_string() })
     }
