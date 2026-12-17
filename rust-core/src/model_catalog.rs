@@ -125,7 +125,11 @@ pub fn familia(modelo: &str) -> String {
 /// JSON.
 pub fn formatter_de_endpoint(endpoint: &str) -> ToolFormatter {
     let e = endpoint.to_ascii_lowercase();
-    if e.contains("generativelanguage.googleapis.com") {
+    let e = e.trim().trim_end_matches('/');
+    // MEASURED (2026-12-17): the native Gemini API is recognized by its
+    // host AND by the suffix of its base (`/v1beta`), so the dialect of a
+    // local mirror of the API is the native one too.
+    if e.contains("generativelanguage.googleapis.com") || e.ends_with("/v1beta") {
         ToolFormatter::GeminiNativo
     } else if e.contains("api.anthropic.com") {
         ToolFormatter::AnthropicTools

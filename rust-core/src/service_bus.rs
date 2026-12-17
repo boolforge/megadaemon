@@ -1364,7 +1364,11 @@ pub fn model_capabilities(id: &str, tier: &str, model: &str) -> Vec<String> {
 /// Estimated cost of a model from the daemon's pricing table
 /// (`crate::delegate`): free models cost 0.
 pub fn cost_for_model(model: &str, tier: &str) -> CostEstimate {
-    if crate::delegate::is_free_model(model) {
+    // MEASURED (2026-12-17): a FREE tier costs zero, even when the model
+    // also has a published price (the same model id is served for free by
+    // another vendor).  The tier is checked FIRST so the swarm never
+    // believes that a free provider spends money.
+    if tier_is_free(tier) || crate::delegate::is_free_model(model) {
         return CostEstimate::free();
     }
     match crate::delegate::model_price(model) {
@@ -1372,14 +1376,10 @@ pub fn cost_for_model(model: &str, tier: &str) -> CostEstimate {
         None => {
             // Model without published rate: assumed **paid** and marked
             // as an estimate (the UI shows it as "estimate").
-            if tier_is_free(tier) {
-                CostEstimate::free()
-            } else {
-                CostEstimate::per_token(
-                    crate::effective_config::f64_de("cuota.precio_defecto_entrada_usd", 0.00125),
-                    crate::effective_config::f64_de("cuota.precio_defecto_salida_usd", 0.01),
-                )
-            }
+            CostEstimate::per_token(
+                crate::effective_config::f64_de("cuota.precio_defecto_entrada_usd", 0.00125),
+                crate::effective_config::f64_de("cuota.precio_defecto_salida_usd", 0.01),
+            )
         }
     }
 }

@@ -32,6 +32,58 @@
 //! the actual list in the UI and just paste the keys.
 
 use crate::providers::ProviderEntry;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VERIFIED ENDPOINTS AND MODELS (2026-12-17)
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// Every endpoint, model id and signup URL of the free tiers below was read
+// from the documentation (or from the public API) of the vendor itself.  The
+// URL of each verification is quoted here, so the next session can repeat the
+// check without trusting this file:
+//
+// * Google AI Studio (Gemini 3.8 Flash): the NATIVE API, not the OpenAI
+//   compatibility layer (which rejects the tool turns with HTTP 400):
+//   "POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+//   with the credential as "?key=" (the API reference of Google).
+//   Model: https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash
+//   Key: https://aistudio.google.com/apikey
+// * Groq (openai/gpt-oss-120b): https://console.groq.com/docs/models
+//   Key: https://console.groq.com/keys ("Create API Key")
+// * OpenRouter (openrouter/free:free): https://openrouter.ai/openrouter/free:free
+//   Key: https://openrouter.ai/keys ("Create an API Key")
+// * Mistral (mistral-small-latest): https://docs.mistral.ai/getting-started/models/models_overview/
+//   Key: https://console.mistral.ai/
+// * Cerebras (llama-3.3-70b): https://inference-docs.cerebras.ai/quickstart
+//   ("export CEREBRAS_API_KEY=...", the console is https://cloud.cerebras.ai).
+//   The free money is a TRIAL of 5 USD that needs a verified card, so the
+//   tier is "trial" and NOT "free".
+// * Pollinations, the CLASSIC lane (zero key): the model list of the
+//   provider itself, GET https://text.pollinations.ai/models, answers
+//   {"name":"openai-fast","tier":"anonymous","aliases":["openai",...]}.
+//   Pollinations, the CURRENT lane (it needs a key):
+//   https://enter.pollinations.ai/api/docs/llm.txt ("Base URL:
+//   https://gen.pollinations.ai", "POST /v1/chat/completions") and the free
+//   models of GET https://gen.pollinations.ai/models?free=true.
+//   Key: https://enter.pollinations.ai/keys
+// * NVIDIA NIM (nvidia/nemotron-3.5-lightning-30b-a3b, "Free Endpoint:
+//   Available"): https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b
+//   Key: https://build.nvidia.com/ ("API Keys")
+// * Cloudflare Workers AI: the OpenAI-compatible route of the vendor,
+//   https://developers.cloudflare.com/workers-ai/llms-full.txt
+//   ("POST https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions",
+//   with the model "@cf/openai/gpt-oss-120b").  The account id has to be
+//   substituted by the user.
+// * Cohere (command-a-03-2025): the OpenAI-compatible route of v2,
+//   "POST https://api.cohere.com/v2/chat/completions" (the native "/v2/chat"
+//   answers with a different envelope).  The trial key gives 1,000 calls a
+//   month without a card.
+// * Z.ai (glm-4.7-flash): https://docs.z.ai/guides/llm/glm-4.7.md
+//   ("Lightweight, Completely Free").
+// * Hugging Face: NOT free today (the router of Hugging Face answers with 0
+//   free providers), so it is NOT in the catalog.
+// * GitHub Models: RETIRED (the service was retired on 2026-07-30), so it is
+//   NOT in the catalog either.
 /// The endpoint of the local engine (ONE source of truth).
 ///
 /// MEASURED (2026-12-04, the phone SM-G998B): the catalog pointed
@@ -117,17 +169,27 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
             "https://lemonade-server.ai/",
             false
         ),
-
         // ---------------- ZERO-KEY (sin cuenta, sin key) ---------------- //
         prov!(
             "pollinations-free",
-            "Pollinations AI (zero-key, sin registro)",
+            "Pollinations AI (zero-key, no signup)",
             "Pollinations",
             "https://text.pollinations.ai/openai",
-            "openai",
+            "openai-fast",
             "none",
             "keyless",
             "https://pollinations.ai/",
+            false
+        ),
+        prov!(
+            "pollinations-gen",
+            "Pollinations AI (the current API, key from the dashboard)",
+            "Pollinations",
+            "https://gen.pollinations.ai/v1/chat/completions",
+            "community/scriptsnsenses-sys/gpt-6-luna:free",
+            "bearer",
+            "free",
+            "https://enter.pollinations.ai/keys",
             false
         ),
         prov!(
@@ -152,15 +214,14 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
             "https://endpoints.ai.cloud.ovh.net/",
             true
         ),
-
         // ---------------- FREE WITH KEY (without card) ---------------- //
         prov!(
             "google-ai-studio",
-            "Google AI Studio (Gemini 3.8 Flash, gratis sin tarjeta)",
+            "Google AI Studio (Gemini 3.8 Flash, free tier without a card)",
             "Google",
-            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            "https://generativelanguage.googleapis.com/v1beta",
             "gemini-3.8-flash",
-            "bearer",
+            "goog_key",
             "free",
             "https://aistudio.google.com/apikey",
             false
@@ -178,10 +239,10 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
         ),
         prov!(
             "openrouter-free",
-            "OpenRouter (modelos :free, 20 RPM / 50 RPD)",
+            "OpenRouter (the :free router, 20 RPM / 50 RPD)",
             "OpenRouter",
             "https://openrouter.ai/api/v1/chat/completions",
-            "openrouter/free",
+            "openrouter/free:free",
             "bearer",
             "free",
             "https://openrouter.ai/keys",
@@ -189,10 +250,10 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
         ),
         prov!(
             "cloudflare-workers-ai",
-            "Cloudflare Workers AI (10k neuronas/día gratis)",
+            "Cloudflare Workers AI (10,000 neurons/day free)",
             "Cloudflare",
-            "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/openai/gpt-oss-120b",
-            "gpt-oss-120b",
+            "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions",
+            "@cf/openai/gpt-oss-120b",
             "bearer",
             "free",
             "https://dash.cloudflare.com/",
@@ -222,9 +283,9 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
         ),
         prov!(
             "cohere-trial",
-            "Cohere (trial key, 1.000 llamadas/mes)",
+            "Cohere (trial key, 1,000 calls/month)",
             "Cohere",
-            "https://api.cohere.com/v2/chat",
+            "https://api.cohere.com/v2/chat/completions",
             "command-a-03-2025",
             "bearer",
             "free",
@@ -233,10 +294,10 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
         ),
         prov!(
             "nvidia-nim",
-            "NVIDIA NIM (créditos de build, gratis)",
+            "NVIDIA NIM (build credits, free)",
             "NVIDIA",
             "https://integrate.api.nvidia.com/v1/chat/completions",
-            "nvidia/llama-3.3-nemotron-super-49b-v1",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
             "bearer",
             "free",
             "https://build.nvidia.com/",
@@ -253,7 +314,6 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
             "https://cloud.sambanova.ai/",
             false
         ),
-
         // ---------------- PAGOS / CON CRÉDITO ---------------- //
         prov!(
             "minimax-m3.1-flash",
@@ -311,6 +371,77 @@ pub fn catalog_v13_1() -> Vec<ProviderEntry> {
             true
         ),
     ]
+}
+
+/// The environment variables that can carry the credential of a provider.
+///
+/// MEASURED (2026-12-17): the vault only knew the key that the user typed
+/// in the UI, so a deployment (the installer, the CI, a phone that boots
+/// with an environment) had to write the key to the disk to use it.  Now
+/// the daemon reads the credential from the environment too.
+///
+/// RULES:
+/// * the vault WINS: a key typed in the UI is an explicit decision of the
+///   user, an environment variable only fills the gap;
+/// * a key that comes from the environment is injected IN MEMORY: it is
+///   never written to the vault of the disk, the state file or a log;
+/// * a provider that needs no credential (the keyless lane of Pollinations,
+///   the local engine) never reads the environment.
+pub const CLAVES_DE_ENTORNO: &[(&str, &[&str])] = &[
+    (
+        "google-ai-studio",
+        &["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY"],
+    ),
+    ("groq-free", &["GROQ_API_KEY"]),
+    ("openrouter-free", &["OPENROUTER_API_KEY"]),
+    ("cerebras", &["CEREBRAS_API_KEY"]),
+    ("mistral-free", &["MISTRAL_API_KEY"]),
+    ("nvidia-nim", &["NVIDIA_API_KEY"]),
+    ("zai-glm-free", &["ZAI_API_KEY"]),
+    ("cohere-trial", &["COHERE_API_KEY", "CO_API_KEY"]),
+    ("sambanova-free", &["SAMBANOVA_API_KEY"]),
+    ("pollinations-gen", &["POLLINATIONS_API_KEY"]),
+    (
+        "cloudflare-workers-ai",
+        &["CLOUDFLARE_API_KEY", "CLOUDFLARE_API_TOKEN"],
+    ),
+];
+
+/// The environment variables of one provider (empty when it has none).
+pub fn variables_de_entorno(id: &str) -> &'static [&'static str] {
+    const SIN_VARIABLES: &[&str] = &[];
+    CLAVES_DE_ENTORNO
+        .iter()
+        .find(|(provider, _)| *provider == id)
+        .map(|(_, variables)| *variables)
+        .unwrap_or(SIN_VARIABLES)
+}
+
+/// Fills the missing credentials of the vault with the ones of the environment.
+///
+/// The credential of the environment NEVER reaches the disk: this function
+/// only changes the vault in memory (the caller does not save it).
+///
+/// Returns the ids of the providers whose credential was filled.
+pub fn aplicar_claves_de_entorno(vault: &mut crate::providers::ProviderVault) -> Vec<String> {
+    let mut rellenados: Vec<String> = Vec::new();
+    for provider in vault.providers.iter_mut() {
+        if !provider.api_key.trim().is_empty() {
+            continue;
+        }
+        for variable in variables_de_entorno(&provider.id) {
+            let valor = match std::env::var(*variable) {
+                Ok(v) => v.trim().to_string(),
+                Err(_) => continue,
+            };
+            if !valor.is_empty() {
+                provider.api_key = valor;
+                rellenados.push(provider.id.clone());
+                break;
+            }
+        }
+    }
+    rellenados
 }
 
 /// Names of WITHDRAWN suppliers, to notify the user instead of

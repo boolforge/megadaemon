@@ -1328,10 +1328,14 @@ pub fn reset_daily_budget() {
 /// Free and local providers (`tier` `"free"`/`"local"` or `auth_type`
 /// `"none"`/`"local"`) are never blocked by the USD cap.
 pub fn daily_budget_permite(p: &ProviderEntry, _max_tokens: u32) -> bool {
-    if p.tier.eq_ignore_ascii_case("free")
+    // MEASURED (2026-12-17): the keyless lane (`keyless`) and the offline
+    // engine (`offline`) cost nothing either, so the USD cap must not stop
+    // them: a free tier is never vetoed by the budget.
+    if provider_catalog::tier_free(&p.tier)
         || p.tier.eq_ignore_ascii_case("local")
         || p.auth_type == "local"
         || p.auth_type == "none"
+        || p.auth_type == "keyless"
     {
         return true;
     }
@@ -1667,6 +1671,20 @@ pub fn proveedores_vigentes() -> Vec<String> {
 }
 
 pub fn load_vault() -> ProviderVault {
+    let mut vault = load_vault_from_disk();
+    // MEASURED (2026-12-17): the credential can also come from the
+    // environment (the installer, the CI, a phone that boots with one).
+    // It is injected IN MEMORY: it never reaches the disk.
+    provider_catalog::aplicar_claves_de_entorno(&mut vault);
+    vault
+}
+
+/// Reads the vault of the disk (WITHOUT the credentials of the environment).
+///
+/// The difference matters for the report of the credentials: a key that is
+/// in this vault came from the file, a key that only appears after
+/// `load_vault` came from the environment.
+fn load_vault_from_disk() -> ProviderVault {
     for path in providers_read_candidates() {
         let raw = match fs::read_to_string(&path) {
             Ok(r) => r,
@@ -1828,11 +1846,30 @@ pub fn info_de_claves() -> Value {
             break;
         }
     }
+    // MEASURED (2026-12-17): the vault of the disk tells where a
+    // credential came from: the file (the user typed it) or the environment
+    // (the deployment).  The value itself is NEVER shown.
+    let disco = load_vault_from_disk();
     let keys: Vec<Value> = vault
         .providers
         .iter()
         .map(|pr| {
             let present = !pr.api_key.trim().is_empty() || pr.auth_type == "gh_cli";
+            let en_disco = disco
+                .providers
+                .iter()
+                .find(|p| p.id == pr.id)
+                .map(|p| !p.api_key.trim().is_empty())
+                .unwrap_or(false);
+            let source = if !pr.api_key.trim().is_empty() {
+                if en_disco {
+                    "vault"
+                } else {
+                    "environment"
+                }
+            } else {
+                "none"
+            };
             // Local/keyless/hybrid accounts do not require credentials ("not_needed").
             let needs_key = !matches!(pr.auth_type.as_str(), "local" | "none" | "hybrid");
             let fingerprint = if pr.api_key.trim().is_empty() {
@@ -1848,6 +1885,7 @@ pub fn info_de_claves() -> Value {
                 "vendor": pr.vendor,
                 "auth_type": pr.auth_type,
                 "present": present,
+                "source": source,
                 "masked": mask_key(&pr.api_key),
                 "fingerprint": fingerprint,
                 "bytes": pr.api_key.len(),
@@ -2729,8 +2767,15 @@ pub fn execute_chat_with(
 
 /// Returns `true` if `endpoint` belongs to the native Gemini API family
 /// (Google AI Studio).
+///
+/// MEASURED (2026-12-17): the catalog declares the BASE of the native API
+/// (`https://generativelanguage.googleapis.com/v1beta`) and the URL of the
+/// call is built from it.  The base is ALSO recognized by its own suffix
+/// (`/v1beta`), so the native shape can be exercised against a local server
+/// (the test of the request never touches the network).
 pub fn es_gemini_nativo(endpoint: &str) -> bool {
-    endpoint.contains("generativelanguage.googleapis.com")
+    let e = endpoint.trim().trim_end_matches('/');
+    e.contains("generativelanguage.googleapis.com") || e.ends_with("/v1beta")
 }
 
 /// Builds the native Gemini URL for a model (`.../v1beta/models/{m}:generateContent`).
@@ -2743,6 +2788,41 @@ pub fn url_gemini_nativo(endpoint: &str, modelo: &str) -> String {
         modelo.trim()
     };
     format!("{}/v1beta/models/{}:generateContent", base, m)
+}
+
+/// Percent-encodes a value that travels in a URL (the query string).
+fn percent_encode(valor: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(valor.len());
+    for byte in valor.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(byte as char)
+            }
+            _ => {
+                out.push('%');
+                out.push(HEX[(byte >> 4) as usize] as char);
+                out.push(HEX[(byte & 0x0f) as usize] as char);
+            }
+        }
+    }
+    out
+}
+
+/// Builds the native Gemini URL WITH the credential in the query string.
+///
+/// MEASURED (2026-12-17): the native API of Google AI Studio takes the
+/// credential as `?key=` (the API reference of Google:
+/// `POST .../v1beta/models/{model}:generateContent?key=$GEMINI_API_KEY`).
+/// The URL NEVER reaches a log as it is: the trace of the cascade redacts
+/// it (see `redact_secret`).
+pub fn url_gemini_nativo_con_clave(endpoint: &str, modelo: &str, clave: &str) -> String {
+    let url = url_gemini_nativo(endpoint, modelo);
+    let clave = clave.trim();
+    if clave.is_empty() {
+        return url;
+    }
+    format!("{}?key={}", url, percent_encode(clave))
 }
 
 /// Unwraps either `{type: "function", function: {...}}` or flat `{name, ...}`
@@ -4039,10 +4119,13 @@ fn execute_chat_core(
                 body["systemInstruction"] = json!({ "parts": [ { "text": effective_sys } ] });
             }
             LlmRequest {
-                endpoint: url_gemini_nativo(&p.endpoint, &p.model),
+                // MEASURED (2026-12-17): the native API takes the credential in
+                // the query string (`?key=`).  It travels ONLY there: the
+                // request does not carry the header, so the secret has ONE
+                // place to be redacted from.
+                endpoint: url_gemini_nativo_con_clave(&p.endpoint, &p.model, &key),
                 model: p.model.clone(),
-                api_key: key.clone(),
-                // Native Google AI Studio uses `x-goog-api-key`, not Bearer.
+                api_key: String::new(),
                 auth_type: "goog_key".to_string(),
                 body,
             }
@@ -4086,10 +4169,13 @@ fn execute_chat_core(
         };
 
         let prompt_chars: usize = msgs.iter().map(message_content_chars).sum();
+        // MEASURED (2026-12-17): the native URL of Google AI Studio carries
+        // the credential in the query string, so the trace redacts it before
+        // it reaches a log, an artifact or the state file.
         trace.push(format!(
             "{} => POST {} modelo={} prompt={} chars system={} chars max_tokens={}",
             p.id,
-            req.endpoint,
+            redact_secret(&req.endpoint, &key),
             p.model,
             prompt_chars,
             effective_sys.chars().count(),
