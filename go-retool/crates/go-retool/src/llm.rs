@@ -4,7 +4,11 @@
 //! tokens of the main agent are the scarce resource of the project.  The
 //! parasite is the lever: the spec of the machine code of every function goes
 //! out to a free external LLM (Google AI Studio, Groq, OpenRouter, Cerebras,
-//! Mistral, NVIDIA and Pollinations) and the body of the Rust comes back.
+//! Mistral, NVIDIA, Z.ai, Cohere, Cloudflare Workers AI and Pollinations) and
+//! the body of the Rust comes back.
+//!
+//! THE GITHUB MODELS ARE NOT HERE: the service does not exist any more (the
+//! boss, 2026-12-17) and the host answered four bytes to everything.
 //!
 //! WHY curl AND NOT A CRATE: this crate has NO dependency (and it has to
 //! keep it that way): it is built in seconds on a box with two CPUs and it
@@ -14,12 +18,19 @@
 //! CI).  The answer is read with serde_json, which is already here.
 //!
 //! THE KEYS COME FROM THE ENVIRONMENT ONLY: GEMINI_API_KEY, GROQ_API_KEY,
-//! OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY and NVIDIA_API_KEY.
+//! OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY, NVIDIA_API_KEY,
+//! ZAI_API_KEY, COHERE_API_KEY and CLOUDFLARE_API_KEY (and the account of
+//! the owner for the Workers AI, CLOUDFLARE_ACCOUNT_ID).
 //! They are never written to the tree, to a log or to an artifact.  The key
 //! of a provider that needs one travels in a temporary file with mode 0600
 //! (and NOT in the arguments of the process: the arguments of a process are
 //! visible to every user of the machine), and the file is deleted right
 //! after the answer.
+//!
+//! THE QUOTA OF EACH PROVIDER IS ITS OWN: the parasite paces the requests of
+//! every provider with the quota of that one (the pace of the provider is in
+//! its own row of the report), so one provider does not eat the quota of the
+//! others.  The quotas that were MEASURED are in the table of the report.
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -56,6 +67,9 @@ pub struct Provider {
     /// Whether the provider needs a signup of the owner (the token of the CI
     /// is automatic: no signup at all).
     pub signup: bool,
+    /// The seconds between two requests of this provider (the quota of its
+    /// free tier, MEASURED).  Zero when the quota is not known yet.
+    pub pace_secs: u64,
 }
 
 /// The free providers that the parasite can use.
@@ -68,6 +82,9 @@ pub fn providers() -> &'static [Provider] {
             model: "gemini-3.5-flash-lite",
             env: Some("GEMINI_API_KEY"),
             signup: true,
+            // MEASURED: the free tier of AI Studio is 15 requests per
+            // MINUTE, so the requests are four seconds apart.
+            pace_secs: 4,
         },
         Provider {
             name: "groq",
@@ -76,6 +93,7 @@ pub fn providers() -> &'static [Provider] {
             model: "llama-3.3-70b-versatile",
             env: Some("GROQ_API_KEY"),
             signup: true,
+            pace_secs: 0,
         },
         Provider {
             name: "openrouter",
@@ -84,6 +102,7 @@ pub fn providers() -> &'static [Provider] {
             model: "meta-llama/llama-3.3-70b-instruct:free",
             env: Some("OPENROUTER_API_KEY"),
             signup: true,
+            pace_secs: 0,
         },
         Provider {
             name: "cerebras",
@@ -92,6 +111,7 @@ pub fn providers() -> &'static [Provider] {
             model: "llama3.1-8b",
             env: Some("CEREBRAS_API_KEY"),
             signup: true,
+            pace_secs: 0,
         },
         Provider {
             name: "mistral",
@@ -100,6 +120,7 @@ pub fn providers() -> &'static [Provider] {
             model: "mistral-small-latest",
             env: Some("MISTRAL_API_KEY"),
             signup: true,
+            pace_secs: 0,
         },
         Provider {
             name: "nvidia",
@@ -108,6 +129,7 @@ pub fn providers() -> &'static [Provider] {
             model: "meta/llama-3.1-70b-instruct",
             env: Some("NVIDIA_API_KEY"),
             signup: true,
+            pace_secs: 0,
         },
         Provider {
             name: "pollinations",
@@ -116,29 +138,64 @@ pub fn providers() -> &'static [Provider] {
             model: "pollinations-text",
             env: None,
             signup: false,
+            // MEASURED: the free tier is ONE reply every 45 seconds per
+            // network.
+            pace_secs: 45,
         },
-        // THE PROVIDER THAT NEEDS NO SIGNUP: the token of the CI is
-        // automatic (every workflow of the repository has one), so the
-        // parasite runs in the CI with no key of the owner at all.
+        // THE PROVIDERS THAT ARE BEING SEALED (the secrets
+        // MEGADAEMON_LLM_<PROVIDER> of the repository).
         //
-        // MEASURED: the sandbox of an agent STUBS this host (every request
-        // to models.github.ai answers with four bytes), but a CI RUNNER has
-        // the full egress: there it answers with the model.
+        // MEASURED: none of them had a key in the sandbox of this session,
+        // so their quota is NOT MEASURED here (the command to measure it is
+        // in the report of the parasite).
+        // THE QUOTA OF THE FREE TIER IS PER MODEL (MEASURED: "Generate
+        // requests per day limit exceeded on Free Tier", quotaValue 500,
+        // and the dimension is PerProjectPerModel): a second model of the
+        // same tier is a second budget of 500 requests per day.
         Provider {
-            name: "github_models",
+            name: "gemini_flash",
+            shape: Shape::Gemini,
+            base: "https://generativelanguage.googleapis.com/v1beta/models",
+            model: "gemini-3.5-flash",
+            env: Some("GEMINI_API_KEY"),
+            signup: true,
+            pace_secs: 4,
+        },
+        Provider {
+            name: "zai",
             shape: Shape::OpenAi,
-            base: "https://models.github.ai/inference/chat/completions",
-            model: "openai/gpt-4o-mini",
-            env: Some("GITHUB_TOKEN"),
-            signup: false,
+            base: "https://api.z.ai/api/paas/v4/chat/completions",
+            model: "glm-4-flash",
+            env: Some("ZAI_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+        },
+        Provider {
+            name: "cohere",
+            shape: Shape::OpenAi,
+            base: "https://api.cohere.com/v2/chat/completions",
+            model: "command-a-03-2025",
+            env: Some("COHERE_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+        },
+        Provider {
+            name: "cloudflare",
+            shape: Shape::OpenAi,
+            // The Workers AI needs the account of the owner (the path of the
+            // endpoint carries it): it comes from the environment too.
+            base: "https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/meta/llama-3.1-8b-instruct-fast",
+            model: "@cf/meta/llama-3.1-8b-instruct-fast",
+            env: Some("CLOUDFLARE_API_KEY"),
+            signup: true,
+            pace_secs: 0,
         },
     ]
 }
 
-/// The providers that need no signup: the token of the CI is automatic.
-pub fn without_signup(name: &str) -> bool {
-    name == "github_models"
-}
+/// The environment variable that carries the account of the owner, for the
+/// providers whose endpoint carries it.
+pub const ACCOUNT_ENV: &str = "CLOUDFLARE_ACCOUNT_ID";
 
 /// The providers whose key is in the environment (the ones that can answer).
 pub fn available() -> Vec<&'static Provider> {
@@ -150,7 +207,17 @@ pub fn available() -> Vec<&'static Provider> {
                 .unwrap_or(false),
             None => true,
         })
+        // The Workers AI needs the account of the owner too.
+        .filter(|provider| !provider.base.contains("{account}") || account().is_some())
         .collect()
+}
+
+/// The account of the owner (the path of the endpoint of the Workers AI
+/// carries it).
+pub fn account() -> Option<String> {
+    std::env::var(ACCOUNT_ENV)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
 }
 
 /// The provider of a name (None when the name is unknown).
