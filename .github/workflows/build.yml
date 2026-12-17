@@ -780,6 +780,8 @@ jobs:
       # mobile is ONE.
       - name: "Dependencias de gum (bindgen necesita libclang; los shims en C, el clang del NDK)"
         run: |
+          # MEASURED (2026-12-16): the repository of Microsoft is broken in the image of the runner (403 and "no longer signed"), and it took the update of the packages (and with it the build of the ARM64) down.  It is not needed here: it goes before the update.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list
           sudo apt-get update
           sudo apt-get install -y libclang-dev clang
           clang --version | head -1
@@ -1114,6 +1116,8 @@ jobs:
       - name: Instalar cross-linker (ARM64)
         if: matrix.target == 'aarch64-unknown-linux-gnu'
         run: |
+          # MEASURED (2026-12-16): the repository of Microsoft is broken in the image of the runner (403 and "no longer signed"), and it took the update of the packages (and with it the build of the ARM64) down.  It is not needed here: it goes before the update.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu
       - name: Compilar
@@ -1444,6 +1448,8 @@ jobs:
           rustup default stable
       - name: "Dependencias de gum (bindgen necesita libclang)"
         run: |
+          # MEASURED (2026-12-16): the repository of Microsoft is broken in the image of the runner (403 and "no longer signed"), and it took the update of the packages (and with it the build of the ARM64) down.  It is not needed here: it goes before the update.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list
           sudo apt-get update
           sudo apt-get install -y libclang-dev clang
       - name: Tests
@@ -1485,6 +1491,8 @@ jobs:
           rustup target add aarch64-unknown-linux-gnu
       - name: Dependencias (cross-gcc para glibc; libclang para bindgen)
         run: |
+          # MEASURED (2026-12-16): the repository of Microsoft is broken in the image of the runner (403 and "no longer signed"), and it took the update of the packages (and with it the build of the ARM64) down.  It is not needed here: it goes before the update.
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list
           sudo apt-get update
           sudo apt-get install -y gcc-aarch64-linux-gnu libclang-dev clang
           aarch64-linux-gnu-gcc --version | head -1
