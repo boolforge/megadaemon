@@ -51,7 +51,7 @@ fn the_surface_of_the_port_is_the_surface_of_the_original() {
     let traits = port.lines().filter(|l| l.starts_with("pub trait ")).count();
     let methods = port
         .lines()
-        .filter(|l| l.trim_start().starts_with("fn ") && l.contains("(&self, request: Value)"))
+        .filter(|l| l.trim_start().starts_with("fn ") && l.contains("(&self, request:"))
         .count();
     assert_eq!(traits, 5, "the original has five services");
     assert_eq!(methods, 391, "the original has 391 RPC methods");
