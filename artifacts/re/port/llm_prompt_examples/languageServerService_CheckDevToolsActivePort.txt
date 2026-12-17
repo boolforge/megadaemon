@@ -1,0 +1,201 @@
+=== THE SYSTEM PROMPT ===
+You are the PARASITE of a reverse-engineering port.
+
+You port ONE Go function of the ORIGINAL Antigravity engine (AArch64) to
+Rust, with EXACTLY the same behavior: the same answers, the same errors,
+the same literals and the same order.
+
+You receive:
+- the AArch64 disassembly of the function (every instruction, with its
+address and its exact bytes);
+- the Go functions that it calls (the callees);
+- the string literals that it builds, with their exact bytes and their
+length;
+- the layout of the request and of the response (the messages of the
+protobuf: the name, the number, the type and the offset of every field);
+- the EXACT Rust signature that you have to implement, and the stub
+message that the current body returns.
+
+RULES (they are not negotiable):
+1. Reply with ONLY the body of the Rust function: the statements that go
+inside the braces of the method. NO fn line and NO signature.
+2. NO markdown fence, NO explanation, NO comment about your answer.
+3. Use ONLY the types of the contract that are given to you, and the exact
+names of its fields.
+4. The strings that the original builds are literals with their exact bytes:
+copy them VERBATIM. Never invent a message, a path or a format.
+5. When the original answers an error, build it with
+Err(PortError { message: "...".to_string() }) and the EXACT text.
+6. The method is SYNCHRONOUS: never write async and never write .await.
+7. You can ONLY use: the types of the contract, the fields of the request
+and of the response, the literals of the original and PortError. You CANNOT
+call any other method: if the original calls a Go function that the Rust
+contract does not have, do NOT invent it.
+8. When you cannot recover the behavior of the function with the contract
+alone, answer with the body that returns the stub message that is given
+to you. It is better to say that it is not ported than to lie.
+
+=== THE USER PROMPT ===
+=== THE RPC ===
+service: languageServerService
+method: CheckDevToolsActivePort
+trait: LanguageServerService
+function: check_dev_tools_active_port
+symbol: google3/third_party/jetski/language_server/language_server.(*Server).CheckDevToolsActivePort
+file: third_party/jetski/language_server/rpcs_filewatching.go:59
+bytes: 464
+the body that you write replaces the stub: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_filewatching.go:59"
+
+=== THE RUST SIGNATURE (the body goes inside the braces) ===
+fn check_dev_tools_active_port(&self, request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse, PortError> {
+
+
+=== THE REQUEST ===
+name: .exa.language_server_pb.CheckDevToolsActivePortRequest
+rust: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest
+fields: (none)
+
+=== THE RESPONSE ===
+name: .exa.language_server_pb.CheckDevToolsActivePortResponse
+rust: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse
+fields:
+  - exists (number 1, type bool, offset 24) -> Option<String>
+
+=== THE LITERALS (the exact bytes of the original) ===
+  - ".config" (len 7, bytes 2e 63 6f 6e 66 69 67)
+  - "google-chrome" (len 13, bytes 67 6f 6f 67 6c 65 2d 63 68 72 6f 6d 65)
+  - "DevToolsActivePort" (len 18, bytes 44 65 76 54 6f 6f 6c 73 41 63 74 69 76 65 50 6f 72 74)
+  - "chromium" (len 8, bytes 63 68 72 6f 6d 69 75 6d)
+  - "failed to get user home directory" (len 33, bytes 66 61 69 6c 65 64 20 74 6f 20 67 65 74 20 75 73 65 72 20 68 6f 6d 65 20 64 69 72 65 63 74 6f 72 79)
+
+=== THE CALLEES (the Go functions that the original calls) ===
+  - os.UserHomeDir
+  - path/filepath.join
+  - google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth
+  - google3/third_party/jetski/language_server/language_server.checkPortFile
+  - runtime.mallocgcSmallScanNoHeaderSC5
+  - runtime.mallocgcSmallScanNoHeaderSC3
+  - runtime.gcWriteBarrier1
+  - runtime.morestack_noctxt
+
+=== THE FIELDS THAT THE ORIGINAL READS AND WRITES ===
+reads: 
+writes: 
+
+=== THE DISASSEMBLY (AArch64 of the original) ===
+0x07119fb0  900b40f9  ldr x16, [x28, 0x10]
+0x07119fb4  f18302d1  sub x17, sp, 0xa0
+0x07119fb8  3f0210eb  cmp x17, x16
+0x07119fbc  a90d0054  b.ls 0x711a170
+0x07119fc0  f48304d1  sub x20, sp, 0x120
+0x07119fc4  9dfa3fa9  stp fp, lr, [x20, -8]
+0x07119fc8  9f020091  mov sp, x20
+0x07119fcc  fd2300d1  sub fp, sp, 8
+0x07119fd0  24477397  bl 0x4debc60
+0x07119fd4  020600b5  cbnz x2, 0x711a094
+0x07119fd8  e12700f9  str x1, [sp, 0x48]
+0x07119fdc  e03300f9  str x0, [sp, 0x60]
+0x07119fe0  e0870da9  stp x0, x1, [sp, 0xd8]
+0x07119fe4  438afef0  adrp x3, 0x4264000
+0x07119fe8  63dc1b91  add x3, x3, 0x6f7
+0x07119fec  e40b40b2  orr x4, xzr, 7
+0x07119ff0  e3930ea9  stp x3, x4, [sp, 0xe8]
+0x07119ff4  838efed0  adrp x3, 0x42eb000
+0x07119ff8  639c3b91  add x3, x3, 0xee7
+0x07119ffc  a40180d2  mov x4, 0xd
+0x0711a000  e3930fa9  stp x3, x4, [sp, 0xf8]
+0x0711a004  6391feb0  adrp x3, 0x4347000
+0x0711a008  63803391  add x3, x3, 0xce0
+0x0711a00c  440280d2  mov x4, 0x12
+0x0711a010  e39310a9  stp x3, x4, [sp, 0x108]
+0x0711a014  e0630391  add x0, sp, 0xd8
+0x0711a018  e1037eb2  orr x1, xzr, 4
+0x0711a01c  e20301aa  mov x2, x1
+0x0711a020  b8a67397  bl 0x4e03b00
+0x0711a024  e02f00f9  str x0, [sp, 0x58]
+0x0711a028  e12300f9  str x1, [sp, 0x40]
+0x0711a02c  e33340f9  ldr x3, [sp, 0x60]
+0x0711a030  e42740f9  ldr x4, [sp, 0x48]
+0x0711a034  e39309a9  stp x3, x4, [sp, 0x98]
+0x0711a038  438afed0  adrp x3, 0x4264000
+0x0711a03c  63dc1b91  add x3, x3, 0x6f7
+0x0711a040  e40b40b2  orr x4, xzr, 7
+0x0711a044  e3930aa9  stp x3, x4, [sp, 0xa8]
+0x0711a048  e38afef0  adrp x3, 0x4279000
+0x0711a04c  634c1a91  add x3, x3, 0x693
+0x0711a050  e4037db2  orr x4, xzr, 8
+0x0711a054  e3930ba9  stp x3, x4, [sp, 0xb8]
+0x0711a058  6391feb0  adrp x3, 0x4347000
+0x0711a05c  63803391  add x3, x3, 0xce0
+0x0711a060  440280d2  mov x4, 0x12
+0x0711a064  e3930ca9  stp x3, x4, [sp, 0xc8]
+0x0711a068  e0630291  add x0, sp, 0x98
+0x0711a06c  e1037eb2  orr x1, xzr, 4
+0x0711a070  e20301aa  mov x2, x1
+0x0711a074  a3a67397  bl 0x4e03b00
+0x0711a078  e32f40f9  ldr x3, [sp, 0x58]
+0x0711a07c  e42340f9  ldr x4, [sp, 0x40]
+0x0711a080  e39307a9  stp x3, x4, [sp, 0x78]
+0x0711a084  e08708a9  stp x0, x1, [sp, 0x88]
+0x0711a088  e3e30191  add x3, sp, 0x78
+0x0711a08c  e0031faa  mov x0, xzr
+0x0711a090  11000014  b 0x711a0d4
+0x0711a094  e00340b2  orr x0, xzr, 1
+0x0711a098  e10302aa  mov x1, x2
+0x0711a09c  e20303aa  mov x2, x3
+0x0711a0a0  0397fef0  adrp x3, 0x43fd000
+0x0711a0a4  632c1f91  add x3, x3, 0x7cb
+0x0711a0a8  240480d2  mov x4, 0x21
+0x0711a0ac  7d818697  bl 0x52ba6a0
+0xffffffffffffffff            invalid
+0x0711a0b4  e10300aa  invalid
+0x0711a0b8  e0031faa  invalid
+0x0711a0bc  fdfb7fa9  invalid
+0x0711a0c0  ff830491  invalid
+0x0711a0c4  c0035fd6  invalid
+0x0711a0c8  e43b40f9  invalid
+0x0711a0cc  83400091  invalid
+0x0711a0d0  40040091  invalid
+0x0711a0d4  1f0800f1  invalid
+0x0711a0d8  0a010054  invalid
+0x0711a0dc  e02b00f9  invalid
+0x0711a0e0  e33b00f9  invalid
+0x0711a0e4  600440a9  invalid
+0x0711a0e8  26000094  invalid
+0x0711a0ec  e22b40f9  invalid
+0x0711a0f0  5f0800f1  invalid
+0x0711a0f4  a0fe0736  invalid
+0x0711a0f8  e3a79f9a  invalid
+0x0711a0fc  e3ff0039  invalid
+0x0711a100  e0077cb2  invalid
+0x0711a104  61cc00d0  invalid
+0x0711a108  21c01791  invalid
+0x0711a10c  e20340b2  invalid
+0x0711a110  8c637097  invalid
+0x0711a114  e03700f9  invalid
+0x0711a118  e3ff4039  invalid
+0x0711a11c  03200039  invalid
+0x0711a120  e0077db2  invalid
+0x0711a124  e1c700b0  invalid
+0x0711a128  21a00291  invalid
+0x0711a12c  e20340b2  invalid
+0x0711a130  c0617097  invalid
+0x0711a134  bb1b02b0  invalid
+0x0711a138  635344b9  invalid
+0x0711a13c  63000035  invalid
+0x0711a140  e33740f9  invalid
+0x0711a144  04000014  invalid
+0x0711a148  ea247297  invalid
+0x0711a14c  e33740f9  invalid
+0x0711a150  230300f9  invalid
+0x0711a154  030000f9  invalid
+0x0711a158  1ffc00a9  invalid
+0x0711a15c  e1031faa  invalid
+0x0711a160  e2031faa  invalid
+0x0711a164  fdfb7fa9  invalid
+0x0711a168  ff830491  invalid
+0x0711a16c  c0035fd6  invalid
+0x0711a170  e3031eaa  invalid
+0x0711a174  0b1d7297  invalid
+0x0711a178  8effff17  invalid
+0x0711a17c  00000000  invalid

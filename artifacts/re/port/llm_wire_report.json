@@ -1,0 +1,3259 @@
+{
+  "bodies": 182,
+  "bodies_dir": "artifacts/re/port/llm_bodies",
+  "contract": "artifacts/re/contract/contract_rpc_generated.rs",
+  "generator": "go2rust --llm-wire (the parasite: the candidate bodies become Rust)",
+  "out_overrides": "artifacts/re/port/llm_overrides.rs",
+  "out_rust": "artifacts/re/port/llm_bodies_generated.rs",
+  "rows": [
+    {
+      "fn_name": "accept_terms_of_service",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse",
+      "rpc": "languageServerService/AcceptTermsOfService"
+    },
+    {
+      "fn_name": "acknowledge_cascade_code_edit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditResponse",
+      "rpc": "languageServerService/AcknowledgeCascadeCodeEdit"
+    },
+    {
+      "fn_name": "acknowledge_code_action_step",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse",
+      "rpc": "languageServerService/AcknowledgeCodeActionStep"
+    },
+    {
+      "fn_name": "add_tracked_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceResponse",
+      "rpc": "languageServerService/AddTrackedWorkspace"
+    },
+    {
+      "fn_name": "apply_update",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateResponse",
+      "rpc": "hostBridgeService/ApplyUpdate"
+    },
+    {
+      "fn_name": "cancel_cascade_invocation",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationResponse",
+      "rpc": "languageServerService/CancelCascadeInvocation"
+    },
+    {
+      "fn_name": "cancel_cascade_steps",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeStepsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeStepsResponse",
+      "rpc": "languageServerService/CancelCascadeSteps"
+    },
+    {
+      "fn_name": "check_dev_tools_active_port",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse",
+      "rpc": "languageServerService/CheckDevToolsActivePort"
+    },
+    {
+      "fn_name": "checkout_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitResponse",
+      "rpc": "languageServerService/CheckoutCommit"
+    },
+    {
+      "fn_name": "checkout_worktree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeResponse",
+      "rpc": "languageServerService/CheckoutWorktree"
+    },
+    {
+      "fn_name": "close_terminal",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse",
+      "rpc": "languageServerService/CloseTerminal"
+    },
+    {
+      "fn_name": "cog_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitResponse",
+      "rpc": "languageServerService/CogCommit"
+    },
+    {
+      "fn_name": "cog_squash",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashResponse",
+      "rpc": "languageServerService/CogSquash"
+    },
+    {
+      "fn_name": "cog_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncResponse",
+      "rpc": "languageServerService/CogSync"
+    },
+    {
+      "fn_name": "cog_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadResponse",
+      "rpc": "languageServerService/CogUpload"
+    },
+    {
+      "fn_name": "complete_mcp_o_auth",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthResponse",
+      "rpc": "languageServerService/CompleteMcpOAuth"
+    },
+    {
+      "fn_name": "copy_builtin_workflow_to_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceResponse",
+      "rpc": "languageServerService/CopyBuiltinWorkflowToWorkspace"
+    },
+    {
+      "fn_name": "create_citc_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceResponse",
+      "rpc": "languageServerService/CreateCitcWorkspace"
+    },
+    {
+      "fn_name": "create_debug_bundle",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleResponse",
+      "rpc": "languageServerService/CreateDebugBundle"
+    },
+    {
+      "fn_name": "create_directory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateDirectoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateDirectoryResponse",
+      "rpc": "languageServerService/CreateDirectory"
+    },
+    {
+      "fn_name": "create_worktree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeResponse",
+      "rpc": "languageServerService/CreateWorktree"
+    },
+    {
+      "fn_name": "delete_cascade_memory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryResponse",
+      "rpc": "languageServerService/DeleteCascadeMemory"
+    },
+    {
+      "fn_name": "delete_cascade_trajectory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryResponse",
+      "rpc": "languageServerService/DeleteCascadeTrajectory"
+    },
+    {
+      "fn_name": "delete_file_or_directory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteFileOrDirectoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteFileOrDirectoryResponse",
+      "rpc": "languageServerService/DeleteFileOrDirectory"
+    },
+    {
+      "fn_name": "delete_media_artifact",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteMediaArtifactRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteMediaArtifactResponse",
+      "rpc": "languageServerService/DeleteMediaArtifact"
+    },
+    {
+      "fn_name": "delete_queued_user_input_step",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepResponse",
+      "rpc": "languageServerService/DeleteQueuedUserInputStep"
+    },
+    {
+      "fn_name": "delete_worktree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteWorktreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DeleteWorktreeResponse",
+      "rpc": "languageServerService/DeleteWorktree"
+    },
+    {
+      "fn_name": "detect_battle_mode_auto_trigger",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerResponse",
+      "rpc": "languageServerService/DetectBattleModeAutoTrigger"
+    },
+    {
+      "fn_name": "disconnect_mcp_o_auth",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthResponse",
+      "rpc": "languageServerService/DisconnectMcpOAuth"
+    },
+    {
+      "fn_name": "dump_flight_recorder",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderResponse",
+      "rpc": "languageServerService/DumpFlightRecorder"
+    },
+    {
+      "fn_name": "dump_pprof",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofResponse",
+      "rpc": "languageServerService/DumpPprof"
+    },
+    {
+      "fn_name": "eliminate_battle_mode_arm",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::EliminateBattleModeArmRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::EliminateBattleModeArmResponse",
+      "rpc": "languageServerService/EliminateBattleModeArm"
+    },
+    {
+      "fn_name": "exit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ExitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ExitResponse",
+      "rpc": "languageServerService/Exit"
+    },
+    {
+      "fn_name": "fig_amend",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendResponse",
+      "rpc": "languageServerService/FigAmend"
+    },
+    {
+      "fn_name": "fig_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitResponse",
+      "rpc": "languageServerService/FigCommit"
+    },
+    {
+      "fn_name": "fig_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncResponse",
+      "rpc": "languageServerService/FigSync"
+    },
+    {
+      "fn_name": "fig_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadResponse",
+      "rpc": "languageServerService/FigUpload"
+    },
+    {
+      "fn_name": "force_background_research_refresh",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshResponse",
+      "rpc": "languageServerService/ForceBackgroundResearchRefresh"
+    },
+    {
+      "fn_name": "force_stop_cascade_tree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse",
+      "rpc": "languageServerService/ForceStopCascadeTree"
+    },
+    {
+      "fn_name": "generate_commit_message",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GenerateCommitMessageRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GenerateCommitMessageResponse",
+      "rpc": "languageServerService/GenerateCommitMessage"
+    },
+    {
+      "fn_name": "generate_skill_installation_c_l",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLResponse",
+      "rpc": "languageServerService/GenerateSkillInstallationCL"
+    },
+    {
+      "fn_name": "get_all_cascade_trajectories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesResponse",
+      "rpc": "languageServerService/GetAllCascadeTrajectories"
+    },
+    {
+      "fn_name": "get_all_custom_agent_configs",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsResponse",
+      "rpc": "languageServerService/GetAllCustomAgentConfigs"
+    },
+    {
+      "fn_name": "get_all_rules",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllRulesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllRulesResponse",
+      "rpc": "languageServerService/GetAllRules"
+    },
+    {
+      "fn_name": "get_all_skills",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse",
+      "rpc": "languageServerService/GetAllSkills"
+    },
+    {
+      "fn_name": "get_all_workflows",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsResponse",
+      "rpc": "languageServerService/GetAllWorkflows"
+    },
+    {
+      "fn_name": "get_battle_worktree_diff",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffResponse",
+      "rpc": "languageServerService/GetBattleWorktreeDiff"
+    },
+    {
+      "fn_name": "get_cascade_memories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesResponse",
+      "rpc": "languageServerService/GetCascadeMemories"
+    },
+    {
+      "fn_name": "get_cascade_model_config_data",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeModelConfigDataRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData",
+      "rpc": "languageServerService/GetCascadeModelConfigData"
+    },
+    {
+      "fn_name": "get_cascade_model_configs",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse",
+      "rpc": "languageServerService/GetCascadeModelConfigs"
+    },
+    {
+      "fn_name": "get_cascade_trajectory_generator_metadata",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryGeneratorMetadataRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryGeneratorMetadataResponse",
+      "rpc": "languageServerService/GetCascadeTrajectoryGeneratorMetadata"
+    },
+    {
+      "fn_name": "get_cascade_trajectory_steps",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryStepsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryStepsResponse",
+      "rpc": "languageServerService/GetCascadeTrajectorySteps"
+    },
+    {
+      "fn_name": "get_changelist_status",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelistStatusRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelistStatusResponse",
+      "rpc": "languageServerService/GetChangelistStatus"
+    },
+    {
+      "fn_name": "get_changelog",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelogRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelogResponse",
+      "rpc": "languageServerService/GetChangelog"
+    },
+    {
+      "fn_name": "get_code_validation_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeValidationStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeValidationStatesResponse",
+      "rpc": "languageServerService/GetCodeValidationStates"
+    },
+    {
+      "fn_name": "get_command_model_configs",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsResponse",
+      "rpc": "languageServerService/GetCommandModelConfigs"
+    },
+    {
+      "fn_name": "get_commit_details",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCommitDetailsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCommitDetailsResponse",
+      "rpc": "languageServerService/GetCommitDetails"
+    },
+    {
+      "fn_name": "get_contrib_variants",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetContribVariantsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetContribVariantsResponse",
+      "rpc": "languageServerService/GetContribVariants"
+    },
+    {
+      "fn_name": "get_conversation_metadata",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetConversationMetadataRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetConversationMetadataResponse",
+      "rpc": "languageServerService/GetConversationMetadata"
+    },
+    {
+      "fn_name": "get_customization_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse",
+      "rpc": "languageServerService/GetCustomizationStates"
+    },
+    {
+      "fn_name": "get_debug_diagnostics",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse",
+      "rpc": "languageServerService/GetDebugDiagnostics"
+    },
+    {
+      "fn_name": "get_j_j_worktrees",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesResponse",
+      "rpc": "languageServerService/GetJJWorktrees"
+    },
+    {
+      "fn_name": "get_knowledge_items",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse",
+      "rpc": "languageServerService/GetKnowledgeItems"
+    },
+    {
+      "fn_name": "get_local_user_info",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetLocalUserInfoResponse",
+      "rpc": "languageServerService/GetLocalUserInfo"
+    },
+    {
+      "fn_name": "get_mcp_server_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesResponse",
+      "rpc": "languageServerService/GetMcpServerStates"
+    },
+    {
+      "fn_name": "get_mcp_server_templates",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse",
+      "rpc": "languageServerService/GetMcpServerTemplates"
+    },
+    {
+      "fn_name": "get_mendel_flags",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsResponse",
+      "rpc": "languageServerService/GetMendelFlags"
+    },
+    {
+      "fn_name": "get_model_response",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse",
+      "rpc": "languageServerService/GetModelResponse"
+    },
+    {
+      "fn_name": "get_model_statuses",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesResponse",
+      "rpc": "languageServerService/GetModelStatuses"
+    },
+    {
+      "fn_name": "get_profile_data",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataResponse",
+      "rpc": "languageServerService/GetProfileData"
+    },
+    {
+      "fn_name": "get_remote_control_info",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoResponse",
+      "rpc": "languageServerService/GetRemoteControlInfo"
+    },
+    {
+      "fn_name": "get_repo_infos",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosResponse",
+      "rpc": "languageServerService/GetRepoInfos"
+    },
+    {
+      "fn_name": "get_revert_preview",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewResponse",
+      "rpc": "languageServerService/GetRevertPreview"
+    },
+    {
+      "fn_name": "get_revision_artifact",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetRevisionArtifactResponse",
+      "rpc": "languageServerService/GetRevisionArtifact"
+    },
+    {
+      "fn_name": "get_sidecar_events",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsResponse",
+      "rpc": "languageServerService/GetSidecarEvents"
+    },
+    {
+      "fn_name": "get_sidecar_logs",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsResponse",
+      "rpc": "languageServerService/GetSidecarLogs"
+    },
+    {
+      "fn_name": "get_sidecars",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsResponse",
+      "rpc": "languageServerService/GetSidecars"
+    },
+    {
+      "fn_name": "get_skill_marketplace_link",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkResponse",
+      "rpc": "languageServerService/GetSkillMarketplaceLink"
+    },
+    {
+      "fn_name": "get_standalone_dir",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirResponse",
+      "rpc": "languageServerService/GetStandaloneDir"
+    },
+    {
+      "fn_name": "get_status",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse",
+      "rpc": "languageServerService/GetStatus"
+    },
+    {
+      "fn_name": "get_terms_of_service",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceResponse",
+      "rpc": "languageServerService/GetTermsOfService"
+    },
+    {
+      "fn_name": "get_trajectory_file_diffs",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetTrajectoryFileDiffsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetTrajectoryFileDiffsResponse",
+      "rpc": "languageServerService/GetTrajectoryFileDiffs"
+    },
+    {
+      "fn_name": "get_turn_diff",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffResponse",
+      "rpc": "languageServerService/GetTurnDiff"
+    },
+    {
+      "fn_name": "get_unleash_data",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUnleashDataResponse",
+      "rpc": "languageServerService/GetUnleashData"
+    },
+    {
+      "fn_name": "get_update_status",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusResponse",
+      "rpc": "hostBridgeService/GetUpdateStatus"
+    },
+    {
+      "fn_name": "get_user_analytics_summary",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse",
+      "rpc": "languageServerService/GetUserAnalyticsSummary"
+    },
+    {
+      "fn_name": "get_user_memories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesResponse",
+      "rpc": "languageServerService/GetUserMemories"
+    },
+    {
+      "fn_name": "get_user_settings",
+      "request": "crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserSettingsResponse",
+      "rpc": "languageServerService/GetUserSettings"
+    },
+    {
+      "fn_name": "get_user_status",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusResponse",
+      "rpc": "languageServerService/GetUserStatus"
+    },
+    {
+      "fn_name": "get_user_trajectory_debug",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugResponse",
+      "rpc": "languageServerService/GetUserTrajectoryDebug"
+    },
+    {
+      "fn_name": "get_user_trajectory_descriptions",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDescriptionsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDescriptionsResponse",
+      "rpc": "languageServerService/GetUserTrajectoryDescriptions"
+    },
+    {
+      "fn_name": "get_version_control_file_content",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetVersionControlFileContentRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetVersionControlFileContentResponse",
+      "rpc": "languageServerService/GetVersionControlFileContent"
+    },
+    {
+      "fn_name": "get_version_control_state",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateResponse",
+      "rpc": "languageServerService/GetVersionControlState"
+    },
+    {
+      "fn_name": "get_web_docs_options",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsResponse",
+      "rpc": "languageServerService/GetWebDocsOptions"
+    },
+    {
+      "fn_name": "get_working_directories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesResponse",
+      "rpc": "languageServerService/GetWorkingDirectories"
+    },
+    {
+      "fn_name": "get_workspace_changelists",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsResponse",
+      "rpc": "languageServerService/GetWorkspaceChangelists"
+    },
+    {
+      "fn_name": "get_workspace_edit_state",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateResponse",
+      "rpc": "languageServerService/GetWorkspaceEditState"
+    },
+    {
+      "fn_name": "get_worktree_diff",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorktreeDiffRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GetWorktreeDiffResponse",
+      "rpc": "languageServerService/GetWorktreeDiff"
+    },
+    {
+      "fn_name": "git_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitResponse",
+      "rpc": "languageServerService/GitCommit"
+    },
+    {
+      "fn_name": "git_discard",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse",
+      "rpc": "languageServerService/GitDiscard"
+    },
+    {
+      "fn_name": "git_push",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::GitPushRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::GitPushResponse",
+      "rpc": "languageServerService/GitPush"
+    },
+    {
+      "fn_name": "handle_cascade_user_interaction",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse",
+      "rpc": "languageServerService/HandleCascadeUserInteraction"
+    },
+    {
+      "fn_name": "heartbeat",
+      "request": "crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatRequest",
+      "response": "crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse",
+      "rpc": "languageServerService/Heartbeat"
+    },
+    {
+      "fn_name": "initialize_cascade_panel_state",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateResponse",
+      "rpc": "languageServerService/InitializeCascadePanelState"
+    },
+    {
+      "fn_name": "jj_abandon",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonResponse",
+      "rpc": "languageServerService/JjAbandon"
+    },
+    {
+      "fn_name": "jj_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitResponse",
+      "rpc": "languageServerService/JjCommit"
+    },
+    {
+      "fn_name": "jj_squash",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashResponse",
+      "rpc": "languageServerService/JjSquash"
+    },
+    {
+      "fn_name": "jj_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncResponse",
+      "rpc": "languageServerService/JjSync"
+    },
+    {
+      "fn_name": "jj_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadResponse",
+      "rpc": "languageServerService/JjUpload"
+    },
+    {
+      "fn_name": "list_context_providers",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListContextProvidersRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListContextProvidersResponse",
+      "rpc": "languageServerService/ListContextProviders"
+    },
+    {
+      "fn_name": "list_gob_repos",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposResponse",
+      "rpc": "languageServerService/ListGobRepos"
+    },
+    {
+      "fn_name": "list_licenses",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesResponse",
+      "rpc": "languageServerService/ListLicenses"
+    },
+    {
+      "fn_name": "list_mcp_prompts",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsResponse",
+      "rpc": "languageServerService/ListMcpPrompts"
+    },
+    {
+      "fn_name": "list_sidecar_log_files",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesResponse",
+      "rpc": "languageServerService/ListSidecarLogFiles"
+    },
+    {
+      "fn_name": "list_terminals",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsResponse",
+      "rpc": "languageServerService/ListTerminals"
+    },
+    {
+      "fn_name": "load_shared_trajectory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryResponse",
+      "rpc": "languageServerService/LoadSharedTrajectory"
+    },
+    {
+      "fn_name": "manage_sidecar",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse",
+      "rpc": "languageServerService/ManageSidecar"
+    },
+    {
+      "fn_name": "migrate_api_key",
+      "request": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest",
+      "response": "crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse",
+      "rpc": "languageServerService/MigrateApiKey"
+    },
+    {
+      "fn_name": "provide_completion_feedback",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackResponse",
+      "rpc": "languageServerService/ProvideCompletionFeedback"
+    },
+    {
+      "fn_name": "read_dir",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::ReadDirRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::ReadDirResponse",
+      "rpc": "languageServerService/ReadDir"
+    },
+    {
+      "fn_name": "read_file",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::ReadFileRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::ReadFileResponse",
+      "rpc": "languageServerService/ReadFile"
+    },
+    {
+      "fn_name": "record_chat_feedback",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackResponse",
+      "rpc": "languageServerService/RecordChatFeedback"
+    },
+    {
+      "fn_name": "record_chat_panel_session",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionResponse",
+      "rpc": "languageServerService/RecordChatPanelSession"
+    },
+    {
+      "fn_name": "record_event",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse",
+      "rpc": "languageServerService/RecordEvent"
+    },
+    {
+      "fn_name": "record_search_doc_open",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenResponse",
+      "rpc": "languageServerService/RecordSearchDocOpen"
+    },
+    {
+      "fn_name": "record_search_results_view",
+      "request": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewRequest",
+      "response": "crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewResponse",
+      "rpc": "languageServerService/RecordSearchResultsView"
+    },
+    {
+      "fn_name": "record_sidecar_event",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventResponse",
+      "rpc": "languageServerService/RecordSidecarEvent"
+    },
+    {
+      "fn_name": "record_user_step_snapshot",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotResponse",
+      "rpc": "languageServerService/RecordUserStepSnapshot"
+    },
+    {
+      "fn_name": "refresh_mcp_servers",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse",
+      "rpc": "languageServerService/RefreshMcpServers"
+    },
+    {
+      "fn_name": "remove_tracked_workspace",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceResponse",
+      "rpc": "languageServerService/RemoveTrackedWorkspace"
+    },
+    {
+      "fn_name": "repo_amend",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendResponse",
+      "rpc": "languageServerService/RepoAmend"
+    },
+    {
+      "fn_name": "repo_commit",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitResponse",
+      "rpc": "languageServerService/RepoCommit"
+    },
+    {
+      "fn_name": "repo_sync",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncResponse",
+      "rpc": "languageServerService/RepoSync"
+    },
+    {
+      "fn_name": "repo_upload",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadResponse",
+      "rpc": "languageServerService/RepoUpload"
+    },
+    {
+      "fn_name": "request_agent_state_page_update",
+      "request": "serde_json::Value",
+      "response": "serde_json::Value",
+      "rpc": "languageServerService/RequestAgentStatePageUpdate"
+    },
+    {
+      "fn_name": "reset_onboarding",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingResponse",
+      "rpc": "languageServerService/ResetOnboarding"
+    },
+    {
+      "fn_name": "resolve_context_uri",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriResponse",
+      "rpc": "languageServerService/ResolveContextUri"
+    },
+    {
+      "fn_name": "resolve_outstanding_steps",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsResponse",
+      "rpc": "languageServerService/ResolveOutstandingSteps"
+    },
+    {
+      "fn_name": "resolve_workspace_url_preview",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse",
+      "rpc": "languageServerService/ResolveWorkspaceUrlPreview"
+    },
+    {
+      "fn_name": "restart",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RestartRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RestartResponse",
+      "rpc": "languageServerService/Restart"
+    },
+    {
+      "fn_name": "revert_to_cascade_step",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::RevertToCascadeStepRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::RevertToCascadeStepResponse",
+      "rpc": "languageServerService/RevertToCascadeStep"
+    },
+    {
+      "fn_name": "save_media_as_artifact",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactResponse",
+      "rpc": "languageServerService/SaveMediaAsArtifact"
+    },
+    {
+      "fn_name": "search_context",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextResponse",
+      "rpc": "languageServerService/SearchContext"
+    },
+    {
+      "fn_name": "search_drive_files",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesResponse",
+      "rpc": "languageServerService/SearchDriveFiles"
+    },
+    {
+      "fn_name": "search_marketplace_customizations",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsResponse",
+      "rpc": "languageServerService/SearchMarketplaceCustomizations"
+    },
+    {
+      "fn_name": "select_license",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseResponse",
+      "rpc": "languageServerService/SelectLicense"
+    },
+    {
+      "fn_name": "send_action_to_chat_panel",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelResponse",
+      "rpc": "languageServerService/SendActionToChatPanel"
+    },
+    {
+      "fn_name": "send_all_queued_messages",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesResponse",
+      "rpc": "languageServerService/SendAllQueuedMessages"
+    },
+    {
+      "fn_name": "send_steps_to_background",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundResponse",
+      "rpc": "languageServerService/SendStepsToBackground"
+    },
+    {
+      "fn_name": "send_terminal_input",
+      "request": "crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputRequest",
+      "response": "crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputResponse",
+      "rpc": "languageServerService/SendTerminalInput"
+    },
+    {
+      "fn_name": "send_user_cascade_message",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageResponse",
+      "rpc": "languageServerService/SendUserCascadeMessage"
+    },
+    {
+      "fn_name": "set_base_experiments",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsResponse",
+      "rpc": "languageServerService/SetBaseExperiments"
+    },
+    {
+      "fn_name": "set_browser_open_conversation",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationResponse",
+      "rpc": "languageServerService/SetBrowserOpenConversation"
+    },
+    {
+      "fn_name": "set_or_verify_static_config",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigResponse",
+      "rpc": "languageServerService/SetOrVerifyStaticConfig"
+    },
+    {
+      "fn_name": "set_user_info",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoResponse",
+      "rpc": "languageServerService/SetUserInfo"
+    },
+    {
+      "fn_name": "set_user_settings",
+      "request": "crate::antigravity_rpc::contract::genai::SetUserSettingsRequest",
+      "response": "crate::antigravity_rpc::contract::genai::SetUserSettingsResponse",
+      "rpc": "languageServerService/SetUserSettings"
+    },
+    {
+      "fn_name": "set_working_directories",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesResponse",
+      "rpc": "languageServerService/SetWorkingDirectories"
+    },
+    {
+      "fn_name": "should_enable_unleash",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashResponse",
+      "rpc": "languageServerService/ShouldEnableUnleash"
+    },
+    {
+      "fn_name": "signal_executable_idle",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SignalExecutableIdleRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SignalExecutableIdleResponse",
+      "rpc": "languageServerService/SignalExecutableIdle"
+    },
+    {
+      "fn_name": "skip_browser_subagent",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentResponse",
+      "rpc": "languageServerService/SkipBrowserSubagent"
+    },
+    {
+      "fn_name": "skip_onboarding",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingResponse",
+      "rpc": "languageServerService/SkipOnboarding"
+    },
+    {
+      "fn_name": "smart_focus_conversation",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationResponse",
+      "rpc": "languageServerService/SmartFocusConversation"
+    },
+    {
+      "fn_name": "start_battle_mode",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeResponse",
+      "rpc": "languageServerService/StartBattleMode"
+    },
+    {
+      "fn_name": "start_cascade",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeResponse",
+      "rpc": "languageServerService/StartCascade"
+    },
+    {
+      "fn_name": "stat_uri",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::StatUriRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::StatUriResponse",
+      "rpc": "languageServerService/StatUri"
+    },
+    {
+      "fn_name": "stream_cascade_panel_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamCascadePanelReactiveUpdates"
+    },
+    {
+      "fn_name": "stream_cascade_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamCascadeReactiveUpdates"
+    },
+    {
+      "fn_name": "stream_cascade_summaries_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamCascadeSummariesReactiveUpdates"
+    },
+    {
+      "fn_name": "stream_terminal_output",
+      "request": "crate::antigravity_rpc::contract::antigravity_localharness::StreamTerminalOutputRequest",
+      "response": "crate::antigravity_rpc::contract::antigravity_localharness::StreamTerminalOutputResponse",
+      "rpc": "languageServerService/StreamTerminalOutput"
+    },
+    {
+      "fn_name": "stream_user_trajectory_reactive_updates",
+      "request": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "rpc": "languageServerService/StreamUserTrajectoryReactiveUpdates"
+    },
+    {
+      "fn_name": "subscribe_to_mcp_server_states",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesResponse",
+      "rpc": "languageServerService/SubscribeToMcpServerStates"
+    },
+    {
+      "fn_name": "subscribe_to_sidecars",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse",
+      "rpc": "languageServerService/SubscribeToSidecars"
+    },
+    {
+      "fn_name": "toggle_mcp_server",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerResponse",
+      "rpc": "languageServerService/ToggleMcpServer"
+    },
+    {
+      "fn_name": "update_cascade_memory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryResponse",
+      "rpc": "languageServerService/UpdateCascadeMemory"
+    },
+    {
+      "fn_name": "update_conversation_annotations",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsResponse",
+      "rpc": "languageServerService/UpdateConversationAnnotations"
+    },
+    {
+      "fn_name": "update_dev_experiments",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsResponse",
+      "rpc": "languageServerService/UpdateDevExperiments"
+    },
+    {
+      "fn_name": "update_p_r_for_worktree",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdatePRForWorktreeRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UpdatePRForWorktreeResponse",
+      "rpc": "languageServerService/UpdatePRForWorktree"
+    },
+    {
+      "fn_name": "upload_to_drive",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveResponse",
+      "rpc": "languageServerService/UploadToDrive"
+    },
+    {
+      "fn_name": "wait_for_conversation_fully_idle",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::WaitForConversationFullyIdleRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::WaitForConversationFullyIdleResponse",
+      "rpc": "languageServerService/WaitForConversationFullyIdle"
+    },
+    {
+      "fn_name": "watch_directory",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryResponse",
+      "rpc": "languageServerService/WatchDirectory"
+    },
+    {
+      "fn_name": "watch_version_control_state",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateResponse",
+      "rpc": "languageServerService/WatchVersionControlState"
+    },
+    {
+      "fn_name": "well_supported_languages",
+      "request": "crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesRequest",
+      "response": "crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesResponse",
+      "rpc": "languageServerService/WellSupportedLanguages"
+    }
+  ],
+  "skipped": [
+    {
+      "reason": "the body does not carry the message of the original",
+      "rpc": "languageServerService/SetupUniversitySandbox"
+    }
+  ],
+  "spec": "artifacts/re/evidence/llm_spec.json",
+  "warnings": [
+    {
+      "kind": "request",
+      "rpc": "languageServerService/AcceptTermsOfService",
+      "type": "google_cloud_aiplatform_master::AcceptTermsOfServiceRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/AcceptTermsOfService",
+      "type": "google_cloud_aiplatform_master::AcceptTermsOfServiceResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/AcknowledgeCascadeCodeEdit",
+      "type": "exa_cortex_pb::AcknowledgeCascadeCodeEditRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/AcknowledgeCascadeCodeEdit",
+      "type": "exa_cortex_pb::AcknowledgeCascadeCodeEditResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/AcknowledgeCodeActionStep",
+      "type": "exa_cortex_pb::AcknowledgeCodeActionStepRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/AcknowledgeCodeActionStep",
+      "type": "exa_cortex_pb::AcknowledgeCodeActionStepResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/AddTrackedWorkspace",
+      "type": "exa_cortex_pb::AddTrackedWorkspaceRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/AddTrackedWorkspace",
+      "type": "exa_cortex_pb::AddTrackedWorkspaceResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "hostBridgeService/ApplyUpdate",
+      "type": "google_cloud_aiplatform_master::ApplyUpdateRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "hostBridgeService/ApplyUpdate",
+      "type": "google_cloud_aiplatform_master::ApplyUpdateResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CancelCascadeInvocation",
+      "type": "exa_cortex_pb::CancelCascadeInvocationRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CancelCascadeInvocation",
+      "type": "exa_cortex_pb::CancelCascadeInvocationResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CancelCascadeSteps",
+      "type": "exa_cortex_pb::CancelCascadeStepsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CancelCascadeSteps",
+      "type": "exa_cortex_pb::CancelCascadeStepsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CheckDevToolsActivePort",
+      "type": "exa_cortex_pb::CheckDevToolsActivePortRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CheckDevToolsActivePort",
+      "type": "exa_cortex_pb::CheckDevToolsActivePortResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CheckoutCommit",
+      "type": "exa_cortex_pb::CheckoutCommitRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CheckoutCommit",
+      "type": "exa_cortex_pb::CheckoutCommitResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CheckoutWorktree",
+      "type": "exa_cortex_pb::CheckoutWorktreeRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CheckoutWorktree",
+      "type": "exa_cortex_pb::CheckoutWorktreeResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CloseTerminal",
+      "type": "antigravity_localharness::CloseTerminalRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CloseTerminal",
+      "type": "antigravity_localharness::CloseTerminalResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CogCommit",
+      "type": "exa_cortex_pb::CogCommitRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CogCommit",
+      "type": "exa_cortex_pb::CogCommitResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CogSquash",
+      "type": "exa_cortex_pb::CogSquashRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CogSquash",
+      "type": "exa_cortex_pb::CogSquashResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CogSync",
+      "type": "exa_cortex_pb::CogSyncRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CogSync",
+      "type": "exa_cortex_pb::CogSyncResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CogUpload",
+      "type": "exa_cortex_pb::CogUploadRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CogUpload",
+      "type": "exa_cortex_pb::CogUploadResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CompleteMcpOAuth",
+      "type": "exa_cortex_pb::CompleteMcpOAuthRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CompleteMcpOAuth",
+      "type": "exa_cortex_pb::CompleteMcpOAuthResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CopyBuiltinWorkflowToWorkspace",
+      "type": "exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CopyBuiltinWorkflowToWorkspace",
+      "type": "exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CreateCitcWorkspace",
+      "type": "exa_cortex_pb::CreateCitcWorkspaceRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CreateCitcWorkspace",
+      "type": "exa_cortex_pb::CreateCitcWorkspaceResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CreateDebugBundle",
+      "type": "exa_cortex_pb::CreateDebugBundleRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CreateDebugBundle",
+      "type": "exa_cortex_pb::CreateDebugBundleResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CreateDirectory",
+      "type": "exa_cortex_pb::CreateDirectoryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CreateDirectory",
+      "type": "exa_cortex_pb::CreateDirectoryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/CreateWorktree",
+      "type": "exa_cortex_pb::CreateWorktreeRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/CreateWorktree",
+      "type": "exa_cortex_pb::CreateWorktreeResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DeleteCascadeMemory",
+      "type": "exa_cortex_pb::DeleteCascadeMemoryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DeleteCascadeMemory",
+      "type": "exa_cortex_pb::DeleteCascadeMemoryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DeleteCascadeTrajectory",
+      "type": "exa_cortex_pb::DeleteCascadeTrajectoryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DeleteCascadeTrajectory",
+      "type": "exa_cortex_pb::DeleteCascadeTrajectoryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DeleteFileOrDirectory",
+      "type": "exa_cortex_pb::DeleteFileOrDirectoryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DeleteFileOrDirectory",
+      "type": "exa_cortex_pb::DeleteFileOrDirectoryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DeleteMediaArtifact",
+      "type": "exa_cortex_pb::DeleteMediaArtifactRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DeleteMediaArtifact",
+      "type": "exa_cortex_pb::DeleteMediaArtifactResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DeleteQueuedUserInputStep",
+      "type": "exa_cortex_pb::DeleteQueuedUserInputStepRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DeleteQueuedUserInputStep",
+      "type": "exa_cortex_pb::DeleteQueuedUserInputStepResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DeleteWorktree",
+      "type": "exa_cortex_pb::DeleteWorktreeRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DeleteWorktree",
+      "type": "exa_cortex_pb::DeleteWorktreeResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DetectBattleModeAutoTrigger",
+      "type": "exa_cortex_pb::DetectBattleModeAutoTriggerRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DetectBattleModeAutoTrigger",
+      "type": "exa_cortex_pb::DetectBattleModeAutoTriggerResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DisconnectMcpOAuth",
+      "type": "exa_cortex_pb::DisconnectMcpOAuthRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DisconnectMcpOAuth",
+      "type": "exa_cortex_pb::DisconnectMcpOAuthResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DumpFlightRecorder",
+      "type": "exa_cortex_pb::DumpFlightRecorderRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DumpFlightRecorder",
+      "type": "exa_cortex_pb::DumpFlightRecorderResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/DumpPprof",
+      "type": "exa_cortex_pb::DumpPprofRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/DumpPprof",
+      "type": "exa_cortex_pb::DumpPprofResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/EliminateBattleModeArm",
+      "type": "exa_cortex_pb::EliminateBattleModeArmRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/EliminateBattleModeArm",
+      "type": "exa_cortex_pb::EliminateBattleModeArmResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/Exit",
+      "type": "exa_cortex_pb::ExitRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/Exit",
+      "type": "exa_cortex_pb::ExitResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/FigAmend",
+      "type": "exa_cortex_pb::FigAmendRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/FigAmend",
+      "type": "exa_cortex_pb::FigAmendResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/FigCommit",
+      "type": "exa_cortex_pb::FigCommitRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/FigCommit",
+      "type": "exa_cortex_pb::FigCommitResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/FigSync",
+      "type": "exa_cortex_pb::FigSyncRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/FigSync",
+      "type": "exa_cortex_pb::FigSyncResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/FigUpload",
+      "type": "exa_cortex_pb::FigUploadRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/FigUpload",
+      "type": "exa_cortex_pb::FigUploadResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ForceBackgroundResearchRefresh",
+      "type": "exa_cortex_pb::ForceBackgroundResearchRefreshRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ForceBackgroundResearchRefresh",
+      "type": "exa_cortex_pb::ForceBackgroundResearchRefreshResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ForceStopCascadeTree",
+      "type": "exa_cortex_pb::ForceStopCascadeTreeRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ForceStopCascadeTree",
+      "type": "exa_cortex_pb::ForceStopCascadeTreeResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GenerateCommitMessage",
+      "type": "exa_cortex_pb::GenerateCommitMessageRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GenerateCommitMessage",
+      "type": "exa_cortex_pb::GenerateCommitMessageResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GenerateSkillInstallationCL",
+      "type": "exa_cortex_pb::GenerateSkillInstallationCLRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GenerateSkillInstallationCL",
+      "type": "exa_cortex_pb::GenerateSkillInstallationCLResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetAllCascadeTrajectories",
+      "type": "exa_cortex_pb::GetAllCascadeTrajectoriesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetAllCascadeTrajectories",
+      "type": "exa_cortex_pb::GetAllCascadeTrajectoriesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetAllCustomAgentConfigs",
+      "type": "exa_cortex_pb::GetAllCustomAgentConfigsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetAllCustomAgentConfigs",
+      "type": "exa_cortex_pb::GetAllCustomAgentConfigsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetAllRules",
+      "type": "exa_cortex_pb::GetAllRulesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetAllRules",
+      "type": "exa_cortex_pb::GetAllRulesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetAllSkills",
+      "type": "exa_cortex_pb::GetAllSkillsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetAllSkills",
+      "type": "exa_cortex_pb::GetAllSkillsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetAllWorkflows",
+      "type": "exa_cortex_pb::GetAllWorkflowsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetAllWorkflows",
+      "type": "exa_cortex_pb::GetAllWorkflowsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetBattleWorktreeDiff",
+      "type": "exa_cortex_pb::GetBattleWorktreeDiffRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetBattleWorktreeDiff",
+      "type": "exa_cortex_pb::GetBattleWorktreeDiffResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCascadeMemories",
+      "type": "exa_cortex_pb::GetCascadeMemoriesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCascadeMemories",
+      "type": "exa_cortex_pb::GetCascadeMemoriesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCascadeModelConfigData",
+      "type": "exa_cortex_pb::GetCascadeModelConfigDataRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCascadeModelConfigData",
+      "type": "exa_cortex_pb::CascadeModelConfigData",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCascadeModelConfigs",
+      "type": "exa_api_server_pb::GetCascadeModelConfigsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCascadeModelConfigs",
+      "type": "exa_api_server_pb::GetCascadeModelConfigsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCascadeTrajectoryGeneratorMetadata",
+      "type": "exa_cortex_pb::GetCascadeTrajectoryGeneratorMetadataRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCascadeTrajectoryGeneratorMetadata",
+      "type": "exa_cortex_pb::GetCascadeTrajectoryGeneratorMetadataResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCascadeTrajectorySteps",
+      "type": "exa_cortex_pb::GetCascadeTrajectoryStepsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCascadeTrajectorySteps",
+      "type": "exa_cortex_pb::GetCascadeTrajectoryStepsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetChangelistStatus",
+      "type": "exa_cortex_pb::GetChangelistStatusRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetChangelistStatus",
+      "type": "exa_cortex_pb::GetChangelistStatusResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetChangelog",
+      "type": "exa_cortex_pb::GetChangelogRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetChangelog",
+      "type": "exa_cortex_pb::GetChangelogResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCodeValidationStates",
+      "type": "exa_cortex_pb::GetCodeValidationStatesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCodeValidationStates",
+      "type": "exa_cortex_pb::GetCodeValidationStatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCommandModelConfigs",
+      "type": "exa_api_server_pb::GetCommandModelConfigsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCommandModelConfigs",
+      "type": "exa_api_server_pb::GetCommandModelConfigsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCommitDetails",
+      "type": "exa_cortex_pb::GetCommitDetailsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCommitDetails",
+      "type": "exa_cortex_pb::GetCommitDetailsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetContribVariants",
+      "type": "exa_cortex_pb::GetContribVariantsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetContribVariants",
+      "type": "exa_cortex_pb::GetContribVariantsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetConversationMetadata",
+      "type": "exa_cortex_pb::GetConversationMetadataRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetConversationMetadata",
+      "type": "exa_cortex_pb::GetConversationMetadataResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetCustomizationStates",
+      "type": "exa_cortex_pb::GetCustomizationStatesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetCustomizationStates",
+      "type": "exa_cortex_pb::GetCustomizationStatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetDebugDiagnostics",
+      "type": "exa_cortex_pb::GetDebugDiagnosticsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetDebugDiagnostics",
+      "type": "exa_cortex_pb::GetDebugDiagnosticsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetJJWorktrees",
+      "type": "exa_cortex_pb::GetJJWorktreesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetJJWorktrees",
+      "type": "exa_cortex_pb::GetJJWorktreesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetKnowledgeItems",
+      "type": "exa_cortex_pb::GetKnowledgeItemsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetKnowledgeItems",
+      "type": "exa_cortex_pb::GetKnowledgeItemsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetLocalUserInfo",
+      "type": "exa_cortex_pb::GetLocalUserInfoRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetLocalUserInfo",
+      "type": "exa_cortex_pb::GetLocalUserInfoResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetMcpServerStates",
+      "type": "exa_cortex_pb::GetMcpServerStatesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetMcpServerStates",
+      "type": "exa_cortex_pb::GetMcpServerStatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetMcpServerTemplates",
+      "type": "exa_api_server_pb::GetMcpServerTemplatesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetMcpServerTemplates",
+      "type": "exa_api_server_pb::GetMcpServerTemplatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetMendelFlags",
+      "type": "exa_cortex_pb::GetMendelFlagsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetMendelFlags",
+      "type": "exa_cortex_pb::GetMendelFlagsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetModelResponse",
+      "type": "exa_cortex_pb::GetModelResponseRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetModelResponse",
+      "type": "exa_cortex_pb::GetModelResponseResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetModelStatuses",
+      "type": "exa_api_server_pb::GetModelStatusesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetModelStatuses",
+      "type": "exa_api_server_pb::GetModelStatusesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetProfileData",
+      "type": "google_cloud_aiplatform_master::GetProfileDataRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetProfileData",
+      "type": "google_cloud_aiplatform_master::GetProfileDataResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetRemoteControlInfo",
+      "type": "exa_cortex_pb::GetRemoteControlInfoRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetRemoteControlInfo",
+      "type": "exa_cortex_pb::GetRemoteControlInfoResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetRepoInfos",
+      "type": "exa_cortex_pb::GetRepoInfosRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetRepoInfos",
+      "type": "exa_cortex_pb::GetRepoInfosResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetRevertPreview",
+      "type": "exa_cortex_pb::GetRevertPreviewRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetRevertPreview",
+      "type": "exa_cortex_pb::GetRevertPreviewResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetRevisionArtifact",
+      "type": "exa_cortex_pb::GetRevisionArtifactRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetRevisionArtifact",
+      "type": "exa_cortex_pb::GetRevisionArtifactResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetSidecarEvents",
+      "type": "exa_cortex_pb::GetSidecarEventsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetSidecarEvents",
+      "type": "exa_cortex_pb::GetSidecarEventsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetSidecarLogs",
+      "type": "exa_cortex_pb::GetSidecarLogsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetSidecarLogs",
+      "type": "exa_cortex_pb::GetSidecarLogsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetSidecars",
+      "type": "exa_cortex_pb::GetSidecarsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetSidecars",
+      "type": "exa_cortex_pb::GetSidecarsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetSkillMarketplaceLink",
+      "type": "exa_cortex_pb::GetSkillMarketplaceLinkRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetSkillMarketplaceLink",
+      "type": "exa_cortex_pb::GetSkillMarketplaceLinkResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetStandaloneDir",
+      "type": "exa_cortex_pb::GetStandaloneDirRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetStandaloneDir",
+      "type": "exa_cortex_pb::GetStandaloneDirResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetStatus",
+      "type": "exa_api_server_pb::GetStatusRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetStatus",
+      "type": "exa_api_server_pb::GetStatusResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetTermsOfService",
+      "type": "google_cloud_aiplatform_master::GetTermsOfServiceRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetTermsOfService",
+      "type": "google_cloud_aiplatform_master::GetTermsOfServiceResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetTrajectoryFileDiffs",
+      "type": "exa_cortex_pb::GetTrajectoryFileDiffsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetTrajectoryFileDiffs",
+      "type": "exa_cortex_pb::GetTrajectoryFileDiffsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetTurnDiff",
+      "type": "antigravity_localharness::GetTurnDiffRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetTurnDiff",
+      "type": "antigravity_localharness::GetTurnDiffResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetUnleashData",
+      "type": "exa_cortex_pb::GetUnleashDataRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetUnleashData",
+      "type": "exa_cortex_pb::GetUnleashDataResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "hostBridgeService/GetUpdateStatus",
+      "type": "google_cloud_aiplatform_master::GetUpdateStatusResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetUserAnalyticsSummary",
+      "type": "exa_cortex_pb::GetUserAnalyticsSummaryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetUserAnalyticsSummary",
+      "type": "exa_cortex_pb::GetUserAnalyticsSummaryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetUserMemories",
+      "type": "exa_cortex_pb::GetUserMemoriesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetUserMemories",
+      "type": "exa_cortex_pb::GetUserMemoriesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetUserSettings",
+      "type": "google_api::GetUserSettingsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetUserSettings",
+      "type": "exa_cortex_pb::GetUserSettingsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetUserStatus",
+      "type": "google_cloud_aiplatform_master::GetUserStatusRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetUserStatus",
+      "type": "google_cloud_aiplatform_master::GetUserStatusResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetUserTrajectoryDebug",
+      "type": "exa_cortex_pb::GetUserTrajectoryDebugRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetUserTrajectoryDebug",
+      "type": "exa_cortex_pb::GetUserTrajectoryDebugResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetUserTrajectoryDescriptions",
+      "type": "exa_cortex_pb::GetUserTrajectoryDescriptionsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetUserTrajectoryDescriptions",
+      "type": "exa_cortex_pb::GetUserTrajectoryDescriptionsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetVersionControlFileContent",
+      "type": "exa_cortex_pb::GetVersionControlFileContentRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetVersionControlFileContent",
+      "type": "exa_cortex_pb::GetVersionControlFileContentResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetVersionControlState",
+      "type": "antigravity_localharness::GetVersionControlStateRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetVersionControlState",
+      "type": "antigravity_localharness::GetVersionControlStateResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetWebDocsOptions",
+      "type": "exa_api_server_pb::GetWebDocsOptionsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetWebDocsOptions",
+      "type": "exa_api_server_pb::GetWebDocsOptionsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetWorkingDirectories",
+      "type": "exa_cortex_pb::GetWorkingDirectoriesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetWorkingDirectories",
+      "type": "exa_cortex_pb::GetWorkingDirectoriesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetWorkspaceChangelists",
+      "type": "exa_cortex_pb::GetWorkspaceChangelistsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetWorkspaceChangelists",
+      "type": "exa_cortex_pb::GetWorkspaceChangelistsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetWorkspaceEditState",
+      "type": "exa_cortex_pb::GetWorkspaceEditStateRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetWorkspaceEditState",
+      "type": "exa_cortex_pb::GetWorkspaceEditStateResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GetWorktreeDiff",
+      "type": "exa_cortex_pb::GetWorktreeDiffRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GetWorktreeDiff",
+      "type": "exa_cortex_pb::GetWorktreeDiffResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GitCommit",
+      "type": "exa_cortex_pb::GitCommitRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GitCommit",
+      "type": "exa_cortex_pb::GitCommitResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GitDiscard",
+      "type": "exa_cortex_pb::GitDiscardRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GitDiscard",
+      "type": "exa_cortex_pb::GitDiscardResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/GitPush",
+      "type": "exa_cortex_pb::GitPushRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/GitPush",
+      "type": "exa_cortex_pb::GitPushResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/HandleCascadeUserInteraction",
+      "type": "antigravity_localharness::HandleCascadeUserInteractionRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/HandleCascadeUserInteraction",
+      "type": "antigravity_localharness::HandleCascadeUserInteractionResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/Heartbeat",
+      "type": "exa_extension_server_pb::HeartbeatRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/Heartbeat",
+      "type": "exa_extension_server_pb::HeartbeatResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/InitializeCascadePanelState",
+      "type": "exa_cortex_pb::InitializeCascadePanelStateRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/InitializeCascadePanelState",
+      "type": "exa_cortex_pb::InitializeCascadePanelStateResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/JjAbandon",
+      "type": "exa_cortex_pb::JjAbandonRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/JjAbandon",
+      "type": "exa_cortex_pb::JjAbandonResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/JjCommit",
+      "type": "exa_cortex_pb::JjCommitRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/JjCommit",
+      "type": "exa_cortex_pb::JjCommitResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/JjSquash",
+      "type": "exa_cortex_pb::JjSquashRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/JjSquash",
+      "type": "exa_cortex_pb::JjSquashResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/JjSync",
+      "type": "exa_cortex_pb::JjSyncRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/JjSync",
+      "type": "exa_cortex_pb::JjSyncResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/JjUpload",
+      "type": "exa_cortex_pb::JjUploadRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/JjUpload",
+      "type": "exa_cortex_pb::JjUploadResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ListContextProviders",
+      "type": "exa_cortex_pb::ListContextProvidersRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ListContextProviders",
+      "type": "exa_cortex_pb::ListContextProvidersResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ListGobRepos",
+      "type": "exa_cortex_pb::ListGobReposRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ListGobRepos",
+      "type": "exa_cortex_pb::ListGobReposResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ListLicenses",
+      "type": "exa_cortex_pb::ListLicensesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ListLicenses",
+      "type": "exa_cortex_pb::ListLicensesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ListMcpPrompts",
+      "type": "exa_cortex_pb::ListMcpPromptsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ListMcpPrompts",
+      "type": "exa_cortex_pb::ListMcpPromptsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ListSidecarLogFiles",
+      "type": "exa_cortex_pb::ListSidecarLogFilesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ListSidecarLogFiles",
+      "type": "exa_cortex_pb::ListSidecarLogFilesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ListTerminals",
+      "type": "antigravity_localharness::ListTerminalsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ListTerminals",
+      "type": "antigravity_localharness::ListTerminalsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/LoadSharedTrajectory",
+      "type": "exa_cortex_pb::LoadSharedTrajectoryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/LoadSharedTrajectory",
+      "type": "exa_cortex_pb::LoadSharedTrajectoryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ManageSidecar",
+      "type": "exa_cortex_pb::ManageSidecarRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ManageSidecar",
+      "type": "exa_cortex_pb::ManageSidecarResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/MigrateApiKey",
+      "type": "google_cloud_aiplatform_master::MigrateApiKeyRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/MigrateApiKey",
+      "type": "google_cloud_aiplatform_master::MigrateApiKeyResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ProvideCompletionFeedback",
+      "type": "exa_cortex_pb::ProvideCompletionFeedbackRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ProvideCompletionFeedback",
+      "type": "exa_cortex_pb::ProvideCompletionFeedbackResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ReadDir",
+      "type": "antigravity_localharness::ReadDirRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ReadDir",
+      "type": "antigravity_localharness::ReadDirResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ReadFile",
+      "type": "antigravity_localharness::ReadFileRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ReadFile",
+      "type": "antigravity_localharness::ReadFileResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RecordChatFeedback",
+      "type": "exa_api_server_pb::RecordChatFeedbackRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RecordChatFeedback",
+      "type": "exa_api_server_pb::RecordChatFeedbackResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RecordChatPanelSession",
+      "type": "exa_api_server_pb::RecordChatPanelSessionRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RecordChatPanelSession",
+      "type": "exa_api_server_pb::RecordChatPanelSessionResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RecordEvent",
+      "type": "exa_api_server_pb::RecordEventRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RecordEvent",
+      "type": "exa_api_server_pb::RecordEventResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RecordSearchDocOpen",
+      "type": "exa_api_server_pb::RecordSearchDocOpenRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RecordSearchDocOpen",
+      "type": "exa_api_server_pb::RecordSearchDocOpenResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RecordSearchResultsView",
+      "type": "exa_api_server_pb::RecordSearchResultsViewRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RecordSearchResultsView",
+      "type": "exa_api_server_pb::RecordSearchResultsViewResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RecordSidecarEvent",
+      "type": "exa_cortex_pb::RecordSidecarEventRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RecordSidecarEvent",
+      "type": "exa_cortex_pb::RecordSidecarEventResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RecordUserStepSnapshot",
+      "type": "exa_cortex_pb::RecordUserStepSnapshotRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RecordUserStepSnapshot",
+      "type": "exa_cortex_pb::RecordUserStepSnapshotResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RefreshMcpServers",
+      "type": "exa_cortex_pb::RefreshMcpServersRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RefreshMcpServers",
+      "type": "exa_cortex_pb::RefreshMcpServersResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RemoveTrackedWorkspace",
+      "type": "exa_cortex_pb::RemoveTrackedWorkspaceRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RemoveTrackedWorkspace",
+      "type": "exa_cortex_pb::RemoveTrackedWorkspaceResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RepoAmend",
+      "type": "exa_cortex_pb::RepoAmendRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RepoAmend",
+      "type": "exa_cortex_pb::RepoAmendResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RepoCommit",
+      "type": "exa_cortex_pb::RepoCommitRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RepoCommit",
+      "type": "exa_cortex_pb::RepoCommitResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RepoSync",
+      "type": "exa_cortex_pb::RepoSyncRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RepoSync",
+      "type": "exa_cortex_pb::RepoSyncResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RepoUpload",
+      "type": "exa_cortex_pb::RepoUploadRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RepoUpload",
+      "type": "exa_cortex_pb::RepoUploadResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RequestAgentStatePageUpdate",
+      "type": "serde_json::Value",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RequestAgentStatePageUpdate",
+      "type": "serde_json::Value",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ResetOnboarding",
+      "type": "exa_cortex_pb::ResetOnboardingRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ResetOnboarding",
+      "type": "exa_cortex_pb::ResetOnboardingResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ResolveContextUri",
+      "type": "exa_cortex_pb::ResolveContextUriRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ResolveContextUri",
+      "type": "exa_cortex_pb::ResolveContextUriResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ResolveOutstandingSteps",
+      "type": "exa_cortex_pb::ResolveOutstandingStepsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ResolveOutstandingSteps",
+      "type": "exa_cortex_pb::ResolveOutstandingStepsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ResolveWorkspaceUrlPreview",
+      "type": "exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ResolveWorkspaceUrlPreview",
+      "type": "exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/Restart",
+      "type": "exa_cortex_pb::RestartRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/Restart",
+      "type": "exa_cortex_pb::RestartResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/RevertToCascadeStep",
+      "type": "exa_cortex_pb::RevertToCascadeStepRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/RevertToCascadeStep",
+      "type": "exa_cortex_pb::RevertToCascadeStepResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SaveMediaAsArtifact",
+      "type": "exa_cortex_pb::SaveMediaAsArtifactRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SaveMediaAsArtifact",
+      "type": "exa_cortex_pb::SaveMediaAsArtifactResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SearchContext",
+      "type": "exa_cortex_pb::SearchContextRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SearchContext",
+      "type": "exa_cortex_pb::SearchContextResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SearchDriveFiles",
+      "type": "exa_cortex_pb::SearchDriveFilesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SearchDriveFiles",
+      "type": "exa_cortex_pb::SearchDriveFilesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SearchMarketplaceCustomizations",
+      "type": "exa_cortex_pb::SearchMarketplaceCustomizationsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SearchMarketplaceCustomizations",
+      "type": "exa_cortex_pb::SearchMarketplaceCustomizationsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SelectLicense",
+      "type": "exa_cortex_pb::SelectLicenseRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SelectLicense",
+      "type": "exa_cortex_pb::SelectLicenseResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SendActionToChatPanel",
+      "type": "exa_cortex_pb::SendActionToChatPanelRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SendActionToChatPanel",
+      "type": "exa_cortex_pb::SendActionToChatPanelResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SendAllQueuedMessages",
+      "type": "exa_cortex_pb::SendAllQueuedMessagesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SendAllQueuedMessages",
+      "type": "exa_cortex_pb::SendAllQueuedMessagesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SendStepsToBackground",
+      "type": "exa_cortex_pb::SendStepsToBackgroundRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SendStepsToBackground",
+      "type": "exa_cortex_pb::SendStepsToBackgroundResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SendTerminalInput",
+      "type": "exa_extension_server_pb::SendTerminalInputRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SendTerminalInput",
+      "type": "exa_extension_server_pb::SendTerminalInputResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SendUserCascadeMessage",
+      "type": "antigravity_localharness::SendUserCascadeMessageRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SendUserCascadeMessage",
+      "type": "antigravity_localharness::SendUserCascadeMessageResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SetBaseExperiments",
+      "type": "exa_cortex_pb::SetBaseExperimentsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SetBaseExperiments",
+      "type": "exa_cortex_pb::SetBaseExperimentsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SetBrowserOpenConversation",
+      "type": "exa_cortex_pb::SetBrowserOpenConversationRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SetBrowserOpenConversation",
+      "type": "exa_cortex_pb::SetBrowserOpenConversationResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SetOrVerifyStaticConfig",
+      "type": "exa_cortex_pb::SetOrVerifyStaticConfigRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SetOrVerifyStaticConfig",
+      "type": "exa_cortex_pb::SetOrVerifyStaticConfigResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SetUserInfo",
+      "type": "exa_cortex_pb::SetUserInfoRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SetUserInfo",
+      "type": "exa_cortex_pb::SetUserInfoResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SetUserSettings",
+      "type": "genai::SetUserSettingsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SetUserSettings",
+      "type": "genai::SetUserSettingsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SetWorkingDirectories",
+      "type": "exa_cortex_pb::SetWorkingDirectoriesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SetWorkingDirectories",
+      "type": "exa_cortex_pb::SetWorkingDirectoriesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ShouldEnableUnleash",
+      "type": "exa_cortex_pb::ShouldEnableUnleashRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ShouldEnableUnleash",
+      "type": "exa_cortex_pb::ShouldEnableUnleashResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SignalExecutableIdle",
+      "type": "exa_cortex_pb::SignalExecutableIdleRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SignalExecutableIdle",
+      "type": "exa_cortex_pb::SignalExecutableIdleResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SkipBrowserSubagent",
+      "type": "exa_cortex_pb::SkipBrowserSubagentRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SkipBrowserSubagent",
+      "type": "exa_cortex_pb::SkipBrowserSubagentResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SkipOnboarding",
+      "type": "exa_cortex_pb::SkipOnboardingRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SkipOnboarding",
+      "type": "exa_cortex_pb::SkipOnboardingResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SmartFocusConversation",
+      "type": "exa_cortex_pb::SmartFocusConversationRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SmartFocusConversation",
+      "type": "exa_cortex_pb::SmartFocusConversationResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/StartBattleMode",
+      "type": "exa_cortex_pb::StartBattleModeRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StartBattleMode",
+      "type": "exa_cortex_pb::StartBattleModeResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StartCascade",
+      "type": "antigravity_localharness::StartCascadeResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/StatUri",
+      "type": "exa_cortex_pb::StatUriRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StatUri",
+      "type": "exa_cortex_pb::StatUriResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StreamCascadePanelReactiveUpdates",
+      "type": "exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StreamCascadeReactiveUpdates",
+      "type": "exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StreamCascadeSummariesReactiveUpdates",
+      "type": "exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/StreamTerminalOutput",
+      "type": "antigravity_localharness::StreamTerminalOutputRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StreamTerminalOutput",
+      "type": "antigravity_localharness::StreamTerminalOutputResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/StreamUserTrajectoryReactiveUpdates",
+      "type": "exa_reactive_component_pb::StreamReactiveUpdatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SubscribeToMcpServerStates",
+      "type": "exa_cortex_pb::SubscribeToMcpServerStatesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SubscribeToMcpServerStates",
+      "type": "exa_cortex_pb::SubscribeToMcpServerStatesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/SubscribeToSidecars",
+      "type": "exa_cortex_pb::SubscribeToSidecarsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/SubscribeToSidecars",
+      "type": "exa_cortex_pb::SubscribeToSidecarsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/ToggleMcpServer",
+      "type": "exa_cortex_pb::ToggleMcpServerRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/ToggleMcpServer",
+      "type": "exa_cortex_pb::ToggleMcpServerResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/UpdateCascadeMemory",
+      "type": "exa_cortex_pb::UpdateCascadeMemoryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/UpdateCascadeMemory",
+      "type": "exa_cortex_pb::UpdateCascadeMemoryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/UpdateConversationAnnotations",
+      "type": "exa_cortex_pb::UpdateConversationAnnotationsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/UpdateConversationAnnotations",
+      "type": "exa_cortex_pb::UpdateConversationAnnotationsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/UpdateDevExperiments",
+      "type": "exa_cortex_pb::UpdateDevExperimentsRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/UpdateDevExperiments",
+      "type": "exa_cortex_pb::UpdateDevExperimentsResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/UpdatePRForWorktree",
+      "type": "exa_cortex_pb::UpdatePRForWorktreeRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/UpdatePRForWorktree",
+      "type": "exa_cortex_pb::UpdatePRForWorktreeResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/UploadToDrive",
+      "type": "exa_cortex_pb::UploadToDriveRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/UploadToDrive",
+      "type": "exa_cortex_pb::UploadToDriveResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/WaitForConversationFullyIdle",
+      "type": "exa_cortex_pb::WaitForConversationFullyIdleRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/WaitForConversationFullyIdle",
+      "type": "exa_cortex_pb::WaitForConversationFullyIdleResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/WatchDirectory",
+      "type": "exa_cortex_pb::WatchDirectoryRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/WatchDirectory",
+      "type": "exa_cortex_pb::WatchDirectoryResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/WatchVersionControlState",
+      "type": "exa_cortex_pb::WatchVersionControlStateRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/WatchVersionControlState",
+      "type": "exa_cortex_pb::WatchVersionControlStateResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "request",
+      "rpc": "languageServerService/WellSupportedLanguages",
+      "type": "exa_cortex_pb::WellSupportedLanguagesRequest",
+      "warning": "the type is NOT in the contract that the port includes"
+    },
+    {
+      "kind": "response",
+      "rpc": "languageServerService/WellSupportedLanguages",
+      "type": "exa_cortex_pb::WellSupportedLanguagesResponse",
+      "warning": "the type is NOT in the contract that the port includes"
+    }
+  ]
+}
