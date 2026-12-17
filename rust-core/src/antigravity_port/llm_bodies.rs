@@ -60,7 +60,7 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse,
         PortError,
     > {
-        Ok(AcknowledgeCodeActionStepResponse {})
+        Ok(crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse {})
     }
 
     /// The RPC `AddTrackedWorkspace` of the original (languageServerService).
@@ -185,12 +185,14 @@ impl Engine {
                 })
             }
         };
-        Ok(CheckoutWorktreeResponse {
-            success: None,
-            error_message: None,
-            summary: None,
-            diff_patch: None,
-        })
+        Ok(
+            crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeResponse {
+                success: None,
+                error_message: None,
+                summary: None,
+                diff_patch: None,
+            },
+        )
     }
 
     /// The RPC `CloseTerminal` of the original (languageServerService).
@@ -204,7 +206,7 @@ impl Engine {
         crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse,
         PortError,
     > {
-        Ok(CloseTerminalResponse {})
+        Ok(crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse {})
     }
 
     /// The RPC `CogCommit` of the original (languageServerService).
@@ -319,7 +321,7 @@ impl Engine {
                 message: "got CreateWorktreeRequest with deprecated repo_path field".to_string(),
             });
         }
-        let response = CreateWorktreeResponse {
+        let response = crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeResponse {
             worktree_dir_uri: None,
             worktree_name: None,
         };
@@ -556,9 +558,11 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse,
         PortError,
     > {
-        Ok(ForceStopCascadeTreeResponse {
-            stopped_conversation_ids: vec![],
-        })
+        Ok(
+            crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse {
+                stopped_conversation_ids: vec![],
+            },
+        )
     }
 
     /// The RPC `GenerateSkillInstallationCL` of the original (languageServerService).
@@ -767,7 +771,11 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse,
         PortError,
     > {
-        Ok(GetCustomizationStatesResponse { states: vec![] })
+        Ok(
+            crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse {
+                states: vec![],
+            },
+        )
     }
 
     /// The RPC `GetDebugDiagnostics` of the original (languageServerService).
@@ -781,9 +789,11 @@ impl Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse,
         PortError,
     > {
-        Ok(GetDebugDiagnosticsResponse {
-            language_server_diagnostics: None,
-        })
+        Ok(
+            crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse {
+                language_server_diagnostics: None,
+            },
+        )
     }
 
     /// The RPC `GetJJWorktrees` of the original (languageServerService).
@@ -902,7 +912,7 @@ impl Engine {
                 }));
             }
         }
-        Ok(GetRepoInfosResponse { repos })
+        Ok(crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosResponse { repos })
     }
 
     /// The RPC `GetRevertPreview` of the original (languageServerService).
@@ -1024,31 +1034,6 @@ impl Engine {
         Err(PortError {
             message: format!("trajectory not found for conversation {}", conversation_id),
         })
-    }
-
-    /// The RPC `GetTurnDiff` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_turn_diff(
-        &self,
-        request: crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffResponse,
-        PortError,
-    > {
-        let conv_id = request
-            .conversation_id
-            .as_ref()
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        let backend = self
-            .router
-            .backend_for_conversation(conv_id)
-            .map_err(|e| PortError {
-                message: e.to_string(),
-            })?;
-        backend.get_turn_diff(request)
     }
 
     /// The RPC `GetUserMemories` of the original (languageServerService).
@@ -1502,7 +1487,7 @@ impl Engine {
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse, PortError>
     {
-        Ok(RefreshMcpServersResponse {})
+        Ok(crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse {})
     }
 
     /// The RPC `RemoveTrackedWorkspace` of the original (languageServerService).
@@ -2179,7 +2164,11 @@ impl Engine {
                 message: "workspace_uri is required".to_string(),
             });
         }
-        Ok(WatchVersionControlStateResponse { state: None })
+        Ok(
+            crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateResponse {
+                state: None,
+            },
+        )
     }
 
     /// The RPC `WellSupportedLanguages` of the original (languageServerService).

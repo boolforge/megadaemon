@@ -674,15 +674,6 @@ impl LanguageServerService for Engine {
     > {
         Engine::get_trajectory_file_diffs(self, request)
     }
-    fn get_turn_diff(
-        &self,
-        request: crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffResponse,
-        PortError,
-    > {
-        Engine::get_turn_diff(self, request)
-    }
     fn get_user_memories(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest,
