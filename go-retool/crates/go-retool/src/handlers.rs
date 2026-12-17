@@ -135,6 +135,9 @@ pub struct Insn {
     pub disasm: String,
     pub kind: String,
     pub jump: Option<u64>,
+    /// The bytes of the instruction: the calls are decoded from THEM (and not
+    /// from the text of rizin, which depends on the state of the session).
+    pub raw: u32,
 }
 
 /// The evidence recovered from the code of a handler.
@@ -491,11 +494,23 @@ fn parse_insns(text: &str) -> Vec<Insn> {
             .to_string();
         let kind = item.get("type").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let jump = item.get("jump").and_then(|v| v.as_u64());
+        let raw = item
+            .get("bytes")
+            .and_then(|v| v.as_str())
+            .and_then(|hex| {
+                if hex.len() == 8 {
+                    u32::from_str_radix(hex, 16).ok()
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(0);
         out.push(Insn {
             offset,
             disasm,
             kind,
             jump,
+            raw,
         });
     }
     out
@@ -1141,14 +1156,18 @@ pub fn scan_of(insns: &[Insn]) -> Scan {
             }
             _ => {}
         }
-        if insn.kind == "call" {
-            if let Some(jump) = insn.jump {
-                scan.calls.push((i, jump));
-            } else if let Some((_, rest)) = operands.split_once(char::is_whitespace) {
-                if let Some(v) = imm_of(rest) {
-                    scan.calls.push((i, v));
-                }
-            }
+        // THE CALLS, DECODED FROM THE BYTES: a "bl" of AArch64 is 0x94000000
+        // with the offset of the callee in its 26 bits.  The text of rizin
+        // names the callee when it knows it and prints the address when it
+        // does not, and that depends on the state of the session: the bytes
+        // are always the same.
+        if insn.raw >> 26 == 0b100101 {
+            let imm = (insn.raw & 0x03ff_ffff) as i32;
+            let imm = (imm << 6) >> 6;
+            let target = insn
+                .offset
+                .wrapping_add((imm as i64 as u64) & 0xffff_ffff_ffff_fffc);
+            scan.calls.push((i, target));
         }
     }
     scan
