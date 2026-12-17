@@ -199,7 +199,7 @@ impl Map {
     /// The bytes of the image at a virtual address.
     pub fn bytes<'a>(&self, data: &'a [u8], va: u64, len: usize) -> Option<&'a [u8]> {
         for (start, off, size) in &self.segments {
-            if va >= *start && va + len as u64 <= start + size {
+            if va >= *start && va.checked_add(len as u64)? <= start + size {
                 let at = (va - start) as usize + *off as usize;
                 if at + len <= data.len() {
                     return Some(&data[at..at + len]);
@@ -430,6 +430,12 @@ pub fn disassemble(
     binary: &Path,
     blocks: &[(u64, usize)],
 ) -> Result<HashMap<u64, Vec<Insn>>, String> {
+    // The blocks in the order of their address: the state of the session of
+    // rizin depends on the order, and the evidence has to be the same in
+    // every run.
+    let mut ordered: Vec<(u64, usize)> = blocks.to_vec();
+    ordered.sort_by_key(|(va, _)| *va);
+    let blocks = &ordered[..];
     let mut script = String::new();
     for (index, (va, count)) in blocks.iter().enumerate() {
         if *va == 0 {
@@ -566,7 +572,7 @@ pub fn evidence_of(
     map: &Map,
     data: &[u8],
 ) -> Evidence {
-    let scan = scan_of(insns);
+    let scan = scan_of(insns, map, data);
     let literals = literals_of(&scan, map, data);
     let calls = scan.calls.clone();
     let x0_moves = scan.x0_moves.clone();
@@ -1095,7 +1101,7 @@ pub struct Scan {
 }
 
 /// The scan of a block of machine code.
-pub fn scan_of(insns: &[Insn]) -> Scan {
+pub fn scan_of(insns: &[Insn], map: &Map, data: &[u8]) -> Scan {
     let mut scan = Scan::default();
     let mut pages: HashMap<u32, u64> = HashMap::new();
     for (i, insn) in insns.iter().enumerate() {
@@ -1162,13 +1168,17 @@ pub fn scan_of(insns: &[Insn]) -> Scan {
             }
             _ => {}
         }
-        // THE CALLS, DECODED FROM THE BYTES: a "bl" of AArch64 is 0x94000000
-        // with the offset of the callee in its 26 bits.  The text of rizin
-        // names the callee when it knows it and prints the address when it
-        // does not, and that depends on the state of the session: the bytes
-        // are always the same.
-        if insn.raw >> 26 == 0b100101 {
-            let imm = (insn.raw & 0x03ff_ffff) as i32;
+        // THE CALLS, DECODED FROM THE BYTES OF THE BINARY: a "bl" of AArch64
+        // is 0x94000000 with the offset of the callee in its 26 bits.  The
+        // text of rizin names the callee when it knows it and prints the
+        // address when it does not, and that depends on the state of the
+        // session: the bytes of the binary are always the same.
+        let raw = match map.bytes(data, insn.offset, 4) {
+            Some(bytes) => u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+            None => insn.raw,
+        };
+        if raw >> 26 == 0b100101 {
+            let imm = (raw & 0x03ff_ffff) as i32;
             let imm = (imm << 6) >> 6;
             // The offset of the callee is in BYTES (the 26 bits are shifted
             // two places to the left).
@@ -1233,7 +1243,7 @@ pub fn exact_message(
     data: &[u8],
     paths: &HashMap<String, String>,
 ) -> Option<String> {
-    let scan = scan_of(insns);
+    let scan = scan_of(insns, map, data);
     let literals = literals_of(&scan, map, data);
     // The format of the answer: the literal that carries a verb.
     let format = literals
@@ -1519,7 +1529,7 @@ pub fn core_evidence(
     let mut rows: Vec<Value> = Vec::new();
     for (va, package, name, file, line, size) in functions {
         let block = insns.get(va).cloned().unwrap_or_default();
-        let scan = scan_of(&block);
+        let scan = scan_of(&block, map, data);
         let literals = literals_of(&scan, map, data);
         let mut calls: Vec<String> = Vec::new();
         for (_, c) in &scan.calls {

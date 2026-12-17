@@ -9,9 +9,6 @@ Server_CreateCitcWorkspace.go
 Server_CreateMagicProject.go
 Server_DeleteCascadeMemory.go
 Server_DeleteQueuedUserInputStep.go
-Server_DiscardFileChanges.go
-Server_DownloadBuildWithGooglePlugin.go
-Server_EliminateBattleModeArm.go
 Server_EndNarration.go
 Server_FigAmend.go
 Server_FigCommit.go
@@ -31,7 +28,6 @@ Server_GetSkillMarketplaceLink.go
 Server_GetTermsOfService.go
 Server_GetUserMemories.go
 Server_GetUserSettings.go
-Server_GitCommit.go
 Server_ImportFromCursor.go
 Server_InitializeCascadePanelState.go
 Server_JjAbandon.go
@@ -41,7 +37,6 @@ Server_JjSync.go
 Server_JjUpload.go
 Server_LoginWithBrowser.go
 Server_OpenUrl.go
-Server_ReconnectExtensionServer.go
 Server_RecordUserStepSnapshot.go
 Server_ReplayGroundTruthTrajectory.go
 Server_RepoAmend.go
@@ -50,7 +45,6 @@ Server_RepoSync.go
 Server_RepoUpload.go
 Server_ResetOnboarding.go
 Server_SaveAgentScriptCommandSpec.go
-Server_ScanSkillsConfigFile.go
 Server_SearchMarketplaceCustomizations.go
 Server_SendActionToChatPanel.go
 Server_SendAllQueuedMessages.go
@@ -67,9 +61,7 @@ Server_StreamCascadeReactiveUpdates.go
 Server_StreamCascadeSummariesReactiveUpdates.go
 Server_StreamUserTrajectoryReactiveUpdates.go
 Server_UpdateCascadeMemory.go
-Server_UpdateConversationAnnotations.go
 Server_UploadToDrive.go
-Server_WatchVersionControlState.go
 contextProvider_Probe.go
 contextProvider_ResolveUri.go
 contextProvider_Search.go

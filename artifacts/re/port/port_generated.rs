@@ -30,7 +30,7 @@ pub trait HostBridgeService {
     /// The RPC `GetUpdateStatus` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUpdateStatus` (`third_party/jetski/language_server/rpcs_update_external.go:48`, 576 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_update_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -40,7 +40,7 @@ pub trait HostBridgeService {
     /// The RPC `ApplyUpdate` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ApplyUpdate` (`third_party/jetski/language_server/rpcs_update_external.go:19`, 672 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn apply_update(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -557,7 +557,7 @@ pub trait LanguageServerService {
     /// The RPC `ProvideCompletionFeedback` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ProvideCompletionFeedback` (`third_party/jetski/language_server/rpcs_telemetry.go:25`, 1392 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 20 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn provide_completion_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -567,7 +567,7 @@ pub trait LanguageServerService {
     /// The RPC `Heartbeat` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Heartbeat` (`third_party/jetski/language_server/rpcs_miscellaneous.go:201`, 432 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn heartbeat(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -577,7 +577,7 @@ pub trait LanguageServerService {
     /// The RPC `GetRemoteControlInfo` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRemoteControlInfo` (`third_party/jetski/language_server/rpcs_miscellaneous.go:218`, 608 bytes).
-    /// The port of it is pending: 2 calls and 0 literals are
+    /// The port of it is pending: 9 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_remote_control_info(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -614,7 +614,7 @@ pub trait LanguageServerService {
     /// The RPC `GetStandaloneDir` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetStandaloneDir` (`third_party/jetski/language_server/rpcs_miscellaneous.go:144`, 400 bytes).
-    /// The port of it is pending: 5 calls and 4 literals are
+    /// The port of it is pending: 8 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_standalone_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -634,7 +634,7 @@ pub trait LanguageServerService {
     /// The RPC `RecordSidecarEvent` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordSidecarEvent` (`third_party/jetski/language_server/rpcs_cortex.go:170`, 480 bytes).
-    /// The port of it is pending: 6 calls and 3 literals are
+    /// The port of it is pending: 8 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn record_sidecar_event(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -644,7 +644,7 @@ pub trait LanguageServerService {
     /// The RPC `GetSidecars` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecars` (`third_party/jetski/language_server/rpcs_cortex.go:192`, 368 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_sidecars(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -654,7 +654,7 @@ pub trait LanguageServerService {
     /// The RPC `SubscribeToSidecars` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToSidecars` (`third_party/jetski/language_server/rpcs_cortex.go:210`, 624 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn subscribe_to_sidecars(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -664,7 +664,7 @@ pub trait LanguageServerService {
     /// The RPC `GetSidecarEvents` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecarEvents` (`third_party/jetski/language_server/rpcs_cortex.go:266`, 528 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_sidecar_events(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -674,7 +674,7 @@ pub trait LanguageServerService {
     /// The RPC `GetSidecarLogs` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecarLogs` (`third_party/jetski/language_server/rpcs_cortex.go:404`, 2208 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_sidecar_logs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -684,7 +684,7 @@ pub trait LanguageServerService {
     /// The RPC `ListSidecarLogFiles` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListSidecarLogFiles` (`third_party/jetski/language_server/rpcs_cortex.go:488`, 592 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_sidecar_log_files(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -694,7 +694,7 @@ pub trait LanguageServerService {
     /// The RPC `ManageSidecar` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ManageSidecar` (`third_party/jetski/language_server/rpcs_cortex.go:291`, 2864 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn manage_sidecar(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -704,7 +704,7 @@ pub trait LanguageServerService {
     /// The RPC `ResolveSidecarConfig` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveSidecarConfig` (`third_party/jetski/language_server/rpcs_cortex.go:375`, 688 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn resolve_sidecar_config(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -714,7 +714,7 @@ pub trait LanguageServerService {
     /// The RPC `RegisterGdmUser` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RegisterGdmUser` (`third_party/jetski/language_server/rpcs_seat_management.go:34`, 368 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn register_gdm_user(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -764,7 +764,7 @@ pub trait LanguageServerService {
     /// The RPC `HandleStreamingCommand` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HandleStreamingCommand` (`third_party/jetski/language_server/rpcs_command.go:21`, 1312 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn handle_streaming_command(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -794,7 +794,7 @@ pub trait LanguageServerService {
     /// The RPC `RemoveTrackedWorkspace` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RemoveTrackedWorkspace` (`third_party/jetski/language_server/rpcs_workspace.go:90`, 1024 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn remove_tracked_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -814,7 +814,7 @@ pub trait LanguageServerService {
     /// The RPC `StatUri` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StatUri` (`third_party/jetski/language_server/rpcs_miscellaneous.go:552`, 816 bytes).
-    /// The port of it is pending: 7 calls and 2 literals are
+    /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn stat_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -824,7 +824,7 @@ pub trait LanguageServerService {
     /// The RPC `ReadFile` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadFile` (`third_party/jetski/language_server/rpcs_filewatching.go:28`, 1024 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 15 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn read_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -834,7 +834,7 @@ pub trait LanguageServerService {
     /// The RPC `CheckDevToolsActivePort` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckDevToolsActivePort` (`third_party/jetski/language_server/rpcs_filewatching.go:59`, 464 bytes).
-    /// The port of it is pending: 3 calls and 5 literals are
+    /// The port of it is pending: 8 calls and 5 literals are
     /// recovered, and they are in the evidence of the original.
     fn check_dev_tools_active_port(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -844,7 +844,7 @@ pub trait LanguageServerService {
     /// The RPC `WriteFile` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WriteFile` (`third_party/jetski/language_server/rpcs_filewatching.go:146`, 608 bytes).
-    /// The port of it is pending: 8 calls and 1 literals are
+    /// The port of it is pending: 12 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn write_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -854,7 +854,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateDebugBundle` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateDebugBundle` (`third_party/jetski/language_server/rpcs_debug.go:58`, 2640 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 25 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_debug_bundle(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -871,7 +871,7 @@ pub trait LanguageServerService {
     /// The RPC `ReadDir` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadDir` (`third_party/jetski/language_server/rpcs_filewatching.go:168`, 800 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn read_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -881,7 +881,7 @@ pub trait LanguageServerService {
     /// The RPC `DeleteFileOrDirectory` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteFileOrDirectory` (`third_party/jetski/language_server/rpcs_filewatching.go:202`, 304 bytes).
-    /// The port of it is pending: 6 calls and 3 literals are
+    /// The port of it is pending: 7 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn delete_file_or_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -901,7 +901,7 @@ pub trait LanguageServerService {
     /// The RPC `WatchDirectory` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchDirectory` (`third_party/jetski/language_server/rpcs_filewatching.go:234`, 2400 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 24 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn watch_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -938,7 +938,7 @@ pub trait LanguageServerService {
     /// The RPC `RefreshContextForIdeAction` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RefreshContextForIdeAction` (`third_party/jetski/language_server/rpcs_context.go:33`, 928 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 15 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn refresh_context_for_ide_action(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -948,7 +948,7 @@ pub trait LanguageServerService {
     /// The RPC `GetMatchingContextScopeItems` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMatchingContextScopeItems` (`third_party/jetski/language_server/rpcs_context.go:137`, 1680 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 27 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_matching_context_scope_items(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -988,7 +988,7 @@ pub trait LanguageServerService {
     /// The RPC `GetWorkspaceEditState` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceEditState` (`third_party/jetski/language_server/rpcs_workspace.go:160`, 544 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 11 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_workspace_edit_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -998,7 +998,7 @@ pub trait LanguageServerService {
     /// The RPC `GetRepoInfos` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRepoInfos` (`third_party/jetski/language_server/rpcs_workspace.go:184`, 1744 bytes).
-    /// The port of it is pending: 3 calls and 0 literals are
+    /// The port of it is pending: 18 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_repo_infos(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1008,7 +1008,7 @@ pub trait LanguageServerService {
     /// The RPC `ListGobRepos` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListGobRepos` (`third_party/jetski/language_server/rpcs_workspace.go:386`, 384 bytes).
-    /// The port of it is pending: 5 calls and 4 literals are
+    /// The port of it is pending: 6 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_gob_repos(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1018,7 +1018,7 @@ pub trait LanguageServerService {
     /// The RPC `GetWorkspaceInfos` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceInfos` (`third_party/jetski/language_server/rpcs_workspace.go:223`, 928 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 15 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_workspace_infos(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1028,7 +1028,7 @@ pub trait LanguageServerService {
     /// The RPC `GetLocalUserInfo` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetLocalUserInfo` (`third_party/jetski/language_server/rpcs_local_user_info.go:36`, 384 bytes).
-    /// The port of it is pending: 7 calls and 2 literals are
+    /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_local_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1038,7 +1038,7 @@ pub trait LanguageServerService {
     /// The RPC `ResolveWorkspaceUrlPreview` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveWorkspaceUrlPreview` (`third_party/jetski/language_server/rpcs_url_preview.go:20`, 1200 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn resolve_workspace_url_preview(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1048,7 +1048,7 @@ pub trait LanguageServerService {
     /// The RPC `SearchDriveFiles` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchDriveFiles` (`third_party/jetski/language_server/rpcs_drive_search.go:127`, 720 bytes).
-    /// The port of it is pending: 2 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn search_drive_files(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1058,7 +1058,7 @@ pub trait LanguageServerService {
     /// The RPC `ListContextProviders` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListContextProviders` (`third_party/jetski/language_server/rpcs_context_provider.go:55`, 1936 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_context_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1068,7 +1068,7 @@ pub trait LanguageServerService {
     /// The RPC `SearchContext` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchContext` (`third_party/jetski/language_server/rpcs_context_provider.go:179`, 2416 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 16 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn search_context(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1087,7 +1087,7 @@ pub trait LanguageServerService {
     /// The RPC `ResolveContextUri` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveContextUri` (`third_party/jetski/language_server/rpcs_context_provider.go:246`, 2416 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn resolve_context_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1116,7 +1116,7 @@ pub trait LanguageServerService {
     /// The RPC `GetWorkspaceChangelists` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceChangelists` (`third_party/jetski/language_server/rpcs_cl_status.go:47`, 1984 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
+    /// The port of it is pending: 14 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_workspace_changelists(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1126,7 +1126,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateWorktree` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateWorktree` (`third_party/jetski/language_server/rpcs_worktree.go:53`, 704 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1136,7 +1136,7 @@ pub trait LanguageServerService {
     /// The RPC `DeleteWorktree` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteWorktree` (`third_party/jetski/language_server/rpcs_worktree.go:98`, 1472 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn delete_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1146,7 +1146,7 @@ pub trait LanguageServerService {
     /// The RPC `CheckoutWorktree` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckoutWorktree` (`third_party/jetski/language_server/rpcs_worktree.go:158`, 1872 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 15 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn checkout_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1156,7 +1156,7 @@ pub trait LanguageServerService {
     /// The RPC `GetWorktreeDiff` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorktreeDiff` (`third_party/jetski/language_server/rpcs_worktree.go:240`, 1056 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
+    /// The port of it is pending: 9 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_worktree_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1166,7 +1166,7 @@ pub trait LanguageServerService {
     /// The RPC `GetBattleWorktreeDiff` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetBattleWorktreeDiff` (`third_party/jetski/language_server/rpcs_worktree.go:284`, 560 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_battle_worktree_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1210,7 +1210,7 @@ pub trait LanguageServerService {
     /// The RPC `GetRevisionArtifact` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRevisionArtifact` (`third_party/jetski/language_server/rpcs_revision.go:53`, 832 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 13 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_revision_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1238,15 +1238,27 @@ pub trait LanguageServerService {
     }
     /// The RPC `WatchVersionControlState` of the original.
     ///
-    /// The original answers, verbatim: `workspace_uri is required`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchVersionControlState` (`third_party/jetski/language_server/rpcs_version_control.go:42`, 3184 bytes).
+    /// The port of it is pending: 20 calls and 2 literals are
+    /// recovered, and they are in the evidence of the original.
     fn watch_version_control_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "workspace_uri is required".to_string() })
+        // EXACT (the machine code of the original): the original
+        // checks `workspace_uri` first and answers this message,
+        // verbatim: `workspace_uri is required`
+        let workspace_uri = request
+            .get("workspace_uri")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if workspace_uri.is_empty() {
+            return Err(PortError { message: "workspace_uri is required".to_string() });
+        }
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:42".to_string() })
     }
     /// The RPC `GetVersionControlFileContent` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetVersionControlFileContent` (`third_party/jetski/language_server/rpcs_version_control.go:245`, 2128 bytes).
-    /// The port of it is pending: 0 calls and 0 literals are
+    /// The port of it is pending: 12 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_version_control_file_content(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1256,7 +1268,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCommitDetails` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCommitDetails` (`third_party/jetski/language_server/rpcs_version_control.go:300`, 1584 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 13 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_commit_details(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1275,7 +1287,7 @@ pub trait LanguageServerService {
     /// The RPC `CheckoutCommit` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckoutCommit` (`third_party/jetski/language_server/rpcs_version_control.go:344`, 1680 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn checkout_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1293,10 +1305,13 @@ pub trait LanguageServerService {
     }
     /// The RPC `DiscardFileChanges` of the original.
     ///
-    /// The original answers, verbatim: `uris list is required`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DiscardFileChanges` (`third_party/jetski/language_server/rpcs_version_control.go:384`, 2592 bytes).
+    /// The port of it is pending: 13 calls and 2 literals are
+    /// recovered, and they are in the evidence of the original.
     fn discard_file_changes(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "uris list is required".to_string() })
+        let _ = request;
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:384".to_string() })
     }
     /// The RPC `FigSync` of the original.
     ///
@@ -1420,7 +1435,7 @@ pub trait LanguageServerService {
     /// The RPC `GitStage` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitStage` (`third_party/jetski/language_server/rpcs_version_control.go:450`, 2112 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn git_stage(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1430,7 +1445,7 @@ pub trait LanguageServerService {
     /// The RPC `GitUnstage` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitUnstage` (`third_party/jetski/language_server/rpcs_version_control.go:505`, 2112 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn git_unstage(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1439,15 +1454,27 @@ pub trait LanguageServerService {
     }
     /// The RPC `GitCommit` of the original.
     ///
-    /// The original answers, verbatim: `message is required`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitCommit` (`third_party/jetski/language_server/rpcs_version_control.go:560`, 1216 bytes).
+    /// The port of it is pending: 12 calls and 2 literals are
+    /// recovered, and they are in the evidence of the original.
     fn git_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "message is required".to_string() })
+        // EXACT (the machine code of the original): the original
+        // checks `message` first and answers this message,
+        // verbatim: `message is required`
+        let message = request
+            .get("message")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if message.is_empty() {
+            return Err(PortError { message: "message is required".to_string() });
+        }
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:560".to_string() })
     }
     /// The RPC `GitDiscard` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitDiscard` (`third_party/jetski/language_server/rpcs_version_control.go:600`, 2096 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn git_discard(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1457,7 +1484,7 @@ pub trait LanguageServerService {
     /// The RPC `GitPush` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitPush` (`third_party/jetski/language_server/rpcs_version_control.go:681`, 448 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn git_push(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1467,7 +1494,7 @@ pub trait LanguageServerService {
     /// The RPC `GenerateCommitMessage` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateCommitMessage` (`third_party/jetski/language_server/rpcs_commit_messages.go:42`, 432 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn generate_commit_message(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1487,7 +1514,7 @@ pub trait LanguageServerService {
     /// The RPC `UpdatePRForWorktree` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdatePRForWorktree` (`third_party/jetski/language_server/rpcs_pull_request.go:15`, 288 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn update_p_r_for_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1518,7 +1545,7 @@ pub trait LanguageServerService {
     /// The RPC `FetchUserInfo` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FetchUserInfo` (`third_party/jetski/language_server/rpcs_seat_management.go:115`, 256 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn fetch_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1538,7 +1565,7 @@ pub trait LanguageServerService {
     /// The RPC `GetDebugDiagnostics` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetDebugDiagnostics` (`third_party/jetski/language_server/rpcs_miscellaneous.go:49`, 288 bytes).
-    /// The port of it is pending: 6 calls and 2 literals are
+    /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_debug_diagnostics(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1548,7 +1575,7 @@ pub trait LanguageServerService {
     /// The RPC `DumpFlightRecorder` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DumpFlightRecorder` (`third_party/jetski/language_server/rpcs_miscellaneous.go:65`, 352 bytes).
-    /// The port of it is pending: 6 calls and 2 literals are
+    /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn dump_flight_recorder(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1558,7 +1585,7 @@ pub trait LanguageServerService {
     /// The RPC `DumpPprof` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DumpPprof` (`third_party/jetski/language_server/rpcs_miscellaneous.go:82`, 960 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
+    /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn dump_pprof(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1578,7 +1605,7 @@ pub trait LanguageServerService {
     /// The RPC `GetUserStatus` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserStatus` (`third_party/jetski/language_server/rpcs_seat_management.go:81`, 336 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_user_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1598,7 +1625,7 @@ pub trait LanguageServerService {
     /// The RPC `GetChangelog` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetChangelog` (`third_party/jetski/language_server/rpcs_miscellaneous.go:294`, 1136 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_changelog(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1608,7 +1635,7 @@ pub trait LanguageServerService {
     /// The RPC `SetupUniversitySandbox` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetupUniversitySandbox` (`third_party/jetski/language_server/rpcs_miscellaneous.go:375`, 2800 bytes).
-    /// The port of it is pending: 4 calls and 4 literals are
+    /// The port of it is pending: 22 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
     fn setup_university_sandbox(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1618,7 +1645,7 @@ pub trait LanguageServerService {
     /// The RPC `Exit` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Exit` (`third_party/jetski/language_server/server.go:3135`, 352 bytes).
-    /// The port of it is pending: 8 calls and 1 literals are
+    /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn exit(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1628,7 +1655,7 @@ pub trait LanguageServerService {
     /// The RPC `Restart` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Restart` (`third_party/jetski/language_server/server.go:3148`, 368 bytes).
-    /// The port of it is pending: 7 calls and 1 literals are
+    /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn restart(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1666,7 +1693,7 @@ pub trait LanguageServerService {
     /// The RPC `ListLicenses` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListLicenses` (`third_party/jetski/language_server/rpcs_auth.go:140`, 1040 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 12 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_licenses(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1676,7 +1703,7 @@ pub trait LanguageServerService {
     /// The RPC `SelectLicense` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SelectLicense` (`third_party/jetski/language_server/rpcs_auth.go:168`, 720 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn select_license(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1686,7 +1713,7 @@ pub trait LanguageServerService {
     /// The RPC `SelfAssignLicense` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SelfAssignLicense` (`third_party/jetski/language_server/rpcs_auth.go:191`, 1280 bytes).
-    /// The port of it is pending: 2 calls and 0 literals are
+    /// The port of it is pending: 15 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn self_assign_license(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1696,7 +1723,7 @@ pub trait LanguageServerService {
     /// The RPC `GetUserTrajectoryDebug` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectoryDebug` (`third_party/jetski/language_server/rpcs_cortex.go:29`, 944 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 19 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_user_trajectory_debug(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1706,7 +1733,7 @@ pub trait LanguageServerService {
     /// The RPC `GetUserTrajectoryDescriptions` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectoryDescriptions` (`third_party/jetski/language_server/rpcs_cortex.go:109`, 1120 bytes).
-    /// The port of it is pending: 6 calls and 2 literals are
+    /// The port of it is pending: 17 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_user_trajectory_descriptions(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1750,15 +1777,18 @@ pub trait LanguageServerService {
     }
     /// The RPC `UpdateConversationAnnotations` of the original.
     ///
-    /// The original answers, verbatim: `cascade_id or cascade_ids is required`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateConversationAnnotations` (`third_party/jetski/language_server/rpcs_cascade.go:1086`, 1376 bytes).
+    /// The port of it is pending: 22 calls and 2 literals are
+    /// recovered, and they are in the evidence of the original.
     fn update_conversation_annotations(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "cascade_id or cascade_ids is required".to_string() })
+        let _ = request;
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1086".to_string() })
     }
     /// The RPC `StartCascade` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartCascade` (`third_party/jetski/language_server/rpcs_backend.go:195`, 752 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 14 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn start_cascade(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1768,7 +1798,7 @@ pub trait LanguageServerService {
     /// The RPC `LoadSharedTrajectory` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadSharedTrajectory` (`third_party/jetski/language_server/rpcs_cascade.go:1795`, 1264 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 14 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn load_shared_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1787,7 +1817,7 @@ pub trait LanguageServerService {
     /// The RPC `GetSlashCommands` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSlashCommands` (`third_party/jetski/language_server/rpcs_backend.go:240`, 352 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 6 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_slash_commands(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1797,7 +1827,7 @@ pub trait LanguageServerService {
     /// The RPC `StartBattleMode` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartBattleMode` (`third_party/jetski/language_server/rpcs_cascade.go:765`, 1728 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 18 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn start_battle_mode(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1817,7 +1847,7 @@ pub trait LanguageServerService {
     /// The RPC `EndBattleMode` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndBattleMode` (`third_party/jetski/language_server/rpcs_cascade.go:111`, 1280 bytes).
-    /// The port of it is pending: 1 calls and 0 literals are
+    /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn end_battle_mode(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1826,10 +1856,22 @@ pub trait LanguageServerService {
     }
     /// The RPC `EliminateBattleModeArm` of the original.
     ///
-    /// The original answers, verbatim: `eliminated_conversation_id is required`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EliminateBattleModeArm` (`third_party/jetski/language_server/rpcs_cascade.go:158`, 1008 bytes).
+    /// The port of it is pending: 10 calls and 2 literals are
+    /// recovered, and they are in the evidence of the original.
     fn eliminate_battle_mode_arm(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "eliminated_conversation_id is required".to_string() })
+        // EXACT (the machine code of the original): the original
+        // checks `eliminated_conversation_id` first and answers this message,
+        // verbatim: `eliminated_conversation_id is required`
+        let eliminated_conversation_id = request
+            .get("eliminated_conversation_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if eliminated_conversation_id.is_empty() {
+            return Err(PortError { message: "eliminated_conversation_id is required".to_string() });
+        }
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:158".to_string() })
     }
     /// The RPC `SetOrVerifyStaticConfig` of the original.
     ///
@@ -1841,7 +1883,7 @@ pub trait LanguageServerService {
     /// The RPC `ForkConversation` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForkConversation` (`third_party/jetski/language_server/rpcs_fork_conversation.go:25`, 3152 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 20 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn fork_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1851,7 +1893,7 @@ pub trait LanguageServerService {
     /// The RPC `CancelCascadeInvocation` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CancelCascadeInvocation` (`third_party/jetski/language_server/rpcs_backend.go:280`, 288 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn cancel_cascade_invocation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1861,7 +1903,7 @@ pub trait LanguageServerService {
     /// The RPC `ForceStopCascadeTree` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForceStopCascadeTree` (`third_party/jetski/language_server/rpcs_cascade.go:475`, 288 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn force_stop_cascade_tree(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1871,7 +1913,7 @@ pub trait LanguageServerService {
     /// The RPC `CancelCascadeSteps` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CancelCascadeSteps` (`third_party/jetski/language_server/rpcs_cascade.go:492`, 304 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn cancel_cascade_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1898,7 +1940,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadeModelConfigData` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeModelConfigData` (`third_party/jetski/language_server/rpcs_cascade.go:1491`, 288 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_cascade_model_config_data(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1908,7 +1950,7 @@ pub trait LanguageServerService {
     /// The RPC `SendUserCascadeMessage` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendUserCascadeMessage` (`third_party/jetski/language_server/rpcs_backend.go:296`, 544 bytes).
-    /// The port of it is pending: 7 calls and 1 literals are
+    /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn send_user_cascade_message(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1918,7 +1960,7 @@ pub trait LanguageServerService {
     /// The RPC `DetectBattleModeAutoTrigger` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DetectBattleModeAutoTrigger` (`third_party/jetski/language_server/rpcs_cascade.go:530`, 1968 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 18 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn detect_battle_mode_auto_trigger(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1928,7 +1970,7 @@ pub trait LanguageServerService {
     /// The RPC `SignalExecutableIdle` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignalExecutableIdle` (`third_party/jetski/language_server/rpcs_cascade.go:595`, 368 bytes).
-    /// The port of it is pending: 6 calls and 3 literals are
+    /// The port of it is pending: 8 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn signal_executable_idle(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1947,7 +1989,7 @@ pub trait LanguageServerService {
     /// The RPC `WaitForConversationFullyIdle` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WaitForConversationFullyIdle` (`third_party/jetski/language_server/rpcs_cascade.go:612`, 592 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn wait_for_conversation_fully_idle(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1980,7 +2022,7 @@ pub trait LanguageServerService {
     /// The RPC `RevertToCascadeStep` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RevertToCascadeStep` (`third_party/jetski/language_server/rpcs_cascade.go:658`, 400 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn revert_to_cascade_step(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -1990,7 +2032,7 @@ pub trait LanguageServerService {
     /// The RPC `GetRevertPreview` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRevertPreview` (`third_party/jetski/language_server/rpcs_cascade.go:84`, 496 bytes).
-    /// The port of it is pending: 6 calls and 2 literals are
+    /// The port of it is pending: 10 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_revert_preview(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2016,7 +2058,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAllCascadeTrajectories` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllCascadeTrajectories` (`third_party/jetski/language_server/rpcs_cascade.go:198`, 976 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_all_cascade_trajectories(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2026,7 +2068,7 @@ pub trait LanguageServerService {
     /// The RPC `HandleCascadeUserInteraction` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HandleCascadeUserInteraction` (`third_party/jetski/language_server/rpcs_backend.go:318`, 432 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn handle_cascade_user_interaction(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2046,7 +2088,7 @@ pub trait LanguageServerService {
     /// The RPC `AcknowledgeCodeActionStep` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AcknowledgeCodeActionStep` (`third_party/jetski/language_server/rpcs_cascade.go:696`, 304 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn acknowledge_code_action_step(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2056,7 +2098,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCodeValidationStates` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCodeValidationStates` (`third_party/jetski/language_server/rpcs_cascade.go:708`, 1072 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 18 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_code_validation_states(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2066,7 +2108,7 @@ pub trait LanguageServerService {
     /// The RPC `DeleteCascadeTrajectory` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteCascadeTrajectory` (`third_party/jetski/language_server/rpcs_backend.go:352`, 288 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn delete_cascade_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2076,7 +2118,7 @@ pub trait LanguageServerService {
     /// The RPC `GetConversationMetadata` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetConversationMetadata` (`third_party/jetski/language_server/rpcs_cascade.go:248`, 448 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
+    /// The port of it is pending: 9 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_conversation_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2105,7 +2147,7 @@ pub trait LanguageServerService {
     /// The RPC `GetTrajectoryFileDiffs` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTrajectoryFileDiffs` (`third_party/jetski/language_server/rpcs_trajectory_file_diffs.go:17`, 608 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 10 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_trajectory_file_diffs(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2163,7 +2205,7 @@ pub trait LanguageServerService {
     /// The RPC `RequestAgentStatePageUpdate` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RequestAgentStatePageUpdate` (`third_party/jetski/language_server/rpcs_cascade.go:1007`, 384 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn request_agent_state_page_update(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2190,7 +2232,7 @@ pub trait LanguageServerService {
     /// The RPC `RefreshMcpServers` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RefreshMcpServers` (`third_party/jetski/language_server/rpcs_cascade.go:1165`, 544 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 10 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn refresh_mcp_servers(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2200,7 +2242,7 @@ pub trait LanguageServerService {
     /// The RPC `ToggleMcpServer` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ToggleMcpServer` (`third_party/jetski/language_server/rpcs_cascade.go:1190`, 352 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn toggle_mcp_server(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2220,7 +2262,7 @@ pub trait LanguageServerService {
     /// The RPC `SubscribeToMcpServerStates` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToMcpServerStates` (`third_party/jetski/language_server/rpcs_cascade.go:1246`, 672 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn subscribe_to_mcp_server_states(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2240,7 +2282,7 @@ pub trait LanguageServerService {
     /// The RPC `DisconnectMcpOAuth` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DisconnectMcpOAuth` (`third_party/jetski/language_server/rpcs_cascade.go:1317`, 256 bytes).
-    /// The port of it is pending: 7 calls and 2 literals are
+    /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn disconnect_mcp_o_auth(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2250,7 +2292,7 @@ pub trait LanguageServerService {
     /// The RPC `StreamTerminalShellCommand` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamTerminalShellCommand` (`third_party/jetski/language_server/rpcs_terminal.go:26`, 1552 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn stream_terminal_shell_command(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2260,7 +2302,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateTerminal` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateTerminal` (`third_party/jetski/language_server/rpcs_local_terminal.go:92`, 3072 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 21 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2270,7 +2312,7 @@ pub trait LanguageServerService {
     /// The RPC `StreamTerminalOutput` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamTerminalOutput` (`third_party/jetski/language_server/rpcs_local_terminal.go:183`, 3024 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 22 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn stream_terminal_output(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2280,7 +2322,7 @@ pub trait LanguageServerService {
     /// The RPC `SendTerminalInput` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendTerminalInput` (`third_party/jetski/language_server/rpcs_local_terminal.go:311`, 1680 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 15 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn send_terminal_input(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2299,7 +2341,7 @@ pub trait LanguageServerService {
     /// The RPC `CloseTerminal` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CloseTerminal` (`third_party/jetski/language_server/rpcs_local_terminal.go:366`, 1024 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 17 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn close_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2309,7 +2351,7 @@ pub trait LanguageServerService {
     /// The RPC `ListTerminals` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListTerminals` (`third_party/jetski/language_server/rpcs_local_terminal.go:396`, 1792 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_terminals(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2319,7 +2361,7 @@ pub trait LanguageServerService {
     /// The RPC `GetModelResponse` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetModelResponse` (`third_party/jetski/language_server/rpcs_cascade.go:1661`, 1024 bytes).
-    /// The port of it is pending: 3 calls and 0 literals are
+    /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_model_response(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2329,7 +2371,7 @@ pub trait LanguageServerService {
     /// The RPC `SaveMediaAsArtifact` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SaveMediaAsArtifact` (`third_party/jetski/language_server/rpcs_cascade.go:1594`, 912 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 11 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn save_media_as_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2339,7 +2381,7 @@ pub trait LanguageServerService {
     /// The RPC `DeleteMediaArtifact` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteMediaArtifact` (`third_party/jetski/language_server/rpcs_cascade.go:1623`, 864 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn delete_media_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2349,7 +2391,7 @@ pub trait LanguageServerService {
     /// The RPC `GetWebDocsOptions` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWebDocsOptions` (`third_party/jetski/language_server/rpcs_cascade.go:1474`, 448 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_web_docs_options(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2379,7 +2421,7 @@ pub trait LanguageServerService {
     /// The RPC `GetUnleashData` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUnleashData` (`third_party/jetski/language_server/rpcs_miscellaneous.go:525`, 496 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_unleash_data(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2389,7 +2431,7 @@ pub trait LanguageServerService {
     /// The RPC `GetMendelFlags` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMendelFlags` (`third_party/jetski/language_server/rpcs_miscellaneous.go:676`, 432 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_mendel_flags(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2433,7 +2475,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAllRules` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllRules` (`third_party/jetski/language_server/rpcs_customizations.go:265`, 320 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_all_rules(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2443,7 +2485,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAllSkills` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllSkills` (`third_party/jetski/language_server/rpcs_customizations.go:353`, 544 bytes).
-    /// The port of it is pending: 2 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_all_skills(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2453,7 +2495,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCustomizationStates` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCustomizationStates` (`third_party/jetski/language_server/rpcs_customizations.go:284`, 768 bytes).
-    /// The port of it is pending: 2 calls and 0 literals are
+    /// The port of it is pending: 9 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_customization_states(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2483,15 +2525,27 @@ pub trait LanguageServerService {
     }
     /// The RPC `ScanSkillsConfigFile` of the original.
     ///
-    /// The original answers, verbatim: `workspace_uri is required`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ScanSkillsConfigFile` (`third_party/jetski/language_server/rpcs_customizations.go:402`, 1216 bytes).
+    /// The port of it is pending: 9 calls and 2 literals are
+    /// recovered, and they are in the evidence of the original.
     fn scan_skills_config_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "workspace_uri is required".to_string() })
+        // EXACT (the machine code of the original): the original
+        // checks `workspace_uri` first and answers this message,
+        // verbatim: `workspace_uri is required`
+        let workspace_uri = request
+            .get("workspace_uri")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if workspace_uri.is_empty() {
+            return Err(PortError { message: "workspace_uri is required".to_string() });
+        }
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:402".to_string() })
     }
     /// The RPC `ListMcpResources` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListMcpResources` (`third_party/jetski/language_server/rpcs_cascade.go:1331`, 512 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_mcp_resources(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2501,7 +2555,7 @@ pub trait LanguageServerService {
     /// The RPC `ListMcpPrompts` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListMcpPrompts` (`third_party/jetski/language_server/rpcs_cascade.go:1385`, 864 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 12 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_mcp_prompts(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2511,7 +2565,7 @@ pub trait LanguageServerService {
     /// The RPC `GetMcpPrompt` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMcpPrompt` (`third_party/jetski/language_server/rpcs_cascade.go:1413`, 576 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_mcp_prompt(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2521,7 +2575,7 @@ pub trait LanguageServerService {
     /// The RPC `UpdateEnterpriseExperimentsFromUrl` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateEnterpriseExperimentsFromUrl` (`third_party/jetski/language_server/rpcs_config.go:18`, 400 bytes).
-    /// The port of it is pending: 6 calls and 3 literals are
+    /// The port of it is pending: 7 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn update_enterprise_experiments_from_url(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2538,7 +2592,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateCustomizationFile` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateCustomizationFile` (`third_party/jetski/language_server/rpcs_customizations.go:313`, 480 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_customization_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2548,7 +2602,7 @@ pub trait LanguageServerService {
     /// The RPC `ListCustomizationPathsByFile` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListCustomizationPathsByFile` (`third_party/jetski/language_server/rpcs_customizations.go:438`, 544 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_customization_paths_by_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2558,7 +2612,7 @@ pub trait LanguageServerService {
     /// The RPC `UpdateCustomizationPathsFile` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCustomizationPathsFile` (`third_party/jetski/language_server/rpcs_customizations.go:458`, 304 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn update_customization_paths_file(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2578,7 +2632,7 @@ pub trait LanguageServerService {
     /// The RPC `RecordUserGrep` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordUserGrep` (`third_party/jetski/language_server/rpcs_context.go:267`, 384 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 8 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn record_user_grep(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2588,7 +2642,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateTrajectoryShare` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateTrajectoryShare` (`third_party/jetski/language_server/rpcs_cascade.go:1438`, 560 bytes).
-    /// The port of it is pending: 4 calls and 4 literals are
+    /// The port of it is pending: 9 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_trajectory_share(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2607,7 +2661,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadeTrajectory` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectory` (`third_party/jetski/language_server/rpcs_backend.go:222`, 288 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_cascade_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2617,7 +2671,7 @@ pub trait LanguageServerService {
     /// The RPC `GetArtifactSnapshots` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetArtifactSnapshots` (`third_party/jetski/language_server/rpcs_cascade.go:270`, 608 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 10 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_artifact_snapshots(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2627,7 +2681,7 @@ pub trait LanguageServerService {
     /// The RPC `GetUserTrajectory` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectory` (`third_party/jetski/language_server/rpcs_cortex.go:73`, 944 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
+    /// The port of it is pending: 12 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_user_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2637,7 +2691,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadeTrajectorySteps` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectorySteps` (`third_party/jetski/language_server/rpcs_cascade.go:296`, 1120 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 16 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_cascade_trajectory_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2647,7 +2701,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadeTrajectoryGeneratorMetadata` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectoryGeneratorMetadata` (`third_party/jetski/language_server/rpcs_cascade.go:352`, 1056 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 16 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_cascade_trajectory_generator_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2657,7 +2711,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadeTrajectoryExecutorMetadatas` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectoryExecutorMetadatas` (`third_party/jetski/language_server/rpcs_cascade.go:407`, 1040 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 15 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_cascade_trajectory_executor_metadatas(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2667,7 +2721,7 @@ pub trait LanguageServerService {
     /// The RPC `GetPatchAndCodeChange` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetPatchAndCodeChange` (`third_party/jetski/language_server/rpcs_workspace.go:309`, 448 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_patch_and_code_change(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2677,7 +2731,7 @@ pub trait LanguageServerService {
     /// The RPC `ConvertTrajectoryToMarkdown` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ConvertTrajectoryToMarkdown` (`third_party/jetski/language_server/rpcs_cascade.go:453`, 320 bytes).
-    /// The port of it is pending: 6 calls and 2 literals are
+    /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn convert_trajectory_to_markdown(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2687,7 +2741,7 @@ pub trait LanguageServerService {
     /// The RPC `LoadTrajectory` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadTrajectory` (`third_party/jetski/language_server/rpcs_cascade.go:1462`, 320 bytes).
-    /// The port of it is pending: 6 calls and 3 literals are
+    /// The port of it is pending: 8 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn load_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2697,7 +2751,7 @@ pub trait LanguageServerService {
     /// The RPC `ImportProjectFromUrl` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ImportProjectFromUrl` (`third_party/jetski/language_server/rpcs_import_external_projects.go:41`, 4480 bytes).
-    /// The port of it is pending: 6 calls and 3 literals are
+    /// The port of it is pending: 24 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn import_project_from_url(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2707,7 +2761,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAvailableCascadePlugins` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAvailableCascadePlugins` (`third_party/jetski/language_server/rpcs_cascade_plugins.go:16`, 496 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_available_cascade_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2727,7 +2781,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadePluginById` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadePluginById` (`third_party/jetski/language_server/rpcs_cascade_plugins.go:36`, 512 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_cascade_plugin_by_id(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2747,7 +2801,7 @@ pub trait LanguageServerService {
     /// The RPC `SubscribeToPlugins` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToPlugins` (`third_party/jetski/language_server/rpcs_customizations.go:514`, 640 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn subscribe_to_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2757,7 +2811,7 @@ pub trait LanguageServerService {
     /// The RPC `GetPlugin` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetPlugin` (`third_party/jetski/language_server/rpcs_customizations.go:557`, 288 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2767,7 +2821,7 @@ pub trait LanguageServerService {
     /// The RPC `ResolveCommandPlugin` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveCommandPlugin` (`third_party/jetski/language_server/rpcs_backend.go:261`, 416 bytes).
-    /// The port of it is pending: 5 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn resolve_command_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2777,7 +2831,7 @@ pub trait LanguageServerService {
     /// The RPC `ListPluginAuthProviders` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListPluginAuthProviders` (`third_party/jetski/language_server/rpcs_plugin_auth.go:14`, 1280 bytes).
-    /// The port of it is pending: 3 calls and 1 literals are
+    /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_plugin_auth_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2787,7 +2841,7 @@ pub trait LanguageServerService {
     /// The RPC `SignInPluginAuthProvider` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignInPluginAuthProvider` (`third_party/jetski/language_server/rpcs_plugin_auth.go:63`, 576 bytes).
-    /// The port of it is pending: 3 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn sign_in_plugin_auth_provider(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2797,7 +2851,7 @@ pub trait LanguageServerService {
     /// The RPC `SignOutPluginAuthProvider` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignOutPluginAuthProvider` (`third_party/jetski/language_server/rpcs_plugin_auth.go:85`, 400 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn sign_out_plugin_auth_provider(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2807,7 +2861,7 @@ pub trait LanguageServerService {
     /// The RPC `StartPluginAuthSignIn` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartPluginAuthSignIn` (`third_party/jetski/language_server/rpcs_plugin_auth.go:99`, 672 bytes).
-    /// The port of it is pending: 3 calls and 0 literals are
+    /// The port of it is pending: 9 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn start_plugin_auth_sign_in(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2817,7 +2871,7 @@ pub trait LanguageServerService {
     /// The RPC `GetBuildWithGooglePlugins` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetBuildWithGooglePlugins` (`third_party/jetski/language_server/rpcs_customizations.go:573`, 288 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_build_with_google_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2826,15 +2880,27 @@ pub trait LanguageServerService {
     }
     /// The RPC `DownloadBuildWithGooglePlugin` of the original.
     ///
-    /// The original answers, verbatim: `plugin_id is required`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DownloadBuildWithGooglePlugin` (`third_party/jetski/language_server/rpcs_customizations.go:648`, 3472 bytes).
+    /// The port of it is pending: 19 calls and 3 literals are
+    /// recovered, and they are in the evidence of the original.
     fn download_build_with_google_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "plugin_id is required".to_string() })
+        // EXACT (the machine code of the original): the original
+        // checks `plugin_id` first and answers this message,
+        // verbatim: `plugin_id is required`
+        let plugin_id = request
+            .get("plugin_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if plugin_id.is_empty() {
+            return Err(PortError { message: "plugin_id is required".to_string() });
+        }
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:648".to_string() })
     }
     /// The RPC `DeletePlugin` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeletePlugin` (`third_party/jetski/language_server/rpcs_customizations.go:757`, 2160 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
+    /// The port of it is pending: 27 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn delete_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2844,7 +2910,7 @@ pub trait LanguageServerService {
     /// The RPC `DeleteSkill` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteSkill` (`third_party/jetski/language_server/rpcs_customizations.go:848`, 1824 bytes).
-    /// The port of it is pending: 4 calls and 3 literals are
+    /// The port of it is pending: 25 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn delete_skill(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2864,7 +2930,7 @@ pub trait LanguageServerService {
     /// The RPC `GetMarketplaceCustomization` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMarketplaceCustomization` (`third_party/jetski/language_server/rpcs_marketplace.go:56`, 576 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_marketplace_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2893,7 +2959,7 @@ pub trait LanguageServerService {
     /// The RPC `InstallCustomization` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).InstallCustomization` (`third_party/jetski/language_server/rpcs_marketplace.go:113`, 1808 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 19 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn install_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2903,7 +2969,7 @@ pub trait LanguageServerService {
     /// The RPC `UpdateCustomization` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCustomization` (`third_party/jetski/language_server/rpcs_customizations.go:472`, 288 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn update_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2913,7 +2979,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAgentScripts` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAgentScripts` (`third_party/jetski/language_server/rpcs_agent_scripts.go:19`, 576 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
+    /// The port of it is pending: 8 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_agent_scripts(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2957,7 +3023,7 @@ pub trait LanguageServerService {
     /// The RPC `LoadReplayConversation` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadReplayConversation` (`third_party/jetski/language_server/rpcs_workspace.go:348`, 1312 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 13 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn load_replay_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2977,7 +3043,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCascadeNuxes` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeNuxes` (`third_party/jetski/language_server/rpcs_nuxes.go:16`, 368 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_cascade_nuxes(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -2987,7 +3053,7 @@ pub trait LanguageServerService {
     /// The RPC `RegisterInteraction` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RegisterInteraction` (`third_party/jetski/language_server/rpcs_nuxes.go:31`, 304 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn register_interaction(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3007,7 +3073,7 @@ pub trait LanguageServerService {
     /// The RPC `StreamAudioTranscription` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamAudioTranscription` (`third_party/jetski/language_server/rpcs_audio_transcription.go:137`, 2864 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
+    /// The port of it is pending: 25 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn stream_audio_transcription(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3017,7 +3083,7 @@ pub trait LanguageServerService {
     /// The RPC `SendAudioChunk` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAudioChunk` (`third_party/jetski/language_server/rpcs_audio_transcription.go:469`, 1424 bytes).
-    /// The port of it is pending: 6 calls and 2 literals are
+    /// The port of it is pending: 19 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn send_audio_chunk(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3027,7 +3093,7 @@ pub trait LanguageServerService {
     /// The RPC `EndAudioSession` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndAudioSession` (`third_party/jetski/language_server/rpcs_audio_transcription.go:538`, 688 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 11 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn end_audio_session(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3058,7 +3124,7 @@ pub trait LanguageServerService {
     /// The RPC `GetInputCompletion` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetInputCompletion` (`third_party/jetski/language_server/rpcs_cascade.go:1839`, 2560 bytes).
-    /// The port of it is pending: 1 calls and 1 literals are
+    /// The port of it is pending: 14 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_input_completion(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3078,7 +3144,7 @@ pub trait LanguageServerService {
     /// The RPC `GetStaticExperimentStatus` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetStaticExperimentStatus` (`third_party/jetski/language_server/rpcs_miscellaneous.go:606`, 576 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_static_experiment_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3088,7 +3154,7 @@ pub trait LanguageServerService {
     /// The RPC `RecordAnalyticsEvent` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordAnalyticsEvent` (`third_party/jetski/language_server/rpcs_analytics.go:90`, 1424 bytes).
-    /// The port of it is pending: 7 calls and 0 literals are
+    /// The port of it is pending: 17 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn record_analytics_event(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3098,7 +3164,7 @@ pub trait LanguageServerService {
     /// The RPC `RecordError` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordError` (`third_party/jetski/language_server/rpcs_analytics.go:124`, 624 bytes).
-    /// The port of it is pending: 1 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn record_error(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3108,7 +3174,7 @@ pub trait LanguageServerService {
     /// The RPC `RecordObservabilityData` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordObservabilityData` (`third_party/jetski/language_server/rpcs_analytics.go:140`, 320 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn record_observability_data(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3239,15 +3305,18 @@ pub trait LanguageServerService {
     }
     /// The RPC `ReconnectExtensionServer` of the original.
     ///
-    /// The original answers, verbatim: `extension server client not configured`.
+    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReconnectExtensionServer` (`third_party/jetski/language_server/rpcs_miscellaneous.go:640`, 560 bytes).
+    /// The port of it is pending: 10 calls and 1 literals are
+    /// recovered, and they are in the evidence of the original.
     fn reconnect_extension_server(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
-        Err(PortError { message: "extension server client not configured".to_string() })
+        let _ = request;
+        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:640".to_string() })
     }
     /// The RPC `SetCloudCodeURL` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetCloudCodeURL` (`third_party/jetski/language_server/rpcs_miscellaneous.go:662`, 384 bytes).
-    /// The port of it is pending: 6 calls and 2 literals are
+    /// The port of it is pending: 9 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn set_cloud_code_u_r_l(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3257,7 +3326,7 @@ pub trait LanguageServerService {
     /// The RPC `GetTokenBase` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTokenBase` (`third_party/jetski/language_server/rpcs_cascade.go:1716`, 2112 bytes).
-    /// The port of it is pending: 3 calls and 0 literals are
+    /// The port of it is pending: 21 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_token_base(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3267,7 +3336,7 @@ pub trait LanguageServerService {
     /// The RPC `RunCommand` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RunCommand` (`third_party/jetski/language_server/rpcs_run_command.go:21`, 1552 bytes).
-    /// The port of it is pending: 1 calls and 0 literals are
+    /// The port of it is pending: 19 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn run_command(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3277,7 +3346,7 @@ pub trait LanguageServerService {
     /// The RPC `ValidateTerminalSetupScript` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ValidateTerminalSetupScript` (`third_party/jetski/language_server/rpcs_terminal.go:120`, 2208 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 22 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn validate_terminal_setup_script(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3297,7 +3366,7 @@ pub trait LanguageServerService {
     /// The RPC `JetboxSubscribeToState` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxSubscribeToState` (`third_party/jetski/language_server/rpcs_jetbox_state.go:71`, 448 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 11 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn jetbox_subscribe_to_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3307,7 +3376,7 @@ pub trait LanguageServerService {
     /// The RPC `JetboxReadAppState` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxReadAppState` (`third_party/jetski/language_server/rpcs_jetbox_state.go:37`, 336 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn jetbox_read_app_state(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3317,7 +3386,7 @@ pub trait LanguageServerService {
     /// The RPC `JetboxReadUserConfig` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxReadUserConfig` (`third_party/jetski/language_server/rpcs_jetbox_state.go:54`, 336 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn jetbox_read_user_config(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3327,7 +3396,7 @@ pub trait LanguageServerService {
     /// The RPC `JetboxWriteSummary` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxWriteSummary` (`third_party/jetski/language_server/rpcs_jetbox_summaries.go:12`, 288 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn jetbox_write_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3377,7 +3446,7 @@ pub trait LanguageServerService {
     /// The RPC `SearchFiles` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchFiles` (`third_party/jetski/language_server/rpcs_search.go:72`, 2000 bytes).
-    /// The port of it is pending: 1 calls and 0 literals are
+    /// The port of it is pending: 22 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn search_files(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3387,7 +3456,7 @@ pub trait LanguageServerService {
     /// The RPC `SearchCode` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchCode` (`third_party/jetski/language_server/rpcs_search.go:253`, 2288 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 22 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn search_code(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3407,7 +3476,7 @@ pub trait LanguageServerService {
     /// The RPC `SearchConversations` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchConversations` (`third_party/jetski/language_server/rpcs_conversation_search.go:81`, 496 bytes).
-    /// The port of it is pending: 2 calls and 1 literals are
+    /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn search_conversations(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3417,7 +3486,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAgentTeamMetadata` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAgentTeamMetadata` (`third_party/jetski/language_server/rpcs_agent_team.go:80`, 2352 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
+    /// The port of it is pending: 16 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_agent_team_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3436,7 +3505,7 @@ pub trait LanguageServerService {
     /// The RPC `GetCodeFrequencyForRepo` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCodeFrequencyForRepo` (`third_party/jetski/language_server/rpcs_agent_team.go:173`, 4112 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
+    /// The port of it is pending: 20 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_code_frequency_for_repo(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3455,7 +3524,7 @@ pub trait LanguageServerService {
     /// The RPC `SendAgentMessage` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAgentMessage` (`third_party/jetski/language_server/rpcs_agent_messages.go:20`, 1392 bytes).
-    /// The port of it is pending: 2 calls and 0 literals are
+    /// The port of it is pending: 14 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn send_agent_message(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3485,7 +3554,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAvailableModels` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAvailableModels` (`third_party/jetski/language_server/rpcs_seat_management.go:66`, 400 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 7 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_available_models(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3495,7 +3564,7 @@ pub trait LanguageServerService {
     /// The RPC `RetrieveUserQuotaSummary` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RetrieveUserQuotaSummary` (`third_party/jetski/language_server/rpcs_seat_management.go:143`, 352 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn retrieve_user_quota_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3505,7 +3574,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateProject` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateProject` (`third_party/jetski/language_server/rpcs_backend.go:429`, 272 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3522,7 +3591,7 @@ pub trait LanguageServerService {
     /// The RPC `UpdateProject` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateProject` (`third_party/jetski/language_server/rpcs_projects.go:112`, 304 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn update_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3542,7 +3611,7 @@ pub trait LanguageServerService {
     /// The RPC `GenerateEnvironmentName` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateEnvironmentName` (`third_party/jetski/language_server/rpcs_projects.go:217`, 448 bytes).
-    /// The port of it is pending: 3 calls and 1 literals are
+    /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn generate_environment_name(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3552,7 +3621,7 @@ pub trait LanguageServerService {
     /// The RPC `AddEnvironmentToProject` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AddEnvironmentToProject` (`third_party/jetski/language_server/rpcs_projects.go:52`, 1120 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 13 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn add_environment_to_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3562,7 +3631,7 @@ pub trait LanguageServerService {
     /// The RPC `ResolveFolder` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveFolder` (`third_party/jetski/language_server/rpcs_projects.go:160`, 1136 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 11 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn resolve_folder(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3591,7 +3660,7 @@ pub trait LanguageServerService {
     /// The RPC `ReadProject` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadProject` (`third_party/jetski/language_server/rpcs_backend.go:447`, 448 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 6 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn read_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3601,7 +3670,7 @@ pub trait LanguageServerService {
     /// The RPC `ReadProjects` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadProjects` (`third_party/jetski/language_server/rpcs_backend.go:474`, 1056 bytes).
-    /// The port of it is pending: 4 calls and 0 literals are
+    /// The port of it is pending: 10 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn read_projects(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3631,7 +3700,7 @@ pub trait LanguageServerService {
     /// The RPC `ListRemotePlugins` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListRemotePlugins` (`third_party/jetski/language_server/rpcs_backend.go:540`, 272 bytes).
-    /// The port of it is pending: 6 calls and 0 literals are
+    /// The port of it is pending: 5 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn list_remote_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3641,7 +3710,7 @@ pub trait LanguageServerService {
     /// The RPC `GetDefaultProjectDir` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetDefaultProjectDir` (`third_party/jetski/language_server/rpcs_miscellaneous.go:158`, 640 bytes).
-    /// The port of it is pending: 6 calls and 3 literals are
+    /// The port of it is pending: 9 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_default_project_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3651,7 +3720,7 @@ pub trait LanguageServerService {
     /// The RPC `GetAuthStatus` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAuthStatus` (`third_party/jetski/language_server/rpcs_auth.go:15`, 688 bytes).
-    /// The port of it is pending: 6 calls and 1 literals are
+    /// The port of it is pending: 9 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_auth_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3668,7 +3737,7 @@ pub trait LanguageServerService {
     /// The RPC `Login` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Login` (`third_party/jetski/language_server/rpcs_auth.go:43`, 384 bytes).
-    /// The port of it is pending: 4 calls and 1 literals are
+    /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn login(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3678,7 +3747,7 @@ pub trait LanguageServerService {
     /// The RPC `AuthLogout` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AuthLogout` (`third_party/jetski/language_server/rpcs_auth.go:59`, 352 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 7 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn auth_logout(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3688,7 +3757,7 @@ pub trait LanguageServerService {
     /// The RPC `HasAuthToken` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HasAuthToken` (`third_party/jetski/language_server/rpcs_auth.go:74`, 1040 bytes).
-    /// The port of it is pending: 2 calls and 0 literals are
+    /// The port of it is pending: 7 calls and 0 literals are
     /// recovered, and they are in the evidence of the original.
     fn has_auth_token(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3698,7 +3767,7 @@ pub trait LanguageServerService {
     /// The RPC `ValidateProject` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ValidateProject` (`third_party/jetski/language_server/rpcs_auth.go:109`, 304 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
+    /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn validate_project(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3708,7 +3777,7 @@ pub trait LanguageServerService {
     /// The RPC `GetGrantedScopes` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetGrantedScopes` (`third_party/jetski/language_server/rpcs_auth.go:122`, 416 bytes).
-    /// The port of it is pending: 3 calls and 1 literals are
+    /// The port of it is pending: 5 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_granted_scopes(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3718,7 +3787,7 @@ pub trait LanguageServerService {
     /// The RPC `CreateScratchProjectFolder` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateScratchProjectFolder` (`third_party/jetski/language_server/rpcs_projects.go:241`, 800 bytes).
-    /// The port of it is pending: 4 calls and 3 literals are
+    /// The port of it is pending: 10 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_scratch_project_folder(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3744,7 +3813,7 @@ pub trait LanguageServerService {
     /// The RPC `GetServerConfiguration` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetServerConfiguration` (`third_party/jetski/language_server/rpcs_config.go:51`, 464 bytes).
-    /// The port of it is pending: 3 calls and 1 literals are
+    /// The port of it is pending: 6 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_server_configuration(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3764,7 +3833,7 @@ pub trait LanguageServerService {
     /// The RPC `FetchAdminControls` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FetchAdminControls` (`third_party/jetski/language_server/rpcs_admin_controls.go:13`, 464 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn fetch_admin_controls(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3774,7 +3843,7 @@ pub trait LanguageServerService {
     /// The RPC `GetHover` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetHover` (`third_party/jetski/language_server/rpcs_hover.go:20`, 1232 bytes).
-    /// The port of it is pending: 5 calls and 1 literals are
+    /// The port of it is pending: 13 calls and 1 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_hover(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3784,7 +3853,7 @@ pub trait LanguageServerService {
     /// The RPC `ApplyUpdate` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ApplyUpdate` (`third_party/jetski/language_server/rpcs_update_external.go:19`, 672 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn apply_update(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);
@@ -3794,7 +3863,7 @@ pub trait LanguageServerService {
     /// The RPC `GetUpdateStatus` of the original.
     ///
     /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUpdateStatus` (`third_party/jetski/language_server/rpcs_update_external.go:48`, 576 bytes).
-    /// The port of it is pending: 5 calls and 2 literals are
+    /// The port of it is pending: 8 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_update_status(&self, request: serde_json::Value) -> Result<serde_json::Value, PortError> {
         let request = to_json(request);

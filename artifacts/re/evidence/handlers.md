@@ -9,36 +9,36 @@ every handler).  Nothing of this report is written by hand.
 | `contextProviderService` | 3 | 0 | 0 |
 | `extensionServerService` | 53 | 0 | 0 |
 | `hostBridgeService` | 3 | 2 | 0 |
-| `languageServerService` | 331 | 331 | 72 |
+| `languageServerService` | 331 | 331 | 64 |
 | `s2AService` | 1 | 0 | 0 |
 
 ## `hostBridgeService` `GetUpdateStatus`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUpdateStatus` (576 bytes, `third_party/jetski/language_server/rpcs_update_external.go:48`)
 - the literals: `GetUpdateStatus: the host failed to answer: %v`, `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `hostBridgeService` `ApplyUpdate`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ApplyUpdate` (672 bytes, `third_party/jetski/language_server/rpcs_update_external.go:19`)
 - the literals: `ApplyUpdate: the host rejected the request: %v`, `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ProvideCompletionFeedback`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ProvideCompletionFeedback` (1392 bytes, `third_party/jetski/language_server/rpcs_telemetry.go:25`)
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/language_server/completion_provider/completion_provider.(*SessionRouter).GetCompletionProvider`, `google3/third_party/jetski/language_server/completion_provider/completion_provider.(*CompletionProvider).MarkShownSupercomplete`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/language_server/completion_provider/completion_provider.(*SessionRouter).GetCompletionProvider`, `google3/third_party/jetski/language_server/completion_provider/completion_provider.(*CompletionProvider).MarkShownSupercomplete`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/completion_provider/completion_provider.(*CompletionProvider).RefreshGranularTrajectory`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext` (and 8 more)
 
 ## `languageServerService` `Heartbeat`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Heartbeat` (432 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:201`)
 - the literals: `0`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC3`, `time.Now`, `runtime.gcWriteBarrier2`, `sync/atomic.StorePointer`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC3`, `time.Now`, `runtime.gcWriteBarrier2`, `sync/atomic.StorePointer`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetRemoteControlInfo`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRemoteControlInfo` (608 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:218`)
-- the calls: `internal/sync.(*Mutex).lockSlow`, `internal/sync.(*Mutex).unlockSlow`
+- the calls: `internal/sync.(*Mutex).lockSlow`, `internal/sync.(*Mutex).unlockSlow`, `google3/third_party/jetski/language_server/language_server.(*Server).isRemoteControlEnabled`, `google3/third_party/jetski/language_server/language_server.(*Server).getRemoteControlInstanceID`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetStatus`
 
@@ -62,7 +62,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetStandaloneDir` (400 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:144`)
 - the literals: `failed to get app data dir`, `@`, `scratch`, `8`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.DisplayString`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.DisplayString`, `0xfffffffffdc0019b`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RecordEvent`
 
@@ -74,54 +74,54 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordSidecarEvent` (480 bytes, `third_party/jetski/language_server/rpcs_cortex.go:170`)
 - the literals: `failed to record sidecar event`, `@`, `(`
-- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).RecordEvent`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).RecordEvent`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetSidecars`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecars` (368 bytes, `third_party/jetski/language_server/rpcs_cortex.go:192`)
 - the literals: `@`, `sidecar manager not initialized`
-- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).GetSidecars`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`
+- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).GetSidecars`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SubscribeToSidecars`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToSidecars` (624 bytes, `third_party/jetski/language_server/rpcs_cortex.go:210`)
 - the literals: `(`
-- the calls: `runtime.makechan`, `runtime.mallocgcTinySC2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier4`, `0x4d33490`
+- the calls: `runtime.makechan`, `runtime.mallocgcTinySC2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier4`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).Subscribe`, `runtime.selectgo`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetSidecarEvents`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecarEvents` (528 bytes, `third_party/jetski/language_server/rpcs_cortex.go:266`)
 - the literals: `failed to get sidecar events`, `@`
-- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).GetSidecarEvents`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).GetSidecarEvents`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetSidecarLogs`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSidecarLogs` (2208 bytes, `third_party/jetski/language_server/rpcs_cortex.go:404`)
 - the literals: `sidecar manager not initialized`, `@`
-- the calls: `time.NewTicker`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `time.NewTicker`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `0xfffffffffdc00007`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).LogFileStat`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `google3/third_party/golang/connectrpc_com/connect/v/v1/connect.(*ServerStream[go.shape.struct { google3/third_party/jetski/language_server_pb/language_server_go_proto.state google3/third_party/golang/protobuf/v2/internal/impl/impl.MessageState "protogen:\"hybrid.v1\""; Logs string "protobuf:\"bytes,1,opt,name=logs,proto3\" json:\"logs,omitempty\" reflect:\"unexport\""; google3/third_party/jetski/language_server_pb/language_server_go_proto.unknownFields []uint8; google3/third_party/jetski/language_server_pb/language_server_go_proto.sizeCache int32 }]).Send`, `runtime.selectgo`, `google3/third_party/jetski/fs/fs.Path.Stat`, `time.Time.Equal`, `runtime.memequal` (and 3 more)
 
 ## `languageServerService` `ListSidecarLogFiles`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListSidecarLogFiles` (592 bytes, `third_party/jetski/language_server/rpcs_cortex.go:488`)
 - the literals: `failed to list sidecar log files: %w`, `@`
-- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).LogFiles`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).LogFiles`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ManageSidecar`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ManageSidecar` (2864 bytes, `third_party/jetski/language_server/rpcs_cortex.go:291`)
 - the literals: `failed to disable sidecar`, `@`
-- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).SetEnabled`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).SetEnabled`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).SyncProjectPermissions`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).DeleteSidecar`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).RestartSidecar`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).CreateSidecar`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).SetProjectID`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).UpdateSidecar`, `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).SetAllProjects` (and 2 more)
 
 ## `languageServerService` `ResolveSidecarConfig`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveSidecarConfig` (688 bytes, `third_party/jetski/language_server/rpcs_cortex.go:375`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).LookupConfig`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/sidecars/sidecars.ResolveTemplates`
+- the calls: `google3/third_party/jetski/cortex/sidecars/sidecars.(*SidecarManager).LookupConfig`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/sidecars/sidecars.ResolveTemplates`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RegisterGdmUser`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RegisterGdmUser` (368 bytes, `third_party/jetski/language_server/rpcs_seat_management.go:34`)
-- the calls: `context.WithTimeout`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `0xfffffffffdc0037f`
+- the calls: `context.WithTimeout`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.wrapSeatManagementError`, `runtime.deferreturn`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `MigrateApiKey`
 
@@ -150,7 +150,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `HandleStreamingCommand`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HandleStreamingCommand` (1312 bytes, `third_party/jetski/language_server/rpcs_command.go:21`)
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.CommandRequestSource.String`, `google3/third_party/jetski/language_server/documentmanager/documentmanager.(*DocumentManager).UpdateActiveDocument`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/codeium_common_pb/codeium_common_go_proto.CommandRequestSource.String`, `google3/third_party/jetski/language_server/documentmanager/documentmanager.(*DocumentManager).UpdateActiveDocument`, `runtime.convT`, `google3/third_party/jetski/language_server/state_sync/statesync.(*UnifiedStateSyncClient).GetTabGitignoreAccess`, `google3/third_party/jetski/code_edit/utils/utils.(*FileStateTracker).UpdateFileStateFromDocument`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `google3/third_party/jetski/language_server/completion_provider/completion_provider.(*SessionRouter).GetCompletionProvider`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/completion_provider/completion_provider.(*CompletionProvider).HandleTab` (and 7 more)
 
 ## `languageServerService` `GetMcpServerTemplates`
 
@@ -167,7 +167,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `RemoveTrackedWorkspace`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RemoveTrackedWorkspace` (1024 bytes, `third_party/jetski/language_server/rpcs_workspace.go:90`)
-- the calls: `google3/third_party/jetski/fs/fs.AbsolutePath`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/fs/fs.Path.Uri`, `internal/sync.(*HashTrieMap[go.shape.interface {},go.shape.interface {}]).Load`
+- the calls: `google3/third_party/jetski/fs/fs.AbsolutePath`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/fs/fs.Path.Uri`, `internal/sync.(*HashTrieMap[go.shape.interface {},go.shape.interface {}]).Load`, `internal/sync.(*HashTrieMap[go.shape.interface {},go.shape.interface {}]).LoadAndDelete`, `google3/third_party/jetski/language_server/lsp/lsp.(*LspClient).RemoveWorkspaceFolder`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6` (and 2 more)
 
 ## `languageServerService` `SmartFocusConversation`
 
@@ -179,31 +179,31 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StatUri` (816 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:552`)
 - the literals: `@`, `failed to stat uri`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.Stat`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `0xfffffffffdc80387`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.Stat`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `google3/third_party/jetski/fs/fs.Path.Uri`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ReadFile`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadFile` (1024 bytes, `third_party/jetski/language_server/rpcs_filewatching.go:28`)
 - the literals: `file size (%d MB) exceeds 20MB display limit`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.Stat`, `runtime.convT64`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.Stat`, `runtime.convT64`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `strings.LastIndex`, `google3/third_party/golang/enry/enry.GetLanguage`, `runtime.mapaccess2_faststr`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3` (and 3 more)
 
 ## `languageServerService` `CheckDevToolsActivePort`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckDevToolsActivePort` (464 bytes, `third_party/jetski/language_server/rpcs_filewatching.go:59`)
 - the literals: `.config`, `google-chrome`, `DevToolsActivePort`, `chromium`, `failed to get user home directory`
-- the calls: `os.UserHomeDir`, `path/filepath.join`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`
+- the calls: `os.UserHomeDir`, `path/filepath.join`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/language_server/language_server.checkPortFile`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `WriteFile`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WriteFile` (608 bytes, `third_party/jetski/language_server/rpcs_filewatching.go:146`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.Stat`, `google3/third_party/jetski/fs/fs.Path.Dir`, `google3/third_party/jetski/fs/fs.Path.MkdirAll`, `google3/third_party/jetski/fs/fs.Path.WriteFile`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.Stat`, `google3/third_party/jetski/fs/fs.Path.Dir`, `google3/third_party/jetski/fs/fs.Path.MkdirAll`, `google3/third_party/jetski/fs/fs.Path.WriteFile`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CreateDebugBundle`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateDebugBundle` (2640 bytes, `third_party/jetski/language_server/rpcs_debug.go:58`)
 - the literals: `_debug_bundles`
-- the calls: `context.WithTimeout`, `google3/third_party/jetski/cortex/artifacts/artifacts.GetArtifactBaseDirectoryPath`, `google3/third_party/jetski/fs/fs.Path.Join`, `0x4da0420`
+- the calls: `context.WithTimeout`, `google3/third_party/jetski/cortex/artifacts/artifacts.GetArtifactBaseDirectoryPath`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.MkdirAll`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.makeslice`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/language_server/language_server.(*bundleBuilder).addFile` (and 13 more)
 
 ## `languageServerService` `UploadToDrive`
 
@@ -216,25 +216,25 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadDir` (800 bytes, `third_party/jetski/language_server/rpcs_filewatching.go:168`)
 - the literals: `failed to read directory`, `failed to parse uri`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.ReadDir`, `runtime.makeslice`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.ReadDir`, `runtime.makeslice`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.Uri`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DeleteFileOrDirectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteFileOrDirectory` (304 bytes, `third_party/jetski/language_server/rpcs_filewatching.go:202`)
 - the literals: `(`, `failed to delete file or directory`, `failed to parse uri`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.RemoveAll`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.RemoveAll`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CreateDirectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateDirectory` (320 bytes, `third_party/jetski/language_server/rpcs_filewatching.go:216`)
 - the literals: `(`, `failed to create directory`, `failed to parse uri`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.MkdirAll`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `0x52ba7e0`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.MkdirAll`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `WatchDirectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchDirectory` (2400 bytes, `third_party/jetski/language_server/rpcs_filewatching.go:234`)
 - the literals: `no URIs provided to watch`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `google3/third_party/golang/fsnotify/fsnotify.NewWatcher`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `google3/third_party/golang/fsnotify/fsnotify.NewWatcher`, `runtime.deferprocStack`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportError`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `google3/third_party/jetski/fs/fs.Path.LocalPath` (and 12 more)
 
 ## `languageServerService` `GetKnowledgeItems`
 
@@ -258,12 +258,12 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `RefreshContextForIdeAction`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RefreshContextForIdeAction` (928 bytes, `third_party/jetski/language_server/rpcs_context.go:33`)
-- the calls: `google3/third_party/jetski/language_server_pb/language_server_go_proto.IdeAction.String`, `google3/third_party/jetski/language_server/documentmanager/documentmanager.(*DocumentManager).UpdateActiveDocument`, `google3/third_party/jetski/language_server/documentmanager/documentmanager.(*DocumentManager).UpdateOtherDocuments`, `google3/third_party/jetski/code_edit/utils/utils.(*FileStateTracker).UpdateFileStateFromDocument`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`
+- the calls: `google3/third_party/jetski/language_server_pb/language_server_go_proto.IdeAction.String`, `google3/third_party/jetski/language_server/documentmanager/documentmanager.(*DocumentManager).UpdateActiveDocument`, `google3/third_party/jetski/language_server/documentmanager/documentmanager.(*DocumentManager).UpdateOtherDocuments`, `google3/third_party/jetski/code_edit/utils/utils.(*FileStateTracker).UpdateFileStateFromDocument`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `google3/third_party/jetski/proto_utils/proto_utils.GetAbsolutePath`, `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).StartTrackingPath`, `google3/third_party/jetski/fs/fs.IsFS[go.shape.d156be4c0bf397800b4fcd814201d443c02fb47d2637d7df7be45324150d9a83,go.shape.*google3/third_party/jetski/fs/fs.LocalFS]`, `google3/third_party/jetski/document/document.UntrustedDocumentAndPositionFromProto`, `google3/third_party/jetski/document/document.(*Document).UntrustedOffsetAt`, `google3/third_party/jetski/cortex/state/state.(*FileViewTracker).AddViewEvent`, `runtime.mallocgcSmallScanNoHeaderSC5` (and 3 more)
 
 ## `languageServerService` `GetMatchingContextScopeItems`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMatchingContextScopeItems` (1680 bytes, `third_party/jetski/language_server/rpcs_context.go:137`)
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC1`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.makemap_small`, `google3/third_party/jetski/go_utils/go_utils.(*CancelTokenManager).StartRequest`, `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).GetWorkspaceInfos`, `google3/base/go/log.(*verboseFlags).enabled`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC1`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.makemap_small`, `google3/third_party/jetski/go_utils/go_utils.(*CancelTokenManager).StartRequest`, `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).GetWorkspaceInfos`, `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mapIterStart`, `google3/third_party/jetski/language_server/language_server.(*Server).getOpenFilesUris`, `google3/third_party/jetski/language_server/language_server.(*Server).getActiveFileUri`, `runtime.mallocgcSmallNoScanSC2`, `runtime.newobject`, `runtime.gcWriteBarrier8` (and 15 more)
 
 ## `languageServerService` `RecordChatFeedback`
 
@@ -286,100 +286,100 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetWorkspaceEditState`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceEditState` (544 bytes, `third_party/jetski/language_server/rpcs_workspace.go:160`)
-- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetActiveTrajectoriesByWorkspace`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryWrapper).GetUncommittedTrajectory`, `google3/third_party/jetski/language_server/language_server.getWorkspaceEditStateFromTrajectory`
+- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetActiveTrajectoriesByWorkspace`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryWrapper).GetUncommittedTrajectory`, `google3/third_party/jetski/language_server/language_server.getWorkspaceEditStateFromTrajectory`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetRepoInfos`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRepoInfos` (1744 bytes, `third_party/jetski/language_server/rpcs_workspace.go:184`)
-- the calls: `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).GetWorkspaceInfos`, `runtime.mapIterStart`, `runtime.mapIterNext`
+- the calls: `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).GetWorkspaceInfos`, `runtime.mapIterStart`, `runtime.mapIterNext`, `runtime.growslice`, `runtime.gcWriteBarrier4`, `runtime.moveSliceNoCap`, `google3/third_party/jetski/language_server/language_server.buildRepoInfo`, `runtime.gcWriteBarrier2`, `google3/base/go/log.(*verboseFlags).enabled`, `google3/third_party/jetski/fs/fs.Path.Uri`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.convTstring` (and 6 more)
 
 ## `languageServerService` `ListGobRepos`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListGobRepos` (384 bytes, `third_party/jetski/language_server/rpcs_workspace.go:386`)
 - the literals: `ListGobRepos is not supported in external builds`, `failed to list GoB repos`, `@`, `request and request message cannot be nil`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetWorkspaceInfos`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceInfos` (928 bytes, `third_party/jetski/language_server/rpcs_workspace.go:223`)
-- the calls: `google3/third_party/jetski/fs/local/local.HomeDir`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `google3/third_party/jetski/fs/local/local.GeminiDir`, `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).GetWorkspaceInfos`, `runtime.mapIterStart`
+- the calls: `google3/third_party/jetski/fs/local/local.HomeDir`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `google3/third_party/jetski/fs/local/local.GeminiDir`, `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).GetWorkspaceInfos`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/fs/fs.Path.Uri`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier2`, `runtime.growslice`, `runtime.newobject`, `runtime.gcWriteBarrier4` (and 3 more)
 
 ## `languageServerService` `GetLocalUserInfo`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetLocalUserInfo` (384 bytes, `third_party/jetski/language_server/rpcs_local_user_info.go:36`)
 - the literals: `failed to get home directory`, `@`
-- the calls: `google3/third_party/jetski/fs/local/local.HomeDir`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.localUsername`, `google3/third_party/jetski/fs/fs.Path.Uri`, `runtime.newobject`
+- the calls: `google3/third_party/jetski/fs/local/local.HomeDir`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.localUsername`, `google3/third_party/jetski/fs/fs.Path.Uri`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ResolveWorkspaceUrlPreview`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveWorkspaceUrlPreview` (1200 bytes, `third_party/jetski/language_server/rpcs_url_preview.go:20`)
 - the literals: `URL cannot be empty`, `@`
-- the calls: `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.parseWorkspaceURL`, `google3/third_party/jetski/language_server/language_server.resolveDrivePreview`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SearchDriveFiles`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchDriveFiles` (720 bytes, `third_party/jetski/language_server/rpcs_drive_search.go:127`)
-- the calls: `strings.TrimSpace`, `0xfffffffffdc40083`
+- the calls: `strings.TrimSpace`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.searchDriveFiles`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListContextProviders`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListContextProviders` (1936 bytes, `third_party/jetski/language_server/rpcs_context_provider.go:55`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).ensurePluginsWatcher`, `google3/third_party/jetski/language_server/language_server.(*Server).discoverContextProviders`, `runtime.makeslice`, `runtime.mallocgcSmallNoScanSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).ensurePluginsWatcher`, `google3/third_party/jetski/language_server/language_server.(*Server).discoverContextProviders`, `runtime.makeslice`, `runtime.mallocgcSmallNoScanSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.wbMove`, `sync.(*WaitGroup).Add`, `runtime.gcWriteBarrier3`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.gcWriteBarrier2`, `runtime.newproc` (and 7 more)
 
 ## `languageServerService` `SearchContext`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchContext` (2416 bytes, `third_party/jetski/language_server/rpcs_context_provider.go:179`)
 - the literals: `provider_id is required`, `@`
-- the calls: `strings.TrimSpace`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `strings.TrimSpace`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).findDiscoveredContextProvider`, `runtime.convTstring`, `fmt.Sprintf`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC3`, `context.WithTimeout`, `google3/third_party/jetski/language_server/language_server.contextProviderClient`, `runtime.makeslice` (and 4 more)
 
 ## `languageServerService` `ResolveContextUri`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveContextUri` (2416 bytes, `third_party/jetski/language_server/rpcs_context_provider.go:246`)
 - the literals: `uri is required`, `@`
-- the calls: `strings.TrimSpace`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `strings.TrimSpace`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).findDiscoveredContextProvider`, `runtime.convTstring`, `fmt.Sprintf`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `context.WithTimeout`, `google3/third_party/jetski/language_server/language_server.contextProviderClient`, `google3/third_party/jetski/language_server/language_server.validCandidateItem` (and 2 more)
 
 ## `languageServerService` `GetChangelistStatus`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetChangelistStatus` (320 bytes, `third_party/jetski/language_server/rpcs_cl_status.go:28`)
 - the literals: `@`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.clStatusRPCError`, `0x4d9fa40`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.clStatusRPCError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetWorkspaceChangelists`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorkspaceChangelists` (1984 bytes, `third_party/jetski/language_server/rpcs_cl_status.go:47`)
 - the literals: `@`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.rand`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.rand`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.resolveWorkspaceURI`, `runtime.mapassign_faststr`, `runtime.mapaccess1_faststr`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/language_server.clStatusRPCError`, `runtime.mapaccess2_faststr`, `runtime.mallocgcSmallScanNoHeaderSC7` (and 2 more)
 
 ## `languageServerService` `CreateWorktree`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateWorktree` (704 bytes, `third_party/jetski/language_server/rpcs_worktree.go:53`)
 - the literals: `got CreateWorktreeRequest with deprecated repo_path field`, `/`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `google3/third_party/jetski/fs/fs.AbsolutePath`, `strings.LastIndex`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `google3/third_party/jetski/fs/fs.AbsolutePath`, `strings.LastIndex`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/language_server/language_server.(*Server).generateWorktreeName`, `google3/third_party/jetski/language_server/language_server.(*Server).createWorkspaceOrWorktree`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1` (and 3 more)
 
 ## `languageServerService` `DeleteWorktree`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteWorktree` (1472 bytes, `third_party/jetski/language_server/rpcs_worktree.go:98`)
 - the literals: `failed to parse worktree dir uri: %v`, `@`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `fmt.Sprintf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `fmt.Sprintf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `strings.LastIndex`, `google3/third_party/jetski/language_server/language_server.(*Server).canonicalWorkspaceURI`, `google3/third_party/jetski/git_utils/git_utils.RemoveWorktree`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).CloseAllForWorkspace`, `runtime.panicBounds`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CheckoutWorktree`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckoutWorktree` (1872 bytes, `third_party/jetski/language_server/rpcs_worktree.go:158`)
 - the literals: `failed to parse worktree dir uri: %v`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `fmt.Sprintf`, `runtime.newobject`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `fmt.Sprintf`, `runtime.newobject`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `google3/third_party/jetski/language_server/language_server.(*Server).checkoutWorkspaceChanges`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `strings.LastIndex`, `google3/third_party/jetski/language_server/language_server.(*Server).canonicalWorkspaceURI`, `google3/third_party/jetski/git_utils/git_utils.RemoveWorktree` (and 3 more)
 
 ## `languageServerService` `GetWorktreeDiff`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWorktreeDiff` (1056 bytes, `third_party/jetski/language_server/rpcs_worktree.go:240`)
 - the literals: `failed to parse worktree_dir_uri`, `@`, `failed to get local path for worktree`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.LocalPath`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `google3/third_party/jetski/git_utils/git_utils.GenerateGitWorktreeDiff`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetBattleWorktreeDiff`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetBattleWorktreeDiff` (560 bytes, `third_party/jetski/language_server/rpcs_worktree.go:284`)
 - the literals: `failed to parse parent_workspace_uri`, `@`
-- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CreateCitcWorkspace`
 
@@ -411,7 +411,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRevisionArtifact` (832 bytes, `third_party/jetski/language_server/rpcs_revision.go:53`)
 - the literals: `repo_path_uri is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/vcs/vcs.GetRepositoryForDir`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/vcs/vcs.GetRepositoryForDir`, `google3/third_party/jetski/vcs/vcs.(*Repository).GetPatchStringShellWithOptions`, `google3/third_party/jetski/language_server/language_server.computePatchStats`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/fs/fs.Path.DisplayString`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf` (and 1 more)
 
 ## `languageServerService` `GetVersionControlState`
 
@@ -422,32 +422,31 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `WatchVersionControlState`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchVersionControlState` (3184 bytes, `third_party/jetski/language_server/rpcs_version_control.go:42`)
-- the answer is, verbatim: `workspace_uri is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `workspace_uri is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.newobject`, `runtime.gcWriteBarrier2` (and 8 more)
 
 ## `languageServerService` `GetVersionControlFileContent`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetVersionControlFileContent` (2128 bytes, `third_party/jetski/language_server/rpcs_version_control.go:245`)
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `google3/third_party/jetski/language_server/vcsdriver/vcsdriver.(*GitDriver).ReadFileAtCommit`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.convT32`
 
 ## `languageServerService` `GetCommitDetails`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCommitDetails` (1584 bytes, `third_party/jetski/language_server/rpcs_version_control.go:300`)
 - the literals: `commit_id is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.panicdottypeI` (and 1 more)
 
 ## `languageServerService` `CheckoutCommit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CheckoutCommit` (1680 bytes, `third_party/jetski/language_server/rpcs_version_control.go:344`)
 - the literals: `commit_id is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `google3/third_party/jetski/language_server/vcsdriver/vcsdriver.(*GitDriver).CheckoutCommit`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf` (and 2 more)
 
 ## `languageServerService` `DiscardFileChanges`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DiscardFileChanges` (2592 bytes, `third_party/jetski/language_server/rpcs_version_control.go:384`)
-- the answer is, verbatim: `uris list is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `uris list is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `path/filepath.Rel`, `runtime.growslice`, `runtime.gcWriteBarrier2` (and 1 more)
 
 ## `languageServerService` `FigSync`
 
@@ -572,37 +571,36 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitStage` (2112 bytes, `third_party/jetski/language_server/rpcs_version_control.go:450`)
 - the literals: `uris list is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `path/filepath.Rel`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf` (and 3 more)
 
 ## `languageServerService` `GitUnstage`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitUnstage` (2112 bytes, `third_party/jetski/language_server/rpcs_version_control.go:505`)
 - the literals: `uris list is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `0x54ca4f0`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `path/filepath.Rel`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf` (and 3 more)
 
 ## `languageServerService` `GitCommit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitCommit` (1216 bytes, `third_party/jetski/language_server/rpcs_version_control.go:560`)
-- the answer is, verbatim: `message is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `message is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `google3/third_party/jetski/language_server/vcsdriver/vcsdriver.(*GitDriver).Commit`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier3`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GitDiscard`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitDiscard` (2096 bytes, `third_party/jetski/language_server/rpcs_version_control.go:600`)
 - the literals: `uris list is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `path/filepath.Rel`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf` (and 2 more)
 
 ## `languageServerService` `GitPush`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitPush` (448 bytes, `third_party/jetski/language_server/rpcs_version_control.go:681`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).gitDriverForWorkspace`, `google3/third_party/jetski/language_server/vcsdriver/vcsdriver.(*GitDriver).Push`, `runtime.newobject`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).gitDriverForWorkspace`, `google3/third_party/jetski/language_server/vcsdriver/vcsdriver.(*GitDriver).Push`, `runtime.newobject`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.vcsActionErrorToConnect`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GenerateCommitMessage`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateCommitMessage` (432 bytes, `third_party/jetski/language_server/rpcs_commit_messages.go:42`)
 - the literals: `0`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).getGitRootFileDelta`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/language_server/commit_messages/commit_messages.GenerateCommitMessage`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).getGitRootFileDelta`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/language_server/commit_messages/commit_messages.GenerateCommitMessage`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RecordCommitMessageSave`
 
@@ -614,7 +612,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdatePRForWorktree` (288 bytes, `third_party/jetski/language_server/rpcs_pull_request.go:15`)
 - the literals: `8`, `failed to update pull request`
-- the calls: `google3/third_party/jetski/git_utils/git_utils.CreateOrUpdatePullRequest`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`
+- the calls: `google3/third_party/jetski/git_utils/git_utils.CreateOrUpdatePullRequest`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SendActionToChatPanel`
 
@@ -641,7 +639,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FetchUserInfo` (256 bytes, `third_party/jetski/language_server/rpcs_seat_management.go:115`)
 - the literals: `0`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.wrapSeatManagementError`, `runtime.morestack_noctxt`, `0xfffffffffe18023f`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.wrapSeatManagementError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SetUserInfo`
 
@@ -653,19 +651,19 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetDebugDiagnostics` (288 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:49`)
 - the literals: `0`, `@`
-- the calls: `google3/third_party/jetski/log/log.(*LogManager).GetLogs`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier3`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/log/log.(*LogManager).GetLogs`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier3`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DumpFlightRecorder`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DumpFlightRecorder` (352 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:65`)
 - the literals: `(`, `failed to dump flight recorder`
-- the calls: `google3/third_party/jetski/fs/fs.AbsolutePath`, `google3/third_party/jetski/language_server/profiling/profiling.Record`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`
+- the calls: `google3/third_party/jetski/fs/fs.AbsolutePath`, `google3/third_party/jetski/language_server/profiling/profiling.Record`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DumpPprof`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DumpPprof` (960 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:82`)
 - the literals: `%s%s`
-- the calls: `runtime.convTstring`, `fmt.Sprintf`
+- the calls: `runtime.convTstring`, `fmt.Sprintf`, `google3/third_party/jetski/fs/fs.AbsolutePath`, `google3/third_party/jetski/language_server/language_server.fetchAndWritePprof`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetUserAnalyticsSummary`
 
@@ -676,7 +674,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserStatus` (336 bytes, `third_party/jetski/language_server/rpcs_seat_management.go:81`)
 - the literals: `8`
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/seat_management_pb/seat_management_go_proto.(*GetUserStatusResponse).GetUserStatus`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/seat_management_pb/seat_management_go_proto.(*GetUserStatusResponse).GetUserStatus`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.wrapSeatManagementError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetProfileData`
 
@@ -688,25 +686,25 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetChangelog` (1136 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:294`)
 - the literals: `changelog_%d.%d.md`
-- the calls: `google3/third_party/jetski/go_utils/go_utils.ParseVersion`, `google3/third_party/jetski/language_server/language_server.changelogBaseDir`, `runtime.convT64`, `fmt.Sprintf`, `path/filepath.join`, `0xfffffffffdc400fb`
+- the calls: `google3/third_party/jetski/go_utils/go_utils.ParseVersion`, `google3/third_party/jetski/language_server/language_server.changelogBaseDir`, `runtime.convT64`, `fmt.Sprintf`, `path/filepath.join`, `0xfffffffffe3800fb`, `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/go_utils/go_utils.DownloadFile` (and 7 more)
 
 ## `languageServerService` `SetupUniversitySandbox`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetupUniversitySandbox` (2800 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:375`)
 - the literals: `https://exafunction.github.io`, `/public/university_videos/sandbox_content/version.txt`, `current_version.txt`, `new_version.txt`
-- the calls: `google3/third_party/jetski/language_server/language_server.universitySandboxDirectory`, `runtime.concatstring2`, `path/filepath.join`, `google3/third_party/jetski/go_utils/go_utils.DownloadFile`
+- the calls: `google3/third_party/jetski/language_server/language_server.universitySandboxDirectory`, `runtime.concatstring2`, `path/filepath.join`, `google3/third_party/jetski/go_utils/go_utils.DownloadFile`, `os.ReadFile`, `os.Stat`, `runtime.memequal`, `os.OpenFile`, `os.(*file).close`, `os.MkdirAll`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1` (and 10 more)
 
 ## `languageServerService` `Exit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Exit` (352 bytes, `third_party/jetski/language_server/server.go:3135`)
 - the literals: `(`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `syscall.rawSyscallNoError`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convT64`, `runtime.gcWriteBarrier2`, `0x54e6e50`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `syscall.rawSyscallNoError`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convT64`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `runtime.chansend1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `Restart`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Restart` (368 bytes, `third_party/jetski/language_server/server.go:3148`)
 - the literals: `(`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `syscall.rawSyscallNoError`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convT64`, `runtime.gcWriteBarrier2`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `syscall.rawSyscallNoError`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convT64`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `runtime.chansend1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ResetOnboarding`
 
@@ -740,30 +738,30 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListLicenses` (1040 bytes, `third_party/jetski/language_server/rpcs_auth.go:140`)
 - the literals: `failed to fetch licenses: %w`, `@`
-- the calls: `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*CodeAssistClient).FetchLicenses`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `0x4d4d170`
+- the calls: `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*CodeAssistClient).FetchLicenses`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.newobject`, `runtime.gcWriteBarrier4`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SelectLicense`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SelectLicense` (720 bytes, `third_party/jetski/language_server/rpcs_auth.go:168`)
 - the literals: `failed to select license: %w`
-- the calls: `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`
+- the calls: `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SelfAssignLicense`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SelfAssignLicense` (1280 bytes, `third_party/jetski/language_server/rpcs_auth.go:191`)
-- the calls: `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*CodeAssistClient).SelfAssignLicense`, `runtime.newobject`
+- the calls: `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*CodeAssistClient).SelfAssignLicense`, `runtime.newobject`, `runtime.gcWriteBarrier6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.convTstring`, `fmt.Sprintf`, `internal/stringslite.Index`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `fmt.errorf` (and 3 more)
 
 ## `languageServerService` `GetUserTrajectoryDebug`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectoryDebug` (944 bytes, `third_party/jetski/language_server/rpcs_cortex.go:29`)
 - the literals: `trajectory manager not initialized`, `@`
-- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetActiveTrajectoriesByWorkspace`, `runtime.makeslice`, `runtime.mapIterStart`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetActiveTrajectoriesByWorkspace`, `runtime.makeslice`, `runtime.mapIterStart`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mapIterNext`, `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryWrapper).GetTrajectory`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/trajectory/trajectory.FromProto`, `google3/third_party/jetski/cortex/utils/utils.TruncateTrajectory`, `runtime.growslice`, `runtime.gcWriteBarrier2` (and 7 more)
 
 ## `languageServerService` `GetUserTrajectoryDescriptions`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectoryDescriptions` (1120 bytes, `third_party/jetski/language_server/rpcs_cortex.go:109`)
 - the literals: `failed to get trajectory key to id map`, `@`
-- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetUserTrajectoryKeyToIdMap`, `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetActiveTrajectoriesByWorkspace`, `runtime.mapIterStart`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetUserTrajectoryKeyToIdMap`, `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetActiveTrajectoriesByWorkspace`, `runtime.mapIterStart`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mapIterNext`, `runtime.mapaccess2_faststr`, `runtime.newobject`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryWrapper).CascadeID`, `runtime.memequal` (and 5 more)
 
 ## `languageServerService` `StreamUserTrajectoryReactiveUpdates`
 
@@ -803,32 +801,31 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `UpdateConversationAnnotations`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateConversationAnnotations` (1376 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1086`)
-- the answer is, verbatim: `cascade_id or cascade_ids is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `cascade_id or cascade_ids is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).splitCloudConversations`, `google3/third_party/jetski/language_server/language_server.(*Server).updateCloudAnnotations`, `google3/third_party/jetski/language_server/language_server.(*Server).isPerConversationTelemetryToggleEnabled`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/cortex/cortex.OwnsSensitivityLevel`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convTstring`, `runtime.gcWriteBarrier2` (and 10 more)
 
 ## `languageServerService` `StartCascade`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartCascade` (752 bytes, `third_party/jetski/language_server/rpcs_backend.go:195`)
 - the literals: `Received StartCascadeRequest: %v`
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.makemap_small`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.makemap_small`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/requestorigin/requestorigin.Details`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `google3/third_party/jetski/language_server/language_server.(*pins).pin`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth` (and 2 more)
 
 ## `languageServerService` `LoadSharedTrajectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadSharedTrajectory` (1264 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1795`)
 - the literals: `path is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `internal/filepathlite.Base`, `0x4da4a00`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `internal/filepathlite.Base`, `google3/third_party/jetski/cortex/trajectory_store/trajectorystore.(*Manager).GetStoreKind`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/cortex/trajectory_store/trajectorystore.(*Manager).Register`, `google3/third_party/jetski/cortex/trajectory_store/trajectorystore.(*Manager).GetTrajectoryDbPath`, `google3/third_party/jetski/cortex/trajectory_store/trajectorystore.(*Manager).Delete`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `os.Symlink`, `runtime.convTstring` (and 2 more)
 
 ## `languageServerService` `GetSlashCommands`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSlashCommands` (352 bytes, `third_party/jetski/language_server/rpcs_backend.go:240`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*pins).lookup`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*pins).lookup`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `StartBattleMode`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartBattleMode` (1728 bytes, `third_party/jetski/language_server/rpcs_cascade.go:765`)
 - the literals: `Received StartBattleModeRequest: %v`
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/language_server/language_server.battleArms`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/language_server/language_server.battleArms`, `context.WithTimeout`, `google3/third_party/jetski/language_server/language_server.(*Server).resolveServerModels`, `google3/third_party/jetski/go_utils/errorreport/errorreport.ReportErrorContext`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).ValidateBattleMode`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/jetski/language_server/language_server.(*Server).cloneSharedArmMedia`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).StartBattleMode` (and 6 more)
 
 ## `languageServerService` `GetContribVariants`
 
@@ -839,14 +836,13 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `EndBattleMode`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndBattleMode` (1280 bytes, `third_party/jetski/language_server/rpcs_cascade.go:111`)
-- the calls: `context.WithTimeout`
+- the calls: `context.WithTimeout`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).EndBattleMode`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.As`, `runtime.convTstring`, `fmt.Sprintf`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier3`, `runtime.mallocgcSmallScanNoHeaderSC3` (and 2 more)
 
 ## `languageServerService` `EliminateBattleModeArm`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EliminateBattleModeArm` (1008 bytes, `third_party/jetski/language_server/rpcs_cascade.go:158`)
-- the answer is, verbatim: `eliminated_conversation_id is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `eliminated_conversation_id is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `context.WithTimeout`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).EliminateBattleModeArm`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.deferreturn`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SetOrVerifyStaticConfig`
 
@@ -859,23 +855,23 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForkConversation` (3152 bytes, `third_party/jetski/language_server/rpcs_fork_conversation.go:25`)
 - the literals: `0`
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `runtime.convT32`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `runtime.convT32`, `google3/base/go/log.ctxlogf`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.convT64`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf` (and 8 more)
 
 ## `languageServerService` `CancelCascadeInvocation`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CancelCascadeInvocation` (288 bytes, `third_party/jetski/language_server/rpcs_backend.go:280`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ForceStopCascadeTree`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForceStopCascadeTree` (288 bytes, `third_party/jetski/language_server/rpcs_cascade.go:475`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CancelCascadeSteps`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CancelCascadeSteps` (304 bytes, `third_party/jetski/language_server/rpcs_cascade.go:492`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).CancelSteps`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).CancelSteps`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SendStepsToBackground`
 
@@ -893,30 +889,30 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetCascadeModelConfigData`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeModelConfigData` (288 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1491`)
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SendUserCascadeMessage`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendUserCascadeMessage` (544 bytes, `third_party/jetski/language_server/rpcs_backend.go:296`)
 - the literals: `Received SendUserCascadeMessageRequest: %v`
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.makemap_small`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/requestorigin/requestorigin.Details`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.makemap_small`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/requestorigin/requestorigin.Details`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DetectBattleModeAutoTrigger`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DetectBattleModeAutoTrigger` (1968 bytes, `third_party/jetski/language_server/rpcs_cascade.go:530`)
-- the calls: `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*Store).GetState`, `time.Since`, `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convT`
+- the calls: `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*Store).GetState`, `time.Since`, `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convT`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).EnsureBattleModePreconditions`, `google3/third_party/jetski/models/model_config/model_config.GetModelInfoFromKeyWithContext` (and 6 more)
 
 ## `languageServerService` `SignalExecutableIdle`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignalExecutableIdle` (368 bytes, `third_party/jetski/language_server/rpcs_cascade.go:595`)
 - the literals: `cascade_id is required`, `@`, `(`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).SignalExecutableIdle`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).SignalExecutableIdle`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `WaitForConversationFullyIdle`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WaitForConversationFullyIdle` (592 bytes, `third_party/jetski/language_server/rpcs_cascade.go:612`)
 - the literals: `conversation_id is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).WaitForConversationFullyIdle`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).WaitForConversationFullyIdle`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `0xfffffffffdc80387`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SendAllQueuedMessages`
 
@@ -936,13 +932,13 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RevertToCascadeStep` (400 bytes, `third_party/jetski/language_server/rpcs_cascade.go:658`)
 - the literals: `0`
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).RevertToStep`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).RevertToStep`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetRevertPreview`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetRevertPreview` (496 bytes, `third_party/jetski/language_server/rpcs_cascade.go:84`)
 - the literals: `cascade_id is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetRevertPreview`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetRevertPreview`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RecordUserStepSnapshot`
 
@@ -954,12 +950,12 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetAllCascadeTrajectories`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllCascadeTrajectories` (976 bytes, `third_party/jetski/language_server/rpcs_cascade.go:198`)
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetMainAgentTrajectories`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetAllTrajectories`, `runtime.makemap_small`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/cortex/utils/utils.TrajectoryToCascadeSummary`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetMainAgentTrajectories`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetAllTrajectories`, `runtime.makemap_small`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/cortex/utils/utils.TrajectoryToCascadeSummary`, `runtime.mapassign_faststr`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/cortex/cortex.(*AnnotationsManager).GetAnnotations`, `runtime.newobject`, `google3/third_party/golang/protobuf/v2/proto/proto.Equal`, `runtime.mallocgcSmallScanNoHeaderSC4` (and 7 more)
 
 ## `languageServerService` `HandleCascadeUserInteraction`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HandleCascadeUserInteraction` (432 bytes, `third_party/jetski/language_server/rpcs_backend.go:318`)
-- the calls: `runtime.makemap_small`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/requestorigin/requestorigin.Details`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`
+- the calls: `runtime.makemap_small`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/requestorigin/requestorigin.Details`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `AcknowledgeCascadeCodeEdit`
 
@@ -971,24 +967,24 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AcknowledgeCodeActionStep` (304 bytes, `third_party/jetski/language_server/rpcs_cascade.go:696`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).AcknowledgeCodeActionStep`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).AcknowledgeCodeActionStep`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetCodeValidationStates`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCodeValidationStates` (1072 bytes, `third_party/jetski/language_server/rpcs_cascade.go:708`)
 - the literals: `trajectory not found`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.typeAssert`, `google3/third_party/jetski/cortex/utils/utils.GetUriToLatestAcknowledgedContentsMap`, `runtime.makeslice`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.typeAssert`, `google3/third_party/jetski/cortex/utils/utils.GetUriToLatestAcknowledgedContentsMap`, `runtime.makeslice`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.ReadFileAsUTF8NoBom`, `runtime.newobject`, `runtime.gcWriteBarrier3`, `runtime.growslice` (and 6 more)
 
 ## `languageServerService` `DeleteCascadeTrajectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteCascadeTrajectory` (288 bytes, `third_party/jetski/language_server/rpcs_backend.go:352`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetConversationMetadata`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetConversationMetadata` (448 bytes, `third_party/jetski/language_server/rpcs_cascade.go:248`)
 - the literals: `conversation_id is required`, `@`, `0`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC5`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetTurnDiff`
 
@@ -999,7 +995,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTrajectoryFileDiffs` (608 bytes, `third_party/jetski/language_server/rpcs_trajectory_file_diffs.go:17`)
 - the literals: `trajectory not found for conversation %s`, `@`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/cortex/utils/utils.GetTrajectoryFileDiffs`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.typeAssert`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetCodeActionDiff`
 
@@ -1043,7 +1039,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RequestAgentStatePageUpdate` (384 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1007`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ForceBackgroundResearchRefresh`
 
@@ -1061,13 +1057,13 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `RefreshMcpServers`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RefreshMcpServers` (544 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1165`)
-- the calls: `context.WithTimeout`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).Load`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`
+- the calls: `context.WithTimeout`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).Load`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.deferreturn`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ToggleMcpServer`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ToggleMcpServer` (352 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1190`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).ToggleServer`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).ToggleServer`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetMcpServerStates`
 
@@ -1078,7 +1074,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToMcpServerStates` (672 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1246`)
 - the literals: `@`
-- the calls: `runtime.makechan`, `runtime.mallocgcTinySC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier6`, `0x4d281d0`
+- the calls: `runtime.makechan`, `runtime.mallocgcTinySC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier6`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).Subscribe`, `runtime.selectgo`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CompleteMcpOAuth`
 
@@ -1090,63 +1086,63 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DisconnectMcpOAuth` (256 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1317`)
 - the literals: `(`, `mcp manager not initialized`
-- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).DisconnectMcpOAuth`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`, `0xfffffffffdc8023f`
+- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).DisconnectMcpOAuth`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `StreamTerminalShellCommand`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamTerminalShellCommand` (1552 bytes, `third_party/jetski/language_server/rpcs_terminal.go:26`)
 - the literals: `(`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/connectrpc_com/connect/v/v1/connect.(*ClientStream[go.shape.fab5acaed6df847647b6a1a8e370796b558ae8d085093f42bd1f0355658e8d7e]).Receive`, `runtime.newobject`, `runtime.gcWriteBarrier2`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/connectrpc_com/connect/v/v1/connect.(*ClientStream[go.shape.fab5acaed6df847647b6a1a8e370796b558ae8d085093f42bd1f0355658e8d7e]).Receive`, `runtime.newobject`, `runtime.gcWriteBarrier2`, `0xfffffffffdbc0317`, `google3/google/protobuf/timestamp_go_proto.(*Timestamp).AsTime`, `google3/third_party/jetski/terminal/terminal.NewTerminalShellCommand`, `google3/third_party/jetski/terminal/terminal.(*ShellCommandTracker).Add`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `errors.Is` (and 7 more)
 
 ## `languageServerService` `CreateTerminal`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateTerminal` (3072 bytes, `third_party/jetski/language_server/rpcs_local_terminal.go:92`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).cloudTerminalsForConversation`, `google3/third_party/jetski/language_server/language_server.(*Server).canonicalWorkspaceURI`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `runtime.convTstring`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).cloudTerminalsForConversation`, `google3/third_party/jetski/language_server/language_server.(*Server).canonicalWorkspaceURI`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `os.Stat`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC4` (and 9 more)
 
 ## `languageServerService` `StreamTerminalOutput`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamTerminalOutput` (3024 bytes, `third_party/jetski/language_server/rpcs_local_terminal.go:183`)
-- the calls: `context.WithCancel`, `runtime.deferprocStack`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).Get`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminal).Subscribe`
+- the calls: `context.WithCancel`, `runtime.deferprocStack`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).Get`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminal).Subscribe`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/golang/connectrpc_com/connect/v/v1/connect.(*ServerStream[go.shape.a1a073a327faaf5199a3afdbc42c4c80a61130db151674ac28314b87ee9923de]).Send`, `runtime.makechan`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier4`, `runtime.newproc` (and 10 more)
 
 ## `languageServerService` `SendTerminalInput`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendTerminalInput` (1680 bytes, `third_party/jetski/language_server/rpcs_local_terminal.go:311`)
 - the literals: `input_stream_id is required`, `@`
-- the calls: `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).Get`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).Get`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminal).WriteOrdered`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminal).Resize`, `google3/third_party/jetski/language_server/language_server.(*Server).cloudTerminalsForTerminal`, `google3/third_party/jetski/language_server/language_server.asConnectError` (and 3 more)
 
 ## `languageServerService` `CloseTerminal`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CloseTerminal` (1024 bytes, `third_party/jetski/language_server/rpcs_local_terminal.go:366`)
 - the literals: ` `
-- the calls: `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).Get`, `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.convTstring`, `runtime.gcWriteBarrier3`
+- the calls: `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).Get`, `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.convTstring`, `runtime.gcWriteBarrier3`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).Close`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).cloudTerminalsForTerminal`, `runtime.mallocgcSmallScanNoHeaderSC2` (and 5 more)
 
 ## `languageServerService` `ListTerminals`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListTerminals` (1792 bytes, `third_party/jetski/language_server/rpcs_local_terminal.go:396`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).cloudTerminalsForConversation`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).List`, `google3/third_party/jetski/language_server/language_server.(*Server).canonicalWorkspaceURI`, `runtime.makeslice`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).cloudTerminalsForConversation`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminalManager).List`, `google3/third_party/jetski/language_server/language_server.(*Server).canonicalWorkspaceURI`, `runtime.makeslice`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.memequal`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminal).ForegroundProcessName`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminal).Cwd`, `google3/third_party/jetski/terminal/terminal.(*LocalTerminal).SplitGroupID`, `runtime.mallocgcSmallScanNoHeaderSC6` (and 7 more)
 
 ## `languageServerService` `GetModelResponse`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetModelResponse` (1024 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1661`)
-- the calls: `runtime.newobject`, `google3/third_party/jetski/models/model_config/model_config.GetModelInfoFromKeyWithContext`, `runtime.mallocgcSmallScanNoHeaderSC1`
+- the calls: `runtime.newobject`, `google3/third_party/jetski/models/model_config/model_config.GetModelInfoFromKeyWithContext`, `runtime.mallocgcSmallScanNoHeaderSC1`, `runtime.gcWriteBarrier7`, `runtime.growslice`, `runtime.memmove`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.panicunsafestringlen`, `runtime.panicunsafestringnilptr`, `runtime.gopanic` (and 2 more)
 
 ## `languageServerService` `SaveMediaAsArtifact`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SaveMediaAsArtifact` (912 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1594`)
 - the literals: `X-Jetski-Via-Remote-Control`, `attaching by local path is not allowed over remote control`
-- the calls: `runtime.makemap_small`, `runtime.gcWriteBarrier2`, `net/textproto.MIMEHeader.Get`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`
+- the calls: `runtime.makemap_small`, `runtime.gcWriteBarrier2`, `net/textproto.MIMEHeader.Get`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.readLocalMedia`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/cortex/artifacts/artifacts.SaveMediaToTempStorage`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DeleteMediaArtifact`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteMediaArtifact` (864 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1623`)
 - the literals: `failed to parse URI: %v`, `@`
-- the calls: `google3/third_party/jetski/fs/fs.AbsolutePath`, `fmt.Sprintf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/fs/fs.AbsolutePath`, `fmt.Sprintf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/cortex/artifacts/artifacts.IsTempMediaPath`, `google3/third_party/jetski/fs/fs.Path.Remove`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetWebDocsOptions`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetWebDocsOptions` (448 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1474`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/go_utils/go_utils.IsNil`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/go_utils/go_utils.IsNil`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `UpdateDevExperiments`
 
@@ -1164,12 +1160,12 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUnleashData` (496 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:525`)
 - the literals: `P`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/unleash/unleash.(*UnleashWrapperFactory).NewUnleashWrapper`, `runtime.mallocgcSmallScanNoHeaderSC7`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/unleash/unleash.(*UnleashWrapperFactory).NewUnleashWrapper`, `runtime.mallocgcSmallScanNoHeaderSC7`, `google3/third_party/jetski/unleash/unleash.(*UnleashWrapper).GetExperimentConfig`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gopanic`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetMendelFlags`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMendelFlags` (432 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:676`)
-- the calls: `google3/third_party/jetski/experiments/experiments.NewMendelAdapter`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/experiments/experiments.NewMendelAdapter`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetModelStatuses`
 
@@ -1180,7 +1176,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllWorkflows` (320 bytes, `third_party/jetski/language_server/rpcs_customizations.go:333`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetWorkflows`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `0xfffffffffdc00387`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetWorkflows`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetAllCustomAgentConfigs`
 
@@ -1200,17 +1196,17 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllRules` (320 bytes, `third_party/jetski/language_server/rpcs_customizations.go:265`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetRulesList`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetRulesList`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetAllSkills`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAllSkills` (544 bytes, `third_party/jetski/language_server/rpcs_customizations.go:353`)
-- the calls: `google3/third_party/jetski/language_server/language_server.makeSingleflightKey`, `runtime.concatstring2`
+- the calls: `google3/third_party/jetski/language_server/language_server.makeSingleflightKey`, `runtime.concatstring2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetCustomizationStates`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCustomizationStates` (768 bytes, `third_party/jetski/language_server/rpcs_customizations.go:284`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetCustomizations`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetCustomizations`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/cortex/customizations/customizations.CustomizationSet.ToProto`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetSkillMarketplaceLink`
 
@@ -1236,33 +1232,32 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ScanSkillsConfigFile`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ScanSkillsConfigFile` (1216 bytes, `third_party/jetski/language_server/rpcs_customizations.go:402`)
-- the answer is, verbatim: `workspace_uri is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `workspace_uri is required`, `@`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/cortex/customizations/customizations.ResolveDepotPath`, `google3/third_party/jetski/cortex/customizations/customizations.ProcessSkillsConfigFileToSpecs`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListMcpResources`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListMcpResources` (512 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1331`)
 - the literals: `failed to get server instance`, `mcp manager not initialized`
-- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetReadyServerStates`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetInstanceContext`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`
+- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetReadyServerStates`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetInstanceContext`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListMcpPrompts`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListMcpPrompts` (864 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1385`)
 - the literals: `mcp manager not initialized`
-- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetReadyServerStates`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetInstanceContext`, `runtime.mallocgcSmallScanNoHeaderSC2`
+- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetReadyServerStates`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetInstanceContext`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/cortex/utils/mcp/mcpcore/mcpcore.(*McpClientSessionInstance).ListPrompts`, `runtime.growslice`, `runtime.typedslicecopy`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetMcpPrompt`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMcpPrompt` (576 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1413`)
 - the literals: `failed to get mcp instance: %v`
-- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetInstanceContext`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `google3/third_party/jetski/cortex/utils/mcp/mcpcore/mcpcore.(*McpClientSessionInstance).GetPrompt`, `0x4d32870`
+- the calls: `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetInstanceContext`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `google3/third_party/jetski/cortex/utils/mcp/mcpcore/mcpcore.(*McpClientSessionInstance).GetPrompt`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `UpdateEnterpriseExperimentsFromUrl`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateEnterpriseExperimentsFromUrl` (400 bytes, `third_party/jetski/language_server/rpcs_config.go:18`)
 - the literals: `H`, `Portal URL cannot be empty`, ` `
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.gcWriteBarrier2`, `runtime.newproc`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.gcWriteBarrier2`, `runtime.newproc`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ImportFromCursor`
 
@@ -1274,19 +1269,19 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `CreateCustomizationFile`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateCustomizationFile` (480 bytes, `third_party/jetski/language_server/rpcs_customizations.go:313`)
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).CreateCustomizationFile`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).notify`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).CreateCustomizationFile`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).notify`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListCustomizationPathsByFile`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListCustomizationPathsByFile` (544 bytes, `third_party/jetski/language_server/rpcs_customizations.go:438`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).ListCustomizationPathsByFile`, `runtime.makemap_small`, `runtime.mapIterStart`, `runtime.mapIterNext`, `0x7112b60`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).ListCustomizationPathsByFile`, `runtime.makemap_small`, `runtime.mapIterStart`, `runtime.mapIterNext`, `runtime.gcWriteBarrier1`, `runtime.mapassign_faststr`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `UpdateCustomizationPathsFile`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCustomizationPathsFile` (304 bytes, `third_party/jetski/language_server/rpcs_customizations.go:458`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).UpdateCustomizationPathsFile`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).notify`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).UpdateCustomizationPathsFile`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).notify`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetTeamOrganizationalControls`
 
@@ -1297,77 +1292,77 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `RecordUserGrep`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordUserGrep` (384 bytes, `third_party/jetski/language_server/rpcs_context.go:267`)
-- the calls: `google3/google/protobuf/timestamp_go_proto.(*Timestamp).AsTime`, `google3/third_party/jetski/cortex/state/state.(*UserGrepTracker).AddGrepEvent`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`
+- the calls: `google3/google/protobuf/timestamp_go_proto.(*Timestamp).AsTime`, `google3/third_party/jetski/cortex/state/state.(*UserGrepTracker).AddGrepEvent`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CreateTrajectoryShare`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateTrajectoryShare` (560 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1438`)
 - the literals: `cascade_id is required`, `@`, `sharing is not supported in external builds`, `8`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.shareErrorToConnect`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetCascadeTrajectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectory` (288 bytes, `third_party/jetski/language_server/rpcs_backend.go:222`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetArtifactSnapshots`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetArtifactSnapshots` (608 bytes, `third_party/jetski/language_server/rpcs_cascade.go:270`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/cortex/artifacts/artifacts.GetArtifactDirectoryPath`, `google3/third_party/jetski/cortex/artifacts/artifacts.GetSnapshotsFromArtifactDirectoryWithTextContentDeprecated`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/cortex/artifacts/artifacts.GetArtifactDirectoryPath`, `google3/third_party/jetski/cortex/artifacts/artifacts.GetSnapshotsFromArtifactDirectoryWithTextContentDeprecated`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepthf`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetUserTrajectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserTrajectory` (944 bytes, `third_party/jetski/language_server/rpcs_cortex.go:73`)
 - the literals: `0`, `failed to get trajectory`, `@`
-- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetTrajectoryById`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/cortex/implicit/implicit.(*UserImplicitTrajectoryManager).GetTrajectoryById`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/golang/protobuf/v2/proto/proto.MarshalOptions.Size`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.convT64`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetCascadeTrajectorySteps`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectorySteps` (1120 bytes, `third_party/jetski/language_server/rpcs_cascade.go:296`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectoryForServing`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectoryForServing`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.makeslice`, `google3/third_party/golang/protobuf/v2/proto/proto.MarshalOptions.Size`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/cortex/utils/truncator/truncator.(*TrajectoryTruncator).truncateStepRecursive`, `runtime.mallocgcSmallScanNoHeaderSC1`, `runtime.gcWriteBarrier3`, `runtime.growslice`, `runtime.gcWriteBarrier2` (and 4 more)
 
 ## `languageServerService` `GetCascadeTrajectoryGeneratorMetadata`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectoryGeneratorMetadata` (1056 bytes, `third_party/jetski/language_server/rpcs_cascade.go:352`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.makeslice`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.makeslice`, `google3/third_party/golang/protobuf/v2/proto/proto.MarshalOptions.Size`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/jetski/cortex/utils/utils.StripMessagesFromGeneratorMetadata`, `runtime.mallocgcSmallScanNoHeaderSC1`, `runtime.gcWriteBarrier3`, `runtime.growslice`, `runtime.gcWriteBarrier2` (and 4 more)
 
 ## `languageServerService` `GetCascadeTrajectoryExecutorMetadatas`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeTrajectoryExecutorMetadatas` (1040 bytes, `third_party/jetski/language_server/rpcs_cascade.go:407`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.makeslice`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.makeslice`, `google3/third_party/golang/protobuf/v2/proto/proto.MarshalOptions.Size`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC1`, `runtime.gcWriteBarrier3`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.convT32` (and 3 more)
 
 ## `languageServerService` `GetPatchAndCodeChange`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetPatchAndCodeChange` (448 bytes, `third_party/jetski/language_server/rpcs_workspace.go:309`)
-- the calls: `google3/third_party/jetski/language_server/language_server.MaybeGetPatchAndCodeChangeFromRepo`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.MaybeGetPatchAndCodeChangeFromRepo`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ConvertTrajectoryToMarkdown`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ConvertTrajectoryToMarkdown` (320 bytes, `third_party/jetski/language_server/rpcs_cascade.go:453`)
 - the literals: `8`, `trajectory not found`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/cortex/utils/utils.StepsToMarkdown`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/cortex/utils/utils.StepsToMarkdown`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `LoadTrajectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadTrajectory` (320 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1462`)
 - the literals: `failed to load trajectory`, `@`, `(`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).LoadTrajectory`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).LoadTrajectory`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `0xfffffffffdc0000b`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ImportProjectFromUrl`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ImportProjectFromUrl` (4480 bytes, `third_party/jetski/language_server/rpcs_import_external_projects.go:41`)
 - the literals: `ImportProjectFromUrl called with blob_id: %s`, `blob_id and signature are required`, `@`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `0x4dbaf40`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `fmt.Sprintf`, `google3/third_party/jetski/language_server/language_server.(*Server).downloadProjectZip`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.deferprocStack` (and 12 more)
 
 ## `languageServerService` `GetAvailableCascadePlugins`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAvailableCascadePlugins` (496 bytes, `third_party/jetski/language_server/rpcs_cascade_plugins.go:16`)
 - the literals: `H`
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `InstallCascadePlugin`
 
@@ -1379,7 +1374,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadePluginById` (512 bytes, `third_party/jetski/language_server/rpcs_cascade_plugins.go:36`)
 - the literals: `P`
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetAllPlugins`
 
@@ -1390,76 +1385,75 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SubscribeToPlugins` (640 bytes, `third_party/jetski/language_server/rpcs_customizations.go:514`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).ensurePluginsWatcher`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).onDidChange`, `google3/third_party/jetski/language_server/language_server.(*Server).getAllPluginsResponse`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).ensurePluginsWatcher`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).onDidChange`, `google3/third_party/jetski/language_server/language_server.(*Server).getAllPluginsResponse`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/connectrpc_com/connect/v/v1/connect.(*ServerStream[go.shape.2a609c6a3340465cdcfcc54db722c9bc30df8db9e92966d9f1a8319e3141e7b3]).Send`, `runtime.selectgo`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetPlugin`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetPlugin` (288 bytes, `third_party/jetski/language_server/rpcs_customizations.go:557`)
 - the literals: `0`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetPlugin`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetPlugin`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ResolveCommandPlugin`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveCommandPlugin` (416 bytes, `third_party/jetski/language_server/rpcs_backend.go:261`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForConversation`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListPluginAuthProviders`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListPluginAuthProviders` (1280 bytes, `third_party/jetski/language_server/rpcs_plugin_auth.go:14`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/cortex/utils/utils.DescribePluginAuth`, `google3/third_party/jetski/cortex/utils/authstore/authstore.NewPluginAuthStore`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/cortex/utils/utils.DescribePluginAuth`, `google3/third_party/jetski/cortex/utils/authstore/authstore.NewPluginAuthStore`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.(*signInBroker).pendingFor`, `runtime.newobject`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.NeedsAuthState`, `runtime.gcWriteBarrier2`, `runtime.growslice`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SignInPluginAuthProvider`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignInPluginAuthProvider` (576 bytes, `third_party/jetski/language_server/rpcs_plugin_auth.go:63`)
-- the calls: `google3/third_party/jetski/cortex/utils/utils.PluginAuthProviderConfig`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.NewAccountID`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.SignIn`
+- the calls: `google3/third_party/jetski/cortex/utils/utils.PluginAuthProviderConfig`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.NewAccountID`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.SignIn`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SignOutPluginAuthProvider`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SignOutPluginAuthProvider` (400 bytes, `third_party/jetski/language_server/rpcs_plugin_auth.go:85`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/cortex/utils/utils.PluginAuthProviderConfig`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.SignOut`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `0x5de2670`
+- the calls: `google3/third_party/jetski/cortex/utils/utils.PluginAuthProviderConfig`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.SignOut`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `StartPluginAuthSignIn`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartPluginAuthSignIn` (672 bytes, `third_party/jetski/language_server/rpcs_plugin_auth.go:99`)
-- the calls: `google3/third_party/jetski/cortex/utils/utils.PluginAuthProviderConfig`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.NewAccountID`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.StartOAuthSignIn`
+- the calls: `google3/third_party/jetski/cortex/utils/utils.PluginAuthProviderConfig`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.NewAccountID`, `google3/third_party/jetski/cortex/command/sandboxproxy/sandboxproxy.StartOAuthSignIn`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetBuildWithGooglePlugins`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetBuildWithGooglePlugins` (288 bytes, `third_party/jetski/language_server/rpcs_customizations.go:573`)
 - the literals: `GetBuildWithGooglePlugins: no plugins found`
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DownloadBuildWithGooglePlugin`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DownloadBuildWithGooglePlugin` (3472 bytes, `third_party/jetski/language_server/rpcs_customizations.go:648`)
-- the answer is, verbatim: `plugin_id is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `plugin_id is required`, `@`, `(`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `runtime.mallocgcSmallScanNoHeaderSC5`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `runtime.mallocgcSmallScanNoHeaderSC5`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/fs/fs.ConfigDir`, `google3/third_party/jetski/fs/fs.Path.Join`, `runtime.memequal`, `google3/third_party/jetski/language_server/language_server.(*Server).stopPluginProcessesForInstall`, `runtime.deferproc`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).notify` (and 7 more)
 
 ## `languageServerService` `DeletePlugin`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeletePlugin` (2160 bytes, `third_party/jetski/language_server/rpcs_customizations.go:757`)
 - the literals: `/\`, `invalid plugin_id: must be a single directory name`, `@`
-- the calls: `strings.IndexAny`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `0x4d33ce0`
+- the calls: `strings.IndexAny`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `time.Now`, `google3/third_party/jetski/cortex/config/config.LoadUserConfig`, `runtime.mapaccess1_faststr`, `google3/third_party/jetski/language_server/marketplace/marketplace.EntryNameFromID`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf` (and 15 more)
 
 ## `languageServerService` `DeleteSkill`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DeleteSkill` (1824 bytes, `third_party/jetski/language_server/rpcs_customizations.go:848`)
 - the literals: `/\`, `invalid skill_id: must be a single directory name`, `@`
-- the calls: `strings.IndexAny`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `strings.IndexAny`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `time.Now`, `google3/third_party/jetski/cortex/config/config.LoadUserConfig`, `runtime.mapaccess1_faststr`, `google3/third_party/jetski/language_server/marketplace/marketplace.EntryNameFromID`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf` (and 13 more)
 
 ## `languageServerService` `SearchMarketplace`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchMarketplace` (320 bytes, `third_party/jetski/language_server/rpcs_marketplace.go:85`)
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `context.WithValue`, `google3/third_party/jetski/language_server/language_server.(*Server).searchMarketplace`, `runtime.mallocgcSmallScanNoHeaderSC3`, `0x4db1650`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `context.WithValue`, `google3/third_party/jetski/language_server/language_server.(*Server).searchMarketplace`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetMarketplaceCustomization`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetMarketplaceCustomization` (576 bytes, `third_party/jetski/language_server/rpcs_marketplace.go:56`)
 - the literals: `id is required`, `@`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `context.WithValue`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `context.WithValue`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/jetski/language_server/language_server.(*Server).getCustomization`, `google3/third_party/jetski/language_server/language_server.(*Server).fillPreview`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetMarketplaceBundles`
 
@@ -1470,19 +1464,19 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).InstallCustomization` (1808 bytes, `third_party/jetski/language_server/rpcs_marketplace.go:113`)
 - the literals: `i`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `context.WithValue`, `time.Now`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `context.WithValue`, `time.Now`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/jetski/language_server/language_server.(*Server).getCustomization`, `google3/third_party/jetski/language_server/language_server.(*Server).installCustomizationWithTrigger`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.makemap_small` (and 7 more)
 
 ## `languageServerService` `UpdateCustomization`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateCustomization` (288 bytes, `third_party/jetski/language_server/rpcs_customizations.go:472`)
 - the literals: `(`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).UpdateCustomization`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).notify`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).UpdateCustomization`, `google3/third_party/jetski/language_server/language_server.(*pluginChangeNotifier).notify`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetAgentScripts`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAgentScripts` (576 bytes, `third_party/jetski/language_server/rpcs_agent_scripts.go:19`)
 - the literals: `A`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetAgentCustomizations`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetAgentCustomizations`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.newobject`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListProfiles`
 
@@ -1514,7 +1508,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).LoadReplayConversation` (1312 bytes, `third_party/jetski/language_server/rpcs_workspace.go:348`)
 - the literals: `%s/%s`, `@`
-- the calls: `runtime.convTstring`, `fmt.Sprintf`, `google3/third_party/jetski/language_server/language_server.(*Server).replayDownloadPath`, `runtime.mallocgcSmallScanNoHeaderSC6`, `strconv.(*NumError).Unwrap`
+- the calls: `runtime.convTstring`, `fmt.Sprintf`, `google3/third_party/jetski/language_server/language_server.(*Server).replayDownloadPath`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.WriteFile`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).LoadTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth` (and 1 more)
 
 ## `languageServerService` `RecordInteractiveCascadeFeedback`
 
@@ -1526,13 +1520,13 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCascadeNuxes` (368 bytes, `third_party/jetski/language_server/rpcs_nuxes.go:16`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RegisterInteraction`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RegisterInteraction` (304 bytes, `third_party/jetski/language_server/rpcs_nuxes.go:31`)
 - the literals: `8`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetTranscription`
 
@@ -1544,19 +1538,19 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamAudioTranscription` (2864 bytes, `third_party/jetski/language_server/rpcs_audio_transcription.go:137`)
 - the literals: `no available audio transcription models`, `failed to get token source`, `@`
-- the calls: `google3/google/internal/cloud/code/v1internal/v1internal_prediction_service_go_proto.(*FetchAvailableModelsResponse).GetAudioTranscriptionModelIds`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.deferreturn`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/google/internal/cloud/code/v1internal/v1internal_prediction_service_go_proto.(*FetchAvailableModelsResponse).GetAudioTranscriptionModelIds`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.deferreturn`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `0xfffffffffdc80013`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/language_server/language_server.(*Server).extractAsrContext`, `google3/third_party/jetski/language_server/audiotranscribe/audiotranscribe.Start`, `runtime.deferprocStack`, `google3/third_party/golang/googleuuid/uuid.NewRandom` (and 13 more)
 
 ## `languageServerService` `SendAudioChunk`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAudioChunk` (1424 bytes, `third_party/jetski/language_server/rpcs_audio_transcription.go:469`)
 - the literals: `audio session not found: %s`, `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*AudioSessionManager).Get`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `0x4d35420`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*AudioSessionManager).Get`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.selectnbrecv`, `internal/sync.(*Mutex).lockSlow`, `internal/sync.(*Mutex).unlockSlow`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.mallocgcSmallScanNoHeaderSC2`, `time.AfterFunc` (and 7 more)
 
 ## `languageServerService` `EndAudioSession`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndAudioSession` (688 bytes, `third_party/jetski/language_server/rpcs_audio_transcription.go:538`)
 - the literals: `audio session not found: %s`, `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*AudioSessionManager).Get`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*AudioSessionManager).Get`, `runtime.convTstring`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepthf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.selectnbrecv`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/markers/markers.Is`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `StartNarration`
 
@@ -1583,34 +1577,34 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetInputCompletion` (2560 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1839`)
 - the literals: `enable-input-autocomplete`
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/code_edit/utils/utils.(*FileStateTracker).GetTrackedFiles`, `runtime.mapIterStart`, `google3/devtools/ai/flow/autocomplete/autocomplete.Do`, `runtime.mapIterNext`, `runtime.growslice`, `runtime.wbMove`, `runtime.convTstring`, `runtime.convT64` (and 2 more)
 
 ## `languageServerService` `SendInputCompletionFeedback`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendInputCompletionFeedback` (368 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1920`)
 - the literals: `(`, `enable-input-autocomplete`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `0x6b6fbc0`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetStaticExperimentStatus`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetStaticExperimentStatus` (576 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:606`)
-- the calls: `runtime.makeslice`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/unleash/unleash.(*UnleashWrapperFactory).NewUnleashWrapper`, `google3/third_party/jetski/unleash/unleash.(*UnleashWrapper).IsEnabled`
+- the calls: `runtime.makeslice`, `runtime.mapIterStart`, `runtime.mapIterNext`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/jetski/unleash/unleash.(*UnleashWrapperFactory).NewUnleashWrapper`, `google3/third_party/jetski/unleash/unleash.(*UnleashWrapper).IsEnabled`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3` (and 2 more)
 
 ## `languageServerService` `RecordAnalyticsEvent`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordAnalyticsEvent` (1424 bytes, `third_party/jetski/language_server/rpcs_analytics.go:90`)
-- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.updateMetadata`, `google3/third_party/jetski/experiments/experiments.NewMendelAdapter`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/golang/protobuf/v2/proto/proto.Clone`, `runtime.makemap_small`, `google3/google/gca/aicode/v1main_prediction_service_go_proto.(*CitationMetadata).GetCitations`, `0x63d5250`
+- the calls: `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.updateMetadata`, `google3/third_party/jetski/experiments/experiments.NewMendelAdapter`, `google3/third_party/jetski/language_server/metadata_provider/metadata_provider.GetMetadata`, `google3/third_party/golang/protobuf/v2/proto/proto.Clone`, `runtime.makemap_small`, `google3/third_party/jetski/language_server/language_server.remoteControlExtra`, `google3/third_party/jetski/language_server/language_server.(*Server).recordOneAnalyticsEvent`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1` (and 5 more)
 
 ## `languageServerService` `RecordError`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordError` (624 bytes, `third_party/jetski/language_server/rpcs_analytics.go:124`)
-- the calls: `google3/third_party/jetski/language_server/language_server.ShouldSampleError`
+- the calls: `google3/third_party/jetski/language_server/language_server.ShouldSampleError`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RecordObservabilityData`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RecordObservabilityData` (320 bytes, `third_party/jetski/language_server/rpcs_analytics.go:140`)
 - the literals: `(`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListPages`
 
@@ -1705,30 +1699,29 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ReconnectExtensionServer`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReconnectExtensionServer` (560 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:640`)
-- the answer is, verbatim: `extension server client not configured` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `extension server client not configured`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.typeAssert`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.typeAssert`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convT64`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SetCloudCodeURL`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetCloudCodeURL` (384 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:662`)
 - the literals: `Dynamically updating CloudCode URL to: %s`, `(`
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*CodeAssistClient).SetEndpointURL`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*CodeAssistClient).SetEndpointURL`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetTokenBase`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetTokenBase` (2112 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1716`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.WithCustomizationCache`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetRules`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).createCustomizationManager`, `google3/third_party/jetski/cortex/customizations/customizations.WithCustomizationCache`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetRules`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/withstack/withstack.callers`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/cortex/utils/mcp/mcp.(*McpManager).GetReadyServerStates`, `google3/third_party/jetski/cortex/tokens/tokens.GetMcpToolsForTokenCounting`, `google3/third_party/jetski/cortex/customizations/customizations.(*Manager).GetCustomizations`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf` (and 9 more)
 
 ## `languageServerService` `RunCommand`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RunCommand` (1552 bytes, `third_party/jetski/language_server/rpcs_run_command.go:21`)
-- the calls: `context.WithTimeout`
+- the calls: `context.WithTimeout`, `strings.Join`, `runtime.concatstring3`, `os/exec.CommandContext`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier4`, `os/exec.(*Cmd).Run`, `bytes.ToValidUTF8`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.slicebytetostring`, `runtime.ifaceeq` (and 7 more)
 
 ## `languageServerService` `ValidateTerminalSetupScript`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ValidateTerminalSetupScript` (2208 bytes, `third_party/jetski/language_server/rpcs_terminal.go:120`)
-- the calls: `strings.TrimSpace`, `context.WithTimeout`, `runtime.makemap_small`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `strings.TrimSpace`, `context.WithTimeout`, `runtime.makemap_small`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.newobject`, `google3/third_party/jetski/terminal/terminal.GetDefaultShellName`, `google3/third_party/golang/googleuuid/uuid.NewString`, `runtime.gcWriteBarrier7` (and 10 more)
 
 ## `languageServerService` `JetboxWriteState`
 
@@ -1740,25 +1733,25 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxSubscribeToState` (448 bytes, `third_party/jetski/language_server/rpcs_jetbox_state.go:71`)
 - the literals: `jetbox state store not initialized`
-- the calls: `runtime.makechan`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*Store).Subscribe`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`
+- the calls: `runtime.makechan`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*Store).Subscribe`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.selectgo`, `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*Store).GetState`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier2`, `google3/third_party/golang/connectrpc_com/connect/v/v1/connect.(*ServerStream[go.shape.769a5d9e9b24fb420d24d994b2c07fa8df01e9c32ea03fe850e5f40c9ee7dde1]).Send`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JetboxReadAppState`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxReadAppState` (336 bytes, `third_party/jetski/language_server/rpcs_jetbox_state.go:37`)
 - the literals: `@`, `(`
-- the calls: `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*AppStateStore).Read`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*AppStateStore).Read`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `0xfffffffffdc8037f`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JetboxReadUserConfig`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxReadUserConfig` (336 bytes, `third_party/jetski/language_server/rpcs_jetbox_state.go:54`)
 - the literals: `@`, `(`
-- the calls: `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*Store).ReadUserConfig`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/jetbox_state_store/jetbox_state_store.(*Store).ReadUserConfig`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JetboxWriteSummary`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JetboxWriteSummary` (288 bytes, `third_party/jetski/language_server/rpcs_jetbox_summaries.go:12`)
 - the literals: `(`, `jetbox summaries store not initialized`
-- the calls: `google3/third_party/jetski/language_server/jetbox_summaries_store/jetbox_summaries_store.(*Store).putSummary`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC2`
+- the calls: `google3/third_party/jetski/language_server/jetbox_summaries_store/jetbox_summaries_store.(*Store).putSummary`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JetboxDeleteSummary`
 
@@ -1786,13 +1779,13 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `SearchFiles`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchFiles` (2000 bytes, `third_party/jetski/language_server/rpcs_search.go:72`)
-- the calls: `google3/third_party/jetski/go_utils/go_utils.(*CancelTokenManager).StartRequest`
+- the calls: `google3/third_party/jetski/go_utils/go_utils.(*CancelTokenManager).StartRequest`, `runtime.rand`, `google3/third_party/jetski/language_server/language_server.(*Server).searchFilesInOpenDocuments`, `runtime.mapaccess1_faststr`, `runtime.mapassign_faststr`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/language_server.(*Server).isInternalWorkspace`, `google3/third_party/jetski/fs/workspace_manager/workspace_manager.(*WorkspaceInfoManager).GetWorkspaceInfos`, `google3/third_party/jetski/language_server/search/search.(*CodeSearchBackend).SearchPath`, `google3/third_party/jetski/language_server/language_server.(*Server).searchFilesFromIndex`, `google3/third_party/jetski/language_server/search/search.(*LocalBackend).SearchPath` (and 10 more)
 
 ## `languageServerService` `SearchCode`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchCode` (2288 bytes, `third_party/jetski/language_server/rpcs_search.go:253`)
 - the literals: ` `
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.convTstring`, `runtime.gcWriteBarrier2`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC4`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `google3/base/go/log.ctxlogf`, `google3/third_party/jetski/go_utils/go_utils.(*CancelTokenManager).StartRequest`, `google3/third_party/jetski/language_server/search/search.ResolveSearchOptions`, `runtime.rand`, `google3/third_party/jetski/language_server/language_server.(*Server).isInternalWorkspace`, `google3/third_party/jetski/language_server/language_server.(*Server).searchCodeInOpenDocuments`, `internal/strconv.FormatInt`, `runtime.concatstring3` (and 10 more)
 
 ## `languageServerService` `StreamSearchCode`
 
@@ -1803,24 +1796,24 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchConversations` (496 bytes, `third_party/jetski/language_server/rpcs_conversation_search.go:81`)
 - the literals: `enable-conversation-search-v2`
-- the calls: `google3/third_party/jetski/language_server/conversationsearch/conversationsearch.(*Index).Search`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/conversationsearch/conversationsearch.(*Index).Search`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetMainAgentTrajectories`, `google3/third_party/jetski/language_server/language_server.searchConversations`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetAgentTeamMetadata`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAgentTeamMetadata` (2352 bytes, `third_party/jetski/language_server/rpcs_agent_team.go:80`)
 - the literals: `project_path is required`, `@`, `invalid project_dir_uri`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/jetski/fs/fs.Path.Stat`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.ReadDir`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `path/filepath.join`, `runtime.newobject`, `google3/third_party/jetski/language_server/language_server.populateConversationMetadata` (and 4 more)
 
 ## `languageServerService` `GetCodeFrequencyForRepo`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCodeFrequencyForRepo` (4112 bytes, `third_party/jetski/language_server/rpcs_agent_team.go:173`)
 - the literals: `repo_uri is required`, `@`, `invalid repo_uri`
-- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `0x52bafe0`
+- the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `google3/third_party/jetski/fs/fs.Path.LocalPath`, `runtime.growslice`, `runtime.gcWriteBarrier2`, `os/exec.CommandContext`, `os/exec.(*Cmd).Output`, `google3/third_party/jetski/go_utils/errorreport/errorreport.UnredactError`, `runtime.slicebytetostring`, `google3/third_party/jetski/go_utils/go_utils.ToValidUTF8StringWithReplacement` (and 8 more)
 
 ## `languageServerService` `SendAgentMessage`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendAgentMessage` (1392 bytes, `third_party/jetski/language_server/rpcs_agent_messages.go:20`)
-- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/language_server/language_server.(*Server).validateSourceProjectID`
+- the calls: `google3/third_party/jetski/cortex/cortex.(*CascadeManager).GetTrajectory`, `google3/third_party/jetski/language_server/language_server.(*Server).validateSourceProjectID`, `runtime.memequal`, `google3/third_party/jetski/cortex/utils/utils.GetAgentDisplayNameRelativeTo`, `runtime.convTstring`, `fmt.Sprintf`, `google3/third_party/jetski/cortex/messages/messages.(*Client).Send`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth` (and 2 more)
 
 ## `languageServerService` `DeleteAgentMessage`
 
@@ -1837,18 +1830,18 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAvailableModels` (400 bytes, `third_party/jetski/language_server/rpcs_seat_management.go:66`)
 - the literals: `0`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.wrapSeatManagementError`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.wrapSeatManagementError`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RetrieveUserQuotaSummary`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RetrieveUserQuotaSummary` (352 bytes, `third_party/jetski/language_server/rpcs_seat_management.go:143`)
 - the literals: `@`, `0`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CreateProject`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateProject` (272 bytes, `third_party/jetski/language_server/rpcs_backend.go:429`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`, `0x4cfca80`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CreateMagicProject`
 
@@ -1860,7 +1853,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `UpdateProject`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateProject` (304 bytes, `third_party/jetski/language_server/rpcs_projects.go:112`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*pins).lookup`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*pins).lookup`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `DeleteProject`
 
@@ -1871,19 +1864,19 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateEnvironmentName` (448 bytes, `third_party/jetski/language_server/rpcs_projects.go:217`)
 - the literals: `@`
-- the calls: `google3/third_party/jetski/language_server/worktree/worktree.GenerateWorktreeName`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/worktree/worktree.GenerateWorktreeName`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `AddEnvironmentToProject`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AddEnvironmentToProject` (1120 bytes, `third_party/jetski/language_server/rpcs_projects.go:52`)
 - the literals: `project_id`
-- the calls: `google3/third_party/jetski/language_server/projects/projects.(*Store).updateProject`, `runtime.makemap_small`, `runtime.mapassign_faststr`, `runtime.gcWriteBarrier2`
+- the calls: `google3/third_party/jetski/language_server/projects/projects.(*Store).updateProject`, `runtime.makemap_small`, `runtime.mapassign_faststr`, `runtime.gcWriteBarrier2`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `errors.Is`, `runtime.convTstring`, `fmt.errorf`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6` (and 1 more)
 
 ## `languageServerService` `ResolveFolder`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ResolveFolder` (1136 bytes, `third_party/jetski/language_server/rpcs_projects.go:160`)
 - the literals: `folder_uri is required`, `@`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.PathFromURIStringAndFS`, `fmt.errorf`, `google3/third_party/jetski/fs/fs.Path.Stat`, `errors.Is`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/vcs/vcs.GetVcsAndRepoRootFromPath`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ProjectUpdatesStream`
 
@@ -1893,12 +1886,12 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ReadProject`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadProject` (448 bytes, `third_party/jetski/language_server/rpcs_backend.go:447`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).remoteAIEnabled`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).remoteAIEnabled`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ReadProjects`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReadProjects` (1056 bytes, `third_party/jetski/language_server/rpcs_backend.go:474`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).remoteAIEnabled`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).remoteAIEnabled`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.growslice`, `runtime.typedslicecopy`, `runtime.newobject`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ListResourceProviders`
 
@@ -1913,19 +1906,19 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ListRemotePlugins`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ListRemotePlugins` (272 bytes, `third_party/jetski/language_server/rpcs_backend.go:540`)
-- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`, `0x4da16c0`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*backendRouter).backendForType`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.asConnectError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetDefaultProjectDir`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetDefaultProjectDir` (640 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:158`)
 - the literals: `failed to get home dir`, `@`, `Documents`
-- the calls: `google3/third_party/jetski/fs/local/local.HomeDir`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.Stat`
+- the calls: `google3/third_party/jetski/fs/local/local.HomeDir`, `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.WrapWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.Stat`, `google3/third_party/jetski/fs/fs.Path.Uri`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetAuthStatus`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetAuthStatus` (688 bytes, `third_party/jetski/language_server/rpcs_auth.go:15`)
 - the literals: `0`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.(*Server).cliSessionAuthResult`, `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*HostAuthProvider).GetOAuthTokenInfo`, `0xfffffffffe380283`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.(*Server).cliSessionAuthResult`, `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*HostAuthProvider).GetOAuthTokenInfo`, `runtime.newobject`, `runtime.gcWriteBarrier2`, `google3/third_party/jetski/language_server/language_server.authClientUnavailableError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `LoginWithBrowser`
 
@@ -1938,36 +1931,36 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).Login` (384 bytes, `third_party/jetski/language_server/rpcs_auth.go:43`)
 - the literals: `0`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).tryPostAuthInit`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).tryPostAuthInit`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.authClientUnavailableError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `AuthLogout`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).AuthLogout` (352 bytes, `third_party/jetski/language_server/rpcs_auth.go:59`)
 - the literals: `@`, `(`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).stopRemoteControlConnectionAfterLogout`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/language_server/language_server.(*Server).stopRemoteControlConnectionAfterLogout`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.authClientUnavailableError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `HasAuthToken`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).HasAuthToken` (1040 bytes, `third_party/jetski/language_server/rpcs_auth.go:74`)
-- the calls: `runtime.newobject`, `runtime.gcWriteBarrier1`
+- the calls: `runtime.newobject`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.(*Server).cliSessionAuthResult`, `google3/third_party/jetski/language_server/code_assist_client/codeassistclient.(*HostAuthProvider).GetOAuthTokenInfo`, `google3/third_party/jetski/language_server/language_server.authClientUnavailableError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ValidateProject`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ValidateProject` (304 bytes, `third_party/jetski/language_server/rpcs_auth.go:109`)
 - the literals: `0`, `ValidateProject`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.authClientUnavailableError`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.authClientUnavailableError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetGrantedScopes`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetGrantedScopes` (416 bytes, `third_party/jetski/language_server/rpcs_auth.go:122`)
 - the literals: `@`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `0x70fad50`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC3`, `google3/third_party/jetski/language_server/language_server.authClientUnavailableError`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CreateScratchProjectFolder`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateScratchProjectFolder` (800 bytes, `third_party/jetski/language_server/rpcs_projects.go:241`)
 - the literals: `name is required`, `@`, `failed to get home dir: %w`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/local/local.HomeDir`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `google3/third_party/jetski/fs/local/local.HomeDir`, `fmt.errorf`, `google3/third_party/jetski/fs/fs.Path.Join`, `google3/third_party/jetski/fs/fs.Path.Stat`, `google3/third_party/jetski/language_server/language_server.(*Server).createScratchProjectFolderInternal`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SetupJetskiChat`
 
@@ -1980,7 +1973,7 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetServerConfiguration` (464 bytes, `third_party/jetski/language_server/rpcs_config.go:51`)
 - the literals: `0`
-- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.newobject`, `runtime.gcWriteBarrier1`
+- the calls: `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.newobject`, `runtime.gcWriteBarrier1`, `runtime.gcWriteBarrier3`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetCapabilities`
 
@@ -1992,23 +1985,23 @@ every handler).  Nothing of this report is written by hand.
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FetchAdminControls` (464 bytes, `third_party/jetski/language_server/rpcs_admin_controls.go:13`)
 - the literals: `P`, `[Admin Control] RPC: Fetch Admin Controls`
-- the calls: `google3/third_party/jetski/admin_controls/admincontrols.(*Manager).IsAdminControlApplicable`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`
+- the calls: `google3/third_party/jetski/admin_controls/admincontrols.(*Manager).IsAdminControlApplicable`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `google3/third_party/jetski/language_server/language_server.toFetchAdminControlsResponse`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetHover`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetHover` (1232 bytes, `third_party/jetski/language_server/rpcs_hover.go:20`)
 - the literals: `0`
-- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `runtime.convT32`
+- the calls: `google3/base/go/log.(*verboseFlags).enabled`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.convTstring`, `runtime.gcWriteBarrier2`, `runtime.convT32`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.gcWriteBarrier1`, `runtime.mallocgcSmallScanNoHeaderSC7`, `runtime.gcWriteBarrier4`, `runtime.mallocgcSmallScanNoHeaderSC4` (and 1 more)
 
 ## `languageServerService` `ApplyUpdate`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ApplyUpdate` (672 bytes, `third_party/jetski/language_server/rpcs_update_external.go:19`)
 - the literals: `ApplyUpdate: the host rejected the request: %v`, `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetUpdateStatus`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUpdateStatus` (576 bytes, `third_party/jetski/language_server/rpcs_update_external.go:48`)
 - the literals: `GetUpdateStatus: the host failed to answer: %v`, `@`
-- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`
+- the calls: `google3/third_party/jetski/language_server/language_server.(*Server).hostBridge`, `runtime.mallocgcSmallScanNoHeaderSC2`, `runtime.gcWriteBarrier1`, `google3/base/go/log.ctxlogf`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.mallocgcSmallScanNoHeaderSC5`, `runtime.mallocgcSmallScanNoHeaderSC3`, `runtime.morestack_noctxt`
 

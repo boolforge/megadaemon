@@ -132,6 +132,7 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     };
     let analysis = parse_go118_plus(data, opt).map_err(|e| e.to_string())?;
     let export = build_export(&analysis, binary);
+    let map = handlers::Map::of(data);
     let services = protodesc::extract_services(data);
     // THE CONTRACT OF THE MESSAGES THAT THE RPCs USE (the exact type of
     // the request and of the response of every RPC).
@@ -220,7 +221,7 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     // an interface) are not in the arithmetic of the call graph, and rizin
     // resolves them.
     for block in insns.values() {
-        for (_, target) in &handlers::scan_of(block).calls {
+        for (_, target) in &handlers::scan_of(block, &map, data).calls {
             if seen.contains(target) {
                 continue;
             }
@@ -261,7 +262,7 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         insns.extend(new_insns.clone());
         let mut next: Vec<u64> = Vec::new();
         for block in new_insns.values() {
-            for (_, target) in &handlers::scan_of(block).calls {
+            for (_, target) in &handlers::scan_of(block, &map, data).calls {
                 if seen.contains(target) {
                     continue;
                 }
@@ -299,7 +300,6 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
             .then(a.0.cmp(&b.0))
     });
     let names = handlers::names_by_address(&export);
-    let map = handlers::Map::of(data);
     let mut evs = handlers::evidence(&targets, &insns, &names, &map, data);
     // The paths of the RPCs in the protocol of the original: the binary
     // carries them as literals, so the port does not compute them.
@@ -324,7 +324,7 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         let Some(block) = insns.get(&stub.va) else {
             continue;
         };
-        let scan = handlers::scan_of(block);
+        let scan = handlers::scan_of(block, &map, data);
         let literals = handlers::literals_of(&scan, &map, data);
         e.stub_literals = literals.clone();
         e.target.stub_format = literals

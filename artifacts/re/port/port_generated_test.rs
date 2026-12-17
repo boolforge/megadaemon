@@ -509,10 +509,10 @@ fn the_original_checks_language_server_service_get_revision_artifact_first() {
     assert_eq!(error.message, "repo_path_uri is required");
 }
 
-/// The original answers `WatchVersionControlState` of `languageServerService` with this message:
+/// The original checks `workspace_uri` first in `WatchVersionControlState` and answers:
 /// "workspace_uri is required"
 #[test]
-fn the_original_answers_language_server_service_watch_version_control_state() {
+fn the_original_checks_language_server_service_watch_version_control_state_first() {
     let error = LanguageServerService::watch_version_control_state(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "workspace_uri is required");
 }
@@ -531,14 +531,6 @@ fn the_original_checks_language_server_service_get_commit_details_first() {
 fn the_original_checks_language_server_service_checkout_commit_first() {
     let error = LanguageServerService::checkout_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "commit_id is required");
-}
-
-/// The original answers `DiscardFileChanges` of `languageServerService` with this message:
-/// "uris list is required"
-#[test]
-fn the_original_answers_language_server_service_discard_file_changes() {
-    let error = LanguageServerService::discard_file_changes(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "uris list is required");
 }
 
 /// The original answers `FigSync` of `languageServerService` with this message:
@@ -677,10 +669,10 @@ fn the_original_answers_language_server_service_repo_upload() {
     assert_eq!(error.message, "Repo is not supported on this platform");
 }
 
-/// The original answers `GitCommit` of `languageServerService` with this message:
+/// The original checks `message` first in `GitCommit` and answers:
 /// "message is required"
 #[test]
-fn the_original_answers_language_server_service_git_commit() {
+fn the_original_checks_language_server_service_git_commit_first() {
     let error = LanguageServerService::git_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "message is required");
 }
@@ -781,14 +773,6 @@ fn the_original_answers_language_server_service_get_user_memories() {
     assert_eq!(error.message, "deprecated");
 }
 
-/// The original answers `UpdateConversationAnnotations` of `languageServerService` with this message:
-/// "cascade_id or cascade_ids is required"
-#[test]
-fn the_original_answers_language_server_service_update_conversation_annotations() {
-    let error = LanguageServerService::update_conversation_annotations(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "cascade_id or cascade_ids is required");
-}
-
 /// The original checks `path` first in `LoadSharedTrajectory` and answers:
 /// "path is required"
 #[test]
@@ -797,10 +781,10 @@ fn the_original_checks_language_server_service_load_shared_trajectory_first() {
     assert_eq!(error.message, "path is required");
 }
 
-/// The original answers `EliminateBattleModeArm` of `languageServerService` with this message:
+/// The original checks `eliminated_conversation_id` first in `EliminateBattleModeArm` and answers:
 /// "eliminated_conversation_id is required"
 #[test]
-fn the_original_answers_language_server_service_eliminate_battle_mode_arm() {
+fn the_original_checks_language_server_service_eliminate_battle_mode_arm_first() {
     let error = LanguageServerService::eliminate_battle_mode_arm(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "eliminated_conversation_id is required");
 }
@@ -965,10 +949,10 @@ fn the_original_answers_language_server_service_search_marketplace_customization
     assert_eq!(error.message, "SearchMarketplaceCustomizations is only available in Google environments");
 }
 
-/// The original answers `ScanSkillsConfigFile` of `languageServerService` with this message:
+/// The original checks `workspace_uri` first in `ScanSkillsConfigFile` and answers:
 /// "workspace_uri is required"
 #[test]
-fn the_original_answers_language_server_service_scan_skills_config_file() {
+fn the_original_checks_language_server_service_scan_skills_config_file_first() {
     let error = LanguageServerService::scan_skills_config_file(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "workspace_uri is required");
 }
@@ -989,10 +973,10 @@ fn the_original_checks_language_server_service_create_trajectory_share_first() {
     assert_eq!(error.message, "cascade_id is required");
 }
 
-/// The original answers `DownloadBuildWithGooglePlugin` of `languageServerService` with this message:
+/// The original checks `plugin_id` first in `DownloadBuildWithGooglePlugin` and answers:
 /// "plugin_id is required"
 #[test]
-fn the_original_answers_language_server_service_download_build_with_google_plugin() {
+fn the_original_checks_language_server_service_download_build_with_google_plugin_first() {
     let error = LanguageServerService::download_build_with_google_plugin(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "plugin_id is required");
 }
@@ -1091,14 +1075,6 @@ fn the_original_answers_language_server_service_get_all_browser_whitelisted_urls
 fn the_original_answers_language_server_service_smart_open_browser() {
     let error = LanguageServerService::smart_open_browser(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "SmartOpenBrowser is not implemented");
-}
-
-/// The original answers `ReconnectExtensionServer` of `languageServerService` with this message:
-/// "extension server client not configured"
-#[test]
-fn the_original_answers_language_server_service_reconnect_extension_server() {
-    let error = LanguageServerService::reconnect_extension_server(&Original, Default::default()).unwrap_err();
-    assert_eq!(error.message, "extension server client not configured");
 }
 
 /// The original checks `project_path` first in `GetAgentTeamMetadata` and answers:

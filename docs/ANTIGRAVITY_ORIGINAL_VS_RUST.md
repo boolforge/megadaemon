@@ -234,9 +234,9 @@ phone, with rizin 0.9.1 disassembling the handlers):
 | the RPCs that the engine of the original serves | **333 of the 391** |
 | the RPCs that the engine does NOT serve (the IDE does) | **58** |
 | the paths of the RPCs read from the literals of the binary | **390** |
-| the RPCs whose exact answer of the original is recovered | **130** |
-| the RPCs that are still pending (the port has to write them) | **261** |
-| the Go reconstructions that the tool writes | **130** |
+| the RPCs whose exact answer of the original is recovered | **122** |
+| the RPCs that are still pending (the port has to write them) | **269** |
+| the Go reconstructions that the tool writes | **122** |
 | the FULL contract of the original (the descriptors of its protobuf) | **12,967 messages, 83 services, 1,750 methods** |
 | the Rust of the port (the surface and the recovered bodies) | 3,549 lines |
 
@@ -256,9 +256,11 @@ phone, with rizin 0.9.1 disassembling the handlers):
    carries (`/exa.extension_server_pb.ExtensionServerService/OpenSetting`);
 4. a handler whose body is exactly ONE error (the constructor of the error and
    one literal, with nothing else but the machinery of Go) answers that
-   literal, verbatim: 72 of the handlers of the engine are of that kind (the
-   refusals of the external build: "UploadToDrive is not available in
-   external builds", "GetKnowledgeItems is deprecated", ...).
+   literal, verbatim: 64 of the handlers of the engine are of that kind (the
+   refusals of the external build: "GetKnowledgeItems is deprecated", ...).
+   The calls are read from the BYTES of the instruction (a "bl" of AArch64 is
+   0x94000000 with the offset of the callee in its 26 bits), so a handler that
+   ALSO does work is never taken for a refusal.
 
 The result lives in `artifacts/re/evidence/` (the JSON and the report for
 a human), in `artifacts/re/port/port_generated.rs` (the Rust surface with
