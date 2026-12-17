@@ -7,8 +7,6 @@
 //! literals that it builds are in the ledger, and the test of each one checks
 //! the answer of the original, verbatim.
 
-use std::path::PathBuf;
-
 /// The paths of the original (the `fs` package of the app).
 ///
 /// MEASURED (the machine code of the original):
@@ -22,7 +20,7 @@ use std::path::PathBuf;
 ///   `os.UserHomeDir` (the HOME of the environment) converted to a
 ///   local path, and the error of the original is NOT redacted.
 pub mod fs {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     /// The URI of a WSL path is the URI of a file.
     const WSL: &str = "file://wsl$/";
@@ -99,6 +97,34 @@ pub mod fs {
             Err(e) => Err(format!("$HOME is not defined: {e}")),
         }
     }
+
+    /// The URI of a local path (`fs.Path.Uri`, `fs/uri.go:140`, which
+    /// computes it with `fs.ComputeURI`, `fs/uri.go:282`): the scheme
+    /// of the filesystem of the path ("file"), the host (empty) and the
+    /// path itself, escaped (`url.URL.EscapedPath`).
+    pub fn uri_from_local_path(path: &Path) -> String {
+        format!("file://{}", escape_path(path))
+    }
+
+    /// The path of a URI escaped the way `url.URL.EscapedPath` escapes
+    /// it (`fs.ComputeURI`, `fs/uri.go:282`): the characters that
+    /// would break the URI are percent-encoded.
+    fn escape_path(path: &Path) -> String {
+        let mut out = String::new();
+        for character in path.to_string_lossy().chars() {
+            match character {
+                ' ' => out.push_str("%20"),
+                '#' => out.push_str("%23"),
+                '?' => out.push_str("%3F"),
+                '%' => out.push_str("%25"),
+                control if (control as u32) < 0x20 || control as u32 == 0x7f => {
+                    out.push_str(&format!("%{:02X}", control as u32))
+                }
+                other => out.push(other),
+            }
+        }
+        out
+    }
 }
 
 /// The paths of the original: the `fs.Path` of the app.
@@ -110,7 +136,12 @@ pub mod fs {
 /// * `fs.Path.Stat` (`fs/fs.go:122`), `fs.Path.ReadDir`
 ///   (`fs/fs.go:224`), `fs.Path.MkdirAll` (`fs/fs.go:216`) and
 ///   `fs.Path.WriteFile` (`fs/fs.go:142`) are the operations of the
-///   filesystem of the path, and their error is NOT redacted.
+///   filesystem of the path, and their error is NOT redacted;
+/// * `fs.Path.Dir` (`fs/path.go:586`), `fs.Path.RemoveAll`
+///   (`fs/path.go:240`), `fs.Path.ReadFile` (`fs/path.go:130`),
+///   `fs.Path.Uri` (`fs/uri.go:140`), `fs.Path.LocalPath`
+///   (`fs/path.go:102`) and `fs.Path.DisplayString` (`fs/path.go:75`)
+///   are the rest of the operations of the path.
 pub mod path {
     use std::path::PathBuf;
 
@@ -186,6 +217,83 @@ pub mod path {
         pub fn write_file(&self, content: &[u8]) -> Result<(), String> {
             std::fs::write(&self.local, content).map_err(|e| e.to_string())
         }
+
+        /// Reads the file (`fs.Path.ReadFile`, `fs/path.go:130`).
+        pub fn read_file(&self) -> Result<Vec<u8>, String> {
+            std::fs::read(&self.local).map_err(|e| e.to_string())
+        }
+
+        /// Removes the file or the directory (`fs.Path.RemoveAll`,
+        /// `fs/path.go:240`): the directory and everything inside it, or
+        /// the file.  A path that is NOT there is not an error, exactly as
+        /// in the original.
+        pub fn remove_all(&self) -> Result<(), String> {
+            let meta = match std::fs::symlink_metadata(&self.local) {
+                Ok(meta) => meta,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+                Err(e) => return Err(e.to_string()),
+            };
+            if meta.is_dir() {
+                std::fs::remove_dir_all(&self.local).map_err(|e| e.to_string())
+            } else {
+                std::fs::remove_file(&self.local).map_err(|e| e.to_string())
+            }
+        }
+
+        /// The directory of the path (`fs.Path.Dir`, `fs/path.go:586`):
+        /// the parent of it, in the filesystem and in the URI.
+        pub fn dir(&self) -> Path {
+            Path {
+                local: parent_local(&self.local),
+                uri: parent_uri(&self.uri),
+            }
+        }
+
+        /// The URI of the path (`fs.Path.Uri`, `fs/uri.go:140`).
+        pub fn uri(&self) -> &str {
+            &self.uri
+        }
+
+        /// The local path of the path (`fs.Path.LocalPath`,
+        /// `fs/path.go:102`): the path in the filesystem of the path,
+        /// when that filesystem is a local one.
+        pub fn local_path(&self) -> &std::path::Path {
+            &self.local
+        }
+
+        /// The string that the original shows to the user
+        /// (`fs.Path.DisplayString`, `fs/path.go:75`): the display path
+        /// of the filesystem of the path (for a local filesystem, the local
+        /// path itself).
+        pub fn display_string(&self) -> String {
+            self.local.to_string_lossy().to_string()
+        }
+    }
+
+    /// The parent of a local path: the `path.Dir` of the original, the
+    /// function that `fs.Path.Dir` calls.
+    fn parent_local(path: &std::path::Path) -> PathBuf {
+        match path.parent() {
+            Some(parent) if parent.as_os_str().is_empty() => PathBuf::from("."),
+            Some(parent) => parent.to_path_buf(),
+            None => PathBuf::from("."),
+        }
+    }
+
+    /// The parent of the URI of a path: the URI of its directory.
+    fn parent_uri(uri: &str) -> String {
+        let trimmed = uri.trim_end_matches('/');
+        match trimmed.rfind('/') {
+            None => uri.to_string(),
+            Some(at) => {
+                let head = &trimmed[..at];
+                if head.ends_with("://") {
+                    format!("{head}/")
+                } else {
+                    head.to_string()
+                }
+            }
+        }
     }
 }
 
@@ -219,7 +327,10 @@ pub mod metadata {
             }
         }
 
-        /// One entry of the metadata.
+        /// One entry of the metadata: the entry of the map that
+        /// `metadata_provider.GetMetadata`
+        /// (`third_party/jetski/language_server/metadata_provider/metadata_provider.go:122`)
+        /// returns, read under the same read lock.
         pub fn get_one(&self, key: &str) -> Option<serde_json::Value> {
             self.get().get(key).cloned()
         }
@@ -251,11 +362,36 @@ pub mod language_server {
             "auth client is not initialized for {mode}: interactive auth is only supported in antigravity-hub mode and is unavailable in cli, standalone, or stubby-auth modes"
         )
     }
+
+    /// The name of the user of the machine (`language_server.localUsername`,
+    /// `third_party/jetski/language_server/rpcs_local_user_info.go:25`).
+    ///
+    /// MEASURED (the machine code of the original): the function reads the
+    /// environment variable `USER` (`os.Getenv`, the literal "USER") and,
+    /// when it is empty, the identifier of the user of the process
+    /// (`syscall.rawSyscallNoError`: the syscall of `os.Getuid`) written
+    /// in base ten (`strconv.FormatInt`).
+    pub fn local_username() -> String {
+        let user = std::env::var("USER").unwrap_or_default();
+        if user.is_empty() {
+            crate::sys::uid_actual().to_string()
+        } else {
+            user
+        }
+    }
 }
 
 /// The engine of the original: the state that its RPCs serve, and the bodies
 /// of the RPCs that the evidence of the machine code allows to write.
 pub mod engine;
+
+/// The file RPCs of the original: the ones that read, write, delete and
+/// watch the files of the workspace.
+pub mod files;
+
+/// The RPCs of the original that read the metadata of the app and the
+/// ones that read the machine of the user.
+pub mod metadata_rpcs;
 
 #[cfg(test)]
 mod tests {

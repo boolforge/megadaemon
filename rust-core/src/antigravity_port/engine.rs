@@ -1,16 +1,24 @@
-//! The implementation of the port: the state of the engine of the
-//! original and the bodies of the RPCs that the evidence allows to write.
+//! The state of the engine of the original: the object that its RPCs
+//! serve.
 //!
-//! The bodies of the handlers are transcribed from the machine code of the
+//! The bodies of the RPCs are transcribed from the machine code of the
 //! original (the evidence of every handler is in
 //! `artifacts/re/evidence/handlers.json`): the condition of each branch
 //! and the message of each error are the ones of the original.
+//!
+//! WHERE THE BODIES LIVE: Rust allows only ONE `impl LanguageServerService
+//! for Engine` (two of them are a conflict of implementations, E0119), so
+//! that single block lives in the module `metadata_rpcs`: the RPCs of the
+//! auth of the original (which lived here) and the ones of the metadata and
+//! of the machine of the user.
+
+use std::path::PathBuf;
 
 use crate::antigravity_rpc::contract::exa_cortex_pb::{
     GetGrantedScopesRequest, GetGrantedScopesResponse, ValidateProjectRequest,
     ValidateProjectResponse,
 };
-use crate::antigravity_rpc::{LanguageServerService, PortError};
+use crate::antigravity_rpc::PortError;
 
 use super::language_server::auth_client_unavailable;
 
@@ -46,6 +54,17 @@ pub struct Engine {
     /// The mode of the session ("antigravity-hub", "cli", "standalone" or
     /// "stubby-auth"): it is the argument of the error of the auth client.
     pub mode: String,
+    /// The app data dir of the app: the directory where the app keeps its
+    /// data (the `fs.AppDataDir` of the original).
+    ///
+    /// MEASURED (the machine code of the original,
+    /// `third_party/jetski/language_server/rpcs_miscellaneous.go:144`):
+    /// the handler of `GetStandaloneDir` joins the app data dir with
+    /// "scratch" and answers with the display string of the path; when the
+    /// app data dir is NOT there it answers with the error "failed to get
+    /// app data dir".  The original keeps the directory in its filesystem
+    /// (`fs.AppDataDir`), so the port keeps it in the engine.
+    pub app_data_dir: Option<PathBuf>,
 }
 
 impl Engine {
@@ -55,44 +74,13 @@ impl Engine {
             metadata: super::metadata::MetadataProvider::new(),
             auth_client: None,
             mode: String::new(),
+            app_data_dir: None,
         }
     }
 
     /// The error of the original when the auth client is not there.
     pub fn auth_error(&self) -> String {
         auth_client_unavailable(&self.mode)
-    }
-}
-
-impl LanguageServerService for Engine {
-    /// MEASURED (the machine code of the original, `rpcs_project.go`):
-    /// the handler reads the auth client of the server and, when it is nil,
-    /// it answers with the error of `authClientUnavailableError`; when
-    /// it is there, it calls `ValidateProject` of it.
-    fn validate_project(
-        &self,
-        request: ValidateProjectRequest,
-    ) -> Result<ValidateProjectResponse, PortError> {
-        match &self.auth_client {
-            None => Err(PortError {
-                message: auth_client_unavailable(&self.mode),
-            }),
-            Some(client) => client.validate_project(request),
-        }
-    }
-
-    /// MEASURED (the machine code of the original): the same shape as
-    /// `ValidateProject`, with `GetGrantedScopes`.
-    fn get_granted_scopes(
-        &self,
-        request: GetGrantedScopesRequest,
-    ) -> Result<GetGrantedScopesResponse, PortError> {
-        match &self.auth_client {
-            None => Err(PortError {
-                message: auth_client_unavailable(&self.mode),
-            }),
-            Some(client) => client.get_granted_scopes(request),
-        }
     }
 }
 
