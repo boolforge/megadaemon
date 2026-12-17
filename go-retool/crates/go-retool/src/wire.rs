@@ -29,6 +29,9 @@ use std::path::{Path, PathBuf};
 /// The marker of the stub of the port: a body that copies it is not a body.
 pub const STUB_MARKER: &str = "not ported yet";
 
+/// The prefix of the types of the contract (the ones that the port imports).
+pub const CONTRACT_PREFIX: &str = "crate::antigravity_rpc::contract::";
+
 /// The header of the file of the bodies.
 const HEADER: &str = "//! The bodies that the FREE external LLM wrote from the machine code of the\n\
 //! original.\n\
@@ -291,6 +294,99 @@ pub fn calls_itself(body: &str, fn_name: &str) -> bool {
     patterns.iter().any(|pattern| body.contains(pattern.as_str()))
 }
 
+/// The types of the contract that a body names and that DO NOT exist.
+///
+/// MEASURED (the mock of the compile of the generated file): the model
+/// invents paths of the contract (crate::antigravity_rpc::contract::fs::
+/// PathFromURIStringAndFS) and the file of the port does not compile.
+pub fn invented_paths(body: &str, contract: &BTreeMap<String, Vec<String>>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    // THE PATHS THAT THE BODY INVENTS: the port has the contract, the
+    // port (the traits) and PortError, and NOTHING else.  The model writes
+    // the Go packages as Rust paths (crate::third_party::jetski::...,
+    // google3::third_party::..., crate::antigravity_rpc::utils::...) and the
+    // file of the port does not compile.
+    //
+    // THE CRATES THAT THE PORT HAS: the standard library, the crates of
+    // the dependencies and the ones of the port.
+    const CRATES: &[&str] = &[
+        "std", "core", "alloc", "crate", "self", "super", "Self", "serde_json", "chrono",
+    ];
+    let mut rest = body;
+    while let Some(at) = rest.find("crate::") {
+        rest = &rest[at + "crate::".len()..];
+        let path: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
+            .collect();
+        let module = path.split("::").next().unwrap_or_default().to_string();
+        let allowed = path.starts_with("antigravity_rpc::contract::")
+            || path.starts_with("antigravity_rpc::port::")
+            || path == "antigravity_rpc::PortError";
+        if !module.is_empty() && !allowed {
+            let full = format!("crate::{path}");
+            if !out.contains(&full) {
+                out.push(full);
+            }
+        }
+    }
+    // THE PATHS THAT NAME A CRATE THAT THE PORT DOES NOT HAVE (the model
+    // writes the package of Go as it is: google3::third_party::jetski::fs).
+    let mut rest = body;
+    while let Some(at) = rest.find(|c: char| c.is_ascii_alphabetic() || c == '_') {
+        let start = at;
+        let path: String = rest[at..]
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
+            .collect();
+        rest = &rest[start + path.len().min(rest.len() - start)..];
+        if !path.contains("::") {
+            continue;
+        }
+        let head = path.split("::").next().unwrap_or_default();
+        let head = head.split('.').next().unwrap_or_default();
+        if head.is_empty() || CRATES.contains(&head) || head.starts_with("antigravity") {
+            continue;
+        }
+        // A local variable or a field is not a path.
+        let before = &body[..start];
+        let after = &body[start + path.len()..];
+        if before.ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == '.')
+            || after.starts_with(|c: char| c.is_alphanumeric() || c == '_')
+        {
+            continue;
+        }
+        if !out.contains(&path) {
+            out.push(path);
+        }
+    }
+    // THE TYPES OF THE CONTRACT THAT DO NOT EXIST.
+    let mut rest = body;
+    while let Some(at) = rest.find(CONTRACT_PREFIX) {
+        rest = &rest[at + CONTRACT_PREFIX.len()..];
+        let path: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == ':')
+            .collect();
+        let parts: Vec<&str> = path.split("::").collect();
+        if parts.len() >= 2 {
+            let module = parts[0].to_string();
+            let name = parts[parts.len() - 1].to_string();
+            let known = contract
+                .get(&module)
+                .map(|names| names.contains(&name))
+                .unwrap_or(false);
+            if !known {
+                let full = format!("{module}::{name}");
+                if !out.contains(&full) {
+                    out.push(full);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The body formatted with rustfmt (None when it does not parse).
 fn formatted(text: &str) -> Option<String> {
     let temp = std::env::temp_dir().join(format!("md-wire-{}.rs", std::process::id()));
@@ -310,15 +406,14 @@ pub fn types_of(contract: &Path) -> BTreeMap<String, Vec<String>> {
     };
     let mut module = String::new();
     let mut in_mod = false;
+    let mut depth = 0i64;
     for line in text.lines() {
         let trimmed = line.trim();
         if let Some(rest) = trimmed.strip_prefix("pub mod ") {
             module = rest.trim_end_matches('{').trim().to_string();
             in_mod = true;
-            continue;
-        }
-        if trimmed == "}" {
-            in_mod = false;
+            // THE DEPTH of the module: its own brace is one.
+            depth = 1;
             continue;
         }
         if !in_mod {
@@ -332,6 +427,12 @@ pub fn types_of(contract: &Path) -> BTreeMap<String, Vec<String>> {
                 .trim_end_matches('{')
                 .to_string();
             out.entry(module.clone()).or_default().push(name);
+        }
+        // THE DEPTH: the struct has its own braces (the closing one of the
+        // struct is NOT the closing one of the module).
+        depth += trimmed.matches('{').count() as i64 - trimmed.matches('}').count() as i64;
+        if depth <= 0 {
+            in_mod = false;
         }
     }
     out
@@ -409,12 +510,25 @@ pub fn literals_of(spec: &Path) -> BTreeMap<(String, String), Vec<String>> {
 
 /// The repair of the paths of a body: the types of the contract are always
 /// named with their full path, so the file compiles.
-pub fn repair_paths(body: &str, request: &str, response: &str) -> String {
+pub fn repair_paths(
+    body: &str,
+    request: &str,
+    response: &str,
+    contract: &BTreeMap<String, Vec<String>>,
+) -> String {
     let mut text = body.to_string();
     for path in [request, response] {
         let Some((module, name)) = split_path(path) else {
             continue;
         };
+        // Only the types of the contract are repaired: a path that is not
+        // one of them (serde_json::Value) is already right.
+        if !path.starts_with(CONTRACT_PREFIX) {
+            continue;
+        }
+        if !contract.get(&module).map(|names| names.contains(&name)).unwrap_or(false) {
+            continue;
+        }
         let full = format!("crate::antigravity_rpc::contract::{module}::{name}");
         // crate::module::Name -> the full path of the contract.
         text = text.replace(&format!("crate::{module}::{name}"), &full);
@@ -439,8 +553,37 @@ pub fn repair_paths(body: &str, request: &str, response: &str) -> String {
     text
 }
 
+/// The verbs of Go in the messages: the format of Rust uses {}.
+///
+/// MEASURED (the mock of the compile of the generated file): the LLM
+/// copied the message of the original with its verb of Go ("Received
+/// StartCascadeRequest: %v") inside a format! of Rust, and that does not
+/// compile: the verb of Go becomes the {} of Rust (the gate of the CI,
+/// port_conformance.rs, compares the messages by that skeleton).
+pub fn repair_verbs(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '%' {
+            match chars.peek() {
+                Some(verb) if "dvswq".contains(*verb) => {
+                    chars.next();
+                    out.push_str("{}");
+                }
+                _ => out.push('%'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// The Rust file with the bodies.
-pub fn rust_of(bodies: &[Body]) -> String {
+pub fn rust_of(
+    bodies: &[Body],
+    contract: &BTreeMap<String, Vec<String>>,
+) -> String {
     let mut out = String::new();
     out.push_str(HEADER);
     out.push_str("\n");
@@ -451,6 +594,11 @@ pub fn rust_of(bodies: &[Body]) -> String {
     let mut imports: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for body in bodies {
         for path in [&body.request, &body.response] {
+            // ONLY THE TYPES OF THE CONTRACT are imported: a path that is
+            // not one of them (serde_json::Value) is already in scope.
+            if !path.starts_with(CONTRACT_PREFIX) {
+                continue;
+            }
             if let Some((module, name)) = split_path(path) {
                 let list = imports.entry(module).or_default();
                 if !list.contains(&name) {
@@ -485,8 +633,9 @@ pub fn rust_of(bodies: &[Body]) -> String {
             body.fn_name
         ));
         // The body of the LLM speaks of the engine as "self": the free
-        // function receives it as "engine".
-        let statements = body.statements.replace("self.", "engine.");
+        // function receives it as "engine".  And the verbs of Go in the
+        // messages become the {} of Rust.
+        let statements = repair_verbs(&body.statements.replace("self.", "engine."));
         for line in statements.lines() {
             if line.trim().is_empty() {
                 out.push('\n');
@@ -549,6 +698,18 @@ pub fn run(options: &Options) -> Result<Value, String> {
             }));
             continue;
         }
+        // A BODY THAT NAMES A TYPE THAT THE CONTRACT DOES NOT HAVE IS NOT
+        // A BODY: the file of the port would not compile (the model
+        // invents crate::antigravity_rpc::contract::fs::PathFromURIStringAndFS
+        // and there is no such type).
+        let invented = invented_paths(&body.statements, &contract);
+        if !invented.is_empty() {
+            skipped.push(json!({
+                "rpc": format!("{}/{}", body.service, body.method),
+                "reason": format!("the body names a type that the contract does not have: {}", invented.join(", ")),
+            }));
+            continue;
+        }
         // A BODY THAT CALLS ITSELF IS NOT A BODY: the delegation would call
         // itself (an infinite recursion).
         if calls_itself(&body.statements, &body.fn_name) {
@@ -577,7 +738,7 @@ pub fn run(options: &Options) -> Result<Value, String> {
             continue;
         }
         // THE REPAIR of the paths (so that the file compiles).
-        let repaired = repair_paths(&body.text, &body.request, &body.response);
+        let repaired = repair_paths(&body.text, &body.request, &body.response, &contract);
         admitted.push(Body {
             text: repaired,
             ..body
@@ -607,7 +768,7 @@ pub fn run(options: &Options) -> Result<Value, String> {
         }
     }
     // THE BODIES ARE VISIBLE: the delegation of the port calls them.
-    let rust = rust_of(&admitted);
+    let rust = rust_of(&admitted, &contract);
     let overrides = overrides_of(&admitted);
     if let Some(parent) = options.out_rust.parent() {
         let _ = std::fs::create_dir_all(parent);
