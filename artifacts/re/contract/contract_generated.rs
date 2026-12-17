@@ -7689,21 +7689,21 @@ pub mod google3_third_party_s2a_proto_s2a_go_proto {
 pub trait hostBridgeService {
     /// The RPC `GetUpdateStatus` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/host_bridge_pb/host_bridge_go_proto_connect/host_bridge.connect.go:124` (96 bytes).
     fn get_update_status(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/host_bridge_pb/host_bridge_go_proto_connect/host_bridge.connect.go:124".to_string())
     }
     /// The RPC `ApplyUpdate` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/host_bridge_pb/host_bridge_go_proto_connect/host_bridge.connect.go:129` (96 bytes).
     fn apply_update(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/host_bridge_pb/host_bridge_go_proto_connect/host_bridge.connect.go:129".to_string())
     }
     /// The RPC `GetOAuthToken` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/host_bridge_pb/host_bridge_go_proto_connect/host_bridge.connect.go:134` (96 bytes).
     fn get_o_auth_token(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/host_bridge_pb/host_bridge_go_proto_connect/host_bridge.connect.go:134".to_string())
     }
 }
 
@@ -7721,321 +7721,321 @@ pub trait s2AService {
 pub trait extensionServerService {
     /// The RPC `LanguageServerStarted` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:732` (96 bytes).
     fn language_server_started(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:732".to_string())
     }
     /// The RPC `OpenSetting` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:739` (96 bytes).
     fn open_setting(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:739".to_string())
     }
     /// The RPC `OpenFilePointer` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:746` (96 bytes).
     fn open_file_pointer(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:746".to_string())
     }
     /// The RPC `InsertCodeAtCursor` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:753` (96 bytes).
     fn insert_code_at_cursor(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:753".to_string())
     }
     /// The RPC `LogEvent` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:760` (96 bytes).
     fn log_event(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:760".to_string())
     }
     /// The RPC `CheckTerminalShellSupport` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:766` (96 bytes).
     fn check_terminal_shell_support(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:766".to_string())
     }
     /// The RPC `ExecuteCommand` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:771` (96 bytes).
     fn execute_command(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:771".to_string())
     }
     /// The RPC `ShowTerminal` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:778` (96 bytes).
     fn show_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:778".to_string())
     }
     /// The RPC `SendTerminalInput` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:783` (96 bytes).
     fn send_terminal_input(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:783".to_string())
     }
     /// The RPC `TerminateCommand` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:788` (96 bytes).
     fn terminate_command(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:788".to_string())
     }
     /// The RPC `OpenVirtualFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:795` (96 bytes).
     fn open_virtual_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:795".to_string())
     }
     /// The RPC `SaveDocument` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:800` (96 bytes).
     fn save_document(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:800".to_string())
     }
     /// The RPC `ReadTerminal` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:805` (96 bytes).
     fn read_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:805".to_string())
     }
     /// The RPC `OpenTerminal` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:810` (96 bytes).
     fn open_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:810".to_string())
     }
     /// The RPC `GetLintErrors` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:815` (96 bytes).
     fn get_lint_errors(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:815".to_string())
     }
     /// The RPC `OpenDiffZones` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:820` (96 bytes).
     fn open_diff_zones(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:820".to_string())
     }
     /// The RPC `OpenExternalUrl` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:825` (96 bytes).
     fn open_external_url(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:825".to_string())
     }
     /// The RPC `HandleAsyncPostMessage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:831` (96 bytes).
     fn handle_async_post_message(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:831".to_string())
     }
     /// The RPC `PlaySound` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:836` (96 bytes).
     fn play_sound(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:836".to_string())
     }
     /// The RPC `OpenAntigravityRulesFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:842` (96 bytes).
     fn open_antigravity_rules_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:842".to_string())
     }
     /// The RPC `OpenPluginPage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:849` (96 bytes).
     fn open_plugin_page(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:849".to_string())
     }
     /// The RPC `OpenPluginConfigModal` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:856` (96 bytes).
     fn open_plugin_config_modal(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:856".to_string())
     }
     /// The RPC `OpenConfigurePluginsPage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:864` (96 bytes).
     fn open_configure_plugins_page(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:864".to_string())
     }
     /// The RPC `OpenConversationWorkspaceQuickPick` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:872` (96 bytes).
     fn open_conversation_workspace_quick_pick(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:872".to_string())
     }
     /// The RPC `FindAllReferences` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:879` (96 bytes).
     fn find_all_references(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:879".to_string())
     }
     /// The RPC `GetDefinition` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:886` (96 bytes).
     fn get_definition(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:886".to_string())
     }
     /// The RPC `TerminalResearchResult` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:894` (96 bytes).
     fn terminal_research_result(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:894".to_string())
     }
     /// The RPC `WriteCascadeEdit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:901` (96 bytes).
     fn write_cascade_edit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:901".to_string())
     }
     /// The RPC `EditNotebook` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:906` (96 bytes).
     fn edit_notebook(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:906".to_string())
     }
     /// The RPC `ReadNotebook` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:911` (96 bytes).
     fn read_notebook(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:911".to_string())
     }
     /// The RPC `ExecuteNotebook` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:916` (96 bytes).
     fn execute_notebook(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:916".to_string())
     }
     /// The RPC `StartAudioRecording` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:923` (96 bytes).
     fn start_audio_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:923".to_string())
     }
     /// The RPC `EndAudioRecording` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:930` (96 bytes).
     fn end_audio_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:930".to_string())
     }
     /// The RPC `GetCurrentAudioRecording` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:938` (96 bytes).
     fn get_current_audio_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:938".to_string())
     }
     /// The RPC `HandleProposeCodeExtensionVerification` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:946` (96 bytes).
     fn handle_propose_code_extension_verification(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:946".to_string())
     }
     /// The RPC `UpdateCascadeTrajectorySummaries` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:954` (96 bytes).
     fn update_cascade_trajectory_summaries(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:954".to_string())
     }
     /// The RPC `RunExtensionCode` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:961` (96 bytes).
     fn run_extension_code(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:961".to_string())
     }
     /// The RPC `UpdateDetailedViewWithCascadeInput` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:969` (96 bytes).
     fn update_detailed_view_with_cascade_input(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:969".to_string())
     }
     /// The RPC `GetSecretValue` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:976` (96 bytes).
     fn get_secret_value(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:976".to_string())
     }
     /// The RPC `StoreSecretValue` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:983` (96 bytes).
     fn store_secret_value(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:983".to_string())
     }
     /// The RPC `LaunchBrowser` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:988` (96 bytes).
     fn launch_browser(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:988".to_string())
     }
     /// The RPC `RestartUserStatusUpdater` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:996` (96 bytes).
     fn restart_user_status_updater(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:996".to_string())
     }
     /// The RPC `ShowConversationPicker` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1004` (96 bytes).
     fn show_conversation_picker(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1004".to_string())
     }
     /// The RPC `GetBrowserOnboardingPort` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1012` (96 bytes).
     fn get_browser_onboarding_port(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1012".to_string())
     }
     /// The RPC `GetChromeDevtoolsMcpUrl` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1020` (96 bytes).
     fn get_chrome_devtools_mcp_url(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1020".to_string())
     }
     /// The RPC `FocusIDEWindow` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1027` (96 bytes).
     fn focus_i_d_e_window(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1027".to_string())
     }
     /// The RPC `SmartFocusConversation` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1033` (96 bytes).
     fn smart_focus_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1033".to_string())
     }
     /// The RPC `IsAgentManagerEnabled` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1040` (96 bytes).
     fn is_agent_manager_enabled(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1040".to_string())
     }
     /// The RPC `RecordError` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1047` (96 bytes).
     fn record_error(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1047".to_string())
     }
     /// The RPC `SubscribeToUnifiedStateSyncTopic` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1053` (96 bytes).
     fn subscribe_to_unified_state_sync_topic(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1053".to_string())
     }
     /// The RPC `PushUnifiedStateSyncUpdate` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1059` (96 bytes).
     fn push_unified_state_sync_update(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1059".to_string())
     }
     /// The RPC `BroadcastConversationDeletion` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1067` (96 bytes).
     fn broadcast_conversation_deletion(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1067".to_string())
     }
     /// The RPC `Heartbeat` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1072` (96 bytes).
     fn heartbeat(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/extension_server_pb/extension_server_go_proto_connect/extension_server.connect.go:1072".to_string())
     }
 }
 
@@ -8043,1989 +8043,1989 @@ pub trait extensionServerService {
 pub trait languageServerService {
     /// The RPC `ProvideCompletionFeedback` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1027` (416 bytes).
     fn provide_completion_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1027".to_string())
     }
     /// The RPC `Heartbeat` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1037` (416 bytes).
     fn heartbeat(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1037".to_string())
     }
     /// The RPC `GetRemoteControlInfo` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1047` (416 bytes).
     fn get_remote_control_info(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1047".to_string())
     }
     /// The RPC `GetStatus` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1057` (416 bytes).
     fn get_status(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1057".to_string())
     }
     /// The RPC `GetCommandModelConfigs` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1067` (416 bytes).
     fn get_command_model_configs(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1067".to_string())
     }
     /// The RPC `GetCascadeModelConfigs` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1077` (416 bytes).
     fn get_cascade_model_configs(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1077".to_string())
     }
     /// The RPC `GetStandaloneDir` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1087` (416 bytes).
     fn get_standalone_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1087".to_string())
     }
     /// The RPC `RecordEvent` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1097` (416 bytes).
     fn record_event(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1097".to_string())
     }
     /// The RPC `RecordSidecarEvent` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1107` (416 bytes).
     fn record_sidecar_event(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1107".to_string())
     }
     /// The RPC `GetSidecars` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1117` (416 bytes).
     fn get_sidecars(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1117".to_string())
     }
     /// The RPC `SubscribeToSidecars` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1127` (608 bytes).
     fn subscribe_to_sidecars(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1127".to_string())
     }
     /// The RPC `GetSidecarEvents` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1146` (416 bytes).
     fn get_sidecar_events(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1146".to_string())
     }
     /// The RPC `GetSidecarLogs` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1156` (608 bytes).
     fn get_sidecar_logs(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1156".to_string())
     }
     /// The RPC `ListSidecarLogFiles` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1175` (416 bytes).
     fn list_sidecar_log_files(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1175".to_string())
     }
     /// The RPC `ManageSidecar` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1185` (416 bytes).
     fn manage_sidecar(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1185".to_string())
     }
     /// The RPC `ResolveSidecarConfig` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1195` (416 bytes).
     fn resolve_sidecar_config(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1195".to_string())
     }
     /// The RPC `RegisterGdmUser` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1205` (416 bytes).
     fn register_gdm_user(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1205".to_string())
     }
     /// The RPC `MigrateApiKey` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1215` (416 bytes).
     fn migrate_api_key(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1215".to_string())
     }
     /// The RPC `WellSupportedLanguages` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1225` (416 bytes).
     fn well_supported_languages(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1225".to_string())
     }
     /// The RPC `RecordSearchDocOpen` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1235` (416 bytes).
     fn record_search_doc_open(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1235".to_string())
     }
     /// The RPC `RecordSearchResultsView` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1245` (416 bytes).
     fn record_search_results_view(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1245".to_string())
     }
     /// The RPC `HandleStreamingCommand` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1255` (608 bytes).
     fn handle_streaming_command(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1255".to_string())
     }
     /// The RPC `GetMcpServerTemplates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1274` (416 bytes).
     fn get_mcp_server_templates(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1274".to_string())
     }
     /// The RPC `AddTrackedWorkspace` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1285` (416 bytes).
     fn add_tracked_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1285".to_string())
     }
     /// The RPC `RemoveTrackedWorkspace` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1296` (416 bytes).
     fn remove_tracked_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1296".to_string())
     }
     /// The RPC `SmartFocusConversation` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1306` (416 bytes).
     fn smart_focus_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1306".to_string())
     }
     /// The RPC `StatUri` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1316` (416 bytes).
     fn stat_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1316".to_string())
     }
     /// The RPC `ReadFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1326` (416 bytes).
     fn read_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1326".to_string())
     }
     /// The RPC `CheckDevToolsActivePort` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1336` (416 bytes).
     fn check_dev_tools_active_port(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1336".to_string())
     }
     /// The RPC `WriteFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1346` (416 bytes).
     fn write_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1346".to_string())
     }
     /// The RPC `CreateDebugBundle` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1356` (416 bytes).
     fn create_debug_bundle(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1356".to_string())
     }
     /// The RPC `UploadToDrive` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1366` (416 bytes).
     fn upload_to_drive(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1366".to_string())
     }
     /// The RPC `ReadDir` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1376` (416 bytes).
     fn read_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1376".to_string())
     }
     /// The RPC `DeleteFileOrDirectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1386` (416 bytes).
     fn delete_file_or_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1386".to_string())
     }
     /// The RPC `CreateDirectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1396` (416 bytes).
     fn create_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1396".to_string())
     }
     /// The RPC `WatchDirectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1406` (608 bytes).
     fn watch_directory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1406".to_string())
     }
     /// The RPC `GetKnowledgeItems` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1426` (416 bytes).
     fn get_knowledge_items(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1426".to_string())
     }
     /// The RPC `SetBrowserOpenConversation` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1436` (416 bytes).
     fn set_browser_open_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1436".to_string())
     }
     /// The RPC `GetBrowserOpenConversation` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1446` (416 bytes).
     fn get_browser_open_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1446".to_string())
     }
     /// The RPC `RefreshContextForIdeAction` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1456` (416 bytes).
     fn refresh_context_for_ide_action(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1456".to_string())
     }
     /// The RPC `GetMatchingContextScopeItems` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1466` (416 bytes).
     fn get_matching_context_scope_items(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1466".to_string())
     }
     /// The RPC `RecordChatFeedback` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1476` (416 bytes).
     fn record_chat_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1476".to_string())
     }
     /// The RPC `RecordChatPanelSession` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1486` (416 bytes).
     fn record_chat_panel_session(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1486".to_string())
     }
     /// The RPC `ShouldEnableUnleash` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1496` (416 bytes).
     fn should_enable_unleash(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1496".to_string())
     }
     /// The RPC `GetWorkspaceEditState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1506` (416 bytes).
     fn get_workspace_edit_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1506".to_string())
     }
     /// The RPC `GetRepoInfos` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1516` (416 bytes).
     fn get_repo_infos(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1516".to_string())
     }
     /// The RPC `ListGobRepos` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1526` (416 bytes).
     fn list_gob_repos(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1526".to_string())
     }
     /// The RPC `GetWorkspaceInfos` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1537` (416 bytes).
     fn get_workspace_infos(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1537".to_string())
     }
     /// The RPC `GetLocalUserInfo` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1547` (416 bytes).
     fn get_local_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1547".to_string())
     }
     /// The RPC `ResolveWorkspaceUrlPreview` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1557` (416 bytes).
     fn resolve_workspace_url_preview(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1557".to_string())
     }
     /// The RPC `SearchDriveFiles` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1567` (416 bytes).
     fn search_drive_files(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1567".to_string())
     }
     /// The RPC `ListContextProviders` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1577` (416 bytes).
     fn list_context_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1577".to_string())
     }
     /// The RPC `SearchContext` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1587` (416 bytes).
     fn search_context(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1587".to_string())
     }
     /// The RPC `ResolveContextUri` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1597` (416 bytes).
     fn resolve_context_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1597".to_string())
     }
     /// The RPC `GetChangelistStatus` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1607` (416 bytes).
     fn get_changelist_status(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1607".to_string())
     }
     /// The RPC `GetWorkspaceChangelists` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1617` (416 bytes).
     fn get_workspace_changelists(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1617".to_string())
     }
     /// The RPC `CreateWorktree` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1627` (416 bytes).
     fn create_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1627".to_string())
     }
     /// The RPC `DeleteWorktree` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1637` (416 bytes).
     fn delete_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1637".to_string())
     }
     /// The RPC `CheckoutWorktree` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1647` (416 bytes).
     fn checkout_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1647".to_string())
     }
     /// The RPC `GetWorktreeDiff` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1657` (416 bytes).
     fn get_worktree_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1657".to_string())
     }
     /// The RPC `GetBattleWorktreeDiff` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1667` (416 bytes).
     fn get_battle_worktree_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1667".to_string())
     }
     /// The RPC `CreateCitcWorkspace` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1677` (416 bytes).
     fn create_citc_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1677".to_string())
     }
     /// The RPC `SetWorkingDirectories` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1687` (416 bytes).
     fn set_working_directories(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1687".to_string())
     }
     /// The RPC `GetWorkingDirectories` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1697` (416 bytes).
     fn get_working_directories(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1697".to_string())
     }
     /// The RPC `GetJJWorktrees` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1707` (416 bytes).
     fn get_j_j_worktrees(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1707".to_string())
     }
     /// The RPC `GetRevisionArtifact` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1717` (416 bytes).
     fn get_revision_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1717".to_string())
     }
     /// The RPC `GetVersionControlState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1727` (416 bytes).
     fn get_version_control_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1727".to_string())
     }
     /// The RPC `WatchVersionControlState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1737` (608 bytes).
     fn watch_version_control_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1737".to_string())
     }
     /// The RPC `GetVersionControlFileContent` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1756` (416 bytes).
     fn get_version_control_file_content(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1756".to_string())
     }
     /// The RPC `GetCommitDetails` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1766` (416 bytes).
     fn get_commit_details(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1766".to_string())
     }
     /// The RPC `CheckoutCommit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1776` (416 bytes).
     fn checkout_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1776".to_string())
     }
     /// The RPC `DiscardFileChanges` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1786` (416 bytes).
     fn discard_file_changes(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1786".to_string())
     }
     /// The RPC `FigSync` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1796` (416 bytes).
     fn fig_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1796".to_string())
     }
     /// The RPC `FigCommit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1806` (416 bytes).
     fn fig_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1806".to_string())
     }
     /// The RPC `FigAmend` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1816` (416 bytes).
     fn fig_amend(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1816".to_string())
     }
     /// The RPC `FigUpload` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1826` (416 bytes).
     fn fig_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1826".to_string())
     }
     /// The RPC `JjSync` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1836` (416 bytes).
     fn jj_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1836".to_string())
     }
     /// The RPC `JjCommit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1846` (416 bytes).
     fn jj_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1846".to_string())
     }
     /// The RPC `JjSquash` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1856` (416 bytes).
     fn jj_squash(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1856".to_string())
     }
     /// The RPC `JjUpload` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1866` (416 bytes).
     fn jj_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1866".to_string())
     }
     /// The RPC `JjAbandon` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1876` (416 bytes).
     fn jj_abandon(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1876".to_string())
     }
     /// The RPC `CogSync` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1886` (416 bytes).
     fn cog_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1886".to_string())
     }
     /// The RPC `CogCommit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1896` (416 bytes).
     fn cog_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1896".to_string())
     }
     /// The RPC `CogUpload` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1906` (416 bytes).
     fn cog_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1906".to_string())
     }
     /// The RPC `CogSquash` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1916` (416 bytes).
     fn cog_squash(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1916".to_string())
     }
     /// The RPC `RepoSync` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1926` (416 bytes).
     fn repo_sync(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1926".to_string())
     }
     /// The RPC `RepoCommit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1936` (416 bytes).
     fn repo_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1936".to_string())
     }
     /// The RPC `RepoAmend` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1946` (416 bytes).
     fn repo_amend(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1946".to_string())
     }
     /// The RPC `RepoUpload` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1956` (416 bytes).
     fn repo_upload(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1956".to_string())
     }
     /// The RPC `GitStage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1966` (416 bytes).
     fn git_stage(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1966".to_string())
     }
     /// The RPC `GitUnstage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1976` (416 bytes).
     fn git_unstage(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1976".to_string())
     }
     /// The RPC `GitCommit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1986` (416 bytes).
     fn git_commit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1986".to_string())
     }
     /// The RPC `GitDiscard` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1996` (416 bytes).
     fn git_discard(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:1996".to_string())
     }
     /// The RPC `GitPush` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2006` (416 bytes).
     fn git_push(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2006".to_string())
     }
     /// The RPC `GenerateCommitMessage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2016` (416 bytes).
     fn generate_commit_message(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2016".to_string())
     }
     /// The RPC `RecordCommitMessageSave` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2026` (416 bytes).
     fn record_commit_message_save(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2026".to_string())
     }
     /// The RPC `UpdatePRForWorktree` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2036` (416 bytes).
     fn update_p_r_for_worktree(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2036".to_string())
     }
     /// The RPC `SendActionToChatPanel` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2047` (416 bytes).
     fn send_action_to_chat_panel(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2047".to_string())
     }
     /// The RPC `GetUserSettings` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2057` (416 bytes).
     fn get_user_settings(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2057".to_string())
     }
     /// The RPC `SetUserSettings` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2067` (416 bytes).
     fn set_user_settings(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2067".to_string())
     }
     /// The RPC `FetchUserInfo` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2077` (416 bytes).
     fn fetch_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2077".to_string())
     }
     /// The RPC `SetUserInfo` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2087` (416 bytes).
     fn set_user_info(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2087".to_string())
     }
     /// The RPC `GetDebugDiagnostics` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2097` (416 bytes).
     fn get_debug_diagnostics(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2097".to_string())
     }
     /// The RPC `DumpFlightRecorder` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2107` (416 bytes).
     fn dump_flight_recorder(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2107".to_string())
     }
     /// The RPC `DumpPprof` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2117` (416 bytes).
     fn dump_pprof(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2117".to_string())
     }
     /// The RPC `GetUserAnalyticsSummary` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2127` (416 bytes).
     fn get_user_analytics_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2127".to_string())
     }
     /// The RPC `GetUserStatus` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2137` (416 bytes).
     fn get_user_status(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2137".to_string())
     }
     /// The RPC `GetProfileData` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2147` (416 bytes).
     fn get_profile_data(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2147".to_string())
     }
     /// The RPC `GetChangelog` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2157` (416 bytes).
     fn get_changelog(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2157".to_string())
     }
     /// The RPC `SetupUniversitySandbox` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2167` (416 bytes).
     fn setup_university_sandbox(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2167".to_string())
     }
     /// The RPC `Exit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2177` (416 bytes).
     fn exit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2177".to_string())
     }
     /// The RPC `Restart` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2187` (416 bytes).
     fn restart(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2187".to_string())
     }
     /// The RPC `ResetOnboarding` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2198` (416 bytes).
     fn reset_onboarding(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2198".to_string())
     }
     /// The RPC `SkipOnboarding` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2209` (416 bytes).
     fn skip_onboarding(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2209".to_string())
     }
     /// The RPC `GetTermsOfService` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2220` (416 bytes).
     fn get_terms_of_service(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2220".to_string())
     }
     /// The RPC `AcceptTermsOfService` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2231` (416 bytes).
     fn accept_terms_of_service(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2231".to_string())
     }
     /// The RPC `ListLicenses` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2241` (416 bytes).
     fn list_licenses(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2241".to_string())
     }
     /// The RPC `SelectLicense` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2251` (416 bytes).
     fn select_license(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2251".to_string())
     }
     /// The RPC `SelfAssignLicense` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2261` (416 bytes).
     fn self_assign_license(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2261".to_string())
     }
     /// The RPC `GetUserTrajectoryDebug` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2271` (416 bytes).
     fn get_user_trajectory_debug(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2271".to_string())
     }
     /// The RPC `GetUserTrajectoryDescriptions` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2281` (416 bytes).
     fn get_user_trajectory_descriptions(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2281".to_string())
     }
     /// The RPC `StreamUserTrajectoryReactiveUpdates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2292` (608 bytes).
     fn stream_user_trajectory_reactive_updates(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2292".to_string())
     }
     /// The RPC `GetCascadeMemories` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2311` (416 bytes).
     fn get_cascade_memories(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2311".to_string())
     }
     /// The RPC `DeleteCascadeMemory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2321` (416 bytes).
     fn delete_cascade_memory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2321".to_string())
     }
     /// The RPC `UpdateCascadeMemory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2331` (416 bytes).
     fn update_cascade_memory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2331".to_string())
     }
     /// The RPC `GetUserMemories` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2341` (416 bytes).
     fn get_user_memories(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2341".to_string())
     }
     /// The RPC `UpdateConversationAnnotations` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2351` (416 bytes).
     fn update_conversation_annotations(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2351".to_string())
     }
     /// The RPC `StartCascade` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2361` (416 bytes).
     fn start_cascade(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2361".to_string())
     }
     /// The RPC `LoadSharedTrajectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2371` (416 bytes).
     fn load_shared_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2371".to_string())
     }
     /// The RPC `GetSlashCommands` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2381` (416 bytes).
     fn get_slash_commands(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2381".to_string())
     }
     /// The RPC `StartBattleMode` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2391` (416 bytes).
     fn start_battle_mode(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2391".to_string())
     }
     /// The RPC `GetContribVariants` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2401` (416 bytes).
     fn get_contrib_variants(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2401".to_string())
     }
     /// The RPC `EndBattleMode` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2411` (416 bytes).
     fn end_battle_mode(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2411".to_string())
     }
     /// The RPC `EliminateBattleModeArm` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2421` (416 bytes).
     fn eliminate_battle_mode_arm(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2421".to_string())
     }
     /// The RPC `SetOrVerifyStaticConfig` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2432` (416 bytes).
     fn set_or_verify_static_config(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2432".to_string())
     }
     /// The RPC `ForkConversation` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2442` (416 bytes).
     fn fork_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2442".to_string())
     }
     /// The RPC `CancelCascadeInvocation` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2452` (416 bytes).
     fn cancel_cascade_invocation(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2452".to_string())
     }
     /// The RPC `ForceStopCascadeTree` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2462` (416 bytes).
     fn force_stop_cascade_tree(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2462".to_string())
     }
     /// The RPC `CancelCascadeSteps` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2472` (416 bytes).
     fn cancel_cascade_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2472".to_string())
     }
     /// The RPC `SendStepsToBackground` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2483` (416 bytes).
     fn send_steps_to_background(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2483".to_string())
     }
     /// The RPC `SkipBrowserSubagent` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2494` (416 bytes).
     fn skip_browser_subagent(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2494".to_string())
     }
     /// The RPC `GetCascadeModelConfigData` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2504` (416 bytes).
     fn get_cascade_model_config_data(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2504".to_string())
     }
     /// The RPC `SendUserCascadeMessage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2514` (416 bytes).
     fn send_user_cascade_message(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2514".to_string())
     }
     /// The RPC `DetectBattleModeAutoTrigger` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2524` (416 bytes).
     fn detect_battle_mode_auto_trigger(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2524".to_string())
     }
     /// The RPC `SignalExecutableIdle` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2534` (416 bytes).
     fn signal_executable_idle(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2534".to_string())
     }
     /// The RPC `WaitForConversationFullyIdle` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2544` (416 bytes).
     fn wait_for_conversation_fully_idle(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2544".to_string())
     }
     /// The RPC `SendAllQueuedMessages` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2555` (416 bytes).
     fn send_all_queued_messages(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2555".to_string())
     }
     /// The RPC `DeleteQueuedUserInputStep` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2566` (416 bytes).
     fn delete_queued_user_input_step(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2566".to_string())
     }
     /// The RPC `RevertToCascadeStep` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2576` (416 bytes).
     fn revert_to_cascade_step(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2576".to_string())
     }
     /// The RPC `GetRevertPreview` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2586` (416 bytes).
     fn get_revert_preview(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2586".to_string())
     }
     /// The RPC `RecordUserStepSnapshot` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2596` (416 bytes).
     fn record_user_step_snapshot(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2596".to_string())
     }
     /// The RPC `GetAllCascadeTrajectories` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2606` (416 bytes).
     fn get_all_cascade_trajectories(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2606".to_string())
     }
     /// The RPC `HandleCascadeUserInteraction` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2616` (416 bytes).
     fn handle_cascade_user_interaction(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2616".to_string())
     }
     /// The RPC `AcknowledgeCascadeCodeEdit` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2626` (416 bytes).
     fn acknowledge_cascade_code_edit(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2626".to_string())
     }
     /// The RPC `AcknowledgeCodeActionStep` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2636` (416 bytes).
     fn acknowledge_code_action_step(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2636".to_string())
     }
     /// The RPC `GetCodeValidationStates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2646` (416 bytes).
     fn get_code_validation_states(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2646".to_string())
     }
     /// The RPC `DeleteCascadeTrajectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2656` (416 bytes).
     fn delete_cascade_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2656".to_string())
     }
     /// The RPC `GetConversationMetadata` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2666` (416 bytes).
     fn get_conversation_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2666".to_string())
     }
     /// The RPC `GetTurnDiff` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2676` (416 bytes).
     fn get_turn_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2676".to_string())
     }
     /// The RPC `GetTrajectoryFileDiffs` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2686` (416 bytes).
     fn get_trajectory_file_diffs(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2686".to_string())
     }
     /// The RPC `GetCodeActionDiff` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2696` (416 bytes).
     fn get_code_action_diff(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2696".to_string())
     }
     /// The RPC `InitializeCascadePanelState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2707` (416 bytes).
     fn initialize_cascade_panel_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2707".to_string())
     }
     /// The RPC `StreamCascadePanelReactiveUpdates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2718` (608 bytes).
     fn stream_cascade_panel_reactive_updates(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2718".to_string())
     }
     /// The RPC `StreamCascadeReactiveUpdates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2738` (608 bytes).
     fn stream_cascade_reactive_updates(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2738".to_string())
     }
     /// The RPC `StreamCascadeSummariesReactiveUpdates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2758` (608 bytes).
     fn stream_cascade_summaries_reactive_updates(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2758".to_string())
     }
     /// The RPC `StreamAgentStateUpdates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2777` (608 bytes).
     fn stream_agent_state_updates(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2777".to_string())
     }
     /// The RPC `RequestAgentStatePageUpdate` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2796` (416 bytes).
     fn request_agent_state_page_update(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2796".to_string())
     }
     /// The RPC `ForceBackgroundResearchRefresh` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2806` (416 bytes).
     fn force_background_research_refresh(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2806".to_string())
     }
     /// The RPC `ResolveOutstandingSteps` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2817` (416 bytes).
     fn resolve_outstanding_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2817".to_string())
     }
     /// The RPC `RefreshMcpServers` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2827` (416 bytes).
     fn refresh_mcp_servers(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2827".to_string())
     }
     /// The RPC `ToggleMcpServer` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2837` (416 bytes).
     fn toggle_mcp_server(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2837".to_string())
     }
     /// The RPC `GetMcpServerStates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2847` (416 bytes).
     fn get_mcp_server_states(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2847".to_string())
     }
     /// The RPC `SubscribeToMcpServerStates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2857` (608 bytes).
     fn subscribe_to_mcp_server_states(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2857".to_string())
     }
     /// The RPC `CompleteMcpOAuth` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2876` (416 bytes).
     fn complete_mcp_o_auth(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2876".to_string())
     }
     /// The RPC `DisconnectMcpOAuth` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2886` (416 bytes).
     fn disconnect_mcp_o_auth(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2886".to_string())
     }
     /// The RPC `StreamTerminalShellCommand` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2896` (480 bytes).
     fn stream_terminal_shell_command(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2896".to_string())
     }
     /// The RPC `CreateTerminal` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2909` (416 bytes).
     fn create_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2909".to_string())
     }
     /// The RPC `StreamTerminalOutput` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2919` (608 bytes).
     fn stream_terminal_output(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2919".to_string())
     }
     /// The RPC `SendTerminalInput` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2938` (416 bytes).
     fn send_terminal_input(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2938".to_string())
     }
     /// The RPC `CloseTerminal` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2948` (416 bytes).
     fn close_terminal(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2948".to_string())
     }
     /// The RPC `ListTerminals` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2958` (416 bytes).
     fn list_terminals(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2958".to_string())
     }
     /// The RPC `GetModelResponse` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2968` (416 bytes).
     fn get_model_response(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2968".to_string())
     }
     /// The RPC `SaveMediaAsArtifact` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2978` (416 bytes).
     fn save_media_as_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2978".to_string())
     }
     /// The RPC `DeleteMediaArtifact` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2988` (416 bytes).
     fn delete_media_artifact(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2988".to_string())
     }
     /// The RPC `GetWebDocsOptions` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2998` (416 bytes).
     fn get_web_docs_options(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:2998".to_string())
     }
     /// The RPC `UpdateDevExperiments` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3008` (416 bytes).
     fn update_dev_experiments(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3008".to_string())
     }
     /// The RPC `SetBaseExperiments` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3018` (416 bytes).
     fn set_base_experiments(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3018".to_string())
     }
     /// The RPC `GetUnleashData` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3028` (416 bytes).
     fn get_unleash_data(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3028".to_string())
     }
     /// The RPC `GetMendelFlags` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3038` (416 bytes).
     fn get_mendel_flags(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3038".to_string())
     }
     /// The RPC `GetModelStatuses` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3048` (416 bytes).
     fn get_model_statuses(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3048".to_string())
     }
     /// The RPC `GetAllWorkflows` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3058` (416 bytes).
     fn get_all_workflows(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3058".to_string())
     }
     /// The RPC `GetAllCustomAgentConfigs` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3068` (416 bytes).
     fn get_all_custom_agent_configs(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3068".to_string())
     }
     /// The RPC `CopyBuiltinWorkflowToWorkspace` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3078` (416 bytes).
     fn copy_builtin_workflow_to_workspace(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3078".to_string())
     }
     /// The RPC `GetAllRules` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3088` (416 bytes).
     fn get_all_rules(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3088".to_string())
     }
     /// The RPC `GetAllSkills` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3098` (416 bytes).
     fn get_all_skills(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3098".to_string())
     }
     /// The RPC `GetCustomizationStates` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3108` (416 bytes).
     fn get_customization_states(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3108".to_string())
     }
     /// The RPC `GetSkillMarketplaceLink` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3118` (416 bytes).
     fn get_skill_marketplace_link(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3118".to_string())
     }
     /// The RPC `GenerateSkillInstallationCL` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3128` (416 bytes).
     fn generate_skill_installation_c_l(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3128".to_string())
     }
     /// The RPC `SearchMarketplaceCustomizations` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3138` (416 bytes).
     fn search_marketplace_customizations(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3138".to_string())
     }
     /// The RPC `ScanSkillsConfigFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3148` (416 bytes).
     fn scan_skills_config_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3148".to_string())
     }
     /// The RPC `ListMcpResources` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3158` (416 bytes).
     fn list_mcp_resources(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3158".to_string())
     }
     /// The RPC `ListMcpPrompts` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3168` (416 bytes).
     fn list_mcp_prompts(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3168".to_string())
     }
     /// The RPC `GetMcpPrompt` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3178` (416 bytes).
     fn get_mcp_prompt(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3178".to_string())
     }
     /// The RPC `UpdateEnterpriseExperimentsFromUrl` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3188` (416 bytes).
     fn update_enterprise_experiments_from_url(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3188".to_string())
     }
     /// The RPC `ImportFromCursor` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3198` (416 bytes).
     fn import_from_cursor(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3198".to_string())
     }
     /// The RPC `CreateCustomizationFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3208` (416 bytes).
     fn create_customization_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3208".to_string())
     }
     /// The RPC `ListCustomizationPathsByFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3218` (416 bytes).
     fn list_customization_paths_by_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3218".to_string())
     }
     /// The RPC `UpdateCustomizationPathsFile` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3228` (416 bytes).
     fn update_customization_paths_file(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3228".to_string())
     }
     /// The RPC `GetTeamOrganizationalControls` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3238` (416 bytes).
     fn get_team_organizational_controls(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3238".to_string())
     }
     /// The RPC `RecordUserGrep` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3248` (416 bytes).
     fn record_user_grep(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3248".to_string())
     }
     /// The RPC `CreateTrajectoryShare` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3258` (416 bytes).
     fn create_trajectory_share(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3258".to_string())
     }
     /// The RPC `GetCascadeTrajectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3268` (416 bytes).
     fn get_cascade_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3268".to_string())
     }
     /// The RPC `GetArtifactSnapshots` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3278` (416 bytes).
     fn get_artifact_snapshots(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3278".to_string())
     }
     /// The RPC `GetUserTrajectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3288` (416 bytes).
     fn get_user_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3288".to_string())
     }
     /// The RPC `GetCascadeTrajectorySteps` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3298` (416 bytes).
     fn get_cascade_trajectory_steps(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3298".to_string())
     }
     /// The RPC `GetCascadeTrajectoryGeneratorMetadata` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3308` (416 bytes).
     fn get_cascade_trajectory_generator_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3308".to_string())
     }
     /// The RPC `GetCascadeTrajectoryExecutorMetadatas` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3318` (416 bytes).
     fn get_cascade_trajectory_executor_metadatas(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3318".to_string())
     }
     /// The RPC `GetPatchAndCodeChange` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3328` (416 bytes).
     fn get_patch_and_code_change(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3328".to_string())
     }
     /// The RPC `ConvertTrajectoryToMarkdown` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3338` (416 bytes).
     fn convert_trajectory_to_markdown(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3338".to_string())
     }
     /// The RPC `LoadTrajectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3348` (416 bytes).
     fn load_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3348".to_string())
     }
     /// The RPC `ImportProjectFromUrl` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3358` (416 bytes).
     fn import_project_from_url(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3358".to_string())
     }
     /// The RPC `GetAvailableCascadePlugins` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3368` (416 bytes).
     fn get_available_cascade_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3368".to_string())
     }
     /// The RPC `InstallCascadePlugin` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3378` (416 bytes).
     fn install_cascade_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3378".to_string())
     }
     /// The RPC `GetCascadePluginById` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3388` (416 bytes).
     fn get_cascade_plugin_by_id(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3388".to_string())
     }
     /// The RPC `GetAllPlugins` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3398` (416 bytes).
     fn get_all_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3398".to_string())
     }
     /// The RPC `SubscribeToPlugins` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3408` (608 bytes).
     fn subscribe_to_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3408".to_string())
     }
     /// The RPC `GetPlugin` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3427` (416 bytes).
     fn get_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3427".to_string())
     }
     /// The RPC `ResolveCommandPlugin` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3437` (416 bytes).
     fn resolve_command_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3437".to_string())
     }
     /// The RPC `ListPluginAuthProviders` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3447` (416 bytes).
     fn list_plugin_auth_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3447".to_string())
     }
     /// The RPC `SignInPluginAuthProvider` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3457` (416 bytes).
     fn sign_in_plugin_auth_provider(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3457".to_string())
     }
     /// The RPC `SignOutPluginAuthProvider` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3467` (416 bytes).
     fn sign_out_plugin_auth_provider(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3467".to_string())
     }
     /// The RPC `StartPluginAuthSignIn` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3477` (416 bytes).
     fn start_plugin_auth_sign_in(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3477".to_string())
     }
     /// The RPC `GetBuildWithGooglePlugins` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3487` (416 bytes).
     fn get_build_with_google_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3487".to_string())
     }
     /// The RPC `DownloadBuildWithGooglePlugin` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3497` (416 bytes).
     fn download_build_with_google_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3497".to_string())
     }
     /// The RPC `DeletePlugin` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3507` (416 bytes).
     fn delete_plugin(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3507".to_string())
     }
     /// The RPC `DeleteSkill` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3517` (416 bytes).
     fn delete_skill(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3517".to_string())
     }
     /// The RPC `SearchMarketplace` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3527` (416 bytes).
     fn search_marketplace(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3527".to_string())
     }
     /// The RPC `GetMarketplaceCustomization` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3537` (416 bytes).
     fn get_marketplace_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3537".to_string())
     }
     /// The RPC `GetMarketplaceBundles` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3547` (416 bytes).
     fn get_marketplace_bundles(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3547".to_string())
     }
     /// The RPC `InstallCustomization` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3557` (416 bytes).
     fn install_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3557".to_string())
     }
     /// The RPC `UpdateCustomization` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3567` (416 bytes).
     fn update_customization(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3567".to_string())
     }
     /// The RPC `GetAgentScripts` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3577` (416 bytes).
     fn get_agent_scripts(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3577".to_string())
     }
     /// The RPC `ListProfiles` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3588` (416 bytes).
     fn list_profiles(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3588".to_string())
     }
     /// The RPC `SaveAgentScriptCommandSpec` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3599` (416 bytes).
     fn save_agent_script_command_spec(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3599".to_string())
     }
     /// The RPC `RecordLints` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3609` (416 bytes).
     fn record_lints(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3609".to_string())
     }
     /// The RPC `ReplayGroundTruthTrajectory` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3620` (416 bytes).
     fn replay_ground_truth_trajectory(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3620".to_string())
     }
     /// The RPC `LoadReplayConversation` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3630` (416 bytes).
     fn load_replay_conversation(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3630".to_string())
     }
     /// The RPC `RecordInteractiveCascadeFeedback` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3640` (416 bytes).
     fn record_interactive_cascade_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3640".to_string())
     }
     /// The RPC `GetCascadeNuxes` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3650` (416 bytes).
     fn get_cascade_nuxes(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3650".to_string())
     }
     /// The RPC `RegisterInteraction` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3660` (416 bytes).
     fn register_interaction(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3660".to_string())
     }
     /// The RPC `GetTranscription` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3670` (416 bytes).
     fn get_transcription(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3670".to_string())
     }
     /// The RPC `StreamAudioTranscription` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3680` (608 bytes).
     fn stream_audio_transcription(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3680".to_string())
     }
     /// The RPC `SendAudioChunk` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3699` (416 bytes).
     fn send_audio_chunk(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3699".to_string())
     }
     /// The RPC `EndAudioSession` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3709` (416 bytes).
     fn end_audio_session(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3709".to_string())
     }
     /// The RPC `StartNarration` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3719` (608 bytes).
     fn start_narration(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3719".to_string())
     }
     /// The RPC `SendNarrationTurn` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3738` (416 bytes).
     fn send_narration_turn(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3738".to_string())
     }
     /// The RPC `EndNarration` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3748` (416 bytes).
     fn end_narration(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3748".to_string())
     }
     /// The RPC `GetInputCompletion` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3758` (416 bytes).
     fn get_input_completion(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3758".to_string())
     }
     /// The RPC `SendInputCompletionFeedback` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3768` (416 bytes).
     fn send_input_completion_feedback(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3768".to_string())
     }
     /// The RPC `GetStaticExperimentStatus` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3778` (416 bytes).
     fn get_static_experiment_status(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3778".to_string())
     }
     /// The RPC `RecordAnalyticsEvent` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3788` (416 bytes).
     fn record_analytics_event(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3788".to_string())
     }
     /// The RPC `RecordError` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3798` (416 bytes).
     fn record_error(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3798".to_string())
     }
     /// The RPC `RecordObservabilityData` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3808` (416 bytes).
     fn record_observability_data(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3808".to_string())
     }
     /// The RPC `ListPages` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3818` (416 bytes).
     fn list_pages(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3818".to_string())
     }
     /// The RPC `BrowserValidateCascadeOrCancelOverlay` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3828` (416 bytes).
     fn browser_validate_cascade_or_cancel_overlay(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3828".to_string())
     }
     /// The RPC `OpenUrl` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3838` (416 bytes).
     fn open_url(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3838".to_string())
     }
     /// The RPC `FocusUserPage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3848` (416 bytes).
     fn focus_user_page(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3848".to_string())
     }
     /// The RPC `AddToBrowserWhitelist` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3858` (416 bytes).
     fn add_to_browser_whitelist(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3858".to_string())
     }
     /// The RPC `CaptureConsoleLogs` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3868` (416 bytes).
     fn capture_console_logs(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3868".to_string())
     }
     /// The RPC `StartScreenRecording` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3879` (416 bytes).
     fn start_screen_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3879".to_string())
     }
     /// The RPC `SaveScreenRecording` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3890` (416 bytes).
     fn save_screen_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3890".to_string())
     }
     /// The RPC `GetBrowserWhitelistFilePath` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3900` (416 bytes).
     fn get_browser_whitelist_file_path(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3900".to_string())
     }
     /// The RPC `HandleScreenRecording` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3910` (416 bytes).
     fn handle_screen_recording(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3910".to_string())
     }
     /// The RPC `GetAllBrowserWhitelistedUrls` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3920` (416 bytes).
     fn get_all_browser_whitelisted_urls(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3920".to_string())
     }
     /// The RPC `CaptureScreenshot` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3930` (416 bytes).
     fn capture_screenshot(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3930".to_string())
     }
     /// The RPC `SmartOpenBrowser` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3940` (416 bytes).
     fn smart_open_browser(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3940".to_string())
     }
     /// The RPC `SimulateSegFault` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3950` (416 bytes).
     fn simulate_seg_fault(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3950".to_string())
     }
     /// The RPC `ReconnectExtensionServer` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3960` (416 bytes).
     fn reconnect_extension_server(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3960".to_string())
     }
     /// The RPC `SetCloudCodeURL` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3970` (416 bytes).
     fn set_cloud_code_u_r_l(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3970".to_string())
     }
     /// The RPC `GetTokenBase` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3980` (416 bytes).
     fn get_token_base(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3980".to_string())
     }
     /// The RPC `RunCommand` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3991` (416 bytes).
     fn run_command(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:3991".to_string())
     }
     /// The RPC `ValidateTerminalSetupScript` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4001` (416 bytes).
     fn validate_terminal_setup_script(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4001".to_string())
     }
     /// The RPC `JetboxWriteState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4011` (416 bytes).
     fn jetbox_write_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4011".to_string())
     }
     /// The RPC `JetboxSubscribeToState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4021` (608 bytes).
     fn jetbox_subscribe_to_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4021".to_string())
     }
     /// The RPC `JetboxReadAppState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4040` (416 bytes).
     fn jetbox_read_app_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4040".to_string())
     }
     /// The RPC `JetboxReadUserConfig` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4050` (416 bytes).
     fn jetbox_read_user_config(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4050".to_string())
     }
     /// The RPC `JetboxWriteSummary` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4060` (416 bytes).
     fn jetbox_write_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4060".to_string())
     }
     /// The RPC `JetboxDeleteSummary` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4070` (416 bytes).
     fn jetbox_delete_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4070".to_string())
     }
     /// The RPC `JetboxSubscribeToSummaries` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4080` (608 bytes).
     fn jetbox_subscribe_to_summaries(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4080".to_string())
     }
     /// The RPC `JetboxSubscribeToGcertState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4099` (608 bytes).
     fn jetbox_subscribe_to_gcert_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4099".to_string())
     }
     /// The RPC `JetboxSubscribeToOAuthState` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4118` (608 bytes).
     fn jetbox_subscribe_to_o_auth_state(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4118".to_string())
     }
     /// The RPC `SearchFiles` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4137` (416 bytes).
     fn search_files(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4137".to_string())
     }
     /// The RPC `SearchCode` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4147` (416 bytes).
     fn search_code(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4147".to_string())
     }
     /// The RPC `StreamSearchCode` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4157` (608 bytes).
     fn stream_search_code(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4157".to_string())
     }
     /// The RPC `SearchConversations` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4176` (416 bytes).
     fn search_conversations(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4176".to_string())
     }
     /// The RPC `GetAgentTeamMetadata` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4186` (416 bytes).
     fn get_agent_team_metadata(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4186".to_string())
     }
     /// The RPC `GetCodeFrequencyForRepo` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4196` (416 bytes).
     fn get_code_frequency_for_repo(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4196".to_string())
     }
     /// The RPC `SendAgentMessage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4206` (416 bytes).
     fn send_agent_message(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4206".to_string())
     }
     /// The RPC `DeleteAgentMessage` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4216` (416 bytes).
     fn delete_agent_message(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4216".to_string())
     }
     /// The RPC `GetLoadCodeAssist` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4226` (416 bytes).
     fn get_load_code_assist(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4226".to_string())
     }
     /// The RPC `GetAvailableModels` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4236` (416 bytes).
     fn get_available_models(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4236".to_string())
     }
     /// The RPC `RetrieveUserQuotaSummary` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4246` (416 bytes).
     fn retrieve_user_quota_summary(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4246".to_string())
     }
     /// The RPC `CreateProject` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4256` (416 bytes).
     fn create_project(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4256".to_string())
     }
     /// The RPC `CreateMagicProject` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4266` (416 bytes).
     fn create_magic_project(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4266".to_string())
     }
     /// The RPC `UpdateProject` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4276` (416 bytes).
     fn update_project(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4276".to_string())
     }
     /// The RPC `DeleteProject` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4286` (416 bytes).
     fn delete_project(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4286".to_string())
     }
     /// The RPC `GenerateEnvironmentName` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4296` (416 bytes).
     fn generate_environment_name(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4296".to_string())
     }
     /// The RPC `AddEnvironmentToProject` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4306` (416 bytes).
     fn add_environment_to_project(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4306".to_string())
     }
     /// The RPC `ResolveFolder` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4316` (416 bytes).
     fn resolve_folder(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4316".to_string())
     }
     /// The RPC `ProjectUpdatesStream` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4326` (608 bytes).
     fn project_updates_stream(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4326".to_string())
     }
     /// The RPC `ReadProject` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4345` (416 bytes).
     fn read_project(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4345".to_string())
     }
     /// The RPC `ReadProjects` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4355` (416 bytes).
     fn read_projects(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4355".to_string())
     }
     /// The RPC `ListResourceProviders` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4365` (416 bytes).
     fn list_resource_providers(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4365".to_string())
     }
     /// The RPC `ListAvailableResources` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4375` (416 bytes).
     fn list_available_resources(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4375".to_string())
     }
     /// The RPC `ListRemotePlugins` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4385` (416 bytes).
     fn list_remote_plugins(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4385".to_string())
     }
     /// The RPC `GetDefaultProjectDir` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4395` (416 bytes).
     fn get_default_project_dir(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4395".to_string())
     }
     /// The RPC `GetAuthStatus` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4405` (416 bytes).
     fn get_auth_status(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4405".to_string())
     }
     /// The RPC `LoginWithBrowser` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4416` (416 bytes).
     fn login_with_browser(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4416".to_string())
     }
     /// The RPC `Login` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4426` (416 bytes).
     fn login(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4426".to_string())
     }
     /// The RPC `AuthLogout` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4436` (416 bytes).
     fn auth_logout(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4436".to_string())
     }
     /// The RPC `HasAuthToken` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4446` (416 bytes).
     fn has_auth_token(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4446".to_string())
     }
     /// The RPC `ValidateProject` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4456` (416 bytes).
     fn validate_project(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4456".to_string())
     }
     /// The RPC `GetGrantedScopes` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4466` (416 bytes).
     fn get_granted_scopes(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4466".to_string())
     }
     /// The RPC `CreateScratchProjectFolder` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4476` (416 bytes).
     fn create_scratch_project_folder(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4476".to_string())
     }
     /// The RPC `SetupJetskiChat` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4486` (608 bytes).
     fn setup_jetski_chat(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4486".to_string())
     }
     /// The RPC `GetServerConfiguration` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4505` (416 bytes).
     fn get_server_configuration(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4505".to_string())
     }
     /// The RPC `GetCapabilities` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4515` (416 bytes).
     fn get_capabilities(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4515".to_string())
     }
     /// The RPC `FetchAdminControls` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4525` (416 bytes).
     fn fetch_admin_controls(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4525".to_string())
     }
     /// The RPC `GetHover` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4535` (416 bytes).
     fn get_hover(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4535".to_string())
     }
     /// The RPC `ApplyUpdate` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4545` (416 bytes).
     fn apply_update(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4545".to_string())
     }
     /// The RPC `GetUpdateStatus` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4555` (416 bytes).
     fn get_update_status(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/language_server_pb/language_server_grpc.pb.go:4555".to_string())
     }
 }
 
@@ -10033,21 +10033,21 @@ pub trait languageServerService {
 pub trait contextProviderService {
     /// The RPC `Probe` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/plugin_context_pb/plugin_context_go_proto_stdiorpc/plugin_context.stdiorpc.go:51` (208 bytes).
     fn probe(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/plugin_context_pb/plugin_context_go_proto_stdiorpc/plugin_context.stdiorpc.go:51".to_string())
     }
     /// The RPC `Search` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/plugin_context_pb/plugin_context_go_proto_stdiorpc/plugin_context.stdiorpc.go:59` (208 bytes).
     fn search(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/plugin_context_pb/plugin_context_go_proto_stdiorpc/plugin_context.stdiorpc.go:59".to_string())
     }
     /// The RPC `ResolveUri` of the original.
     ///
-    /// The handler of the original was not found in the symbol table.
+    /// The original implements it at `blaze-out/arm-opt/bin/third_party/jetski/plugin_context_pb/plugin_context_go_proto_stdiorpc/plugin_context.stdiorpc.go:67` (208 bytes).
     fn resolve_uri(&self, request: serde_json::Value) -> Result<serde_json::Value, String> {
-        Err("not implemented yet".to_string())
+        Err("not implemented yet: the original does it at blaze-out/arm-opt/bin/third_party/jetski/plugin_context_pb/plugin_context_go_proto_stdiorpc/plugin_context.stdiorpc.go:67".to_string())
     }
 }
 

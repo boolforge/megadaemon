@@ -53,7 +53,7 @@ fn handlers(data: &[u8], path: &str) -> Vec<(String, String, String, i32, u64)> 
     let mut out = Vec::new();
     for f in &export.functions {
         // The implementation of a service: the receiver is the service.
-        if !f.name.contains("Service).") || f.name.contains("ServiceClient).") {
+        if !f.name.contains("Service).") && !f.name.contains("ServiceClient).") {
             continue;
         }
         let Some((receiver, method)) = f.name.rsplit_once(").") else {
@@ -63,6 +63,11 @@ fn handlers(data: &[u8], path: &str) -> Vec<(String, String, String, i32, u64)> 
             Some((_, s)) => s.to_string(),
             None => receiver.to_string(),
         };
+        // The client of the connectrpc: the service is the same one.
+        let service = service
+            .strip_suffix("Client")
+            .unwrap_or(&service)
+            .to_string();
         if !service.ends_with("Service") {
             continue;
         }
