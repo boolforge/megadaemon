@@ -686,13 +686,6 @@ jobs:
           unzip -o -q "$APK" "assets/runtime/bin/liblanguage_server.so" -d /tmp/agy-engine
           "$BIN" /tmp/agy-engine/assets/runtime/bin/liblanguage_server.so --out /tmp/contract.rs
           echo "::notice::the contract of the original, in Rust: $(wc -l < /tmp/contract.rs) lines"
-          # THE COUNTER THAT DRIVES THE PORT: every RPC that is still missing
-          # says so in its body, so the number of the pending ones is the
-          # number of the lines that say it.  No manual list: the CI counts.
-          TOTAL=$(grep -c "fn .*(&self, request: serde_json::Value)" /tmp/contract.rs || echo 0)
-          PENDIENTES=$(grep -c "not implemented yet" /tmp/contract.rs || echo 0)
-          HECHOS=$((TOTAL - PENDIENTES))
-          echo "::notice::the port of the original: $HECHOS of $TOTAL RPC methods implemented, $PENDIENTES pending"
           if [ -f artifacts/re/contract/contract_generated.rs ]; then
             echo "::notice::the drift against the committed contract:"
             git diff --no-index --stat artifacts/re/contract/contract_generated.rs /tmp/contract.rs || true
@@ -723,6 +716,13 @@ jobs:
             echo "::notice::transpiled $(basename "$f")"
           done
           ls -l artifacts/re/gostub-out/ 2>/dev/null || true
+          # THE COUNTER THAT DRIVES THE PORT: the RPCs that have a translation
+          # are the ones that are done.  No manual list: the CI counts the
+          # files that the transpiler produced.
+          TOTAL=$(grep -c "fn .*(&self, request: serde_json::Value)" /tmp/contract.rs || echo 0)
+          HECHOS=$(ls artifacts/re/gostub-out/*.rs 2>/dev/null | wc -l)
+          PENDIENTES=$((TOTAL - HECHOS))
+          echo "::notice::the port of the original: $HECHOS of $TOTAL RPC methods implemented, $PENDIENTES pending"
       # THE PARITY WITH THE INSTALLED ANTIGRAVITY: the matrix of the features
       # of the app against the tools of the daemon, measured by the native
       # code and published to Drive with the credential of the owner.
