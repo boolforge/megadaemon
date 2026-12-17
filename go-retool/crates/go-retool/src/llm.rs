@@ -165,7 +165,9 @@ pub fn providers() -> &'static [Provider] {
             name: "zai",
             shape: Shape::OpenAi,
             base: "https://api.z.ai/api/paas/v4/chat/completions",
-            model: "glm-4-flash",
+            // MEASURED (the vault of the phone, 2026-12-17): the model of
+            // the vault (zai-glm-free) answers with HTTP 200.
+            model: "zai-glm-free",
             env: Some("ZAI_API_KEY"),
             signup: true,
             pace_secs: 0,
@@ -176,6 +178,33 @@ pub fn providers() -> &'static [Provider] {
             base: "https://api.cohere.com/v2/chat/completions",
             model: "command-a-03-2025",
             env: Some("COHERE_API_KEY"),
+            signup: true,
+            pace_secs: 0,
+        },
+        // THE TIER THAT COSTS NOTHING AND NEEDS NO SIGNUP: the endpoint of
+        // OVHcloud answers HTTP 200 with NO key (MEASURED by the main
+        // agent, 2026-12-17), and it has TWO models, so it has TWO
+        // budgets.  It is the one that can carry the bulk of the core.
+        Provider {
+            name: "ovhcloud",
+            shape: Shape::OpenAi,
+            base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+            model: "qwen3.6-35b-a3b",
+            env: None,
+            signup: false,
+            pace_secs: 0,
+        },
+        // THE TIER THAT IS PAID: the key of the vault answers (MEASURED
+        // live, 2026-12-17: MiniMax-M3.1-Flash -> HTTP 200), but it spends
+        // the credit of the owner, so it is the LAST of the rotation: the
+        // free tiers carry the bulk of the work and this one only what is
+        // left.
+        Provider {
+            name: "minimax",
+            shape: Shape::OpenAi,
+            base: "https://api.minimax.io/v1/chat/completions",
+            model: "MiniMax-M3.1-Flash",
+            env: Some("MINIMAX_API_KEY"),
             signup: true,
             pace_secs: 0,
         },

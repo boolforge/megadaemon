@@ -213,8 +213,14 @@ impl LanguageServerService for Engine {
     }
 
     // >>> BEGIN GENERATED PORT BODIES (the parasite: the free LLMs) >>>
-    fn accept_terms_of_service(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse, PortError>{
-        Engine::accept_terms_of_service(self, request)
+fn accept_terms_of_service(
+    &self,
+    request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceRequest,
+) -> Result<
+    crate::antigravity_rpc::contract::google_cloud_aiplatform_master::AcceptTermsOfServiceResponse,
+    PortError,
+    >{
+        super::llm_bodies::llm_body_accept_terms_of_service(self, request)
     }
     fn acknowledge_cascade_code_edit(
         &self,
@@ -223,7 +229,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCascadeCodeEditResponse,
         PortError,
     > {
-        Engine::acknowledge_cascade_code_edit(self, request)
+        super::llm_bodies::llm_body_acknowledge_cascade_code_edit(self, request)
     }
     fn acknowledge_code_action_step(
         &self,
@@ -232,7 +238,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::AcknowledgeCodeActionStepResponse,
         PortError,
     > {
-        Engine::acknowledge_code_action_step(self, request)
+        super::llm_bodies::llm_body_acknowledge_code_action_step(self, request)
     }
     fn add_tracked_workspace(
         &self,
@@ -241,7 +247,16 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceResponse,
         PortError,
     > {
-        Engine::add_tracked_workspace(self, request)
+        super::llm_bodies::llm_body_add_tracked_workspace(self, request)
+    }
+    fn apply_update(
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::ApplyUpdateResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_apply_update(self, request)
     }
     fn cancel_cascade_invocation(
         &self,
@@ -250,7 +265,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::CancelCascadeInvocationResponse,
         PortError,
     > {
-        Engine::cancel_cascade_invocation(self, request)
+        super::llm_bodies::llm_body_cancel_cascade_invocation(self, request)
     }
     fn check_dev_tools_active_port(
         &self,
@@ -259,21 +274,21 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortResponse,
         PortError,
     > {
-        Engine::check_dev_tools_active_port(self, request)
+        super::llm_bodies::llm_body_check_dev_tools_active_port(self, request)
     }
     fn checkout_commit(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutCommitResponse, PortError>
     {
-        Engine::checkout_commit(self, request)
+        super::llm_bodies::llm_body_checkout_commit(self, request)
     }
     fn checkout_worktree(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CheckoutWorktreeResponse, PortError>
     {
-        Engine::checkout_worktree(self, request)
+        super::llm_bodies::llm_body_checkout_worktree(self, request)
     }
     fn close_terminal(
         &self,
@@ -282,38 +297,38 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::antigravity_localharness::CloseTerminalResponse,
         PortError,
     > {
-        Engine::close_terminal(self, request)
+        super::llm_bodies::llm_body_close_terminal(self, request)
     }
     fn cog_commit(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogCommitResponse, PortError> {
-        Engine::cog_commit(self, request)
+        super::llm_bodies::llm_body_cog_commit(self, request)
     }
     fn cog_squash(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogSquashResponse, PortError> {
-        Engine::cog_squash(self, request)
+        super::llm_bodies::llm_body_cog_squash(self, request)
     }
     fn cog_sync(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogSyncResponse, PortError> {
-        Engine::cog_sync(self, request)
+        super::llm_bodies::llm_body_cog_sync(self, request)
     }
     fn cog_upload(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CogUploadResponse, PortError> {
-        Engine::cog_upload(self, request)
+        super::llm_bodies::llm_body_cog_upload(self, request)
     }
     fn complete_mcp_o_auth(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CompleteMcpOAuthResponse, PortError>
     {
-        Engine::complete_mcp_o_auth(self, request)
+        super::llm_bodies::llm_body_complete_mcp_o_auth(self, request)
     }
     fn copy_builtin_workflow_to_workspace(
         &self,
@@ -322,7 +337,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::CopyBuiltinWorkflowToWorkspaceResponse,
         PortError,
     > {
-        Engine::copy_builtin_workflow_to_workspace(self, request)
+        super::llm_bodies::llm_body_copy_builtin_workflow_to_workspace(self, request)
     }
     fn create_citc_workspace(
         &self,
@@ -331,14 +346,21 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceResponse,
         PortError,
     > {
-        Engine::create_citc_workspace(self, request)
+        super::llm_bodies::llm_body_create_citc_workspace(self, request)
+    }
+    fn create_debug_bundle(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateDebugBundleResponse, PortError>
+    {
+        super::llm_bodies::llm_body_create_debug_bundle(self, request)
     }
     fn create_worktree(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CreateWorktreeResponse, PortError>
     {
-        Engine::create_worktree(self, request)
+        super::llm_bodies::llm_body_create_worktree(self, request)
     }
     fn delete_cascade_memory(
         &self,
@@ -347,7 +369,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeMemoryResponse,
         PortError,
     > {
-        Engine::delete_cascade_memory(self, request)
+        super::llm_bodies::llm_body_delete_cascade_memory(self, request)
     }
     fn delete_cascade_trajectory(
         &self,
@@ -356,7 +378,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::DeleteCascadeTrajectoryResponse,
         PortError,
     > {
-        Engine::delete_cascade_trajectory(self, request)
+        super::llm_bodies::llm_body_delete_cascade_trajectory(self, request)
     }
     fn delete_queued_user_input_step(
         &self,
@@ -365,7 +387,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::DeleteQueuedUserInputStepResponse,
         PortError,
     > {
-        Engine::delete_queued_user_input_step(self, request)
+        super::llm_bodies::llm_body_delete_queued_user_input_step(self, request)
     }
     fn detect_battle_mode_auto_trigger(
         &self,
@@ -374,16 +396,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::DetectBattleModeAutoTriggerResponse,
         PortError,
     > {
-        Engine::detect_battle_mode_auto_trigger(self, request)
-    }
-    fn discard_file_changes(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::DiscardFileChangesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::DiscardFileChangesResponse,
-        PortError,
-    > {
-        Engine::discard_file_changes(self, request)
+        super::llm_bodies::llm_body_detect_battle_mode_auto_trigger(self, request)
     }
     fn disconnect_mcp_o_auth(
         &self,
@@ -392,7 +405,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::DisconnectMcpOAuthResponse,
         PortError,
     > {
-        Engine::disconnect_mcp_o_auth(self, request)
+        super::llm_bodies::llm_body_disconnect_mcp_o_auth(self, request)
     }
     fn dump_flight_recorder(
         &self,
@@ -401,7 +414,13 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::DumpFlightRecorderResponse,
         PortError,
     > {
-        Engine::dump_flight_recorder(self, request)
+        super::llm_bodies::llm_body_dump_flight_recorder(self, request)
+    }
+    fn dump_pprof(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::DumpPprofResponse, PortError> {
+        super::llm_bodies::llm_body_dump_pprof(self, request)
     }
     fn eliminate_battle_mode_arm(
         &self,
@@ -410,37 +429,37 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::EliminateBattleModeArmResponse,
         PortError,
     > {
-        Engine::eliminate_battle_mode_arm(self, request)
+        super::llm_bodies::llm_body_eliminate_battle_mode_arm(self, request)
     }
     fn exit(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ExitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ExitResponse, PortError> {
-        Engine::exit(self, request)
+        super::llm_bodies::llm_body_exit(self, request)
     }
     fn fig_amend(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigAmendResponse, PortError> {
-        Engine::fig_amend(self, request)
+        super::llm_bodies::llm_body_fig_amend(self, request)
     }
     fn fig_commit(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigCommitResponse, PortError> {
-        Engine::fig_commit(self, request)
+        super::llm_bodies::llm_body_fig_commit(self, request)
     }
     fn fig_sync(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigSyncResponse, PortError> {
-        Engine::fig_sync(self, request)
+        super::llm_bodies::llm_body_fig_sync(self, request)
     }
     fn fig_upload(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::FigUploadResponse, PortError> {
-        Engine::fig_upload(self, request)
+        super::llm_bodies::llm_body_fig_upload(self, request)
     }
     fn force_background_research_refresh(
         &self,
@@ -449,7 +468,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::ForceBackgroundResearchRefreshResponse,
         PortError,
     > {
-        Engine::force_background_research_refresh(self, request)
+        super::llm_bodies::llm_body_force_background_research_refresh(self, request)
     }
     fn force_stop_cascade_tree(
         &self,
@@ -458,7 +477,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::ForceStopCascadeTreeResponse,
         PortError,
     > {
-        Engine::force_stop_cascade_tree(self, request)
+        super::llm_bodies::llm_body_force_stop_cascade_tree(self, request)
     }
     fn generate_skill_installation_c_l(
         &self,
@@ -467,7 +486,16 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GenerateSkillInstallationCLResponse,
         PortError,
     > {
-        Engine::generate_skill_installation_c_l(self, request)
+        super::llm_bodies::llm_body_generate_skill_installation_c_l(self, request)
+    }
+    fn get_all_cascade_trajectories(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCascadeTrajectoriesResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_all_cascade_trajectories(self, request)
     }
     fn get_all_custom_agent_configs(
         &self,
@@ -476,14 +504,21 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetAllCustomAgentConfigsResponse,
         PortError,
     > {
-        Engine::get_all_custom_agent_configs(self, request)
+        super::llm_bodies::llm_body_get_all_custom_agent_configs(self, request)
     }
     fn get_all_skills(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllSkillsResponse, PortError>
     {
-        Engine::get_all_skills(self, request)
+        super::llm_bodies::llm_body_get_all_skills(self, request)
+    }
+    fn get_all_workflows(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetAllWorkflowsResponse, PortError>
+    {
+        super::llm_bodies::llm_body_get_all_workflows(self, request)
     }
     fn get_battle_worktree_diff(
         &self,
@@ -492,7 +527,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetBattleWorktreeDiffResponse,
         PortError,
     > {
-        Engine::get_battle_worktree_diff(self, request)
+        super::llm_bodies::llm_body_get_battle_worktree_diff(self, request)
     }
     fn get_cascade_memories(
         &self,
@@ -501,7 +536,23 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeMemoriesResponse,
         PortError,
     > {
-        Engine::get_cascade_memories(self, request)
+        super::llm_bodies::llm_body_get_cascade_memories(self, request)
+    }
+    fn get_cascade_model_config_data(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeModelConfigDataRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::CascadeModelConfigData, PortError>
+    {
+        super::llm_bodies::llm_body_get_cascade_model_config_data(self, request)
+    }
+    fn get_cascade_model_configs(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_cascade_model_configs(self, request)
     }
     fn get_cascade_trajectory_steps(
         &self,
@@ -510,7 +561,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCascadeTrajectoryStepsResponse,
         PortError,
     > {
-        Engine::get_cascade_trajectory_steps(self, request)
+        super::llm_bodies::llm_body_get_cascade_trajectory_steps(self, request)
     }
     fn get_changelist_status(
         &self,
@@ -519,7 +570,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetChangelistStatusResponse,
         PortError,
     > {
-        Engine::get_changelist_status(self, request)
+        super::llm_bodies::llm_body_get_changelist_status(self, request)
     }
     fn get_code_validation_states(
         &self,
@@ -528,7 +579,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCodeValidationStatesResponse,
         PortError,
     > {
-        Engine::get_code_validation_states(self, request)
+        super::llm_bodies::llm_body_get_code_validation_states(self, request)
     }
     fn get_command_model_configs(
         &self,
@@ -537,7 +588,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsResponse,
         PortError,
     > {
-        Engine::get_command_model_configs(self, request)
+        super::llm_bodies::llm_body_get_command_model_configs(self, request)
     }
     fn get_conversation_metadata(
         &self,
@@ -546,7 +597,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetConversationMetadataResponse,
         PortError,
     > {
-        Engine::get_conversation_metadata(self, request)
+        super::llm_bodies::llm_body_get_conversation_metadata(self, request)
     }
     fn get_customization_states(
         &self,
@@ -555,7 +606,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetCustomizationStatesResponse,
         PortError,
     > {
-        Engine::get_customization_states(self, request)
+        super::llm_bodies::llm_body_get_customization_states(self, request)
     }
     fn get_debug_diagnostics(
         &self,
@@ -564,35 +615,71 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetDebugDiagnosticsResponse,
         PortError,
     > {
-        Engine::get_debug_diagnostics(self, request)
+        super::llm_bodies::llm_body_get_debug_diagnostics(self, request)
     }
     fn get_j_j_worktrees(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetJJWorktreesResponse, PortError>
     {
-        Engine::get_j_j_worktrees(self, request)
+        super::llm_bodies::llm_body_get_j_j_worktrees(self, request)
     }
     fn get_knowledge_items(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse, PortError>
     {
-        Engine::get_knowledge_items(self, request)
+        super::llm_bodies::llm_body_get_knowledge_items(self, request)
+    }
+    fn get_mcp_server_states(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_mcp_server_states(self, request)
+    }
+    fn get_mcp_server_templates(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_mcp_server_templates(self, request)
     }
     fn get_mendel_flags(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsResponse, PortError>
     {
-        Engine::get_mendel_flags(self, request)
+        super::llm_bodies::llm_body_get_mendel_flags(self, request)
     }
     fn get_model_response(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetModelResponseResponse, PortError>
     {
-        Engine::get_model_response(self, request)
+        super::llm_bodies::llm_body_get_model_response(self, request)
+    }
+    fn get_model_statuses(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_api_server_pb::GetModelStatusesResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_model_statuses(self, request)
+    }
+    fn get_profile_data(
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetProfileDataResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_profile_data(self, request)
     }
     fn get_remote_control_info(
         &self,
@@ -601,42 +688,42 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetRemoteControlInfoResponse,
         PortError,
     > {
-        Engine::get_remote_control_info(self, request)
+        super::llm_bodies::llm_body_get_remote_control_info(self, request)
     }
     fn get_repo_infos(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetRepoInfosResponse, PortError>
     {
-        Engine::get_repo_infos(self, request)
+        super::llm_bodies::llm_body_get_repo_infos(self, request)
     }
     fn get_revert_preview(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetRevertPreviewResponse, PortError>
     {
-        Engine::get_revert_preview(self, request)
+        super::llm_bodies::llm_body_get_revert_preview(self, request)
     }
     fn get_sidecar_events(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsResponse, PortError>
     {
-        Engine::get_sidecar_events(self, request)
+        super::llm_bodies::llm_body_get_sidecar_events(self, request)
     }
     fn get_sidecar_logs(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsResponse, PortError>
     {
-        Engine::get_sidecar_logs(self, request)
+        super::llm_bodies::llm_body_get_sidecar_logs(self, request)
     }
     fn get_sidecars(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsResponse, PortError>
     {
-        Engine::get_sidecars(self, request)
+        super::llm_bodies::llm_body_get_sidecars(self, request)
     }
     fn get_skill_marketplace_link(
         &self,
@@ -645,7 +732,21 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetSkillMarketplaceLinkResponse,
         PortError,
     > {
-        Engine::get_skill_marketplace_link(self, request)
+        super::llm_bodies::llm_body_get_skill_marketplace_link(self, request)
+    }
+    fn get_standalone_dir(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetStandaloneDirResponse, PortError>
+    {
+        super::llm_bodies::llm_body_get_standalone_dir(self, request)
+    }
+    fn get_status(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse, PortError>
+    {
+        super::llm_bodies::llm_body_get_status(self, request)
     }
     fn get_terms_of_service(
         &self,
@@ -654,7 +755,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetTermsOfServiceResponse,
         PortError,
     > {
-        Engine::get_terms_of_service(self, request)
+        super::llm_bodies::llm_body_get_terms_of_service(self, request)
     }
     fn get_trajectory_file_diffs(
         &self,
@@ -663,21 +764,57 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetTrajectoryFileDiffsResponse,
         PortError,
     > {
-        Engine::get_trajectory_file_diffs(self, request)
+        super::llm_bodies::llm_body_get_trajectory_file_diffs(self, request)
+    }
+    fn get_turn_diff(
+        &self,
+        request: crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::antigravity_localharness::GetTurnDiffResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_turn_diff(self, request)
+    }
+    fn get_update_status(
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_update_status(self, request)
+    }
+    fn get_user_analytics_summary(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::GetUserAnalyticsSummaryResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_user_analytics_summary(self, request)
     }
     fn get_user_memories(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserMemoriesResponse, PortError>
     {
-        Engine::get_user_memories(self, request)
+        super::llm_bodies::llm_body_get_user_memories(self, request)
     }
     fn get_user_settings(
         &self,
         request: crate::antigravity_rpc::contract::google_api::GetUserSettingsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetUserSettingsResponse, PortError>
     {
-        Engine::get_user_settings(self, request)
+        super::llm_bodies::llm_body_get_user_settings(self, request)
+    }
+    fn get_user_status(
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUserStatusResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_user_status(self, request)
     }
     fn get_user_trajectory_debug(
         &self,
@@ -686,7 +823,16 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetUserTrajectoryDebugResponse,
         PortError,
     > {
-        Engine::get_user_trajectory_debug(self, request)
+        super::llm_bodies::llm_body_get_user_trajectory_debug(self, request)
+    }
+    fn get_version_control_state(
+        &self,
+        request: crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::antigravity_localharness::GetVersionControlStateResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_version_control_state(self, request)
     }
     fn get_web_docs_options(
         &self,
@@ -695,7 +841,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_api_server_pb::GetWebDocsOptionsResponse,
         PortError,
     > {
-        Engine::get_web_docs_options(self, request)
+        super::llm_bodies::llm_body_get_web_docs_options(self, request)
     }
     fn get_working_directories(
         &self,
@@ -704,7 +850,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkingDirectoriesResponse,
         PortError,
     > {
-        Engine::get_working_directories(self, request)
+        super::llm_bodies::llm_body_get_working_directories(self, request)
     }
     fn get_workspace_changelists(
         &self,
@@ -713,36 +859,38 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceChangelistsResponse,
         PortError,
     > {
-        Engine::get_workspace_changelists(self, request)
+        super::llm_bodies::llm_body_get_workspace_changelists(self, request)
+    }
+    fn get_workspace_edit_state(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::GetWorkspaceEditStateResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_get_workspace_edit_state(self, request)
     }
     fn git_commit(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitCommitResponse, PortError> {
-        Engine::git_commit(self, request)
+        super::llm_bodies::llm_body_git_commit(self, request)
     }
     fn git_discard(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitDiscardResponse, PortError>
     {
-        Engine::git_discard(self, request)
+        super::llm_bodies::llm_body_git_discard(self, request)
     }
-    fn git_stage(
+    fn handle_cascade_user_interaction(
         &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GitStageRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitStageResponse, PortError> {
-        Engine::git_stage(self, request)
-    }
-    fn git_unstage(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GitUnstageRequest,
-    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GitUnstageResponse, PortError>
-    {
-        Engine::git_unstage(self, request)
-    }
-    fn handle_cascade_user_interaction(&self, request: crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest) -> Result<crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse, PortError>{
-        Engine::handle_cascade_user_interaction(self, request)
+        request: crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::antigravity_localharness::HandleCascadeUserInteractionResponse,
+        PortError,
+    >{
+        super::llm_bodies::llm_body_handle_cascade_user_interaction(self, request)
     }
     fn heartbeat(
         &self,
@@ -751,7 +899,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse,
         PortError,
     > {
-        Engine::heartbeat(self, request)
+        super::llm_bodies::llm_body_heartbeat(self, request)
     }
     fn initialize_cascade_panel_state(
         &self,
@@ -760,58 +908,101 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::InitializeCascadePanelStateResponse,
         PortError,
     > {
-        Engine::initialize_cascade_panel_state(self, request)
+        super::llm_bodies::llm_body_initialize_cascade_panel_state(self, request)
     }
     fn jj_abandon(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjAbandonResponse, PortError> {
-        Engine::jj_abandon(self, request)
+        super::llm_bodies::llm_body_jj_abandon(self, request)
     }
     fn jj_commit(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjCommitResponse, PortError> {
-        Engine::jj_commit(self, request)
+        super::llm_bodies::llm_body_jj_commit(self, request)
     }
     fn jj_squash(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjSquashResponse, PortError> {
-        Engine::jj_squash(self, request)
+        super::llm_bodies::llm_body_jj_squash(self, request)
     }
     fn jj_sync(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjSyncResponse, PortError> {
-        Engine::jj_sync(self, request)
+        super::llm_bodies::llm_body_jj_sync(self, request)
     }
     fn jj_upload(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::JjUploadResponse, PortError> {
-        Engine::jj_upload(self, request)
+        super::llm_bodies::llm_body_jj_upload(self, request)
+    }
+    fn list_gob_repos(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListGobReposResponse, PortError>
+    {
+        super::llm_bodies::llm_body_list_gob_repos(self, request)
     }
     fn list_licenses(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListLicensesResponse, PortError>
     {
-        Engine::list_licenses(self, request)
+        super::llm_bodies::llm_body_list_licenses(self, request)
     }
     fn list_mcp_prompts(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ListMcpPromptsResponse, PortError>
     {
-        Engine::list_mcp_prompts(self, request)
+        super::llm_bodies::llm_body_list_mcp_prompts(self, request)
+    }
+    fn list_sidecar_log_files(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_list_sidecar_log_files(self, request)
+    }
+    fn list_terminals(
+        &self,
+        request: crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::antigravity_localharness::ListTerminalsResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_list_terminals(self, request)
+    }
+    fn load_shared_trajectory(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::LoadSharedTrajectoryResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_load_shared_trajectory(self, request)
     }
     fn manage_sidecar(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse, PortError>
     {
-        Engine::manage_sidecar(self, request)
+        super::llm_bodies::llm_body_manage_sidecar(self, request)
+    }
+    fn migrate_api_key(
+        &self,
+        request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_migrate_api_key(self, request)
     }
     fn provide_completion_feedback(
         &self,
@@ -820,7 +1011,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::ProvideCompletionFeedbackResponse,
         PortError,
     > {
-        Engine::provide_completion_feedback(self, request)
+        super::llm_bodies::llm_body_provide_completion_feedback(self, request)
     }
     fn record_chat_feedback(
         &self,
@@ -829,7 +1020,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatFeedbackResponse,
         PortError,
     > {
-        Engine::record_chat_feedback(self, request)
+        super::llm_bodies::llm_body_record_chat_feedback(self, request)
     }
     fn record_chat_panel_session(
         &self,
@@ -838,14 +1029,14 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordChatPanelSessionResponse,
         PortError,
     > {
-        Engine::record_chat_panel_session(self, request)
+        super::llm_bodies::llm_body_record_chat_panel_session(self, request)
     }
     fn record_event(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse, PortError>
     {
-        Engine::record_event(self, request)
+        super::llm_bodies::llm_body_record_event(self, request)
     }
     fn record_search_doc_open(
         &self,
@@ -854,7 +1045,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenResponse,
         PortError,
     > {
-        Engine::record_search_doc_open(self, request)
+        super::llm_bodies::llm_body_record_search_doc_open(self, request)
     }
     fn record_search_results_view(
         &self,
@@ -863,7 +1054,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewResponse,
         PortError,
     > {
-        Engine::record_search_results_view(self, request)
+        super::llm_bodies::llm_body_record_search_results_view(self, request)
     }
     fn record_sidecar_event(
         &self,
@@ -872,7 +1063,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventResponse,
         PortError,
     > {
-        Engine::record_sidecar_event(self, request)
+        super::llm_bodies::llm_body_record_sidecar_event(self, request)
     }
     fn record_user_step_snapshot(
         &self,
@@ -881,14 +1072,14 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::RecordUserStepSnapshotResponse,
         PortError,
     > {
-        Engine::record_user_step_snapshot(self, request)
+        super::llm_bodies::llm_body_record_user_step_snapshot(self, request)
     }
     fn refresh_mcp_servers(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RefreshMcpServersResponse, PortError>
     {
-        Engine::refresh_mcp_servers(self, request)
+        super::llm_bodies::llm_body_refresh_mcp_servers(self, request)
     }
     fn remove_tracked_workspace(
         &self,
@@ -897,46 +1088,53 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceResponse,
         PortError,
     > {
-        Engine::remove_tracked_workspace(self, request)
+        super::llm_bodies::llm_body_remove_tracked_workspace(self, request)
     }
     fn repo_amend(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoAmendResponse, PortError> {
-        Engine::repo_amend(self, request)
+        super::llm_bodies::llm_body_repo_amend(self, request)
     }
     fn repo_commit(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoCommitResponse, PortError>
     {
-        Engine::repo_commit(self, request)
+        super::llm_bodies::llm_body_repo_commit(self, request)
     }
     fn repo_sync(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoSyncResponse, PortError> {
-        Engine::repo_sync(self, request)
+        super::llm_bodies::llm_body_repo_sync(self, request)
     }
     fn repo_upload(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RepoUploadResponse, PortError>
     {
-        Engine::repo_upload(self, request)
+        super::llm_bodies::llm_body_repo_upload(self, request)
     }
     fn request_agent_state_page_update(
         &self,
         request: serde_json::Value,
     ) -> Result<serde_json::Value, PortError> {
-        Engine::request_agent_state_page_update(self, request)
+        super::llm_bodies::llm_body_request_agent_state_page_update(self, request)
     }
     fn reset_onboarding(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResetOnboardingResponse, PortError>
     {
-        Engine::reset_onboarding(self, request)
+        super::llm_bodies::llm_body_reset_onboarding(self, request)
+    }
+    fn resolve_context_uri(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ResolveContextUriResponse, PortError>
+    {
+        super::llm_bodies::llm_body_resolve_context_uri(self, request)
     }
     fn resolve_outstanding_steps(
         &self,
@@ -945,20 +1143,45 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::ResolveOutstandingStepsResponse,
         PortError,
     > {
-        Engine::resolve_outstanding_steps(self, request)
+        super::llm_bodies::llm_body_resolve_outstanding_steps(self, request)
+    }
+    fn resolve_workspace_url_preview(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_resolve_workspace_url_preview(self, request)
     }
     fn restart(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RestartRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::RestartResponse, PortError> {
-        Engine::restart(self, request)
+        super::llm_bodies::llm_body_restart(self, request)
+    }
+    fn save_media_as_artifact(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::SaveMediaAsArtifactResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_save_media_as_artifact(self, request)
     }
     fn search_context(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchContextResponse, PortError>
     {
-        Engine::search_context(self, request)
+        super::llm_bodies::llm_body_search_context(self, request)
+    }
+    fn search_drive_files(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SearchDriveFilesResponse, PortError>
+    {
+        super::llm_bodies::llm_body_search_drive_files(self, request)
     }
     fn search_marketplace_customizations(
         &self,
@@ -967,14 +1190,14 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SearchMarketplaceCustomizationsResponse,
         PortError,
     > {
-        Engine::search_marketplace_customizations(self, request)
+        super::llm_bodies::llm_body_search_marketplace_customizations(self, request)
     }
     fn select_license(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SelectLicenseResponse, PortError>
     {
-        Engine::select_license(self, request)
+        super::llm_bodies::llm_body_select_license(self, request)
     }
     fn send_action_to_chat_panel(
         &self,
@@ -983,7 +1206,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SendActionToChatPanelResponse,
         PortError,
     > {
-        Engine::send_action_to_chat_panel(self, request)
+        super::llm_bodies::llm_body_send_action_to_chat_panel(self, request)
     }
     fn send_all_queued_messages(
         &self,
@@ -992,7 +1215,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SendAllQueuedMessagesResponse,
         PortError,
     > {
-        Engine::send_all_queued_messages(self, request)
+        super::llm_bodies::llm_body_send_all_queued_messages(self, request)
     }
     fn send_steps_to_background(
         &self,
@@ -1001,7 +1224,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SendStepsToBackgroundResponse,
         PortError,
     > {
-        Engine::send_steps_to_background(self, request)
+        super::llm_bodies::llm_body_send_steps_to_background(self, request)
     }
     fn send_terminal_input(
         &self,
@@ -1010,7 +1233,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_extension_server_pb::SendTerminalInputResponse,
         PortError,
     > {
-        Engine::send_terminal_input(self, request)
+        super::llm_bodies::llm_body_send_terminal_input(self, request)
     }
     fn send_user_cascade_message(
         &self,
@@ -1019,7 +1242,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageResponse,
         PortError,
     > {
-        Engine::send_user_cascade_message(self, request)
+        super::llm_bodies::llm_body_send_user_cascade_message(self, request)
     }
     fn set_base_experiments(
         &self,
@@ -1028,7 +1251,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsResponse,
         PortError,
     > {
-        Engine::set_base_experiments(self, request)
+        super::llm_bodies::llm_body_set_base_experiments(self, request)
     }
     fn set_browser_open_conversation(
         &self,
@@ -1037,7 +1260,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SetBrowserOpenConversationResponse,
         PortError,
     > {
-        Engine::set_browser_open_conversation(self, request)
+        super::llm_bodies::llm_body_set_browser_open_conversation(self, request)
     }
     fn set_or_verify_static_config(
         &self,
@@ -1046,20 +1269,20 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SetOrVerifyStaticConfigResponse,
         PortError,
     > {
-        Engine::set_or_verify_static_config(self, request)
+        super::llm_bodies::llm_body_set_or_verify_static_config(self, request)
     }
     fn set_user_info(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SetUserInfoResponse, PortError>
     {
-        Engine::set_user_info(self, request)
+        super::llm_bodies::llm_body_set_user_info(self, request)
     }
     fn set_user_settings(
         &self,
         request: crate::antigravity_rpc::contract::genai::SetUserSettingsRequest,
     ) -> Result<crate::antigravity_rpc::contract::genai::SetUserSettingsResponse, PortError> {
-        Engine::set_user_settings(self, request)
+        super::llm_bodies::llm_body_set_user_settings(self, request)
     }
     fn set_working_directories(
         &self,
@@ -1068,7 +1291,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SetWorkingDirectoriesResponse,
         PortError,
     > {
-        Engine::set_working_directories(self, request)
+        super::llm_bodies::llm_body_set_working_directories(self, request)
     }
     fn should_enable_unleash(
         &self,
@@ -1077,7 +1300,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::ShouldEnableUnleashResponse,
         PortError,
     > {
-        Engine::should_enable_unleash(self, request)
+        super::llm_bodies::llm_body_should_enable_unleash(self, request)
     }
     fn signal_executable_idle(
         &self,
@@ -1086,7 +1309,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SignalExecutableIdleResponse,
         PortError,
     > {
-        Engine::signal_executable_idle(self, request)
+        super::llm_bodies::llm_body_signal_executable_idle(self, request)
     }
     fn skip_browser_subagent(
         &self,
@@ -1095,14 +1318,30 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SkipBrowserSubagentResponse,
         PortError,
     > {
-        Engine::skip_browser_subagent(self, request)
+        super::llm_bodies::llm_body_skip_browser_subagent(self, request)
     }
     fn skip_onboarding(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::SkipOnboardingResponse, PortError>
     {
-        Engine::skip_onboarding(self, request)
+        super::llm_bodies::llm_body_skip_onboarding(self, request)
+    }
+    fn smart_focus_conversation(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::SmartFocusConversationResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_smart_focus_conversation(self, request)
+    }
+    fn start_battle_mode(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StartBattleModeResponse, PortError>
+    {
+        super::llm_bodies::llm_body_start_battle_mode(self, request)
     }
     fn start_cascade(
         &self,
@@ -1111,7 +1350,13 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::antigravity_localharness::StartCascadeResponse,
         PortError,
     > {
-        Engine::start_cascade(self, request)
+        super::llm_bodies::llm_body_start_cascade(self, request)
+    }
+    fn stat_uri(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::StatUriRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::StatUriResponse, PortError> {
+        super::llm_bodies::llm_body_stat_uri(self, request)
     }
     fn stream_cascade_panel_reactive_updates(
         &self,
@@ -1120,7 +1365,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
     > {
-        Engine::stream_cascade_panel_reactive_updates(self, request)
+        super::llm_bodies::llm_body_stream_cascade_panel_reactive_updates(self, request)
     }
     fn stream_cascade_reactive_updates(
         &self,
@@ -1129,7 +1374,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
     > {
-        Engine::stream_cascade_reactive_updates(self, request)
+        super::llm_bodies::llm_body_stream_cascade_reactive_updates(self, request)
     }
     fn stream_cascade_summaries_reactive_updates(
         &self,
@@ -1138,7 +1383,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
     > {
-        Engine::stream_cascade_summaries_reactive_updates(self, request)
+        super::llm_bodies::llm_body_stream_cascade_summaries_reactive_updates(self, request)
     }
     fn stream_terminal_output(
         &self,
@@ -1147,7 +1392,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::antigravity_localharness::StreamTerminalOutputResponse,
         PortError,
     > {
-        Engine::stream_terminal_output(self, request)
+        super::llm_bodies::llm_body_stream_terminal_output(self, request)
     }
     fn stream_user_trajectory_reactive_updates(
         &self,
@@ -1156,7 +1401,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_reactive_component_pb::StreamReactiveUpdatesResponse,
         PortError,
     > {
-        Engine::stream_user_trajectory_reactive_updates(self, request)
+        super::llm_bodies::llm_body_stream_user_trajectory_reactive_updates(self, request)
     }
     fn subscribe_to_mcp_server_states(
         &self,
@@ -1165,14 +1410,23 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToMcpServerStatesResponse,
         PortError,
     > {
-        Engine::subscribe_to_mcp_server_states(self, request)
+        super::llm_bodies::llm_body_subscribe_to_mcp_server_states(self, request)
+    }
+    fn subscribe_to_sidecars(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsResponse,
+        PortError,
+    > {
+        super::llm_bodies::llm_body_subscribe_to_sidecars(self, request)
     }
     fn toggle_mcp_server(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ToggleMcpServerResponse, PortError>
     {
-        Engine::toggle_mcp_server(self, request)
+        super::llm_bodies::llm_body_toggle_mcp_server(self, request)
     }
     fn update_cascade_memory(
         &self,
@@ -1181,7 +1435,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::UpdateCascadeMemoryResponse,
         PortError,
     > {
-        Engine::update_cascade_memory(self, request)
+        super::llm_bodies::llm_body_update_cascade_memory(self, request)
     }
     fn update_conversation_annotations(
         &self,
@@ -1190,7 +1444,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::UpdateConversationAnnotationsResponse,
         PortError,
     > {
-        Engine::update_conversation_annotations(self, request)
+        super::llm_bodies::llm_body_update_conversation_annotations(self, request)
     }
     fn update_dev_experiments(
         &self,
@@ -1199,7 +1453,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::UpdateDevExperimentsResponse,
         PortError,
     > {
-        Engine::update_dev_experiments(self, request)
+        super::llm_bodies::llm_body_update_dev_experiments(self, request)
     }
     fn update_p_r_for_worktree(
         &self,
@@ -1208,14 +1462,14 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::UpdatePRForWorktreeResponse,
         PortError,
     > {
-        Engine::update_p_r_for_worktree(self, request)
+        super::llm_bodies::llm_body_update_p_r_for_worktree(self, request)
     }
     fn upload_to_drive(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveResponse, PortError>
     {
-        Engine::upload_to_drive(self, request)
+        super::llm_bodies::llm_body_upload_to_drive(self, request)
     }
     fn wait_for_conversation_fully_idle(
         &self,
@@ -1224,7 +1478,14 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::WaitForConversationFullyIdleResponse,
         PortError,
     > {
-        Engine::wait_for_conversation_fully_idle(self, request)
+        super::llm_bodies::llm_body_wait_for_conversation_fully_idle(self, request)
+    }
+    fn watch_directory(
+        &self,
+        request: crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryRequest,
+    ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::WatchDirectoryResponse, PortError>
+    {
+        super::llm_bodies::llm_body_watch_directory(self, request)
     }
     fn watch_version_control_state(
         &self,
@@ -1233,7 +1494,7 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::WatchVersionControlStateResponse,
         PortError,
     > {
-        Engine::watch_version_control_state(self, request)
+        super::llm_bodies::llm_body_watch_version_control_state(self, request)
     }
     fn well_supported_languages(
         &self,
@@ -1242,8 +1503,9 @@ impl LanguageServerService for Engine {
         crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesResponse,
         PortError,
     > {
-        Engine::well_supported_languages(self, request)
+        super::llm_bodies::llm_body_well_supported_languages(self, request)
     }
+    //
     // <<< END GENERATED PORT BODIES <<<
 }
 
