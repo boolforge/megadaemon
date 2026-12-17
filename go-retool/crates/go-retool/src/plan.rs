@@ -42,6 +42,9 @@ pub struct Options {
     pub retries: usize,
     /// The queue of the work (the order of the functions of the core).
     pub queue: Option<PathBuf>,
+    /// The corpus of the oracle: the expected answer of the original for
+    /// every RPC (the prompt carries it and the admission checks it).
+    pub corpus: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -57,6 +60,7 @@ impl Default for Options {
             examples: 3,
             retries: 5,
             queue: None,
+            corpus: None,
         }
     }
 }
@@ -84,6 +88,8 @@ pub struct Counters {
     pub stub_rejected: std::sync::atomic::AtomicUsize,
     /// The bodies that called themselves (they would recurse forever).
     pub recursive_rejected: std::sync::atomic::AtomicUsize,
+    /// The bodies that do not carry the answer that the corpus expects.
+    pub corpus_rejected: std::sync::atomic::AtomicUsize,
 }
 
 /// The backoff of the retries: 2 s, 4 s, 8 s, 16 s, 32 s (the cap is 60 s).
@@ -248,6 +254,13 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
         Some(queue) => queue_order(queue, &rows),
         None => (0..rows.len()).collect(),
     };
+    // THE CORPUS OF THE ORACLE: the expected answer of the original for
+    // every RPC.  The prompt carries it (the model does not have to guess)
+    // and the admission checks it (the corpus is the oracle).
+    let corpus = match &options.corpus {
+        Some(path) => llm::corpus_of(path),
+        None => std::collections::BTreeMap::new(),
+    };
     let bodies = out_dir.join(match kind {
         Kind::Rpc => "llm_bodies",
         Kind::Core => "core_bodies",
@@ -397,6 +410,9 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
             "recursive_rejected": counters
                 .recursive_rejected
                 .load(std::sync::atomic::Ordering::Relaxed),
+            "corpus_rejected": counters
+                .corpus_rejected
+                .load(std::sync::atomic::Ordering::Relaxed),
         },
         "rows": rows_out,
     });
@@ -412,6 +428,7 @@ fn one(
     gate: &Gate,
     counters: &Counters,
     kind: Kind,
+    expect: Option<&llm::Expect>,
 ) -> Value {
     let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
     // THE RPC of the surface or the function of the core.
@@ -450,6 +467,8 @@ fn one(
         "error": Value::Null,
         "path": Value::Null,
         "rustfmt": Value::Null,
+        "expected_in_prompt": expect.is_some(),
+        "admission": "pending",
     });
     if path.exists() && !options.force {
         record["status"] = json!("skipped");
@@ -503,6 +522,24 @@ fn one(
                     }
                     std::thread::sleep(Duration::from_secs(backoff(attempt)));
                     continue;
+                }
+                // THE ADMISSION OF THE CORPUS: the body has to produce the
+                // answer that the original produces (the corpus is the
+                // oracle: it is not the word of the model).
+                if let Some(expect) = expect {
+                    if !llm::carries_expectation(&body, expect) {
+                        counters
+                            .corpus_rejected
+                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        counters
+                            .retries
+                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if attempt > options.retries {
+                            break Err("the body does not carry the answer of the corpus".to_string());
+                        }
+                        std::thread::sleep(Duration::from_secs(backoff(attempt)));
+                        continue;
+                    }
                 }
                 // THE POST-CHECK: a body that copies the stub of the port is
                 // not a body: it is not written and the task is tried again.
@@ -588,6 +625,7 @@ fn one(
                         }
                     }
                     record["rustfmt"] = json!(check.clone());
+                    record["admission"] = json!("ok");
                 }
                 Err(error) => {
                     record["status"] = json!("error");
@@ -750,7 +788,7 @@ pub fn examples_of(rows: &[Value], count: usize) -> Vec<(String, String, String)
         let row = &rows[index];
         let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
         let name = format!("{}_{}.txt", text("service"), text("method"));
-        let prompt = llm::prompt_of(row);
+        let prompt = llm::prompt_of(row, None);
         let full = format!(
             "=== THE SYSTEM PROMPT ===\n{}\n=== THE USER PROMPT ===\n{}",
             prompt.system, prompt.user

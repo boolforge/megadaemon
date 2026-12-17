@@ -1127,6 +1127,7 @@ fn usage() {
     println!("                       [--workers N] [--force] [--limit N] [--provider <name>]");
     println!("                       [--model <name>] [--timeout N] [--budget-seconds N]");
     println!("                       [--retries N] (the tries of a task whose call failed)");
+    println!("                       [--corpus <file>] (the expected answer of the original)");
     println!("                       [--core] (the plan over the CORE of the app)");
     println!("                       [--queue <file>] (the order of the work of the core)");
     println!("                       [--providers <a,b>] (an alias of --provider)");
@@ -1210,6 +1211,7 @@ fn llm_plan(args: &[String]) -> Result<(), String> {
         examples: flag_usize(args, "--examples").unwrap_or(3),
         retries: flag_usize(args, "--retries").unwrap_or(5),
         queue,
+        corpus: flag(args, "--corpus").map(PathBuf::from),
     };
     let report = plan::run(&spec, &out_dir, &options)?;
     // THE REPORT: what every provider answered (never overwritten).

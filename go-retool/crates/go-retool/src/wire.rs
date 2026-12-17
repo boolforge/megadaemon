@@ -280,6 +280,28 @@ fn inherent_blocks(text: &str) -> Vec<String> {
     out
 }
 
+/// The methods of the engine that a body calls.
+///
+/// The body of the LLM speaks of the engine as "self" (it becomes "engine"
+/// in the free function), so both are read.
+pub fn calls_of(body: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for marker in ["self.", "engine."] {
+        let mut rest = body;
+        while let Some(at) = rest.find(marker) {
+            rest = &rest[at + marker.len()..];
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !name.is_empty() && !out.contains(&name) {
+                out.push(name);
+            }
+        }
+    }
+    out
+}
+
 /// Whether a body calls ITSELF (the delegation of the trait calls the body
 /// and the body would call the delegation: an infinite recursion).
 ///

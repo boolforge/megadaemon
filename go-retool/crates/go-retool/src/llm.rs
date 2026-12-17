@@ -850,7 +850,7 @@ pub fn system_prompt() -> String {
 }
 
 /// The user prompt of one RPC: the whole spec of its machine code.
-pub fn user_prompt(row: &Value) -> String {
+pub fn user_prompt(row: &Value, expect: Option<&Expect>) -> String {
     let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
     let number = |key: &str| row.get(key).and_then(|v| v.as_u64()).unwrap_or(0);
     let list = |key: &str| {
@@ -964,6 +964,29 @@ pub fn user_prompt(row: &Value) -> String {
     out.push_str("\n=== THE FIELDS THAT THE ORIGINAL READS AND WRITES ===\n");
     out.push_str(&format!("reads: {}\n", list("reads").join(", ")));
     out.push_str(&format!("writes: {}\n", list("writes").join(", ")));
+    // THE ANSWER OF THE ORIGINAL (the corpus of the oracle): the model does
+    // not have to guess what the original answers, it is told.
+    if let Some(expect) = expect {
+        out.push_str("\n=== THE ANSWER OF THE ORIGINAL (the corpus of the oracle) ===\n");
+        out.push_str(&format!("kind: {}\n", expect.kind));
+        if expect.state_dependent {
+            out.push_str("the answer depends on the state of the phone: until the sweep lands, the expected answer is the empty one\n");
+        }
+        if !expect.message.is_empty() {
+            out.push_str(&format!(
+                "the original answers this RPC with this message, VERBATIM:\n  {:?}\n",
+                expect.message
+            ));
+            out.push_str("your body MUST return exactly that message and nothing else\n");
+        }
+        if !expect.fields.is_empty() {
+            out.push_str("the original answers with these fields:\n");
+            for field in &expect.fields {
+                out.push_str(&format!("  - {field}\n"));
+            }
+            out.push_str("your body MUST set those fields\n");
+        }
+    }
     out.push_str("\n=== THE DISASSEMBLY (AArch64 of the original) ===\n");
     out.push_str(text("disassembly"));
     out
@@ -1157,11 +1180,103 @@ pub fn core_prompt_of(row: &Value) -> Prompt {
     }
 }
 
+/// The expected answer of the ORIGINAL for one RPC (the corpus of the oracle).
+#[derive(Debug, Clone, Default)]
+pub struct Expect {
+    /// The kind of the answer (answered, refused, not-served, ...).
+    pub kind: String,
+    /// The message that the original answers, verbatim.
+    pub message: String,
+    /// The fields of the answer (the decoded fields of the corpus).
+    pub fields: Vec<String>,
+    /// Whether the answer depends on the state of the phone.
+    pub state_dependent: bool,
+}
+
+/// The corpus of the oracle: the expected answer of every RPC, by its method.
+///
+/// MEASURED: the corpus names the service of the PROTOBUF (exa.
+/// extension_server_pb.ExtensionServerService) and the bundle of the
+/// parasite names the service of Go (languageServerService), so the lookup
+/// is by the method (the first one that answers wins).
+pub fn corpus_of(path: &std::path::Path) -> std::collections::BTreeMap<String, Expect> {
+    let mut out: std::collections::BTreeMap<String, Expect> = std::collections::BTreeMap::new();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return out;
+    };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else {
+        return out;
+    };
+    let Some(rows) = value.get("rows").and_then(|v| v.as_array()) else {
+        return out;
+    };
+    for row in rows {
+        let method = row
+            .get("method")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        if method.is_empty() {
+            continue;
+        }
+        let message = row
+            .get("port_test_expectation")
+            .and_then(|v| v.as_str())
+            .or_else(|| row.get("error_message_verbatim").and_then(|v| v.as_str()))
+            .or_else(|| row.get("error_message").and_then(|v| v.as_str()))
+            .unwrap_or_default()
+            .to_string();
+        let fields = row
+            .get("decoded_fields")
+            .and_then(|v| v.as_object())
+            .map(|fields| fields.keys().cloned().collect::<Vec<String>>())
+            .unwrap_or_default();
+        let expect = Expect {
+            kind: row
+                .get("kind")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string(),
+            message,
+            fields,
+            state_dependent: row
+                .get("state_dependent")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+        };
+        out.entry(method).or_insert(expect);
+    }
+    out
+}
+
+/// Whether a body produces the answer that the corpus expects.
+///
+/// It is the MECHANICAL check (not the word of the model): the message of
+/// the corpus is compared with the messages of the body by their skeleton
+/// (the verbs of Go %d/%v/%s become the {} of Rust) and, when the original
+/// answers with fields, the body has to name one of them.
+pub fn carries_expectation(body: &str, expect: &Expect) -> bool {
+    if !expect.message.is_empty() {
+        let skeleton = crate::wire::skeleton(&expect.message);
+        let skeleton = skeleton.trim();
+        if let Some((head, tail)) = skeleton.split_once("{}") {
+            let head_ok = head.trim().is_empty() || body.contains(head.trim());
+            let tail_ok = tail.trim().is_empty() || body.contains(tail.trim());
+            return head_ok && tail_ok;
+        }
+        return body.contains(skeleton);
+    }
+    if expect.fields.is_empty() {
+        return true;
+    }
+    expect.fields.iter().any(|field| body.contains(field))
+}
+
 /// The prompt of one RPC: the system prompt and the user prompt.
-pub fn prompt_of(row: &Value) -> Prompt {
+pub fn prompt_of(row: &Value, expect: Option<&Expect>) -> Prompt {
     Prompt {
         system: system_prompt(),
-        user: user_prompt(row),
+        user: user_prompt(row, expect),
     }
 }
 
