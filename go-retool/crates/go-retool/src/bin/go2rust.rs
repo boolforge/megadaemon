@@ -1204,14 +1204,27 @@ fn llm_wire(args: &[String]) -> Result<(), String> {
         flag(args, "--bodies-dir")
             .ok_or("--llm-wire needs --bodies-dir (the folder with the bodies)")?,
     );
+    // THE DIRECTORY of the generated file (the CI passes --out with the
+    // directory of the module of the port).
+    let out_dir = flag(args, "--out").map(PathBuf::from);
     let options = wire::Options {
         bodies_dir,
-        out_rust: PathBuf::from(flag(args, "--out-rust").unwrap_or_else(|| {
-            "rust-core/src/antigravity_port/llm_bodies.rs".to_string()
-        })),
-        out_overrides: PathBuf::from(flag(args, "--out-overrides").unwrap_or_else(|| {
-            "artifacts/re/port/llm_overrides.rs".to_string()
-        })),
+        out_rust: flag(args, "--out-rust")
+            .map(PathBuf::from)
+            .or_else(|| {
+                out_dir
+                    .as_ref()
+                    .map(|dir| dir.join("llm_bodies.rs"))
+            })
+            .unwrap_or_else(|| PathBuf::from("rust-core/src/antigravity_port/llm_bodies.rs")),
+        out_overrides: flag(args, "--out-overrides")
+            .map(PathBuf::from)
+            .or_else(|| {
+                out_dir
+                    .as_ref()
+                    .map(|dir| dir.join("llm_overrides.rs"))
+            })
+            .unwrap_or_else(|| PathBuf::from("artifacts/re/port/llm_overrides.rs")),
         contract: PathBuf::from(flag(args, "--contract").unwrap_or_else(|| {
             "artifacts/re/contract/contract_rpc_generated.rs".to_string()
         })),

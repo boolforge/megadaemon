@@ -127,12 +127,22 @@ pub fn parse_body(text: &str, path: &Path) -> Option<Body> {
 /// The bodies of a directory, read and parsed.
 pub fn bodies_of(dir: &Path) -> Result<Vec<Body>, String> {
     let mut names: Vec<PathBuf> = Vec::new();
-    let entries = std::fs::read_dir(dir)
-        .map_err(|e| format!("the directory {} could not be read: {e}", dir.display()))?;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) == Some("rs") {
-            names.push(path);
+    // THE BODIES live in the folder itself and in its subfolder
+    // llm_bodies (the parasite writes them there): both are read.
+    let mut folders: Vec<PathBuf> = vec![dir.to_path_buf()];
+    let nested = dir.join("llm_bodies");
+    if nested.is_dir() {
+        folders.push(nested);
+    }
+    for folder in &folders {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                names.push(path);
+            }
         }
     }
     names.sort();
@@ -140,15 +150,37 @@ pub fn bodies_of(dir: &Path) -> Result<Vec<Body>, String> {
     for path in names {
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("the body {} could not be read: {e}", path.display()))?;
-        let Some(body) = parse_body(&text, &path) else {
+        let Some(mut body) = parse_body(&text, &path) else {
             if std::env::var("MD_WIRE_DEBUG").is_ok() {
                 eprintln!("wire: NOT PARSED: {}", path.display());
             }
             continue;
         };
+        // THE FORMAT: the body is formatted with rustfmt (the file that the
+        // port compiles is compared byte by byte with the committed one) and
+        // a body that does NOT parse is not admitted (the port has to
+        // compile).
+        let Some(formatted) = formatted(&text) else {
+            if std::env::var("MD_WIRE_DEBUG").is_ok() {
+                eprintln!("wire: NOT PARSED: {}", path.display());
+            }
+            continue;
+        };
+        body.text = formatted;
         out.push(body);
     }
     Ok(out)
+}
+
+/// The body formatted with rustfmt (None when it does not parse).
+fn formatted(text: &str) -> Option<String> {
+    let temp = std::env::temp_dir().join(format!("md-wire-{}.rs", std::process::id()));
+    if std::fs::write(&temp, text).is_err() {
+        return None;
+    }
+    let out = crate::plan::format_rust(&temp);
+    let _ = std::fs::remove_file(&temp);
+    out
 }
 
 /// The types of the contract: the module and the name of every message.
@@ -323,8 +355,12 @@ pub fn overrides_of(bodies: &[Body]) -> String {
     out.push_str("    // >>> BEGIN GENERATED PORT BODIES (the parasite: the free LLMs) >>>\n");
     for body in bodies {
         out.push_str(&signature_of(body));
+        // MEASURED: the bodies are INHERENT methods of the engine (they are
+        // inside its impl), so the delegation calls them with the type of
+        // the engine: the path of the module would not name them (and the
+        // counter of the port counts the delegations).
         out.push_str(&format!(
-            "        super::llm_bodies::{}(self, request)\n",
+            "        Engine::{}(self, request)\n",
             body.fn_name
         ));
         out.push_str("    }\n");
@@ -402,6 +438,11 @@ pub fn run(options: &Options) -> Result<Value, String> {
             }
         }
     }
+    // THE BODIES ARE VISIBLE: the delegation of the port calls them.
+    let mut admitted = admitted;
+    for body in admitted.iter_mut() {
+        body.text = body.text.replacen("fn ", "pub(super) fn ", 1);
+    }
     let rust = rust_of(&admitted);
     let overrides = overrides_of(&admitted);
     if let Some(parent) = options.out_rust.parent() {
@@ -409,11 +450,19 @@ pub fn run(options: &Options) -> Result<Value, String> {
     }
     std::fs::write(&options.out_rust, rust.as_bytes())
         .map_err(|e| format!("the Rust file could not be written: {e}"))?;
+    // THE FORMAT: the file that the port compiles is formatted with rustfmt
+    // (the CI compares it byte by byte with the committed one).
+    if let Some(formatted) = crate::plan::format_rust(&options.out_rust) {
+        let _ = std::fs::write(&options.out_rust, formatted.as_bytes());
+    }
     if let Some(parent) = options.out_overrides.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
     std::fs::write(&options.out_overrides, overrides.as_bytes())
         .map_err(|e| format!("the delegations could not be written: {e}"))?;
+    if let Some(formatted) = crate::plan::format_rust(&options.out_overrides) {
+        let _ = std::fs::write(&options.out_overrides, formatted.as_bytes());
+    }
     let report = json!({
         "generator": "go2rust --llm-wire (the parasite: the candidate bodies become Rust)",
         "bodies_dir": options.bodies_dir.display().to_string(),

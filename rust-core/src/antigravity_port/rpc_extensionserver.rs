@@ -17,6 +17,6 @@ impl crate::antigravity_rpc::ExtensionServerService for Engine {
         crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse,
         PortError,
     > {
-        super::llm_bodies::heartbeat(self, request)
+        Engine::heartbeat(self, request)
     }
 }
