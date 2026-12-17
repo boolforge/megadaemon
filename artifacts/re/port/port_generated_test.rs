@@ -9,7 +9,7 @@
 /// "method \"/exa.host_bridge_pb.HostBridgeService/GetOAuthToken\" not implemented"
 #[test]
 fn the_original_answers_host_bridge_service_get_o_auth_token() {
-    let error = HostBridgeService::get_o_auth_token(&Original, Value::Null).unwrap_err();
+    let error = HostBridgeService::get_o_auth_token(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.host_bridge_pb.HostBridgeService/GetOAuthToken\" not implemented");
 }
 
@@ -17,7 +17,7 @@ fn the_original_answers_host_bridge_service_get_o_auth_token() {
 /// "method \"/google3.third_party.S2AService/SetUpSession\" not implemented"
 #[test]
 fn the_original_answers_s2_a_service_set_up_session() {
-    let error = S2AService::set_up_session(&Original, Value::Null).unwrap_err();
+    let error = S2AService::set_up_session(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/google3.third_party.S2AService/SetUpSession\" not implemented");
 }
 
@@ -25,7 +25,7 @@ fn the_original_answers_s2_a_service_set_up_session() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/LanguageServerStarted\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_language_server_started() {
-    let error = ExtensionServerService::language_server_started(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::language_server_started(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/LanguageServerStarted\" not implemented");
 }
 
@@ -33,7 +33,7 @@ fn the_original_answers_extension_server_service_language_server_started() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenSetting\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_setting() {
-    let error = ExtensionServerService::open_setting(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_setting(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenSetting\" not implemented");
 }
 
@@ -41,7 +41,7 @@ fn the_original_answers_extension_server_service_open_setting() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenFilePointer\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_file_pointer() {
-    let error = ExtensionServerService::open_file_pointer(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_file_pointer(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenFilePointer\" not implemented");
 }
 
@@ -49,7 +49,7 @@ fn the_original_answers_extension_server_service_open_file_pointer() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/InsertCodeAtCursor\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_insert_code_at_cursor() {
-    let error = ExtensionServerService::insert_code_at_cursor(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::insert_code_at_cursor(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/InsertCodeAtCursor\" not implemented");
 }
 
@@ -57,7 +57,7 @@ fn the_original_answers_extension_server_service_insert_code_at_cursor() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/LogEvent\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_log_event() {
-    let error = ExtensionServerService::log_event(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::log_event(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/LogEvent\" not implemented");
 }
 
@@ -65,7 +65,7 @@ fn the_original_answers_extension_server_service_log_event() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/CheckTerminalShellSupport\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_check_terminal_shell_support() {
-    let error = ExtensionServerService::check_terminal_shell_support(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::check_terminal_shell_support(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/CheckTerminalShellSupport\" not implemented");
 }
 
@@ -73,7 +73,7 @@ fn the_original_answers_extension_server_service_check_terminal_shell_support() 
 /// "method \"/exa.extension_server_pb.ExtensionServerService/ExecuteCommand\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_execute_command() {
-    let error = ExtensionServerService::execute_command(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::execute_command(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/ExecuteCommand\" not implemented");
 }
 
@@ -81,7 +81,7 @@ fn the_original_answers_extension_server_service_execute_command() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/ShowTerminal\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_show_terminal() {
-    let error = ExtensionServerService::show_terminal(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::show_terminal(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/ShowTerminal\" not implemented");
 }
 
@@ -89,7 +89,7 @@ fn the_original_answers_extension_server_service_show_terminal() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/SendTerminalInput\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_send_terminal_input() {
-    let error = ExtensionServerService::send_terminal_input(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::send_terminal_input(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/SendTerminalInput\" not implemented");
 }
 
@@ -97,7 +97,7 @@ fn the_original_answers_extension_server_service_send_terminal_input() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/TerminateCommand\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_terminate_command() {
-    let error = ExtensionServerService::terminate_command(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::terminate_command(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/TerminateCommand\" not implemented");
 }
 
@@ -105,7 +105,7 @@ fn the_original_answers_extension_server_service_terminate_command() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenVirtualFile\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_virtual_file() {
-    let error = ExtensionServerService::open_virtual_file(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_virtual_file(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenVirtualFile\" not implemented");
 }
 
@@ -113,7 +113,7 @@ fn the_original_answers_extension_server_service_open_virtual_file() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/SaveDocument\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_save_document() {
-    let error = ExtensionServerService::save_document(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::save_document(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/SaveDocument\" not implemented");
 }
 
@@ -121,7 +121,7 @@ fn the_original_answers_extension_server_service_save_document() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/ReadTerminal\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_read_terminal() {
-    let error = ExtensionServerService::read_terminal(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::read_terminal(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/ReadTerminal\" not implemented");
 }
 
@@ -129,7 +129,7 @@ fn the_original_answers_extension_server_service_read_terminal() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenTerminal\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_terminal() {
-    let error = ExtensionServerService::open_terminal(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_terminal(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenTerminal\" not implemented");
 }
 
@@ -137,7 +137,7 @@ fn the_original_answers_extension_server_service_open_terminal() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/GetLintErrors\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_get_lint_errors() {
-    let error = ExtensionServerService::get_lint_errors(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::get_lint_errors(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/GetLintErrors\" not implemented");
 }
 
@@ -145,7 +145,7 @@ fn the_original_answers_extension_server_service_get_lint_errors() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenDiffZones\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_diff_zones() {
-    let error = ExtensionServerService::open_diff_zones(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_diff_zones(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenDiffZones\" not implemented");
 }
 
@@ -153,7 +153,7 @@ fn the_original_answers_extension_server_service_open_diff_zones() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenExternalUrl\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_external_url() {
-    let error = ExtensionServerService::open_external_url(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_external_url(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenExternalUrl\" not implemented");
 }
 
@@ -161,7 +161,7 @@ fn the_original_answers_extension_server_service_open_external_url() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/HandleAsyncPostMessage\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_handle_async_post_message() {
-    let error = ExtensionServerService::handle_async_post_message(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::handle_async_post_message(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/HandleAsyncPostMessage\" not implemented");
 }
 
@@ -169,7 +169,7 @@ fn the_original_answers_extension_server_service_handle_async_post_message() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/PlaySound\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_play_sound() {
-    let error = ExtensionServerService::play_sound(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::play_sound(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/PlaySound\" not implemented");
 }
 
@@ -177,7 +177,7 @@ fn the_original_answers_extension_server_service_play_sound() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenAntigravityRulesFile\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_antigravity_rules_file() {
-    let error = ExtensionServerService::open_antigravity_rules_file(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_antigravity_rules_file(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenAntigravityRulesFile\" not implemented");
 }
 
@@ -185,7 +185,7 @@ fn the_original_answers_extension_server_service_open_antigravity_rules_file() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenPluginPage\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_plugin_page() {
-    let error = ExtensionServerService::open_plugin_page(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_plugin_page(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenPluginPage\" not implemented");
 }
 
@@ -193,7 +193,7 @@ fn the_original_answers_extension_server_service_open_plugin_page() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenPluginConfigModal\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_plugin_config_modal() {
-    let error = ExtensionServerService::open_plugin_config_modal(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_plugin_config_modal(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenPluginConfigModal\" not implemented");
 }
 
@@ -201,7 +201,7 @@ fn the_original_answers_extension_server_service_open_plugin_config_modal() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenConfigurePluginsPage\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_configure_plugins_page() {
-    let error = ExtensionServerService::open_configure_plugins_page(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_configure_plugins_page(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenConfigurePluginsPage\" not implemented");
 }
 
@@ -209,7 +209,7 @@ fn the_original_answers_extension_server_service_open_configure_plugins_page() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/OpenConversationWorkspaceQuickPick\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_open_conversation_workspace_quick_pick() {
-    let error = ExtensionServerService::open_conversation_workspace_quick_pick(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::open_conversation_workspace_quick_pick(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/OpenConversationWorkspaceQuickPick\" not implemented");
 }
 
@@ -217,7 +217,7 @@ fn the_original_answers_extension_server_service_open_conversation_workspace_qui
 /// "method \"/exa.extension_server_pb.ExtensionServerService/FindAllReferences\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_find_all_references() {
-    let error = ExtensionServerService::find_all_references(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::find_all_references(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/FindAllReferences\" not implemented");
 }
 
@@ -225,7 +225,7 @@ fn the_original_answers_extension_server_service_find_all_references() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/GetDefinition\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_get_definition() {
-    let error = ExtensionServerService::get_definition(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::get_definition(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/GetDefinition\" not implemented");
 }
 
@@ -233,7 +233,7 @@ fn the_original_answers_extension_server_service_get_definition() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/TerminalResearchResult\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_terminal_research_result() {
-    let error = ExtensionServerService::terminal_research_result(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::terminal_research_result(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/TerminalResearchResult\" not implemented");
 }
 
@@ -241,7 +241,7 @@ fn the_original_answers_extension_server_service_terminal_research_result() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/WriteCascadeEdit\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_write_cascade_edit() {
-    let error = ExtensionServerService::write_cascade_edit(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::write_cascade_edit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/WriteCascadeEdit\" not implemented");
 }
 
@@ -249,7 +249,7 @@ fn the_original_answers_extension_server_service_write_cascade_edit() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/EditNotebook\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_edit_notebook() {
-    let error = ExtensionServerService::edit_notebook(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::edit_notebook(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/EditNotebook\" not implemented");
 }
 
@@ -257,7 +257,7 @@ fn the_original_answers_extension_server_service_edit_notebook() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/ReadNotebook\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_read_notebook() {
-    let error = ExtensionServerService::read_notebook(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::read_notebook(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/ReadNotebook\" not implemented");
 }
 
@@ -265,7 +265,7 @@ fn the_original_answers_extension_server_service_read_notebook() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/ExecuteNotebook\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_execute_notebook() {
-    let error = ExtensionServerService::execute_notebook(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::execute_notebook(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/ExecuteNotebook\" not implemented");
 }
 
@@ -273,7 +273,7 @@ fn the_original_answers_extension_server_service_execute_notebook() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/StartAudioRecording\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_start_audio_recording() {
-    let error = ExtensionServerService::start_audio_recording(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::start_audio_recording(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/StartAudioRecording\" not implemented");
 }
 
@@ -281,7 +281,7 @@ fn the_original_answers_extension_server_service_start_audio_recording() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/EndAudioRecording\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_end_audio_recording() {
-    let error = ExtensionServerService::end_audio_recording(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::end_audio_recording(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/EndAudioRecording\" not implemented");
 }
 
@@ -289,7 +289,7 @@ fn the_original_answers_extension_server_service_end_audio_recording() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/GetCurrentAudioRecording\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_get_current_audio_recording() {
-    let error = ExtensionServerService::get_current_audio_recording(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::get_current_audio_recording(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/GetCurrentAudioRecording\" not implemented");
 }
 
@@ -297,7 +297,7 @@ fn the_original_answers_extension_server_service_get_current_audio_recording() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/HandleProposeCodeExtensionVerification\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_handle_propose_code_extension_verification() {
-    let error = ExtensionServerService::handle_propose_code_extension_verification(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::handle_propose_code_extension_verification(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/HandleProposeCodeExtensionVerification\" not implemented");
 }
 
@@ -305,7 +305,7 @@ fn the_original_answers_extension_server_service_handle_propose_code_extension_v
 /// "method \"/exa.extension_server_pb.ExtensionServerService/UpdateCascadeTrajectorySummaries\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_update_cascade_trajectory_summaries() {
-    let error = ExtensionServerService::update_cascade_trajectory_summaries(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::update_cascade_trajectory_summaries(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/UpdateCascadeTrajectorySummaries\" not implemented");
 }
 
@@ -313,7 +313,7 @@ fn the_original_answers_extension_server_service_update_cascade_trajectory_summa
 /// "method \"/exa.extension_server_pb.ExtensionServerService/RunExtensionCode\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_run_extension_code() {
-    let error = ExtensionServerService::run_extension_code(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::run_extension_code(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/RunExtensionCode\" not implemented");
 }
 
@@ -321,7 +321,7 @@ fn the_original_answers_extension_server_service_run_extension_code() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/UpdateDetailedViewWithCascadeInput\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_update_detailed_view_with_cascade_input() {
-    let error = ExtensionServerService::update_detailed_view_with_cascade_input(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::update_detailed_view_with_cascade_input(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/UpdateDetailedViewWithCascadeInput\" not implemented");
 }
 
@@ -329,7 +329,7 @@ fn the_original_answers_extension_server_service_update_detailed_view_with_casca
 /// "method \"/exa.extension_server_pb.ExtensionServerService/GetSecretValue\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_get_secret_value() {
-    let error = ExtensionServerService::get_secret_value(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::get_secret_value(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/GetSecretValue\" not implemented");
 }
 
@@ -337,7 +337,7 @@ fn the_original_answers_extension_server_service_get_secret_value() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/StoreSecretValue\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_store_secret_value() {
-    let error = ExtensionServerService::store_secret_value(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::store_secret_value(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/StoreSecretValue\" not implemented");
 }
 
@@ -345,7 +345,7 @@ fn the_original_answers_extension_server_service_store_secret_value() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/LaunchBrowser\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_launch_browser() {
-    let error = ExtensionServerService::launch_browser(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::launch_browser(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/LaunchBrowser\" not implemented");
 }
 
@@ -353,7 +353,7 @@ fn the_original_answers_extension_server_service_launch_browser() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/RestartUserStatusUpdater\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_restart_user_status_updater() {
-    let error = ExtensionServerService::restart_user_status_updater(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::restart_user_status_updater(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/RestartUserStatusUpdater\" not implemented");
 }
 
@@ -361,7 +361,7 @@ fn the_original_answers_extension_server_service_restart_user_status_updater() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/ShowConversationPicker\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_show_conversation_picker() {
-    let error = ExtensionServerService::show_conversation_picker(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::show_conversation_picker(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/ShowConversationPicker\" not implemented");
 }
 
@@ -369,7 +369,7 @@ fn the_original_answers_extension_server_service_show_conversation_picker() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/GetBrowserOnboardingPort\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_get_browser_onboarding_port() {
-    let error = ExtensionServerService::get_browser_onboarding_port(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::get_browser_onboarding_port(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/GetBrowserOnboardingPort\" not implemented");
 }
 
@@ -377,7 +377,7 @@ fn the_original_answers_extension_server_service_get_browser_onboarding_port() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/GetChromeDevtoolsMcpUrl\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_get_chrome_devtools_mcp_url() {
-    let error = ExtensionServerService::get_chrome_devtools_mcp_url(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::get_chrome_devtools_mcp_url(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/GetChromeDevtoolsMcpUrl\" not implemented");
 }
 
@@ -385,7 +385,7 @@ fn the_original_answers_extension_server_service_get_chrome_devtools_mcp_url() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/FocusIDEWindow\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_focus_i_d_e_window() {
-    let error = ExtensionServerService::focus_i_d_e_window(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::focus_i_d_e_window(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/FocusIDEWindow\" not implemented");
 }
 
@@ -393,7 +393,7 @@ fn the_original_answers_extension_server_service_focus_i_d_e_window() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/SmartFocusConversation\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_smart_focus_conversation() {
-    let error = ExtensionServerService::smart_focus_conversation(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::smart_focus_conversation(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/SmartFocusConversation\" not implemented");
 }
 
@@ -401,7 +401,7 @@ fn the_original_answers_extension_server_service_smart_focus_conversation() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/IsAgentManagerEnabled\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_is_agent_manager_enabled() {
-    let error = ExtensionServerService::is_agent_manager_enabled(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::is_agent_manager_enabled(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/IsAgentManagerEnabled\" not implemented");
 }
 
@@ -409,7 +409,7 @@ fn the_original_answers_extension_server_service_is_agent_manager_enabled() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/RecordError\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_record_error() {
-    let error = ExtensionServerService::record_error(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::record_error(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/RecordError\" not implemented");
 }
 
@@ -417,7 +417,7 @@ fn the_original_answers_extension_server_service_record_error() {
 /// "method \"/exa.extension_server_pb.ExtensionServerService/SubscribeToUnifiedStateSyncTopic\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_subscribe_to_unified_state_sync_topic() {
-    let error = ExtensionServerService::subscribe_to_unified_state_sync_topic(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::subscribe_to_unified_state_sync_topic(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/SubscribeToUnifiedStateSyncTopic\" not implemented");
 }
 
@@ -425,7 +425,7 @@ fn the_original_answers_extension_server_service_subscribe_to_unified_state_sync
 /// "method \"/exa.extension_server_pb.ExtensionServerService/PushUnifiedStateSyncUpdate\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_push_unified_state_sync_update() {
-    let error = ExtensionServerService::push_unified_state_sync_update(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::push_unified_state_sync_update(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/PushUnifiedStateSyncUpdate\" not implemented");
 }
 
@@ -433,7 +433,7 @@ fn the_original_answers_extension_server_service_push_unified_state_sync_update(
 /// "method \"/exa.extension_server_pb.ExtensionServerService/BroadcastConversationDeletion\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_broadcast_conversation_deletion() {
-    let error = ExtensionServerService::broadcast_conversation_deletion(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::broadcast_conversation_deletion(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/BroadcastConversationDeletion\" not implemented");
 }
 
@@ -441,7 +441,7 @@ fn the_original_answers_extension_server_service_broadcast_conversation_deletion
 /// "method \"/exa.extension_server_pb.ExtensionServerService/Heartbeat\" not implemented"
 #[test]
 fn the_original_answers_extension_server_service_heartbeat() {
-    let error = ExtensionServerService::heartbeat(&Original, Value::Null).unwrap_err();
+    let error = ExtensionServerService::heartbeat(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/Heartbeat\" not implemented");
 }
 
@@ -449,7 +449,7 @@ fn the_original_answers_extension_server_service_heartbeat() {
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_get_command_model_configs() {
-    let error = LanguageServerService::get_command_model_configs(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_command_model_configs(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -457,7 +457,7 @@ fn the_original_answers_language_server_service_get_command_model_configs() {
 /// "UploadToDrive is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_upload_to_drive() {
-    let error = LanguageServerService::upload_to_drive(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::upload_to_drive(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "UploadToDrive is not available in external builds");
 }
 
@@ -465,7 +465,7 @@ fn the_original_answers_language_server_service_upload_to_drive() {
 /// "GetKnowledgeItems is deprecated"
 #[test]
 fn the_original_answers_language_server_service_get_knowledge_items() {
-    let error = LanguageServerService::get_knowledge_items(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_knowledge_items(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "GetKnowledgeItems is deprecated");
 }
 
@@ -473,7 +473,7 @@ fn the_original_answers_language_server_service_get_knowledge_items() {
 /// "provider_id is required"
 #[test]
 fn the_original_checks_language_server_service_search_context_first() {
-    let error = LanguageServerService::search_context(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::search_context(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "provider_id is required");
 }
 
@@ -481,7 +481,7 @@ fn the_original_checks_language_server_service_search_context_first() {
 /// "uri is required"
 #[test]
 fn the_original_checks_language_server_service_resolve_context_uri_first() {
-    let error = LanguageServerService::resolve_context_uri(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::resolve_context_uri(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "uri is required");
 }
 
@@ -489,7 +489,7 @@ fn the_original_checks_language_server_service_resolve_context_uri_first() {
 /// "CreateCitcWorkspace is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_create_citc_workspace() {
-    let error = LanguageServerService::create_citc_workspace(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::create_citc_workspace(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "CreateCitcWorkspace is not available in external builds");
 }
 
@@ -497,7 +497,7 @@ fn the_original_answers_language_server_service_create_citc_workspace() {
 /// "GetJJWorktrees is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_get_j_j_worktrees() {
-    let error = LanguageServerService::get_j_j_worktrees(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_j_j_worktrees(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "GetJJWorktrees is not available in external builds");
 }
 
@@ -505,7 +505,7 @@ fn the_original_answers_language_server_service_get_j_j_worktrees() {
 /// "repo_path_uri is required"
 #[test]
 fn the_original_checks_language_server_service_get_revision_artifact_first() {
-    let error = LanguageServerService::get_revision_artifact(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_revision_artifact(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "repo_path_uri is required");
 }
 
@@ -513,7 +513,7 @@ fn the_original_checks_language_server_service_get_revision_artifact_first() {
 /// "workspace_uri is required"
 #[test]
 fn the_original_answers_language_server_service_watch_version_control_state() {
-    let error = LanguageServerService::watch_version_control_state(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::watch_version_control_state(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "workspace_uri is required");
 }
 
@@ -521,7 +521,7 @@ fn the_original_answers_language_server_service_watch_version_control_state() {
 /// "commit_id is required"
 #[test]
 fn the_original_checks_language_server_service_get_commit_details_first() {
-    let error = LanguageServerService::get_commit_details(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_commit_details(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "commit_id is required");
 }
 
@@ -529,7 +529,7 @@ fn the_original_checks_language_server_service_get_commit_details_first() {
 /// "commit_id is required"
 #[test]
 fn the_original_checks_language_server_service_checkout_commit_first() {
-    let error = LanguageServerService::checkout_commit(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::checkout_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "commit_id is required");
 }
 
@@ -537,7 +537,7 @@ fn the_original_checks_language_server_service_checkout_commit_first() {
 /// "uris list is required"
 #[test]
 fn the_original_answers_language_server_service_discard_file_changes() {
-    let error = LanguageServerService::discard_file_changes(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::discard_file_changes(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "uris list is required");
 }
 
@@ -545,7 +545,7 @@ fn the_original_answers_language_server_service_discard_file_changes() {
 /// "Fig is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_fig_sync() {
-    let error = LanguageServerService::fig_sync(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::fig_sync(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Fig is not supported on this platform");
 }
 
@@ -553,7 +553,7 @@ fn the_original_answers_language_server_service_fig_sync() {
 /// "Fig is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_fig_commit() {
-    let error = LanguageServerService::fig_commit(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::fig_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Fig is not supported on this platform");
 }
 
@@ -561,7 +561,7 @@ fn the_original_answers_language_server_service_fig_commit() {
 /// "Fig is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_fig_amend() {
-    let error = LanguageServerService::fig_amend(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::fig_amend(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Fig is not supported on this platform");
 }
 
@@ -569,7 +569,7 @@ fn the_original_answers_language_server_service_fig_amend() {
 /// "Fig is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_fig_upload() {
-    let error = LanguageServerService::fig_upload(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::fig_upload(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Fig is not supported on this platform");
 }
 
@@ -577,7 +577,7 @@ fn the_original_answers_language_server_service_fig_upload() {
 /// "jj is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_jj_sync() {
-    let error = LanguageServerService::jj_sync(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::jj_sync(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "jj is not supported on this platform");
 }
 
@@ -585,7 +585,7 @@ fn the_original_answers_language_server_service_jj_sync() {
 /// "jj is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_jj_commit() {
-    let error = LanguageServerService::jj_commit(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::jj_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "jj is not supported on this platform");
 }
 
@@ -593,7 +593,7 @@ fn the_original_answers_language_server_service_jj_commit() {
 /// "jj is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_jj_squash() {
-    let error = LanguageServerService::jj_squash(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::jj_squash(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "jj is not supported on this platform");
 }
 
@@ -601,7 +601,7 @@ fn the_original_answers_language_server_service_jj_squash() {
 /// "jj is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_jj_upload() {
-    let error = LanguageServerService::jj_upload(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::jj_upload(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "jj is not supported on this platform");
 }
 
@@ -609,7 +609,7 @@ fn the_original_answers_language_server_service_jj_upload() {
 /// "jj is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_jj_abandon() {
-    let error = LanguageServerService::jj_abandon(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::jj_abandon(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "jj is not supported on this platform");
 }
 
@@ -617,7 +617,7 @@ fn the_original_answers_language_server_service_jj_abandon() {
 /// "Cog is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_cog_sync() {
-    let error = LanguageServerService::cog_sync(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::cog_sync(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Cog is not supported on this platform");
 }
 
@@ -625,7 +625,7 @@ fn the_original_answers_language_server_service_cog_sync() {
 /// "Cog is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_cog_commit() {
-    let error = LanguageServerService::cog_commit(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::cog_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Cog is not supported on this platform");
 }
 
@@ -633,7 +633,7 @@ fn the_original_answers_language_server_service_cog_commit() {
 /// "Cog is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_cog_upload() {
-    let error = LanguageServerService::cog_upload(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::cog_upload(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Cog is not supported on this platform");
 }
 
@@ -641,7 +641,7 @@ fn the_original_answers_language_server_service_cog_upload() {
 /// "Cog is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_cog_squash() {
-    let error = LanguageServerService::cog_squash(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::cog_squash(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Cog is not supported on this platform");
 }
 
@@ -649,7 +649,7 @@ fn the_original_answers_language_server_service_cog_squash() {
 /// "Repo is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_repo_sync() {
-    let error = LanguageServerService::repo_sync(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::repo_sync(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Repo is not supported on this platform");
 }
 
@@ -657,7 +657,7 @@ fn the_original_answers_language_server_service_repo_sync() {
 /// "Repo is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_repo_commit() {
-    let error = LanguageServerService::repo_commit(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::repo_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Repo is not supported on this platform");
 }
 
@@ -665,7 +665,7 @@ fn the_original_answers_language_server_service_repo_commit() {
 /// "Repo is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_repo_amend() {
-    let error = LanguageServerService::repo_amend(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::repo_amend(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Repo is not supported on this platform");
 }
 
@@ -673,7 +673,7 @@ fn the_original_answers_language_server_service_repo_amend() {
 /// "Repo is not supported on this platform"
 #[test]
 fn the_original_answers_language_server_service_repo_upload() {
-    let error = LanguageServerService::repo_upload(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::repo_upload(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Repo is not supported on this platform");
 }
 
@@ -681,7 +681,7 @@ fn the_original_answers_language_server_service_repo_upload() {
 /// "message is required"
 #[test]
 fn the_original_answers_language_server_service_git_commit() {
-    let error = LanguageServerService::git_commit(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::git_commit(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "message is required");
 }
 
@@ -689,7 +689,7 @@ fn the_original_answers_language_server_service_git_commit() {
 /// "SendActionToChatPanel is deprecated and unimplemented"
 #[test]
 fn the_original_answers_language_server_service_send_action_to_chat_panel() {
-    let error = LanguageServerService::send_action_to_chat_panel(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::send_action_to_chat_panel(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "SendActionToChatPanel is deprecated and unimplemented");
 }
 
@@ -697,7 +697,7 @@ fn the_original_answers_language_server_service_send_action_to_chat_panel() {
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_get_user_settings() {
-    let error = LanguageServerService::get_user_settings(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_user_settings(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -705,7 +705,7 @@ fn the_original_answers_language_server_service_get_user_settings() {
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_set_user_settings() {
-    let error = LanguageServerService::set_user_settings(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::set_user_settings(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -713,7 +713,7 @@ fn the_original_answers_language_server_service_set_user_settings() {
 /// "ResetOnboarding is deprecated and no longer supported"
 #[test]
 fn the_original_answers_language_server_service_reset_onboarding() {
-    let error = LanguageServerService::reset_onboarding(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::reset_onboarding(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "ResetOnboarding is deprecated and no longer supported");
 }
 
@@ -721,7 +721,7 @@ fn the_original_answers_language_server_service_reset_onboarding() {
 /// "SkipOnboarding is deprecated and no longer supported"
 #[test]
 fn the_original_answers_language_server_service_skip_onboarding() {
-    let error = LanguageServerService::skip_onboarding(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::skip_onboarding(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "SkipOnboarding is deprecated and no longer supported");
 }
 
@@ -729,7 +729,7 @@ fn the_original_answers_language_server_service_skip_onboarding() {
 /// "GetTermsOfService is deprecated and no longer supported"
 #[test]
 fn the_original_answers_language_server_service_get_terms_of_service() {
-    let error = LanguageServerService::get_terms_of_service(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_terms_of_service(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "GetTermsOfService is deprecated and no longer supported");
 }
 
@@ -737,7 +737,7 @@ fn the_original_answers_language_server_service_get_terms_of_service() {
 /// "AcceptTermsOfService is deprecated and no longer supported"
 #[test]
 fn the_original_answers_language_server_service_accept_terms_of_service() {
-    let error = LanguageServerService::accept_terms_of_service(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::accept_terms_of_service(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "AcceptTermsOfService is deprecated and no longer supported");
 }
 
@@ -745,7 +745,7 @@ fn the_original_answers_language_server_service_accept_terms_of_service() {
 /// "user trajectory reactive updates are deprecated"
 #[test]
 fn the_original_answers_language_server_service_stream_user_trajectory_reactive_updates() {
-    let error = LanguageServerService::stream_user_trajectory_reactive_updates(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::stream_user_trajectory_reactive_updates(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "user trajectory reactive updates are deprecated");
 }
 
@@ -753,7 +753,7 @@ fn the_original_answers_language_server_service_stream_user_trajectory_reactive_
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_get_cascade_memories() {
-    let error = LanguageServerService::get_cascade_memories(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_cascade_memories(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -761,7 +761,7 @@ fn the_original_answers_language_server_service_get_cascade_memories() {
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_delete_cascade_memory() {
-    let error = LanguageServerService::delete_cascade_memory(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::delete_cascade_memory(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -769,7 +769,7 @@ fn the_original_answers_language_server_service_delete_cascade_memory() {
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_update_cascade_memory() {
-    let error = LanguageServerService::update_cascade_memory(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::update_cascade_memory(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -777,7 +777,7 @@ fn the_original_answers_language_server_service_update_cascade_memory() {
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_get_user_memories() {
-    let error = LanguageServerService::get_user_memories(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_user_memories(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -785,7 +785,7 @@ fn the_original_answers_language_server_service_get_user_memories() {
 /// "cascade_id or cascade_ids is required"
 #[test]
 fn the_original_answers_language_server_service_update_conversation_annotations() {
-    let error = LanguageServerService::update_conversation_annotations(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::update_conversation_annotations(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "cascade_id or cascade_ids is required");
 }
 
@@ -793,7 +793,7 @@ fn the_original_answers_language_server_service_update_conversation_annotations(
 /// "path is required"
 #[test]
 fn the_original_checks_language_server_service_load_shared_trajectory_first() {
-    let error = LanguageServerService::load_shared_trajectory(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::load_shared_trajectory(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "path is required");
 }
 
@@ -801,7 +801,7 @@ fn the_original_checks_language_server_service_load_shared_trajectory_first() {
 /// "eliminated_conversation_id is required"
 #[test]
 fn the_original_answers_language_server_service_eliminate_battle_mode_arm() {
-    let error = LanguageServerService::eliminate_battle_mode_arm(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::eliminate_battle_mode_arm(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "eliminated_conversation_id is required");
 }
 
@@ -809,7 +809,7 @@ fn the_original_answers_language_server_service_eliminate_battle_mode_arm() {
 /// "SetOrVerifyStaticConfig is deprecated and unimplemented"
 #[test]
 fn the_original_answers_language_server_service_set_or_verify_static_config() {
-    let error = LanguageServerService::set_or_verify_static_config(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::set_or_verify_static_config(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "SetOrVerifyStaticConfig is deprecated and unimplemented");
 }
 
@@ -817,7 +817,7 @@ fn the_original_answers_language_server_service_set_or_verify_static_config() {
 /// "SendStepsToBackground is deprecated and unimplemented"
 #[test]
 fn the_original_answers_language_server_service_send_steps_to_background() {
-    let error = LanguageServerService::send_steps_to_background(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::send_steps_to_background(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "SendStepsToBackground is deprecated and unimplemented");
 }
 
@@ -825,7 +825,7 @@ fn the_original_answers_language_server_service_send_steps_to_background() {
 /// "cascade_id is required"
 #[test]
 fn the_original_checks_language_server_service_signal_executable_idle_first() {
-    let error = LanguageServerService::signal_executable_idle(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::signal_executable_idle(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "cascade_id is required");
 }
 
@@ -833,7 +833,7 @@ fn the_original_checks_language_server_service_signal_executable_idle_first() {
 /// "conversation_id is required"
 #[test]
 fn the_original_checks_language_server_service_wait_for_conversation_fully_idle_first() {
-    let error = LanguageServerService::wait_for_conversation_fully_idle(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::wait_for_conversation_fully_idle(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "conversation_id is required");
 }
 
@@ -841,7 +841,7 @@ fn the_original_checks_language_server_service_wait_for_conversation_fully_idle_
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_send_all_queued_messages() {
-    let error = LanguageServerService::send_all_queued_messages(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::send_all_queued_messages(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -849,7 +849,7 @@ fn the_original_answers_language_server_service_send_all_queued_messages() {
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_delete_queued_user_input_step() {
-    let error = LanguageServerService::delete_queued_user_input_step(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::delete_queued_user_input_step(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -857,7 +857,7 @@ fn the_original_answers_language_server_service_delete_queued_user_input_step() 
 /// "cascade_id is required"
 #[test]
 fn the_original_checks_language_server_service_get_revert_preview_first() {
-    let error = LanguageServerService::get_revert_preview(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_revert_preview(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "cascade_id is required");
 }
 
@@ -865,7 +865,7 @@ fn the_original_checks_language_server_service_get_revert_preview_first() {
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_record_user_step_snapshot() {
-    let error = LanguageServerService::record_user_step_snapshot(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::record_user_step_snapshot(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -873,7 +873,7 @@ fn the_original_answers_language_server_service_record_user_step_snapshot() {
 /// "conversation_id is required"
 #[test]
 fn the_original_checks_language_server_service_get_conversation_metadata_first() {
-    let error = LanguageServerService::get_conversation_metadata(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_conversation_metadata(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "conversation_id is required");
 }
 
@@ -881,7 +881,7 @@ fn the_original_checks_language_server_service_get_conversation_metadata_first()
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_initialize_cascade_panel_state() {
-    let error = LanguageServerService::initialize_cascade_panel_state(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::initialize_cascade_panel_state(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -889,7 +889,7 @@ fn the_original_answers_language_server_service_initialize_cascade_panel_state()
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_stream_cascade_panel_reactive_updates() {
-    let error = LanguageServerService::stream_cascade_panel_reactive_updates(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::stream_cascade_panel_reactive_updates(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -897,7 +897,7 @@ fn the_original_answers_language_server_service_stream_cascade_panel_reactive_up
 /// "reactive state is deprecated"
 #[test]
 fn the_original_answers_language_server_service_stream_cascade_reactive_updates() {
-    let error = LanguageServerService::stream_cascade_reactive_updates(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::stream_cascade_reactive_updates(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "reactive state is deprecated");
 }
 
@@ -905,7 +905,7 @@ fn the_original_answers_language_server_service_stream_cascade_reactive_updates(
 /// "Summaries reactive state is deprecated"
 #[test]
 fn the_original_answers_language_server_service_stream_cascade_summaries_reactive_updates() {
-    let error = LanguageServerService::stream_cascade_summaries_reactive_updates(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::stream_cascade_summaries_reactive_updates(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Summaries reactive state is deprecated");
 }
 
@@ -913,7 +913,7 @@ fn the_original_answers_language_server_service_stream_cascade_summaries_reactiv
 /// "background research not implemented"
 #[test]
 fn the_original_answers_language_server_service_force_background_research_refresh() {
-    let error = LanguageServerService::force_background_research_refresh(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::force_background_research_refresh(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "background research not implemented");
 }
 
@@ -921,7 +921,7 @@ fn the_original_answers_language_server_service_force_background_research_refres
 /// "input_stream_id is required"
 #[test]
 fn the_original_checks_language_server_service_send_terminal_input_first() {
-    let error = LanguageServerService::send_terminal_input(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::send_terminal_input(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "input_stream_id is required");
 }
 
@@ -929,7 +929,7 @@ fn the_original_checks_language_server_service_send_terminal_input_first() {
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_get_all_custom_agent_configs() {
-    let error = LanguageServerService::get_all_custom_agent_configs(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_all_custom_agent_configs(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -937,7 +937,7 @@ fn the_original_answers_language_server_service_get_all_custom_agent_configs() {
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_copy_builtin_workflow_to_workspace() {
-    let error = LanguageServerService::copy_builtin_workflow_to_workspace(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::copy_builtin_workflow_to_workspace(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -945,7 +945,7 @@ fn the_original_answers_language_server_service_copy_builtin_workflow_to_workspa
 /// "GetSkillMarketplaceLink is only available in Google environments"
 #[test]
 fn the_original_answers_language_server_service_get_skill_marketplace_link() {
-    let error = LanguageServerService::get_skill_marketplace_link(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_skill_marketplace_link(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "GetSkillMarketplaceLink is only available in Google environments");
 }
 
@@ -953,7 +953,7 @@ fn the_original_answers_language_server_service_get_skill_marketplace_link() {
 /// "GenerateSkillInstallationCL is only available in Google environments"
 #[test]
 fn the_original_answers_language_server_service_generate_skill_installation_c_l() {
-    let error = LanguageServerService::generate_skill_installation_c_l(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::generate_skill_installation_c_l(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "GenerateSkillInstallationCL is only available in Google environments");
 }
 
@@ -961,7 +961,7 @@ fn the_original_answers_language_server_service_generate_skill_installation_c_l(
 /// "SearchMarketplaceCustomizations is only available in Google environments"
 #[test]
 fn the_original_answers_language_server_service_search_marketplace_customizations() {
-    let error = LanguageServerService::search_marketplace_customizations(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::search_marketplace_customizations(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "SearchMarketplaceCustomizations is only available in Google environments");
 }
 
@@ -969,7 +969,7 @@ fn the_original_answers_language_server_service_search_marketplace_customization
 /// "workspace_uri is required"
 #[test]
 fn the_original_answers_language_server_service_scan_skills_config_file() {
-    let error = LanguageServerService::scan_skills_config_file(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::scan_skills_config_file(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "workspace_uri is required");
 }
 
@@ -977,7 +977,7 @@ fn the_original_answers_language_server_service_scan_skills_config_file() {
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_import_from_cursor() {
-    let error = LanguageServerService::import_from_cursor(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::import_from_cursor(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -985,7 +985,7 @@ fn the_original_answers_language_server_service_import_from_cursor() {
 /// "cascade_id is required"
 #[test]
 fn the_original_checks_language_server_service_create_trajectory_share_first() {
-    let error = LanguageServerService::create_trajectory_share(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::create_trajectory_share(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "cascade_id is required");
 }
 
@@ -993,7 +993,7 @@ fn the_original_checks_language_server_service_create_trajectory_share_first() {
 /// "plugin_id is required"
 #[test]
 fn the_original_answers_language_server_service_download_build_with_google_plugin() {
-    let error = LanguageServerService::download_build_with_google_plugin(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::download_build_with_google_plugin(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "plugin_id is required");
 }
 
@@ -1001,7 +1001,7 @@ fn the_original_answers_language_server_service_download_build_with_google_plugi
 /// "id is required"
 #[test]
 fn the_original_checks_language_server_service_get_marketplace_customization_first() {
-    let error = LanguageServerService::get_marketplace_customization(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_marketplace_customization(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "id is required");
 }
 
@@ -1009,7 +1009,7 @@ fn the_original_checks_language_server_service_get_marketplace_customization_fir
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_save_agent_script_command_spec() {
-    let error = LanguageServerService::save_agent_script_command_spec(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::save_agent_script_command_spec(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "deprecated");
 }
 
@@ -1017,7 +1017,7 @@ fn the_original_answers_language_server_service_save_agent_script_command_spec()
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_replay_ground_truth_trajectory() {
-    let error = LanguageServerService::replay_ground_truth_trajectory(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::replay_ground_truth_trajectory(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -1025,7 +1025,7 @@ fn the_original_answers_language_server_service_replay_ground_truth_trajectory()
 /// "narration is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_start_narration() {
-    let error = LanguageServerService::start_narration(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::start_narration(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "narration is not available in external builds");
 }
 
@@ -1033,7 +1033,7 @@ fn the_original_answers_language_server_service_start_narration() {
 /// "narration is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_send_narration_turn() {
-    let error = LanguageServerService::send_narration_turn(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::send_narration_turn(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "narration is not available in external builds");
 }
 
@@ -1041,7 +1041,7 @@ fn the_original_answers_language_server_service_send_narration_turn() {
 /// "narration is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_end_narration() {
-    let error = LanguageServerService::end_narration(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::end_narration(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "narration is not available in external builds");
 }
 
@@ -1049,7 +1049,7 @@ fn the_original_answers_language_server_service_end_narration() {
 /// "OpenUrl is not implemented"
 #[test]
 fn the_original_answers_language_server_service_open_url() {
-    let error = LanguageServerService::open_url(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::open_url(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "OpenUrl is not implemented");
 }
 
@@ -1057,7 +1057,7 @@ fn the_original_answers_language_server_service_open_url() {
 /// "FocusUserPage is not implemented"
 #[test]
 fn the_original_answers_language_server_service_focus_user_page() {
-    let error = LanguageServerService::focus_user_page(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::focus_user_page(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "FocusUserPage is not implemented");
 }
 
@@ -1065,7 +1065,7 @@ fn the_original_answers_language_server_service_focus_user_page() {
 /// "AddToBrowserWhitelist is not implemented"
 #[test]
 fn the_original_answers_language_server_service_add_to_browser_whitelist() {
-    let error = LanguageServerService::add_to_browser_whitelist(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::add_to_browser_whitelist(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "AddToBrowserWhitelist is not implemented");
 }
 
@@ -1073,7 +1073,7 @@ fn the_original_answers_language_server_service_add_to_browser_whitelist() {
 /// "GetBrowserWhitelistFilePath is not implemented"
 #[test]
 fn the_original_answers_language_server_service_get_browser_whitelist_file_path() {
-    let error = LanguageServerService::get_browser_whitelist_file_path(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_browser_whitelist_file_path(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "GetBrowserWhitelistFilePath is not implemented");
 }
 
@@ -1081,7 +1081,7 @@ fn the_original_answers_language_server_service_get_browser_whitelist_file_path(
 /// "GetAllBrowserWhitelistedUrls is not implemented"
 #[test]
 fn the_original_answers_language_server_service_get_all_browser_whitelisted_urls() {
-    let error = LanguageServerService::get_all_browser_whitelisted_urls(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_all_browser_whitelisted_urls(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "GetAllBrowserWhitelistedUrls is not implemented");
 }
 
@@ -1089,7 +1089,7 @@ fn the_original_answers_language_server_service_get_all_browser_whitelisted_urls
 /// "SmartOpenBrowser is not implemented"
 #[test]
 fn the_original_answers_language_server_service_smart_open_browser() {
-    let error = LanguageServerService::smart_open_browser(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::smart_open_browser(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "SmartOpenBrowser is not implemented");
 }
 
@@ -1097,7 +1097,7 @@ fn the_original_answers_language_server_service_smart_open_browser() {
 /// "extension server client not configured"
 #[test]
 fn the_original_answers_language_server_service_reconnect_extension_server() {
-    let error = LanguageServerService::reconnect_extension_server(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::reconnect_extension_server(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "extension server client not configured");
 }
 
@@ -1105,7 +1105,7 @@ fn the_original_answers_language_server_service_reconnect_extension_server() {
 /// "project_path is required"
 #[test]
 fn the_original_checks_language_server_service_get_agent_team_metadata_first() {
-    let error = LanguageServerService::get_agent_team_metadata(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_agent_team_metadata(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "project_path is required");
 }
 
@@ -1113,7 +1113,7 @@ fn the_original_checks_language_server_service_get_agent_team_metadata_first() {
 /// "repo_uri is required"
 #[test]
 fn the_original_checks_language_server_service_get_code_frequency_for_repo_first() {
-    let error = LanguageServerService::get_code_frequency_for_repo(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::get_code_frequency_for_repo(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "repo_uri is required");
 }
 
@@ -1121,7 +1121,7 @@ fn the_original_checks_language_server_service_get_code_frequency_for_repo_first
 /// "CreateMagicProject is not available in external builds"
 #[test]
 fn the_original_answers_language_server_service_create_magic_project() {
-    let error = LanguageServerService::create_magic_project(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::create_magic_project(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "CreateMagicProject is not available in external builds");
 }
 
@@ -1129,7 +1129,7 @@ fn the_original_answers_language_server_service_create_magic_project() {
 /// "folder_uri is required"
 #[test]
 fn the_original_checks_language_server_service_resolve_folder_first() {
-    let error = LanguageServerService::resolve_folder(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::resolve_folder(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "folder_uri is required");
 }
 
@@ -1137,7 +1137,7 @@ fn the_original_checks_language_server_service_resolve_folder_first() {
 /// "LoginWithBrowser is deprecated and no longer supported"
 #[test]
 fn the_original_answers_language_server_service_login_with_browser() {
-    let error = LanguageServerService::login_with_browser(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::login_with_browser(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "LoginWithBrowser is deprecated and no longer supported");
 }
 
@@ -1145,7 +1145,7 @@ fn the_original_answers_language_server_service_login_with_browser() {
 /// "name is required"
 #[test]
 fn the_original_checks_language_server_service_create_scratch_project_folder_first() {
-    let error = LanguageServerService::create_scratch_project_folder(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::create_scratch_project_folder(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "name is required");
 }
 
@@ -1153,7 +1153,7 @@ fn the_original_checks_language_server_service_create_scratch_project_folder_fir
 /// "Unimplemented"
 #[test]
 fn the_original_answers_language_server_service_setup_jetski_chat() {
-    let error = LanguageServerService::setup_jetski_chat(&Original, Value::Null).unwrap_err();
+    let error = LanguageServerService::setup_jetski_chat(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "Unimplemented");
 }
 
@@ -1161,7 +1161,7 @@ fn the_original_answers_language_server_service_setup_jetski_chat() {
 /// "method \"/exa.plugin_context_pb.ContextProviderService/Probe\" not implemented"
 #[test]
 fn the_original_answers_context_provider_service_probe() {
-    let error = ContextProviderService::probe(&Original, Value::Null).unwrap_err();
+    let error = ContextProviderService::probe(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.plugin_context_pb.ContextProviderService/Probe\" not implemented");
 }
 
@@ -1169,7 +1169,7 @@ fn the_original_answers_context_provider_service_probe() {
 /// "method \"/exa.plugin_context_pb.ContextProviderService/Search\" not implemented"
 #[test]
 fn the_original_answers_context_provider_service_search() {
-    let error = ContextProviderService::search(&Original, Value::Null).unwrap_err();
+    let error = ContextProviderService::search(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.plugin_context_pb.ContextProviderService/Search\" not implemented");
 }
 
@@ -1177,7 +1177,7 @@ fn the_original_answers_context_provider_service_search() {
 /// "method \"/exa.plugin_context_pb.ContextProviderService/ResolveUri\" not implemented"
 #[test]
 fn the_original_answers_context_provider_service_resolve_uri() {
-    let error = ContextProviderService::resolve_uri(&Original, Value::Null).unwrap_err();
+    let error = ContextProviderService::resolve_uri(&Original, Default::default()).unwrap_err();
     assert_eq!(error.message, "method \"/exa.plugin_context_pb.ContextProviderService/ResolveUri\" not implemented");
 }
 

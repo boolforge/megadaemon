@@ -237,6 +237,7 @@ phone, with rizin 0.9.1 disassembling the handlers):
 | the RPCs whose exact answer of the original is recovered | **130** |
 | the RPCs that are still pending (the port has to write them) | **261** |
 | the Go reconstructions that the tool writes | **130** |
+| the FULL contract of the original (the descriptors of its protobuf) | **12,967 messages, 83 services, 1,750 methods** |
 | the Rust of the port (the surface and the recovered bodies) | 3,549 lines |
 
 **What the tool does, with nobody in the loop:**
@@ -294,6 +295,12 @@ spec that the port is written against, and the CI regenerates it and prints
 the drift.
 
 ## The port has BODIES (the exact answer of 130 RPCs, the exact first check of 17 more)
+
+The surface is the surface of the original: the request and the response of
+every RPC carry the type that the descriptors of the protobuf of the original
+declare (~BQ~exa.extension_server_pb.OpenSettingRequest~BQ~ and not
+~BQ~serde_json::Value~BQ~), and the contract of the messages that the RPCs use
+is generated with them.
 
 The port is not a list of stubs: the body of every RPC whose answer the
 machine code recovers is EXACT, and the FIRST CHECK of the handlers that are

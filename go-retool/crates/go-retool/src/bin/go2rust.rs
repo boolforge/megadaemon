@@ -133,6 +133,13 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     let analysis = parse_go118_plus(data, opt).map_err(|e| e.to_string())?;
     let export = build_export(&analysis, binary);
     let services = protodesc::extract_services(data);
+    // THE CONTRACT OF THE MESSAGES THAT THE RPCs USE (the exact type of
+    // the request and of the response of every RPC).
+    let descriptors = descriptors_of(data);
+    let service_names: Vec<String> = services.iter().map(|s| s.service.clone()).collect();
+    let index = message_index(&descriptors);
+    let types = types_of(&descriptors, &service_names, &index);
+    let raw_types = raw_types_of(&descriptors, &service_names);
     let rpcs: Vec<handlers::Rpc> = services
         .iter()
         .flat_map(|s| {
@@ -386,11 +393,22 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         .collect::<String>();
     let _ = std::fs::write(gostub.join("generated.list"), list);
 
-    // THE RUST PORT (the surface with the body of every RPC that is known).
+    eprintln!(
+        "go2rust: the exact type of {} RPC methods (the descriptors of the protobuf)",
+        types.len()
+    );
     if let Some(parent) = port_out.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(port_out, handlers::port_rust(&evs))
+    let subset = contract_subset(&descriptors, &index, &raw_types);
+    let subset_path = port_out
+        .parent()
+        .map(|p| p.join("contract_rpc_generated.rs"))
+        .unwrap_or_else(|| PathBuf::from("contract_rpc_generated.rs"));
+    std::fs::write(&subset_path, subset)
+        .map_err(|e| format!("the contract of the RPCs could not be written: {e}"))?;
+    // THE RUST PORT (the surface with the body of every RPC that is known).
+    std::fs::write(port_out, handlers::port_rust(&evs, &types))
         .map_err(|e| format!("the port could not be written: {e}"))?;
     // THE TESTS OF THE PORT (one per RPC whose answer of the original is
     // recovered: the test comes from the machine code, not from an agent).
@@ -398,7 +416,7 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         let _ = std::fs::create_dir_all(parent);
     }
     let tests_out = port_out.with_file_name("port_generated_test.rs");
-    std::fs::write(&tests_out, handlers::tests_rust(&evs))
+    std::fs::write(&tests_out, handlers::tests_rust(&evs, &types))
         .map_err(|e| format!("the tests of the port could not be written: {e}"))?;
 
     let (served, not_served, exact, pending) = handlers::counters(&evs);
@@ -842,4 +860,238 @@ fn contract_rust(files: &[descriptor::FileDescriptor]) -> String {
         s.push_str("}\n\n");
     }
     s
+}
+
+/// The descriptors of the protobuf that the binary carries: the FULL
+/// contract of the original.
+fn descriptors_of(data: &[u8]) -> Vec<descriptor::FileDescriptor> {
+    let mut files: Vec<descriptor::FileDescriptor> = Vec::new();
+    let mut at = 0usize;
+    while at < data.len() {
+        let Some(found) = data[at..].iter().position(|b| *b == 0x0a) else {
+            break;
+        };
+        let start = at + found;
+        at = start + 1;
+        let Some(&len_byte) = data.get(start + 1) else {
+            continue;
+        };
+        if len_byte < 0x10 || len_byte > 0x7f {
+            continue;
+        }
+        let len = len_byte as usize;
+        let name_at = start + 2;
+        let Some(name) = data.get(name_at..name_at + len) else {
+            continue;
+        };
+        if !name.ends_with(b".proto") {
+            continue;
+        }
+        if let Some(file) = descriptor::parse_file(&data[start..]) {
+            if !file.package.is_empty() {
+                files.push(file);
+            }
+        }
+    }
+    files
+}
+
+/// The types of the RPCs of the original: the request and the response of
+/// every method, read from the descriptors.
+fn types_of(
+    files: &[descriptor::FileDescriptor],
+    services: &[String],
+    index: &HashMap<String, (usize, String)>,
+) -> HashMap<String, (String, String)> {
+    let mut out: HashMap<String, (String, String)> = HashMap::new();
+    for f in files {
+        for s in &f.services {
+            let name = handlers::trait_name(&s.name);
+            if !services.iter().any(|w| handlers::trait_name(w) == name) {
+                continue;
+            }
+            for m in &s.methods {
+                out.insert(
+                    format!("{name}/{}", m.name),
+                    (
+                        rust_path_of(&m.input_type, files, index),
+                        rust_path_of(&m.output_type, files, index),
+                    ),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// The types of the RPCs of the original, with the names that the
+/// descriptors carry (not the Rust paths).
+fn raw_types_of(
+    files: &[descriptor::FileDescriptor],
+    services: &[String],
+) -> HashMap<String, (String, String)> {
+    let mut out: HashMap<String, (String, String)> = HashMap::new();
+    for f in files {
+        for s in &f.services {
+            let name = handlers::trait_name(&s.name);
+            if !services.iter().any(|w| handlers::trait_name(w) == name) {
+                continue;
+            }
+            for m in &s.methods {
+                out.insert(
+                    format!("{name}/{}", m.name),
+                    (m.input_type.clone(), m.output_type.clone()),
+                );
+            }
+        }
+    }
+    out
+}
+
+/// The Rust of the messages that the RPCs need (the request and the response
+/// of every RPC and the messages that they carry).
+fn contract_subset(
+    files: &[descriptor::FileDescriptor],
+    index: &HashMap<String, (usize, String)>,
+    raw: &HashMap<String, (String, String)>,
+) -> String {
+    // The closure of the types that the RPCs use.
+    let mut needed: std::collections::HashSet<(usize, String)> = std::collections::HashSet::new();
+    let mut queue: Vec<String> = Vec::new();
+    for (input, output) in raw.values() {
+        for t in [input, output] {
+            if !t.is_empty() {
+                queue.push(t.clone());
+            }
+        }
+    }
+    while let Some(name) = queue.pop() {
+        let bare = name.trim_start_matches('.');
+        let Some((file, rust_name)) = index
+            .get(&format!(".{bare}"))
+            .or_else(|| index.get(bare))
+        else {
+            continue;
+        };
+        if !needed.insert((*file, rust_name.clone())) {
+            continue;
+        }
+        let Some(message) = files[*file]
+            .messages
+            .iter()
+            .find(|m| m.name == rust_name.as_str() || m.nested.iter().any(|n| format!("{}{}", m.name, n.name) == rust_name.as_str()))
+        else {
+            continue;
+        };
+        for field in &message.fields {
+            if field.type_name.starts_with('.') {
+                queue.push(field.type_name.clone());
+            }
+        }
+    }
+    let mut s = String::new();
+    s.push_str("// GENERATED by md-go2rust: the contract of the messages that the RPCs\n");
+    s.push_str("// of the original use, read from the descriptors of the protobuf that\n");
+    s.push_str("// its binary carries.  Do not edit it by hand: the CI regenerates it.\n\n");
+    for (index, f) in files.iter().enumerate() {
+        let mut mine: Vec<(String, &descriptor::Message)> = Vec::new();
+        for m in &f.messages {
+            if needed.contains(&(index, m.name.clone())) {
+                mine.push((m.name.clone(), m));
+            }
+            for nested in &m.nested {
+                let flat = format!("{}{}", m.name, nested.name);
+                if needed.contains(&(index, flat.clone())) {
+                    mine.push((flat, nested));
+                }
+            }
+        }
+        if mine.is_empty() {
+            continue;
+        }
+        let module = f.package.replace('.', "_");
+        s.push_str(&format!("/// The contract of `{}`.\n", f.name));
+        s.push_str(&format!("pub mod {module} {{\n"));
+        for (rust_name, m) in mine {
+            s.push_str(&format!("    /// The message `{}`.\n", m.name));
+            s.push_str("    #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]\n");
+            s.push_str(&format!("    pub struct {rust_name} {{\n"));
+            for field in &m.fields {
+                s.push_str(&format!(
+                    "        /// The field `{}` (number {}).\n",
+                    field.name, field.number
+                ));
+                s.push_str(&format!(
+                    "        #[serde(default, rename = \"{}\")]\n",
+                    field.json_name.replace('"', "")
+                ));
+                let kind = match field.kind {
+                    1 | 13 | 14 => "i32",
+                    2 => "i64",
+                    3 => "u64",
+                    4 => "u32",
+                    5 => "f32",
+                    6 => "f64",
+                    8 => "String",
+                    _ => "serde_json::Value",
+                };
+                let kind = if descriptor::is_repeated(field) {
+                    format!("Vec<{kind}>")
+                } else {
+                    format!("Option<{kind}>")
+                };
+                s.push_str(&format!(
+                    "        pub {}: {kind},\n",
+                    field.name.replace('.', "_")
+                ));
+            }
+            s.push_str("    }\n");
+        }
+        s.push_str("}\n\n");
+    }
+    s
+}
+
+/// Where every message of the contract lives: the file that declares it and
+/// the name that it has in Rust (the nested ones are flattened).
+fn message_index(
+    files: &[descriptor::FileDescriptor],
+) -> HashMap<String, (usize, String)> {
+    let mut out: HashMap<String, (usize, String)> = HashMap::new();
+    for (index, f) in files.iter().enumerate() {
+        for m in &f.messages {
+            let full = format!(".{}.{}", f.package, m.name);
+            out.entry(full).or_insert((index, m.name.clone()));
+            out.entry(m.name.clone()).or_insert((index, m.name.clone()));
+            for nested in &m.nested {
+                let full = format!(".{}.{}.{}", f.package, m.name, nested.name);
+                let rust = format!("{}{}", m.name, nested.name);
+                out.entry(full).or_insert((index, rust.clone()));
+                out.entry(nested.name.clone()).or_insert((index, rust));
+            }
+        }
+    }
+    out
+}
+
+/// The Rust path of a type of the contract, with the package of the file that
+/// declares it (the name of the type and the package of its file can differ).
+fn rust_path_of(
+    name: &str,
+    files: &[descriptor::FileDescriptor],
+    index: &HashMap<String, (usize, String)>,
+) -> String {
+    if name.is_empty() {
+        return "serde_json::Value".to_string();
+    }
+    let bare = name.trim_start_matches('.');
+    let full = format!(".{bare}");
+    let Some((file, rust_name)) = index
+        .get(&full)
+        .or_else(|| index.get(bare))
+    else {
+        return "serde_json::Value".to_string();
+    };
+    let module = files[*file].package.replace('.', "_");
+    format!("crate::antigravity_rpc::contract::{module}::{rust_name}")
 }

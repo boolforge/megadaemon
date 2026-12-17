@@ -11,17 +11,29 @@
 //!
 //! WHAT IS HERE
 //! ------------
-//! The GENERATED file (`artifacts/re/port/port_generated.rs`) with:
+//! * `contract`: the messages that the RPCs use, with their fields (the
+//!   descriptors of the protobuf of the original, read from its binary);
+//! * `port`: the trait of every service of the original, with the EXACT
+//!   type of its request and of its response, and the exact body of every RPC
+//!   whose behavior is recovered.
 //!
-//! * the trait of every service of the original, with its RPC methods;
-//! * the exact answer of the original for every RPC whose behavior is
-//!   recovered (the refusals are verbatim: the original builds the error
-//!   `<the method> is not implemented`);
-//! * for the RPCs that are still pending, the name of the function of the
-//!   original that does them, with its file and its line: the port does not
-//!   lie about what it does not have yet.
+//! The bodies do not lie: an RPC whose answer of the original is recovered
+//! returns EXACTLY that answer, and an RPC that is still pending returns an
+//! error that names the function of the original that does it, with its file
+//! and its line.
 //!
-//! The CI regenerates the file from the binary of the original and reports the
-//! drift: the surface cannot say that it is complete when it is not.
+//! The CI regenerates both files from the binary of the original and reports
+//! the drift: the surface cannot say that it is complete when it is not.
 
-include!("../../artifacts/re/port/port_generated.rs");
+/// The contract of the messages that the RPCs of the original use.
+mod contract {
+    include!("../../artifacts/re/contract/contract_rpc_generated.rs");
+}
+
+/// The port: the surface of the original with the bodies that are recovered.
+mod port {
+    include!("../../artifacts/re/port/port_generated.rs");
+}
+
+pub use contract::*;
+pub use port::*;

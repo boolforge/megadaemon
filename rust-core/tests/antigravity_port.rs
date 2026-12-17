@@ -12,7 +12,6 @@ use megadaemon_core::antigravity_rpc::{
     ContextProviderService, ExtensionServerService, HostBridgeService, LanguageServerService,
     PortError, S2AService,
 };
-use serde_json::Value;
 
 /// The original, with the default body of every method: the one that the
 /// evidence of the original gives.
@@ -27,7 +26,7 @@ impl S2AService for Original {}
 #[test]
 fn a_pending_rpc_does_not_lie_and_names_the_function_of_the_original() {
     let error: PortError =
-        LanguageServerService::get_update_status(&Original, Value::Null).unwrap_err();
+        LanguageServerService::get_update_status(&Original, Default::default()).unwrap_err();
     assert!(
         error
             .message
