@@ -20,7 +20,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn add_tracked_workspace(
+    pub(super) fn add_tracked_workspace(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::AddTrackedWorkspaceRequest,
     ) -> Result<
@@ -36,7 +36,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn check_dev_tools_active_port(
+    pub(super) fn check_dev_tools_active_port(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CheckDevToolsActivePortRequest,
     ) -> Result<
@@ -77,7 +77,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn create_citc_workspace(
+    pub(super) fn create_citc_workspace(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::CreateCitcWorkspaceRequest,
     ) -> Result<
@@ -94,7 +94,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_cascade_model_configs(
+    pub(super) fn get_cascade_model_configs(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCascadeModelConfigsRequest,
     ) -> Result<
@@ -115,7 +115,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_command_model_configs(
+    pub(super) fn get_command_model_configs(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::GetCommandModelConfigsRequest,
     ) -> Result<
@@ -132,7 +132,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_knowledge_items(
+    pub(super) fn get_knowledge_items(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetKnowledgeItemsResponse, PortError>
@@ -147,7 +147,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_mcp_server_templates(
+    pub(super) fn get_mcp_server_templates(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::GetMcpServerTemplatesRequest,
     ) -> Result<
@@ -166,7 +166,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_sidecar_events(
+    pub(super) fn get_sidecar_events(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarEventsResponse, PortError>
@@ -181,7 +181,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_sidecar_logs(
+    pub(super) fn get_sidecar_logs(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarLogsResponse, PortError>
@@ -196,7 +196,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_sidecars(
+    pub(super) fn get_sidecars(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::GetSidecarsResponse, PortError>
@@ -211,7 +211,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn get_status(
+    pub(super) fn get_status(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::GetStatusResponse, PortError>
@@ -230,7 +230,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn handle_streaming_command(
+    pub(super) fn handle_streaming_command(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::HandleStreamingCommandRequest,
     ) -> Result<
@@ -265,14 +265,14 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn heartbeat(
+    pub(super) fn heartbeat(
         &self,
         request: crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatRequest,
     ) -> Result<
         crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse,
         PortError,
     > {
-        Ok(crate::exa_extension_server_pb::HeartbeatResponse {})
+        Ok(crate::antigravity_rpc::contract::exa_extension_server_pb::HeartbeatResponse {})
     }
 
     /// The RPC `ListSidecarLogFiles` of the original (languageServerService).
@@ -280,7 +280,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn list_sidecar_log_files(
+    pub(super) fn list_sidecar_log_files(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ListSidecarLogFilesRequest,
     ) -> Result<
@@ -300,7 +300,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn manage_sidecar(
+    pub(super) fn manage_sidecar(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::ManageSidecarResponse, PortError>
@@ -315,7 +315,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn migrate_api_key(
+    pub(super) fn migrate_api_key(
         &self,
         request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::MigrateApiKeyRequest,
     ) -> Result<
@@ -332,7 +332,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn record_event(
+    pub(super) fn record_event(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_api_server_pb::RecordEventResponse, PortError>
@@ -345,7 +345,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn record_search_doc_open(
+    pub(super) fn record_search_doc_open(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchDocOpenRequest,
     ) -> Result<
@@ -360,7 +360,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn record_search_results_view(
+    pub(super) fn record_search_results_view(
         &self,
         request: crate::antigravity_rpc::contract::exa_api_server_pb::RecordSearchResultsViewRequest,
     ) -> Result<
@@ -375,7 +375,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn record_sidecar_event(
+    pub(super) fn record_sidecar_event(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RecordSidecarEventRequest,
     ) -> Result<
@@ -392,7 +392,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn register_gdm_user(
+    pub(super) fn register_gdm_user(
         &self,
         request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::RegisterGdmUserRequest,
     ) -> Result<
@@ -410,7 +410,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn remove_tracked_workspace(
+    pub(super) fn remove_tracked_workspace(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::RemoveTrackedWorkspaceRequest,
     ) -> Result<
@@ -425,7 +425,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn resolve_sidecar_config(
+    pub(super) fn resolve_sidecar_config(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveSidecarConfigRequest,
     ) -> Result<
@@ -448,7 +448,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn resolve_workspace_url_preview(
+    pub(super) fn resolve_workspace_url_preview(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::ResolveWorkspaceUrlPreviewRequest,
     ) -> Result<
@@ -478,7 +478,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn subscribe_to_sidecars(
+    pub(super) fn subscribe_to_sidecars(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::SubscribeToSidecarsRequest,
     ) -> Result<
@@ -497,7 +497,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn upload_to_drive(
+    pub(super) fn upload_to_drive(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveRequest,
     ) -> Result<crate::antigravity_rpc::contract::exa_cortex_pb::UploadToDriveResponse, PortError>
@@ -512,7 +512,7 @@ impl Engine {
     /// The body was written by a free external LLM from the machine code
     /// of the original (the spec of the handler).
 
-    fn well_supported_languages(
+    pub(super) fn well_supported_languages(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::WellSupportedLanguagesRequest,
     ) -> Result<
