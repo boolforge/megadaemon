@@ -20,6 +20,23 @@ prints the drift.
 **`handlers.md`** is the same thing for a human: the table by service and
 the detail of every handler (where it lives, what it calls, what it says).
 
+**`llm_spec.json`** is the SPEC BUNDLE of the parasite: the whole spec of
+every RPC that the port has pending (333), assembled by `go2rust --llm-spec`
+from the same machine code.  It is the input of the offload: an external
+(and free) LLM reads the disassembly of the original and writes the body of
+the Rust function.  The CI regenerates it and prints the drift, exactly like
+the other files of this directory.
+
+| field | what it is |
+|---|---|
+| `service`, `method`, `symbol`, `file`, `line`, `bytes` | the RPC and the function of Go that serves it |
+| `disassembly` | the FULL disassembly of the handler: every instruction, with its address and its exact bytes |
+| `callees` | the Go functions that the code calls |
+| `literals` | the strings that the code builds, with their EXACT bytes and their length |
+| `request`, `response` | the messages of the protobuf: the name, the Rust path and the layout of every field (the name, the number, the type and the offset) |
+| `signature` | the EXACT Rust signature that the body has to implement, copied from the generated trait |
+| `stub_message` | the message that the current body returns (the one that the body replaces) |
+
 **How the server of a service is decided (measured, not guessed):** the
 receiver that implements the MAJORITY of the methods of the service is its
 server, and a client never wins.  The extension server is a client in the

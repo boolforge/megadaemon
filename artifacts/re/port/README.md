@@ -24,3 +24,27 @@ an agent, it is read from the machine code.  The file is INCLUDED by
 **The module of `rust-core`** (`rust-core/src/antigravity_rpc.rs`) includes
 the surface, so the port COMPILES in the CI and its tests run: the surface of
 the original is not a document, it is code.
+
+## The parasite
+
+The port needs thousands of functions of Rust and the tokens of the main agent
+are the scarce resource of the project.  The parasite offloads the bodies to
+FREE external LLMs: the spec bundle of the evidence (`llm_spec.json`) goes
+out and the body of the Rust comes back.  It is written by
+`go2rust --llm-plan` and it is a CANDIDATE: the main agent audits it before
+it enters the port.
+
+**`llm_bodies/`** holds one candidate body per RPC (`<service>_<method>.rs`):
+the signature of the generated trait and the body that the LLM answered.  A
+body is written only when it PARSES (rustfmt) and it is stored formatted with
+rustfmt, so the file is valid Rust and not a wall of text.
+
+**`llm_report.json`** says what every provider answered: the RPC, the
+provider, the model, the status, the bytes, the latency and the error (the
+verbatim one when the provider refused).
+
+**`llm_prompt_examples/`** holds three FULL prompts (one RPC each): what the
+LLM actually sees, so the work of the parasite can be audited.
+
+The plan is RESUMABLE (a body that exists is not written again) and it never
+overwrites an artifact (a second run writes the next revision of the file).
