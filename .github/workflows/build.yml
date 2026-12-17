@@ -739,6 +739,28 @@ jobs:
           PENDING=$(grep -c 'not ported yet' /tmp/port_generated.rs || true)
           DONE=$((TOTAL - PENDING))
           echo "::notice::the port of the original: $DONE of $TOTAL RPC methods have the exact answer of the original, $PENDING are pending"
+      # THE WORK LIST OF THE PORT (the call graph of the original).
+      #
+      # A "bl" of AArch64 carries the offset of the callee, so the whole call
+      # graph of the 181 MB of Go is read with arithmetic over the text: no
+      # decompiler and no seconds per function (3 seconds over the 161,682
+      # functions of the engine).  The roots are the handlers of the RPCs, so
+      # the list is exactly what the port has to write in Rust.
+      - name: "the work list of the port (the call graph of the original)"
+        run: |
+          set -u -o pipefail
+          BIN=go-retool/target/release/go2rust
+          ENGINE=/tmp/agy-engine/assets/runtime/bin/liblanguage_server.so
+          if [ ! -f "$ENGINE" ]; then
+            echo "::notice::the engine of the original is not here: the work list is skipped"
+            exit 0
+          fi
+          rm -rf /tmp/graph
+          "$BIN" "$ENGINE" --callgraph --out-dir /tmp/graph
+          echo "::notice::the drift of the work list against the committed one:"
+          git diff --no-index --stat artifacts/re/graph/port_worklist.tsv /tmp/graph/port_worklist.tsv || true
+          TOTAL=$(wc -l < /tmp/graph/port_worklist.tsv)
+          echo "::notice::the work list of the port: $TOTAL lines (the functions of the own code of the app that the RPCs need)"
       # THE GO TO RUST TRANSPILER (the mechanical part of the port).
       #
       # The port of the original has two parts: the reconstruction of the Go

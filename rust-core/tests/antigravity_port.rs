@@ -49,7 +49,7 @@ fn the_path_of_the_protocol_is_the_one_that_the_binary_carries() {
 }
 
 #[test]
-fn a_pending_rpc_does_not_lie: it_names_the_function_of_the_original() {
+fn a_pending_rpc_does_not_lie_and_names_the_function_of_the_original() {
     let error: PortError =
         LanguageServerService::get_update_status(&Original, serde_json::Value::Null).unwrap_err();
     assert!(

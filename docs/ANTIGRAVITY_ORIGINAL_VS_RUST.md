@@ -267,6 +267,32 @@ body (they name the function of the original that does them, with its file
 and its line).  It is not a list that somebody maintains: it is the count of
 the generated Rust, and the CI recomputes it on every push.
 
+## The SIZE of the port, measured (the call graph of the original)
+
+A `bl` of AArch64 carries the offset of the callee, so the whole call
+graph of the 181 MB of Go is read with arithmetic over the text section: no
+decompiler and no seconds per function (`go2rust --callgraph` takes
+**3 seconds** over the 161,682 functions of the engine).  The roots are the
+handlers of the RPCs, so what comes out is exactly the dependency of the
+RPCs.
+
+| | measured |
+|---|---|
+| the functions of the engine | 161,682 |
+| **the functions of the OWN CODE of the app that the 333 handlers need** | **5,551** |
+| the bytes of Go that they are | 3,706,224 |
+| the biggest package | `language_server` (364 functions, 249,680 bytes) |
+| the time to read the whole graph | **3 seconds** |
+
+The generated protobuf is NOT in the list: the contract of the original is
+already generated from it, so it is not work.
+
+**This is the size of the port, measured instead of guessed**, and it is the
+list that the port advances against: `artifacts/re/graph/port_worklist.tsv`
+has one line per function (the package, the name, the file, the line, the
+bytes and the distance from the handler).  The CI regenerates it from the
+binary of the phone and prints the drift.
+
 ## How the coverage is measured (and what it does NOT mean)
 
 **The "100%" of this document is the COVERAGE of the behaviors of the app, not

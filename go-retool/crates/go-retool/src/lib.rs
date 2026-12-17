@@ -5,6 +5,7 @@
 
 pub mod address;
 pub mod anchors;
+pub mod callgraph;
 pub mod container;
 pub mod embed;
 pub mod error;
