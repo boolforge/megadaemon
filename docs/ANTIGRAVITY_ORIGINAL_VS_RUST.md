@@ -234,9 +234,9 @@ phone, with rizin 0.9.1 disassembling the handlers):
 | the RPCs that the engine of the original serves | **333 of the 391** |
 | the RPCs that the engine does NOT serve (the IDE does) | **58** |
 | the paths of the RPCs read from the literals of the binary | **390** |
-| the RPCs whose exact answer of the original is recovered | **83** |
-| the RPCs that are still pending (the port has to write them) | **308** |
-| the Go reconstructions that the tool writes | **83** |
+| the RPCs whose exact answer of the original is recovered | **130** |
+| the RPCs that are still pending (the port has to write them) | **261** |
+| the Go reconstructions that the tool writes | **130** |
 | the Rust of the port (the surface and the recovered bodies) | 3,549 lines |
 
 **What the tool does, with nobody in the loop:**
@@ -255,7 +255,9 @@ phone, with rizin 0.9.1 disassembling the handlers):
    carries (`/exa.extension_server_pb.ExtensionServerService/OpenSetting`);
 4. a handler whose body is exactly ONE error (the constructor of the error and
    one literal, with nothing else but the machinery of Go) answers that
-   literal, verbatim: 25 of the handlers of the engine are of that kind.
+   literal, verbatim: 72 of the handlers of the engine are of that kind (the
+   refusals of the external build: "UploadToDrive is not available in
+   external builds", "GetKnowledgeItems is deprecated", ...).
 
 The result lives in `artifacts/re/evidence/` (the JSON and the report for
 a human), in `artifacts/re/port/port_generated.rs` (the Rust surface with
@@ -274,6 +276,31 @@ the generated Rust, and the CI recomputes it on every push.
 has one test per RPC whose answer is known, generated from the machine code
 of the original, and `rust-core/tests/antigravity_port.rs` includes it.  The
 native port cannot drift away from the original without a test going red.
+
+## The SPEC of the port (the evidence of the core)
+
+The evidence of the handlers is not enough to write the port: the handlers
+delegate to the core of the app (5,496 functions of its own code).  The tool
+reads THAT evidence too, and it does it by DISASSEMBLING round by round: the
+call graph that is read with arithmetic only sees the DIRECT calls, and Go
+dispatches the methods of an interface with an INDIRECT one (the sidecar
+manager, for instance, is reached through the table of its interface, and the
+arithmetic misses it).  Every round reads the calls of the functions of the
+last one (rizin resolves the indirect ones) and adds the new ones.
+
+`artifacts/re/evidence/core.json` has one row per function of the core: the
+package, the name, the file, the line, the calls and the literals.  It is the
+spec that the port is written against, and the CI regenerates it and prints
+the drift.
+
+## The port has BODIES (the exact answer of 130 RPCs, the exact first check of 17 more)
+
+The port is not a list of stubs: the body of every RPC whose answer the
+machine code recovers is EXACT, and the FIRST CHECK of the handlers that are
+still pending is exact too (the literal of the check is in the binary, and the
+name of the field is in the message: "name is required" -> the field
+`name`).  Every one of them has a test that is generated from the same
+machine code.
 
 ## The SIZE of the port, measured (the call graph of the original)
 

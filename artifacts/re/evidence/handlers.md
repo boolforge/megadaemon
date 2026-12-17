@@ -9,7 +9,7 @@ every handler).  Nothing of this report is written by hand.
 | `contextProviderService` | 3 | 0 | 0 |
 | `extensionServerService` | 53 | 0 | 0 |
 | `hostBridgeService` | 3 | 2 | 0 |
-| `languageServerService` | 331 | 331 | 25 |
+| `languageServerService` | 331 | 331 | 72 |
 | `s2AService` | 1 | 0 | 0 |
 
 ## `hostBridgeService` `GetUpdateStatus`
@@ -49,6 +49,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetCommandModelConfigs`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCommandModelConfigs` (160 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:186`)
+- the answer is, verbatim: `unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -207,6 +208,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `UploadToDrive`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UploadToDrive` (160 bytes, `third_party/jetski/language_server/rpcs_debug_drive_external.go:20`)
+- the answer is, verbatim: `UploadToDrive is not available in external builds` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `UploadToDrive is not available in external builds`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -237,6 +239,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetKnowledgeItems`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetKnowledgeItems` (160 bytes, `third_party/jetski/language_server/rpcs_knowledge.go:14`)
+- the answer is, verbatim: `GetKnowledgeItems is deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `GetKnowledgeItems is deprecated`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -381,6 +384,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `CreateCitcWorkspace`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateCitcWorkspace` (160 bytes, `third_party/jetski/language_server/rpcs_citc_workspace_external.go:15`)
+- the answer is, verbatim: `CreateCitcWorkspace is not available in external builds` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `CreateCitcWorkspace is not available in external builds`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -399,6 +403,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetJJWorktrees`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetJJWorktrees` (160 bytes, `third_party/jetski/language_server/rpcs_jj_worktrees_external.go:16`)
+- the answer is, verbatim: `GetJJWorktrees is not available in external builds` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `GetJJWorktrees is not available in external builds`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -417,6 +422,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `WatchVersionControlState`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchVersionControlState` (3184 bytes, `third_party/jetski/language_server/rpcs_version_control.go:42`)
+- the answer is, verbatim: `workspace_uri is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `workspace_uri is required`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`
 
@@ -439,108 +445,126 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `DiscardFileChanges`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DiscardFileChanges` (2592 bytes, `third_party/jetski/language_server/rpcs_version_control.go:384`)
+- the answer is, verbatim: `uris list is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `uris list is required`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
 
 ## `languageServerService` `FigSync`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigSync` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:30`)
+- the answer is, verbatim: `Fig is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Fig is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `FigCommit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigCommit` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:70`)
+- the answer is, verbatim: `Fig is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Fig is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `FigAmend`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigAmend` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:78`)
+- the answer is, verbatim: `Fig is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Fig is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `FigUpload`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigUpload` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:86`)
+- the answer is, verbatim: `Fig is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Fig is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JjSync`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjSync` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:102`)
+- the answer is, verbatim: `jj is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `jj is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JjCommit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjCommit` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:110`)
+- the answer is, verbatim: `jj is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `jj is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JjSquash`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjSquash` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:118`)
+- the answer is, verbatim: `jj is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `jj is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JjUpload`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjUpload` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:126`)
+- the answer is, verbatim: `jj is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `jj is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `JjAbandon`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjAbandon` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:134`)
+- the answer is, verbatim: `jj is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `jj is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CogSync`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogSync` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:38`)
+- the answer is, verbatim: `Cog is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Cog is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CogCommit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogCommit` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:46`)
+- the answer is, verbatim: `Cog is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Cog is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CogUpload`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogUpload` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:54`)
+- the answer is, verbatim: `Cog is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Cog is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `CogSquash`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogSquash` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:62`)
+- the answer is, verbatim: `Cog is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Cog is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RepoSync`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoSync` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:149`)
+- the answer is, verbatim: `Repo is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Repo is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RepoCommit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoCommit` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:157`)
+- the answer is, verbatim: `Repo is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Repo is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RepoAmend`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoAmend` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:165`)
+- the answer is, verbatim: `Repo is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Repo is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `RepoUpload`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoUpload` (176 bytes, `third_party/jetski/language_server/rpcs_version_control_external.go:173`)
+- the answer is, verbatim: `Repo is not supported on this platform` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Repo is not supported on this platform`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -559,6 +583,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GitCommit`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitCommit` (1216 bytes, `third_party/jetski/language_server/rpcs_version_control.go:560`)
+- the answer is, verbatim: `message is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `message is required`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
 
@@ -594,18 +619,21 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `SendActionToChatPanel`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendActionToChatPanel` (160 bytes, `third_party/jetski/language_server/rpcs_chat_action_messages.go:14`)
+- the answer is, verbatim: `SendActionToChatPanel is deprecated and unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `SendActionToChatPanel is deprecated and unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GetUserSettings`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserSettings` (160 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:326`)
+- the answer is, verbatim: `unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SetUserSettings`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetUserSettings` (160 bytes, `third_party/jetski/language_server/rpcs_miscellaneous.go:330`)
+- the answer is, verbatim: `unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -740,6 +768,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `StreamUserTrajectoryReactiveUpdates`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamUserTrajectoryReactiveUpdates` (160 bytes, `third_party/jetski/language_server/rpcs_cortex.go:155`)
+- the answer is, verbatim: `user trajectory reactive updates are deprecated` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `user trajectory reactive updates are deprecated`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -774,6 +803,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `UpdateConversationAnnotations`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateConversationAnnotations` (1376 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1086`)
+- the answer is, verbatim: `cascade_id or cascade_ids is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `cascade_id or cascade_ids is required`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
 
@@ -814,12 +844,14 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `EliminateBattleModeArm`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EliminateBattleModeArm` (1008 bytes, `third_party/jetski/language_server/rpcs_cascade.go:158`)
+- the answer is, verbatim: `eliminated_conversation_id is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `eliminated_conversation_id is required`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
 
 ## `languageServerService` `SetOrVerifyStaticConfig`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetOrVerifyStaticConfig` (160 bytes, `third_party/jetski/language_server/rpcs_cascade.go:190`)
+- the answer is, verbatim: `SetOrVerifyStaticConfig is deprecated and unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `SetOrVerifyStaticConfig is deprecated and unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -848,6 +880,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `SendStepsToBackground`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendStepsToBackground` (160 bytes, `third_party/jetski/language_server/rpcs_cascade.go:505`)
+- the answer is, verbatim: `SendStepsToBackground is deprecated and unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `SendStepsToBackground is deprecated and unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -976,12 +1009,14 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `InitializeCascadePanelState`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).InitializeCascadePanelState` (160 bytes, `third_party/jetski/language_server/rpcs_cascade.go:747`)
+- the answer is, verbatim: `unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `StreamCascadePanelReactiveUpdates`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamCascadePanelReactiveUpdates` (160 bytes, `third_party/jetski/language_server/rpcs_cascade.go:981`)
+- the answer is, verbatim: `unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -1013,6 +1048,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ForceBackgroundResearchRefresh`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForceBackgroundResearchRefresh` (160 bytes, `third_party/jetski/language_server/rpcs_cortex.go:163`)
+- the answer is, verbatim: `background research not implemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `background research not implemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -1179,24 +1215,28 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `GetSkillMarketplaceLink`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSkillMarketplaceLink` (160 bytes, `third_party/jetski/language_server/rpcs_agent_marketplace_external.go:19`)
+- the answer is, verbatim: `GetSkillMarketplaceLink is only available in Google environments` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `GetSkillMarketplaceLink is only available in Google environments`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `GenerateSkillInstallationCL`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateSkillInstallationCL` (160 bytes, `third_party/jetski/language_server/rpcs_agent_marketplace_external.go:26`)
+- the answer is, verbatim: `GenerateSkillInstallationCL is only available in Google environments` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `GenerateSkillInstallationCL is only available in Google environments`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SearchMarketplaceCustomizations`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchMarketplaceCustomizations` (160 bytes, `third_party/jetski/language_server/rpcs_agent_marketplace_external.go:33`)
+- the answer is, verbatim: `SearchMarketplaceCustomizations is only available in Google environments` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `SearchMarketplaceCustomizations is only available in Google environments`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `ScanSkillsConfigFile`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ScanSkillsConfigFile` (1216 bytes, `third_party/jetski/language_server/rpcs_customizations.go:402`)
+- the answer is, verbatim: `workspace_uri is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `workspace_uri is required`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`
 
@@ -1394,6 +1434,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `DownloadBuildWithGooglePlugin`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DownloadBuildWithGooglePlugin` (3472 bytes, `third_party/jetski/language_server/rpcs_customizations.go:648`)
+- the answer is, verbatim: `plugin_id is required` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `plugin_id is required`, `@`, `(`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.deferreturn`, `runtime.mallocgcSmallScanNoHeaderSC5`
 
@@ -1465,6 +1506,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `ReplayGroundTruthTrajectory`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReplayGroundTruthTrajectory` (160 bytes, `third_party/jetski/language_server/rpcs_cascade.go:1157`)
+- the answer is, verbatim: `unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -1519,18 +1561,21 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `StartNarration`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartNarration` (160 bytes, `third_party/jetski/language_server/rpcs_narration_stub.go:49`)
+- the answer is, verbatim: `narration is not available in external builds` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `narration is not available in external builds`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `SendNarrationTurn`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendNarrationTurn` (160 bytes, `third_party/jetski/language_server/rpcs_narration_stub.go:58`)
+- the answer is, verbatim: `narration is not available in external builds` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `narration is not available in external builds`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
 ## `languageServerService` `EndNarration`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndNarration` (160 bytes, `third_party/jetski/language_server/rpcs_narration_stub.go:66`)
+- the answer is, verbatim: `narration is not available in external builds` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `narration is not available in external builds`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -1808,6 +1853,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `CreateMagicProject`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateMagicProject` (160 bytes, `third_party/jetski/language_server/rpcs_citc_workspace_external.go:22`)
+- the answer is, verbatim: `CreateMagicProject is not available in external builds` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `CreateMagicProject is not available in external builds`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 
@@ -1926,6 +1972,7 @@ every handler).  Nothing of this report is written by hand.
 ## `languageServerService` `SetupJetskiChat`
 
 - the original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetupJetskiChat` (160 bytes, `third_party/jetski/language_server/rpcs_setup_jetski_chat_external.go:14`)
+- the answer is, verbatim: `Unimplemented` (built with `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`)
 - the literals: `Unimplemented`, `@`
 - the calls: `google3/third_party/golang/github_com/cockroachdb/errors/v/v1/errutil/errutil.NewWithDepth`, `runtime.mallocgcSmallScanNoHeaderSC6`, `runtime.gcWriteBarrier1`, `runtime.morestack_noctxt`
 

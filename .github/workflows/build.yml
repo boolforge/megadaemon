@@ -734,6 +734,7 @@ jobs:
           # THE DRIFT: the committed artifacts cannot lie about the original.
           echo "::notice::the drift of the evidence against the committed one:"
           git diff --no-index --stat artifacts/re/evidence/handlers.json /tmp/evidence/handlers.json || true
+          git diff --no-index --stat artifacts/re/evidence/core.json /tmp/evidence/core.json || true
           git diff --no-index --stat artifacts/re/port/port_generated.rs /tmp/port_generated.rs || true
           git diff --no-index --stat artifacts/re/port/port_generated_test.rs /tmp/port_generated_test.rs || true
           while read -r name; do

@@ -148,9 +148,32 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         rpcs.len()
     );
     let targets = handlers::resolve(&export, &rpcs);
+    // THE CORE OF THE APP: the functions of its own code that the handlers
+    // need (the call graph is read with arithmetic: 3 seconds for the 161,682
+    // functions of the engine).
+    let graph = callgraph::callgraph(data, &export);
+    let mut roots: Vec<usize> = Vec::new();
+    let mut by_va: HashMap<u64, usize> = HashMap::new();
+    for (index, f) in graph.functions.iter().enumerate() {
+        by_va.insert(f.va, index);
+    }
+    for t in &targets {
+        if t.kind == handlers::Kind::Served {
+            if let Some(index) = by_va.get(&t.va) {
+                roots.push(*index);
+            }
+        }
+    }
+    let reachable = graph.closure(&roots);
+    let core_rows = callgraph::worklist_rows(&graph, &reachable);
+    eprintln!(
+        "go2rust: the core of the app that the RPCs need: {} functions",
+        core_rows.len()
+    );
     // The blocks of code that the tool reads: the handler of every RPC that
-    // the engine serves, and the stub of the ones that it does not (the stub
-    // carries the answer of the original).
+    // the engine serves, the stub of the ones that it does not (the stub
+    // carries the answer of the original) and the core that the port has to
+    // write.
     let mut blocks: Vec<(u64, usize)> = Vec::new();
     for t in &targets {
         if t.kind == handlers::Kind::Served && t.va != 0 {
@@ -164,7 +187,101 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
             }
         }
     }
-    let insns = handlers::disassemble(rizin, Path::new(binary), &blocks)?;
+    let mut core_functions: Vec<(u64, String, String, String, i32, u64)> = Vec::new();
+    let mut seen: std::collections::HashSet<u64> = targets.iter().map(|t| t.va).collect();
+    let mut pending: Vec<u64> = Vec::new();
+    for (index, package, name, file, line, size, _) in &core_rows {
+        let va = graph.functions[*index].va;
+        if seen.insert(va) {
+            core_functions.push((va, package.clone(), name.clone(), file.clone(), *line, *size));
+            pending.push(va);
+        }
+    }
+    let mut insns: HashMap<u64, Vec<handlers::Insn>> =
+        handlers::disassemble(rizin, Path::new(binary), &blocks)?;
+    // THE CORE, ROUND BY ROUND.
+    //
+    // The call graph that is read with arithmetic only sees the DIRECT calls
+    // (a "bl"), and Go dispatches the methods of an interface with an
+    // INDIRECT call: the sidecar manager, for instance, is reached through
+    // the table of the interface and the arithmetic misses it.  So the core
+    // is discovered by DISASSEMBLING: every round reads the calls of the
+    // functions of the last round (rizin resolves the indirect ones) and
+    // adds the new ones.
+    // The callees of the handlers: the INDIRECT calls of Go (the table of
+    // an interface) are not in the arithmetic of the call graph, and rizin
+    // resolves them.
+    for block in insns.values() {
+        for (_, target) in &handlers::scan_of(block).calls {
+            if seen.contains(target) {
+                continue;
+            }
+            let Some(index) = by_va.get(target) else {
+                continue;
+            };
+            let f = &graph.functions[*index];
+            if !callgraph::is_own_code(&f.package, &f.file) {
+                continue;
+            }
+            seen.insert(*target);
+            core_functions.push((
+                *target,
+                f.package.clone(),
+                f.name.clone(),
+                f.file.clone(),
+                f.line,
+                f.size,
+            ));
+            pending.push(*target);
+        }
+    }
+    let mut round = 0usize;
+    while round < 4 && !pending.is_empty() {
+        round += 1;
+        eprintln!(
+            "go2rust: the core, round {round}: {} functions to read",
+            pending.len()
+        );
+        let batch: Vec<(u64, usize)> = pending
+            .iter()
+            .map(|va| {
+                let size = by_va.get(va).map(|i| graph.functions[*i].size).unwrap_or(0);
+                (*va, handlers::count_of(size))
+            })
+            .collect();
+        let new_insns = handlers::disassemble(rizin, Path::new(binary), &batch)?;
+        insns.extend(new_insns.clone());
+        let mut next: Vec<u64> = Vec::new();
+        for block in new_insns.values() {
+            for (_, target) in &handlers::scan_of(block).calls {
+                if seen.contains(target) {
+                    continue;
+                }
+                let Some(index) = by_va.get(target) else {
+                    continue;
+                };
+                let f = &graph.functions[*index];
+                if !callgraph::is_own_code(&f.package, &f.file) {
+                    continue;
+                }
+                seen.insert(*target);
+                core_functions.push((
+                    *target,
+                    f.package.clone(),
+                    f.name.clone(),
+                    f.file.clone(),
+                    f.line,
+                    f.size,
+                ));
+                next.push(*target);
+            }
+        }
+        pending = next;
+    }
+    eprintln!(
+        "go2rust: the core of the app that the RPCs need: {} functions",
+        core_functions.len()
+    );
     let names = handlers::names_by_address(&export);
     let map = handlers::Map::of(data);
     let mut evs = handlers::evidence(&targets, &insns, &names, &map, data);
@@ -221,6 +338,12 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         handlers::report_markdown(&evs),
     )
     .map_err(|e| format!("the report could not be written: {e}"))?;
+    // THE EVIDENCE OF THE CORE (the spec that the port is written against).
+    std::fs::write(
+        evidence_dir.join("core.json"),
+        handlers::core_evidence(&core_functions, &insns, &names, &map, data).to_string(),
+    )
+    .map_err(|e| format!("the evidence of the core could not be written: {e}"))?;
 
     // THE GO RECONSTRUCTIONS (only the ones that the evidence recovers, and
     // an artifact is NEVER overwritten).

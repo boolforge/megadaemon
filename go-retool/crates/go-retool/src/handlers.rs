@@ -591,6 +591,14 @@ pub fn evidence_of(
                 .map(|(_, v)| *v as i64)
         })
         .unwrap_or(1);
+    // The literals that can be the MESSAGE of the error: the machine code
+    // also builds short fragments (the length of a string, a digit), and the
+    // message of the original is always longer.
+    let messages: Vec<String> = literals
+        .iter()
+        .filter(|l| l.len() >= 8)
+        .cloned()
+        .collect();
     let refusal = if literals.len() == 1 && literals[0] == expected {
         // The refusal that the original answers, verbatim.
         Some(Refusal {
@@ -599,15 +607,15 @@ pub fn evidence_of(
             constructor_package,
             depth,
         })
-    } else if literals.len() == 1
+    } else if messages.len() == 1
         && significant.len() == 1
         && is_error_constructor(&significant[0])
-        && !literals[0].contains('%')
+        && !messages[0].contains('%')
     {
         // The handler builds exactly one error and returns it: the answer of
         // the original is that literal, verbatim.
         Some(Refusal {
-            message: literals[0].clone(),
+            message: messages[0].clone(),
             constructor: significant[0].clone(),
             constructor_package: package_of(&significant[0]),
             depth,
@@ -984,7 +992,30 @@ pub fn port_rust(evs: &[Evidence]) -> String {
                     s.push_str(
                         "(&self, request: Value) -> Result<Value, PortError> {\n",
                     );
-                    s.push_str("        let _ = request;\n");
+                    // THE FIRST CHECK OF THE HANDLER, EXACT: the original
+                    // checks this field first and answers this message,
+                    // verbatim (the literal is in the machine code).
+                    match e.literals.iter().find_map(|l| validation_of(l)) {
+                        Some((field, message)) => {
+                            s.push_str(&format!(
+                                "        // EXACT (the machine code of the original): the original\n"
+                            ));
+                            s.push_str(&format!(
+                                "        // checks `{field}` first and answers this message,\n"
+                            ));
+                            s.push_str(&format!("        // verbatim: `{message}`\n"));
+                            s.push_str(&format!(
+                                "        let {field} = request\n            .get(\"{field}\")\n            .and_then(|v| v.as_str())\n            .unwrap_or_default();\n"
+                            ));
+                            s.push_str(&format!(
+                                "        if {field}.is_empty() {{\n            return Err(PortError {{ message: {:?}.to_string() }});\n        }}\n",
+                                message
+                            ));
+                        }
+                        None => {
+                            s.push_str("        let _ = request;\n");
+                        }
+                    }
                     s.push_str(&format!(
                         "        Err(PortError {{ message: {:?}.to_string() }})\n",
                         format!(
@@ -1397,21 +1428,44 @@ pub fn tests_rust(evs: &[Evidence]) -> String {
     s.push_str("// Every test here checks that the native port answers, VERBATIM, what the\n");
     s.push_str("// original answers: the message comes from the binary of the original.\n\n");
     for e in evs {
-        let Some(message) = e.target.exact.clone().or_else(|| {
-            e.refusal.as_ref().map(|r| r.message.clone())
-        }) else {
-            continue;
-        };
         let service = &e.target.service;
         let method = &e.target.method;
         let trait_name = trait_name(service);
+        let exact = e.target.exact.clone().or_else(|| {
+            e.refusal.as_ref().map(|r| r.message.clone())
+        });
+        if let Some(message) = exact {
+            let name = format!(
+                "the_original_answers_{}_{}",
+                snake(service),
+                snake(method)
+            );
+            s.push_str(&format!(
+                "/// The original answers `{method}` of `{service}` with this message:\n"
+            ));
+            s.push_str(&format!("/// {message:?}\n"));
+            s.push_str("#[test]\n");
+            s.push_str(&format!("fn {name}() {{\n"));
+            s.push_str(&format!(
+                "    let error = {trait_name}::{}(&Original, Value::Null).unwrap_err();\n",
+                snake(method)
+            ));
+            s.push_str(&format!("    assert_eq!(error.message, {message:?});\n"));
+            s.push_str("}\n\n");
+            continue;
+        }
+        // THE FIRST CHECK OF A HANDLER THAT IS STILL PENDING: the original
+        // checks the field first and answers this message, verbatim.
+        let Some((field, message)) = e.literals.iter().find_map(|l| validation_of(l)) else {
+            continue;
+        };
         let name = format!(
-            "the_original_answers_{}_{}",
+            "the_original_checks_{}_{}_first",
             snake(service),
             snake(method)
         );
         s.push_str(&format!(
-            "/// The original answers `{method}` of `{service}` with this message:\n"
+            "/// The original checks `{field}` first in `{method}` and answers:\n"
         ));
         s.push_str(&format!("/// {message:?}\n"));
         s.push_str("#[test]\n");
@@ -1424,4 +1478,102 @@ pub fn tests_rust(evs: &[Evidence]) -> String {
         s.push_str("}\n\n");
     }
     s
+}
+
+/// The evidence of the functions of the OWN CODE of the app: the Go
+/// functions that each one calls and the literals that it builds.
+///
+/// It is the spec that the port is written against: the file and the line of
+/// the original, the calls and the literals, all read from the machine code.
+pub fn core_evidence(
+    functions: &[(u64, String, String, String, i32, u64)],
+    insns: &HashMap<u64, Vec<Insn>>,
+    names: &HashMap<u64, String>,
+    map: &Map,
+    data: &[u8],
+) -> Value {
+    let mut rows: Vec<Value> = Vec::new();
+    for (va, package, name, file, line, size) in functions {
+        let block = insns.get(va).cloned().unwrap_or_default();
+        let scan = scan_of(&block);
+        let literals = literals_of(&scan, map, data);
+        let mut calls: Vec<String> = Vec::new();
+        for (_, c) in &scan.calls {
+            let n = names.get(c).cloned().unwrap_or_else(|| format!("{c:#x}"));
+            if !calls.contains(&n) {
+                calls.push(n);
+            }
+        }
+        let significant: Vec<String> = calls
+            .iter()
+            .filter(|c| !is_noise(c))
+            .cloned()
+            .collect();
+        rows.push(json!({
+            "package": package,
+            "name": name,
+            "file": file,
+            "line": line,
+            "size": size,
+            "va": format!("{va:#x}"),
+            "instructions": block.len(),
+            "calls": calls,
+            "significant": significant,
+            "literals": literals,
+        }));
+    }
+    json!({
+        "functions": rows.len(),
+        "with_literals": rows
+            .iter()
+            .filter(|r| r.get("literals").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false))
+            .count(),
+        "rows": rows,
+    })
+}
+
+/// The field that a validation message names, and the message.
+///
+/// The Go of the original writes the check of a request field with the name
+/// of the field in the message ("name is required", "invalid project_dir_uri"),
+/// so the first check of a handler can be recovered from its literal.
+pub fn validation_of(message: &str) -> Option<(String, String)> {
+    const SUFFIXES: &[&str] = &[
+        " is required",
+        " must be provided",
+        " must not be empty",
+        " cannot be empty",
+        " is empty",
+        " is not set",
+        " is missing",
+    ];
+    for suffix in SUFFIXES {
+        if let Some(field) = message.strip_suffix(suffix) {
+            let field = field.trim();
+            let field = field
+                .strip_prefix("the ")
+                .or_else(|| field.strip_prefix("a "))
+                .or_else(|| field.strip_prefix("an "))
+                .unwrap_or(field);
+            if is_field_name(field) {
+                return Some((field.to_string(), message.to_string()));
+            }
+        }
+    }
+    if let Some(field) = message.strip_prefix("invalid ") {
+        let field = field.trim();
+        if is_field_name(field) {
+            return Some((field.to_string(), message.to_string()));
+        }
+    }
+    None
+}
+
+/// Whether a text can be the name of a field of a request.
+fn is_field_name(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 64
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }

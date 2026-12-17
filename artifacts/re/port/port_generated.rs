@@ -585,12 +585,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `GetCommandModelConfigs` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetCommandModelConfigs` (`third_party/jetski/language_server/rpcs_miscellaneous.go:186`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `unimplemented`.
     fn get_command_model_configs(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:186".to_string() })
+        Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `GetCascadeModelConfigs` of the original.
     ///
@@ -828,12 +826,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `UploadToDrive` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UploadToDrive` (`third_party/jetski/language_server/rpcs_debug_drive_external.go:20`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `UploadToDrive is not available in external builds`.
     fn upload_to_drive(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_debug_drive_external.go:20".to_string() })
+        Err(PortError { message: "UploadToDrive is not available in external builds".to_string() })
     }
     /// The RPC `ReadDir` of the original.
     ///
@@ -873,12 +869,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `GetKnowledgeItems` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetKnowledgeItems` (`third_party/jetski/language_server/rpcs_knowledge.go:14`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `GetKnowledgeItems is deprecated`.
     fn get_knowledge_items(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_knowledge.go:14".to_string() })
+        Err(PortError { message: "GetKnowledgeItems is deprecated".to_string() })
     }
     /// The RPC `SetBrowserOpenConversation` of the original.
     ///
@@ -1021,7 +1015,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn search_context(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `provider_id` first and answers this message,
+        // verbatim: `provider_id is required`
+        let provider_id = request
+            .get("provider_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if provider_id.is_empty() {
+            return Err(PortError { message: "provider_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_context_provider.go:179".to_string() })
     }
     /// The RPC `ResolveContextUri` of the original.
@@ -1030,7 +1033,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn resolve_context_uri(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `uri` first and answers this message,
+        // verbatim: `uri is required`
+        let uri = request
+            .get("uri")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if uri.is_empty() {
+            return Err(PortError { message: "uri is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_context_provider.go:246".to_string() })
     }
     /// The RPC `GetChangelistStatus` of the original.
@@ -1098,12 +1110,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `CreateCitcWorkspace` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateCitcWorkspace` (`third_party/jetski/language_server/rpcs_citc_workspace_external.go:15`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `CreateCitcWorkspace is not available in external builds`.
     fn create_citc_workspace(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_citc_workspace_external.go:15".to_string() })
+        Err(PortError { message: "CreateCitcWorkspace is not available in external builds".to_string() })
     }
     /// The RPC `SetWorkingDirectories` of the original.
     ///
@@ -1125,12 +1135,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `GetJJWorktrees` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetJJWorktrees` (`third_party/jetski/language_server/rpcs_jj_worktrees_external.go:16`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `GetJJWorktrees is not available in external builds`.
     fn get_j_j_worktrees(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_jj_worktrees_external.go:16".to_string() })
+        Err(PortError { message: "GetJJWorktrees is not available in external builds".to_string() })
     }
     /// The RPC `GetRevisionArtifact` of the original.
     ///
@@ -1138,7 +1146,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_revision_artifact(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `repo_path_uri` first and answers this message,
+        // verbatim: `repo_path_uri is required`
+        let repo_path_uri = request
+            .get("repo_path_uri")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if repo_path_uri.is_empty() {
+            return Err(PortError { message: "repo_path_uri is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_revision.go:53".to_string() })
     }
     /// The RPC `GetVersionControlState` of the original.
@@ -1152,12 +1169,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `WatchVersionControlState` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).WatchVersionControlState` (`third_party/jetski/language_server/rpcs_version_control.go:42`, 3184 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `workspace_uri is required`.
     fn watch_version_control_state(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:42".to_string() })
+        Err(PortError { message: "workspace_uri is required".to_string() })
     }
     /// The RPC `GetVersionControlFileContent` of the original.
     ///
@@ -1174,7 +1189,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_commit_details(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `commit_id` first and answers this message,
+        // verbatim: `commit_id is required`
+        let commit_id = request
+            .get("commit_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if commit_id.is_empty() {
+            return Err(PortError { message: "commit_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:300".to_string() })
     }
     /// The RPC `CheckoutCommit` of the original.
@@ -1183,170 +1207,143 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn checkout_commit(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `commit_id` first and answers this message,
+        // verbatim: `commit_id is required`
+        let commit_id = request
+            .get("commit_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if commit_id.is_empty() {
+            return Err(PortError { message: "commit_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:344".to_string() })
     }
     /// The RPC `DiscardFileChanges` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DiscardFileChanges` (`third_party/jetski/language_server/rpcs_version_control.go:384`, 2592 bytes).
-    /// The port of it is pending: 3 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `uris list is required`.
     fn discard_file_changes(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:384".to_string() })
+        Err(PortError { message: "uris list is required".to_string() })
     }
     /// The RPC `FigSync` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigSync` (`third_party/jetski/language_server/rpcs_version_control_external.go:30`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Fig is not supported on this platform`.
     fn fig_sync(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:30".to_string() })
+        Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `FigCommit` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigCommit` (`third_party/jetski/language_server/rpcs_version_control_external.go:70`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Fig is not supported on this platform`.
     fn fig_commit(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:70".to_string() })
+        Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `FigAmend` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigAmend` (`third_party/jetski/language_server/rpcs_version_control_external.go:78`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Fig is not supported on this platform`.
     fn fig_amend(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:78".to_string() })
+        Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `FigUpload` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).FigUpload` (`third_party/jetski/language_server/rpcs_version_control_external.go:86`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Fig is not supported on this platform`.
     fn fig_upload(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:86".to_string() })
+        Err(PortError { message: "Fig is not supported on this platform".to_string() })
     }
     /// The RPC `JjSync` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjSync` (`third_party/jetski/language_server/rpcs_version_control_external.go:102`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `jj is not supported on this platform`.
     fn jj_sync(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:102".to_string() })
+        Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjCommit` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjCommit` (`third_party/jetski/language_server/rpcs_version_control_external.go:110`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `jj is not supported on this platform`.
     fn jj_commit(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:110".to_string() })
+        Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjSquash` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjSquash` (`third_party/jetski/language_server/rpcs_version_control_external.go:118`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `jj is not supported on this platform`.
     fn jj_squash(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:118".to_string() })
+        Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjUpload` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjUpload` (`third_party/jetski/language_server/rpcs_version_control_external.go:126`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `jj is not supported on this platform`.
     fn jj_upload(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:126".to_string() })
+        Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `JjAbandon` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).JjAbandon` (`third_party/jetski/language_server/rpcs_version_control_external.go:134`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `jj is not supported on this platform`.
     fn jj_abandon(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:134".to_string() })
+        Err(PortError { message: "jj is not supported on this platform".to_string() })
     }
     /// The RPC `CogSync` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogSync` (`third_party/jetski/language_server/rpcs_version_control_external.go:38`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Cog is not supported on this platform`.
     fn cog_sync(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:38".to_string() })
+        Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `CogCommit` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogCommit` (`third_party/jetski/language_server/rpcs_version_control_external.go:46`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Cog is not supported on this platform`.
     fn cog_commit(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:46".to_string() })
+        Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `CogUpload` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogUpload` (`third_party/jetski/language_server/rpcs_version_control_external.go:54`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Cog is not supported on this platform`.
     fn cog_upload(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:54".to_string() })
+        Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `CogSquash` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CogSquash` (`third_party/jetski/language_server/rpcs_version_control_external.go:62`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Cog is not supported on this platform`.
     fn cog_squash(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:62".to_string() })
+        Err(PortError { message: "Cog is not supported on this platform".to_string() })
     }
     /// The RPC `RepoSync` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoSync` (`third_party/jetski/language_server/rpcs_version_control_external.go:149`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Repo is not supported on this platform`.
     fn repo_sync(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:149".to_string() })
+        Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
     /// The RPC `RepoCommit` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoCommit` (`third_party/jetski/language_server/rpcs_version_control_external.go:157`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Repo is not supported on this platform`.
     fn repo_commit(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:157".to_string() })
+        Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
     /// The RPC `RepoAmend` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoAmend` (`third_party/jetski/language_server/rpcs_version_control_external.go:165`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Repo is not supported on this platform`.
     fn repo_amend(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:165".to_string() })
+        Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
     /// The RPC `RepoUpload` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).RepoUpload` (`third_party/jetski/language_server/rpcs_version_control_external.go:173`, 176 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Repo is not supported on this platform`.
     fn repo_upload(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control_external.go:173".to_string() })
+        Err(PortError { message: "Repo is not supported on this platform".to_string() })
     }
     /// The RPC `GitStage` of the original.
     ///
@@ -1368,12 +1365,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `GitCommit` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GitCommit` (`third_party/jetski/language_server/rpcs_version_control.go:560`, 1216 bytes).
-    /// The port of it is pending: 3 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `message is required`.
     fn git_commit(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_version_control.go:560".to_string() })
+        Err(PortError { message: "message is required".to_string() })
     }
     /// The RPC `GitDiscard` of the original.
     ///
@@ -1422,30 +1417,24 @@ pub trait LanguageServerService {
     }
     /// The RPC `SendActionToChatPanel` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendActionToChatPanel` (`third_party/jetski/language_server/rpcs_chat_action_messages.go:14`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `SendActionToChatPanel is deprecated and unimplemented`.
     fn send_action_to_chat_panel(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_chat_action_messages.go:14".to_string() })
+        Err(PortError { message: "SendActionToChatPanel is deprecated and unimplemented".to_string() })
     }
     /// The RPC `GetUserSettings` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetUserSettings` (`third_party/jetski/language_server/rpcs_miscellaneous.go:326`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `unimplemented`.
     fn get_user_settings(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:326".to_string() })
+        Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `SetUserSettings` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetUserSettings` (`third_party/jetski/language_server/rpcs_miscellaneous.go:330`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `unimplemented`.
     fn set_user_settings(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_miscellaneous.go:330".to_string() })
+        Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `FetchUserInfo` of the original.
     ///
@@ -1630,12 +1619,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `StreamUserTrajectoryReactiveUpdates` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamUserTrajectoryReactiveUpdates` (`third_party/jetski/language_server/rpcs_cortex.go:155`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `user trajectory reactive updates are deprecated`.
     fn stream_user_trajectory_reactive_updates(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:155".to_string() })
+        Err(PortError { message: "user trajectory reactive updates are deprecated".to_string() })
     }
     /// The RPC `GetCascadeMemories` of the original.
     ///
@@ -1667,12 +1654,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `UpdateConversationAnnotations` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).UpdateConversationAnnotations` (`third_party/jetski/language_server/rpcs_cascade.go:1086`, 1376 bytes).
-    /// The port of it is pending: 3 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `cascade_id or cascade_ids is required`.
     fn update_conversation_annotations(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1086".to_string() })
+        Err(PortError { message: "cascade_id or cascade_ids is required".to_string() })
     }
     /// The RPC `StartCascade` of the original.
     ///
@@ -1689,7 +1674,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn load_shared_trajectory(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `path` first and answers this message,
+        // verbatim: `path is required`
+        let path = request
+            .get("path")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if path.is_empty() {
+            return Err(PortError { message: "path is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1795".to_string() })
     }
     /// The RPC `GetSlashCommands` of the original.
@@ -1730,21 +1724,17 @@ pub trait LanguageServerService {
     }
     /// The RPC `EliminateBattleModeArm` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EliminateBattleModeArm` (`third_party/jetski/language_server/rpcs_cascade.go:158`, 1008 bytes).
-    /// The port of it is pending: 3 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `eliminated_conversation_id is required`.
     fn eliminate_battle_mode_arm(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:158".to_string() })
+        Err(PortError { message: "eliminated_conversation_id is required".to_string() })
     }
     /// The RPC `SetOrVerifyStaticConfig` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetOrVerifyStaticConfig` (`third_party/jetski/language_server/rpcs_cascade.go:190`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `SetOrVerifyStaticConfig is deprecated and unimplemented`.
     fn set_or_verify_static_config(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:190".to_string() })
+        Err(PortError { message: "SetOrVerifyStaticConfig is deprecated and unimplemented".to_string() })
     }
     /// The RPC `ForkConversation` of the original.
     ///
@@ -1784,12 +1774,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `SendStepsToBackground` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendStepsToBackground` (`third_party/jetski/language_server/rpcs_cascade.go:505`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `SendStepsToBackground is deprecated and unimplemented`.
     fn send_steps_to_background(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:505".to_string() })
+        Err(PortError { message: "SendStepsToBackground is deprecated and unimplemented".to_string() })
     }
     /// The RPC `SkipBrowserSubagent` of the original.
     ///
@@ -1833,7 +1821,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 6 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn signal_executable_idle(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `cascade_id` first and answers this message,
+        // verbatim: `cascade_id is required`
+        let cascade_id = request
+            .get("cascade_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if cascade_id.is_empty() {
+            return Err(PortError { message: "cascade_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:595".to_string() })
     }
     /// The RPC `WaitForConversationFullyIdle` of the original.
@@ -1842,7 +1839,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn wait_for_conversation_fully_idle(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `conversation_id` first and answers this message,
+        // verbatim: `conversation_id is required`
+        let conversation_id = request
+            .get("conversation_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if conversation_id.is_empty() {
+            return Err(PortError { message: "conversation_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:612".to_string() })
     }
     /// The RPC `SendAllQueuedMessages` of the original.
@@ -1874,7 +1880,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 6 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_revert_preview(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `cascade_id` first and answers this message,
+        // verbatim: `cascade_id is required`
+        let cascade_id = request
+            .get("cascade_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if cascade_id.is_empty() {
+            return Err(PortError { message: "cascade_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:84".to_string() })
     }
     /// The RPC `RecordUserStepSnapshot` of the original.
@@ -1944,7 +1959,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 5 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_conversation_metadata(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `conversation_id` first and answers this message,
+        // verbatim: `conversation_id is required`
+        let conversation_id = request
+            .get("conversation_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if conversation_id.is_empty() {
+            return Err(PortError { message: "conversation_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:248".to_string() })
     }
     /// The RPC `GetTurnDiff` of the original.
@@ -1976,21 +2000,17 @@ pub trait LanguageServerService {
     }
     /// The RPC `InitializeCascadePanelState` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).InitializeCascadePanelState` (`third_party/jetski/language_server/rpcs_cascade.go:747`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `unimplemented`.
     fn initialize_cascade_panel_state(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:747".to_string() })
+        Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `StreamCascadePanelReactiveUpdates` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StreamCascadePanelReactiveUpdates` (`third_party/jetski/language_server/rpcs_cascade.go:981`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `unimplemented`.
     fn stream_cascade_panel_reactive_updates(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:981".to_string() })
+        Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `StreamCascadeReactiveUpdates` of the original.
     ///
@@ -2026,12 +2046,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `ForceBackgroundResearchRefresh` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ForceBackgroundResearchRefresh` (`third_party/jetski/language_server/rpcs_cortex.go:163`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `background research not implemented`.
     fn force_background_research_refresh(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cortex.go:163".to_string() })
+        Err(PortError { message: "background research not implemented".to_string() })
     }
     /// The RPC `ResolveOutstandingSteps` of the original.
     ///
@@ -2129,7 +2147,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn send_terminal_input(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `input_stream_id` first and answers this message,
+        // verbatim: `input_stream_id is required`
+        let input_stream_id = request
+            .get("input_stream_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if input_stream_id.is_empty() {
+            return Err(PortError { message: "input_stream_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_local_terminal.go:311".to_string() })
     }
     /// The RPC `CloseTerminal` of the original.
@@ -2283,39 +2310,31 @@ pub trait LanguageServerService {
     }
     /// The RPC `GetSkillMarketplaceLink` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GetSkillMarketplaceLink` (`third_party/jetski/language_server/rpcs_agent_marketplace_external.go:19`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `GetSkillMarketplaceLink is only available in Google environments`.
     fn get_skill_marketplace_link(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_marketplace_external.go:19".to_string() })
+        Err(PortError { message: "GetSkillMarketplaceLink is only available in Google environments".to_string() })
     }
     /// The RPC `GenerateSkillInstallationCL` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).GenerateSkillInstallationCL` (`third_party/jetski/language_server/rpcs_agent_marketplace_external.go:26`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `GenerateSkillInstallationCL is only available in Google environments`.
     fn generate_skill_installation_c_l(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_marketplace_external.go:26".to_string() })
+        Err(PortError { message: "GenerateSkillInstallationCL is only available in Google environments".to_string() })
     }
     /// The RPC `SearchMarketplaceCustomizations` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SearchMarketplaceCustomizations` (`third_party/jetski/language_server/rpcs_agent_marketplace_external.go:33`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `SearchMarketplaceCustomizations is only available in Google environments`.
     fn search_marketplace_customizations(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_marketplace_external.go:33".to_string() })
+        Err(PortError { message: "SearchMarketplaceCustomizations is only available in Google environments".to_string() })
     }
     /// The RPC `ScanSkillsConfigFile` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ScanSkillsConfigFile` (`third_party/jetski/language_server/rpcs_customizations.go:402`, 1216 bytes).
-    /// The port of it is pending: 3 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `workspace_uri is required`.
     fn scan_skills_config_file(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:402".to_string() })
+        Err(PortError { message: "workspace_uri is required".to_string() })
     }
     /// The RPC `ListMcpResources` of the original.
     ///
@@ -2411,7 +2430,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 4 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_trajectory_share(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `cascade_id` first and answers this message,
+        // verbatim: `cascade_id is required`
+        let cascade_id = request
+            .get("cascade_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if cascade_id.is_empty() {
+            return Err(PortError { message: "cascade_id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1438".to_string() })
     }
     /// The RPC `GetCascadeTrajectory` of the original.
@@ -2614,12 +2642,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `DownloadBuildWithGooglePlugin` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).DownloadBuildWithGooglePlugin` (`third_party/jetski/language_server/rpcs_customizations.go:648`, 3472 bytes).
-    /// The port of it is pending: 5 calls and 3 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `plugin_id is required`.
     fn download_build_with_google_plugin(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_customizations.go:648".to_string() })
+        Err(PortError { message: "plugin_id is required".to_string() })
     }
     /// The RPC `DeletePlugin` of the original.
     ///
@@ -2654,7 +2680,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 5 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_marketplace_customization(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `id` first and answers this message,
+        // verbatim: `id is required`
+        let id = request
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if id.is_empty() {
+            return Err(PortError { message: "id is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_marketplace.go:56".to_string() })
     }
     /// The RPC `GetMarketplaceBundles` of the original.
@@ -2720,12 +2755,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `ReplayGroundTruthTrajectory` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).ReplayGroundTruthTrajectory` (`third_party/jetski/language_server/rpcs_cascade.go:1157`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `unimplemented`.
     fn replay_ground_truth_trajectory(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_cascade.go:1157".to_string() })
+        Err(PortError { message: "unimplemented".to_string() })
     }
     /// The RPC `LoadReplayConversation` of the original.
     ///
@@ -2801,30 +2834,24 @@ pub trait LanguageServerService {
     }
     /// The RPC `StartNarration` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).StartNarration` (`third_party/jetski/language_server/rpcs_narration_stub.go:49`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `narration is not available in external builds`.
     fn start_narration(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_narration_stub.go:49".to_string() })
+        Err(PortError { message: "narration is not available in external builds".to_string() })
     }
     /// The RPC `SendNarrationTurn` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SendNarrationTurn` (`third_party/jetski/language_server/rpcs_narration_stub.go:58`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `narration is not available in external builds`.
     fn send_narration_turn(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_narration_stub.go:58".to_string() })
+        Err(PortError { message: "narration is not available in external builds".to_string() })
     }
     /// The RPC `EndNarration` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).EndNarration` (`third_party/jetski/language_server/rpcs_narration_stub.go:66`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `narration is not available in external builds`.
     fn end_narration(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_narration_stub.go:66".to_string() })
+        Err(PortError { message: "narration is not available in external builds".to_string() })
     }
     /// The RPC `GetInputCompletion` of the original.
     ///
@@ -3160,7 +3187,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 5 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_agent_team_metadata(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `project_path` first and answers this message,
+        // verbatim: `project_path is required`
+        let project_path = request
+            .get("project_path")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if project_path.is_empty() {
+            return Err(PortError { message: "project_path is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_team.go:80".to_string() })
     }
     /// The RPC `GetCodeFrequencyForRepo` of the original.
@@ -3169,7 +3205,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 5 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn get_code_frequency_for_repo(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `repo_uri` first and answers this message,
+        // verbatim: `repo_uri is required`
+        let repo_uri = request
+            .get("repo_uri")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if repo_uri.is_empty() {
+            return Err(PortError { message: "repo_uri is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_agent_team.go:173".to_string() })
     }
     /// The RPC `SendAgentMessage` of the original.
@@ -3228,12 +3273,10 @@ pub trait LanguageServerService {
     }
     /// The RPC `CreateMagicProject` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).CreateMagicProject` (`third_party/jetski/language_server/rpcs_citc_workspace_external.go:22`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `CreateMagicProject is not available in external builds`.
     fn create_magic_project(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_citc_workspace_external.go:22".to_string() })
+        Err(PortError { message: "CreateMagicProject is not available in external builds".to_string() })
     }
     /// The RPC `UpdateProject` of the original.
     ///
@@ -3277,7 +3320,16 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 2 literals are
     /// recovered, and they are in the evidence of the original.
     fn resolve_folder(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `folder_uri` first and answers this message,
+        // verbatim: `folder_uri is required`
+        let folder_uri = request
+            .get("folder_uri")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if folder_uri.is_empty() {
+            return Err(PortError { message: "folder_uri is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_projects.go:160".to_string() })
     }
     /// The RPC `ProjectUpdatesStream` of the original.
@@ -3410,17 +3462,24 @@ pub trait LanguageServerService {
     /// The port of it is pending: 4 calls and 3 literals are
     /// recovered, and they are in the evidence of the original.
     fn create_scratch_project_folder(&self, request: Value) -> Result<Value, PortError> {
-        let _ = request;
+        // EXACT (the machine code of the original): the original
+        // checks `name` first and answers this message,
+        // verbatim: `name is required`
+        let name = request
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        if name.is_empty() {
+            return Err(PortError { message: "name is required".to_string() });
+        }
         Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_projects.go:241".to_string() })
     }
     /// The RPC `SetupJetskiChat` of the original.
     ///
-    /// The original implements it in `google3/third_party/jetski/language_server/language_server.(*Server).SetupJetskiChat` (`third_party/jetski/language_server/rpcs_setup_jetski_chat_external.go:14`, 160 bytes).
-    /// The port of it is pending: 4 calls and 2 literals are
-    /// recovered, and they are in the evidence of the original.
+    /// The original answers, verbatim: `Unimplemented`.
     fn setup_jetski_chat(&self, request: Value) -> Result<Value, PortError> {
         let _ = request;
-        Err(PortError { message: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_setup_jetski_chat_external.go:14".to_string() })
+        Err(PortError { message: "Unimplemented".to_string() })
     }
     /// The RPC `GetServerConfiguration` of the original.
     ///

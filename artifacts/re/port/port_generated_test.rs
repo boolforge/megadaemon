@@ -445,6 +445,270 @@ fn the_original_answers_extension_server_service_heartbeat() {
     assert_eq!(error.message, "method \"/exa.extension_server_pb.ExtensionServerService/Heartbeat\" not implemented");
 }
 
+/// The original answers `GetCommandModelConfigs` of `languageServerService` with this message:
+/// "unimplemented"
+#[test]
+fn the_original_answers_language_server_service_get_command_model_configs() {
+    let error = LanguageServerService::get_command_model_configs(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "unimplemented");
+}
+
+/// The original answers `UploadToDrive` of `languageServerService` with this message:
+/// "UploadToDrive is not available in external builds"
+#[test]
+fn the_original_answers_language_server_service_upload_to_drive() {
+    let error = LanguageServerService::upload_to_drive(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "UploadToDrive is not available in external builds");
+}
+
+/// The original answers `GetKnowledgeItems` of `languageServerService` with this message:
+/// "GetKnowledgeItems is deprecated"
+#[test]
+fn the_original_answers_language_server_service_get_knowledge_items() {
+    let error = LanguageServerService::get_knowledge_items(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "GetKnowledgeItems is deprecated");
+}
+
+/// The original checks `provider_id` first in `SearchContext` and answers:
+/// "provider_id is required"
+#[test]
+fn the_original_checks_language_server_service_search_context_first() {
+    let error = LanguageServerService::search_context(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "provider_id is required");
+}
+
+/// The original checks `uri` first in `ResolveContextUri` and answers:
+/// "uri is required"
+#[test]
+fn the_original_checks_language_server_service_resolve_context_uri_first() {
+    let error = LanguageServerService::resolve_context_uri(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "uri is required");
+}
+
+/// The original answers `CreateCitcWorkspace` of `languageServerService` with this message:
+/// "CreateCitcWorkspace is not available in external builds"
+#[test]
+fn the_original_answers_language_server_service_create_citc_workspace() {
+    let error = LanguageServerService::create_citc_workspace(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "CreateCitcWorkspace is not available in external builds");
+}
+
+/// The original answers `GetJJWorktrees` of `languageServerService` with this message:
+/// "GetJJWorktrees is not available in external builds"
+#[test]
+fn the_original_answers_language_server_service_get_j_j_worktrees() {
+    let error = LanguageServerService::get_j_j_worktrees(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "GetJJWorktrees is not available in external builds");
+}
+
+/// The original checks `repo_path_uri` first in `GetRevisionArtifact` and answers:
+/// "repo_path_uri is required"
+#[test]
+fn the_original_checks_language_server_service_get_revision_artifact_first() {
+    let error = LanguageServerService::get_revision_artifact(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "repo_path_uri is required");
+}
+
+/// The original answers `WatchVersionControlState` of `languageServerService` with this message:
+/// "workspace_uri is required"
+#[test]
+fn the_original_answers_language_server_service_watch_version_control_state() {
+    let error = LanguageServerService::watch_version_control_state(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "workspace_uri is required");
+}
+
+/// The original checks `commit_id` first in `GetCommitDetails` and answers:
+/// "commit_id is required"
+#[test]
+fn the_original_checks_language_server_service_get_commit_details_first() {
+    let error = LanguageServerService::get_commit_details(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "commit_id is required");
+}
+
+/// The original checks `commit_id` first in `CheckoutCommit` and answers:
+/// "commit_id is required"
+#[test]
+fn the_original_checks_language_server_service_checkout_commit_first() {
+    let error = LanguageServerService::checkout_commit(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "commit_id is required");
+}
+
+/// The original answers `DiscardFileChanges` of `languageServerService` with this message:
+/// "uris list is required"
+#[test]
+fn the_original_answers_language_server_service_discard_file_changes() {
+    let error = LanguageServerService::discard_file_changes(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "uris list is required");
+}
+
+/// The original answers `FigSync` of `languageServerService` with this message:
+/// "Fig is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_fig_sync() {
+    let error = LanguageServerService::fig_sync(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Fig is not supported on this platform");
+}
+
+/// The original answers `FigCommit` of `languageServerService` with this message:
+/// "Fig is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_fig_commit() {
+    let error = LanguageServerService::fig_commit(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Fig is not supported on this platform");
+}
+
+/// The original answers `FigAmend` of `languageServerService` with this message:
+/// "Fig is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_fig_amend() {
+    let error = LanguageServerService::fig_amend(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Fig is not supported on this platform");
+}
+
+/// The original answers `FigUpload` of `languageServerService` with this message:
+/// "Fig is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_fig_upload() {
+    let error = LanguageServerService::fig_upload(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Fig is not supported on this platform");
+}
+
+/// The original answers `JjSync` of `languageServerService` with this message:
+/// "jj is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_jj_sync() {
+    let error = LanguageServerService::jj_sync(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "jj is not supported on this platform");
+}
+
+/// The original answers `JjCommit` of `languageServerService` with this message:
+/// "jj is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_jj_commit() {
+    let error = LanguageServerService::jj_commit(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "jj is not supported on this platform");
+}
+
+/// The original answers `JjSquash` of `languageServerService` with this message:
+/// "jj is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_jj_squash() {
+    let error = LanguageServerService::jj_squash(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "jj is not supported on this platform");
+}
+
+/// The original answers `JjUpload` of `languageServerService` with this message:
+/// "jj is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_jj_upload() {
+    let error = LanguageServerService::jj_upload(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "jj is not supported on this platform");
+}
+
+/// The original answers `JjAbandon` of `languageServerService` with this message:
+/// "jj is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_jj_abandon() {
+    let error = LanguageServerService::jj_abandon(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "jj is not supported on this platform");
+}
+
+/// The original answers `CogSync` of `languageServerService` with this message:
+/// "Cog is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_cog_sync() {
+    let error = LanguageServerService::cog_sync(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Cog is not supported on this platform");
+}
+
+/// The original answers `CogCommit` of `languageServerService` with this message:
+/// "Cog is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_cog_commit() {
+    let error = LanguageServerService::cog_commit(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Cog is not supported on this platform");
+}
+
+/// The original answers `CogUpload` of `languageServerService` with this message:
+/// "Cog is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_cog_upload() {
+    let error = LanguageServerService::cog_upload(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Cog is not supported on this platform");
+}
+
+/// The original answers `CogSquash` of `languageServerService` with this message:
+/// "Cog is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_cog_squash() {
+    let error = LanguageServerService::cog_squash(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Cog is not supported on this platform");
+}
+
+/// The original answers `RepoSync` of `languageServerService` with this message:
+/// "Repo is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_repo_sync() {
+    let error = LanguageServerService::repo_sync(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Repo is not supported on this platform");
+}
+
+/// The original answers `RepoCommit` of `languageServerService` with this message:
+/// "Repo is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_repo_commit() {
+    let error = LanguageServerService::repo_commit(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Repo is not supported on this platform");
+}
+
+/// The original answers `RepoAmend` of `languageServerService` with this message:
+/// "Repo is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_repo_amend() {
+    let error = LanguageServerService::repo_amend(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Repo is not supported on this platform");
+}
+
+/// The original answers `RepoUpload` of `languageServerService` with this message:
+/// "Repo is not supported on this platform"
+#[test]
+fn the_original_answers_language_server_service_repo_upload() {
+    let error = LanguageServerService::repo_upload(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Repo is not supported on this platform");
+}
+
+/// The original answers `GitCommit` of `languageServerService` with this message:
+/// "message is required"
+#[test]
+fn the_original_answers_language_server_service_git_commit() {
+    let error = LanguageServerService::git_commit(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "message is required");
+}
+
+/// The original answers `SendActionToChatPanel` of `languageServerService` with this message:
+/// "SendActionToChatPanel is deprecated and unimplemented"
+#[test]
+fn the_original_answers_language_server_service_send_action_to_chat_panel() {
+    let error = LanguageServerService::send_action_to_chat_panel(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "SendActionToChatPanel is deprecated and unimplemented");
+}
+
+/// The original answers `GetUserSettings` of `languageServerService` with this message:
+/// "unimplemented"
+#[test]
+fn the_original_answers_language_server_service_get_user_settings() {
+    let error = LanguageServerService::get_user_settings(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "unimplemented");
+}
+
+/// The original answers `SetUserSettings` of `languageServerService` with this message:
+/// "unimplemented"
+#[test]
+fn the_original_answers_language_server_service_set_user_settings() {
+    let error = LanguageServerService::set_user_settings(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "unimplemented");
+}
+
 /// The original answers `ResetOnboarding` of `languageServerService` with this message:
 /// "ResetOnboarding is deprecated and no longer supported"
 #[test]
@@ -475,6 +739,14 @@ fn the_original_answers_language_server_service_get_terms_of_service() {
 fn the_original_answers_language_server_service_accept_terms_of_service() {
     let error = LanguageServerService::accept_terms_of_service(&Original, Value::Null).unwrap_err();
     assert_eq!(error.message, "AcceptTermsOfService is deprecated and no longer supported");
+}
+
+/// The original answers `StreamUserTrajectoryReactiveUpdates` of `languageServerService` with this message:
+/// "user trajectory reactive updates are deprecated"
+#[test]
+fn the_original_answers_language_server_service_stream_user_trajectory_reactive_updates() {
+    let error = LanguageServerService::stream_user_trajectory_reactive_updates(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "user trajectory reactive updates are deprecated");
 }
 
 /// The original answers `GetCascadeMemories` of `languageServerService` with this message:
@@ -509,6 +781,62 @@ fn the_original_answers_language_server_service_get_user_memories() {
     assert_eq!(error.message, "deprecated");
 }
 
+/// The original answers `UpdateConversationAnnotations` of `languageServerService` with this message:
+/// "cascade_id or cascade_ids is required"
+#[test]
+fn the_original_answers_language_server_service_update_conversation_annotations() {
+    let error = LanguageServerService::update_conversation_annotations(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "cascade_id or cascade_ids is required");
+}
+
+/// The original checks `path` first in `LoadSharedTrajectory` and answers:
+/// "path is required"
+#[test]
+fn the_original_checks_language_server_service_load_shared_trajectory_first() {
+    let error = LanguageServerService::load_shared_trajectory(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "path is required");
+}
+
+/// The original answers `EliminateBattleModeArm` of `languageServerService` with this message:
+/// "eliminated_conversation_id is required"
+#[test]
+fn the_original_answers_language_server_service_eliminate_battle_mode_arm() {
+    let error = LanguageServerService::eliminate_battle_mode_arm(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "eliminated_conversation_id is required");
+}
+
+/// The original answers `SetOrVerifyStaticConfig` of `languageServerService` with this message:
+/// "SetOrVerifyStaticConfig is deprecated and unimplemented"
+#[test]
+fn the_original_answers_language_server_service_set_or_verify_static_config() {
+    let error = LanguageServerService::set_or_verify_static_config(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "SetOrVerifyStaticConfig is deprecated and unimplemented");
+}
+
+/// The original answers `SendStepsToBackground` of `languageServerService` with this message:
+/// "SendStepsToBackground is deprecated and unimplemented"
+#[test]
+fn the_original_answers_language_server_service_send_steps_to_background() {
+    let error = LanguageServerService::send_steps_to_background(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "SendStepsToBackground is deprecated and unimplemented");
+}
+
+/// The original checks `cascade_id` first in `SignalExecutableIdle` and answers:
+/// "cascade_id is required"
+#[test]
+fn the_original_checks_language_server_service_signal_executable_idle_first() {
+    let error = LanguageServerService::signal_executable_idle(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "cascade_id is required");
+}
+
+/// The original checks `conversation_id` first in `WaitForConversationFullyIdle` and answers:
+/// "conversation_id is required"
+#[test]
+fn the_original_checks_language_server_service_wait_for_conversation_fully_idle_first() {
+    let error = LanguageServerService::wait_for_conversation_fully_idle(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "conversation_id is required");
+}
+
 /// The original answers `SendAllQueuedMessages` of `languageServerService` with this message:
 /// "deprecated"
 #[test]
@@ -525,11 +853,43 @@ fn the_original_answers_language_server_service_delete_queued_user_input_step() 
     assert_eq!(error.message, "deprecated");
 }
 
+/// The original checks `cascade_id` first in `GetRevertPreview` and answers:
+/// "cascade_id is required"
+#[test]
+fn the_original_checks_language_server_service_get_revert_preview_first() {
+    let error = LanguageServerService::get_revert_preview(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "cascade_id is required");
+}
+
 /// The original answers `RecordUserStepSnapshot` of `languageServerService` with this message:
 /// "unimplemented"
 #[test]
 fn the_original_answers_language_server_service_record_user_step_snapshot() {
     let error = LanguageServerService::record_user_step_snapshot(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "unimplemented");
+}
+
+/// The original checks `conversation_id` first in `GetConversationMetadata` and answers:
+/// "conversation_id is required"
+#[test]
+fn the_original_checks_language_server_service_get_conversation_metadata_first() {
+    let error = LanguageServerService::get_conversation_metadata(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "conversation_id is required");
+}
+
+/// The original answers `InitializeCascadePanelState` of `languageServerService` with this message:
+/// "unimplemented"
+#[test]
+fn the_original_answers_language_server_service_initialize_cascade_panel_state() {
+    let error = LanguageServerService::initialize_cascade_panel_state(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "unimplemented");
+}
+
+/// The original answers `StreamCascadePanelReactiveUpdates` of `languageServerService` with this message:
+/// "unimplemented"
+#[test]
+fn the_original_answers_language_server_service_stream_cascade_panel_reactive_updates() {
+    let error = LanguageServerService::stream_cascade_panel_reactive_updates(&Original, Value::Null).unwrap_err();
     assert_eq!(error.message, "unimplemented");
 }
 
@@ -549,6 +909,22 @@ fn the_original_answers_language_server_service_stream_cascade_summaries_reactiv
     assert_eq!(error.message, "Summaries reactive state is deprecated");
 }
 
+/// The original answers `ForceBackgroundResearchRefresh` of `languageServerService` with this message:
+/// "background research not implemented"
+#[test]
+fn the_original_answers_language_server_service_force_background_research_refresh() {
+    let error = LanguageServerService::force_background_research_refresh(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "background research not implemented");
+}
+
+/// The original checks `input_stream_id` first in `SendTerminalInput` and answers:
+/// "input_stream_id is required"
+#[test]
+fn the_original_checks_language_server_service_send_terminal_input_first() {
+    let error = LanguageServerService::send_terminal_input(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "input_stream_id is required");
+}
+
 /// The original answers `GetAllCustomAgentConfigs` of `languageServerService` with this message:
 /// "deprecated"
 #[test]
@@ -565,6 +941,38 @@ fn the_original_answers_language_server_service_copy_builtin_workflow_to_workspa
     assert_eq!(error.message, "deprecated");
 }
 
+/// The original answers `GetSkillMarketplaceLink` of `languageServerService` with this message:
+/// "GetSkillMarketplaceLink is only available in Google environments"
+#[test]
+fn the_original_answers_language_server_service_get_skill_marketplace_link() {
+    let error = LanguageServerService::get_skill_marketplace_link(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "GetSkillMarketplaceLink is only available in Google environments");
+}
+
+/// The original answers `GenerateSkillInstallationCL` of `languageServerService` with this message:
+/// "GenerateSkillInstallationCL is only available in Google environments"
+#[test]
+fn the_original_answers_language_server_service_generate_skill_installation_c_l() {
+    let error = LanguageServerService::generate_skill_installation_c_l(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "GenerateSkillInstallationCL is only available in Google environments");
+}
+
+/// The original answers `SearchMarketplaceCustomizations` of `languageServerService` with this message:
+/// "SearchMarketplaceCustomizations is only available in Google environments"
+#[test]
+fn the_original_answers_language_server_service_search_marketplace_customizations() {
+    let error = LanguageServerService::search_marketplace_customizations(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "SearchMarketplaceCustomizations is only available in Google environments");
+}
+
+/// The original answers `ScanSkillsConfigFile` of `languageServerService` with this message:
+/// "workspace_uri is required"
+#[test]
+fn the_original_answers_language_server_service_scan_skills_config_file() {
+    let error = LanguageServerService::scan_skills_config_file(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "workspace_uri is required");
+}
+
 /// The original answers `ImportFromCursor` of `languageServerService` with this message:
 /// "deprecated"
 #[test]
@@ -573,12 +981,68 @@ fn the_original_answers_language_server_service_import_from_cursor() {
     assert_eq!(error.message, "deprecated");
 }
 
+/// The original checks `cascade_id` first in `CreateTrajectoryShare` and answers:
+/// "cascade_id is required"
+#[test]
+fn the_original_checks_language_server_service_create_trajectory_share_first() {
+    let error = LanguageServerService::create_trajectory_share(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "cascade_id is required");
+}
+
+/// The original answers `DownloadBuildWithGooglePlugin` of `languageServerService` with this message:
+/// "plugin_id is required"
+#[test]
+fn the_original_answers_language_server_service_download_build_with_google_plugin() {
+    let error = LanguageServerService::download_build_with_google_plugin(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "plugin_id is required");
+}
+
+/// The original checks `id` first in `GetMarketplaceCustomization` and answers:
+/// "id is required"
+#[test]
+fn the_original_checks_language_server_service_get_marketplace_customization_first() {
+    let error = LanguageServerService::get_marketplace_customization(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "id is required");
+}
+
 /// The original answers `SaveAgentScriptCommandSpec` of `languageServerService` with this message:
 /// "deprecated"
 #[test]
 fn the_original_answers_language_server_service_save_agent_script_command_spec() {
     let error = LanguageServerService::save_agent_script_command_spec(&Original, Value::Null).unwrap_err();
     assert_eq!(error.message, "deprecated");
+}
+
+/// The original answers `ReplayGroundTruthTrajectory` of `languageServerService` with this message:
+/// "unimplemented"
+#[test]
+fn the_original_answers_language_server_service_replay_ground_truth_trajectory() {
+    let error = LanguageServerService::replay_ground_truth_trajectory(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "unimplemented");
+}
+
+/// The original answers `StartNarration` of `languageServerService` with this message:
+/// "narration is not available in external builds"
+#[test]
+fn the_original_answers_language_server_service_start_narration() {
+    let error = LanguageServerService::start_narration(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "narration is not available in external builds");
+}
+
+/// The original answers `SendNarrationTurn` of `languageServerService` with this message:
+/// "narration is not available in external builds"
+#[test]
+fn the_original_answers_language_server_service_send_narration_turn() {
+    let error = LanguageServerService::send_narration_turn(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "narration is not available in external builds");
+}
+
+/// The original answers `EndNarration` of `languageServerService` with this message:
+/// "narration is not available in external builds"
+#[test]
+fn the_original_answers_language_server_service_end_narration() {
+    let error = LanguageServerService::end_narration(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "narration is not available in external builds");
 }
 
 /// The original answers `OpenUrl` of `languageServerService` with this message:
@@ -637,12 +1101,60 @@ fn the_original_answers_language_server_service_reconnect_extension_server() {
     assert_eq!(error.message, "extension server client not configured");
 }
 
+/// The original checks `project_path` first in `GetAgentTeamMetadata` and answers:
+/// "project_path is required"
+#[test]
+fn the_original_checks_language_server_service_get_agent_team_metadata_first() {
+    let error = LanguageServerService::get_agent_team_metadata(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "project_path is required");
+}
+
+/// The original checks `repo_uri` first in `GetCodeFrequencyForRepo` and answers:
+/// "repo_uri is required"
+#[test]
+fn the_original_checks_language_server_service_get_code_frequency_for_repo_first() {
+    let error = LanguageServerService::get_code_frequency_for_repo(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "repo_uri is required");
+}
+
+/// The original answers `CreateMagicProject` of `languageServerService` with this message:
+/// "CreateMagicProject is not available in external builds"
+#[test]
+fn the_original_answers_language_server_service_create_magic_project() {
+    let error = LanguageServerService::create_magic_project(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "CreateMagicProject is not available in external builds");
+}
+
+/// The original checks `folder_uri` first in `ResolveFolder` and answers:
+/// "folder_uri is required"
+#[test]
+fn the_original_checks_language_server_service_resolve_folder_first() {
+    let error = LanguageServerService::resolve_folder(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "folder_uri is required");
+}
+
 /// The original answers `LoginWithBrowser` of `languageServerService` with this message:
 /// "LoginWithBrowser is deprecated and no longer supported"
 #[test]
 fn the_original_answers_language_server_service_login_with_browser() {
     let error = LanguageServerService::login_with_browser(&Original, Value::Null).unwrap_err();
     assert_eq!(error.message, "LoginWithBrowser is deprecated and no longer supported");
+}
+
+/// The original checks `name` first in `CreateScratchProjectFolder` and answers:
+/// "name is required"
+#[test]
+fn the_original_checks_language_server_service_create_scratch_project_folder_first() {
+    let error = LanguageServerService::create_scratch_project_folder(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "name is required");
+}
+
+/// The original answers `SetupJetskiChat` of `languageServerService` with this message:
+/// "Unimplemented"
+#[test]
+fn the_original_answers_language_server_service_setup_jetski_chat() {
+    let error = LanguageServerService::setup_jetski_chat(&Original, Value::Null).unwrap_err();
+    assert_eq!(error.message, "Unimplemented");
 }
 
 /// The original answers `Probe` of `contextProviderService` with this message:
