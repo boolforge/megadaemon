@@ -82,6 +82,8 @@ pub struct Counters {
     pub quotas: std::sync::atomic::AtomicUsize,
     /// The bodies that copied the stub of the port (they are NOT bodies).
     pub stub_rejected: std::sync::atomic::AtomicUsize,
+    /// The bodies that called themselves (they would recurse forever).
+    pub recursive_rejected: std::sync::atomic::AtomicUsize,
 }
 
 /// The backoff of the retries: 2 s, 4 s, 8 s, 16 s, 32 s (the cap is 60 s).
@@ -392,6 +394,9 @@ pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, Stri
             "stub_rejected": counters
                 .stub_rejected
                 .load(std::sync::atomic::Ordering::Relaxed),
+            "recursive_rejected": counters
+                .recursive_rejected
+                .load(std::sync::atomic::Ordering::Relaxed),
         },
         "rows": rows_out,
     });
@@ -481,6 +486,24 @@ fn one(
         ) {
             Ok(answer) => {
                 let body = llm::sanitize(&answer.text, &fn_name);
+                // THE POST-CHECK: a body that calls ITSELF is not a body: the
+                // delegation of the port would call itself (an infinite
+                // recursion).  MEASURED (the CI of the parasite, the run
+                // 50154295227): the LLM wrote Engine::X(self, request)
+                // inside the body of X.
+                if crate::wire::calls_itself(&body, &fn_name) {
+                    counters
+                        .recursive_rejected
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    counters
+                        .retries
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if attempt > options.retries {
+                        break Err("the body calls itself: it would recurse forever".to_string());
+                    }
+                    std::thread::sleep(Duration::from_secs(backoff(attempt)));
+                    continue;
+                }
                 // THE POST-CHECK: a body that copies the stub of the port is
                 // not a body: it is not written and the task is tried again.
                 if body.contains(STUB_MARKER) {

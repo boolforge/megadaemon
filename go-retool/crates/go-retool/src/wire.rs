@@ -54,6 +54,9 @@ pub struct Options {
     pub contract: PathBuf,
     /// The spec bundle of the parasite (the literals of the original).
     pub spec: PathBuf,
+    /// The module of the port: the bodies that are ALREADY written by hand
+    /// there win over the bodies of the parasite.
+    pub port_dir: PathBuf,
 }
 
 /// One candidate body, read from its file.
@@ -70,6 +73,8 @@ pub struct Body {
     pub response: String,
     /// The whole file of the body (the signature and the statements).
     pub text: String,
+    /// The statements of the body (what is inside the braces).
+    pub statements: String,
 }
 
 /// The path of a type of the contract: its module and its name.
@@ -121,6 +126,7 @@ pub fn parse_body(text: &str, path: &Path) -> Option<Body> {
         request,
         response,
         text: text.trim().to_string(),
+        statements: String::new(),
     })
 }
 
@@ -166,10 +172,123 @@ pub fn bodies_of(dir: &Path) -> Result<Vec<Body>, String> {
             }
             continue;
         };
-        body.text = formatted;
+        body.text = formatted.clone();
+        body.statements = statements_of(&formatted);
         out.push(body);
     }
     Ok(out)
+}
+
+/// The statements of a body (what is inside the braces).
+fn statements_of(text: &str) -> String {
+    let Some(open) = text.find('{') else {
+        return text.to_string();
+    };
+    let Some(close) = text.rfind('}') else {
+        return text.to_string();
+    };
+    if close <= open {
+        return text.to_string();
+    }
+    text[open + 1..close].trim().to_string()
+}
+
+/// The names of the methods that the port ALREADY has.
+///
+/// MEASURED (the CI of the parasite, the run 50154295227): a body whose
+/// name is already an inherent method of the engine is a DUPLICATE
+/// (E0201: duplicate definitions with name read_file).  The hand-written
+/// one wins: the body of the parasite is not written.
+///
+/// Only the INHERENT methods count (the impl of the engine): the delegations
+/// of the trait have the name of the RPC and they are what the parasite
+/// replaces.
+pub fn existing_methods(port_dir: &Path, skip: &[&str]) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let Ok(entries) = std::fs::read_dir(port_dir) else {
+        return out;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        if skip.iter().any(|name| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n == *name)
+                .unwrap_or(false)
+        }) {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        for block in inherent_blocks(&text) {
+            for line in block.lines() {
+                let trimmed = line.trim_start();
+                let Some(rest) = trimmed.strip_prefix("fn ") else {
+                    continue;
+                };
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    out.insert(name);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The blocks of the impl of the engine (the inherent methods).
+fn inherent_blocks(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("impl Engine") {
+        let after = &rest[at + "impl Engine".len()..];
+        // The block of the TRAIT is not the block of the engine.
+        let is_trait = after.trim_start().starts_with("for");
+        let Some(brace) = after.find('{') else {
+            break;
+        };
+        if is_trait {
+            rest = &after[brace..];
+            continue;
+        }
+        let mut depth = 0usize;
+        let mut end = after.len();
+        for (index, c) in after[brace..].char_indices() {
+            if c == '{' {
+                depth += 1;
+            } else if c == '}' {
+                depth -= 1;
+                if depth == 0 {
+                    end = brace + index;
+                    break;
+                }
+            }
+        }
+        out.push(after[brace..end].to_string());
+        rest = &after[end..];
+    }
+    out
+}
+
+/// Whether a body calls ITSELF (the delegation of the trait calls the body
+/// and the body would call the delegation: an infinite recursion).
+///
+/// MEASURED (the CI of the parasite, the run 50154295227): the LLM wrote
+/// Engine::X(self, request) inside the body of X.
+pub fn calls_itself(body: &str, fn_name: &str) -> bool {
+    let patterns = [
+        format!("Engine::{fn_name}("),
+        format!("super::llm_bodies::{fn_name}("),
+        format!("llm_body_{fn_name}("),
+    ];
+    patterns.iter().any(|pattern| body.contains(pattern.as_str()))
 }
 
 /// The body formatted with rustfmt (None when it does not parse).
@@ -327,7 +446,26 @@ pub fn rust_of(bodies: &[Body]) -> String {
     out.push_str("\n");
     out.push_str("use crate::antigravity_rpc::PortError;\n\n");
     out.push_str("use super::engine::Engine;\n\n");
-    out.push_str("impl Engine {\n");
+    // THE IMPORTS of the contract: the types of the request and of the
+    // response of every body, grouped by their module.
+    let mut imports: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for body in bodies {
+        for path in [&body.request, &body.response] {
+            if let Some((module, name)) = split_path(path) {
+                let list = imports.entry(module).or_default();
+                if !list.contains(&name) {
+                    list.push(name);
+                }
+            }
+        }
+    }
+    for (module, names) in &imports {
+        out.push_str(&format!(
+            "use crate::antigravity_rpc::contract::{module}::{{{}}};\n",
+            names.join(", ")
+        ));
+    }
+    out.push('\n');
     for body in bodies {
         out.push_str(&format!(
             "    /// The RPC \u{60}{}\u{60} of the original ({}).\n",
@@ -335,17 +473,29 @@ pub fn rust_of(bodies: &[Body]) -> String {
         ));
         out.push_str("    ///\n");
         out.push_str("    /// The body was written by a free external LLM from the machine code\n");
-        out.push_str("    /// of the original (the spec of the handler).\n\n");
-        for line in body.text.lines() {
+        out.push_str("    /// of the original (the spec of the handler).\n");
+        out.push_str("    ///\n");
+        out.push_str("    /// It is a FREE FUNCTION (not a method of the engine): the name\n");
+        out.push_str("    /// cannot collide with the one of a method and a body that calls\n");
+        out.push_str("    /// itself is impossible by construction.\n\n");
+        let request_type = split_path(&body.request).map(|(_, n)| n).unwrap_or_default();
+        let response_type = split_path(&body.response).map(|(_, n)| n).unwrap_or_default();
+        out.push_str(&format!(
+            "    pub(super) fn llm_body_{}(\n        engine: &Engine,\n        request: {request_type},\n    ) -> Result<{response_type}, PortError> {{\n",
+            body.fn_name
+        ));
+        // The body of the LLM speaks of the engine as "self": the free
+        // function receives it as "engine".
+        let statements = body.statements.replace("self.", "engine.");
+        for line in statements.lines() {
             if line.trim().is_empty() {
                 out.push('\n');
             } else {
-                out.push_str(&format!("    {line}\n"));
+                out.push_str(&format!("        {line}\n"));
             }
         }
-        out.push('\n');
+        out.push_str("    }\n\n");
     }
-    out.push_str("}\n");
     out
 }
 
@@ -355,12 +505,11 @@ pub fn overrides_of(bodies: &[Body]) -> String {
     out.push_str("    // >>> BEGIN GENERATED PORT BODIES (the parasite: the free LLMs) >>>\n");
     for body in bodies {
         out.push_str(&signature_of(body));
-        // MEASURED: the bodies are INHERENT methods of the engine (they are
-        // inside its impl), so the delegation calls them with the type of
-        // the engine: the path of the module would not name them (and the
-        // counter of the port counts the delegations).
+        // THE BODY IS A FREE FUNCTION of the module: the name cannot
+        // collide with the one of a method of the engine and a body that
+        // calls itself is impossible by construction.
         out.push_str(&format!(
-            "        Engine::{}(self, request)\n",
+            "        super::llm_bodies::llm_body_{}(self, request)\n",
             body.fn_name
         ));
         out.push_str("    }\n");
@@ -387,9 +536,28 @@ pub fn run(options: &Options) -> Result<Value, String> {
     let all = bodies_of(&options.bodies_dir)?;
     let contract = types_of(&options.contract);
     let literals = literals_of(&options.spec);
+    // THE BODIES THAT THE PORT ALREADY HAS BY HAND: they win (the body of
+    // the parasite is not written and the delegation is not emitted).
+    let taken = existing_methods(&options.port_dir, &["llm_bodies.rs", "core_bodies.rs"]);
     let mut admitted: Vec<Body> = Vec::new();
     let mut skipped: Vec<Value> = Vec::new();
     for body in all {
+        if taken.contains(&body.fn_name) {
+            skipped.push(json!({
+                "rpc": format!("{}/{}", body.service, body.method),
+                "reason": "the port already has that body written by hand: it wins",
+            }));
+            continue;
+        }
+        // A BODY THAT CALLS ITSELF IS NOT A BODY: the delegation would call
+        // itself (an infinite recursion).
+        if calls_itself(&body.statements, &body.fn_name) {
+            skipped.push(json!({
+                "rpc": format!("{}/{}", body.service, body.method),
+                "reason": "the body calls itself: it would recurse forever",
+            }));
+            continue;
+        }
         if body.text.contains(STUB_MARKER) {
             skipped.push(json!({
                 "rpc": format!("{}/{}", body.service, body.method),
@@ -439,10 +607,6 @@ pub fn run(options: &Options) -> Result<Value, String> {
         }
     }
     // THE BODIES ARE VISIBLE: the delegation of the port calls them.
-    let mut admitted = admitted;
-    for body in admitted.iter_mut() {
-        body.text = body.text.replacen("fn ", "pub(super) fn ", 1);
-    }
     let rust = rust_of(&admitted);
     let overrides = overrides_of(&admitted);
     if let Some(parent) = options.out_rust.parent() {

@@ -824,23 +824,6 @@ impl Engine {
         })
     }
 
-    /// The RPC `GetMcpServerStates` of the original (languageServerService).
-    ///
-    /// The body was written by a free external LLM from the machine code
-    /// of the original (the spec of the handler).
-    pub(super) fn get_mcp_server_states(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesResponse,
-        PortError,
-    > {
-        Ok {
-            states: vec![],
-            is_loading: None,
-        }
-    }
-
     /// The RPC `GetMendelFlags` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code

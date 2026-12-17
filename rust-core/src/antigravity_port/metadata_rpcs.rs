@@ -580,15 +580,6 @@ impl LanguageServerService for Engine {
     {
         Engine::get_knowledge_items(self, request)
     }
-    fn get_mcp_server_states(
-        &self,
-        request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesRequest,
-    ) -> Result<
-        crate::antigravity_rpc::contract::exa_cortex_pb::GetMcpServerStatesResponse,
-        PortError,
-    > {
-        Engine::get_mcp_server_states(self, request)
-    }
     fn get_mendel_flags(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::GetMendelFlagsRequest,
