@@ -662,8 +662,8 @@ pub fn evidence_of(
     }
 }
 
-/// The literal at an address: the bytes are printable ASCII.
-fn literal_at(map: &Map, data: &[u8], va: u64, len: Option<u64>) -> Option<String> {
+/// The bytes of the literal at an address: they have to be printable.
+fn literal_bytes(map: &Map, data: &[u8], va: u64, len: Option<u64>) -> Option<Vec<u8>> {
     let max = len?.min(4096) as usize;
     if max == 0 {
         return None;
@@ -674,7 +674,24 @@ fn literal_at(map: &Map, data: &[u8], va: u64, len: Option<u64>) -> Option<Strin
     if !bytes.iter().all(|b| (0x20..0x7f).contains(b)) {
         return None;
     }
-    Some(String::from_utf8_lossy(bytes).to_string())
+    Some(bytes.to_vec())
+}
+
+/// One literal of the original: its text, its EXACT bytes and its length.
+///
+/// The string of Go is not terminated by a NUL: the length is the only truth,
+/// so the bytes of the binary and the length that the machine code moves are
+/// the two halves of the same literal.
+#[derive(Debug, Clone)]
+pub struct Literal {
+    /// The text of the literal.
+    pub text: String,
+    /// The exact bytes of the literal.
+    pub bytes: Vec<u8>,
+    /// The length of the literal.
+    pub len: u64,
+    /// The address of the bytes of the literal.
+    pub va: u64,
 }
 
 /// The evidence of every RPC.
@@ -1194,7 +1211,20 @@ pub fn scan_of(insns: &[Insn], map: &Map, data: &[u8]) -> Scan {
 /// The pointer and the length of a string of Go travel together: the length
 /// is moved into the register that is NEXT to the one of the pointer.
 pub fn literals_of(scan: &Scan, map: &Map, data: &[u8]) -> Vec<String> {
-    let mut literals: Vec<String> = Vec::new();
+    literals_detailed(scan, map, data)
+        .into_iter()
+        .map(|literal| literal.text)
+        .collect()
+}
+
+/// The literals that a block of code builds, with their EXACT bytes.
+///
+/// It is the same reading that `literals_of` does (a Go string is a PAIR:
+/// the pointer and the length travel together), but the bytes and the
+/// length of every literal are kept: the spec bundle of the parasite needs
+/// them verbatim.
+pub fn literals_detailed(scan: &Scan, map: &Map, data: &[u8]) -> Vec<Literal> {
+    let mut literals: Vec<Literal> = Vec::new();
     for (i, reg, va) in &scan.pointers {
         let len = scan
             .lengths
@@ -1208,9 +1238,15 @@ pub fn literals_of(scan: &Scan, map: &Map, data: &[u8]) -> Vec<String> {
             })
             .min_by_key(|(j, _, _)| j.abs_diff(*i))
             .map(|(_, _, v)| *v);
-        if let Some(text) = literal_at(map, data, *va, len) {
-            if !literals.contains(&text) {
-                literals.push(text);
+        if let Some(bytes) = literal_bytes(map, data, *va, len) {
+            let text = String::from_utf8_lossy(&bytes).to_string();
+            if !literals.iter().any(|l| l.text == text) {
+                literals.push(Literal {
+                    text,
+                    len: bytes.len() as u64,
+                    bytes,
+                    va: *va,
+                });
             }
         }
     }
@@ -1224,9 +1260,15 @@ pub fn literals_of(scan: &Scan, map: &Map, data: &[u8]) -> Vec<String> {
         if ptr == 0 || len == 0 || len > 4096 {
             continue;
         }
-        if let Some(text) = literal_at(map, data, ptr, Some(len)) {
-            if !literals.contains(&text) {
-                literals.push(text);
+        if let Some(bytes) = literal_bytes(map, data, ptr, Some(len)) {
+            let text = String::from_utf8_lossy(&bytes).to_string();
+            if !literals.iter().any(|l| l.text == text) {
+                literals.push(Literal {
+                    text,
+                    len,
+                    bytes,
+                    va: ptr,
+                });
             }
         }
     }
@@ -1615,7 +1657,7 @@ fn is_field_name(text: &str) -> bool {
 /// The signature of a method of the port: the EXACT type of the request and
 /// of the response of the original (read from the descriptors of the
 /// protobuf).
-fn signature_of(
+pub fn signature_of(
     types: &HashMap<String, (String, String)>,
     service: &str,
     method: &str,

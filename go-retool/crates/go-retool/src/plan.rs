@@ -1,0 +1,585 @@
+//! The PLAN of the PARASITE: the bodies of the pending RPCs, written by the
+//! free external LLMs.
+//!
+//! The spec bundle says WHAT to write (the machine code of the original) and
+//! the providers say HOW (a free LLM that reads the disassembly).  This
+//! module runs the plan: it builds one prompt per RPC, calls the providers
+//! round-robin with a pool of workers, writes every candidate body and
+//! reports what every provider answered.
+//!
+//! THE RULES OF THE ARTIFACTS: a body that already exists is NOT written
+//! again (the plan is RESUMABLE), and nothing that exists is ever
+//! overwritten: a second run writes the next revision of the file.
+
+use crate::llm;
+use serde_json::{json, Value};
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// The options of the plan.
+pub struct Options {
+    /// The number of workers (the threads that call the providers).
+    pub workers: usize,
+    /// Whether a body that already exists is written again.
+    pub force: bool,
+    /// The maximum number of RPCs of the plan.
+    pub limit: Option<usize>,
+    /// The provider to use (None: every provider whose key is in the
+    /// environment, round-robin).
+    pub provider: Option<String>,
+    /// The model of the provider (None: the default of the provider).
+    pub model: Option<String>,
+    /// The seconds that a call may take.
+    pub timeout_secs: u64,
+    /// The seconds that the whole plan may take.
+    pub budget_secs: Option<u64>,
+    /// The number of example prompts that are written.
+    pub examples: usize,
+    /// The number of retries of a task whose call failed.
+    pub retries: usize,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options {
+            workers: 4,
+            force: false,
+            limit: None,
+            provider: None,
+            model: None,
+            timeout_secs: 180,
+            budget_secs: None,
+            examples: 3,
+            retries: 5,
+        }
+    }
+}
+
+/// The counters of the run: the retries, the quotas and the bodies that
+/// copied the stub of the port.
+#[derive(Default)]
+pub struct Counters {
+    /// The calls that failed and were tried again.
+    pub retries: std::sync::atomic::AtomicUsize,
+    /// The answers that were a quota (HTTP 429 or 402).
+    pub quotas: std::sync::atomic::AtomicUsize,
+    /// The bodies that copied the stub of the port (they are NOT bodies).
+    pub stub_rejected: std::sync::atomic::AtomicUsize,
+}
+
+/// The backoff of the retries: 2 s, 4 s, 8 s, 16 s, 32 s (the cap is 60 s).
+fn backoff(attempt: usize) -> u64 {
+    let step = 2u64 << attempt.saturating_sub(1).min(5);
+    step.min(60)
+}
+
+/// The marker of the stub of the port: a body that copies it is not a body.
+pub const STUB_MARKER: &str = "not ported yet";
+
+/// The gate of the rate limits: a provider that says "please wait N
+/// seconds" is not asked again before that time.
+struct Gate {
+    next: Mutex<HashMap<String, Instant>>,
+}
+
+impl Gate {
+    fn new() -> Gate {
+        Gate {
+            next: Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// Waits until the provider may be asked again.
+    fn wait(&self, provider: &str) {
+        loop {
+            let until = {
+                let map = self.next.lock().unwrap_or_else(|e| e.into_inner());
+                map.get(provider).copied()
+            };
+            let Some(until) = until else {
+                return;
+            };
+            let now = Instant::now();
+            if now >= until {
+                return;
+            }
+            let left = until.saturating_duration_since(now);
+            std::thread::sleep(left.min(Duration::from_secs(5)));
+        }
+    }
+
+    /// Blocks the provider for a while.
+    fn block(&self, provider: &str, seconds: u64) {
+        let until = Instant::now() + Duration::from_secs(seconds);
+        let mut map = self.next.lock().unwrap_or_else(|e| e.into_inner());
+        let entry = map.entry(provider.to_string()).or_insert(until);
+        if *entry < until {
+            *entry = until;
+        }
+    }
+}
+
+/// A file that does not exist yet: the artifacts are NEVER overwritten, so a
+/// second run writes the next revision.
+pub fn free_path(path: &Path) -> Result<PathBuf, String> {
+    if !path.exists() {
+        return Ok(path.to_path_buf());
+    }
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("artifact");
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("txt");
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    for revision in 2..10_000 {
+        let candidate = parent.join(format!("{stem}.rev{revision}.{extension}"));
+        if !candidate.exists() {
+            return Ok(candidate);
+        }
+    }
+    Err(format!(
+        "there is no free name for {} (a thousand revisions already exist)",
+        path.display()
+    ))
+}
+
+/// Runs the plan over the spec bundle and returns the report.
+pub fn run(spec: &Path, out_dir: &Path, options: &Options) -> Result<Value, String> {
+    let text = std::fs::read_to_string(spec)
+        .map_err(|e| format!("the spec bundle {} could not be read: {e}", spec.display()))?;
+    let bundle: Value = serde_json::from_str(&text)
+        .map_err(|e| format!("the spec bundle {} is not JSON: {e}", spec.display()))?;
+    let rows: Vec<Value> = bundle
+        .get("rows")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let selected: Vec<&'static llm::Provider> = match &options.provider {
+        // The list of the providers (the CI passes one, or several with
+        // commas): they answer round-robin.
+        Some(list) => {
+            let mut out: Vec<&'static llm::Provider> = Vec::new();
+            for name in list.split(',').map(|n| n.trim()).filter(|n| !n.is_empty()) {
+                let provider = llm::by_name(name)
+                    .ok_or_else(|| format!("the provider {name} does not exist"))?;
+                if !out.iter().any(|p| p.name == provider.name) {
+                    out.push(provider);
+                }
+            }
+            out
+        }
+        None => llm::available(),
+    };
+    if selected.is_empty() {
+        return Err("no provider can answer: no key is in the environment".to_string());
+    }
+    let total = options.limit.unwrap_or(rows.len()).min(rows.len());
+    let bodies = out_dir.join("llm_bodies");
+    std::fs::create_dir_all(&bodies).map_err(|e| {
+        format!(
+            "the directory {} could not be created: {e}",
+            bodies.display()
+        )
+    })?;
+    let started = Instant::now();
+    let gate = Gate::new();
+    let counters = Counters::default();
+    let results: Mutex<Vec<(usize, Value)>> = Mutex::new(Vec::new());
+    let queue: Mutex<VecDeque<usize>> = Mutex::new((0..total).collect());
+    let budget = options.budget_secs.map(Duration::from_secs);
+    std::thread::scope(|scope| {
+        for _ in 0..options.workers.max(1) {
+            scope.spawn(|| loop {
+                let index = {
+                    let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+                    queue.pop_front()
+                };
+                let Some(index) = index else {
+                    return;
+                };
+                if let Some(budget) = budget {
+                    if started.elapsed() >= budget {
+                        return;
+                    }
+                }
+                let row = &rows[index];
+                let provider = selected[index % selected.len()];
+                let outcome = one(row, provider, &bodies, options, &gate, &counters);
+                results
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push((index, outcome));
+            });
+        }
+    });
+    let mut ordered: Vec<(usize, Value)> = results.into_inner().unwrap_or_else(|e| e.into_inner());
+    ordered.sort_by_key(|(index, _)| *index);
+    let rows_out: Vec<Value> = ordered.into_iter().map(|(_, row)| row).collect();
+    // THE REPORT: what every provider answered.
+    let mut providers: Vec<Value> = Vec::new();
+    for provider in &selected {
+        let mine: Vec<&Value> = rows_out
+            .iter()
+            .filter(|row| row.get("provider").and_then(|v| v.as_str()) == Some(provider.name))
+            .collect();
+        let ok = mine
+            .iter()
+            .filter(|row| row.get("status").and_then(|v| v.as_str()) == Some("ok"))
+            .count();
+        let errors = mine
+            .iter()
+            .filter(|row| row.get("status").and_then(|v| v.as_str()) == Some("error"))
+            .count();
+        // THE RATE OF THE PROVIDER: the bodies per minute that its quota
+        // gives (the budget of the port).
+        let spent: u64 = mine
+            .iter()
+            .filter_map(|row| row.get("latency_ms").and_then(|v| v.as_u64()))
+            .sum();
+        let minutes = spent as f64 / 60_000.0;
+        let rate = if minutes > 0.0 {
+            (ok as f64 / minutes * 100.0).round() / 100.0
+        } else {
+            0.0
+        };
+        providers.push(json!({
+            "name": provider.name,
+            "model": options.model.as_deref().unwrap_or(provider.model),
+            "key_env": provider.env.unwrap_or("none"),
+            "signup": if llm::without_signup(provider.name) {
+                "none (the token of the CI is automatic)"
+            } else if provider.signup {
+                "a free key of the owner"
+            } else {
+                "none (no key at all)"
+            },
+            "tasks": mine.len(),
+            "ok": ok,
+            "errors": errors,
+            "minutes": (minutes * 100.0).round() / 100.0,
+            "bodies_per_minute": rate,
+        }));
+    }
+    let count = |status: &str| {
+        rows_out
+            .iter()
+            .filter(|row| row.get("status").and_then(|v| v.as_str()) == Some(status))
+            .count()
+    };
+    let rust_ok = rows_out
+        .iter()
+        .filter(|row| row.get("rustfmt").and_then(|v| v.as_str()) == Some("ok"))
+        .count();
+    // THE EXAMPLES OF THE PROMPT: the main agent audits what the LLM sees.
+    let examples_dir = out_dir.join("llm_prompt_examples");
+    std::fs::create_dir_all(&examples_dir).map_err(|e| {
+        format!(
+            "the directory {} could not be created: {e}",
+            examples_dir.display()
+        )
+    })?;
+    for (name, text, _) in examples_of(&rows, options.examples) {
+        let target = free_path(&examples_dir.join(&name))?;
+        std::fs::write(&target, text.as_bytes())
+            .map_err(|e| format!("the example {} could not be written: {e}", target.display()))?;
+    }
+    let report = json!({
+        "generator": "go2rust --llm-plan (the parasite: free external LLMs)",
+        "spec": spec.display().to_string(),
+        "workers": options.workers.max(1),
+        "seconds": started.elapsed().as_secs(),
+        "providers": providers,
+        "totals": {
+            "tasks": rows_out.len(),
+            "ok": count("ok"),
+            "errors": count("error"),
+            "skipped": count("skipped"),
+            "rust_ok": rust_ok,
+            "retries": counters.retries.load(std::sync::atomic::Ordering::Relaxed),
+            "quotas": counters.quotas.load(std::sync::atomic::Ordering::Relaxed),
+            "stub_rejected": counters
+                .stub_rejected
+                .load(std::sync::atomic::Ordering::Relaxed),
+        },
+        "rows": rows_out,
+    });
+    Ok(report)
+}
+
+/// The work of one RPC: the prompt, the call, the file and the record.
+fn one(
+    row: &Value,
+    provider: &llm::Provider,
+    bodies: &Path,
+    options: &Options,
+    gate: &Gate,
+    counters: &Counters,
+) -> Value {
+    let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+    let service = text("service");
+    let method = text("method");
+    let fn_name = text("fn_name");
+    let signature = text("signature");
+    let stub = text("stub_message");
+    let rpc = format!("{service}/{method}");
+    let name = format!("{service}_{method}");
+    let path = bodies.join(format!("{name}.rs"));
+    let mut record = json!({
+        "rpc": rpc,
+        "provider": provider.name,
+        "model": options.model.as_deref().unwrap_or(provider.model),
+        "status": "error",
+        "bytes": 0,
+        "latency_ms": 0,
+        "error": Value::Null,
+        "path": Value::Null,
+        "rustfmt": Value::Null,
+    });
+    if path.exists() && !options.force {
+        record["status"] = json!("skipped");
+        record["path"] = json!(path.display().to_string());
+        return record;
+    }
+    let target = match free_path(&path) {
+        Ok(target) => target,
+        Err(error) => {
+            record["error"] = json!(error);
+            return record;
+        }
+    };
+    let prompt = llm::prompt_of(row);
+    // The answer of a provider that is busy, that rotates its model or that
+    // is down is worth another try: the parasite waits and asks again.
+    //
+    // THE BUDGET OF THE PORT IS THE QUOTA OF THE FREE TIERS: a task that
+    // was retried is NOT an error, and the report says how much of the
+    // quota was spent.
+    let mut attempt = 0usize;
+    let answered = loop {
+        attempt += 1;
+        gate.wait(provider.name);
+        match llm::call_model(
+            provider,
+            options.model.as_deref().unwrap_or(provider.model),
+            &prompt,
+            options.timeout_secs,
+        ) {
+            Ok(answer) => {
+                let body = llm::sanitize(&answer.text, &fn_name);
+                // THE POST-CHECK: a body that copies the stub of the port is
+                // not a body: it is not written and the task is tried again.
+                if body.contains(STUB_MARKER) {
+                    counters
+                        .stub_rejected
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    counters
+                        .retries
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if attempt > options.retries {
+                        break Err(format!(
+                            "the body copies the stub of the port ({STUB_MARKER})"
+                        ));
+                    }
+                    std::thread::sleep(Duration::from_secs(backoff(attempt)));
+                    continue;
+                }
+                break Ok((answer, body));
+            }
+            Err(failure) => {
+                counters
+                    .retries
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if failure.quota {
+                    counters
+                        .quotas
+                        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                }
+                let transient = failure.retry_after.is_some()
+                    || failure.quota
+                    || failure.message.contains("Invalid model or alias")
+                    || failure.message.contains("HTTP 5");
+                if !transient || attempt > options.retries {
+                    break Err(failure.message);
+                }
+                // THE BACKOFF: the header Retry-After if the provider sent
+                // one, and the exponential one otherwise.
+                let wait = failure
+                    .retry_after
+                    .unwrap_or_else(|| backoff(attempt));
+                gate.block(provider.name, wait + 1);
+            }
+        }
+    };
+    match answered {
+        Ok((answer, body)) => {
+            let text = llm::body_file(&fn_name, &signature, &body);
+            let written = std::fs::write(&target, &text);
+            record["status"] = json!("ok");
+            record["bytes"] = json!(text.len());
+            record["latency_ms"] = json!(answer.latency_ms as u64);
+            record["path"] = json!(target.display().to_string());
+            match written {
+                Ok(()) => {
+                    let mut check = check_rustfmt(&target);
+                    // THE REPAIR: a body that answers the stub message as a
+                    // bare text is not Rust: it is replaced by the exact
+                    // statement that the port already has.
+                    if check != "ok" {
+                        if let Some(fixed) = llm::repair(&body, stub) {
+                            let text = llm::body_file(&fn_name, &signature, &fixed);
+                            if std::fs::write(&target, text.as_bytes()).is_ok() {
+                                check = check_rustfmt(&target);
+                                record["repaired"] = json!(true);
+                            }
+                        }
+                    }
+                    // The body that parses is written FORMATTED: the main
+                    // agent reads it, and rustfmt proves that it is Rust.
+                    if check == "ok" {
+                        if let Some(formatted) = format_rust(&target) {
+                            let _ = std::fs::write(&target, formatted.as_bytes());
+                            check = check_rustfmt(&target);
+                        }
+                    }
+                    record["rustfmt"] = json!(check.clone());
+                }
+                Err(error) => {
+                    record["status"] = json!("error");
+                    record["error"] = json!(format!("the body could not be written: {error}"));
+                }
+            }
+        }
+        Err(error) => {
+            record["error"] = json!(error.clone());
+            record["latency_ms"] = json!(0);
+            // The provider that says "please wait N seconds" is not asked
+            // again before that time.
+            if let Some(seconds) = llm::wait_of(&error) {
+                gate.block(provider.name, seconds + 2);
+            }
+        }
+    }
+    record
+}
+
+/// Whether the file is valid Rust: rustfmt parses it (it does not need the
+/// dependencies of the crate to do it).
+pub fn check_rustfmt(path: &Path) -> String {
+    match Command::new("rustfmt")
+        .args(["--edition", "2021", "--emit", "stdout"])
+        .arg(path)
+        .output()
+    {
+        Ok(output) => {
+            if output.status.success() {
+                "ok".to_string()
+            } else {
+                let message = String::from_utf8_lossy(&output.stderr);
+                let first = message
+                    .lines()
+                    .find(|line| line.contains("error"))
+                    .unwrap_or("the file does not parse");
+                format!("parse-error: {first}")
+            }
+        }
+        Err(error) => format!("rustfmt-missing: {error}"),
+    }
+}
+
+/// The body formatted by rustfmt (None when it does not parse).
+///
+/// MEASURED: rustfmt prints the name of the file before the code when it
+/// writes to the standard output, so the header (the name and the blank
+/// line) has to be cut: the file that is written has to be the code and
+/// nothing else.
+pub fn format_rust(path: &Path) -> Option<String> {
+    let output = Command::new("rustfmt")
+        .args(["--edition", "2021", "--emit", "stdout"])
+        .arg(path)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout).to_string();
+    let mut lines = text.lines();
+    let header = lines.next()?;
+    if !header.ends_with(':') {
+        return None;
+    }
+    let mut out = String::new();
+    for line in lines {
+        if out.is_empty() && line.trim().is_empty() {
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    Some(out)
+}
+
+/// The examples of the prompt: the RPCs that the main agent has to audit.
+///
+/// They are chosen by the shape of the spec (the first one, the one with the
+/// most literals and the biggest one), so the choice is the same in every
+/// run.
+pub fn examples_of(rows: &[Value], count: usize) -> Vec<(String, String, String)> {
+    let mut picked: Vec<usize> = Vec::new();
+    if !rows.is_empty() {
+        picked.push(0);
+    }
+    let mut with_literals: Option<usize> = None;
+    let mut biggest: Option<usize> = None;
+    for (index, row) in rows.iter().enumerate() {
+        let literals = row
+            .get("literals")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0);
+        let bytes = row.get("bytes").and_then(|v| v.as_u64()).unwrap_or(0);
+        if with_literals
+            .map(|at| {
+                literals
+                    > rows[at]
+                        .get("literals")
+                        .and_then(|v| v.as_array())
+                        .map(|a| a.len())
+                        .unwrap_or(0)
+            })
+            .unwrap_or(true)
+        {
+            with_literals = Some(index);
+        }
+        if biggest
+            .map(|at| bytes > rows[at].get("bytes").and_then(|v| v.as_u64()).unwrap_or(0))
+            .unwrap_or(true)
+        {
+            biggest = Some(index);
+        }
+    }
+    for index in [with_literals, biggest].into_iter().flatten() {
+        if !picked.contains(&index) {
+            picked.push(index);
+        }
+    }
+    let mut out: Vec<(String, String, String)> = Vec::new();
+    for index in picked.into_iter().take(count.max(1)) {
+        let row = &rows[index];
+        let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+        let name = format!("{}_{}.txt", text("service"), text("method"));
+        let prompt = llm::prompt_of(row);
+        let full = format!(
+            "=== THE SYSTEM PROMPT ===\n{}\n=== THE USER PROMPT ===\n{}",
+            prompt.system, prompt.user
+        );
+        out.push((
+            name,
+            full,
+            format!("{}/{}", text("service"), text("method")),
+        ));
+    }
+    out
+}

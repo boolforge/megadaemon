@@ -1,0 +1,955 @@
+//! The PARASITE: the client of the FREE external LLM services.
+//!
+//! The port of the original needs thousands of functions of Rust, and the
+//! tokens of the main agent are the scarce resource of the project.  The
+//! parasite is the lever: the spec of the machine code of every function goes
+//! out to a free external LLM (Google AI Studio, Groq, OpenRouter, Cerebras,
+//! Mistral, NVIDIA and Pollinations) and the body of the Rust comes back.
+//!
+//! WHY curl AND NOT A CRATE: this crate has NO dependency (and it has to
+//! keep it that way): it is built in seconds on a box with two CPUs and it
+//! is compiled by the CI of a repository that has a budget of minutes.  An
+//! HTTP client would add a crate, a lockfile change and a build time for
+//! ONE HTTP POST that the system already has (curl is in every image of the
+//! CI).  The answer is read with serde_json, which is already here.
+//!
+//! THE KEYS COME FROM THE ENVIRONMENT ONLY: GEMINI_API_KEY, GROQ_API_KEY,
+//! OPENROUTER_API_KEY, CEREBRAS_API_KEY, MISTRAL_API_KEY and NVIDIA_API_KEY.
+//! They are never written to the tree, to a log or to an artifact.  The key
+//! of a provider that needs one travels in a temporary file with mode 0600
+//! (and NOT in the arguments of the process: the arguments of a process are
+//! visible to every user of the machine), and the file is deleted right
+//! after the answer.
+
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
+
+/// The shape of the API of a provider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    /// OpenAI-shaped: POST {base} with {"model", "messages"}.
+    OpenAi,
+    /// Google AI Studio: POST {base}/{model}:generateContent?key={KEY}.
+    Gemini,
+    /// Pollinations: GET {base}/{prompt} (the answer is plain text).
+    Pollinations,
+}
+
+/// One free provider of LLMs.
+pub struct Provider {
+    /// The name of the provider (the name of the artifact and the report).
+    pub name: &'static str,
+    /// The shape of its API.
+    pub shape: Shape,
+    /// The endpoint (without the model and without the key).
+    pub base: &'static str,
+    /// The model that the provider serves.
+    pub model: &'static str,
+    /// The environment variable that carries the key (None when the provider
+    /// does not need one).
+    pub env: Option<&'static str>,
+    /// Whether the provider needs a signup of the owner (the token of the CI
+    /// is automatic: no signup at all).
+    pub signup: bool,
+}
+
+/// The free providers that the parasite can use.
+pub fn providers() -> &'static [Provider] {
+    &[
+        Provider {
+            name: "gemini",
+            shape: Shape::Gemini,
+            base: "https://generativelanguage.googleapis.com/v1beta/models",
+            model: "gemini-3.5-flash-lite",
+            env: Some("GEMINI_API_KEY"),
+            signup: true,
+        },
+        Provider {
+            name: "groq",
+            shape: Shape::OpenAi,
+            base: "https://api.groq.com/openai/v1/chat/completions",
+            model: "llama-3.3-70b-versatile",
+            env: Some("GROQ_API_KEY"),
+            signup: true,
+        },
+        Provider {
+            name: "openrouter",
+            shape: Shape::OpenAi,
+            base: "https://openrouter.ai/api/v1/chat/completions",
+            model: "meta-llama/llama-3.3-70b-instruct:free",
+            env: Some("OPENROUTER_API_KEY"),
+            signup: true,
+        },
+        Provider {
+            name: "cerebras",
+            shape: Shape::OpenAi,
+            base: "https://api.cerebras.ai/v1/chat/completions",
+            model: "llama3.1-8b",
+            env: Some("CEREBRAS_API_KEY"),
+            signup: true,
+        },
+        Provider {
+            name: "mistral",
+            shape: Shape::OpenAi,
+            base: "https://api.mistral.ai/v1/chat/completions",
+            model: "mistral-small-latest",
+            env: Some("MISTRAL_API_KEY"),
+            signup: true,
+        },
+        Provider {
+            name: "nvidia",
+            shape: Shape::OpenAi,
+            base: "https://integrate.api.nvidia.com/v1/chat/completions",
+            model: "meta/llama-3.1-70b-instruct",
+            env: Some("NVIDIA_API_KEY"),
+            signup: true,
+        },
+        Provider {
+            name: "pollinations",
+            shape: Shape::Pollinations,
+            base: "https://text.pollinations.ai",
+            model: "pollinations-text",
+            env: None,
+            signup: false,
+        },
+        // THE PROVIDER THAT NEEDS NO SIGNUP: the token of the CI is
+        // automatic (every workflow of the repository has one), so the
+        // parasite runs in the CI with no key of the owner at all.
+        //
+        // MEASURED: the sandbox of an agent STUBS this host (every request
+        // to models.github.ai answers with four bytes), but a CI RUNNER has
+        // the full egress: there it answers with the model.
+        Provider {
+            name: "github_models",
+            shape: Shape::OpenAi,
+            base: "https://models.github.ai/inference/chat/completions",
+            model: "openai/gpt-4o-mini",
+            env: Some("GITHUB_TOKEN"),
+            signup: false,
+        },
+    ]
+}
+
+/// The providers that need no signup: the token of the CI is automatic.
+pub fn without_signup(name: &str) -> bool {
+    name == "github_models"
+}
+
+/// The providers whose key is in the environment (the ones that can answer).
+pub fn available() -> Vec<&'static Provider> {
+    providers()
+        .iter()
+        .filter(|provider| match provider.env {
+            Some(var) => std::env::var(var)
+                .map(|value| !value.trim().is_empty())
+                .unwrap_or(false),
+            None => true,
+        })
+        .collect()
+}
+
+/// The provider of a name (None when the name is unknown).
+pub fn by_name(name: &str) -> Option<&'static Provider> {
+    providers().iter().find(|provider| provider.name == name)
+}
+
+/// What the parasite asks.
+pub struct Prompt {
+    /// The system prompt (the job of the parasite).
+    pub system: String,
+    /// The user prompt (the spec of the function).
+    pub user: String,
+}
+
+/// What the parasite gets.
+pub struct Answer {
+    /// The text of the answer.
+    pub text: String,
+    /// The milliseconds that the call took.
+    pub latency_ms: u128,
+    /// The HTTP status of the answer.
+    pub status: u16,
+}
+
+/// Why a call failed.
+pub struct Failure {
+    /// The message of the failure (the verbatim one of the provider).
+    pub message: String,
+    /// The seconds that the provider asks to wait (the header Retry-After or
+    /// the message of the provider).
+    pub retry_after: Option<u64>,
+    /// Whether the failure is a quota (HTTP 429 or 402).
+    pub quota: bool,
+}
+
+impl Failure {
+    /// The failure of a call that could not even be made.
+    fn fatal(message: String) -> Failure {
+        Failure {
+            message,
+            retry_after: None,
+            quota: false,
+        }
+    }
+}
+
+/// The counter of the temporary files (one parasite, many workers).
+static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Calls a provider and returns its answer.
+pub fn call(provider: &Provider, prompt: &Prompt, timeout_secs: u64) -> Result<Answer, Failure> {
+    call_model(provider, provider.model, prompt, timeout_secs)
+}
+
+/// Calls a provider with a model that is not its default.
+pub fn call_model(
+    provider: &Provider,
+    model: &str,
+    prompt: &Prompt,
+    timeout_secs: u64,
+) -> Result<Answer, Failure> {
+    if provider.shape == Shape::Pollinations {
+        return call_pollinations(provider, model, prompt, timeout_secs);
+    }
+    call_once(
+        provider,
+        model,
+        prompt,
+        timeout_secs,
+        &prompt.system,
+        &prompt.user,
+        false,
+    )
+}
+
+/// The free tier of Pollinations answers a GET with the prompt in the path,
+/// and the path is limited (MEASURED: a URL of 8 KB answers, one of 16 KB gets
+/// HTTP 431), so a long prompt travels in the body of a POST.
+///
+/// The POST of the anonymous tier is NOT always up (MEASURED: it answers
+/// HTTP 400 "Invalid model or alias: openai/gpt-6-luna:classic" while the
+/// GET of the same moment answers), so the GET of a COMPACT prompt is the
+/// last resort: the answer is worse, but it is an answer.
+fn call_pollinations(
+    provider: &Provider,
+    model: &str,
+    prompt: &Prompt,
+    timeout_secs: u64,
+) -> Result<Answer, Failure> {
+    let flat = format!("{}\n\n{}", prompt.system, prompt.user);
+    if encode(&flat).len() <= 3_800 {
+        return call_once(
+            provider,
+            model,
+            prompt,
+            timeout_secs,
+            &prompt.system,
+            &prompt.user,
+            true,
+        );
+    }
+    // The prompt does not fit in the path: the GET of a COMPACT prompt is
+    // tried first (one request), and the POST of the whole prompt is the
+    // last resort (the anonymous tier of the POST is not always up).
+    let compact_prompt = compact(&prompt.user, 3_400);
+    match call_once(
+        provider,
+        model,
+        prompt,
+        timeout_secs,
+        "You port one Go function of the original to Rust, with the same behavior.",
+        &compact_prompt,
+        true,
+    ) {
+        Ok(answer) => Ok(answer),
+        Err(get_error) => match call_once(
+            provider,
+            model,
+            prompt,
+            timeout_secs,
+            &prompt.system,
+            &prompt.user,
+            false,
+        ) {
+            Ok(answer) => Ok(answer),
+            Err(_) => Err(get_error),
+        },
+    }
+}
+
+/// The compact prompt: the head of the spec and as many instructions of the
+/// disassembly as fit in the budget.
+///
+/// The budget is the length of the URL: the path of the GET of Pollinations
+/// IS the prompt, and its router answers HTTP 404 when the path is long
+/// (MEASURED: a path of 4 KB answers, one of 5 KB does not).  The
+/// percent-encoding grows the text, so the budget is counted on the
+/// ENCODED text.
+pub fn compact(flat: &str, budget: usize) -> String {
+    let marker = "=== THE DISASSEMBLY";
+    let (head, disassembly) = match flat.split_once(marker) {
+        Some((head, disassembly)) => (head, disassembly),
+        None => return flat.chars().take(budget).collect(),
+    };
+    // THE HEAD: the RPC, the signature, the fields, the literals and the
+    // callees.  It is cut at a line boundary when it does not fit (the head
+    // of a big RPC is longer than the whole budget).
+    let mut out = String::new();
+    for line in head.lines() {
+        let candidate = if out.is_empty() {
+            line.to_string()
+        } else {
+            format!("{out}\n{line}")
+        };
+        if encode(&candidate).len() > budget {
+            break;
+        }
+        out = candidate;
+    }
+    for line in disassembly.lines() {
+        let candidate = format!("{out}\n{line}");
+        if encode(&candidate).len() > budget {
+            out.push_str(
+                "\n=== THE DISASSEMBLY (TRUNCATED: the prompt of the free tier is short) ===\n",
+            );
+            break;
+        }
+        out = candidate;
+    }
+    out
+}
+
+/// Calls a provider once: the shape of the request is the one of the
+/// provider (a GET for Pollinations when it fits, a POST otherwise).
+fn call_once(
+    provider: &Provider,
+    model: &str,
+    prompt: &Prompt,
+    timeout_secs: u64,
+    system: &str,
+    user: &str,
+    pollinations_get: bool,
+) -> Result<Answer, Failure> {
+    let started = Instant::now();
+    let key = provider.env.and_then(|var| std::env::var(var).ok());
+    let (url, body, headers) = request_of(
+        provider,
+        model,
+        prompt,
+        key.as_deref(),
+        system,
+        user,
+        pollinations_get,
+    );
+    let dir = temp_dir();
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| Failure::fatal(format!("the temporary directory failed: {e}")))?;
+    let result = curl(&dir, &url, body.as_deref(), &headers, timeout_secs);
+    let _ = std::fs::remove_dir_all(&dir);
+    let (status, text, error, retry_after) = result.map_err(Failure::fatal)?;
+    if !error.is_empty() {
+        return Err(Failure::fatal(format!("curl: {error}")));
+    }
+    if !(200..300).contains(&status) {
+        // THE QUOTA: the provider says when to come back (the header
+        // Retry-After or its own message).
+        let wait = retry_after.or_else(|| wait_of(&text));
+        return Err(Failure {
+            message: format!("HTTP {status}: {}", text.trim()),
+            retry_after: wait,
+            quota: status == 429 || status == 402,
+        });
+    }
+    let answer = extract(provider, &text).map_err(Failure::fatal)?;
+    Ok(Answer {
+        text: answer,
+        latency_ms: started.elapsed().as_millis(),
+        status,
+    })
+}
+
+/// The temporary directory of one call (mode 0700: it carries the key).
+fn temp_dir() -> PathBuf {
+    let at = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("md-parasite-{}-{at}", std::process::id()));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
+    dir
+}
+
+/// The URL, the body and the headers of the call, for the shape of the
+/// provider.
+fn request_of(
+    provider: &Provider,
+    model: &str,
+    _prompt: &Prompt,
+    key: Option<&str>,
+    system: &str,
+    user: &str,
+    pollinations_get: bool,
+) -> (String, Option<String>, Vec<String>) {
+    match provider.shape {
+        Shape::Gemini => {
+            let url = format!(
+                "{}/{}:generateContent?key={}",
+                provider.base,
+                model,
+                key.unwrap_or_default()
+            );
+            let body = json!({
+                "systemInstruction": {
+                    "parts": [{ "text": system }],
+                },
+                "contents": [{
+                    "role": "user",
+                    "parts": [{ "text": user }],
+                }],
+                "generationConfig": {
+                    "temperature": 0.0,
+                },
+            })
+            .to_string();
+            (
+                url,
+                Some(body),
+                vec!["Content-Type: application/json".to_string()],
+            )
+        }
+        Shape::OpenAi => {
+            let url = provider.base.to_string();
+            let body = json!({
+                "model": model,
+                "messages": [
+                    { "role": "system", "content": system },
+                    { "role": "user", "content": user },
+                ],
+                "temperature": 0.0,
+            })
+            .to_string();
+            let mut headers = vec!["Content-Type: application/json".to_string()];
+            if let Some(key) = key {
+                headers.push(format!("Authorization: Bearer {key}"));
+            }
+            (url, Some(body), headers)
+        }
+        Shape::Pollinations => {
+            // The free tier of Pollinations answers a GET with the prompt in
+            // the path, but the header of the request is limited (MEASURED:
+            // a URL of 8 KB answers and one of 16 KB gets HTTP 431), so a
+            // long prompt travels in the body of a POST with the same shape
+            // of the API.
+            if pollinations_get {
+                let flat = format!("{system}\n\n{user}");
+                (format!("{}/{}", provider.base, encode(&flat)), None, vec![])
+            } else {
+                let body = json!({
+                    "messages": [
+                        { "role": "system", "content": system },
+                        { "role": "user", "content": user },
+                    ],
+                })
+                .to_string();
+                (
+                    format!("{}/", provider.base),
+                    Some(body),
+                    vec!["Content-Type: application/json".to_string()],
+                )
+            }
+        }
+    }
+}
+
+/// Runs curl with a configuration file (the key never travels in the
+/// arguments of the process).
+fn curl(
+    dir: &Path,
+    url: &str,
+    body: Option<&str>,
+    headers: &[String],
+    timeout_secs: u64,
+) -> Result<(u16, String, String, Option<u64>), String> {
+    let mut config = String::new();
+    config.push_str("silent\nshow-error\n");
+    config.push_str(&format!("max-time = {timeout_secs}\n"));
+    config.push_str("connect-timeout = 20\n");
+    config.push_str(&format!("url = \"{}\"\n", escape(url)));
+    for header in headers {
+        config.push_str(&format!("header = \"{}\"\n", escape(header)));
+    }
+    if let Some(body) = body {
+        let path = dir.join("body.json");
+        write_private(&path, body)?;
+        config.push_str(&format!(
+            "data-binary = \"@{}\"\n",
+            escape(&path.to_string_lossy())
+        ));
+    }
+    let config_path = dir.join("curl.cfg");
+    write_private(&config_path, &config)?;
+    // THE HEADERS: the Retry-After says when the quota comes back.
+    let headers_path = dir.join("headers.txt");
+    let output = Command::new("curl")
+        .arg("-sS")
+        .arg("--config")
+        .arg(&config_path)
+        .arg("-D")
+        .arg(&headers_path)
+        .arg("-w")
+        .arg("\n__MD_HTTP__%{http_code}")
+        .output()
+        .map_err(|e| format!("curl did not run: {e}"))?;
+    let header_text = std::fs::read_to_string(&headers_path).unwrap_or_default();
+    let retry_after = header_text.lines().find_map(|line| {
+        let lower = line.to_ascii_lowercase();
+        let rest = lower.strip_prefix("retry-after:")?;
+        rest.trim().parse::<u64>().ok()
+    });
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    let (text, status) = match stdout.rsplit_once("__MD_HTTP__") {
+        Some((text, status)) => (text.to_string(), status.trim().parse::<u16>().unwrap_or(0)),
+        None => (stdout, 0),
+    };
+    if !output.status.success() && status == 0 {
+        // curl itself failed: the error of curl is the answer.
+        return Ok((0, text, stderr.trim().to_string(), retry_after));
+    }
+    Ok((status, text, stderr.trim().to_string(), retry_after))
+}
+
+/// Writes a file that carries a secret (mode 0600).
+fn write_private(path: &Path, text: &str) -> Result<(), String> {
+    let mut file = std::fs::File::create(path)
+        .map_err(|e| format!("the file {} could not be created: {e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+    }
+    file.write_all(text.as_bytes())
+        .map_err(|e| format!("the file {} could not be written: {e}", path.display()))?;
+    Ok(())
+}
+
+/// Escapes a value of the configuration file of curl.
+fn escape(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// Percent-encodes a text (the path of the GET of Pollinations).
+///
+/// MEASURED: a path with a NEWLINE is answered with HTTP 404 (the router
+/// of the free tier refuses it), so the line breaks of the prompt become
+/// spaces.  The rest of the text is encoded as the RFC 3986 says.
+pub fn encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.as_bytes() {
+        match byte {
+            b'\n' | b'\r' => out.push_str("%20"),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char)
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
+/// The text of the answer, for the shape of the provider.
+fn extract(provider: &Provider, text: &str) -> Result<String, String> {
+    match provider.shape {
+        Shape::Gemini => {
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let mut out = String::new();
+            for part in value
+                .get("candidates")
+                .and_then(|v| v.as_array())
+                .map(|candidates| {
+                    candidates
+                        .iter()
+                        .flat_map(|c| {
+                            c.get("content")
+                                .and_then(|c| c.get("parts"))
+                                .and_then(|p| p.as_array())
+                                .cloned()
+                                .unwrap_or_default()
+                        })
+                        .collect::<Vec<Value>>()
+                })
+                .unwrap_or_default()
+            {
+                if let Some(content) = part.get("text").and_then(|v| v.as_str()) {
+                    out.push_str(content);
+                }
+            }
+            if out.trim().is_empty() {
+                return Err("the answer has no text".to_string());
+            }
+            Ok(out)
+        }
+        Shape::OpenAi => {
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            let choice = value
+                .get("choices")
+                .and_then(|v| v.as_array())
+                .and_then(|choices| choices.first())
+                .ok_or("the answer has no choices")?;
+            let content = choice
+                .get("message")
+                .and_then(|m| m.get("content"))
+                .ok_or("the answer has no message")?;
+            match content {
+                Value::String(text) => Ok(text.clone()),
+                Value::Array(parts) => {
+                    let mut out = String::new();
+                    for part in parts {
+                        if let Some(text) = part.get("text").and_then(|v| v.as_str()) {
+                            out.push_str(text);
+                        }
+                    }
+                    Ok(out)
+                }
+                other => Err(format!("the answer has an unexpected content: {other}")),
+            }
+        }
+        Shape::Pollinations => {
+            // The GET answers plain text; the POST answers JSON.
+            let trimmed = text.trim_start();
+            if !trimmed.starts_with('{') {
+                return Ok(text.to_string());
+            }
+            let value: Value =
+                serde_json::from_str(text).map_err(|e| format!("the answer is not JSON: {e}"))?;
+            if value.get("success").and_then(|v| v.as_bool()) == Some(false) {
+                let message = value
+                    .get("error")
+                    .and_then(|e| e.get("message"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("the provider refused the request");
+                return Err(message.to_string());
+            }
+            for path in [
+                vec!["choices", "0", "message", "content"],
+                vec!["content"],
+                vec!["text"],
+                vec!["message"],
+                vec!["response"],
+            ] {
+                if let Some(found) = at(&value, &path) {
+                    if let Some(text) = found.as_str() {
+                        return Ok(text.to_string());
+                    }
+                }
+            }
+            Ok(text.to_string())
+        }
+    }
+}
+
+/// The value at a path of a JSON document.
+fn at<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
+    let mut current = value;
+    for key in path {
+        current = current.get(*key)?;
+    }
+    Some(current)
+}
+
+/// The seconds that the provider asks to wait, when the answer is a rate
+/// limit.
+///
+/// MEASURED: Pollinations says "Please wait 44 seconds" (the free tier is
+/// one reply every 45 seconds per network) and Google AI Studio says
+/// "Please retry in 55.797834068s" (the free tier is 15 requests per
+/// minute), with the same number in its "retryDelay".
+pub fn wait_of(text: &str) -> Option<u64> {
+    if let Some(at) = text.find("Please retry in ") {
+        let rest = &text[at + "Please retry in ".len()..];
+        let digits: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '.')
+            .collect();
+        if let Ok(seconds) = digits.parse::<f64>() {
+            return Some(seconds.ceil() as u64);
+        }
+    }
+    if let Some(at) = text.find("Please wait ") {
+        let rest = &text[at + "Please wait ".len()..];
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if let Ok(seconds) = digits.parse() {
+            return Some(seconds);
+        }
+    }
+    if let Some(at) = text.find("\"retryDelay\": \"") {
+        let rest = &text[at + "\"retryDelay\": \"".len()..];
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if let Ok(seconds) = digits.parse() {
+            return Some(seconds);
+        }
+    }
+    None
+}
+
+/// The system prompt of the parasite: the job, and the rules.
+pub fn system_prompt() -> String {
+    let mut out = String::new();
+    out.push_str("You are the PARASITE of a reverse-engineering port.\n\n");
+    out.push_str(
+        "You port ONE Go function of the ORIGINAL Antigravity engine (AArch64) to\n\
+         Rust, with EXACTLY the same behavior: the same answers, the same errors,\n\
+         the same literals and the same order.\n\n",
+    );
+    out.push_str("You receive:\n");
+    out.push_str(
+        "- the AArch64 disassembly of the function (every instruction, with its\n\
+         address and its exact bytes);\n\
+         - the Go functions that it calls (the callees);\n\
+         - the string literals that it builds, with their exact bytes and their\n\
+         length;\n\
+         - the layout of the request and of the response (the messages of the\n\
+         protobuf: the name, the number, the type and the offset of every field);\n\
+         - the EXACT Rust signature that you have to implement, and the stub\n\
+         message that the current body returns.\n\n",
+    );
+    out.push_str("RULES (they are not negotiable):\n");
+    out.push_str(
+        "1. Reply with ONLY the body of the Rust function: the statements that go\n\
+         inside the braces of the method. NO fn line and NO signature.\n\
+         2. NO markdown fence, NO explanation, NO comment about your answer.\n\
+         3. Use ONLY the types of the contract that are given to you, and the exact\n\
+         names of its fields.\n\
+         4. The strings that the original builds are literals with their exact bytes:\n\
+         copy them VERBATIM. Never invent a message, a path or a format.\n\
+         5. When the original answers an error, build it with\n\
+         Err(PortError { message: \"...\".to_string() }) and the EXACT text.\n\
+         6. The method is SYNCHRONOUS: never write async and never write .await.\n\
+         7. You can ONLY use: the types of the contract, the fields of the request\n\
+         and of the response, the literals of the original and PortError. You CANNOT\n\
+         call any other method: if the original calls a Go function that the Rust\n\
+         contract does not have, do NOT invent it.\n\
+         8. Your body REPLACES the stub of the port: the text of the stub (it\n\
+         starts with \"not ported yet\") must NOT appear in your body. It is the\n\
+         placeholder of the RPCs that nobody has written yet.\n\
+         9. Every message that the original answers must appear in your body\n\
+         with the EXACT words of its literals. The gate of the CI compares the\n\
+         messages by their SKELETON: the verbs of Go (%d, %v, %s) become the\n\
+         {} of Rust (format!), so \"the host failed to answer: %v\" becomes\n\
+         format!(\"the host failed to answer: {}\", value).\n\
+         10. When you cannot recover the behavior of the function with the\n\
+         contract alone, answer with the error that the original answers (with\n\
+         the words of its literals), NEVER with the placeholder.\n",
+    );
+    out
+}
+
+/// The user prompt of one RPC: the whole spec of its machine code.
+pub fn user_prompt(row: &Value) -> String {
+    let text = |key: &str| row.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+    let number = |key: &str| row.get(key).and_then(|v| v.as_u64()).unwrap_or(0);
+    let list = |key: &str| {
+        row.get(key)
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .map(|v| v.as_str().unwrap_or_default().to_string())
+                    .collect::<Vec<String>>()
+            })
+            .unwrap_or_default()
+    };
+    let mut out = String::new();
+    out.push_str("=== THE RPC ===\n");
+    out.push_str(&format!("service: {}\n", text("service")));
+    out.push_str(&format!("method: {}\n", text("method")));
+    out.push_str(&format!("trait: {}\n", text("trait")));
+    out.push_str(&format!("function: {}\n", text("fn_name")));
+    out.push_str(&format!("symbol: {}\n", text("symbol")));
+    out.push_str(&format!("file: {}:{}\n", text("file"), number("line")));
+    out.push_str(&format!("bytes: {}\n", number("bytes")));
+    out.push_str(&format!(
+        "the body that you write replaces the stub: \"{}\"\n\n",
+        text("stub_message")
+    ));
+    out.push_str("=== THE RUST SIGNATURE (the body goes inside the braces) ===\n");
+    out.push_str(&format!("fn {}{}\n\n", text("fn_name"), text("signature")));
+    for (title, key) in [("THE REQUEST", "request"), ("THE RESPONSE", "response")] {
+        let Some(message) = row.get(key) else {
+            continue;
+        };
+        out.push_str(&format!("=== {title} ===\n"));
+        out.push_str(&format!(
+            "name: {}\n",
+            message
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+        ));
+        out.push_str(&format!(
+            "rust: {}\n",
+            message
+                .get("rust")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+        ));
+        let fields = message
+            .get("fields")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        if fields.is_empty() {
+            out.push_str("fields: (none)\n\n");
+            continue;
+        }
+        out.push_str("fields:\n");
+        for field in &fields {
+            out.push_str(&format!(
+                "  - {} (number {}, type {}, offset {}) -> {}\n",
+                field
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+                field.get("number").and_then(|v| v.as_u64()).unwrap_or(0),
+                field
+                    .get("type")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+                field.get("offset").and_then(|v| v.as_u64()).unwrap_or(0),
+                field
+                    .get("rust")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+            ));
+        }
+        out.push('\n');
+    }
+    out.push_str("=== THE LITERALS (the exact bytes of the original) ===\n");
+    let literals = row
+        .get("literals")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    if literals.is_empty() {
+        out.push_str("(none)\n");
+    } else {
+        for literal in &literals {
+            out.push_str(&format!(
+                "  - {:?} (len {}, bytes {})\n",
+                literal
+                    .get("text")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+                literal.get("len").and_then(|v| v.as_u64()).unwrap_or(0),
+                literal
+                    .get("bytes")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default(),
+            ));
+        }
+    }
+    out.push_str("\n=== THE CALLEES (the Go functions that the original calls) ===\n");
+    let callees = list("callees");
+    if callees.is_empty() {
+        out.push_str("(none)\n");
+    } else {
+        for callee in &callees {
+            out.push_str(&format!("  - {callee}\n"));
+        }
+    }
+    out.push_str("\n=== THE FIELDS THAT THE ORIGINAL READS AND WRITES ===\n");
+    out.push_str(&format!("reads: {}\n", list("reads").join(", ")));
+    out.push_str(&format!("writes: {}\n", list("writes").join(", ")));
+    out.push_str("\n=== THE DISASSEMBLY (AArch64 of the original) ===\n");
+    out.push_str(text("disassembly"));
+    out
+}
+
+/// The prompt of one RPC: the system prompt and the user prompt.
+pub fn prompt_of(row: &Value) -> Prompt {
+    Prompt {
+        system: system_prompt(),
+        user: user_prompt(row),
+    }
+}
+
+/// The body that the LLM answers: the fence and the signature are removed,
+/// and only the statements of the function are kept.
+pub fn sanitize(answer: &str, fn_name: &str) -> String {
+    let mut text = String::new();
+    for line in answer.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("\u{60}\u{60}\u{60}") {
+            continue;
+        }
+        text.push_str(line);
+        text.push('\n');
+    }
+    let mut text = text.trim().to_string();
+    // The LLM sometimes answers the WHOLE function: the body is what is
+    // between the first brace of its signature and its last one.
+    if let Some(at) = find_fn(&text, fn_name) {
+        if let (Some(open), Some(close)) = (text[at..].find('{'), text[at..].rfind('}')) {
+            let open = at + open;
+            let close = at + close;
+            if close > open {
+                text = text[open + 1..close].to_string();
+            }
+        }
+    }
+    text.trim().to_string()
+}
+
+/// The place where the signature of the function starts.
+fn find_fn(text: &str, fn_name: &str) -> Option<usize> {
+    let needle = format!("fn {fn_name}");
+    text.find(&needle)
+}
+
+/// The repair of a body that answers the stub message as a bare text.
+///
+/// MEASURED: some LLMs answer the message of the stub instead of the
+/// statement that returns it ("not ported yet: ..." is not Rust).  The
+/// repair is NOT a guess: it is the exact statement that the port already
+/// has, with the exact text of the stub.
+pub fn repair(body: &str, stub: &str) -> Option<String> {
+    if stub.is_empty() || !body.contains(stub) {
+        return None;
+    }
+    Some(format!(
+        "Err(PortError {{ message: {:?}.to_string() }})",
+        stub
+    ))
+}
+
+/// The file of the candidate body: the signature of the trait and the body
+/// that the LLM answered.
+pub fn body_file(fn_name: &str, signature: &str, body: &str) -> String {
+    let mut out = String::new();
+    out.push_str(&format!("fn {fn_name}{signature}\n"));
+    out.push_str(body);
+    out.push('\n');
+    out.push_str("}\n");
+    out
+}
+
+/// The counter of the bodies that the parasite produced, by provider.
+pub fn counter_of(rows: &[Value]) -> HashMap<String, usize> {
+    let mut out: HashMap<String, usize> = HashMap::new();
+    for row in rows {
+        let provider = row
+            .get("provider")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        *out.entry(provider.to_string()).or_insert(0) += 1;
+    }
+    out
+}

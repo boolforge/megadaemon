@@ -21,13 +21,17 @@
 //! the RPCs whose behavior is fully recovered.
 
 use go_retool::callgraph;
+use go_retool::contract;
 use go_retool::container::scan_container;
-use go_retool::dataflow;
 use go_retool::descriptor;
 use go_retool::handlers;
+use go_retool::llmspec;
 use go_retool::pclntab::ParseOptions;
 use go_retool::protodesc;
+use go_retool::plan;
+use go_retool::queue;
 use go_retool::symbols::build_export;
+use go_retool::wire;
 use go_retool::parse_go118_plus;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -137,11 +141,11 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     let services = protodesc::extract_services(data);
     // THE CONTRACT OF THE MESSAGES THAT THE RPCs USE (the exact type of
     // the request and of the response of every RPC).
-    let descriptors = descriptors_of(data);
+    let descriptors = contract::descriptors_of(data);
     let service_names: Vec<String> = services.iter().map(|s| s.service.clone()).collect();
-    let index = message_index(&descriptors);
-    let types = types_of(&descriptors, &service_names, &index);
-    let raw_types = raw_types_of(&descriptors, &service_names);
+    let index = contract::message_index(&descriptors);
+    let types = contract::types_of(&descriptors, &service_names, &index);
+    let raw_types = contract::raw_types_of(&descriptors, &service_names);
     let rpcs: Vec<handlers::Rpc> = services
         .iter()
         .flat_map(|s| {
@@ -357,7 +361,7 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     .map_err(|e| format!("the report could not be written: {e}"))?;
     // THE DATA FLOW of every handler (the fields that it reads and the ones
     // that it writes).
-    let flow = dataflow(&descriptors, &raw_types, &targets, &insns);
+    let flow = queue::dataflow(&descriptors, &raw_types, &targets, &insns);
     std::fs::write(
         evidence_dir.join("dataflow.json"),
         flow.to_string(),
@@ -365,10 +369,10 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
     .map_err(|e| format!("the data flow could not be written: {e}"))?;
     // THE QUEUE of the port (the small tasks that are left, with the whole
     // spec that each one needs).
-    let queue = tasks(&evs, &raw_types, &flow);
+    let tasks_doc = queue::tasks(&evs, &raw_types, &flow);
     std::fs::write(
         evidence_dir.join("tasks.json"),
-        queue.to_string(),
+        tasks_doc.to_string(),
     )
     .map_err(|e| format!("the queue could not be written: {e}"))?;
 
@@ -460,11 +464,25 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("usage: go2rust <binary> [--out generated.rs] [--package <prefix>]");
-        println!("       go2rust <binary> --decompile [--evidence-dir <dir>] [--port-out <file>]");
-        println!("                       [--gostub-dir <dir>] [--rizin <bin>]");
+        usage();
         if args.is_empty() {
             process::exit(2);
+        }
+        return;
+    }
+    // THE PLAN does not need the binary: it reads the spec bundle.
+    if args.iter().any(|a| a == "--llm-plan") {
+        if let Err(e) = llm_plan(&args) {
+            eprintln!("go2rust: the plan of the parasite failed: {e}");
+            process::exit(1);
+        }
+        return;
+    }
+    // THE WIRE does not need the binary either: it reads the bodies.
+    if args.iter().any(|a| a == "--llm-wire") {
+        if let Err(e) = llm_wire(&args) {
+            eprintln!("go2rust: the wire of the parasite failed: {e}");
+            process::exit(1);
         }
         return;
     }
@@ -475,6 +493,7 @@ fn main() {
     let mut port_out = PathBuf::from("artifacts/re/port/port_generated.rs");
     let mut gostub_dir = PathBuf::from("artifacts/re/gostub");
     let mut rizin = String::from("rizin");
+    let mut spec_out = PathBuf::from("artifacts/re/evidence/llm_spec.json");
     let mut i = 1usize;
     while i < args.len() {
         match args[i].as_str() {
@@ -501,6 +520,10 @@ fn main() {
             "--rizin" => {
                 i += 1;
                 rizin = args.get(i).cloned().unwrap_or_default();
+            }
+            "--spec-out" => {
+                i += 1;
+                spec_out = PathBuf::from(args.get(i).cloned().unwrap_or_default());
             }
             _ => {}
         }
@@ -535,10 +558,10 @@ fn main() {
             .unwrap_or_else(|| "artifacts/re/contract".to_string());
         let services = protodesc::extract_services(&data);
         let names: Vec<String> = services.iter().map(|s| s.service.clone()).collect();
-        let descriptors = descriptors_of(&data);
-        let index = message_index(&descriptors);
-        let types = types_of(&descriptors, &names, &index);
-        let raw = raw_types_of(&descriptors, &names);
+        let descriptors = contract::descriptors_of(&data);
+        let index = contract::message_index(&descriptors);
+        let types = contract::types_of(&descriptors, &names, &index);
+        let raw = contract::raw_types_of(&descriptors, &names);
         let subset = contract_subset(&descriptors, &index, &raw);
         let _ = std::fs::create_dir_all(&out_dir);
         if std::fs::write(format!("{out_dir}/contract_rpc_generated.rs"), subset).is_err() {
@@ -557,6 +580,13 @@ fn main() {
             .unwrap_or_else(|| "artifacts/re/graph".to_string());
         if let Err(e) = worklist_of(&data, binary, &out_dir) {
             eprintln!("go2rust: the call graph failed: {e}");
+            process::exit(1);
+        }
+        return;
+    }
+    if args.iter().any(|a| a == "--llm-spec") {
+        if let Err(e) = llm_spec(&data, binary, &rizin, &spec_out) {
+            eprintln!("go2rust: the spec bundle of the parasite failed: {e}");
             process::exit(1);
         }
         return;
@@ -930,92 +960,6 @@ fn contract_rust(files: &[descriptor::FileDescriptor]) -> String {
     s
 }
 
-/// The descriptors of the protobuf that the binary carries: the FULL
-/// contract of the original.
-fn descriptors_of(data: &[u8]) -> Vec<descriptor::FileDescriptor> {
-    let mut files: Vec<descriptor::FileDescriptor> = Vec::new();
-    let mut at = 0usize;
-    while at < data.len() {
-        let Some(found) = data[at..].iter().position(|b| *b == 0x0a) else {
-            break;
-        };
-        let start = at + found;
-        at = start + 1;
-        let Some(&len_byte) = data.get(start + 1) else {
-            continue;
-        };
-        if len_byte < 0x10 || len_byte > 0x7f {
-            continue;
-        }
-        let len = len_byte as usize;
-        let name_at = start + 2;
-        let Some(name) = data.get(name_at..name_at + len) else {
-            continue;
-        };
-        if !name.ends_with(b".proto") {
-            continue;
-        }
-        if let Some(file) = descriptor::parse_file(&data[start..]) {
-            if !file.package.is_empty() {
-                files.push(file);
-            }
-        }
-    }
-    files
-}
-
-/// The types of the RPCs of the original: the request and the response of
-/// every method, read from the descriptors.
-fn types_of(
-    files: &[descriptor::FileDescriptor],
-    services: &[String],
-    index: &HashMap<String, (usize, String)>,
-) -> HashMap<String, (String, String)> {
-    let mut out: HashMap<String, (String, String)> = HashMap::new();
-    for f in files {
-        for s in &f.services {
-            let name = handlers::trait_name(&s.name);
-            if !services.iter().any(|w| handlers::trait_name(w) == name) {
-                continue;
-            }
-            for m in &s.methods {
-                out.insert(
-                    format!("{name}/{}", m.name),
-                    (
-                        rust_path_of(&m.input_type, files, index),
-                        rust_path_of(&m.output_type, files, index),
-                    ),
-                );
-            }
-        }
-    }
-    out
-}
-
-/// The types of the RPCs of the original, with the names that the
-/// descriptors carry (not the Rust paths).
-fn raw_types_of(
-    files: &[descriptor::FileDescriptor],
-    services: &[String],
-) -> HashMap<String, (String, String)> {
-    let mut out: HashMap<String, (String, String)> = HashMap::new();
-    for f in files {
-        for s in &f.services {
-            let name = handlers::trait_name(&s.name);
-            if !services.iter().any(|w| handlers::trait_name(w) == name) {
-                continue;
-            }
-            for m in &s.methods {
-                out.insert(
-                    format!("{name}/{}", m.name),
-                    (m.input_type.clone(), m.output_type.clone()),
-                );
-            }
-        }
-    }
-    out
-}
-
 /// The Rust of the messages that the RPCs need (the request and the response
 /// of every RPC and the messages that they carry).
 fn contract_subset(
@@ -1136,268 +1080,185 @@ fn contract_subset(
     s
 }
 
-/// Where every message of the contract lives: the file that declares it and
-/// the name that it has in Rust (the nested ones are flattened).
-fn message_index(
-    files: &[descriptor::FileDescriptor],
-) -> HashMap<String, (usize, String)> {
-    let mut out: HashMap<String, (usize, String)> = HashMap::new();
-    for (index, f) in files.iter().enumerate() {
-        for m in &f.messages {
-            let full = format!(".{}.{}", f.package, m.name);
-            out.entry(full).or_insert((index, m.name.clone()));
-            out.entry(m.name.clone()).or_insert((index, m.name.clone()));
-            for nested in &m.nested {
-                let full = format!(".{}.{}.{}", f.package, m.name, nested.name);
-                let rust = format!("{}{}", m.name, nested.name);
-                out.entry(full).or_insert((index, rust.clone()));
-                out.entry(nested.name.clone()).or_insert((index, rust));
-            }
-        }
-    }
-    out
+
+/// The help of the tool.
+fn usage() {
+    println!("usage: go2rust <binary> [--out generated.rs] [--package <prefix>]");
+    println!("       go2rust <binary> --decompile [--evidence-dir <dir>] [--port-out <file>]");
+    println!("                       [--gostub-dir <dir>] [--rizin <bin>]");
+    println!("       go2rust <binary> --contract [--out-dir <dir>]");
+    println!("       go2rust <binary> --subset [--out-dir <dir>]");
+    println!("       go2rust <binary> --callgraph [--out-dir <dir>]");
+    println!("       go2rust <binary> --llm-spec [--spec-out <file>] [--rizin <bin>]");
+    println!("       go2rust --llm-plan [--spec <file>] [--out-dir <dir>] [--report <file>]");
+    println!("                       [--workers N] [--force] [--limit N] [--provider <name>]");
+    println!("                       [--model <name>] [--timeout N] [--budget-seconds N]");
+    println!("                       [--retries N] (the tries of a task whose call failed)");
+    println!("                       [--providers <a,b>] (an alias of --provider)");
+    println!("       go2rust --llm-wire --bodies-dir <dir> [--out-rust <file>]");
+    println!("                       [--out-overrides <file>] [--contract <file>] [--spec <file>]");
+    println!("                       [--examples N]");
+    println!();
+    println!("THE PARASITE (the lever of the port):");
+    println!("  --llm-spec  writes the spec bundle of every pending RPC: the");
+    println!("              disassembly of the original, the callees, the literals");
+    println!("              with their exact bytes, the layout of the messages of");
+    println!("              the protobuf and the exact Rust signature.");
+    println!("  --llm-plan  sends that bundle to the FREE external LLMs (Google AI");
+    println!("              Studio, Groq, OpenRouter, Cerebras, Mistral, NVIDIA and");
+    println!("              Pollinations) and writes the bodies that they answer.");
+    println!("  --llm-wire  turns the candidate bodies into the Rust file that the");
+    println!("              port compiles and into the lines of the overrides of the");
+    println!("              ONE impl of the trait of every service.");
 }
 
-/// The Rust path of a type of the contract, with the package of the file that
-/// declares it (the name of the type and the package of its file can differ).
-fn rust_path_of(
-    name: &str,
-    files: &[descriptor::FileDescriptor],
-    index: &HashMap<String, (usize, String)>,
-) -> String {
-    if name.is_empty() {
-        return "serde_json::Value".to_string();
+/// The SPEC BUNDLE of the parasite: the whole spec of every pending RPC.
+///
+/// It is the input of the offload: an external LLM reads the machine code of
+/// the original and writes the body of the Rust function.
+fn llm_spec(data: &[u8], binary: &str, rizin: &str, out: &Path) -> Result<(), String> {
+    let ctx = contract::Context::of(data, binary)?;
+    let bundle = llmspec::build(&ctx, rizin, Path::new(binary), data)?;
+    let text = serde_json::to_string(&bundle).map_err(|e| e.to_string())?;
+    // An artifact is NEVER overwritten.
+    let target = plan::free_path(out)?;
+    if let Some(parent) = target.parent() {
+        let _ = std::fs::create_dir_all(parent);
     }
-    let bare = name.trim_start_matches('.');
-    let full = format!(".{bare}");
-    // The name of the type and the package of the file that declares it can
-    // differ (the proto of the language server declares its messages in the
-    // package of the cortex), so the message is also looked up by its own
-    // name.
-    let last = bare.rsplit('.').next().unwrap_or(bare);
-    let Some((file, rust_name)) = index
-        .get(&full)
-        .or_else(|| index.get(last))
-    else {
-        return "serde_json::Value".to_string();
-    };
-    let module = files[*file].package.replace('.', "_");
-    format!("crate::antigravity_rpc::contract::{module}::{rust_name}")
-}
-
-/// The DATA FLOW of every handler: the fields of the request that it reads
-/// and the fields of the response that it writes.
-///
-/// It is the spec that the port is written against: the getters of the
-/// original are inlined by the compiler, so only the offset of the field
-/// survives in the machine code, and the layout of the struct is computed
-/// from the descriptor that the binary carries.
-/// The QUEUE of the port: one small task per piece that is left, with the
-/// whole spec that the work needs.
-///
-/// It is the file that the work is offloaded with: every task carries the
-/// evidence of the original (its file and its line, the functions that it
-/// calls, the literals that it builds and the fields that it reads and
-/// writes), so nobody has to guess anything to write it.
-fn tasks(
-    evs: &[handlers::Evidence],
-    raw_types: &HashMap<String, (String, String)>,
-    flow: &serde_json::Value,
-) -> serde_json::Value {
-    let flows: HashMap<String, &serde_json::Value> = flow
+    std::fs::write(&target, text.as_bytes())
+        .map_err(|e| format!("the spec bundle could not be written: {e}"))?;
+    let rows = bundle
         .get("rows")
-        .and_then(|rows| rows.as_array())
-        .map(|rows| {
-            let mut out: HashMap<String, &serde_json::Value> = HashMap::new();
-            for row in rows {
-                let key = format!("{}/{}", row["method"].as_str().unwrap_or_default(), row["method"].as_str().unwrap_or_default());
-                let _ = key;
-                out.insert(
-                    format!("{}", row["method"].as_str().unwrap_or_default()),
-                    row,
-                );
-            }
-            out
-        })
-        .unwrap_or_default();
-    let mut queue: Vec<serde_json::Value> = Vec::new();
-    for e in evs {
-        if e.target.kind != handlers::Kind::Served {
-            continue;
-        }
-        let key = format!("{}/{}", handlers::trait_name(&e.target.service), e.target.method);
-        let types = raw_types.get(&key);
-        let row = flows.get(&e.target.method);
-        let literals: Vec<String> = e
-            .literals
-            .iter()
-            .filter(|l| l.len() > 3)
-            .cloned()
-            .collect();
-        let reads = row
-            .and_then(|r| r.get("reads"))
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                    .collect::<Vec<String>>()
-            })
-            .unwrap_or_default();
-        let writes = row
-            .and_then(|r| r.get("writes"))
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                    .collect::<Vec<String>>()
-            })
-            .unwrap_or_default();
-        queue.push(serde_json::json!({
-            "kind": "rpc",
-            "service": e.target.service,
-            "method": e.target.method,
-            "symbol": e.target.symbol,
-            "file": e.target.file,
-            "line": e.target.line,
-            "bytes": e.target.size,
-            "request": types.map(|t| t.0.clone()).unwrap_or_default(),
-            "response": types.map(|t| t.1.clone()).unwrap_or_default(),
-            "calls": e.calls,
-            "literals": literals,
-            "reads": reads,
-            "writes": writes,
-            "state": "pending",
-        }));
-    }
-    serde_json::json!({ "tasks": queue.len(), "rows": queue })
+        .and_then(|v| v.as_array())
+        .map(|rows| rows.len())
+        .unwrap_or(0);
+    eprintln!(
+        "go2rust: the spec bundle of the parasite: {rows} RPC methods, {} bytes, {}",
+        text.len(),
+        target.display()
+    );
+    Ok(())
 }
-fn dataflow(
-    descriptors: &[descriptor::FileDescriptor],
-    raw_types: &HashMap<String, (String, String)>,
-    targets: &[handlers::Target],
-    insns: &HashMap<u64, Vec<handlers::Insn>>,
-) -> serde_json::Value {
-    // Every message of the contract, by its full name.
-    let mut messages: HashMap<String, &descriptor::Message> = HashMap::new();
-    for f in descriptors {
-        for m in &f.messages {
-            messages
-                .entry(format!("{}.{}", f.package, m.name))
-                .or_insert(m);
-            // The name of the message alone: the package of the type and
-            // the package of the file that declares it can differ.
-            messages.entry(m.name.clone()).or_insert(m);
-            for nested in &m.nested {
-                let flat = format!("{}{}", m.name, nested.name);
-                messages
-                    .entry(format!("{}.{}.{}", f.package, m.name, nested.name))
-                    .or_insert(nested);
-                messages.entry(flat).or_insert(nested);
-            }
-        }
+
+/// The PLAN of the parasite: the bodies of the pending RPCs, written by the
+/// free external LLMs.
+fn llm_plan(args: &[String]) -> Result<(), String> {
+    let spec = PathBuf::from(
+        flag(args, "--spec")
+            .unwrap_or_else(|| "artifacts/re/evidence/llm_spec.json".to_string()),
+    );
+    let out_dir = PathBuf::from(
+        flag(args, "--out-dir").unwrap_or_else(|| "artifacts/re/port".to_string()),
+    );
+    let options = plan::Options {
+        workers: flag_usize(args, "--workers").unwrap_or(4),
+        force: has_flag(args, "--force"),
+        limit: flag_usize(args, "--limit"),
+        provider: flag(args, "--provider").or_else(|| flag(args, "--providers")),
+        model: flag(args, "--model"),
+        timeout_secs: flag_usize(args, "--timeout").unwrap_or(180) as u64,
+        budget_secs: flag_usize(args, "--budget-seconds").map(|v| v as u64),
+        examples: flag_usize(args, "--examples").unwrap_or(3),
+        retries: flag_usize(args, "--retries").unwrap_or(5),
+    };
+    let report = plan::run(&spec, &out_dir, &options)?;
+    // THE REPORT: what every provider answered (never overwritten).
+    let report_path = flag(args, "--report")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| out_dir.join("llm_report.json"));
+    let target = plan::free_path(&report_path)?;
+    if let Some(parent) = target.parent() {
+        let _ = std::fs::create_dir_all(parent);
     }
-    // The accesses of every handler.
-    let mut rows: Vec<serde_json::Value> = Vec::new();
-    let mut samples: Vec<(Vec<(String, u64)>, Vec<u64>)> = Vec::new();
-    for t in targets {
-        if t.kind != handlers::Kind::Served {
-            continue;
-        }
-        let key = format!("{}/{}", handlers::trait_name(&t.service), t.method);
-        let Some((request, response)) = raw_types.get(&key) else {
-            continue;
-        };
-        let block = insns.get(&t.va).cloned().unwrap_or_default();
-        let (reads, writes) = dataflow::accesses(&block);
-        let request_message = dataflow::lookup(&messages, request);
-        let response_message = dataflow::lookup(&messages, response);
-        let request_layout = request_message
-            .map(|m| dataflow::layout(m, dataflow::HEADER_CANDIDATES[0]))
-            .unwrap_or_default();
-        let response_layout = response_message
-            .map(|m| dataflow::layout(m, dataflow::HEADER_CANDIDATES[0]))
-            .unwrap_or_default();
-        samples.push((request_layout.clone(), reads.clone()));
-        samples.push((response_layout.clone(), writes.clone()));
-        rows.push(serde_json::json!({
-            "service": t.service,
-            "method": t.method,
-            "request": request,
-            "response": response,
-            "reads": reads,
-            "writes": writes,
-        }));
+    let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+    std::fs::write(&target, text.as_bytes())
+        .map_err(|e| format!("the report could not be written: {e}"))?;
+    let totals = report.get("totals").cloned().unwrap_or_default();
+    eprintln!(
+        "go2rust: the parasite: {} bodies, {} errors, {} skipped, {} of them parse as Rust",
+        totals
+            .get("ok")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0),
+        totals
+            .get("errors")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0),
+        totals
+            .get("skipped")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0),
+        totals
+            .get("rust_ok")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0),
+    );
+    eprintln!("go2rust: the report of the parasite: {}", target.display());
+    Ok(())
+}
+
+/// The WIRE of the parasite: the candidate bodies become the Rust file that
+/// the port compiles and the lines of the overrides of the trait.
+fn llm_wire(args: &[String]) -> Result<(), String> {
+    let bodies_dir = PathBuf::from(
+        flag(args, "--bodies-dir")
+            .ok_or("--llm-wire needs --bodies-dir (the folder with the bodies)")?,
+    );
+    let options = wire::Options {
+        bodies_dir,
+        out_rust: PathBuf::from(flag(args, "--out-rust").unwrap_or_else(|| {
+            "rust-core/src/antigravity_port/llm_bodies.rs".to_string()
+        })),
+        out_overrides: PathBuf::from(flag(args, "--out-overrides").unwrap_or_else(|| {
+            "artifacts/re/port/llm_overrides.rs".to_string()
+        })),
+        contract: PathBuf::from(flag(args, "--contract").unwrap_or_else(|| {
+            "artifacts/re/contract/contract_rpc_generated.rs".to_string()
+        })),
+        spec: PathBuf::from(flag(args, "--spec").unwrap_or_else(|| {
+            "artifacts/re/evidence/llm_spec.json".to_string()
+        })),
+    };
+    let report = wire::run(&options)?;
+    let report_path = flag(args, "--wire-report")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("artifacts/re/port/llm_wire_report.json"));
+    let target = plan::free_path(Path::new(&report_path))?;
+    if let Some(parent) = target.parent() {
+        let _ = std::fs::create_dir_all(parent);
     }
-    // The anchor of the layouts: the header of the generated struct is the
-    // same for every message, and the offsets that the handlers use say
-    // which one it is.
-    let mut votes: HashMap<u64, usize> = HashMap::new();
-    for (layout, offsets) in &samples {
-        for header in dataflow::HEADER_CANDIDATES {
-            let shifted: Vec<(String, u64)> = layout
-                .iter()
-                .map(|(name, at)| (name.clone(), at + header))
-                .collect();
-            let hits = offsets
-                .iter()
-                .filter(|offset| dataflow::field_at(&shifted, **offset).is_some())
-                .count();
-            *votes.entry(header).or_insert(0) += hits;
-        }
-    }
-    let mut best_header = dataflow::HEADER_CANDIDATES[0];
-    let mut best_hits = 0usize;
-    for (header, hits) in &votes {
-        if *hits > best_hits {
-            best_hits = *hits;
-            best_header = *header;
-        }
-    }
-    // The names of the fields, with the anchor that was measured.
-    let mut out_rows: Vec<serde_json::Value> = Vec::new();
-    for row in &rows {
-        let request = row["request"].as_str().unwrap_or_default();
-        let response = row["response"].as_str().unwrap_or_default();
-        let request_message = dataflow::lookup(&messages, request);
-        let response_message = dataflow::lookup(&messages, response);
-        let request_layout = request_message
-            .map(|m| dataflow::layout(m, best_header))
-            .unwrap_or_default();
-        let response_layout = response_message
-            .map(|m| dataflow::layout(m, best_header))
-            .unwrap_or_default();
-        let reads: Vec<u64> = row["reads"]
-            .as_array()
-            .map(|a| a.iter().filter_map(|v| v.as_u64()).collect())
-            .unwrap_or_default();
-        let writes: Vec<u64> = row["writes"]
-            .as_array()
-            .map(|a| a.iter().filter_map(|v| v.as_u64()).collect())
-            .unwrap_or_default();
-        let read_names: Vec<String> = reads
-            .iter()
-            .filter_map(|offset| dataflow::field_at(&request_layout, *offset).map(|s| s.to_string()))
-            .collect();
-        let write_names: Vec<String> = writes
-            .iter()
-            .filter_map(|offset| dataflow::field_at(&response_layout, *offset).map(|s| s.to_string()))
-            .collect();
-        out_rows.push(serde_json::json!({
-            "service": row["service"],
-            "method": row["method"],
-            "request": request,
-            "response": response,
-            "reads": read_names,
-            "writes": write_names,
-            "reads_offsets": reads,
-            "writes_offsets": writes,
-            "reads_unmatched": reads.len() - read_names.len(),
-            "writes_unmatched": writes.len() - write_names.len(),
-        }));
-    }
-    serde_json::json!({
-        "header": best_header,
-        "matched": best_hits,
-        "rows": out_rows,
-    })
+    let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+    std::fs::write(&target, text.as_bytes())
+        .map_err(|e| format!("the report of the wire could not be written: {e}"))?;
+    let warnings = report
+        .get("warnings")
+        .and_then(|v| v.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
+    eprintln!(
+        "go2rust: the wire: {} bodies wired, {} warnings, the Rust is {} and the overrides are {}",
+        report.get("bodies").and_then(|v| v.as_u64()).unwrap_or(0),
+        warnings,
+        options.out_rust.display(),
+        options.out_overrides.display()
+    );
+    Ok(())
+}
+
+/// The value of a flag (the one that follows it).
+fn flag(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+}
+
+/// The number of a flag.
+fn flag_usize(args: &[String], name: &str) -> Option<usize> {
+    flag(args, name).and_then(|value| value.trim().parse().ok())
+}
+
+/// Whether a flag is there.
+fn has_flag(args: &[String], name: &str) -> bool {
+    args.iter().any(|a| a == name)
 }

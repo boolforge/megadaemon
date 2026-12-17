@@ -63,6 +63,55 @@ pub struct FileDescriptor {
     pub services: Vec<Service>,
 }
 
+/// The Rust type of a field of a message, as the generated contract writes it.
+///
+/// It lives here so that the contract and the spec bundle of the parasite
+/// speak the SAME types: the body that an LLM writes has to use the types
+/// that the contract declares.
+pub fn rust_kind(field: &Field) -> String {
+    let kind = match field.kind {
+        1 | 13 | 14 => "i32",
+        2 => "i64",
+        3 => "u64",
+        4 => "u32",
+        5 => "f32",
+        6 => "f64",
+        8 => "String",
+        _ => "serde_json::Value",
+    };
+    // The label 3 of the protobuf is "repeated".
+    if field.label == 3 {
+        format!("Vec<{kind}>")
+    } else {
+        format!("Option<{kind}>")
+    }
+}
+
+/// The name of a type of the protobuf, as the descriptors number them.
+pub fn kind_name(kind: i32) -> &'static str {
+    match kind {
+        1 => "double",
+        2 => "float",
+        3 => "int64",
+        4 => "uint64",
+        5 => "int32",
+        6 => "fixed64",
+        7 => "fixed32",
+        8 => "bool",
+        9 => "string",
+        10 => "group",
+        11 => "message",
+        12 => "bytes",
+        13 => "uint32",
+        14 => "enum",
+        15 => "sfixed32",
+        16 => "sfixed64",
+        17 => "sint32",
+        18 => "sint64",
+        _ => "unknown",
+    }
+}
+
 /// The reader of the wire format of the protobuf.
 struct Wire<'a> {
     data: &'a [u8],
