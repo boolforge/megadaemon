@@ -363,6 +363,15 @@ fn decompile(data: &[u8], binary: &str, evidence_dir: &Path, port_out: &Path, go
         flow.to_string(),
     )
     .map_err(|e| format!("the data flow could not be written: {e}"))?;
+    // THE QUEUE of the port (the small tasks that are left, with the whole
+    // spec that each one needs).
+    let queue = tasks(&evs, &raw_types, &flow);
+    std::fs::write(
+        evidence_dir.join("tasks.json"),
+        queue.to_string(),
+    )
+    .map_err(|e| format!("the queue could not be written: {e}"))?;
+
     // THE EVIDENCE OF THE CORE (the spec that the port is written against).
     std::fs::write(
         evidence_dir.join("core.json"),
@@ -1183,6 +1192,85 @@ fn rust_path_of(
 /// original are inlined by the compiler, so only the offset of the field
 /// survives in the machine code, and the layout of the struct is computed
 /// from the descriptor that the binary carries.
+/// The QUEUE of the port: one small task per piece that is left, with the
+/// whole spec that the work needs.
+///
+/// It is the file that the work is offloaded with: every task carries the
+/// evidence of the original (its file and its line, the functions that it
+/// calls, the literals that it builds and the fields that it reads and
+/// writes), so nobody has to guess anything to write it.
+fn tasks(
+    evs: &[handlers::Evidence],
+    raw_types: &HashMap<String, (String, String)>,
+    flow: &serde_json::Value,
+) -> serde_json::Value {
+    let flows: HashMap<String, &serde_json::Value> = flow
+        .get("rows")
+        .and_then(|rows| rows.as_array())
+        .map(|rows| {
+            let mut out: HashMap<String, &serde_json::Value> = HashMap::new();
+            for row in rows {
+                let key = format!("{}/{}", row["method"].as_str().unwrap_or_default(), row["method"].as_str().unwrap_or_default());
+                let _ = key;
+                out.insert(
+                    format!("{}", row["method"].as_str().unwrap_or_default()),
+                    row,
+                );
+            }
+            out
+        })
+        .unwrap_or_default();
+    let mut queue: Vec<serde_json::Value> = Vec::new();
+    for e in evs {
+        if e.target.kind != handlers::Kind::Served {
+            continue;
+        }
+        let key = format!("{}/{}", handlers::trait_name(&e.target.service), e.target.method);
+        let types = raw_types.get(&key);
+        let row = flows.get(&e.target.method);
+        let literals: Vec<String> = e
+            .literals
+            .iter()
+            .filter(|l| l.len() > 3)
+            .cloned()
+            .collect();
+        let reads = row
+            .and_then(|r| r.get("reads"))
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                    .collect::<Vec<String>>()
+            })
+            .unwrap_or_default();
+        let writes = row
+            .and_then(|r| r.get("writes"))
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                    .collect::<Vec<String>>()
+            })
+            .unwrap_or_default();
+        queue.push(serde_json::json!({
+            "kind": "rpc",
+            "service": e.target.service,
+            "method": e.target.method,
+            "symbol": e.target.symbol,
+            "file": e.target.file,
+            "line": e.target.line,
+            "bytes": e.target.size,
+            "request": types.map(|t| t.0.clone()).unwrap_or_default(),
+            "response": types.map(|t| t.1.clone()).unwrap_or_default(),
+            "calls": e.calls,
+            "literals": literals,
+            "reads": reads,
+            "writes": writes,
+            "state": "pending",
+        }));
+    }
+    serde_json::json!({ "tasks": queue.len(), "rows": queue })
+}
 fn dataflow(
     descriptors: &[descriptor::FileDescriptor],
     raw_types: &HashMap<String, (String, String)>,
