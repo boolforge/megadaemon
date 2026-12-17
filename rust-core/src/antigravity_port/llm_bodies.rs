@@ -1723,6 +1723,22 @@ impl Engine {
         })
     }
 
+    /// The RPC `SendUserCascadeMessage` of the original (languageServerService).
+    ///
+    /// The body was written by a free external LLM from the machine code
+    /// of the original (the spec of the handler).
+    pub(super) fn send_user_cascade_message(
+        &self,
+        request: crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageResponse,
+        PortError,
+    > {
+        Err(PortError {
+            message: format!("Received SendUserCascadeMessageRequest: {:?}", request),
+        })
+    }
+
     /// The RPC `SetBaseExperiments` of the original (languageServerService).
     ///
     /// The body was written by a free external LLM from the machine code
@@ -1891,7 +1907,7 @@ impl Engine {
         PortError,
     > {
         Err(PortError {
-            message: format!("Received StartCascadeRequest: %v", request),
+            message: format!("Received StartCascadeRequest: {:?}", request),
         })
     }
 

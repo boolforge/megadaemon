@@ -994,6 +994,15 @@ impl LanguageServerService for Engine {
     > {
         Engine::send_steps_to_background(self, request)
     }
+    fn send_user_cascade_message(
+        &self,
+        request: crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageRequest,
+    ) -> Result<
+        crate::antigravity_rpc::contract::antigravity_localharness::SendUserCascadeMessageResponse,
+        PortError,
+    > {
+        Engine::send_user_cascade_message(self, request)
+    }
     fn set_base_experiments(
         &self,
         request: crate::antigravity_rpc::contract::exa_cortex_pb::SetBaseExperimentsRequest,
