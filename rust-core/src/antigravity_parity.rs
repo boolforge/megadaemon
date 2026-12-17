@@ -200,6 +200,7 @@ pub fn compare_engine(packages: &[String]) -> Value {
     let declared = engine_features();
     let mut covered = 0usize;
     let mut gap: Vec<String> = Vec::new();
+    let mut libraries: Vec<String> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for p in packages {
         // The generics of connectrpc are counted with the package of their
@@ -209,14 +210,25 @@ pub fn compare_engine(packages: &[String]) -> Value {
             continue;
         }
         seen.push(base.clone());
-        match declared.iter().find(|f| f.package == base) {
+        // The own code of the app is the package `jetski`; the rest are the
+        // libraries of Go and of Google: they are NOT ours to port.
+        if !base.contains("/jetski/") {
+            libraries.push(base.clone());
+            continue;
+        }
+        // The match is by PREFIX: the extractor reports the sub-packages (the
+        // generated protobuf of each package) and the declaration is at the
+        // level of the package.
+        match declared.iter().find(|f| base.starts_with(f.package)) {
             Some(f) if !f.rust.is_empty() => covered += 1,
             _ => gap.push(base),
         }
     }
-    let total = seen.len();
+    let total = seen.len() - libraries.len();
     json!({
-        "packages_of_the_original": total,
+        "packages_of_the_original": seen.len(),
+        "packages_of_the_own_code_of_the_app": total,
+        "libraries_of_the_original": libraries.len(),
         "packages_with_a_rust_counterpart": covered,
         "coverage_pct": if total == 0 { 100 } else { covered * 100 / total },
         "gap": gap,
