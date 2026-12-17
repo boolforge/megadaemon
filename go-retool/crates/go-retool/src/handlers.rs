@@ -498,11 +498,17 @@ fn parse_insns(text: &str) -> Vec<Insn> {
             .get("bytes")
             .and_then(|v| v.as_str())
             .and_then(|hex| {
-                if hex.len() == 8 {
-                    u32::from_str_radix(hex, 16).ok()
-                } else {
-                    None
+                // The bytes are in the order of the memory (the instruction
+                // is little endian).
+                if hex.len() != 8 {
+                    return None;
                 }
+                let mut bytes = [0u8; 4];
+                for (at, part) in hex.as_bytes().chunks(2).enumerate() {
+                    let text = std::str::from_utf8(part).ok()?;
+                    bytes[at] = u8::from_str_radix(text, 16).ok()?;
+                }
+                Some(u32::from_le_bytes(bytes))
             })
             .unwrap_or(0);
         out.push(Insn {
@@ -1164,9 +1170,9 @@ pub fn scan_of(insns: &[Insn]) -> Scan {
         if insn.raw >> 26 == 0b100101 {
             let imm = (insn.raw & 0x03ff_ffff) as i32;
             let imm = (imm << 6) >> 6;
-            let target = insn
-                .offset
-                .wrapping_add((imm as i64 as u64) & 0xffff_ffff_ffff_fffc);
+            // The offset of the callee is in BYTES (the 26 bits are shifted
+            // two places to the left).
+            let target = insn.offset.wrapping_add(((imm as i64) << 2) as u64);
             scan.calls.push((i, target));
         }
     }
