@@ -1,0 +1,226 @@
+=== THE SYSTEM PROMPT ===
+You are the PARASITE of a reverse-engineering port.
+
+You port ONE Go function of the ORIGINAL Antigravity engine (AArch64) to
+Rust, with EXACTLY the same behavior: the same answers, the same errors,
+the same literals and the same order.
+
+You receive:
+- the AArch64 disassembly of the function (every instruction, with its
+address and its exact bytes);
+- the Go functions that it calls (the callees);
+- the string literals that it builds, with their exact bytes and their
+length;
+- the layout of the request and of the response (the messages of the
+protobuf: the name, the number, the type and the offset of every field);
+- the EXACT Rust signature that you have to implement, and the stub
+message that the current body returns.
+
+RULES (they are not negotiable):
+1. Reply with ONLY the body of the Rust function: the statements that go
+inside the braces of the method. NO fn line and NO signature.
+2. NO markdown fence, NO explanation, NO comment about your answer.
+3. Use ONLY the types of the contract that are given to you, and the exact
+names of its fields.
+4. The strings that the original builds are literals with their exact bytes:
+copy them VERBATIM. Never invent a message, a path or a format.
+5. When the original answers an error, build it with
+Err(PortError { message: "...".to_string() }) and the EXACT text.
+6. The method is SYNCHRONOUS: never write async and never write .await.
+7. You can ONLY use: the types of the contract, the fields of the request
+and of the response, the literals of the original and PortError. You CANNOT
+call any other method: if the original calls a Go function that the Rust
+contract does not have, do NOT invent it.
+8. When you cannot recover the behavior of the function with the contract
+alone, answer with the body that returns the stub message that is given
+to you. It is better to say that it is not ported than to lie.
+
+=== THE USER PROMPT ===
+=== THE RPC ===
+service: hostBridgeService
+method: GetUpdateStatus
+trait: HostBridgeService
+function: get_update_status
+symbol: google3/third_party/jetski/language_server/language_server.(*Server).GetUpdateStatus
+file: third_party/jetski/language_server/rpcs_update_external.go:48
+bytes: 576
+the body that you write replaces the stub: "not ported yet: the original does it at third_party/jetski/language_server/rpcs_update_external.go:48"
+
+=== THE RUST SIGNATURE (the body goes inside the braces) ===
+fn get_update_status(&self, request: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusRequest) -> Result<crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusResponse, PortError> {
+
+
+=== THE REQUEST ===
+name: .exa.host_bridge_pb.GetUpdateStatusRequest
+rust: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusRequest
+fields: (none)
+
+=== THE RESPONSE ===
+name: .exa.host_bridge_pb.GetUpdateStatusResponse
+rust: crate::antigravity_rpc::contract::google_cloud_aiplatform_master::GetUpdateStatusResponse
+fields:
+  - status (number 1, type message, offset 24) -> Option<serde_json::Value>
+
+=== THE LITERALS (the exact bytes of the original) ===
+  - "GetUpdateStatus: the host failed to answer: %v" (len 46, bytes 47 65 74 55 70 64 61 74 65 53 74 61 74 75 73 3a 20 74 68 65 20 68 6f 73 74 20 66 61 69 6c 65 64 20 74 6f 20 61 6e 73 77 65 72 3a 20 25 76)
+  - "@" (len 1, bytes 40)
+
+=== THE CALLEES (the Go functions that the original calls) ===
+  - google3/third_party/jetski/language_server/language_server.(*Server).hostBridge
+  - runtime.mallocgcSmallScanNoHeaderSC2
+  - runtime.gcWriteBarrier1
+  - google3/base/go/log.ctxlogf
+  - runtime.mallocgcSmallScanNoHeaderSC6
+  - runtime.mallocgcSmallScanNoHeaderSC5
+  - runtime.mallocgcSmallScanNoHeaderSC3
+  - runtime.morestack_noctxt
+
+=== THE FIELDS THAT THE ORIGINAL READS AND WRITES ===
+reads: 
+writes: 
+
+=== THE DISASSEMBLY (AArch64 of the original) ===
+0x07134940  900b40f9  ldr x16, [x28, 0x10]
+0x07134944  ff6330eb  cmp sp, x16
+0x07134948  89100054  b.ls 0x7134b58
+0x0713494c  fe0f18f8  str lr, [sp, -0x80]!
+0x07134950  fd831ff8  stur fp, [sp, -8]
+0x07134954  fd2300d1  sub fp, sp, 8
+0x07134958  e10b09a9  stp x1, x2, [sp, 0x90]
+0x0713495c  69d7fe97  bl 0x70ea700
+0x07134960  800c00b4  cbz x0, 0x7134af0
+0x07134964  031440f9  ldr x3, [x0, 0x28]
+0x07134968  e00301aa  mov x0, x1
+0x0713496c  e10b49a9  ldp x1, x2, [sp, 0x90]
+0x07134970  60003fd6  blr x3
+0x07134974  a10700b4  cbz x1, 0x7134a68
+0x07134978  e23300f9  str x2, [sp, 0x60]
+0x0713497c  e12b00f9  str x1, [sp, 0x50]
+0x07134980  e0037cb2  orr x0, xzr, 0x10
+0x07134984  818300b0  adrp x1, 0x81a5000
+0x07134988  21e01391  add x1, x1, 0x4f8
+0x0713498c  e20340b2  orr x2, xzr, 1
+0x07134990  dcf66f97  bl 0x4d32500
+0x07134994  e12b40f9  ldr x1, [sp, 0x50]
+0x07134998  610000b4  cbz x1, 0x71349a4
+0x0713499c  2b0440f9  ldr x11, [x1, 8]
+0x071349a0  02000014  b 0x71349a8
+0x071349a4  eb0301aa  mov x11, x1
+0x071349a8  0b0000f9  str x11, [x0]
+0x071349ac  db1a02f0  adrp x27, 0xb48f000
+0x071349b0  6b5344b9  ldr w11, [x27, 0x450]
+0x071349b4  6b000035  cbnz w11, 0x71349c0
+0x071349b8  eb3340f9  ldr x11, [sp, 0x60]
+0x071349bc  04000014  b 0x71349cc
+0x071349c0  ccba7197  bl 0x4da34f0
+0x071349c4  eb3340f9  ldr x11, [sp, 0x60]
+0x071349c8  2b0300f9  str x11, [x25]
+0x071349cc  0b0400f9  str x11, [x0, 8]
+0x071349d0  e14f40f9  ldr x1, [sp, 0x98]
+0x071349d4  e20340b2  orr x2, xzr, 1
+0x071349d8  e30340b2  orr x3, xzr, 1
+0x071349dc  e4031faa  mov x4, xzr
+0x071349e0  e5031faa  mov x5, xzr
+0x071349e4  8698fef0  adrp x6, 0x4447000
+0x071349e8  c68c3c91  add x6, x6, 0xf23
+0x071349ec  c70580d2  mov x7, 0x2e
+0x071349f0  e80300aa  mov x8, x0
+0x071349f4  e90302aa  mov x9, x2
+0x071349f8  ea0302aa  mov x10, x2
+0x071349fc  e04b40f9  ldr x0, [sp, 0x90]
+0x07134a00  e0eb7897  bl 0x4f6f980
+0x07134a04  e0037ab2  orr x0, xzr, 0x40
+0x07134a08  a1d10090  adrp x1, 0x8b68000
+0x07134a0c  21e00191  add x1, x1, 0x78
+0x07134a10  e20340b2  orr x2, xzr, 1
+0x07134a14  3ffa6f97  bl 0x4d33310
+0x07134a18  eb0b7fb2  orr x11, xzr, 0xe
+0x07134a1c  0b0000b9  str w11, [x0]
+0x07134a20  eb2b40f9  ldr x11, [sp, 0x50]
+0x07134a24  0b0400f9  str x11, [x0, 8]
+0x07134a28  db1a02f0  adrp x27, 0xb48f000
+0x07134a2c  6b5344b9  ldr w11, [x27, 0x450]
+0x07134a30  6b000035  cbnz w11, 0x7134a3c
+0x07134a34  e33340f9  ldr x3, [sp, 0x60]
+0x07134a38  04000014  b 0x7134a48
+0x07134a3c  adba7197  bl 0x4da34f0
+0xffffffffffffffff            invalid
+0x07134a44  230300f9  invalid
+0x07134a48  030800f9  invalid
+0x07134a4c  81ee00f0  invalid
+0x07134a50  21201691  invalid
+0x07134a54  e20300aa  invalid
+0x07134a58  e0031faa  invalid
+0x07134a5c  fd835ff8  invalid
+0x07134a60  fe0748f8  invalid
+0x07134a64  c0035fd6  invalid
+0x07134a68  e03700f9  invalid
+0x07134a6c  e0077cb2  invalid
+0x07134a70  c1cb00d0  invalid
+0x07134a74  21c00591  invalid
+0x07134a78  e20340b2  invalid
+0x07134a7c  31f96f97  invalid
+0x07134a80  e33740f9  invalid
+0x07134a84  db1a02f0  invalid
+0x07134a88  645344b9  invalid
+0x07134a8c  64000034  invalid
+0x07134a90  98ba7197  invalid
+0x07134a94  230300f9  invalid
+0x07134a98  e02f00f9  invalid
+0x07134a9c  030400f9  invalid
+0x07134aa0  e0077db2  invalid
+0x07134aa4  01c700d0  invalid
+0x07134aa8  21c01091  invalid
+0x07134aac  e20340b2  invalid
+0x07134ab0  60f76f97  invalid
+0x07134ab4  db1a02f0  invalid
+0x07134ab8  635344b9  invalid
+0x07134abc  63000035  invalid
+0x07134ac0  e32f40f9  invalid
+0x07134ac4  04000014  invalid
+0x07134ac8  8aba7197  invalid
+0x07134acc  e32f40f9  invalid
+0x07134ad0  230300f9  invalid
+0x07134ad4  030000f9  invalid
+0x07134ad8  1ffc00a9  invalid
+0x07134adc  e1031faa  invalid
+0x07134ae0  e2031faa  invalid
+0x07134ae4  fd835ff8  invalid
+0x07134ae8  fe0748f8  invalid
+0x07134aec  c0035fd6  invalid
+0x07134af0  e0077cb2  invalid
+0x07134af4  c1cb00d0  invalid
+0x07134af8  21c00591  invalid
+0x07134afc  e20340b2  invalid
+0x07134b00  10f96f97  invalid
+0x07134b04  e03b00f9  invalid
+0x07134b08  e0077db2  invalid
+0x07134b0c  01c700d0  invalid
+0x07134b10  21c01091  invalid
+0x07134b14  e20340b2  invalid
+0x07134b18  46f76f97  invalid
+0x07134b1c  db1a02f0  invalid
+0x07134b20  635344b9  invalid
+0x07134b24  63000035  invalid
+0x07134b28  e33b40f9  invalid
+0x07134b2c  04000014  invalid
+0x07134b30  70ba7197  invalid
+0x07134b34  e33b40f9  invalid
+0x07134b38  230300f9  invalid
+0x07134b3c  030000f9  invalid
+0x07134b40  1ffc00a9  invalid
+0x07134b44  e1031faa  invalid
+0x07134b48  e2031faa  invalid
+0x07134b4c  fd835ff8  invalid
+0x07134b50  fe0748f8  invalid
+0x07134b54  c0035fd6  invalid
+0x07134b58  e08700a9  invalid
+0x07134b5c  e28f01a9  invalid
+0x07134b60  e3031eaa  invalid
+0x07134b64  8fb27197  invalid
+0x07134b68  e08740a9  invalid
+0x07134b6c  e28f41a9  invalid
+0x07134b70  74ffff17  invalid
+0x07134b74  00000000  invalid
+0x07134b78  00000000  invalid
+0x07134b7c  00000000  invalid
