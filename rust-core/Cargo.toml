@@ -79,7 +79,12 @@ base64ct = { version = "1", features = ["alloc"] }   # base64 de la clave public
 flate2 = "1"           # inflate (entradas deflate de los ZIP/APK)
 libc = "0.2"
 ring = "0.17"          # Ed25519 (certificado propio) + CSPRNG del canal KDE Connect
-rsa = { version = "0.10.0", features = ["sha1"] }
+# MEASURED (2026-12-17): the feature `pkcs1v15` enables the signer that
+# the provisioner of the free VPS needs (RSASSA-PKCS1-v1_5, the
+# signature of the API of Oracle).  It does NOT add a crate to the
+# tree: the feature is empty and the dependencies are the ones that
+# were already there.
+rsa = { version = "0.10.0", features = ["sha1", "pkcs1v15"] }
 rusqlite = { version = "0.43", features = ["bundled"] }  # SQLite nativo: navegadores, gestores, Telegram, SMS
 # TLS del canal KDE Connect.  `rustls` ya estaba en el árbol por `ureq`
 # (mismo proveedor `ring`), así que esto NO añade crates nuevos: sólo hace

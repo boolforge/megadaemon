@@ -20,6 +20,7 @@ fn print_usage() {
     eprintln!("  chat <model_id> <prompt>                    Query any catalog provider (MiniMax M3.1-Flash/M3, Groq, OpenRouter, Google AI Studio, ...) or Local SEERE");
     eprintln!("  chat <model_id> <prompt> [--reasoning]      Same, but also prints the model's reasoning (off by default)");
     eprintln!("  gateway <json>                              OpenAI-compatible gateway (same routing as POST /v1/chat/completions)");
+    eprintln!("  vps <plan|provision|teardown|doctor>        Provision a free VPS (Oracle Cloud / AWS); --provider oracle|aws --dry-run");
     eprintln!("  die-binwalk <file>                          Detect It Easy + Binwalk + Scalpel + Bulk Extractor + Comtype Scanner");
     eprintln!("  cirx-ssa [mas]                              LTO-Decomp v3.4 CIRX Micro-RTL SSA, Risk Score S/R & SMT-LIB2 Export");
     eprintln!("  re-spec-check <spec.md> [--only <checks>] [--summary] [--strict]   The structural checks of the LTO-Decomp specification, in NDJSON");
@@ -3348,6 +3349,31 @@ fn main() {
                 _ => shm::generate_tactical_hud_bmp(682, 448),
             };
             io::stdout().write_all(&bmp_bytes).unwrap();
+        }
+
+        "vps" => {
+            // MEASURED (2026-12-17): the provisioner of the free VPS
+            // (Oracle Cloud Always Free / AWS Free Tier).  The uploader of
+            // Drive is INJECTED (the module does not depend on the client of
+            // Drive of the tree) and the credential of Drive comes from the
+            // state of the daemon, NEVER from the tree.
+            let state = Some(megadaemon_core::state_dir::state_dir());
+            let target = megadaemon_core::drive_client::DriveTarget::root();
+            let code = megadaemon_core::vps_provision::run_cli(
+                &args[2..],
+                &|path: &std::path::Path, name: &str| {
+                    match megadaemon_core::drive_native::upload_file(
+                        path,
+                        name,
+                        &target,
+                        state.as_deref(),
+                    ) {
+                        Ok(uploaded) => Ok(uploaded.file_id),
+                        Err(e) => Err(e),
+                    }
+                },
+            );
+            std::process::exit(code);
         }
 
         cmd => {
