@@ -169,3 +169,63 @@ Detalle completo: `docs/ANDROID_EXYNOS2100_FINDINGS.md` (maestro) y
 
 El C decompilado de proprietary **no se versiona**: vive sólo en `/workspace/output/mass_decomp`.
 `scripts/check_no_proprietary.py` queda verde.
+
+## 8. The measured state of THIS device for the ROM update (2026-12-17)
+
+Everything below was read on the phone with `getprop`, `df`, `ls /dev/block/by-name`
+and `dumpsys`; the numbers are the ones of the SM-G998B of the boss, not of a
+generic device.
+
+| fact | value | what it means for the update |
+|---|---|---|
+| SoC | `ro.hardware=exynos2100`, `ro.board.platform=universal2100_r` | the firmware is the **EXYNOS 2100** one: the SM-G901B / G998U (Snapdragon) package MUST NOT be flashed here, the bootloader and the kernel of the two SoCs are not interchangeable |
+| build | `UP1A.231005.007/G998BXXSBGXED`, security patch 2024-06-01, One UI 6.1 | the base of the upgrade path |
+| verified boot | `ro.boot.verifiedbootstate=green`, `ro.boot.vbmeta.device_state=locked` | the chain of AVB is intact |
+| bootloader | `ro.boot.flash.locked=1` (LOCKED) | a stock package can be flashed with Odin without the unlock; a MODIFIED ROM cannot boot until the OEM unlock happens |
+| warranty | `ro.boot.warranty_bit=0` | the warranty is NOT void yet: the unlock is a matter of days, not of a voided warranty |
+| keyguard counter | `ro.boot.kg=0x4` | Samsung asks for 7 days on the device with internet: 4 of the 7 are done |
+| dm-verity | `ro.config.dmverity=N` | the partition verification is off: the 7 partitions below are the real world of this device |
+| battery | 26 %, discharging (measured at 20:37Z) | the pre-flight of `rom_migration::preflight` refuses to flash under the threshold: this device is **not** ready to flash until it is charged |
+| serial | `R5CR61A20HA` | the identity for the Odin download and the logs |
+
+### 8.1 The partitions that EXIST (measured with `ls /dev/block/by-name`)
+
+```
+boot bota cache cp_debug cpefs dqmdbg dtbo efs fmp_selftest harx keyrefuge keystorage
+metadata misc nad_refer omr optics param persistent prism radio recovery reserved
+sda sdb sdc sdd sde sec_efs spu steady super uh uhcfg up_param userdata
+vbmeta vbmeta_system vendor_boot
+```
+
+**There is NO `init_boot` and NO `vbmeta_vendor` on this device**: the chain of AVB has
+two levels (`vbmeta` + `vbmeta_system`), not three.  A plan that asks to back up or
+to write those two invents partitions that do not exist, and the flash fails.
+
+The **7 safe partitions** that a rollback needs (the ones the ROM migration of the
+repo measures): `boot`, `super`, `prism`, `vbmeta`, `vbmeta_system`, `dtbo`,
+`vendor_boot`.
+
+### 8.2 The path of the update, in order
+
+```
+1. charge the device above the threshold of the pre-flight (it is at 26 % now)
+2. wait for the keyguard counter to reach 7 (it is at 4) and do the OEM unlock
+   (the warranty bit is still 0: no void, no tripwire)
+3. dump the 7 partitions above (with the archive and the manifest of what was
+   written, in the same shape as the backup engine of the repo)
+4. fetch the EXYNOS 2100 package (the home_csc of the SAME region and the SAME
+   binary variant), verify its SHA-256 against the manifest of the provider
+5. flash with Odin: AP + HOME_CSC, the phone in download mode, the slot that the
+   pre-flight says, and the anti-rollback file (FRL/FLL) read BEFORE the flash
+6. verify: the AVB state, the build id of the package, and the first boot
+```
+
+### 8.3 The pitfall that is measured, not guessed
+
+The device was **frozen** on 2026-12-17 with `/data` at 92 %, the zram at 100 % and
+55 GB swapped out; the Android froze the Magisk manager app and the bridge could
+not ask for root any more.  A ROM update on a device in that state is not a matter
+of Odin: it is a matter of the disk.  The pre-flight of `rom_migration.rs` already
+asks for the battery and the bootloader; it should ALSO ask for the free space of
+`/data` (the OTA needs several GB) and refuse with a message that names the
+cleanup, because a flash on a full disk is how the data of the owner is lost.

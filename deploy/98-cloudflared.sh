@@ -20,7 +20,7 @@
 #
 # Installation: /data/adb/service.d/98-cloudflared.sh (Magisk runs it)
 # Variables:    CFT_TARGET (default http://127.0.0.1:9090)
-# MAX_LOAD (default 8: with the phone saturated it DOES NOT relaunch)
+# MAX_LOAD (the ceiling of the load; the tunnel MUST come up anyway)
 # ---------------------------------------------------------------------------
 # MEASURED (2026-11-27, phone SM-G998B): the tunnel wrote its `tunnel.log` and
 # `tunnel.url` in `/data/local/tmp/megadaemon` (VOLATILE: wiped on reboot)
