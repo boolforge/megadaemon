@@ -649,7 +649,9 @@ jobs:
           set -u -o pipefail
           cargo build --release --offline --manifest-path go-retool/crates/go-retool/Cargo.toml
           BIN=go-retool/target/release/go2rust
-          APK=$(ls -t /tmp/md-re-pipeline-* 2>/dev/null | head -1)
+          # The FILE of the APK (the stage of the natives makes a directory
+          # with a similar name: `find -type f` is what tells them apart).
+          APK=$(find /tmp -maxdepth 1 -type f -name 'md-re-pipeline-*' | head -1)
           if [ -z "$APK" ]; then
             echo "::notice::the APK of the phone is not here: the conversion is skipped"
             exit 0
